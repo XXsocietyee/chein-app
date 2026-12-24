@@ -153,6 +153,24 @@ class LookWallet1224(unittest.TestCase):
         self.assertIn("if #available(iOS 26.0", helper)
         self.assertIn("self.sharedBackgroundVisibility(.hidden)", helper)
 
+    def test_8_start_game_passes_the_registration_id(self):
+        # 开始游戏 on a live participation passes play-session the record's registration id (plain digits) so the
+        # finish page can show 同行席位; missing or not digits: no key (ui-3 on #1106). The sample path is unchanged.
+        detail = read(PASSES / "ParticipationDetailScreen.swift")
+        play = detail[detail.index("enum L12ParticipationPlay"):]
+        params = play[play.index("static func params"):play.index("static func registrationID")]
+        self.assertIn('params["registrationId"] = registration', params)
+        self.assertIn("registrationID(record.id)", params)
+        gate = play[play.index("static func registrationID"):]
+        gate = gate[:gate.index("\n    }\n")]
+        self.assertIn("!raw.isEmpty", gate)
+        self.assertIn('raw.unicodeScalars.allSatisfy({ ("0"..."9").contains($0) })', gate)
+        self.assertIn('guard let feed else { return ["id": record.id] }', detail)
+        self.assertIn('session.open(CheinLink.to("play-session"), params: params)', detail)
+        # The rule, applied to the cases the comment names.
+        allowed = lambda raw: bool(raw) and all("0" <= c <= "9" for c in raw)
+        self.assertEqual([allowed(x) for x in ["42", "", "r42", "4 2", "４２", "-1"]], [True, False, False, False, False, False])
+
 
 if __name__ == "__main__":
     unittest.main()

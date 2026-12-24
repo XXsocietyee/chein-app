@@ -729,6 +729,15 @@ enum L12ParticipationPlay {
 
     static func params(_ record: L12LiveRecord) -> [String: String]? {
         guard isActive(record), let id = Int(record.sourceID), id > 0 else { return nil }
-        return [record.isTopic ? "topicId" : "activityId": String(id)]
+        var params = [record.isTopic ? "topicId" : "activityId": String(id)]
+        // play-session reads `registrationId` (batch 29) so the finish page can show 同行席位: plain digits only.
+        if let registration = registrationID(record.id) { params["registrationId"] = registration }
+        return params
+    }
+
+    /// The record's registration id when it is plain ASCII digits; missing, empty or with any other character: nil.
+    static func registrationID(_ raw: String) -> String? {
+        guard !raw.isEmpty, raw.unicodeScalars.allSatisfy({ ("0"..."9").contains($0) }) else { return nil }
+        return raw
     }
 }
