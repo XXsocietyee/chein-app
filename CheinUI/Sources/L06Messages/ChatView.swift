@@ -209,7 +209,7 @@ struct L06ChatView: View {
         } else {
             HStack(spacing: CheinRadius.xs) {
                 if !isSystem, !live.isOn || liveMember(model.peer) != nil {
-                    L06IconButton(systemName: "person", label: CheinCopy(zh: "查看主页", en: "View profile"), glass: true) { openProfile(model.peer) }
+                    L06IconButton(systemName: "person.fill", label: CheinCopy(zh: "查看主页", en: "View profile"), glass: true) { openProfile(model.peer) }
                 }
                 if !live.isOn || !liveMoreItems.isEmpty {
                     L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) { more() }
