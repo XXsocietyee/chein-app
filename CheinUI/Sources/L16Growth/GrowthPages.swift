@@ -192,7 +192,7 @@ struct GrowthCenterPage: View {
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(L16Ink.avatarInk)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(L16Ink.avatarWell)
+                    .background(L16Ink.avatar(String(personName.prefix(1)), mine: true))
             }
         }
     }

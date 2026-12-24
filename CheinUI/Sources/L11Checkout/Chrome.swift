@@ -1125,7 +1125,7 @@ struct L11Dock<Content: View>: View {
     }
 }
 
-/// `.r2-btn.primary`: the 52 pt cream capsule (our white primary), disabled at the kit's 38 %, spinner while busy.
+/// `.r2-btn.primary`: the 52 pt cream capsule (our white primary), disabled at the kit's 46 %, spinner while busy.
 struct L11DockButton: View {
     let title: String
     var systemImage: String?
@@ -1157,8 +1157,9 @@ struct L11DockButton: View {
             }
         }
         .buttonStyle(CheinDockButtonStyle(.primary))
-        // The kit rule for a disabled button: the whole button at 38 %, and really disabled for touch and VoiceOver.
+        // The kit rule for a disabled button: the whole button at 46 % as one layer, and really disabled for touch and VoiceOver.
         .disabled(!enabled)
+        .compositingGroup()
         .opacity(enabled ? 1 : CheinButton.disabledOpacity)
         .accessibilityLabel(Text(title))
         .cheinHaptic(haptic, trigger: taps)
