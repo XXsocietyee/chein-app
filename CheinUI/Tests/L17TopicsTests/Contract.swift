@@ -70,3 +70,13 @@ enum L17TopicsContract {
     #expect(game.rating == "4.8")
     #expect(game.short.zh == "Look around")
 }
+
+@Test func templateApplyLinkCarriesTheServerID() {
+    // Live: 应用 / 复制为新模板 send the server id the page read, never the lane or shelf id.
+    #expect(L17TemplateDetail.sourceParam(live: true, serverID: 12, gameID: "live-template-12") == "12")
+    #expect(L17TemplateDetail.sourceParam(live: true, serverID: 31, gameID: "g2") == "31")
+    #expect(L17TemplateDetail.sourceParam(live: true, serverID: nil, gameID: "g2") == nil)
+    #expect(L17TemplateDetail.sourceParam(live: true, serverID: 0, gameID: "g2") == nil)
+    // Previews keep the shelf id.
+    #expect(L17TemplateDetail.sourceParam(live: false, serverID: nil, gameID: "g2") == "g2")
+}

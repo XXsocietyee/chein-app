@@ -77,6 +77,10 @@ extension L18PublishLive {
     func l18AdoptTemplate(sourceID: Int, visit: UUID) async -> L18TemplateAdoptResult {
         guard let session = l18Session, session.isSignedIn, let owner = session.account?.id else { return .signedOut }
         guard let client = session.playerCapabilityClient() else { return .failed }
-        return await l18TemplateAdopter.adopt(sourceID: sourceID, owner: owner, client: client, saver: l18TemplateSaver, visit: visit)
+        let result: L18TemplateAdoptResult = await l18TemplateAdopter.adopt(sourceID: sourceID, owner: owner, client: client,
+                                                                             saver: l18TemplateSaver, visit: visit)
+        // Signed out meanwhile: the sign-in state, not a load failure (a journaled adoption goes on after sign-in).
+        guard session.isSignedIn, session.account?.id == owner else { return .signedOut }
+        return result
     }
 }

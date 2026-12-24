@@ -208,6 +208,7 @@
         "K40RoamOfficialTasksCompositionTests",
         "L01ProfileReadTests",
         "L12OwnedPassReadTests",
+        "L18TemplateAdoptionTests",
         "L18TemplateEditTests",
         "L18TemplateSaveTests",
         "L18TopicEditWireTests",

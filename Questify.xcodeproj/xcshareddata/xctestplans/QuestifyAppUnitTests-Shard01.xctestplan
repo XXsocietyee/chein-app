@@ -206,6 +206,7 @@
         "K40RoamOfficialTasksCompositionTests",
         "L01ProfileReadTests",
         "L12OwnedPassReadTests",
+        "L18TemplateAdoptionTests",
         "L18TemplateEditTests",
         "LanguageSwitcherTests",
         "LinkPageTableTests",
