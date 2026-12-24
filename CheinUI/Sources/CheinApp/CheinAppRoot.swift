@@ -79,6 +79,9 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .messages: AnyView(L06MessagesScreen(pageID: id, state: state, params: params))
         case .discord: AnyView(L07DiscordRoot(pageID: id, state: state))
         case .clubs: AnyView(L08Screen(pageID: id, state: state, params: params))
+        // Office pages read the ids of their link (club, session, member, check-in), digits only.
+        case .clubOffice where L09ClubOffice.readsRouteIDs:
+            AnyView(L09ClubOffice.screen(id: id, state: state, params: L09ClubOffice.routeParams(params)))
         case .clubOffice:
             // 队伍状态 reads the session the director opened; other office pages keep their own link handling.
             AnyView(L09ClubOffice.screen(id: id, state: state, params: id == "club-live-board" ? params.filter { $0.key == "activityId" } : id == "station-codes" ? params.filter { ["sessionId", "activityId"].contains($0.key) } : [:]))
