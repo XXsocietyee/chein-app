@@ -1,5 +1,4 @@
 import Foundation
-import SwiftUI
 import CheinRoute
 import L02Discover
 
@@ -148,13 +147,6 @@ import L02Discover
 
     /// O9: one gate per launch, so a denied player is never sent round a prompt → Settings loop.
     private static var promptGate = LocationPromptGate()
-
-    /// A shop row of 搜索结果: the same shop page the app's own search opens for `.merchant(id)`
-    /// (GlobalSearchLinksAndTemplates / SessionGlobalSearchView: `SearchMapMerchantDetailView` on `searchMapReader`).
-    func l02ShopPage(id: Int) -> AnyView? {
-        guard id > 0, let session, session.searchMapReader.isConfigured else { return nil }
-        return AnyView(SearchMapMerchantDetailView(id: id, reader: session.searchMapReader))
-    }
 
     func l02SearchMap(_ query: L02LiveSearchQuery) async -> CheinLoad<L02LiveMap> {
         guard let session else { return .failed(message: "notConfigured") }

@@ -20,14 +20,11 @@ class SearchLiveHonestyTests(unittest.TestCase):
         self.src = read(SEARCH)
 
     def test_live_merchant_row_has_no_way_into_poi_detail(self):
-        # Batch 28: a live shop row opens the app's shop page by its server id, or is plain; never poi-detail.
         card = between(self.src, 'private func merchantCard(_ item: L02Result) -> some View {', 'private func sampleMerchantCard(')
-        live = card.split('if isLive {', 1)[1].split('sampleMerchantCard(item)', 1)[0]
-        self.assertIn('if let id = L02Live.shopID(item), L02Live.data?.l02ShopPage(id: id) != nil {', live)
-        plain = live.split('} else {', 1)[1]
-        self.assertIn('rowBody(item, note: item.label.l02(lang), chevron: false)', plain)
-        self.assertNotIn('Button', plain)
-        self.assertNotIn('open(', plain)
+        live = between(card, 'if isLive {', '} else {')
+        self.assertIn('rowBody(item, note: item.label.l02(lang), chevron: false)', live)
+        self.assertNotIn('Button', live)
+        self.assertNotIn('open(', live)
         self.assertNotIn('poi-detail', live)
         self.assertNotIn('营业中', live)
         self.assertIn('sampleMerchantCard(item)', card)

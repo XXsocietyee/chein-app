@@ -155,7 +155,6 @@ public struct L02LiveSavedPage: Sendable {
         self.scope = scope
     }
 }
-}
 
 /// One inbox row. `kind` follows the page tabs: 1 互动 · 2 活动 · 3 系统.
 public struct L02LiveNotice: Sendable {

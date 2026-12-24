@@ -978,24 +978,15 @@ struct L02SearchResults: View {
     }
 
     /// `.home-search-rcard` for a merchant: row + an inline small 到店权益 (pushes poi-detail on its own).
-    /// Live: the row opens the app's shop page with the server's shop id (`L02Live.shopID`, `l02ShopPage`), as the
-    /// app's own search does. A row without an id that page can read stays plain (no chevron, no button); the sample
-    /// 到店权益 and open-now are never drawn live.
+    /// Live: `poi-detail` resolves to 找不到这个节点 when hosted and the search row carries no coordinates for
+    /// the live place card, so the row is plain (only its 商家 label; open-now is never read) and has no way in.
     @ViewBuilder
     private func merchantCard(_ item: L02Result) -> some View {
         if isLive {
-            if let id = L02Live.shopID(item), L02Live.data?.l02ShopPage(id: id) != nil {
-                tapCard(item, label: CheinCopy(zh: "查看商家：\(item.title.zh)", en: "View merchant: \(item.title.en)")) {
-                    rowBody(item, note: item.label.l02(lang), chevron: true)
-                        .padding(12)
-                        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinPaperMetric.a1Radius, style: .continuous))
-                }
-            } else {
-                rowBody(item, note: item.label.l02(lang), chevron: false)
-                    .padding(12)
-                    .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinPaperMetric.a1Radius, style: .continuous))
-                    .accessibilityElement(children: .combine)
-            }
+            rowBody(item, note: item.label.l02(lang), chevron: false)
+                .padding(12)
+                .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinPaperMetric.a1Radius, style: .continuous))
+                .accessibilityElement(children: .combine)
         } else {
             sampleMerchantCard(item)
         }
@@ -1260,12 +1251,6 @@ struct L02SearchResults: View {
             try? await Task.sleep(nanoseconds: L02SRTime.tap)
             guard token == searchToken, frame == session.stack.last?.token else { return }
             flashed = ""
-            if isLive, item.type == "merchant" {
-                // Only a row `merchantCard` drew as a button gets here; one without a shop id opens nothing.
-                guard let id = L02Live.shopID(item) else { return }
-                session.open(L02Live.shopFrame, item: String(id))
-                return
-            }
             session.open(destination(item), item: item.item ?? item.id)
         }
     }

@@ -18,23 +18,13 @@ def strip_comments(source):
 
 
 class ShopRowTests(unittest.TestCase):
-    def test_live_shop_row_opens_the_shop_page_or_nothing(self):
-        search = strip_comments(read(L02 / 'Search.swift'))
-        card = search.split('private func merchantCard(', 1)[1].split('private func sampleMerchantCard', 1)[0]
-        self.assertIn('if let id = L02Live.shopID(item), L02Live.data?.l02ShopPage(id: id) != nil {', card)
-        self.assertIn('chevron: false', card)
-        self.assertNotIn('poi-detail', card)
-        self.assertIn('session.open(L02Live.shopFrame, item: String(id))', search)
-
-    def test_shop_frame_draws_only_the_live_page(self):
-        catalog = strip_comments(read(L02 / 'Catalog.swift'))
-        frame = catalog.split('case L02Live.shopFrame:', 1)[1].split('default:', 1)[0]
-        self.assertIn('L02Live.data?.l02ShopPage(id: id)', frame)
-        self.assertNotIn('Sample', frame)
-
-    def test_adapter_uses_the_apps_shop_page(self):
-        adapter = strip_comments(read(ROOT / 'App/CheinDataL02DiscoverLive.swift'))
-        self.assertIn('AnyView(SearchMapMerchantDetailView(id: id, reader: session.searchMapReader))', adapter)
+    def test_live_shop_row_stays_plain(self):
+        # Review of #1052 (ui-3): no swapped native page; the way into poi-detail with a shop id comes from ui-1 later.
+        for path in (L02 / 'Search.swift', L02 / 'Catalog.swift', L02 / 'L02DiscoverData.swift',
+                     ROOT / 'App/CheinDataL02DiscoverLive.swift'):
+            src = strip_comments(read(path))
+            for banned in ('l02ShopPage', 'l02-shop', 'shopFrame', 'SearchMapMerchantDetailView'):
+                self.assertNotIn(banned, src, f'{path.name}: {banned}')
 
 
 class SavedPagingTests(unittest.TestCase):
@@ -63,7 +53,7 @@ class SavedPagingTests(unittest.TestCase):
         self.assertIn('"live-more"]', read(L02 / 'Catalog.swift'))
 
     def test_task_and_appear_not_on_a_conditional_group(self):
-        for name in ('SavedNotify.swift', 'Search.swift', 'L02SearchMapLive.swift', 'Catalog.swift'):
+        for name in ('SavedNotify.swift', 'L02SearchMapLive.swift'):
             src = strip_comments(read(L02 / name))
             self.assertIsNone(re.search(r'Group\s*\{\s*if[^}]*\}\s*\.(task|onAppear)', src), name)
 

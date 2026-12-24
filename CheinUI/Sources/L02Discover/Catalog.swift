@@ -151,14 +151,6 @@ public struct L02DiscoverScreen: View {
         case "notifications": L02Notifications(state: frame.state)
         case "notify-settings": L02NotifySettings(state: frame.state)
         case "scan-entry": L02ScanEntry(state: frame.state)
-        case L02Live.shopFrame:
-            // A live shop row of 搜索结果: the app's shop page for the server id. Without one (never pushed) the
-            // lane's missing-page box, never a sample.
-            if let id = L02Live.shopID(type: "merchant", item: frame.params["id"]), let page = L02Live.data?.l02ShopPage(id: id) {
-                page
-            } else {
-                L02StateBox(title: L02Copy.missingPage.text(lang), detail: nil, action: nil, actionTitle: nil)
-            }
         default:
             CheinRoutedPage(id: frame.id, state: frame.state, params: frame.params) {
                 L02StateBox(
