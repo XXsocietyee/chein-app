@@ -643,7 +643,7 @@ struct DirectorScreen: View {
             }
         }
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .sensoryFeedback(.selection, trigger: rows.map { $0.1.wrappedValue })
+        .cheinHaptic(.selection, trigger: rows.map { $0.1.wrappedValue })
     }
 
     /// 成员 row: initial, name, time, masked phone with 复制, status (and its time).

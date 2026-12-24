@@ -441,7 +441,37 @@ public enum CheinHapticSetting {
     public static func set(_ on: Bool, _ defaults: UserDefaults = .standard) {
         defaults.set(on, forKey: defaultsKey)
     }
+
+    /// What `cheinHaptic(trigger:_:)` plays for one change of its trigger: nothing while 触感反馈 is off,
+    /// otherwise the haptic the page's closure chose (nil = still).
+    public static func resolve<T>(
+        _ oldValue: T,
+        _ newValue: T,
+        _ haptic: (_ oldValue: T, _ newValue: T) -> CheinHaptic?,
+        _ defaults: UserDefaults = .standard
+    ) -> CheinHaptic? {
+        guard isOn(defaults) else { return nil }
+        return haptic(oldValue, newValue)
+    }
 }
+
+#if os(iOS)
+extension CheinHaptic {
+    /// The system feedback the kit plays for this haptic.
+    var systemFeedback: SensoryFeedback {
+        switch self {
+        case .selection: .selection
+        case .light: .impact(weight: .light)
+        case .medium: .impact(weight: .medium)
+        case .rigid: .impact(flexibility: .rigid)
+        case .heavy: .impact(weight: .heavy)
+        case .success: .success
+        case .warning: .warning
+        case .error: .error
+        }
+    }
+}
+#endif
 
 /// `.amb > i` with no picture: since the one-palette pass (proto `00-kit.js` §1, `.amb>i:not(.img){background:var(--bg)}`)
 /// this is the flat token ground — no section-specific glows. Full-screen flows (login, onboarding) add
@@ -473,18 +503,25 @@ extension View {
     public func cheinHaptic(_ haptic: CheinHaptic, trigger: some Equatable) -> some View {
         #if os(iOS)
         // Keep view identity stable when the feedback changes during a gesture.
-        let feedback: SensoryFeedback = switch haptic {
-        case .selection: .selection
-        case .light: .impact(weight: .light)
-        case .medium: .impact(weight: .medium)
-        case .rigid: .impact(flexibility: .rigid)
-        case .heavy: .impact(weight: .heavy)
-        case .success: .success
-        case .warning: .warning
-        case .error: .error
-        }
+        let feedback: SensoryFeedback = haptic.systemFeedback
         // U10 lane: 触感反馈 off on this phone → the kit stays still.
         sensoryFeedback(feedback, trigger: trigger) { _, _ in CheinHapticSetting.isOn() }
+        #else
+        self
+        #endif
+    }
+
+    /// A haptic that depends on the change: `haptic(old, new)` names it, or nil for none
+    /// (`{ _, new in new ? .error : nil }`). Asks 设置 › 触感反馈 like `cheinHaptic(_:trigger:)`.
+    @ViewBuilder
+    public func cheinHaptic<T: Equatable>(
+        trigger: T,
+        _ haptic: @escaping (_ oldValue: T, _ newValue: T) -> CheinHaptic?
+    ) -> some View {
+        #if os(iOS)
+        sensoryFeedback(trigger: trigger) { oldValue, newValue in
+            CheinHapticSetting.resolve(oldValue, newValue, haptic)?.systemFeedback
+        }
         #else
         self
         #endif

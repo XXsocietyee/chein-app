@@ -72,7 +72,7 @@ struct MeetupAlbumViewer: View {
             }
         }
         .opacity(fades && !shown ? 0 : 1)
-        .sensoryFeedback(.success, trigger: saveTick)
+        .cheinHaptic(.success, trigger: saveTick)
         .onAppear {
             current = start
             if fades {
@@ -293,8 +293,8 @@ struct MeetupAlbumRemoveSheet: View {
         .presentationDragIndicator(.visible)
         .modifier(MeetupAlbumSheetLook())
         .interactiveDismissDisabled(busy)
-        .sensoryFeedback(.warning, trigger: shownTick)
-        .sensoryFeedback(trigger: failure) { _, new in new == nil ? nil : .error }
+        .cheinHaptic(.warning, trigger: shownTick)
+        .cheinHaptic(trigger: failure) { _, new in new == nil ? nil : .error }
         .onAppear { shownTick += 1 }
     }
 }
