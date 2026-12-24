@@ -133,7 +133,7 @@ public enum L09ClubOffice {
         case "club-payout":
             PayoutScreen(state: state)
         case "club-event-ops":
-            EventOpsScreen(state: state)
+            EventOpsScreen(state: state, openSeries: params["openSeries"])
         case "club-governance":
             GovernanceScreen(state: state)
         case "club-director":
@@ -156,6 +156,22 @@ private struct OfficeEntry: View {
     let id: String
     let state: String
     let params: [String: String]
+
+    init(id: String, state: String, params: [String: String]) {
+        var state: String = state
+        var params: [String: String] = params
+        #if DEBUG
+        // `<page>@live` (CheinHost picture states, host-states.txt): the live page with scripted answers.
+        if L09OfficeLiveSample.isLive(pageID: id, state: state) {
+            L09OfficeLiveSample.install()
+            params = L09OfficeLiveSample.params(pageID: id, state: state)
+            state = "normal"
+        }
+        #endif
+        self.id = id
+        self.state = state
+        self.params = params
+    }
     @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLocalBack) private var localBack
     @Environment(\.dismiss) private var dismiss

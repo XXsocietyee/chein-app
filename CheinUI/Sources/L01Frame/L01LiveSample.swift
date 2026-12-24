@@ -12,14 +12,18 @@ struct L01LiveSampleRoot: View {
 
     static func isLiveState(page: String, state: String) -> Bool {
         guard pages.contains(page) else { return false }
-        return page == "roam" ? state == "live-tab" : state == "live"
+        return page == "roam" ? (state == "live-tab" || state == "live-signed-out") : state == "live"
     }
     let page: String
+    /// `roam@live-signed-out`: the same scripted answers for a guest (no account, no passport read), on 漫游护照.
+    let guest: Bool
+    @EnvironmentObject private var session: L01Session
 
-    init(page: String) {
+    init(page: String, guest: Bool = false) {
         self.page = page
+        self.guest = guest
         // Set before the page builds its state, so it reads the scripted provider like the app reads its own.
-        L01Live.scripted = L01LiveSample.shared
+        L01Live.scripted = guest ? L01LiveSample.guest : L01LiveSample.shared
     }
 
     var body: some View {
@@ -33,7 +37,8 @@ struct L01LiveSampleRoot: View {
             default: MeRoot(state: "normal")
             }
         }
-        .cheinCurrentAccount(L01CurrentAccount(id: 9001, nickname: "夜行者"))
+        .cheinCurrentAccount(guest ? nil : L01CurrentAccount(id: 9001, nickname: "夜行者"))
+        .onAppear { if guest && page == "roam" { session.roamTab = 1 } }
         .onDisappear { L01Live.scripted = nil }
     }
 }
@@ -41,8 +46,13 @@ struct L01LiveSampleRoot: View {
 @MainActor
 final class L01LiveSample: L01FrameData {
     static let shared = L01LiveSample()
+    static let guest = L01LiveSample(signedIn: false)
 
-    let l01IsSignedIn = true
+    let l01IsSignedIn: Bool
+
+    init(signedIn: Bool = true) {
+        l01IsSignedIn = signedIn
+    }
 
     func l01Clubs() async -> CheinLoad<L01LiveClubs> {
         let clubs = [

@@ -74,7 +74,7 @@ private func run(_ id: Int, _ result: L17LiveRun.Result = .cleared, at: Date? = 
     func l17ProjectAction(_ action: L17LiveProjectAction) async -> L17LiveWriteResult { .unavailable }
     func l17Topics() async -> CheinLoad<[L17LiveTopic]> { .empty }
     func l17Topic(id: Int) async -> CheinLoad<L17LiveTopic> { .empty }
-    func l17Game(id: Int) async -> CheinLoad<L17LiveGame> { .empty }
+    func l17Game(id: Int, own: Bool) async -> CheinLoad<L17LiveGame> { .empty }
     func l17Theme(id: Int) async -> CheinLoad<L17LiveThemeDetail> { .empty }
 }
 

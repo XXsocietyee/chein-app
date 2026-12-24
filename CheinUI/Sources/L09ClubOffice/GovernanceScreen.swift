@@ -86,6 +86,7 @@ struct GovernanceScreen: View {
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
     @Environment(\.officeParams) private var params
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @MainActor private var live: L09GovernanceData? { L09GovernanceLiveMap.data }
 
@@ -127,7 +128,7 @@ struct GovernanceScreen: View {
     private var owner: Bool { mode != "admin" }
 
     var body: some View {
-        OfficePage(title: pageTitle) {
+        OfficePage(title: pageTitle, onRefresh: refreshAction) {
             switch shownMode {
             case "signed-out":
                 L09SignedOutStatus(
@@ -310,23 +311,29 @@ struct GovernanceScreen: View {
     /// unban note; on the right the `.clubs-b-badge` (7 pt dot + 13 pt word) and 解封 under it.
     private func banRow(_ ban: Ban) -> some View {
         let active = ban.status == "active"
-        return HStack(alignment: .top, spacing: CheinRadius.s + 2) {
+        // At accessibility sizes the status and 解封 go under the text instead of squeezing it.
+        let large: Bool = typeSize.isAccessibilitySize
+        let layout: AnyLayout = large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CheinRadius.s + 2))
+        let lines: Int? = large ? nil : 1
+        return layout {
             OfficeMark(name: ban.name.zh, diameter: 40)
                 .padding(.top, CheinRadius.s)
             VStack(alignment: .leading, spacing: 3) {
                 Text(ban.name.text(lang))
                     .font(.chein(.body, weight: .medium))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .lineLimit(1)
+                    .lineLimit(lines)
                 Text(banLine(ban).text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textTertiary)
-                    .lineLimit(1)
+                    .lineLimit(lines)
                 if let note = ban.note {
                     Text(noteLine(note).text(lang))
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textTertiary)
-                        .lineLimit(1)
+                        .lineLimit(lines)
                         .transition(.opacity)
                 }
             }
@@ -493,7 +500,7 @@ struct GovernanceScreen: View {
     private func sheetBody(_ item: ActiveSheet) -> some View {
         switch item {
         case .member:
-            OfficeSheet(title: CheinCopy(zh: "选择成员", en: "Choose members"), onClose: { closeSheets() }) {
+            OfficeSheet(title: CheinCopy(zh: "选择成员", en: "Choose members"), fitsContent: true, onClose: { closeSheets() }) {
                 ForEach(Array(members.enumerated()), id: \.element.id) { index, person in
                     personPick(person, selected: index == member) {
                         pickTick += 1
@@ -503,7 +510,7 @@ struct GovernanceScreen: View {
                 }
             }
         case .transfer:
-            OfficeSheet(title: CheinCopy(zh: "转让主理人给…", en: "Transfer club host to…"), onClose: { closeSheets() }) {
+            OfficeSheet(title: CheinCopy(zh: "转让主理人给…", en: "Transfer club host to…"), fitsContent: true, onClose: { closeSheets() }) {
                 ForEach(Array(members.enumerated()), id: \.element.id) { index, person in
                     personPick(person, selected: index == transferTo) {
                         pickTick += 1
@@ -520,7 +527,7 @@ struct GovernanceScreen: View {
                 }
             }
         case .duration:
-            OfficeSheet(title: CheinCopy(zh: "选择期限", en: "Choose a duration"), onClose: { closeSheets() }) {
+            OfficeSheet(title: CheinCopy(zh: "选择期限", en: "Choose a duration"), fitsContent: true, onClose: { closeSheets() }) {
                 ForEach(Array(durations.enumerated()), id: \.offset) { index, item in
                     durationRow(item.text(lang), selected: index == duration) {
                         pickTick += 1
@@ -680,6 +687,12 @@ struct GovernanceScreen: View {
         }
     }
 
+    /// Pull to refresh for the whole life of a live page (never switched by a mode, which would rebuild the page).
+    @MainActor private var refreshAction: (@MainActor () async -> Void)? {
+        guard live != nil else { return nil }
+        return { await loadLive() }
+    }
+
     /// Live: signed out → the deferred sign-in; the club from `clubId` (or the single owned club); then the
     /// members / bans / cases reads. A viewer who can't govern members sees the appeal view.
     @MainActor private func loadLive() async {
@@ -696,6 +709,10 @@ struct GovernanceScreen: View {
         case .loaded(let id):
             clubID = id
         case .failed(let message):
+            if L09RefreshKeep.keepsPage(message, shown: snapshot != nil) {
+                office.report(L09RefreshKeep.failed, .error)
+                return
+            }
             mode = L09ClubResolve.state(for: message)
             return
         case .loading, .empty:
@@ -709,6 +726,10 @@ struct GovernanceScreen: View {
         case .loaded(let value):
             apply(value)
         case .failed(let message):
+            if L09RefreshKeep.keepsPage(message, shown: snapshot != nil) {
+                office.report(L09RefreshKeep.failed, .error)
+                return
+            }
             mode = L09ClubResolve.state(for: message)
         case .empty:
             mode = "empty"
@@ -719,6 +740,11 @@ struct GovernanceScreen: View {
 
     private func apply(_ value: L09GovernanceSnapshot) {
         let wasLoaded: Bool = snapshot != nil
+        // The choices are kept by id: a read in another order, or without the chosen person, never hands 封禁 or 转让
+        // to someone the owner did not choose.
+        let oldIDs: [Int] = members.map { (person: Member) -> Int in person.id }
+        let chosenMember: Int? = L09RefreshKeep.id(at: member, in: oldIDs)
+        let chosenTransfer: Int? = L09RefreshKeep.id(at: transferTo, in: oldIDs)
         snapshot = value
         members = value.members.map { (person: L09GovMember) -> Member in
             Member(id: person.id, name: Self.nickname(person.name))
@@ -748,8 +774,16 @@ struct GovernanceScreen: View {
                 decision: row.decision.map { (text: String) -> CheinCopy in L09Live.server(text) }
             )
         }
-        if !members.indices.contains(member) { member = -1 }
-        if !members.indices.contains(transferTo) { transferTo = -1 }
+        let newIDs: [Int] = members.map { (person: Member) -> Int in person.id }
+        member = L09RefreshKeep.index(of: chosenMember, in: newIDs)
+        transferTo = L09RefreshKeep.index(of: chosenTransfer, in: newIDs)
+        // A form for someone who left the list closes: its reason must not go to another person.
+        if chosenMember != nil, member < 0, form == .ban || form == .report { form = nil }
+        if chosenTransfer != nil, transferTo < 0, form == .transferReason { form = nil }
+        if let unbanID, !bans.contains(where: { (row: Ban) -> Bool in row.id == unbanID && row.canUnban }) {
+            self.unbanID = nil
+            if form == .unban { form = nil }
+        }
         let next: String
         if !value.canManage {
             next = value.activeBan == nil ? "appeal-none" : "appeal"

@@ -456,6 +456,13 @@ struct ImpactMonthPage: View {
         _live = State(initialValue: L01Live.firstFrame(state))
     }
 
+    /// What the page draws: with a provider the first frame, before `.task` has run, is the loading state
+    /// (never the sample month, its share icon or 分享足迹卡); nil only without a provider.
+    private var shown: CheinLoad<L01LiveMonth>? {
+        if let live { return live }
+        return L01Live.provider == nil ? nil : .loading
+    }
+
     private func load() async {
         guard let provider = L01Live.provider else {
             live = nil
@@ -475,6 +482,8 @@ struct ImpactMonthPage: View {
     /// The kicker: the prototype month in previews; live only the month the loaded recap gives
     /// (nothing while loading, after a failure or signed out: never an invented month or city).
     private var dateLine: CheinCopy? {
+        // Live before the first read: loading, no month yet.
+        if live == nil, shown != nil { return nil }
         guard let live else { return CheinCopy(zh: "2026 年 12 月 · 上海", en: "December 2026 · Shanghai") }
         if case .loaded(let value) = live, liveSignedIn {
             return CheinCopy(zh: "\(value.year) 年 \(value.month) 月", en: "\(L01ImpactMonthLiveBody.monthName(value.month)) \(value.year)")
@@ -534,13 +543,13 @@ struct ImpactMonthPage: View {
                 if pushed {
                     // FRAME-STACK-29: a system push; title and share go into the system bar.
                     Color.clear.frame(height: 0).accessibilityHidden(true)
-                        .l01SystemTitle(CheinCopy(zh: "本月足迹", en: "This month")) { if live == nil { shareCardButton } }
+                        .l01SystemTitle(CheinCopy(zh: "本月足迹", en: "This month")) { if shown == nil { shareCardButton } }
                 } else {
                     HStack {
                         CheinBackButton { session.back() }
                         Spacer(minLength: CheinSpace.side)
                         // The share card draws prototype numbers only, so a live page leaves it out.
-                        if live == nil {
+                        if shown == nil {
                             shareCardButton
                                 .background(CheinColor.textPrimary.opacity(0.06), in: Circle())
                                 .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
@@ -558,8 +567,8 @@ struct ImpactMonthPage: View {
                 if let dateLine {
                     G1BKicker(text: dateLine)
                 }
-                if let live {
-                    liveBody(live)
+                if let shown {
+                    liveBody(shown)
                 } else if state == "loading" {
                     // State gap (create area): the month is the player's own data; it loads, can fail, needs sign-in.
                     L01ClubsSkeleton(kind: .impactMonth)
@@ -589,7 +598,7 @@ struct ImpactMonthPage: View {
         }
         .background(CheinColor.ground.ignoresSafeArea())
         // `.r5-cta` 分享足迹卡: fixture months only (the card draws prototype numbers).
-        .g1bDockCTA(CheinCopy(zh: "分享足迹卡", en: "Share card"), enabled: live == nil && (state == "normal" || state == "first-month")) {
+        .g1bDockCTA(CheinCopy(zh: "分享足迹卡", en: "Share card"), enabled: shown == nil && (state == "normal" || state == "first-month")) {
             openCard()
         }
         .accessibilityHidden(!deck.cards.isEmpty)

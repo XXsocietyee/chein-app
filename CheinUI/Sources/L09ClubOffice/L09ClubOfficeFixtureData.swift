@@ -159,7 +159,7 @@ public final class L09ClubOfficeFixtureData: L09ClubOfficeData, L09PayoutData, L
     }
 
     nonisolated static func club(_ node: CheinFixtureNode) -> L09OwnedClub {
-        L09OwnedClub(id: node.int("id"), name: node.str("name"))
+        L09OwnedClub(id: node.int("id"), name: node.str("name"), memberCount: node["memberCount"]?.intValue)
     }
 
     nonisolated static func summary(_ node: CheinFixtureNode) -> L09LiveSummary {
@@ -265,13 +265,15 @@ public final class L09ClubOfficeFixtureData: L09ClubOfficeData, L09PayoutData, L
         var buckets: [String: [L09RosterPerson]] = [:]
         for key in ["registered", "waitlist", "arrived", "noShow"] {
             buckets[key] = node.list(key).map { (p: CheinFixtureNode) -> L09RosterPerson in
-                L09RosterPerson(id: p.int("id"), name: p.optStr("name"), phone: p.optStr("phone"), waitState: p.optStr("waitState"))
+                L09RosterPerson(id: p.int("id"), name: p.optStr("name"), phone: p.optStr("phone"), waitState: p.optStr("waitState"),
+                                correctionVersion: p["correctionVersion"]?.intValue)
             }
         }
         return L09EventRoster(
             buckets: buckets,
             correctionStart: node.optStr("correctionStart"),
-            correctionEnd: node.optStr("correctionEnd")
+            correctionEnd: node.optStr("correctionEnd"),
+            correctionOpen: node["correctionOpen"]?.boolValue
         )
     }
 }

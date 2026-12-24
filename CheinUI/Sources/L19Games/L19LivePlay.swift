@@ -55,7 +55,7 @@ struct L19LivePlay: View {
                 }
             }
             .background(CheinColor.settingsGround)
-            .refreshable { await model.loadLivePlay() }
+            .refreshable { await model.loadLivePlay(keepsPage: true) }
             // One source of truth, `liveStop`; `stops` keeps how it is shown (L19LiveStopFlow). A fork that is not done
             // opens the centred card (proto play-story A1); every other station its sheet. The station's own page
             // asked for from the card opens as a sheet only after the card's cover has gone.
@@ -93,7 +93,7 @@ struct L19LivePlay: View {
     }
 
     private func refresh() {
-        Task { await model.loadLivePlay() }
+        Task { await model.loadLivePlay(keepsPage: true) }
     }
 
     /// The fork card's cover: only while the open stop is a fork card that is not on its way out.
@@ -242,6 +242,7 @@ struct L19LiveStopSheet: View {
             }
             .padding(CheinSpace.side)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(CheinColor.ground)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let station = model.liveStation(stationID), let narration = model.livePlay?.narration(for: station) {
@@ -299,7 +300,7 @@ struct L19LiveStopSheet: View {
                 codeEntry(station)
             }
             CheinButton(L19LiveCopy.refresh.text(lang), kind: .secondary, enabled: !busy, identifier: "play.live.otherRefresh") {
-                Task { await model.loadLivePlay() }
+                Task { await model.loadLivePlay(keepsPage: true) }
             }
         }
         if busy {
@@ -329,11 +330,11 @@ struct L19LiveStopSheet: View {
             CheinButton(L19LiveCopy.scan.text(lang), kind: .secondary, enabled: !busy, haptic: .light, identifier: "play.live.scan") {
                 scanning = true
             }
-            CheinField(L19LiveCopy.typeCode.text(lang), text: $code)
+            // CheinField's look, with return sending through the button's own guard (CheinField keeps 下一项).
+            CheinTextField(L19LiveCopy.typeCode.text(lang), text: $code, submitLabel: .send, onSubmit: { sendCode(station) })
                 .accessibilityIdentifier("play.live.codeField")
             CheinButton(L19LiveCopy.sendCode.text(lang), kind: .secondary, enabled: !busy && !code.isEmpty, haptic: .light, identifier: "play.live.sendCode") {
-                let value = code
-                Task { await model.liveScan(station.id, code: value) }
+                sendCode(station)
             }
         }
     }
@@ -344,11 +345,10 @@ struct L19LiveStopSheet: View {
                 L19Text(text: station.question, style: .body, weight: .semibold)
             }
             if station.options.isEmpty {
-                CheinField(L19LiveCopy.yourAnswer.text(lang), text: $answer)
+                CheinTextField(L19LiveCopy.yourAnswer.text(lang), text: $answer, submitLabel: .send, onSubmit: { sendAnswer(station) })
                     .accessibilityIdentifier("play.live.answerField")
                 CheinButton(L19LiveCopy.submit.text(lang), enabled: !busy && !answer.isEmpty, haptic: .light, identifier: "play.live.submit") {
-                    let value = answer
-                    Task { await model.liveAnswer(station.id, answer: value) }
+                    sendAnswer(station)
                 }
             } else {
                 ForEach(station.options, id: \.id) { option in
@@ -358,6 +358,20 @@ struct L19LiveStopSheet: View {
                 }
             }
         }
+    }
+
+    /// 发送编号 and the return key: one path, the button's guard.
+    private func sendCode(_ station: L19PlayStation) {
+        guard !busy, !code.isEmpty else { return }
+        let value = code
+        Task { await model.liveScan(station.id, code: value) }
+    }
+
+    /// 提交 and the return key: one path, the button's guard.
+    private func sendAnswer(_ station: L19PlayStation) {
+        guard !busy, !answer.isEmpty else { return }
+        let value = answer
+        Task { await model.liveAnswer(station.id, answer: value) }
     }
 
     @ViewBuilder

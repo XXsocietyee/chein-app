@@ -108,9 +108,11 @@ class RegistrationCheckoutParityTests(unittest.TestCase):
 
     def test_fresh_form_section_order_matches_source(self):
         body = self.view.split("var body: some View {")[1].split("private var recoveredOrderSection")[0]
-        fresh = body.split("} else {\n                        // Source order")[1].split(".scrollDismissesKeyboard")[0]
-        ordered(self, fresh, ("participantSection", "activitySection",
-                              "quoteSection", "waitlistSection", "confirmationSection"))
+        # ui-3 checkout look: the approved `checkout` order (zzz-r2-1219f.js; CheckoutView.loaded) — event, 参与人,
+        # 候补 when sold out, 费用 — replaces the MP order; the consent section still closes the list.
+        fresh = body.split("} else {\n                    // Approved order")[1].split(".scrollDismissesKeyboard")[0]
+        ordered(self, fresh, ("activitySection", "participantSection", "waitlistSection",
+                              "quoteSection", "confirmationSection"))
         # MP baoming.wxml:142-209: one 费用明细 card led by the ticket row and 儿童年龄 (sweep 01:30: no stranded header).
         quote = self.view.split("private var quoteSection: some View {")[1]
         ordered(self, quote, ("Section {", "ticketSection", "childAgeRow", 'key: "registrationParity.orderAmount"'))
@@ -137,10 +139,13 @@ class RegistrationCheckoutParityTests(unittest.TestCase):
         self.assertIn('Label("registrationParity.alreadyRegistered"', self.view)
         self.assertIn('accessibilityIdentifier("registration.alreadyRegistered")', self.view)
         activity = self.view.split("private var activitySection: some View {")[1].split("private var participantSection")[0]
+        # ui-3 checkout look: the event row reads `date · place` (zzz-r2-1219f.js checkout); the ticket's 集合点 is the
+        # place when it gives one, else the venue, else 位置待确认 — the same three cases as the old separate lines.
         for token in ('return Section {', "if let meetingPoint = checkout.meetingPoint",
-                      'Text("registrationParity.meetingPointValue \\(meetingPoint)")',
+                      'place = meetingPoint',
+                      '} else if let venue = checkout.venue {\n            place = venue',
                       # mp-activity 11-30 (P0 no placeholder as data; a11y-dt: VoiceOver read "dash"): no venue reads 位置待确认, as the activity detail.
-                      'if let venue = checkout.venue { Text(verbatim: venue) } else { Text("activityParity.header.meetingPointUnconfirmed") }',
+                      'place = appLocalized("activityParity.header.meetingPointUnconfirmed", locale: locale)',
                       'accessibilityIdentifier("registration.activity.meetingPoint")',
                       'accessibilityIdentifier("registration.activity.venue")'):
             self.assertIn(token, activity)

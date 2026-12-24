@@ -256,6 +256,13 @@ public enum PlayerGapReply: Equatable, Sendable {
         return CityMerchantNode(data)
     }
 
+    /// The same read as `merchantCityNode`, with the reply kept: an answer without a node (or a 4xx refusal) is a shop
+    /// without a place, while no answer is a failed read the page retries (native poi-detail `merchantId`).
+    public func merchantCityNodeRead(merchantID: Int) async -> CityMerchantNodeRead {
+        guard merchantID > 0 else { return .none }
+        return CityMerchantNodeRead(await get("api/city/nodes/merchant/\(merchantID)"))
+    }
+
     /// BL-69 toggle: only a 200 with a boolean `favorited` counts; anything else leaves local state unchanged.
     public func toggleCityNodeFavorite(poiID: Int) async -> Bool? {
         guard case .ok(let data, _) = await postCityNodeFavorite(poiID: poiID) else { return nil }
@@ -900,6 +907,23 @@ public struct CityMerchantNode: Equatable {
     init?(_ raw: PlayWireValue) {
         guard raw.object != nil, let id = raw["poiId"].integer, id > 0 else { return nil }
         poiID = id; name = raw["name"].text ?? ""; favorited = raw["favorited"].bool == true
+    }
+}
+
+/// `api/city/nodes/merchant/{merchantId}` with the reply told apart: the shop's node, no node, signed out, no answer.
+public enum CityMerchantNodeRead: Equatable {
+    case node(CityMerchantNode)
+    case none
+    case signedOut
+    case failed
+
+    public init(_ reply: PlayerGapReply) {
+        switch reply {
+        case .ok(let data, _): self = CityMerchantNode(data).map { .node($0) } ?? .none
+        case .refused: self = .none
+        case .unauthorized: self = .signedOut
+        case .unknown, .retryable: self = .failed
+        }
     }
 }
 

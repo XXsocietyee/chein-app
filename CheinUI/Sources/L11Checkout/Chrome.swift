@@ -780,22 +780,29 @@ struct L11Prompt: View {
                     store.go(CheinLink.to("roam-map"))
                 }
             ]
-            if full {
-                rows.append(L11PromptItem(title: t("用 Apple 地图导航", "Navigate with Apple Maps"), role: .plain) {
+            // ui-3 (#1030): the shared map rows (CheinMapApp) open the app for real; no usable address, no map rows.
+            let name = store.activity.meeting.text(lang)
+            let address = store.activity.address.text(lang)
+            if full, CheinMapApp.usable(address) != nil {
+                let apps = CheinData.samplesAllowed ? CheinMapApp.allCases : CheinMapApp.installed()
+                for app in apps {
+                    rows.append(L11PromptItem(title: app.title.text(lang), role: .plain) {
+                        store.dialog = nil
+                        Task { @MainActor in
+                            guard await !app.open(name: name, address: address) else { return }
+                            store.toast(app.failure.text(lang))
+                        }
+                    })
+                }
+            }
+            if let text = CheinMapApp.usable(address) {
+                rows.append(L11PromptItem(title: t("复制地址", "Copy address"), role: .plain) {
                     store.dialog = nil
-                    store.toast(t("正在打开 Apple 地图", "Opening Apple Maps"))
-                })
-                rows.append(L11PromptItem(title: t("用高德地图导航", "Navigate with Amap"), role: .plain) {
-                    store.dialog = nil
-                    store.toast(t("正在打开高德地图", "Opening Amap"))
+                    // The address on the page, written before the message says it was copied.
+                    CheinShareTargets.copy(text)
+                    store.toast(t("地址已复制", "Address copied"))
                 })
             }
-            rows.append(L11PromptItem(title: t("复制地址", "Copy address"), role: .plain) {
-                store.dialog = nil
-                // The address on the page, written before the message says it was copied.
-                CheinShareTargets.copy(store.activity.address.text(lang))
-                store.toast(t("地址已复制", "Address copied"))
-            })
             rows.append(L11PromptItem(title: t("取消", "Cancel"), role: .ghost) { close() })
             return rows
         case .more:

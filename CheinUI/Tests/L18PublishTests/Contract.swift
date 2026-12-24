@@ -63,6 +63,22 @@ enum L18PublishContract {
     #expect(!L18PublishScreen.adoptsTemplate([:]))
 }
 
+@Test func templateEditorAdoptsByServerID() {
+    // 应用: the server id, or a lane id that carries it.
+    #expect(L18PublishScreen.adoptSourceID(["from": "12"]) == 12)
+    #expect(L18PublishScreen.adoptSourceID(["from": "live-12"]) == 12)
+    // Never from my own templates: a member-template id names another template in the library.
+    #expect(L18PublishScreen.adoptSourceID(["from": "live-template-12"]) == nil)
+    #expect(L18PublishScreen.adoptSourceID(["from": "12", "copy": "1"]) == nil)
+    // A shelf id the server never listed, a story, an imported game: no adoption.
+    #expect(L18PublishScreen.adoptSourceID(["from": "g2"]) == nil)
+    #expect(L18PublishScreen.adoptSourceID(["from": "story"]) == nil)
+    #expect(L18PublishScreen.adoptSourceID(["game": "import"]) == nil)
+    #expect(L18PublishScreen.adoptSourceID(["from": "12", "game": "import"]) == nil)
+    #expect(L18PublishScreen.adoptSourceID(["from": "0"]) == nil)
+    #expect(L18PublishScreen.adoptSourceID([:]) == nil)
+}
+
 @Test func projectEditReadsLiveTopicIDs() {
     #expect(L18PublishScreen.editTopicID(["topicId": "7"]) == 7)
     #expect(L18PublishScreen.editTopicID(["id": "live-topic-12"]) == 12)

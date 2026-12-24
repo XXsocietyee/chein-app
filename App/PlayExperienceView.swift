@@ -3450,7 +3450,7 @@ private struct PlayCouponToastOverlay: ViewModifier {
                     .accessibilityIdentifier("playx.coupon.toast")
                 }
             }
-            .sensoryFeedback(.impact(weight: .heavy), trigger: token)
+            .cyHaptic(.impactHeavy, trigger: token)
             .navigationDestination(isPresented: $openWallet) {
                 MPParityDestination(route: .screen(page: "subpackageMember/coupon-wallet/index", query: [:]))
             }

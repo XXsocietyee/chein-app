@@ -236,15 +236,27 @@ enum L01FrameContract {
         session.updateScroll(-120)
         #expect(session.dockCollapsed)
         session.open("notifications")
-        // The collapsed dock is a root scroll state: the bar on a pushed page is the full bar.
-        #expect(!session.dockCollapsed && !session.hidesDock)
+        // A pushed page shows no bar; the folded bar is the scroll state of the page below and stays with it.
+        #expect(session.dockCollapsed && session.hidesDock)
         #expect(session.tab == .home)
         session.select(tab: tab)
         #expect(session.stack.isEmpty)
         #expect(session.rootID == root)
         #expect(session.tab == tab)
-        #expect(!session.hidesDock)
+        #expect(!session.hidesDock && !session.dockCollapsed)
     }
+}
+
+/// A button on a scrolled 首页 (开始漫游, 先逛逛) opens its tab with one tap, although the bar is folded.
+@MainActor @Test func aButtonOnAScrolledPageOpensItsTabWithOneTap() {
+    let session = L01Session()
+    session.boot(page: "home", state: "normal")
+    session.updateScroll(-120)
+    #expect(session.dockCollapsed)
+    session.select(tab: .roam)
+    #expect(session.rootID == "roam")
+    #expect(session.tab == .roam)
+    #expect(!session.dockCollapsed)
 }
 
 @MainActor @Test func pushingAHiddenPageLeavesTheRootScrollStateAlone() {

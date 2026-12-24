@@ -336,7 +336,8 @@ struct L01ShellBody: View {
 
     private var collapsedTab: some View {
         Button {
-            session.select(tab: .home)
+            // Folded by scrolling: the tap opens the bar. Beside the open avatar menu it is 首页.
+            if session.dockCollapsed { session.dockCollapsed = false } else { session.select(tab: .home) }
         } label: {
             Image(systemName: icon(for: session.rootID))
                 .font(.chein(.title3))

@@ -60,7 +60,8 @@ import QuestifyCore
             await runtime.load()
             if let snapshot = runtime.snapshot {
                 return .loaded(Self.read(snapshot, scope: scope, runtime: runtime)
-                    .markingForks(ended: endedForks[scope] ?? [], open: openForks[scope] ?? []))
+                    .markingForks(ended: endedForks[scope] ?? [], open: openForks[scope] ?? [])
+                    .markingLastGood(runtime.showsLastGoodRead))
             }
         }
         let reader: PlaySessionReader = session.playReader(for: core)

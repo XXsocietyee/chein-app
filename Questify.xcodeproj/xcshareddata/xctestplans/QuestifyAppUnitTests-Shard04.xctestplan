@@ -215,6 +215,7 @@
         "K40HomeDiscoveryCompositionTests",
         "K40RoamOfficialTasksCompositionTests",
         "L01ProfileReadTests",
+        "L18TemplateAdoptionTests",
         "L18TemplateSaveTests",
         "L18TopicEditWireTests",
         "LanguageSwitcherTests",
