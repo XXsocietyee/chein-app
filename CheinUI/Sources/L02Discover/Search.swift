@@ -248,7 +248,7 @@ struct L02Search: View {
         } else if catState == "error" {
             CheinPaperList(radius: CheinPaperMetric.a1Radius) {
                 CheinPaperRow(
-                    CheinCopy(zh: "类别没有加载出来", en: "Categories didn't load").l02(lang),
+                    CheinCopy(zh: "类别加载失败", en: "Couldn't load categories").l02(lang),
                     subtitle: CheinCopy(zh: "点按重试", en: "Tap to retry").l02(lang),
                     chevron: false,
                     minHeight: 56,
@@ -749,7 +749,7 @@ struct L02SearchResults: View {
             if moreFailed {
                 L02SRBanner(
                     symbol: "wifi.slash",
-                    text: CheinCopy(zh: "这一页没有加载出来", en: "This page didn't load").l02(lang),
+                    text: CheinCopy(zh: "这一页加载失败", en: "Couldn't load this page").l02(lang),
                     tone: .err,
                     actionTitle: CheinCopy(zh: "重试本页", en: "Retry this page").l02(lang),
                     busy: loadingMore
@@ -826,8 +826,8 @@ struct L02SearchResults: View {
     private func clubEntry(_ item: L02Result) -> some View {
         tapCard(item, label: CheinCopy(zh: "查看俱乐部：\(item.title.zh)", en: "View club: \(item.title.en)")) { clubCard(item) }
             .contextMenu {
-                // F10: share / save / copy link / not interested are prototype-only; live keeps 预览.
-                if !isLive {
+                // F10: share / save / copy link / not interested are prototype-only; live and Release keep 预览.
+                if !isLive && CheinData.samplesAllowed {
                     Button { shareOpen = true } label: {
                         Label(L02Copy.share.l02(lang), systemImage: "square.and.arrow.up")
                     }

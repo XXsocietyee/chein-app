@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 struct TopicDetailView: View {
     @Environment(\.cheinLang) private var lang
@@ -52,7 +53,7 @@ struct TopicDetailView: View {
                 } else if phase == "error" {
                     L10Status(
                         title: CheinCopy(zh: "活动无法打开", en: "Event can't be opened"),
-                        detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
+                        detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
                         systemImage: "exclamationmark.triangle.fill",
                         primary: CheinCopy(zh: "重新加载", en: "Reload"),
                         busy: reloading
@@ -497,6 +498,12 @@ struct TopicDetailView: View {
                     copying = true
                     hold {
                         copying = false
+                        // The figures shown below, written before the message says they were copied.
+                        L10Pasteboard.copy([
+                            CheinCopy(zh: "参与玩家 24", en: "Participating players 24"),
+                            CheinCopy(zh: "完赛队伍 6", en: "Finished teams 6"),
+                            CheinCopy(zh: "平均用时 1:14", en: "Average time 1:14")
+                        ].map { $0.text(lang) }.joined(separator: "\n"))
                         session.say(CheinCopy(zh: "复盘数据已复制", en: "Recap data copied"), lang)
                     }
                 } label: {
@@ -649,6 +656,7 @@ struct TopicDetailView: View {
                     if index == 0 {
                         session.say(CheinCopy(zh: "正在拨号…", en: "Dialing…"), lang)
                     } else {
+                        L10Pasteboard.copy(target.phone.text(lang))
                         session.feel(.success)
                         session.say(CheinCopy(zh: "号码已复制", en: "Number copied"), lang)
                     }
@@ -869,17 +877,20 @@ struct TopicDetailView: View {
                 .onChange(of: broadcast) { _, next in
                     if next.count > broadcastLimit { broadcast = String(next.prefix(broadcastLimit)) }
                 }
-                L10FormButton(
-                    title: CheinCopy(zh: "发送给 24 人", en: "Send to 24 people"),
-                    isComplete: !broadcast.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                    missing: CheinCopy(zh: "先写广播内容", en: "Write the broadcast first")
-                ) {
-                    broadcast = ""
-                    closeAll()
-                    session.feel(.success)
-                    session.say(CheinCopy(zh: "已发送给 24 人", en: "Sent to 24 people"), lang)
+                // The sample broadcast reaches nobody, so the send (and its 已发送给 24 人) stays in previews only.
+                if CheinData.samplesAllowed {
+                    L10FormButton(
+                        title: CheinCopy(zh: "发送给 24 人", en: "Send to 24 people"),
+                        isComplete: !broadcast.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                        missing: CheinCopy(zh: "先写广播内容", en: "Write the broadcast first")
+                    ) {
+                        broadcast = ""
+                        closeAll()
+                        session.feel(.success)
+                        session.say(CheinCopy(zh: "已发送给 24 人", en: "Sent to 24 people"), lang)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
                 }
-                .padding(.horizontal, CheinSpace.side)
             }
         }
         .background(CheinPaper.ground)

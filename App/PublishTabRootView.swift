@@ -178,7 +178,7 @@ import SwiftUI
         case .interaction:
             sessionTemplateAuthoringEntry(session)
         case .aiCreation:
-            SessionAICreationHubView()
+            if PlayerLaunch.aiCreationEnabled { SessionAICreationHubView() } else { RouteUnavailableState() }
         }
     }
 
