@@ -116,7 +116,8 @@ struct ClubsPage: View {
                 L01RootChrome(title: CheinCopy(zh: "俱乐部", en: "Clubs")) {
                     L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
                         .background(.ultraThinMaterial, in: Circle())
-                    if !merchantPane {
+                    // club-links-1224: where hosting is closed the menu has no row, so the ＋ goes with it.
+                    if !merchantPane && !createMenu.items.isEmpty {
                         L01IconButton(system: "plus", label: CheinCopy(zh: "新建", en: "New")) { session.menu = createMenu }
                             .background(.ultraThinMaterial, in: Circle())
                     }
@@ -190,12 +191,16 @@ struct ClubsPage: View {
     }
 
     private var createMenu: L01Menu {
-        L01Menu(
+        let titles: [String: CheinCopy] = [
+            "club-create": CheinCopy(zh: "创建俱乐部", en: "Create club"),
+            "club-apply": CheinCopy(zh: "成为主理人", en: "Become an organiser")
+        ]
+        return L01Menu(
             title: CheinCopy(zh: "俱乐部", en: "Clubs"),
-            items: [
-                L01MenuItem(title: CheinCopy(zh: "创建俱乐部", en: "Create club")) { session.open("club-create") },
-                L01MenuItem(title: CheinCopy(zh: "成为主理人", en: "Become an organiser")) { session.open("club-apply") }
-            ]
+            items: L01ClubHosting.menuPages(open: L01Live.clubHostingOpen).compactMap { (page: String) -> L01MenuItem? in
+                guard let title = titles[page] else { return nil }
+                return L01MenuItem(title: title) { session.open(page) }
+            }
         )
     }
 
@@ -348,19 +353,45 @@ struct ClubsPage: View {
             CheinCopy(zh: "创建一个，邀请朋友一起玩", en: "Create one and invite friends to play")
         ]
         let current = tab
+        // club-links-1224: where creating is closed, 推荐 and 附近 keep their title and offer nothing (附近's line asks
+        // to create one, so it goes too); 我加入的 keeps 去看推荐.
+        let action: L01ClubHosting.EmptyAction? = L01ClubHosting.emptyAction(tab: current, open: L01Live.clubHostingOpen)
         return L01TabState(
             symbol: "person.2.fill",
             title: titles[current],
             // Reference clubs@empty (推荐): title and 创建俱乐部 only.
-            detail: current == 0 ? nil : details[current],
-            actionTitle: current == 1 ? CheinCopy(zh: "去看推荐", en: "See recommended") : CheinCopy(zh: "创建俱乐部", en: "Create club")
-        ) {
-            if current == 1 {
-                withAnimation(reduceMotion ? nil : CheinMotion.push) { session.clubsTab = 0 }
-            } else {
-                session.open("club-create")
+            detail: current == 0 || (current == 2 && action == nil) ? nil : details[current],
+            actionTitle: action.map { (shown: L01ClubHosting.EmptyAction) -> CheinCopy in
+                shown == .recommended ? CheinCopy(zh: "去看推荐", en: "See recommended") : CheinCopy(zh: "创建俱乐部", en: "Create club")
+            },
+            action: action.map { (shown: L01ClubHosting.EmptyAction) -> () -> Void in
+                {
+                    if shown == .recommended {
+                        withAnimation(reduceMotion ? nil : CheinMotion.push) { session.clubsTab = 0 }
+                    } else {
+                        session.open("club-create")
+                    }
+                }
             }
-        }
+        )
+    }
+}
+
+/// club-links-1224: the 俱乐部 root's ways to host a club, by `L01FrameData.l01ClubHostingOpen`. Pure, so open and
+/// closed are tested without a view.
+enum L01ClubHosting {
+    /// The ＋ menu's pages: 创建俱乐部 and 成为主理人 while open; none where closed (the ＋ is hidden then).
+    static func menuPages(open: Bool) -> [String] { open ? ["club-create", "club-apply"] : [] }
+
+    enum EmptyAction: Equatable {
+        case recommended
+        case create
+    }
+
+    /// The empty state's one action: 去看推荐 on 我加入的 (tab 1); 创建俱乐部 on 推荐 / 附近 only while open.
+    static func emptyAction(tab: Int, open: Bool) -> EmptyAction? {
+        if tab == 1 { return .recommended }
+        return open ? .create : nil
     }
 }
 
