@@ -73,7 +73,8 @@ enum SRPassportStardustInk {
         for j in -6..<6 { for i in 0..<7 {
             let x = W * (0.05 + Double(i) * 0.15), y = (Double(j) + 0.5) * W * 0.1
             if abs(y) > H - z * 1.6 { continue }
-            if y > 0, (x < W * 0.45 && y < H * 0.76) || y > H * 0.83 || (x > W * 0.85 && y > H * 0.6) || hypot(x - s.x * W, y - s.y * H) < s.r * W + W * 0.012 { continue }
+            let isWords = x < W * 0.45 && y < H * 0.76, isDie = x > W * 0.85 && y > H * 0.6, isSeal = hypot(x - s.x * W, y - s.y * H) < s.r * W + W * 0.012
+            if y > 0, isWords || isDie || isSeal || y > H * 0.83 { continue }
             Kit.fill(c, (i + j) & 1 == 1 ? Kit.paw(x, y, z) : Kit.die(x, y, z), blue(0.2), evenOdd: (i + j) & 1 == 0)
         } }
     }
@@ -145,7 +146,8 @@ enum SRPassportStardustInk {
             }
             let e = hypot(u - seal.x * W, v - seal.y * H) - seal.r * W
             if e < z { sum += e < -z * 1.6 ? 5 : 9 }
-            if abs(v) < z * 0.6 || hypot(u - W * 0.926, v - H * 0.762) < W * 0.075 || (v > H * 0.83 && v < H * 0.96) || u < z || u > W - z || (v > 0 && u < W * 0.43 && v < H * 0.76) { sum += 6 }
+            let isDie = hypot(u - W * 0.926, v - H * 0.762) < W * 0.075, isCode = v > H * 0.83 && v < H * 0.96, isWords = v > 0 && u < W * 0.43 && v < H * 0.76
+            if abs(v) < z * 0.6 || u < z || u > W - z || isDie || isCode || isWords { sum += 6 }
             return sum
         }
         let sides = [(-1, 0), (1, 0), (-0.85, -0.6), (0.85, -0.6), (-0.85, 0.6), (0.85, 0.6)].map { CGPoint(x: p.x + $0.0 * W * 0.047, y: p.y + $0.1 * W * 0.034) }

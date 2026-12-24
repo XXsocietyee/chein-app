@@ -1,5 +1,7 @@
 import CoreGraphics
 import Foundation
+import SRCore
+import SwiftUI
 
 /// 纸本的护照，照网页 book.js：淡虹彩的纸、满页的细波浪、扭索花、一种深靛的墨、木章印。
 struct SRPassportPaper: SRPassportArt {
@@ -55,7 +57,8 @@ struct SRPassportPaper: SRPassportArt {
             Ink.road(c, t, trail, W, H, scale, ink, isStamped: isStamped)
             if !up { Ink.flower(c, W, H, scale) }
             Ink.marks(c, W, H) { a, b in
-                b > 0 && ((a < W * 0.45 && b > H * 0.1 && b < H * 0.76) || b > H * 0.83 || (a > W * 0.85 && b > H * 0.6) || hypot(a - x, b - y) < r + W * 0.012)
+                let isWords = a < W * 0.45 && b > H * 0.1 && b < H * 0.76, isDie = a > W * 0.85 && b > H * 0.6, isSeal = hypot(a - x, b - y) < r + W * 0.012
+                return b > 0 && (isWords || isDie || isSeal || b > H * 0.83)
             }
             c.setBlendMode(.normal)
             if up { return c }

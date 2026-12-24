@@ -15,7 +15,7 @@ enum SRPassportPaperKit {
     typealias Dice = () -> Double
     static let turn = 2 * Double.pi
     static let sealAt = (x: 0.683, y: 0.455, r: 0.225), left = 0.045
-    static let hexagon: [CGPoint] = (0..<6).map { CGPoint(x: cos(Double($0) / 6 * turn - turn / 4), y: sin(Double($0) / 6 * turn - turn / 4)) }
+    static let hexagon: [(x: Double, y: Double)] = (0..<6).map { (x: cos(Double($0) / 6 * turn - turn / 4), y: sin(Double($0) / 6 * turn - turn / 4)) }
 
     // MARK: 数
 
