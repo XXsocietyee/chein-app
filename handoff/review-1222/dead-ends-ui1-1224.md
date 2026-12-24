@@ -6,13 +6,14 @@ Read-only audit. No app code, tests or project files changed.
 ## 1. Head and counts
 
 - Batch head used: `684858dda` (ui/batch-1222-b27), 2026-12-23.
-- Lanes done: L20, play-story, play-chapter, L15 (in progress: the other lanes follow).
+- Lanes done: L20, play-story, play-chapter, L15, L01 (in progress: the other lanes follow).
 - Confirmed faults: 0. Not reachable: see section 3. Not settled: see section 4.
 
 ## 2. Confirmed faults
 
 | no. | page id | control | what happens in Release | file:line | way there | guest or signed in | smallest fix |
 |---|---|---|---|---|---|---|---|
+| L01-1 | app frame dock (home, roam, clubs, post-feed) | 状态 menu: 在线 / 闲置 / 请勿打扰 / 隐身 | Sets a local `session.presence` and toasts 状态：隐身 (or the chosen one). No server call; nothing else reads it (only Session.swift:187, Shell.swift:484-507). 隐身 and 请勿打扰 claim an effect that does not exist. Fake success. | CheinUI/Sources/L01Frame/Shell.swift:492-499 | App root draws the frame unhosted (CheinUI/Sources/CheinApp/CheinAppRoot.swift:346), so the dock is drawn on a root tab (Shell.swift:69, 145) > avatar (Shell.swift:297) > long-press opens the menu (Shell.swift:448, 475-477) > tap a status (:496-498). Second way: tap the avatar on 我的 again (Session.swift:524-532). | guest and signed in | Hide it in the live app: gate the hold action (Shell.swift:448) and `statusOpen.toggle()` (Session.swift:532) on `CheinData.samplesAllowed`; drop the presence dot outside previews. |
 | L15-1 | settings (隐私与定位 sheet) | 关闭附近的人位置分享 | Sleeps 0.8 s, then toasts 已关闭附近的人位置分享. No server call. Fake success. | CheinUI/Sources/L15Account/SettingsScreen.swift:1172, 1243-1254, 1269-1278 | 我的 tab > gear 设置 (CheinUI/Sources/L01Frame/L01Me.swift:36) > `settings` is native when live (CheinUI/Sources/CheinRoute/CheinRoute.swift:166, 190) > L15 SettingsScreen (L15Account/Catalog.swift:194-195) > row 隐私与定位 (SettingsScreen.swift:72) > sheet (:348-350) > button (:1172) | guest and signed in | Call the existing `privacyDisableNearby()` of the live `L15SettingsData` (App/CheinDataL15SettingsLive.swift:325) and toast only on true, as PrivacyScreen.swift:905 does. |
 | L15-2 | settings (隐私与定位 sheet) | 撤回漫游定位同意 | Same 0.8 s sleep, then toasts 已撤回漫游定位同意. Nothing is withdrawn. Fake success. | SettingsScreen.swift:1198-1203, 1256-1267, 1269-1278 | same as L15-1 > button (:1198) | guest and signed in | Call the existing `privacyWithdrawRoam()` (App/CheinDataL15SettingsLive.swift:330), as PrivacyScreen.swift:412 does. |
 | L15-3 | privacy | 系统权限设置 | Only toasts 打开 iPhone 设置 › 城瘾. iPhone Settings never opens. Dead row. | CheinUI/Sources/L15Account/PrivacyScreen.swift:373-375 | 我的 tab > gear 设置 (CheinUI/Sources/L01Frame/L01Me.swift:36) > `settings` is native when live (CheinUI/Sources/CheinRoute/CheinRoute.swift:166, 190) > L15 SettingsScreen (L15Account/Catalog.swift:194-195) > 隐私与定位 (SettingsScreen.swift:72) > 城市定位与更多隐私设置 (:1159-1161) > privacy page (Catalog.swift:202-203), manage section drawn (PrivacyScreen.swift:139-140) > row (:373) | signed in | Open `UIApplication.openSettingsURLString`, as L02Discover/SavedNotify.swift:1232 does. |
@@ -39,6 +40,19 @@ Read-only audit. No app code, tests or project files changed.
 - Profile edit sample 城瘾号, 更换背景, city fields: live-gated (ProfileEditScreen.swift:401, 472, 1404).
 - Old App screens for settings, about, privacy, legal, deregister, marketing, profile-edit, address: native when live (CheinRoute.swift:166-173).
 
+### L01
+- Share sheet toasts 微信好友 / 朋友圈 / 海报 (Session.swift:773-785): Release draws `CheinShareTargets` (Shell.swift:694-699).
+- Sample post menus, 转发, follow "+", 为你推荐: live posts use `liveMenu()` and `follow: nil` (L01PostFeed.swift:152, 289, 459, 878).
+- `.qr`, `.playerCode`, `.shareProfile` sheets: only from the preview branch of 我的 (L01Me.swift:38, 60).
+- Channel `.invite`, `.server`, `.collab` sheets: only from the sample ChannelRoot; Release draws `U3ChannelLiveRoot` (Catalog.swift:213).
+- Mini player: needs `showsSample("mini-player")` (Session.swift:261).
+- Home 季节限定 and invite banner: `isSample` (L01HomeA1.swift:65, 87). 成为商家: preview only (:507).
+- Roam recover with `Task.sleep` (L01Roam.swift:317): the live states never reach it (L01Roam.swift:35-45).
+- Template merchant notes, 已重新加载, AR import: `live == nil` or `showsSample` (L01Template.swift:113-135).
+- Impact month share card and 老城记忆: `live == nil` / `samplesAllowed` (ImpactSafety.swift:522, 572, 597).
+- safety-share / privacy-nearby 此功能暂不可用 (Catalog.swift:227-237): no Release opener.
+- Login fake send with `Task.sleep` (L01Login.swift:689-718): only when `channel == nil`; the app passes a channel (App/LoginView.swift:504).
+
 ## 4. Not settled
 
 - poi-challenge, 确认 on the quiz step: when the server answers too far with a known distance, no note is set (L20Play/Poi.swift:228-232) and the quiz branch (Poi.swift:77-78) does not draw the 还差 N 米 pill. The tap ends with no message. Is a silent refusal a rule-E fault? If yes: set `live.note = message` for every `.tooFar`.
@@ -46,3 +60,5 @@ Read-only audit. No app code, tests or project files changed.
 - privacy page: between the first frame and the arrival of `privacySettings()` (PrivacyScreen.swift:813-814), `savesLive` is false (:885). A flip of 首页城市自动定位 or 附近的人位置分享 in that window toasts 已开启/已关闭 with no save (AccountSupport.swift:1532-1534). Is the switch drawn before the read ends?
 - legal page 分享 (LegalScreen.swift:55) and profile post 分享 (UserProfileScreen.swift:935): the real share sheet, but with the generic app text and link (AccountSupport.swift:1563), not the document or post. Is that a wrong target (type 4)?
 - settings 切换到商家端 (SettingsScreen.swift:285) opens the old `merchant-home` screen of another lane; not audited here.
+- L01 first frame: ClubsPage, RoamPage, TemplateRoot and ImpactMonthPage start with `live = nil` and set it in `.task` (L01Clubs.swift:53-57, L01Roam.swift:53, L01Template.swift:56, ImpactSafety.swift:471). Is the fixture frame drawn (and tappable) before `.task` sets loading? Only a device run can tell.
+- L01 live post with no valid id: falls back to `postHoldMenu`, whose 举报 has no target (Session.swift:827); `askBlock` says 这里暂时还不能屏蔽 when `authorID` is nil (L01PostFeed.swift:1032-1035). Can the server send a post without a valid id or member id?
