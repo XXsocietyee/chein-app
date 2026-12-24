@@ -201,27 +201,52 @@ enum L02SMLogic {
         return out
     }
 
-    /// The live `place-card` gets its params from another lane. False while `CheinLane.screen` (CheinApp/CheinAppRoot.swift)
-    /// opens the roam lane without params: the card would only say there is no place. `poi-detail` is no way either:
-    /// live it never finds a shop. Until then shop and place cards are no button (PR "Shared entries").
-    static let placeCardTakesParams = false
+    /// The live `place-card` gets its params from another lane: `CheinLane.screen` (CheinApp/CheinAppRoot.swift) hands
+    /// the roam lane exactly the keys of `PlaceCardPlace.Key` (`L03RootParams.placeCardKeys`), and the card reads them
+    /// with `PlaceCardPlace(params:)`.
+    static let placeCardTakesParams = true
 
-    /// Where a card leads: events open `activity-detail`; shops and places open the live `place-card`, which takes
-    /// the city node id, once it gets params. Nothing to open: the card is no button.
+    /// `PlaceCardPlace.Key` (L03RoamLive/PlaceCardModel.swift); lanes cannot import that module.
+    enum PlaceCardKey {
+        static let name = "name"
+        static let latitude = "lat"
+        static let longitude = "lng"
+        static let address = "addr"
+        static let photo = "photo"
+        static let poi = "poi"
+    }
+
+    /// What `PlaceCardPlace(params:)` accepts: a name after trimming and a coordinate with neither part 0. A place it
+    /// would refuse gets no link, so a tap never opens 没有这个地点.
+    static func placeCardCan(name: String, latitude: Double, longitude: Double) -> Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && latitude.isFinite && longitude.isFinite && latitude != 0 && longitude != 0
+            && abs(latitude) <= 90 && abs(longitude) <= 180
+    }
+
+    /// Where a card leads: events open `activity-detail`; shops and places open the live `place-card` with the city
+    /// node id as `poi` (the map reads every shop and place from `api/city/nodes`, `L02LiveMapPoint.id` = `poiId`).
+    /// Nothing the page can show: the card is no button.
     static func destination(_ place: L02SMPlace, placeCard: Bool = L02SMLogic.placeCardTakesParams) -> L02SMDestination? {
-        guard !place.serverID.isEmpty else { return nil }
+        let serverID = place.serverID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !serverID.isEmpty else { return nil }
         switch place.kind {
         case .event:
-            return .event(place.serverID)
+            return .event(serverID)
         case .shop, .place:
-            guard placeCard, !place.name.isEmpty, usable(latitude: place.latitude, longitude: place.longitude) else { return nil }
-            // PlaceCardPlace.Key (L03RoamLive/PlaceCardModel.swift); lanes cannot import that module.
-            var params = ["name": place.name, "lat": String(place.latitude), "lng": String(place.longitude)]
-            if !place.address.isEmpty { params["addr"] = place.address }
-            if let cover = place.cover?.trimmingCharacters(in: .whitespacesAndNewlines), cover.lowercased().hasPrefix("https://") {
-                params["photo"] = cover
+            guard placeCard, placeCardCan(name: place.name, latitude: place.latitude, longitude: place.longitude),
+                  let poi = Int(serverID), poi > 0 else { return nil }
+            var params = [
+                PlaceCardKey.name: place.name.trimmingCharacters(in: .whitespacesAndNewlines),
+                PlaceCardKey.latitude: String(place.latitude), PlaceCardKey.longitude: String(place.longitude),
+                PlaceCardKey.poi: String(poi)
+            ]
+            let address = place.address.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !address.isEmpty { params[PlaceCardKey.address] = address }
+            if let cover = place.cover?.trimmingCharacters(in: .whitespacesAndNewlines), cover.hasPrefix("https://"),
+               URL(string: cover)?.scheme == "https" {
+                params[PlaceCardKey.photo] = cover
             }
-            if let poi = Int(place.serverID), poi > 0 { params["poi"] = String(poi) }
             return .placeCard(params)
         }
     }
@@ -287,9 +312,6 @@ private struct L02SMPlaceCard: Identifiable {
 }
 
 private enum L02SMCopy {
-    static let copied = CheinCopy(zh: "地址已复制", en: "Address copied")
-    static let appleMaps = CheinCopy(zh: "苹果地图", en: "Apple Maps")
-    static let copyAddress = CheinCopy(zh: "复制地址", en: "Copy address")
     static let event = CheinCopy(zh: "活动节点", en: "Event stops")
     static let shop = CheinCopy(zh: "商家据点", en: "Merchant bases")
     static let place = CheinCopy(zh: "城市据点", en: "City spots")
@@ -724,7 +746,12 @@ struct L02SearchMapLive: View {
     @ViewBuilder
     private var addressLayer: some View {
         if let address {
-            L02SMAddressSheet(place: address, onClose: { self.address = nil }) { outcome in
+            // The shared `hs-addr` rows (#1030): 苹果地图, 高德地图 / 腾讯地图 when installed, 复制地址. No small map: it is
+            // sample art and never sits under a real address (ui-3 12-24). The server's point, unchanged, so each app
+            // opens the place itself (#1062); an impossible point is nil and the app searches the address.
+            L02MCAddressSheet(name: address.name, address: address.address, showsMap: false,
+                              point: CheinMapPoint(latitude: address.latitude, longitude: address.longitude),
+                              onClose: { self.address = nil }) { outcome in
                 session.say(outcome, lang)
             }
         }
@@ -1207,91 +1234,6 @@ private struct L02SMCard: View {
             Spacer(minLength: 0)
         }
         .padding(.top, CheinRadius.xs)
-    }
-}
-
-// MARK: - Address sheet (00-shared.js `hs-addr`)
-
-/// `hs-addr` with live values (no small map in the sheet, ui-3 12-24): the place as title, the address, then 苹果地图 (opens
-/// Apple Maps at the place with `MKMapItem`) and 复制地址 (the real address on the pasteboard; 地址已复制 only after
-/// the pasteboard holds it). Only opened for a place with an address.
-private struct L02SMAddressSheet: View {
-    let place: L02SMPlace
-    let onClose: () -> Void
-    let onOutcome: (CheinCopy) -> Void
-    @Environment(\.cheinLang) private var lang
-    @State private var taps = 0
-    @State private var copied = 0
-
-    var body: some View {
-        L02MCSheet(title: place.name, detent: .medium, onClose: onClose) {
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
-                    Image(systemName: "mappin")
-                        .font(.chein(.caption))
-                        .accessibilityHidden(true)
-                    Text(place.address)
-                        .l02Wrap()
-                        .textSelection(.enabled)
-                }
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-                VStack(spacing: 0) {
-                    cell("map", L02SMCopy.appleMaps, action: openMaps)
-                    cell("doc.on.doc", L02SMCopy.copyAddress, action: copy)
-                }
-                .padding(.vertical, CheinRadius.xs - 2)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            }
-            .padding(.horizontal, CheinSpace.side + 2)
-        }
-        .cheinHaptic(.light, trigger: taps)
-        .cheinHaptic(.success, trigger: copied)
-    }
-
-    private func openMaps() {
-        let item = MKMapItem(placemark: MKPlacemark(coordinate: place.coordinate))
-        item.name = place.name
-        item.openInMaps(launchOptions: nil)
-    }
-
-    private func copy() {
-        #if os(iOS)
-        UIPasteboard.general.string = place.address
-        if UIPasteboard.general.string == place.address {
-            copied += 1
-            onOutcome(L02SMCopy.copied)
-        }
-        #endif
-    }
-
-    private func cell(_ icon: String, _ title: CheinCopy, action: @escaping () -> Void) -> some View {
-        Button {
-            taps += 1
-            action()
-        } label: {
-            HStack(spacing: CheinSpace.side) {
-                Image(systemName: icon)
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinSpace.titleToContent + CheinSpace.side, height: CheinSpace.titleToContent + CheinSpace.side)
-                    .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
-                    .accessibilityHidden(true)
-                Text(title.l02(lang))
-                    .font(.chein(.body, weight: .medium))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l02Wrap()
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .accessibilityHidden(true)
-            }
-            .padding(.horizontal, CheinSpace.side + 2)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(L02PressStyle(scale: 0.97))
     }
 }
 

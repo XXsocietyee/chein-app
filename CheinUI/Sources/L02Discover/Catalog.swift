@@ -54,7 +54,7 @@ public enum L02Discover {
         CheinPageSpec(
             id: "my-likes",
             title: "我的收藏",
-            states: ["normal", "loading", "refreshing", "partial", "empty", "error", "signed-out", "live", "live-empty"]
+            states: ["normal", "loading", "refreshing", "partial", "empty", "error", "signed-out", "live", "live-empty", "live-more"]
         ),
         CheinPageSpec(
             id: "notifications",
