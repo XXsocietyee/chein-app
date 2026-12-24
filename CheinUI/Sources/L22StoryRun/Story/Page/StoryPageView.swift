@@ -108,12 +108,7 @@ public struct StoryPageView: View {
                 if let cover = page.cover {
                     cover.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                StoryBarView(title: StoryHudTitle.text(theme: page.theme, chapter: chapter.name), snapshot: snapshot, dragging: dragging, onBack: page.onBack, asked: isBarAway, bare: page.barSkin != nil, hud: hud, onEvent: onEvent)
-                    .environment(\.storySkin, page.barSkin ?? skin)
-                    .modifier(StoryPageAround(raised: raised))
-                    .accessibilityElement(children: .contain)
-                    .accessibilitySortPriority(StoryPageOrder.bar.priority)
-                    .accessibilityHidden(page.overlay != nil)
+                // 红印在下面：小雷达长出来盖住它
                 if skin.look == .paper, let count = page.stopsDone, count > 0 {
                     StorySeals(count: count)
                         .modifier(StoryPageAround(raised: raised))
@@ -123,6 +118,12 @@ public struct StoryPageView: View {
                         .opacity(isBarAway ? 0 : 1)
                         .animation(reduced ? nil : .easeOut(duration: 0.22), value: isBarAway)
                 }
+                StoryBarView(title: StoryHudTitle.text(theme: page.theme, chapter: chapter.name), snapshot: snapshot, dragging: dragging, onBack: page.onBack, asked: isBarAway, bare: page.barSkin != nil, hud: hud, onEvent: onEvent)
+                    .environment(\.storySkin, page.barSkin ?? skin)
+                    .modifier(StoryPageAround(raised: raised))
+                    .accessibilityElement(children: .contain)
+                    .accessibilitySortPriority(StoryPageOrder.bar.priority)
+                    .accessibilityHidden(page.overlay != nil)
                 if page.overlay == nil {
                     ZStack(alignment: .bottomTrailing) {
                         if let pet = page.pet { pet.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing) }
@@ -177,11 +178,14 @@ public struct StoryPageView: View {
         let label = StoryHudLabel.of(metres: isHere ? next.flatMap { page.meters($0) } : nil, hasStop: isHere, isEnding: StoryHudTitle.isEnding(chapter.name))
         var hud = StoryHud()
         hud.nav = StoryHud.Nav(label: label, bearing: { next.flatMap { page.bearing($0) } },
-                               onMap: { if let next { page.onMap(next) } else { page.onNotice(StoryPageCopy.noMore) } })
+                               onMap: { if let next { page.onMap(next) } else { page.onNotice(StoryPageCopy.noMore) } },
+                               number: next, radar: { next.flatMap { page.radar($0) } })
         hud.progress = StoryHudProgress(done: page.stopsDone, total: page.stopsTotal)
         hud.bag = page.bag; hud.onBag = page.onBag
         hud.pet = page.petFace; hud.onPet = page.onPet
-        hud.isStacked = bar.stacks(width: width, label: label?.text(english: lang == .en), progress: hud.progress, buttons: 1 + (hud.bag == nil ? 0 : 1) + (hud.pet == nil ? 0 : 1))
+        let words = label?.text(english: lang == .en), buttons = 1 + (hud.bag == nil ? 0 : 1) + (hud.pet == nil ? 0 : 1)
+        hud.isStacked = bar.stacks(width: width, label: words, progress: hud.progress, buttons: buttons)
+        hud.isStackedByRadar = bar.stacks(width: width, label: words, progress: hud.progress, buttons: buttons, isRadar: true)
         return hud
     }
 
