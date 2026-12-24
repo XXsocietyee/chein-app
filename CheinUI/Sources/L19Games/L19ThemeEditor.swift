@@ -531,8 +531,8 @@ enum L19Proto {
     }
 
     private static let english: [String: String] = [
-        "主题没加载出来": "Theme didn't load",
-        "网络开小差了，请稍后重试": "Connection hiccup. Try again in a moment.",
+        "加载失败": "Couldn't load",
+        "网络异常，请稍后重试": "Network error. Please try again later.",
         "网络未连接，显示的是上次缓存的内容": "No connection; showing content cached last time",
         "分钟": " min",
         "章": " chapters",
@@ -545,7 +545,7 @@ enum L19Proto {
         "会回到作者给这条线配的外观和配色。": "Returns to the look and colors the author set for this route.",
         "恢复默认": "Reset to default",
         "已保存 · 下次进入这条线就用这套外观": "Saved · This route will use this look from now on",
-        "没保存上，网络开小差了": "Not saved. The network zoned out",
+        "保存失败，请检查网络": "Couldn't save. Check your connection.",
         "圣诞配色只给「星尘」外观，用于圣诞寻树主题。": "Christmas colors are only for the “Stardust” look, used in the Christmas Tree Hunt theme.",
         "字体": "Font",
         "正文字号": "Body text size",
