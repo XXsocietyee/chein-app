@@ -40,6 +40,9 @@ struct LegalScreen: View {
         return doc
     }
 
+    /// Only the prototype document (previews, review host) keeps the sample share sheet.
+    private var sharesDocument: Bool { L15SettingsSource.data == nil && CheinData.samplesAllowed }
+
     private var phase: String {
         switch live {
         case nil: return state
@@ -52,7 +55,8 @@ struct LegalScreen: View {
 
     var body: some View {
         AccountScreen(ground: .settings) {
-            AccountNav(trailing: AnyView(AccountIconButton(systemImage: "square.and.arrow.up", label: C("分享", "Share")) { hub.share() }))
+            // A document has no public link of its own, so the live page offers no 分享 (the app link is not the document).
+            AccountNav(trailing: sharesDocument ? AnyView(AccountIconButton(systemImage: "square.and.arrow.up", label: C("分享", "Share")) { hub.share() }) : nil)
                 .padding(.vertical, (CheinHit.minimum - CheinSpace.rowHeight) / 2)
             if phase == "loading" {
                 legalSkeleton

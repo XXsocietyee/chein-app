@@ -146,5 +146,26 @@ class ComplaintCopyNeedsANote(unittest.TestCase):
         self.assertIn("CheinShareTargets.copy(note)", menu)
 
 
+class SharesHaveTheirOwnTarget(unittest.TestCase):
+    """Legal page 分享 and profile post 分享 shared the general app text and link."""
+
+    def test_profile_post_shares_its_own_link(self) -> None:
+        text = read(L15 / "UserProfileScreen.swift")
+        card = type_body(text, "private struct PostCard")
+        self.assertIn("Button { sharePost() } label:", card)
+        share = func_body(card, "private func sharePost()")
+        self.assertIn('CheinShareLink.link("pages/square/detail/index?id=\\(post.id)")', share)
+
+    def test_the_share_sheet_takes_the_item_target(self) -> None:
+        support = read(L15 / "AccountSupport.swift")
+        self.assertIn("func share(title: CheinCopy? = nil, text: String? = nil, link: String? = nil)", support)
+        self.assertIn("link: title == nil && link == nil ? CheinShareLink.link() : link", support)
+
+    def test_legal_page_has_no_share_without_a_document_link(self) -> None:
+        text = read(L15 / "LegalScreen.swift")
+        self.assertIn("private var sharesDocument: Bool { L15SettingsSource.data == nil && CheinData.samplesAllowed }", text)
+        self.assertIn("AccountNav(trailing: sharesDocument ? AnyView(", text)
+
+
 if __name__ == "__main__":
     unittest.main()
