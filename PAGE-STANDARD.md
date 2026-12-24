@@ -56,3 +56,8 @@ The play page needs `activityId` or `topicId` in the push (`CheinAppRoot`, `L19R
 ## Save your work as you go (12-24)
 All agents were stopped by a usage limit on 12-23 at 02:20 UTC, and what was not pushed was lost. So: commit and push after EVERY page you finish, not at the end, and keep the status table in the PR text up to date with each push. First look whether your branch and your PR exist already; if so, read the PR text and continue from there, never start again.
 The owner's newest word (12-23): completing the UI comes first, everything else waits. No side work.
+
+## Additions per area (12-24)
+- **account:** the row 发票 in the settings (`L15Account/SettingsScreen.swift`) opens `invoice-list` also where invoices are closed. Show it only when `L15SettingsSource.data?.settingsHelpAvailable("invoice-list") ?? true`; the L15 live adapter answers false for `invoice-list` when `session.makeInvoiceLaunchPresentation() == nil` (the same check as `L13OrdersLive.invoicesOpen` in #948). US players never see the row.
+- **journey:** found before the stop: the cell 同行邀请 on `xmas-intro` (`L19Games/L19Xmas.swift` ~321) pushes `journey-landing` without a token, so the page can never load; that cell belongs to games, so list the exact line for them, and make `journey-landing` / `journey-seats` / `journey-settle` read the token or registration id when it comes along (a real invitation link brings one, see `Core/CheinDeepLink.swift` and `Core/InboundLinkCatalog*.swift`). `crew-diary` has only sample entries (`L04Passport/ToolsPages.swift` ~138): closed in 1.0. `journey-report@play-modules` scrolls to its end only in the review host.
+- **all:** a page no live player can reach is `closed in 1.0` in the table, with the proof; it needs no repair.
