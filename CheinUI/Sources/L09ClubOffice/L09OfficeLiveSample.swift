@@ -284,21 +284,22 @@ final class L09OfficeLiveSample: L09ClubOfficeData, L09CheckinData, L09Customers
     )
 
     private static let govMembers: [L09GovMember] = [
-        L09GovMember(id: 5302, name: "林野"), L09GovMember(id: 5303, name: "Mia Chen"),
-        L09GovMember(id: 5305, name: "周予安"), L09GovMember(id: 5308, name: "许嘉禾")
+        L09GovMember(id: 5302, name: "林野", avatarURL: "clubs-b/memoji-1.webp"),
+        L09GovMember(id: 5303, name: "Mia Chen", avatarURL: "clubs-b/memoji-3.webp"),
+        L09GovMember(id: 5305, name: "周予安", avatarURL: "avatar.jpg"), L09GovMember(id: 5308, name: "许嘉禾")
     ]
 
     private static let bans: [L09GovBan] = [
-        L09GovBan(id: 801, memberID: 5310, name: "Kevin Xu", platform: false, status: "active", bannedAt: "12月18日",
-                  until: "至 1月17日", platformPermanent: false, note: "活动中多次与其他队伍发生争执", unbanVersion: 3),
-        L09GovBan(id: 802, memberID: 5311, name: "马骁", platform: false, status: "expired", bannedAt: "10月9日",
-                  until: "至 11月8日", platformPermanent: false, note: "临时退出未通知队友", unbanVersion: nil)
+        L09GovBan(id: 801, memberID: 5310, name: "Kevin Xu", platform: false, status: "active", bannedAt: "2026-12-18 21:05",
+                  until: "2027-01-17 21:05", platformPermanent: false, note: "活动中多次与其他队伍发生争执", unbanVersion: 3),
+        L09GovBan(id: 802, memberID: 5311, name: "马骁", platform: false, status: "expired", bannedAt: "2026-10-09 18:40",
+                  until: "2026-11-08 18:40", platformPermanent: false, note: "临时退出未通知队友", unbanVersion: nil)
     ]
 
     private static let cases: [L09GovCase] = [
-        L09GovCase(id: 901, kind: "REPORT_MEMBER", reason: "在群内发布与活动无关的广告", submittedAt: "12月21日",
+        L09GovCase(id: 901, kind: "REPORT_MEMBER", reason: "在群内发布与活动无关的广告", submittedAt: "2026-12-21 10:12:00",
                    decision: nil, status: "pending"),
-        L09GovCase(id: 902, kind: "REPORT_ACTIVITY", reason: "合作场次集合点与页面不符", submittedAt: "12月2日",
+        L09GovCase(id: 902, kind: "REPORT_ACTIVITY", reason: "合作场次集合点与页面不符", submittedAt: "2026-12-02 16:30:00",
                    decision: "已联系合作方更新集合点", status: "approved")
     ]
 
@@ -343,8 +344,8 @@ final class L09OfficeLiveSample: L09ClubOfficeData, L09CheckinData, L09Customers
     "noShow": [
      {"id": 5307, "name": "陆一鸣", "phone": "139****0218", "correctionVersion": 2}
     ],
-    "correctionStart": "12月27日 19:30",
-    "correctionEnd": "12月28日 19:30",
+    "correctionStart": "2026-12-27 19:30:00",
+    "correctionEnd": "2026-12-29 22:30:00",
     "correctionOpen": true
    }
   }

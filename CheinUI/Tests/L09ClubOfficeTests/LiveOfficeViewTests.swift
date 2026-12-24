@@ -100,4 +100,59 @@ import Testing
     @Test func contactedRecordUsesThePagesWord() {
         #expect(L09CustomersLive.status("CONTACTED").0.zh == "已接洽")
     }
+
+    // MARK: club-event-ops
+
+    @Test func correctionWindowIsWrittenAsTheHTML() {
+        let window: L09EventOpsCorrection? = L09EventOpsLink.correction(
+            start: "2026-12-13 19:30:00", end: "2026-12-15T22:30:00+08:00", zone: Self.shanghai
+        )
+        #expect(window?.until.zh == "12月15日 22:30")
+        #expect(window?.until.en == "Dec 15 22:30")
+        #expect(window?.window.zh == "12月13日 19:30 – 12月15日 22:30")
+        #expect(L09EventOpsLink.correction(start: "—", end: "2026-12-15 22:30", zone: Self.shanghai) == nil)
+    }
+
+    @Test func eventOpsLinksKeepTheClub() {
+        #expect(L09EventOpsLink.customer(memberID: 5304, clubID: 9201) == "club-customer-detail?memberId=5304&clubId=9201")
+        #expect(L09EventOpsLink.customers(clubID: 9201) == "club-customers?clubId=9201")
+        #expect(L09EventOpsLink.customers(clubID: nil) == "club-customers")
+    }
+
+    @Test func eventOpsReadsTheLinkedTheme() {
+        #expect(L09EventOpsLink.topicIndex(5102, in: [5101, 5102]) == 1)
+        #expect(L09EventOpsLink.topicIndex(9999, in: [5101, 5102]) == nil)
+        #expect(L09EventOpsLink.topicIndex(nil, in: [5101]) == nil)
+    }
+
+    @Test func rosterPersonWithoutNameIsAChienPlayer() {
+        #expect(L09EventOpsLink.person(nil).zh == "城瘾玩家")
+        #expect(L09EventOpsLink.person(nil).en == "Chein player")
+        #expect(L09EventOpsLink.person("林夏").zh == "林夏")
+    }
+
+    // MARK: club-governance
+
+    @Test func governanceDaysUseTheHTMLForm() {
+        #expect(L09GovernanceLiveMap.day("2026-11-20 08:15")?.zh == "11月20日")
+        #expect(L09GovernanceLiveMap.day("2026-10-02 08:15")?.zh == "10月02日")
+        #expect(L09GovernanceLiveMap.day("2026-10-02 08:15")?.en == "Oct 2")
+        #expect(L09GovernanceLiveMap.day("—") == nil)
+        #expect(L09GovernanceLiveMap.expiry(until: "2026-12-20 08:15", platformPermanent: false).zh == "至 12月20日")
+    }
+
+    @Test func governanceLeavesOutWhatIsUnknown() {
+        #expect(L09GovernanceLiveMap.expiry(until: nil, platformPermanent: false).zh == "")
+        let line: CheinCopy = L09GovernanceLiveMap.joined([
+            CheinCopy(zh: "俱乐部治理", en: "Club governance"), CheinCopy(zh: "", en: ""), CheinCopy(zh: "至 12月20日", en: "until Dec 20")
+        ])
+        #expect(line.zh == "俱乐部治理 · 至 12月20日")
+        #expect(L09GovernanceLiveMap.nickname("").zh == "城瘾玩家")
+    }
+
+    @Test func appealRowIsTheHTMLsLine() {
+        let ban: L09GovActiveBan = L09GovActiveBan(platform: false, bannedAt: "2026-11-20 10:00", until: "2026-12-20 10:00",
+                                                   platformPermanent: false, reason: "活动中多次无故缺席")
+        #expect(L09GovernanceLiveMap.appealLine(ban).zh == "俱乐部治理 · 11月20日 至 12月20日")
+    }
 }
