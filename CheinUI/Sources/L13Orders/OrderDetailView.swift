@@ -353,7 +353,11 @@ struct L13OrderDetailPage: View {
                 let signupDate = shownFact(order.facts?.signupDate, L13Copy.dec10)
                 if registrant != nil || phone != nil || signupDate != nil {
                     section(L13Copy.registrant) {
-                        if let registrant { kv(L13Copy.name, registrant, first: true) { session.go("address-list") } }
+                        // Live the order holds the participant's own name, so a plain row (the address list edits
+                        // nothing on the order). Samples keep the picture's row.
+                        if let registrant {
+                            kv(L13Copy.name, registrant, first: true, action: session.data == nil ? { session.go("address-list") } : nil)
+                        }
                         if let phone { kv(L13Copy.phone, phone, first: registrant == nil) }
                         if let signupDate { kv(L13Copy.signupDate, signupDate, first: registrant == nil && phone == nil) }
                     }

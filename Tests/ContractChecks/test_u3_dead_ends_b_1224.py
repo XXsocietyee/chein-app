@@ -96,3 +96,11 @@ class TicketWalletStartGameTests(unittest.TestCase):
         self.assertIn('data == nil || !ticket.play.isEmpty', read(L13 + 'Session.swift'))
         self.assertIn('TicketWalletPlayEntry.entry(ticket: row, requestedID: row.id)?.scope.fields ?? [:]',
                       read('App/CheinDataL13OrdersLive.swift'))
+
+
+class OrderRegistrantRowTests(unittest.TestCase):
+    def test_the_live_registrant_is_a_plain_row(self):
+        detail = read(L13 + 'OrderDetailView.swift')
+        self.assertIn('kv(L13Copy.name, registrant, first: true, action: session.data == nil ? { session.go("address-list") } : nil)',
+                      detail)
+        self.assertEqual(detail.count('session.go("address-list")'), 1)
