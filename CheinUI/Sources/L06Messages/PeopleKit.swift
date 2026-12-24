@@ -343,10 +343,12 @@ struct L06PeoplePill: View {
             }
             .frame(maxWidth: .infinity, minHeight: height)
             .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
-            .opacity(enabled ? 1 : 0.45)
             .contentShape(Capsule())
         }
         .buttonStyle(L06ChannelViewsPressStyle())
+        // Switched off (提交举报 before a reason, proto.css `.btn[disabled]{opacity:.4}`): the finished pill fades once.
+        .compositingGroup()
+        .opacity(enabled ? 1 : 0.4)
         .animation(CheinMotion.press, value: busy)
     }
 
