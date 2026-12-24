@@ -25,6 +25,8 @@ private func l03Source(_ name: String) throws -> String {
     }
     #expect(try l03Source("L03Map.swift").contains("chrome.maps(for: poi.name.text(lang), lang: lang)"))
     #expect(try l03Source("OfficialViews.swift").contains("chrome.maps(for: name, address: stop.address.text(lang), point: L03RouteStopPoint.of(live), lang: lang)"))
+    // poi-detail hands its node's point to the rows too (Amap and Tencent open the node; Apple keeps walking directions).
+    #expect(try l03Source("POIDetailLiveView.swift").contains("point: CheinMapPoint(latitude: place.latitude, longitude: place.longitude), lang: lang)"))
     // Every row gets the point (#1062), not only Apple Maps.
     #expect(try l03Source("L03Chrome.swift").contains("guard await !app.open(name: name, address: address, point: point) else { return }"))
     #expect(try l03Source("RoamNearbyView.swift").contains("chrome.maps(for: L03NearbyPlace.sample.name.text(lang)"))
