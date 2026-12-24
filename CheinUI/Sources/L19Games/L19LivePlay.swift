@@ -53,7 +53,7 @@ struct L19LivePlay: View {
                 }
             }
             .background(CheinColor.settingsGround)
-            .refreshable { await model.loadLivePlay() }
+            .refreshable { await model.loadLivePlay(keepsPage: true) }
             .sheet(item: $model.liveStop, onDismiss: stopClosed) { ref in
                 if let station = model.liveStation(ref.id), station.fork, !station.done {
                     // The fork sheet owns its height (as tall as its content) and grabber (`cheinPresentation`).
@@ -80,7 +80,7 @@ struct L19LivePlay: View {
     }
 
     private func refresh() {
-        Task { await model.loadLivePlay() }
+        Task { await model.loadLivePlay(keepsPage: true) }
     }
 
     /// A chapter unlocked while the station sheet was up opens now (if nothing else is open), then the page reads again.
@@ -251,7 +251,7 @@ struct L19LiveStopSheet: View {
                 codeEntry(station)
             }
             CheinButton(L19LiveCopy.refresh.text(lang), kind: .secondary, enabled: !busy, identifier: "play.live.otherRefresh") {
-                Task { await model.loadLivePlay() }
+                Task { await model.loadLivePlay(keepsPage: true) }
             }
         }
         if busy {

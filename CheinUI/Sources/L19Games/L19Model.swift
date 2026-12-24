@@ -886,7 +886,11 @@ final class L19Session: ObservableObject {
     /// play-session with a live provider and a real `activityId` / `topicId`: read the play through the
     /// server-authoritative runtime and show the live run. Without a scope or a provider the local game runs only
     /// where `localGameAllowed` (a theme's 本地试玩, previews); everywhere else the page says the link is incomplete.
-    func loadLivePlay() async {
+    ///
+    /// `keepsPage` (pull to refresh, a closed station sheet, 刷新 in a station): while the run is on screen the page
+    /// stays up during the read (scroll position, map pictures and the refresh task are kept). A failed read keeps what
+    /// the page shows and says so; a loaded read is accepted as always. Elsewhere it reads as without it.
+    func loadLivePlay(keepsPage: Bool = false) async {
         guard pageID == "play-session" else { return }
         guard let data = CheinData.resolve(L19GamesData.self), let scope = L19PlayScope.from(params: routeParams) else {
             livePlay = nil
@@ -900,9 +904,29 @@ final class L19Session: ObservableObject {
             show("signed-out")
             return
         }
+        let account = data.l19AccountKey
+        let inPlace = keepsPage && !livePlayGated && state == "normal" && livePlay?.availability == .active
+            && livePlay?.scope == scope && !L19ResumePolicy.accountChanged(from: liveAccount, to: account)
+        if inPlace {
+            liveAccount = account
+            let result: CheinLoad<L19PlayRead> = await data.l19Play(scope: scope)
+            guard pageID == "play-session", L19PlayScope.from(params: routeParams) == scope else { return }
+            switch result {
+            case .loading:
+                return
+            case .empty:
+                livePlay = nil
+                livePlayGated = true
+                show("missing-param")
+            case .failed:
+                report(L19Copy.networkBlip, haptic: .warning)
+            case .loaded(let read):
+                accept(read)
+            }
+            return
+        }
         livePlayGated = true
         show("loading")
-        let account = data.l19AccountKey
         if L19ResumePolicy.accountChanged(from: liveAccount, to: account) {
             // Another account: forget the old run's view before reading for the new one.
             livePlay = nil; liveVersion = nil; offeredVersion = nil; ledger.reset(); liveStop = nil
