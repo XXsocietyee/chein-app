@@ -34,6 +34,8 @@ struct AddressListScreen: View {
                     bodyContent
                 }
             }
+            // Participants come from the server: pull to read them again (the rows stay while reading).
+            .refreshable { await liveLoad() }
             if !["signed-out", "loading", "error", "retrying"].contains(phase), !showsEmpty {
                 CheinButton(hub.text(C("新增参与人信息", "Add participant info"))) {
                     hub.go(CheinLink.to("address-edit"))
@@ -80,7 +82,7 @@ struct AddressListScreen: View {
         case .loading:
             phase = "loading"
         case .failed:
-            if !liveLoaded { phase = "error" }
+            if !liveLoaded { phase = "error" } else { hub.say(C("加载失败", "Couldn't load"), haptic: .warning) }
         }
     }
 
