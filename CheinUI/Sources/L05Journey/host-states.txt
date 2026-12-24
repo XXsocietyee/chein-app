@@ -1,5 +1,6 @@
 journey-report@play-modules
 journey-landing@directions
+journey-landing@live
 journey-report@live
 journey-xmas@live
 p3-badge-wall@live
