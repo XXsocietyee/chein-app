@@ -155,6 +155,7 @@ struct WorkbenchScreen: View {
                 ForEach(Array(liveOwned.enumerated()), id: \.offset) { index, club in
                     L09SettlementRow(
                         title: L09Live.server(club.name),
+                        subtitle: Self.ownerLine(club),
                         divided: index > 0,
                         lead: OfficeMark(name: club.name, diameter: 44)
                     ) {
@@ -163,6 +164,12 @@ struct WorkbenchScreen: View {
                 }
             }
         }
+    }
+
+    /// HTML pick-club: 主理人 · n 名成员 (the owned-clubs read is the host's own clubs).
+    private static func ownerLine(_ club: L09OwnedClub) -> CheinCopy {
+        guard let count = club.memberCount else { return CheinCopy(zh: "主理人", en: "Host") }
+        return CheinCopy(zh: "主理人 · \(count) 名成员", en: "Host · \(count) members")
     }
 
     /// No owned club: one forward action, 创建俱乐部.
@@ -240,6 +247,7 @@ struct WorkbenchGapBody: View {
     let retrying: Bool
     let onRetry: () -> Void
     @Environment(\.office) private var office
+    @Environment(\.cheinRootTab) private var rootTab
 
     var body: some View {
         switch state {
@@ -274,9 +282,12 @@ struct WorkbenchGapBody: View {
             OfficeStatus(
                 symbol: "exclamationmark.triangle",
                 title: CheinCopy(zh: "俱乐部已解散", en: "This club has been disbanded"),
-                actionTitle: CheinCopy(zh: "返回", en: "Back"),
+                actionTitle: CheinCopy(zh: "去俱乐部", en: "Go to clubs"),
                 hugAction: true,
-                action: { office.back() }
+                action: {
+                    // HTML `data-tab="clubs"`: the 俱乐部 tab, else its page.
+                    if let rootTab { rootTab("clubs", nil, nil) } else { office.open(CheinLink.to("clubs")) }
+                }
             )
         case "offline":
             OfficeStatus(
