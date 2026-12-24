@@ -567,10 +567,18 @@ struct L04Header: View {
             }
             if showsShare {
                 ToolbarItem(placement: .l04Trail) {
-                    Button { if let onShare { onShare() } else { session.presentShare() } } label: {
-                        Image(systemName: "square.and.arrow.up")
+                    if onShare == nil && !CheinData.samplesAllowed {
+                        // Live: `L04ShareSheet` would hold only 分享到… and 复制链接, so the system share sheet opens at once.
+                        CheinShareNow(title: L04Copy.cityFog.text(lang), text: L04Copy.cityFog.text(lang), link: CheinShareLink.link()) {
+                            Image(systemName: "square.and.arrow.up")
+                        }
+                        .accessibilityLabel(Text(L04Copy.share.text(lang)))
+                    } else {
+                        Button { if let onShare { onShare() } else { session.presentShare() } } label: {
+                            Image(systemName: "square.and.arrow.up")
+                        }
+                        .accessibilityLabel(Text(L04Copy.share.text(lang)))
                     }
-                    .accessibilityLabel(Text(L04Copy.share.text(lang)))
                 }
             }
         }

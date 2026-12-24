@@ -409,11 +409,21 @@ struct RecordPage: View {
                         session.say(L04Copy.savedPhotos)
                     }
                 }
-                CheinButton(L04Copy.wechatShare.text(lang), kind: .secondary) {
-                    session.presentShare()
-                }
+                wechatShare
             }
             CheinButton(L04Copy.backToThisRoam.text(lang), kind: .secondary) { showCard = false }
+        }
+    }
+
+    /// 分享 of the record: live, `L04ShareSheet` would hold only 分享到… and 复制链接, so the system share sheet opens at once.
+    @ViewBuilder private var wechatShare: some View {
+        if CheinData.samplesAllowed {
+            CheinButton(L04Copy.wechatShare.text(lang), kind: .secondary) {
+                session.presentShare()
+            }
+        } else {
+            CheinButton.share(L04Copy.wechatShare.text(lang), kind: .secondary, shareTitle: L04Copy.cityFog.text(lang),
+                              text: L04Copy.cityFog.text(lang), link: CheinShareLink.link())
         }
     }
 
@@ -440,9 +450,7 @@ struct RecordPage: View {
                             session.say(L04Copy.savedPhotos)
                         }
                     }
-                    CheinButton(L04Copy.wechatShare.text(lang), kind: .secondary) {
-                        session.presentShare()
-                    }
+                    wechatShare
                 }
             }
             CheinButton(L04Copy.backToThisRoam.text(lang), kind: .secondary) { showCard = false }

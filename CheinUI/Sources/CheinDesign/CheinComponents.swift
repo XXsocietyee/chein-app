@@ -61,6 +61,19 @@ public struct CheinButton: View {
     }
 }
 
+extension CheinButton {
+    /// A CheinButton that opens the system share sheet at once (`CheinShareNow`): for a 分享 whose own sheet would hold
+    /// only 分享到… and 复制链接. `shareTitle`, `text` and `link` are what is shared.
+    public static func share(_ title: String, kind: Kind = .primary, shareTitle: String, text: String, link: String?) -> some View {
+        CheinShareNow(title: shareTitle, text: text, link: link) {
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+        }
+        .buttonStyle(CheinButtonPressStyle(kind: kind))
+    }
+}
+
 private struct CheinOptionalIdentifier: ViewModifier {
     var identifier: String?
 
