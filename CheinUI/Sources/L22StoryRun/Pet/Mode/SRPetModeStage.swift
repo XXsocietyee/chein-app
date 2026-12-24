@@ -177,7 +177,7 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
         self.stage = stage; look = stage.look; level = stage.level; machine = stage.machine; stop = stage.stop
         skin = .make(look: stage.look, palette: stage.palette); rig = stage.stop.thing.map { SRPetPlayRig($0) }
         let body = SRPetController(pet: stage.pet, camera: DGCamera(width: 393, height: 852))
-        body.wet = stage.tone.wet; body.dust = SRGroundRoad.of(stage.look).near
+        body.wet = stage.tone.wet; body.scene = SRScenePictures.scene(stage.look, .standard); body.dust = SRGroundRoad.of(stage.look).near
         art = SRPetArtStore(look: stage.look)
         pet = body; hands = SRPetTouchStage(controller: body, home: body.spot, look: stage.look)
         world = SRPetModeWorld(light: SRGroundLight(die: nil, pet: body.spot, air: true))
