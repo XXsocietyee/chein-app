@@ -571,7 +571,6 @@ struct ClubDetailPage: View {
         ScrollViewReader { proxy in
         List {
             Section { hero.listRowSeparator(.hidden) }
-            Section { hub.listRowSeparator(.hidden) }
             Section { tabs.listRowSeparator(.hidden) }
             if role.manage {
                 Section { managerBar.listRowSeparator(.hidden) }
@@ -801,9 +800,15 @@ struct ClubDetailPage: View {
 
     /// 分享 · ⚙ · ⋯. `large` (accessibility sizes): each glyph keeps a circle that grows with it (`L08HeaderIcon`).
     @ViewBuilder private func headerIcons(large: Bool) -> some View {
+        // The bar's share: the invite card for a club with an event to come (review host: the live card has no
+        // 邀请好友 until it reads the invitation token), otherwise the club's poster share as in zz-club3.
         headerIcon("square.and.arrow.up", CheinCopy(zh: "分享俱乐部", en: "Share club"), large: large) {
-            posterStyle = 0
-            sheet = .poster
+            if live == nil, nextMeetup != nil {
+                inviteShown = true
+            } else {
+                posterStyle = 0
+                sheet = .poster
+            }
         }
         // ⚙ scrolls with the hero next to ⋯ so the two never stack.
         if role.manage && !terminal {
@@ -831,94 +836,6 @@ struct ClubDetailPage: View {
     /// The next meetup: the first club theme that has not ended (live: the server's event rows, in its order).
     private var nextMeetup: L08Event? {
         eventsHidden ? nil : eventRows.first { !$0.tag.zh.contains("已结束") }
-    }
-
-    /// `.group.rv-club` (entries.js, 12-18): 下一场聚会 · 俱乐部日历 · 分享出去的邀请页, one raised card between the
-    /// meta rows and the tabs. 40 pt icon wells (white 8 %), 17 pt title, 15 pt secondary line, trailing chevron.
-    @ViewBuilder private var hub: some View {
-        if !terminal {
-            CheinPaperGroup {
-                if let event = nextMeetup {
-                    hubRow(
-                        symbol: "calendar",
-                        title: CheinCopy(zh: "下一场聚会 · \(event.name.zh)", en: "Next meetup · \(event.name.en)"),
-                        subtitle: CheinCopy(
-                            zh: "\(event.whenLabel.zh) · \(event.address.zh)",
-                            en: "\(event.whenLabel.en) · \(event.address.en)"
-                        )
-                    ) {
-                        go("topic-detail", state: "club-session", params: ["id": event.id, "via": "session", "clubId": club.id])
-                    }
-                    hubDivider
-                }
-                hubRow(
-                    symbol: "calendar",
-                    title: CheinCopy(zh: "俱乐部日历", en: "Club calendar"),
-                    subtitle: CheinCopy(zh: "订阅日历", en: "Subscribe")
-                ) {
-                    go("club-calendar", params: clubParams)
-                }
-                // Samples only: the live card can't read the invitation token yet (no 邀请好友), and without a next
-                // meetup it could only say 活动不存在 (E).
-                if live == nil, let event = nextMeetup {
-                    hubDivider
-                    hubRow(
-                        symbol: "square.and.arrow.up",
-                        title: CheinCopy(zh: "活动邀请", en: "Event invite"),
-                        subtitle: CheinCopy(zh: "邀请页", en: "Invite page")
-                    ) {
-                        inviteShown = true
-                    }
-                }
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(CheinPaper.ground)
-            .listRowSeparator(.hidden)
-        }
-    }
-
-    private var hubDivider: some View {
-        Rectangle()
-            .fill(CheinPaper.line)
-            .frame(height: 0.5)
-            .padding(.leading, 74)
-            .accessibilityHidden(true)
-    }
-
-    private func hubRow(symbol: String, title: CheinCopy, subtitle: CheinCopy, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(alignment: .center, spacing: 16) {
-                Image(systemName: symbol)
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinPaper.ink)
-                    .frame(width: 40, height: 40)
-                    .background(CheinPaper.iconWell, in: Circle())
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinPaper.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(subtitle.text(lang))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinPaper.ink3)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinPaper.ink3)
-                    .accessibilityHidden(true)
-            }
-            .padding(.leading, 18)
-            .padding(.trailing, 18)
-            .padding(.vertical, 12)
-            .frame(minHeight: 70)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(L08PressStyle())
-        .accessibilityElement(children: .combine)
     }
 
     /// `.clubs-a-tabs` (margin 18 16 0) holding the `.cyt-fill` bar: 帖文 · 活动 · 概览 (+ 管理 for owner/admin).
@@ -1458,12 +1375,18 @@ struct ClubDetailPage: View {
     }
 
     @ViewBuilder private var eventsPane: some View {
-        if role.perms.publish {
-            // `clubs-a-sechead`: 发布主题 (mode sheet) and 发布活动 (this club locked on the form).
+        // `clubs-a-sechead`: 发布主题 (mode sheet) and 发布活动 (this club locked on the form) for publishers; 日历
+        // (club-calendar of this club) for everyone, members and guests alike (owner 12-24: the hub card is gone).
+        if !terminal {
             HStack(spacing: 0) {
                 Spacer()
-                eventsHeadButton(CheinCopy(zh: "发布主题", en: "Publish theme")) { sheet = .publish }
-                eventsHeadButton(CheinCopy(zh: "发布活动", en: "Publish event")) { publishActivity() }
+                if role.perms.publish {
+                    eventsHeadButton(CheinCopy(zh: "发布主题", en: "Publish theme")) { sheet = .publish }
+                    eventsHeadButton(CheinCopy(zh: "发布活动", en: "Publish event")) { publishActivity() }
+                }
+                eventsHeadButton(CheinCopy(zh: "日历", en: "Calendar"), symbol: "calendar") {
+                    go("club-calendar", params: clubParams)
+                }
             }
             .listRowInsets(EdgeInsets())
             .listRowBackground(CheinPaper.ground)
@@ -1502,12 +1425,12 @@ struct ClubDetailPage: View {
         }
     }
 
-    private func eventsHeadButton(_ title: CheinCopy, action: @escaping () -> Void) -> some View {
+    private func eventsHeadButton(_ title: CheinCopy, symbol: String = "plus", action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: CheinRadius.xs / 2) {
                 Text(title.text(lang))
                     .font(.chein(.subhead, weight: .semibold))
-                Image(systemName: "plus")
+                Image(systemName: symbol)
                     .font(.chein(.footnote, weight: .bold))
             }
             .foregroundStyle(CheinPaper.ink)
