@@ -119,10 +119,25 @@ public struct L18PublishScreen: View {
     private let params: [String: String]
 
     public init(pageID: String, state: String, params: [String: String] = [:]) {
+        var state: String = state
+        var params: [String: String] = params
+        #if DEBUG
+        // `<page>@live` (CheinHost picture states, host-states.txt): the live page with scripted answers.
+        if state.hasPrefix("live"), Self.liveHostPages.contains(pageID) {
+            L18PublishLiveSample.install()
+            if pageID != "publish-map" { state = "normal" }
+            if pageID == "template-editor" { params = ["id": "12", "scope": "my"] }
+            if pageID == "project-edit" { params = ["topicId": "12"] }
+        }
+        #endif
         self.params = params
         self.pageID = pageID
         self.state = state
     }
+
+    #if DEBUG
+    static let liveHostPages: Set<String> = ["publish-topic", "project-edit", "template-editor", "publish-activity", "publish-map"]
+    #endif
 
     public var body: some View {
         // Preserve an explicit L18 push. A NavigationStack destination must pop before the frame.

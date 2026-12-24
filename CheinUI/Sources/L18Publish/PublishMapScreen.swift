@@ -67,6 +67,22 @@ struct PublishMapScreen: View {
     }
 
     private func loadRoute() {
+        #if DEBUG
+        if state == "live", draft == nil {
+            // `publish-map@live`: the editor's route as a live author has it, each stop at its picked place.
+            var route = TopicEditorScreen.Chapter.route
+            for ci in route.indices {
+                for ni in route[ci].nodes.indices {
+                    let point = L18PublishLiveSample.places[route[ci].nodes[ni].name]
+                    route[ci].nodes[ni].latitude = point?.latitude
+                    route[ci].nodes[ni].longitude = point?.longitude
+                }
+            }
+            let copy: @MainActor (String) -> CheinCopy = { CheinCopy(zh: $0, en: TopicEditorScreen.english[$0] ?? $0) }
+            _ = build(route, title: { chapter, _ in copy(chapter.title) }, copy: copy)
+            return
+        }
+        #endif
         guard let draft else {
             // CheinHost catalogue without a live source: the prototype's pj1 route (城市线索路线, 3 章 · 6 站), as the
             // reference renders `publish-map`. The live app opens the map only from the editor, which supplies a draft.
@@ -116,7 +132,7 @@ struct PublishMapScreen: View {
 
     /// The editor's route with live data: a real map (MapKit) at the places' coordinates. The review host keeps the
     /// prototype's picture.
-    private var liveMap: Bool { draft != nil && CheinData.resolve(L18PublishData.self) != nil }
+    private var liveMap: Bool { (draft != nil || state == "live") && CheinData.resolve(L18PublishData.self) != nil }
 
     /// Stops of the live map that have a picked place, with their number on the whole route.
     private var placed: [(number: Int, stop: MapStop, coordinate: CLLocationCoordinate2D)] {
