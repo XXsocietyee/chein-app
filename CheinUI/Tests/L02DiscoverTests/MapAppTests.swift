@@ -20,6 +20,33 @@ import CheinDesign
         #expect(items(tencent)["keyword"] == "光复路 1 号")
     }
 
+    @Test func aPointOpensThePlaceItself() throws {
+        let point = try #require(CheinMapPoint(latitude: 31.2304, longitude: 121.4737))
+        let apple = CheinMapApp.apple.url(name: "河畔咖啡", address: "光复路 1 号", point: point)
+        #expect(items(apple)["ll"] == "31.2304,121.4737")
+        #expect(items(apple)["q"] == "河畔咖啡")
+        let amap = CheinMapApp.amap.url(name: "河畔咖啡", address: "光复路 1 号", point: point)
+        #expect(amap?.host == "viewMap")
+        #expect(items(amap)["lat"] == "31.2304" && items(amap)["lon"] == "121.4737")
+        #expect(items(amap)["poiname"] == "河畔咖啡" && items(amap)["dev"] == "0")
+        let tencent = CheinMapApp.tencent.url(name: "河畔;咖啡", address: "光复路 1 号", point: point)
+        #expect(tencent?.path == "/marker")
+        #expect(items(tencent)["marker"] == "coord:31.2304,121.4737;title:河畔 咖啡;addr:光复路 1 号")
+    }
+
+    @Test func aPlaceWithoutANameIsLabelledWithItsAddress() throws {
+        let point = try #require(CheinMapPoint(latitude: 31.2304, longitude: 121.4737))
+        #expect(items(CheinMapApp.apple.url(name: "", address: "光复路 1 号", point: point))["q"] == "光复路 1 号")
+    }
+
+    @Test func aBadPointIsNoPoint() {
+        #expect(CheinMapPoint(latitude: nil, longitude: 121.4) == nil)
+        #expect(CheinMapPoint(latitude: 0, longitude: 0) == nil)
+        #expect(CheinMapPoint(latitude: 121.4, longitude: 31.2) == nil)
+        #expect(CheinMapPoint(latitude: .nan, longitude: 1) == nil)
+        #expect(CheinMapPoint(latitude: 31.2, longitude: 181) == nil)
+    }
+
     @Test func noAddressFallsBackToTheName() {
         for app in CheinMapApp.allCases {
             let query = items(app.url(name: "河畔咖啡", address: "—")).values

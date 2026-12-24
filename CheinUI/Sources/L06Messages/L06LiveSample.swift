@@ -6,7 +6,8 @@ import Foundation
 /// signed-in player sees it, drawn from scripted answers through `L06Live.data`, the way `U3ChatLiveSample` does it for
 /// `im-chat@live`. Debug only; the sample states beside the HTML stay as they are.
 ///
-/// - `im-list@live` / `@live-empty` / `@live-error`: the one live 消息 list (no outbox, no invitations, no notices).
+/// - `im-list@live` / `@live-empty` / `@live-error`: the one live 消息 list (no outbox, no invitations, no notices); the
+///   rows show a text, a picture, a recalled message, a row without a line, a muted and an unread row.
 /// - `im-new@live` / `@live-empty` / `@live-error`: 最近私信, the people of the player's direct chats.
 /// - `post-detail@live` / `@live-empty` (no comments yet) / `@live-error`: a Square post as the server sends it.
 /// - `post-compose@live`: the editor without the controls the live publish call does not send.
@@ -55,14 +56,24 @@ final class L06LiveSample: L06MessagesData {
 
     private static func ago(_ minutes: Double) -> Date { Date(timeIntervalSinceNow: -minutes * 60) }
 
+    /// A line as Core's `MessagingConversationLine` gives it (already in the reader's language).
+    private static func line(_ zh: String, _ en: String) -> L06LiveLine { L06LiveLine { _, chinese in chinese ? zh : en } }
+
+    /// A text (unread), the player's own picture (你：), a recalled message (muted), a row without a line, and the rest.
     private static let conversationList: [L06LiveConversation] = [
-        L06LiveConversation(id: 801, kind: .direct, title: "阿柚", peerID: 13, lastAt: ago(26), unread: 2, muted: false),
-        L06LiveConversation(id: 802, kind: .group, title: "外滩夜行俱乐部", peerID: nil, lastAt: ago(48), unread: 5, muted: false),
-        L06LiveConversation(id: 803, kind: .system, title: "", peerID: nil, lastAt: ago(190), unread: 1, muted: false),
-        L06LiveConversation(id: 804, kind: .direct, title: "林野", peerID: 12, lastAt: ago(1_380), unread: 0, muted: true),
-        L06LiveConversation(id: 805, kind: .merchant, title: "老码头咖啡", peerID: nil, lastAt: ago(2_900), unread: 0, muted: false),
+        L06LiveConversation(id: 801, kind: .direct, title: "阿柚", peerID: 13, lastAt: ago(26), unread: 2, muted: false,
+                            line: line("到了吗？我在断桥这边", "Here yet? I'm by the bridge")),
+        L06LiveConversation(id: 802, kind: .group, title: "外滩夜行俱乐部", peerID: nil, lastAt: ago(48), unread: 5, muted: false,
+                            line: line("你：[图片]", "You: [Photo]")),
+        L06LiveConversation(id: 803, kind: .system, title: "", peerID: nil, lastAt: ago(190), unread: 1, muted: false,
+                            line: line("[系统卡片] 报名成功", "[Card] You're in")),
+        L06LiveConversation(id: 804, kind: .direct, title: "林野", peerID: 12, lastAt: ago(1_380), unread: 0, muted: true,
+                            line: line("消息已撤回", "Message recalled")),
+        L06LiveConversation(id: 805, kind: .merchant, title: "老码头咖啡", peerID: nil, lastAt: ago(2_900), unread: 0, muted: false,
+                            line: line("[路线] 外滩夜行", "[Route] Bund Night Walk")),
         L06LiveConversation(id: 806, kind: .direct, title: "小北", peerID: 14, lastAt: ago(5_600), unread: 0, muted: false),
-        L06LiveConversation(id: 807, kind: .direct, title: "许言", peerID: 15, lastAt: ago(95), unread: 1, muted: false, isRequest: true)
+        L06LiveConversation(id: 807, kind: .direct, title: "许言", peerID: 15, lastAt: ago(95), unread: 1, muted: false, isRequest: true,
+                            line: line("你好，想问下周六的路线", "Hi, a question about Saturday's route"))
     ]
 
     // MARK: post-detail

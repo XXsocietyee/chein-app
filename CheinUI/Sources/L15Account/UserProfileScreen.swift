@@ -922,6 +922,28 @@ private struct PostCard: View {
     /// Live data (the own profile or another player's): the menu keeps only what works.
     private var isLive: Bool { L15ALive.data != nil }
 
+    private var postBody: String { hub.text(post.text).trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var postLink: String? { CheinShareLink.link("pages/square/detail/index?id=\(post.id)") }
+
+    /// A live post with neither text nor a link has nothing to share, so it offers no 分享 (#1064).
+    private var sharesPost: Bool { !isLive || !postBody.isEmpty || postLink != nil }
+
+    /// A live post shares its own link and text, as the post feed builds them (`pages/square/detail/index?id=`).
+    private func sharePost() {
+        guard isLive else {
+            hub.share()
+            return
+        }
+        let body: String = postBody
+        let name: String = body.isEmpty ? hub.text(C("城瘾", "Chein")) : String(body.prefix(30))
+        hub.share(
+            title: C(name, name),
+            text: String(body.prefix(80)),
+            link: postLink
+        )
+    }
+
     var body: some View {
         Button {
             hub.cardZoom = post.id
@@ -932,7 +954,9 @@ private struct PostCard: View {
         .buttonStyle(AccountPressStyle())
         .modifier(AccountCardZoom(id: zoom == nil ? nil : "post-\(post.id)", namespace: zoom))
         .contextMenu {
-            Button { hub.share() } label: { Label(hub.text(C("分享", "Share")), systemImage: "square.and.arrow.up") }
+            if sharesPost {
+                Button { sharePost() } label: { Label(hub.text(C("分享", "Share")), systemImage: "square.and.arrow.up") }
+            }
             // 收藏 and 复制链接 save and copy nothing here (a post has no public link yet): previews only, never live.
             if !isLive, CheinData.samplesAllowed {
                 Button {

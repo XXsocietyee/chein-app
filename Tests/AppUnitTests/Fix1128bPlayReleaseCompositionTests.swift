@@ -46,6 +46,8 @@ import XCTest
         // mp-club r3 J-18: the club-lead tools join the release play grant (MP pages/play/index.js lead bar).
         XCTAssertTrue(configuration.play.contains(.leader))
         XCTAssertFalse(configuration.play.contains(.directorCommands))
+        // build-1224: the director console sends only `PlayDirectorGate.admittedActions` (no shared-run action, no PLAN_FALLBACK).
+        XCTAssertTrue(configuration.play.contains(.clubDirectorConsole))
         XCTAssertTrue(configuration.artworkHosts.contains("www.chengyinhub.com"))
         XCTAssertFalse(configuration.artworkHosts.contains { $0.contains("://") || $0.contains("/") })
         XCTAssertEqual(ReviewedProductionGateLeases.playArtworkHosts(apiBase: player.baseURL, extra: "https://cdn.example.test, http://plain.example.test, https://port.example.test:8443"),

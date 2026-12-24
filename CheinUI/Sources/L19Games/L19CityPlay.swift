@@ -352,7 +352,7 @@ public final class L19CityPlay: ObservableObject {
 
     // MARK: - The game on screen
 
-    /// The game opened (the channel button appeared in its bar). Starts reading who is here.
+    /// The game opened (`L19CityCorner` appeared over it). Starts reading who is here.
     public func gameOpened(pageID: String, city: String? = nil) {
         resolveData()
         scope = L19CityScope(city: city ?? data?.l19CityCode())
@@ -899,7 +899,9 @@ public final class L19CityPlay: ObservableObject {
                 self.sent[person.personRef] = nil
                 self.notice = .blocked
             case .failure(.off):
+                // The entries go; the tap still says once that it was not done.
                 self.safetyAvailable = false
+                self.notice = .safetyFailed
             case .failure(.signedOut):
                 self.fail(.signedOut)
             case .failure:
@@ -920,7 +922,9 @@ public final class L19CityPlay: ObservableObject {
             guard self.generation == stamp else { return }
             switch answer {
             case .success: self.notice = .reported
-            case .failure(.off): self.safetyAvailable = false
+            case .failure(.off):
+                self.safetyAvailable = false
+                self.notice = .safetyFailed
             case .failure(.signedOut): self.fail(.signedOut)
             case .failure: self.notice = .safetyFailed
             }

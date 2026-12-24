@@ -67,6 +67,107 @@ public enum PlayDirectorAction: String, CaseIterable, Identifiable {
     case pause = "CLUB_STATION_PAUSE", resume = "CLUB_STATION_RESUME", reject = "CLUB_REJECT_SUBMISSION"
     public var id: String { rawValue }
 }
+/// The one list of what this build admits for the live club director console (request gate in
+/// `ReviewedProductionFormMutationRoute.acceptsPlayerWrite`, the `.clubDirectorConsole` capability, and the page's buttons).
+/// It says what this build can send, never who may send it: the server decides whether the signed-in person leads the event.
+public enum PlayDirectorGate {
+    /// `GET api/game/session/view` with exactly `activityId` (positive) and `perspective=CLUB`.
+    public static let admitsClubView: Bool = true
+    /// `POST api/game/session/command` with `PlayDirectorCommandBody`. CLUB_STATION_RESUME opens a paused stop again: the page
+    /// shows it in the place of 暂停本站 while the stop is paused.
+    public static let admittedActions: Set<PlayDirectorAction> = [
+        .prepare, .start, .finish, .unlock, .assign, .broadcast, .visibility, .pause, .resume, .reject,
+        // Only while the server limits a takeover to the event's leader and that event's roles.
+        .takeover
+    ]
+    /// The capability `directorCommand` sends `action` under, or nil when this service may not send it.
+    /// `.directorCommands` (fixtures and the test host) is unchanged; `.clubDirectorConsole` sends only `admittedActions`.
+    public static func capability(for action: PlayDirectorAction, enabled: Set<PlayExperienceCapability>) -> PlayExperienceCapability? {
+        if enabled.contains(.directorCommands) { return .directorCommands }
+        if enabled.contains(.clubDirectorConsole), admittedActions.contains(action) { return .clubDirectorConsole }
+        return nil
+    }
+}
+/// The exact JSON `PlayDirectorCommand.json` sends, for the actions in `PlayDirectorGate.admittedActions` only.
+/// Same key, type and bound rules as `PlayDirectorCommand.init`; envelope types as `PlayTeamItemCommandBody`.
+public enum PlayDirectorCommandBody {
+    static let envelopeKeys: Set<String> = ["activityId", "nodeId", "expectedRevision", "requestId", "action", "payload"]
+
+    public static func accepts(_ data: Data) -> Bool {
+        guard data.count <= 16_384, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              Set(object.keys) == envelopeKeys,
+              let activity = exactInt(object["activityId"]), activity > 0,
+              let revision = exactInt(object["expectedRevision"]), revision >= 0,
+              let requestID = object["requestId"] as? String, PlayTeamItemCommandBody.validRequestID(requestID),
+              let raw = object["action"] as? String, let action = PlayDirectorAction(rawValue: raw),
+              PlayDirectorGate.admittedActions.contains(action),
+              let payload = object["payload"] as? [String: Any] else { return false }
+        if action == .pause || action == .resume {
+            guard let node = exactInt(object["nodeId"]), node > 0 else { return false }
+        } else {
+            guard object["nodeId"] is NSNull else { return false }
+        }
+        return payloadAccepts(action, payload)
+    }
+
+    private static func payloadAccepts(_ action: PlayDirectorAction, _ payload: [String: Any]) -> Bool {
+        let keys = Set(payload.keys)
+        func text(_ key: String, _ max: Int) -> Bool {
+            guard let value = payload[key] as? String else { return false }
+            return !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && value.count <= max
+        }
+        func positive(_ key: String) -> Bool { (exactInt(payload[key]) ?? 0) > 0 }
+        switch action {
+        case .prepare, .start, .finish, .resume:
+            return payload.isEmpty
+        case .assign:
+            guard keys == ["teamId", "assignments"], positive("teamId"),
+                  let rows = payload["assignments"] as? [Any], !rows.isEmpty else { return false }
+            return rows.allSatisfy { row in
+                guard let item = row as? [String: Any], Set(item.keys) == ["memberId", "roleCode"],
+                      let member = exactInt(item["memberId"]), member > 0,
+                      let code = item["roleCode"] as? String, !code.isEmpty, code.count <= 64 else { return false }
+                return true
+            }
+        case .broadcast:
+            guard text("content", 200), let target = payload["targetType"] as? String else { return false }
+            switch target {
+            case "ALL": return keys == ["targetType", "content"]
+            case "TEAM": return keys == ["targetType", "targetId", "content"] && positive("targetId")
+            case "ROLE": return keys == ["targetType", "roleCode", "content"] && text("roleCode", 64)
+            default: return false
+            }
+        case .unlock:
+            guard positive("chapterId") else { return false }
+            return keys == ["chapterId"] || (keys == ["chapterId", "reason"] && text("reason", 200))
+        case .visibility:
+            guard keys == ["visible"], let flag = payload["visible"] as? NSNumber else { return false }
+            return CFGetTypeID(flag) == CFBooleanGetTypeID()
+        case .pause:
+            let base: Set<String> = ["reasonCode", "reason", "resumeEta"]
+            guard keys == base || keys == base.union(["fallbackPlanCode", "fallbackPlanVersion"]),
+                  text("reasonCode", 64), text("reason", 200), ((payload["reason"] as? String)?.count ?? 0) >= 2,
+                  text("resumeEta", 64) else { return false }
+            return keys == base || (text("fallbackPlanCode", 64) && positive("fallbackPlanVersion"))
+        case .reject:
+            return keys == ["submissionId", "reasonCode", "reason"] && positive("submissionId")
+                && text("reasonCode", 64) && text("reason", 200) && ((payload["reason"] as? String)?.count ?? 0) >= 2
+        case .takeover:
+            guard keys == ["teamId", "sourceMemberId", "targetMemberId", "reason"], positive("teamId"),
+                  let source = exactInt(payload["sourceMemberId"]), source > 0,
+                  let target = exactInt(payload["targetMemberId"]), target > 0 else { return false }
+            return source != target && text("reason", 200)
+        }
+    }
+
+    /// `PlayTeamItemCommandBody.exactInt`: a JSON number with an integer value, never a boolean.
+    private static func exactInt(_ value: Any?) -> Int? {
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+        let double = number.doubleValue
+        guard double.isFinite, double.rounded() == double, double >= Double(Int.min), double < Double(Int.max) else { return nil }
+        return Int(double)
+    }
+}
 public struct PlayDirectorCommand: Equatable {
     public let activityID: Int; public let nodeID: Int?; public let expectedRevision: Int; public let requestID: String
     public let action: PlayDirectorAction; public let payload: [String: PlayWireValue]
@@ -114,7 +215,8 @@ extension PlayExperienceService {
         try PlayDirectorProjection(await request("api/game/session/view", query: ["activityId": String(activityID), "perspective": "CLUB"], capability: .reads, token: token), activityID: activityID)
     }
     public func directorCommand(_ command: PlayDirectorCommand, token: String) async throws -> PlayDirectorReceipt {
-        try PlayDirectorReceipt(await request("api/game/session/command", json: command.json, capability: .directorCommands, token: token), command: command)
+        guard let capability = PlayDirectorGate.capability(for: command.action, enabled: enabled) else { throw PlayExperienceError.disabled }
+        return try PlayDirectorReceipt(await request("api/game/session/command", json: command.json, capability: capability, token: token), command: command)
     }
     public func directorReceipt(_ command: PlayDirectorCommand, token: String) async throws -> PlayDirectorReceipt {
         try PlayDirectorReceipt(await request("api/game/session/receipt", query: ["activityId": String(command.activityID), "requestId": command.requestID], capability: .reads, token: token), command: command)
