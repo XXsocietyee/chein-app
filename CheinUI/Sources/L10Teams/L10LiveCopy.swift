@@ -22,7 +22,7 @@ enum L10LiveCopy {
     }
 
     /// my-teams `dateText` (team.js `10/20 10:00 开始`): month/day and time in `zone`, then 开始; nil without a start.
-    static func starts(_ start: Date?, zone: TimeZone = CheinZone.player) -> CheinCopy? {
+    static func starts(_ start: Date?, zone: TimeZone = CheinZone.eventFallback()) -> CheinCopy? {
         guard let start else { return nil }
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
@@ -37,7 +37,7 @@ enum L10LiveCopy {
 
     /// The line under a live row's name (team.js `MT.groups`): 10/20 10:00 开始 for a team the viewer leads or joined;
     /// the session for an application, else 队长 and the leader; 不能再申请这支队伍 for a refused one. Empty: no line.
-    static func myTeamsLine(_ row: L10TeamRowData, zone: TimeZone = CheinZone.player) -> CheinCopy {
+    static func myTeamsLine(_ row: L10TeamRowData, zone: TimeZone = CheinZone.eventFallback()) -> CheinCopy {
         let none = CheinCopy(zh: "", en: "")
         switch row.group {
         case .lead, .ok:
@@ -53,7 +53,7 @@ enum L10LiveCopy {
     }
 
     /// team-create 场次 (the sample's `12月13日 19:30` / `Dec 13 19:30`) in `zone`.
-    static func sessionStart(_ start: Date, lang: CheinLang, zone: TimeZone = CheinZone.player) -> String {
+    static func sessionStart(_ start: Date, lang: CheinLang, zone: TimeZone = CheinZone.eventFallback()) -> String {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
         format.calendar = Calendar(identifier: .gregorian)
@@ -63,7 +63,7 @@ enum L10LiveCopy {
     }
 
     /// The start shown for a registration: its time when read, else the text it carries; nil when there is none.
-    static func registrationStart(_ row: L10TeamRegistrationData, lang: CheinLang, zone: TimeZone = CheinZone.player) -> String? {
+    static func registrationStart(_ row: L10TeamRegistrationData, lang: CheinLang, zone: TimeZone = CheinZone.eventFallback()) -> String? {
         if let start = row.startsAt { return sessionStart(start, lang: lang, zone: zone) }
         let text: String = row.start.trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? nil : text
@@ -78,10 +78,10 @@ enum L10LiveCopy {
 
     /// zzz-pickup-teams.js head `GAME.t · GAME.when`: 外滩夜行 · 周五 19:30 within the week, 12月27日 19:30 further out.
     /// Nil without a name (a team without `activityId` has no line).
-    /// The HTML's own forms (`周五 19:30`, `12月27日 19:30`; `Fri 19:30`, `Dec 27 19:30`), in the event's zone (else the
-    /// phone's): no other separator than the HTML's.
+    /// The HTML's own forms (`周五 19:30`, `12月27日 19:30`; `Fri 19:30`, `Dec 27 19:30`), in the event's zone
+    /// (`CheinZone.eventFallback`): no other separator than the HTML's.
     static func sessionLine(name: String?, start: Date?, lang: CheinLang, now: Date = Date(),
-                            zone: TimeZone = CheinZone.player) -> String? {
+                            zone: TimeZone = CheinZone.eventFallback()) -> String? {
         guard let name, !name.isEmpty else { return nil }
         guard let start else { return name }
         let format = DateFormatter()
