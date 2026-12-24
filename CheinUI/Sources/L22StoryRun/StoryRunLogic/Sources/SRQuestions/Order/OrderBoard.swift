@@ -122,7 +122,7 @@ public struct QZOrderBoard: Equatable, Sendable {
         guard isWaiting else { return }
         verdict = v; unsent = false; judgedAt = time
         if v.outcome == .right {
-            if let known = Self.filled(v.word) ?? given ?? peek?.text { show(known) } else { wordDue = time + Self.wordPatience }
+            if let known = Self.filled(v.word) ?? given ?? peek?.text { show(known) } else if !layout.hasWord { show(nil) } else { wordDue = time + Self.wordPatience }
         } else if isMiss, let new = v.peek, new.fits(strips.map(\.id)) { peek = new; show(new.text) }
     }
     /// 词比「对」来得晚。已经照没有词的演了，就不再换。

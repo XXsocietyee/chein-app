@@ -49,13 +49,13 @@ enum QZOrderFace {
         }
     }
 
-    private struct LayoutKey: Equatable { var texts: [String], look: Look, width: Double, top: Double, bottom: Double }
+    private struct LayoutKey: Equatable { var texts: [String], look: Look, width: Double, top: Double, bottom: Double, hasWord: Bool }
     private static var lastLayout: (key: LayoutKey, value: QZOrderLayout)?
     /// 大词几个字，答对以前不知道，所以一律按两个字留宽：词到了，条和字都不挪。
-    static func layout(_ texts: [String], _ context: QZContext) -> QZOrderLayout {
-        let key = LayoutKey(texts: texts, look: context.look, width: context.width, top: context.top, bottom: context.bottom)
+    static func layout(_ texts: [String], _ context: QZContext, hasWord: Bool) -> QZOrderLayout {
+        let key = LayoutKey(texts: texts, look: context.look, width: context.width, top: context.top, bottom: context.bottom, hasWord: hasWord)
         if let last = lastLayout, last.key == key { return last.value }
-        let value = QZOrderLayout(texts: texts, word: nil, context: context, measure: measure(context.look))
+        let value = QZOrderLayout(texts: texts, word: nil, hasWord: hasWord, context: context, measure: measure(context.look))
         lastLayout = (key, value)
         return value
     }
@@ -88,6 +88,7 @@ enum QZOrderFace {
     /// 整张上的大词，坐标从整张左上角算。
     static func word(_ word: QZOrderWord, _ layout: QZOrderLayout, _ look: Look) -> Path {
         var all = Path()
+        guard layout.hasWord else { return all }
         let column = layout.column - (look == .cyber ? 8 : 0), x = layout.columnX
         if word.isSideways {
             let shape = outline(word.text, look), box = shape.boundingBoxOfPath

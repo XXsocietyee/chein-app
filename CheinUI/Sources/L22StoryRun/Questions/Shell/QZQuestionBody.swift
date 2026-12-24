@@ -127,7 +127,7 @@ enum QZQuestionPlace {
         switch question.body {
         case .choice, .story: return nil
         case let .order(items, _):
-            return QZShellYield.Box(QZOrderFace.layout(items.map(\.text), context), sag: 7 * Double(max(0, items.count - 1)))
+            return QZShellYield.Box(QZOrderFace.layout(items.map(\.text), context, hasWord: question.hasWord), sag: 7 * Double(max(0, items.count - 1)))
         case .sorting: return sorting(question, context).map { QZShellYield.Box($0) }
         case let .image(items): return QZShellYield.Box(QZImageLayout(ratios: items.map { QZImageShelf.ratio($0) ?? 4.0 / 3 }, context: context))
         case .spell: return QZSpellDesk.layout(question, context).map { QZShellYield.Box($0) }
