@@ -13,12 +13,16 @@ public protocol CheinCommunityData: AnyObject {
     func setLike(postID: Int, liked: Bool) async -> CheinSafetyResult
     func comment(postID: Int, text: String) async -> CheinSafetyResult
     func delete(postID: Int) async -> CheinSafetyResult
+    /// The community writer of this viewer is approved for a comment's like and a reply (the old screen's
+    /// `availability(for:target:) == .approved`). False: the page draws neither.
+    var sendsCommentActions: Bool { get }
     func setCommentLike(postID: Int, commentID: Int, liked: Bool) async -> CheinSafetyResult
     func reply(postID: Int, commentID: Int, text: String) async -> CheinSafetyResult
 }
 
 /// A lane that does not send comment likes or replies answers `.failed(message: nil)`; nothing is applied.
 public extension CheinCommunityData {
+    var sendsCommentActions: Bool { false }
     func setCommentLike(postID: Int, commentID: Int, liked: Bool) async -> CheinSafetyResult { .failed(message: nil) }
     func reply(postID: Int, commentID: Int, text: String) async -> CheinSafetyResult { .failed(message: nil) }
 }

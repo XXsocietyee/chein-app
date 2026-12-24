@@ -51,6 +51,8 @@ struct PostDetailView: View {
     @ObservedObject private var blocked = CheinBlocked.shared
     /// Live data answered for a guest: the read needs sign-in, or the post loaded but replies need sign-in.
     @State private var liveGuest = false
+    /// The live post is published with comments not OFF (`L06LivePost.commentsOpen`) and the viewer may comment.
+    @State private var liveCommentsOpen = false
     /// 编辑 / 引用 / 展开编辑: the editor as a system sheet over this page, as the frame presents a new post. Its own lane,
     /// so 取消 asks 保存草稿 / 不保存 and the swipe down keeps typed text; the page under it stays.
     @State private var editor: L06EditorRequest?
@@ -1194,6 +1196,7 @@ struct PostDetailView: View {
             let rows: [ThreadReply] = Self.liveReplies(detail.comments)
             livePost = item
             liveGuest = !data.isSignedIn
+            liveCommentsOpen = detail.post.canComment && detail.post.commentsOpen
             likeCount = item.likes
             repostCount = item.reposts
             commentCount = item.comments
@@ -1235,7 +1238,8 @@ struct PostDetailView: View {
             let who: CheinCopy = raw.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: raw, en: raw)
             rows.append(ThreadReply(id: "live-c\(comment.id)", who: who, when: CheinPostTime.label(comment.when),
                                     text: CheinCopy(zh: comment.body, en: comment.body), likes: comment.likes ?? 0,
-                                    liked: comment.liked, authorID: "u\(comment.authorID)", age: (offset + 1) * 600))
+                                    liked: comment.liked, authorID: "u\(comment.authorID)", age: (offset + 1) * 600,
+                                    commentID: comment.id, visible: comment.visible))
         }
         return rows
     }
@@ -1361,7 +1365,31 @@ struct PostDetailView: View {
         }
     }
 
-    /// Reposts, follows, comment likes and replies to a comment on a live post are not wired to a write yet: their entries are hidden.
+    /// The community writer: the registered one, or in a DEBUG `@live` picture state the scripted sample.
+    private var community: (any CheinCommunityData)? {
+        #if DEBUG
+        if let sample = L06Live.sample as? any CheinCommunityData { return sample }
+        #endif
+        return CheinCommunity.data
+    }
+
+    /// The old screen's conditions for a comment's heart and reply (`SquareDetailView` comment row): a community post,
+    /// not legacy; a comment the server shows; the viewer's v1 writer approved. A guest sees both and gets sign-in.
+    private func offersCommentLike(_ reply: ThreadReply) -> Bool {
+        guard livePost != nil else { return true }
+        guard context["generation"] != "legacy", reply.commentID != nil, reply.visible else { return false }
+        if liveGuest { return true }
+        return community?.sendsCommentActions == true
+    }
+
+    /// The heart's conditions plus the post's `viewerCanComment`, a comment policy that is not OFF and a published post.
+    private func offersCommentReply(_ reply: ThreadReply) -> Bool {
+        guard livePost != nil else { return true }
+        guard offersCommentLike(reply) else { return false }
+        return liveGuest || liveCommentsOpen
+    }
+
+    /// Reposts and follows on a live post are not wired to a write: their entries are hidden.
     private func liveInteractionBlocked() -> Bool {
         guard livePost != nil else { return false }
         session.toast("暂时无法在这里互动", "You can't interact with this post here yet", haptic: .warning)
@@ -1687,6 +1715,9 @@ struct ThreadReply: Identifiable {
     var tick: Int = 0
     /// threads.js `face`: the reply's avatar picture.
     var face: String? = nil
+    /// A live comment: its server id, and whether the server shows it (published, `VISIBLE`). Nil on a sample reply.
+    var commentID: Int? = nil
+    var visible: Bool = true
 }
 
 struct L06Reply: Identifiable, Equatable {

@@ -26,6 +26,16 @@ final class CheinCommunityLive: CheinCommunityData {
         return await send(.communityComment(text: body, requestID: UUID().uuidString), postID: postID)
     }
 
+    /// The same check as the old screen: a signed-in viewer whose v1 community writer is approved (capabilities, account,
+    /// market). Both commands share that writer, so both must be `.approved`.
+    var sendsCommentActions: Bool {
+        guard let session, session.account != nil else { return false }
+        let coordinator = session.socialActionCoordinator
+        let probe = SocialActionTarget.comment(postID: 1, commentID: 1)
+        return coordinator.availability(for: .communityCommentLike(enabled: true, requestID: ""), target: probe) == .approved
+            && coordinator.availability(for: .communityComment(text: "", requestID: ""), target: probe) == .approved
+    }
+
     /// The old screen's comment heart: `.communityCommentLike` on `.comment(postID:commentID:)`.
     func setCommentLike(postID: Int, commentID: Int, liked: Bool) async -> CheinSafetyResult {
         guard commentID > 0 else { return .failed(message: nil) }

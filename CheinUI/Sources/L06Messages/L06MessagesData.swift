@@ -140,9 +140,12 @@ public struct L06LivePost: Sendable {
     public let liked: Bool
     public let mine: Bool
     public let canComment: Bool
+    /// The post is published and its comment policy is not OFF (`SquarePost.lifecycle`, `commentPolicy`): what the old
+    /// screen's writer checks before a reply to a comment is sent.
+    public let commentsOpen: Bool
 
     public init(id: Int, authorID: Int, authorName: String, verified: Bool, topic: String, body: String, when: String,
-                likes: Int?, comments: Int?, reposts: Int?, liked: Bool, mine: Bool, canComment: Bool) {
+                likes: Int?, comments: Int?, reposts: Int?, liked: Bool, mine: Bool, canComment: Bool, commentsOpen: Bool = true) {
         self.id = id
         self.authorID = authorID
         self.authorName = authorName
@@ -156,6 +159,7 @@ public struct L06LivePost: Sendable {
         self.liked = liked
         self.mine = mine
         self.canComment = canComment
+        self.commentsOpen = commentsOpen
     }
 }
 
@@ -167,8 +171,15 @@ public struct L06LiveComment: Sendable, Identifiable {
     public let when: String
     public let likes: Int?
     public let liked: Bool
+    /// `SquareComment.parentID` / `rootID`: set on an answer to a comment, nil on a comment on the post.
+    public let parentID: Int?
+    public let rootID: Int?
+    /// Published and `VISIBLE` (`lifecycle`, `approvalState`). The author's own comment in review is read but not visible:
+    /// it offers no like and no reply.
+    public let visible: Bool
 
-    public init(id: Int, authorID: Int, authorName: String, body: String, when: String, likes: Int?, liked: Bool) {
+    public init(id: Int, authorID: Int, authorName: String, body: String, when: String, likes: Int?, liked: Bool,
+                parentID: Int? = nil, rootID: Int? = nil, visible: Bool = true) {
         self.id = id
         self.authorID = authorID
         self.authorName = authorName
@@ -176,6 +187,9 @@ public struct L06LiveComment: Sendable, Identifiable {
         self.when = when
         self.likes = likes
         self.liked = liked
+        self.parentID = parentID
+        self.rootID = rootID
+        self.visible = visible
     }
 }
 
