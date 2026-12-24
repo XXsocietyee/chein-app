@@ -325,6 +325,7 @@ struct L02MyLikes: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // `.home-search-fav .glass-btn`: 36 pt disc in the card head (hit area stays 44 pt).
                 L02SNGlassButton(system: "ellipsis", label: L02SNCopy.more, size: 36) { postMenu = Self.favKey("post", post.id) }
+                    .cheinMenuSource()
             }
             Text(post.text.text(lang))
                 .font(.chein(.subhead))
@@ -902,6 +903,7 @@ struct L02Notifications: View {
         .l02SNBar(L02SNCopy.notifications.text(lang), ownGlass: true, onBack: { session.pop() }) {
             // A1: 全部标为已读 and 通知设置 live only in the toolbar ⋯.
             L02SNGlassButton(system: "ellipsis", label: L02SNCopy.more) { menu = true }
+                .cheinMenuSource()
         }
         .overlay {
             L02InviteCardLayer(
@@ -1451,6 +1453,7 @@ private struct L02SNNoticeRow: View {
             }
             .buttonStyle(L02PressStyle(scale: 0.9))
             .accessibilityLabel(Text(L02SNCopy.more.text(lang)))
+            .cheinMenuSource()
         }
     }
 
@@ -1640,6 +1643,7 @@ struct L02NotifySettings: View {
                     value: quietValue.text(lang),
                     action: { quietSheet = true }
                 )
+                .cheinMenuSource()
             }
         }
     }
