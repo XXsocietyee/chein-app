@@ -5,6 +5,17 @@ import SwiftUI
     @Published var revision = 0
     init(_ flow: TopicSelfPlayFlow) { self.flow = flow; flow.onChange = { [weak self] in self?.revision += 1 } }
 }
+/// The payment form's inline title; the checkout pages under it bring their own large one.
+private struct TopicRecoveryTitle: ViewModifier {
+    let shown: Bool
+    func body(content: Content) -> some View {
+        if shown {
+            content.navigationTitle("contextSelfPlay.checkoutTitle").navigationBarTitleDisplayMode(.inline).cyTransparentEdgeNav()
+        } else {
+            content
+        }
+    }
+}
 private enum TopicRevealDestination: Hashable, Identifiable { case wallet; var id: Self { self } }
 @MainActor struct TopicSelfPlaySheet: View {
     @Environment(\.dismiss) private var dismiss
@@ -146,9 +157,18 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet; var i
                 case .wallet: if let tickets { tickets() }
                 }
             }
-            .navigationTitle("contextSelfPlay.checkoutTitle").navigationBarTitleDisplayMode(.inline)
-            .cyTransparentEdgeNav()
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.done") { model.flow.leave(); dismiss() } } }
+            .modifier(TopicRecoveryTitle(shown: !showsComposer))
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    // Nothing is finished while the order is being composed: × leaves it.
+                    if showsComposer {
+                        Button { model.flow.leave(); dismiss() } label: { Image(systemName: "xmark") }
+                            .accessibilityLabel(Text(verbatim: PlayCloseCopy.text("关闭", "Close", locale)))
+                    } else {
+                        Button("action.done") { model.flow.leave(); dismiss() }
+                    }
+                }
+            }
             .task { await openFlow() }
             .onDisappear { if phoneLink?.coversCheckout != true { model.flow.leave() } }
             .modifier(TopicCheckoutLinkPush(model: phoneLink))
