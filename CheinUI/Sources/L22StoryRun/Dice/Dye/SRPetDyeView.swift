@@ -54,8 +54,8 @@ final class SRPetDyeSurface: MTKView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        guard let window else { return }
-        contentScaleFactor = min(2, window.screen.scale)
+        guard window != nil else { return }
+        sharpen()
         setNeedsDisplay()
     }
     override func layoutSubviews() { super.layoutSubviews(); setNeedsDisplay() }

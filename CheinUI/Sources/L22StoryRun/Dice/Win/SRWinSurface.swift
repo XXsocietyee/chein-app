@@ -72,8 +72,8 @@ final class SRWinSurface: MTKView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        guard let window else { return }
-        contentScaleFactor = min(2, window.screen.scale)   // 光是糊的，两倍就够，省一半多的显卡
+        guard window != nil else { return }
+        sharpen()
         stage?.redraw()
     }
     override func layoutSubviews() { super.layoutSubviews(); stage?.redraw() }
