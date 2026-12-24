@@ -52,7 +52,11 @@ class CityShell(unittest.TestCase):
         self.assertIn('sessionPage != nil && CheinCityShellRules.hosts(model.pageID)', host)
         self.assertNotIn('play-session', body(code(ROUTE), 'public static func hosts('))
         game = body(code(SHELL), 'private var game: some View')
-        self.assertRegex(game, r'if hostsChannel \{\s*L19CityCorner\(pageID: model\.pageID\)\s*\} else \{\s*L19TeamPanelOverlay\(\)')
+        self.assertRegex(game, r'if hostsChannel, hasTeam \|\| cityPlay\.available \{\s*L19CityCorner\(pageID: model\.pageID\)\s*\} else if hasTeam \{\s*L19TeamPanelOverlay\(\)')
+        # no 队伍 button without a team: a play scope with the live provider, or the review app's sample team
+        team = body(code(SHELL), 'private var hasTeam: Bool')
+        self.assertIn('L19PlayScope.from(params: model.routeParams) != nil', team)
+        self.assertIn('L19TeamPanelInfo.current(state: model.state).team != nil', team)
 
     def test_the_channel_is_a_full_page_that_pauses_the_game(self):
         button = code(BUTTON)

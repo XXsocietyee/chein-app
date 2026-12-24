@@ -99,6 +99,8 @@ struct L19GameShell: View {
     /// City Orienteering only: pauses the game while the channel page is open.
     @ObservedObject private var city = CheinCityShell.shared
     @ObservedObject private var gameBack = L19GameBackState.shared
+    /// Whether the channel button may take the 队伍 button's place.
+    @ObservedObject private var cityPlay = L19CityPlay.shared
 
     private var reviewPhase: L19NavPhase? {
         L19NavPhase.of(pageID: model.pageID, state: model.state)
@@ -121,8 +123,17 @@ struct L19GameShell: View {
     }
 
     /// The 队伍 button over 城市定向 (B1 / B2), except under the audit overlay. Monopoly and City Fog keep their own HUD.
+    /// Only when there is a team to show; the channel button is not affected.
     private var showsTeamPanel: Bool {
         orientGame && !(model.pageID == "play-session" && L19AuditOverlay.applies(model.state))
+    }
+
+    /// A play scope with the live team provider, or the review app's sample team.
+    private var hasTeam: Bool {
+        if !CheinData.samplesAllowed {
+            return L19PlayScope.from(params: model.routeParams) != nil && CheinData.resolve(L19TeamPanelData.self) != nil
+        }
+        return L19TeamPanelInfo.current(state: model.state).team != nil
     }
 
     /// The back button lies over the game and there is no bar. Not under the audit overlay (review states of a real play), and
@@ -241,9 +252,9 @@ struct L19GameShell: View {
             if showsTeamPanel {
                 // ui-1 team-panel: one round 队伍 button bottom leading and one sheet (L19TeamPanel.swift). Replaces the
                 // 开始导航 pill, the glass 广播 pill and the 更多 pill that repeated the game's own tools.
-                if hostsChannel {
+                if hostsChannel, hasTeam || cityPlay.available {
                     L19CityCorner(pageID: model.pageID)
-                } else {
+                } else if hasTeam {
                     L19TeamPanelOverlay()
                 }
             }
