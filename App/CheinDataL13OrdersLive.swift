@@ -489,8 +489,9 @@ enum L13LiveMap {
     /// The same vetted registration facts as `TicketWalletPlayEntry.entry`; anything else opens no real play.
     /// Batch 29: the vetted entry's own registration goes along as `registrationId`.
     @MainActor private static func playParams(_ row: TicketWalletTicket) -> [String: String] {
-        guard let entry = TicketWalletPlayEntry.entry(ticket: row, requestedID: row.id) else { return [:] }
-        return L13PlayRegistration.adding(entry.registrationID, to: entry.scope.fields)
+        // The entry exists only for this very registration (`requestedID == row.id`), so that is the one passed.
+        let fields = TicketWalletPlayEntry.entry(ticket: row, requestedID: row.id)?.scope.fields ?? [:]
+        return L13PlayRegistration.adding(row.id, to: fields)
     }
 
     static func coupon(_ row: AccountCollectionCoupon, now: Date) -> L13Coupon {
