@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// CLB-G13 (MP topic-detail wxml:160-500): the director block that the MP folds into the topic detail when it is opened
@@ -46,7 +47,8 @@ extension EnvironmentValues {
     @State private var openingTool = false
 
     var body: some View {
-        if let host, let model = host.coordinator(activityID) {
+        // The director block follows the request gate (`CheinDirector.canRead`): no CLUB read, no block.
+        if CheinDirector.canRead, let host, let model = host.coordinator(activityID) {
             content(model, host: host)
                 .task(id: activityID) { if model.projection == nil { await model.load() } }
                 .navigationDestination(isPresented: $openingTool) { host.destination(activityID) }

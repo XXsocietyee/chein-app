@@ -10,6 +10,7 @@ import SwiftUI
 @MainActor
 final class L09DirectorLiveSample: L09DirectorData {
     static let activityID = 4101
+    let l09CanRead = true
     private static var made: [String: L09DirectorLiveSample] = [:]
 
     static func shared(for state: String) -> L09DirectorLiveSample {
@@ -32,6 +33,7 @@ final class L09DirectorLiveSample: L09DirectorData {
         let first: L09DirStage
         switch state {
         case "live-before": first = .notStarted
+        case "live-preparing": first = .preparing
         case "live-paused": first = .paused
         case "live-ended", "live-recap": first = .ended
         default: first = .running
@@ -112,7 +114,7 @@ final class L09DirectorLiveSample: L09DirectorData {
             }
         case .broadcast(_, let content):
             broadcasts.insert(L09DirBroadcastLive(id: "b\(broadcasts.count + 1)", content: content, target: nil, delivery: .delivered), at: 0)
-        case .pauseStation(let node, let reason):
+        case .pauseStation(let node, let reason, _):
             incidents.removeAll { $0.nodeID == node }
             stations = stations.map { $0.id == node ? L09DirStationLive(id: node, name: $0.name, state: .paused, pendingCount: $0.pendingCount, note: reason) : $0 }
             if let station = stations.first(where: { $0.id == node }) {
@@ -146,7 +148,7 @@ final class L09DirectorLiveSample: L09DirectorData {
             for incident in incidents {
                 for mode in incident.modes {
                     switch mode {
-                    case .pause: controls.insert(.pause)
+                    case .pause, .fallback: controls.insert(.pause)
                     case .resume: controls.insert(.resume)
                     case .reject: controls.insert(.reject)
                     }
@@ -241,7 +243,7 @@ final class L09DirectorLiveSample: L09DirectorData {
 
     private static let incidents: [L09DirIncidentLive] = [
         pausedIncident,
-        L09DirIncidentLive(id: "backlog:704", kind: .backlog, place: "邮政大楼", detail: "3 条待核验", nodeID: 704, submissionID: nil, modes: [.pause]),
+        L09DirIncidentLive(id: "backlog:704", kind: .backlog, place: "邮政大楼", detail: "3 条待核验", nodeID: 704, submissionID: nil, modes: [.pause, .fallback]),
         L09DirIncidentLive(id: "sub:5512", kind: .pendingSubmit, place: "礼查饭店", detail: "三队 · 苏河", nodeID: nil, submissionID: 5512, modes: [.reject]),
         L09DirIncidentLive(id: "sub:5508", kind: .rejected, place: "外白渡桥", detail: "四队 · 夜灯 · 照片不符", nodeID: nil, submissionID: 5508, modes: [])
     ]
@@ -254,6 +256,10 @@ final class L09DirectorLiveSample: L09DirectorData {
 
 #Preview("club-director live running") {
     OfficeHost { DirectorScreen(state: "live-running") }
+}
+
+#Preview("club-director live preparing") {
+    OfficeHost { DirectorScreen(state: "live-preparing") }
 }
 
 #Preview("club-director live before") {

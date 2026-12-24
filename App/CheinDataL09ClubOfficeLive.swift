@@ -209,6 +209,9 @@ extension L09ClubOfficeLive {
         CheinData.register(L09PayoutData.self, live)
         CheinData.register(L09LiveBoardData.self, live)
         // 活动导演台: the approved page around the existing `PlayDirectorCoordinator`.
-        CheinData.register(L09DirectorData.self, L09DirectorLive(session: session))
+        let director: L09DirectorLive = L09DirectorLive(session: session)
+        CheinData.register(L09DirectorData.self, director)
+        // Every way into 活动导演台 / 队伍状态 (club detail, activity detail, topic detail) reads `CheinDirector.canRead`.
+        CheinData.register(CheinDirectorAccess.self, director)
     }
 }

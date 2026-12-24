@@ -264,6 +264,7 @@ enum L09DirLivePlan {
         switch mode {
         case .resume: CheinCopy(zh: "恢复本站", en: "Resume stop")
         case .pause: CheinCopy(zh: "暂停本站", en: "Pause stop")
+        case .fallback: CheinCopy(zh: "兜底完成", en: "Complete by fallback")
         case .reject: CheinCopy(zh: "驳回重交", en: "Reject and resubmit")
         }
     }
@@ -368,7 +369,9 @@ enum L09DirLivePlan {
         case .broadcast(let audience, _):
             guard let desk, let count = receivers(desk, audience: audience)?.people else { return CheinCopy(zh: "已发送", en: "Sent") }
             return CheinCopy(zh: "已发送给 \(count) 人", en: "Sent to \(count) people")
-        case .pauseStation: return CheinCopy(zh: "已按「暂停本站」处理", en: "Handled: Pause stop")
+        case .pauseStation(_, _, let plan):
+            return plan ? CheinCopy(zh: "已按「兜底完成」处理", en: "Handled: Complete by fallback")
+                : CheinCopy(zh: "已按「暂停本站」处理", en: "Handled: Pause stop")
         case .resumeStation: return CheinCopy(zh: "已按「恢复本站」处理", en: "Handled: Resume stop")
         case .reject: return CheinCopy(zh: "已按「驳回重交」处理", en: "Handled: Reject and resubmit")
         }

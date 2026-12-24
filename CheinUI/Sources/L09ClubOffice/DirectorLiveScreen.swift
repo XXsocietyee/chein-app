@@ -607,10 +607,10 @@ struct DirectorLiveScreen: View {
             guard let node = incident.nodeID else { return }
             sheet = nil
             send(.resumeStation(nodeID: node))
-        case .pause:
+        case .pause, .fallback:
             guard let node = incident.nodeID else { return }
             sheet = nil
-            confirmThen(.pauseStation, .pauseStation(nodeID: node, reason: reason))
+            confirmThen(.pauseStation, .pauseStation(nodeID: node, reason: reason, fallbackPlan: mode == .fallback))
         case .reject:
             guard let id = incident.submissionID else { return }
             sheet = nil

@@ -132,7 +132,8 @@ public struct L09DirChapterLive: Sendable, Equatable, Identifiable {
 /// One 现场事件 row and the ways it may be handled (only the modes whose command the server would admit).
 public struct L09DirIncidentLive: Sendable, Equatable, Identifiable {
     public enum Kind: String, Sendable, Equatable { case paused, backlog, pendingSubmit, rejected }
-    public enum Mode: String, Sendable, Equatable { case resume, pause, reject }
+    /// 恢复本站 (paused stop), 暂停本站, 兜底完成 (a pause bound to the stop's one approved plan), 驳回重交.
+    public enum Mode: String, Sendable, Equatable { case resume, pause, fallback, reject }
     public let id: String
     public let kind: Kind
     public let place: String?
@@ -251,7 +252,8 @@ public enum L09DirIntent: Sendable, Equatable {
     case takeover(teamID: Int, sourceMemberID: Int, targetMemberID: Int, reason: String)
     case broadcast(L09DirAudience, content: String)
     case leaderboard(visible: Bool)
-    case pauseStation(nodeID: Int, reason: String)
+    /// 暂停本站; `fallbackPlan` true is 兜底完成 (the stop's one approved plan rides along).
+    case pauseStation(nodeID: Int, reason: String, fallbackPlan: Bool)
     case resumeStation(nodeID: Int)
     case reject(submissionID: Int, reason: String)
     /// 默认结局收尾 (`PLAN_FALLBACK`), with the 1–500 character reason.
@@ -293,6 +295,8 @@ public struct L09DirLiveState: Sendable, Equatable {
 }
 
 @MainActor public protocol L09DirectorData: AnyObject {
+    /// This build may read the CLUB view (the request gate). False: no read is sent and the page says 读取失败.
+    var l09CanRead: Bool { get }
     /// Reads the console again (first open, pull, and the poll while the event runs).
     func l09Director(activityID: Int) async -> L09DirLiveState
     /// Sends one command; answers after the receipt and the read that follows it.

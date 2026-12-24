@@ -95,7 +95,7 @@ public enum L09ClubOffice {
         "station-codes",
         "club-event-ops", "club-governance", "club-payout", "club-live-board"
         , "lead-group"
-        // 活动导演台: the approved page reads `L09DirectorData` (no `CheinDirectorDesk` any more for this id).
+        // 活动导演台: the approved page reads `L09DirectorData` (no bridge to the old screen any more).
         , "club-director"
     ]
 

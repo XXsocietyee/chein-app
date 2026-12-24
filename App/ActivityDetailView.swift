@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import MapKit
 
@@ -785,9 +786,12 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 NavigationLink { SessionPlayRuntimeView(session: session, destination: .journey(.activity(id))) } label: {
                     Label("playx.title", systemImage: "figure.walk.circle")
                 }.accessibilityIdentifier("activity.openPlayExperience")
-                NavigationLink { SessionPlayRuntimeView(session: session, destination: .director(id)) } label: {
-                    Label("playx.director.title", systemImage: "person.3.sequence")
-                }.accessibilityIdentifier("activity.openPlayDirector")
+                // 活动导演台 follows the request gate: no entry while this build may not read the CLUB view.
+                if CheinDirector.canRead {
+                    NavigationLink { SessionPlayRuntimeView(session: session, destination: .director(id)) } label: {
+                        Label("playx.director.title", systemImage: "person.3.sequence")
+                    }.accessibilityIdentifier("activity.openPlayDirector")
+                }
             }
         }
     }

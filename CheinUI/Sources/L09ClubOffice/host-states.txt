@@ -1,4 +1,5 @@
-club-director@live-before
+club-director@live-preparing
 club-director@live-running
-club-director@live-paused
 club-director@live-ended
+club-director@live-before
+club-director@live-paused
