@@ -5,7 +5,7 @@ Reading-only audit against the owner's rule E. No app code was changed.
 ## 1. Head and counts
 
 - Batch branch `ui/batch-1222-b27`, head 684858dda (2026-12-23).
-- Lanes done so far: L10, L09.
+- Lanes done so far: L10, L09, L21, my-projects, project-detail, earnings, quest-cert.
 - Counts: see the end of the run.
 
 How Release draws the lanes (applies to every row):
@@ -19,6 +19,7 @@ How Release draws the lanes (applies to every row):
 | L10-1 | my-teams | 附近招募 tab: 附近队伍获取失败 · 轻点重试 | A guest gets the server answer "sign in" (`nearby.signIn`). The page shows it as a load failure. Every retry fails the same way, and no 登录 is offered. Dead row with a wrong reason. | `CheinUI/Sources/L10Teams/MyTeamsView.swift:410` (banner `:719-732`, retry `:724`); answer from `App/CheinDataL10TeamsLive.swift:104` | Roam tab > ticket 我的队伍 (`CheinUI/Sources/L01Frame/L01RoamTickets.swift:179` > `:238` `session.open("my-teams")`) > `L10Teams/Catalog.swift:97` `.live` > `:178` `MyTeamsView(live:)` > guest `phase = "signed-out"` (`MyTeamsView.swift:179`) > tap 附近招募 (segment `:105-114` > `switchTab` `:456` > `liveLoadNearby`) | guest | In `liveLoadNearby`, treat `nearby.signIn` like `live.isSignedIn == false` and show the existing signed-out 登录 branch (`MyTeamsView.swift:591`), as `PickupTeamsView` does (`L10PickupTeams.swift:151-154`). |
 | L09-1 | club-checkin | 报名名册: a registrant row, or its 待核销 / 已核销 tag | The push carries only `registrationId`, no `clubId`. The page falls back to the viewer's owned clubs. An owner of 2 or more clubs gets 链接已失效. An admin or verifier who owns no club gets 当前身份不能查看核销记录. The registration exists. Kind 4. | `CheinUI/Sources/L08Clubs/ClubRest.swift:1457`; fallback `L09ClubOffice/L09OfficeParams.swift:41-53`; states `L09ClubOffice/CheckinScreen.swift:323-333` | 俱乐部 tab > club detail > 管理 > 设置 sheet > 报名名册 (`L08Clubs/ClubDetail.swift:2776`) > `ClubEnrollPage(clubID:)` (`L08Clubs/Chrome.swift:598`) > tap a row (`ClubRest.swift:1646`) or the tag (`:1657`) > `checkin()` (`:1455-1457`) > `CheckinScreen` live read (`CheckinScreen.swift:318-333`) | signed in (owner of several clubs, or admin / verifier) | Add `"clubId": clubID` to the push params at `ClubRest.swift:1457`. `ClubEnrollPage` already holds `clubID` (`ClubRest.swift:1337`), and the page reads it first (`L09OfficeParams.swift:41`). |
 | L09-2 | club-event-ops | 现场名册与核销 (场次工具 sheet), and the roster button of the stage card | Opens with `clubId` only, no `activityId`. A manager gets the club hub: no roster, no 标记到场. A check-in-only role gets 当前身份不能运营活动. The hub offers no way to pick a session. Kind 4. | `CheinUI/Sources/L08Clubs/ClubDetail.swift:3641` and `:2185`; target `L09ClubOffice/EventOpsScreen.swift:1457`, `:1550-1563` | 俱乐部 tab > own club detail > 管理 > 项目 card > 场次工具 (`ClubDetail.swift:2263-2265`) > 现场名册与核销 (`:3639-3641`) > `EventOpsScreen` live read (`EventOpsScreen.swift:1457-1468`). Or the stage card's roster button (`ClubDetail.swift:2181`, `:2185`). | signed in (club owner, admin, check-in role) | L08 has no live session id to pass. Hide 现场名册与核销 and the stage card's roster button when `live != nil`. 场次管理 (`onSession`, `:2184`) stays. |
+| P-1 | publish-activity (result) > my-projects | 我的项目 on the 活动已发布 page, and the result card above it | Opens my-projects on the 主题 tab, not 活动. The `tab` param is never read; L17 picks the tab from the page state only. A host with no themes sees 还没有主题 and not the event just published. Kind 4. | `CheinUI/Sources/L18Publish/PublishActivityScreen.swift:907` and `:879`; tab choice `L17Topics/Projects.swift:77` | Me tab > 我的项目 (`L01Frame/L01MeLive.swift:194`) > 活动 tab > 发布单场活动 (`L17Topics/Projects.swift:259`) > `publish-activity` (native when live, `CheinRoute.swift:178`; `L18Publish/Catalog.swift:178-179`) > submit (`PublishActivityScreen.swift:1704-1708` > `App/CheinDataL18PublishLive.swift:120`; route admitted, `Core/ChinaReviewedRouteCapability.swift:1086`) > result page > 我的项目 (`:907`) > `L18Routing.swift:146-159` > my-projects, tab 0 | signed in | Pass the state, as `L17Topics/Templates.swift:252` does for 模板: `L18Route("my-projects", state: "activities")` at `:879` and `:907`. |
 
 ### Club director page (L09ClubOffice/DirectorScreen.swift and its parts), being changed in other PRs
 
@@ -48,6 +49,14 @@ The page is not reachable in Release. `club-director` is not in `livePageIDs` (`
 - L09 station-codes, lead-group, invite-log: no push of these ids outside the lane or in App/.
 - L09 `OfficeShareSheet` sample rows (`OfficeChrome.swift:1176-1180`): nothing calls `office.share`, and Release filters them (`:1188-1190`).
 - L09 event-ops 正在拨号… sheet: behind `live == nil` (`EventOpsScreen.swift:940`).
+- L21 (whole lane: sc-collection, sc-item, sc-find, sc-merchant-home, sc-make): the only opener is the 我的城市收藏 card (`L16Growth/CollectionBookPage.swift:117`), drawn only `if L16CollectiblesEntry.isShown` (`:97`), which is `CheinData.samplesAllowed` (`:331-332`). No link table entry; the `chein://page/<id>` opener is DEBUG only (`App/NativeSessionLinkIntake.swift:18-20`).
+- my-projects / project-detail > 定价 (topic-pricing, closed): `Projects.swift:1466` has no trailing button when `liveMode`; `:1832` is removed for live rows (`:1765`); `:1851` is removed in `editActions` (`:1805`). Live rows open as `live-topic-N`, so `liveMode` is true (`:1094`).
+- project-detail sample sheets, stats and sections: behind `!liveMode` (`Projects.swift:1256`, `:1426`, `:1432`, `:1456-1470`). 取消发布 > 这个操作暂不支持 (`:1866`): hidden for a live row (`:1736`).
+- my-projects 这个操作暂不支持 (`Projects.swift:379`, `:396`) and the sample success texts (`:404-452`): only for non-live ids; live cards keep actions that have writers (`:634-650`, `App/CheinDataL17TopicsLive.swift:236-267`).
+- Me tab sample 项目 row (`L01Frame/L01Me.swift:176`, `:183`): only for the preview account.
+- Earnings: 提现 hidden live (`L17Topics/Earnings.swift:154`); club payouts (`:114-115`, `:162`); 可提现 row not tappable live (`:304-313`); sample chart only without provider (`:220`, `:913`); 分佣 / 主办分润 hidden live (`:516`, `:773`). Old assetcenter screens are not opened live (ids in `nativeWhenLive`).
+- quest-cert (closed): the only opener is inside quest-cert itself (`L05Journey/QuestCertView.swift:394`). No link or notification row.
+- topic-pricing from L08 (`L08Clubs/ClubDetail.swift:2389`): guarded `live == nil`.
 
 ## 4. Not settled
 
@@ -56,3 +65,5 @@ The page is not reachable in Release. `club-director` is not in `livePageIDs` (`
 - L09 `EventOpsScreen.swift:732-734`: a live 日期清单 row tap only shows "时间 · 状态" as a toast. Is an echo toast on a row a dead row?
 - L09 `GovernanceScreen.swift:474`: a live 我的平台工单 row tap only shows "类型 · 状态". Same question.
 - L09 `EventOpsScreen.swift:611-619`: 当前时区暂不能新建或修改排期 with no form, while the server's time-zone switch is off. Is a phone outside China time an accepted stated reason?
+- project-detail opened with no live id (`L17Topics/Projects.swift:1098`, `:1174`, 这个项目不属于你): its ⋯ menu (`:1215-1218`) is drawn in every phase with sample actions, including 定价 (topic-pricing) and 下架 > 已下架，可随时重新上架 (`:1870-1871`). We found no live caller that opens project-detail without a live id (the L10 承接审核 row is preview only). Is there one? If yes, draw the share and ⋯ items only when `showsContent`.
+- project-detail 分享 (`Projects.swift:1209-1211` > `Sheets.swift:682`): the link is `CheinShareLink.link()` with no path, so it opens the app's start page, not the project. Is a bare share link a page without its target?
