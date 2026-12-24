@@ -59,7 +59,8 @@ LINE_ALLOWED = {
 HEX = re.compile(r"0x([0-9A-Fa-f]{6})\b")
 COMPONENT = r"(0x[0-9A-Fa-f]{2}|[0-9.]+)\s*(?:/\s*255(?:\.0)?)?"
 RGB = re.compile(rf"red:\s*{COMPONENT},\s*green:\s*{COMPONENT},\s*blue:\s*{COMPONENT}")
-NAMED = re.compile(r"(?:Color\.|(?:foregroundStyle|foregroundColor|fill|tint|background|stroke|strokeBorder)\(\s*\.)"
+# `CheinLetterColor.brown` / `.pink` are the kit's letter circles, not system colours.
+NAMED = re.compile(r"(?:(?<!CheinLetter)Color\.|(?:foregroundStyle|foregroundColor|fill|tint|background|stroke|strokeBorder)\(\s*\.)"
                    r"(red|orange|yellow|brown|pink)\b")
 
 
