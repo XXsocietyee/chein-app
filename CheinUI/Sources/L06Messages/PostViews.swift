@@ -700,9 +700,9 @@ struct PostDetailView: View {
                 session.toast(text.zh, text.en, haptic: .warning)
                 return
             }
-            let removed: L06CommentWrites.Removal = L06CommentWrites.remove(commentID: commentID, from: &replies)
-            guard removed.count > 0 else { return }
+            guard replies.contains(where: { $0.commentID == commentID || $0.answers.contains { $0.commentID == commentID } }) else { return }
             withAnimation(CheinMotion.push) {
+                let removed: L06CommentWrites.Removal = L06CommentWrites.remove(commentID: commentID, from: &replies)
                 commentCount = max(0, commentCount - removed.count)
                 // If the reader was answering that comment, the target goes; the draft stays.
                 if let rowID = removed.rowID, replyTarget == rowID { replyTarget = nil }
