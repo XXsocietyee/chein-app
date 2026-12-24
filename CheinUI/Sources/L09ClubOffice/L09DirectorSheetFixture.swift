@@ -25,6 +25,7 @@ struct L09DirMember: Identifiable {
 }
 
 enum L09DirSheetFixture {
+    #if DEBUG
     static let memberFilters: [(String, CheinCopy)] = [
         ("all", CheinCopy(zh: "全部", en: "All")),
         ("wait", CheinCopy(zh: "待核销", en: "To redeem")),
@@ -42,7 +43,6 @@ enum L09DirSheetFixture {
         CheinCopy(zh: "全部", en: "All"), CheinCopy(zh: "队伍", en: "Teams"), CheinCopy(zh: "角色", en: "Roles")
     ]
 
-    #if DEBUG
     static let counts = CheinCopy(zh: "已售 3 · 待核销 1 · 已核销 1", en: "Sold 3 · To redeem 1 · Redeemed 1")
     static let members: [L09DirMember] = [
         L09DirMember(id: "lin", name: CheinCopy(zh: "林夏", en: "Lin Xia"), when: "2026-08-31 14:00", phone: "138****5621",
@@ -92,6 +92,10 @@ enum L09DirSheetFixture {
     static let storyValue = CheinCopy(zh: "3 章 · 7 站", en: "3 chapters · 7 stops")
     static let codeLine = CheinCopy(zh: "8月31日 周六 14:00 · 12 人", en: "Sat, Aug 31 14:00 · 12 people")
     #else
+    static let memberFilters: [(String, CheinCopy)] = []
+    static let roleChips: [CheinCopy] = []
+    static let modes: [CheinCopy] = []
+    static let scopes: [CheinCopy] = []
     static let counts = CheinCopy(zh: "", en: "")
     static let members: [L09DirMember] = []
     static let teams: [L09DirSheetRow] = []
