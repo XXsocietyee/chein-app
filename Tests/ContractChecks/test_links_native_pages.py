@@ -275,6 +275,7 @@ class LinksOpenNativePagesTests(unittest.TestCase):
         for gate in gates:
             self.assertIn('case .%s: return' % gate, decide)
         self.assertIn('case .never: return false', decide)
+        self.assertIn('@MainActor static var current: Gates {', body)
         current = block(body, 'static var current: Gates {', '\n        }\n')
         for switch in ['cityStamp: CheinCityStampGate.isOpen', 'cityCode: CheinData.resolve(L04CityCodeData.self)?.isOpen == true',
                        'passShop: MPCommerceGate.passesSoldOnIOS']:

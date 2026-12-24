@@ -599,7 +599,8 @@ enum NotificationTapPage {
             }
         }
 
-        static var current: Gates {
+        /// Main actor only: the gates and `CheinData` are (the link intake, both scans and the tap router call it there).
+        @MainActor static var current: Gates {
             Gates(cityStamp: CheinCityStampGate.isOpen,
                   cityCode: CheinData.resolve(L04CityCodeData.self)?.isOpen == true,
                   passShop: MPCommerceGate.passesSoldOnIOS,
