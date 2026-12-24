@@ -2,16 +2,16 @@ import SRCore
 
 /// 主机给的章节只有正文、图、站。路上那颗骰子、支线、没掷到时的那句话，按服务器说的位置插进去。
 public enum StoryWeave {
-    public static let rollID = "story.roll.mid", startID = "story.roll.start", sideID = "story.side", missID = "story.miss"
+    public static let rollID = "story.roll.mid", sideID = "story.side", missID = "story.miss"
     /// 正文块的 id 这样起，`place.afterKey` 才找得到：段落 key 只在一章里不重复。
     public static func blockID(chapter: String, key: String) -> String { "\(chapter)/\(key)" }
 
     /// `sideAnswer`：支线里写过的话，本机记着的更全；没有就用服务器的 `echo`。
     public static func chapters(_ base: [StoryChapter], run: RunState?, sideAnswer: StoryAnswer = .none) -> [StoryChapter] {
         guard let run else { return base }
-        if run.phase == .start || run.phase == .points { return opening(base, run) }
         let base = split(base, run.place)
-        guard let at = spot(base, run.place) else { return base }
+        // 开局那一掷在故事前面单独一屏，故事里不放它
+        guard run.phase != .start, run.phase != .points, let at = spot(base, run.place) else { return base }
         let added = blocks(run, sideAnswer)
         guard !added.isEmpty else { return base }
         var out = base
@@ -32,13 +32,6 @@ public enum StoryWeave {
             StoryBlock(id: block.id + "#2", kind: .text(lines[para...].joined(separator: "\n"))),
         ])
         return out
-    }
-
-    /// 开局没掷完：只有第一站前面那几行，后面摆着那颗骰子。
-    private static func opening(_ base: [StoryChapter], _ run: RunState) -> [StoryChapter] {
-        guard var first = base.first else { return base }
-        first.blocks = Array(first.blocks.prefix { $0.stop == nil }) + [StoryBlock(id: startID, kind: .rollEntry(label: run.say.lead.isEmpty ? "跟我摇骰子" : (run.pet ?? .peng).fill(run.say.lead)))]
-        return [first]
     }
 
     /// 骰子长在哪一章；还没长出来是 nil。

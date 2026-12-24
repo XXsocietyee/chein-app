@@ -11,6 +11,7 @@ while IFS= read -r f; do
 done < <(find "$src/Dice" "$src/Pet" "$src/Heal" "$src/Feel" -path '*/Logic/*.swift' 2>/dev/null | sort)
 # 服务器的一站怎么交给宠物，也从这里验：那一份要认得 RunState，所以把 SRCore 和样例一起编。
 cp "$src/Host/StoryHostPetLeg.swift" "$work/Sources/L22StoryRun/"; cp -R "$src/StoryRunLogic/Sources/SRCore" "$src/StoryRunLogic/Sources/SRSamples" "$work/Sources/"
+[ -d "$here/ref" ] && cp -R "$here/ref" "$work/"
 suites=""
 for d in "$here"/Tests/*/; do
   n="$(basename "$d")"; [ -n "$(find "$d" -name '*.swift' -print -quit)" ] || continue
