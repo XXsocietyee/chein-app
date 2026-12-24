@@ -469,6 +469,24 @@ Selection: every @live* picture, with the normal picture of each @live page as l
 | play-kit@coop-ax5 | no live | FAIL | No left half. Cut text: 阿青's status ends in 等待中… ; names and roles break mid-word (林 / 野员, 我 · 侦 / 察员) so name and role run together. |
 | play-kit@countdown-ax5 | no live | FAIL | No left half. The 找到一个 (0/3) text is taller than its button and runs past the pill edges (cut); 上一种 / 下一种 glyphs fill the buttons. |
 | play-kit@d20-ax5 | no live | no reference | No left half. D20 检定: DC chips, die and 掷骰 fit. |
+| play-kit@dice-ax5 | no live | no reference | No left half. 掷骰子: dice and the outcome rows fit. |
+| play-kit@estimate-ax5 | no live | no reference | No left half. 猜数字: 80, slider, 明天 10:00 揭晓 and 押这个数 fit. |
+| play-kit@hangman-ax5 | no live | no reference | No left half. 逐字猜词: slots and letter discs fit; the glyphs fill the discs. |
+| play-kit@match-ax5 | no live | no reference | No left half. 连线: road names in full-width rows, nothing cut. |
+| play-kit@note-ax5 | no live | no reference | No left half. 留言: notes wrap; the quick-reply chips scroll sideways (这里 at the edge). |
+| play-kit@photo-ax5 | no live | no reference | No left half. 拍照打卡: title and instruction wrap cleanly above the photo box. |
+| play-kit@photo-denied | no live | no reference | No left half. Plausible: photo box with hint, 拍照上传, disabled 提交, 相机未开启 · 可以从相册选一张… line, 挑战 · 拍照打卡 · 16/25. |
+| play-kit@pref-ax5 | no live | no reference | No left half. 装机校准 1 / 3: options and 下一步 fit. |
+| play-kit@qa-ax5 | no live | FAIL | No left half. The option letters A / B / C are squeezed and overlap the 《 of the option text (A《东方红》). |
+| play-kit@random-ax5 | no live | no reference | No left half. 城市随机卡: card with ? fits. |
+| play-kit@reaction-ax5 | no live | no reference | No left half. 变色就点: tap area with 点一下开始 fits. |
+| play-kit@scan-ax5 | no live | no reference | No left half. 扫码参与: frame, hint and 扫码 fit. |
+| play-kit@scan-denied | no live | no reference | No left half. Plausible: 需要相机权限, manual-entry hint, 手动输入 / 去设置开启, 营销 · 扫码参与 · 17/25. |
+| play-kit@sort-ax5 | no live | no reference | No left half. 排序: items wrap to three lines with arrows aside; nothing cut. |
+| play-kit@stopwatch-ax5 | no live | no reference | No left half. 精准停表: 0.00, tolerance line and 开始 fit. |
+| play-kit@type-ax5 | no live | no reference | No left half. 文字问答: question wraps; the field placeholder is shortened to 把你找到… and 要个提示 breaks as 要个 / 提示 (system truncation at this size). |
+| play-kit@walk-ax5 | no live | FAIL | No left half. 同步 iPhone 步数 wraps inside the pill and its left edge runs into the rounded end of the button (cut). |
+| play-kit@walk-denied | no live | no reference | No left half. Plausible: 1200, 目标由商家设定 · 低碳 +12 g, 运动与健身未开启 · 改用定位… line, 开始按距离计步, 挑战 · 计步挑战 · 21/25. |
 
 ## Shared faults
 
