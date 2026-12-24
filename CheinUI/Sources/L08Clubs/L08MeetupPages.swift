@@ -38,6 +38,8 @@ struct ClubEventPage: View {
     @State private var undoAsked = false
     @State private var giveAwayAsked = false
     @State private var calendar: L08CalendarDraft?
+    /// An accepted 我去 / 不去 / pay: the success haptic.
+    @State private var replyTicks = 0
     /// What the server last said about 我去 (nil: what the page loaded). Nothing changes before its answer.
     @State private var rsvp: ClubArrivalRSVP?
     @State private var paid = false
@@ -45,6 +47,11 @@ struct ClubEventPage: View {
     @State private var arrivalOpen = false
     /// 看邀请 from the arrival form.
     @State private var inviteForced = false
+    /// Live: the server's `clubRsvp` switch (off in production until the server release).
+    @State private var rsvpOn = false
+
+    /// The reply area (我去 / 不去, own answer, count, faces): the review host always, the live app only with `clubRsvp`.
+    private var repliesShown: Bool { isSample || rsvpOn }
 
     private var source: L08MeetSource { L08MeetSource.current(hosted: sessionPage != nil) }
     private var arrival: any ClubArrivalSource { ClubArrivalSources.current(hosted: sessionPage != nil) }
@@ -55,11 +62,24 @@ struct ClubEventPage: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.black.ignoresSafeArea())
+            .cheinHaptic(.success, trigger: replyTicks)
             .navigationTitle("")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { ClubArrivalClose(lang: lang, action: close) }
+            .toolbar {
+                ClubArrivalClose(lang: lang, action: close)
+                // r4 phone 1 (zzz-club-event.js): 分享 top right, with the same text as 邀请好友 (sample only: a live
+                // event has no share link yet, so it gets no button).
+                if let event, let text = shareText(event) {
+                    ToolbarItem(placement: .primaryAction) {
+                        ShareLink(item: text) {
+                            Image(systemName: "square.and.arrow.up")
+                        }
+                        .accessibilityLabel(Text(CheinCopy(zh: "分享", en: "Share").text(lang)))
+                    }
+                }
+            }
             .task(id: clubID) {
                 await load()
                 arrivalOpen = await arrival.isOpen()
@@ -124,11 +144,14 @@ struct ClubEventPage: View {
         guard case .live(let data) = source else { return }
         loading = true
         defer { loading = false }
+        let loop: L08ClubLoopData? = CheinData.resolve(L08ClubLoopData.self)
+        if let loop { rsvpOn = await loop.isOn(.rsvp) } else { rsvpOn = false }
         switch await L08MeetLive.load(data, clubID: clubID) {
         case .ready(let value):
             board = value
             rsvp = nil
             await find(in: value)
+            await readOwnAnswer(loop)
         case .signedOut: shown = "signed-out"
         case .gone: shown = "gone"
         case .failed: shown = "error"
@@ -170,6 +193,16 @@ struct ClubEventPage: View {
         }
     }
 
+    /// An event opened with its session's `activityId` (from the calendar, `find(in:)`): the player's own answer from
+    /// `api/club/event/rsvp/summary` while `clubRsvp` is on. A topic row has no activity id and keeps the page's state.
+    private func readOwnAnswer(_ loop: L08ClubLoopData?) async {
+        guard rsvpOn, let loop, let raw = found?.event.activityID ?? ClubEventLookup.Ask(params: params).activityID,
+              let activityID = Int(raw), activityID > 0 else { return }
+        if case .loaded(let summary) = await loop.rsvp(activityID: activityID) {
+            rsvp = ClubArrivalRSVP(going: summary.going, mine: summary.mine == .going)
+        }
+    }
+
     /// The month reads, all at the same time, kept in month order.
     private static func read(_ months: [String], clubID: String, from calendar: ClubDatesSessionsData) async -> [ClubDatesMonthRead] {
         let reads: [Int: ClubDatesMonthRead] = await withTaskGroup(of: (Int, ClubDatesMonthRead).self) { group in
@@ -197,7 +230,9 @@ struct ClubEventPage: View {
         case .live:
             switch shown {
             case "signed-out":
-                L08StateBox(symbol: "person.crop.circle", title: CheinCopy(zh: "登录后查看活动", en: "Log in to see this event"))
+                L08StateBox(symbol: "person.crop.circle", title: CheinCopy(zh: "登录后查看活动", en: "Log in to see this event"),
+                            primary: CheinCopy(zh: "登录", en: "Log in"),
+                            onPrimary: { navigate("login", state: "normal", params: ["back": "club-event"]) })
             case "gone", "empty":
                 L08StateBox(symbol: "calendar", title: CheinCopy(zh: "活动不存在", en: "Event not found"))
             case "error":
@@ -254,8 +289,9 @@ struct ClubEventPage: View {
         let full = state == "full" || state == "going-full"
         let going: Int? = full ? (event.cap ?? event.going) : event.going.map { $0 + (state == "going" ? 1 : 0) }
         // The waitlist length is a sample number: the data layer has no waitlist field yet.
-        return ClubArrivalRSVP(going: going, mine: state == "going" || state == "going-full" || event.reply == .going,
-                               queue: isSample && full ? 2 : 0)
+        // Live with `clubRsvp` off: no own answer at all (the reply area is not drawn).
+        let mine: Bool = repliesShown && (state == "going" || state == "going-full" || event.reply == .going)
+        return ClubArrivalRSVP(going: going, mine: mine, queue: isSample && full ? 2 : 0)
     }
 
     private var refundLine: CheinCopy {
@@ -297,7 +333,8 @@ struct ClubEventPage: View {
             // The guest list (谁会去) exists only in the sample until the RSVP summary is wired here.
             guestList: isSample,
             replyPlace: replyPlace,
-            share: shareText(event)
+            share: shareText(event),
+            replies: repliesShown
         )
         return ClubArrivalInvitationView(invite: invite, rsvp: rsvp ?? baseRSVP(event, state: state)) { action in
             act(action, event: event, state: state)
@@ -357,6 +394,7 @@ struct ClubEventPage: View {
             done.apply(answer)
             rsvp = done
             if case .accepted = answer {
+                replyTicks += 1
                 if kind == .pay { paid = true }
                 if kind == .undo { paid = false }
             }
@@ -514,6 +552,10 @@ struct ClubCalendarPage: View {
     @State private var picks: Set<String> = []
     @State private var pendingAdd: [ClubDatesItem] = []
     @State private var preview: URL?
+    /// 添加 N 场 handed a calendar file to the system: the success haptic.
+    @State private var addTicks = 0
+    /// Live: the server's `clubRsvp` switch; off hides 我去 beside the events.
+    @State private var rsvpOn = false
     /// `POST /api/club/calendar/sessions` by month when the app registers `ClubDatesSessionsData`; empty: club-events.
     @State private var sessionMonths: [String: [ClubDatesItem]] = [:]
     @State private var monthOrder: [String] = []
@@ -543,8 +585,18 @@ struct ClubCalendarPage: View {
         if case .sample = source { return current == "empty" ? [] : ClubDatesFixture.upcoming }
         #endif
         if case .sample = source { return current == "empty" ? [] : L08MeetFixture.upcoming.map { ClubDatesItem(event: $0) } }
-        if let sessionItems { return sessionItems.filter { !$0.event.ended } }
-        return (board?.upcoming ?? []).map { ClubDatesItem(event: $0, timeZone: $0.zone) }
+        if let sessionItems { return Self.answers(sessionItems.filter { !$0.event.ended }, shown: rsvpOn) }
+        return Self.answers((board?.upcoming ?? []).map { ClubDatesItem(event: $0, timeZone: $0.zone) }, shown: rsvpOn)
+    }
+
+    /// Live with `clubRsvp` off: no 我去 beside an event (the server's switch decides, not a stale reply field).
+    private static func answers(_ items: [ClubDatesItem], shown: Bool) -> [ClubDatesItem] {
+        guard !shown else { return items }
+        return items.map { (item: ClubDatesItem) -> ClubDatesItem in
+            var next = item
+            next.event.reply = nil
+            return next
+        }
     }
     private var past: [ClubDatesItem] {
         #if DEBUG
@@ -566,6 +618,7 @@ struct ClubCalendarPage: View {
     var body: some View {
         page
             .background(CheinPaper.ground.ignoresSafeArea())
+            .cheinHaptic(.success, trigger: addTicks)
             .navigationTitle(CheinCopy(zh: "俱乐部日历", en: "Club calendar").text(lang))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -611,6 +664,7 @@ struct ClubCalendarPage: View {
     private func load() async {
         guard case .live(let data) = source else { return }
         if board == nil { shown = "loading" }
+        if let loop = CheinData.resolve(L08ClubLoopData.self) { rsvpOn = await loop.isOn(.rsvp) } else { rsvpOn = false }
         switch await L08MeetLive.load(data, clubID: clubID) {
         case .ready(let value):
             board = value
@@ -731,10 +785,16 @@ struct ClubCalendarPage: View {
     }
 
     private func exportICS(_ events: [L08MeetEvent]) {
-        guard let url = writeICS(events) else {
+        // 时间待定 only when no chosen session has a start; a file that could not be written says so.
+        guard events.contains(where: { $0.start != nil }) else {
             session.say(CheinCopy(zh: "时间待定", en: "Time to be announced"))
             return
         }
+        guard let url = writeICS(events) else {
+            session.say(CheinCopy(zh: "添加失败", en: "Couldn't add"))
+            return
+        }
+        addTicks += 1
         preview = url
     }
 
