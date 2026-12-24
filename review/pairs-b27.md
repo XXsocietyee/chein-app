@@ -1,6 +1,6 @@
 # Batch 27 parity review (pictures of 12-22)
 
-Left half = approved HTML, right half = app in simulator (system appearance dark). Status: parts 1, 2 and 3 done; part 4 in progress.
+Left half = approved HTML, right half = app in simulator (system appearance dark). Status: parts 1, 2, 3 and 4 done.
 
 - Part 1: `parity-pairs/ui/batch-1222-b27` @ b359bb9feb2d1d02f59583b4135a56cb8a201c0c
 - Part 2: `parity-pairs/ui/batch-1222-b27-p2` @ 221f4d0fbe9ca9d9950c353a7bd3400668c62dfa
@@ -357,7 +357,7 @@ Selection: every @live* picture (including impact-month@empty-live), with the no
 
 ## Part 4
 
-Selection: every @live* picture, with the normal picture of each @live page as layout reference (judged too, `live ref`); all states of the pages without an @live state (`no live`); all states of pages that looked doubtful (`doubtful page`). Sample: the other states of pages with @live, sorted by name, every fifth (`sample`). Skipped by rule: studio2-test. In this part every @live picture has no left half (white).
+Selection: every @live* picture, with the normal picture of each @live page as layout reference (judged too, `live ref`); all states of the pages without an @live state (`no live`); all states of pages that looked doubtful (`doubtful page`). Sample: the other states of pages with @live, sorted by name, every fifth (`sample`). Not opened (not selected): search-map@empty. Skipped by rule: studio2-test. In this part every @live picture has no left half (white); the play-kit @…-ax5 states are the largest text size and have no left half either, so they are judged only for cut or overlapping text. Extra: club-calendar@empty was opened besides the sample and is marked `extra`.
 
 | Page@state | Why chosen | Verdict | What is different |
 |---|---|---|---|
@@ -487,6 +487,21 @@ Selection: every @live* picture, with the normal picture of each @live page as l
 | play-kit@type-ax5 | no live | no reference | No left half. 文字问答: question wraps; the field placeholder is shortened to 把你找到… and 要个提示 breaks as 要个 / 提示 (system truncation at this size). |
 | play-kit@walk-ax5 | no live | FAIL | No left half. 同步 iPhone 步数 wraps inside the pill and its left edge runs into the rounded end of the button (cut). |
 | play-kit@walk-denied | no live | no reference | No left half. Plausible: 1200, 目标由商家设定 · 低碳 +12 g, 运动与健身未开启 · 改用定位… line, 开始按距离计步, 挑战 · 计步挑战 · 21/25. |
+| play-lead | no live | doubtful | Map with four players and tracks, team card, 开始导航, six action tiles and the member row match. The card text says 实线是全队的足迹，虚线是你的。; HTML and source say 黄线是全队的足迹，绿线是你的。 The change follows the allowed grey lines, but the new text is not in proto or handoff: decide. |
+| play-merchant | no live | pass | Hero, 待到店, 一只猫咖啡, 营业 / 现场, three 现场记录 steps, rule line, 现场参考 and the bottom bar (location, 更多, 我已到店) match. |
+| play-proof | no live | pass | Picture, score ring 42, 参考分 42 · 再拍一张, checks, 重拍 and 认为判错了？申诉 match. The app drops 未通过： before the two failed checks, as the source does (reference old). |
+| play-recap | no live | pass | Header with share, 自由探索 · 昨天 15:20, title, six seals, three stats, 本局 row, 漫游记录 / 再玩一局 match. Extra 看故事回顾 button is in the source (bets-passport/recaps.js; reference old). |
+| play-scan | no live | pass | Camera view, 对准站点的城瘾码 / 码牌一般贴在门口或柜台上, frame and the torch / shutter / pencil bar match. |
+| play-sensor | no live | pass | Title 体感小游戏 (source; the HTML picture shows 完成: reference old), line and six motion tiles match. |
+| playkit-holder | no live | pass | 页面不存在 with 去首页 matches; the app adds a back chevron. |
+| scan-entry | no live | FAIL | The fourth button 显形 AR (next to 扫码 / 相册 / 输入编号; source zzz-integrate-1218/entries.js) is missing. Frame and 对准城瘾码 match; frame corners white instead of red (allowed). |
+| search-results | no live | pass | Search field 路线, 全部 / 主题 2 / 活动 2 / 玩法模板 1 / 帖文 1 chips, theme cards with tags and the 活动 row match. |
+| search-results@empty | no live | pass | 没有找到 / 换个关键词试试「冰雕」 / 换个关键词 match (query differs: data). |
+| search | no live | pass | Search field with filter, 最近 · 清除, 热门 chips and 类别 list match; category icons grey instead of coloured (allowed). |
+| square | no live | pass | Author row with 关注 and more, text, picture strip, actions, two comments with 举报 and the comment bar match. |
+| station-reveal | no live | pass | 显形 header, 外滩信号塔 · 第 3 站 · 扫码 · 显形, 显形图 with 更换, 图片宽度 60%, 出现方式 放在地上, hint and 3D 模型 · 选填 above 保存 match (the 新 tag on the HTML is a review label). |
+| topic-list | no live | pass | Search and map in one capsule (allowed), 上海 · 6 个主题, filter chips and stamp rows with type, district and price match; the app adds a dot before the type. |
+| topic-list@empty | no live | pass | Same header and chips, 上海还没有推荐主题 with 切换城市. |
 
 ## Shared faults
 
@@ -505,6 +520,12 @@ Kept up to date with the current rules. These are now allowed and no longer list
 - **Text drifts from the source**: channel@live-dm (搜索消息 for 搜索消息、通知和联系人), channel@live-empty (detail line missing), channel-chat@poll-own (welcome line), ticket-wallet@empty (报名后显示门票), theme-editor (圣诞配色 hint missing), withdraw-apply (主理人 for 客服), report-list (预计 ... 前给出结论).
 - **Small stats run into each other** (number + unit touches the next column): roam-history (+@live), roam-passport (+@live).
 - **Chapter pages**: play-chapter (+@normal), play-story@chapter show a hero picture that does not fit 树下喂猫的人 and break the text into short fixed lines.
+- **Part 4: rows and buttons from the 12-18 entries missing** (source zzz-integrate-1218/entries.js): club-detail (+@guest, @owner) lacks 下一场聚会 · 外滩夜行, 俱乐部日历 and 分享出去的邀请页; scan-entry lacks 显形 AR; market lacks the 城瘾30天通行证 row.
+- **Part 4: headers lose or change buttons**: club-mine (+@live, @mine-empty) and club-detail@gone have no back button; city-picker has back instead of ✕; merchant-intro has no share; meetup-checkin has back instead of ✕ / more; dc-event has a red ring round the back button.
+- **Part 4: content under the bottom button or cut text**: participation-detail (定向成绩) and @live (取消报名), club-edit (+@live: intro, counter and 定位 hidden), market-membership@apple (plan row) and @apple-owned / @apple-signed-out (包含 under 恢复购买), club-detail@owner (开一场 text runs out of its disc); at the largest text size play-kit@coop-ax5 (等待中…), @countdown-ax5, @qa-ax5 (letters over 《), @walk-ax5.
+- **Part 4: other structure or state than the HTML**: club-event shows the replied state instead of 我去 and the consent line; club-detail@share has 发给朋友 / 分享到... / 复制链接 instead of 微信好友 / 朋友圈 / 复制链接 / 生成海报 / 保存; market-membership has a 包含 list instead of 选择方案 and 开通; club-edit 城市 is a text field instead of a picker; participation-detail@live lacks 扫场地码 / 修改报名信息, @live-completed has no 开始游戏.
+- **Part 4: text drifts**: club-calendar@empty 暂无排期 (source 还没有排期); participation-detail@live 在订单里办理 (not in source); play-lead 实线 / 虚线 (source 黄线 / 绿线); meetup-checkin 按住盖章 / 输入签到码 (no source either way).
+- **Part 4 @live retakes (script)**: club-calendar@live (+@live-off: no event pictures, no RSVP), club-enroll@live (covers), club-event@live (+@live-off: the answer has no event, only 活动不存在), participation-list@live (covers). Design faults in part 4 live: club-badges@live (club line), club-detail@live (avatar under the cover), club-mine@live (切换城市), search-map@live (pin under the filter control), participation-detail@live (+@live-completed).
 
 ## Counts
 
@@ -513,14 +534,15 @@ Kept up to date with the current rules. These are now allowed and no longer list
 | Part 1 | 88 | 44 | 29 | 9 | 0 | 6 |
 | Part 2 | 124 | 57 | 58 | 5 | 0 | 4 |
 | Part 3 | 114 | 49 | 37 | 14 | 7 | 7 |
-| Total | 326 | 150 | 124 | 28 | 7 | 17 |
+| Part 4 | 141 | 71 | 32 | 6 | 6 | 26 |
+| Total | 467 | 221 | 156 | 34 | 13 | 43 |
 
-Pictures that could not be opened: none. Part 3: 134 pictures without sc-*, 114 judged, 20 not selected, 6 sc-* skipped. Part 4 did not exist at the start or at the final check of the part 3 run.
+Pictures that could not be opened: none. Part 3: 134 pictures without sc-*, 114 judged, 20 not selected, 6 sc-* skipped. Part 4: 143 pictures, 141 judged, 1 not selected (search-map@empty), 1 skipped (studio2-test); 26 of the no-reference rows are app-only states (mostly play-kit large text) with no fault seen. Part 4 was published after the part 3 run (pictures commit efeae503).
 
 ## Five that matter most
 
 1. **Play session does not render live**: play-session@live, @live-pending, @live-readonly and @live-stop are black pages, the recovery dialogs sit on black, and the normal page and play-session@menu lose 广播, 开始导航, 更多 and the menu list. This is the core game screen.
-2. **@live screens lose sections the design has**: roam-session@live is a different screen; roam-passport@live lacks the city passport card; team-create@live has no team name field; poi-detail@live has no 开始挑战; journey-report@live has no 结算 / 分享; channel@live loses 搜索 and the level bar; im-new@live loses 新建群聊.
+2. **@live screens lose sections the design has**: roam-session@live is a different screen; roam-passport@live lacks the city passport card; team-create@live has no team name field; poi-detail@live has no 开始挑战; journey-report@live has no 结算 / 分享; channel@live loses 搜索 and the level bar; im-new@live loses 新建群聊; participation-detail@live lacks 扫场地码 / 修改报名信息 and @live-completed has no 开始游戏.
 3. **Messaging differs from the HTML**: im-list has no 收件箱 / 发件箱 tabs and shows another list; channel-chat and im-chat have no voice button; post-compose lacks four attachment types and counts to 5000; post-detail@live has no repost or comment actions.
-4. **Bottom buttons and fades cover content, and debug controls show**: checkout hides 合计 and 包含, play-session@live-finish hides 本局结局, widgets-gallery hides its last widgets, team-join stamp is cut; coupon-detail and ticket-detail show 模拟 scan buttons; monopoly shows Xiáo shuō / Arcade labels.
-5. **Broken artwork and text drift**: p3-stamp-album@live stamps render as starburst streaks; p3-badge-wall (+@live) shows plain letter discs; place-card (+@live) has an empty black page above the sheet; withdraw-apply says 主理人 instead of 客服, ticket-wallet@empty and channel@live-dm change texts, theme-editor drops its hint.
+4. **Bottom buttons and fades cover content, and debug controls show**: checkout hides 合计 and 包含, play-session@live-finish hides 本局结局, widgets-gallery hides its last widgets, team-join stamp is cut, participation-detail hides 定向成绩 and 取消报名, the StoreKit market-membership states hide the plan row and 包含 under the buttons, and several play-kit games cut their text at the largest text size; coupon-detail and ticket-detail show 模拟 scan buttons; monopoly shows Xiáo shuō / Arcade labels.
+5. **Broken artwork and text drift**: p3-stamp-album@live stamps render as starburst streaks; p3-badge-wall (+@live) shows plain letter discs; place-card (+@live) has an empty black page above the sheet; withdraw-apply says 主理人 instead of 客服, ticket-wallet@empty and channel@live-dm change texts, theme-editor drops its hint. Part 4 clubs: club-detail (+@guest, @owner) lacks the 下一场聚会 / 俱乐部日历 / 分享出去的邀请页 rows, club-event shows the replied state instead of 我去, club-mine has no back button, and club-detail@share offers other share targets.
