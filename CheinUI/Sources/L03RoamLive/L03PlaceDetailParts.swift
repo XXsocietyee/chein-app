@@ -284,7 +284,7 @@ public struct L03ExtrasSnapshot: Equatable, Sendable {
 
     open func load() {}
     open func publish(stars: Int, text: String) {}
-    /// The review card with the app's report and block actions, hidden when the author is blocked. The base keeps it.
+    /// The review card (its ⋯ 屏蔽 / 举报 is the module's), hidden by the app when the author is blocked. The base keeps it.
     open func review(_ review: L03LiveReview, card: AnyView) -> AnyView { card }
 }
 

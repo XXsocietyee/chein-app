@@ -19,6 +19,9 @@ public enum CheinReportTarget: Sendable, Hashable {
     case club(id: Int)
     /// community-trust `ACTIVITY`.
     case activity(id: Int)
+    /// A place review (`api/comment/add` on a city node): `POST api/comment/report`, the target the old review card
+    /// reported.
+    case review(id: Int)
 }
 
 /// The backend's fixed report policy (`CommunityReportPolicy`, `COMMUNITY_REPORT_POLICY_V1`).

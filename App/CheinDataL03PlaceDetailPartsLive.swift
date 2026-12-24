@@ -18,8 +18,9 @@ import QuestifyCore
 /// - merchant: `roamReader.roamMerchantDetail(id:)` (`api/merchant/public-detail`; the public whitelist has no phone);
 /// - 我的进度: `RoamPOIActionModel` + `session.makeRoamPOIActions()` (`api/city/nodes/{id}/complete`, the pending
 ///   journal, one GCJ-02 fix), the photo through `makeChallengePOIPhotoUploader`, the code through `NativeQRScanner`;
-/// - reviews and sources: `RoamPlaceExtrasProduction` (the reads behind `RoamPlaceExtrasMount`), report and block
-///   through `UGCReviewSafetyFooter` / `UGCBlockedFilterContainer`;
+/// - reviews and sources: `RoamPlaceExtrasProduction` (the reads behind `RoamPlaceExtrasMount`); report and block are
+///   the native row's (`CheinSafety.data`: `api/comment/report`, the same block call), `UGCBlockedFilterContainer`
+///   still hides a blocked author;
 /// - entries: 投一张 only through `CheinCityStampGate` (the flag behind `l04CityStampEnabled`), 出示据点核销码 only with
 ///   the city-voucher issue grant, the share link from `PublicContentShareLink.poi(id:)`.
 /// No new endpoint.
@@ -270,24 +271,9 @@ import QuestifyCore
         production.publishReview(stars: stars, text: text)
     }
 
-    /// Report and block as the old review card had them; a blocked author's card is hidden.
+    /// The native row carries ⋯ 屏蔽 / 举报 (CheinUI `L03ReviewMore`, through `CheinSafety.data`). The app keeps only the
+    /// old filter around it: it syncs the server's block list once and also hides an author blocked by name.
     override func review(_ review: L03LiveReview, card: AnyView) -> AnyView {
-        AnyView(
-            UGCBlockedFilterContainer(memberID: review.memberID, authorName: review.name) {
-                VStack(alignment: .leading, spacing: 0) {
-                    card
-                    if let commentID = Int(review.id), commentID > 0 {
-                        UGCReviewSafetyFooter(
-                            target: .comment(id: commentID),
-                            subjectTitle: review.text,
-                            authorMemberID: review.memberID,
-                            authorName: review.name
-                        )
-                        .padding(.horizontal, 18)
-                        .padding(.bottom, 10)
-                    }
-                }
-            }
-        )
+        AnyView(UGCBlockedFilterContainer(memberID: review.memberID, authorName: review.name) { card })
     }
 }
