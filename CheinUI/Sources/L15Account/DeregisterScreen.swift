@@ -82,6 +82,8 @@ struct DeregisterScreen: View {
                     content
                 }
             }
+            // The code field uses the number pad, which has no return key: a scroll closes the keyboard.
+            .scrollDismissesKeyboard(.interactively)
             // The bar is the scroll view's bottom inset with the kit fade: the content (and a focused code field) ends
             // above it instead of being cut by a straight edge.
             .safeAreaInset(edge: .bottom, spacing: 0) {
