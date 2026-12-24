@@ -539,7 +539,7 @@ struct L19ThemePicker: View {
         case "monopoly":
             return CheinCopy(zh: "城市大富翁", en: "City Monopoly").text(lang)
         case "city-fog":
-            return CheinCopy(zh: "城市迷雾", en: "City Mist").text(lang)
+            return CheinCopy(zh: "城市迷雾", en: "City Fog").text(lang)
         case "orienteering":
             return CheinCopy(zh: "城市定向", en: "City Orienteering").text(lang)
         default:
