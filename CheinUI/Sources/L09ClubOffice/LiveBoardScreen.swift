@@ -187,7 +187,7 @@ struct LiveBoardScreen: View {
         case "no-permission":
             OfficeStatus(
                 symbol: "lock",
-                title: CheinCopy(zh: "仅导演和队长可见", en: "Directors and leaders only"),
+                title: CheinCopy(zh: "仅导演和队长可见", en: "Directors and captains only"),
                 detail: CheinCopy(zh: "你不是本场的负责人", en: "You’re not running this session")
             )
         case "missing-param":
@@ -640,7 +640,7 @@ struct L09LiveBoardTeamDetail: View {
                         stopList(names)
                     }
                     Label {
-                        Text(CheinCopy(zh: "仅导演和队长可见", en: "Directors and leaders only").text(lang))
+                        Text(CheinCopy(zh: "仅导演和队长可见", en: "Directors and captains only").text(lang))
                     } icon: {
                         Image(systemName: "lock")
                     }
@@ -799,7 +799,7 @@ struct L09LiveBoardTeamDetail: View {
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                     if member.leader {
-                        Text(CheinCopy(zh: "队长", en: "Leader").text(lang))
+                        Text(CheinCopy(zh: "队长", en: "Captain").text(lang))
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(CheinPaper.onPrimary)
                             .padding(.horizontal, 6)

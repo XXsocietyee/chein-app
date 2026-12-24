@@ -288,7 +288,7 @@ struct CheckinScreen: View {
             withAnimation(CheinMotion.glass) { state = "refunded" }
             office.report(CheinCopy(
                 zh: "取消请求已受理，请刷新订单查看结果",
-                en: "Cancellation accepted. Refresh the order to see the result."
+                en: "Cancellation accepted. Refresh the order to see the result"
             ), .success)
         }
         .task(id: checkingRefund) {
@@ -700,7 +700,7 @@ enum L09CheckinText {
         case "CONTACTED": return CheinCopy(zh: "已接洽", en: "Contacted")
         case "REVIEWED": return CheinCopy(zh: "已评价", en: "Rated")
         case "REFUNDED": return CheinCopy(zh: "已退款", en: "Refunded")
-        case "CANCELLED": return CheinCopy(zh: "已取消", en: "Cancelled")
+        case "CANCELLED": return CheinCopy(zh: "已取消", en: "Canceled")
         default:
             let text: String = L09OfficeTime.present(record.statusText) ?? ""
             return CheinCopy(zh: text, en: text)

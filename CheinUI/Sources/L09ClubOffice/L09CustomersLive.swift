@@ -227,7 +227,7 @@ enum L09CustomersLive {
         case "PENDING": return (CheinCopy(zh: "待核销", en: "Awaiting redemption"), CheinColor.warning)
         case "CONTACTED": return (CheinCopy(zh: "已接洽", en: "Contacted"), CheinColor.textSecondary)
         case "REFUNDED": return (CheinCopy(zh: "已退款", en: "Refunded"), CheinColor.textTertiary)
-        case "CANCELLED": return (CheinCopy(zh: "已取消", en: "Cancelled"), CheinColor.textTertiary)
+        case "CANCELLED": return (CheinCopy(zh: "已取消", en: "Canceled"), CheinColor.textTertiary)
         case "REGISTERED": return (CheinCopy(zh: "已报名", en: "Registered"), CheinColor.textSecondary)
         default: return (server(code), CheinColor.textSecondary)
         }

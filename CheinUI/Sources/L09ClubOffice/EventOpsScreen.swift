@@ -556,7 +556,7 @@ struct EventOpsScreen: View {
             OfficeInlineError(title: CheinCopy(zh: "暂未开放", en: "Not available yet"), inset: false)
                 .transition(L09EventOpsMotion.appear)
         case .conflict:
-            OfficeInlineError(title: CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again."), inset: false)
+            OfficeInlineError(title: CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again"), inset: false)
                 .transition(L09EventOpsMotion.appear)
         case .notConfirmed, .checking:
             OfficeInlineError(
@@ -1087,7 +1087,7 @@ struct EventOpsScreen: View {
                 } label: { pickerLabel(time) }
                     .buttonStyle(ClubPressStyle())
                 if !editingNow {
-                    OfficeFieldLabel(title: CheinCopy(zh: "默认负责人", en: "Default owner"))
+                    OfficeFieldLabel(title: CheinCopy(zh: "默认负责人", en: "Default lead"))
                         .padding(.horizontal, CheinSpace.side)
                     Button { sheet = .lead } label: { pickerLabel((leads.indices.contains(lead) ? leads[lead] : Self.ownerLead).text(lang)) }
                         .buttonStyle(ClubPressStyle())
@@ -1137,7 +1137,7 @@ struct EventOpsScreen: View {
             OfficeSection(CheinCopy(zh: "容量与候补", en: "Capacity & waitlist"))
                 .padding(.bottom, -CheinSpace.side)
             OfficeCard {
-                OfficeLine(title: CheinCopy(zh: "默认负责人", en: "Default owner").text(lang), value: leadName.text(lang))
+                OfficeLine(title: CheinCopy(zh: "默认负责人", en: "Default lead").text(lang), value: leadName.text(lang))
                 Divider()
                     .padding(.leading, CheinSpace.side)
                 OfficeLine(title: CheinCopy(zh: "容量", en: "Capacity").text(lang), value: capacityText.text(lang))
@@ -1910,7 +1910,7 @@ struct EventOpsScreen: View {
                 let write: L09EventOpsWrite = .mark(activityID: activityID, memberID: person.id, arrived: arrived, expectedVersion: version)
                 let answer: L09EventOpsCheck = await live.l09EventOpsCheck(write, clubID: clubID, requestID: requestID)
                 if case .current(true) = answer {
-                    office.report(CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again."), .warning)
+                    office.report(CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again"), .warning)
                 } else {
                     office.report(resultCopy(result), .warning)
                 }
@@ -2062,7 +2062,7 @@ struct EventOpsScreen: View {
             return
         }
         if let editing, editing.version == nil || editing.leadMemberID == nil {
-            office.report(CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again."), .warning)
+            office.report(CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again"), .warning)
             liveRun += 1
             return
         }
@@ -2139,7 +2139,7 @@ struct EventOpsScreen: View {
             case .absent:
                 // Not created: the form may send again, with the same request.
                 withAnimation(CheinMotion.push) { flow.checkFoundNothing() }
-                office.report(CheinCopy(zh: "未创建，可重新提交", en: "Not created. You can submit again."), .warning)
+                office.report(CheinCopy(zh: "未创建，可重新提交", en: "Not created. You can submit again"), .warning)
             case .current(let changed):
                 if changed {
                     // The edit applied, or someone else changed the series: read it again.
@@ -2150,7 +2150,7 @@ struct EventOpsScreen: View {
                     liveRun += 1
                 } else {
                     withAnimation(CheinMotion.push) { flow.checkFoundNothing() }
-                    office.report(CheinCopy(zh: "未更新，可重新提交", en: "Not updated. You can submit again."), .warning)
+                    office.report(CheinCopy(zh: "未更新，可重新提交", en: "Not updated. You can submit again"), .warning)
                 }
             case .earlierCreated:
                 // The lock held an older request for this theme: it is created, this form was never sent. The form
@@ -2168,7 +2168,7 @@ struct EventOpsScreen: View {
                     flow.checkFoundNothing()
                     flow.reset()
                 }
-                office.report(CheinCopy(zh: "未更新，可重新提交", en: "Not updated. You can submit again."), .warning)
+                office.report(CheinCopy(zh: "未更新，可重新提交", en: "Not updated. You can submit again"), .warning)
                 liveRun += 1
             case .exists:
                 // The first request arrived: show its series, never create another.
@@ -2211,7 +2211,7 @@ struct EventOpsScreen: View {
         case .done: return CheinCopy(zh: "已完成", en: "Done")
         case .refused:
             return CheinCopy(zh: "提交没有完成", en: "Not submitted")
-        case .conflict: return CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again.")
+        case .conflict: return CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again")
         case .notConfirmed: return CheinCopy(zh: "未确认", en: "Not confirmed")
         case .pending:
             return CheinCopy(zh: "结果待确认", en: "Pending confirmation")
@@ -2352,7 +2352,7 @@ struct EventOpsScreen: View {
                 }
             }
         case .lead:
-            OfficeSheet(title: CheinCopy(zh: "默认负责人", en: "Default owner"), fitsContent: true, onClose: { sheet = nil }) {
+            OfficeSheet(title: CheinCopy(zh: "默认负责人", en: "Default lead"), fitsContent: true, onClose: { sheet = nil }) {
                 ForEach(Array(leads.enumerated()), id: \.offset) { index, item in
                     choiceRow(title: item.text(lang), selected: index == lead) {
                         lead = index

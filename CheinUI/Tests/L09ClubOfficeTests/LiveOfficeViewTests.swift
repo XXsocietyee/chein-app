@@ -64,7 +64,7 @@ import Testing
 
     @Test func checkinStatusIsOurOwnWord() {
         #expect(L09CheckinText.status(Self.record(statusText: "核销成功啦")).en == "Redeemed")
-        #expect(L09CheckinText.status(Self.record(status: "CANCELLED", statusText: "已取消")).en == "Cancelled")
+        #expect(L09CheckinText.status(Self.record(status: "CANCELLED", statusText: "已取消")).en == "Canceled")
     }
 
     @Test func checkinCustomerLinkKeepsTheClub() {
