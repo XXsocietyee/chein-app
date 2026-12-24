@@ -243,6 +243,10 @@ struct RoamNearbyPage: View {
                     onStage: { setPlace($0) },
                     onGoHere: { placeStage = nil },
                     onStart: startChallenge,
+                    onNavigate: {
+                        placeStage = nil
+                        chrome.maps(for: L03NearbyPlace.sample.name.text(lang), address: L03NearbyPlace.sample.address.text(lang), lang: lang)
+                    },
                     say: { chrome.say($0, lang) },
                     onClose: { placeStage = nil }
                 )

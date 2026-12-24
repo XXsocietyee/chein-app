@@ -229,7 +229,6 @@ struct OfficialRoutePage: View {
     @State private var mode: String?
     @State private var sheet: RouteSheet?
     @State private var cover: RouteSheet?
-    @State private var menu: L03Menu?
     @State private var route = L03Data.officials[0]
     /// Live stops by row index (for real map navigation); empty with sample data.
     @State private var liveStops: [Int: L03LiveStop] = [:]
@@ -325,10 +324,6 @@ struct OfficialRoutePage: View {
         .overlay {
             L03SheetStack(items: routeStack, tall: { _ in false }, onPop: popTop) { item in
                 sheetBody(item)
-            } above: {
-                if let menu {
-                    L03PopMenuBox(menu: menu) { self.menu = nil }
-                }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -456,7 +451,7 @@ struct OfficialRoutePage: View {
         return Group {
             if stop.located {
                 Button {
-                    maps(CheinCopy(zh: "导航到\(stop.name.zh)", en: "Directions to \(stop.name.en)"), live: liveStops[stop.id])
+                    maps(stop, live: liveStops[stop.id])
                 } label: { row }
                 .buttonStyle(L03R4RowStyle())
                 .accessibilityLabel(stopLabel(stop))
@@ -502,29 +497,15 @@ struct OfficialRoutePage: View {
         }
     }
 
-    private func maps(_ title: CheinCopy, live: L03LiveStop? = nil) {
-        if let live, let lat = live.latitude, let lng = live.longitude {
-            let apple: URL? = L03RouteMaps.apple(lat: lat, lng: lng, name: live.name)
-            let amap: URL? = L03RouteMaps.amap(lat: lat, lng: lng, name: live.name)
-            menu = L03Menu(title: title, items: [
-                .init(title: L03Text.apple, destructive: false) {
-                    if let apple { openURL(apple) }
-                },
-                .init(title: L03Text.amap, destructive: false) {
-                    if let amap { openURL(amap) }
-                }
-            ])
-            return
+    /// 导航 (row tap): the kit's map-app rows through `L03Chrome.maps`, as poi-detail does. A live stop with a point
+    /// opens Apple Maps at that point; the other apps search the stop's address (or its name).
+    private func maps(_ stop: L03Node, live: L03LiveStop? = nil) {
+        let name: String = live?.name ?? stop.name.text(lang)
+        var apple: (() -> Void)?
+        if let live, let lat = live.latitude, let lng = live.longitude, let url = L03RouteMaps.apple(lat: lat, lng: lng, name: live.name) {
+            apple = { openURL(url) }
         }
-        // F10: a live stop without coordinates can't be handed to a map app; say so instead of "opening".
-        if isLive {
-            chrome.say(CheinCopy(zh: "该站点暂无位置信息", en: "No location for this stop yet"), lang)
-            return
-        }
-        menu = L03Menu(title: title, items: [
-            .init(title: L03Text.apple, destructive: false) { chrome.say(L03Text.openApple, lang) },
-            .init(title: L03Text.amap, destructive: false) { chrome.say(L03Text.openAmap, lang) }
-        ])
+        chrome.maps(for: name, address: stop.address.text(lang), lang: lang, apple: apple)
     }
 }
 
@@ -571,17 +552,11 @@ fileprivate struct L03OfficialPressStyle: ButtonStyle {
     }
 }
 
-/// Map hand-offs for a live route stop (GCJ-02 coordinates, as the route read returns them).
+/// Apple Maps at a live route stop's point (GCJ-02 coordinates, as the route read returns them).
 enum L03RouteMaps {
     static func apple(lat: Double, lng: Double, name: String) -> URL? {
         var parts = URLComponents(string: "https://maps.apple.com/")
         parts?.queryItems = [URLQueryItem(name: "ll", value: "\(lat),\(lng)"), URLQueryItem(name: "q", value: name)]
-        return parts?.url
-    }
-
-    static func amap(lat: Double, lng: Double, name: String) -> URL? {
-        var parts = URLComponents(string: "https://uri.amap.com/marker")
-        parts?.queryItems = [URLQueryItem(name: "position", value: "\(lng),\(lat)"), URLQueryItem(name: "name", value: name), URLQueryItem(name: "coordinate", value: "gaode")]
         return parts?.url
     }
 }
