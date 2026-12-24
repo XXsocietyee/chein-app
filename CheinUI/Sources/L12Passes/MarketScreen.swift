@@ -65,19 +65,22 @@ struct MarketScreen: View {
         .animation(reduceMotion ? nil : CheinMotion.glass, value: tab)
         .animation(reduceMotion ? nil : CheinMotion.push, value: live)
         .task { await loadLive(quiet: false) }
-        .cheinActions(
-            L12Copy.nightPass.text(lang),
-            isPresented: Binding(get: { sheet == .giftMenu }, set: { if !$0 && sheet == .giftMenu { sheet = nil } }),
-            actions: [
-                CheinPopupAction(L12Copy.resend.text(lang)) { sheet = .share },
-                CheinPopupAction(L12Copy.revoke.text(lang), role: .destructive) {
-                    sheet = nil
-                    dialog = .revoke
-                },
-            ],
-            cancel: L12Copy.cancel.text(lang)
-        )
         .overlay {
+            // The 赠送 menu in the kit host: 撤回's alert (`L12DialogCover`) waits until the menu has left the screen.
+            if sheet == .giftMenu {
+                CheinActionsHost(
+                    L12Copy.nightPass.text(lang),
+                    actions: [
+                        CheinPopupAction(L12Copy.resend.text(lang)) { sheet = .share },
+                        CheinPopupAction(L12Copy.revoke.text(lang), role: .destructive) {
+                            sheet = nil
+                            dialog = .revoke
+                        },
+                    ],
+                    cancel: L12Copy.cancel.text(lang),
+                    onClose: { if sheet == .giftMenu { sheet = nil } }
+                )
+            }
             if sheet == .share {
                 L12DragSheet(onDismiss: { sheet = .giftMenu }) { dismiss in
                     L12ShareSheet(dismiss: dismiss)
@@ -365,6 +368,7 @@ struct MarketScreen: View {
                 giftRow(L12Copy.nightPass.text(lang), status: L12Copy.notClaimed.text(lang), date: L12Copy.dec9.text(lang), divider: false) {
                     sheet = .giftMenu
                 }
+                .cheinMenuSource()
                 giftRow(L12Copy.riverside.text(lang), status: L12Copy.claimed.text(lang), date: L12Copy.nov20.text(lang), divider: true) {
                     session.report(L12Copy.friendClaimed, lang: lang, haptic: .success)
                 }
