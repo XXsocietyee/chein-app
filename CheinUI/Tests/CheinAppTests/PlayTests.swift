@@ -93,6 +93,14 @@ import Testing
     #expect(L13RootParams.filter("order-list", pushed).isEmpty)
 }
 
+/// links-native-1224: a link's `focusId` reaches 票夹 (L13TicketWalletView turns to that ticket); nothing else does.
+@Test func ticketWalletLinkKeepsOnlyItsFocus() {
+    let pushed = ["focusId": "41", "id": "992240", "topicId": "7", "arrive": "1"]
+    #expect(L13RootParams.filter("ticket-wallet", pushed) == ["focusId": "41"])
+    #expect(L13RootParams.filter("ticket-wallet", ["id": "992240"]).isEmpty)
+    #expect(L13RootParams.filter("ticket-detail", pushed) == ["id": "992240"])
+}
+
 @MainActor @Test func backAtAPushedRootLeavesThroughThePushingLane() {
     let model = L19Session(pageID: "play-session", state: "missing-param", params: ["topicId": "992001"])
     var left = 0
