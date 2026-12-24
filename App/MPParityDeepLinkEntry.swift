@@ -305,10 +305,8 @@ enum NotificationTapPage {
         // page reads the invitation id, so it is not passed on. (Keyed by `IslandRoutes`, the path the app itself sends.)
         IslandRoutes.coopInvitePage: Row(page: "im-list"),
         // Server paths (review of #791). 我的项目 (L17) and the club workbench (L09, hosted) read no params.
-        // links-native-1224: a workbench link names its club; L09 reads `clubId` (`L09ClubOffice.routeParams`).
         "subpackageA/pages/myproject/index": Row(page: "my-projects"),
-        "pages/club/workbench/index": Row(page: "club-workbench", details: [Detail(key: "clubId", page: "club-workbench", param: "clubId"),
-                                                                           Detail(key: "id", page: "club-workbench", param: "clubId")]),
+        "pages/club/workbench/index": Row(page: "club-workbench"),
         // An official event: L11 official-detail reads `id` like activity-detail.
         "pages/activity/official-detail/index": Row(page: "official-detail", params: ["id": "id"]),
 

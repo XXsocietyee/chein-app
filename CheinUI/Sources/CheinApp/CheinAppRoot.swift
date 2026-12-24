@@ -198,8 +198,13 @@ enum L19RootParams {
 
 /// The order / ticket id a pushing lane hands to L13 (主页 我的订单 card → order-detail). Without it the detail falls back
 /// to the sample order and shows 订单暂不可查看 without a request.
+/// links-native-1224: 票夹 opens on the ticket a link names (`focusId`, read by `L13TicketWalletView`; the app's link
+/// table hands it over only as digits).
 enum L13RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
+        if id == "ticket-wallet" {
+            return params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == "focusId" }
+        }
         guard ["ticket-detail", "order-detail", "refund"].contains(id) else { return [:] }
         return params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == "id" }
     }
