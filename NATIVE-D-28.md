@@ -31,3 +31,11 @@ Read the LIVE page (the code a signed-in player or a guest gets), its sheets inc
 
 ## End
 Last push: the full table, the line `pages: N, D pass: N, fail: N, after another PR: N`, what was not checked, `## Shared entries` with one json block. Then a comment on your PR with the head commit and that line.
+
+## Rules since 07:30 UTC (read these last, they win)
+- **Batch 28 closes on 12-24 at 19:00 UTC.** Push early. Write "final: <commit>" in the PR text by 17:00 UTC; what is not done by then goes into "Open".
+- **Base of half B:** `origin/ui/batch-1222-b28`, PR into `ui/batch-1222-b28`. It holds 27 and everything approved so far.
+- **Finished branches are yours to build on.** #1060 `ui/dead-ends-frame-1224` (8e9d739be), #1056 `ui/dead-ends-account-1224` (bcf0c148b) and #1058 `ui/kit-28-1224` are final. Merge them into your branch (commit title with [skip ci]); after that you may repair the files they change, so their rows no longer wait. Still moving: #1057 roam, #1063 place page, #1066 links, #1071 journey invitations. When one of them says "final", merge it too and do its rows.
+- **A page that shows 此功能暂不可用 or 暂未开放 in the released app** gets `closed in 1.0` in the D column, with the line that closes it. Then look for a button in the live app that still leads there and list it: that button is a dead end.
+- **Pictures.** One line in the PR text, alone on its line, exactly in this form: `Pictures: page-id page-id@state page-id@live`, with the pages you changed. A second line `Pictures-ax5: page-id@live` names the pages to be photographed at the largest text size: every page where you repaired check 3 and every page you could not judge by reading (`?` in check 3). Write both lines without the backticks. Do not leave a `?` in the table without either a picture in that line or the question that has to be answered.
+- **Half B also:** the 分享 button in the head of a player's profile (`L15Account/UserProfileScreen.swift` ~265) shares the general app link. A share must carry the thing on the page. Use the profile's own public link when one exists that parses back (`pages/userinfo/userinfo?userId=`, as the link table and `PublicContentShareLink` / `CheinShareLink` build links); if none exists, the live page draws no 分享.
