@@ -23,6 +23,7 @@ struct RoamNearbyPage: View {
     var isRoot: Bool
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var mode: String?
     @State private var filter = 0
     @State private var range = 1
@@ -203,8 +204,8 @@ struct RoamNearbyPage: View {
                     } else {
                         panel
                             .frame(maxHeight: panelHeight(geo.size.height), alignment: .top)
-                            .animation(dragging ? nil : dockMotion, value: tallDock)
-                            .animation(dragging ? nil : dockMotion, value: panelDrag)
+                            .animation(dragging || reduceMotion ? nil : dockMotion, value: tallDock)
+                            .animation(dragging || reduceMotion ? nil : dockMotion, value: panelDrag)
                     }
                 }
                 navBar
@@ -367,8 +368,12 @@ struct RoamNearbyPage: View {
                 HStack(spacing: 6) {
                     chip(L03Text.all.text(lang), index: 0)
                     chip(L03Text.themeTeams.text(lang), index: 1)
-                    menuChip(L03Text.placeGame.text(lang), index: 2, options: L03NearbyCopy.placeKinds)
-                    menuChip(L03NearbyCopy.shops.text(lang), index: 3, options: [L03NearbyCopy.allShops])
+                    // Live: this page has no reader for places or shops yet, so their chips are not offered (their
+                    // list could only ever say 附近暂无节点).
+                    if !isLive {
+                        menuChip(L03Text.placeGame.text(lang), index: 2, options: L03NearbyCopy.placeKinds)
+                        menuChip(L03NearbyCopy.shops.text(lang), index: 3, options: [L03NearbyCopy.allShops])
+                    }
                 }
             }
             .scrollClipDisabled()
@@ -452,7 +457,8 @@ struct RoamNearbyPage: View {
                 .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary.opacity(0.6))
                 .frame(width: 34, height: 31)
                 .background(on ? CheinColor.primaryFill : Color.clear, in: Capsule())
-                .contentShape(Capsule())
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
         }
         .buttonStyle(L03L03MapPressStyle())
         .accessibilityLabel(label.text(lang))
@@ -476,8 +482,11 @@ struct RoamNearbyPage: View {
             HStack(spacing: L03Measure.tight) {
                 corner(symbol: "location.fill", label: L03Text.radius.text(lang) + " " + rangeLabel) { sheet = .range }
                 Spacer(minLength: 0)
-                corner(symbol: "map", label: L03Text.mapStyle.text(lang)) { sheet = .style }
-                Spacer(minLength: 0)
+                // Live: the map takes no style, so 地图样式 is not offered.
+                if !isLive {
+                    corner(symbol: "map", label: L03Text.mapStyle.text(lang)) { sheet = .style }
+                    Spacer(minLength: 0)
+                }
                 corner(symbol: "person.2.fill", label: L03Text.myTeams.text(lang)) {
                     chrome.go(CheinLink.to("my-teams"))
                 }
@@ -575,6 +584,9 @@ struct RoamNearbyPage: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.bottom, CheinRadius.s)
+                // Three lines on a 139 pt photo card: they grow up to the first accessibility size, never past the card;
+                // the full name is the card's VoiceOver label.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
             .clipShape(CheinRadius.continuous(14))
             .contentShape(CheinRadius.continuous(14))
@@ -881,7 +893,8 @@ struct RoamNearbyPage: View {
                 applySheet(team)
             }
         case .fail:
-            L03NearbyFailSheet(onBuy: {
+            // The live nearby read names no activity: no 去买票 without an activity id.
+            L03NearbyFailSheet(canBuy: !isLive, onBuy: {
                 sheet = nil
                 chrome.go(CheinLink.to("activity-detail"))
             }, onClose: { sheet = nil })
@@ -899,6 +912,8 @@ struct RoamNearbyPage: View {
             busy: joining || withdrawing,
             // Live has no withdraw call on this page yet; the pending note and its foot line still show.
             canWithdraw: !isLive,
+            // L03LiveTeam has no activity id: 去买这场的票 would open activity-detail without one.
+            canBuyTicket: !isLive,
             onPrimary: { joinPrimary(team, mode: mode) },
             onWithdraw: { withdraw(team) },
             onReport: {
@@ -917,7 +932,8 @@ struct RoamNearbyPage: View {
             sheet = .apply(team.id)
         case "team-joined":
             sheet = nil
-            chrome.go(CheinLink.to("team-detail"), params: ["id": team.id])
+            // L10 team-detail reads `teamId`.
+            chrome.go(CheinLink.to("team-detail"), params: ["teamId": team.id])
         default:
             sheet = nil
             chrome.go(CheinLink.to("activity-detail"))

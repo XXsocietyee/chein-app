@@ -73,7 +73,9 @@ struct RoamStartPage: View {
         if L03StartPrefetch.warm == nil { mode = "loading" }
         let result: CheinLoad<[L03LiveRoute]> = await L03StartPrefetch.routes()
         var rows: [L03StartChoice] = [L03StartLive.free]
-        if case .loaded(let routes) = result {
+        // The live walk takes no route (`L03RoamWalkData.start(presence:)`), so a picked official route would never
+        // be followed: only 自由漫游 is offered until the walk can follow one.
+        if L03StartLive.walkFollowsRoutes, case .loaded(let routes) = result {
             let picks = routes.filter { !$0.isTopic }
             // A route opened from 线路详情 (`params.id`) comes first after 自由漫游 and is pre-picked.
             let ordered = picks.filter { $0.id == topicID } + picks.filter { $0.id != topicID }
@@ -142,15 +144,19 @@ struct RoamStartPage: View {
                         .accessibilityAddTraits(picked == index ? .isSelected : [])
                     }
                 }
-                L03R4Header(text: L03StartCopy.settings.text(lang))
-                VStack(spacing: 0) {
-                    toggle(L03Text.record.text(lang), sub: nil, on: $record)
-                    toggle(L03Text.notify.text(lang), sub: nil, on: $notify)
-                    toggle(L03Text.background.text(lang), sub: nil, on: $background)
+                // The three switches only change this page's state; the live walk reads none of them, so they are not
+                // offered there.
+                if !isLive {
+                    L03R4Header(text: L03StartCopy.settings.text(lang))
+                    VStack(spacing: 0) {
+                        toggle(L03Text.record.text(lang), sub: nil, on: $record)
+                        toggle(L03Text.notify.text(lang), sub: nil, on: $notify)
+                        toggle(L03Text.background.text(lang), sub: nil, on: $background)
+                    }
+                    .padding(.vertical, 6)
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                    .padding(.horizontal, CheinSpace.side)
                 }
-                .padding(.vertical, 6)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                .padding(.horizontal, CheinSpace.side)
                 L03R4Header(text: L03StartCopy.before.text(lang))
                 VStack(spacing: 0) {
                     check(L03StartCopy.location.text(lang), symbol: "mappin", sub: nil, value: blocked ? L03Text.off.text(lang) : L03Text.on.text(lang), tint: blocked ? CheinColor.destructive : CheinColor.success) {
@@ -185,7 +191,7 @@ struct RoamStartPage: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.side)
-            .background(LinearGradient(colors: [.clear, CheinColor.ground, CheinColor.ground], startPoint: .top, endPoint: .bottom))
+            .cheinBottomFade(overlapping: CheinSpace.side)
         }
     }
 
@@ -321,6 +327,8 @@ enum StartSheet: Identifiable, Equatable {
 
 /// Live roam-start rows and lines.
 enum L03StartLive {
+    /// The live walk can follow an official route. False until `L03RoamWalkData.start` takes one.
+    static let walkFollowsRoutes = false
     /// The open walk's banner with its saved distance; without a positive distance it claims none.
     static func unfinished(meters: Double?) -> CheinCopy {
         guard let meters, meters.isFinite, meters >= 50 else {

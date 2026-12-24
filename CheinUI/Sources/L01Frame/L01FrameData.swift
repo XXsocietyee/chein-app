@@ -47,7 +47,6 @@ public struct L01LiveClubs: Sendable, Equatable {
     public var isEmpty: Bool { recommended.isEmpty && joined.isEmpty && nearby.isEmpty }
 }
 
-/// One 帖文 thread card.
 /// 主页 › 帖文: the own posts read so far and whether the author has older ones.
 public struct L01LiveOwnPosts: Sendable, Equatable {
     public let rows: [L01LivePost]
@@ -59,6 +58,7 @@ public struct L01LiveOwnPosts: Sendable, Equatable {
     }
 }
 
+/// One 帖文 thread card.
 public struct L01LivePost: Sendable, Equatable, Identifiable {
     public let id: String
     public let author: String
