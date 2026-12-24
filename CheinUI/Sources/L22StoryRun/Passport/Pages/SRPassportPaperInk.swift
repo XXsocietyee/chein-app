@@ -41,8 +41,7 @@ enum SRPassportPaperInk {
         let from = c.data!.assumingMemoryBound(to: UInt8.self), row = c.bytesPerRow
         Kit.shade(c) { px, py in
             let at = py * row + px * 4, y = (Double(py) + 0.5) / scale, deep = (up ? H - y : y) / W
-            let k = 1 - 0.30 * exp(-deep / 0.007) - 0.10 * exp(-deep / 0.034)
-            return SIMD4(Tone(Double(from[at]), Double(from[at + 1]), Double(from[at + 2])) * (k / 255), SRPassportStardustInk.corner((Double(px) + 0.5) / scale - W / 2, deep * W, W / 2, H, W * 0.03, scale))
+            return SIMD4(Tone(Double(from[at]), Double(from[at + 1]), Double(from[at + 2])) / 255, SRPassportStardustInk.corner((Double(px) + 0.5) / scale - W / 2, deep * W, W / 2, H, W * 0.03, scale))
         }
         return c.makeImage()!
     }

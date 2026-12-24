@@ -18,10 +18,25 @@ struct SRPassportCyber: SRPassportArt {
 
     var count: Int { SRPassportSurvivalSpread.count }
 
+    /// 一面板子刻了什么；over 是夹在里头的东西。
+    private struct Side { var plate: SRPassportCyberGlass.Plate, over: CGImage? }
+
     func sheet(_ index: Int) -> SRPassportSheet {
+        let s = side(index), p = s.plate, upper = spread.face(at: index).upper
+        return SRPassportSheet(ink: glass.layer { p.lines.at($0, $1) },
+                               stamped: s.over ?? p.print.map { print in glass.layer(upper: upper) { x, y, v in SIMD3(print.at(x, y).y, min(1, p.halo?.at(x, v) ?? 0), 0) } },
+                               glow: p.route.map { route in glass.layer(upper: upper) { x, y, v in let g = route.at(x, y); return SIMD3(g.x, min(1, p.gleam?.at(x, v) ?? 0), g.z) } },
+                               shine: p.town.map { town in glass.layer { town.at($0, $1) } })
+    }
+    func flat(_ index: Int) -> CGImage {
+        let s = side(index), upper = spread.face(at: index).upper, image = glass.plate(s.plate, upper: upper)
+        guard let over = s.over else { return image }
+        return spread.face(upper) { x in Kit.put(image, spread.rect(upper), in: x); Kit.put(over, spread.rect(upper), in: x) }
+    }
+    private func side(_ index: Int) -> Side {
         let face = spread.face(at: index), upper = face.upper
         switch face.kind {
-        case .journey: return journey(upper)
+        case .journey: return Side(plate: journey(upper))
         case let .visas(i): return plain(upper) { lines.visas(i, upper, in: $0) }
         case .ending where !upper: return plain(upper) { spread.ending(Lines.blue, in: $0) }
         case .tally where !upper: return tally()
@@ -33,9 +48,8 @@ struct SRPassportCyber: SRPassportArt {
         Etching(spread.page, spread.scale) { x in x.translateBy(x: 0, y: upper ? spread.page.height : 0); draw(x) }
     }
     /// 只有斜网和刻上去的字。
-    private func plain(_ upper: Bool, _ draw: (CGContext) -> Void) -> SRPassportSheet {
-        let face = etch(upper) { x in lines.mesh(in: x); draw(x) }
-        return SRPassportSheet(ink: glass.plate(.init(lines: face, town: nil, print: nil, halo: nil), upper: upper), stamped: nil, glow: nil, shine: glass.shine(face))
+    private func plain(_ upper: Bool, _ draw: (CGContext) -> Void) -> Side {
+        Side(plate: .init(lines: etch(upper) { x in lines.mesh(in: x); draw(x) }, town: nil, print: nil, halo: nil))
     }
 
     /// 光晕用的小图：整本一张，三个点一个像素就够。
@@ -44,39 +58,36 @@ struct SRPassportCyber: SRPassportArt {
         let all = blur.map { r, k in base.glow(channel, r).map { $0 * k } }
         return .init(base, all.dropFirst().reduce(all[0]) { zip($0, $1).map(+) }, half: h)
     }
-    /// 照片、路线、印那两页。印是荧光墨，盖下去才有，所以画在 stamped 里；一直亮着的路线在 glow 里。
-    private func journey(_ upper: Bool) -> SRPassportSheet {
+    private func routeHalo() -> SRPassportCyberGlass.Halo? { lines.road == nil ? nil : halo(0, [(1, 0.95), (4, 1.5)]) { lines.route(in: $0) } }
+    private func sealHalo() -> SRPassportCyberGlass.Halo? { lines.seal(sealSide).map { seal in halo(1, [(3, 1)]) { lines.stamp(seal, in: $0) } } }
+    private var sealSide: CGFloat { Fig.seal.r * 2 * spread.page.width / 0.96 }
+    /// 照片、路线、印那两页。印是荧光墨，盖下去才有；路线一直亮着。
+    private func journey(_ upper: Bool) -> SRPassportCyberGlass.Plate {
         let face = etch(upper) { x in
             lines.mesh(in: x)
             guard !upper else { return }
             lines.rose(in: x); lines.gem(in: x); spread.words(Lines.blue, in: x); spread.code(Kit.rgb(0, 0, 255, 0.97), in: x); spread.credit(lines.road, Kit.rgb(0, 0, 255, 0.8), in: x)
         }
         var plate = SRPassportCyberGlass.Plate(lines: face, town: etch(upper) { x in lines.town(in: x); lines.marks(in: x) }, print: nil, halo: nil, isJourney: true)
-        var sheet = SRPassportSheet(ink: glass.plate(plate, upper: upper), stamped: nil, glow: nil, shine: glass.shine(face))
-        if lines.road != nil { sheet.glow = glass.glow(etch(upper) { lines.route(in: $0) }, halo(0, [(1, 0.95), (4, 1.5)]) { lines.route(in: $0) }, upper: upper) }
-        if !upper, let seal = lines.seal(Fig.seal.r * 2 * spread.page.width / 0.96) {
-            plate.print = etch(upper) { lines.stamp(seal, in: $0) }; plate.halo = halo(1, [(3, 1)]) { lines.stamp(seal, in: $0) }
-            sheet.stamped = glass.plate(plate, upper: upper)
-        }
-        return sheet
+        if let gleam = routeHalo() { plate.route = etch(upper) { lines.route(in: $0) }; plate.gleam = gleam }
+        if !upper, let seal = lines.seal(sealSide) { plate.print = etch(upper) { lines.stamp(seal, in: $0) }; plate.halo = sealHalo() }
+        return plate
     }
 
     /// 清点：纸条插在刻出来的口袋里，点数是荧光墨。
-    private func tally() -> SRPassportSheet {
-        var sheet = plain(false) { x in
+    private func tally() -> Side {
+        var side = plain(false) { x in
             for thing in spread.things { if case .echo = thing.kind { Lines.pocket(CGRect(origin: thing.at, size: thing.size).insetBy(dx: -3.6, dy: -3.6), { Kit.rgb(0, 0, 255, $0) }, hair: 1 / spread.scale, in: x) } }
         }
-        let ink = sheet.ink
-        sheet.ink = spread.face(false) { x in
-            Kit.put(ink, spread.rect(false), in: x)
-            for thing in spread.things { if case let .echo(rows, step) = thing.kind { spread.lay(spread.slip(rows, step, thing.size, paper: Kit.rgb(236, 238, 235), rag: 0.15, ink: Kit.rgb(20, 24, 28)), thing, 2.2, in: x) } }
-        }
-        if !spread.content.dice.isEmpty {
-            sheet.glow = spread.face(false) { x in
-                for thing in spread.things { if case let .die(k) = thing.kind { spread.lay(SRPassportSurvivalSpread.dieInk(spread.content.dice[k], side: thing.size.width, color: Kit.rgb(237, 255, 107), seed: spread.seed &+ UInt32(k), scale: spread.scale), thing, 0, in: x) } }
+        side.over = spread.face(false) { x in
+            for thing in spread.things {
+                switch thing.kind {
+                case let .echo(rows, step): spread.lay(spread.slip(rows, step, thing.size, paper: Kit.rgb(236, 238, 235), rag: 0.15, ink: Kit.rgb(20, 24, 28)), thing, 2.2, in: x)
+                case let .die(k): spread.lay(SRPassportSurvivalSpread.dieInk(spread.content.dice[k], side: thing.size.width, color: Kit.rgb(237, 255, 107), seed: spread.seed &+ UInt32(k), scale: spread.scale), thing, 0, in: x)
+                }
             }
         }
-        return sheet
+        return side
     }
 
     // MARK: 会落下来的单件，影子和位置归翻页那边
@@ -134,41 +145,26 @@ struct SRPassportCyber: SRPassportArt {
     /// 封皮左右和下边各比板子多出页宽的 1.3%，顶边是中缝。
     private var shell: CGSize { CGSize(width: spread.page.width * 1.026, height: spread.page.height + spread.page.width * 0.013) }
 
+    /// 上五分之四是面上的线，下五分之一是里头透出来的那团光。
     func cover() -> CGImage {
         let w = spread.page.width, size = shell, year = String(spread.content.date.prefix { $0.isNumber })
-        return glass.shell(size, Etching(size, spread.scale) { x in
+        return glass.cover(size, Etching(size, spread.scale) { x in
             x.translateBy(x: size.width / 2, y: size.height / 2)
             lines.facets(.zero, w * 0.245, layers: 30, twist: 0.062, in: x)
             x.setFillColor(Lines.blue); Fig.paw(CGPoint(x: 0, y: w * 0.006), w * 0.036, in: x)
             for (part, side) in [(String(year.prefix(2)), -1), (String(year.dropFirst(2)), 1)] as [(String, CGFloat)] {
                 Kit.write(part, w * 0.085, Kit.bold, Lines.blue, at: CGPoint(x: side * w * 0.395, y: w * 0.034), align: 0.5, in: x)
             }
-        })
+        }, routeHalo(), sealHalo())
     }
     func back() -> CGImage { glass.shell(shell, nil) }
     func desk(_ size: CGSize) -> CGImage { glass.road(size) }
 
-    /// 圆章，边长是印的半径的 2.1 倍：一块透明的塑料，隔着它看得见底面的荧光墨。侧面是一圈圈叠上去的边，顶上一道反光。
+    /// 圆章底面的荧光墨，边长是印的半径的 2.1 倍，透明底；塑料和一圈圈亮边在着色器里画。
     func seal() -> CGImage {
-        let side = Fig.seal.r * 2.1 * spread.page.width, r = side * 0.475, z = side * 0.91, high = side * 0.04, green = lines.seal(z), tint = SRPassportCyberGlass.tint
+        let side = Fig.seal.r * 2.1 * spread.page.width, z = sealSide
         return Kit.picture(CGSize(width: side, height: side), spread.scale) { x in
-            x.translateBy(x: side / 2, y: side / 2 + high / 2)
-            x.setFillColor(CGColor(srgbRed: CGFloat(tint.x) * 0.33, green: CGFloat(tint.y) * 0.33, blue: CGFloat(tint.z) * 0.33, alpha: 0.30)); Kit.dot(.zero, r, in: x)
-            if let green {
-                x.beginTransparencyLayer(auxiliaryInfo: nil); Kit.put(green, CGRect(x: -z / 2, y: -z / 2, width: z, height: z), in: x)
-                x.setBlendMode(.sourceIn); x.setFillColor(Kit.rgb(218, 235, 63)); x.fill(CGRect(x: -side / 2, y: -side / 2, width: side, height: side)); x.endTransparencyLayer()
-            }
-            func ring(_ y: CGFloat, _ low: Double, _ high: Double) {
-                let box = CGRect(x: -r + 0.8, y: y - r + 0.8, width: (r - 0.8) * 2, height: (r - 0.8) * 2)
-                x.saveGState(); x.addEllipse(in: box); x.setLineWidth(1.2); x.replacePathWithStrokedPath(); x.clip()
-                Kit.linear([Kit.rgb(168, 242, 250, high), Kit.rgb(168, 242, 250, low)], [0, 1], from: CGPoint(x: -r * 0.34, y: y - r * 0.94), to: CGPoint(x: 0, y: y), in: x); x.restoreGState()
-            }
-            for i in 0..<10 { ring(-CGFloat(i) / 10 * high, 0.05, 0.39) }
-            ring(-high, 0.16, 0.96)
-            x.addEllipse(in: CGRect(x: -r, y: -high - r, width: r * 2, height: r * 2)); x.clip()
-            x.setFillColor(Kit.rgb(184, 235, 255, 0.035)); x.fill(CGRect(x: -side / 2, y: -side / 2 - high, width: side, height: side))
-            // 斜着的一条灯管
-            x.rotate(by: atan2(0.78, 0.62)); x.setFillColor(Kit.rgb(184, 235, 255, 0.10)); x.fill(CGRect(x: -side * 0.455, y: -side, width: side * 0.32, height: side * 2))
+            if let green = lines.seal(z) { Kit.put(green, CGRect(x: (side - z) / 2, y: (side - z) / 2, width: z, height: z), in: x) }
         }
     }
 }

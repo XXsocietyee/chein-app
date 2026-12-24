@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 /// 星尘的护照，照网页 book-stardust.js。
-/// 先画三块版：红是银墨印在哪，绿是烫银在哪，蓝是云母和水光在哪；再一个像素一个像素地把纸、墨、箔算出来。
+/// 画的是三块版，不是颜色：红是银墨印在哪，绿是烫银在哪，蓝是云母和水光在哪。纸、墨、箔由翻页那边的着色器按灯算。
 struct SRPassportStardust: SRPassportArt {
     private typealias Kit = SRPassportPaperKit
     private typealias Ink = SRPassportStardustInk
@@ -19,7 +19,19 @@ struct SRPassportStardust: SRPassportArt {
     /// 双数是上面那面，单数是下面那面。六个跨页盖着走过的站，然后是照片和章、空白、结局、清点。
     let count = 20
 
+    /// 一面的三块版；stamped 是盖过章的，over 是贴在上面的东西。
+    private struct Plates { var plain: CGContext, stamped: CGContext?, over: CGContext? }
+
     func sheet(_ index: Int) -> SRPassportSheet {
+        let p = make(index)
+        return SRPassportSheet(ink: p.plain.makeImage()!, stamped: (p.stamped ?? p.over)?.makeImage(), glow: nil, shine: nil)
+    }
+    func flat(_ index: Int) -> CGImage {
+        let p = make(index), c = Ink.develop(p.stamped ?? p.plain, W, H, scale, index % 2 == 0)
+        if let over = p.over?.makeImage() { Kit.picture(c, over, CGRect(x: 0, y: 0, width: W, height: H)) }
+        return c.makeImage()!
+    }
+    private func make(_ index: Int) -> Plates {
         let up = index % 2 == 0
         switch index / 2 {
         case Kit.visaSpreads: return up ? above() : below()
@@ -31,10 +43,9 @@ struct SRPassportStardust: SRPassportArt {
 
     // MARK: 每一页
 
-    private func visa(_ spread: Int, _ up: Bool) -> SRPassportSheet {
+    private func visa(_ spread: Int, _ up: Bool) -> Plates {
         let p = plates(up)
         Ink.ledger(p, W, H, scale)
-        let shine = Ink.light(p)
         for v in visas where v.spread == spread && v.isUp == up {
             let image = SRPassportPaperStamp.image(stop: v.name, date: t.date, route: t.title, ink: SIMD3(1, 40.0 / 255, 0), seed: v.seed, side: v.size, scale: scale)
             Kit.keep(p) {
@@ -42,23 +53,20 @@ struct SRPassportStardust: SRPassportArt {
                 Kit.picture(p, image, CGRect(x: -v.size / 2, y: -v.size / 2, width: v.size, height: v.size))
             }
         }
-        return SRPassportSheet(ink: Ink.develop(p, W, H, scale, up).makeImage()!, stamped: nil, glow: nil, shine: shine)
+        return Plates(plain: p)
     }
 
-    private func above() -> SRPassportSheet {
+    private func above() -> Plates {
         let p = plates(true)
         ground(p)
-        let shine = Ink.light(p)
         Ink.road(p, t, trail, W, H, scale, isStamped: false)
-        return SRPassportSheet(ink: Ink.develop(p, W, H, scale, true).makeImage()!, stamped: nil, glow: glow(true), shine: shine)
+        return Plates(plain: p)
     }
 
-    private func below() -> SRPassportSheet {
-        var shine: CGImage?
-        func page(_ isStamped: Bool) -> CGImage {
+    private func below() -> Plates {
+        func page(_ isStamped: Bool) -> CGContext {
             let p = plates(false)
             ground(p)
-            if !isStamped { shine = Ink.light(p) }
             Ink.road(p, t, trail, W, H, scale, isStamped: isStamped) {
                 let at = Kit.sealAt, x = at.x * W, y = at.y * H, r = at.r * W
                 // 箔底下的线压掉一点，印才清楚
@@ -71,27 +79,26 @@ struct SRPassportStardust: SRPassportArt {
             // 细字在深纸上显瘦，再压一遍银；蓝版一起印，字里就掺了夜光
             for a in [1, 0.8] { Kit.words(p, t, W, H, Kit.rgb(255, 0, 255, a)) }
             for a in [0.6, 0.3] { Kit.code(p, t, W, H, Kit.rgb(255, 0, 0, a)) }
-            return Ink.develop(p, W, H, scale, false).makeImage()!
+            return p
         }
-        let ink = page(false), stamped = page(true)
-        return SRPassportSheet(ink: ink, stamped: stamped, glow: glow(false), shine: shine)
+        return Plates(plain: page(false), stamped: page(true))
     }
 
-    private func bag(_ up: Bool) -> SRPassportSheet {
+    private func bag(_ up: Bool) -> Plates {
         let p = plates(up)
         Ink.ledger(p, W, H, scale)
-        let shine = Ink.light(p), c = Ink.develop(p, W, H, scale, up)
-        if !up { Things.found(c, t, W, H, scale, seed) }
-        return SRPassportSheet(ink: c.makeImage()!, stamped: nil, glow: nil, shine: shine)
+        guard !up else { return Plates(plain: p) }
+        let over = Kit.canvas(W, H, scale)
+        Things.found(over, t, W, H, scale, seed)
+        return Plates(plain: p, over: over)
     }
 
-    private func last(_ up: Bool) -> SRPassportSheet {
+    private func last(_ up: Bool) -> Plates {
         let p = plates(up)
         Ink.orbits(p, W, H, scale)
         Ink.sphere(p, W * 0.5, -H * 0.5, H * 0.41, scale, 0.34)
-        let shine = Ink.light(p)
         if !up { for _ in 0..<2 { Kit.ending(p, t.ending, W, H, Kit.rgb(255, 0, 255), Kit.rgb(255, 0, 0)) } }
-        return SRPassportSheet(ink: Ink.develop(p, W, H, scale, up).makeImage()!, stamped: nil, glow: nil, shine: shine)
+        return Plates(plain: p)
     }
 
     /// 黑底，三块版往上加。上面那面把中缝挪到底边。
@@ -104,13 +111,6 @@ struct SRPassportStardust: SRPassportArt {
     }
 
     private func ground(_ p: CGContext) { Ink.orbits(p, W, H, scale); Ink.globe(p, W, H, scale); Ink.marks(p, W, H) }
-
-    private func glow(_ up: Bool) -> CGImage? {
-        guard trail.count > 1 else { return nil }
-        let p = plates(up)
-        Ink.road(p, t, trail, W, H, scale, isStamped: false)
-        return Ink.light(p)
-    }
 
     // MARK: 会落下来的单件，影子和位置归翻书的那边
 
