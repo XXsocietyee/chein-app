@@ -209,7 +209,7 @@ private let goodFix = L21ShopFix.fix(latitude: 31.2421, longitude: 121.4605, acc
     #expect(flow.phase == .loading)
 }
 
-// While hidden the server sends no shop: the title is the hint, 藏在<district> or 还藏着, and there is no 去这家店.
+// While hidden the server sends no shop: the title is the hint, 藏在<district> or 未发现, and there is no 去这家店.
 @Test func aHiddenObjectNeverHasAnEmptyTitle() {
     var item = L21ShopItem(id: "9", availability: .hiddenNotNow, locked: true, name: nil, story: nil, hint: nil,
                            shopName: nil, address: nil, districtName: "静安")
@@ -217,8 +217,8 @@ private let goodFix = L21ShopFix.fix(latitude: 31.2421, longitude: 121.4605, acc
     #expect(item.hiddenTitle(english: true) == "Hidden in 静安")
     #expect(!item.canGo)
     item.districtName = nil
-    #expect(item.hiddenTitle(english: false) == "还藏着")
-    #expect(item.hiddenTitle(english: true) == "Still hidden")
+    #expect(item.hiddenTitle(english: false) == "未发现")
+    #expect(item.hiddenTitle(english: true) == "Undiscovered")
     let hinted = L21ShopItem(id: "9", availability: .hiddenNotNow, locked: true, name: nil, story: nil, hint: "晚上 8 点以后",
                              shopName: nil, address: nil)
     #expect(hinted.hiddenTitle(english: false) == "晚上 8 点以后")

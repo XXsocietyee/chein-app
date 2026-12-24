@@ -5,26 +5,26 @@ import SwiftUI
 public enum L15Account {
     /// Titles and states are the prototype registrations in proto/pages/member.
     public static let pages: [CheinPageSpec] = [
-        CheinPageSpec(id: "profile-edit", title: "个人资料", states: ["normal", "editing", "empty", "loading", "error", "submitting", "success", "failed", "signed-out", "offline", "refreshing", "save-taken", "avatar-rejected", "nick-checking", "nick-error", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"] + ProfilePhoneLink.sampleStates),
+        CheinPageSpec(id: "profile-edit", title: "个人资料", states: ["normal", "editing", "empty", "loading", "error", "submitting", "success", "failed", "signed-out", "offline", "refreshing", "save-taken", "avatar-rejected", "nick-checking", "nick-error", "f-empty", "f-focused", "f-filled", "f-error", "f-loading", "live"] + ProfilePhoneLink.sampleStates),
         CheinPageSpec(id: "crop", title: "裁剪", states: ["normal", "missing-param", "loading", "error", "submitting", "failed", "queue"]),
         CheinPageSpec(id: "user-profile", title: "个人主页", states: ["normal", "self", "empty", "loading", "error", "missing-param", "blocked"]),
         CheinPageSpec(id: "follow-list", title: "关注与粉丝", states: ["normal", "loading", "empty", "error", "signed-out"]),
-        CheinPageSpec(id: "address-list", title: "参与人信息", states: ["normal", "loading", "empty", "error", "signed-out", "refreshing", "delete-failed"]),
+        CheinPageSpec(id: "address-list", title: "参与人信息", states: ["normal", "loading", "empty", "error", "signed-out", "refreshing", "delete-failed", "live"]),
         CheinPageSpec(id: "address-edit", title: "参与人信息", states: ["normal", "edit", "invalid", "loading", "error", "submitting", "success", "failed", "missing-param", "signed-out", "offline", "bound-phone", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"]),
-        CheinPageSpec(id: "settings", title: "设置", states: ["normal", "widget-howto", "signed-out", "no-permission", "club", "offline", "logout-failed", "club-load-error", "privacy-error", "gov-loading", "gov-error", "gov-empty", "gov-signed-out"] + LoginPasswordSample.settingsStates),
+        CheinPageSpec(id: "settings", title: "设置", states: ["normal", "widget-howto", "signed-out", "no-permission", "club", "offline", "logout-failed", "club-load-error", "privacy-error", "gov-loading", "gov-error", "gov-empty", "gov-signed-out", "en-ax5", "live"] + LoginPasswordSample.settingsStates),
         CheinPageSpec(id: "login-password", title: "登录密码", states: ["normal"] + LoginPasswordSample.pageStates),
         CheinPageSpec(id: "about", title: "关于", states: ["normal", "update"]),
         CheinPageSpec(id: "marketing", title: "营销消息与优惠券", states: ["normal", "loading", "empty", "error", "failed", "signed-out"]),
-        CheinPageSpec(id: "privacy", title: "隐私保护", states: ["normal", "pending", "submitting", "error", "media-empty", "signed-out", "agree-error", "home-city-error", "presence-error", "roam-error", "media-error", "media-denied"]),
+        CheinPageSpec(id: "privacy", title: "隐私保护", states: ["normal", "pending", "submitting", "error", "media-empty", "signed-out", "agree-error", "home-city-error", "presence-error", "roam-error", "media-error", "media-denied", "live"]),
         CheinPageSpec(id: "consent-record", title: "同意记录", states: ["normal", "loading", "loading-more", "end", "empty", "error", "signed-out"]),
         CheinPageSpec(id: "legal", title: "用户服务协议", states: ["normal", "deregister", "loading", "error"]),
         CheinPageSpec(id: "deregister", title: "账号注销", states: ["normal", "wechat", "submitting", "pending", "cooling-ended", "blocked", "loading", "error", "signed-out", "no-permission", "verify-unavailable", "sms-error", "apply-error", "cancel-error", "unknown"]),
-        CheinPageSpec(id: "signed-in-devices", title: "登录的设备", states: ["normal", "loading", "only-this", "error", "signed-out", "rate-limited", "unavailable"]),
-        CheinPageSpec(id: "my-data-copy", title: "我的资料副本", states: ["normal", "ready", "loading", "error", "signed-out", "used-up", "expired", "request-limit", "wechat", "unavailable", "confirm"]),
+        CheinPageSpec(id: "signed-in-devices", title: "登录的设备", states: ["normal", "loading", "only-this", "error", "signed-out", "rate-limited", "mp-partial", "not-found", "unavailable", "live"]),
+        CheinPageSpec(id: "my-data-copy", title: "我的资料副本", states: ["normal", "ready", "loading", "error", "signed-out", "used-up", "expired", "incomplete", "too-large", "download-limit", "request-limit", "wechat", "sms-failed", "lost-answer", "unavailable", "confirm"]),
         // ui-1 st-update D1 (proto member/st-update.js): the 需要更新 cover as a host page. The app shows it from
         // `L15AppUpdateGate`; as a page id it renders only where samples are allowed (CheinHost, previews).
         CheinPageSpec(id: "app-update", title: "需要更新", states: ["normal"]),
-        CheinPageSpec(id: "support-requests", title: "客服记录", states: ["normal", "loading", "empty", "error", "signed-out", "missing", "steps"]),
+        CheinPageSpec(id: "support-requests", title: "客服记录", states: ["normal", "loading", "empty", "error", "signed-out", "off", "missing", "steps"]),
         // proto member/zz-1219c-minor.js + zzzzz-forms-1219g/10-forms.js (f-* form states).
         CheinPageSpec(id: "age-gate", title: "确认年龄", states: ["normal", "adult", "minor", "unknown", "submitting", "error", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"]),
         CheinPageSpec(id: "minor-mode", title: "未成年模式", states: ["normal", "minor", "minor-none", "unknown", "loading"]),
@@ -65,7 +65,14 @@ public struct L15AccountScreen: View {
     @Namespace private var zoom
 
     public init(pageID: String, state: String = "normal", params: [String: String] = [:], lang: CheinLang = .zh) {
-        root = L15Route(pageID: pageID, state: state, params: params)
+        var shown = state
+        #if DEBUG
+        // Pictures for 27: `<page>@live` is the live page on scripted answers (L15HostLive), drawn as a player sees it.
+        if L15HostLive.requested(pageID: pageID, state: state), MainActor.assumeIsolated({ L15HostLive.prepare() }) {
+            shown = "normal"
+        }
+        #endif
+        root = L15Route(pageID: pageID, state: shown, params: params)
         _hub = StateObject(wrappedValue: AccountHub(lang: lang))
     }
 
@@ -104,6 +111,15 @@ public struct L15AccountScreen: View {
         }
         .animation(CheinMotion.push, value: hub.stack)
         .preference(key: CheinInnerNavigation.self, value: !hub.stack.isEmpty)
+    }
+}
+
+/// Review states drawn in English (`settings@en-ax5`): the lane's language switches once, when the page appears.
+private struct AccountHostEnglish: ViewModifier {
+    @EnvironmentObject private var hub: AccountHub
+
+    func body(content: Content) -> some View {
+        content.onAppear { if hub.lang != .en { hub.lang = .en } }
     }
 }
 
@@ -155,6 +171,11 @@ struct AccountPageBody: View {
             AddressListScreen(state: route.state, params: route.params)
         case "address-edit":
             AddressEditScreen(state: route.state, params: route.params)
+        case "settings" where route.state == "en-ax5" && CheinData.samplesAllowed:
+            // QA-387 review picture: 设置 in English at the largest accessibility size (CheinHost, previews).
+            SettingsScreen(state: "normal")
+                .dynamicTypeSize(.accessibility5)
+                .modifier(AccountHostEnglish())
         case "settings":
             SettingsScreen(state: route.state)
         case "login-password":

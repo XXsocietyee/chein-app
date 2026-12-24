@@ -52,8 +52,17 @@ enum L06PostComposeRules {
         case confirmDiscard
     }
 
-    static func cancelDecision(dirty: Bool) -> CancelDecision {
-        dirty ? .confirmDiscard : .close
+    /// 取消: nothing written closes at once; new text or pictures ask 要保存为草稿吗？ (post.js `cmpCancel`). Editing a
+    /// post asks 放弃这篇帖文？ only when the body was changed: post.js closes at once, but changes are never lost silently.
+    static func cancelDecision(dirty: Bool, editing: Bool = false, changed: Bool = false) -> CancelDecision {
+        if editing { return changed ? .confirmDiscard : .close }
+        return dirty ? .confirmDiscard : .close
+    }
+
+    /// The edited body differs from the one read. Before the read answered, any text counts as a change.
+    static func editChanged(text: String, original: String?) -> Bool {
+        guard let original else { return !trimmed(text).isEmpty }
+        return trimmed(text) != trimmed(original)
     }
 
     /// O8: the done page after 发布 (proto channel/post.js `success` / `review`). A post is published first and
@@ -72,6 +81,14 @@ enum L06PostComposeRules {
             : DoneCopy(bar: CheinCopy(zh: "已发布", en: "Published"),
                        title: CheinCopy(zh: "帖文已发布", en: "Post published"),
                        detail: CheinCopy(zh: "已出现在帖文最上面", en: "Now at the top of Posts"))
+    }
+
+    /// The done page (post.js `success` / `review`: bar `[empty] 已发布 完成`) has no 取消: the post is sent, nothing to keep.
+    static func showsCancel(phase: String) -> Bool { phase != "success" && phase != "review" }
+
+    /// What the feed says on arrival from 去广场看看: 已发布 only for a post that is out; one in review says nothing.
+    static func feedArrival(phase: String) -> CheinCopy? {
+        phase == "success" ? CheinCopy(zh: "已发布到 帖文", en: "Published to Posts") : nil
     }
 
     /// 去广场看看 and 再发一条 (proto `gotoFeed` / `cmpAgain`).

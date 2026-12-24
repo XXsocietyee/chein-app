@@ -925,7 +925,7 @@ struct ReportPage: View {
 
     /// The live write, when this page reports a real member through the app's safety provider.
     private var liveTarget: (any CheinSafetyData, Int)? {
-        guard let memberID, memberID > 0, let safety = CheinSafety.data else { return nil }
+        guard let memberID, memberID > 0, let safety = L16Live.safety else { return nil }
         return (safety, memberID)
     }
 
@@ -1008,6 +1008,10 @@ struct ReportPage: View {
         if result == .done {
             liveFailure = nil
             go("success")
+        } else if result == .unconfirmed {
+            // Timeout or lost connection after sending: the report may have arrived. No second send on its own.
+            liveFailure = nil
+            go("unconfirmed")
         } else {
             let text = CheinSafety.failureText(result)
             liveFailure = CheinCopy(zh: text.zh, en: text.en)
@@ -1053,6 +1057,18 @@ struct ReportPage: View {
                 L16RepPill(CheinCopy(zh: "再试一次", en: "Try again").text(lang)) { go("submitting") }
                 L16RepPill(CheinCopy(zh: "稍后再说", en: "Maybe later").text(lang), kind: .secondary, haptic: .selection) { bus.pop() }
             }
+        case "unconfirmed":
+            // Live only: the write's result is unknown (CheinSafetyResult.unconfirmed). The history shows whether it arrived.
+            L16RepResult(kind: .bad, title: CheinCopy(zh: CheinSafety.reportUnconfirmedTitle.zh, en: CheinSafety.reportUnconfirmedTitle.en),
+                         detail: CheinCopy(zh: CheinSafety.reportUnconfirmedLine.zh, en: CheinSafety.reportUnconfirmedLine.en)) {
+                if CheinSessionPage.path(for: CheinSafety.reportUnconfirmedPage) != nil {
+                    L16RepPill(CheinCopy(zh: "查看我的举报", en: "View my reports").text(lang), haptic: .selection) {
+                        bus.push(CheinLink.to(CheinSafety.reportUnconfirmedPage), lang: lang)
+                    }
+                } else {
+                    L16RepPill(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light) { bus.pop() }
+                }
+            }
         case "form":
             form
         case "normal":
@@ -1065,12 +1081,14 @@ struct ReportPage: View {
     /// `.r5-gt` 选择原因, then one `.r5-list` of reasons (68 pt rows, 18 pt inset hairlines), helper under it.
     private var reasons: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // `.r5-gt`: 13 pt, `margin: 30px 36px 8px` (batch 25 picture: the label sits over the rows' text edge).
             Text(CheinCopy(zh: "选择原因", en: "Choose a reason").text(lang))
-                .font(.chein(.subhead, weight: .semibold))
+                .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, CheinRadius.s)
+                .padding(.horizontal, CheinSpace.side + L16Metric.rowInset + CheinRadius.xs / 4)
+                .padding(.top, CheinRadius.s + CheinRadius.xs)
+                .padding(.bottom, CheinRadius.xs)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityHint(Text(lead.text(lang)))
             L16Arrive(index: 0) {

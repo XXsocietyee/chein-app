@@ -83,17 +83,17 @@ public enum L18Publish {
         CheinPageSpec(
             id: "topic-pricing-partner",
             title: "合作方",
-            states: ["normal", "loading", "error", "missing-param"]
+            states: ["normal", "loading", "error", "missing-param", "live"]
         ),
         CheinPageSpec(
             id: "topic-merchant-info",
             title: "主题",
-            states: ["normal", "loading", "error", "missing-param", "signed-out", "no-permission", "done", "closed", "rejected"]
+            states: ["normal", "loading", "error", "missing-param", "signed-out", "no-permission", "done", "closed", "rejected", "live"]
         ),
         CheinPageSpec(
             id: "topic-merchant-apply",
             title: "商家报名",
-            states: ["normal", "loading", "error", "signed-out", "not-merchant", "missing-param", "submitting", "success", "review"]
+            states: ["normal", "loading", "error", "signed-out", "not-merchant", "missing-param", "submitting", "success", "review", "live"]
         ),
         CheinPageSpec(
             id: "game-import",

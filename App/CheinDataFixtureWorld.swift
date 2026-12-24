@@ -53,7 +53,9 @@ import L19Games
                                L02DiscoverSocialFixtureData(social: docs[.social], notifications: docs[.notifications]))
         }
         if let doc = docs[.passport] {
-            CheinData.register(L04PassportData.self, L04PassportFixtureData(doc) as L04PassportData)
+            let passport = L04PassportFixtureData(doc)
+            CheinData.register(L04PassportData.self, passport as L04PassportData)
+            CheinData.register((any CheinCityStampGateData).self, passport as any CheinCityStampGateData)
             CheinData.register(L05JourneyData.self, L05JourneyFixtureData(doc))
         }
         if let doc = docs[.roam] {

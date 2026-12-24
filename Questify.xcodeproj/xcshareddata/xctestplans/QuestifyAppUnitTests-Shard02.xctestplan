@@ -299,6 +299,7 @@
         "MerchantTemplatePresentationClosureTests",
         "ModInstallationSavedRehearsalViewTests",
         "MyProjectStateNavigationTests",
+        "MyProjectWriterInstallTests",
         "NPCChatDataIndependentHostTests",
         "NPCChatDataViewTests",
         "NPCQuickQuestionBarTests",

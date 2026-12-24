@@ -199,11 +199,14 @@ public struct L03WalkMapScene: Equatable, Sendable {
     public var track: [L03WalkPoint]
     public var fix: L03WalkPoint?
     public var places: [L03WalkPlace]
+    /// The controls over the map (`L03MapFreeArea`): the surface uses it as the map's safe-area padding.
+    public var free: L03MapFreeArea
 
-    public init(track: [L03WalkPoint], fix: L03WalkPoint?, places: [L03WalkPlace]) {
+    public init(track: [L03WalkPoint], fix: L03WalkPoint?, places: [L03WalkPlace], free: L03MapFreeArea = .walk) {
         self.track = track
         self.fix = fix
         self.places = places
+        self.free = free
     }
 }
 
@@ -223,8 +226,8 @@ public enum L03WalkSwitch {
 }
 
 enum L03WalkWire {
-    @MainActor static var data: L03RoamWalkData? { CheinData.resolve(L03RoamWalkData.self) }
-    @MainActor static var map: L03RoamMapSurface? { CheinData.resolve(L03RoamMapSurface.self) }
+    @MainActor static var data: L03RoamWalkData? { l03Live(L03RoamWalkData.self) }
+    @MainActor static var map: L03RoamMapSurface? { l03Live(L03RoamMapSurface.self) }
     /// The native walk renders when a live walk is registered and the rollback switch is off.
     @MainActor static var native: Bool { data != nil && !L03WalkSwitch.useAppRecorder }
 }

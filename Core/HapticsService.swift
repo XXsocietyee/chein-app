@@ -107,6 +107,9 @@ public enum HapticEvent: String, Equatable, Sendable, CaseIterable {
 }
 
 @MainActor public final class DefaultHapticsPreferenceReader: HapticsPreferenceReading {
+    /// 设置 › 触感反馈 (`CheinHapticSetting.defaultsKey` in CheinDesign, which Core cannot import).
+    public static let settingKey = "chein.haptics.enabled"
+
     private let defaults: UserDefaults
     private let systemHapticsCheck: () -> Bool
 
@@ -120,7 +123,9 @@ public enum HapticEvent: String, Equatable, Sendable, CaseIterable {
         self.systemHapticsCheck = systemHapticsCheck
     }
 
+    /// The switch in 设置 decides once the player has used it; before that the older sound settings do.
     public func isInAppHapticsEnabled() -> Bool {
+        if let on = defaults.object(forKey: Self.settingKey) as? Bool { return on }
         guard let data = defaults.data(forKey: SettingsSoundPreferences.storageKey),
               let prefs = try? SettingsSoundPreferences.decodeStored(data) else {
             return SettingsSoundPreferences.defaults.haptics

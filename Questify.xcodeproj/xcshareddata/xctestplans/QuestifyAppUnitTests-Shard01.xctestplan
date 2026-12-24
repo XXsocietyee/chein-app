@@ -294,6 +294,7 @@
         "MerchantWorkbenchRemindersTests",
         "MessagingHistoryCompositionTests",
         "MyProjectStateNavigationTests",
+        "MyProjectWriterInstallTests",
         "NPCChatDataViewTests",
         "NPCQuickQuestionBarTests",
         "NPCSendGuardSourceTests",

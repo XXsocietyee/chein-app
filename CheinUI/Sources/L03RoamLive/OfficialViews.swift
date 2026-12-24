@@ -14,6 +14,8 @@ struct OfficialRoutesPage: View {
     @State private var liveRoutes: [L03Official]?
     /// Live ids that are platform city topics (they open the topic page).
     @State private var liveTopics: Set<String> = []
+    /// Live: the server lists a 圣诞寻树 topic (`L03OfficialHunt`). Samples always draw the stamp, as the HTML does.
+    @State private var liveHunt = false
     @State private var liveSeq = 0
 
     /// F10: live starts on the skeleton so the sample catalog never flashes before the first read.
@@ -68,10 +70,13 @@ struct OfficialRoutesPage: View {
         case .loading:
             mode = "loading"
         case .loaded(let rows):
-            liveTopics = Set(rows.filter { $0.isTopic }.map { $0.id })
-            liveRoutes = rows.map { L03Wire.official($0) }
-            mode = rows.isEmpty ? "empty" : "normal"
+            let plan = L03OfficialHunt.plan(rows)
+            liveHunt = plan.showsHunt
+            liveTopics = Set(plan.rows.filter { $0.isTopic }.map { $0.id })
+            liveRoutes = plan.rows.map { L03Wire.official($0) }
+            mode = plan.isEmpty ? "empty" : "normal"
         case .empty:
+            liveHunt = false
             liveTopics = []
             liveRoutes = []
             mode = "empty"
@@ -79,6 +84,9 @@ struct OfficialRoutesPage: View {
             mode = "error"
         }
     }
+
+    /// The 圣诞寻树 stamp: always in the samples; live only while the server lists a hunt topic.
+    private var showsHunt: Bool { liveRoutes == nil || liveHunt }
 
     /// Platform city topics (open `topic-detail`) and city routes (open `official-route`).
     private var topics: [L03Official] {
@@ -92,7 +100,7 @@ struct OfficialRoutesPage: View {
     private var list: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                stamps
+                if showsHunt || !topics.isEmpty { stamps }
                 if !presets.isEmpty {
                     L03R4Header(text: L03OfficialFixture.cityRoutes.text(lang))
                     L03R4Group {
@@ -139,11 +147,13 @@ struct OfficialRoutesPage: View {
     private var stamps: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 14) {
-                Button { chrome.go(CheinLink.to("journey-xmas")) } label: {
-                    stamp(picture: "fe-night.jpg", title: L03Text.xmas.text(lang), line: (L03Wire.data == nil ? L03OfficialFixture.xmasLine : L03OfficialFixture.xmasLiveLine).text(lang), tilt: -1)
+                if showsHunt {
+                    Button { chrome.go(CheinLink.to("journey-xmas")) } label: {
+                        stamp(picture: "fe-night.jpg", title: L03Text.xmas.text(lang), line: (L03Wire.data == nil ? L03OfficialFixture.xmasLine : L03OfficialFixture.xmasLiveLine).text(lang), tilt: -1)
+                    }
+                    .buttonStyle(L03OfficialPressStyle())
+                    .accessibilityLabel(L03Text.xmas.text(lang))
                 }
-                .buttonStyle(L03OfficialPressStyle())
-                .accessibilityLabel(L03Text.xmas.text(lang))
                 ForEach(Array(topics.prefix(3).enumerated()), id: \.element.id) { index, route in
                     Button { openTopic(route) } label: {
                         stamp(picture: route.cover, title: route.name.text(lang), line: route.city.text(lang), tilt: index % 2 == 0 ? 1 : -1)
@@ -363,7 +373,9 @@ struct OfficialRoutePage: View {
 
     private var alongButton: some View {
         L03R4Dock {
-            CheinButton(L03Text.along.text(lang)) {
+            // The live walk takes no route yet: in the app the button only promises the walk (开始漫游); the sample keeps
+            // the HTML's 沿这条线路漫游. Back to the HTML's words once the walk follows a route.
+            CheinButton((L03Wire.data != nil ? L03Text.start : L03Text.along).text(lang)) {
                 chrome.routeID = route.id
                 chrome.go(CheinLink.to("roam-start"), params: ["id": route.id])
             }
@@ -385,9 +397,10 @@ struct OfficialRoutePage: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, 6)
                 // `.r4-map.sm`: 180 high, 22 corner; route drawn but not walked.
+                // Live: the sample lit districts and the sample route line are not this route's; the map stays plain.
                 L03Map(
-                    lit: L03Data.litLive,
-                    showRoute: true,
+                    lit: isLive ? [] : L03Data.litLive,
+                    showRoute: !isLive,
                     routeProgress: 0,
                     pins: isLive ? [] : ["p1", "p2", "p3"].map(L03Data.poi),
                     viewport: L03Viewport(

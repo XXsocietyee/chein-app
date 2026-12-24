@@ -294,6 +294,7 @@
         "MessagingHistoryCompositionTests",
         "ModInstallationSavedRehearsalViewTests",
         "MyProjectStateNavigationTests",
+        "MyProjectWriterInstallTests",
         "NPCChatDataIndependentHostTests",
         "NPCChatDataViewTests",
         "NPCSendGuardSourceTests",

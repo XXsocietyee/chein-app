@@ -27,4 +27,16 @@ final class NearbyTeamJoinedFacesTests: XCTestCase {
         XCTAssertNil(none.startDate)
         XCTAssertTrue(none.memberAvatars.isEmpty)
     }
+
+    /// `/api/team/nearby` sends the session: `activityId`, `activityName`, `startDate` (all optional; `endDate` is not read).
+    func testSessionFieldsAreReadAndAbsentStayAbsent() throws {
+        let team = try row(",\"activityId\":1207,\"activityName\":\"外滩夜行\",\"startDate\":\"2026-12-26 19:30:00\",\"endDate\":\"2026-12-26 22:00:00\"")
+        XCTAssertEqual(team.activityID, 1207)
+        XCTAssertEqual(team.activityName, "外滩夜行")
+        XCTAssertEqual(team.startDate, .text("2026-12-26 19:30:00"))
+        let none = try row("")
+        XCTAssertNil(none.activityID)
+        XCTAssertEqual(none.activityName, "")
+        XCTAssertNil(none.startDate)
+    }
 }

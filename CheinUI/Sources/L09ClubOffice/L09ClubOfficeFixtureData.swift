@@ -109,6 +109,8 @@ public final class L09ClubOfficeFixtureData: L09ClubOfficeData, L09PayoutData, L
 
     public var l09PayoutWritesOpen: Bool { true }
 
+    public var l09PayoutBindOpen: Bool { true }
+
     public func l09PayoutDefaultClub() async -> CheinLoad<Int> {
         guard let first = settlementClubs.first else { return .empty }
         return .loaded(first.id)

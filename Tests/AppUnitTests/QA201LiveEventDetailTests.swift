@@ -497,4 +497,20 @@ import L11Checkout
         let officialDay = L11CheckoutLive.officialDates(.text("2026-12-21"), nil, .event, locale: zh, phone: newYork) ?? ""
         XCTAssertTrue(officialDay.contains("21日"), officialDay)
     }
+
+    // MARK: The HTML date form (ui-3 standard 12-23)
+
+    /// a-common.js:50 `12月12日 周六 19:30 – 22:00`: the day once on one day, both days when they differ; English as
+    /// zzz-r2-1219f.js:37 (`Sat, Dec 12, 19:30`).
+    func testEventDateFollowsTheHTMLForm() {
+        let en = Locale(identifier: "en_US")
+        let sameDay = L11CheckoutLive.dateRange("2026-12-12 19:30:00", "2026-12-12 22:00:00", .event, locale: zh, phone: shanghai)
+        XCTAssertEqual(sameDay, "12月12日 周六 19:30 – 22:00")
+        let twoDays = L11CheckoutLive.dateRange("2026-12-12 19:30:00", "2026-12-13 01:00:00", .event, locale: zh, phone: shanghai)
+        XCTAssertEqual(twoDays, "12月12日 周六 19:30 – 12月13日 周日 01:00")
+        let english = L11CheckoutLive.dateRange("2026-12-12 19:30:00", "2026-12-12 22:00:00", .event, locale: en, phone: shanghai)
+        XCTAssertEqual(english, "Sat, Dec 12, 19:30 – 22:00")
+        let dayOnly = L11CheckoutLive.dateRange("2026-12-12", nil, .event, locale: zh, phone: newYork)
+        XCTAssertEqual(dayOnly, "12月12日 周六")
+    }
 }

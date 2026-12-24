@@ -303,6 +303,14 @@ import QuestifyCore
         return refusal.message ?? ""
     }
 
+    /// The server's station coordinates for the run page's map and 开始导航 (read only; nothing is sent).
+    private static func placed(_ stations: [L19PlayStation], _ snapshot: PlaySnapshot) -> [L19PlayStation] {
+        stations.map { (station: L19PlayStation) -> L19PlayStation in
+            let node: PlayNode? = snapshot.visibleNodes.first { $0.id == station.id }
+            return station.placed(latitude: node?.latitude, longitude: node?.longitude)
+        }
+    }
+
     private static func read(_ runtime: PlayExperienceCoordinator, scope: L19PlayScope) -> L19PlayRead? {
         runtime.snapshot.map { read($0, scope: scope, runtime: runtime) }
     }
@@ -361,7 +369,7 @@ import QuestifyCore
             summary: Self.trimmed(result.topicDescription) ?? "",
             mode: mode,
             availability: availability,
-            stations: stations,
+            stations: Self.placed(stations, snapshot),
             doneCount: done,
             activityID: activityID,
             canSubmit: runtime.map(Self.writesGranted) ?? false,

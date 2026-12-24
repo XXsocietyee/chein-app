@@ -83,7 +83,13 @@ struct PlaceCardVisitorsRow: View {
     private var shown: PlaceCardVisitors? { fixture ?? loaded }
 
     var body: some View {
-        Group {
+        // The loader sits on a view that is always there: a `.task` on a Group that is still empty never runs,
+        // so 谁来过 stayed empty for ever (std-roam-1223, review of batch 25).
+        VStack(spacing: 0) {
+            Color.clear
+                .frame(height: 0)
+                .accessibilityHidden(true)
+                .task(id: roamID) { await load() }
             if let shown {
                 HStack(spacing: CheinSpace.side + 2) {
                     if !shown.discs.isEmpty {
@@ -106,7 +112,6 @@ struct PlaceCardVisitorsRow: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        .task(id: roamID) { await load() }
     }
 
     /// The letter sits under the picture, so it shows while the picture loads and when it fails.
@@ -133,7 +138,7 @@ struct PlaceCardVisitorsRow: View {
     private func load() async {
         loaded = nil
         guard fixture == nil, let roamID, roamID > 0,
-              let data = CheinData.resolve(PlaceCardVisitorsData.self) else { return }
+              let data = l03Live(PlaceCardVisitorsData.self) else { return }
         let result = await data.visitors(roamID: roamID)
         if Task.isCancelled { return }
         loaded = result
