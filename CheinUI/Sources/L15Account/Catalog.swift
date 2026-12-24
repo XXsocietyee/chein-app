@@ -7,7 +7,7 @@ public enum L15Account {
     public static let pages: [CheinPageSpec] = [
         CheinPageSpec(id: "profile-edit", title: "个人资料", states: ["normal", "editing", "empty", "loading", "error", "submitting", "success", "failed", "signed-out", "offline", "refreshing", "save-taken", "avatar-rejected", "nick-checking", "nick-error", "f-empty", "f-focused", "f-filled", "f-error", "f-loading", "live"] + ProfilePhoneLink.sampleStates),
         CheinPageSpec(id: "crop", title: "裁剪", states: ["normal", "missing-param", "loading", "error", "submitting", "failed", "queue"]),
-        CheinPageSpec(id: "user-profile", title: "个人主页", states: ["normal", "self", "empty", "loading", "error", "missing-param", "blocked"]),
+        CheinPageSpec(id: "user-profile", title: "个人主页", states: ["normal", "self", "empty", "loading", "error", "missing-param", "blocked", "live-member"]),
         CheinPageSpec(id: "follow-list", title: "关注与粉丝", states: ["normal", "loading", "empty", "error", "signed-out"]),
         CheinPageSpec(id: "address-list", title: "参与人信息", states: ["normal", "loading", "empty", "error", "signed-out", "refreshing", "delete-failed", "live"]),
         CheinPageSpec(id: "address-edit", title: "参与人信息", states: ["normal", "edit", "invalid", "loading", "error", "submitting", "success", "failed", "missing-param", "signed-out", "offline", "bound-phone", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"]),
@@ -149,8 +149,23 @@ struct AccountPageBody: View {
         case "crop":
             CropScreen(state: route.state, params: route.params)
         case "user-profile":
-            if L15ALive.data != nil, route.socialSessionID == "user-profile-self" {
+            if let scripted = L15AMemberHostSource.source(state: route.state) {
+                // CheinHost `user-profile@live-member` (DEBUG): the live view of another player, scripted answers.
+                UserProfileScreen(state: "loading", params: ["id": "81"], memberSource: scripted)
+            } else if L15ALive.data != nil, route.socialSessionID == "user-profile-self" {
                 UserProfileScreen(state: "self", params: ["self": "1"])
+            } else if L15ALive.data != nil, let member = L15AMember.data {
+                // Live: a digits id is that player (`member-profile/<id>` opens this), the viewer's own id or no person
+                // is the own profile, anything else (a sample id, a name) names nobody the server knows.
+                switch L15AMember.subject(params: route.params, viewerID: member.viewerID) {
+                case .own:
+                    UserProfileScreen(state: "self", params: ["self": "1"])
+                case .member(let id):
+                    UserProfileScreen(state: "loading", params: ["id": String(id)])
+                        .id("user-profile-\(id)")
+                case .invalid:
+                    UserProfileScreen(state: "missing-param", params: [:])
+                }
             } else if sessionPage != nil || L15ALive.data != nil {
                 UserProfileScreen(state: "missing-param", params: [:])
             } else {
