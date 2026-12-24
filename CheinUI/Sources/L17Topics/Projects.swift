@@ -643,8 +643,7 @@ enum L17ProjOps {
                 return opened
             case "audit": return action
             case "off", "on", "delete": return writes ? action : nil
-            // 取消活动 (a refund): only where the writer may send it (China, reviewed host, refund switch; closed in 1.0
-            // by `ReleaseCommerce` until the owner confirms).
+            // 取消活动 (a refund): only where the writer may send it (signed in, China, reviewed host, refund switch).
             case "cancel": return cancel && kind == "activity" ? action : nil
             default: return nil
             }
