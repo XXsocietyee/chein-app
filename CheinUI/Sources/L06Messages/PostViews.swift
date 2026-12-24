@@ -1240,17 +1240,42 @@ struct PostDetailView: View {
                           likes: post.likes ?? 0, comments: post.comments ?? 0, reposts: post.reposts ?? 0, shares: 0, mine: post.mine)
     }
 
-    private static func liveReplies(_ comments: [L06LiveComment]) -> [ThreadReply] {
+    /// An answer to a comment (`parentId`, `rootId`) is drawn the way the approved page draws one (threads.js `replyOf`):
+    /// a `↳ 名字：…` line under the text of the comment it belongs to, and that comment's reply count is the number of its
+    /// answers. An answer whose comment is not on the page is a row of its own.
+    static func liveReplies(_ comments: [L06LiveComment]) -> [ThreadReply] {
+        let shown: Set<Int> = Set(comments.filter { $0.parentID == nil }.map(\.id))
+        var answers: [Int: [L06LiveComment]] = [:]
+        var rowsOnly: [L06LiveComment] = []
+        for comment in comments {
+            if comment.parentID != nil, let root = comment.rootID ?? comment.parentID, shown.contains(root) {
+                answers[root, default: []].append(comment)
+            } else {
+                rowsOnly.append(comment)
+            }
+        }
         var rows: [ThreadReply] = []
-        for (offset, comment) in comments.enumerated() {
-            let raw: String = comment.authorName.trimmingCharacters(in: .whitespacesAndNewlines)
-            let who: CheinCopy = raw.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: raw, en: raw)
+        for (offset, comment) in rowsOnly.enumerated() {
+            let who: CheinCopy = liveName(comment.authorName)
+            let own: [L06LiveComment] = (answers[comment.id] ?? []).sorted { $0.id < $1.id }
+            var zh: String = comment.body
+            var en: String = comment.body
+            for answer in own {
+                let name: CheinCopy = liveName(answer.authorName)
+                zh += "\n↳ \(name.zh)：\(answer.body)"
+                en += "\n↳ \(name.en): \(answer.body)"
+            }
             rows.append(ThreadReply(id: "live-c\(comment.id)", who: who, when: CheinPostTime.label(comment.when),
-                                    text: CheinCopy(zh: comment.body, en: comment.body), likes: comment.likes ?? 0,
-                                    liked: comment.liked, authorID: "u\(comment.authorID)", age: (offset + 1) * 600,
-                                    commentID: comment.id, visible: comment.visible))
+                                    text: CheinCopy(zh: zh, en: en), likes: comment.likes ?? 0,
+                                    liked: comment.liked, authorID: "u\(comment.authorID)", replies: own.count,
+                                    age: (offset + 1) * 600, commentID: comment.id, visible: comment.visible))
         }
         return rows
+    }
+
+    private static func liveName(_ raw: String) -> CheinCopy {
+        let name: String = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: name, en: name)
     }
 
     private var postTarget: CheinReportTarget? {
