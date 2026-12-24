@@ -69,8 +69,10 @@ class EmptyLoaderTests(unittest.TestCase):
         for rel in ('App/TicketWalletDetailView.swift', 'App/TicketWalletView.swift'):
             src = read(rel)
             self.assertIn('@State private var teamSlot = TicketWalletTeamSlot()', src, rel)
-            self.assertIn('.task(id: teamRequestID) {', src, rel)
-            self.assertIn('teamSlot.needsLoad(for:', src, rel)
+            # The wallet screens keep no `.task(id:` of their own (test_ticket_wallet_read_lifetime): the team read
+            # is a modifier that reads teams only.
+            self.assertIn('.modifier(TicketWalletTeamLoad(requestID: teamRequestID,', src, rel)
+            self.assertIn('slot: $teamSlot))', src, rel)
             self.assertIn('let team = teamSlot.team(for: teamRequestID)', src, rel)
             self.assertNotIn('TicketWalletSignupTeamRow(ticket:', src, rel)
 
@@ -78,7 +80,12 @@ class EmptyLoaderTests(unittest.TestCase):
         gate = struct_body(read('App/OfficialOrganizerConsoleView.swift'), 'OfficialOrganizerEntryGate')
         self.assertIn('func isOpen(for key: Key) -> Bool { allowed && answered == key }', gate)
         self.assertIn('func needsCheck(for key: Key) -> Bool { key.access != nil && answered != key }', gate)
-        slot = struct_body(read('App/TicketWalletDetailView.swift'), 'TicketWalletTeamSlot')
+        slot = struct_body(read('App/TicketWalletTeamView.swift'), 'TicketWalletTeamSlot')
+        load = struct_body(read('App/TicketWalletTeamView.swift'), 'TicketWalletTeamLoad')
+        self.assertIn('content.task(id: requestID) {', load)
+        self.assertIn('guard let requestID, slot.needsLoad(for: requestID)', load)
+        self.assertIn('guard !Task.isCancelled else { return }', load)
+        self.assertNotIn('reader', load)
         self.assertIn('func team(for id: Int?) -> OwnedTeam? { id != nil && ticketID == id ? team : nil }', slot)
         self.assertIn('func needsLoad(for id: Int?) -> Bool { id != nil && ticketID != id }', slot)
 

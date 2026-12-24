@@ -98,13 +98,8 @@ import SwiftUI
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ticketWallet.detail")
         // On the stack, which is always drawn, so the read starts (a task on the empty team row never ran).
-        .task(id: teamRequestID) {
-            guard let requestID = teamRequestID, teamSlot.needsLoad(for: requestID), let makeTeamCoordinator,
-                  let ticket = model.value(owner: key), ticket.id == requestID else { return }
-            let team = await TicketWalletTeamSlot.read(ticket: ticket, requestedID: requestID, makeCoordinator: makeTeamCoordinator)
-            guard !Task.isCancelled, teamRequestID == requestID else { return }
-            teamSlot.accept(team, for: requestID)
-        }
+        .modifier(TicketWalletTeamLoad(requestID: teamRequestID, ticket: model.value(owner: key),
+                                       makeCoordinator: makeTeamCoordinator, slot: $teamSlot))
         }
         .cyLiquidCanvas()
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.isLoading)
@@ -433,30 +428,6 @@ private struct TicketWalletSignupTag: View {
             )
             .accessibilityIdentifier("ticketWallet.topicCompleted.\(ticket.id)")
         }
-    }
-}
-
-/// 「我的队伍」for one ticket, held by the page: a `.task` on an empty row never runs (the modifier sits on each
-/// child and an empty group has none), so the row cannot load itself. The answer belongs to one ticket id; another
-/// ticket shows nothing until its own answer arrives, and an answered ticket is not asked again.
-struct TicketWalletTeamSlot: Equatable {
-    private(set) var ticketID: Int?
-    private(set) var team: OwnedTeam?
-    /// The ticket to read a team for, or nil when this ticket can have none (no request is sent).
-    static func requestID(ticket: TicketWalletTicket?, requestedID: Int) -> Int? {
-        guard let ticket, TicketWalletTeamContext(ticket: ticket, requestedID: requestedID) != nil else { return nil }
-        return ticket.id
-    }
-    func needsLoad(for id: Int?) -> Bool { id != nil && ticketID != id }
-    func team(for id: Int?) -> OwnedTeam? { id != nil && ticketID == id ? team : nil }
-    mutating func accept(_ team: OwnedTeam?, for id: Int) { ticketID = id; self.team = team }
-    /// One `teams` read; the ticket's newest wallet-eligible team, or nil (no team, or a refused read).
-    @MainActor static func read(ticket: TicketWalletTicket, requestedID: Int, makeCoordinator: () -> TeamCoordinator) async -> OwnedTeam? {
-        guard TicketWalletTeamContext(ticket: ticket, requestedID: requestedID) != nil else { return nil }
-        let coordinator = makeCoordinator()
-        await coordinator.loadTeams()
-        guard let context = TicketWalletTeamContext(ticket: ticket, requestedID: requestedID) else { return nil }
-        return coordinator.teams.last { context.includes($0) }
     }
 }
 

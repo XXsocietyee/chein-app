@@ -309,12 +309,8 @@ import SwiftUI
             }
             .padding(.vertical, CYDS.Space.x3)
             // On the stack, which is always drawn: a swipe changes the id, cancels the old read and asks for the new ticket.
-            .task(id: teamRequestID) {
-                guard let teamRequestID, teamSlot.needsLoad(for: teamRequestID), let makeTeamCoordinator, let teamTicket else { return }
-                let team = await TicketWalletTeamSlot.read(ticket: teamTicket, requestedID: teamRequestID, makeCoordinator: makeTeamCoordinator)
-                guard !Task.isCancelled else { return }
-                teamSlot.accept(team, for: teamRequestID)
-            }
+            .modifier(TicketWalletTeamLoad(requestID: teamRequestID, ticket: teamTicket,
+                                           makeCoordinator: makeTeamCoordinator, slot: $teamSlot))
         }
         .cyLiquidCanvas()
         .refreshable { await refreshWallet() }
