@@ -146,5 +146,39 @@ class EmptyDrawing(unittest.TestCase):
         self.assertIn("CheinEmptyArt(L03Text.gone.text(lang))", read("L03RoamLive/OfficialViews.swift"))
 
 
+class OnePin(unittest.TestCase):
+    """ui-1 point 8: the HTML's drop pin (`ic('pin')`) from the kit, not SF `mappin`."""
+
+    def test_the_kit_draws_the_drop(self):
+        pin = read("CheinDesign/CheinPin.swift")
+        self.assertIn("public struct CheinPinShape: Shape", pin)
+        self.assertIn("public struct CheinPin: View", pin)
+        self.assertIn(".fill(style: FillStyle(eoFill: true))", pin)
+        self.assertIn(".accessibilityHidden(true)", pin)
+        frame = read("L01Frame/L01AFid6.swift")
+        self.assertIn("CheinPin(style: style)", frame)
+        self.assertNotIn("struct L01APinShape", frame)
+
+    def test_our_places_take_it(self):
+        places = {
+            "L20Play/Merchant.swift": 2,
+            "L20Play/Explore.swift": 1,
+            "L15Account/UserProfileScreen.swift": 1,
+            "L03RoamLive/RoamSessionView.swift": 1,
+            "L03RoamLive/PlaceCardSheet.swift": 1,
+            "L05Journey/AlbumObjects.swift": 1,
+        }
+        for rel, least in places.items():
+            source = read(rel)
+            with self.subTest(file=rel):
+                self.assertGreaterEqual(source.count("CheinPin(style:"), least)
+                self.assertNotIn('Image(systemName: "mappin")', source)
+                self.assertNotIn('systemImage: "mappin")', source)
+        glyph = read("L03RoamLive/L03Chrome.swift")
+        self.assertIn('if symbol == "mappin" {\n            CheinPin(style: style)', glyph)
+        count = sum(p.read_text(encoding="utf-8").count("L03Glyph(symbol,") for p in (S / "L03RoamLive").glob("*.swift"))
+        self.assertGreaterEqual(count, 17)
+
+
 if __name__ == "__main__":
     unittest.main()
