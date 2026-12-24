@@ -1552,6 +1552,7 @@ struct FreeExplorePage: View {
                     CheinRow(L20Copy.s("嘉澜庭花店 · 待使用").text(lang), subtitle: L20Copy.s("12月14日 14:00").text(lang)) {
                         session.sheet = .reserveActions
                     }
+                    .cheinMenuSource()
                     L20PlayHairline()
                     CheinRow(L20Copy.s("步高里书店 · 已使用").text(lang), subtitle: L20Copy.s("12月8日 16:00").text(lang)) {
                         session.sheet = .exploreReview
