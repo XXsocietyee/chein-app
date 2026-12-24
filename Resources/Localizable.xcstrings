@@ -16602,6 +16602,23 @@
         }
       }
     },
+    "auth.channels.smsNotSent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't send the code. Try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "验证码发送失败，请稍后重试"
+          }
+        }
+      }
+    },
     "auth.channels.smsOutcomeUnknown": {
       "extractionState": "manual",
       "localizations": {
