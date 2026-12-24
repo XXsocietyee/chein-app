@@ -1008,6 +1008,10 @@ struct ReportPage: View {
         if result == .done {
             liveFailure = nil
             go("success")
+        } else if result == .unconfirmed {
+            // Timeout or lost connection after sending: the report may have arrived. No second send on its own.
+            liveFailure = nil
+            go("unconfirmed")
         } else {
             let text = CheinSafety.failureText(result)
             liveFailure = CheinCopy(zh: text.zh, en: text.en)
@@ -1052,6 +1056,18 @@ struct ReportPage: View {
             L16RepResult(kind: .bad, title: CheinCopy(zh: "提交结果未知", en: "Submission result unknown"), detail: CheinCopy(zh: "网络中断，暂时无法确认是否已提交。再试一次不会重复提交。", en: "Network interrupted; can’t confirm if it was submitted yet. Trying again won’t submit twice.")) {
                 L16RepPill(CheinCopy(zh: "再试一次", en: "Try again").text(lang)) { go("submitting") }
                 L16RepPill(CheinCopy(zh: "稍后再说", en: "Maybe later").text(lang), kind: .secondary, haptic: .selection) { bus.pop() }
+            }
+        case "unconfirmed":
+            // Live only: the write's result is unknown (CheinSafetyResult.unconfirmed). The history shows whether it arrived.
+            L16RepResult(kind: .bad, title: CheinCopy(zh: CheinSafety.reportUnconfirmedTitle.zh, en: CheinSafety.reportUnconfirmedTitle.en),
+                         detail: CheinCopy(zh: CheinSafety.reportUnconfirmedLine.zh, en: CheinSafety.reportUnconfirmedLine.en)) {
+                if CheinSessionPage.path(for: CheinSafety.reportUnconfirmedPage) != nil {
+                    L16RepPill(CheinCopy(zh: "查看我的举报", en: "View my reports").text(lang), haptic: .selection) {
+                        bus.push(CheinLink.to(CheinSafety.reportUnconfirmedPage), lang: lang)
+                    }
+                } else {
+                    L16RepPill(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light) { bus.pop() }
+                }
             }
         case "form":
             form
