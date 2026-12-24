@@ -133,6 +133,8 @@ struct L08DetailLive {
     var loop: L08ClubLoopFacts = .off
     /// The club's events read failed: 活动 shows 加载失败 + 重试, not the empty state.
     var eventsFailed = false
+    /// The members read failed (joined viewer): 加载失败 + 重试 instead of an empty strip.
+    var membersFailed = false
     /// Reads the whole club again (the 活动 tab's 重试).
     var reload: (() -> Void)?
 }
@@ -219,9 +221,16 @@ struct L08LiveClubDetail: View {
         switch await data.clubDetail(clubID: clubID) {
         case .loaded(let value):
             var people: [L08Person] = []
+            var membersFailed = false
             if value.joined {
-                if case .loaded(let members) = await data.clubMembers(clubID: clubID) {
+                switch await data.clubMembers(clubID: clubID) {
+                case .loaded(let members):
                     people = members.members.map { (member: L08LiveMember) -> L08Person in L08LiveMap.person(member) }
+                    membersFailed = members.listUnavailable
+                case .failed:
+                    membersFailed = true
+                case .empty, .loading:
+                    break
                 }
             }
             // The club community feed needs a session; a guest gets no posts rather than a posts error.
@@ -246,6 +255,7 @@ struct L08LiveClubDetail: View {
             club = value
             var next = L08DetailLive(clubID: value.id, people: people, events: events)
             if case .failed = eventLoad { next.eventsFailed = true }
+            next.membersFailed = membersFailed
             next.reload = { attempt += 1 }
             live = next
             revision += 1

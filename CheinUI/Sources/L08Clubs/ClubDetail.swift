@@ -810,8 +810,8 @@ struct ClubDetailPage: View {
                 sheet = .settings
             }
         }
-        // Non-members get ⋯ too: reporting a club must not require joining.
-        if !role.owner && !terminal {
+        // zz-club3: ⋯ replaces 退出, so only a joined non-owner has it (owner decision 12-23: not for guests).
+        if role.joined && !role.owner && !terminal {
             headerIcon("ellipsis", CheinCopy(zh: "更多", en: "More"), large: large) {
                 sheet = .postMenu("club-more")
             }
@@ -1147,10 +1147,11 @@ struct ClubDetailPage: View {
                 Image(systemName: "pin.fill")
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinPaper.alert)
+                // One line as in the HTML; at accessibility sizes up to three lines, so a short notice is never cut.
                 Text(notice.body(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinPaper.ink)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
@@ -1158,6 +1159,7 @@ struct ClubDetailPage: View {
                     .foregroundStyle(CheinPaper.alert)
             }
             .padding(.horizontal, 14)
+            .padding(.vertical, typeSize.isAccessibilitySize ? CheinRadius.xs : 0)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
             .background(CheinPaper.card, in: CheinRadius.continuous(14))
         }
@@ -1659,7 +1661,7 @@ struct ClubDetailPage: View {
                 fact(club.type, CheinCopy(zh: "俱乐部类型", en: "Club type")) {
                     session.say(CheinCopy(zh: "俱乐部类型：\(club.type.zh)", en: "Club type: \(club.type.en)"))
                 }
-                fact(club.city, CheinCopy(zh: "所在城市", en: "City")) { go("city-picker") }
+                fact(club.city, CheinCopy(zh: "所在城市", en: "City"))
             }
             if role.joined && badgesShown {
                 Button { go("club-badges", state: role.owner ? "normal" : "member", params: clubParams) } label: {
@@ -1694,7 +1696,15 @@ struct ClubDetailPage: View {
                     .buttonStyle(L08PressStyle())
                 }
             }
-            if role.joined {
+            if role.joined, let live, live.membersFailed {
+                // Live: the members read failed; never an empty strip that looks like no members.
+                L08DtStateBox(
+                    symbol: "exclamationmark.triangle.fill",
+                    title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                    primary: L08Strings.retry,
+                    onPrimary: live.reload
+                )
+            } else if role.joined {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: CheinSpace.side) {
                         ForEach(peopleRows.prefix(4)) { person in
@@ -1838,38 +1848,47 @@ struct ClubDetailPage: View {
                     ? CheinCopy(zh: "通过审核后可看贡献榜", en: "Leaderboard is visible after approval")
                     : CheinCopy(zh: "加入后可看贡献榜", en: "Leaderboard is visible after joining"))
             }
+            // detail.js: a member (joined, not managing) gets 治理与安全 with 举报俱乐部 only.
+            if role.joined && !role.manage && !role.owner {
+                L08SectionTitle(copy: CheinCopy(zh: "治理与安全", en: "Moderation and safety"))
+                L08Group { reportClubRow }
+            }
             if role.manage {
                 L08SectionTitle(copy: CheinCopy(zh: "治理与安全", en: "Moderation and safety"))
                 L08Group {
                     CheinRow(CheinCopy(zh: "封禁申诉", en: "Ban appeal").text(lang)) { go("appeal", params: ["kind": "club"]) }
-                    if !role.owner {
-                        Button {
-                            // Live: the report page needs a target it can confirm; the club page sends its own report.
-                            if let live {
-                                askReport(title: CheinCopy(zh: "举报俱乐部", en: "Report club"), target: Int(live.clubID).map { CheinReportTarget.club(id: $0) })
-                            } else {
-                                go("report", params: ["kind": "club", "id": club.id])
-                            }
-                        } label: {
-                            HStack {
-                                L08Text(copy: CheinCopy(zh: "举报俱乐部", en: "Report club"), style: .body, color: CheinColor.destructive)
-                                Spacer(minLength: CheinRadius.xs)
-                                Image(systemName: "chevron.right")
-                                    .font(.chein(.footnote, weight: .semibold))
-                                    .foregroundStyle(CheinPaper.ink3)
-                            }
-                            .frame(minHeight: CheinSpace.rowHeight)
-                            .padding(.horizontal, CheinSpace.side)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(L08PressStyle())
-                    }
+                    if !role.owner { reportClubRow }
                 }
             }
         }
         .padding(.horizontal, CheinSpace.side)
         .listRowInsets(EdgeInsets())
         .listRowBackground(CheinPaper.ground)
+    }
+
+
+    /// 治理与安全 · 举报俱乐部 (members and admins; never the owner).
+    private var reportClubRow: some View {
+        Button {
+            // Live: the report page needs a target it can confirm; the club page sends its own report.
+            if let live {
+                askReport(title: CheinCopy(zh: "举报俱乐部", en: "Report club"), target: Int(live.clubID).map { CheinReportTarget.club(id: $0) })
+            } else {
+                go("report", params: ["kind": "club", "id": club.id])
+            }
+        } label: {
+            HStack {
+                L08Text(copy: CheinCopy(zh: "举报俱乐部", en: "Report club"), style: .body, color: CheinColor.destructive)
+                Spacer(minLength: CheinRadius.xs)
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink3)
+            }
+            .frame(minHeight: CheinSpace.rowHeight)
+            .padding(.horizontal, CheinSpace.side)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L08PressStyle())
     }
 
     /// The prototype's 榜单排序 only relabels the header and replays the board's rise (`.clubs-a-insert`);
@@ -1953,18 +1972,26 @@ struct ClubDetailPage: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func fact(_ title: CheinCopy, _ subtitle: CheinCopy, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: CheinSpace.cardGap) {
-                L08Text(copy: title, style: .subhead, weight: .semibold)
-                L08Text(copy: subtitle, style: .caption, color: CheinPaper.ink3)
-            }
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
-            .padding(.horizontal, CheinRadius.xs)
-            .padding(.vertical, CheinRadius.s)
-            .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.s))
+    @ViewBuilder private func fact(_ title: CheinCopy, _ subtitle: CheinCopy, action: (() -> Void)? = nil) -> some View {
+        if let action {
+            Button(action: action) { factBody(title, subtitle) }
+                .buttonStyle(L08PressStyle())
+        } else {
+            // Not tappable (所在城市: a club's city is not changed here).
+            factBody(title, subtitle)
+                .accessibilityElement(children: .combine)
         }
-        .buttonStyle(L08PressStyle())
+    }
+
+    private func factBody(_ title: CheinCopy, _ subtitle: CheinCopy) -> some View {
+        VStack(spacing: CheinSpace.cardGap) {
+            L08Text(copy: title, style: .subhead, weight: .semibold)
+            L08Text(copy: subtitle, style: .caption, color: CheinPaper.ink3)
+        }
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+        .padding(.horizontal, CheinRadius.xs)
+        .padding(.vertical, CheinRadius.s)
+        .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.s))
     }
 
     private func overviewMember(_ person: L08Person) -> some View {
@@ -3097,22 +3124,21 @@ struct ClubDetailPage: View {
 
     /// zz-club3 ⋯ next to share: 进入频道 / 生成俱乐部海报 / 举报 / 退出俱乐部 (destructive).
     private var clubMoreSheet: some View {
+        // zz-club3 order: 进入频道, 生成俱乐部海报, 举报, 退出俱乐部 (destructive, last).
         var items: [L08DtMenuItem] = []
-        if role.joined {
-            items.append(L08DtMenuItem(title: CheinCopy(zh: "退出俱乐部", en: "Leave club"), destructive: true) { askLeave() })
-            items.append(L08DtMenuItem(title: CheinCopy(zh: "进入频道", en: "Open channel")) { openChannel() })
-        }
+        items.append(L08DtMenuItem(title: CheinCopy(zh: "进入频道", en: "Open channel")) { openChannel() })
         items.append(L08DtMenuItem(title: CheinCopy(zh: "生成俱乐部海报", en: "Create club poster"), closes: false) {
             posterStyle = 0
             sheet = .poster
         })
-        items.append(L08DtMenuItem(title: CheinCopy(zh: "举报俱乐部", en: "Report Club"), destructive: true) {
+        items.append(L08DtMenuItem(title: CheinCopy(zh: "举报", en: "Report")) {
             if let live {
                 askReport(title: CheinCopy(zh: "举报俱乐部", en: "Report club"), target: Int(live.clubID).map { CheinReportTarget.club(id: $0) })
             } else {
                 go("report", params: ["kind": "club", "id": club.id])
             }
         })
+        items.append(L08DtMenuItem(title: CheinCopy(zh: "退出俱乐部", en: "Leave club"), destructive: true) { askLeave() })
         return L08DtMenuList(title: club.name, items: items, close: { sheet = nil })
     }
 
