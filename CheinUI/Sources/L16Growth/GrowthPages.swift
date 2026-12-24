@@ -74,7 +74,7 @@ struct GrowthCenterPage: View {
             guard !Task.isCancelled else { return }
             burst += 1
         }
-        .l16Sheet(item: $sheet, full: sheetIsFull) { item in
+        .l16Sheet(item: $sheet) { item in
             switch item {
             case .stat(let key):
                 statSheet(key)
@@ -392,11 +392,6 @@ struct GrowthCenterPage: View {
                 .fixedSize(horizontal: false, vertical: true)
             CheinButton((isBadge ? CheinCopy(zh: "查看徽章", en: "View badge") : CheinCopy(zh: "知道了", en: "Got it")).text(lang), action: finish)
         }
-    }
-
-    private var sheetIsFull: Bool {
-        if case .badge = sheet { return true }
-        return false
     }
 
     private func statCopy(_ key: String) -> (CheinCopy, CheinCopy) {

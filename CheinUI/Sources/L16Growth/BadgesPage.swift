@@ -11,7 +11,8 @@ struct L16BadgeDetail: View {
     var onClose: () -> Void
 
     var body: some View {
-        L16Sheet(title: CheinCopy(zh: "", en: "")) {
+        // A short sheet: as tall as the badge and its text (kit `cheinSheetBody`), scrolling only when it outgrows it.
+        L16Sheet(title: CheinCopy(zh: "", en: ""), fits: true) {
             VStack(spacing: CheinRadius.xs) {
                 L16PopIn {
                     L16BadgeSeal(badge: badge, size: CheinSpace.fieldHeight * 2 - CheinRadius.xs / 2, rotation: -3)
@@ -197,7 +198,7 @@ struct BadgesPage: View {
         .cheinHaptic(.selection, trigger: medalTaps)
         .cheinHaptic(.selection, trigger: cardTaps)
         .cheinHaptic(.success, trigger: reloaded)
-        .l16Sheet(item: $selected, full: true) { badge in
+        .l16Sheet(item: $selected) { badge in
             L16BadgeDetail(badge: badge) { selected = nil }
         }
         .task(id: liveTick) { await loadLive() }
