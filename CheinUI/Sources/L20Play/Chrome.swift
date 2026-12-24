@@ -1055,6 +1055,7 @@ struct PlayScreen<Content: View, Bottom: View>: View {
     }
 
     @Environment(\.l20KitFrame) private var kitFrame
+    @Environment(\.l20UnderBar) private var underBar
 
     @ViewBuilder var body: some View {
         if kitFrame {
@@ -1147,7 +1148,7 @@ struct PlayScreen<Content: View, Bottom: View>: View {
         .background(CheinColor.ground.ignoresSafeArea())
     }
 
-    private var titleSide: CGFloat { paper ? 20 : CheinSpace.side }
+    private var titleSide: CGFloat { PlayMeasure.edge(paper: paper) }
 
     /// The one bottom bar of every play page: the kit's soft edge (`cheinBottomFade`) over the scroll view's last
     /// points, solid page ground behind the buttons (a dimmed button never shows text through it).
@@ -1185,7 +1186,7 @@ struct PlayScreen<Content: View, Bottom: View>: View {
                 }
             ScrollView {
                 VStack(alignment: .leading, spacing: largeTitle == nil ? CheinSpace.cardGap : 0) {
-                    Color.clear.frame(height: 0)
+                    if largeTitle != nil || !underBar { Color.clear.frame(height: 0) }
                     if let largeTitle {
                         // Preserve scroll geometry, including multi-line Dynamic Type titles.
                         heading(largeTitle)
