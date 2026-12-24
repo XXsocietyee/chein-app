@@ -409,9 +409,12 @@ public enum MessagingConversationLine {
     ]
     static let recalledMarker = "[消息已撤回]"
 
+    /// `viewerMemberID`: the account the list was read for. When the server names that member as the author, the line
+    /// starts with 你： / You: (not for a recalled message, not when the server does not say who wrote it).
     public static func line(for conversation: MessagingConversation,
                             blockedMemberIDs: Set<Int>,
-                            language: MessagingLineLanguage) -> String? {
+                            language: MessagingLineLanguage,
+                            viewerMemberID: Int? = nil) -> String? {
         guard let raw = conversation.lastMessageText else { return nil }
         guard visible(conversation, blockedMemberIDs: blockedMemberIDs) else { return nil }
         let flat = oneLine(raw)
@@ -424,6 +427,9 @@ public enum MessagingConversationLine {
         if language == .en, let entry = markers.first(where: { flat.hasPrefix($0.marker) }) {
             let rest = flat.dropFirst(entry.marker.count).trimmingCharacters(in: .whitespaces)
             text = rest.isEmpty ? entry.en : entry.en + " " + rest
+        }
+        if let viewer = viewerMemberID, viewer > 0, case .member(let author) = conversation.lastMessageSender, author == viewer {
+            text = (language == .zh ? "你：" : "You: ") + text
         }
         return text
     }

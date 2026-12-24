@@ -59,12 +59,12 @@ final class L06LiveSample: L06MessagesData {
     /// A line as Core's `MessagingConversationLine` gives it (already in the reader's language).
     private static func line(_ zh: String, _ en: String) -> L06LiveLine { L06LiveLine { _, chinese in chinese ? zh : en } }
 
-    /// A text (unread), a picture, a recalled message (muted), a row without a line, and the rest.
+    /// A text (unread), the player's own picture (你：), a recalled message (muted), a row without a line, and the rest.
     private static let conversationList: [L06LiveConversation] = [
         L06LiveConversation(id: 801, kind: .direct, title: "阿柚", peerID: 13, lastAt: ago(26), unread: 2, muted: false,
                             line: line("到了吗？我在断桥这边", "Here yet? I'm by the bridge")),
         L06LiveConversation(id: 802, kind: .group, title: "外滩夜行俱乐部", peerID: nil, lastAt: ago(48), unread: 5, muted: false,
-                            line: line("[图片]", "[Photo]")),
+                            line: line("你：[图片]", "You: [Photo]")),
         L06LiveConversation(id: 803, kind: .system, title: "", peerID: nil, lastAt: ago(190), unread: 1, muted: false,
                             line: line("[系统卡片] 报名成功", "[Card] You're in")),
         L06LiveConversation(id: 804, kind: .direct, title: "林野", peerID: 12, lastAt: ago(1_380), unread: 0, muted: true,

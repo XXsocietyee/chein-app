@@ -32,6 +32,7 @@ class IMMessageVisibilityContract(unittest.TestCase):
         rule = model.split('public enum MessagingConversationLine', 1)[1]
         # The recalled check runs before any other marker or the plain text is returned.
         self.assertLess(rule.index('flat.hasPrefix(recalledMarker)'), rule.index('markers.first'))
+        self.assertLess(rule.index('flat.hasPrefix(recalledMarker)'), rule.index('"你："'))
         self.assertIn('static let recalledMarker = "[消息已撤回]"', rule)
         self.assertIn('return language == .zh ? "消息已撤回" : "Message recalled"', rule)
     def test_all_payload_projection_surfaces_require_visibility(self):

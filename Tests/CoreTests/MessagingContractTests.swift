@@ -238,6 +238,26 @@ final class MessagingContractTests: XCTestCase {
         XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[新东西]""#)), "[新东西]")
         XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[新东西]""#), .en), "[新东西]")
     }
+    func testOwnLastMessageStartsWithYou() throws {
+        func mine(_ fields: String, _ language: MessagingLineLanguage = .zh, viewer: Int? = 7) throws -> String? {
+            MessagingConversationLine.line(for: try row(fields), blockedMemberIDs: [], language: language, viewerMemberID: viewer)
+        }
+        // Own message.
+        XCTAssertEqual(try mine(#""type":1,"lastMsgSenderId":7,"lastMsgText":"到了吗""#), "你：到了吗")
+        XCTAssertEqual(try mine(#""type":1,"lastMsgSenderId":7,"lastMsgText":"On my way""#, .en), "You: On my way")
+        XCTAssertEqual(try mine(#""type":4,"lastMsgSenderId":7,"lastMsgText":"[图片]""#), "你：[图片]")
+        XCTAssertEqual(try mine(#""type":4,"lastMsgSenderId":7,"lastMsgText":"[图片]""#, .en), "You: [Photo]")
+        // Someone else's.
+        XCTAssertEqual(try mine(#""type":4,"lastMsgSenderId":8,"lastMsgText":"今晚复盘""#), "今晚复盘")
+        // Recalled own: no prefix, no old text.
+        XCTAssertEqual(try mine(#""type":1,"lastMsgSenderId":7,"lastMsgText":"[消息已撤回]""#), "消息已撤回")
+        XCTAssertEqual(try mine(#""type":1,"lastMsgSenderId":7,"lastMsgText":"[消息已撤回] OLD""#, .en), "Message recalled")
+        // Key missing, or null.
+        XCTAssertEqual(try mine(#""type":1,"lastMsgText":"到了吗""#), "到了吗")
+        XCTAssertEqual(try mine(#""type":4,"lastMsgSenderId":null,"lastMsgText":"小队打卡成功""#), "小队打卡成功")
+        // No viewer.
+        XCTAssertEqual(try mine(#""type":1,"lastMsgSenderId":7,"lastMsgText":"到了吗""#, viewer: nil), "到了吗")
+    }
     func testDirectChatWithABlockedPersonHasNoLine() throws {
         let direct = try row(#""type":1,"counterparty":{"id":5,"nickname":"阿青"},"lastMsgText":"到了吗""#)
         XCTAssertEqual(line(direct, blocked: []), "到了吗")
