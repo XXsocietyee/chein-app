@@ -314,14 +314,9 @@ struct L16ShareIconButton: View {
     var body: some View {
         if L16ShareNow.direct {
             CheinShareNow(title: L16ShareNow.text(lang), text: L16ShareNow.text(lang), link: L16ShareNow.link) {
+                // A plain bar symbol, as `L16IconButton` draws it: the system draws the glass.
                 Image(systemName: "square.and.arrow.up")
-                    .font(.chein(.body, weight: .semibold))
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    .background(.ultraThinMaterial, in: Circle())
-                    .overlay(Circle().strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5))
-                    .contentShape(Circle())
             }
-            .buttonStyle(L16GlassPress())
             .foregroundStyle(CheinColor.textPrimary)
             .accessibilityLabel(Text(label.text(lang)))
         } else {
