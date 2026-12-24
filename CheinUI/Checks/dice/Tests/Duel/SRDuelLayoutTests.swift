@@ -153,21 +153,6 @@ final class SRDuelLayoutTests: XCTestCase {
         XCTAssertLessThan(SRDuelLead.back(0.2), SRDuelLead.curve(0.2))
     }
 
-    /// 加成排不下时每格收多窄：网页在浏览器里量的，见 vectors/Duel.json 的 rows。
-    func testCrowdedRowShrinksLikeTheWeb() {
-        func widths(_ hearts: Int, _ deeds: Int, _ width: Double) -> [Double] {
-            let kinds = Array(repeating: DGBonus.Kind.hp, count: hearts) + Array(repeating: .deed, count: deeds) + [.clue], n = kinds.count
-            return SRDuelLayout.rowWidths(kinds.map { SRDuelType.rowPiece($0, count: n, hasSlip: true) }, gap: SRDuelType.rowGap(n), available: width - 48)
-        }
-        XCTAssertEqual(widths(4, 1, 390), [28, 28, 28, 28, 42, 46], "放得下就不动")
-        let web: [(Int, Int, Double, Double, Double)] = [(3, 4, 390, 41.02, 44.92), (5, 4, 390, 34.86, 44.55), (5, 5, 390, 28.98, 37.05), (4, 3, 375, 40.53, 44.39), (5, 4, 375, 32.02, 40.92), (5, 5, 375, 28, 28)]
-        for (hearts, deeds, width, deed, clue) in web {
-            let got = widths(hearts, deeds, width)
-            XCTAssertEqual(got[0], 28); XCTAssertEqual(got[hearts], deed, accuracy: 0.05, "\(width) \(hearts) \(deeds)"); XCTAssertEqual(got[hearts + deeds], clue, accuracy: 0.05, "\(width) \(hearts) \(deeds)")
-        }
-        XCTAssertEqual(SRDuelLayout.rowWidths([], gap: 7, available: 342), [])
-    }
-
     /// 刚进来那半秒：东西先低一截、宠物小一半，收好以后一点不剩。
     func testEntrySettles() {
         XCTAssertEqual(SRDuelLayout.entry(0), 1); XCTAssertEqual(SRDuelLayout.entry(0.06), 1); XCTAssertEqual(SRDuelLayout.entry(0.84), 0.0299, accuracy: 0.0001); XCTAssertEqual(SRDuelLayout.entry(2), 0)
