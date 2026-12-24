@@ -31,26 +31,6 @@ import Testing
     func l17Theme(id: Int) async -> CheinLoad<L17LiveThemeDetail> { .empty }
 }
 
-@MainActor @Test func anOwnPageReadsTheMemberTemplateAndALibraryPageTheLibrary() async {
-    let reads = Reads()
-    L17LiveCache.games["live-12"] = nil
-    L17LiveCache.games["live-template-12"] = nil
-    L17LiveCache.gameDetails["live-12"] = nil
-    L17LiveCache.gameDetails["live-template-12"] = nil
-    // A 我的模板 row put my own template 12 there.
-    let own: (kind: String, id: Int) = ("template", 12)
-    let mine = await L17TemplateDetail.read(gameID: "live-template-12", ownRef: own, shelfID: nil, provider: reads)
-    let library = await L17TemplateDetail.read(gameID: "live-12", ownRef: nil, shelfID: nil, provider: reads)
-    #expect(mine != nil && library != nil)
-    #expect(reads.asked.map { $0.id } == [12, 12])
-    #expect(reads.asked.map { $0.own } == [true, false])
-    // Two cache entries, two templates.
-    #expect(L17LiveCache.games["live-template-12"]?.title.zh == "我的门牌观察")
-    #expect(L17LiveCache.games["live-12"]?.title.zh == "细节观察")
-    // The sections too: my own template never shows those of library template 12.
-    #expect(L17LiveCache.gameDetails["live-template-12"]?.rules.map { $0.zh } == ["读门牌上的年份"])
-    #expect(L17LiveCache.gameDetails["live-12"]?.rules.map { $0.zh } == ["找到指定细节"])
-}
 
 @Test func onlyARowMakesAPageOwn() {
     let own: (kind: String, id: Int) = ("template", 12)
@@ -86,4 +66,61 @@ import Testing
     #expect(lines[0]?.zh == "复制失败，请重试")
     #expect(lines[2]?.zh == "结果未确认，请到我的项目查看")
     #expect(L17TemplateDetail.copyFailure(.copied(id: 640)) == nil)
+}
+
+@Test func aRelistedPageReadsItselfAndALostConnectionIsNotARefusal() {
+    // Opened 已下架 the page doesn't read; after 重新上架 it is mine and reads (the read is keyed by the state).
+    #expect(!L17TemplateDetail.readsLive(pageState: "off-shelf"))
+    #expect(!L17TemplateDetail.readsLive(pageState: "rejected"))
+    #expect(L17TemplateDetail.readsLive(pageState: "mine"))
+    let refused: CheinLoad<L17LiveGame> = .empty
+    let lost: CheinLoad<L17LiveGame> = .failed(message: "offline")
+    // My own template refused to its author: the row's facts stay.
+    #expect(L17TemplateDetail.failedPhase(refused, own: true, cached: true, rowOnly: true) == "normal")
+    // Lost connection with nothing but the row: 加载失败 with 重试, never a page without one.
+    #expect(L17TemplateDetail.failedPhase(lost, own: true, cached: true, rowOnly: true) == "error")
+    // An earlier read stays.
+    #expect(L17TemplateDetail.failedPhase(lost, own: true, cached: true, rowOnly: false) == "normal")
+    #expect(L17TemplateDetail.failedPhase(lost, own: false, cached: false, rowOnly: false) == "error")
+    #expect(L17TemplateDetail.failedPhase(refused, own: false, cached: true, rowOnly: false) == "missing-param")
+}
+
+/// Both use the lane cache the account fence empties: one at a time.
+@Suite(.serialized) @MainActor struct OwnTemplateCacheTests {
+    @Test func anOwnPageReadsTheMemberTemplateAndALibraryPageTheLibrary() async {
+        let reads = Reads()
+        L17LiveCache.games["live-12"] = nil
+        L17LiveCache.games["live-template-12"] = nil
+        L17LiveCache.gameDetails["live-12"] = nil
+        L17LiveCache.gameDetails["live-template-12"] = nil
+        // A 我的模板 row put my own template 12 there.
+        let own: (kind: String, id: Int) = ("template", 12)
+        let mine = await L17TemplateDetail.read(gameID: "live-template-12", ownRef: own, shelfID: nil, provider: reads)
+        let library = await L17TemplateDetail.read(gameID: "live-12", ownRef: nil, shelfID: nil, provider: reads)
+        #expect(mine != nil && library != nil)
+        #expect(reads.asked.map { $0.id } == [12, 12])
+        #expect(reads.asked.map { $0.own } == [true, false])
+        // Two cache entries, two templates.
+        #expect(L17LiveCache.games["live-template-12"]?.title.zh == "我的门牌观察")
+        #expect(L17LiveCache.games["live-12"]?.title.zh == "细节观察")
+        // The sections too: my own template never shows those of library template 12.
+        #expect(L17LiveCache.gameDetails["live-template-12"]?.rules.map { $0.zh } == ["读门牌上的年份"])
+        #expect(L17LiveCache.gameDetails["live-12"]?.rules.map { $0.zh } == ["找到指定细节"])
+    }
+
+    @Test func anotherAccountNeverSeesTheLastOnesTemplates() {
+        L17LiveCache.fence(account: "36")
+        _ = L17Live.openOwnTemplate(id: 88, title: CheinCopy(zh: "我的门牌观察", en: "我的门牌观察"))
+        L17LiveCache.games["live-88"] = L17LiveCache.games["live-template-88"]
+        // Same account: kept.
+        L17LiveCache.fence(account: "36")
+        #expect(L17LiveCache.projectRefs["live-template-88"] != nil)
+        // Another account (or signed out): my templates are gone, library reads stay.
+        L17LiveCache.fence(account: "37")
+        #expect(L17LiveCache.projectRefs["live-template-88"] == nil)
+        #expect(L17LiveCache.games["live-template-88"] == nil)
+        #expect(!L17LiveCache.gameSeeds.contains("live-template-88"))
+        #expect(L17LiveCache.games["live-88"] != nil)
+        L17LiveCache.games["live-88"] = nil
+    }
 }

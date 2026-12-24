@@ -34,6 +34,8 @@ import L17Topics
     var startSession: AppSession? { session }
     func readTopic(_ id: Int) -> TopicDetail? { details[id] }
 
+    var l17AccountKey: String? { session?.account.map { String($0.id) } }
+
     var l17SignedIn: Bool {
         guard let session else { return false }
         return session.account != nil && session.walletHistoryReader.scope != nil
@@ -343,7 +345,13 @@ extension L17TopicsLive {
             do {
                 let detail: MemberTemplateDetail = try await session.makeOwnedMemberTemplateReader().memberTemplate(id: memberID)
                 return .loaded(L17TopicsLiveFormat.game(detail.overview))
+            } catch is TemplateAuthoringRejection {
+                // The server refused its author (模版已下架 / 审核未通过 / 审核中): the page keeps the row's facts.
+                return .empty
+            } catch APIError.businessCode(_) {
+                return .empty
             } catch {
+                // No answer: the page's 加载失败 with 重试.
                 return .failed(message: L17TopicsLiveFormat.message(error))
             }
         }

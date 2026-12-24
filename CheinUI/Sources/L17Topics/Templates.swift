@@ -31,7 +31,7 @@ struct L17TemplateDetail: View {
     private var serverID: Int? { L17Live.serverID(gameID) ?? L17LiveCache.gameServerIDs[gameID] }
 
     private var liveMode: Bool {
-        L17Live.isLive && serverID != nil && ["normal", "mine", "signed-out"].contains(session.pageState)
+        L17Live.isLive && serverID != nil && Self.readsLive(pageState: session.pageState)
     }
 
     /// One of my own templates (member-template id), only when a 我的模板 row put it in `projectRefs`. An id that arrives
@@ -83,18 +83,32 @@ struct L17TemplateDetail: View {
             ownRefused = false
             livePhase = "normal"
         case .empty, .failed:
-            if own, L17LiveCache.games[gameID] != nil {
-                // My own template refused to its author (taken down, not approved, in review): the row's facts stay.
-                ownRefused = true
-                livePhase = "normal"
-            } else if case .empty = answer {
-                livePhase = "missing-param"
-            } else {
-                livePhase = L17LiveCache.games[gameID] == nil ? "error" : "normal"
-            }
+            livePhase = Self.failedPhase(answer, own: own, cached: L17LiveCache.games[gameID] != nil,
+                                         rowOnly: L17LiveCache.gameSeeds.contains(gameID))
+            // My own template refused to its author (taken down, not approved, in review): the row's facts stay.
+            if own, case .empty = answer { ownRefused = true }
         case .loading:
             break
         }
+    }
+
+    /// The page after a read that brought nothing. My own template: a refusal (`.empty`) keeps the row's facts; a failed
+    /// read with nothing but the row is 加载失败 with 重试, one with an earlier read keeps it. A library template: nothing
+    /// there is a dead link, a failed read keeps an earlier one or is the error state.
+    nonisolated static func failedPhase(_ answer: CheinLoad<L17LiveGame>, own: Bool, cached: Bool, rowOnly: Bool) -> String {
+        let refused: Bool
+        if case .empty = answer { refused = true } else { refused = false }
+        if own {
+            if refused { return cached ? "normal" : "missing-param" }
+            return cached && !rowOnly ? "normal" : "error"
+        }
+        if refused { return "missing-param" }
+        return cached ? "normal" : "error"
+    }
+
+    /// The page reads itself in these states (a live page with a server id).
+    nonisolated static func readsLive(pageState: String) -> Bool {
+        ["normal", "mine", "signed-out"].contains(pageState)
     }
 
     /// 复制为新模板 of my own template: the copy Core makes (not an adoption); on success the editor on the new draft.
@@ -200,7 +214,8 @@ struct L17TemplateDetail: View {
         }
         .onChange(of: session.menuTick) { _, _ in handleMenu() }
         .onChange(of: session.dialogTick) { _, _ in handleDialog() }
-        .task { await loadLive() }
+        // Again whenever the state changes: a page opened 已下架 reads itself once 重新上架 made it mine.
+        .task(id: session.pageState) { await loadLive() }
         .onAppear {
             // Review state: the page with its report sheet up.
             guard session.pageState == "report" else { return }
