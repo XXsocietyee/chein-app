@@ -167,5 +167,17 @@ class SharesHaveTheirOwnTarget(unittest.TestCase):
         self.assertIn("AccountNav(trailing: sharesDocument ? AnyView(", text)
 
 
+class AppealRowsOpenOnlyWhatTheyName(unittest.TestCase):
+    """appeal: a live row opened the general participation list instead of its own session."""
+
+    def test_live_appeal_rows_have_no_tap_and_no_arrow(self) -> None:
+        text = read(L16 / "AppealPage.swift")
+        self.assertIn("private var opensScore: Bool { L16Live.data == nil }", text)
+        row = func_body(text, "private func row(_ item: L16AppealItem)")
+        self.assertRegex(row, r'if opensScore \{\s*Image\(systemName: "chevron\.right"\)')
+        self.assertRegex(row, r'if opensScore \{\s*Button \{\s*bus\.push\(CheinLink\.to\("orient-score"\)')
+        self.assertEqual(row.count("bus.push("), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
