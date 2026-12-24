@@ -58,5 +58,16 @@ class TemplateDetailLiveSections(unittest.TestCase):
         self.assertIn('marks.formUnion(["\\r\\n", "\\r"])', adapter)
 
 
+class TopicTemplateStopRows(unittest.TestCase):
+    """L17-1: a stop without a game id is a plain row; it never opens template-detail with an empty id."""
+
+    def test_stop_without_game_id_opens_nothing(self):
+        full = read(L17 + "Templates.swift")
+        page = between(full, "struct L17TopicTemplateDetail: View {", "struct L17ChapterDeck: View {")
+        row = between(page, "L17TplSection(L17Copy(\"站点\", \"Stops\"))", "CheinPaperSeal(")
+        self.assertIn("chevron: !stop.gameID.isEmpty", row)
+        self.assertIn("action: stop.gameID.isEmpty ? nil : {", row)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1081,11 +1081,13 @@ struct L17TopicTemplateDetail: View {
                 }
                 L17TplList {
                     ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
+                        // A stop without a game id opens nothing: a plain row, no chevron.
                         CheinPaperRow(
                             stop.name.text(lang),
                             subtitle: L17Copy("\(stop.game.zh) · \(stop.minutes) 分钟", "\(stop.game.en) · \(stop.minutes) min").text(lang),
+                            chevron: !stop.gameID.isEmpty,
                             separator: index > 0 ? 70 : nil,
-                            action: {
+                            action: stop.gameID.isEmpty ? nil : {
                                 L17TplHandoff.gameID = stop.gameID
                                 session.go("template-detail", params: ["id": stop.gameID])
                             }
