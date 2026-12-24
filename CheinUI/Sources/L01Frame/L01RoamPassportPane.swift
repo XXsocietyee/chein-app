@@ -78,7 +78,7 @@ struct RoamPassportPane: View {
             if loading {
                 totalsRow([
                     Total(id: "trips", value: "00", label: CheinCopy(zh: "漫游", en: "Roam")),
-                    Total(id: "shops", value: "00", label: CheinCopy(zh: "探店", en: "Shop exploring")),
+                    Total(id: "shops", value: "00", label: CheinCopy(zh: "探店", en: "Shop visits")),
                     Total(id: "days", value: "00", label: CheinCopy(zh: "活跃日", en: "Active days")),
                     Total(id: "km", value: "00.0", label: CheinCopy(zh: "公里", en: "km"))
                 ])

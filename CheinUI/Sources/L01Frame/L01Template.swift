@@ -219,7 +219,7 @@ struct TemplateRoot: View {
             L01TplStateBox(
                 symbol: "exclamationmark.triangle",
                 title: CheinCopy(zh: "模板加载失败", en: "Couldn't load templates"),
-                detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
+                detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
                 actionTitle: CheinCopy(zh: "重试", en: "Retry")
             ) {
                 session.setState("template", "normal")
@@ -356,7 +356,7 @@ struct TemplateRoot: View {
                 section(CheinCopy(zh: "全部主题", en: "All themes"), all, theme: true, more: true)
             }
             if !quick.isEmpty {
-                section(CheinCopy(zh: "两小时内玩完", en: "Done within two hours"), quick, theme: true, more: false)
+                section(CheinCopy(zh: "两小时内玩完", en: "Under 2 hours"), quick, theme: true, more: false)
             }
         }
         .padding(.bottom, CheinSpace.rowHeight * 2)

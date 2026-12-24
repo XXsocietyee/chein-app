@@ -306,7 +306,7 @@ struct L01RoamIntroCityPassport: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .lastTextBaseline, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    L01Text(CheinCopy(zh: "上海 · 探索者", en: "Shanghai · explorer"))
+                    L01Text(CheinCopy(zh: "上海 · 探索者", en: "Shanghai · Explorer"))
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinPaper.accent)
                     L01Text(CheinCopy(zh: "城市护照", en: "City Passport"))
@@ -639,7 +639,7 @@ struct L01RoamIntroEntrySheet: View {
                 .contentShape(CheinRadius.continuous(14))
             }
             .buttonStyle(L01CardTap())
-            .accessibilityLabel(Text(CheinCopy(zh: "查看队伍 周末小队", en: "View team Weekend squad").text(lang)))
+            .accessibilityLabel(Text(CheinCopy(zh: "查看队伍 周末小队", en: "View team: Weekend squad").text(lang)))
             if joined {
                 CheinButton(CheinCopy(zh: "发起组队", en: "Start a team").text(lang)) {
                     leave(to: "activity-detail")
@@ -787,7 +787,7 @@ struct L01RoamIntroTasksSheet: View {
     private var emptyTitle: CheinCopy {
         switch filter {
         case 1: return CheinCopy(zh: "暂无即将上线的活动", en: "No upcoming events")
-        case 2: return CheinCopy(zh: "暂无已结束的活动", en: "No ended events")
+        case 2: return CheinCopy(zh: "暂无已结束的活动", en: "No past events")
         case 3: return CheinCopy(zh: "你还没有参加活动", en: "You haven't joined any events")
         default: return CheinCopy(zh: "暂无进行中的活动", en: "No ongoing events")
         }

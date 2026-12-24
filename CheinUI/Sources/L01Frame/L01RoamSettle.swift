@@ -51,7 +51,7 @@ struct L01RoamSettleScreen: View {
                 grid
                 if state == "arrive-err" { errorNote }
                 if state == "arrive-incomplete" {
-                    L01Text(CheinCopy(zh: "已确认本次探索值；历史记录不完整，无法显示当次勋章与回顾", en: "This run's points are confirmed; the history is incomplete, so its badges and recap can't be shown"))
+                    L01Text(CheinCopy(zh: "已确认本次探索值；历史记录不完整，无法显示当次勋章与回顾", en: "This roam's points are confirmed; the history is incomplete, so its badges and recap can't be shown"))
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textSecondary)
                         .padding(.bottom, CheinSpace.side)
@@ -302,7 +302,7 @@ private struct L01RoamShareSheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 card
                     .padding(.top, CheinRadius.xs)
-                L01Text(CheinCopy(zh: "城瘾 · CityFog", en: "Chein · CityFog"))
+                L01Text(CheinCopy(zh: "城瘾 · CityFog", en: "Chein · City Fog"))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .frame(maxWidth: .infinity)
@@ -321,7 +321,7 @@ private struct L01RoamShareSheet: View {
                                 .contentShape(Circle())
                         }
                         .buttonStyle(.cheinPill)
-                        .accessibilityLabel(Text(CheinCopy(zh: "卡片颜色 \(index + 1)", en: "Card colour \(index + 1)").text(lang)))
+                        .accessibilityLabel(Text(CheinCopy(zh: "卡片颜色 \(index + 1)", en: "Card color \(index + 1)").text(lang)))
                         .accessibilityAddTraits(tone == index ? [.isSelected] : [])
                     }
                 }

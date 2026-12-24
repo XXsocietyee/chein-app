@@ -75,7 +75,7 @@ struct RoamPage: View {
             )
             activity.cover = .live(url: item.coverURL)
             switch item.productType {
-            case 1: activity.tag = CheinCopy(zh: "城市定向", en: "City orienteering")
+            case 1: activity.tag = CheinCopy(zh: "城市定向", en: "City Orienteering")
             case 2:
                 activity.tag = CheinCopy(zh: "自由探索", en: "Free explore")
                 activity.tagFree = true
@@ -318,7 +318,7 @@ struct RoamPage: View {
             L01Text(CheinCopy(zh: "上次漫游需要确认", en: "The last roam needs confirmation"))
                 .font(.chein(.subhead, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-            L01Text(CheinCopy(zh: "本机漫游记录暂时无法读取，请重试确认", en: "The roam record on this device can't be read right now. Retry the confirmation."))
+            L01Text(CheinCopy(zh: "本机漫游记录暂时无法读取，请重试确认", en: "The roam record on this device can't be read right now. Try confirming again."))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
             CheinButton(CheinCopy(zh: "确认漫游记录", en: "Confirm the roam record").text(lang), enabled: !recoverBusy) {
@@ -864,11 +864,11 @@ private struct L01RoamStreakCard: View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             HStack(alignment: .top, spacing: CheinRadius.s) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                    L01Text(CheinCopy(zh: "🔥 连续漫游 \(days) 天", en: "🔥 Roam streak \(days) days"))
+                    L01Text(CheinCopy(zh: "🔥 连续漫游 \(days) 天", en: "🔥 \(days)-day roam streak"))
                         .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                     L01Text(streak > 0
-                        ? CheinCopy(zh: "明天继续漫游就是 \(streak + 1) 天", en: "Roam tomorrow for \(streak + 1) days")
+                        ? CheinCopy(zh: "明天继续漫游就是 \(streak + 1) 天", en: "Roam tomorrow for a \(streak + 1)-day streak")
                         : CheinCopy(zh: "今天走一走，开始连续漫游", en: "Walk today to start a streak"))
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textSecondary)

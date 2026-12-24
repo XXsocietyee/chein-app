@@ -116,7 +116,7 @@ struct U3InviteResumePage: View {
                 ProgressView()
                     .controlSize(.large)
                     .tint(CheinColor.textPrimary)
-                    .accessibilityLabel(L01Text.string(CheinCopy(zh: "正在读取", en: "Reading"), lang))
+                    .accessibilityLabel(L01Text.string(CheinCopy(zh: "正在读取", en: "Loading"), lang))
             case .error:
                 Text(model.pasted)
                     .font(.chein(.subhead))

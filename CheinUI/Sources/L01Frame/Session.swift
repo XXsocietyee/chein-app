@@ -885,7 +885,7 @@ final class L01Session: ObservableObject {
     func publishMenu() -> L01Menu {
         var items: [L01MenuItem] = [
             L01MenuItem(title: CheinCopy(zh: "发布主题", en: "Publish theme")) { [weak self] in self?.open("publish-topic") },
-            L01MenuItem(title: CheinCopy(zh: "发布玩法模板", en: "Publish game")) { [weak self] in self?.open("publish-template") }
+            L01MenuItem(title: CheinCopy(zh: "发布玩法模板", en: "Publish game template")) { [weak self] in self?.open("publish-template") }
         ]
         // QA-175 (owner #16 / #50): live opens the app's game import (api/external-game/*); samples keep the prototype.
         if CheinData.showsSample("game-import") || CheinSessionPage.gameImportLive {
@@ -1360,7 +1360,7 @@ struct L01Banner: View {
 }
 
 struct L01SignedOut: View {
-    var detail: CheinCopy = CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Sign in to Chein to sync your Tickets, clubs, and city stamps")
+    var detail: CheinCopy = CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Sign in to Chein to sync your ticket wallet, clubs, and city stamps")
     @EnvironmentObject private var session: L01Session
 
     /// Reference privacy-nearby@signed-out: the centred proto.js halo box with an auto-width 登录.

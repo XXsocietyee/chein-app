@@ -237,7 +237,7 @@ struct L01RoamTopCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .accessibilityHidden(true)
-                    L01Text(CheinCopy(zh: "活动暂停：等待运营处理", en: "Event paused: waiting for the organisers"))
+                    L01Text(CheinCopy(zh: "活动暂停：等待运营处理", en: "Event paused: waiting for the organizers"))
                 }
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(L01RoamWalkTone.risk)
@@ -252,9 +252,9 @@ struct L01RoamTopCard: View {
                 title(CheinCopy(zh: "走到山阴路", en: "Walk to Shanyin Road"))
                 Spacer(minLength: 0)
                 Button {
-                    session.toast(CheinCopy(zh: "先移动建立会话", en: "Move first to start the session"))
+                    session.toast(CheinCopy(zh: "先移动建立会话", en: "Walk a bit to start"))
                 } label: {
-                    L01Text(CheinCopy(zh: "先移动建立会话", en: "Move first to start the session"))
+                    L01Text(CheinCopy(zh: "先移动建立会话", en: "Walk a bit to start"))
                         .font(.chein(.footnote, weight: .bold))
                         .foregroundStyle(L01RoamWalkTone.ink)
                         .padding(.horizontal, 10)

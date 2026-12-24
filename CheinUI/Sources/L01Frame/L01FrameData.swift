@@ -551,7 +551,7 @@ enum L01Live {
     static func failedCopy(_ message: String) -> (zh: String, en: String) {
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty
-            ? (zh: "加载失败，请稍后重试", en: "Couldn't load. Try again later.")
+            ? (zh: "加载失败，请稍后重试", en: "Couldn't load. Try again later")
             : (zh: trimmed, en: trimmed)
     }
 }

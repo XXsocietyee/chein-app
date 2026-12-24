@@ -589,7 +589,7 @@ struct ImpactMonthPage: View {
                     L01ClubsStateBox(
                         symbol: "exclamationmark.triangle",
                         title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
-                        detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
+                        detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
                         actionTitle: CheinCopy(zh: "重试", en: "Retry"),
                         halo: true
                     ) { session.setState("impact-month", "normal") }
@@ -1180,7 +1180,7 @@ struct ImpactMemoryPage: View {
                     L01ClubsStateBox(
                         symbol: "exclamationmark.triangle",
                         title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
-                        detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
+                        detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
                         actionTitle: CheinCopy(zh: "重试", en: "Retry"),
                         halo: true
                     ) { session.setState("impact-memory", "normal") }
@@ -1208,7 +1208,7 @@ struct ImpactMemoryPage: View {
                         CheinCopy(zh: "全部", en: "All"),
                         CheinCopy(zh: "1900 前", en: "Before 1900"),
                         CheinCopy(zh: "1900–1929", en: "1900–1929"),
-                        CheinCopy(zh: "1930 后", en: "1930 on")
+                        CheinCopy(zh: "1930 后", en: "1930+")
                     ],
                     index: $session.memoryEra
                 ) { _ in
@@ -1668,7 +1668,7 @@ struct SafetySharePage: View {
             VStack(alignment: .leading, spacing: 0) {
                 CheinBackButton { session.back() }
                     .padding(.leading, CheinRadius.xs)
-                L01Text(CheinCopy(zh: "夜行安全", en: "Night Walk Safety"))
+                L01Text(CheinCopy(zh: "夜行安全", en: "Night safety"))
                     .font(.chein(.largeTitle, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .padding(.horizontal, CheinSpace.side)
@@ -1766,7 +1766,7 @@ struct SafetySharePage: View {
             ) { start() }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, 22)
-            L01Text(CheinCopy(zh: "结束后 24 小时内删除路线", en: "Route deleted within 24 h after"))
+            L01Text(CheinCopy(zh: "结束后 24 小时内删除路线", en: "Route deleted within 24 h of ending"))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
                 .multilineTextAlignment(.center)
@@ -1898,7 +1898,7 @@ struct SafetySharePage: View {
 
     private var durationNote: CheinCopy {
         switch session.safetyDur {
-        case 0: CheinCopy(zh: "到达外滩源后自动结束", en: "Ends automatically when you reach the Bund Origin")
+        case 0: CheinCopy(zh: "到达外滩源后自动结束", en: "Ends automatically when you reach Rockbund")
         case 1: CheinCopy(zh: "1 小时后自动结束", en: "Ends automatically after 1 hour")
         default: CheinCopy(zh: "一直共享，直到你关闭；每过 1 小时会提醒你一次", en: "Keeps sharing until you turn it off — we'll remind you every hour")
         }
@@ -2052,7 +2052,7 @@ struct SafetySharePage: View {
                 L01Text(CheinCopy(zh: "到达外滩源", en: "Until you arrive"))
                     .font(.chein(.title2, weight: .heavy))
                     .foregroundStyle(CheinColor.textPrimary)
-                L01Text(CheinCopy(zh: "后自动结束", en: "the Bund Origin"))
+                L01Text(CheinCopy(zh: "后自动结束", en: "Rockbund"))
                     .font(.chein(.footnote, weight: .medium))
                     .foregroundStyle(CheinColor.textSecondary)
             }
@@ -2142,7 +2142,7 @@ struct PrivacyNearbyPage: View {
     var body: some View {
         L01Scroll {
             VStack(alignment: .leading, spacing: 0) {
-                L01PushedHeader(title: CheinCopy(zh: "附近可见", en: "Nearby Visibility"))
+                L01PushedHeader(title: CheinCopy(zh: "附近可见", en: "Nearby visibility"))
                 if state == "signed-out" {
                     L01SignedOut(detail: CheinCopy(zh: "登录后管理谁能在附近看到你", en: "Sign in to choose who can see you nearby"))
                 } else {

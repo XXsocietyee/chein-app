@@ -46,7 +46,7 @@ struct HomePage: View {
                     L01TabState(
                         symbol: "wifi.slash",
                         title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
-                        detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
+                        detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
                         actionTitle: CheinCopy(zh: "重试", en: "Retry")
                     ) { retry() }
                 } else if phase == "loading" {
@@ -336,7 +336,7 @@ struct HomePage: View {
                 L01A1Row(
                     tile: "ticket.fill",
                     tint: CheinPaper.seal,
-                    title: CheinCopy(zh: "我的票夹", en: "My tickets").text(lang),
+                    title: CheinCopy(zh: "我的票夹", en: "My ticket wallet").text(lang),
                     value: content.tickets.map { CheinCopy(zh: "\($0) 张待使用", en: "\($0) to use").text(lang) },
                     titleWeight: .regular
                 ) {
@@ -504,7 +504,7 @@ struct HomePage: View {
             L01A1Group {
                 L01A1Row(tile: "map.fill", tint: CheinPaper.seal,
                          title: CheinCopy(zh: "发布城市主题", en: "Publish a city theme").text(lang),
-                         sub: CheinCopy(zh: "地点 + 玩法 + 故事", en: "Places + play + story").text(lang)) {
+                         sub: CheinCopy(zh: "地点 + 玩法 + 故事", en: "Places + games + story").text(lang)) {
                     session.switchRoot("template", nil, nil)
                 }
                 L01A1Divider(inset: 64)

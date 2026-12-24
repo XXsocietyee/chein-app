@@ -349,7 +349,7 @@ struct U3ChannelLivePage: View {
         var items = [L01ChanLiftItem(title: Self.markRead, symbol: "checkmark") { read(chat) }]
         if chat.canMute {
             items.append(chat.muted
-                ? L01ChanLiftItem(title: CheinCopy(zh: "恢复提醒", en: "Restore reminders"), symbol: "bell") { mute(chat, false) }
+                ? L01ChanLiftItem(title: CheinCopy(zh: "恢复提醒", en: "Unmute channel"), symbol: "bell") { mute(chat, false) }
                 : L01ChanLiftItem(title: CheinCopy(zh: "静音频道", en: "Mute channel"), symbol: "bell.slash") { mute(chat, true) })
         }
         return items
@@ -498,7 +498,7 @@ struct U3ChannelLivePage: View {
     }
 
     private func muteTitle(_ chat: U3ChannelLiveChat) -> CheinCopy {
-        chat.muted ? CheinCopy(zh: "恢复提醒", en: "Restore reminders") : CheinCopy(zh: "免打扰", en: "Do not disturb")
+        chat.muted ? CheinCopy(zh: "恢复提醒", en: "Unmute channel") : CheinCopy(zh: "免打扰", en: "Do not disturb")
     }
 
     // MARK: actions
@@ -531,7 +531,7 @@ struct U3ChannelLivePage: View {
     private func askRemove(_ chat: U3ChannelLiveChat) {
         session.askConfirm(L01Ask(
             title: CheinCopy(zh: "删除这个会话？", en: "Delete this conversation?"),
-            message: CheinCopy(zh: "有新消息时会再次出现。", en: "It comes back with a new message."),
+            message: CheinCopy(zh: "有新消息时会再次出现。", en: "It'll come back when there's a new message."),
             confirm: CheinCopy(zh: "删除", en: "Delete"),
             destructive: true,
             action: { run(CheinCopy(zh: "已删除", en: "Deleted")) { await store.remove(chat.id) } }

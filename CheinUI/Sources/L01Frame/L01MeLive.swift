@@ -179,7 +179,7 @@ struct L01MeLive: View {
     // MARK: header (`.a1-me-h`)
 
     private var subtitle: String {
-        let level = t("Lv.\(number(profile?.level)) 城市探索者", "Lv.\(number(profile?.level)) City explorer")
+        let level = t("Lv.\(number(profile?.level)) 城市探索者", "Lv.\(number(profile?.level)) City Explorer")
         guard let city = profile?.city else { return level }
         return "\(level) · \(city)"
     }
@@ -216,7 +216,7 @@ struct L01MeLive: View {
 
     /// `A1.cta('票夹', …, { icon: 'ticket' })`.
     private var ticketButton: some View {
-        L01MeA1TicketButton(title: t("票夹", "Tickets")) { session.open("ticket-wallet") }
+        L01MeA1TicketButton(title: t("票夹", "Ticket wallet")) { session.open("ticket-wallet") }
     }
 
     // MARK: 我的
