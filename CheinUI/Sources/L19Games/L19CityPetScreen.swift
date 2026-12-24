@@ -460,7 +460,7 @@ enum L19CityPetSheet: String, Identifiable {
 }
 
 enum L19CityPetCopy {
-    static let notStarted = CheinCopy(zh: "故事还没开始。去故事那边，我们出发吧。", en: "The story hasn't started. Go to Story and let's set off.")
+    static let notStarted = CheinCopy(zh: "故事尚未开始", en: "The story hasn't started")
     static let toStory = CheinCopy(zh: "去看故事", en: "Go to Story")
     static let more = CheinCopy(zh: "更多", en: "More")
     static let callItADay = CheinCopy(zh: "收工", en: "Call it a day")
