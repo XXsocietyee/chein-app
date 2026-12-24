@@ -76,6 +76,14 @@ final class SRPetLegTests: XCTestCase {
         XCTAssertEqual(done.send(.open), [.enter, .cheer, .say(.here)], "做成过的不再刨"); XCTAssertTrue(done.isDone)
     }
 
+    /// 没给米数也能玩，但整趟只告诉服务器一件事：赢了，一次。出去就是回到刚才读的那一行。
+    func testPlayingWithoutMetersOnlySendsTheDeed() throws {
+        var m = try stage("turn").machine, all: [SRPetModeEffect] = []
+        m.readingAnchor = "第三段"
+        for event in [SRPetModeEvent.open, .pick, .gameSolved, .pick, .gameSolved, .close] { all += m.send(event) }
+        XCTAssertEqual(all.filter { $0 == .sendDeed }.count, 1); XCTAssertEqual(all.last, .restoreReading("第三段"))
+    }
+
     /// 这一站没配：有宠物、有快捷回复，没有零件，也不说到了。
     func testAnEmptyStopOnlyKeepsCompany() throws {
         let run = try run(nil), stop = StoryHostPetLeg.stop(run, left: nil, total: nil)

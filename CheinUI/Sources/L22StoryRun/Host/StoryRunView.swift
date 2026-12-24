@@ -268,8 +268,8 @@ public struct StoryRunView: View {
         guard host.stage == .story, let run, run.pet != nil else { return }
         let meters = source.metersLeft(run.road.now)
         if let buddy { buddy.follow(run, meters: meters) } else { buddy = StoryHostPet(run, store: store, pet: pet, look: look, palette: palette, feel: feel.haptics, meters: meters) }
-        // 到了地方再按「回到故事」，宠物那一面收起来以后直接开这一站的题
-        buddy?.stage.onOpenStop = { openStop($0) }
+        // 这一站已经到了，按「回到故事」收起来以后直接开它的题；没到就只是回去接着读，不报到站
+        buddy?.stage.onOpenStop = { openStop($0, fromPet: true) }
     }
 
     /// 玩到一半按返回，先回到故事里刚才那一行；在故事里再按才是离开。左边缘往右滑走的是同一个出口。
@@ -503,12 +503,15 @@ public struct StoryRunView: View {
         }
     }
 
-    private func openStop(_ id: Int) {
-        guard !isWorking, let stop = chapters.lazy.flatMap(\.blocks).compactMap({ if case .stop(let s) = $0.kind, s.id == id { s } else { nil } }).first else { return }
-        guard stop.state == .arrived else {
+    private func openStop(_ id: Int, fromPet: Bool = false) {
+        guard !isWorking else { return }
+        switch StoryHost.step(id, in: chapters, fromPet: fromPet) {
+        case .none: return
+        case .arrive:
             isWorking = true
             Task { await source.arrive(id); isWorking = false }
             return
+        case .open: break
         }
         if opened?.stop != id {
             guard !given.contains(id), let ask = source.question(id), QZQuestionScreen.canStart(ask.question, look: look) else { source.openOther(id); return }

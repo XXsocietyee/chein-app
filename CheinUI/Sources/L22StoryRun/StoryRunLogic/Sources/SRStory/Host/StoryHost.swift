@@ -75,6 +75,15 @@ public struct StoryHost: Equatable, Sendable {
         if run?.rollable == .mid { cover = .roll(.mid) } else { ask(run) }
     }
 
+    /// 点了一站，接着做什么：什么都不做、向服务器报到站、开题。
+    public enum StopStep: Equatable, Sendable { case none, arrive, open }
+    /// `fromPet`：从宠物那一面回来的。宠物那边没有米数也算到了，只够开小游戏，不能替玩家报到站；这一站本来就到了才接着开题。
+    public static func step(_ id: Int, in chapters: [StoryChapter], fromPet: Bool = false) -> StopStep {
+        let state = chapters.lazy.flatMap(\.blocks).compactMap { if case .stop(let s) = $0.kind, s.id == id { s.state } else { nil } }.first
+        guard let state else { return .none }
+        return state == .arrived ? .open : fromPet ? .none : .arrive
+    }
+
     /// 归零了先补满，再开题。
     public mutating func openStop(_ id: Int, _ run: RunState? = nil) {
         guard stage == .story, cover == nil else { return }
