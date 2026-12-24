@@ -63,6 +63,8 @@ struct GrowthCenterPage: View {
             }
             .id(phase)
         }
+        // Growth and badges come from the server: pull to read them again (what is shown stays while reading).
+        .refreshable { await loadLive(refreshing: true) }
         .overlay { L16GrowConfetti(token: burst) }
         .task(id: liveTick) { await loadLive() }
         .onChange(of: phase) { _, next in
@@ -145,10 +147,11 @@ struct GrowthCenterPage: View {
         return L16Format.grouped(points)
     }
 
-    private func loadLive() async {
+    /// `refreshing`: pull to refresh, which keeps the shown content while reading and after a failed read.
+    private func loadLive(refreshing: Bool = false) async {
         guard state == "normal", let data = L16Live.data else { return }
         guard data.isSignedIn else { phase = "signed-out"; return }
-        phase = "loading"
+        if !refreshing { phase = "loading" }
         let result = await data.growth()
         guard !Task.isCancelled else { return }
         switch result {
@@ -160,6 +163,10 @@ struct GrowthCenterPage: View {
         case .empty:
             phase = "empty"
         case .failed(let message):
+            if refreshing, message != "signed-out", message != "not-open" {
+                bus.say(L16Network.loadFailed, lang: lang)
+                return
+            }
             phase = message == "no-permission" ? "no-permission" : (message == "signed-out" ? "signed-out" : "error")
         case .loading:
             break
@@ -481,12 +488,14 @@ struct LeaderboardPage: View {
     private var liveBoard: L16LiveBoard? { liveBoards[liveKey] }
     private var shown: String { liveStatus ?? phase }
 
-    private func loadLive() async {
+    /// `refreshing`: pull to refresh reads the board again past the cache, keeps it on screen while reading and
+    /// after a failed read.
+    private func loadLive(refreshing: Bool = false) async {
         guard state == "normal" || state == "total", showsBoard, let data = L16Live.data else { return }
-        guard liveBoards[liveKey] == nil else { liveStatus = nil; return }
+        guard refreshing || liveBoards[liveKey] == nil else { liveStatus = nil; return }
         guard data.isSignedIn else { liveStatus = "no-permission"; return }
         let key = liveKey
-        liveStatus = "loading"
+        if !refreshing { liveStatus = "loading" }
         let result = await data.leaderboard(total: total, experience: growth)
         guard !Task.isCancelled, key == liveKey else { return }
         switch result {
@@ -496,6 +505,10 @@ struct LeaderboardPage: View {
         case .empty:
             liveStatus = "empty"
         case .failed(let message):
+            if refreshing, liveBoards[key] != nil, message != "signed-out" {
+                bus.say(L16Network.loadFailed, lang: lang)
+                return
+            }
             liveStatus = message == "no-permission" || message == "signed-out" ? "no-permission" : "error"
         case .loading:
             break
@@ -551,6 +564,8 @@ struct LeaderboardPage: View {
             }
             .id("\(shown)-\(phase)-\(growth)")
         }
+        // The board changes on the server: pull to read it again (the shown board stays while reading).
+        .refreshable { await loadLive(refreshing: true) }
         .task(id: "\(phase)-\(growth)-\(liveTick)") { await loadLive() }
         .overlay(alignment: .bottom) {
             if meStuck, let me {
