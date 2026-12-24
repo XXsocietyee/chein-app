@@ -591,9 +591,11 @@ struct L14PrimaryButton: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 .background(CheinColor.primaryFill, in: Capsule())
-                .opacity(enabled || busy ? 1 : 0.35)
             }
             .buttonStyle(L14Press())
+            // `.r2-btn[disabled]{opacity:.4}`: the finished button fades once, the word stays black on 40 % white.
+            .compositingGroup()
+            .opacity(enabled || busy ? 1 : 0.4)
             .cheinHaptic(.medium, trigger: goTaps)
             .cheinHaptic(.light, trigger: warnTaps)
 
