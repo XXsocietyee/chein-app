@@ -36,7 +36,7 @@ struct L19CityLobbySheet: View {
                 }
             }
         }
-        .presentationDetents(sheet == .everyone || sheet == .team ? [.medium, .large] : [.medium])
+        .presentationDetents(sheet == .everyone || sheet == .team || sheet == .code ? [.medium, .large] : [.medium])
         .presentationDragIndicator(.visible)
     }
 
@@ -245,7 +245,7 @@ struct L19CityTeamSheet: View {
 
 // MARK: - Invite
 
-/// The people who can be invited now, and 分享 for the leader; without a team 分享 creates one first.
+/// The people who can be invited now, and 分享 for the leader; without a team 创建队伍.
 struct L19CityInviteSheet: View {
     @ObservedObject private var play = L19CityPlay.shared
     @Environment(\.cheinLang) private var lang
@@ -277,14 +277,18 @@ struct L19CityInviteSheet: View {
                     .buttonStyle(.cheinRow)
             }
         } else {
-            Button { play.createTeam() } label: { shareLabel }
+            Button { play.createTeam() } label: { tileLabel(L19CityLobbyCopy.createTeam, symbol: "person.badge.plus") }
                 .buttonStyle(.cheinRow)
                 .disabled(play.busy)
         }
     }
 
     private var shareLabel: some View {
-        Label(L19CityLobbyCopy.share.text(lang), systemImage: "square.and.arrow.up")
+        tileLabel(L19CityLobbyCopy.share, symbol: "square.and.arrow.up")
+    }
+
+    private func tileLabel(_ title: CheinCopy, symbol: String) -> some View {
+        Label(title.text(lang), systemImage: symbol)
             .font(.chein(.subhead, weight: .medium))
             .foregroundStyle(CheinColor.textPrimary)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
@@ -345,13 +349,20 @@ struct L19CityCodeSheet: View {
 
 // MARK: - Everyone
 
+/// Everyone in the game now. Invite, report and block answer in one line under the list, as in the invite sheet.
 struct L19CityEveryoneSheet: View {
     @ObservedObject private var play = L19CityPlay.shared
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        LazyVStack(spacing: 0) {
-            ForEach(L19CityLobbyRules.lobbyOrder(play.people)) { person in
-                L19CityPersonRow(person: person, accept: acceptFromSheet).padding(.horizontal, -CheinSpace.side)
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            LazyVStack(spacing: 0) {
+                ForEach(L19CityLobbyRules.lobbyOrder(play.people)) { person in
+                    L19CityPersonRow(person: person, accept: acceptFromSheet).padding(.horizontal, -CheinSpace.side)
+                }
+            }
+            if let notice = play.notice, notice != .codeWrong {
+                Text(L19CityLobbyCopy.notice(notice).text(lang)).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
             }
         }
     }
