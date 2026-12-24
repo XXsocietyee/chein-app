@@ -33,6 +33,8 @@ struct SettingsScreen: View {
     @State private var entries = L15SettingsEntries()
     /// 登录密码: nil hides the row.
     @State private var loginPassword: L15LoginPasswordStatus?
+    /// 触感反馈 on this phone (live; the review host keeps the HTML's sample switch).
+    @State private var hapticsOn = CheinHapticSetting.isOn()
 
     init(state: String) {
         self.state = state
@@ -92,9 +94,15 @@ struct SettingsScreen: View {
                         AccountSectionTitle(title: C("通知", "Notifications"), top: 28, bottom: 10)
                         AccountGroup(rise: 2) {
                             if L15SettingsSource.data != nil {
-                                // Live: the five switches below only changed this page's memory and said 已开启 / 已关闭
-                                // without saving. The app's notification settings (system permission and channel
-                                // notifications) are the page that really saves.
+                                // Live: only switches with a real setting behind them. 活动提醒, 订单与票券 and 系统公告
+                                // have no server preference; 俱乐部与频道消息 would save to api/im/notify-pref, which the
+                                // server does not serve. 触感反馈 is a setting of this phone that every kit haptic obeys.
+                                // 通知设置 (system permission) stays the last row.
+                                AccountToggleRow(title: C("触感反馈", "Haptics"), hint: C("盖印、打卡和到达时轻震一下", "A light tap when you stamp, check in or arrive"), systemImage: "bolt.fill", isOn: $hapticsOn, onText: C("已开启触感反馈", "Haptics on"), offText: C("已关闭触感反馈", "Haptics off"), tint: .indigo, save: { on in
+                                    CheinHapticSetting.set(on)
+                                    return CheinHapticSetting.isOn() == on
+                                })
+                                    .accessibilityIdentifier("settings.haptics")
                                 AccountRow(title: C("通知设置", "Notification settings"), systemImage: "bell.fill", tint: .red, action: { hub.go(CheinLink.to("notify-settings")) })
                                     .accessibilityIdentifier("settings.notifySettings")
                             } else {
