@@ -127,6 +127,9 @@ struct L01ClubsPullScroll<Content: View>: View {
 /// Native behaviour 7: a pull to refresh whose read fails keeps the page that is shown (the pull says 加载失败 once).
 /// A refusal (signed out) and a page that had nothing loaded take the new answer.
 enum L01PullKeep {
+    /// What a pull says when its read really failed (the line of the club, team, project and publishing pages).
+    static let refreshFailed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again.")
+
     static func keepsShown<Value>(_ shown: CheinLoad<Value>?, after result: CheinLoad<Value>) -> Bool {
         guard case .failed(let message) = result, message != L01LiveFail.signedOut else { return false }
         switch shown {

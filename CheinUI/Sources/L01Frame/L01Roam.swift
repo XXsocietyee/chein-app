@@ -98,7 +98,8 @@ struct RoamPage: View {
         let result = await provider.l01Roam()
         var passportResult: CheinLoad<L01LivePassport> = .empty
         if liveSignedIn { passportResult = await provider.l01Passport() }
-        guard !Task.isCancelled else { return false }
+        // Cancelled (page left): nothing to say.
+        guard !Task.isCancelled else { return true }
         let keeps = keepOnFailure && L01PullKeep.keepsShown(live, after: result)
         if !keeps { live = result }
         if case .loaded(let value) = passportResult {
@@ -119,7 +120,7 @@ struct RoamPage: View {
     private func pullRefresh() async {
         guard live != nil else { return }
         let cameBack = await load(keepOnFailure: true)
-        if !cameBack { session.toast(CheinCopy(zh: "加载失败", en: "Couldn't load")) }
+        if !cameBack { session.toast(L01PullKeep.refreshFailed) }
     }
 
     /// Prototype error detail, or the live read's message.

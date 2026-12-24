@@ -972,7 +972,8 @@ struct L10Scaffold<Content: View>: View {
                     .ignoresSafeArea(edges: .top)
             } else {
                 VStack(spacing: 0) {
-                    if chrome { bar.padding(.top, teamPage ? -6 : 0) }
+                    // A pushed page has the system bar (title, trailing, system back): no bar of its own.
+                    if chrome && !pushed { bar.padding(.top, teamPage ? -6 : 0) }
                     ScrollView {
                         if collapsesTitle {
                             GeometryReader { proxy in
@@ -1004,16 +1005,18 @@ struct L10Scaffold<Content: View>: View {
                     teamFooter
                 }
             }
-            if bleeds && chrome {
+            if bleeds && chrome && !pushed {
                 VStack(spacing: 0) {
                     bar
                     Spacer(minLength: 0)
                 }
             }
         }
-        .toolbar(.hidden, for: .navigationBar)
-        // The bar above is drawn in-page, so turn the system edge swipe back on for a pushed page.
-        .cheinSystemSwipeBack(pushed ? true : nil)
+        // UI-STANDARD §4.1: pushed (`cheinPushedPage`) = the system navigation bar, its back and its edge swipe, and no
+        // back drawn here; the first page of its stack (or one opened from a tab) keeps `CheinBackButton` in `bar`.
+        // Never two backs, never none.
+        .modifier(L10SystemBar(pushed: pushed, title: chrome && !bleeds ? title : nil, collapsesTitle: collapsesTitle,
+                               scrolled: scrolled, trailing: pushed && chrome ? barTrailing : nil, extraTrailing: pushed ? trailingWithoutChrome : nil))
         .overlay {
             if showShare {
                 L10SheetChrome(onDismiss: { showShare = false }) {
@@ -1050,6 +1053,74 @@ struct L10Scaffold<Content: View>: View {
             }
         }
         .padding(.horizontal, CheinRadius.xs)
+    }
+
+    /// The trailing items of `bar` for the system bar of a pushed page; nil when the page has none.
+    private var barTrailing: AnyView? {
+        if let trailing { return trailing }
+        if share { return AnyView(L10ShareButton(shown: $showShare, action: onShare)) }
+        return nil
+    }
+
+    /// A page that draws its own top row (`chrome: false`, 我的队伍) hands its trailing buttons over for the system bar.
+    private var trailingWithoutChrome: AnyView? { chrome ? nil : trailing }
+}
+
+/// The system navigation bar of an L10 page. Pushed: shown, with the page's title (centred; a collapsing title appears
+/// once the page scrolls) and trailing items; the system back and swipe are UIKit's. Not pushed: hidden, the page draws
+/// its own bar with `CheinBackButton`.
+private struct L10SystemBar: ViewModifier {
+    let pushed: Bool
+    let title: CheinCopy?
+    let collapsesTitle: Bool
+    let scrolled: Bool
+    let trailing: AnyView?
+    let extraTrailing: AnyView?
+    @Environment(\.cheinLang) private var lang
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if pushed {
+            content
+                .toolbar {
+                    if let title {
+                        ToolbarItem(placement: .principal) {
+                            Text(title.text(lang))
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinPaper.ink)
+                                .lineLimit(1)
+                                .opacity(!collapsesTitle || scrolled ? 1 : 0)
+                                .accessibilityAddTraits(.isHeader)
+                                .accessibilityHidden(collapsesTitle && !scrolled)
+                        }
+                    }
+                    if let item = trailing ?? extraTrailing {
+                        ToolbarItem(placement: .topBarTrailing) { item }
+                            .l10OwnGlass()
+                    }
+                }
+                .navigationBarTitleDisplayMode(.inline)
+                .cheinContentOwnsSystemBar()
+        } else {
+            content
+                .toolbar(.hidden, for: .navigationBar)
+                .cheinSystemSwipeBack(nil)
+        }
+        #else
+        content
+        #endif
+    }
+}
+
+private extension ToolbarContent {
+    /// The trailing buttons draw their own circles and capsules; iOS 26 would add a shared glass capsule behind them.
+    @ToolbarContentBuilder
+    func l10OwnGlass() -> some ToolbarContent {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            self.sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
     }
 }
 

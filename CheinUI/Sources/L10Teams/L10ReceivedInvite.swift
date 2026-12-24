@@ -30,8 +30,8 @@ struct L10ReceivedInvite: Identifiable, Equatable {
     var sentText: String?
     var cover: String = "fe-night.jpg"
     var status: Status = .open
-    /// The session the invitation is for, so 去买这一场的票 can open it. The live invite preview does not send it yet
-    /// (`/api/team/invite` preview has no `activityId`): nil, no ticket button.
+    /// The session the invitation is for, so 去买这一场的票 can open activity-detail. Live: `team.activityId` of the
+    /// preview; an older server sends none: nil, no such button.
     var activityID: Int?
 
     /// 林夏邀请你加入 (fixture) / 邀请你加入「队名」 (live, inviter unknown).
@@ -66,7 +66,8 @@ struct L10ReceivedInvite: Identifiable, Equatable {
             capacity: found.maxMembers,
             expiresText: found.inviteExpiresText,
             cover: "clubs-a/club_cover_default.jpg",
-            status: status
+            status: status,
+            activityID: found.activityID
         )
     }
 

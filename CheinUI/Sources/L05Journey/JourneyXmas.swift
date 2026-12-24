@@ -80,7 +80,7 @@ struct JourneyXmasPage: View {
         case .failed:
             // A failed read is not "season over": 暂时无法查看圣诞路线 with 重试. A failed pull to refresh keeps the
             // grid on screen and says so once.
-            if liveCities == nil { unavailable = true } else { l05.notice(CheinCopy(zh: "加载失败", en: "Couldn't load")) }
+            if liveCities == nil { unavailable = true } else { l05.notice(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again.")) }
         case .loading:
             break
         }

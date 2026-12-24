@@ -145,9 +145,10 @@ struct MonthlyPage: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        // On the page's own scroll view, so the date wheels in the sheet over it never start a refresh.
+        .refreshable { if liveData != nil { await loadLive(refreshing: true) } }
         .l04Fill(CheinColor.ground)
         .task(id: "\(month)-\(kind)-\(liveTick)") { await loadLive() }
-        .refreshable { if liveData != nil { await loadLive(refreshing: true) } }
     }
 
     private var monthBar: some View {
@@ -663,6 +664,8 @@ struct GoalsPage: View {
             }
             .padding(.bottom, L04Metric.tile)
         }
+        // On the page's own scroll view, so the date wheels in the sheet over it never start a refresh.
+        .refreshable { if liveData != nil { await loadLive(refreshing: true) } }
         .l04Fill(CheinColor.ground)
         .overlay(alignment: .bottomTrailing) {
             // Signed out there is nothing to create a goal for (and no live periods): no 定一个新目标.
@@ -672,7 +675,6 @@ struct GoalsPage: View {
         .overlay { goalDateLayer }
         .animation(CheinMotion.pop, value: askCancel)
         .task(id: liveTick) { await loadLive() }
-        .refreshable { if liveData != nil { await loadLive(refreshing: true) } }
     }
 
     @ViewBuilder private var cancelLayer: some View {
@@ -1224,6 +1226,8 @@ struct AnniversaryPage: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        // On the page's own scroll view, so the date wheels in the sheet over it never start a refresh.
+        .refreshable { if liveData != nil { await loadLive(refreshing: true) } }
         .l04Fill(CheinColor.ground)
         .overlay {
             if picking {
@@ -1248,7 +1252,6 @@ struct AnniversaryPage: View {
             }
         }
         .task(id: liveTick) { await loadLive() }
-        .refreshable { if liveData != nil { await loadLive(refreshing: true) } }
     }
 
     private var heading: String {

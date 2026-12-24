@@ -65,8 +65,8 @@ struct BadgeWallPage: View {
         case .failed(let message):
             // p3-badge-wall has no `no-permission` state: show the error box instead of the sample wall.
             let failed: String = L05JourneyLive.failedState(message)
-            if refreshing, live != nil, failed != "signed-out" {
-                l05.notice(CheinCopy(zh: "加载失败", en: "Couldn't load"))
+            if refreshing, live != nil, failed == "error" {
+                l05.notice(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again."))
                 return
             }
             state = failed == "no-permission" ? "error" : failed

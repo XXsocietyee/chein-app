@@ -136,7 +136,11 @@ struct L01MeLive: View {
         if session.meTab == 2 {
             let posts = await provider.l01OwnPosts(more: false)
             guard !Task.isCancelled else { return true }
-            if case .loaded = posts { ownPosts = posts }
+            // A last post deleted elsewhere answers `.empty`: the list follows it.
+            switch posts {
+            case .loaded, .empty: ownPosts = posts
+            case .loading, .failed: break
+            }
         }
         return true
     }

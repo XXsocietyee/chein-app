@@ -49,17 +49,19 @@ struct ParticipationDetailScreen: View {
     /// Live: cancelling goes through the order's lifecycle page (the reviewed cancel / cancel-refund writes).
     private var cancelAllowed: Bool { feed?.canCancel ?? true }
 
-    private func loadLive() async {
-        guard let data = L12Live.data else { return }
+    /// False only when the read failed. A record already on screen stays (`feed`).
+    @discardableResult
+    private func loadLive() async -> Bool {
+        guard let data = L12Live.data else { return true }
         guard let id = recordID, !id.isEmpty else {
             live = "missing-param"
-            return
+            return true
         }
         guard data.isSignedIn else {
             // A reminder or shared link opened while signed out: show the signed-out state.
             feed = nil
             live = "signed-out"
-            return
+            return true
         }
         if feed == nil { live = "loading" }
         let result = await data.participation(id: id)
@@ -73,9 +75,19 @@ struct ParticipationDetailScreen: View {
             live = "missing-param"
         case .failed:
             if feed == nil { live = "error" }
+            return false
         case .loading:
             break
         }
+        return true
+    }
+
+    /// Pull to refresh (native rule): awaits the real read; what is shown stays while it reads and after a failed
+    /// read, which says 刷新失败，请重试 once in the page's toast. No success message.
+    private func pull() async {
+        guard L12Live.data != nil else { return }
+        let read = await loadLive()
+        if !read, live != "error" { session.report(L12Copy.refreshFailed, lang: lang, haptic: .error) }
     }
 
     private func openSource() {
@@ -314,6 +326,7 @@ struct ParticipationDetailScreen: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        .refreshable { await pull() }
         .safeAreaInset(edge: .bottom, spacing: L12Metric.none) {
             // QA-150: inside a stack the absent dock takes no height.
             VStack(spacing: 0) { if showsDock { bar } }

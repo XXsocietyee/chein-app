@@ -284,7 +284,8 @@ enum L14Copy {
     static let failedReturned = CheinCopy(zh: "未成功 · 已退回", en: "Failed · returned")
     static let available = CheinCopy(zh: "可提现", en: "Available")
     static let howToWithdraw = CheinCopy(zh: "提现方式", en: "How to withdraw")
-    static let refreshFailed = CheinCopy(zh: "刷新失败，显示的是上次结果", en: "Couldn’t refresh — showing last results")
+    /// A failed refresh (the page stays). The same words on every page of the app.
+    static let refreshFailed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
     static let moneyStages = CheinCopy(zh: "资金阶段", en: "Money stages")
 
     // proto r2 state copy (zzz-r2-1219f.js), one line per page state.

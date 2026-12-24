@@ -16,6 +16,7 @@ private enum GrowthSheet: Identifiable {
 /// proto/pages/member/growth.js `growth` (growthcenter/index): score card, 总积分榜, 我的足迹, 我的徽章.
 struct GrowthCenterPage: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var bus: L16Bus
     let state: String
     @State private var phase: String
@@ -163,8 +164,8 @@ struct GrowthCenterPage: View {
         case .empty:
             phase = "empty"
         case .failed(let message):
-            if refreshing, message != "signed-out", message != "not-open" {
-                bus.say(L16Network.loadFailed, lang: lang)
+            if refreshing, L16Network.keepsPage(message) {
+                bus.say(L16Network.refreshFailed, lang: lang)
                 return
             }
             phase = message == "no-permission" ? "no-permission" : (message == "signed-out" ? "signed-out" : "error")
@@ -364,17 +365,17 @@ struct GrowthCenterPage: View {
         } label: {
             VStack(spacing: CheinRadius.xs) {
                 L16BadgeSeal(badge: badge, rotation: [-5, 3, -2, 6][index % 4])
-                // Name and date in full: they wrap instead of being cut (largest text).
+                // One line as drawn (`.g5-medal span`); at the accessibility sizes name and date wrap.
                 Text(badge.name.text(lang))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
                 Text(badge.earned?.text(lang) ?? "")
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
@@ -464,6 +465,7 @@ private struct L16BoardPeriod: View {
 /// proto/pages/member/growth.js `leaderboard`.
 struct LeaderboardPage: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var bus: L16Bus
     let state: String
     @State private var phase: String
@@ -505,8 +507,8 @@ struct LeaderboardPage: View {
         case .empty:
             liveStatus = "empty"
         case .failed(let message):
-            if refreshing, liveBoards[key] != nil, message != "signed-out" {
-                bus.say(L16Network.loadFailed, lang: lang)
+            if refreshing, liveBoards[key] != nil, L16Network.keepsPage(message) {
+                bus.say(L16Network.refreshFailed, lang: lang)
                 return
             }
             liveStatus = message == "no-permission" || message == "signed-out" ? "no-permission" : "error"
@@ -746,17 +748,18 @@ struct LeaderboardPage: View {
                             .offset(x: CheinRadius.xs / 2, y: CheinRadius.xs / 2)
                     }
                     .padding(.bottom, CheinRadius.xs / 2)
-                // Name and score in full: they wrap instead of being cut (largest text).
+                // One line as drawn (`.g5-pod b`); at the accessibility sizes name and score wrap.
                 Text(row.name.text(lang))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.8)
                     .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
                 Text("\(L16Format.grouped(score(row.points))) \(unit)")
                     .font(.chein(.footnote).monospacedDigit())
                     .foregroundStyle(CheinColor.textSecondary)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
                     .contentTransition(.numericText())
             }
             .frame(maxWidth: .infinity)

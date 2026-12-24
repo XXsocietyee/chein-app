@@ -65,14 +65,15 @@ struct TemplateRoot: View {
 
     /// `keepOnFailure`: a pull to refresh keeps the shown templates when the new read fails (`L01PullKeep`).
     @discardableResult
-    private func load(keepOnFailure: Bool = false) async -> Bool {
+    /// true: it came back; false: it failed; nil: cancelled (page left), nothing is said.
+    private func load(keepOnFailure: Bool = false) async -> Bool? {
         guard let provider = L01Live.provider else {
             live = nil
             return true
         }
         if live == nil { live = .loading }
         let result = await provider.l01Templates()
-        guard !Task.isCancelled else { return false }
+        guard !Task.isCancelled else { return nil }
         if keepOnFailure && L01PullKeep.keepsShown(live, after: result) { return false }
         live = result
         switch result {
@@ -112,10 +113,10 @@ struct TemplateRoot: View {
     private func pullRefresh() async {
         if live != nil {
             // Native behaviour 7: a failed read keeps the shown templates and says so once; 已刷新 only when it came back.
-            let cameBack = await load(keepOnFailure: true)
+            guard let cameBack = await load(keepOnFailure: true) else { return }
             if !cameBack {
                 if case .failed? = live { return }
-                session.toast(CheinCopy(zh: "加载失败", en: "Couldn't load"))
+                session.toast(L01PullKeep.refreshFailed)
                 return
             }
         } else {

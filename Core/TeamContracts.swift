@@ -14,7 +14,10 @@ public struct OwnedTeam: Decodable, Equatable, Identifiable {
     public let inviteCode: String?
     /// From the viewer's own /api/team/my rows only; used to group 我带的队 exactly as the mini-program does.
     public let leaderMemberID: Int?
-    enum CodingKeys: String, CodingKey { case id, teamId, title, status, joinedCount, maxMembers, ownerType, ownerId, expireTime, joinMode, inviteCode, leaderMemberId }
+    /// Invitation preview (`/api/team/info` with a code, viewer not in the team): `team.activityId`. Nil when the server
+    /// sends none (older servers), null, or no positive number.
+    public let activityID: Int?
+    enum CodingKeys: String, CodingKey { case id, teamId, title, status, joinedCount, maxMembers, ownerType, ownerId, expireTime, joinMode, inviteCode, leaderMemberId, activityId }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let id = try c.teamInt(.id), alias = try c.teamInt(.teamId)
@@ -29,6 +32,8 @@ public struct OwnedTeam: Decodable, Equatable, Identifiable {
         inviteCode = try c.decodeIfPresent(String.self, forKey: .inviteCode)?.trimmingCharacters(in: .whitespacesAndNewlines)
         let leader = try c.teamInt(.leaderMemberId)
         leaderMemberID = leader.flatMap { $0 > 0 ? $0 : nil }
+        let activity: Int? = try? c.teamInt(.activityId)
+        activityID = activity.flatMap { $0 > 0 ? $0 : nil }
     }
     public var ownerKey: TeamOwnerKey? {
         guard let ownerType, let ownerID, ownerType > 0, ownerID > 0 else { return nil }
@@ -82,7 +87,10 @@ public struct TeamDetail: Decodable, Equatable {
     public let roleFacts: TeamPlayRoleFacts?
     /// OWN-U06-04. Organizer and shared-result facts. Nil when the server did not send them.
     public let sharedOutcome: TeamSharedOutcome?
-    enum CodingKeys: String, CodingKey { case team, members, joined, leader, seats, invite, viewer, roleFacts, sharedOutcome }
+    /// Members and the leader only: the session the team plays. Nil when the key is missing (older servers, invitees),
+    /// null, or not an object.
+    public let session: TeamSessionFacts?
+    enum CodingKeys: String, CodingKey { case team, members, joined, leader, seats, invite, viewer, roleFacts, sharedOutcome, session }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         if c.contains(.team) { team = try c.decode(OwnedTeam.self, forKey: .team) }
@@ -102,6 +110,32 @@ public struct TeamDetail: Decodable, Equatable {
         viewer = try? c.decodeIfPresent(TeamViewerFacts.self, forKey: .viewer)
         roleFacts = try? c.decodeIfPresent(TeamPlayRoleFacts.self, forKey: .roleFacts)
         sharedOutcome = try? c.decodeIfPresent(TeamSharedOutcome.self, forKey: .sharedOutcome)
+        session = try? c.decodeIfPresent(TeamSessionFacts.self, forKey: .session)
+    }
+}
+/// `/api/team/info` `session`: `{ activityId, name, startDate, placeName }`. Every field may be null; `startDate` has the
+/// format and time zone of `/api/team/nearby` (`yyyy-MM-dd HH:mm:ss`). A field of the wrong type is left out.
+public struct TeamSessionFacts: Decodable, Equatable {
+    public let activityID: Int?
+    public let name: String?
+    public let startDate: NearbyServerTime?
+    public let placeName: String?
+    enum CodingKeys: String, CodingKey { case activityId, name, startDate, placeName }
+    public init(activityID: Int?, name: String?, startDate: NearbyServerTime?, placeName: String?) {
+        self.activityID = activityID; self.name = name; self.startDate = startDate; self.placeName = placeName
+    }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let id: Int? = try? c.teamInt(.activityId)
+        activityID = id.flatMap { $0 > 0 ? $0 : nil }
+        name = Self.text(c, .name)
+        placeName = Self.text(c, .placeName)
+        startDate = try? c.decodeIfPresent(NearbyServerTime.self, forKey: .startDate)
+    }
+    private static func text(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) -> String? {
+        let raw: String? = try? c.decodeIfPresent(String.self, forKey: key)
+        let trimmed: String = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? nil : trimmed
     }
 }
 public enum TeamLookup: Equatable {

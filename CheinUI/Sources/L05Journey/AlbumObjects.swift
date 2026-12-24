@@ -122,8 +122,8 @@ struct ObjectCardsPage: View {
             state = filter == "all" ? "empty" : "filtered-empty"
         case .failed(let message):
             let failed: String = L05JourneyLive.failedState(message)
-            if refreshing, liveObjects != nil, failed != "signed-out" {
-                toast = CheinCopy(zh: "加载失败", en: "Couldn't load")
+            if refreshing, liveObjects != nil, failed == "error" {
+                toast = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again.")
                 return
             }
             state = failed
