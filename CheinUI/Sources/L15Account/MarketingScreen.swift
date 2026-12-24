@@ -89,7 +89,7 @@ struct MarketingScreen: View {
             AccountStatus(
                 systemImage: "exclamationmark.triangle",
                 title: C("营销同意状态加载失败", "Couldn’t load marketing consent status"),
-                detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                detail: C("网络异常，请稍后重试", "Network error. Please try again later."),
                 actionTitle: retrying ? nil : C("重试", "Retry")
             ) {
                 if !retrying { retrying = true }

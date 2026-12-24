@@ -68,7 +68,7 @@ struct UserProfileScreen: View {
                         AccountStatus(
                             systemImage: "exclamationmark.triangle",
                             title: C("资料加载失败", "Couldn't load info"),
-                            detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                            detail: C("网络异常，请稍后重试", "Network error. Please try again later."),
                             actionTitle: C("重试", "Retry")
                         ) {
                             if isLive { reloadTick += 1 } else { phase = "normal" }
@@ -316,7 +316,7 @@ struct UserProfileScreen: View {
                 AccountStatus(
                     systemImage: "exclamationmark.triangle",
                     title: C("帖文加载失败", "Couldn't load posts"),
-                    detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                    detail: C("网络异常，请稍后重试", "Network error. Please try again later."),
                     actionTitle: C("重试", "Retry")
                 ) { reloadTick += 1 }
             } else if isLive, let livePosts {

@@ -101,16 +101,16 @@ struct AddressListScreen: View {
         } else if phase == "retrying" {
             AccountStatus(
                 systemImage: "exclamationmark.triangle",
-                title: C("参与人信息加载失败", "Couldn't load participant info"),
-                detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment.")
+                title: C("参与人信息加载失败", "Couldn't load attendee info"),
+                detail: C("网络异常，请稍后重试", "Network error. Please try again later.")
             )
             AccountSpinner()
                 .frame(maxWidth: .infinity)
         } else if phase == "error" {
             AccountStatus(
                 systemImage: "exclamationmark.triangle",
-                title: C("参与人信息加载失败", "Couldn't load participant info"),
-                detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                title: C("参与人信息加载失败", "Couldn't load attendee info"),
+                detail: C("网络异常，请稍后重试", "Network error. Please try again later."),
                 actionTitle: C("重试", "Retry")
             ) {
                 if L15ALive.data != nil { reloadTick += 1 } else { phase = "retrying" }
@@ -332,8 +332,8 @@ struct AddressEditScreen: View {
                 AccountLargeTitle(title: heading)
                 AccountStatus(
                     systemImage: "exclamationmark.triangle",
-                    title: C("参与人信息读取失败", "Couldn't read participant info"),
-                    detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment.")
+                    title: C("参与人信息读取失败", "Couldn't read attendee info"),
+                    detail: C("网络异常，请稍后重试", "Network error. Please try again later.")
                 )
                 AccountSpinner()
                     .frame(maxWidth: .infinity)
