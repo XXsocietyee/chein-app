@@ -168,7 +168,7 @@ import SwiftUI
         return .page([], next: nil)
     }
 
-    func consentRecordOriginal(_ id: String) async -> ConsentRecordOriginal? { nil }
+    func consentRecordOriginal(_ id: String) async -> ConsentRecordOriginalRead { .failed }
 }
 
 // MARK: 登录的设备

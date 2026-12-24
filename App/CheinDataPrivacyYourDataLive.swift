@@ -69,9 +69,9 @@ import SwiftUI
             if !saved || previous != true { Self.dropQueue(account) }
             return .saved(on: saved)
         case .loginRequired:
-            restore(previous, account: account); return .signInRequired
+            gate.setFailed(wanted: on, previous: previous, accountID: account); return .signInRequired
         case .notOffered, .tryAgain:
-            restore(previous, account: account); return .failed
+            gate.setFailed(wanted: on, previous: previous, accountID: account); return .failed
         }
     }
 
@@ -79,11 +79,6 @@ import SwiftUI
     /// missing (#614), and the waiting events must still go.
     static func dropQueue(_ account: Int) {
         _ = AnalyticsDefaultsQueueStore().save([], accountID: account)
-    }
-
-    private func restore(_ previous: Bool?, account: Int) {
-        guard let previous else { gate.forgetMember(account); return }
-        gate.recordServer(PrivacyAnalyticsState(enabled: previous, changedAt: nil, source: .member), accountID: account)
     }
 
     /// App start, sign-in and account switch. Drops what waited without the person's own "on", sends a choice made before
@@ -170,12 +165,13 @@ import SwiftUI
         return .page(page, next: flow.nextBeforeId.map(String.init))
     }
 
-    func consentRecordOriginal(_ id: String) async -> ConsentRecordOriginal? {
-        guard let (flow, lease) = coordinator(), let intent = flow.captureRead(lease) else { return nil }
+    func consentRecordOriginal(_ id: String) async -> ConsentRecordOriginalRead {
+        guard let (flow, lease) = coordinator(), let intent = flow.captureRead(lease) else { return .failed }
         await flow.read(id, intent: intent)
-        guard let detail = flow.detail, detail.document.availability == "SOURCE_AVAILABLE",
-              let title = detail.document.title, let content = detail.document.content else { return nil }
-        return ConsentRecordOriginal(title: title, content: content, version: detail.document.version)
+        guard let detail = flow.detail else { return .failed }
+        guard detail.document.availability == "SOURCE_AVAILABLE" else { return .notKept }
+        guard let title = detail.document.title, let content = detail.document.content else { return .failed }
+        return .text(ConsentRecordOriginal(title: title, content: content, version: detail.document.version))
     }
 
     static func item(_ row: UsageConsentEvidence) -> ConsentRecordItem {

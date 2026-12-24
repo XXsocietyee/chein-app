@@ -240,6 +240,15 @@ import FoundationNetworking
         let negative = try f.decode(UsageHistoryFixture.record(1, time: -1), as: UsageConsentEvidence.self)
         XCTAssertThrowsError(try negative.validate()); XCTAssertNil(negative.displayDate)
     }
+    func testARowOpensUnlessTheListSaysTheOriginalWasNotKept() throws {
+        let f = try UsageHistoryFixture()
+        var row = UsageHistoryFixture.record(1)
+        XCTAssertTrue(try f.decode(row, as: UsageConsentEvidence.self).sourceAvailable, "the server does not say: ask /request")
+        for (availability, opens) in [("SOURCE_AVAILABLE", true), ("MISSING", false), ("UNPUBLISHED", false)] {
+            row["document"] = ["availability": availability]
+            XCTAssertEqual(try f.decode(row, as: UsageConsentEvidence.self).sourceAvailable, opens, availability)
+        }
+    }
     func testMalformedDuplicateJSONAndOversizedResponseFailClosed() async throws {
         let f = try UsageHistoryFixture()
         for bytes in [Data(#"{"code":200,"code":200,"data":{}}"#.utf8), Data(repeating: 32, count: 8_388_609)] {
