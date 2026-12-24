@@ -63,6 +63,11 @@ struct L06PostPhoto: View {
     }
 }
 
+enum L06PostMetric {
+    /// `.th2-post` bottom padding (10 pt) under a reply that has no action line.
+    static let replyBottom: CGFloat = CheinRadius.xs + CheinRadius.xs / 4
+}
+
 /// Round post / reply avatar (threads.js `img.avatar`, 36 pt): the picture, or the person's letter disc.
 @MainActor
 struct L06PostFace: View {

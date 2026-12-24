@@ -154,5 +154,14 @@ class BarButtonsDrawnOnce(unittest.TestCase):
         self.assertIn('L06Page(title: title, ownGlass: true, trailing: { if phase == "signed-out" { navCreate } })', admin)
 
 
+class LiveReplySpacing(unittest.TestCase):
+    """Review 12-24 #3: a live reply keeps `.th2-post`'s 10 pt above its hairline (no action line holds the room)."""
+
+    def test_bottom_room(self):
+        part = body(read("L06Messages/PostViews.swift"), "private func replyRow(_ reply: ThreadReply) -> some View", 6000)
+        self.assertIn(".padding(.bottom, livePost == nil ? 0 : L06PostMetric.replyBottom)", part)
+        self.assertIn("static let replyBottom: CGFloat = CheinRadius.xs + CheinRadius.xs / 4", read("L06Messages/PostKit.swift"))
+
+
 if __name__ == "__main__":
     unittest.main()

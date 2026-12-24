@@ -498,6 +498,8 @@ struct PostDetailView: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
+        // `.th2-post{padding:12px 16px 10px}`: a live reply has no like / reply line to hold the room above the hairline.
+        .padding(.bottom, livePost == nil ? 0 : L06PostMetric.replyBottom)
         .overlay(alignment: .bottom) { hairline }
         .contentShape(Rectangle())
         .l06Hold { replyMenu(reply) }
