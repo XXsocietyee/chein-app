@@ -180,7 +180,7 @@ enum L11LiveIDs {
     }
 }
 
-/// The L11 pages that have a live read. Checkout, the receipt and the attendee picker stay unavailable in the live app.
+/// The L11 pages that have a live read. Checkout, the receipt and the participant picker stay unavailable in the live app.
 public enum L11LiveDetailRoute {
     public static let pageIDs: Set<String> = ["activity-detail", "official-detail"]
     public static func isLive(_ pageID: String) -> Bool { pageIDs.contains(pageID) }

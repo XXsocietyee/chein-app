@@ -269,7 +269,7 @@ enum L12Copy {
     static let scanHelp = CheinCopy(zh: "对准集合点或站点上的城瘾码。GPS 不准时，扫码一样能签到。", en: "Aim at the Chein code at the meeting point or stop. If GPS is off, scanning a code works for check-in too.")
     static let simulateScan = CheinCopy(zh: "模拟扫码", en: "Simulate scan")
     static let checkedIn = CheinCopy(zh: "签到成功 · 老码头集合点", en: "Checked in · Old Dock meeting point")
-    static let attendee = CheinCopy(zh: "参与人", en: "Attendee")
+    static let attendee = CheinCopy(zh: "参与人", en: "Participant")
     static let linYe = CheinCopy(zh: "林野", en: "Lin Ye")
     static let phone = CheinCopy(zh: "手机号", en: "Phone number")
     static let maskedPhone = CheinCopy(zh: "138 **** 0000", en: "138 **** 0000")

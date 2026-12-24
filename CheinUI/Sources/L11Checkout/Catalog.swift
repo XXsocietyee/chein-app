@@ -157,7 +157,7 @@ struct L11UnavailableCheckout: View {
         case "activity-detail", "official-detail":
             CheinCopy(zh: "暂时无法查看此活动", en: "Event details unavailable")
         case "participant-pick":
-            CheinCopy(zh: "暂时无法选择参与人", en: "Attendee selection unavailable")
+            CheinCopy(zh: "暂时无法选择参与人", en: "Participant selection unavailable")
         case "checkout-success":
             CheinCopy(zh: "暂时无法确认订单状态", en: "Order status unconfirmed")
         default:

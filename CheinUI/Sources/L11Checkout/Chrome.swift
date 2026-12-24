@@ -717,7 +717,7 @@ struct L11Prompt: View {
         case .ticketFull: t("本票种已满", "This ticket type is full")
         case .ownerConfirm: t("确认取消这场活动？", "Cancel this event?")
         case .ownerDone: t("活动已取消", "Event canceled")
-        case .deleteParticipant: t("删除这位参与人？", "Remove this attendee?")
+        case .deleteParticipant: t("删除这位参与人？", "Delete this participant?")
         case .reward(let index):
             index == 0
                 ? t("🥇 参与纪念徽章", "🥇 Participation badge")
@@ -841,7 +841,7 @@ enum L11Pages {
         case "official-detail": CheinCopy(zh: "官方活动", en: "Official event")
         case "checkout": CheinCopy(zh: "结算", en: "Checkout")
         case "checkout-success": CheinCopy(zh: "支付成功", en: "Payment successful")
-        case "participant-pick": CheinCopy(zh: "参与人信息", en: "Attendee info")
+        case "participant-pick": CheinCopy(zh: "参与人信息", en: "Participant info")
         case "friend-profile": CheinCopy(zh: "主页", en: "Profile")
         case "topic-detail": CheinCopy(zh: "主题详情", en: "Theme details")
         case "template-detail": CheinCopy(zh: "玩法", en: "Games")
