@@ -73,7 +73,11 @@ struct L17TemplateDetail: View {
     }
 
     private func loadLive() async {
-        guard liveMode, let provider = L17Live.provider else { return }
+        guard liveMode, let provider = L17Live.provider else {
+            // 已下架 / 未通过 is drawn from its 我的模板 row: that stays on screen while 重新上架 brings the read.
+            if ownTemplateID != nil, L17LiveCache.games[gameID] != nil { livePhase = "normal" }
+            return
+        }
         if L17LiveCache.games[gameID] == nil { livePhase = "loading" }
         let own: Bool = ownTemplateID != nil
         guard let answer = await Self.read(gameID: gameID, ownRef: ownRef, shelfID: L17LiveCache.gameServerIDs[gameID],
