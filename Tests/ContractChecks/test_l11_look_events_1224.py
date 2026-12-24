@@ -25,6 +25,15 @@ class CheckoutSuccessTitle(unittest.TestCase):
         self.assertIn(".font(.cheinSerif(40, relativeTo: .largeTitle))", title)
         self.assertNotIn(".frame(height", title)
 
+    def test_live_header_is_40_and_scales(self):
+        """Review on #1104: the app draws L11LiveSuccessHeader (checkout-success@live), not the sample view."""
+        header = body(read("LiveCheckoutKit.swift"), "public struct L11LiveSuccessHeader: View {")
+        title = header[header.index("Text(title)"):header.index("if let line")]
+        self.assertIn(".font(.cheinSerif(40, relativeTo: .largeTitle))", title)
+        self.assertIn(".fixedSize(horizontal: false, vertical: true)", title)
+        self.assertNotIn(".frame(height", header)
+        self.assertNotIn("lineLimit(1)", title)
+
 
 def body(source, head):
     """The text of the declaration that starts with `head`, up to its closing brace at column 0."""
