@@ -34,6 +34,8 @@ import L17Topics
     var startSession: AppSession? { session }
     func readTopic(_ id: Int) -> TopicDetail? { details[id] }
 
+    var l17AccountKey: String? { session?.account.map { String($0.id) } }
+
     var l17SignedIn: Bool {
         guard let session else { return false }
         return session.account != nil && session.walletHistoryReader.scope != nil
@@ -333,16 +335,38 @@ extension L17TopicsLive {
 
     // MARK: templates
 
-    func l17Game(id: Int) async -> CheinLoad<L17LiveGame> {
+    func l17Game(id: Int, own: Bool) async -> CheinLoad<L17LiveGame> {
         guard let session else { return .failed(message: "unavailable") }
         guard session.isConfigured else { return .failed(message: "unavailable") }
         guard id > 0 else { return .empty }
+        if own {
+            // One of my own templates: the member-template id, read with `api/template/myinfo` (never the library).
+            guard let memberID = MemberPlayTemplateID(rawValue: id) else { return .empty }
+            do {
+                let detail: MemberTemplateDetail = try await session.makeOwnedMemberTemplateReader().memberTemplate(id: memberID)
+                return .loaded(L17TopicsLiveFormat.game(detail.overview))
+            } catch is TemplateAuthoringRejection {
+                // The server refused its author (模版已下架 / 审核未通过 / 审核中): the page keeps the row's facts.
+                return .empty
+            } catch APIError.businessCode(_) {
+                return .empty
+            } catch {
+                // No answer: the page's 加载失败 with 重试.
+                return .failed(message: L17TopicsLiveFormat.message(error))
+            }
+        }
         do {
             let read: DiscoveryPlayTemplateRead = try await session.discoveryPlayTemplateRead(id: id)
             return .loaded(L17TopicsLiveFormat.game(read.template, rating: read.extras?.rating))
         } catch {
             return .failed(message: L17TopicsLiveFormat.message(error))
         }
+    }
+
+    /// 复制为新模板: the copy 仅为本站另存副本 makes (`author-myinfo`, then `POST api/template/draft`), personal scope.
+    func l17CopyTemplate(id: Int) async -> L17TemplateCopyResult {
+        guard let session, session.isSignedIn, let client = session.playerCapabilityClient() else { return .sourceUnavailable }
+        return await L17TemplateCopy.run { try await TemplateAdoptionService(client: client).copyForNode(sourceID: id, scope: "") }
     }
 
     func l17Theme(id: Int) async -> CheinLoad<L17LiveThemeDetail> {
@@ -363,6 +387,24 @@ extension L17TopicsLive {
         // 我的项目 上架 / 下架 / 删除 go through the app's writer (it answers only while signed in).
         CloudB3SessionBridge.installMyProjectMutator(for: session)
         CheinData.register(L17TopicsData.self, L17TopicsLive(session: session))
+    }
+}
+
+/// 复制为新模板 of an own template: Core's copy failures as the page's three outcomes. One call is one copy.
+enum L17TemplateCopy {
+    static func run(_ copy: () async throws -> Int) async -> L17TemplateCopyResult {
+        do {
+            let id: Int = try await copy()
+            return id > 0 ? .copied(id: id) : .unconfirmed
+        } catch let failure as ProjectEditSharedTemplate.CopyFailure {
+            switch failure {
+            case .sourceUnavailable: return .sourceUnavailable
+            case .rejected: return .rejected
+            case .unconfirmed: return .unconfirmed
+            }
+        } catch {
+            return .unconfirmed
+        }
     }
 }
 
@@ -484,14 +526,58 @@ enum L17TopicsLiveFormat {
     }
 
     static func game(_ row: DiscoveryPlayTemplate, rating: String? = nil) -> L17LiveGame {
-        L17LiveGame(id: row.id,
+        let scenes = lines(row.usageLocation, splitOn: "\n,，、;；")
+        return L17LiveGame(id: row.id,
                     title: row.title.trimmingCharacters(in: .whitespacesAndNewlines),
                     summary: (row.description ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
                     minutes: row.durationMinutes ?? 0,
                     players: row.playersText ?? "",
                     difficulty: (row.difficulty ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
                     uses: max(row.useNum ?? 0, 0),
-                    rating: rating)
+                    rating: rating,
+                    rules: lines(row.ruleInstructions, splitOn: "\n"),
+                    method: verification(row.verification),
+                    question: optionalText(row.questionName),
+                    scenes: scenes,
+                    scenesEN: scenes.map(sceneEnglish),
+                    materials: lines(row.requiredMaterials, splitOn: "\n,，、;；"))
+    }
+
+    /// A server text list split into its non-empty items; empty when the read omitted it.
+    static func lines(_ raw: String?, splitOn separators: String) -> [String] {
+        // "\r\n" is one Character in Swift, so Windows line ends are listed on their own.
+        var marks = Set(separators)
+        marks.formUnion(["\r\n", "\r"])
+        return (raw ?? "").split(whereSeparator: { marks.contains($0) })
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
+
+    /// A place type the app knows (`MerchantTemplateVenueChoice`) in English, from its catalog entry; any other
+    /// value as the server sent it.
+    static func sceneEnglish(_ raw: String) -> String {
+        guard let choice = MerchantTemplateVenueChoice(rawValue: raw) else { return raw }
+        return appLocalized(String.LocalizationValue(stringLiteral: choice.titleKey), locale: Locale(identifier: "en_US"))
+    }
+
+    static func optionalText(_ raw: String?) -> String? {
+        let text = trimmed(raw)
+        return text.isEmpty ? nil : text
+    }
+
+    /// The check method the server named; nil for none, an unknown code or no value.
+    static func verification(_ value: DiscoveryVerification?) -> String? {
+        guard let value else { return nil }
+        switch value {
+        case .text: return cheinLiveText("discovery.verification.text")
+        case .photo: return cheinLiveText("discovery.verification.photo")
+        case .choice: return cheinLiveText("discovery.verification.choice")
+        case .shopQR: return cheinLiveText("discovery.verification.shopQR")
+        case .gps: return cheinLiveText("discovery.verification.gps")
+        case .preferences: return cheinLiveText("discovery.verification.preferences")
+        case .sensor: return cheinLiveText("discovery.verification.sensor")
+        case .none, .other: return nil
+        }
     }
 
     static func trimmed(_ value: String?) -> String {

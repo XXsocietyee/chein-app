@@ -9,6 +9,7 @@ impact-memory@live
 impact-month@empty-live
 home@live
 roam@live-tab
+roam@live-signed-out
 clubs@live
 post-feed@live
 template@live

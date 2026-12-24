@@ -302,10 +302,11 @@ struct U3MyProjectsTemplatesPane: View {
             session.go("topic-template-detail", params: ["id": row.id])
         case .game:
             if let serverID = row.serverID {
-                let laneID = "live-template-\(serverID)"
-                L17LiveCache.projectRefs[laneID] = ("template", serverID)
+                // The state its status belongs to: 已下架 offers 重新上架, 未通过 stays not approved.
+                let laneID: String = L17Live.openOwnTemplate(id: serverID, title: row.title)
+                let state: String? = row.personal == .offline ? "offline" : row.personal == .rejected ? "rejected" : nil
                 L17TplHandoff.gameID = laneID
-                session.go("template-detail", params: ["id": laneID], state: "mine")
+                session.go("template-detail", params: ["id": laneID], state: L17Live.ownTemplateState(state))
             } else {
                 L17TplHandoff.gameID = "g1"
                 session.go("template-detail", params: ["id": "g1", "mine": row.id])

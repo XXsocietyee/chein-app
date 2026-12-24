@@ -25,7 +25,8 @@ class WaitlistCardMPCopy(unittest.TestCase):
         section = view.split('private var waitlistSection: some View {')[1].split('private func reloadCoupons')[0]
         self.assertIn('"registration.waitlist.detail." + status.state.rawValue', section)
         self.assertIn('Button("registration.waitlist.releaseOffer", role: .destructive)', section)
-        self.assertIn('CYPillButton("registration.waitlist.rejoin"', section)
+        # ui-3 checkout look: the action is a row of the 候补 group (CheckoutView.waitAction), same key per state.
+        self.assertIn('RegistrationPaperAction("registration.waitlist.rejoin"', section)
         self.assertEqual(section.count('.accessibilityIdentifier("registration.waitlist.cancel")'), 2)
 
 if __name__ == '__main__': unittest.main()

@@ -392,7 +392,8 @@ enum L13LiveMap {
             facts: facts,
             paymentLabel: row.paymentTypeLabel.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 },
             coverURL: row.coverURL ?? "",
-            play: playParams(row))
+            play: playParams(row),
+            clubID: row.club.flatMap { $0.id > 0 ? String($0.id) : nil })
     }
 
     /// QA-385: the play 查看记录 opens, by the same rule as the old order detail (`ProfileOrderRecordSection.scope(for:)`,

@@ -81,7 +81,9 @@ struct CustomerDetailScreen: View {
             title: CheinCopy(zh: "客户", en: "Customer"),
             navTitle: CheinCopy(zh: "客户", en: "Customer"),
             // The prototype's state boxes sit under the same large 客户 title as the record.
-            showsLargeTitle: true
+            showsLargeTitle: true,
+            onRefresh: refreshAction,
+            asksBeforeLeaving: L09LeaveQuestion.asks(editing: editing, changed: draftChanged)
         ) {
             switch mode {
             case "loading":
@@ -155,6 +157,7 @@ struct CustomerDetailScreen: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .interactiveDismissDisabled(L09LeaveQuestion.asks(editing: editing, changed: draftChanged))
         .task(id: discardTick) {
             guard discarded != nil else { return }
             try? await Task.sleep(nanoseconds: UInt64(CheinUndo.window * 1_000_000_000))
@@ -532,6 +535,17 @@ struct CustomerDetailScreen: View {
         }
     }
 
+    /// Pull to refresh for the whole life of a live page. While 标签与备注 is open it returns at once: a read must not
+    /// replace what is being typed (and a nil action would rebuild the page).
+    @MainActor private var refreshAction: (@MainActor () async -> Void)? {
+        guard isLive else { return nil }
+        return {
+            // `editing` too: a read begun before 标签与备注 opened can set `mode` back to normal under the open form.
+            guard mode == "normal", !editing else { return }
+            await loadLive()
+        }
+    }
+
     /// Reads `api/club/crm/customers/detail` for the linked member of the resolved club.
     @MainActor private func loadLive() async {
         guard let base = L09Live.data, let data = L09CustomersLive.data else { return }
@@ -551,6 +565,10 @@ struct CustomerDetailScreen: View {
             case .loaded(let id):
                 liveClubID = id
             case .failed(let message):
+                if L09RefreshKeep.keepsPage(message, shown: liveDetail != nil) {
+                    office.report(L09RefreshKeep.failed, .error)
+                    return
+                }
                 mode = L09CustomerDetailLive.state(for: message)
                 return
             case .empty:
@@ -569,9 +587,15 @@ struct CustomerDetailScreen: View {
         case .empty:
             mode = "refused"
         case .failed(let message):
+            if L09RefreshKeep.keepsPage(message, shown: liveDetail != nil) {
+                office.report(L09RefreshKeep.failed, .error)
+                return
+            }
             mode = L09CustomerDetailLive.state(for: message)
         case .loaded(let detail):
             adopt(detail)
+            // 标签与备注 opened while this read was on its way: the form and its state stay.
+            if editing, mode == "editing" || mode == "save-failed" { return }
             if mode != "normal" { reloaded += 1 }
             withAnimation(CheinMotion.glass) { mode = "normal" }
         }
@@ -737,8 +761,12 @@ struct CustomerDetailScreen: View {
     }
 
     private var draftChanged: Bool {
-        let trimmed = draftRemark.trimmingCharacters(in: .whitespacesAndNewlines)
-        return draftTags != tags || trimmed != remark.text(lang)
+        L09LeaveQuestion.changed(
+            draftTags: draftTags.map { (tag: CheinCopy) -> String in tag.text(lang) },
+            draftRemark: draftRemark,
+            tags: tags.map { (tag: CheinCopy) -> String in tag.text(lang) },
+            remark: remark.text(lang)
+        )
     }
 
     private func undoDiscard() {

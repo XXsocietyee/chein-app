@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 import CheinAssets
 
 struct L13TimelineStep: Identifiable {
@@ -360,7 +361,11 @@ struct L13OrderDetailPage: View {
                 let signupDate = shownFact(order.facts?.signupDate, L13Copy.dec10)
                 if registrant != nil || phone != nil || signupDate != nil {
                     section(L13Copy.registrant) {
-                        if let registrant { kv(L13Copy.name, registrant, first: true) { session.go("address-list") } }
+                        // Live the order holds the participant's own name, so a plain row (the address list edits
+                        // nothing on the order). Samples keep the picture's row.
+                        if let registrant {
+                            kv(L13Copy.name, registrant, first: true, action: session.data == nil ? { session.go("address-list") } : nil)
+                        }
                         if let phone { kv(L13Copy.phone, phone, first: registrant == nil) }
                         if let signupDate { kv(L13Copy.signupDate, signupDate, first: registrant == nil && phone == nil) }
                     }
@@ -834,9 +839,16 @@ struct L13OrderDetailPage: View {
         }
     }
 
+    /// Live: 加入俱乐部 opens the organiser's club page, only when the order names that club by id.
+    private var liveClubID: String? {
+        guard let club = order.clubID, CheinRoute.canOpen("club-detail") else { return nil }
+        return club
+    }
+
+    /// Live without the organiser's club there is nothing to do here (the organiser is in the header), so no section.
     @ViewBuilder
     private var nextBlock: some View {
-        if status == .completed {
+        if status == .completed, session.data == nil || liveClubID != nil {
             section(L13Copy.nextTime) {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     L13Text(copy: order.org, style: .body, weight: .semibold)
@@ -848,7 +860,11 @@ struct L13OrderDetailPage: View {
                                 kind: session.following ? .secondary : .primary
                             ) { session.toggleFollow() }
                         }
-                        CheinButton(L13Copy.joinClub.text(lang), kind: .secondary) { session.go("club-apply", params: ["club": order.org.zh]) }
+                        if session.data == nil {
+                            CheinButton(L13Copy.joinClub.text(lang), kind: .secondary) { session.go("club-apply", params: ["club": order.org.zh]) }
+                        } else if let club = liveClubID {
+                            CheinButton(L13Copy.joinClub.text(lang), kind: .secondary) { session.go("club-detail", params: ["id": club]) }
+                        }
                     }
                 }
                 .padding(.vertical, CheinSpace.side)

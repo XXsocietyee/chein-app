@@ -69,6 +69,20 @@ class PlacePartsKitLookTests(unittest.TestCase):
         self.assertIn('case .done: return L03SafetyCopy.reportSent', safety)
         self.assertIn('guard result != .done else { return L03SafetyCopy.blocked }', safety)
 
+    def test_shop_id_reaches_the_page_on_released_routes(self):
+        root = code(ROOT / 'CheinUI/Sources/CheinApp/CheinAppRoot.swift')
+        self.assertIn('case "poi-detail": keys = ["id", "poiId", "merchantId"]', root)
+        self.assertIn('merchantParam: L03PlaceDetailWire.merchantParam(params)', code(L03 / 'L03Chrome.swift'))
+        grants = code(ROOT / 'Core/ChinaReviewedRouteCapability.swift')
+        self.assertIn('"/api/city/nodes/merchant/{}",', grants)
+        self.assertIn('"/api/merchant/public-detail": .liveInProduction,', grants)
+        live = code(APP / 'CheinDataL03RoamLiveLive.swift')
+        self.assertIn('gap.merchantCityNodeRead(merchantID: merchantID)', live)
+        self.assertIn('L03PlaceDetailPartsLive(session: session).merchant(id: merchantID)', live)
+        core = code(ROOT / 'Core/PlayerGapRoutes.swift')
+        # No answer is not "no place".
+        self.assertIn('case .unknown, .retryable: self = .failed', core)
+
 
 if __name__ == '__main__':
     unittest.main()

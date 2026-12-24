@@ -71,6 +71,47 @@ public struct L03WalkPlace: Identifiable, Equatable, Sendable {
     }
 }
 
+/// The official route a walk follows (沿这条线路漫游), from the official-route read the app already makes. The server walk
+/// takes no route, so the route lives on this phone only: its name for the walk's title, its stops and the line between
+/// them on the walk map. Stops without coordinates are left out; with fewer than two there is no line (never invented).
+public struct L03WalkRoute: Equatable, Sendable {
+    public struct Stop: Equatable, Sendable {
+        public let name: String
+        public let point: L03WalkPoint
+
+        public init(name: String, point: L03WalkPoint) {
+            self.name = name
+            self.point = point
+        }
+    }
+
+    public let id: String
+    public let name: String
+    /// The located stops, in the order the route read lists them (the order official-route shows).
+    public let stops: [Stop]
+
+    public init(id: String, name: String, stops: [Stop]) {
+        self.id = id
+        self.name = name
+        self.stops = stops
+    }
+
+    /// From the official-route read: the route's id and name, its stops that carry coordinates.
+    public init(detail: L03LiveRouteDetail) {
+        let located: [Stop] = detail.stops.compactMap { (stop: L03LiveStop) -> Stop? in
+            guard let latitude = stop.latitude, let longitude = stop.longitude,
+                  latitude.isFinite, longitude.isFinite, (-90...90).contains(latitude), (-180...180).contains(longitude) else { return nil }
+            return Stop(name: stop.name, point: L03WalkPoint(latitude: latitude, longitude: longitude))
+        }
+        self.init(id: detail.route.id, name: detail.route.name, stops: located)
+    }
+
+    /// A line can be drawn: two located stops or more.
+    public var drawsLine: Bool { stops.count > 1 }
+    /// The line through the stops; empty without two of them.
+    public var line: [L03WalkPoint] { drawsLine ? stops.map { $0.point } : [] }
+}
+
 /// The server settlement of a finished walk. Missing facts stay nil (never shown as 0).
 public struct L03WalkResult: Equatable, Sendable {
     /// `roam-record?ts=` of the archived record.
@@ -120,6 +161,9 @@ public struct L03WalkSnapshot: Equatable, Sendable {
     /// The walk keeps recording after Home (session background hold).
     public var continuesInBackground: Bool
     public var result: L03WalkResult?
+    /// The official route this walk follows; nil for a free walk and for a walk recovered after the app was closed
+    /// (the route is kept with the walk on this phone only while the app runs).
+    public var route: L03WalkRoute?
 
     public init(
         phase: L03WalkPhase, issue: L03WalkIssue = .none, elapsedSeconds: Int? = nil, distanceMeters: Double = 0,
@@ -127,7 +171,7 @@ public struct L03WalkSnapshot: Equatable, Sendable {
         places: [L03WalkPlace] = [], placesFailed: Bool = false, canRetryPlaces: Bool = false,
         presenceAvailable: Bool = false, presenceOn: Bool = false, presenceError: Bool = false,
         pendingActions: Int = 0, canContinueUnstarted: Bool = false, busy: Bool = false,
-        continuesInBackground: Bool = false, result: L03WalkResult? = nil
+        continuesInBackground: Bool = false, result: L03WalkResult? = nil, route: L03WalkRoute? = nil
     ) {
         self.phase = phase
         self.issue = issue
@@ -148,6 +192,7 @@ public struct L03WalkSnapshot: Equatable, Sendable {
         self.busy = busy
         self.continuesInBackground = continuesInBackground
         self.result = result
+        self.route = route
     }
 
     public static let signedOut = L03WalkSnapshot(phase: .signedOut)
@@ -180,6 +225,11 @@ public protocol L03RoamWalkData: AnyObject {
     func setForeground(_ foreground: Bool)
     /// The explicit GO: records the purpose consent, then starts the walk.
     func start(presence: Bool) async
+    /// GO from 沿这条线路漫游: the same start; the route is kept with the new walk on this phone (`snapshot().route`).
+    func start(presence: Bool, route: L03WalkRoute?) async
+    /// The route read answered after GO: keep `route` with the walk the last GO started, only while that walk is still
+    /// the current one and follows no route yet (`L03WalkRouteHandover.accepts`). False when it was not kept.
+    func follow(route: L03WalkRoute) -> Bool
     /// One location sample (the page calls it every 3 s while active).
     func pulse() async
     func pause()
@@ -194,18 +244,60 @@ public protocol L03RoamWalkData: AnyObject {
     func setPresence(visible: Bool) async -> Bool?
 }
 
+extension L03RoamWalkData {
+    /// A walk source that keeps no route starts a free walk.
+    public func start(presence: Bool, route: L03WalkRoute?) async { await start(presence: presence) }
+    public func follow(route: L03WalkRoute) -> Bool { false }
+}
+
+/// A route whose read answers after GO (the player tapped 开始漫游 quickly). Pure, so the rules are tested without a view.
+public enum L03WalkRouteHandover {
+    public enum Step: Equatable, Sendable {
+        /// Nothing to do yet: the read has not answered, or the walk does not exist yet (GO, first fix).
+        case wait
+        /// The walk is under way without a route: hand the route over now.
+        case handOver
+        /// Stop waiting: nothing awaited, the walk already has a route, or the walk is over or not this one.
+        case drop
+    }
+
+    public static func step(awaiting: Bool, routeRead: Bool, walkHasRoute: Bool, phase: L03WalkPhase) -> Step {
+        guard awaiting, !walkHasRoute else { return .drop }
+        switch phase {
+        case .ready, .acquiring, .locationDenied: return .wait
+        case .active, .paused: return routeRead ? .handOver : .wait
+        default: return .drop
+        }
+    }
+
+    /// The walk source keeps a late route only for the walk the last GO started, while it is the current walk and has
+    /// no route yet.
+    public static func accepts(started: String?, current: String?, following: Bool) -> Bool {
+        guard let started, let current, !started.isEmpty else { return false }
+        return started == current && !following
+    }
+
+    /// The failed route read is said once, and only to a player whose walk is or will be the free walk of this GO.
+    public static func saysFailure(awaitingOrBeforeGo: Bool, walkHasRoute: Bool) -> Bool {
+        awaitingOrBeforeGo && !walkHasRoute
+    }
+}
+
 /// What the walk map draws behind the HUD. Coordinates are the walk's own (the server datum, GCJ-02), unchanged.
 public struct L03WalkMapScene: Equatable, Sendable {
     public var track: [L03WalkPoint]
     public var fix: L03WalkPoint?
     public var places: [L03WalkPlace]
+    /// The followed official route: its line and stops under the track.
+    public var route: L03WalkRoute?
     /// The controls over the map (`L03MapFreeArea`): the surface uses it as the map's safe-area padding.
     public var free: L03MapFreeArea
 
-    public init(track: [L03WalkPoint], fix: L03WalkPoint?, places: [L03WalkPlace], free: L03MapFreeArea = .walk) {
+    public init(track: [L03WalkPoint], fix: L03WalkPoint?, places: [L03WalkPlace], route: L03WalkRoute? = nil, free: L03MapFreeArea = .walk) {
         self.track = track
         self.fix = fix
         self.places = places
+        self.route = route
         self.free = free
     }
 }

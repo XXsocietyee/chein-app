@@ -207,6 +207,7 @@
         "L01ProfileReadTests",
         "L09DirectorLiveTests",
         "L12OwnedPassReadTests",
+        "L18TemplateAdoptionTests",
         "L18TemplateEditTests",
         "LanguageSwitcherTests",
         "LinkPageTableTests",
