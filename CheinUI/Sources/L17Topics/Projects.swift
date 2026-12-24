@@ -468,6 +468,26 @@ struct L17MyProjects: View {
 
 // MARK: - live card writes
 
+/// The reason of a refused write: the server's (or the app's own) sentence when a reader can use it, else our general
+/// line. A Chinese sentence is for the Chinese page only; a code or a raw error never shows.
+enum L17Reason {
+    static func words(_ message: String?, else general: CheinCopy) -> CheinCopy {
+        let text: String = (message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let low: String = text.lowercased()
+        guard !text.isEmpty, text.count <= 80, !low.contains("exception"), !low.contains("error") else { return general }
+        if hasChinese(text) { return CheinCopy(zh: text, en: general.en) }
+        guard let first = text.first, first.isUppercase, text.contains(" "), !text.contains("(") else { return general }
+        return CheinCopy(zh: general.zh, en: text)
+    }
+
+    /// True when the text holds a CJK ideograph.
+    static func hasChinese(_ text: String) -> Bool {
+        text.unicodeScalars.contains { (scalar: Unicode.Scalar) -> Bool in
+            (0x3400...0x4DBF).contains(scalar.value) || (0x4E00...0x9FFF).contains(scalar.value)
+        }
+    }
+}
+
 /// What a page says after a live card write, decided after the list was read again: only a server "done" or a re-read
 /// that shows the change says done; a re-read with the old state says the write failed (with the server's own
 /// sentence when it refused); a re-read that fails too says the result is not confirmed.
@@ -490,8 +510,10 @@ enum L17ProjWrite {
         case .failed:
             return L17Copy("结果待确认", "Result not confirmed")
         case .unchanged:
-            // Our own words, never the server's sentence.
-            return L17Copy("操作失败，请重试", "Couldn't finish. Please try again")
+            // Why it was refused, when the answer says so; else our general line.
+            var reason: String?
+            if case .failed(let message) = result { reason = message }
+            return L17Reason.words(reason, else: L17Copy("操作失败，请重试", "Couldn't finish. Please try again"))
         }
     }
 
@@ -1561,6 +1583,8 @@ struct L17ProjectDetail: View {
     /// A live row shows only the counts it carries (no income or partner figures).
     private var metrics: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // A section without any figure is left out.
+            if project.signupsKnown || project.viewsKnown {
             L17ProjSection(title: L17Copy("概览", "Overview"), trailing: L17Copy("结算", "Payouts")) { session.go("earnings") }
             metricRow([
                 // Live: the count only (the customer sheet is a sample).
@@ -1573,6 +1597,8 @@ struct L17ProjectDetail: View {
                 },
                 liveMode ? nil : L17ProjStat(value: "¥\(L17Data.money(Double(soldCount * project.price)))", label: L17Copy("收入", "Income")) { session.go("income-detail") }
             ])
+            }
+            if project.signupsKnown || !liveMode {
             // Live: no 定价 (no pricing read or write) and 已售份数 is a figure only (订单 lists the player's own orders).
             L17ProjSection(title: L17Copy("售卖", "Sales"), trailing: liveMode ? nil : L17Copy("定价", "Pricing"), top: 28) { session.go("topic-pricing", params: ["id": project.id]) }
             metricRow([
@@ -1580,6 +1606,7 @@ struct L17ProjectDetail: View {
                 liveMode ? nil : L17ProjStat(value: "\(live ? 4 : 0)", label: L17Copy("已招节点", "Stops taken")) { session.show(.merchants) },
                 liveMode ? nil : L17ProjStat(value: "\(live ? 1 : 0)", label: L17Copy("合作俱乐部", "Partner clubs")) { session.show(.clubs) }
             ])
+            }
         }
     }
 

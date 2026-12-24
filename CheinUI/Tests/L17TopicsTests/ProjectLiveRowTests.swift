@@ -72,9 +72,14 @@ import Testing
         #expect(L17ProjOps.detailStatus(base: "已结束", live: false) == "进行中")
     }
 
-    @Test func aRefusalUsesOurOwnWords() {
+    @Test func aRefusalSaysWhyAndNeverShowsACode() {
         let done = CheinCopy(zh: "已下架，可随时重新上架", en: "Unlisted; you can relist anytime")
         let copy: CheinCopy = L17ProjWrite.verdict(.failed(message: "状态已变更，请刷新"), reread: .unchanged, done: done)
-        #expect(copy.zh == "操作失败，请重试")
+        #expect(copy.zh == "状态已变更，请刷新")
+        #expect(copy.en == "Couldn't finish. Please try again")
+        for raw in ["", "unavailable", "Internal Server Error", "rejected(message: \"x y\")"] {
+            #expect(L17ProjWrite.verdict(.failed(message: raw), reread: .unchanged, done: done).zh == "操作失败，请重试")
+            #expect(L17ProjWrite.verdict(.failed(message: raw), reread: .unchanged, done: done).en == "Couldn't finish. Please try again")
+        }
     }
 }

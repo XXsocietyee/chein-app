@@ -374,9 +374,14 @@ private func topicSendDraft(price: String = "39") -> L18TopicDraft {
     #expect(L18TopicSend.problemWords(L18TopicProblem(code: L18TopicProblem.datesCode)).zh == "有效期无效，请重试")
     #expect(L18TopicSend.problemWords(L18TopicProblem(code: "SALE_CLUB_REQUIRED", message: "server")).zh == "请选择归属俱乐部")
     #expect(L18TopicSend.problemWords(L18TopicProblem(code: "QUESTION_UNANSWERABLE")).en.hasPrefix("Players can't answer this stop yet."))
-    // A code we don't know: our own words, never the server's.
-    #expect(L18TopicSend.problemWords(L18TopicProblem(code: "NEW_CODE", message: "服务器的话")).zh == "这一项还需修改，请修改后重试")
-    #expect(L18TopicSend.failureWords(step: .publish, network: false, message: "服务器的话").zh == "发布未成功，请重试")
+    // A code we don't know: its reason, on the Chinese page only.
+    #expect(L18TopicSend.problemWords(L18TopicProblem(code: "NEW_CODE", message: "服务器的话")).zh == "服务器的话")
+    #expect(L18TopicSend.problemWords(L18TopicProblem(code: "NEW_CODE", message: "服务器的话")).en == "This needs a change. Edit it and try again.")
+    #expect(L18TopicSend.problemWords(L18TopicProblem(code: "NEW_CODE", message: "")).zh == "这一项还需修改，请修改后重试")
+    #expect(L18TopicSend.failureWords(step: .publish, network: false, message: "服务器的话").zh == "发布未成功：服务器的话")
+    #expect(L18TopicSend.failureWords(step: .publish, network: false, message: "服务器的话").en == "Publishing didn't complete. Try again.")
+    #expect(L18Reason.words("This photo can't be the cover. Choose another.", else: CheinCopy(zh: "失败", en: "Failed")).en == "This photo can't be the cover. Choose another.")
+    #expect(L18Reason.words("Internal Server Error", else: CheinCopy(zh: "失败", en: "Failed")).en == "Failed")
 }
 
 @Test func resultWordsFollowTheNextStep() {

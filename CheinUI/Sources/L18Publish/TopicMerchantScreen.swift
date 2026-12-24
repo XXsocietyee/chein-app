@@ -122,7 +122,7 @@ struct TopicMerchantInfoScreen: View {
             case "closed": return CheinCopy(zh: "本期承接已结束", en: "This hosting period has ended")
             case "rejected":
                 let reason: String = liveInfo.reason.isEmpty ? "主办方未填写原因" : liveInfo.reason
-                return CheinCopy(zh: reason, en: liveInfo.reason.isEmpty ? "The host gave no reason" : reason)
+                return CheinCopy(zh: reason, en: liveInfo.reason.isEmpty ? "The organizer gave no reason" : reason)
             default: return CheinCopy(zh: "报名已提交，等待主办方确认", en: "Sign-up sent. Waiting for the organizer to confirm")
             }
         }
@@ -668,7 +668,7 @@ struct TopicMerchantInfoScreen: View {
                 .padding(.top, CheinSpace.side - CheinSpace.titleToContent)
             if let liveInfo {
                 L18TpmLabel(copy: CheinCopy(zh: liveInfo.about.isEmpty ? "主办方还没有填写主题介绍" : liveInfo.about,
-                                         en: liveInfo.about.isEmpty ? "The host hasn't written a theme intro yet" : liveInfo.about),
+                                         en: liveInfo.about.isEmpty ? "The organizer hasn't written a theme intro yet" : liveInfo.about),
                          style: .subhead, color: CheinColor.textSecondary)
                     .lineSpacing(CheinRadius.xs / 2)
             } else {

@@ -901,6 +901,17 @@ struct TopicEditorScreen: View {
             }
             .buttonStyle(L18NodeTap())
             .accessibilityLabel(c("编辑\(chTitle(chapter, index).zh)故事流", "Edit the story flow of \(chTitle(chapter, index).en)").text(lang))
+            // A live route has no 商家承接 field (it is not offered there): no line about it.
+            if form.playMode == 2, !livePublish {
+                L18Label(
+                    copy: form.merchantOpen
+                        ? c("已开放承接 · 咖啡 · 4 家可承接", "Open for takers · Coffee · 4 can take it")
+                        : c("未开放商家承接", "Not open to merchant hosting"),
+                    style: .caption,
+                    color: CheinColor.textTertiary
+                )
+                .padding(.top, 4)
+            }
             L18Flow(spacing: 6) {
                 L18TopicEdTag(
                     copy: storyDone ? c("剧情已写", "Story written") : c("缺剧情", "Story missing"),
@@ -2307,11 +2318,7 @@ struct TopicEditorScreen: View {
             report(c("上传结果未确认，请稍后再试", "The upload result isn't confirmed. Try again later"))
         case .failed(let message):
             buzz.play(.warning)
-            if let message, !message.isEmpty {
-                report(c(message, message))
-            } else {
-                report(c("封面上传失败，请重试", "Cover upload failed. Try again"))
-            }
+            report(L18Reason.words(message, else: c("封面上传失败，请重试", "Cover upload failed. Try again")))
         }
     }
 
@@ -4513,7 +4520,7 @@ struct TopicEditorScreen: View {
         if value.isEmpty { return c("未设置", "Not set") }
         guard let parts = L18TopicDates.parts(value) else { return c("未设置", "Not set") }
         let time: String = parts.time.map { " \($0)" } ?? ""
-        return c("\(parts.month)月\(parts.day)日\(time)", "\(parts.month)/\(parts.day)\(time)")
+        return c("\(parts.month)月\(parts.day)日\(time)", "\(Self.monthEn[parts.month] ?? "") \(parts.day)\(time)")
     }
 
     private func ticketLine(_ ticket: Ticket) -> CheinCopy {
@@ -7003,7 +7010,7 @@ extension TopicEditorScreen {
     NavigationStack { TopicEditorScreen(mode: .publish, state: "f-loading") }
 }
 
-/// The editor's date rows as the approved `fmtDate` writes them: `12月13日 19:30` / `12/13 19:30`, the time cut to
+/// The editor's date rows as the approved `fmtDate` writes them: `12月13日 19:30` / `Dec 13 19:30`, the time cut to
 /// minutes; a day without a time (or 00:00) gets none. Nil for a value that is not a date.
 enum L18TopicDates {
     static func parts(_ raw: String) -> (month: Int, day: Int, time: String?)? {

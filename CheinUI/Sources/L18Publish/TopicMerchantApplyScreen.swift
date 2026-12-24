@@ -1093,6 +1093,7 @@ struct TopicMerchantApplyScreen: View {
         guard let data = liveData, !photoUploading else { return }
         photoUploading = true
         var failed: Int = 0
+        var message: String?
         for item in items {
             guard photos.count < 9 else { break }
             let raw: Data? = try? await item.loadTransferable(type: Data.self)
@@ -1111,14 +1112,16 @@ struct TopicMerchantApplyScreen: View {
                 signInResume = "normal"
                 live = "signed-out"
                 return
-            case .failed, .unavailable, .locked:
+            case .failed(let text):
+                failed += 1
+                if message == nil { message = text }
+            case .unavailable, .locked:
                 failed += 1
             }
         }
         photoUploading = false
         if failed > 0 {
-            // Our own words, never the upload's server sentence.
-            report(CheinCopy(zh: "上传失败", en: "Upload failed"))
+            report(L18Reason.words(message, else: CheinCopy(zh: "上传失败", en: "Upload failed")))
         } else {
             pickTick += 1
         }
@@ -1155,10 +1158,9 @@ struct TopicMerchantApplyScreen: View {
         case .signedOut:
             signInResume = "normal"
             live = "signed-out"
-        case .invalid, .failed:
-            // Our own words, never the server's sentence.
+        case .invalid(let message), .failed(let message):
             withAnimation(CheinMotion.pop) { live = "normal" }
-            report(CheinCopy(zh: "报名没有提交成功，请稍后重试", en: "The sign-up didn't go through. Try again later"))
+            report(L18Reason.words(message, else: CheinCopy(zh: "报名没有提交成功，请稍后重试", en: "The sign-up didn't go through. Try again later")))
         case .unknown:
             withAnimation(CheinMotion.pop) { live = "normal" }
             report(CheinCopy(zh: "报名结果未确认，请稍后在承接进度里查看，不要重复提交", en: "The sign-up result isn't confirmed yet. Check hosting progress later instead of resubmitting"))
@@ -1191,10 +1193,9 @@ struct TopicMerchantApplyScreen: View {
         case .signedOut:
             signInResume = "normal"
             live = "signed-out"
-        case .invalid, .failed:
-            // Our own words, never the server's sentence.
+        case .invalid(let message), .failed(let message):
             withAnimation(CheinMotion.pop) { live = "normal" }
-            report(CheinCopy(zh: "修改没有保存成功，请稍后重试", en: "The changes weren't saved. Try again later"))
+            report(L18Reason.words(message, else: CheinCopy(zh: "修改没有保存成功，请稍后重试", en: "The changes weren't saved. Try again later")))
         case .unknown:
             withAnimation(CheinMotion.pop) { live = "normal" }
             report(CheinCopy(zh: "修改结果未确认，请稍后在承接进度里查看，不要重复提交", en: "The result isn't confirmed yet. Check hosting progress later instead of resubmitting"))
