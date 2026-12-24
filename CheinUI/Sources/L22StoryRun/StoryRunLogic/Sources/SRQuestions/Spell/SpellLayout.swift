@@ -14,7 +14,7 @@ public struct QZSpellLayout: Equatable, Sendable {
         let shown = slots.filter { $0.kind != .separator }, n = max(1, shown.count), W = context.width
         // 字块盘贴着底：4 个以下一排，再多分几排。
         let p = max(1, pool.count), across = p <= 4 ? p : p <= 8 ? 4 : p <= 10 ? 5 : 6, down = (p + across - 1) / across
-        let tile = min(across >= 6 ? 48 : across == 5 ? 58 : 66, (W - 24 - Double(across - 1) * 10) / Double(across))
+        let tile = min(across == 4 ? 66 : across == 5 ? 58 : 48, (W - 24 - Double(across - 1) * 10) / Double(across))
         let trayW = Double(across) * tile + Double(across - 1) * 10, trayH = Double(down) * tile + Double(down - 1) * 10
         let trayX = (W - trayW) / 2, trayY = context.bottom - trayH
         tiles = (0..<pool.count).map { QZRect(x: trayX + Double($0 % across) * (tile + 10), y: trayY + Double($0 / across) * (tile + 10), width: tile, height: tile) }

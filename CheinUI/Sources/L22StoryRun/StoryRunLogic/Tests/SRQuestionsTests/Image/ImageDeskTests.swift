@@ -193,13 +193,15 @@ final class ImageDeskTests: XCTestCase {
     }
     /// 做题时停下的样子和外壳接着摆的成品，图落在同一处。
     func testKeepsakeTakesOverWithoutAJump() throws {
-        for look in Look.allCases { for w in [375.0, 393, 440] { for i in 0..<3 {
-            var t = Table(look, width: w); t.circle(i); t.answer(QZVerdict(.right)); t.run(3); let loop = try XCTUnwrap(t.desk.loop), still = QZImageStill(loop, context: t.context), v = t.scene, top = t.context.top + max(0, (t.context.bottom - t.context.top - still.height) / 2)
+        for look in Look.allCases { for w in [375.0, 393, 440] { for i in 0..<3 { for reply in ["", "带子走到头，又自己倒了回去。\n里面有人说了一句。"] {
+            var t = Table(look, width: w); t.circle(i); t.answer(QZVerdict(.right, reply: reply)); t.run(3); let loop = try XCTUnwrap(t.desk.loop), still = QZImageStill(loop, context: t.context), v = t.scene, place = QZImageStill.place(loop, context: t.context), top = place.y
             let s = still.scene(tone: QZImageTone(), map: QZImageAtlasMap(ratios: [1], side: 1100), skin: t.context.skin, pixel: 1.0 / 3).values, tag = "\(look) \(w) 第 \(i) 张"
             XCTAssertEqual(v[12], s[12], accuracy: 0.01, tag); XCTAssertEqual(v[10], s[10], accuracy: 0.5, tag); XCTAssertEqual(v[11], s[11] + Float(top), accuracy: 0.5, tag)
             XCTAssertEqual(s[2], 3); XCTAssertEqual(s[4], 0); XCTAssertEqual(Int(s[32]), i + 1); XCTAssertEqual(Int(s[19]), i); XCTAssertLessThanOrEqual(still.height, 484.01, tag); XCTAssertGreaterThanOrEqual(still.inset, 0)
             XCTAssertTrue(loop.isSound); XCTAssertEqual(try JSONDecoder().decode(QZImageLoop.self, from: JSONEncoder().encode(loop)), loop)
-        } } }
+            XCTAssertEqual(place.height, still.height, accuracy: 0.001)
+            if !reply.isEmpty { XCTAssertEqual(place.y, max(100, t.context.bottom - 694) - 12, accuracy: 0.001, tag + " 有回应就贴着上沿") }
+        } } } }
     }
     func testWaitingBreathesAndUnsentHolds() {
         var t = Table(.stardust); t.circle(0); var seen: [Double] = []; for _ in 0..<150 { t.run(1.0 / 60 + 0.001); seen.append(t.desk.ink) }; XCTAssertLessThan(seen.min() ?? 1, 0.7); XCTAssertGreaterThan(seen.max() ?? 0, 0.95)

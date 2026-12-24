@@ -257,7 +257,7 @@ public struct QZOrderBoard: Equatable, Sendable {
             if since != nil { drop += f.gap * a * (look == .survival ? 1 : a * (2 - a)); dead = true }
             let q = stage == .fuse ? 0 : drop
             strips[i].dropY += (q - strips[i].dropY) * (reduced ? 1 : look == .survival ? 0.6 : 1 - exp(-dt * 9))
-            strips[i].dropX += ((look == .survival && dead ? (k % 2 == 1 ? 2 : -6) * max(a, since == nil ? 1 : a) : 0) - strips[i].dropX) * (reduced ? 1 : 0.5)
+            strips[i].dropX += ((look == .survival && dead ? (k % 2 == 1 ? 2 : -6) * a : 0) - strips[i].dropX) * (reduced ? 1 : 0.5)
             strips[i].tornTop = open(since, 0.7); strips[i].tornBottom = open(cracks[k + 1], 0.7); strips[i].dead = dead
         }
     }

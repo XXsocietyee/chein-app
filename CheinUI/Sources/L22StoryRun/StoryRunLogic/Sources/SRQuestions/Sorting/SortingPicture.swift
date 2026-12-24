@@ -167,6 +167,8 @@ public enum QZSortingStrips {
             }
         }
         p.finish()
+        // 几块之间的缝就是 gap，左右不再错开，不然只剩一条细缝
+        p.half = (0, 0)
         p.lit = 3; p.frontY = p.bottom + 400; p.tip = (-300, -300)
         return p
     }

@@ -29,6 +29,9 @@ public struct QZSpellView: View {
         guard let desk = QZSpellDesk(question: question, context: context) else { return nil }
         return desk.layout.canvas.y + desk.crop.y
     }
+    public nonisolated static func keepsakeWidth(question: QZQuestion, context: QZContext) -> Double? {
+        QZSpellDesk(question: question, context: context)?.crop.width
+    }
 
     public var body: some View {
         ZStack(alignment: .topLeading) {

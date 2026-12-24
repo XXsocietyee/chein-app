@@ -48,6 +48,12 @@ final class SpellTests: XCTestCase {
         for _ in 0..<5 { for i in 0..<12 { b.move(x: i % 2 == 0 ? f.x + f.width : f.x, y: f.y + f.height * Double(i) / 12) } }
         XCTAssertEqual(submits(run(&b, 2)), []); b.up(x: f.x, y: f.y); XCTAssertEqual(submits(run(&b, 1)).count, 1)
     }
+    /// 抓在边角上，字块不往手指上跳，只抬 26 点。
+    func testTheTileStaysWhereItWasGrabbed() {
+        var b = board(); run(&b, 2.2); let t = b.layout.tiles[2]
+        b.down(x: t.x + 3, y: t.y + 5); b.move(x: t.x + 13, y: t.y - 15)
+        XCTAssertEqual(b.drag?.tile, 2); XCTAssertEqual(b.drag?.x ?? 0, t.x + t.width / 2 + 10, accuracy: 0.001); XCTAssertEqual(b.drag?.y ?? 0, t.y + t.height / 2 - 20 - 26, accuracy: 0.001)
+    }
     func testDragDropSwapAndTakeBack() {
         var b = board(); run(&b, 2.2); let t = b.layout.tiles[2], g = gap(b)
         b.down(x: t.x + 10, y: t.y + 10); b.move(x: t.x, y: t.y - 60); XCTAssertEqual(b.drag?.tile, 2); XCTAssertTrue(b.isUsed(2)); b.up(x: 5, y: b.layout.canvas.y + 2); XCTAssertNil(b.drag); XCTAssertNil(b.text(2), "没放准就回去")

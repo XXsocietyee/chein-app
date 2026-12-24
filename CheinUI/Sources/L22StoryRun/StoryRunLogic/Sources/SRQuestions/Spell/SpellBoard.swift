@@ -15,8 +15,8 @@ public struct QZRubField: Equatable, Sendable {
         columns = max(1, Int((width / Self.grain).rounded(.up))); rows = max(1, Int((height / Self.grain).rounded(.up))); self.look = look
         shown = [Float](repeating: 0, count: columns * rows); wet = shown
     }
-    /// 手指多粗（半径，点）。
-    public static func radius(_ look: Look) -> Double { switch look { case .survival: 16.5; case .paper: 12; case .stardust: 25; case .cyber: 17 } }
+    /// 手指多粗（半径，点）。照 mat.js 的 r：那里一格 4 像素、画布两倍，半径除以 2 是格数，再乘 2 点正好还是这个数。
+    public static func radius(_ look: Look) -> Double { switch look { case .survival: 33; case .paper: 24; case .stardust: 50; case .cyber: 17 } }
 
     /// 从一点摸到另一点，每 9 点落一下。坐标从画面左上角算。
     public mutating func line(_ a: QZPoint, _ b: QZPoint) {
@@ -179,13 +179,14 @@ public struct QZSpellBoard: Equatable, Sendable {
         idle = 0
         switch hold {
         case .rub?:
-            let l = hypot(x - last.x, y - last.y); guard l >= 1.5 else { return }
+            let l = hypot(x - last.x, y - last.y); guard l >= 3 else { return }
             moved += l
             if moved > 7 { rub.line(local(last.x, last.y), local(x, y)); dirty = true; if let c = layout.cell(x: x, y: y), layout.cells[c].isGap { target = c } }
             last = QZPoint(x, y)
         case let .tile(i, x0, y0)?:
             if drag == nil, hypot(x - x0, y - y0) > 6, !isUsed(i) { drag = Drag(tile: i, x: x, y: y); cues.append(.grab) }
-            if drag != nil { drag = Drag(tile: i, x: x, y: y - 26) }
+            // 抓在哪就还在哪，只往上抬 26 点，不把字块的正中跳到手指上
+            if drag != nil { let f = layout.tiles[i]; drag = Drag(tile: i, x: f.x + f.width / 2 + x - x0, y: f.y + f.height / 2 + y - y0 - 26) }
         case nil: break
         }
     }

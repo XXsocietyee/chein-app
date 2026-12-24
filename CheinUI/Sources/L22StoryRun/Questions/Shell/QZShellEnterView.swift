@@ -82,7 +82,7 @@ struct QZShellEnterView: View {
             let text = ready[key] ?? ctx.resolve(Text(g.char).font(font(g.size, .regular)).foregroundColor(Color(context.skin.ink)))
             ready[key] = text
             var c = ctx
-            c.opacity *= mark.alpha
+            c.opacity *= mark.alpha * 0.86 // 故事正文就是这么深，满色开头会亮一下
             c.translateBy(x: mark.x, y: mark.y)
             if mark.angle != 0 { c.rotate(by: .radians(mark.angle)) }
             c.scaleBy(x: mark.scaleX, y: mark.scaleY)

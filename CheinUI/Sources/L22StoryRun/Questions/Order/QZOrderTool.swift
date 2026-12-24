@@ -21,7 +21,7 @@ struct QZOrderToolArt: View, Equatable {
             }
         }
         .frame(width: width, height: Self.height)
-        .shadow(color: .black.opacity(look == .paper ? 0.2 : look == .cyber ? 0 : 0.5), radius: look == .paper ? 3 : 4.5, y: look == .paper ? 3 : 4)
+        .shadow(color: .black.opacity(look == .paper ? 0.2 : look == .cyber ? 0 : 0.5), radius: look == .paper ? 1.5 : 2.25, y: look == .paper ? 1.5 : 2) // 网页的影子按两倍图的像素写，这里减半
     }
 
     private func box(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ r: Double = 0) -> Path { Path(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: r) }

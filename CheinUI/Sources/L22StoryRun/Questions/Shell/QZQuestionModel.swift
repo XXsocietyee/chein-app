@@ -51,6 +51,10 @@ final class QZQuestionModel {
     private(set) var petIsIn = false
     private(set) var petSpeaks = false
     private(set) var feelNow: QZShellFeel?
+    /// 答错几次，整道题就抖几次；心碎的那一会儿题面退到两成。
+    private(set) var shakes = 0, isHushed = false
+    /// 句号的「提示」等几个圆排好了才出来，别的题一开始就在。
+    private(set) var isHintOpen = true
     /// 字开始变成题的时刻；变完了是 nil。
     private(set) var entranceStart: Date?
     /// 圆形句号现在是哪一张底；别的题一直是 nil。
@@ -60,7 +64,7 @@ final class QZQuestionModel {
 
     @ObservationIgnored var host: QZQuestionHost
     @ObservationIgnored var hearts: Int?
-    @ObservationIgnored var context = QZContext(look: .stardust)
+    @ObservationIgnored var context = QZContext(look: .stardust) { didSet { if shell.look != context.look { shell.look = context.look } } }
     @ObservationIgnored var layout = QZShellLayout()
     /// 回应最后一行的底边，宠物据此决定站哪。
     @ObservationIgnored var replyBottom: Double?
@@ -97,6 +101,10 @@ final class QZQuestionModel {
         guard !begun else { return }
         begun = true
         run(shell.opened())
+        if shell.stage != .reading, !context.reduced, QZShell.isCovered(shell.question, context.look) {
+            isHintOpen = false
+            after(QZChoiceDotRing.enterTime) { $0.isHintOpen = true }
+        }
         guard shell.stage == .entering else { startClock(); return }
         guard plays else { shell.entered(); startClock(); return }
         let times = QZEnter.times(shell.question.body.kind)
@@ -174,7 +182,7 @@ final class QZQuestionModel {
             case let .feel(cue): host.feel(cue)
             case let .lockBack(on): host.lockBack(on)
             case let .announce(text): AccessibilityNotification.Announcement(text).post()
-            case let .missed(misses): feelNow = .missed(misses: misses)
+            case let .missed(misses): feelNow = .missed(misses: misses); flinch()
             case let .petWrong(misses): petWrong(misses)
             case let .petRight(first): petRight(first)
             case .star: after(context.reduced ? 0 : QZShellTime.star) { $0.feelNow = .star }
@@ -204,6 +212,14 @@ final class QZQuestionModel {
             now = Self.clock()
             run(shell.hinted(text, now: now))
         }
+    }
+
+    private func flinch() {
+        shakes += 1
+        guard hearts != nil, !context.reduced else { return }
+        let from = SRFeelScene.wait + SRFeelScene.fly
+        after(from) { $0.isHushed = true }
+        after(from + SRFeelScene.breaking(DGLook(context.look)) * 0.6) { $0.isHushed = false }
     }
 
     private func wake(at time: Double?) {

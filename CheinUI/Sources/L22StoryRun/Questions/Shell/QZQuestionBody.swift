@@ -66,7 +66,20 @@ public struct QZKeepsake: View {
             answer.flatMap { QZChoiceBambooView.keepsakeTop(question: question, answer: $0, context: context) }
         case .choice: QZChoiceDotView.keepsakeTop(question: question, context: context)
         case .story: QZStoryView.keepsakeTop(question: question, context: context, scope: scope)
-        case .image: nil
+        case .image: answer.flatMap { QZImageKeepsake(question: question, answer: $0, context: context).place?.y }
+        }
+    }
+
+    /// 成品自己多宽，照各自 kind.js 收尾时裁的那一块。
+    static func artWidth(question: QZQuestion, answer: QZPayload?, context: QZContext) -> Double {
+        let width = context.width
+        return switch question.body.kind {
+        case .order: width - 24
+        case .match: width - (context.look == .cyber ? 18 : 10)
+        case .sorting: width - 22
+        case .spell: QZSpellView.keepsakeWidth(question: question, context: context) ?? width
+        case .image: answer.flatMap { QZImageKeepsake(question: question, answer: $0, context: context).place?.width } ?? width
+        case .choice, .story: width
         }
     }
 

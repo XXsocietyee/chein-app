@@ -89,7 +89,7 @@ private struct QZOrderScene: View {
             if model.board.stage != .settled {
                 ForEach(model.board.strips, id: \.id) { strip in
                     QZOrderStripView(model: model, strip: strip, isUnsent: isUnsent)
-                        .zIndex(model.held == strip.index ? 20 : strip.lift >= 0.05 ? 10 : 0)
+                        .zIndex(model.held == strip.index ? 20 : strip.lift >= 0.05 ? 10 : Double(strip.slot) * 0.01)
                 }
             }
             if isWhole { whole.zIndex(30) }
@@ -193,7 +193,7 @@ private struct QZOrderScene: View {
         case .fuse, .settled: 0
         }
         var x = board.toolX, y = model.toolY
-        if look == .survival, !context.reduced { y -= 7 * (1 - min(1, model.hit)) * (works ? 1 : 0.4) }
+        if look == .survival, !context.reduced { y -= 7 * (1 - min(1, model.hit)) * (works && board.stage != .show ? 1 : 0.4) }
         // 等回执：停在最底下，手没闲着
         if waits, !context.reduced {
             x += look == .cyber ? 0 : sin(time * 5) * 5
@@ -235,7 +235,7 @@ private struct QZOrderStripView: View {
         let shows = board.wordAt >= 0, shape = QZOrderShape(look: look, width: layout.width, height: layout.row)
         ZStack {
             if look != .cyber {
-                shape.fill(Color.black).blur(radius: 4.5)
+                shape.fill(Color.black).blur(radius: 9)
                     .opacity((look == .paper ? 0.13 : look == .survival ? 0.34 : 0.36) + strip.lift * 0.2)
                     .offset(x: strip.lift * 3, y: 2 + strip.lift * 8)
             }

@@ -13,16 +13,22 @@ enum QZOrderFace {
     static func text(_ look: Look, _ size: Double) -> CTFont {
         look == .paper ? CTFontCreateWithName("CYWenKai-Regular" as CFString, size, nil) : system(size)
     }
-    /// 大词：纸本、末世楷体，城市最细的黑体，星尘最黑的宋体。包里没有这个字时 CoreText 自己换一个有的。
+    /// 大词：纸本、末世用毛笔字（英文数字用 Palatino，和网页的字体单一样），城市最细的黑体，星尘最黑的宋体。包里没有这个字时 CoreText 自己换一个有的。
     private static func big(_ look: Look) -> CTFont {
         switch look {
-        case .paper, .survival: return CTFontCreateWithName("CYWenKai-Regular" as CFString, 100, nil)
+        case .paper, .survival: return brush
         case .cyber: return CTFontCreateWithName("PingFangSC-Ultralight" as CFString, 100, nil)
         case .stardust:
             _ = Font.cheinSerif(12, relativeTo: .body) // 头一次用时登记包里的宋体
             return CTFontCreateWithName("NotoSerifSC-Black" as CFString, 100, nil)
         }
     }
+    private static let brush: CTFont = {
+        SkinFont.prepare()
+        let rest = ["MaShanZheng-Regular", "CYWenKai-Regular"].map { CTFontDescriptorCreateWithNameAndSize($0 as CFString, 100) }
+        let all: [CFString: Any] = [kCTFontNameAttribute: "Palatino-Roman", kCTFontCascadeListAttribute: rest]
+        return CTFontCreateWithFontDescriptor(CTFontDescriptorCreateWithAttributes(all as CFDictionary), 100, nil)
+    }()
     private static func system(_ size: Double) -> CTFont {
         CTFontCreateUIFontForLanguage(.system, size, nil) ?? CTFontCreateWithName("Helvetica" as CFString, size, nil)
     }

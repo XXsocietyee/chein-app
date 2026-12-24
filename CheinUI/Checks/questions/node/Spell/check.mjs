@@ -52,7 +52,7 @@ ok('缺口盖住了切掉的那块的中间：残字不会伸进缺口深处', r
 
 // ---------- 排版：把 SpellLayout.swift 的算式照抄成 js，四个宽度走一遍。只查算式，Swift 那份由 XCTest 查 ----------
 function layout(n, p, look, W, bottom, top = 150) {
-  const across = p <= 4 ? p : p <= 8 ? 4 : p <= 10 ? 5 : 6, down = Math.ceil(p / across), tile = Math.min(across >= 6 ? 48 : across === 5 ? 58 : 66, (W - 24 - (across - 1) * 10) / across), tx = (W - across * tile - (across - 1) * 10) / 2, ty = bottom - down * tile - (down - 1) * 10;
+  const across = p <= 4 ? p : p <= 8 ? 4 : p <= 10 ? 5 : 6, down = Math.ceil(p / across), tile = Math.min(across === 4 ? 66 : across === 5 ? 58 : 48, (W - 24 - (across - 1) * 10) / across), tx = (W - across * tile - (across - 1) * 10) / 2, ty = bottom - down * tile - (down - 1) * 10;
   const T = top + 46, H = Math.max(80, ty - 12 - T), co = n <= 5 ? n : (n + 1) >> 1, ro = Math.ceil(n / co), cell = Math.max(20, Math.min(Math.floor(Math.min(168, (W - 28 - (look === 'paper' || look === 'stardust' ? 58 : 36)) / co)), Math.floor(Math.min(190, (H - 84) / ro)))), bx = Math.round((W - co * cell - 36) / 2), by = Math.round(T + (H - ro * cell - 26) / 2);
   return { tiles: Array.from({ length: p }, (_, i) => [tx + i % across * (tile + 10), ty + (i / across | 0) * (tile + 10), tile, tile]), cells: Array.from({ length: n }, (_, i) => [bx + 18 + i % co * cell, by + 13 + (i / co | 0) * cell, cell, cell]) };
 }

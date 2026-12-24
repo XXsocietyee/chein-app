@@ -219,7 +219,7 @@ final class QZMatchModel {
         let delay: Double
         switch phase {
         // 外壳过这么久才写出来
-        case let .wrong(v): message = QZMatchYield.height(v.reply, width: context.width, measure: QZMatchFont.measure(context.look)); delay = QZShellTime.wrongReplyDelay
+        case let .wrong(v): message = QZMatchYield.height(v.reply, width: context.width, measure: QZMatchFont.measure(context.look)); delay = QZShellTime.wrongReplyDelay(.match, context.look)
         // 「再交一次」占的也是那一处
         case .unsent: message = QZShellLayout.messageHeight; delay = 0
         default: message = 0; delay = 0

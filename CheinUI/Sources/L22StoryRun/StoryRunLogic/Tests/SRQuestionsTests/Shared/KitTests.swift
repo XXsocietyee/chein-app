@@ -72,6 +72,12 @@ final class KitTests: XCTestCase {
         XCTAssertEqual(QZKit.verdict(json(#"{"attempts":1,"lastFeedback":"再看看","mistakeCooldownSec":90}"#)), QZVerdict(.wrong, reply: "再看看", cooldown: 30)); XCTAssertNil(QZKit.verdict(json(#"{"attempts":0}"#)))
     }
 
+    /// 结局：标题自己一行，下面是正文；没写标题就只有正文。
+    func testEndingKeepsItsTitle() {
+        let end = #"{"currentStep":{"id":"z","title":"结局 · 灯灭了","body":"门关上了。","terminal":true}}"#
+        XCTAssertEqual(QZKit.next(json(end)), QZVerdict(.ended, reply: "结局 · 灯灭了\n门关上了。")); XCTAssertEqual(kit("branch", end)?.passed?.reply, "结局 · 灯灭了\n门关上了。")
+    }
+
     func testLimitComesWithTheKit() {
         let q = #""mode":"PICK","options":[{"id":"a","label":"甲"},{"id":"b","label":"乙"}]"#
         XCTAssertEqual(kit("qa", "{\(q),\"limitSeconds\":45}")?.question.limit, 45)

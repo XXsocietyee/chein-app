@@ -135,8 +135,12 @@ final class QZSortingModel {
 
     var stroke: Int { hand.stroke }
 
+    /// 这一轮手划过没有。
+    @ObservationIgnored private var hasDrawn = false
     func touch(_ from: CGPoint, _ now: CGPoint) {
         // 回执到了、还在演的时候不收手
+        guard leaving == nil else { return }
+        hasDrawn = true
         let isOpen = (phase.canTouch || phase == .sending) && (askedAt == nil || board.isWaiting)
         if hand.touch(from: (Double(from.x), Double(from.y)), now: (Double(now.x), Double(now.y)), isOpen: isOpen, board: &board) { announceTouch() }
         drain()
@@ -184,12 +188,17 @@ final class QZSortingModel {
             if time - endingAt >= Self.showWait { finish() }
             return
         }
+        // 划走的那张先退干净，再来下一轮
+        if leaving != nil {
+            guard time - leftAt > Self.leaveTime else { return }
+            leaving = nil
+        }
         let shown = board.stage == .parted ? picture : nil
         board.step(dt)
         let idle = board.stage == .draw && !board.isDragging
         let goal = QZSortingDot.goal(board.stage, isDragging: board.isDragging)
-        dot = idle && !context.reduced ? QZSortingDot.pulse(time) : context.reduced ? goal : dot + (goal - dot) * (1 - exp(-dt * 9))
-        if leaving != nil, time - leftAt > Self.leaveTime { leaving = nil }
+        // 动过手就不再一呼一吸，停在 8
+        dot = idle && !context.reduced && !hasDrawn ? QZSortingDot.pulse(time) : context.reduced ? goal : dot + (goal - dot) * (1 - exp(-dt * 9))
         drain(shown)
         // 交上去了外壳却没接（冷却没完之类）：别一直等下去
         if let askedAt, board.isWaiting, phase.canTouch, time - askedAt > 0.6 { letGo() }
@@ -221,7 +230,7 @@ final class QZSortingModel {
                 // 服务器说全对了，后面就没有要划的了
                 if phase.isOver { close(shown); break }
                 if !context.reduced { leaving = shown; leftAt = time }
-                dot = 0
+                dot = 0; hasDrawn = false
                 follow(QZSortingVoice.task(bins, board.round))
             case .settled: if board.stage == .over { finish() } else { close(shown) }
             }
