@@ -520,23 +520,25 @@ struct L03RoamPinSheet: View {
                     )
                 }
             }
-            Button {
-                castTaps += 1
-                onClose()
-                chrome.go(CheinLink.to("city-stamp"))
-            } label: {
-                HStack(spacing: L03Measure.tight) {
-                    Image(systemName: "camera")
-                    Text(L03Text.cast.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .l03Fit()
+            if CheinCityStampGate.isOpen {
+                Button {
+                    castTaps += 1
+                    onClose()
+                    chrome.go(CheinLink.to("city-stamp"))
+                } label: {
+                    HStack(spacing: L03Measure.tight) {
+                        Image(systemName: "camera")
+                        Text(L03Text.cast.text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .l03Fit()
+                    }
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .background(CheinColor.secondaryFill, in: Capsule())
                 }
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(CheinColor.secondaryFill, in: Capsule())
+                .buttonStyle(L03L03MapPressStyle())
+                .cheinHaptic(.medium, trigger: castTaps)
             }
-            .buttonStyle(L03L03MapPressStyle())
-            .cheinHaptic(.medium, trigger: castTaps)
         }
         .padding(CheinSpace.side)
         .overlay {

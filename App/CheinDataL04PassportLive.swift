@@ -12,7 +12,7 @@ import L04Passport
 /// city-stamp (今日城市签 / 城市贴纸) uses the old citystamp route's pipeline: `RoamStampCaptureCoordinator`
 /// (4:5 crop, upload, `api/roam/stamp/create`), `AppSession.exchangeStamp` (`api/roam/stamp/exchange`),
 /// `RoamStampSlip` for the ticket and `RoamSharePhotoLibraryWriter` (add-only) for 保存到相册.
-@MainActor final class L04PassportLive: L04PassportData {
+@MainActor final class L04PassportLive: L04PassportData, CheinCityStampGateData {
     private weak var session: AppSession?
 
     private var goalsCoordinator: RoamGoalsCoordinator?
@@ -424,6 +424,7 @@ import L04Passport
     // MARK: 今日城市签 (city-stamp)
 
     var l04CityStampEnabled: Bool { session?.stampCameraEnabled ?? false }
+    var cityStampOpen: Bool { l04CityStampEnabled }
 
     func l04CityStampCreate(jpeg: Data, caption: String) async -> L04LiveStampCreate {
         guard let session else { return .unavailable }
@@ -526,17 +527,51 @@ import L04Passport
 
 @MainActor enum L04PassportLiveRegistration {
     static func register(_ session: AppSession) {
-        CheinData.register(L04PassportData.self, L04PassportLive(session: session) as L04PassportData)
+        let passport = L04PassportLive(session: session)
+        CheinData.register(L04PassportData.self, passport as L04PassportData)
+        // city-stamp: every way in asks CheinCityStampGate.isOpen (the same answer as l04CityStampEnabled).
+        CheinData.register((any CheinCityStampGateData).self, passport as any CheinCityStampGateData)
         CheinData.register(RecordShareData.self, RecordShareLive(session: session) as RecordShareData)
         // roam-record (std-roam-1223): the native record page reads the same facts as RoamPassportRecordView /
         // RoamHistoryDetailView did.
-        CheinData.register(L04RecordData.self, L04RecordLive { [weak session] id in
+        CheinData.register(L04RecordData.self, L04RecordLive(read: { [weak session] id in
             await L04RecordLiveRead.read(session: session, id: id)
-        } as L04RecordData)
+        }, picture: { [weak session] runID in
+            // 存成图片: the same picture card the old record screen saved (RoamHistoryDetailView → RoamSessionShareSheet).
+            AnyView(L04RecordPictureSheet(session: session, timestamp: Int64(runID) ?? 0))
+        }) as L04RecordData)
     }
 }
 
 // MARK: - roam-record (std-roam-1223)
+
+/// 存成图片 on the native record page: this phone's walk as the old screen's picture card, no share link.
+@MainActor struct L04RecordPictureSheet: View {
+    weak var session: AppSession?
+    let timestamp: Int64
+    @State private var record: RoamHistoryRecord?
+    @State private var missing = false
+
+    var body: some View {
+        Group {
+            if let record {
+                RoamSessionShareSheet(record: record, publishesLink: false)
+            } else if missing {
+                Text("roam.session.openFailed")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ProgressView { Text("playerShare.session.generating") }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .task {
+            let all: [RoamHistoryRecord] = (try? session?.roamExperienceReader.history()) ?? []
+            let found: RoamHistoryRecord? = timestamp > 0 ? all.first(where: { $0.ts == timestamp }) : nil
+            record = found
+            missing = found == nil
+        }
+    }
+}
 
 /// `server:<sessionId>`: the server record (`api/roam/passport/record`) plus this phone's record of the same walk
 /// (places, medals, photos, share). A device timestamp: this phone's walk history. Same reads as the old screens.
