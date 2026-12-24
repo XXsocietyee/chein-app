@@ -472,7 +472,7 @@ struct L13SheetHost: View {
         case .ticketDetailMenu:
             [
                 row(L13Copy.viewOrder) {
-                    guard let ticket = session.currentTicket else { return }
+                    guard let ticket = session.currentTicket, !ticket.seat else { return }
                     session.orderID = ticket.orderID
                     session.go("order-detail")
                 },

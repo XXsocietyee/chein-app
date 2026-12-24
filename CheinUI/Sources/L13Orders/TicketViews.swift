@@ -765,7 +765,7 @@ struct L13TicketWalletView: View {
         }
         let card = L13TicketFace(
             ticket: ticket,
-            flipped: isCurrent && flipped && !ticket.locked,
+            flipped: isCurrent && flipped && !ticket.locked && !ticket.seat,
             qr: qr,
             seed: seed,
             liveCode: isCurrent ? liveCode : nil,
@@ -789,7 +789,8 @@ struct L13TicketWalletView: View {
         .accessibilityLabel(Text(cardAccess(ticket, offset: offset)))
         .accessibilityValue(Text(isCurrent && !flipped ? ticket.subtitle.text(lang) : ""))
         .accessibilityAction { activate() }
-        .accessibilityAddTraits(.isButton)
+        // A seat on top has no back to turn to: the card is not a button there.
+        .accessibilityAddTraits(isCurrent && ticket.seat ? [] : .isButton)
         .accessibilityHidden(hidden)
         .animation(CheinMotion.push, value: index)
         .animation(CheinMotion.pop, value: flipped)
@@ -1025,6 +1026,8 @@ struct L13TicketWalletView: View {
         if offset != 0 {
             return L13Copy.adjacentTicket(next: offset > 0, name: ticket.title.text(lang)).text(lang)
         }
+        // A companion seat has no entry code: its name, as the approved card's label.
+        if ticket.seat { return ticket.title.text(lang) }
         if ticket.locked {
             return CheinCopy(
                 zh: "\(ticket.tag?.zh ?? "")，\(ticket.title.zh)",
@@ -1050,6 +1053,8 @@ struct L13TicketWalletView: View {
 
     private func flip() {
         guard !launching, let current else { return }
+        // 同伴席位: the code belongs to the buyer's order; the seat's card does not turn.
+        if current.seat { return }
         if current.locked {
             if current.tag?.zh == L13Copy.refunding.zh {
                 session.toast(L13Copy.refundLocked, haptic: .warning)
@@ -1077,11 +1082,13 @@ struct L13TicketWalletView: View {
     }
 
     private func openOrder(_ ticket: L13Ticket) {
+        guard !ticket.seat, !ticket.orderID.isEmpty else { return }
         session.orderID = ticket.orderID
         session.go(CheinLink.to("order-detail"))
     }
 
     private func openCode(_ ticket: L13Ticket) {
+        guard !ticket.seat else { return }
         session.ticketID = ticket.id
         session.go(CheinLink.to("ticket-detail"), params: ["id": ticket.id])
     }
@@ -1125,7 +1132,8 @@ struct L13TicketWalletView: View {
             if qr == "idle" { liveCode = nil }
             return
         }
-        guard let current else {
+        // A seat never asks for a code with its id.
+        guard let current, !current.seat else {
             qr = "idle"
             return
         }
@@ -1200,7 +1208,8 @@ private struct L13TicketFace: View {
                     .allowsHitTesting(!flipped)
                     .accessibilityHidden(flipped)
             }
-            if !ticket.locked && (!typeSize.isAccessibilitySize || flipped) {
+            // A seat has no back (no code, no 订单 · 全屏): only its front is drawn.
+            if !ticket.locked && !ticket.seat && (!typeSize.isAccessibilitySize || flipped) {
                 back
                     .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0), perspective: 0.4)
                     .opacity(flipped ? 1 : 0)
@@ -2032,7 +2041,7 @@ struct L13TicketDetailView: View {
     /// Live: issue this ticket's entry code (`api/verify/dyncode/issue`); the countdown is the server's lifetime.
     /// `failure`: the line a failed issue says instead of the server's (a pull says 刷新失败).
     private func issueLive(announce: Bool = false, failure: CheinCopy? = nil) async {
-        guard let data = session.data, !issuing else { return }
+        guard let data = session.data, !issuing, !ticket.seat else { return }
         issuing = true
         defer { issuing = false }
         liveCode = nil
@@ -2289,7 +2298,7 @@ struct L13CoverHost: View {
                 switch kind {
                 case .viewOrder:
                     item(L13Copy.viewOrder) {
-                        guard let ticket = session.currentTicket else { return }
+                        guard let ticket = session.currentTicket, !ticket.seat else { return }
                         session.orderID = ticket.orderID
                         session.go(CheinLink.to("order-detail"))
                     }
@@ -2460,7 +2469,7 @@ struct L13CoverHost: View {
             actions: [
                 CheinPopupAction(L13Copy.requestTicketRefund.text(lang)) {
                     stack.removeAll()
-                    guard let ticket = session.currentTicket else { return }
+                    guard let ticket = session.currentTicket, !ticket.seat else { return }
                     session.orderID = ticket.orderID
                     session.go(CheinLink.to("refund"))
                 }
