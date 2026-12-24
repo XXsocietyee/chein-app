@@ -981,16 +981,20 @@ struct L06ChatView: View {
             playVoice(bubble)
         case .location:
             let place = bubble.detail.map { CheinCopy(zh: "\(bubble.text.zh) · \($0.zh)", en: "\(bubble.text.en) · \($0.en)") } ?? bubble.text
-            session.showMenu(place, items: [
+            var items = [
                 L06MenuItem("在地图中查看", "View on map") { session.go("roam-map") },
                 L06MenuItem("Apple 地图", "Apple Maps") { session.toast("正在打开 Apple 地图", "Opening Apple Maps", haptic: .selection) },
                 L06MenuItem("高德地图", "Amap") { session.toast("正在打开高德地图", "Opening Amap", haptic: .selection) },
-                L06MenuItem("腾讯地图", "Tencent Maps") { session.toast("正在打开腾讯地图", "Opening Tencent Maps", haptic: .selection) },
-                L06MenuItem("复制地址", "Copy address") {
-                    L06Paste.copy(bubble.detail?.text(lang) ?? bubble.text.text(lang))
+                L06MenuItem("腾讯地图", "Tencent Maps") { session.toast("正在打开腾讯地图", "Opening Tencent Maps", haptic: .selection) }
+            ]
+            // 复制地址 only with a real address, written before the message says it was copied.
+            if let copied = CheinMapApp.usable(bubble.detail?.text(lang) ?? "") {
+                items.append(L06MenuItem("复制地址", "Copy address") {
+                    CheinShareTargets.copy(copied)
                     session.toast("地址已复制", "Address copied")
-                }
-            ])
+                })
+            }
+            session.showMenu(place, items: items)
         case .route:
             session.go("topic-detail", context: ["topic": bubble.topicID ?? "t2"], zoom: true)
         case .card:
