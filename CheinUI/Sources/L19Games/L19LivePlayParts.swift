@@ -107,29 +107,33 @@ extension L19PlayRead {
 
 // MARK: - Running play
 
-/// `hud(title)`: the round back button, the centred title, then the progress pill on its own row.
+/// `hud(title)`: the round back button, the centred title, then the progress pill on its own row. `inSystemBar`: the
+/// system bar has the way out and the title (`L19LiveBarTitle`), so only the pill's row is drawn here.
 struct L19LiveTopBar: View {
     let title: String
     let done: Int
     let total: Int
+    var inSystemBar = false
     let back: () -> Void
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
         VStack(alignment: .trailing, spacing: CheinSpace.side / 2) {
-            ZStack {
-                if !title.isEmpty {
-                    L19Text(text: title, style: .subhead, weight: .semibold, align: .center)
-                        .padding(.horizontal, CheinSpace.rowHeight)
-                        .accessibilityAddTraits(.isHeader)
+            if !inSystemBar {
+                ZStack {
+                    if !title.isEmpty {
+                        L19Text(text: title, style: .subhead, weight: .semibold, align: .center)
+                            .padding(.horizontal, CheinSpace.rowHeight)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    HStack(spacing: CheinSpace.side) {
+                        CheinBackButton(action: back)
+                            .background(.ultraThinMaterial, in: Circle())
+                        Spacer(minLength: CheinSpace.side)
+                    }
                 }
-                HStack(spacing: CheinSpace.side) {
-                    CheinBackButton(action: back)
-                        .background(.ultraThinMaterial, in: Circle())
-                    Spacer(minLength: CheinSpace.side)
-                }
+                .frame(minHeight: CheinSpace.rowHeight)
             }
-            .frame(minHeight: CheinSpace.rowHeight)
             Text(verbatim: "\(done)/\(total)")
                 .font(.chein(.footnote, weight: .semibold))
                 .monospacedDigit()
@@ -140,7 +144,29 @@ struct L19LiveTopBar: View {
                 .accessibilityLabel(Text(verbatim: "\(L19LiveCopy.progress.text(lang)) \(done)/\(total)"))
                 .accessibilityIdentifier("play.live.progress")
         }
+        .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+/// `hud(title)`'s centred title in the system bar, beside the back or the run's Close.
+struct L19LiveBarTitle: View {
+    let title: String
+
+    var body: some View {
+        if !title.isEmpty {
+            Text(title)
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                // native-ok: a bar title has one line and the bar's height; the chapter's name is the page's own heading.
+                .lineLimit(1)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                #if os(iOS)
+                .accessibilityShowsLargeContentViewer { Text(title) }
+                #endif
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("play.live.title")
+        }
     }
 }
 

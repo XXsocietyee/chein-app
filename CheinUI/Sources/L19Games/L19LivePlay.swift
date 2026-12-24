@@ -23,11 +23,10 @@ struct L19LivePlay: View {
         if let read = model.livePlay {
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    // QA-097: while the run asks before leaving, the bar's Close (L19RunClose) is the only way out, so
-                    // the page's own back steps aside (`cheinSystemBack` hides it, as on a pushed page).
-                    // play-session.js `hud`: round back, centred title, the progress pill; pull to refresh reads again.
-                    L19LiveTopBar(title: read.barTitle, done: read.doneCount, total: read.stations.count, back: { model.back() })
-                        .environment(\.cheinSystemBack, read.asksBeforeLeaving ? true : systemBack)
+                    // play-session.js `hud`: round back and centred title in one row, then the progress pill; pull to
+                    // refresh reads again.
+                    L19LiveTopBar(title: read.barTitle, done: read.doneCount, total: read.stations.count,
+                                  inSystemBar: hasSystemBar(read), back: { model.back() })
                     L19LiveOpening(read: read, samplePicture: samplePicture)
                         .padding(.horizontal, CheinSpace.side)
                     if let submission = read.submission {
@@ -55,6 +54,11 @@ struct L19LivePlay: View {
                 }
             }
             .background(CheinColor.settingsGround)
+            .toolbar {
+                if hasSystemBar(read) {
+                    ToolbarItem(placement: .principal) { L19LiveBarTitle(title: read.barTitle) }
+                }
+            }
             .refreshable { await model.loadLivePlay(keepsPage: true) }
             // One source of truth, `liveStop`; `stops` keeps how it is shown (L19LiveStopFlow). A fork that is not done
             // opens the centred card (proto play-story A1); every other station its sheet. The station's own page
@@ -91,6 +95,10 @@ struct L19LivePlay: View {
             .modifier(L19RunClose(running: read.asksBeforeLeaving, message: L19Copy.leaveMessage))
         }
     }
+
+    /// The system bar shows over this page: the back of a pushed page, or the run's Close (QA-097, L19RunClose), which is
+    /// then the only way out. It holds the title too, so the page never draws a second title row under it.
+    private func hasSystemBar(_ read: L19PlayRead) -> Bool { read.asksBeforeLeaving || systemBack }
 
     private func refresh() {
         Task { await model.loadLivePlay(keepsPage: true) }
