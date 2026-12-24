@@ -39,6 +39,8 @@ struct SRDieMotion: Sendable {
     private(set) var loop: SRDieLoop?
     private var plan: SRDiePlan?, joined: (at: Double, plan: SRDiePlan)?
     private(set) var flight = 0.0
+    /// 从出手起一共滚了几秒，等点数的那一段也算。
+    private var aloft = 0.0
     private var hit = 0, bounces = 0, slowed = false, hurry = false
     private var lift = 0.0, fall = 0.0
     private var carry: SRDieCarry?, target = DGVec3(0, 0, 0)
@@ -144,6 +146,7 @@ struct SRDieMotion: Sendable {
         body.thrown()
         body.want(.heat, 0.78, 22)
         body.kick(1)
+        aloft = 0
         flight = 0; hit = 0; bounces = 0; slowed = false; hurry = false; joined = nil; plan = nil; quiet = 0
         let l = SRDieLoop(throwing: SRDieThrow(velocityX: velocityX, velocityY: velocityY, start: position, rotation: rotation), camera: camera, seed: seed)
         loop = l
@@ -268,6 +271,8 @@ struct SRDieMotion: Sendable {
 
     private mutating func stepFlight(_ dt: Double) {
         flight += dt
+        aloft += dt
+        defer { if flying { body.blaze(age: aloft, left: plan?.left(at: flight), number: (plan ?? joined?.plan)?.face) } }
         if mode == .looping, let j = joined, flight >= j.at {
             // 差的那一小段时间算到计划里，接缝两边才连得上。
             plan = j.plan

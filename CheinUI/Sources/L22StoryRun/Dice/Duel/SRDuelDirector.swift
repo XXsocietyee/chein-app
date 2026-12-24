@@ -174,12 +174,12 @@ import SwiftUI
         verdict?.leave()
         if isHeld { isHeld = false; onHold(false) }
         speak(nil)
-        let at = die.onScreen, seconds = clock.reduced ? 0 : 0.6
+        let at = die.onScreen, wide = camera.width, seconds = clock.reduced ? 0 : 0.46
         die.hide()
         if let home, !clock.reduced, at.radius > 0, grains.value?.isBroken != true {
             let state: SRDieMark.State = settled.map { $0.lucky ? .lucky($0.total) : $0.passed ? .passed($0.total) : .failed($0.total) } ?? .waiting
-            clock.tween(seconds, { [weak self] u in
-                let p = SRDuelLayout.retreat(u, from: at, to: home)
+            clock.tween(SRRunLedger.flyBack, { [weak self] u in
+                let p = SRDuelLayout.depart(u, from: at, to: home, wide: wide)
                 self?.flights.chip = .init(x: p.x, y: p.y, scale: p.scale, degrees: p.degrees, state: state)
             }, done: { [weak self] in self?.flights.chip = nil })
         }
@@ -757,10 +757,10 @@ import SwiftUI
         }
         guard input.kind == .mid, let origin, !clock.reduced else { return close(receipt) }
         // 路上那颗再飞回它原来那个字后面。
-        let from = die.onScreen, state: SRDieMark.State = receipt.lucky ? .lucky(receipt.total) : receipt.passed ? .passed(receipt.total) : .failed(receipt.total)
+        let from = die.onScreen, wide = camera.width, state: SRDieMark.State = receipt.lucky ? .lucky(receipt.total) : receipt.passed ? .passed(receipt.total) : .failed(receipt.total)
         die.hide()
-        clock.tween(0.42, { [weak self] u in
-            let p = SRDuelLayout.depart(u, from: from, to: origin)
+        clock.tween(SRRunLedger.flyBack, { [weak self] u in
+            let p = SRDuelLayout.depart(u, from: from, to: origin, wide: wide)
             self?.flights.chip = .init(x: p.x, y: p.y, scale: p.scale, degrees: p.degrees, state: state)
         }, done: { [weak self] in self?.flights.chip = nil })
         close(receipt)

@@ -297,6 +297,25 @@ final class DieMotionTests: XCTestCase {
         XCTAssertEqual(m.tempo, .still)
     }
 
+    /// 末世滚动：出手 0.15 秒烧起来；停稳以前别的面已经暗好，只剩要停的那一面。别的三套不烧。
+    func testRollingDigitsBurnDownToOne() {
+        func pack(_ b: SRDieBody) -> SIMD4<Float> { b.uniform(position: DGVec3(0, 1.6, -13), rotation: .identity, scale: 2.05, camera: DGCamera(width: 390, height: 844)) { Int($0) ?? 0 }.blaze }
+        var b = SRDieBody(skin: .make(look: .survival, palette: .red), isOwn: true)
+        b.blaze(age: 0, left: nil, number: nil); XCTAssertEqual(pack(b).x, 0)
+        b.blaze(age: 0.2, left: 6, number: 13); XCTAssertEqual(pack(b), SIMD4(1, 1, 13, 0))
+        b.blaze(age: 1.5, left: 0.28, number: 13); XCTAssertEqual(pack(b).x, 1); XCTAssertEqual(pack(b).y, 0.5, accuracy: 0.01)
+        b.blaze(age: 1.8, left: 0.05, number: 13); XCTAssertEqual(pack(b).x, 1); XCTAssertEqual(pack(b).y, 0)
+        b.settle(quick: false)
+        for _ in 0..<60 { b.tick(frame) }
+        XCTAssertLessThan(pack(b).x, 0.01)
+        var c = SRDieBody(skin: .make(look: .paper, palette: .red), isOwn: true)
+        c.blaze(age: 1, left: 6, number: 13); XCTAssertEqual(pack(c).x, 0)
+        let p = SRDiePlan.make(face: 7, throwing: SRDieThrow(velocityX: 120, velocityY: -1500, start: DGVec3(0, 1.6, -11), rotation: .identity), camera: DGCamera(width: 390, height: 844), avoid: [], tense: 0.4, seed: 5)
+        var last = Double.infinity
+        for i in 0...40 { let a = p.left(at: p.duration * Double(i) / 40); XCTAssertLessThanOrEqual(a, last + 1e-9); last = a }
+        XCTAssertEqual(last, 0, accuracy: 1e-9); XCTAssertGreaterThan(p.left(at: 0), 6)
+    }
+
     func testLuckLights() {
         var b = SRDieBody(skin: .make(look: .paper, palette: .red))
         b.setLuck(5, duration: 0.5, burn: false)

@@ -2,15 +2,15 @@ import Foundation
 
 /// 骰子身上的灯。每一盏有目标值和快慢，改目标，它自己走过去。时间从外面传进来。
 struct SRDieBody: Sendable {
-    /// 肚子里、朝人那面、棱缝、那面的底、别的面暗下去、发白的金、金面、灰掉、翻盘的金、掷出 20 压黑的那一面。
-    enum Lamp: Int, CaseIterable, Sendable { case heat, lit, seam, fill, dim, gold, gild, ash, lucky, twenty }
+    /// 肚子里、朝人那面、棱缝、那面的底、别的面暗下去、发白的金、金面、灰掉、翻盘的金、掷出 20 压黑的那一面、滚的时候烧着的字（要停的那一面、别的面）。
+    enum Lamp: Int, CaseIterable, Sendable { case heat, lit, seam, fill, dim, gold, gild, ash, lucky, twenty, blaze, blazeRest }
     private struct Step: Sendable { var wait: Double, wants: [(Lamp, Double, Double)], tint: String?, kick: Double }
 
     let skin: SRDieSkin
     /// 玩家那颗：从头到尾都是暗刻字，只有停稳后朝人那面亮。宠物那颗一直亮着。
     let isOwn: Bool
-    private var value = [Double](repeating: 0, count: 10), goal = [Double](repeating: 0, count: 10)
-    private var rate: [Double] = [6, 9, 9, 4, 5, 5, 5, 16, 9, 30]
+    private var value = [Double](repeating: 0, count: 12), goal = [Double](repeating: 0, count: 12)
+    private var rate: [Double] = [6, 9, 9, 4, 5, 5, 5, 16, 9, 30, 9, 9]
     private var steps: [Step] = [], kicked = 0.0
     private(set) var clock: Double
     /// 朝人的那一面是几号。
@@ -69,19 +69,30 @@ struct SRDieBody: Sendable {
 
     mutating func turn(to number: Int) { face = min(20, max(1, number)) }
 
+    /// 只有末世：滚的时候数字甩着火。出手 0.15 秒从暗刻里烧起来，最后半圈越慢火越小，停住以前别的面已经暗好，只剩要停的那一面。
+    /// age 是滚了几秒；left 是离停稳还要转多少弧度，点数还没回来就是 nil。
+    mutating func blaze(age: Double, left: Double?, number: Int?) {
+        guard skin.kind == 2 else { return }
+        let up = SRDieMath.ease(age / 0.15), rest = min(up, SRDieMath.ease(((left ?? 9) - 0.06) / 0.44))
+        blazing = number ?? 0
+        for (l, v) in [(Lamp.blaze, up), (.blazeRest, rest)] { value[l.rawValue] = v; goal[l.rawValue] = v }
+        if rest < up { want(.heat, 0.22 + 0.28 * rest, 6) }
+    }
+    private var blazing = 0
+
     /// 停稳以后亮起来：先棱缝，再数字，再整面。
     mutating func settle(quick: Bool) {
         steps = []
-        want(.ash, 0, 16)
-        if quick { want([(.seam, 0.55, 30), (.lit, 1, 30), (.fill, 0.7, 30), (.dim, 0.8, 30), (.heat, 0.3, 30)]); return }
+        want([(.ash, 0, 16), (.blazeRest, 0, 30)])
+        if quick { want([(.blaze, 0, 30), (.seam, 0.55, 30), (.lit, 1, 30), (.fill, 0.7, 30), (.dim, 0.8, 30), (.heat, 0.3, 30)]); return }
         want([(.heat, 0.22, 5), (.seam, 1, 8), (.dim, 0.85, 5)])
-        steps = [Step(wait: 0.05, wants: [(.lit, 1, 11)], tint: nil, kick: 0), Step(wait: 0.43, wants: [(.fill, 0.8, 5)], tint: nil, kick: 0),
+        steps = [Step(wait: 0.05, wants: [(.lit, 1, 11)], tint: nil, kick: 0), Step(wait: 0.12, wants: [(.blaze, 0, 12)], tint: nil, kick: 0), Step(wait: 0.43, wants: [(.fill, 0.8, 5)], tint: nil, kick: 0),
                  Step(wait: 0.62, wants: [(.seam, 0.55, 3), (.heat, 0.34, 3)], tint: nil, kick: 0)]
     }
 
     mutating func darken() {
         steps = []
-        want([(.ash, 0, 16), (.lucky, 0, 7), (.gild, 1, 5), (.gold, 0, 5), (.seam, 0, 7), (.lit, 0, 7), (.fill, 0, 6), (.dim, 0.85, 5), (.heat, 0, 4), (.twenty, 0, 9)])
+        want([(.ash, 0, 16), (.lucky, 0, 7), (.gild, 1, 5), (.gold, 0, 5), (.seam, 0, 7), (.lit, 0, 7), (.fill, 0, 6), (.dim, 0.85, 5), (.heat, 0, 4), (.twenty, 0, 9), (.blaze, 0, 30), (.blazeRest, 0, 30)])
         sweep = 0
         tint(nil, 0)
         text = nil; oldText = nil; morph = 1
@@ -89,6 +100,7 @@ struct SRDieBody: Sendable {
 
     mutating func light(_ outcome: DGDieLight, quick: Bool) {
         steps = []
+        want([(.blaze, 0, 12), (.blazeRest, 0, 30)])
         switch outcome {
         case .none:
             want([(.ash, 0, 16), (.lucky, 0, 8), (.gild, 1, 7), (.gold, 0, 5)])
@@ -217,7 +229,8 @@ struct SRDieBody: Sendable {
                             luck: f4(warmth, carve, au, burn), text: f4(M.clamp(warmth, 0, 1) * cool, M.ease(morph), Double(slotA), Double(slotB)),
                             shade: f4(shade, skin.shadeStrength), floor: f4(floor, shine),
                             ground: f4(max(0, p.y - SRDieGeometry.inner * k) / k, skin.floorLift, self[.twenty], sweep),
-                            core: f4(lamp.x, lamp.y, lamp.z, isOwn ? 1 : 0))
+                            core: f4(lamp.x, lamp.y, lamp.z, isOwn ? 1 : 0),
+                            blaze: f4(self[.blaze], self[.blazeRest], Double(blazing), 0))
     }
 
     /// 肚子里吊着的那盏灯：骰子一停一转，它才甩过去再荡回来。
@@ -263,5 +276,5 @@ struct SRDieBody: Sendable {
 struct SRDieUniform: Sendable {
     var place: SIMD4<Float>, turn: SIMD4<Float>, lens: SIMD4<Float>, eye: SIMD4<Float>, look: SIMD4<Float>, front: SIMD4<Float>
     var base: SIMD4<Float>, ink: SIMD4<Float>, edge: SIMD4<Float>, glow: SIMD4<Float>, result: SIMD4<Float>, warm: SIMD4<Float>, gold: SIMD4<Float>
-    var lamps: SIMD4<Float>, luck: SIMD4<Float>, text: SIMD4<Float>, shade: SIMD4<Float>, floor: SIMD4<Float>, ground: SIMD4<Float>, core: SIMD4<Float>
+    var lamps: SIMD4<Float>, luck: SIMD4<Float>, text: SIMD4<Float>, shade: SIMD4<Float>, floor: SIMD4<Float>, ground: SIMD4<Float>, core: SIMD4<Float>, blaze: SIMD4<Float>
 }

@@ -82,16 +82,14 @@ enum SRDuelLayout {
         let e = ease(u), s = max(0.1, from.width / 140)
         return (from.x + (to.x - from.x) * e, from.y + (to.y - from.y) * e - sin(u * .pi) * 74, s + (1 - s) * u * u, u * u * 380)
     }
-    /// 掷完飞回原来那个字后面。
-    static func depart(_ u: Double, from: (x: Double, y: Double, radius: Double), to: (x: Double, y: Double, width: Double)) -> (x: Double, y: Double, scale: Double, degrees: Double) {
-        let e = ease(u), s0 = from.radius / 66, s1 = to.width / 140
-        return (from.x + (to.x - from.x) * e, from.y + (to.y - from.y) * e - sin(u * .pi) * 40, s0 + (s1 - s0) * e, e * -360)
-    }
-
-    /// 没掷完按返回：飞进来那条路倒着走，从骰子现在的大小起。
-    static func retreat(_ u: Double, from: (x: Double, y: Double, radius: Double), to: (x: Double, y: Double, width: Double)) -> (x: Double, y: Double, scale: Double, degrees: Double) {
-        let p = arrive(1 - u, from: to, to: (from.x, from.y)), grown = 1 + (from.radius / 66 - 1) * (1 - u) * (1 - u)
-        return (p.x, p.y, p.scale * grown, p.degrees)
+    /// 掷完、没掷完按了返回，都飞回原来那个字后面。先往上、贴着边绕开，再收进字里：宠物正从左上往右下走，骰子不从它脸前面过。
+    /// 停在左边的从左边绕，其余从右边绕。wide 是屏幕多宽。
+    static func depart(_ u: Double, from: (x: Double, y: Double, radius: Double), to: (x: Double, y: Double, width: Double), wide: Double) -> (x: Double, y: Double, scale: Double, degrees: Double) {
+        let e = ease(u), s0 = from.radius / 66, s1 = to.width / 140, along = ease(pow(u, 1.8)), up = 1 - pow(1 - u, 2.2)
+        let middle = from.x + (to.x - from.x) * 0.2, bow = from.x < wide * 0.36 ? min(-30, wide * 0.12 - middle) : max(40, wide * 0.8 - middle)
+        // 起点、终点本来就贴边的，也要停在原处。
+        let x = clamp(from.x + (to.x - from.x) * along + sin(u * .pi) * bow, min(34, from.x, to.x), max(wide - 34, from.x, to.x))
+        return (x, from.y + (to.y - from.y) * up - sin(u * .pi) * 24, s0 + (s1 - s0) * e, e * -360)
     }
 
     /// 骰子头上那支箭头现在在哪、多大。radius 是骰子在屏幕上的半径，它量的是斜着的距离；网页往上飘按平着的距离算，这里先换回来。
