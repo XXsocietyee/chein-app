@@ -217,6 +217,8 @@ struct ComplaintPage: View {
                 EmptyView()
             }
         }
+        // The text and contact fields: a scroll closes the keyboard.
+        .scrollDismissesKeyboard(.interactively)
         // No negative top inset: it pulled the first card up into the large title (parity 1224).
         .animation(CheinMotion.push, value: phase)
         .cheinHaptic(.selection, trigger: pickTaps)
@@ -379,6 +381,7 @@ struct ComplaintPage: View {
                     .textInputAutocapitalization(contactIsEmail ? .never : .sentences)
                     .textContentType(contactIsEmail ? UITextContentType.emailAddress : nil)
                     #endif
+                    .submitLabel(.done)
                     .accessibilityLabel(Text(contactSpoken.text(lang)))
                     .onChange(of: contact) { _, newValue in
                         if newValue.count > 50 { contact = String(newValue.prefix(50)) }
