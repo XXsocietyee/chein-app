@@ -225,7 +225,7 @@ struct QZStoryPaper: View {
             .colorEffect(Shader(function: brush, arguments: [
                 .floatArray(QZStoryPlate.uniforms(scene, map: art.map, isLight: skin.isLight, offset: from)), .data(Data(field.bytes)),
                 .image(Image(decorative: art.image, scale: 1)),
-                .color(Color(skin.ground)), .color(Color(skin.ink)), .color(Color(skin.deep)), .color(Color(gild)), .color(Color(skin.neon)), .color(Color(skin.textHint)),
+                .color(Color(skin.ground)), .color(Color(skin.ink)), .color(Color(skin.deep)), .color(Color(gild)), .color(Color(skin.neon)), .color(Color(gild.mixed(skin.ink, 0.25))),
             ]))
             .offset(y: from)
             .accessibilityHidden(true)

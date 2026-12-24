@@ -163,7 +163,7 @@ private struct QZSpellLive: View {
                 if let hand = desk.hand { QZSpellHand(look: desk.look, ink: Color(skin.deep)).opacity(desk.handShown).position(x: hand.x, y: hand.y) }
                 if let drag = desk.board.drag, layout.tiles.indices.contains(drag.tile) {
                     QZSpellTile(char: model.pool[drag.tile], side: layout.tiles[drag.tile].width, tint: tint, look: desk.look)
-                        .shadow(color: .black.opacity(desk.look == .paper ? 0 : 0.3), radius: 11, y: 10) // 纸本的块照网页裁了边，影子也裁掉了
+                        .shadow(color: .black.opacity(desk.look == .survival ? 0.3 : 0), radius: 11, y: 10) // 网页只有末世的块拿起来带影子
                         .scaleEffect(1.12)
                         .position(x: drag.x, y: drag.y)
                 }

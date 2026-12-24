@@ -20,9 +20,19 @@ public struct QZSortingInk: Equatable, Sendable {
             warm = RGBA(light ? 0xc8912c : 0xf0b950)
         case .cyber:
             sheet = RGBA(0x171a26).mixed(light ? RGBA(0x343847) : bg, 0.35)
-            text = RGBA(0xffffff); warm = skin.neon; cool = RGBA(0x35b6ff)
+            text = RGBA(0xffffff); warm = Self.tube(skin.palette); cool = RGBA(0x35b6ff)
         case .stardust:
             sheet = RGBA(0xf4f2ec); text = RGBA(0x111111)
+        }
+    }
+    /// 分类左边那根灯管，网页给它单独配了一套，比别的题偏玫红。
+    static func tube(_ palette: Palette) -> RGBA {
+        switch palette {
+        case .standard: RGBA(0xff3f6c)
+        case .white: RGBA(0xff4f5e)
+        case .blue: RGBA(0xff4f8b)
+        case .red: RGBA(0xff7a2f)
+        case .yellow: RGBA(0xff4d6d)
         }
     }
 }
