@@ -4,7 +4,7 @@ import Testing
 @testable import L17Topics
 
 /// 我的项目 / 项目主页 live writes: the message waits for the re-read. A change that arrived says done even when the
-/// answer was lost; the old state says the write failed (the server's sentence for a refusal); a failed re-read says
+/// answer was lost; the old state says the write failed (in our own words); a failed re-read says
 /// the result is not confirmed.
 @Suite struct ProjectWriteTests {
     private let done = CheinCopy(zh: "已下架，可随时重新上架", en: "Unlisted; you can relist anytime")
@@ -25,9 +25,9 @@ import Testing
         let check: L17ProjWrite.Reread = L17ProjWrite.check([row("running")], prefix: "confirm-off-", laneID: "live-topic-301")
         #expect(check == .unchanged)
         #expect(L17ProjWrite.verdict(lost, reread: check, done: done).zh == "操作失败，请重试")
-        // A refusal keeps the server's own sentence.
+        // A refusal says it in our own words, never the server's sentence.
         let refused = L17ProjWrite.verdict(.failed(message: " 状态已变更，请刷新 "), reread: check, done: done)
-        #expect(refused.zh == "状态已变更，请刷新")
+        #expect(refused.zh == "操作失败，请重试")
     }
 
     @Test func aFailedRereadSaysNotConfirmed() {

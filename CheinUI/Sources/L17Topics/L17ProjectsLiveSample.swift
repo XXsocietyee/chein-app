@@ -38,25 +38,30 @@ private final class L17ProjectsLiveSampleData: L17TopicsData {
     private var projects: [String: [L17LiveProject]] = [
         "topic": [
             L17LiveProject(id: 301, kind: "topic", title: "老城厢年份线索", state: "running", stateText: "进行中",
-                           when: "12月13日 – 1月31日", address: "上海市黄浦区", signups: 46, views: 1288, invite: false,
-                           cover: "topic-template/covers/topic-old-movie.jpg"),
+                           when: "", address: "上海市黄浦区", signups: 46, views: 1288, invite: false,
+                           cover: "topic-template/covers/topic-old-movie.jpg").dated("2026-12-13 00:00:00", "2027-01-31 23:59:59"),
             L17LiveProject(id: 302, kind: "topic", title: "苏州河夜行", state: "pending", stateText: "审核中",
-                           when: "12月27日 – 2月28日", address: "上海市普陀区", signups: 0, views: 37, invite: false,
-                           cover: "topic-template/covers/topic-fe-night.jpg"),
+                           when: "", address: "上海市普陀区", signups: 0, views: 37, invite: false,
+                           cover: "topic-template/covers/topic-fe-night.jpg").dated("2026-12-27", "2027-02-28"),
             L17LiveProject(id: 303, kind: "topic", title: "武康路建筑寻踪", state: "offline", stateText: "已下架",
                            when: "", address: "上海市徐汇区", signups: 112, views: 3402, invite: false,
                            cover: "topic-template/covers/topic-shanghai-slice.jpg"),
             // No cover: `project-detail@live-no-cover`.
             L17LiveProject(id: 304, kind: "topic", title: "愚园路弄堂寻宝", state: "running", stateText: "进行中",
-                           when: "1月3日 – 2月28日", address: "上海市长宁区", signups: 12, views: 214, invite: false)
+                           when: "", address: "上海市长宁区", signups: 12, views: 214, invite: false,
+                           signupsKnown: false, viewsKnown: false).dated("2027-01-03 10:00:00", "2027-02-28 22:00:00"),
+            // Ended: project-detail keeps 已结束 (never 售票中).
+            L17LiveProject(id: 305, kind: "topic", title: "思南路年份线索", state: "completed", stateText: "已结束",
+                           when: "", address: "上海市黄浦区", signups: 88, views: 2104, invite: false,
+                           cover: "topic-template/covers/topic-life-backup.jpg").dated("2026-10-01", "2026-11-30")
         ],
         "activity": [
             L17LiveProject(id: 411, kind: "activity", title: "外滩夜行 · 周五场", state: "notStarted", stateText: "报名中",
-                           when: "12月27日 19:30", address: "外滩源 · 圆明园路", signups: 18, views: 260, invite: false,
-                           cover: "topic-template/covers/topic-fe-friends.jpg"),
+                           when: "", address: "外滩源 · 圆明园路", signups: 18, views: 260, invite: false,
+                           cover: "topic-template/covers/topic-fe-friends.jpg").dated("2026-12-27 19:30:00", "2026-12-27 21:30:00"),
             L17LiveProject(id: 412, kind: "activity", title: "愚园路咖啡漫步", state: "completed", stateText: "已结束",
-                           when: "12月14日 14:00", address: "愚园路 1107 弄", signups: 24, views: 410, invite: false,
-                           cover: "topic-template/covers/topic-fe-coffee.jpg")
+                           when: "", address: "愚园路 1107 弄", signups: 24, views: 410, invite: false,
+                           cover: "topic-template/covers/topic-fe-coffee.jpg").dated("2026-12-14 14:00:00", nil)
         ],
         "template": [
             L17LiveProject(id: 521, kind: "template", title: "钟楼密码锁", state: "running", stateText: "已上架",
@@ -109,7 +114,8 @@ private final class L17ProjectsLiveSampleData: L17TopicsData {
             let row: L17LiveProject = rows[index]
             rows[index] = L17LiveProject(id: row.id, kind: row.kind, title: row.title, state: online ? "running" : "offline",
                                          stateText: online ? "进行中" : "已下架", when: row.when, address: row.address,
-                                         signups: row.signups, views: row.views, invite: row.invite, cover: row.cover)
+                                         signups: row.signups, views: row.views, invite: row.invite, cover: row.cover,
+                                         whenEN: row.whenEN, signupsKnown: row.signupsKnown, viewsKnown: row.viewsKnown)
             projects[kind] = rows
             return .done
         case .delete(let kind, let id):
@@ -165,6 +171,15 @@ private final class L17ProjectsLiveSampleData: L17TopicsData {
     private static func englishMonth(_ month: Int) -> String {
         let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
         return names[max(0, min(11, month - 1))]
+    }
+}
+private extension L17LiveProject {
+    /// The row's date line as the app writes it from the server's China times (`L17LiveWhen`), shown in China time.
+    func dated(_ start: String?, _ end: String?) -> L17LiveProject {
+        let when: (zh: String, en: String) = L17LiveWhen.label(start: start, end: end, kind: kind, zone: L17LiveWhen.china)
+        return L17LiveProject(id: id, kind: kind, title: title, state: state, stateText: stateText, when: when.zh, address: address,
+                              signups: signups, views: views, invite: invite, cover: cover, whenEN: when.en,
+                              signupsKnown: signupsKnown, viewsKnown: viewsKnown)
     }
 }
 #endif

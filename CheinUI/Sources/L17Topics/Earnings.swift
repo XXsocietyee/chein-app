@@ -400,10 +400,10 @@ enum L17EarnLedger {
         }
     }
 
-    /// `${EV_T} · ${date}`.
+    /// `${EV_T} · ${date}`; a row without a readable date shows the kind alone.
     static func sub(_ row: L17Income) -> CheinCopy {
         let type = Self.kind(row.event)
-        return L17Copy("\(type.zh) · \(row.date.zh)", "\(type.en) · \(row.date.en)")
+        return L17Copy(L17LiveJoin.line([type.zh, row.date.zh]), L17LiveJoin.line([type.en, row.date.en]))
     }
 }
 
@@ -749,10 +749,10 @@ struct L17IncomeDetail: View {
             separator: separator
         ) {
             // The figure with its sign (`+¥23.40`, `+$23.40`); only the date when the server sent no amount.
-            let figure: String = row.amount.isEmpty ? "" : " · \(row.income ? "+" : "−")\(L17Currency.sign(row.currency))\(row.amount)"
+            let figure: String = row.amount.isEmpty ? "" : "\(row.income ? "+" : "−")\(L17Currency.sign(row.currency))\(row.amount)"
             session.ask(L17Dialog(
                 title: row.title,
-                message: L17Copy("\(row.date.zh)\(figure)", "\(row.date.en)\(figure)"),
+                message: L17Copy(L17LiveJoin.line([row.date.zh, figure]), L17LiveJoin.line([row.date.en, figure])),
                 confirmTitle: L17Copy("好", "OK"),
                 cancelTitle: nil,
                 confirmID: "income-ok"
