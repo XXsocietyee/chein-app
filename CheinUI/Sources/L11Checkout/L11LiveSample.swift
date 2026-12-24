@@ -1,0 +1,94 @@
+#if DEBUG
+import CheinDesign
+import CheinRoute
+import Foundation
+import SwiftUI
+
+/// The live event pages with scripted answers, for CheinHost pictures and previews only (the app never shows them):
+/// `activity-detail@live`, `@live-ended`, `@live-empty`, `@live-error` and `official-detail@live`, `@live-joined`,
+/// `@live-empty`, `@live-error`. They draw `L11LiveDetailRoot`, the view Release draws, beside the sample page's states.
+enum L11LiveSample {
+    static let states = ["live", "live-ended", "live-joined", "live-empty", "live-error"]
+
+    static func handles(_ pageID: String, _ state: String) -> Bool {
+        L11LiveDetailRoute.isLive(pageID) && states.contains(state)
+    }
+
+    @MainActor static func root(pageID: String, state: String) -> some View {
+        L11LiveDetailRoot(pageID: pageID, rawID: pageID == "official-detail" ? "72" : "101", data: L11LiveSampleData(state: state))
+    }
+}
+
+@MainActor
+private final class L11LiveSampleData: L11CheckoutData {
+    let state: String
+    let isSignedIn = true
+
+    init(state: String) { self.state = state }
+
+    func activity(id: String) async -> L11LiveRead<L11LiveActivity> {
+        switch state {
+        case "live-empty": return .notFound
+        case "live-error": return .failed
+        default: break
+        }
+        let ended = state == "live-ended"
+        return .loaded(L11LiveActivity(
+            id: id, name: "外滩夜行 · 冬夜篇", coverURL: Self.picture("fe-night.jpg"), stage: ended ? .ended : .open,
+            statusText: nil, dateText: "12月12日 周六 19:30 – 22:00", category: "城市探索",
+            place: "外滩源 · 圆明园路 169 号", joined: ended ? 86 : 42, rating: nil, reviewCount: nil,
+            about: "跟着老建筑的灯光走完外滩源，七个节点，每到一处解开一段百年前的故事。全程步行约 3 公里，适合两到四人同行。",
+            host: "外滩夜行俱乐部", hostIsShop: false,
+            tickets: [
+                L11LiveTicket(id: "1", name: "单人票", price: 68, left: ended ? 0 : 14,
+                              when: "12月12日 周六 19:30 – 22:00", closed: ended)
+            ],
+            action: ended ? .unavailable(L11LiveCopy(zh: "活动已结束", en: "Event ended")) : .signUp,
+            topicID: "88"))
+    }
+
+    func officialEvent(id: String) async -> L11LiveRead<L11LiveOfficialEvent> {
+        switch state {
+        case "live-empty": return .notFound
+        case "live-error": return .failed
+        default: break
+        }
+        let joined = state == "live-joined"
+        return .loaded(L11LiveOfficialEvent(
+            id: id, title: "外滩夜行档案", subtitle: "一个月内，沿黄浦江完成四项城市任务", coverURL: Self.picture("shanghai-slice.jpg"),
+            stage: .open, city: "上海 · 外滩", dateText: "12月1日 – 12月31日", participants: 1284,
+            story: "十二月的每个夜晚，外滩的灯会为走完任务的人多亮一会儿。四项任务可以按任意顺序完成。",
+            missions: [
+                L11LiveMission(id: "m1", title: "点亮外白渡桥", detail: "在桥头完成一次打卡", done: joined ? true : nil),
+                L11LiveMission(id: "m2", title: "找到海关大楼的钟", detail: "拍下整点的钟面", done: joined ? false : nil),
+                L11LiveMission(id: "m3", title: "走完滨江步道", detail: "从十六铺走到外白渡桥", done: joined ? false : nil),
+                L11LiveMission(id: "m4", title: "寄一张外滩明信片", detail: "在外滩邮局盖一枚纪念戳", done: joined ? false : nil)
+            ],
+            notice: nil,
+            action: joined ? .unavailable(L11LiveCopy(zh: "已报名", en: "Signed up")) : .signUp,
+            signedUp: joined, category: "城市探索"))
+    }
+
+    func registration(activityID: String) -> AnyView? { nil }
+
+    /// The app's own sign-up button stands in the dock; here a button that sends nothing.
+    func officialSignup(eventID: String, refresh: @escaping @MainActor () async -> Bool) -> L11LiveOfficialSignup? {
+        L11LiveOfficialSignup(recovery: AnyView(EmptyView()), safety: AnyView(EmptyView()),
+                              button: AnyView(L11LiveSampleSignUp()))
+    }
+
+    /// A bundled picture by address, so the page loads it the way it loads a server's.
+    private static func picture(_ path: String) -> String? {
+        Bundle.main.url(forResource: "CheinUI_CheinAssets", withExtension: "bundle").flatMap(Bundle.init(url:))?
+            .url(forResource: path, withExtension: nil, subdirectory: "assets")?.absoluteString
+    }
+}
+
+private struct L11LiveSampleSignUp: View {
+    @Environment(\.cheinLang) private var lang
+    var body: some View { L11DockButton(title: CheinCopy(zh: "报名", en: "Sign up").text(lang)) {} }
+}
+
+#Preview("activity-detail live") { L11CheckoutRoot(pageID: "activity-detail", state: "live") }
+#Preview("official-detail live, joined") { L11CheckoutRoot(pageID: "official-detail", state: "live-joined") }
+#endif

@@ -409,9 +409,8 @@ private struct SquadMap: View {
     static func ink(_ name: String) -> Color {
         switch name {
         case "老周": CheinColor.warning
-        case "阿柚": CheinColor.accent
-        case "林野": CheinColor.sealInk
-        default: CheinColor.success
+        case "林野": CheinColor.textSecondary
+        default: CheinColor.textPrimary
         }
     }
 }
@@ -701,8 +700,8 @@ struct CompassTask: View {
                     .rotationEffect(.degrees(Double(heading)))
                     .animation(dragBase == nil ? CheinMotion.pop : nil, value: heading)
                 VStack(spacing: 0) {
-                    Rectangle().fill(CheinColor.sealInk)
-                    Rectangle().fill(CheinColor.primaryFill)
+                    Rectangle().fill(CheinColor.textPrimary)
+                    Rectangle().fill(CheinColor.textTertiary)
                 }
                 .frame(width: 6, height: CheinSpace.rowHeight * 3 + CheinSpace.side)
                 .clipShape(Capsule())
@@ -790,9 +789,9 @@ struct ShakeTask: View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
             brief("摇一摇", "用力摇，把信从瓶里摇出来")
             Circle()
-                .fill(RadialGradient(colors: [.white, Color(red: 200 / 255, green: 16 / 255, blue: 46 / 255), Color(red: 107 / 255, green: 7 / 255, blue: 22 / 255)], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 112))
+                .fill(RadialGradient(colors: [.white, CheinColor.textTertiary, CheinPaper.seal], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 112))
                 .frame(width: CheinSpace.rowHeight * 2 - 4, height: CheinSpace.rowHeight * 2 - 4)
-                .shadow(color: CheinColor.sealInk.opacity(0.35), radius: CheinSpace.side + 4, y: CheinSpace.side + 4)
+                .shadow(color: CheinColor.textPrimary.opacity(0.12), radius: CheinSpace.side + 4, y: CheinSpace.side + 4)
                 .phaseAnimator(reduce ? [FidCShake.rest] : FidCShake.allCases, trigger: shakes) { ball, phase in
                     ball
                         .offset(x: phase.x, y: phase.y)
@@ -806,7 +805,7 @@ struct ShakeTask: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(CheinColor.secondaryFill)
                     Capsule()
-                        .fill(LinearGradient(colors: [CheinColor.success, CheinColor.warning, CheinColor.sealInk], startPoint: .leading, endPoint: .trailing))
+                        .fill(LinearGradient(colors: [CheinColor.success, CheinColor.warning, CheinColor.textTertiary], startPoint: .leading, endPoint: .trailing))
                         .frame(width: geo.size.width * CGFloat(power) / 100)
                         .animation(CheinMotion.glass, value: power)
                 }
@@ -851,7 +850,7 @@ struct QuietTask: View {
                 HStack(alignment: .bottom, spacing: 5) {
                     ForEach(0..<16, id: \.self) { index in
                         Capsule()
-                            .fill(Color(red: 100 / 255, green: 210 / 255, blue: 1))
+                            .fill(CheinColor.textSecondary)
                             .frame(width: 10, height: wave(tick, index))
                     }
                 }
@@ -1017,7 +1016,7 @@ struct TiltTask: View {
                     .font(.chein(.largeTitle, weight: .bold))
                     .foregroundStyle(CheinColor.primaryFill)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(CheinColor.sealInk)
+                    .background(CheinPaper.seal)
                     .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
                     .opacity(flipped ? 1 : 0)
             }

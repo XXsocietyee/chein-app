@@ -103,7 +103,7 @@ struct L13RefundConfirmCard: View {
             } else {
                 HStack(spacing: CheinRadius.xs) {
                     button(L13Copy.cancel, fill: CheinColor.ground, ink: CheinColor.textPrimary, action: onCancel)
-                    button(confirm, fill: CheinColor.destructive, ink: CheinColor.textPrimary, action: onConfirm)
+                    button(confirm, fill: CheinColor.destructive.opacity(0.16), ink: CheinColor.destructive, action: onConfirm)
                 }
             }
         }

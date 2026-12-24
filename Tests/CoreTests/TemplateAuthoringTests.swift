@@ -154,6 +154,15 @@ final class TemplateAuthoringTests: XCTestCase {
         var d = TemplateAuthoringDraft(title: "x"); XCTAssertTrue(d.publishIssues.contains("templateAuthor.validation.reward"))
         d.medalImg = "image"; XCTAssertTrue(d.publishIssues.contains("templateAuthor.validation.medal")); d.medalName = "Name"; XCTAssertFalse(d.publishIssues.contains("templateAuthor.validation.medal"))
     }
+    func testPlayersAndDurationAreNotRequired() {
+        for mode in ["TYPE", "PICK"] {
+            var draft = qaParityDraft(mode)
+            draft.players = nil; draft.duration = nil
+            XCTAssertFalse(draft.publishIssues.contains("templateAuthor.validation.players"), mode)
+            XCTAssertFalse(draft.publishIssues.contains("templateAuthor.validation.duration"), mode)
+            XCTAssertTrue(draft.publishIssues.isEmpty, draft.publishIssues.joined(separator: ","))
+        }
+    }
     private func qaParityDraft(_ mode: String) -> TemplateAuthoringDraft {
         var draft = TemplateAuthoringDraft(title: "QA parity")
         draft.description = "Source QA"; draft.players = "1-2"; draft.duration = 10

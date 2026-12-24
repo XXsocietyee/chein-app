@@ -144,26 +144,31 @@ struct L19Stage: View {
     private var page: some View {
         switch model.pageID {
         case "play-session":
-            Group {
-                if let recovery = L19Recovery.of(model.state) {
-                    L19PlayRecoveryView(recovery: recovery)
-                } else if model.livePlayGated {
-                    L19LivePlayGate()
-                } else if model.liveRun {
-                    L19LivePlay()
-                } else {
-                    L19GameShell()
+            if L19LiveSampleHost.shows(model.state) {
+                // CheinHost / previews only: the real play's pages on the design's sample (L19LiveSamples.swift).
+                L19LiveSampleHost()
+            } else {
+                Group {
+                    if let recovery = L19Recovery.of(model.state) {
+                        L19PlayRecoveryView(recovery: recovery)
+                    } else if model.livePlayGated {
+                        L19LivePlayGate()
+                    } else if model.liveRun {
+                        L19LivePlay()
+                    } else {
+                        L19GameShell()
+                    }
                 }
-            }
-            .task(id: model.routeParams) {
-                // O5: opening (or relaunching into) a real play reads the server first and settles a pending command.
-                if model.liveRegistered, L19PlayScope.from(params: model.routeParams) != nil {
-                    await model.resumeLive(.relaunch)
-                } else {
-                    await model.loadLivePlay()
+                .task(id: model.routeParams) {
+                    // O5: opening (or relaunching into) a real play reads the server first and settles a pending command.
+                    if model.liveRegistered, L19PlayScope.from(params: model.routeParams) != nil {
+                        await model.resumeLive(.relaunch)
+                    } else {
+                        await model.loadLivePlay()
+                    }
                 }
+                .modifier(L19ScenePhaseResume())
             }
-            .modifier(L19ScenePhaseResume())
         case "monopoly", "city-fog", "orienteering", "orient-world":
             if model.state == L19Recovery.web.rawValue {
                 L19PlayRecoveryView(recovery: .web)

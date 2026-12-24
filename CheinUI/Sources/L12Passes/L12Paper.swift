@@ -215,17 +215,9 @@ struct L12PaperDock<Content: View>: View {
             .padding(.top, 12)
             .padding(.bottom, 8)
             .frame(maxWidth: .infinity)
-            .background {
-                LinearGradient(
-                    stops: [
-                        .init(color: CheinPaper.ground.opacity(0), location: 0),
-                        .init(color: CheinPaper.ground, location: 0.35)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .ignoresSafeArea(edges: .bottom)
-            }
+            // K3 (market-pass): the own gradient was clear over the top 35% of the bar, so rows could be read beside
+            // and above the buttons. The kit fade is clear over 36 pt only, solid below.
+            .cheinBottomFade(overlapping: 12)
     }
 }
 

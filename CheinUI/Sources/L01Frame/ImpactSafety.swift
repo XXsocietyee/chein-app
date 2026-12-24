@@ -1572,10 +1572,10 @@ private struct L01SafetyAvatar: View {
 
     private var fill: Color {
         switch contact.id {
-        case "mom": CheinColor.sealInk.opacity(0.6)
-        case "you": CheinColor.accent.opacity(0.5)
-        case "lin": CheinColor.success.opacity(0.45)
-        default: CheinColor.warning.opacity(0.45)
+        case "mom": CheinPaper.seal
+        case "you": CheinColor.swipeMute
+        case "lin": CheinColor.swipePin
+        default: CheinColor.strong
         }
     }
 
@@ -1596,9 +1596,9 @@ private struct L01SafetyAvatar: View {
                     if contact.id == "mom" {
                         // #B5577B rose: seal ink mixed toward the indigo swipe tone (no rose token in the kit)
                         if #available(iOS 18.0, *) {
-                            Circle().fill(CheinColor.sealInk.mix(with: CheinColor.swipeMute, by: 0.4))
+                            Circle().fill(CheinPaper.seal)
                         } else {
-                            Circle().fill(CheinColor.sealInk)
+                            Circle().fill(CheinPaper.seal)
                         }
                     } else {
                         Circle().fill(fill)
@@ -2074,8 +2074,10 @@ struct SafetySharePage: View {
                 L01SafetyCell(symbol: "nosign", title: CheinCopy(zh: "黑名单", en: "Blocked")) {
                     session.open(CheinLink.to("blocked-users"))
                 }
-                L01SafetyCell(symbol: "flag.fill", title: CheinCopy(zh: "我的举报", en: "My reports")) {
-                    session.open(CheinLink.to("report-list"))
+                if L01Live.helpEntryOpen("report-list") {
+                    L01SafetyCell(symbol: "flag.fill", title: CheinCopy(zh: "我的举报", en: "My reports")) {
+                        session.open(CheinLink.to("report-list"))
+                    }
                 }
             }
         }
@@ -2166,8 +2168,10 @@ struct PrivacyNearbyPage: View {
             L01ImpactGroup {
                 L01SafetyCell(symbol: "nosign", title: CheinCopy(zh: "黑名单", en: "Blocked")) { session.open(CheinLink.to("blocked-users")) }
                 L01ImpactDivider(inset: CheinSpace.side * 2 + 36)
-                L01SafetyCell(symbol: "flag.fill", title: CheinCopy(zh: "我的举报", en: "My reports")) { session.open(CheinLink.to("report-list")) }
-                L01ImpactDivider(inset: CheinSpace.side * 2 + 36)
+                if L01Live.helpEntryOpen("report-list") {
+                    L01SafetyCell(symbol: "flag.fill", title: CheinCopy(zh: "我的举报", en: "My reports")) { session.open(CheinLink.to("report-list")) }
+                    L01ImpactDivider(inset: CheinSpace.side * 2 + 36)
+                }
                 L01SafetyCell(symbol: "info", title: CheinCopy(zh: "拉黑与举报规则", en: "Block and report rules")) { deck.present(G1BRulesSheet()) }
             }
         }

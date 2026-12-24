@@ -137,10 +137,10 @@ import XCTest
         guard case .unsupported(let keys) = result else { return XCTFail("\(result)") }
         XCTAssertTrue(Set(keys).isSuperset(of: ["categories", "coupon", "clue"]))
         XCTAssertTrue(wire.writes.isEmpty)
-        // 发布 needs 人数 and 时长, which the form does not have.
+        // 发布 no longer asks for 人数 or 时长 (owner 2026-10-10; the server requires only the title).
         let publish = L18TemplateWire.map(filled("coin"), mode: .publish).unsupported
-        XCTAssertTrue(publish.contains("players"))
-        XCTAssertTrue(publish.contains("minutes"))
+        XCTAssertFalse(publish.contains("players"))
+        XCTAssertFalse(publish.contains("minutes"))
         // An untouched sample picture (no URL) stays out; an uploaded one is sent.
         var pictured = filled("coin")
         pictured.cover = "topic-template/covers/game-detail-observation.jpg"

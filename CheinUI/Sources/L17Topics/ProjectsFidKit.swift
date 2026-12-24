@@ -481,7 +481,7 @@ struct L17ProjSwipe: ViewModifier {
     private var tray: some View {
         ZStack(alignment: .trailing) {
             CheinRadius.continuous(square ? 0 : CheinRadius.card)
-                .fill(CheinColor.destructive)
+                .fill(CheinColor.swipeDelete)
             Button(action: commit) {
                 VStack(spacing: L17Metric.tight) {
                     L17Icon(name: "trash", color: CheinColor.textPrimary)
@@ -765,7 +765,7 @@ struct L17ProjStatusDot: View {
                 }
                 .accessibilityHidden(true)
             L17Text(title, style: .footnote, weight: .medium, color: CheinColor.textSecondary)
-                .lineLimit(1)
+                .l17OneLine()
         }
     }
 }
@@ -828,7 +828,7 @@ struct L17ProjOpFace: View {
     var body: some View {
         HStack(spacing: 6) {
             L17Text(title, style: .footnote, weight: .semibold, color: tone)
-                .lineLimit(1)
+                .l17OneLine()
             if busy {
                 ProgressView()
                     .controlSize(.mini)
@@ -842,4 +842,17 @@ struct L17ProjOpFace: View {
         .padding(.vertical, 6)
         .contentShape(Rectangle())
     }
+}
+
+/// One line at the usual sizes; at the accessibility sizes the text wraps instead of being cut (UI-STANDARD D, ax3).
+private struct L17OneLine: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        content.lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+    }
+}
+
+extension View {
+    func l17OneLine() -> some View { modifier(L17OneLine()) }
 }

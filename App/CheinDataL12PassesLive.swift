@@ -150,35 +150,34 @@ final class L12PassesLive: L12PassesData {
     func membership() async -> CheinLoad<L12LiveMembership> {
         guard let session else { return .failed(message: "") }
         if session.mpViewerIsMerchant { return .loaded(Self.blocked("merchant")) }
-        // Owner 2026-12-22: sold through Apple in the US only. Everywhere else, and while the server says no, this is
-        // nil and the read below stays exactly as it was.
+        // Owner 2026-12-22: sold through Apple in the US only. Both ways in (the Me row, 购买通行证 on a route) show
+        // only while the Apple pass is on sale (`ApplePassSnapshot.onSale`).
         if let apple = await ApplePassRuntime.shared(for: session).membership() { return .loaded(apple) }
-        // MP market/membership loads the plans for a guest as well; 购买 asks to sign in.
+        // Review 12-24: owned purchases stay readable in 1.0 (`ReviewedAreaSwitch.ownedPurchaseReads`). A pass bought
+        // in the mini-program shows as the active page with its dates. Nothing else comes from the platform read: iOS
+        // 1.0 sells no pass that way (App Store 3.1.1), so no plans, no price and no 通行证暂未开放.
         guard let reader = session.makePlatformPassReader() else { return .failed(message: "") }
         do {
             let overview = try await reader.overview(token: session.passReadToken(), viewerIsMerchant: false)
-            if overview.merchantBlocked { return .loaded(Self.blocked("merchant")) }
-            if !overview.enabled { return .loaded(Self.blocked("not-open")) }
-            let holding = overview.holding
-            let plans = MPParityBindings.saleablePlans(overview).map { plan in
-                L12LivePlan(code: plan.code, title: plan.title, price: MPParityBindings.planPriceText(plan),
-                            validDays: plan.validDays)
-            }
-            let day = MPParityChinaClock.dotDay(holding.coverageEnd ?? holding.validTo)
-            return .loaded(L12LiveMembership(
-                pageState: holding.active ? "active" : "normal",
-                active: holding.active,
-                validTo: holding.active && !day.isEmpty ? day : nil,
-                daysTotal: holding.active ? holding.daysTotal : nil,
-                daysRemaining: holding.active ? holding.daysRemaining : nil,
-                libraryCount: overview.libraryCount,
-                plans: plans,
-                purchasesEnabled: MPCommerceGate.purchasesEnabled))
+            return Self.ownedOnly(overview)
         } catch is CancellationError {
             return .loading
         } catch {
             return .failed(message: "")
         }
+    }
+
+    /// The platform read outside the Apple sale: an owned, active pass is the active page with its dates (no plans,
+    /// `purchasesEnabled: false`); a merchant gets the merchant page; anything else is the failed state with 重试.
+    static func ownedOnly(_ overview: PlatformPassOverview) -> CheinLoad<L12LiveMembership> {
+        if overview.merchantBlocked { return .loaded(blocked("merchant")) }
+        let holding = overview.holding
+        guard holding.active else { return .failed(message: "") }
+        let day = MPParityChinaClock.dotDay(holding.coverageEnd ?? holding.validTo)
+        return .loaded(L12LiveMembership(
+            pageState: "active", active: true, validTo: day.isEmpty ? nil : day,
+            daysTotal: holding.daysTotal, daysRemaining: holding.daysRemaining,
+            libraryCount: overview.libraryCount, plans: [], purchasesEnabled: false))
     }
 
     var passShop: L12PassShop? { session.map { ApplePassRuntime.shared(for: $0).shop } }
@@ -435,13 +434,14 @@ final class L12PassesLive: L12PassesData {
             canCancel: canCancel)
     }
 
-    /// "2026-12-14 10:00:00" → "12.14"; a range reads "12.14 - 12.16"; unknown is empty.
+    /// "2026-12-14 10:00:00" → "12.14", the form of HTML ticketing-a/participation.js:11 (`01.03`); a range reads
+    /// "12.14 – 12.16", with the dash of the HTML ranges (zzz-r2-1219f.js:197 `12.01 – 12.31`); unknown is empty.
     private static func dateRange(_ start: String?, _ end: String?) -> String {
         let from = monthDay(start)
         let to = monthDay(end)
         if from.isEmpty { return to }
         if to.isEmpty || to == from { return from }
-        return "\(from) - \(to)"
+        return "\(from) – \(to)"
     }
 
     private static func monthDay(_ raw: String?) -> String {

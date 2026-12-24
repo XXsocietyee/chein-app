@@ -173,7 +173,8 @@ public enum L19CityLobbyRules {
         // Not a failure: the server asks to wait.
         case .tooFast: return .line(L19CityLobbyCopy.tooFast, keepsRequest: false)
         case .timeout: return .line(L19CityLobbyCopy.timedOut, keepsRequest: true)
-        case .failed, .signedOut: return .line(L19CityLobbyCopy.sendFailed, keepsRequest: true)
+        case .failed: return .line(L19CityLobbyCopy.sendFailed, keepsRequest: true)
+        case .signedOut: return .line(L19CityLobbyCopy.signedOut, keepsRequest: false)
         case .off: return .hideRow
         case .gone: return .teamGone
         }

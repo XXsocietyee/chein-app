@@ -1108,7 +1108,7 @@ struct L19SealCard: View {
                     .font(.chein(.largeTitle, weight: .bold))
                     .foregroundStyle(CheinColor.primaryFill)
                     .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
-                    .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.l))
+                    .background(CheinPaper.seal, in: CheinRadius.continuous(CheinRadius.l))
                 L19Text(text: L19Copy.sealTitle.text(lang), style: .title3, weight: .bold, color: CheinColor.textPrimary, align: .center)
                 L19Text(text: seal.sub.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
                 L19Text(text: L19Copy.sealBrand.text(lang), style: .caption, weight: .semibold, color: CheinColor.textPrimary, align: .center)

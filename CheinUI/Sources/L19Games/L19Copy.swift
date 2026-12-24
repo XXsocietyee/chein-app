@@ -522,7 +522,7 @@ enum L19LookTable {
     static func swatch(_ palette: String) -> Color {
         switch palette {
         case "blue": return CheinColor.accent
-        case "red": return CheinColor.sealInk
+        case "red": return CheinColor.textTertiary
         case "yellow": return CheinColor.warning
         case "white": return CheinColor.primaryFill
         case "xmas": return CheinColor.destructive

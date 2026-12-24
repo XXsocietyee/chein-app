@@ -74,7 +74,7 @@ struct L05RankBoard: View {
         HStack(alignment: .bottom, spacing: CheinRadius.xs) {
             podiumColumn(L05Roster.second, place: 2, block: CheinSpace.rowHeight + CheinRadius.xs, ring: CheinColor.textSecondary)
             podiumColumn(L05Roster.first, place: 1, block: CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.s + 2, ring: CheinColor.warning)
-            podiumColumn(L05Roster.third, place: 3, block: CheinSpace.fieldHeight - CheinRadius.xs / 2, ring: CheinColor.destructive.opacity(0.8))
+            podiumColumn(L05Roster.third, place: 3, block: CheinSpace.fieldHeight - CheinRadius.xs / 2, ring: CheinColor.textTertiary.opacity(0.8))
         }
     }
 
@@ -180,6 +180,8 @@ struct JourneyReportPage: View {
     /// registered; then `route` / `extras` above are ignored and every value comes from the provider.
     var params: [String: String] = [:]
     @State private var live = JourneyReportLiveState()
+    /// Scrolled past the hero map: the bar shows the run's title (reference: the title comes into the bar).
+    @State private var pastHero = false
     /// One refresh at a time; the shown report stays while it runs.
     @State private var refreshing = false
     @Environment(\.l05) private var l05
@@ -268,9 +270,9 @@ struct JourneyReportPage: View {
     var body: some View {
         let hero = builtPath
         L05Screen(
-            title: pageTitle,
+            title: hero != nil && pastHero && !blocked ? titleCopy : pageTitle,
             showsLargeTitle: blocked,
-            overImage: hero != nil,
+            overImage: hero != nil && !pastHero,
             // Live: the bottom 分享 is a system share of the server's link; the sample share sheet is not used.
             trailing: blocked || isLive ? nil : L05BarAction(symbol: "square.and.arrow.up", label: CheinCopy(zh: "分享", en: "Share"), action: presentShare)
         ) {
@@ -288,12 +290,28 @@ struct JourneyReportPage: View {
                     }
                 }
                 .padding(.bottom, CheinSpace.side)
+                .background(alignment: .top) {
+                    GeometryReader { proxy in
+                        Color.clear.preference(key: JourneyReportScrollKey.self,
+                                               value: proxy.frame(in: .named(JourneyReportScrollKey.space)).minY)
+                    }
+                }
+            }
+            .coordinateSpace(name: JourneyReportScrollKey.space)
+            .onPreferenceChange(JourneyReportScrollKey.self) { top in
+                let past = hero != nil && top < -(JourneyReportHero.mapHeight - CheinSpace.hit * 2)
+                if past != pastHero { pastHero = past }
             }
             // `play-modules` (CheinHost): the sample report scrolled to its end, C1 你走过的路 and C2 附近还有一条.
             .defaultScrollAnchor(state == "play-modules" ? .bottom : nil)
             .ignoresSafeArea(.container, edges: hero != nil ? .top : [])
             .background {
                 if !blocked { JourneyReportPalette.ground.ignoresSafeArea() }
+            }
+            .overlay(alignment: .top) {
+                // The page runs up behind the clock and the bar (hero map). Scrolled down, the rows met the clock
+                // with nothing behind it (journey-report@play-modules): the reference's dark fade under the bar.
+                if hero != nil && !blocked { JourneyReportTopFade() }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 // Live and finished without a share link: no empty bar.
@@ -988,4 +1006,34 @@ extension JourneyReportLiveState.Memory {
         case .failed, .loading: self = .failed
         }
     }
+}
+
+/// The dark fade behind the clock and the bar buttons of 本局战报 (reference `.jr1-fd`: 62 % → 34 % → clear).
+/// Drawn over the scrolling page, so rows scrolled up under the bar fade out instead of meeting the clock.
+private struct JourneyReportTopFade: View {
+    var body: some View {
+        GeometryReader { geo in
+            let top = geo.safeAreaInsets.top
+            LinearGradient(
+                stops: [
+                    .init(color: JourneyReportPalette.ground.opacity(0.62), location: 0),
+                    .init(color: JourneyReportPalette.ground.opacity(0.34), location: 0.7),
+                    .init(color: JourneyReportPalette.ground.opacity(0), location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(width: geo.size.width, height: top + CheinSpace.side)
+            .offset(y: -top)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The top of the report's scrolling content, in the scroll view's space (negative once scrolled).
+private struct JourneyReportScrollKey: PreferenceKey {
+    static let space = "journey-report-scroll"
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }

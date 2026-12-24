@@ -8,14 +8,13 @@ struct ProfileOrderSourceDetailSections: View {
     /// i18n r2: China-time `yyyy-MM-dd HH:mm` reads `Nov 27, 2026, 3:05 PM` in English (same wall clock).
     @Environment(\.locale) private var locale
     private func civil(_ text: String?) -> String? { text.map { LocaleDisplay.civil($0, locale: locale) } }
-    /// mp-mine r3: MP scene-member-order-detail order — 和队友一起出发 before 订单进度, 商家消息 before 支付信息,
-    /// 发票 before 报名人信息. The host passes those sections in; nil keeps the slot empty.
+    /// mp-mine r3: MP scene-member-order-detail order — 和队友一起出发 before 订单进度, 发票 before 报名人信息
+    /// (1.0 has no 商家消息 section). The host passes those sections in; nil keeps the slot empty.
     var beforeTimeline: AnyView? = nil
-    var beforePaymentInfo: AnyView? = nil
     var beforeRegistrant: AnyView? = nil
-    func mpSlots(beforeTimeline: AnyView?, beforePaymentInfo: AnyView?, beforeRegistrant: AnyView?) -> ProfileOrderSourceDetailSections {
+    func mpSlots(beforeTimeline: AnyView?, beforeRegistrant: AnyView?) -> ProfileOrderSourceDetailSections {
         var copy = self
-        copy.beforeTimeline = beforeTimeline; copy.beforePaymentInfo = beforePaymentInfo; copy.beforeRegistrant = beforeRegistrant
+        copy.beforeTimeline = beforeTimeline; copy.beforeRegistrant = beforeRegistrant
         return copy
     }
     var body: some View {
@@ -25,7 +24,6 @@ struct ProfileOrderSourceDetailSections: View {
                 ProfileOrderTimelineStepRow(step: step)
             }
         }.accessibilityIdentifier("profile.order.detail.timeline")
-        if let beforePaymentInfo { beforePaymentInfo }
         if order.showsSourcePaymentInfo {
             Section(LocalizedStringKey(order.isSourceFreeOrder ? "profile.orderParity.section.registrationInfo" : "profile.orderParity.section.paymentInfo")) {
                 if let time = order.sourcePaymentTimeText {
@@ -171,39 +169,6 @@ struct ProfileOrderTeamSeatClubSection: View {
         let service = MemberRound2Service(baseURL: base, token: { [weak session] in session?.token }, transport: session.runtimeHTTPTransport)
         let reply = await service.followClubOwner(memberID: memberID)
         if case .ok = reply { followed = true }
-    }
-}
-
-/// One unpaid marketing-consent row for this order's merchant, after the existing marketing GET.
-/// Display only. The consent write is not sent from this page.
-struct ProfileOrderConsentSection: View {
-    let order: ProfileOrder
-    @EnvironmentObject private var session: AppSession
-    @State private var offer: ComplianceMarketingConsent?
-
-    var body: some View {
-        Group {
-            if let offer {
-                Section("orderDetail.merchantConsent.section") {
-                    if let name = offer.merchantName, !name.isEmpty {
-                        Text(verbatim: name)
-                            .cyText(.body)
-                            .accessibilityIdentifier("profile.order.consent.name")
-                    }
-                    Text("profile.order.consent")
-                        .cyText(.meta)
-                        .foregroundStyle(CYColor.textSecondary)
-                }
-                .accessibilityIdentifier("profile.order.consent")
-            }
-        }
-        .task { if offer == nil { await load() } }
-    }
-
-    private func load() async {
-        guard let pair = session.complianceSignupContext() else { return }
-        let rows = (try? await pair.0.marketing(session: pair.1)) ?? []
-        offer = ProfileOrderConsentOffer.pick(rows: rows, ownerMemberID: order.merchantOwnerMemberID)
     }
 }
 

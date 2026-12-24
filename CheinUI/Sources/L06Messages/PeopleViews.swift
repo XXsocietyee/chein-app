@@ -291,9 +291,9 @@ struct FriendProfileView: View {
         HStack(spacing: CheinRadius.xs) {
             Image(systemName: "lock.fill")
                 .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(CheinColor.destructive)
+                .foregroundStyle(CheinColor.textSecondary)
                 .accessibilityHidden(true)
-            L06Label(CheinCopy(zh: "你已拉黑对方", en: "You've blocked them"), style: .footnote, color: CheinColor.destructive)
+            L06Label(CheinCopy(zh: "你已拉黑对方", en: "You've blocked them"), style: .footnote, color: CheinColor.textSecondary)
             Spacer(minLength: CheinRadius.xs)
             Button(action: confirmUnblock) {
                 L06Label(CheinCopy(zh: "解除", en: "Unblock"), style: .footnote, color: CheinColor.accent, alignment: .trailing)
@@ -304,7 +304,7 @@ struct FriendProfileView: View {
             .accessibilityLabel(Text(CheinCopy(zh: "解除拉黑", en: "Unblock").text(lang)))
         }
         .padding(.horizontal, CheinRadius.s + 2)
-        .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+        .background(CheinColor.textPrimary.opacity(0.05), in: CheinRadius.continuous(CheinRadius.s))
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinRadius.s)
     }
@@ -900,7 +900,7 @@ struct BlockedUsersView: View {
     private static func row(_ member: CheinBlockedMember) -> L06PeopleBlocked {
         let name = member.name.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: member.name, en: member.name)
         return L06PeopleBlocked(id: "m\(member.id)", name: name, detail: CheinCopy(zh: "已拉黑", en: "Blocked"),
-                                letter: String(name.zh.prefix(1)), tint: CheinColor.accent)
+                                letter: String(name.zh.prefix(1)), tint: CheinColor.strong)
     }
 
     private func row(_ person: L06PeopleBlocked, index: Int) -> some View {

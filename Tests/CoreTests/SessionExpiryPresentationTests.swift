@@ -12,6 +12,47 @@ final class SessionExpiryPresentationTests: XCTestCase {
         return state
     }
 
+    private func launch(_ epoch: UInt64, _ accountID: Int?, error: String? = nil, busy: Bool = false,
+                        refused: Bool) -> SessionExpiryNoticeContext {
+        .init(session: .init(epoch: epoch, accountID: accountID, isBusy: busy), errorKey: error, savedSignInRefused: refused)
+    }
+
+    /// QA-427: a saved sign-in the server refused at launch shows the same notice once, after the restore finished.
+    func testRefusedSavedSignInAtLaunchPresentsOnce() throws {
+        var state = SessionExpiryPresentationState()
+        XCTAssertFalse(state.observe(launch(1, nil, busy: true, refused: false)))
+        XCTAssertFalse(state.observe(launch(1, nil, error: "auth.expired", busy: true, refused: true)))
+        XCTAssertNil(state.active)
+        XCTAssertTrue(state.observe(launch(1, nil, error: "auth.expired", refused: true)))
+        let prompt = try XCTUnwrap(state.prompt)
+        XCTAssertTrue(state.beginSignIn(prompt, current: launch(1, nil, error: "auth.expired", refused: true)))
+        XCTAssertEqual(state.signIn, prompt)
+        // Once: a later guest epoch with the same launch refusal never presents again.
+        state.dismissSignIn(prompt)
+        XCTAssertFalse(state.observe(launch(2, nil, error: "auth.expired", refused: true)))
+        XCTAssertFalse(state.observe(launch(3, nil, error: "auth.expired", refused: true)))
+        XCTAssertNil(state.active)
+    }
+
+    /// QA-427: never for a player who was never signed in, never offline (signed in from the cache), never for
+    /// another launch error, never when the refusal is over (signed in again).
+    func testLaunchNoticeNeedsARefusedSavedSignIn() {
+        let quiet = [
+            launch(1, nil, error: "auth.expired", refused: false),
+            launch(1, 7, refused: false),
+            launch(1, nil, error: "auth.network", refused: true),
+            launch(1, 7, error: "auth.expired", refused: true),
+            launch(1, nil, refused: true)
+        ]
+        for current in quiet {
+            var state = SessionExpiryPresentationState()
+            XCTAssertFalse(state.observe(current), "\(current)")
+            XCTAssertNil(state.active)
+        }
+        XCTAssertTrue(SessionExpiryNotice.shouldPresentAtLaunch(savedSignInRefused: true, currentAccountID: nil, errorKey: "auth.expired"))
+        XCTAssertFalse(SessionExpiryNotice.shouldPresentAtLaunch(savedSignInRefused: false, currentAccountID: nil, errorKey: "auth.expired"))
+    }
+
     func testColdGuestAndDeliberateLogoutDoNotPresent() {
         var cold = SessionExpiryPresentationState()
         XCTAssertFalse(cold.observe(context(1, nil, error: "auth.expired")))

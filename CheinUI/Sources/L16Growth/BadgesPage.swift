@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 /// Badge detail sheet (`P.pages.badges.sheets.badge`, also reused by growth): the medal pops in, then name,
 /// rarity chip, description, earned date / condition rows and the actions.
@@ -13,7 +14,7 @@ struct L16BadgeDetail: View {
         L16Sheet(title: CheinCopy(zh: "", en: "")) {
             VStack(spacing: CheinRadius.xs) {
                 L16PopIn {
-                    L16SealTile(glyph: badge.glyph, kind: .of(badge), size: CheinSpace.fieldHeight * 2 - CheinRadius.xs / 2, rotation: -3)
+                    L16BadgeSeal(badge: badge, size: CheinSpace.fieldHeight * 2 - CheinRadius.xs / 2, rotation: -3)
                 }
                 .frame(maxWidth: .infinity)
                 Text(badge.name.text(lang))
@@ -65,7 +66,7 @@ struct L16BadgeDetail: View {
         switch badge.rarity.zh {
         case "稀有": .accent
         case "史诗": .warning
-        case "限定": .destructive
+        case "限定": .seal
         default: .secondary
         }
     }
@@ -86,6 +87,23 @@ struct L16BadgeDetail: View {
         .frame(minHeight: CheinSpace.rowHeight)
         .padding(.horizontal, CheinSpace.side)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The 收集册 tabs. 邮票 only while the city stamp may be written (`CheinCityStampGate.isOpen`).
+enum L16BadgeWallTab: Equatable {
+    case medals, stamps, collection
+
+    var title: CheinCopy {
+        switch self {
+        case .medals: return CheinCopy(zh: "勋章", en: "Badges")
+        case .stamps: return CheinCopy(zh: "邮票", en: "Stamps")
+        case .collection: return CheinCopy(zh: "藏品", en: "Collection")
+        }
+    }
+
+    static func tabs(stampsOpen: Bool) -> [L16BadgeWallTab] {
+        stampsOpen ? [.medals, .stamps, .collection] : [.medals, .collection]
     }
 }
 
@@ -138,26 +156,27 @@ struct BadgesPage: View {
     }
     private var lit: Int { all.filter { !$0.locked }.count }
 
+    /// 勋章 · 邮票 · 藏品, without 邮票 while the stamp write is closed (a tab without content is a dead end).
+    private var tabs: [L16BadgeWallTab] { L16BadgeWallTab.tabs(stampsOpen: CheinCityStampGate.isOpen) }
+    /// The pane follows the tab's meaning, not its position.
+    private var currentTab: L16BadgeWallTab { tabs.indices.contains(tab) ? tabs[tab] : .medals }
+
     var body: some View {
         L16Page(title: title, trail: {
             L16IconButton(systemName: "square.and.arrow.up", label: CheinCopy(zh: "分享", en: "Share")) {
                 bus.share()
             }
         }) {
-            L16BadgeWallTabs(titles: [
-                CheinCopy(zh: "勋章", en: "Badges"),
-                CheinCopy(zh: "邮票", en: "Stamps"),
-                CheinCopy(zh: "藏品", en: "Collection"),
-            ], index: $tab)
+            L16BadgeWallTabs(titles: tabs.map(\.title), index: $tab)
             if phase == "signed-out" {
                 L16BadgeWallStateBox(
                     symbol: "person",
                     title: CheinCopy(zh: "登录后查看勋章", en: "Sign in to see your badges"),
                     actionTitle: CheinCopy(zh: "登录", en: "Sign in")
                 ) { bus.push(CheinLink.to("login"), lang: lang) }
-            } else if tab == 0 {
+            } else if currentTab == .medals {
                 medals
-            } else if tab == 1 {
+            } else if currentTab == .stamps {
                 // Live mode has no stamp count read here: the sample counts stay out, the album page shows the real ones.
                 paneCard(
                     L16Live.data != nil ? CheinCopy(zh: "城市邮票", en: "City stamps") : CheinCopy(zh: "城市邮票 · 6 枚", en: "City stamps · 6"),
@@ -378,7 +397,7 @@ fileprivate struct L16BadgeMedalTile: View {
     var index = 0
 
     var body: some View {
-        L16SealTile(glyph: badge.glyph, kind: .of(badge), rotation: [-5, 3, -2, 6][index % 4])
+        L16BadgeSeal(badge: badge, rotation: [-5, 3, -2, 6][index % 4])
             .scaleEffect(pressed ? 0.94 : 1)
             .animation(reduceMotion ? nil : CheinMotion.pop, value: pressed)
     }
@@ -408,7 +427,20 @@ struct Badge3DPage: View {
         _phase = State(initialValue: L16Live.data != nil && state == "normal" ? "loading" : state)
     }
 
-    private var badge: L16Badge { liveBadge ?? L16Library.badge(named: name) }
+    /// Live: only the server's badge; while it loads (or when the wall could not be read) the tapped name alone,
+    /// never the sample's rarity or date.
+    private var badge: L16Badge {
+        if let liveBadge { return liveBadge }
+        if L16Live.data != nil {
+            let key = name ?? ""
+            return L16Badge(name: L16LiveMap.same(key), glyph: L16LiveMap.mark(key), tone: .accent, earned: nil,
+                            rarity: L16LiveMap.same(""), about: L16LiveMap.same(""), condition: L16LiveMap.same(""))
+        }
+        return L16Library.badge(named: name)
+    }
+
+    /// Live without the server's record of this badge: no rarity and no earned or 未点亮 line.
+    private var liveUnknown: Bool { L16Live.data != nil && (liveBadge == nil || phase == "fallback") }
 
     private func loadLive() async {
         guard state == "normal", let data = L16Live.data else { return }
@@ -432,7 +464,7 @@ struct Badge3DPage: View {
         case .failed, .loading:
             // The wall could not be read: show the tapped badge by name only, as a still preview (no earned claim).
             liveBadge = L16Badge(name: L16LiveMap.same(key), glyph: L16LiveMap.mark(key), tone: .accent,
-                                 earned: L16LiveMap.same("—"), rarity: L16LiveMap.groupTitle(""),
+                                 earned: nil, rarity: L16LiveMap.same(""),
                                  about: L16LiveMap.same(""), condition: L16LiveMap.same(""))
             phase = "fallback"
         }
@@ -448,14 +480,14 @@ struct Badge3DPage: View {
             if phase == "missing-param" {
                 L16BadgeWallStateBox(
                     symbol: "exclamationmark.triangle",
-                    title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
+                    title: CheinCopy(zh: "链接已失效", en: "Link expired"),
                     actionTitle: CheinCopy(zh: "返回", en: "Back")
                 ) { bus.pop() }
             } else {
                 stage
                 info
                 HStack(spacing: CheinRadius.s) {
-                    CheinButton(CheinCopy(zh: "翻面", en: "Flip over").text(lang), kind: .secondary) { flip() }
+                    CheinButton(CheinCopy(zh: "翻面", en: "Flip").text(lang), kind: .secondary) { flip() }
                     CheinButton(CheinCopy(zh: "分享", en: "Share").text(lang)) { bus.share() }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -474,11 +506,13 @@ struct Badge3DPage: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            L16DotStatus(
-                word: badge.rarity.text(lang),
-                tone: rarityDot,
-                rest: [badge.locked ? CheinCopy(zh: "未点亮", en: "Not lit").text(lang) : (badge.earned?.text(lang) ?? "")]
-            )
+            if !liveUnknown {
+                L16DotStatus(
+                    word: badge.rarity.text(lang),
+                    tone: rarityDot,
+                    rest: [badge.locked ? CheinCopy(zh: "未点亮", en: "Locked").text(lang) : (badge.earned?.text(lang) ?? "")]
+                )
+            }
             Text(status.text(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
@@ -541,7 +575,7 @@ struct Badge3DPage: View {
             default: break
             }
         }
-        .accessibilityAction(named: Text(CheinCopy(zh: "翻面", en: "Flip over").text(lang))) { flip() }
+        .accessibilityAction(named: Text(CheinCopy(zh: "翻面", en: "Flip").text(lang))) { flip() }
     }
 
     private var rotate: some Gesture {

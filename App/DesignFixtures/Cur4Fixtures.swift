@@ -46,9 +46,11 @@ enum Cur4Fixtures {
     @MainActor private static func guardSheet(_ title: String, activity: Int, seeded: Bool, reference: PlayGuardAppealReference?) -> AnyView {
         if seeded { Cur4GuardSeed.unconfirmed(activity: activity) } else { Cur4GuardSeed.clear(activity: activity) }
         let replies = seeded ? [:] : ["api/audit/guard/reference": GParityTransport.ok(Cur4AuditBodies.guardEligibility)]
+        let host = PlayGuardAppealHost()
         let section = List {
-            PlayGuardAppealSection(scope: .activity(activity), nodeID: 34, reference: reference)
+            PlayGuardAppealSection(scope: .activity(activity), nodeID: 34, reference: reference, host: host)
         }
+        .playGuardAppealHost(host, scope: .activity(activity), reference: reference)
         .environment(\.playerGapService, gap(replies))
         return frame(title, section)
     }

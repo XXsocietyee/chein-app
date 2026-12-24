@@ -623,9 +623,10 @@ struct ChannelRoot: View {
             },
             L01ChanLiftItem(title: CheinCopy(zh: "消息通知设置", en: "Message notification settings")) { session.open("notify-settings") },
             L01ChanLiftItem(title: CheinCopy(zh: "私信与帖文隐私", en: "DM and post privacy")) { session.open("social-privacy") },
-            L01ChanLiftItem(title: CheinCopy(zh: "黑名单", en: "Blocked")) { session.open("blocked-users") },
-            L01ChanLiftItem(title: CheinCopy(zh: "我的举报", en: "My reports")) { session.open("report-list") }
-        ]
+            L01ChanLiftItem(title: CheinCopy(zh: "黑名单", en: "Blocked")) { session.open("blocked-users") }
+        ] + (L01Live.helpEntryOpen("report-list")
+            ? [L01ChanLiftItem(title: CheinCopy(zh: "我的举报", en: "My reports")) { session.open("report-list") }]
+            : [])
     }
 
     // MARK: message state
@@ -652,7 +653,7 @@ struct ChannelRoot: View {
 
     private func swipeActs(_ item: L01ChanItem) -> [L01ChanAct] {
         let readAct = L01ChanAct(title: CheinCopy(zh: "标已读", en: "Mark read"), symbol: "checkmark", fill: CheinColor.swipePin) { markRead(item) }
-        let deleteAct = L01ChanAct(title: CheinCopy(zh: "删除", en: "Delete"), symbol: "trash.fill", fill: CheinColor.destructive) { delete(item) }
+        let deleteAct = L01ChanAct(title: CheinCopy(zh: "删除", en: "Delete"), symbol: "trash.fill", fill: CheinColor.swipeDelete) { delete(item) }
         switch item.kind {
         case .conv:
             let muted = isMuted(item)
@@ -1165,10 +1166,10 @@ struct L01ChanCount: View {
     var body: some View {
         Text(value > 99 ? "99+" : "\(value)")
             .font(.chein(.caption, weight: .bold).monospacedDigit())
-            .foregroundStyle(CheinColor.textPrimary)
+            .foregroundStyle(muted ? CheinColor.textPrimary : CheinColor.primaryText)
             .padding(.horizontal, 5)
             .frame(minWidth: 18, minHeight: 18)
-            .background(muted ? CheinColor.secondaryFill : CheinColor.destructive, in: Capsule())
+            .background(muted ? CheinColor.secondaryFill : CheinColor.primaryFill, in: Capsule())
             .contentTransition(.numericText())
     }
 }
@@ -1292,10 +1293,10 @@ struct L01ChanBanner: View {
                 .font(.chein(.footnote))
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .foregroundStyle(CheinColor.destructive)
+        .foregroundStyle(CheinColor.textSecondary)
         .padding(.horizontal, 14)
         .padding(.vertical, CheinRadius.s)
-        .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+        .background(CheinColor.textPrimary.opacity(0.05), in: CheinRadius.continuous(CheinRadius.s))
         .transition(.move(edge: .top).combined(with: .opacity))
     }
 }

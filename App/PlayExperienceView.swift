@@ -786,7 +786,8 @@ struct PlayThemeMusicKey: Equatable {
             }
             if let ambientModel { PlayAmbientView(model: ambientModel) }
             if model.snapshot != nil {
-                if let snapshot = model.snapshot, model.hasCurrentMediaSnapshot {
+                // games-1223 #3: journeyNarrative is nil for every query while journey reads are off; no header-only section.
+                if let snapshot = model.snapshot, model.hasCurrentMediaSnapshot, narrativeModel?(.casebook) != nil {
                     Section("journey.record.title") {
                         narrativeLink(.casebook); narrativeLink(.backpack)
                         ForEach(snapshot.result.chapters) { chapter in
@@ -1937,6 +1938,14 @@ private struct RecordedAdvancedRestoreKey: Equatable {
     /// 「我已到达」 on the existing completion channel. One when-in-use fix; no continuous roam.
     @State private var arrival: PlayArrivalService?
     @State private var continuedWithoutPhoto = false
+    // games-1223 #2/#4: the server check and the guard appeal draw no row until they load, so their loaders (and the
+    // appeal's compose sheet) live on this view's stable list host, not on the rows.
+    @Environment(\.playRuntimeGap) private var runtimeGap
+    @State private var checkRuntime: PlayCheckRuntime?
+    @State private var guardAppeal = PlayGuardAppealHost()
+    private var guardReference: PlayGuardAppealReference? {
+        model.arrivalFailure?.nodeID == nodeID ? model.arrivalFailure?.guardReference : nil
+    }
     private var answerPhase: CYResultPhase {
         if outcomeState == .submitting { return .loading }
         if justSubmitted && (outcomeState == .completed || nodeDone) { return .done }
@@ -2109,8 +2118,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                     onOpenNode: openNode)
             }
             // WP-02: the original-run guard appeal for this stop (kept across visits by owner and session).
-            PlayGuardAppealSection(scope: model.scope, nodeID: nodeID,
-                                   reference: model.arrivalFailure?.nodeID == nodeID ? model.arrivalFailure?.guardReference : nil)
+            PlayGuardAppealSection(scope: model.scope, nodeID: nodeID, reference: guardReference, host: guardAppeal)
             if let reading = model.arrivalReading, model.reward?["nodeId"].tolerantInteger == nodeID {
                 PlayArrivalReadingSection(reading: reading)
             }
@@ -2294,6 +2302,15 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             .onChange(of: nodeDone) { _, done in
                 if node != nil { journey?.updateNodeDone(done) }
             }
+            // games-1223 #2: the server check (no journey coordinator) loads here; the id changes when the binding arrives.
+            .task(id: PlayCheckRuntimeLoader.id(nodeID: nodeID, routeSessionID: model.snapshot?.route?.sessionID,
+                                                 binding: journey == nil ? runtimeGap : nil)) {
+                let loaded = await PlayCheckRuntimeLoader.load(binding: journey == nil ? runtimeGap : nil, nodeID: nodeID,
+                    routeSessionID: model.snapshot?.route?.sessionID, nodeDone: nodeDone)
+                guard !Task.isCancelled else { return }
+                checkRuntime = loaded
+            }
+            .playGuardAppealHost(guardAppeal, scope: model.scope, reference: guardReference)
     }
 
     @ViewBuilder
@@ -2302,7 +2319,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             if NativeR2Flags.games { ChanceJourneyCheckView(model: journey, nodeDone: nodeDone) }
             else { PlayJourneyCheckView(model: journey, nodeDone: nodeDone) }
         }
-        else { PlayCheckRuntimeSection(nodeID: node.id, routeSessionID: model.snapshot?.route?.sessionID, nodeDone: nodeDone) }
+        else { PlayCheckRuntimeSection(runtime: checkRuntime, nodeDone: nodeDone) }
         if let narrative, model.hasCurrentMediaSnapshot, model.snapshot?.isLocked(node) == false {
             NavigationLink("journey.record.questions") {
                 JourneyNarrativeView(model: narrative, onChanged: { await model.load() }, nodeNames: journeyNodeNames)

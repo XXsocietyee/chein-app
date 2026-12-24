@@ -655,6 +655,9 @@ final class AppSession: ObservableObject {
     var rememberedPersistenceAccountID: Int?
     @Published private(set) var isWorking = false { didSet { synchronizeAccountMarketingEntry() } }
     @Published private(set) var errorKey: String?
+    /// QA-427: this launch's restore sent the saved sign-in and the server refused it (401). It drives the one
+    /// 登录已过期 notice at launch; the next committed sign-in clears it.
+    @Published private(set) var savedSignInRefusedAtLaunch = false
     let platformConsumers = PlatformConsumerSessionOwner(maps: PlatformConsumerSessionOwner.appleMaps)
     let retainedImagePickerHost = RetainedImagePickerHost()
     private var publicMerchantReviewEpoch = UUID()
@@ -1465,8 +1468,9 @@ final class AppSession: ObservableObject {
             try self.templateAuthoringSecureStorage.write(data, key: key)
         })
     func journeyNarrative(scope: PlaySessionScope, topicID: Int?, query: JourneyNarrativeQuery) -> JourneyNarrativeCoordinator? {
+        // games-1223 #3: with journey reads off every narrative read answers .disabled, so no entry is drawn.
         guard let topicID, let target = try? JourneyNarrativeScope(scope: scope, topicID: topicID),
-              let factory = runtimeDependencyFactory else { return nil }
+              let factory = runtimeDependencyFactory, factory.accepted?.journeyReads == true else { return nil }
         let key = playRuntimeKey(scope, suffix: "journey-narrative:\(topicID):\(query.key)")
         if let model = retainedJourneyNarratives[key] { model.synchronize(); return model }
         let model = JourneyNarrativeCoordinator(scope: target, query: query, service: factory.journeyNarrativeService(),
@@ -1496,7 +1500,11 @@ final class AppSession: ObservableObject {
         return runtimeDependencyFactory?.journeyService()
     }
     func journeyCheck(scope: PlaySessionScope, topicID: Int?, nodeID: Int) -> JourneyCheckCoordinator? {
-        guard scope.isValid, let topicID, topicID > 0, nodeID > 0, let service = dormantJourneyService() else { return nil }
+        // games-1223 #1: the check needs both journey reads and checks in the accepted configuration (the one the
+        // dependency factory builds the service from). Otherwise nil, so the stop falls back to PlayCheckRuntimeSection.
+        guard scope.isValid, let topicID, topicID > 0, nodeID > 0,
+              let accepted = runtimeDependencyFactory?.accepted, accepted.journeyReads, accepted.journeyChecks,
+              let service = dormantJourneyService() else { return nil }
         let key = playRuntimeKey(scope, suffix: "journey:\(topicID):\(nodeID)")
         if let model = retainedJourneyChecks[key] { model.synchronize(); return model }
         let model = JourneyCheckCoordinator(scope: scope, topicID: topicID, nodeID: nodeID, service: service,
@@ -7291,6 +7299,7 @@ final class AppSession: ObservableObject {
         committingAuthenticatedSession = true
         self.token = token; self.account = account
         committingAuthenticatedSession = false
+        savedSignInRefusedAtLaunch = false
         expiredPages.signedIn(accountID: account.id)
         if !expiredPages.isHeld { MessageComposerModel.forgetKeptDrafts() }
         storedRoles?.record(account); cachedSessionAccount?.record(account)
@@ -7340,6 +7349,7 @@ final class AppSession: ObservableObject {
                 sessionDefaults.set(true,forKey:restoreBlockedKey)
                 storedRoles?.clear(); cachedSessionAccount?.clear(); noteWidgetOwner(nil)
                 try? vault.clear()
+                savedSignInRefusedAtLaunch = true // QA-427: the saved sign-in was refused, not offline.
             }
             // Offline or server failure never deletes a saved credential. QA-174: offline keeps it + the cached account signed in.
             if SessionRestorationRetryPolicy.keepsSignedIn(error), let saved = try? vault.read(), let cached = storedRoles?.read().flatMap({ cachedSessionAccount?.account(for: $0) }) { retryableRestoration = false; commitAuthenticatedSession(token: saved, account: cached); cachedSessionAccount?.markRestoredOffline(); participantCoordinator.synchronizeSession();synchronizeRegistration();clubActionCoordinator.synchronizeSession();clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession();merchantOnboardingCoordinator.synchronizeSession() } else { errorKey=Self.messageKey(for:error) }

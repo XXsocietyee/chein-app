@@ -414,11 +414,12 @@ struct L04Hexagon: Shape {
 enum L04Entry: Equatable {
     case local, session(String), missingRecord, officialEvent
 
-    static func resolve(_ id: String, hosted: Bool) -> Self {
+    /// `record`: the app registered `L04RecordData`: roam-record is the native page with the real walk (std-roam-1223).
+    static func resolve(_ id: String, hosted: Bool, record: Bool = false) -> Self {
         guard hosted else { return .local }
         // roam-passport and roam-history read live data through `L04PassportData` now.
         switch id {
-        case "roam-record": return .missingRecord
+        case "roam-record": return record ? .local : .missingRecord
         // QA-259 (owner 12-19 #1): the 官方活动 tile opens the live official event (MP onPassportPlayTap('event')),
         // never the checkout lane's id-less unavailable page.
         case "official-detail": return .officialEvent
@@ -439,7 +440,7 @@ struct L04Router: View {
     var params: [String: String] = [:]
 
     var body: some View {
-        switch L04Entry.resolve(pageID, hosted: sessionPage != nil) {
+        switch L04Entry.resolve(pageID, hosted: sessionPage != nil, record: L04RecordWire.data != nil) {
         case .session(let key):
             if let sessionPage, let path = CheinSessionPage.path(for: key) {
                 sessionPage(path)
@@ -489,11 +490,29 @@ struct L04Router: View {
             switch pageID {
             case "roam-passport": PassportPage(state: state)
             case "roam-history": HistoryPage(state: state)
-            case "roam-record": RecordPage(state: state, params: params)
-            case "city-stamp": CityStampPage(state: state, params: params)
+            case "roam-record":
+                if let data = L04RecordWire.data {
+                    RecordLivePage(data: data, recordID: params["ts"].flatMap { $0.isEmpty ? nil : $0 })
+                } else if CheinData.samplesAllowed {
+                    RecordPage(state: state, params: params)
+                } else {
+                    RecordMissingPage()
+                }
+            case "city-stamp":
+                // Every way in asks the gate; a link that still lands here while it is closed says so at once.
+                if CheinCityStampGate.isOpen { CityStampPage(state: state, params: params) } else { CityStampClosedPage() }
             case "citynode-code":
-                CityCodePage(state: state, params: params, hosted: sessionPage != nil)
-                    .id(sessionPage != nil)
+                // std-poi-detail-1223: hosted with the app's code source and a node id, the server's code; otherwise the
+                // missing-param box (hosted) or the sample card (previews). `@live` (DEBUG): the live page, scripted.
+                if L04CityCodeLiveSample.shows(state) {
+                    CityCodeLivePage(data: L04CityCodeLiveSample.data, poiID: L04CityCodeLiveSample.poiID)
+                } else if sessionPage != nil, let code = L04CityCodeWire.data, let poi = L04CityCodeWire.poiID(params["poiId"]) {
+                    CityCodeLivePage(data: code, poiID: poi)
+                        .id(poi)
+                } else {
+                    CityCodePage(state: state, params: params, hosted: sessionPage != nil)
+                        .id(sessionPage != nil)
+                }
             case "tools-monthly-recap": MonthlyPage(state: state)
             case "tools-goals": GoalsPage(state: state)
             case "tools-anniversary": AnniversaryPage(state: state)
@@ -858,7 +877,7 @@ struct L04Seal: View {
             VStack(spacing: CheinSpace.side) {
                 ZStack {
                     CheinRadius.continuous(CheinRadius.card)
-                        .fill(CheinColor.sealInk)
+                        .fill(CheinPaper.seal)
                         .frame(width: L04Metric.seal, height: L04Metric.seal)
                     Text(L04Copy.sealGlyph.zh)
                         .font(L04Font(.largeTitle, weight: .heavy))

@@ -10,12 +10,12 @@ public enum L04Passport {
         CheinPageSpec(
             id: "roam-passport",
             title: "漫游护照",
-            states: ["normal", "mist", "loading", "error", "signed-out"]
+            states: ["normal", "mist", "loading", "error", "signed-out", "live"]
         ),
         CheinPageSpec(
             id: "roam-history",
             title: "漫游记录",
-            states: ["normal", "loading", "error", "partial", "local", "empty", "in-progress", "signed-out", "more"]
+            states: ["normal", "loading", "error", "partial", "local", "empty", "in-progress", "signed-out", "more", "live"]
         ),
         CheinPageSpec(
             id: "roam-record",
@@ -26,7 +26,9 @@ public enum L04Passport {
                 "share-open-error", "share-drawing", "share-no-track", "share-private",
                 "share-nolink", "share-fail", "share-unmade", "share-denied",
                 // ui-1 walk-share (proto zzzzz-ui1-walk-share.js `roam-record-share`): the 分享这次漫游 sheet over the record.
-                "walk-share"
+                "walk-share",
+                // `@live` (DEBUG): the live record page with a scripted walk (L04LiveSample.swift).
+                "live"
             ]
         ),
         CheinPageSpec(
@@ -40,7 +42,8 @@ public enum L04Passport {
         CheinPageSpec(
             id: "citynode-code",
             title: "核销码",
-            states: ["normal", "loading", "error", "error-issue", "error-qr", "error-ttl", "missing-param", "signed-out"]
+            // `live` (DEBUG): the live code page on a scripted code that arrives late (L04CityCodeData.swift).
+            states: ["normal", "loading", "error", "error-issue", "error-qr", "error-ttl", "missing-param", "signed-out", "live"]
         ),
         CheinPageSpec(
             id: "tools-monthly-recap",
@@ -106,7 +109,17 @@ public struct L04PassportScreen: View {
     }
 
     public var body: some View {
+        #if DEBUG
+        // `<page>@live`: the live page with scripted answers (PAGE-STANDARD "Pictures for 27"); never in Release.
+        if state == "live" {
+            L04LiveSampleRoot(pageID: pageID, params: params)
+        } else {
+            let _ = L04LiveSampleStore.reset()
+            L04Host(pageID: pageID, state: state, params: params)
+        }
+        #else
         L04Host(pageID: pageID, state: state, params: params)
+        #endif
     }
 }
 

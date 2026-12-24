@@ -373,14 +373,14 @@ struct L13RefundPage: View {
             .padding(.bottom, CheinSpace.side)
         }
         .coordinateSpace(name: "l13scroll")
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             CheinButton((busy ? L13ParityCopy.submitting : formTitle).text(lang), enabled: !busy, haptic: .selection) {
                 askSubmit()
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinRadius.s)
             .padding(.bottom, CheinRadius.xs)
-            .background(CheinColor.ground.opacity(0.94))
+            .cheinBottomFade(overlapping: CheinRadius.s)
         }
     }
 
@@ -505,7 +505,7 @@ struct L13RefundPage: View {
             }
         }
         .coordinateSpace(name: "l13scroll")
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             HStack(spacing: CheinSpace.side) {
                 CheinButton(L13Copy.notNow.text(lang), kind: .secondary) { session.back() }
                 CheinButton(L13Copy.halfButton.text(lang)) {
@@ -520,7 +520,7 @@ struct L13RefundPage: View {
                 }
             }
             .padding(CheinSpace.side)
-            .background(CheinColor.ground)
+            .cheinBottomFade(overlapping: CheinSpace.side)
         }
     }
 

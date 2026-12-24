@@ -81,7 +81,7 @@ class ReleaseSampleGates(unittest.TestCase):
     def test_live_team_pages_are_wired(self):
         catalog = strip_comments(read('CheinUI/Sources/L10Teams/Catalog.swift'))
         self.assertIn('case "team-create": return .live("team-create")', catalog)
-        self.assertIn('TeamCreateLiveView(live: liveData)', catalog)
+        self.assertIn('TeamCreateLiveView(live: liveData, size:', catalog)
         self.assertIn('TeamDetailLiveView(teamID: teamID, live: liveData)', catalog)
         live = strip_comments(read('App/CheinDataL10TeamsLive.swift'))
         for needle in ('teamCreateCoordinator(registrationID:', '.create(context:', '.leave(teamID: id)'):

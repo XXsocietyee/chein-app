@@ -69,9 +69,8 @@ REVIEWED = {
     'L14Wallet/L14Counterpart.swift': (1, 'Constant; used only through copyText, which writes the pasteboard first.'),
     'L18Publish/Chrome.swift': (1, 'L18Copy table; uses checked by name.'),
     'L20Play/I18N.swift': (4, 'Translation table (zh key -> en); not a message by itself.'),
-    'L20Play/English.swift': (6, 'Translation table (zh key -> en); not a message by itself.'),
+    'L20Play/English.swift': (5, 'Translation table (zh key -> en); not a message by itself.'),
     # Tables read further away than the window, by code that does the action or is guarded.
-    'L02Discover/L02MCKit.swift': (1, 'Row table of the map sheet; cell() writes the address with CheinShareTargets.copy before the message.'),
     'L03RoamLive/L03NearbySheets.swift': (2, "The file's own copy(_:) writes UIPasteboard on the line above each message."),
     'L08Clubs/ClubDetail.swift': (1, 'postHoldItems sample menu; its 复制链接 row is filtered out unless CheinData.samplesAllowed (the .filter below).'),
     'L12Passes/Model.swift': (5, 'shareActions table; read only by the preview board of L12ShareSheet (Chrome.swift, `if !CheinData.samplesAllowed`).'),

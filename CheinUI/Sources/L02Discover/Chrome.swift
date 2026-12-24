@@ -473,7 +473,7 @@ struct L02SwipeRow<Content: View>: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(minWidth: CheinSpace.rowHeight, minHeight: CheinSpace.rowHeight)
                     .padding(.horizontal, CheinSpace.side)
-                    .background(CheinColor.destructive, in: CheinRadius.continuous(CheinRadius.m))
+                    .background(CheinColor.swipeDelete, in: CheinRadius.continuous(CheinRadius.m))
             }
             .buttonStyle(L02PressStyle())
             .padding(.trailing, CheinSpace.side)

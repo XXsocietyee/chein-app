@@ -242,6 +242,7 @@ final class CityLobbyTests: XCTestCase {
         XCTAssertEqual(L19CityLobbyRules.outcome(.tooFast), .line(CheinCopy(zh: "请稍后再发", en: "Try again shortly"), keepsRequest: false))
         XCTAssertEqual(L19CityLobbyRules.outcome(.timeout), .line(L19CityLobbyCopy.timedOut, keepsRequest: true))
         XCTAssertEqual(L19CityLobbyRules.outcome(.failed), .line(L19CityLobbyCopy.sendFailed, keepsRequest: true))
+        XCTAssertEqual(L19CityLobbyRules.outcome(.signedOut), .line(L19CityLobbyCopy.signedOut, keepsRequest: false))
         XCTAssertEqual(L19CityLobbyRules.outcome(.off), .hideRow)
         XCTAssertEqual(L19CityLobbyRules.outcome(.gone), .teamGone)
         XCTAssertEqual(L19CityPhrase.allCases.map { $0.title.en }, ["I’m ready", "Wait for me", "I’m here", "I need help"])

@@ -586,10 +586,12 @@ struct ClubDetailPage: View {
         .listRowSeparator(.hidden)
         .background(CheinPaper.ground)
         .coordinateSpace(name: "club-detail")
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             ZStack {
                 if tab == 2 && !role.joined && !joinHidden {
+                    // The bar carries its own fade, so nothing stays behind when it slides away.
                     joinBar
+                        .cheinBottomFade()
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
@@ -648,7 +650,7 @@ struct ClubDetailPage: View {
         .foregroundStyle(CheinColor.destructive)
         .padding(.vertical, CheinRadius.s)
         .padding(.horizontal, 14)
-        .background(CheinColor.sealInk.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+        .background(CheinColor.textPrimary.opacity(0.05), in: CheinRadius.continuous(CheinRadius.s))
         .accessibilityElement(children: .combine)
     }
 
@@ -820,8 +822,8 @@ struct ClubDetailPage: View {
                 sheet = .settings
             }
         }
-        // zz-club3: ⋯ replaces 退出, so only a joined non-owner has it (owner decision 12-23: not for guests).
-        if role.joined && !role.owner && !terminal {
+        // zz-club3: ⋯ replaces 退出 for a joined non-owner; in the app a signed-in non-member has 举报 alone in it.
+        if !terminal && role.showsMore(signedIn: live != nil && CheinSafety.data?.isSignedIn == true) {
             headerIcon("ellipsis", CheinCopy(zh: "更多", en: "More"), large: large) {
                 sheet = .postMenu("club-more")
             }
@@ -904,10 +906,10 @@ struct ClubDetailPage: View {
                 if let badge {
                     Text(badge)
                         .font(.chein(.caption, weight: .bold))
-                        .foregroundStyle(CheinPaper.ink)
+                        .foregroundStyle(CheinColor.primaryText)
                         .padding(.horizontal, 5)
                         .frame(minWidth: 18, minHeight: 18)
-                        .background(CheinColor.sealInk, in: Capsule())
+                        .background(CheinColor.primaryFill, in: Capsule())
                         .padding(.top, CheinRadius.s / 2)
                         .padding(.trailing, CheinRadius.s)
                 }
@@ -1195,7 +1197,7 @@ struct ClubDetailPage: View {
                                     Image(systemName: "heart.fill")
                                         .font(.chein(.largeTitle, weight: .bold))
                                         .scaleEffect(2)
-                                        .foregroundStyle(CheinColor.sealInk)
+                                        .foregroundStyle(CheinColor.textPrimary)
                                         .transition(.scale(scale: 0.4).combined(with: .opacity))
                                         .allowsHitTesting(false)
                                 }
@@ -1217,7 +1219,7 @@ struct ClubDetailPage: View {
                         postAction(
                             symbol: post.liked ? "heart.fill" : "heart",
                             count: post.likes,
-                            tint: post.liked ? CheinColor.sealInk : CheinPaper.ink2,
+                            tint: post.liked ? CheinColor.textPrimary : CheinPaper.ink2,
                             label: CheinCopy(zh: "赞", en: "Like")
                         ) {
                             toggleLike(post)
@@ -1386,7 +1388,9 @@ struct ClubDetailPage: View {
                 Spacer()
                 if role.perms.publish {
                     eventsHeadButton(CheinCopy(zh: "发布主题", en: "Publish theme")) { sheet = .publish }
-                    eventsHeadButton(CheinCopy(zh: "发布活动", en: "Publish event")) { publishActivity() }
+                    if CheinSessionPage.activityPublishShown {
+                        eventsHeadButton(CheinCopy(zh: "发布活动", en: "Publish event")) { publishActivity() }
+                    }
                 }
                 eventsHeadButton(CheinCopy(zh: "日历", en: "Calendar"), symbol: "calendar") {
                     go("club-calendar", params: clubParams)
@@ -1445,7 +1449,7 @@ struct ClubDetailPage: View {
         .buttonStyle(L08PressStyle())
     }
 
-    /// 发布活动 → `publish-activity` with this club (`clubParams(c)`: clubId + id).
+    /// 发布活动 → `publish-activity` with this club (`clubParams(c)`: clubId + id). Its rows ask `activityPublishShown`.
     private func publishActivity() {
         sheet = nil
         go("publish-activity", params: ["clubId": club.id, "id": club.id])
@@ -1784,7 +1788,10 @@ struct ClubDetailPage: View {
             if role.manage {
                 L08SectionTitle(copy: CheinCopy(zh: "治理与安全", en: "Moderation and safety"))
                 L08Group {
-                    CheinRow(CheinCopy(zh: "封禁申诉", en: "Ban appeal").text(lang)) { go("appeal", params: ["kind": "club"]) }
+                    CheinRow(CheinCopy(zh: "封禁申诉", en: "Ban appeal").text(lang)) {
+                        // Live: a club ban is appealed on the club's governance page; `appeal` is the player's own.
+                        if live == nil { go("appeal", params: ["kind": "club"]) } else { go("club-governance", state: "appeal", params: clubParams) }
+                    }
                     if !role.owner { reportClubRow }
                 }
             }
@@ -2154,7 +2161,7 @@ struct ClubDetailPage: View {
         .foregroundStyle(CheinColor.destructive)
         .padding(.vertical, CheinRadius.s)
         .padding(.horizontal, 14)
-        .background(CheinColor.sealInk.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+        .background(CheinColor.textPrimary.opacity(0.05), in: CheinRadius.continuous(CheinRadius.s))
         .accessibilityElement(children: .combine)
     }
 
@@ -2280,7 +2287,9 @@ struct ClubDetailPage: View {
                 }
                 if perms.publish {
                     CheinRow(CheinCopy(zh: "发布主题", en: "Publish theme").text(lang)) { sheet = .publish }
-                    CheinRow(CheinCopy(zh: "发布活动", en: "Publish event").text(lang)) { publishActivity() }
+                    if CheinSessionPage.activityPublishShown {
+                        CheinRow(CheinCopy(zh: "发布活动", en: "Publish event").text(lang)) { publishActivity() }
+                    }
                 }
             }
             .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
@@ -2979,7 +2988,7 @@ struct ClubDetailPage: View {
                     .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
                     .overlay {
                         CheinRadius.continuous(CheinRadius.m)
-                            .stroke(CheinColor.sealInk, lineWidth: 1)
+                            .stroke(CheinColor.destructive, lineWidth: 1)
                             .opacity(trimmed.count > 60 || (applyTried && trimmed.isEmpty) ? 1 : 0)
                     }
                 if applyText.isEmpty {
@@ -2994,14 +3003,14 @@ struct ClubDetailPage: View {
             }
             HStack {
                 if trimmed.count > 60 {
-                    L08Text(copy: CheinCopy(zh: "最多 60 字", en: "Up to 60 characters"), style: .footnote, color: CheinColor.sealInk)
+                    L08Text(copy: CheinCopy(zh: "最多 60 字", en: "Up to 60 characters"), style: .footnote, color: CheinColor.destructive)
                 } else if trimmed.isEmpty && applyTried {
-                    L08Text(copy: CheinCopy(zh: "请写一句申请说明", en: "Write a line for your request"), style: .footnote, color: CheinColor.sealInk)
+                    L08Text(copy: CheinCopy(zh: "请写一句申请说明", en: "Write a line for your request"), style: .footnote, color: CheinColor.destructive)
                 }
                 Spacer(minLength: CheinSpace.side)
                 Text("\(trimmed.count)/60")
                     .font(.chein(.footnote))
-                    .foregroundStyle(trimmed.count > 60 ? CheinColor.sealInk : CheinPaper.ink3)
+                    .foregroundStyle(trimmed.count > 60 ? CheinColor.destructive : CheinPaper.ink3)
             }
             CheinFormConfirm(isComplete: complete, missing: missing.text(lang)) { submitApply() }
             HStack(spacing: 10) {
@@ -3124,13 +3133,15 @@ struct ClubDetailPage: View {
 
     /// zz-club3 ⋯ next to share: 进入频道 / 生成俱乐部海报 / 举报 / 退出俱乐部 (destructive).
     private var clubMoreSheet: some View {
-        // zz-club3 order: 进入频道, 生成俱乐部海报, 举报, 退出俱乐部 (destructive, last).
+        // zz-club3 order: 进入频道, 生成俱乐部海报, 举报, 退出俱乐部 (destructive, last). A non-member has 举报 only.
         var items: [L08DtMenuItem] = []
-        items.append(L08DtMenuItem(title: CheinCopy(zh: "进入频道", en: "Open channel")) { openChannel() })
-        items.append(L08DtMenuItem(title: CheinCopy(zh: "生成俱乐部海报", en: "Create club poster"), closes: false) {
-            posterStyle = 0
-            sheet = .poster
-        })
+        if role.joined {
+            items.append(L08DtMenuItem(title: CheinCopy(zh: "进入频道", en: "Open channel")) { openChannel() })
+            items.append(L08DtMenuItem(title: CheinCopy(zh: "生成俱乐部海报", en: "Create club poster"), closes: false) {
+                posterStyle = 0
+                sheet = .poster
+            })
+        }
         items.append(L08DtMenuItem(title: CheinCopy(zh: "举报", en: "Report")) {
             if let live {
                 askReport(title: CheinCopy(zh: "举报俱乐部", en: "Report club"), target: Int(live.clubID).map { CheinReportTarget.club(id: $0) })
@@ -3138,7 +3149,9 @@ struct ClubDetailPage: View {
                 go("report", params: ["kind": "club", "id": club.id])
             }
         })
-        items.append(L08DtMenuItem(title: CheinCopy(zh: "退出俱乐部", en: "Leave club"), destructive: true) { askLeave() })
+        if role.joined {
+            items.append(L08DtMenuItem(title: CheinCopy(zh: "退出俱乐部", en: "Leave club"), destructive: true) { askLeave() })
+        }
         return L08DtMenuList(title: club.name, items: items, close: { sheet = nil })
     }
 
@@ -3190,7 +3203,12 @@ struct ClubDetailPage: View {
     }
 
     /// MP pages/club/governance promptAndSubmitCase: a club-page report carries a written reason (QA-048).
+    /// A signed-out visitor signs in first.
     private func askReport(title: CheinCopy, target: CheinReportTarget?) {
+        if live != nil, let safety = CheinSafety.data, !safety.isSignedIn {
+            session.open(CheinLink.to("login"))
+            return
+        }
         reportingTarget = L08ReportAsk(title: title, target: target)
     }
 
@@ -3655,7 +3673,9 @@ struct ClubDetailPage: View {
             L08Group {
                 if p.publish {
                     CheinRow(CheinCopy(zh: "发布主题", en: "Publish theme").text(lang)) { sheet = .publish }
-                    CheinRow(CheinCopy(zh: "发布活动", en: "Publish event").text(lang)) { publishActivity() }
+                    if CheinSessionPage.activityPublishShown {
+                        CheinRow(CheinCopy(zh: "发布活动", en: "Publish event").text(lang)) { publishActivity() }
+                    }
                 }
                 if role.owner {
                     CheinRow(CheinCopy(zh: "开一场", en: "Host one").text(lang)) {
@@ -3785,13 +3805,13 @@ struct ClubDetailPage: View {
     private var themePalette: [L08ThemeSwatch] {
         [
             L08ThemeSwatch(fill: CheinColor.success, ink: CheinPaper.onPrimary),
-            L08ThemeSwatch(fill: CheinColor.accent, ink: CheinPaper.primary),
+            L08ThemeSwatch(fill: CheinColor.accent, ink: CheinPaper.onPrimary),
             L08ThemeSwatch(fill: CheinPaper.ink2, ink: CheinPaper.onPrimary),
             L08ThemeSwatch(fill: CheinPaper.primary, ink: CheinPaper.onPrimary),
             L08ThemeSwatch(fill: CheinColor.warning, ink: CheinPaper.onPrimary),
             L08ThemeSwatch(fill: CheinColor.secondaryFill, ink: CheinPaper.ink),
-            L08ThemeSwatch(fill: CheinColor.destructive, ink: CheinPaper.primary),
-            L08ThemeSwatch(fill: CheinColor.sealInk, ink: CheinPaper.primary),
+            L08ThemeSwatch(fill: CheinColor.strong, ink: CheinPaper.primary),
+            L08ThemeSwatch(fill: CheinPaper.seal, ink: CheinPaper.primary),
             L08ThemeSwatch(fill: CheinPaper.card, ink: CheinPaper.ink),
             L08ThemeSwatch(fill: CheinPaper.ground, ink: CheinPaper.ink)
         ]

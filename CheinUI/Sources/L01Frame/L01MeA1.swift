@@ -18,17 +18,19 @@ struct L01A1Seal: View {
     var size: CGFloat = 38
     var rotation: Double = 0
     var off = false
+    /// Next to unlit neighbours: the lit / unlit roles of `CheinMarkTone`.
+    var grid = false
 
     var body: some View {
         let corner = size * 0.12
-        let ink = off ? CheinSealTone.ink3 : CheinSealTone.onSeal
+        let ink = grid ? CheinMarkTone.glyph(off ? .unlit : .lit) : (off ? CheinSealTone.ink3 : CheinSealTone.onSeal)
         let weight = max(0.3, size / 90)
         RoundedRectangle(cornerRadius: corner, style: .continuous)
-            .fill(off ? Color.clear : CheinSealTone.seal)
+            .fill(grid ? CheinMarkTone.tile(off ? .unlit : .lit) : (off ? Color.clear : CheinSealTone.seal))
             .overlay {
                 if off {
                     RoundedRectangle(cornerRadius: corner, style: .continuous)
-                        .strokeBorder(CheinSealTone.ink3, lineWidth: 1.2)
+                        .strokeBorder(grid ? CheinMarkTone.unlitLine : CheinSealTone.ink3, lineWidth: 1.2)
                 }
             }
             .overlay {
@@ -143,8 +145,8 @@ struct L01MeA1Strip: View {
             }
             .padding(.vertical, 14)
             .padding(.horizontal, 16)
-            .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
         }
         .buttonStyle(L01PressStyle(scale: 0.97))
         .accessibilityElement(children: .ignore)
@@ -156,7 +158,7 @@ struct L01MeA1Strip: View {
     private var row: some View {
         HStack(spacing: 4) {
             ForEach(Array(seals.prefix(8).enumerated()), id: \.offset) { i, seal in
-                L01A1Seal(glyph: seal.glyph, size: 24, rotation: seal.stamped ? L01MeA1.angles[i % 12] : 0, off: !seal.stamped)
+                L01A1Seal(glyph: seal.glyph, size: 24, rotation: seal.stamped ? L01MeA1.angles[i % 12] : 0, off: !seal.stamped, grid: true)
             }
         }
     }
@@ -216,7 +218,7 @@ struct L01MeA1Skeleton: View {
             CheinPaperList(radius: CheinPaperMetric.a1Radius) {
                 ForEach(0..<3, id: \.self) { i in
                     HStack(spacing: 14) {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous).fill(CheinPaper.raised).frame(width: 56, height: 56)
+                        RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous).fill(CheinPaper.raised).frame(width: 56, height: 56)
                         VStack(alignment: .leading, spacing: 8) {
                             Capsule().fill(CheinPaper.raised).frame(width: 170, height: 15)
                             Capsule().fill(CheinPaper.raised).frame(width: 110, height: 12)

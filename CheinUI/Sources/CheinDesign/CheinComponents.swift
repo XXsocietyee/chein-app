@@ -74,9 +74,11 @@ private struct CheinOptionalIdentifier: ViewModifier {
 }
 
 extension CheinButton {
-    /// A disabled CheinButton (capsule and title) is drawn at this opacity: `button:disabled{opacity:.38}` in the
-    /// approved HTML (proto.css). No other fill or colour.
-    public static let disabledOpacity: Double = 0.38
+    /// A disabled CheinButton (capsule and title together, after `.compositingGroup()`) is drawn at this opacity. The
+    /// approved HTML dims the finished button (`button:disabled{opacity:.38}` on its lighter ground); on the black
+    /// player ground 0.38 left the label at 3.4:1, so the app uses 0.46 (4.6:1, the same grey the HTML shows).
+    /// No other fill or colour. test_disabled_button_composited.py keeps the group in front of every use.
+    public static let disabledOpacity: Double = 0.46
     /// The press dim of an enabled CheinButton (unchanged).
     public static let pressedOpacity: Double = 0.72
 
@@ -95,7 +97,7 @@ struct CheinDisabledLook: ViewModifier {
     @Environment(\.isEnabled) private var isEnabled
 
     func body(content: Content) -> some View {
-        content.opacity(CheinButton.capsuleOpacity(isEnabled: isEnabled, isPressed: false))
+        content.compositingGroup().opacity(CheinButton.capsuleOpacity(isEnabled: isEnabled, isPressed: false))
     }
 }
 
@@ -120,6 +122,7 @@ private struct CheinButtonPressBody: View {
             .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
             .background(kind == .primary ? CheinColor.primaryFill : CheinColor.raised)
             .clipShape(Capsule())
+            .compositingGroup()
             .opacity(CheinButton.capsuleOpacity(isEnabled: isEnabled, isPressed: isPressed))
             .scaleEffect(isPressed ? 0.98 : 1)
             .animation(CheinMotion.press, value: isPressed)

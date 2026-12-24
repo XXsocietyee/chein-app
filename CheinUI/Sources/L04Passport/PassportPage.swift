@@ -14,11 +14,13 @@ struct PassportPage: View {
     @State private var liveTick = 0
 
     init(state: String) {
-        _mode = State(initialValue: state)
+        // Live: the first frame is the loading state, never the prototype's numbers.
+        let live = l04Live(L04PassportData.self) != nil
+        _mode = State(initialValue: live && state == "normal" ? "loading" : state)
     }
 
     private func loadLive() async {
-        guard let data = CheinData.resolve(L04PassportData.self) else { return }
+        guard let data = l04Live(L04PassportData.self) else { return }
         guard data.l04SignedIn else {
             mode = "signed-out"
             return
@@ -41,14 +43,14 @@ struct PassportPage: View {
     }
 
     private func retry() {
-        if CheinData.resolve(L04PassportData.self) != nil {
+        if l04Live(L04PassportData.self) != nil {
             liveTick += 1
         } else {
             withAnimation(CheinMotion.push) { mode = "normal" }
         }
     }
 
-    private var isLive: Bool { CheinData.resolve(L04PassportData.self) != nil }
+    private var isLive: Bool { l04Live(L04PassportData.self) != nil }
 
     var body: some View {
         ScrollView {
@@ -247,7 +249,7 @@ struct PassportPage: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 14) {
                 trip(0, L04Copy.officialEvent, L04Copy.timedRewards, "roam-journey/passport/event.webp", CheinLink.to("official-detail"))
-                trip(1, L04Copy.officialRoute, L04Copy.routes6, "roam-journey/passport/routes.webp", CheinLink.to("official-routes"))
+                trip(1, L04Copy.officialRoute, isLive ? CheinCopy(zh: "", en: "") : L04Copy.routes6, "roam-journey/passport/routes.webp", CheinLink.to("official-routes"))
                 trip(2, L04Copy.discoverShops, L04Copy.whereNow, "roam-journey/passport/discover.webp", CheinLink.to("roam-nearby"))
             }
             .scrollTargetLayout()
@@ -270,10 +272,13 @@ struct PassportPage: View {
                     .foregroundStyle(CheinPaper.ink)
                     .lineLimit(1)
                     .padding(.top, 10)
-                Text(sub.text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinPaper.ink2)
-                    .lineLimit(1)
+                // Live: 官方线路 has no route count behind it, so its line is left out (no invented 6 条路线).
+                if !sub.zh.isEmpty {
+                    Text(sub.text(lang))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinPaper.ink2)
+                        .lineLimit(1)
+                }
             }
             .frame(width: 200, alignment: .leading)
             .contentShape(Rectangle())
@@ -296,10 +301,12 @@ struct PassportPage: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .l04Wrap()
                     }
-                    Text(streakTomorrow.text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
-                        .l04Wrap()
+                    if let streakTomorrow {
+                        Text(streakTomorrow.text(lang))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
+                            .l04Wrap()
+                    }
                 }
                 Spacer(minLength: 12)
                 VStack(alignment: .trailing, spacing: CheinRadius.xs / 2) {
@@ -322,10 +329,11 @@ struct PassportPage: View {
                     let on = dayOn(index)
                     Text(weekday(index))
                         .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(on ? CheinColor.surface : CheinColor.textPrimary.opacity(0.5))
+                        .foregroundStyle(CheinMarkTone.glyph(on ? .lit : .unlit))
                         .frame(maxWidth: .infinity, minHeight: CheinRadius.l)
-                        .background(on ? CheinColor.warning : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
-                        .accessibilityAddTraits(on ? .isSelected : [])
+                        .background(CheinMarkTone.tile(on ? .lit : .unlit), in: CheinRadius.continuous(CheinRadius.xs))
+                        .overlay(CheinRadius.continuous(CheinRadius.xs).strokeBorder(CheinMarkTone.line(on ? .lit : .unlit), lineWidth: 1))
+                        .accessibilityValue(Text(CheinMarkTone.label(on).text(lang)))
                 }
             }
             .padding(.top, CheinRadius.xs / 4)
@@ -355,13 +363,15 @@ struct PassportPage: View {
     // exists, so the bar shows this week's walked days instead of EXP progress.
     private var streakTitle: CheinCopy {
         guard let live else { return L04Copy.streakTitle }
-        let days = live.streakDays ?? 0
+        // A streak the server did not send is not shown as 0 days.
+        guard let days = live.streakDays else { return CheinCopy(zh: "连续漫游", en: "Roam streak") }
         return CheinCopy(zh: "连续漫游 \(days) 天", en: "Roam streak \(days) days")
     }
 
-    private var streakTomorrow: CheinCopy {
+    private var streakTomorrow: CheinCopy? {
         guard let live else { return L04Copy.streakTomorrow }
-        guard let days = live.streakDays, days > 0 else {
+        guard let days = live.streakDays else { return nil }
+        guard days > 0 else {
             return CheinCopy(zh: "今天走一走，开始连续漫游", en: "Walk today to start a streak")
         }
         return CheinCopy(zh: "明天继续漫游就是 \(days + 1) 天", en: "Roam tomorrow for \(days + 1) days")

@@ -27,6 +27,8 @@ import SwiftUI
     var makeExternalMaps: (@MainActor () -> PlatformExternalMaps)? = nil
     var mediaScope: UUID? = nil
     @State private var arrival: PlayArrivalService?
+    /// games-1223 #4: the guard appeal's loader and sheet sit on the stack below, which is always drawn.
+    @State private var guardAppeal = PlayGuardAppealHost()
     /// P-057: the in-sheet scanner, the pending review it produced, and why a scan was refused.
     @State private var scanning = false
     @State private var review: PlayCompletionReview?
@@ -178,7 +180,8 @@ import SwiftUI
                             }
                             // WP-02 (MP index.wxml:1207-1212): the guard appeal for this stop, as on the stop page.
                             PlayGuardAppealSection(scope: model.scope, nodeID: nodeID,
-                                                   reference: model.arrivalFailure?.nodeID == nodeID ? model.arrivalFailure?.guardReference : nil)
+                                                   reference: model.arrivalFailure?.nodeID == nodeID ? model.arrivalFailure?.guardReference : nil,
+                                                   host: guardAppeal)
                             if let reason = refusal, !done {
                                 PlayReviewRefusalRow(refusal: reason, identifier: "nativeR2.city.punch.refusal")
                                     .padding(CYDS.Space.x4)
@@ -195,6 +198,8 @@ import SwiftUI
                                     .background(surface.card, in: cardShape)
                             }
                         }
+                        .playGuardAppealHost(guardAppeal, scope: model.scope,
+                                             reference: model.arrivalFailure?.nodeID == nodeID ? model.arrivalFailure?.guardReference : nil)
                         .padding(.horizontal, CYDS.Space.pageX)
                         .padding(.top, CYDS.Space.x3)
                         .padding(.bottom, CYDS.Space.x4)

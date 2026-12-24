@@ -157,6 +157,22 @@ public struct L19PlayStation: Sendable, Equatable {
 
     /// The story's entry card (先不选 · 还没选) is drawn for this station.
     public var showsForkEntry: Bool { fork && forkOpen && !done && !locked }
+
+    /// The station's place as the server sends it (`latitude` / `longitude`, GCJ-02 for the mainland backend, the datum
+    /// Apple Maps takes there): the run page's map and 开始导航. Nil when the server sends no valid pair.
+    public private(set) var place: L19MapStop?
+
+    /// The same station with its place (a pair out of range or not finite leaves it without one).
+    public func placed(latitude: Double?, longitude: Double?) -> L19PlayStation {
+        var copy = self
+        if let latitude, let longitude, latitude.isFinite, longitude.isFinite,
+           (-90.0...90.0).contains(latitude), (-180.0...180.0).contains(longitude), latitude != 0 || longitude != 0 {
+            copy.place = L19MapStop(latitude: latitude, longitude: longitude, name: L19GameMaps.name(name))
+        } else {
+            copy.place = nil
+        }
+        return copy
+    }
 }
 
 /// The last command of this run that the server has not settled for the page yet (journal + original receipt).

@@ -657,8 +657,8 @@ struct TopicStoryView: View {
             }
             L10Text(
                 copy: CheinCopy(
-                    zh: "答案只给主办方和这一站的接待方看，用于现场判定玩家能否通过。玩家端看不到这一段。",
-                    en: "The answer is visible only to the organizer and the host of this stop, for judging on-site whether players pass. Players don’t see this section."
+                    zh: "仅主办方与接待方可见",
+                    en: "Only the organizer and host can see this"
                 ),
                 style: .footnote,
                 color: CheinColor.warning

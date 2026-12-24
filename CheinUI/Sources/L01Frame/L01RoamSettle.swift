@@ -217,7 +217,8 @@ struct L01RoamSettleScreen: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
-        .background { CheinColor.ground.ignoresSafeArea() }
+        // The kit fade (`.cta`) instead of a flat cut.
+        .cheinBottomFade(overlapping: CheinRadius.s)
     }
 }
 

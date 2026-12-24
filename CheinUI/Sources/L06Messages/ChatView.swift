@@ -482,9 +482,9 @@ struct L06ChatView: View {
                 if !live.isOn {
                     Text("1")
                         .font(.chein(.caption, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(CheinColor.primaryText)
                         .frame(minWidth: CheinRadius.m + 4, minHeight: CheinRadius.m + 4)
-                        .background(CheinColor.destructive, in: Capsule())
+                        .background(CheinColor.primaryFill, in: Capsule())
                 }
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
@@ -681,7 +681,7 @@ struct L06ChatView: View {
             if !mine {
                 if bubble.kind == .voice, bubble.unplayed {
                     Circle()
-                        .fill(CheinColor.destructive)
+                        .fill(CheinColor.primaryFill)
                         .frame(width: 7, height: 7)
                         .padding(.top, CheinSpace.titleToContent + CheinRadius.xs)
                         .accessibilityLabel(Text(CheinCopy(zh: "未播放", en: "Not played").text(lang)))

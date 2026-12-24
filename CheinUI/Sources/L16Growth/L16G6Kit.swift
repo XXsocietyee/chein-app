@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // G6 parity kit (12-20), lane-private. These follow the approved HTML (direction A, `.r5a` skin in
 // proto/pages/bets-passport/00-r5a-kit.js) and are kit requests for U10 / CheinDesign:
@@ -34,9 +35,23 @@ enum L16Ink {
     static let gold = CheinColor.warning.opacity(0.55)
     /// `.r5-seal.jade` (#1F6E5A).
     static let jade = CheinColor.success.opacity(0.55)
-    /// Leaderboard avatars: one dark grey well with a white letter (status tones turned white in the neutral palette).
-    static let avatarWell = CheinColor.strong
+    /// Leaderboard avatars: letter circles of people, so a white letter on the fixed letter colours of #903
+    /// (`L06Lists.groupColors`), like the other letter circles. The letter picks the colour, so a person has the same
+    /// circle on the podium and in the list; 「我」 takes the colour messages give "you".
     static let avatarInk = CheinColor.textPrimary
+    static let letters: [Color] = [
+        Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255),
+        Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255),
+        Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255),
+        Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255),
+        Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255),
+        Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255),
+        Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
+    ]
+
+    static func avatar(_ mark: String, mine: Bool = false) -> Color {
+        mine ? letters[5] : letters[mark.unicodeScalars.reduce(0) { $0 + Int($1.value) } % letters.count]
+    }
     /// Podium medals 1, 2, 3 in three greys (no gold or bronze); the number keeps at least 4.5:1 on each.
     static func medal(_ rank: Int) -> (fill: Color, ink: Color) {
         switch rank {
@@ -364,6 +379,30 @@ struct L16TintTile: View {
     }
 }
 
+/// A badge's own picture (`iconURL`, from the server) in the seal's frame, through the kit's remote picture; the glyph
+/// seal stands in without a picture, while it loads and when it fails. A locked badge's picture is dimmed.
+struct L16BadgeSeal: View {
+    let badge: L16Badge
+    var size: CGFloat = 72
+    var rotation: Double = 0
+
+    var body: some View {
+        if let url = badge.iconURL.flatMap({ URL(string: $0) }) {
+            CheinRemotePicture(url: url, mode: .fit) { _ in seal }
+                .frame(width: size, height: size)
+                .saturation(badge.locked ? 0 : 1)
+                .opacity(badge.locked ? 0.45 : 1)
+                .accessibilityHidden(true)
+        } else {
+            seal
+        }
+    }
+
+    private var seal: some View {
+        L16SealTile(glyph: badge.glyph, kind: .of(badge), size: size, rotation: rotation)
+    }
+}
+
 /// `.r5-seal`: a square seal with an inner rule and one serif glyph. `.gold` for rare badges, `.off` dashed outline.
 struct L16SealTile: View {
     enum Kind: Equatable { case seal, gold, jade, off, medal(Int) }
@@ -374,7 +413,7 @@ struct L16SealTile: View {
 
     private var fill: Color {
         switch kind {
-        case .seal: CheinColor.sealInk.opacity(0.8)
+        case .seal: CheinPaper.seal
         case .gold: L16Ink.gold
         case .jade: L16Ink.jade
         case .off: Color.clear

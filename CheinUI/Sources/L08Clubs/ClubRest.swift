@@ -728,7 +728,7 @@ struct ClubMinePage: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if club.owner {
-                    CheinPaperDot(L08Strings.host.text(lang), color: CheinPaper.seal, style: .subhead)
+                    CheinPaperDot(L08Strings.host.text(lang), color: CheinPaper.ink, style: .subhead)
                 }
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
@@ -1081,10 +1081,11 @@ struct ClubBadgesPage: View {
                 .animation(CheinMotion.push, value: nameError)
             }
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom) {
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 createButton
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.bottom, CheinSpace.side)
+                    .cheinBottomFade(ground: CheinColor.surface)
             }
         }
     }

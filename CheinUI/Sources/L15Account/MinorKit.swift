@@ -116,6 +116,7 @@ struct MinorDot: View {
 /// `R.list` row: 44 pt solid tinted well, 17 pt semibold title, a sub line or a status dot, trailing value + chevron.
 struct MinorLinkRow: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.dynamicTypeSize) private var typeSize
     let symbol: String
     let tint: Color
     let title: CheinCopy
@@ -138,7 +139,8 @@ struct MinorLinkRow: View {
     }
 
     private var row: some View {
-        HStack(spacing: 14) {
+        // QA-387: stacked at accessibility sizes.
+        AccountRowLayout.line(typeSize, spacing: 14).callAsFunction {
             Image(systemName: symbol)
                 .font(.chein(.body, weight: .semibold))
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -147,10 +149,9 @@ struct MinorLinkRow: View {
                 .background(tint, in: CheinRadius.continuous(MinorMetric.wellRadius))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(hub.text(title))
+                AccountRowTitle(text: hub.text(title))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
                 if let sub {
                     Text(hub.text(sub))
                         .font(.chein(.subhead))
@@ -225,8 +226,8 @@ struct MinorAuthList: View {
     var body: some View {
         MinorSectionTitle(title: title)
         MinorCard {
-            MinorLinkRow(symbol: "person.fill", tint: CheinPaper.tileGreen, title: C("姓名", "Name"), sub: C("用于报名", "For sign-up"))
-            MinorLinkRow(symbol: "phone.fill", tint: CheinPaper.tileGreen, title: C("手机号", "Phone number"), sub: C("用于报名", "For sign-up"), divider: true)
+            MinorLinkRow(symbol: "person.fill", tint: CheinPaper.leadWell, title: C("姓名", "Name"), sub: C("用于报名", "For sign-up"))
+            MinorLinkRow(symbol: "phone.fill", tint: CheinPaper.leadWell, title: C("手机号", "Phone number"), sub: C("用于报名", "For sign-up"), divider: true)
             MinorLinkRow(symbol: "lock.fill", tint: CheinPaper.leadWell, title: C("不包括", "Not included"), sub: C("位置、照片、聊天、付款", "Location, photos, chats, payment"), divider: true)
         }
     }

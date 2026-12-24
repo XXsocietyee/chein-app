@@ -170,13 +170,13 @@ struct FidCSealCeremony: View {
                 .shadow(color: CheinColor.ground.opacity(0.45), radius: CheinSpace.sectionTop, y: CheinSpace.side)
                 .opacity(paper ? 1 : 0)
             Circle()
-                .fill(RadialGradient(colors: [CheinColor.sealInk.opacity(0.38), .clear], center: .center, startRadius: 0, endRadius: side * 0.7))
+                .fill(RadialGradient(colors: [CheinColor.textPrimary.opacity(0.13), .clear], center: .center, startRadius: 0, endRadius: side * 0.7))
                 .frame(width: side + CheinSpace.side, height: side + CheinSpace.side)
                 .scaleEffect(bleedScale)
                 .opacity(bleedOpacity)
             ZStack {
                 CheinRadius.continuous(CheinRadius.card)
-                    .fill(CheinColor.sealInk)
+                    .fill(CheinPaper.seal)
                 CheinRadius.continuous(CheinRadius.card)
                     .inset(by: 5)
                     .stroke(CheinColor.primaryFill, lineWidth: 4)
@@ -275,7 +275,7 @@ struct FidCPassportChip: View {
     @ViewBuilder var body: some View {
         HStack(spacing: CheinSpace.cardGap / 2 - 2) {
             CheinRadius.continuous(4)
-                .fill(CheinColor.sealInk)
+                .fill(CheinColor.textPrimary)
                 .frame(width: CheinSpace.side, height: CheinSpace.side)
             Text(L20Copy.both("漫游护照 \(count) 枚", "Roam Passport · \(count) seals").text(lang))
                 .font(.chein(.footnote, weight: .semibold))

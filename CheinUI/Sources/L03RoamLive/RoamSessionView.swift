@@ -188,7 +188,8 @@ struct RoamSessionPage: View {
                 .foregroundStyle(CheinColor.textPrimary)
             Text(label)
                 .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textSecondary)
+                // Labels under the numbers on the glass card: full white, 70 % was too weak over the light map (review 12-22).
+                .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
@@ -534,7 +535,7 @@ struct RoamSessionPage: View {
                 VStack(alignment: .leading, spacing: L03Measure.tight) {
                     HStack(spacing: L03Measure.tight) {
                         Circle()
-                            .fill(paused ? CheinColor.textTertiary : CheinColor.sealInk)
+                            .fill(paused ? CheinColor.textTertiary : CheinColor.textPrimary)
                             .frame(width: CheinRadius.xs, height: CheinRadius.xs)
                             .opacity(paused || reduceMotion ? 1 : (livePulse ? 1 : 0.35))
                             .onAppear {
@@ -545,12 +546,12 @@ struct RoamSessionPage: View {
                             }
                         Text(paused ? L03Text.paused.text(lang) : L03Text.liveChip.text(lang))
                             .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(paused ? CheinColor.textSecondary : CheinColor.destructive)
+                            .foregroundStyle(paused ? CheinColor.textSecondary : CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.horizontal, CheinRadius.s)
                     .padding(.vertical, 6)
-                    .background(paused ? CheinColor.secondaryFill : CheinColor.destructive.opacity(0.2), in: Capsule())
+                    .background(paused ? CheinColor.secondaryFill : CheinColor.textPrimary.opacity(0.07), in: Capsule())
                     Text(nextLine)
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
@@ -590,7 +591,7 @@ struct RoamSessionPage: View {
                     .font(.chein(.title3, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: 40, height: 40)
-                    .background(L03Paint.color(poi.tone), in: CheinRadius.continuous(CheinRadius.s))
+                    .background(CheinPaper.seal, in: CheinRadius.continuous(CheinRadius.s))
                 VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                     Text(lang == .en ? "Arrived at \(poi.name.text(lang))" : "到达 \(poi.name.text(lang))")
                         .font(.chein(.body, weight: .bold))
@@ -652,7 +653,9 @@ struct RoamSessionPage: View {
                             dimDot = false
                         }
                     }
-                    L03GlassButton(symbol: "camera", label: L03Text.shoot.text(lang)) { chrome.go(CheinLink.to("city-stamp"), state: "cam") }
+                    if CheinCityStampGate.isOpen {
+                        L03GlassButton(symbol: "camera", label: L03Text.shoot.text(lang)) { chrome.go(CheinLink.to("city-stamp"), state: "cam") }
+                    }
                     Button {
                         speedTaps += 1
                         live.speed = live.speed >= 4 ? 1 : live.speed * 2
@@ -736,10 +739,10 @@ struct RoamSessionPage: View {
                                 VStack(spacing: L03Measure.tight) {
                                     Text(String(poi.name.zh.prefix(2)))
                                         .font(.chein(.body, weight: .bold))
-                                        .foregroundStyle(CheinColor.sealInk)
+                                        .foregroundStyle(CheinColor.primaryText)
                                         .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                                         .background(CheinColor.primaryFill, in: Circle())
-                                        .overlay(Circle().stroke(CheinColor.sealInk, lineWidth: L03Measure.tight / 2))
+                                        .overlay(Circle().stroke(CheinColor.primaryText, lineWidth: L03Measure.tight / 2))
                                         .rotationEffect(.degrees(reduceMotion ? 0 : -12))
                                     Text(poi.name.text(lang))
                                         .font(.chein(.footnote))
@@ -779,12 +782,9 @@ struct RoamSessionPage: View {
         .background(CheinColor.ground.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !typeSize.isAccessibilitySize {
+                // The recap's `.cta` bar: the kit fade, over the bar's own 18 pt top padding.
                 recapActions
-                    .background {
-                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: CheinColor.ground, location: 0.4)],
-                                       startPoint: .top, endPoint: .bottom)
-                            .ignoresSafeArea(edges: .bottom)
-                    }
+                    .cheinBottomFade(overlapping: 18)
             }
         }
         .coordinateSpace(name: "recapScroll")
@@ -912,18 +912,18 @@ struct RoamSessionPage: View {
             L03StampPop { VStack(spacing: L03Measure.tight) {
                 Text(poi.name.text(lang))
                     .font(.chein(.title2, weight: .bold))
-                    .foregroundStyle(CheinColor.sealInk)
+                    .foregroundStyle(CheinColor.primaryText)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("CHEIN · 12.11")
                     .font(.chein(.caption, weight: .bold))
-                    .foregroundStyle(CheinColor.sealInk)
+                    .foregroundStyle(CheinColor.primaryText)
             }
             .padding(CheinSpace.side)
             .frame(width: CheinSpace.rowHeight * 3, height: CheinSpace.rowHeight * 3)
             .background(CheinColor.primaryFill, in: Circle())
-            .overlay(Circle().strokeBorder(CheinColor.sealInk, style: StrokeStyle(lineWidth: L03Measure.tight / 2, dash: [1, 0])))
-            .overlay(Circle().stroke(CheinColor.sealInk, lineWidth: L03Measure.tight / 4).padding(L03Measure.tight / 2))
+            .overlay(Circle().strokeBorder(CheinColor.primaryText, style: StrokeStyle(lineWidth: L03Measure.tight / 2, dash: [1, 0])))
+            .overlay(Circle().stroke(CheinColor.primaryText, lineWidth: L03Measure.tight / 4).padding(L03Measure.tight / 2))
             }
         }
         .allowsHitTesting(false)
@@ -1482,11 +1482,12 @@ struct RoamSessionPage: View {
             } label: {
                 Text(L03Text.call.text(lang))
                     .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.primaryFill)
+                    // The 110 button stays the strongest thing on the page: the solid red, a black label (8:1).
+                    .foregroundStyle(CheinColor.primaryText)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.sealInk, in: Capsule())
+                    .background(CheinColor.destructive, in: Capsule())
             }
             .buttonStyle(L03PressStyle())
         }

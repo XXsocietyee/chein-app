@@ -102,6 +102,25 @@ public enum CheinPhotoSave {
         let renderer = ImageRenderer(content: content)
         renderer.scale = 3
         guard let data = renderer.uiImage?.jpegData(compressionQuality: 0.92) else { return false }
+        return await write(data)
+        #else
+        return false
+        #endif
+    }
+
+    /// Saves a loaded picture as it is (a post photo in the viewer), without rendering it again; false when it could
+    /// not be encoded or access was refused. True only after Photos answered that the picture was added.
+    public static func save(image: CGImage) async -> Bool {
+        #if canImport(UIKit)
+        guard let data = UIImage(cgImage: image).jpegData(compressionQuality: 0.95) else { return false }
+        return await write(data)
+        #else
+        return false
+        #endif
+    }
+
+    #if canImport(UIKit)
+    private static func write(_ data: Data) async -> Bool {
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard status == .authorized || status == .limited else { return false }
         do {
@@ -112,8 +131,6 @@ public enum CheinPhotoSave {
         } catch {
             return false
         }
-        #else
-        return false
-        #endif
     }
+    #endif
 }

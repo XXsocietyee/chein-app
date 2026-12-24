@@ -1525,6 +1525,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "FAE2D801EE12F0B5613AAC5C";
 		};
+		"2BC08D7B7A00406C9F308214" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/CheinDataL03PlaceDetailPartsLive.swift";
+			"sourceTree" = "<group>";
+		};
+		"F8140EFF6E2FA91C33D0913A" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "2BC08D7B7A00406C9F308214";
+		};
 		"F07E15BF06BAA4CBC7BC5330" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -1544,6 +1554,16 @@
 		"2E424A3736DFD2CEDF127425" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "C46B21FA6382E1D42B293297";
+		};
+		"71B091A7429417288E30C180" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/CheinDataL04CityCodeLive.swift";
+			"sourceTree" = "<group>";
+		};
+		"B3D6FFD460EB9613D59164B1" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "71B091A7429417288E30C180";
 		};
 		"74745FE6C6C2B7EF0CBBE097" = {
 			"isa" = "PBXFileReference";
@@ -46586,8 +46606,10 @@
 				"F51DF31C944780DB272AAC49",
 				"8946F13DA7BD4347082816F0",
 				"FAE2D801EE12F0B5613AAC5C",
+				"2BC08D7B7A00406C9F308214",
 				"F07E15BF06BAA4CBC7BC5330",
 				"C46B21FA6382E1D42B293297",
+				"71B091A7429417288E30C180",
 				"74745FE6C6C2B7EF0CBBE097",
 				"766C126BC3C9B22252A25AD6",
 				"9B227F33164255A79DC20F7D",
@@ -51314,6 +51336,8 @@
 				"3DBA01FD23DD81869FDB12A5",
 				"1D581BE187A6FF590B31E206",
 				"CBC5BDABCC99CE7F5D6BC8FB",
+				"CCBFBC35D9AC4C2ADC834873",
+				"845D4900ACA0B6263CB3CCB1",
 				"0E468721C5E8DF8E48746F20",
 				"0B775C2F534407C60CDE2EB3",
 				"42359BD8D07E7D077AE2B95A",
@@ -51426,6 +51450,7 @@
 				"E424A93DB953E149835F5683",
 				"A661B90BBD1AB1A1A70550B0",
 				"B86E0A0BC756C45CCE409F01",
+				"96A7ADDB4AC75CEFF4FB9DAB",
 				"1B19329A70D6BDBA851C42C5",
 				"F07538A311D3E92E9CB9B47F",
 				"387181192CB5B632094F8006",
@@ -52093,8 +52118,10 @@
 				"A6D18ED917B6B90AF83B28BC",
 				"8875B427542807BE5CC812C0",
 				"9AF3218D329B8E2A69999E21",
+				"F8140EFF6E2FA91C33D0913A",
 				"99EC02ECA43D875344642056",
 				"2E424A3736DFD2CEDF127425",
+				"B3D6FFD460EB9613D59164B1",
 				"51AD774E245D497B97195D0E",
 				"899DCE064FE9F54D2F7AF3C3",
 				"777FB96A17C608612D16C339",
@@ -59351,6 +59378,26 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "CBC5BDABCC99CE7F5D6BC8FB";
 		};
+		"CCBFBC35D9AC4C2ADC834873" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Tests/AppUnitTests/L12OwnedPassReadTests.swift";
+			"sourceTree" = "<group>";
+		};
+		"D3115B69EBE54D722B02EF7E" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "CCBFBC35D9AC4C2ADC834873";
+		};
+		"845D4900ACA0B6263CB3CCB1" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Tests/AppUnitTests/L18TemplateEditTests.swift";
+			"sourceTree" = "<group>";
+		};
+		"2B27797A10B3AC1EBCE2A302" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "845D4900ACA0B6263CB3CCB1";
+		};
 		"0E468721C5E8DF8E48746F20" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -60470,6 +60517,16 @@
 		"B2C368B084EEF46CF805FF2E" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "B86E0A0BC756C45CCE409F01";
+		};
+		"96A7ADDB4AC75CEFF4FB9DAB" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Tests/AppUnitTests/MyProjectWriterInstallTests.swift";
+			"sourceTree" = "<group>";
+		};
+		"BCF1694EA6BBED6254DACC96" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "96A7ADDB4AC75CEFF4FB9DAB";
 		};
 		"1B19329A70D6BDBA851C42C5" = {
 			"isa" = "PBXFileReference";
@@ -65814,6 +65871,8 @@
 				"6BBC34AC8D8DD1EF633270B3",
 				"F5B077482E4E7C4F92846CE9",
 				"207D3D1139D7423B60B5FCDF",
+				"D3115B69EBE54D722B02EF7E",
+				"2B27797A10B3AC1EBCE2A302",
 				"0C41683C9BDD1AC6D7C37A9E",
 				"A700C5DDB848DF5B771FB0E4",
 				"3D79236986A63323743321D7",
@@ -65926,6 +65985,7 @@
 				"C15429E4E7070F015A9632E9",
 				"C86F525046EFE15BF9CA8554",
 				"B2C368B084EEF46CF805FF2E",
+				"BCF1694EA6BBED6254DACC96",
 				"9C1FC6A5B2C6B1AD853DD1C6",
 				"C0EB0B77400C89A907615DE8",
 				"0C7BC670426E03003DAD185E",
