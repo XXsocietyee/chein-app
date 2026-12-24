@@ -285,6 +285,7 @@ struct AddressEditScreen: View {
     /// proto f-loading: the primary shows its spinner without a save running (fixture only).
     @State private var held: Bool
     @FocusState private var nameFocus: Bool
+    @FocusState private var phoneFocus: Bool
 
     init(state: String, params: [String: String]) {
         self.state = state
@@ -460,7 +461,11 @@ struct AddressEditScreen: View {
             rule: CheinFieldRule(minLength: 2, maxLength: 20),
             error: nameErrorText.map(hub.text),
             keyboard: .name,
-            focus: $nameFocus
+            focus: $nameFocus,
+            // 下一项 moves on to the phone number; a bound number cannot be edited, so the keyboard closes.
+            onSubmit: {
+                if boundPhone { nameFocus = false } else { phoneFocus = true }
+            }
         )
         CheinTextField(
             hub.text(C("手机号", "Phone number")),
@@ -473,6 +478,7 @@ struct AddressEditScreen: View {
             error: phoneErrorText.map(hub.text),
             prefix: "+86",
             keyboard: .phone,
+            focus: $phoneFocus,
             trailing: {
                 // The sample device number only exists outside the live app (iOS never hands an app its own number).
                 if L15ALive.data == nil, !boundPhone, phone.isEmpty, phase != "f-filled" {

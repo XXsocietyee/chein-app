@@ -101,5 +101,24 @@ class SheetsFollowTheirContent(unittest.TestCase):
         self.assertNotIn('L05SheetHost(full: false, token: "share"', text)
 
 
+class KeyboardCloses(unittest.TestCase):
+    """Check 6: the return key does the right thing, and a scroll closes a keyboard that has no return key."""
+
+    def test_address_edit_name_moves_to_phone(self) -> None:
+        text = read(L15 / "AddressScreens.swift")
+        self.assertIn("@FocusState private var phoneFocus: Bool", text)
+        self.assertIn("if boundPhone { nameFocus = false } else { phoneFocus = true }", text)
+        self.assertIn("keyboard: .phone,\n            focus: $phoneFocus,", text)
+
+    def test_settings_appeal_sheet(self) -> None:
+        text = read(L15 / "SettingsScreen.swift")
+        self.assertIn(""".scrollDismissesKeyboard(.interactively)
+        .cheinSheetBar(hub.text(C("帖文处置与申诉", "Post actions & appeals")), close: dismiss)""", text)
+
+    def test_deregister_code_field(self) -> None:
+        text = read(L15 / "DeregisterScreen.swift")
+        self.assertIn("a scroll closes the keyboard.\n            .scrollDismissesKeyboard(.interactively)", text)
+
+
 if __name__ == "__main__":
     unittest.main()
