@@ -55,7 +55,7 @@ struct L19LiveSampleHost: View {
                                 samplePicture: L19LiveSamples.finishPicture)
                 .task(id: lang) { apply() }
         default:
-            L19LivePlay(samplePicture: L19LiveSamples.chapterPicture)
+            L19LivePlay(samplePicture: L19LiveSamples.chapterPicture, sampleMap: L19LiveSamples.stationMap)
                 .task(id: lang) { apply() }
                 // Pull to refresh and closing the station sheet read again; with no provider that clears the read.
                 .onChange(of: model.livePlay == nil) { _, cleared in
@@ -77,13 +77,15 @@ struct L19LiveSampleHost: View {
 
 #if DEBUG
 /// The design's sample run (proto/pages/gameplay/play-session.js, theme 一猫三主) built from the lane's own content
-/// (`L19Content`): 3 chapters, 8 stations, 3 done. No place is given, so no map or 开始导航 is drawn. Debug only,
-/// never app data.
+/// (`L19Content`): 3 chapters, 8 stations, 3 done. No place is given: the open stations show the design's bundled map
+/// picture and 开始导航 only taps. Debug only, never app data.
 enum L19LiveSamples {
     static let themeID = "9914601"
     /// Bundled pictures (CheinAssets): the second chapter's still for the run, the third one's for the finish.
     static let chapterPicture = L19Media.path("ch-9914612")
     static let finishPicture = L19Media.path("ch-9914613")
+    /// The design's own map picture (`nodeCard`), for the open stations' thumbnails; no coordinates.
+    static let stationMap = L19Media.path(L19Media.map)
     /// Stations done in a running sample.
     static let doneInRun = 3
 

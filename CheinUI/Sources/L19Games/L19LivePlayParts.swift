@@ -4,6 +4,11 @@ import SwiftUI
 #if canImport(MapKit)
 import MapKit
 #endif
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
 
 // The parts of the real play page (L19LivePlay) and its finish page (L19FinishRecordView) in the approved design
 // (proto/pages/gameplay/play-session.js: `hud`, `stream(ci)`, `nodeCard`, `ui.error`, `finish(ended)`). Each part draws
@@ -32,7 +37,7 @@ enum L19LiveMetric {
 }
 
 extension L19LiveCopy {
-    static let errorTitle = CheinCopy(zh: "游戏没有加载出来", en: "The game didn't load")
+    static let errorTitle = CheinCopy(zh: "加载失败", en: "Couldn't load")
     static let progress = CheinCopy(zh: "已点亮", en: "Lit")
     static let solved = CheinCopy(zh: "解开", en: "Solved")
     static let assisted = CheinCopy(zh: "提示完成", en: "With a hint")
@@ -232,12 +237,19 @@ struct L19LiveStationText: View {
     }
 }
 
-/// `.gameplay-nx`: the card around a station's tap target, with the map thumbnail and 开始导航 only when the server sent
-/// the station's place. At accessibility sizes the map sits above the text.
+/// `.gameplay-nx`: the card around a station's tap target. The map thumbnail and 开始导航 are drawn only for a station
+/// that is open (not done, locked or closed) and whose place the server sent (or, in a CheinHost sample, with the
+/// design's bundled map). At accessibility sizes the map sits above the text.
 struct L19LiveStationFrame<Card: View>: View {
     let station: L19PlayStation
+    @ObservedObject var maps: L19LiveMapShots
+    /// CheinHost samples only (L19LiveSamples): the design's bundled map picture; 开始导航 then only taps.
+    var sampleMap: String? = nil
     @ViewBuilder let card: () -> Card
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var open: Bool { !station.done && !station.locked && !station.closed }
+    private var mapped: Bool { open && (station.place != nil || sampleMap != nil) }
 
     var body: some View {
         let stacked = typeSize.isAccessibilitySize
@@ -245,15 +257,15 @@ struct L19LiveStationFrame<Card: View>: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
             : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
         layout {
-            if let place = station.place {
-                L19LiveMap(place: place)
+            if mapped {
+                L19LiveMapThumb(station: station, maps: maps, sampleMap: sampleMap)
                     .frame(width: stacked ? nil : L19LiveMetric.mapWidth, height: L19LiveMetric.mapHeight)
                     .frame(maxWidth: stacked ? CGFloat.infinity : nil)
             }
             VStack(alignment: .leading, spacing: 0) {
                 card()
-                if let place = station.place, !station.done, !station.locked, !station.closed {
-                    L19LiveNavButton(place: place)
+                if mapped {
+                    L19LiveNavButton(place: sampleMap == nil ? station.place : nil)
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.bottom, CheinSpace.side / 2)
                 }
@@ -266,32 +278,99 @@ struct L19LiveStationFrame<Card: View>: View {
     }
 }
 
-/// The station's place on a still map (no gestures); decoration, hidden from VoiceOver.
-struct L19LiveMap: View {
-    let place: L19MapStop
+/// The station's map thumbnail: a still picture (MKMapSnapshotter, dark, `mapWidth` × `mapHeight`), made once per station
+/// place and kept while the page lives (`L19LiveMapShots`); `CheinColor.raised` until it is ready or when it fails.
+/// Decoration, hidden from VoiceOver.
+struct L19LiveMapThumb: View {
+    let station: L19PlayStation
+    @ObservedObject var maps: L19LiveMapShots
+    var sampleMap: String? = nil
 
     var body: some View {
-        #if canImport(MapKit)
-        let point = CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude)
-        Map(initialPosition: .region(MKCoordinateRegion(center: point, latitudinalMeters: L19LiveMetric.mapSpan,
-                                                         longitudinalMeters: L19LiveMetric.mapSpan)),
-            interactionModes: []) {
-            Marker(place.name ?? "", systemImage: "mappin", coordinate: point)
-                .tint(CheinColor.textPrimary)
+        ZStack {
+            CheinColor.raised
+            if let sampleMap {
+                CheinPicture(sampleMap)
+                pin
+            } else if let picture = maps.picture(for: station) {
+                picture
+                    .resizable()
+                    .scaledToFill()
+                pin
+            }
         }
-        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
-        .allowsHitTesting(false)
+        .clipped()
         .accessibilityHidden(true)
+        .task(id: station.place.map(L19LiveMapShots.key)) {
+            guard sampleMap == nil else { return }
+            await maps.make(for: station)
+        }
+    }
+
+    /// The station sits at the picture's centre.
+    private var pin: some View {
+        Image(systemName: "mappin.circle.fill")
+            .font(.chein(.title3, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+    }
+}
+
+/// The run page's map pictures, one per station place, made on the main actor and kept in memory while the page lives.
+/// A failed picture is not asked again (the thumbnail stays `CheinColor.raised`).
+@MainActor
+final class L19LiveMapShots: ObservableObject {
+    @Published private(set) var pictures: [String: Image] = [:]
+    private var asked: Set<String> = []
+
+    nonisolated static func key(_ place: L19MapStop) -> String {
+        "\(place.latitude),\(place.longitude)"
+    }
+
+    func picture(for station: L19PlayStation) -> Image? {
+        station.place.flatMap { pictures[Self.key($0)] }
+    }
+
+    func make(for station: L19PlayStation) async {
+        guard let place = station.place else { return }
+        let key = Self.key(place)
+        guard !asked.contains(key) else { return }
+        asked.insert(key)
+        if let picture = await Self.snapshot(place) {
+            pictures[key] = picture
+        }
+    }
+
+    private static func snapshot(_ place: L19MapStop) async -> Image? {
+        #if canImport(MapKit)
+        let options = MKMapSnapshotter.Options()
+        options.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude),
+                                            latitudinalMeters: L19LiveMetric.mapSpan, longitudinalMeters: L19LiveMetric.mapSpan)
+        options.size = CGSize(width: L19LiveMetric.mapWidth, height: L19LiveMetric.mapHeight)
+        options.pointOfInterestFilter = .excludingAll
+        #if os(iOS)
+        options.traitCollection = UITraitCollection(userInterfaceStyle: .dark)
+        #elseif os(macOS)
+        options.appearance = NSAppearance(named: .darkAqua)
+        #endif
+        let snapshotter = MKMapSnapshotter(options: options)
+        guard let shot = try? await snapshotter.start() else { return nil }
+        #if os(iOS)
+        return Image(uiImage: shot.image)
+        #elseif os(macOS)
+        return Image(nsImage: shot.image)
         #else
-        CheinColor.raised
-            .accessibilityHidden(true)
+        return nil
+        #endif
+        #else
+        return nil
         #endif
     }
 }
 
 /// 开始导航: Apple Maps, walking directions to the station (L19GameMaps), at most once per `repeatInterval`.
 struct L19LiveNavButton: View {
-    let place: L19MapStop
+    /// Nil in a CheinHost sample: the tap gives its light haptic and opens nothing.
+    let place: L19MapStop?
     @Environment(\.cheinLang) private var lang
     @State private var last: Date?
     @State private var taps = 0
@@ -315,7 +394,7 @@ struct L19LiveNavButton: View {
         last = now
         taps += 1
         #if canImport(MapKit)
-        L19GameMaps.openInAppleMaps(place)
+        if let place { L19GameMaps.openInAppleMaps(place) }
         #endif
     }
 }
@@ -485,7 +564,8 @@ struct L19FinishRow: View {
     }
 }
 
-/// The share of the result: the picture, and the topic link with it when there is one. Without a picture it says so.
+/// The share of the result: the picture, and the topic link with it when there is one. Without a picture it shares the
+/// link alone; only with neither does it say the picture could not be made.
 struct L19FinishShareButton<Face: View>: View {
     let preview: String
     let picture: L19SharePicture.Made?
@@ -497,6 +577,10 @@ struct L19FinishShareButton<Face: View>: View {
         if let picture {
             ShareLink(item: picture.image, message: link.map { Text(verbatim: $0) },
                       preview: SharePreview(preview, image: picture.image)) {
+                label()
+            }
+        } else if let link, let url = URL(string: link) {
+            ShareLink(item: url, preview: SharePreview(preview)) {
                 label()
             }
         } else {

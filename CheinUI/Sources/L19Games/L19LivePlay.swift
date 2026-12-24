@@ -10,8 +10,12 @@ struct L19LivePlay: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinSystemBack) private var systemBack
-    /// CheinHost samples only (L19LiveSamples): a bundled picture for the current chapter.
+    /// CheinHost samples only (L19LiveSamples): a bundled picture for the current chapter, and the design's bundled map
+    /// for the open stations' cards.
     var samplePicture: String? = nil
+    var sampleMap: String? = nil
+    /// The stations' map pictures, made once and kept while this page lives.
+    @StateObject private var maps = L19LiveMapShots()
 
     var body: some View {
         if let read = model.livePlay {
@@ -37,7 +41,7 @@ struct L19LivePlay: View {
                     }
                     .padding(.horizontal, CheinSpace.side)
                     ForEach(read.stations, id: \.id) { station in
-                        L19LiveStationFrame(station: station) {
+                        L19LiveStationFrame(station: station, maps: maps, sampleMap: sampleMap) {
                             stationCard(station, submission: read.submission)
                         }
                     }
@@ -191,9 +195,11 @@ struct L19LiveStopSheet: View {
             .padding(CheinSpace.side)
         }
         .background(CheinColor.ground)
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             if let station = model.liveStation(stationID), let narration = model.livePlay?.narration(for: station) {
+                // K3: the kit fade behind the bar, only with a narration; the bar has no top padding of its own.
                 L19NarrationBar(narration: narration).padding(.bottom, 8)
+                    .cheinBottomFade(overlapping: 0)
             }
         }
         .sheet(isPresented: $scanning) { scanner.environment(\.cheinSystemBack, false) }

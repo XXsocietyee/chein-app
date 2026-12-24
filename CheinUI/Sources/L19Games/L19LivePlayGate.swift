@@ -68,7 +68,7 @@ struct L19LivePlayGate: View {
 
 enum L19LiveCopy {
     static let loading = CheinCopy(zh: "正在读取本场游戏", en: "Loading this game")
-    static let failed = CheinCopy(zh: "加载失败，请检查网络", en: "Couldn't load. Check your connection.")
+    static let failed = CheinCopy(zh: "请检查网络后重试", en: "Check your connection and try again.")
     static let needAnswer = CheinCopy(zh: "请输入答案", en: "Enter your answer")
     static let needCode = CheinCopy(zh: "请输入现场编号", en: "Enter the on-site number")
     static let confirmedDone = CheinCopy(zh: "已确认，本站完成", en: "Confirmed. Stop complete")

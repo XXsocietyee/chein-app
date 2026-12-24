@@ -155,7 +155,7 @@ struct L19FinishRecordView: View {
                 .padding(.bottom, CheinSpace.side)
             }
             .background(CheinColor.settingsGround)
-            .safeAreaInset(edge: .bottom) { dock }
+            .safeAreaInset(edge: .bottom, spacing: 0) { dock }
         }
     }
 
@@ -297,7 +297,8 @@ struct L19FinishRecordView: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinSpace.side / 2)
-        .background(CheinColor.settingsGround)
+        // K3: the kit fade behind the dock; it covers the dock's own top padding first.
+        .cheinBottomFade(overlapping: CheinSpace.side / 2)
     }
 
     private func outcomeCopy(_ outcome: L19FinishRecord.Outcome) -> CheinCopy {
