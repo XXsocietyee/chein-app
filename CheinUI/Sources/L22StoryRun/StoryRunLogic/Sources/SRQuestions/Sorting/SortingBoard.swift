@@ -30,7 +30,7 @@ public struct QZSortingBoard: Sendable {
     public private(set) var path: [Point] = [], isDemonstrating = false
     public let bins: [QZItem]
     public private(set) var placement: [String: String]
-    private var remaining: [QZItem], raw: (x: Double, y: Double), torn = 0.0, jam: Int?, lock = 0, full = false, backTo = 0.0, wait = 0.0
+    private var remaining: [QZItem], raw: (x: Double, y: Double), torn = 0.0, jam: Int?, lock = 0, kept = 0.0, full = false, backTo = 0.0, wait = 0.0
     private var asked = false, verdict: QZVerdict?, owed = 0.0, idle = 0.0, demoFrom: Double?, unsent = false, goesOn = false
     private struct Finger: Sendable { var last: (x: Double, y: Double), start: (x: Double, y: Double), far = 0.0, drawing: Bool, editing: Bool, near: Bool, left: Bool, looking: Bool?, moved = false }
     private var finger: Finger?
@@ -213,7 +213,7 @@ public struct QZSortingBoard: Sendable {
     }
     public mutating func setUnsent(_ on: Bool) { unsent = on }
     /// 服务器没收：松手，线还在，不算错。
-    public mutating func release() { guard isWaiting else { return }; asked = false; owed = 0; strain = 0; torn = 0; stage = .pull; unsent = false; if roll.isOn { looked = roll.y } }
+    public mutating func release() { guard isWaiting else { return }; asked = false; owed = 0; strain = 0; torn = kept; stage = .pull; unsent = false; if roll.isOn { looked = roll.y } }
 
     private mutating func stick() {
         guard stage == .pull else { return }
@@ -233,7 +233,7 @@ public struct QZSortingBoard: Sendable {
         remaining = remaining.filter { placement[$0.id] == nil }; round += 1
         sheet = Self.arrange(bins, remaining, round, context, measure); rows = Self.rows(sheet); roll = QZSortingRoll(sheet); looked = nil
         tip = (sheet.middle, sheet.start); raw = tip; front = 0; frontY = sheet.top - 40; intro = 0; finish = 0; gold = 0; strain = 0; half = (0, 0)
-        torn = 0; jam = nil; lock = 0; full = false; asked = false; verdict = nil; goesOn = false; stage = .draw; path = []; cues.append(.nextRound(round))
+        torn = 0; kept = 0; jam = nil; lock = 0; full = false; asked = false; verdict = nil; goesOn = false; stage = .draw; path = []; cues.append(.nextRound(round))
     }
 
     // MARK: 每一帧
@@ -249,7 +249,8 @@ public struct QZSortingBoard: Sendable {
             } else if wait > (reduced ? 0.1 : 0.5) {
                 // 上面几句服务器说都对，不用重画；从拽住的那句改起。
                 let i = jam ?? 0; lock = i; backTo = i > 0 ? rows[i - 1].bottom + 8 : sheet.start
-                torn = 0; strain = 0; jam = nil; asked = false; verdict = nil; looked = nil; stage = .back
+                kept = jam.map { Double($0 + 1) } ?? 0 // 错的那句以上已经撕开了，不合回去
+                torn = kept; strain = 0; jam = nil; asked = false; verdict = nil; looked = nil; stage = .back
             }
         }
         if stage == .back {
@@ -295,7 +296,7 @@ public struct QZSortingBoard: Sendable {
             if let looked { return looked }
             // 还没起笔（示范退回去以后也是）：回到最上面
             return finger == nil && lock == 0 && raw.y <= sheet.start ? 0 : roll.keeping(raw.y)
-        case .pull: return looked ?? (asked || torn > 0 ? roll.keeping(frontY) : roll.over)
+        case .pull: return looked ?? (asked || torn > kept ? roll.keeping(frontY) : roll.over)
         case .held: return roll.keeping(frontY)
         case .back: return roll.keeping(backTo)
         case .parted: return roll.over

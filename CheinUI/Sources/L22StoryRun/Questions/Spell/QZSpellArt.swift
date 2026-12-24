@@ -137,7 +137,6 @@ struct QZSpellTile: View {
             .background(Color(tint.tile))
             .overlay(RoundedRectangle(cornerRadius: tint.corner).strokeBorder(Color(tint.edge), lineWidth: tint.edgeWidth))
             .clipShape(QZSpellTileShape(torn: look == .paper, corner: tint.corner))
-            .shadow(color: .black.opacity(look == .paper ? 0.22 : 0), radius: 1.5, y: 1)
     }
 }
 

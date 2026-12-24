@@ -17,15 +17,12 @@ enum QZChoiceBambooFace {
     }
 
     /// 字要描粗多少，单位是字号的百分之几。毛笔体不描；退回文楷时笔画细，补一圈。
-    /// 纸本的小字：文楷没有粗体，浏览器写 600 时自己加粗，照它的算法（两倍屏上 9 点加 1/24，36 点以上加 1/32）。末世的小字原型描 0.7（kind.js:86）。
+    /// 纸本的小字：网页那份楷体标了 400 到 700 都归它，写 600 也不加粗。末世的小字原型描 0.7（kind.js:86）。
     private nonisolated static func thicken(_ face: CTFont, _ look: Look, _ font: QZChoiceBambooFont) -> Double {
         if font.big { return CTFontCopyPostScriptName(face) as String == "MaShanZheng-Regular" ? 0 : 2.4 }
         switch look {
-        case .paper:
-            let t = min(1, max(0, (font.size * 2 - 9) / 27))
-            return 100 * (1.0 / 24 + (1.0 / 32 - 1.0 / 24) * t)
         case .survival: return 70 / font.size
-        case .stardust, .cyber: return 0
+        case .paper, .stardust, .cyber: return 0
         }
     }
     nonisolated static func line(_ text: String, _ look: Look, _ font: QZChoiceBambooFont) -> CTLine {
