@@ -451,30 +451,26 @@ struct SRPetView: View {
     }
 }
 
-/// 白底黑字的一句话，尾巴指着头。
+/// 一句话，尾巴指着头。底、边、字色都从 SRPetBubbleSkin 来。
 struct SRPetBubble: View {
     let text: String
     var tail = 0.0, underlined = false, say = SRPetPlace.Say()
     /// 字最宽能到多少：平常的宽放不下四行、或者系统字号大了，才放宽到这里。不给就不放宽。
     var widest: Double?
+    @Environment(\.srPetBubble) private var tone
     @ScaledMetric(relativeTo: .callout) private var grown = 1.0
     var body: some View {
         let letter = SRPetTalk.letter(say.letter, grown: grown)
         // 折行在这里定死，框跟着字走；系统不再折，也就不会切。
         SRPetPages(parts: Self.parts(text, say: say, widest: widest, grown: grown), seconds: SRPetTalk.seconds) { words in
-            Text(Self.full(words)).hidden().overlay(alignment: .topLeading) { Text(words).underline(underlined).foregroundStyle(Color(white: 0.07)).fixedSize() }
+            Text(Self.full(words)).hidden().overlay(alignment: .topLeading) { tone.text(words).underline(underlined && tone.isPlain).foregroundStyle(tone.ink.color).fixedSize() }
                 .font(.system(size: letter, weight: .medium))
                 .multilineTextAlignment(.leading).lineSpacing(max(0, say.line - say.letter * 1.193) * max(1, grown))
                 .fixedSize()
         }
             .padding(.vertical, say.above + max(0, say.line - say.letter * 1.193) / 2).padding(.horizontal, say.side)
-            .background {
-                RoundedRectangle(cornerRadius: 22, style: .circular).fill(.white)
-                    .overlay(alignment: .bottom) {
-                        RoundedRectangle(cornerRadius: 3).fill(.white).frame(width: 14, height: 14).rotationEffect(.degrees(45)).offset(x: tail, y: 5)
-                    }
-                    .compositingGroup().shadow(color: .black.opacity(0.18), radius: 12, y: 6)
-            }
+            .petBubbleArrow(tone, isOn: underlined, pad: say.side)
+            .background { SRPetBubblePlate(tone: tone, corners: .init(22), tail: tail, isActive: underlined, shade: .init(alpha: 0.18, radius: 12, y: 6)) }
     }
     @MainActor static func parts(_ text: String, say: SRPetPlace.Say, widest: Double?, grown: Double) -> [[String]] {
         let most = min(widest ?? say.most, say.most * max(1, grown))

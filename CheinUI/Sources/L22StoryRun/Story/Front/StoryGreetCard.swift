@@ -12,6 +12,7 @@ struct StoryGreetCard: View {
     let onStart: () -> Void, onClose: () -> Void
 
     @Environment(\.storySkin) private var skin
+    @Environment(\.srPetBubble) private var tone
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .subheadline) private var typeScale: CGFloat = 1
@@ -118,8 +119,6 @@ struct StoryGreetCard: View {
 
     // MARK: 气泡
 
-    private var bubbleFill: Color { leading ? skin.ground : StoryPaint.light.opacity(0.94) }
-    private var bubbleInk: Color { leading ? Color(skin.base.accent2) : StoryPaint.dark.opacity(0.92) }
     private var bubbleRadius: CGFloat {
         switch skin.look {
         case .stardust, .paper: 20
@@ -145,16 +144,15 @@ struct StoryGreetCard: View {
     }
 
     private func speech(_ text: String) -> some View {
-        Text(text.isEmpty ? " " : text)
+        tone.text(text.isEmpty ? " " : text)
             .font(.system(size: typeScale * 15, weight: .medium))
             .lineSpacing(6.8)
-            .foregroundStyle(bubbleInk)
+            .foregroundStyle(tone.ink.color)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: leading ? .leading : .center)
             .padding(.horizontal, 16)
             .padding(.vertical, 17)
-            .background(bubbleFill, in: RoundedRectangle(cornerRadius: bubbleRadius))
-            .overlay(alignment: .bottom) { StoryBubbleTail().fill(bubbleFill).frame(width: 18, height: 9).offset(y: 9) }
+            .background { SRPetBubblePlate(tone: tone, corners: .init(Double(bubbleRadius)), tail: 0, drop: 9) }
             .padding(.bottom, 9)
     }
 
@@ -229,15 +227,5 @@ struct StoryGreetCard: View {
             if !reduceMotion { _ = await wait(0.25) }
             then()
         }
-    }
-}
-
-/// 气泡下面的小尖角。
-private struct StoryBubbleTail: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.addLines([CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY), CGPoint(x: rect.midX, y: rect.maxY)])
-        path.closeSubpath()
-        return path
     }
 }

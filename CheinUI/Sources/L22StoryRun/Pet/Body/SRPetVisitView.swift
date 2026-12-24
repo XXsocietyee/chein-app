@@ -36,6 +36,7 @@ struct SRPetVisitView: View {
     /// 答错时从哪儿露头。
     var spot = SRPetVisitSpot.standard
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.srPetBubble) private var tone
     @State private var pose = SRPetVisit.Pose()
     /// 走掉以后还要留一会儿才拆，让它缩回去。
     @State private var side: SRPetVisit.Side?
@@ -80,16 +81,17 @@ struct SRPetVisitView: View {
                 // 最多四行，字不缩。按钮底下那条空只够一行，再高就挪到它头顶上。
                 let letter = SRPetTalk.letter(15, grown: grown), widest = width - 26 - SRPetTalk.margin - 26
                 SRPetPages(parts: SRPetRuler.parts(stage.pet.fill(line), letter: letter, weight: .semibold, most: widest, widest: widest, comfy: .infinity), seconds: SRPetTalk.seconds) { words in
-                    Text(words).font(.system(size: letter, weight: .semibold)).foregroundStyle(Color(white: 0.07)).fixedSize()
+                    tone.text(words).font(.system(size: letter, weight: .semibold)).foregroundStyle(tone.ink.color).fixedSize()
                 }
-                    .padding(.vertical, 6).padding(.horizontal, 13).background(.white, in: UnevenRoundedRectangle(topLeadingRadius: 15, bottomLeadingRadius: 15, bottomTrailingRadius: 15, topTrailingRadius: 4))
+                    .padding(.vertical, 6).padding(.horizontal, 13).background { SRPetBubblePlate(tone: tone, corners: .init(topLeft: 15, topRight: 4, bottomRight: 15, bottomLeft: 15)) }
                     .onGeometryChange(for: Double.self) { Double($0.size.height) } action: { lowHeight = $0 }
                     .padding(.trailing, 26).padding(.bottom, SRPetTalk.lowBottom(height: lowHeight, floor: floor)).transition(.opacity).allowsHitTesting(false).accessibilityHidden(true)
             }
             if isBad, spot.hidesBubble, pose.offersHint {
                 Button { stage.tap() } label: {
-                    Text(SRPetVisit.Words.hint).font(.footnote.weight(.medium)).underline().foregroundStyle(Color(white: 0.07))
-                        .padding(.horizontal, 14).frame(minHeight: 36).background(.white, in: UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 18, bottomTrailingRadius: 18, topTrailingRadius: 18))
+                    tone.text(SRPetVisit.Words.hint).font(.footnote.weight(.medium)).underline(tone.isPlain).foregroundStyle(tone.ink.color)
+                        .padding(.horizontal, 14).frame(minHeight: 36).petBubbleArrow(tone, isOn: true, pad: 14)
+                        .background { SRPetBubblePlate(tone: tone, corners: .init(topLeft: 5, topRight: 18, bottomRight: 18, bottomLeft: 18), isActive: true) }
                         .frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.storyPressSilent).padding(.leading, 112).padding(.top, 70)  // 点了自己会震

@@ -35,6 +35,7 @@ private struct SRPetModeTry: View {
             Text(String(repeating: "架子上的东西都挂着签。只有最里头那一件，没有。\n\n", count: 6)).font(.title3).foregroundStyle(stage.colors.ink.color).padding(24)
             SRPetModeHost(stage: stage, walksIn: true)
         }
+        .environment(\.srPetBubble, .of(stage.tone.look))
         .task {
             stage.server = server; stage.feel = haptics
             for e in events { try? await Task.sleep(for: .seconds(0.6)); stage.send(e) }

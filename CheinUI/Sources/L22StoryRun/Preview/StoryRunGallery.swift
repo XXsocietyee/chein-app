@@ -110,7 +110,7 @@ private struct StoryRunCell: View {
     var body: some View {
         let context = context, skin = context.skin
         if let part = StoryRunGallery.part(shot, context) {
-            part
+            part.petBubbles(look)
         } else {
             Color(skin.ground)
                 .ignoresSafeArea()
