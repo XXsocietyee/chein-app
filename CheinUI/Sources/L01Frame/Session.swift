@@ -406,12 +406,44 @@ final class L01Session: ObservableObject {
 
     func switchRoot(_ id: String, _ state: String?, _ message: CheinCopy?) {
         guard L01Frame.rootIDs.contains(id) else { return }
+        if id == "me", state == "signed-out" {
+            // 设置 › 退出登录 lands here: the same path as a sign-out from anywhere else.
+            signedOut()
+            if let message { toast(message) }
+            return
+        }
         closeSheets()
-        if id == "me", state == "signed-out" { posts = CheinPostSession() }
         if id == "roam" { roamTab = 0 }
         if let state { states[id] = state }
         open(id)
         if let message { toast(message) }
+    }
+
+    /// Decision 5 (12-24): the one sign-out path, for 退出登录 and for an account that ended anywhere else (token
+    /// expired, signed in on another device, account deleted): every sheet, menu and pushed page closes, the player's
+    /// cached personal data goes, and 我的 opens signed out. A hosted frame leaves this to the app's own frame.
+    func signedOut() {
+        closeSheets()
+        menu = nil
+        ask = nil
+        undo = nil
+        statusOpen = false
+        posts = CheinPostSession()
+        liked = []
+        followed = []
+        reposted = []
+        shareTarget = nil
+        loginPhone = ""
+        loginCode = ""
+        states["me"] = "signed-out"
+        open("me")
+    }
+
+    /// The host's account changed. Only a signed-in account that became nil signs the frame out; signing in, and
+    /// the prototype's unbound account, change nothing here.
+    func accountChanged(from old: L01AccountSource, to new: L01AccountSource) {
+        guard !hosted, case .signedIn = old, case .signedOut = new else { return }
+        signedOut()
     }
 
     func back() {

@@ -122,6 +122,8 @@ struct L01ShellBody: View {
         .onChange(of: session.sheet?.id) { _, new in
             if new == nil { session.coveredSheets.removeAll() }
         }
+        // Decision 5: an account that ends anywhere (expired, other device, deleted) signs the frame out like 退出登录.
+        .onChange(of: account) { old, new in session.accountChanged(from: old, to: new) }
     }
 
     private var chatOnScreen: Bool { dockHiders.hidesDock }
