@@ -48,3 +48,29 @@ import Testing
     #expect(L20Play.blocksSwipe(dialog: false, seal: false, hero: true))
     #expect(!L20Play.blocksSwipe(dialog: false, seal: false, hero: false))
 }
+
+// ui-1 on #1102: one header row on a push. The title and the tool go into the system bar beside its back.
+@Test func aPushedPageHasOneHeaderRow() {
+    // PlayScreen pages (play-hub, play-recap): system title and tool, as the kit's frame.
+    #expect(L20Header.screen(kitFrame: false, systemBar: true, clear: false) == .systemBar)
+    // A picture page keeps its picture up to the top edge under a clear bar.
+    #expect(L20Header.screen(kitFrame: false, systemBar: true, clear: true) == .clearSystemBar)
+    // At the bottom of a stack and in previews outside one: unchanged.
+    #expect(L20Header.screen(kitFrame: false, systemBar: false, clear: false) == .drawn)
+    #expect(L20Header.screen(kitFrame: false, systemBar: false, clear: true) == .drawnClear)
+    // The kit's frame is unchanged.
+    #expect(L20Header.screen(kitFrame: true, systemBar: false, clear: false) == .systemBar)
+}
+
+@Test func stationRevealPushedHasOnlyTheSystemBar() {
+    // station-reveal draws `PlayNav(title: nil)` above its own large title (Reveal.swift).
+    for state in ["normal", "review", "f-empty"] {
+        let session = L20Session(pageID: "station-reveal", state: state)
+        #expect(session.state == state)
+        #expect(L20Header.nav(systemBar: true, glass: false) == .systemBar)
+    }
+    // Not pushed: its drawn row stays.
+    #expect(L20Header.nav(systemBar: false, glass: false) == .drawn)
+    // The glass rows over a picture (fe-play, the camera pages) keep a clear bar on a push.
+    #expect(L20Header.nav(systemBar: true, glass: true) == .clearSystemBar)
+}

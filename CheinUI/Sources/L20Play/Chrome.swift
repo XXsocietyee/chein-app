@@ -138,11 +138,52 @@ private struct L20KitFrameKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct L20SystemBarKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
     /// True on a page shown in the kit's frame (`L20Play.kitFramed`): `PlayScreen` uses the system navigation bar.
     var l20KitFrame: Bool {
         get { self[L20KitFrameKey.self] }
         set { self[L20KitFrameKey.self] = newValue }
+    }
+
+    /// True on a pushed L20 page outside the kit's frame (lane-back-1224): the system bar shows the back, so the page's
+    /// title and trailing tool go into that bar too, and no drawn header row stands under it.
+    var l20SystemBar: Bool {
+        get { self[L20SystemBarKey.self] }
+        set { self[L20SystemBarKey.self] = newValue }
+    }
+}
+
+/// How a play page draws its header (lane-back-1224).
+enum L20Header: Equatable {
+    /// System bar with a system title (large or inline) and the trailing tool: the kit's frame, or a pushed page.
+    case systemBar
+    /// The picture runs up to the top edge under a clear system bar; only the tool is in the bar, and the title shows
+    /// once the picture has scrolled away.
+    case clearSystemBar
+    /// The drawn row (back, title, tool) at the bottom of a stack or in previews outside one.
+    case drawn
+    /// The drawn glass row over a full-bleed picture.
+    case drawnClear
+
+    /// `PlayScreen`'s header.
+    static func screen(kitFrame: Bool, systemBar: Bool, clear: Bool) -> L20Header {
+        if kitFrame { return .systemBar }
+        if clear { return systemBar ? .clearSystemBar : .drawnClear }
+        return systemBar ? .systemBar : .drawn
+    }
+
+    /// A page that draws `PlayNav` itself (station-reveal, fe-play, the camera pages, the merchant page).
+    static func nav(systemBar: Bool, glass: Bool) -> L20Header {
+        switch (systemBar, glass) {
+        case (true, true): return .clearSystemBar
+        case (true, false): return .systemBar
+        case (false, true): return .drawnClear
+        case (false, false): return .drawn
+        }
     }
 }
 
@@ -986,13 +1027,36 @@ struct PlayNav: View {
     var paper: Bool = false
     /// The kit's frame: only the trailing tool, as a toolbar item of the system bar.
     var trailOnly: Bool = false
+    @Environment(\.l20SystemBar) private var systemBar
 
     @ViewBuilder var body: some View {
         if trailOnly {
             if trailing != nil { trail }
+        } else if systemBar {
+            barItems
         } else {
             row
         }
+    }
+
+    /// A pushed page (lane-back-1224): the title and the tool go into the system bar beside its back; over a picture
+    /// (`glass`) the bar stays clear and the title shows only when the page says so (`showTitle`).
+    private var barItems: some View {
+        let header = L20Header.nav(systemBar: true, glass: glass)
+        let shownTitle = showTitle ? title.map { L20Copy.s($0).text(lang) } : nil
+        return Color.clear
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
+            .navigationTitle(shownTitle ?? "")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(header == .clearSystemBar && shownTitle == nil ? .hidden : .automatic, for: .navigationBar)
+            #endif
+            .toolbar {
+                if trailing != nil {
+                    ToolbarItem(placement: .primaryAction) { trail }
+                }
+            }
     }
 
     private var row: some View {
@@ -1086,12 +1150,16 @@ struct PlayScreen<Content: View, Bottom: View>: View {
 
     @Environment(\.l20KitFrame) private var kitFrame
 
+    @Environment(\.l20SystemBar) private var systemBar
+
     @ViewBuilder var body: some View {
-        if kitFrame {
+        switch L20Header.screen(kitFrame: kitFrame, systemBar: systemBar, clear: clear) {
+        case .systemBar:
             kitBody
-        } else if clear {
+        case .drawnClear, .clearSystemBar:
+            // Pushed, the overlay's `PlayNav` puts its tool (and, past the picture, its title) into the system bar.
             clearBody
-        } else {
+        case .drawn:
             plainBody
         }
     }

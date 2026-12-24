@@ -31,6 +31,18 @@ class LaneBackTests(unittest.TestCase):
             self.assertIn(line, pushing)
         self.assertNotIn('private var framed: some View', catalog)
 
+    def test_l20_push_has_one_header_row(self):
+        catalog = read('L20Play/Catalog.swift')
+        pushing = catalog.split('private func pushing(kit: Bool) -> some View {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('.environment(\\.l20SystemBar, pushedPage && !kit)', pushing)
+        chrome = read('L20Play/Chrome.swift')
+        nav = chrome.split('struct PlayNav: View {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('} else if systemBar {\n            barItems', nav)
+        self.assertIn('ToolbarItem(placement: .primaryAction) { trail }', nav)
+        screen = chrome.split('struct PlayScreen<Content: View, Bottom: View>: View {', 1)[1]
+        self.assertIn('switch L20Header.screen(kitFrame: kitFrame, systemBar: systemBar, clear: clear) {', screen)
+        self.assertIn('PlayNav(title: nil)', read('L20Play/Reveal.swift'))
+
     def test_l20_push_chain_shares_the_play_log(self):
         chrome = read('L20Play/Chrome.swift')
         self.assertIn('final class L20PlayLog: ObservableObject {', chrome)

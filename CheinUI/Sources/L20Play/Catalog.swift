@@ -155,6 +155,8 @@ public struct L20PlayHost: View {
         L20Router()
             .environmentObject(session)
             .environment(\.l20KitFrame, kit)
+            // On a push the title and tool join the system back in the one bar (no drawn row under it).
+            .environment(\.l20SystemBar, pushedPage && !kit)
             // The system bar shows the back on a pushed page; the page's own back steps aside (NATIVE-RULES R1).
             .environment(\.cheinSystemBack, pushedPage)
             .navigationDestination(item: $session.pushed) { [log = session.log] push in
