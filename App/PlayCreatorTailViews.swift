@@ -92,40 +92,107 @@ private func tailText(_ key: String) -> String { String(localized: String.Locali
 
 // MARK: - original-run guard appeal (pages/play)
 
+/// games-1223 #4: the appeal's state and loader. The section draws no row until the server answers, and inside a List
+/// such a view never runs its `.task` or presents its sheet, so both live on a stable host (`PlayGuardAppealHosting`).
+/// Eligibility, the submitted state and the decision still come only from the server via `PlayGuardAppealFlow`.
+@MainActor @Observable final class PlayGuardAppealHost {
+    var flow: PlayGuardAppealFlow?
+    var composing = false
+    var reason = ""
+
+    struct LoadKey: Hashable { let account: Int?; let scope: String; let reference: PlayGuardAppealReference? }
+    static func sessionKey(_ scope: PlaySessionScope) -> String { (scope.fields.keys.first ?? "scope") + ":" + String(scope.id) }
+    static func loadKey(service: PlayerGapService?, scope: PlaySessionScope, reference: PlayGuardAppealReference?) -> LoadKey {
+        .init(account: service?.accountID, scope: sessionKey(scope), reference: reference)
+    }
+
+    func load(service: PlayerGapService?, scope: PlaySessionScope, reference: PlayGuardAppealReference?,
+              store: PlayCreatorTailDefaultsStore? = nil) async {
+        guard let service else { flow = nil; return }
+        if flow == nil || flow?.entry?.owner != service.accountID {
+            flow = PlayGuardAppealFlow(service: service, store: store ?? PlayCreatorTailDefaultsStore(), session: Self.sessionKey(scope))
+        }
+        if let reference { flow?.reference(reference) }
+        await flow?.read()
+    }
+}
+
+/// The loader and the compose sheet of `PlayGuardAppealSection`, on a container that is always there (the stop's
+/// List, or the punch sheet's stack). Submit closes the sheet first, and the flow refuses a second submit.
+@MainActor struct PlayGuardAppealHosting: ViewModifier {
+    let host: PlayGuardAppealHost
+    let scope: PlaySessionScope
+    let reference: PlayGuardAppealReference?
+    @Environment(\.playerGapService) private var service
+
+    func body(content: Content) -> some View {
+        @Bindable var host = host
+        return content
+            .task(id: PlayGuardAppealHost.loadKey(service: service, scope: scope, reference: reference)) {
+                await host.load(service: service, scope: scope, reference: reference)
+            }
+            .cySheet(isPresented: $host.composing) { Group { compose }.cySheet(detents: [.large]) }
+    }
+
+    private var compose: some View {
+        @Bindable var host = host
+        return NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+                    CYGroupedCard {
+                        TextField(tailText("guard.compose.placeholder"), text: $host.reason, axis: .vertical)
+                            .lineLimit(4...10)
+                            .accessibilityIdentifier("play.guard.reason")
+                    }
+                    Text("guard.compose.footer", tableName: tailTable).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x4)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .cyLiquidCanvas()
+            .navigationTitle(Text("guard.compose.title", tableName: tailTable))
+            .navigationBarTitleDisplayMode(.inline)
+            .cyBottomCTA {
+                Button {
+                    let text = host.reason; host.composing = false
+                    Task { await host.flow?.submit(reason: text) }
+                } label: { Text("guard.compose.submit", tableName: tailTable) }
+                .buttonStyle(CYDSButtonStyle(kind: .primary))
+                .disabled(!CreatorAuditTimeline.reasonValid(host.reason) || host.flow?.canSubmit != true)
+                .accessibilityIdentifier("play.guard.submit")
+            }
+        }
+        .cySheet()
+    }
+}
+
+extension View {
+    /// Hosts `PlayGuardAppealSection`'s loader and sheet on this (always present) container.
+    func playGuardAppealHost(_ host: PlayGuardAppealHost, scope: PlaySessionScope, reference: PlayGuardAppealReference?) -> some View {
+        modifier(PlayGuardAppealHosting(host: host, scope: scope, reference: reference))
+    }
+}
+
 /// The stop sheet line under an arrival the guard did not record. Eligibility, the submitted state and the
 /// decision come only from the server; a pending submission offers a refresh, never a second submit.
+/// Rows only: the container that shows it applies `.playGuardAppealHost` with the same host.
 @MainActor struct PlayGuardAppealSection: View {
     let scope: PlaySessionScope
     let nodeID: Int
     /// The newest appealable refusal for this stop, if the run produced one.
     let reference: PlayGuardAppealReference?
+    let host: PlayGuardAppealHost
     @Environment(\.playerGapService) private var service
-    @State private var flow: PlayGuardAppealFlow?
-    @State private var composing = false
-    @State private var reason = ""
-
-    private struct LoadKey: Hashable { let account: Int?; let scope: String; let reference: PlayGuardAppealReference? }
-    private var sessionKey: String { (scope.fields.keys.first ?? "scope") + ":" + String(scope.id) }
 
     var body: some View {
-        Group {
-            if let flow, let entry = flow.entry, entry.reference.nodeID == String(nodeID) {
-                Section { content(flow, entry) } header: { Text("guard.title", tableName: tailTable) }
-            } else if flow?.storageFailed == true {
-                Section { Text("guard.storageFailed", tableName: tailTable) } header: { Text("guard.title", tableName: tailTable) }
-            } else if service == nil, reference != nil {
-                Section { Text("guard.unavailable", tableName: tailTable).foregroundStyle(CYColor.textSecondary) } header: { Text("guard.title", tableName: tailTable) }
-            }
+        if let flow = host.flow, let entry = flow.entry, entry.reference.nodeID == String(nodeID) {
+            Section { content(flow, entry) } header: { Text("guard.title", tableName: tailTable) }
+        } else if host.flow?.storageFailed == true {
+            Section { Text("guard.storageFailed", tableName: tailTable) } header: { Text("guard.title", tableName: tailTable) }
+        } else if service == nil, reference != nil {
+            Section { Text("guard.unavailable", tableName: tailTable).foregroundStyle(CYColor.textSecondary) } header: { Text("guard.title", tableName: tailTable) }
         }
-        .task(id: LoadKey(account: service?.accountID, scope: sessionKey, reference: reference)) {
-            guard let service else { flow = nil; return }
-            if flow == nil || flow?.entry?.owner != service.accountID {
-                flow = PlayGuardAppealFlow(service: service, store: PlayCreatorTailDefaultsStore(), session: sessionKey)
-            }
-            if let reference { flow?.reference(reference) }
-            await flow?.read()
-        }
-        .cySheet(isPresented: $composing) { Group { compose }.cySheet(detents: [.large]) }
     }
 
     @ViewBuilder private func content(_ flow: PlayGuardAppealFlow, _ entry: PlayGuardAppealFlow.Entry) -> some View {
@@ -147,7 +214,7 @@ private func tailText(_ key: String) -> String { String(localized: String.Locali
             }
         } else if entry.eligibility?.canSubmit == true {
             Text("guard.notRecorded", tableName: tailTable)
-            CYPillButton("guard.appeal", style: .secondary, systemImage: "text.bubble", tableName: tailTable) { reason = ""; composing = true }
+            CYPillButton("guard.appeal", style: .secondary, systemImage: "text.bubble", tableName: tailTable) { host.reason = ""; host.composing = true }
                 .disabled(!flow.canSubmit).listRowBackground(Color.clear)
                 .accessibilityIdentifier("play.guard.appeal")
         } else if entry.eligibility != nil {
@@ -162,37 +229,6 @@ private func tailText(_ key: String) -> String { String(localized: String.Locali
         if let message = entry.serverMessage, entry.state != .found, !message.isEmpty {
             Text(verbatim: message).cyText(.caption).foregroundStyle(CYColor.textSecondary)
         }
-    }
-
-    private var compose: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                    CYGroupedCard {
-                        TextField(tailText("guard.compose.placeholder"), text: $reason, axis: .vertical)
-                            .lineLimit(4...10)
-                            .accessibilityIdentifier("play.guard.reason")
-                    }
-                    Text("guard.compose.footer", tableName: tailTable).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-                }
-                .padding(.horizontal, CYDS.Space.pageX)
-                .padding(.vertical, CYDS.Space.x4)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .cyLiquidCanvas()
-            .navigationTitle(Text("guard.compose.title", tableName: tailTable))
-            .navigationBarTitleDisplayMode(.inline)
-            .cyBottomCTA {
-                Button {
-                    let text = reason; composing = false
-                    Task { await flow?.submit(reason: text) }
-                } label: { Text("guard.compose.submit", tableName: tailTable) }
-                .buttonStyle(CYDSButtonStyle(kind: .primary))
-                .disabled(!CreatorAuditTimeline.reasonValid(reason) || flow?.canSubmit != true)
-                .accessibilityIdentifier("play.guard.submit")
-            }
-        }
-        .cySheet()
     }
 }
 
