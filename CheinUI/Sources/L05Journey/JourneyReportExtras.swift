@@ -53,7 +53,9 @@ struct JourneyReportChoice: Equatable, Identifiable {
         if chars[10] == "T" {
             let iso = ISO8601DateFormatter()
             iso.formatOptions = text.contains(".") ? [.withInternetDateTime, .withFractionalSeconds] : [.withInternetDateTime]
-            if let date = iso.date(from: text) { return out.string(from: date) }
+            // Newer systems read a broken zone ("+0x:00") as some zone, so its form is checked first.
+            let namesZone = text.range(of: #"(Z|[+-]\d{2}:?\d{2})$"#, options: .regularExpression) != nil
+            if namesZone, let date = iso.date(from: text) { return out.string(from: date) }
             // Only a text without any zone is the server's wall clock (below); an unreadable zone shows no time.
             if text.dropFirst(16).contains(where: { $0 == "Z" || $0 == "+" || $0 == "-" }) { return nil }
         }
