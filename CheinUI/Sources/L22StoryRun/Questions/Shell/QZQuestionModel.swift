@@ -53,6 +53,8 @@ final class QZQuestionModel {
     private(set) var feelNow: QZShellFeel?
     /// 答错几次，整道题就抖几次；心碎的那一会儿题面退到两成。
     private(set) var shakes = 0, isHushed = false
+    /// 句号的「提示」等几个圆排好了才出来，别的题一开始就在。
+    private(set) var isHintOpen = true
     /// 字开始变成题的时刻；变完了是 nil。
     private(set) var entranceStart: Date?
     /// 圆形句号现在是哪一张底；别的题一直是 nil。
@@ -99,6 +101,10 @@ final class QZQuestionModel {
         guard !begun else { return }
         begun = true
         run(shell.opened())
+        if shell.stage != .reading, !context.reduced, QZShell.isCovered(shell.question, context.look) {
+            isHintOpen = false
+            after(QZChoiceDotRing.enterTime) { $0.isHintOpen = true }
+        }
         guard shell.stage == .entering else { startClock(); return }
         guard plays else { shell.entered(); startClock(); return }
         let times = QZEnter.times(shell.question.body.kind)

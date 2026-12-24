@@ -467,6 +467,8 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         .buttonStyle(.plain)
         .disabled(!shell.canHint)
         .opacity(titleShown ? 1 : 0)
+        .opacity(model.isHintOpen ? 1 : 0)
+        .animation(reduced ? nil : .easeOut(duration: 0.25), value: model.isHintOpen)
         .offset(x: layout.hintX, y: layout.hintY)
     }
 
