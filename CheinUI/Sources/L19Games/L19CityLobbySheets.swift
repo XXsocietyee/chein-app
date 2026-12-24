@@ -192,7 +192,7 @@ struct L19CityTeamSheet: View {
             }
             if L19CityLobbyRules.showsCode(team), let code = team.code {
                 ShareLink(item: L19CityLobbyCopy.shareText(code: code).text(lang)) {
-                    rowLabel(L19CityLobbyCopy.share, symbol: "square.and.arrow.up")
+                    tileLabel(L19CityLobbyCopy.share, symbol: "square.and.arrow.up")
                 }
                 .buttonStyle(.cheinPill)
             }
