@@ -36,7 +36,6 @@ enum Studio2TestCopy {
     static let photo = CheinCopy(zh: "图片", en: "Picture")
     static let playAgain = CheinCopy(zh: "重新试玩", en: "Test again")
     static let backToEdit = CheinCopy(zh: "回到编辑", en: "Back to editing")
-    static let publish = CheinCopy(zh: "发布", en: "Publish")
     static let toFix = CheinCopy(zh: "待完善", en: "To fix")
     static let passed = CheinCopy(zh: "已通过", en: "Passed")
     static let fix = CheinCopy(zh: "编辑", en: "Edit")
@@ -116,6 +115,7 @@ struct Studio2TestPage: View {
                 }
         }
         .task(id: session.params["draftID"] ?? session.state) { await read() }
+        .onAppear { Studio2TestReturn.clear() }
     }
 
     @ViewBuilder private var content: some View {
