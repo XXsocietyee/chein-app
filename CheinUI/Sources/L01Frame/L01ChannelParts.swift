@@ -279,6 +279,8 @@ struct L01ChanRoomLabel: View {
     let unread: Bool
     let count: Int
     let countLabel: CheinCopy
+    /// The room is being opened (its chat is asked from the server): a spinner in place of the count.
+    var busy = false
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
 
@@ -301,7 +303,12 @@ struct L01ChanRoomLabel: View {
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
             }
-            if count > 0 {
+            if busy {
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityLabel(Text(CheinCopy(zh: "正在打开", en: "Opening").text(lang)))
+                    .transition(.opacity)
+            } else if count > 0 {
                 L01ChanCount(value: count, muted: false)
                     .accessibilityLabel(Text(countLabel.text(lang)))
                     .transition(.scale.combined(with: .opacity))

@@ -295,16 +295,18 @@ struct U3ChannelLivePage: View {
         let count = unread(room.chat)
         let label = L01ChanRoomLabel(
             name: room.name, symbol: "number", muted: room.chat?.muted == true, unread: count > 0, count: count,
-            countLabel: CheinCopy(zh: "\(count) 条未读", en: "\(count) unread")
+            countLabel: CheinCopy(zh: "\(count) 条未读", en: "\(count) unread"),
+            busy: room.chat == nil && entering == club.id
         )
         let menu = room.chat.map(roomMenu) ?? []
         return L01ChanAnchor { frame in
-            L01ChanRoomButton(onTap: { open(room, club: club) }, onHold: {
+            L01ChanRoomButton(onTap: { if entering == nil { open(room, club: club) } }, onHold: {
                 guard !menu.isEmpty else { return }
                 present(L01ChanLift(frame: frame(), preview: AnyView(label.padding(.horizontal, CheinRadius.xs)), title: nil, items: menu))
             }) { label }
         }
         .padding(.horizontal, CheinRadius.xs)
+        .allowsHitTesting(entering == nil)
         .accessibilityElement(children: .combine)
         .accessibilityActions {
             ForEach(menu) { item in
