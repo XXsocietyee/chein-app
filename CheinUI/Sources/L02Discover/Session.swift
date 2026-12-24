@@ -56,6 +56,36 @@ enum L02Format {
         formatter.numberStyle = .decimal
         return formatter.string(from: NSNumber(value: value)) ?? "\(value)"
     }
+
+    /// A like / comment count the way threads.js `fmt` writes it: 1,284 from 1,000 on, 1.2万 from 10,000 on
+    /// (English, zz-en.js `wan`: 12K, 123K, 1.2M); below 1,000 the plain number.
+    static func social(_ value: Int, lang: CheinLang) -> String {
+        if value >= 10_000 {
+            let wan = (Double(value) / 1_000).rounded() / 10
+            if lang == .en {
+                let whole = wan * 10_000
+                if whole >= 1_000_000 {
+                    let millions = whole / 1_000_000
+                    return trimmed(millions, digits: millions >= 10 ? 0 : 1) + "M"
+                }
+                let thousands = whole / 1_000
+                return trimmed(thousands, digits: thousands >= 100 ? 0 : 1) + "K"
+            }
+            return trimmed(wan, digits: 1) + "万"
+        }
+        if value >= 1_000 {
+            let formatter = NumberFormatter()
+            formatter.numberStyle = .decimal
+            formatter.locale = Locale(identifier: "en_US")
+            return formatter.string(from: NSNumber(value: value)) ?? "\(value)"
+        }
+        return "\(value)"
+    }
+
+    private static func trimmed(_ value: Double, digits: Int) -> String {
+        let text = String(format: "%.\(digits)f", value)
+        return text.hasSuffix(".0") ? String(text.dropLast(2)) : text
+    }
 }
 
 final class L02Session: ObservableObject {

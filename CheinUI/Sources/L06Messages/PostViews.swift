@@ -891,7 +891,7 @@ struct PostDetailView: View {
                         Button { likeComment(comment.id) } label: {
                             HStack(spacing: CheinRadius.xs / 2) {
                                 Image(systemName: comment.liked ? "heart.fill" : "heart")
-                                if comment.likes > 0 { Text("\(comment.likes)").font(.chein(.footnote)).monospacedDigit() }
+                                if comment.likes > 0 { Text(countText(comment.likes)).font(.chein(.footnote)).monospacedDigit() }
                             }
                             .foregroundStyle(comment.liked ? CheinPaper.ink : CheinPaper.ink2)
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)

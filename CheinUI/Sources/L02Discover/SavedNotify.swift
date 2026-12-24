@@ -320,14 +320,14 @@ struct L02MyLikes: View {
             HStack(spacing: CheinSpace.titleToContent - CheinRadius.xs / 4) {
                 if isLive {
                     // Live: liking from here has no write in the app, so the count shows without a button.
-                    lineLabel("heart", "\(post.likes)", CheinPaper.ink2)
+                    lineLabel("heart", L02Format.social(post.likes, lang: lang), CheinPaper.ink2)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text(CheinCopy(zh: "\(post.likes) 个赞", en: "\(post.likes) likes").text(lang)))
                 } else {
                     Button {
                         toggleLike(post)
                     } label: {
-                        lineLabel(on ? "heart.fill" : "heart", "\(post.likes + (on ? 1 : 0))", on ? CheinPaper.hot : CheinPaper.ink2)
+                        lineLabel(on ? "heart.fill" : "heart", L02Format.social(post.likes + (on ? 1 : 0), lang: lang), on ? CheinPaper.hot : CheinPaper.ink2)
                             .scaleEffect(on ? 1.06 : 1)
                     }
                     .buttonStyle(L02PressStyle(scale: 0.9))
@@ -335,7 +335,7 @@ struct L02MyLikes: View {
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
                 Button { openPost(post) } label: {
-                    lineLabel("bubble.right", "\(post.comments)", CheinPaper.ink2)
+                    lineLabel("bubble.right", L02Format.social(post.comments, lang: lang), CheinPaper.ink2)
                 }
                 .buttonStyle(L02PressStyle(scale: 0.9))
                 .accessibilityLabel(Text(CheinCopy(zh: "评论", en: "Comments").text(lang)))

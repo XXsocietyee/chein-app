@@ -122,5 +122,23 @@ class StatesOneLook(unittest.TestCase):
         self.assertIn(self.CHECK, part)
 
 
+class CountsWritten(unittest.TestCase):
+    """Counts of 1,000 and more: 1,284 / 1.2万 (threads.js `fmt`), never the bare 1284."""
+
+    def test_my_likes_counts(self):
+        part = body(read("L02Discover/SavedNotify.swift"), "struct L02MyLikes: View", 40000)
+        self.assertNotRegex(part, r'lineLabel\([^\n]*"\\\(post\.(likes|comments)')
+        self.assertEqual(part.count("L02Format.social("), 3)
+
+    def test_social_formatter_rule(self):
+        part = body(read("L02Discover/Session.swift"), "static func social(_ value: Int, lang: CheinLang) -> String", 1400)
+        for piece in ("value >= 10_000", '+ "万"', '+ "K"', '+ "M"', "value >= 1_000", 'Locale(identifier: "en_US")'):
+            self.assertIn(piece, part)
+
+    def test_post_comment_likes(self):
+        self.assertNotIn('Text("\\(comment.likes)")', read("L06Messages/PostViews.swift"))
+        self.assertIn("Text(countText(comment.likes))", read("L06Messages/PostViews.swift"))
+
+
 if __name__ == "__main__":
     unittest.main()
