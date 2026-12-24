@@ -34,6 +34,9 @@ extension SRPetController: SRDuelPetWalker {}
 @MainActor protocol SRDuelRival: AnyObject {
     var onScreen: (x: Double, y: Double, radius: Double) { get }
     var spot: DGGround { get }
+    /// 半径几个单位；自己多亮，0…1。
+    var size: Double { get }
+    var shine: Double { get }
     func hop(_ height: Double)
     func setHeat(_ value: Double)
     /// 收走：1 还是原来大小，0 就没了。

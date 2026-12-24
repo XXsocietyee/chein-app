@@ -271,6 +271,7 @@ extension SRPetController: SRWinPetSpot {
     private func clear() {
         light = nil; run = nil; fade = nil; stones = []; cells = []
         lens.reset(); stopClock()
+        (die as? SRDieController)?.stage?.dusk = 0
         if outside != Outside() { outside = Outside() }
         redraw()
         let all = leaving
@@ -392,6 +393,7 @@ extension SRPetController: SRWinPetSpot {
             if cue.clip == .sniff { next.petFlip = cue.towardDie == run.dieIsRight }
             if cue.clip == .poke { next.petFlip = !run.dieIsRight }
         }
+        (die as? SRDieController)?.stage?.dusk = now.dim
         next.isPetPainted = paintsPet(now); next.townDim = min(0.85, max(0, now.dim * 1.05))
         if next != outside { outside = next }
     }
