@@ -25,26 +25,21 @@ struct L16HitButton<Label: View>: View {
     }
 }
 
+/// The approved sheet: a plain `<h4>` title, closed by the grabber and 知道了 (no ✕, as the club sheets of #1070).
 struct L16HeadedSheet<Content: View>: View {
     @Environment(\.cheinLang) private var lang
-    @Environment(\.dismiss) private var dismiss
     let title: CheinCopy
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            // UI-STANDARD §7: the sheet's Close leading, as in `L16Sheet` and `L16RepSheet`.
-            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
-                // native-ok: barless L16 sheet (no toolbar to hold it); the kit's round Close, as L16Sheet / L16RepSheet.
-                CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { dismiss() }
-                Text(title.text(lang))
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            .padding(.top, CheinSpace.side)
+            Text(title.text(lang))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, CheinSpace.side)
             L16SheetScroll(fits: true) {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     content()
@@ -1392,8 +1387,8 @@ struct ReportListPage: View {
             liveReports = []
             phase = "empty"
         case .failed(let message):
-            if refreshing, message != "signed-out", message != "not-open" {
-                bus.say(L16Network.loadFailed, lang: lang)
+            if refreshing, L16Network.keepsPage(message) {
+                bus.say(L16Network.refreshFailed, lang: lang)
                 return
             }
             phase = message == "signed-out" || message == "not-open" ? message : "error"
@@ -1634,8 +1629,8 @@ struct ReportDetailPage: View {
         case .empty:
             phase = "missing-param"
         case .failed(let message):
-            if refreshing, message != "signed-out", message != "not-open" {
-                bus.say(L16Network.loadFailed, lang: lang)
+            if refreshing, L16Network.keepsPage(message) {
+                bus.say(L16Network.refreshFailed, lang: lang)
                 return
             }
             phase = message == "not-open" ? message : (message == "no-permission" || message == "signed-out" ? "no-permission" : "error")
