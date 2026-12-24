@@ -223,7 +223,7 @@ final class QZOrderModel {
                 send(.feel(look == .survival ? .snap : .tick))
                 if look == .survival { jolt = 1 }
                 let at = layout.top + (Double(heldSlot ?? 0) + 0.5) * layout.row
-                if look == .survival { dust(middle, at + layout.row / 2, 7, layout.width * 0.8) }
+                if look == .survival { dust(middle, at, 7, layout.width * 0.8) }
                 if look == .stardust { ring(middle, at, 0.5) }
             case .wipe:
                 askedAt = nil
