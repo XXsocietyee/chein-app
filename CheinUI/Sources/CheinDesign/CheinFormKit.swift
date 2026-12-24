@@ -1050,7 +1050,7 @@ public struct CheinToggleField: View {
                 }
             }
         }
-        .tint(palette.switchOn)
+        .toggleStyle(.chein)
         .padding(.leading, CheinFormMetrics.fieldInset)
         .padding(.trailing, 12)
         .padding(.vertical, 8)

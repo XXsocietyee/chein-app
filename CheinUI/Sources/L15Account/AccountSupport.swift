@@ -1469,9 +1469,8 @@ struct AccountToggleRow: View {
             .buttonStyle(AccountPressStyle())
             .accessibilityHidden(true)
             ZStack {
-                Toggle(hub.text(title), isOn: .constant(isOn))
-                    .labelsHidden()
-                    .toggleStyle(CheinToggleStyle())
+                // The bare kit switch (no label): the row draws its own title.
+                CheinSwitch(isOn: .constant(isOn))
                     .allowsHitTesting(false)
             }
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
