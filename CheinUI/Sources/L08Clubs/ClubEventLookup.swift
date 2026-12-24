@@ -148,7 +148,8 @@ enum ClubEventLookup {
     /// "主理人 · 俱乐部", empty while no club is loaded (never a sample name).
     static func hostLine(_ club: L08MeetClub?) -> CheinCopy {
         guard let club else { return CheinCopy(zh: "", en: "") }
-        return CheinCopy(zh: "\(club.host.zh) · \(club.name.zh)", en: "\(club.host.en) · \(club.name.en)")
+        // Only the parts the server sent: no dot left over from a missing host.
+        return L08LiveText.joined([club.host, club.name])
     }
 }
 

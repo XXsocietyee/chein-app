@@ -8,8 +8,9 @@ import CheinRoute
 // (previews, CheinHost, tests) the pages keep their fixtures and every prototype state still renders.
 
 enum L08LiveMap {
+    /// A server text as both languages. A dash or dot a provider sends for a missing value shows nothing.
     static func copy(_ text: String) -> CheinCopy {
-        CheinCopy(zh: text, en: text)
+        L08LiveText.isFiller(text) ? CheinCopy(zh: "", en: "") : CheinCopy(zh: text, en: text)
     }
 
     /// A server sentence: as sent in Chinese; in English only when it has no Chinese characters, else `english`.
@@ -61,20 +62,24 @@ enum L08LiveMap {
         let joined: CheinCopy
         if member.role == "owner" {
             joined = CheinCopy(zh: "创建俱乐部", en: "Create club")
-        } else if let time = member.joinTime {
-            let day = String(time.prefix(10))
-            joined = CheinCopy(zh: "加入 \(day)", en: "Joined \(day)")
+        } else if let day = L08LiveText.isoDay(member.joinTime) {
+            // `加入 2026-03-02` as the approved HTML writes it (00-shared.js).
+            joined = CheinCopy(zh: "加入 \(day.zh)", en: "Joined \(day.en)")
         } else {
             joined = CheinCopy(zh: "成员", en: "Member")
         }
-        return L08Person(id: member.id, name: copy(member.name), role: member.role, level: member.level, joined: joined, avatar: member.avatarURL)
+        // 本月新加入 reads the server's own month ("yyyy-MM"), never the shown text.
+        let month: String? = member.joinTime.map { (time: String) -> String in String(time.prefix(7)) }
+        return L08Person(id: member.id, name: L08LiveText.person(member.name), role: member.role, level: member.level, joined: joined,
+                         avatar: member.avatarURL, joinedMonth: month)
     }
 
     static func post(_ live: L08LivePost) -> L08Post {
         L08Post(
             id: live.id,
             author: copy(live.author),
-            when: copy(live.when),
+            // 刚刚 / 2 小时前 / 12月13日; nothing when the time cannot be read (never the server's raw text).
+            when: CheinPostTime.label(live.when),
             mine: false,
             text: copy(live.text),
             bodyOverride: nil,
@@ -99,14 +104,17 @@ enum L08LiveMap {
         case "ended": status = CheinCopy(zh: "已结束", en: "Ended")
         default: status = CheinCopy(zh: "未开始", en: "Not started")
         }
-        let start = String(live.start.prefix(16))
-        let tag = start.isEmpty
-            ? status
-            : CheinCopy(zh: "\(start) · \(status.zh)", en: "\(start) · \(status.en)")
+        let start: CheinCopy? = L08LiveText.eventStart(live.start, startAt: live.startAt, timeZone: live.timeZone)
+        let tag: CheinCopy = L08LiveText.joined([start, status])
         let km: String = live.kilometres.map { (value: Double) -> String in String(format: "%.1fkm", value) } ?? ""
+        let category: CheinCopy = live.orienteering
+            ? CheinCopy(zh: "城市定向", en: "City Orienteering")
+            : CheinCopy(zh: "自由探索", en: "Free exploration")
+        let name: CheinCopy = copy(live.name)
         return L08Event(
             id: live.id,
-            name: copy(live.name),
+            // No name from the server: the theme's kind, never a dash.
+            name: name.zh.isEmpty ? category : name,
             address: copy(live.address),
             category: live.orienteering
                 ? CheinCopy(zh: "城市定向", en: "City Orienteering")

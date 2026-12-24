@@ -626,7 +626,6 @@ struct L08RsBox: View {
     var detail: CheinCopy?
     var actions: [L08RsBoxAction] = []
     @State private var spinning: String?
-    @State private var done = 0
     @State private var taps = 0
 
     /// c7 `.state-box` (L08StateKit). One action: the first of `actions` (the prototype's primary).
@@ -636,7 +635,7 @@ struct L08RsBox: View {
                 button(action)
             }
         }
-        .cheinHaptic(.success, trigger: done)
+        // No success haptic here: the action only starts a read; the page answers with its own state.
         .cheinHaptic(.selection, trigger: taps)
         .l08RsRise()
     }
@@ -679,7 +678,6 @@ struct L08RsBox: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
             spinning = nil
-            done += 1
             withAnimation(CheinMotion.push) { action.run() }
         }
     }
