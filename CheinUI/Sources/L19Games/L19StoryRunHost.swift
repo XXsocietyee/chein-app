@@ -69,6 +69,8 @@ private struct L19RunWire: RunTransport {
     private let account: String?
     /// 特殊玩法那道题已经走完的站。
     @ObservationIgnored private var played: Set<Int> = []
+    /// 刚被退回过一次的站。
+    @ObservationIgnored private var returned: Set<Int> = []
     /// 特殊玩法刚做完，还剩基础那一步的站。
     @ObservationIgnored private var unfinished: Int?
 
@@ -351,11 +353,26 @@ private struct L19RunWire: RunTransport {
     func submit(_ stop: Int, _ request: QZSession.Request) async -> QZSubmitResult {
         guard let id = station(stop)?.id, let open = desks[id] else { return .offline }
         let answer = await open.desk.submit(request)
-        if let trouble = answer.trouble {
+        var trouble = answer.trouble
+        switch answer.result {
+        case .verdict: returned.remove(id)
+        case .offline: break
+        case .refused(let retryAt):
+            guard trouble == nil, retryAt <= 0 else { break }
+            // 新取的那张桌子从头数退回，连着两次要在这里认。
+            if returned.insert(id).inserted { await takeAgain(id, open) } else { trouble = "连着两次没收" }
+        }
+        if let trouble {
             L19QuestionDesk.log(open.kind.rawValue, trouble)
             openOther(stop)
         }
         return answer.result
+    }
+
+    /// 题留得久了，服务器那一局可能变了：没收就重新取一次。取不到、换成了别的题，手上这份先留着。
+    private func takeAgain(_ id: Int, _ old: L19OpenQuestion) async {
+        guard let station = model?.liveStation(id), !station.done, let new = await open(station), new.kit.question.id == old.kit.question.id else { return }
+        desks[id] = new
     }
 
     func hint(_ stop: Int) async -> String? {

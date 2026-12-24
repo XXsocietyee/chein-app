@@ -201,6 +201,24 @@ final class StoryRunHostTests: XCTestCase {
         XCTAssertEqual(game.sends[0], game.sends[1])
     }
 
+    func testRefusedAnswerTakesTheQuestionAgain() async throws {
+        let game = Game(read([station(9001, kit: "sort")]))
+        func config(_ last: String) -> Data { Data(#"{"prompt":"他先去了哪儿？","items":[{"id":"a","label":"站台"},{"id":"b","label":"\#(last)"}]}"#.utf8) }
+        game.question = L19QuestionRead(kit: "sort", config: config("失物招领处"))
+        let model = session(game)
+        let host = try await started(game, model)
+        await host.arrive(1)
+        let ask = try XCTUnwrap(host.question(1))
+        game.question = L19QuestionRead(kit: "sort", config: config("阁楼"))
+        game.replies = [.refused("这一局变了"), .refused("这一局变了")]
+        let first = await host.submit(1, QZSession.Request(id: "一", questionID: ask.question.id, payload: .order(["a", "b"])))
+        XCTAssertEqual(first, .refused(retryAt: 0))
+        XCTAssertNotEqual(host.question(1)?.question, ask.question)
+        XCTAssertNil(model.liveStop)
+        _ = await host.submit(1, QZSession.Request(id: "二", questionID: ask.question.id, payload: .order(["a", "b"])))
+        XCTAssertEqual(model.liveStop?.id, 9001, "连着两次没收，换现有的画面")
+    }
+
     /// 有掷骰的局，`l19Question` 说连线不能逐项判；照样开新画面，整份走现有接口。
     func testMatchOpensInADiceRun() async throws {
         let game = Game(read([station(9001, kit: "match")]))
