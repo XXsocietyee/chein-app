@@ -1,7 +1,8 @@
 import Testing
 import CheinDesign
 
-// U10: a disabled CheinButton is drawn at 38 % (proto.css `button:disabled{opacity:.38}`), the enabled look unchanged.
+// U10: a disabled CheinButton is drawn at 46 % as one composited layer (proto.css dims at .38 on a lighter ground;
+// on the black ground .46 gives the label 4.6:1), the enabled look unchanged.
 
 @Test func enabledCheinButtonIsFullyOpaque() {
     #expect(CheinButton.capsuleOpacity(isEnabled: true, isPressed: false) == 1)
@@ -12,11 +13,11 @@ import CheinDesign
     #expect(CheinButton.pressedOpacity == 0.72)
 }
 
-@Test func disabledCheinButtonIsDrawnAtThirtyEightPercent() {
-    #expect(CheinButton.disabledOpacity == 0.38)
-    #expect(CheinButton.capsuleOpacity(isEnabled: false, isPressed: false) == 0.38)
+@Test func disabledCheinButtonIsDrawnAtFortySixPercent() {
+    #expect(CheinButton.disabledOpacity == 0.46)
+    #expect(CheinButton.capsuleOpacity(isEnabled: false, isPressed: false) == 0.46)
     // A disabled button cannot be pressed; if the flag comes anyway it stays at the disabled look.
-    #expect(CheinButton.capsuleOpacity(isEnabled: false, isPressed: true) == 0.38)
+    #expect(CheinButton.capsuleOpacity(isEnabled: false, isPressed: true) == 0.46)
 }
 
 @Test func everyKitStyleSharesTheDisabledLook() {

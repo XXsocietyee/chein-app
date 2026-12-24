@@ -149,10 +149,10 @@ public struct CheinPicturePlaceholder: View {
 #Preview("Picture states") {
     HStack(spacing: 12) {
         ForEach([CheinPictureState.loading, .failed, .noAddress], id: \.self) { state in
-            CheinPicturePlaceholder(state, title: "街头寻味猎人", fill: Color.brown.opacity(0.3), ink: .secondary)
+            CheinPicturePlaceholder(state, title: "街头寻味猎人", fill: Color.gray.opacity(0.3), ink: .secondary)
                 .frame(width: 110, height: 140)
         }
-        CheinPicturePlaceholder(.failed, title: "街头寻味猎人", fill: Color.brown.opacity(0.3), ink: .secondary)
+        CheinPicturePlaceholder(.failed, title: "街头寻味猎人", fill: Color.gray.opacity(0.3), ink: .secondary)
             .frame(width: 44, height: 44)
     }
 }

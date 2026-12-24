@@ -29,6 +29,70 @@ public enum CheinSealTone {
     public static let passWash = CheinPalette.player.seal.opacity(0.20)
 }
 
+/// The state of one mark in a grid that shows lit AND unlit marks side by side: stamps of a book or a season, station
+/// letters, streak days (coordinator K2 on #900). A single decorative seal without an unlit neighbour (ceremony,
+/// header, letter) keeps `CheinSealTone.seal`.
+public enum CheinMarkState: Sendable, Hashable {
+    /// Stamped, walked, reached.
+    case lit
+    /// Not yet.
+    case unlit
+    /// The next one: dashed white outline (as before).
+    case next
+}
+
+/// The one pair of roles for lit / unlit marks (plus the next one), so lit and unlit read apart without hue.
+/// test_mark_tone_contrast.py reads these values: glyphs 3:1 or more on their tile, lit and unlit tiles 3:1 apart.
+public enum CheinMarkTone {
+    /// Lit: white tile, black glyph (as the club-live-board station letters).
+    public static let litTile = rgb(0xFFFFFF)
+    public static let litGlyph = rgb(0x000000)
+    /// Unlit: dark tile, grey outline, grey glyph.
+    public static let unlitTile = rgb(0x1C1C1E)
+    public static let unlitLine = rgb(0x8E8E93)
+    public static let unlitGlyph = rgb(0x8E8E93)
+    /// Next: no tile of its own over the dark ground, dashed white outline, white glyph.
+    public static let nextTile = Color.clear
+    public static let nextLine = rgb(0xFFFFFF)
+    public static let nextGlyph = rgb(0xFFFFFF)
+    /// The dash of the next one's outline.
+    public static let nextDash: [CGFloat] = [4, 3]
+
+    public static func tile(_ state: CheinMarkState) -> Color {
+        switch state {
+        case .lit: litTile
+        case .unlit: unlitTile
+        case .next: nextTile
+        }
+    }
+
+    public static func glyph(_ state: CheinMarkState) -> Color {
+        switch state {
+        case .lit: litGlyph
+        case .unlit: unlitGlyph
+        case .next: nextGlyph
+        }
+    }
+
+    /// The outline; a lit mark has none.
+    public static func line(_ state: CheinMarkState) -> Color {
+        switch state {
+        case .lit: Color.clear
+        case .unlit: unlitLine
+        case .next: nextLine
+        }
+    }
+
+    /// What VoiceOver says for one mark.
+    public static func label(_ lit: Bool) -> CheinCopy {
+        lit ? CheinCopy(zh: "已点亮", en: "Lit") : CheinCopy(zh: "未点亮", en: "Not lit")
+    }
+
+    private static func rgb(_ hex: UInt32) -> Color {
+        Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
+}
+
 public enum CheinSealMetric {
     /// `.a1-pad` / list side inset.
     public static let side = CheinPaperMetric.side
@@ -63,28 +127,32 @@ extension Font {
 }
 
 /// `.a1-seal`: a 方印 — grey seal tile, inner hairline frame, serif glyph; `off` is the dashed outline.
+/// `grid`: the seal sits next to unlit neighbours, so it takes the lit / unlit roles of `CheinMarkTone`.
 public struct CheinSeal: View {
     let glyph: String
     let size: CGFloat
     let rotation: Double
     let off: Bool
+    let grid: Bool
 
-    public init(_ glyph: String, size: CGFloat = 28, rotation: Double = 0, off: Bool = false) {
+    public init(_ glyph: String, size: CGFloat = 28, rotation: Double = 0, off: Bool = false, grid: Bool = false) {
         self.glyph = glyph
         self.size = size
         self.rotation = rotation
         self.off = off
+        self.grid = grid
     }
 
     public var body: some View {
         let corner = size * 0.12
-        let tone = off ? CheinSealTone.ink3 : CheinSealTone.onSeal
+        let mark: CheinMarkState = off ? .unlit : .lit
+        let tone = grid ? CheinMarkTone.glyph(mark) : (off ? CheinSealTone.ink3 : CheinSealTone.onSeal)
         RoundedRectangle(cornerRadius: corner, style: .continuous)
-            .fill(off ? Color.clear : CheinSealTone.seal)
+            .fill(grid ? CheinMarkTone.tile(mark) : (off ? Color.clear : CheinSealTone.seal))
             .overlay {
                 if off {
                     RoundedRectangle(cornerRadius: corner, style: .continuous)
-                        .strokeBorder(CheinSealTone.ink3, lineWidth: 1.2)
+                        .strokeBorder(grid ? CheinMarkTone.unlitLine : CheinSealTone.ink3, lineWidth: 1.2)
                 }
             }
             .overlay {

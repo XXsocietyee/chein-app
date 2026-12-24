@@ -2,6 +2,8 @@ import CheinDesign
 import CheinRoute
 import SwiftUI
 
+private let xmasRed = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)
+
 private extension L19Copy {
     static let officialHunt = CheinCopy(zh: "查看正式寻树路线", en: "View official hunt routes")
 }
@@ -1235,7 +1237,7 @@ struct L19SealHold: View {
         .overlay {
             Capsule()
                 .trim(from: 0, to: progress)
-                .stroke(CheinColor.sealInk, lineWidth: CheinSpace.side / 8)
+                .stroke(xmasRed, lineWidth: CheinSpace.side / 8)
         }
         .scaleEffect(holding ? 0.97 : 1)
         .opacity(enabled ? 1 : 0.35)
@@ -1302,7 +1304,7 @@ struct L19SealCeremony: View {
                         .rotationEffect(.degrees(-3))
                         .opacity(landed ? 1 : 0)
                     CheinRadius.continuous(CheinRadius.card)
-                        .fill(CheinColor.sealInk)
+                        .fill(xmasRed)
                         .frame(width: CheinSpace.rowHeight * 2 + CheinSpace.side, height: CheinSpace.rowHeight * 2 + CheinSpace.side)
                     Text("樹")
                         .font(.chein(.largeTitle, weight: .bold))

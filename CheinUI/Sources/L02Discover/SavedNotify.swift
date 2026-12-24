@@ -1170,8 +1170,7 @@ private struct L02SNNoticeRow: View {
         case "heart": return CheinPaper.discPink
         case "bubble.left": return CheinPaper.discBlue
         case "ticket", "person.2": return CheinPaper.discGreen
-        case "person.3": return CheinColor.warning
-        default: return CheinColor.secondaryFill
+        default: return CheinColor.strong
         }
     }
 
@@ -1180,8 +1179,6 @@ private struct L02SNNoticeRow: View {
     private var iconFill: some View {
         switch item.symbol {
         case "person": CheinPaper.discPurple
-        case "calendar": L02SNFill(kind: .darkRed)
-        case "storefront", "megaphone": L02SNFill(kind: .grey)
         default: tint
         }
     }

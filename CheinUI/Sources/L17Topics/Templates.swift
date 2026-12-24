@@ -463,7 +463,7 @@ struct L17TemplateDetail: View {
             // local-only heart, 复制链接 and 举报 are hidden (分享玩法 uses the real share sheet).
             if !L17Live.isLive {
                 Button(action: toggleSave) {
-                    L17Icon(name: saved ? "heart.fill" : "heart", color: saved ? CheinColor.destructive : CheinColor.textPrimary)
+                    L17Icon(name: saved ? "heart.fill" : "heart", color: CheinColor.textPrimary)
                         .contentTransition(.symbolEffect(.replace))
                         .symbolEffect(.bounce, value: heartTick)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
@@ -713,7 +713,7 @@ struct L17ReportSheet: View {
             .padding(.horizontal, L17Metric.inset)
             .padding(.top, L17Metric.inset)
         }
-        .l17BottomBar {
+        .l17BottomBar(overlapping: L17Metric.inset) {
             Group {
                 if busy {
                     ProgressView()

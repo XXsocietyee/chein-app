@@ -651,7 +651,7 @@ struct L17TopicDetail: View {
                     if edge != navEdge { navEdge = edge }
                 }
                 .onPreferenceChange(L17TdFrameKey.self) { frameBox.frames = $0 }
-                .l17BottomBar { dock }
+                .l17BottomBar(overlapping: 10) { dock }
             }
         }
         .coordinateSpace(.named(L17TdSpace.name))
@@ -1241,8 +1241,8 @@ struct L17TopicDetail: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
-    /// `R2.cta`: ♡ glass circle and the primary capsule, pinned to the bottom safe area by `l17BottomBar` (system
-    /// scroll edge on iOS 26, a fade into the page ground before it). A pushed page reserves no tab-bar space.
+    /// `R2.cta`: ♡ glass circle and the primary capsule, pinned to the bottom safe area by `l17BottomBar` over the
+    /// kit fade into the page ground. A pushed page reserves no tab-bar space.
     private var dock: some View {
         VStack(spacing: 8) {
             if startDidFail || passIncluded { L17StartLine(failed: startDidFail) }
@@ -1265,11 +1265,12 @@ struct L17TopicDetail: View {
                 .accessibilityLabel(Text(L17Copy("票夹", "Tickets").text(lang)))
             } else if state != "ended" && !liveMode {
                 // Live has no topic favourite write, so the local-only heart is hidden there.
-                // `.r2-btn.glass` heart: the filled glyph in ink, the seal red once saved.
+                // `.r2-btn.glass` heart: one liked look in the whole app, the filled glyph in the text colour once saved
+                // (U10); before that the same glyph in the secondary text colour.
                 Button(action: toggleFav) {
                     Image(systemName: "heart.fill")
                         .font(.title3.weight(.semibold))
-                        .foregroundStyle(saved ? CheinPaper.seal : CheinPaper.ink)
+                        .foregroundStyle(saved ? CheinPaper.ink : CheinPaper.ink2)
                         .symbolEffect(.bounce, value: favTaps)
                 }
                 .buttonStyle(CheinDockButtonStyle(.glass))

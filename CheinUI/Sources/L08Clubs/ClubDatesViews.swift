@@ -326,7 +326,7 @@ struct ClubDatesAddSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar { L08MeetClose(lang: lang, action: onClose) }
-            .safeAreaInset(edge: .bottom) {
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 Button(ClubDatesRules.addTitle(picks.count).text(lang)) {
                     onAdd(items.filter { picks.contains($0.id) && ClubDatesRules.canAdd($0) })
                 }
@@ -334,6 +334,7 @@ struct ClubDatesAddSheet: View {
                 .disabled(picks.isEmpty)
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.vertical, 10)
+                .cheinBottomFade(overlapping: 10)
             }
         }
         .presentationDetents([.medium, .large])

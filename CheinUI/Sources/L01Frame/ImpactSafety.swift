@@ -1572,10 +1572,10 @@ private struct L01SafetyAvatar: View {
 
     private var fill: Color {
         switch contact.id {
-        case "mom": CheinColor.sealInk.opacity(0.6)
-        case "you": CheinColor.accent.opacity(0.5)
-        case "lin": CheinColor.success.opacity(0.45)
-        default: CheinColor.warning.opacity(0.45)
+        case "mom": CheinPaper.seal
+        case "you": CheinColor.swipeMute
+        case "lin": CheinColor.swipePin
+        default: CheinColor.strong
         }
     }
 
@@ -1596,9 +1596,9 @@ private struct L01SafetyAvatar: View {
                     if contact.id == "mom" {
                         // #B5577B rose: seal ink mixed toward the indigo swipe tone (no rose token in the kit)
                         if #available(iOS 18.0, *) {
-                            Circle().fill(CheinColor.sealInk.mix(with: CheinColor.swipeMute, by: 0.4))
+                            Circle().fill(CheinPaper.seal)
                         } else {
-                            Circle().fill(CheinColor.sealInk)
+                            Circle().fill(CheinPaper.seal)
                         }
                     } else {
                         Circle().fill(fill)

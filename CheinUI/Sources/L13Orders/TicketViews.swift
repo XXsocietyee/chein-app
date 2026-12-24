@@ -894,9 +894,9 @@ struct L13TicketWalletView: View {
                 if let badge {
                     Text(badge)
                         .font(.chein(.caption, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryFill)
+                        .foregroundStyle(CheinColor.primaryText)
                         .frame(minWidth: 20, minHeight: 20)
-                        .background(CheinColor.sealInk, in: RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous))
+                        .background(CheinColor.primaryFill, in: RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous))
                 }
                 if chevron {
                     Image(systemName: "chevron.right")

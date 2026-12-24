@@ -46,7 +46,9 @@ struct CheckoutSuccessView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !typeSize.isAccessibilitySize { dock }
+            VStack(spacing: 0) {
+                if !typeSize.isAccessibilitySize { dock }
+            }
         }
         .l11Nav(title: "", showsBack: false, showsTitle: false, back: {}) { done }
         .onAppear {

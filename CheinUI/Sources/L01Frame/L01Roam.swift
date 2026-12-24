@@ -886,12 +886,14 @@ private struct L01RoamStreakCard: View {
                 ForEach(0..<7, id: \.self) { index in
                     Text(verbatim: marks[index])
                         .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(on(index) ? CheinColor.surface : CheinColor.textPrimary.opacity(0.5))
+                        .foregroundStyle(CheinMarkTone.glyph(on(index) ? .lit : .unlit))
                         .frame(maxWidth: .infinity, minHeight: CheinRadius.l)
-                        .background(on(index) ? CheinColor.warning : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                        .background(CheinMarkTone.tile(on(index) ? .lit : .unlit), in: CheinRadius.continuous(CheinRadius.xs))
+                        .overlay(CheinRadius.continuous(CheinRadius.xs).strokeBorder(CheinMarkTone.line(on(index) ? .lit : .unlit), lineWidth: 1))
                 }
             }
-            .accessibilityHidden(true)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(CheinCopy(zh: "本周已走 \(walked) 天，共 7 天", en: "Walked \(walked) of 7 days this week").text(lang)))
         }
         .padding(CheinSpace.side)
         .background(CheinColor.surface.opacity(0.72), in: CheinRadius.continuous(CheinRadius.card))
