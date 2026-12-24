@@ -283,7 +283,8 @@ struct L06PostViewer: View {
     let close: () -> Void
     /// 转发; nil draws no pill (a live post with nothing to share).
     let forward: (() -> Void)?
-    let more: () -> Void
+    /// The ⋯ items, shown by the viewer on its own cover.
+    let more: () -> [L06MenuItem]
     /// The pictures being viewed, in order (falls back to the compose picks).
     var paths: [String] = []
     @EnvironmentObject private var session: L06Session
@@ -294,6 +295,7 @@ struct L06PostViewer: View {
     @State private var zoom: CGFloat = 1
     @State private var pinch: CGFloat = 1
     @State private var pan: CGSize = .zero
+    @State private var menu: L06Menu?
 
     private var total: Int { max(count, 1) }
 
@@ -317,7 +319,10 @@ struct L06PostViewer: View {
                             .contentTransition(.numericText())
                             .animation(CheinMotion.glass, value: index)
                         Spacer()
-                        L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { more() }
+                        L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) {
+                            menu = L06Menu(title: nil, items: more())
+                            session.bump(.medium)
+                        }
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .opacity(fade)
@@ -347,6 +352,7 @@ struct L06PostViewer: View {
                 .opacity(shown ? 1 : 0)
             }
         }
+        .overlay { L06Popups(menu: $menu, dialog: .constant(nil)) }
         .onAppear {
             withAnimation(CheinMotion.push) { shown = true }
         }

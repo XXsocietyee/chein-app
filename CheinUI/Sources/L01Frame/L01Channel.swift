@@ -1366,6 +1366,61 @@ struct L01ChanGlassButton: View {
     }
 }
 
+/// A ⋯ of the live channel page (server banner, 消息 head) as a system `Menu` (audit 8), drawn as `L01ChanGlassButton`.
+struct L01ChanGlassMenu: View {
+    let symbol: String
+    let label: CheinCopy
+    let items: [L01ChanLiftItem]
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        Menu {
+            L01ChanMenuItems(items: items)
+        } label: {
+            Image(systemName: symbol)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().stroke(CheinColor.secondaryFill, lineWidth: 0.5))
+                .contentShape(Circle())
+        }
+        .menuOrder(.fixed)
+        .accessibilityLabel(Text(label.text(lang)))
+    }
+}
+
+/// The rows of a system menu or context menu: the title, its symbol, destructive in the system's red.
+struct L01ChanMenuItems: View {
+    let items: [L01ChanLiftItem]
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        ForEach(items) { item in
+            Button(role: item.destructive ? .destructive : nil) { item.run() } label: {
+                if let symbol = item.symbol {
+                    Label(item.title.text(lang), systemImage: symbol)
+                } else {
+                    Text(item.title.text(lang))
+                }
+            }
+        }
+    }
+}
+
+/// The press of a live channel row whose hold is a system `.contextMenu`: `L01ChanRoomButton`'s fill and scale.
+struct L01ChanRoomPress: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(configuration.isPressed ? CheinColor.secondaryFill : Color.clear, in: CheinRadius.continuous(CheinRadius.xs))
+            .scaleEffect(configuration.isPressed && !reduce ? 0.97 : 1)
+            .animation(reduce ? nil : CheinMotion.sheet, value: configuration.isPressed)
+            .contentShape(Rectangle())
+    }
+}
+
 /// `.dc-hbtns button`: 58 pt tiles, `:active` scale .94.
 struct L01ChanTile: View {
     let symbol: String
