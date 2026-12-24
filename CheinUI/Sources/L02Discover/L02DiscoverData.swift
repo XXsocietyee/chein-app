@@ -301,9 +301,13 @@ public enum L02LiveLocate: Sendable, Equatable {
     var l02LocationAllowed: Bool { get }
     /// One foreground fix after a tap on 定位, through the app's permission flow. The fix is kept for the search only.
     func l02Locate() async -> L02LiveLocate
+    /// The app's live shop page for a search row's shop id (`api/merchant/list` `id`, the same page the app's own
+    /// search opens for a shop). Nil when the page cannot be read: the row is then no button.
+    func l02ShopPage(id: Int) -> AnyView?
 }
 
 public extension L02DiscoverData {
+    func l02ShopPage(id: Int) -> AnyView? { nil }
     func l02SearchMapMore(_ query: L02LiveSearchQuery, page: Int) async -> CheinLoad<L02LiveMap> { .failed(message: "notConfigured") }
     var l02LocationAllowed: Bool { false }
     func l02Locate() async -> L02LiveLocate { .failed }
@@ -450,6 +454,18 @@ enum L02Live {
             cover: item.cover
         )
     }
+
+    /// The lane frame that shows `l02ShopPage(id:)` with the shop id in `params["id"]` (never a catalog page).
+    static let shopFrame = "l02-shop"
+
+    /// A live shop row's server id, only a whole number above 0; anything else opens nothing.
+    static func shopID(type: String, item: String?) -> Int? {
+        guard type == "merchant", let raw = item?.trimmingCharacters(in: .whitespacesAndNewlines),
+              raw.allSatisfy(\.isASCII), let id = Int(raw), id > 0 else { return nil }
+        return id
+    }
+
+    static func shopID(_ item: L02Result) -> Int? { shopID(type: item.type, item: item.item) }
 
     static func result(_ item: L02LiveResult) -> L02Result {
         let label: CheinCopy
