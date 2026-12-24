@@ -148,5 +148,29 @@ class OfficialRoutesKilometres(unittest.TestCase):
         self.assertIn('routeLine(route, lang: lang, zhUnit: "km")', read('CheinUI/Sources/L03RoamLive/RoamMapView.swift'))
 
 
+class StatsKeepAGap(unittest.TestCase):
+    """Point 11 (U10 lane): CheinPaperStats keeps 12 pt between figures; a figure that does not fit gets smaller;
+    roam-passport and the roam intro sheet show 公里 as the label only."""
+
+    def test_kit(self):
+        kit = read('CheinUI/Sources/CheinDesign/CheinPaperKit.swift')
+        stats = kit[kit.index('public struct CheinPaperStats: View {'):]
+        stats = stats[:stats.index('\n}\n')]
+        self.assertIn('static let gap: CGFloat = 12', stats)
+        self.assertIn('HStack(alignment: .top, spacing: Self.gap) {', stats)
+        self.assertNotIn('HStack(alignment: .top, spacing: 0)', stats)
+        self.assertIn('GridItem(.flexible(), spacing: Self.gap, alignment: .leading)', stats)
+        self.assertIn('.minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.6)', stats)
+        self.assertIn('.accessibilityLabel(Text("\\(item.label) \\(item.value)\\(item.unit ?? "")"))', stats)
+
+    def test_no_second_km(self):
+        passport = read('CheinUI/Sources/L04Passport/PassportPage.swift')
+        self.assertIn('CheinPaperStat(L04Copy.km.text(lang), value: km) { session.open(CheinLink.to("roam-history")) }', passport)
+        intro = read('CheinUI/Sources/L01Frame/L01RoamIntroSheets.swift')
+        self.assertIn('en: "km").text(lang), value: "12.6") {', intro)
+        # roam-history keeps its km (the HTML has it there).
+        self.assertIn('value: km, unit: "km")', read('CheinUI/Sources/L04Passport/HistoryPage.swift'))
+
+
 if __name__ == '__main__':
     unittest.main()
