@@ -117,5 +117,24 @@ class HowToStepsArePlainRows(unittest.TestCase):
         self.assertIn('hub.go(CheinLink.to("roam"))', sheet)
 
 
+class ComplaintRefreshReadsTheServer(unittest.TestCase):
+    """L16-1: complaint › 处理进展 › 刷新 says 进展已刷新 only after the live history read loaded."""
+
+    def test_l16_1_refresh_runs_the_history_read(self) -> None:
+        text = read(L16 / "ComplaintPage.swift")
+        block = func_body(text, "private var historyBlock: some View")
+        live = block[block.index("if let data = L16Live.data {"):block.index("} else {")]
+        self.assertIn("work: { await refreshLiveHistory(data) }", live)
+        self.assertIn('done: { bus.say(CheinCopy(zh: "进展已刷新"', live)
+        self.assertIn('failed: { bus.say(CheinCopy(zh: "刷新失败，请重试"', live)
+        refresh = func_body(text, "private func refreshLiveHistory(")
+        self.assertRegex(refresh, r"case \.failed, \.loading:\s*return false")
+
+    def test_the_busy_button_runs_real_work_before_done(self) -> None:
+        kit = read(L16 / "L16ComplKit.swift")
+        self.assertIn("var work: (@MainActor () async -> Bool)? = nil", kit)
+        self.assertRegex(kit, r"let ok: Bool = await work\(\)\s*busy = false\s*if ok \{\s*finished \+= 1\s*done\(\)")
+
+
 if __name__ == "__main__":
     unittest.main()
