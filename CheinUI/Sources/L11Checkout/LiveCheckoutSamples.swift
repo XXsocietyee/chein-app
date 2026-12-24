@@ -78,7 +78,7 @@ struct L11LiveCheckoutSample: View {
     private var participants: some View {
         L11LiveGroup {
             HStack(alignment: .firstTextBaseline) {
-                Text(t("参与人", "Participants"))
+                Text(t("参与人", "Participant"))
                 Spacer(minLength: 12)
                 Text("1/1")
                     .font(.chein(.subhead, weight: .medium))
@@ -218,7 +218,7 @@ struct L11LiveCheckoutSample: View {
                 L11LiveTicketCard(kicker: t("标准票 × 1", "Standard ticket × 1"),
                                   title: t("外滩夜行 · 老城厢灯影", "Bund Night Walk · Old Town Lanterns"),
                                   line: t("12月27日 19:30 · 外滩源", "Dec 27, 19:30 · Rockbund"),
-                                  fields: [.init(t("参与人", "Guest"), t("林野", "Lin Ye")),
+                                  fields: [.init(t("参与人", "Participant"), t("林野", "Lin Ye")),
                                            .init(t("入场", "Entry"), t("出示入场码", "Show code"))])
             }
             L11LiveGroup(t("订单", "Order")) {

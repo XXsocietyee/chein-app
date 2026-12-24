@@ -52,7 +52,7 @@ public struct L11LiveParticipantPick: View {
                 content
             }
         }
-        .navigationTitle(t("参与人", "Participants"))
+        .navigationTitle(t("参与人", "Participant info"))
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             if let onAdd {
@@ -71,11 +71,11 @@ public struct L11LiveParticipantPick: View {
         case .loading:
             L11Skeleton(kind: .list)
         case .failed:
-            L11Status(systemImage: "wifi.slash", title: t("参与人加载失败", "Couldn’t load participants"),
+            L11Status(systemImage: "wifi.slash", title: t("参与人加载失败", "Couldn’t load participant info"),
                       actionTitle: t("重试", "Try again"), action: onRetry)
         case .ready:
             if people.isEmpty {
-                L11Status(systemImage: "person.fill", title: t("还没有参与人", "No participants yet"),
+                L11Status(systemImage: "person.fill", title: t("还没有参与人", "No participant info yet"),
                           actionTitle: onAdd == nil ? nil : t("新增参与人", "Add participant"), action: onAdd)
             } else {
                 list
@@ -86,7 +86,7 @@ public struct L11LiveParticipantPick: View {
     private var list: some View {
         VStack(alignment: .leading, spacing: 0) {
             if stale {
-                L11StatusRow(symbol: "arrow.clockwise", title: t("参与人信息暂未更新", "Participants not updated"),
+                L11StatusRow(symbol: "arrow.clockwise", title: t("参与人信息暂未更新", "Participant info not updated"),
                              value: t("重试", "Retry"), action: onRetry)
                     .padding(.top, 8)
             }
@@ -105,7 +105,7 @@ public struct L11LiveParticipantPick: View {
                         }
                     }
                     if let onManage {
-                        CheinPaperRow(t("管理参与人", "Manage participants"), separator: onAdd == nil ? nil : 70,
+                        CheinPaperRow(t("管理参与人", "Manage participant info"), separator: onAdd == nil ? nil : 70,
                                       titleWeight: .semibold, action: onManage) {
                             CheinPaperLeadIcon("person.2")
                         }

@@ -925,7 +925,7 @@ struct RegistrationSheetView: View {
             }
         } header: {
             HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: PlayCloseCopy.text("参与人", "Participants", locale))
+                Text(verbatim: PlayCloseCopy.text("参与人", "Participant", locale))
                 Spacer(minLength: 12)
                 Text(verbatim: selectedParticipantRow == nil && flow.draft.validation != nil ? "0/1" : "1/1")
                     .font(.chein(.subhead, weight: .medium))
@@ -2062,7 +2062,7 @@ private struct RegistrationOperationSections: View {
     private func resultFields(_ display: RegistrationReceiptDisplay) -> [L11LiveTicketCard.Field] {
         var fields: [L11LiveTicketCard.Field] = []
         let name = flow.draft.trimmedName
-        if !name.isEmpty { fields.append(.init(PlayCloseCopy.text("参与人", "Guest", locale), name)) }
+        if !name.isEmpty { fields.append(.init(PlayCloseCopy.text("参与人", "Participant", locale), name)) }
         if display.confirmed { fields.append(.init(PlayCloseCopy.text("入场", "Entry", locale), PlayCloseCopy.text("出示入场码", "Show code", locale))) }
         return fields
     }
