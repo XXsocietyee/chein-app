@@ -1,6 +1,6 @@
 You work for ui-3, a design lead of the iOS app 城瘾 / Chein. Repository: XXsocietyee/chein-app (public). One task, one branch, one PR.
 
-Branch: `ui/u3-menus-pins-1224` (you are allowed to push this branch), created from the newest `ui/batch-1222-b29`. PR base: `ui/batch-1222-b29`. Title: `[WIP] ui-3: menus open at their control, one drop pin, share in one step (batch 29)`. Open the PR within the first 15 minutes; its text starts with "Needs #1100 (kit 29) first". Batch 29 closes on 12-25 at about 07:00 UTC and review reads before that: aim to be ready within three hours.
+Branch: `ui/u3-menus-pins-1224` (you are allowed to push this branch), created from the newest `ui/batch-1222-b29` (176ff00ac or later: #1129 and #1142 are in). PR base: `ui/batch-1222-b29`. Title: `[WIP] ui-3: menus open at their control, one drop pin, share in one step (batch 29)`. Open the PR within the first 15 minutes; its text starts with "Needs #1100 (kit 29) first". Batch 29 closes on 12-25 at about 07:00 UTC and review reads before that: aim to be ready within three hours.
 
 The kit part comes from #1100 (`ui/kit-29-1224`), which is not in 29 yet: `cheinMenuSource()` and `CheinActionsHost` in `CheinUI/Sources/CheinDesign/CheinPopupHost.swift`, `CheinPin(style:)` in `CheinPin.swift`, `CheinShareNow` and `CheinButton.share(...)` in `CheinShareTargets.swift` / `CheinComponents.swift`. Read them on that branch, and read the text of #1100: its lists "Menus in other leads' lanes", "`mappin` in other leads' lanes" and "Share with a single choice in other lanes" are the start of your work, with file and line (the lines have moved a little). Write your code against that API; do not merge #1100 into your branch and do not copy its files. Once #1100 is in 29, merge 29 into your branch and check every call against the final names.
 
@@ -23,6 +23,12 @@ Where the symbol goes as a name into a small part of the module (state box, tear
 
 ## 4. Share with a single choice
 Places where the share sheet holds nothing but 分享到… and 复制链接 (list in #1100): L02 `Chrome.swift`, `SavedNotify.swift`; L11 `Chrome.swift`; L12 `Chrome.swift`; L13 `Screen.swift`; L17 `Sheets.swift`; and `L01Frame/U3ChannelLivePage.swift` (the channel page of ui-3; only the share line). There 分享 opens the system share sheet at once with `CheinShareNow` / `CheinButton.share`, the same text and the same link as today. **If the live view can show 发给朋友 or 发到聊天 in that sheet, or a poster, the sheet stays.** Check this per place in the live view and write the answer in the PR text. A link that is loaded first (short link from the server) must be there before the system sheet opens; if it is not, keep the sheet. A menu row cannot hold a system share button: leave those.
+
+## What review checks (from their mail of 12-24)
+1. 分享 carries the thing on the page: its link or its picture, and its name. Where a page has none of them, the button goes.
+2. A bare `ShareLink` under a row or a card with press and hold also fires after the hold menu has opened (open point on #1100, L01 post feed). Keep the way through the module's own tap guard there (`consumeTap` / `suppressTap`), so a hold never opens the share sheet.
+3. One menu per control: never two `.cheinActions` on one view. A row that opens a second question waits until the first is closed (`CheinActionsHost` or `CheinAlertHost`). Tests like those of QA-390 (`Tests/ContractChecks/test_event_report_opens_1224.py`, `CheinUI/Tests/L11CheckoutTests/SendToChat.swift`): one for 删除, one for 取消.
+4. 取消 is the system's real Cancel (`cancel:` of the host, role cancel), never an ordinary row. Check it in every menu you touch.
 
 ## Rules
 - No new element, text or colour; nothing moves on the page. No text is changed (another branch, `ui/u3-english-1224`, changes English words in the same files at the same time: keep your lines small, so that both merge).
