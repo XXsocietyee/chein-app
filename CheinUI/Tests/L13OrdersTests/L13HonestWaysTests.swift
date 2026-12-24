@@ -101,7 +101,7 @@ import Testing
     #expect(L13StateCopy.orderError.en == "Couldn’t load this order")
     #expect(L13StateCopy.couponsError.zh == "优惠券加载失败")
     #expect(L13StateCopy.walletError.zh == "票夹没有打开")
-    #expect(L13StateCopy.walletError.en == "Couldn’t open tickets")
+    #expect(L13StateCopy.walletError.en == "Couldn’t open ticket wallet")
     #expect(L13StateCopy.errorDetail.zh == "检查网络后重试")
     #expect(L13Copy.walletError.zh == "门票加载失败")
     #expect(L13Copy.couponError.zh == "加载失败")

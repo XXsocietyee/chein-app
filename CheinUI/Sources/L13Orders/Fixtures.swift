@@ -53,7 +53,7 @@ public enum L13OrderStatus: String, Sendable {
         case .pendingPayment:
             CheinCopy(zh: "请在 15 分钟内完成支付，超时订单将自动关闭", en: "Please pay within 15 minutes. Unpaid orders close automatically")
         case .notStarted:
-            CheinCopy(zh: "开场前在票夹出示入场码即可入场", en: "Show your entry code in Tickets before start to enter")
+            CheinCopy(zh: "开场前在票夹出示入场码即可入场", en: "Show your entry code in the ticket wallet before start to enter")
         case .inProgress:
             CheinCopy(zh: "已首次扫码，祝你玩得开心", en: "First scan done; have fun")
         case .completed:
