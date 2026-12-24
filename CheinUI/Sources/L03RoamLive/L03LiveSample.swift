@@ -26,16 +26,24 @@ enum L03LiveSampleStore {
     let pageID: String
     let params: [String: String]
 
+    /// `poi-detail@live-shop`: opened by a shop id whose shop has no place (std-poi-parts-1224, part 5).
+    let shop: Bool
+
     /// `review`: `poi-detail@live-review`, the review list answers one made-up review (std-poi-parts-1224).
-    init(pageID: String, params: [String: String], review: Bool = false) {
+    init(pageID: String, params: [String: String], review: Bool = false, shop: Bool = false) {
         self.pageID = pageID
         self.params = params
+        self.shop = shop
         L03LiveSampleStore.reset()
         L03LiveSampleStore.install(L03RoamWalkData.self, L03LiveSampleWalk() as L03RoamWalkData)
-        L03LiveSampleStore.install(L03PlaceDetailData.self, L03PlaceDetailLive { id in
+        L03LiveSampleStore.install(L03PlaceDetailData.self, L03PlaceDetailLive(read: { id in
             try? await Task.sleep(nanoseconds: 400_000_000)
             return id == L03LiveSampleData.place.id ? .loaded(L03LiveSampleData.place) : .notFound
-        } as L03PlaceDetailData)
+        }, shop: { _ in
+            // A public shop without a place, answering after the skeleton.
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            return .shopOnly(L03LiveSampleData.shop)
+        }) as L03PlaceDetailData)
         // std-poi-detail-1223: the merchant, 我的进度 and reviews answer after the node, so each part loads while empty.
         L03LiveSampleStore.install(L03PlaceDetailParts.self, L03LiveSampleParts(review: review) as L03PlaceDetailParts)
         L03LiveSampleStore.install(PlaceCardFavouriteData.self, PlaceCardFavouriteLive(available: { true }, toggle: { _ in
@@ -55,7 +63,7 @@ enum L03LiveSampleStore {
 
     private var liveParams: [String: String] {
         switch pageID {
-        case "poi-detail": return ["id": L03LiveSampleData.poiID]
+        case "poi-detail": return shop ? ["merchantId": L03LiveSampleData.shopID] : ["id": L03LiveSampleData.poiID]
         case "place-card": return L03LiveSampleData.placeCardParams
         default: return params
         }
@@ -64,6 +72,13 @@ enum L03LiveSampleStore {
 
 enum L03LiveSampleData {
     static let poiID = "3102"
+    static let shopID = "7702"
+    /// A made-up public shop without a place (`poi-detail@live-shop`).
+    static let shop = L03LiveMerchant(
+        id: 7702, name: "河岸面包房", business: .open, hours: "08:00–19:00", cityRole: nil, tags: ["面包"],
+        categories: ["面包", "咖啡"], charge: .unknown, address: "南苏州路 210 号", photos: [], storyTitle: nil,
+        story: "清晨六点开炉，靠窗有四个位置。", featuredName: nil, featured: .nothing
+    )
 
     static let place = L03LivePlaceDetail(
         id: 3102, name: "苏州河书店", merchantName: "苏州河书店", address: "北苏州路 470 号",

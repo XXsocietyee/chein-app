@@ -11,3 +11,4 @@ poi-detail@live-photo-failed
 poi-detail@live-photo-denied
 poi-detail@live-scan
 poi-detail@live-scan-denied
+poi-detail@live-shop

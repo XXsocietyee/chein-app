@@ -137,7 +137,7 @@ private func review(id: String = "88", member: Int? = 7) -> L03LiveReview {
 /// The picture states of 28 are listed for the host and reached only for poi-detail.
 @Test func pictureStatesOf28AreListed() {
     let states = L03RoamLive.pages.first { $0.id == "poi-detail" }?.states ?? []
-    for state in ["live-review", "live-report", "live-photo", "live-photo-failed", "live-photo-denied", "live-scan", "live-scan-denied"] {
+    for state in ["live-review", "live-report", "live-photo", "live-photo-failed", "live-photo-denied", "live-scan", "live-scan-denied", "live-shop"] {
         #expect(states.contains(state))
         #if DEBUG
         #expect(L03LiveCaptureSample.handles("poi-detail", state))
@@ -185,4 +185,49 @@ private func review(id: String = "88", member: Int? = 7) -> L03LiveReview {
     #expect(tight.hintTop == 72)
     // A narrow phone caps the frame by its width.
     #expect(L03ScanLayout.place(width: 280, height: 874, top: 111, bottom: 34, hint: 60, below: 62).side == 232)
+}
+
+// MARK: Shop id (part 5)
+
+/// `merchantId` is a positive whole number, read only when no node id came along: `id` / `poiId` win.
+@Test func shopIdOnlyWithoutANodeId() {
+    #expect(L03PlaceDetailWire.merchantParam(["merchantId": "12"]) == 12)
+    #expect(L03PlaceDetailWire.merchantParam(["merchantId": "12", "id": "42"]) == nil)
+    #expect(L03PlaceDetailWire.merchantParam(["merchantId": "12", "poiId": "7"]) == nil)
+    #expect(L03PlaceDetailWire.param(["merchantId": "12", "id": "42"]) == "42")
+    #expect(L03PlaceDetailWire.merchantParam(["merchantId": "0"]) == nil)
+    #expect(L03PlaceDetailWire.merchantParam(["merchantId": "m12"]) == nil)
+    #expect(L03PlaceDetailWire.merchantParam([:]) == nil)
+}
+
+/// The four answers: the shop's place, a shop without a place, a closed or unknown shop, a failed read.
+@Test func shopIdOpensItsPlaceTheShopOrAState() {
+    let shop = L03LiveMerchant(id: 12, name: "河岸面包房", business: .open, hours: nil, cityRole: nil, tags: [], categories: [],
+                               charge: .unknown, address: nil, photos: [], storyTitle: nil, story: nil, featuredName: nil, featured: .nothing)
+    #expect(L03ShopRead.decide(.node(3102), merchant: nil) == .place(3102))
+    #expect(L03ShopRead.decide(.none, merchant: .loaded(shop)) == .shopOnly(shop))
+    #expect(L03ShopRead.decide(.none, merchant: .empty) == .notFound)
+    #expect(L03ShopRead.decide(.failed, merchant: nil) == .failed)
+    #expect(L03ShopRead.decide(.none, merchant: .failed) == .failed)
+    #expect(L03ShopRead.decide(.signedOut, merchant: nil) == .signedOut)
+}
+
+/// The shop-only page carries no place: no node, no point, not published.
+@Test func shopOnlyPageCarriesNoPlace() {
+    let shop = L03LiveMerchant(id: 12, name: nil, business: .unknown, hours: nil, cityRole: nil, tags: [], categories: [],
+                               charge: .unknown, address: "南苏州路 210 号", photos: [], storyTitle: nil, story: nil, featuredName: nil, featured: .nothing)
+    let carrier = L03LivePlaceDetail.shopCarrier(shop)
+    #expect(carrier.id == 0)
+    #expect(!carrier.published)
+    #expect(!carrier.located)
+    #expect(carrier.address == "南苏州路 210 号")
+}
+
+/// Without the app's shop read a shop id opens nothing.
+@MainActor @Test func shopReadNeedsTheApp() async {
+    let live = L03PlaceDetailLive(read: { _ in .notFound })
+    #expect(await live.shop(merchantID: 12) == .notFound)
+    let wired = L03PlaceDetailLive(read: { _ in .notFound }, shop: { id in .place(id + 1) })
+    #expect(await wired.shop(merchantID: 12) == .place(13))
+    #expect(await wired.shop(merchantID: 0) == .notFound)
 }

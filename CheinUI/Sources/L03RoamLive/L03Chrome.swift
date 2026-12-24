@@ -561,7 +561,8 @@ struct L03Page: View {
         case "roam-nearby": RoamNearbyPage(state: state, isRoot: isRoot)
         case "poi-detail":
             if let data = L03PlaceDetailWire.data {
-                POIDetailLivePage(data: data, poiParam: L03PlaceDetailWire.param(params), isRoot: isRoot)
+                POIDetailLivePage(data: data, poiParam: L03PlaceDetailWire.param(params),
+                                  merchantParam: L03PlaceDetailWire.merchantParam(params), isRoot: isRoot)
             } else if CheinData.samplesAllowed {
                 POIDetailPage(state: state, isRoot: isRoot, poiID: params["id"] ?? "p1")
             } else {

@@ -25,7 +25,7 @@ public enum L03RoamLive {
             states: [
                 "normal", "loading", "error", "unavailable", "missing-param", "catalog", "completed", "pending", "merchant-error", "review-fail", "live",
                 // Pictures for 28 (DEBUG, L03LiveCaptureSample.swift): report, photo and scanner on scripted engines.
-                "live-review", "live-report", "live-photo", "live-photo-failed", "live-photo-denied", "live-scan", "live-scan-denied"
+                "live-review", "live-report", "live-photo", "live-photo-failed", "live-photo-denied", "live-scan", "live-scan-denied", "live-shop"
             ]
         ),
         CheinPageSpec(id: "official-routes", title: "官方线路", states: ["normal", "loading", "error", "empty"]),
