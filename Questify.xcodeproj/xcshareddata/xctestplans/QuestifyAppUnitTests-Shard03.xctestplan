@@ -199,6 +199,7 @@
         "InvoiceLaunchPresentationActionTests",
         "K40HomeDiscoveryCompositionTests",
         "K40NotificationLeaseTests",
+        "L09DirectorLiveTests",
         "L18TemplateSaveTests",
         "L18TopicEditWireTests",
         "LanguageSwitcherTests",

@@ -204,6 +204,7 @@
         "K40NotificationLeaseTests",
         "K40RoamOfficialTasksCompositionTests",
         "L01ProfileReadTests",
+        "L09DirectorLiveTests",
         "LanguageSwitcherTests",
         "LocationShareAndSideQuestViewTests",
         "MPFirstCMAGrantTests",
