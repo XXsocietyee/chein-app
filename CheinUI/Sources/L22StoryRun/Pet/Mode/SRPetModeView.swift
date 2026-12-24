@@ -230,7 +230,7 @@ private struct SRPetModeSpeech: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var size = CGSize(width: 120, height: 46)
     var body: some View {
-        let at = SRPetPlace.bubble(head: scene.speechPoint, width: size.width, height: size.height, screen: scene.camera.width, top: 118)
+        let at = SRPetPlace.bubble(head: scene.speechPoint, width: size.width, height: size.height, screen: scene.camera.width, top: 118, shift: 0, gap: 10)
         ZStack {
             switch scene.speech {
             case .none: EmptyView()

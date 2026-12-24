@@ -204,7 +204,7 @@ struct SRDuelLeadView: View {
                     HStack(spacing: 0) {
                         ForEach(Array(line.enumerated()), id: \.offset) { i, letter in
                             let p = SRDuelLead.pose(at: t - SRDuelLead.delay(line: j, index: i))
-                            Text(String(letter)).font(.system(size: size, weight: .bold)).duelLine(size, SRDuelType.lead)
+                            Text(String(letter)).font(SRDuelFont.heavy(size, letter)).fixedSize().frame(height: size * SRDuelType.lead)
                                 .modifier(SRDuelSpring(em: Double(size), y: p.y, skew: p.skew, scaleY: p.scaleY))
                                 .blur(radius: p.blur)
                                 .opacity(p.opacity)

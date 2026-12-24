@@ -17,7 +17,11 @@ extension View {
     }
 }
 enum SRDuelFont {
-    static func height(_ size: CGFloat) -> Double { Double(UIFont.systemFont(ofSize: size).lineHeight) }
+    static func height(_ size: CGFloat) -> Double { let f = UIFont.systemFont(ofSize: size); return Double(f.ascender - f.descender + f.leading) }
+    /// 大字里的汉字指明用苹方中粗：系统自己挑的粗体更粗、每个字还窄一点，和网页对不上。
+    static func heavy(_ size: CGFloat, _ letter: Character) -> Font {
+        letter.unicodeScalars.allSatisfy { $0.value >= 0x2e80 } ? .custom("PingFangSC-Semibold", fixedSize: size) : .system(size: size, weight: .bold)
+    }
     /// 几行字时，行和行之间补多少。
     static func spacing(_ size: CGFloat, _ ratio: Double) -> CGFloat { CGFloat(max(0, Double(size) * ratio - height(size))) }
 }
@@ -259,11 +263,14 @@ struct SRDuelArrow: View {
                 g.opacity = 0.95 * sin(u * .pi)
                 g.translateBy(x: at.x - 64 * k, y: at.y - 64 * k)
                 g.scaleBy(x: k, y: k)
+                // 先叠好再一起变淡；分开淡的话，底下那道白会从橙色里透出来。
+                g.drawLayer { g in
                 var path = Path()
                 path.move(to: CGPoint(x: 64, y: 108)); path.addLine(to: CGPoint(x: 64, y: 24))
                 path.move(to: CGPoint(x: 34, y: 54)); path.addLine(to: CGPoint(x: 64, y: 24)); path.addLine(to: CGPoint(x: 94, y: 54))
                 g.stroke(path, with: .color(.white.opacity(0.95)), style: StrokeStyle(lineWidth: 17, lineCap: .round, lineJoin: .round))
                 g.stroke(path, with: .color(Color(duel: isPaper ? "#ae3826" : "#e8590c")), style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
+                }
             }
         }
     }
