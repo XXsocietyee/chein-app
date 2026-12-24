@@ -634,13 +634,12 @@ struct L02ActivityList: View {
                 )
             }
         } else if current == "signed-out" || mineSignedOut {
-            // P.ui.signedOut: person glyph, 登录 pushes login.
+            // `A1.signedOut({icon:'calendar', title:'登录后查看我的活动'})`: calendar glyph, no detail, 登录 pushes login.
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 manageRow(both: true)
                 L02TAStateBox(
-                    symbol: "person",
+                    symbol: "calendar",
                     title: CheinCopy(zh: "登录后查看我的活动", en: "Log in to view my events").text(lang),
-                    detail: CheinCopy(zh: "你参与过的官方活动会出现在这里", en: "Official events you've joined will show here").text(lang),
                     actionTitle: L02Copy.login.text(lang),
                     action: { session.open(CheinLink.to("login")) }
                 )

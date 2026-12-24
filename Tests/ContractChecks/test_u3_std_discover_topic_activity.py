@@ -93,5 +93,13 @@ class TopicListTagDotTests(unittest.TestCase):
         self.assertIn('CheinPaperDot(title, tint: CheinPaper.hot, font: .chein(.subhead))', tag)
         self.assertIn('CheinPaperDot(event.status.text(lang), tint:', activity_list())
 
+class ActivityListSignedOutTests(unittest.TestCase):
+    def test_signed_out_box_is_calendar_and_title_only(self):
+        body = between(activity_list(), 'current == "signed-out" || mineSignedOut {', '} else {')
+        self.assertIn('symbol: "calendar"', body)
+        self.assertIn('"登录后查看我的活动"', body)
+        self.assertNotIn('detail:', body)
+        self.assertNotIn('你参与过的官方活动会出现在这里', read())
+
 if __name__ == '__main__':
     unittest.main()
