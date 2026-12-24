@@ -301,23 +301,26 @@ struct ComplaintPage: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
-    /// Action sheet (B): title, 复制处理说明, 继续投诉, 取消.
+    /// Action sheet (B): title, 复制处理说明, 继续投诉, 取消. A pending complaint has no note yet, so it offers no copy.
     private func historyMenu(_ row: ComplaintItem) -> some View {
-        CheinActionsHost(
+        let note: String = row.note.text(lang)
+        var actions: [CheinPopupAction] = []
+        if !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            actions.append(CheinPopupAction(CheinCopy(zh: "复制处理说明", en: "Copy resolution note").text(lang)) {
+                historyItem = nil
+                // The row's own note, written before the message says it was copied.
+                CheinShareTargets.copy(note)
+                bus.say(CheinCopy(zh: "已复制", en: "Copied"), lang: lang)
+            })
+        }
+        actions.append(CheinPopupAction(CheinCopy(zh: "对处理结果不满意，继续投诉", en: "Not happy with the result? Keep complaining").text(lang)) {
+            historyItem = nil
+            didFinish = false
+            phase = "normal"
+        })
+        return CheinActionsHost(
             row.topic.text(lang),
-            actions: [
-                CheinPopupAction(CheinCopy(zh: "复制处理说明", en: "Copy resolution note").text(lang)) {
-                    historyItem = nil
-                    // The row's own note, written before the message says it was copied.
-                    CheinShareTargets.copy(row.note.text(lang))
-                    bus.say(CheinCopy(zh: "已复制", en: "Copied"), lang: lang)
-                },
-                CheinPopupAction(CheinCopy(zh: "对处理结果不满意，继续投诉", en: "Not happy with the result? Keep complaining").text(lang)) {
-                    historyItem = nil
-                    didFinish = false
-                    phase = "normal"
-                }
-            ],
+            actions: actions,
             cancel: CheinCopy(zh: "取消", en: "Cancel").text(lang),
             onClose: { historyItem = nil }
         )

@@ -136,5 +136,15 @@ class ComplaintRefreshReadsTheServer(unittest.TestCase):
         self.assertRegex(kit, r"let ok: Bool = await work\(\)\s*busy = false\s*if ok \{\s*finished \+= 1\s*done\(\)")
 
 
+class ComplaintCopyNeedsANote(unittest.TestCase):
+    """complaint › 复制处理说明: no copy action while the note is empty (a pending complaint)."""
+
+    def test_copy_action_only_with_a_note(self) -> None:
+        menu = func_body(read(L16 / "ComplaintPage.swift"), "private func historyMenu(")
+        guard_at = menu.index("if !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {")
+        self.assertLess(guard_at, menu.index('"复制处理说明"'))
+        self.assertIn("CheinShareTargets.copy(note)", menu)
+
+
 if __name__ == "__main__":
     unittest.main()
