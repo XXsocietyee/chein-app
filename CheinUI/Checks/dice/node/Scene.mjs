@@ -3,7 +3,7 @@
 //      node …/Scene.mjs --export <小程序仓库里的 pages/playrun>   用那边的 scene.js 重新导出标准答案
 import fs from 'node:fs'; import assert from 'node:assert/strict'; import {createRequire} from 'node:module'; import {fileURLToPath} from 'node:url';
 const here = p => fileURLToPath(new URL(p, import.meta.url)), SRC = here('../../../Sources/'), file = here('../vectors/Scene.json'), read = p => fs.readFileSync(SRC + p, 'utf8');
-const SIZES = [[375, 667], [393, 852], [440, 956]], EYES = [[0, 0], [.6, 2], [1.2, 4], [5, -9], [-6, 1]], LOOKS = ['survival', 'cyber', 'stardust'];
+const SIZES = [[375, 667], [393, 852], [440, 956]], EYES = [[0, 0], [.6, 2], [1.2, 4], [5, -9], [-6, 1]], LOOKS = ['survival', 'cyber', 'stardust', 'paper'];
 
 if (process.argv[2] === '--export') {
   const M = createRequire(import.meta.url)(fs.realpathSync(process.argv[3]) + '/components/scene-pic/scene.js'), out = {source: 'scene/mp scene-pic/scene.js 的 fit、boxes、drift；顺序：远、中、近', cases: []};

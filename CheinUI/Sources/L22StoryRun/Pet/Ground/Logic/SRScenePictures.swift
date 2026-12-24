@@ -18,12 +18,11 @@ enum SRScenePictures {
     struct Sun: Equatable, Sendable { var x: Double, far: Double, long: Double, dark: Double, soft: Double }
     struct Look: Equatable, Sendable { var layers: [Layer], sun: Sun, wet: Double, paints: [DGPalette: Paint] }
 
-    /// 纸本、星尘别的配色还没有线上的图：不写就照旧画，图传好了在这里加一行。
     /// 末世的白是浅底深字，故事底那张还是暗的，正文会看不见：先不用，等浅的那张。
     private static let looks: [DGLook: Look] = [
         .survival: Look(
             layers: [Layer(top: 0, height: 1032, shift: 3), Layer(top: 800, height: 1358, shift: 7), Layer(top: 1845, height: 1255, shift: 12)],
-            sun: Sun(x: -0.41, far: -0.91, long: 1.5, dark: 0.34, soft: 44), wet: 0.62,
+            sun: Sun(x: -0.41, far: -0.91, long: 1.5, dark: 0.34, soft: 44), wet: 0.84,
             paints: [
                 .standard: Paint(far: "f6fde27c", mid: "b89eb92d", near: "e0a4f1c4", story: "8729d745", top: .init(53, 58, 68), floor: .init(64, 66, 71)),
                 .red: Paint(far: "8c315b83", mid: "af7dbe75", near: "fed97fb1", story: "93984e45", top: .init(69, 65, 75), floor: .init(81, 77, 81)),
@@ -33,7 +32,7 @@ enum SRScenePictures {
             ]),
         .cyber: Look(
             layers: [Layer(top: 0, height: 1010, shift: 4), Layer(top: 830, height: 1432, shift: 8), Layer(top: 2090, height: 1010, shift: 12)],
-            sun: Sun(x: 0.87, far: 0.5, long: 0.73, dark: 0.42, soft: 64), wet: 0.5,
+            sun: Sun(x: 0.87, far: 0.5, long: 0.73, dark: 0.42, soft: 64), wet: 0.95,
             paints: [
                 .standard: Paint(far: "00bb79b8", mid: "9c838d2e", near: "84bb0a39", story: "66c7b40d", top: .init(14, 19, 27), floor: .init(36, 45, 49)),
                 .red: Paint(far: "db5c1ca8", mid: "858e2355", near: "dbbfb644", story: "d753700c", top: .init(16, 19, 32), floor: .init(37, 37, 68)),
@@ -45,7 +44,21 @@ enum SRScenePictures {
             layers: [Layer(top: 0, height: 897, shift: 4), Layer(top: 761, height: 999, shift: 8), Layer(top: 1500, height: 1600, shift: 12)],
             sun: Sun(x: 0.96, far: 0.28, long: 1.6, dark: 0.66, soft: 110), wet: 0,
             paints: [
-                .standard: Paint(far: "0480dcc8", mid: "b53da49f", near: "dfb1ba6b", story: "f4a166b0", top: .init(22, 23, 25), floor: .init(34, 35, 37))
+                .standard: Paint(far: "0480dcc8", mid: "b53da49f", near: "dfb1ba6b", story: "f4a166b0", top: .init(22, 23, 25), floor: .init(34, 35, 37)),
+                .red: Paint(far: "3aed7311", mid: "9d097cb0", near: "51eedbdb", story: "974c290f", top: .init(38, 24, 26), floor: .init(51, 34, 35)),
+                .yellow: Paint(far: "fc21d665", mid: "4c16fdd3", near: "7db4114d", story: "60a379bc", top: .init(35, 32, 22), floor: .init(48, 43, 31)),
+                .blue: Paint(far: "df00c4f5", mid: "a7f343a4", near: "2f5e4904", story: "aba25b7c", top: .init(24, 30, 28), floor: .init(35, 44, 41)),
+                .white: Paint(far: "97fe334d", mid: "5f960de8", near: "582c6d37", story: "a8d03249", top: .init(219, 221, 223), floor: .init(186, 188, 189))
+            ]),
+        .paper: Look(
+            layers: [Layer(top: 0, height: 1045, shift: 3), Layer(top: 904, height: 1158, shift: 7), Layer(top: 1908, height: 1192, shift: 12)],
+            sun: Sun(x: 0.97, far: -0.24, long: 1.5, dark: 0.42, soft: 60), wet: 0,
+            paints: [
+                .standard: Paint(far: "0eeef330", mid: "6c029e7b", near: "ff4b83fd", story: "f59b5bad", top: .init(43, 38, 33), floor: .init(97, 82, 65)),
+                .red: Paint(far: "79d74961", mid: "f0f3963d", near: "1e33e3c5", story: "ae71c58f", top: .init(193, 184, 164), floor: .init(219, 209, 186)),
+                .yellow: Paint(far: "e5034a5a", mid: "a0856093", near: "4d3a2120", story: "2fa1b6b8", top: .init(178, 159, 123), floor: .init(204, 182, 141)),
+                .blue: Paint(far: "359da815", mid: "ae1066b9", near: "c79f113d", story: "237c7c21", top: .init(165, 135, 94), floor: .init(191, 157, 108)),
+                .white: Paint(far: "745f7214", mid: "dedf7240", near: "02c24607", story: "6ce117a7", top: .init(199, 195, 180), floor: .init(225, 219, 201))
             ])
     ]
 
