@@ -440,20 +440,65 @@ struct L19Mask: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             CheinColor.settingsGround.ignoresSafeArea()
-            L19Card {
-                L19Text(text: message, style: .body, align: .center)
-                if let primary, let primaryAction {
-                    CheinButton(primary, action: primaryAction)
+            L19FitPage {
+                CheinBackButton(action: back)
+                    .padding(CheinSpace.side)
+            } content: {
+                L19Card {
+                    L19Text(text: message, style: .body, align: .center)
+                        .accessibilityAddTraits(.isHeader)
+                    if let primary, let primaryAction {
+                        CheinButton(primary, action: primaryAction)
+                    }
+                    if let secondary, let secondaryAction {
+                        CheinButton(secondary, kind: .secondary, action: secondaryAction)
+                    }
                 }
-                if let secondary, let secondaryAction {
-                    CheinButton(secondary, kind: .secondary, action: secondaryAction)
-                }
-            }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            CheinBackButton(action: back)
                 .padding(CheinSpace.side)
+            }
         }
+    }
+}
+
+/// L19Mask and L19PlayRecoveryView: the card is centred as before while it fits, and scrolls when it does not (the
+/// accessibility text sizes). `top` (the mask's back) stays above the scroll, never over the card; the same height is
+/// kept free below, so the card's centre does not move.
+struct L19FitPage<Top: View, Content: View>: View {
+    private let top: Top
+    private let content: Content
+    @State private var space: CGFloat = 0
+    @State private var topHeight: CGFloat = 0
+
+    init(@ViewBuilder top: () -> Top, @ViewBuilder content: () -> Content) {
+        self.top = top()
+        self.content = content()
+    }
+
+    var body: some View {
+        ScrollView {
+            content
+                .frame(maxWidth: .infinity, minHeight: space)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            max(0, proxy.size.height - proxy.safeAreaInsets.top - proxy.safeAreaInsets.bottom)
+        } action: { space = $0 }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            top
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topHeight = $0 }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear
+                .frame(height: topHeight)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+extension L19FitPage where Top == EmptyView {
+    init(@ViewBuilder content: () -> Content) {
+        self.init(top: { EmptyView() }, content: content)
     }
 }
 
