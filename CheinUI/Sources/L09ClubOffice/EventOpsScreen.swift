@@ -39,6 +39,8 @@ struct EventOpsScreen: View {
         let meta: CheinCopy
         let badge: CheinCopy
         let tone: Color
+        /// Live: the session's own activity, opened by the row.
+        var activityID: Int? = nil
     }
 
     private struct Series: Identifiable {
@@ -144,6 +146,10 @@ struct EventOpsScreen: View {
     @State private var removals = 0
     @State private var liveRun = 0
     @State private var liveLoaded = false
+    /// Where an ended edit returns: the open session, else the hub.
+    @State private var restMode = "hub"
+    /// The schedule form as it was first shown (`formStamp`).
+    @State private var formStart: String?
     @State private var liveCancelReason: String?
     @State private var liveCorrection: L09EventOpsCorrection?
     @State private var correctionInfo = false
@@ -269,6 +275,27 @@ struct EventOpsScreen: View {
         !["loading", "missing-param", "no-permission", "error", "offline", "empty", "signed-out"].contains(mode)
     }
 
+    /// Live: the session this page was opened for, and its date as the 日期清单 row wrote it.
+    private var openSession: Int? { live == nil ? nil : L09Params.int(params, "activityId") }
+    private var sessionDate: String? {
+        guard openSession != nil, let text = params["when"], !text.isEmpty else { return nil }
+        return text
+    }
+
+    private var formStamp: String {
+        let days: String = customDates.map { (day: L09EventOpsDay) -> String in day.value }.joined(separator: ",")
+        let fields: [String] = [String(topicIndex), recur.rawValue, startDate, days, count, time, String(lead), capacity, String(waitlist), offer]
+        return fields.joined(separator: "|")
+    }
+
+    /// 取消 and its question guard a schedule that can be sent. A session's page is opened to look after the session:
+    /// it keeps the system back until the form is touched.
+    private var guardsForm: Bool {
+        guard showsEditor, !formWriteClosed else { return false }
+        guard openSession != nil, mode != "editing" else { return true }
+        return formStart != nil && formStart != formStamp
+    }
+
     /// The phone's zone (the zone the page shows).
     private var phoneZone: TimeZone { TimeZone.current }
 
@@ -323,7 +350,7 @@ struct EventOpsScreen: View {
         OfficePage(
             title: CheinCopy(zh: "活动运营", en: "Event operations"),
             // 取消 only guards an open editor; every other state keeps the system back (club-event-ops state references).
-            onCancel: showsEditor && !formWriteClosed ? ({ discard = true } as () -> Void) : nil
+            onCancel: guardsForm ? ({ discard = true } as () -> Void) : nil
         ) {
             switch mode {
             case "loading":
@@ -355,7 +382,7 @@ struct EventOpsScreen: View {
             }
         }
         .environment(\.officeEventOps, true)
-        .interactiveDismissDisabled(showsEditor && !formWriteClosed)
+        .interactiveDismissDisabled(guardsForm)
         .task(id: liveRun) { await loadLive() }
         .officeSheet(isPresented: $signingIn, kind: .tall, onDismiss: { liveRun += 1 }) {
             if let office09 { office09.l09SignInView() }
@@ -582,6 +609,10 @@ struct EventOpsScreen: View {
         return VStack(alignment: .leading, spacing: 0) {
             if withActivity {
                 VStack(alignment: .leading, spacing: 0) {
+                    if let sessionDate {
+                        OfficeText(copy: CheinCopy(zh: sessionDate, en: sessionDate), style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
+                            .padding(.horizontal, CheinSpace.side)
+                    }
                     if sessionHasRow { sessionBlock }
                     rosterBlock
                 }
@@ -715,6 +746,9 @@ struct EventOpsScreen: View {
                     ForEach(item.occurrences) { occ in
                         occurrenceRow(occ)
                     }
+                    if live != nil, item.occurrences.isEmpty {
+                        datesNote(loaded: item.datesLoaded)
+                    }
                 }
                 .padding(.leading, CheinSpace.side + CheinRadius.s)
                 .padding(.trailing, CheinSpace.side)
@@ -725,29 +759,59 @@ struct EventOpsScreen: View {
         .clipped()
     }
 
-    private func occurrenceRow(_ occ: Occurrence) -> some View {
-        Button {
-            office.report(CheinCopy(zh: "\(occ.when.zh) · \(occ.badge.zh)", en: "\(occ.when.en) · \(occ.badge.en)"), .selection)
-        } label: {
-            HStack(alignment: .center, spacing: CheinRadius.s) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                    OfficeText(copy: occ.when, style: .body, weight: .medium)
-                    OfficeText(copy: occ.meta, style: .caption, color: CheinColor.textTertiary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Text(occ.badge.text(lang))
-                    .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(occ.tone)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinRadius.xs)
-                    .padding(.vertical, CheinRadius.xs / 2)
-                    .background(occ.tone.opacity(0.16), in: Capsule())
-            }
-            .frame(minHeight: CheinHit.minimum)
-            .contentShape(Rectangle())
+    /// The dates are being read, or the series has none.
+    @ViewBuilder private func datesNote(loaded: Bool) -> some View {
+        if loaded {
+            OfficeText(copy: CheinCopy(zh: "暂无场次", en: "No sessions yet"), style: .footnote, color: CheinColor.textTertiary)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+        } else {
+            ProgressView()
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(ClubPressStyle())
+    }
+
+    /// A live date opens its session. The session already open, a date without an activity and the prototype's rows
+    /// open nothing: plain rows.
+    @ViewBuilder private func occurrenceRow(_ occ: Occurrence) -> some View {
+        if let clubID, let target = L09EventOpsSession.target(activityID: occ.activityID, open: openSession) {
+            Button {
+                guard !leaving else { return }
+                let query: String = L09EventOpsSession.query(clubID: clubID, activityID: target, when: occ.when.text(lang))
+                clubPush(office, page: CheinLink.to("club-event-ops") + query, leaving: $leaving)
+            } label: {
+                occurrenceLabel(occ, opens: true)
+            }
+            .buttonStyle(ClubPressStyle())
+        } else {
+            occurrenceLabel(occ, opens: false)
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func occurrenceLabel(_ occ: Occurrence, opens: Bool) -> some View {
+        HStack(alignment: .center, spacing: CheinRadius.s) {
+            VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                OfficeText(copy: occ.when, style: .body, weight: .medium)
+                OfficeText(copy: occ.meta, style: .caption, color: CheinColor.textTertiary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(occ.badge.text(lang))
+                .font(.chein(.caption, weight: .semibold))
+                .foregroundStyle(occ.tone)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CheinRadius.xs)
+                .padding(.vertical, CheinRadius.xs / 2)
+                .background(occ.tone.opacity(0.16), in: Capsule())
+            if opens {
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(minHeight: CheinHit.minimum)
+        .contentShape(Rectangle())
     }
 
     private var offersCancel: Bool {
@@ -1521,6 +1585,7 @@ struct EventOpsScreen: View {
         }
         // An edit re-read after a conflict stays open on the same series with its new version.
         let keepEditing: String? = mode == "editing" ? editingID : nil
+        let reopen: String? = expanded
         withAnimation(CheinMotion.push) {
             topics = liveTopics
             if !topics.indices.contains(topicIndex) { topicIndex = 0 }
@@ -1532,13 +1597,20 @@ struct EventOpsScreen: View {
             expanded = nil
             liveLoaded = true
             let next: String = liveMode(hub, withSession: withSession)
-            if let keepEditing, next == "hub", liveSeries.contains(where: { (item: Series) -> Bool in item.id == keepEditing }) {
+            restMode = withSession && (hub.canCheckin || hub.canManage) ? next : "hub"
+            if let keepEditing, next == restMode, liveSeries.contains(where: { (item: Series) -> Bool in item.id == keepEditing }) {
                 editingID = keepEditing
                 mode = "editing"
             } else {
                 editingID = nil
                 mode = next
             }
+        }
+        if formStart == nil { formStart = formStamp }
+        // Back from a session, or read again: an open 日期清单 stays open and is read again.
+        if let reopen, let item = liveSeries.first(where: { (entry: Series) -> Bool in entry.id == reopen }) {
+            withAnimation(CheinMotion.push) { expanded = reopen }
+            loadDates(item)
         }
     }
 
@@ -1687,7 +1759,7 @@ struct EventOpsScreen: View {
     private func exitEditing() {
         flow.reset()
         withAnimation(CheinMotion.push) {
-            mode = "hub"
+            mode = restMode
             editingID = nil
         }
     }
@@ -1700,7 +1772,7 @@ struct EventOpsScreen: View {
             recur = .custom
             if pool.count > 1 { customDates = [L09EventOpsDay(pool[1])] }
             if mode == "editing" {
-                mode = "hub"
+                mode = restMode
                 editingID = nil
             }
             undo = nil
@@ -1959,10 +2031,11 @@ struct EventOpsScreen: View {
         flow.settle()
         if edited {
             withAnimation(CheinMotion.push) {
-                mode = "hub"
+                mode = restMode
                 editingID = nil
             }
         }
+        formStart = formStamp
         // The list is read again: the new event is in it.
         liveRun += 1
     }
@@ -2089,7 +2162,12 @@ struct EventOpsScreen: View {
             switch result {
             case .loaded(let list): rows = list
             case .empty: rows = []
-            case .loading, .failed: return
+            case .loading: return
+            case .failed:
+                // Never an open list with nothing in it and no word.
+                withAnimation(CheinMotion.push) { if expanded == item.id { expanded = nil } }
+                office.report(CheinCopy(zh: "日期加载失败，请重试", en: "Couldn't load the dates. Try again"), .error)
+                return
             }
             let mapped: [Occurrence] = rows.map { (row: L09EventOccurrence) -> Occurrence in Self.occurrence(row, phone: phone) }
             guard let index = series.firstIndex(where: { (entry: Series) -> Bool in entry.id == item.id }) else { return }
@@ -2140,7 +2218,8 @@ struct EventOpsScreen: View {
             when: when,
             meta: CheinCopy(zh: zh.joined(separator: " · "), en: en.joined(separator: " · ")),
             badge: badge,
-            tone: tone
+            tone: tone,
+            activityID: row.activityID
         )
     }
 

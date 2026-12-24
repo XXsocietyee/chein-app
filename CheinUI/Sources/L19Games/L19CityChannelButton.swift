@@ -3,7 +3,8 @@ import CheinRoute
 import SwiftUI
 
 /// Over City Orienteering: the channel button and an arriving invite once the channel is available (`playTogether` is on),
-/// until then the 队伍 button.
+/// until then the 队伍 button. The visit mark lives here, not in the button: a switch read as unknown is read again when
+/// the game opens and 30 s later, while no button is shown.
 struct L19CityCorner: View {
     let pageID: String
     @ObservedObject private var play = L19CityPlay.shared
@@ -11,6 +12,11 @@ struct L19CityCorner: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
+        Group { content }
+            .background { L19CityVisitMark(pageID: pageID).accessibilityHidden(true) }
+    }
+
+    @ViewBuilder private var content: some View {
         if play.available {
             ZStack(alignment: .top) {
                 // Hidden, not removed, while a sheet or the panel of the game is open: removing it means "the player left" (L19CityVisitMark).
@@ -70,7 +76,6 @@ struct L19CityChannelButton: View {
             .overlay(alignment: .topTrailing) { number }
             .accessibilityLabel(Text(L19CityChannelCopy.channel.text(lang)))
             .accessibilityValue(badge.map { Text(verbatim: String($0)) } ?? Text(verbatim: ""))
-            .background { L19CityVisitMark(pageID: pageID).accessibilityHidden(true) }
             .onChange(of: scenePhase) { _, phase in play.setAppActive(phase == .active) }
             .modifier(L19CityFullPage(open: $open, closed: closed) { page })
             // The button stays for the whole visit, so the haptics live here once: a light tap on send, invite and
@@ -145,7 +150,7 @@ struct L19CityVisits {
 }
 
 #if os(iOS)
-/// Tells the channel that the game is open for exactly as long as the button exists. Not onAppear / onDisappear: those can
+/// Tells the channel that the game is open for exactly as long as the corner exists. Not onAppear / onDisappear: those can
 /// also fire when the full page covers the button, and leaving the game ends this player's open invites on the server.
 private struct L19CityVisitMark: UIViewRepresentable {
     let pageID: String

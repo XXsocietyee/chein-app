@@ -31,19 +31,22 @@ private final class U3ChannelLiveSample: U3ChannelLiveData {
 
     private var list: [U3ChannelLiveChat] = {
         func row(_ id: Int, _ kind: U3ChannelLiveChat.Kind, _ title: String, club: String? = nil, main: Bool = false, minutes: Double,
-                 unread: Int = 0, muted: Bool = false, peer: Int? = nil) -> U3ChannelLiveChat {
-            U3ChannelLiveChat(id: id, kind: kind, title: title, clubID: club, isClubMain: main, at: Date(timeIntervalSinceNow: -minutes * 60),
-                              unread: unread, muted: muted, peerID: peer, canRemove: kind == .direct || kind == .system)
+                 unread: Int = 0, muted: Bool = false, peer: Int? = nil, line: (zh: String, en: String)? = nil) -> U3ChannelLiveChat {
+            // A line as Core's `MessagingConversationLine` gives it (already in the reader's language); nil = no second line.
+            let resolved = line.map { text in U3ChannelLiveLine(key: id) { _, zh in zh ? text.zh : text.en } }
+            return U3ChannelLiveChat(id: id, kind: kind, title: title, clubID: club, isClubMain: main, at: Date(timeIntervalSinceNow: -minutes * 60),
+                                     unread: unread, muted: muted, peerID: peer, canRemove: kind == .direct || kind == .system, line: resolved)
         }
         return [
             row(1, .group, "外滩夜行俱乐部", club: "101", main: true, minutes: 27, unread: 1),
             row(2, .group, "集合点", club: "101", minutes: 40, unread: 1),
             row(3, .group, "照片墙", club: "101", minutes: 90, muted: true),
             row(4, .group, "苏州河摄影社", club: "102", main: true, minutes: 600),
-            row(5, .direct, "阿柚", minutes: 26, unread: 2, peer: 13),
-            row(6, .team, "二队 · 外滩夜行", minutes: 42, unread: 4),
-            row(7, .system, "", minutes: 580, unread: 1),
-            row(8, .direct, "林野", minutes: 1500, muted: true, peer: 12),
+            // The messages pane: a text, the player's own picture, a card, a recalled message (muted), a row without a line.
+            row(5, .direct, "阿柚", minutes: 26, unread: 2, peer: 13, line: ("到了吗？我在断桥这边", "Here yet? I'm by the bridge")),
+            row(6, .team, "二队 · 外滩夜行", minutes: 42, unread: 4, line: ("你：[图片]", "You: [Photo]")),
+            row(7, .system, "", minutes: 580, unread: 1, line: ("[系统卡片] 报名成功", "[Card] You're in")),
+            row(8, .direct, "林野", minutes: 1500, muted: true, peer: 12, line: ("消息已撤回", "Message recalled")),
             row(9, .merchant, "老码头咖啡", minutes: 4400)
         ]
     }()

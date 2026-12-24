@@ -554,8 +554,9 @@ final class AccountHub: ObservableObject {
         }
     }
 
-    func share() {
-        present(AccountShareSheet(), full: false)
+    /// The app by default; a post or another item passes its own title, text and link.
+    func share(title: CheinCopy? = nil, text: String? = nil, link: String? = nil) {
+        present(AccountShareSheet(title: title, text: text, link: link), full: false)
     }
 }
 
@@ -1543,6 +1544,10 @@ struct AccountToggleRow: View {
 struct AccountShareSheet: View {
     @EnvironmentObject private var hub: AccountHub
     @State private var glass = false
+    /// nil: the app's own name, text and link.
+    var title: CheinCopy? = nil
+    var text: String? = nil
+    var link: String? = nil
 
     private var items: [(CheinCopy, String, CheinCopy)] {
         [
@@ -1559,7 +1564,11 @@ struct AccountShareSheet: View {
             AccountSheetHeader(title: C("分享", "Share"), onConfirm: nil)
             if !CheinData.samplesAllowed {
                 // Release and live sessions: the system share sheet and a real copy; the toast-only targets stay in previews.
-                CheinShareTargets(title: hub.text(C("城瘾", "Chein")), text: hub.text(C("城瘾", "Chein")), link: CheinShareLink.link()) {
+                CheinShareTargets(
+                    title: hub.text(title ?? C("城瘾", "Chein")),
+                    text: text ?? hub.text(C("城瘾", "Chein")),
+                    link: title == nil && link == nil ? CheinShareLink.link() : link
+                ) {
                     hub.closeSheet()
                     hub.say(CheinShareTargets.copied)
                 }

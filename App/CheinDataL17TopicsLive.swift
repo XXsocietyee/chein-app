@@ -220,6 +220,8 @@ extension L17TopicsLive {
             let page: CreatorContentProjectPage = try await reader.projects(query: query)
             let rows: [L17LiveProject] = page.rows
                 .filter { $0.bizType == kind }
+                // 受邀 opens the merchant pages: no card while the merchant center is off.
+                .filter { PlayerLaunch.merchantCenterEnabled || $0.projectTypeText != CreatorContentProject.pendingChapterInviteTypeText }
                 .map { L17TopicsLiveFormat.project($0) }
             return rows.isEmpty ? .empty : .loaded(rows)
         } catch {
