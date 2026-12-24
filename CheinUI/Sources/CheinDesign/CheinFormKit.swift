@@ -2166,3 +2166,12 @@ private struct CheinFormKitPreview: View {
     .preferredColorScheme(.dark)
 }
 #endif
+
+extension Text {
+    /// A field prompt in the palette's placeholder colour (`--ph`, 4.5:1 or more on the field): pass it as `prompt:` to
+    /// a lane `TextField`, whose own placeholder is the system's fainter grey. Merchant pages pass `.merchant`.
+    /// A `TextEditor` has no prompt: draw this text over it while it is empty.
+    public static func cheinPrompt(_ text: String, palette: CheinPalette = .player) -> Text {
+        Text(verbatim: text).foregroundStyle(palette.placeholder)
+    }
+}

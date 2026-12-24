@@ -318,7 +318,7 @@ struct ComplaintPage: View {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     fieldLabel(CheinCopy(zh: "投诉内容", en: "Complaint details"), required: true)
-                    TextField(CheinCopy(zh: "发生了什么", en: "What happened").text(lang), text: $reason, axis: .vertical)
+                    TextField(CheinCopy(zh: "发生了什么", en: "What happened").text(lang), text: $reason, prompt: Text.cheinPrompt(CheinCopy(zh: "发生了什么", en: "What happened").text(lang)), axis: .vertical)
                         .lineLimit(2...8)
                         .font(.chein(.body))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -340,7 +340,7 @@ struct ComplaintPage: View {
             .disabled(phase == "submitting")
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                 fieldLabel(CheinCopy(zh: "联系方式", en: "Contact info"), required: false)
-                TextField(CheinCopy(zh: "手机号/微信（可选）", en: "Phone/WeChat (optional)").text(lang), text: $contact)
+                TextField(CheinCopy(zh: "手机号/微信（可选）", en: "Phone/WeChat (optional)").text(lang), text: $contact, prompt: Text.cheinPrompt(CheinCopy(zh: "手机号/微信（可选）", en: "Phone/WeChat (optional)").text(lang)))
                     .textFieldStyle(.plain)
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)

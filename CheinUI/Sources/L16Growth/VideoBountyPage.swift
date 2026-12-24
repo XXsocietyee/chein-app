@@ -451,7 +451,7 @@ struct VideoBountyPage: View {
 
     private func entryField(_ placeholder: CheinCopy, text: Binding<String>, field: BountyField, limit: Int, errored: Bool) -> some View {
         let fill: Color = errored ? CheinColor.destructive.opacity(0.18) : (focus == field ? CheinColor.secondaryFill : CheinColor.secondaryFill.opacity(0.6))
-        return TextField(placeholder.text(lang), text: text)
+        return TextField(placeholder.text(lang), text: text, prompt: Text.cheinPrompt(placeholder.text(lang)))
             .font(.chein(.body))
             .foregroundStyle(CheinColor.textPrimary)
             #if os(iOS)
@@ -604,7 +604,7 @@ struct VideoBountyPage: View {
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            TextField(CheinCopy(zh: "说明理由", en: "Explain your reason").text(lang), text: $appealNote, axis: .vertical)
+            TextField(CheinCopy(zh: "说明理由", en: "Explain your reason").text(lang), text: $appealNote, prompt: Text.cheinPrompt(CheinCopy(zh: "说明理由", en: "Explain your reason").text(lang)), axis: .vertical)
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(4...8)
