@@ -38,11 +38,12 @@ class MembershipHtmlRowsTests(unittest.TestCase):
     def test_market_pass_tile_only_when_it_leads_somewhere(self):
         market = (L12 / 'MarketScreen.swift').read_text(encoding='utf-8')
         self.assertIn('if showsPassTile {', market)
-        tile = market.split('private var showsPassTile: Bool {', 1)[1].split('\n    }\n', 1)[0]
-        self.assertIn('guard let data = L12Live.data else { return true }', tile)
-        self.assertIn('if memberActive { return true }', tile)
-        self.assertIn("return shop.phase != .closed && !shop.plans.isEmpty", tile)
-
+        self.assertIn('L12PassTile.shows(live: L12Live.data != nil, owned: memberActive, shop: L12Live.data?.passShop)', market)
+        tile = market.split('enum L12PassTile {', 1)[1]
+        self.assertIn('guard live else { return true }', tile)
+        self.assertIn('if owned { return true }', tile)
+        self.assertIn('return shop.phase != .closed && !shop.plans.isEmpty', tile)
+        self.assertIn('&& !statItems.isEmpty {', market)
 
 if __name__ == '__main__':
     unittest.main()
