@@ -319,22 +319,15 @@ struct OfficialRoutePage: View {
             // R4: the share button sits top-right (nav `right: share`).
             // F10: the share sheet has no real target for a live route (needs a route share link); live hides it.
             // Pictures 27: no share while the route is still loading or failed (the kept head is only its name).
-            if isDetail && L03Wire.data == nil {
+            // A share must carry the route: without a route link only the preview shares (its prototype sheet), and
+            // Release draws no 分享.
+            if isDetail && L03Wire.data == nil && CheinData.samplesAllowed {
                 ToolbarItem(placement: .l03Trail) {
-                    if CheinData.samplesAllowed {
-                        Button { present(.share) } label: {
-                            Image(systemName: "square.and.arrow.up")
-                                .foregroundStyle(CheinColor.textPrimary)
-                        }
-                        .accessibilityLabel(L03Text.share.text(lang))
-                    } else {
-                        // `L03ShareSheet` would hold only 分享到… and 复制链接: the system share sheet at once.
-                        CheinShareNow(title: L03Text.brand.text(lang), text: L03Text.brand.text(lang), link: CheinShareLink.link()) {
-                            Image(systemName: "square.and.arrow.up")
-                                .foregroundStyle(CheinColor.textPrimary)
-                        }
-                        .accessibilityLabel(L03Text.share.text(lang))
+                    Button { present(.share) } label: {
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundStyle(CheinColor.textPrimary)
                     }
+                    .accessibilityLabel(L03Text.share.text(lang))
                 }
             }
         }

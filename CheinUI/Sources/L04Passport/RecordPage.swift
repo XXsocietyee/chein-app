@@ -415,15 +415,13 @@ struct RecordPage: View {
         }
     }
 
-    /// 分享 of the record: live, `L04ShareSheet` would hold only 分享到… and 复制链接, so the system share sheet opens at once.
+    /// 分享 of the record: the record has no link of its own and the app's brand and link alone are no share, so only
+    /// the preview shares (its prototype sheet); Release draws no 微信分享.
     @ViewBuilder private var wechatShare: some View {
         if CheinData.samplesAllowed {
             CheinButton(L04Copy.wechatShare.text(lang), kind: .secondary) {
                 session.presentShare()
             }
-        } else {
-            CheinButton.share(L04Copy.wechatShare.text(lang), kind: .secondary, shareTitle: L04Copy.cityFog.text(lang),
-                              text: L04Copy.cityFog.text(lang), link: CheinShareLink.link())
         }
     }
 

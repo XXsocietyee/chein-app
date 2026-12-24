@@ -298,22 +298,37 @@ struct L16IconButton: View {
 }
 
 /// 分享 of the badge pages. Live and in Release `L16ShareSheet` holds only 分享到… and 复制链接, so the tap opens the
-/// system share sheet at once (`CheinShareNow`) with the same text and link; previews keep the prototype sheet.
-enum L16ShareNow {
+/// system share sheet at once (`CheinShareNow`); previews keep the prototype sheet. A share carries the thing on the
+/// page: `subject` (the badge's name, or how many are lit) before 城瘾 · 我的徽章. Without a subject there is no 分享.
+@MainActor enum L16ShareNow {
     static var direct: Bool { L16Live.data != nil || !CheinData.samplesAllowed }
     static func text(_ lang: CheinLang) -> String { CheinCopy(zh: "城瘾 · 我的徽章", en: "Chein · My badges").text(lang) }
+    static func text(_ subject: String, _ lang: CheinLang) -> String { subject + " · " + text(lang) }
     static var link: String? { CheinShareLink.link() }
+
+    /// The badge wall's subject: how many badges are lit.
+    static func lit(_ count: Int) -> CheinCopy {
+        CheinCopy(zh: "已点亮 \(count) 枚勋章", en: count == 1 ? "1 badge lit" : "\(count) badges lit")
+    }
 }
 
 /// The head's 分享 circle: `L16IconButton` with the share symbol, straight to the system sheet when `L16ShareNow.direct`.
 struct L16ShareIconButton: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var bus: L16Bus
+    /// What the page shares (the badge's name, the lit count); nil draws no 分享.
+    let subject: CheinCopy?
     private let label = CheinCopy(zh: "分享", en: "Share")
 
     var body: some View {
+        if let subject, !subject.text(lang).isEmpty {
+            share(subject.text(lang))
+        }
+    }
+
+    @ViewBuilder private func share(_ subject: String) -> some View {
         if L16ShareNow.direct {
-            CheinShareNow(title: L16ShareNow.text(lang), text: L16ShareNow.text(lang), link: L16ShareNow.link) {
+            CheinShareNow(title: subject, text: L16ShareNow.text(subject, lang), link: L16ShareNow.link) {
                 // A plain bar symbol, as `L16IconButton` draws it: the system draws the glass.
                 Image(systemName: "square.and.arrow.up")
             }
@@ -331,12 +346,17 @@ struct L16ShareButton: View {
     @EnvironmentObject private var bus: L16Bus
     let title: CheinCopy
     var kind: CheinButton.Kind = .primary
+    /// What the page shares (the badge's name); nil or empty draws no 分享.
+    let subject: CheinCopy?
 
     var body: some View {
-        if L16ShareNow.direct {
-            CheinButton.share(title.text(lang), kind: kind, shareTitle: L16ShareNow.text(lang), text: L16ShareNow.text(lang), link: L16ShareNow.link)
-        } else {
-            CheinButton(title.text(lang), kind: kind) { bus.share() }
+        if let subject, !subject.text(lang).isEmpty {
+            let shown = subject.text(lang)
+            if L16ShareNow.direct {
+                CheinButton.share(title.text(lang), kind: kind, shareTitle: shown, text: L16ShareNow.text(shown, lang), link: L16ShareNow.link)
+            } else {
+                CheinButton(title.text(lang), kind: kind) { bus.share() }
+            }
         }
     }
 }

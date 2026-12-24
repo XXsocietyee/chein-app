@@ -566,14 +566,10 @@ struct L04Header: View {
                 }
             }
             if showsShare {
-                ToolbarItem(placement: .l04Trail) {
-                    if onShare == nil && !CheinData.samplesAllowed {
-                        // Live: `L04ShareSheet` would hold only 分享到… and 复制链接, so the system share sheet opens at once.
-                        CheinShareNow(title: L04Copy.cityFog.text(lang), text: L04Copy.cityFog.text(lang), link: CheinShareLink.link()) {
-                            Image(systemName: "square.and.arrow.up")
-                        }
-                        .accessibilityLabel(Text(L04Copy.share.text(lang)))
-                    } else {
+                // A share must carry the page: the app's brand and link alone are no share, so without the page's
+                // own `onShare` only the preview shares (its prototype sheet); Release draws no 分享.
+                if onShare != nil || CheinData.samplesAllowed {
+                    ToolbarItem(placement: .l04Trail) {
                         Button { if let onShare { onShare() } else { session.presentShare() } } label: {
                             Image(systemName: "square.and.arrow.up")
                         }

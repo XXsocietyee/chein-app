@@ -112,24 +112,16 @@ struct POIDetailPage: View {
         .l03Back(isRoot: isRoot, enabled: sheet == nil)
         .toolbar {
             // Pictures 27 (poi-detail@error): nothing to share while no place is loaded.
-            if sheet == nil && !["loading", "error", "unavailable", "missing-param"].contains(shown) {
+            // A share must carry the place: this catalog page has no link of its own, so only the preview shares (its
+            // prototype sheet); Release draws no 分享.
+            if sheet == nil && CheinData.samplesAllowed && !["loading", "error", "unavailable", "missing-param"].contains(shown) {
                 ToolbarItem(placement: .l03Trail) {
-                    if CheinData.samplesAllowed {
-                        Button { sheet = .share } label: {
-                            Image(systemName: "square.and.arrow.up")
-                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                .foregroundStyle(CheinColor.textPrimary)
-                        }
-                        .accessibilityLabel(L03Text.share.text(lang))
-                    } else {
-                        // `L03ShareSheet` would hold only 分享到… and 复制链接: the system share sheet at once.
-                        CheinShareNow(title: L03Text.brand.text(lang), text: L03Text.brand.text(lang), link: CheinShareLink.link()) {
-                            Image(systemName: "square.and.arrow.up")
-                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                .foregroundStyle(CheinColor.textPrimary)
-                        }
-                        .accessibilityLabel(L03Text.share.text(lang))
+                    Button { sheet = .share } label: {
+                        Image(systemName: "square.and.arrow.up")
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .foregroundStyle(CheinColor.textPrimary)
                     }
+                    .accessibilityLabel(L03Text.share.text(lang))
                 }
             }
         }

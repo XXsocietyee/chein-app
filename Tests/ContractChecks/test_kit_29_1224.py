@@ -55,10 +55,6 @@ class ShareWithOneChoice(unittest.TestCase):
     def test_live_share_buttons_of_our_lanes_go_straight_to_the_system_sheet(self):
         places = {
             "L01Frame/L01PostFeed.swift": 3,
-            "L03RoamLive/POIDetailView.swift": 1,
-            "L03RoamLive/OfficialViews.swift": 1,
-            "L04Passport/L04Chrome.swift": 1,
-            "L04Passport/RecordPage.swift": 1,
             "L15Account/UserProfileScreen.swift": 1,
             "L16Growth/L16Chrome.swift": 2,
         }
@@ -67,6 +63,30 @@ class ShareWithOneChoice(unittest.TestCase):
             with self.subTest(file=rel):
                 self.assertGreaterEqual(source.count("CheinShareNow(") + source.count("CheinButton.share("), least)
         self.assertNotIn("sharing = true", read("L01Frame/L01PostFeed.swift"))
+
+    def test_a_share_carries_the_thing_on_the_page(self):
+        # ui-1 review of 56e9fd313: the brand name and the app link alone are no share. Without the page's own link
+        # these pages draw no 分享 in Release; the preview keeps its prototype sheet.
+        for rel in ("L03RoamLive/POIDetailView.swift", "L03RoamLive/OfficialViews.swift", "L04Passport/L04Chrome.swift",
+                    "L04Passport/RecordPage.swift"):
+            source = read(rel)
+            with self.subTest(file=rel):
+                self.assertNotIn("CheinShareNow(", source)
+                self.assertNotIn("CheinButton.share(", source)
+        self.assertIn('if sheet == nil && CheinData.samplesAllowed && !["loading"', read("L03RoamLive/POIDetailView.swift"))
+        self.assertIn("if isDetail && L03Wire.data == nil && CheinData.samplesAllowed {", read("L03RoamLive/OfficialViews.swift"))
+        self.assertIn("if onShare != nil || CheinData.samplesAllowed {", read("L04Passport/L04Chrome.swift"))
+
+    def test_badge_shares_carry_the_badge(self):
+        chrome = read("L16Growth/L16Chrome.swift")
+        self.assertIn("@MainActor enum L16ShareNow {", chrome)
+        self.assertIn("static func text(_ subject: String, _ lang: CheinLang) -> String { subject + \" · \" + text(lang) }", chrome)
+        self.assertEqual(chrome.count("if let subject, !subject.text(lang).isEmpty {"), 2)
+        badges = read("L16Growth/BadgesPage.swift")
+        self.assertIn('subject: badge.name)', badges)
+        self.assertIn('L16ShareIconButton(subject: ["signed-out", "empty", "error", "loading"].contains(phase) ? nil : L16ShareNow.lit(lit))', badges)
+        self.assertIn('guard phase != "loading", phase != "missing-param" else { return nil }', badges)
+        self.assertEqual(badges.count("subject: shareSubject"), 2)
 
     def test_copy_link_says_only_the_host(self):
         targets = read("CheinDesign/CheinShareTargets.swift")
