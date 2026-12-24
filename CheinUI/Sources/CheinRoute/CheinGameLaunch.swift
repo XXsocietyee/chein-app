@@ -68,9 +68,9 @@ public final class CheinGameLaunch {
     #if canImport(UIKit)
     fileprivate weak var card: UIView?
 
-    /// 拍下票夹这一屏。票不在屏上就不拍，照平常换页。
+    /// 拍下票夹这一屏。票不在屏上就不拍，照平常换页。art 是票面那张画的原图：票上只露出一块，进场要整张。
     @discardableResult
-    public func hold(for play: [String: String]) -> Bool {
+    public func hold(for play: [String: String], art: CGImage? = nil) -> Bool {
         held = nil
         guard let card, let window = card.window, window.bounds.width > 0 else { return false }
         let ticket = card.convert(card.bounds, to: window), format = UIGraphicsImageRendererFormat(for: window.traitCollection)
@@ -79,7 +79,7 @@ public final class CheinGameLaunch {
         guard let page = picture.cgImage else { return false }
         let k = picture.scale, cut = { (r: CGRect) in page.cropping(to: CGRect(x: r.minX * k, y: r.minY * k, width: r.width * k, height: r.height * k).integral) }
         // 票面四周 18 点、邮票边 7 点，里面是一张方图
-        guard let cover = cut(CGRect(x: ticket.minX + 25, y: ticket.minY + 25, width: ticket.width - 50, height: ticket.width - 50)) ?? cut(ticket) else { return false }
+        guard let cover = art ?? cut(CGRect(x: ticket.minX + 25, y: ticket.minY + 25, width: ticket.width - 50, height: ticket.width - 50)) ?? cut(ticket) else { return false }
         hold(Shot(page: page, cover: cover, ticket: ticket, size: window.bounds.size, scale: k), for: play)
         return true
     }

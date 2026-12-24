@@ -1104,7 +1104,7 @@ struct L13TicketWalletView: View {
         #if canImport(UIKit)
         if !lifts, let current {
             let launch = CheinGameLaunch.shared
-            if await launch.enters(current.play), launching, launch.hold(for: current.play) {
+            if await launch.enters(current.play), launching, launch.hold(for: current.play, art: session.order(id: current.orderID)?.coverURL.flatMap(URL.init(string:)).flatMap { CheinImagePipeline.shared.latest(.remote($0)) }) {
                 launch.quietly { session.openPlay(current); launching = false }
                 return
             }
