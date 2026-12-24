@@ -100,7 +100,7 @@ private struct SRPassportButton: View {
             Text(title).font(.cheinFigure(16, weight: .bold, relativeTo: .body)).tracking(2).foregroundStyle(Color(white: 17 / 255))
                 .frame(width: 239, height: 54).background(.white, in: Capsule())
         }
-        .buttonStyle(.plain).opacity(isOn ? 1 : 0).allowsHitTesting(isOn).accessibilityHidden(!isOn)
+        .buttonStyle(.storyPress).opacity(isOn ? 1 : 0).allowsHitTesting(isOn).accessibilityHidden(!isOn)
         .animation(.easeInOut(duration: 0.25), value: isOn)
     }
 }
