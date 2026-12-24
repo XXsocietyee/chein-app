@@ -142,5 +142,19 @@ class SessionSheetEmptyUsesTheStateView(unittest.TestCase):
         self.assertNotIn("style: .footnote", body)
 
 
+class RedOnlyForErrors(unittest.TestCase):
+    """ui-3 1: red is for errors only. 已售罄 is textTertiary, closed hours (当前未开放) textSecondary."""
+
+    def test_no_red_on_a_state(self):
+        topics = read(L17 + "Topics.swift")
+        for line in topics.splitlines():
+            if "已售罄" in line or "当前未开放" in line:
+                with self.subTest(line=line.strip()[:80]):
+                    self.assertNotIn("destructive", line)
+        hours = between(topics, 'L17Copy("可玩时段", "Hours you can play")', "}")
+        self.assertNotIn("CheinColor.destructive", hours)
+        self.assertEqual(len(re.findall(r'L17Copy\("已售罄", "Sold out"\)[^\n]*color: CheinColor\.textTertiary', topics)), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
