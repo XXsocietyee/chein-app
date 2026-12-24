@@ -364,7 +364,7 @@ struct L13RefundPage: View {
                             reason = index
                             session.pulse(.selection)
                         } label: {
-                            L13RowLabel(title: reasonLabel(index).text(lang), divider: row > 0, chevron: false) {
+                            L13RowLabel(title: reasonLabel(index).text(lang), divider: row > 0, chevron: false, stacksTrailing: false) {
                                 Image(systemName: "checkmark")
                                     .font(.chein(.body, weight: .semibold))
                                     .foregroundStyle(CheinColor.accent)

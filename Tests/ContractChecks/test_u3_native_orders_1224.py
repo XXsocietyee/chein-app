@@ -131,5 +131,27 @@ class BannerSymbolHiddenTests(unittest.TestCase):
             self.assertIn('.accessibilityHidden(true)', banner[image:text], name)
 
 
+class RowTrailingStacksAtLargestTextTests(unittest.TestCase):
+    """No. 11: at accessibility sizes the row's trailing price / status sits under the text, no line limit."""
+
+    def test_the_row_moves_trailing_under_the_subtitle(self):
+        rows = read('L13Rows.swift')
+        row = body(rows, 'struct L13RowLabel<Trailing: View>: View {', 'private var leadView: some View')
+        self.assertIn('private var stacked: Bool { typeSize.isAccessibilitySize && stacksTrailing }', row)
+        text = body(row, 'VStack(alignment: .leading, spacing: 3) {', '.frame(maxWidth: .infinity, alignment: .leading)')
+        self.assertIn('if stacked {\n                    trailing', text)
+        self.assertNotIn('lineLimit(typeSize.isAccessibilitySize ? 3', text)
+        self.assertEqual(text.count('.lineLimit(typeSize.isAccessibilitySize ? nil : 1)'), 2)
+        self.assertIn('if !stacked {\n                trailing', row)
+
+    def test_the_value_column_and_dot_wrap_at_largest_text(self):
+        rows = read('L13Rows.swift')
+        column = body(rows, 'struct L13ValueColumn: View {', '\n}\n')
+        self.assertIn('.fixedSize(horizontal: !ax, vertical: true)', column)
+        self.assertIn('.lineLimit(ax ? nil : 1)', column)
+        dot = body(rows, 'struct L13StatusDot: View {', '\n}\n')
+        self.assertIn('.fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)', dot)
+
+
 if __name__ == '__main__':
     unittest.main()
