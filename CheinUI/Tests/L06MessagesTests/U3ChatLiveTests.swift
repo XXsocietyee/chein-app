@@ -288,12 +288,14 @@ private func openStore(_ data: FakeChatData, kind: U3ChatLiveKind? = nil) async 
 }
 
 /// Waits for a state, never for a fixed time: how long a timer or a task takes depends on how busy the Mac is.
-/// The limit only ends a test whose state never comes; the `#expect` after the wait then fails.
+/// The limit counts looks, not seconds. Other tests can hold the main actor for most of a minute; a limit in seconds is
+/// over before the awaited timer has had its turn. It only ends a test whose state never comes; the `#expect` then fails.
 @MainActor
 private func waitUntil(_ condition: () -> Bool) async {
-    let clock = ContinuousClock()
-    let limit = clock.now.advanced(by: .seconds(10))
-    while !condition(), clock.now < limit { try? await Task.sleep(for: .milliseconds(2)) }
+    for _ in 0..<5_000 {
+        if condition() { return }
+        try? await Task.sleep(for: .milliseconds(2))
+    }
 }
 
 // MARK: - Sending
