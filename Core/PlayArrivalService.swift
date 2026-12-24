@@ -99,6 +99,8 @@ enum PlayArrivalProjection {
     }
     public private(set) var phase: Phase = .idle
     public private(set) var nodeID: Int?
+    /// Why the last arrival never left the phone (`PlayExperienceCoordinator.submitUnsent`); nil when it went out or was not submitted.
+    @ObservationIgnored public private(set) var unsent: PlayExperienceError?
     private let runtime: PlayExperienceCoordinator
     private let location: (any RoamDeviceLocationProviding)?
     private let now: () -> Date
@@ -150,6 +152,7 @@ enum PlayArrivalProjection {
     /// `start` is the 换个方式开局 choice: DESK sends no location (MP `_deskStart` skips the fix, index.js:6254);
     /// ALT sends the fix plus `altStationId`, and the server checks the 300 m radius around that station.
     public func arrive(nodeID: Int, context: PlayInteractionContext?, start: PlayRunStartRequest? = nil) async {
+        unsent = nil
         guard !isBusy, phase != .unknown, let kind = offer(for: nodeID) else { return }
         if start != nil, kind != .start { return }
         generation &+= 1
@@ -183,6 +186,7 @@ enum PlayArrivalProjection {
     /// Sends one scanned code through the same review + submit channel. An unknown result is re-read, never re-sent.
     public func scanVisit(nodeID: Int, code raw: String, context: PlayInteractionContext?) async {
         let code = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        unsent = nil
         guard !code.isEmpty, !isBusy, phase != .unknown, scanOffer(for: nodeID) else { return }
         generation &+= 1
         let request = generation
@@ -200,6 +204,7 @@ enum PlayArrivalProjection {
         await runtime.submit(review)
         if runtime.phase == .reviewing { runtime.cancelReview() }
         guard request == generation else { return }
+        unsent = runtime.submitUnsent
         if let failure = runtime.arrivalFailure, failure.nodeID == nodeID {
             phase = .rejected(Self.rejection(from: failure, startDistance: kind == .start ? startDistance : nil))
             return

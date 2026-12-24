@@ -162,6 +162,32 @@ struct L19ResilienceTests {
         #expect(model.livePlay == nil)
     }
 
+    @Test func anUnsentAnswerNamesTheNetworkAndCanBeSentAgain() async {
+        let fake = FakePlay(read())
+        let model = session(fake)
+        await model.resumeLive(.relaunch)
+        model.openLiveStop(1)
+        fake.answerOutcome = .unavailable(.network)
+        await model.liveAnswer(1, answer: "x")
+        #expect(model.liveNotice == L19LiveNotice(text: L19Copy.networkBlip, failed: true))
+        #expect(model.state == "normal")
+        #expect(model.liveStop?.id == 1, "the station stays open with the typed answer")
+        await model.liveAnswer(1, answer: "x")
+        #expect(fake.answers == 2)
+    }
+
+    @Test func anExpiredSignInBeforeSendingShowsSignedOut() async {
+        let fake = FakePlay(read())
+        let model = session(fake)
+        await model.resumeLive(.relaunch)
+        model.openLiveStop(1)
+        fake.answerOutcome = .unavailable(.signedOut)
+        await model.liveAnswer(1, answer: "x")
+        #expect(model.state == "signed-out")
+        #expect(model.livePlayGated)
+        #expect(model.livePlay == nil && model.liveStop == nil && model.liveNotice == nil)
+    }
+
     // MARK: (2) no double reward, versions never mixed
 
     @Test func aReadBackReceiptRewardsOnce() async {
