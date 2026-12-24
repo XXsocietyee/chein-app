@@ -65,7 +65,9 @@ public struct L11LiveAddressSheet: View {
             }
             .padding(.bottom, CheinSpace.side)
             .cheinSheetBody()
-            .cheinSheetBar(name, close: onClose)
+            // ui-3: the title is 集合点 and the line is the address, so the address is not said twice. The map apps
+            // still get the place as `name`.
+            .cheinSheetBar(CheinCopy(zh: "集合点", en: "Meeting point").text(lang), close: onClose)
         }
         .cheinHaptic(.light, trigger: taps)
         .onAppear { apps = CheinData.samplesAllowed ? CheinMapApp.allCases : CheinMapApp.installed() }

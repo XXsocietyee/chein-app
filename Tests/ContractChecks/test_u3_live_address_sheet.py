@@ -39,6 +39,17 @@ class LiveAddressSheetTests(unittest.TestCase):
         self.assertIn("if full, CheinMapApp.usable(address) != nil {", chrome)
         self.assertIn("if let text = CheinMapApp.usable(address) {", chrome)
 
+    def test_title_is_the_meeting_point_and_hints_say_what_opens(self):
+        sheet = read("CheinUI/Sources/L11Checkout/LiveAddressSheet.swift")
+        self.assertIn('.cheinSheetBar(CheinCopy(zh: "集合点", en: "Meeting point").text(lang), close: onClose)', sheet)
+        self.assertNotIn(".cheinSheetBar(name,", sheet)
+        self.assertIn("guard await !app.open(name: name, address: address)", sheet)
+        detail = read("CheinUI/Sources/L11Checkout/L11LiveDetail.swift")
+        self.assertIn('t("打开集合点", "Opens the meeting point")', detail)
+        app = read("App/RegistrationSheetView.swift")
+        self.assertIn('PlayCloseCopy.text("打开集合点", "Opens the meeting point", locale)', app)
+        self.assertNotIn("registration.sheet.opensInMaps", app)
+
 
 if __name__ == "__main__":
     unittest.main()

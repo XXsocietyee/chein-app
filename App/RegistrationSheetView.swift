@@ -453,7 +453,8 @@ struct RegistrationSheetView: View {
         let row = L11LiveEventRow(name: title, line: eventLine(date: dateText, checkout: checkout), action: placeAction(place)) {
             eventCover(summary: summary, name: name)
         }
-        .accessibilityHint(place == nil ? Text(verbatim: "") : Text(verbatim: appLocalized("registration.sheet.opensInMaps", locale: locale)))
+        // The row opens the meeting-point sheet, not the map (ui-3).
+        .accessibilityHint(place == nil ? Text(verbatim: "") : Text(verbatim: PlayCloseCopy.text("打开集合点", "Opens the meeting point", locale)))
         return Section {
             // Source: the session's 集合点 shows only when the selected ticket supplies it.
             if checkout.meetingPoint != nil {

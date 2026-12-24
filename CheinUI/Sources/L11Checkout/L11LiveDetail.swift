@@ -426,7 +426,7 @@ struct L11LiveActivityBody: View {
                                   action: { showsPlace = true }) {
                         CheinPaperLeadIcon("mappin")
                     }
-                    .accessibilityHint(Text(t("打开地图", "Opens maps")))
+                    .accessibilityHint(Text(t("打开集合点", "Opens the meeting point")))
                     .cheinSheet(isPresented: $showsPlace, kind: .medium) {
                         L11LiveAddressSheet(name: place, address: place, onClose: { showsPlace = false })
                     }
