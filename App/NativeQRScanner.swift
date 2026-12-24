@@ -127,8 +127,10 @@ struct NativeQRScanner: View {
     }
 }
 
+/// Internal (not private) since std-poi-parts-1224: the native place page's scanner frame (CheinUI `L03ScannerPage`)
+/// runs this same session and camera through `L03ScanEngineLive`.
 @MainActor
-private final class QRScannerSession: ObservableObject {
+final class QRScannerSession: ObservableObject {
     enum Status {
         case checking, permissionRequired, requestingPermission, denied, restricted
         case unsupported, misconfigured, unavailable, ready, finished
@@ -141,6 +143,8 @@ private final class QRScannerSession: ObservableObject {
     private var isPresented = false
     private var isRequestingPermission = false
     private var payloadGate = ScanPayloadGate()
+    /// The scene's last activity, kept after a payload so `resume()` restarts only on an active scene.
+    private var sceneActive = false
 
     func begin(isActive: Bool) {
         guard !isPresented else {
@@ -149,11 +153,13 @@ private final class QRScannerSession: ObservableObject {
         }
         isPresented = true
         self.isActive = isActive
+        sceneActive = isActive
         payloadGate = ScanPayloadGate()
         refresh()
     }
 
     func setActive(_ active: Bool) {
+        sceneActive = active
         guard isPresented, !payloadGate.isFinished else { return }
         isActive = active
         if active { refresh() }
@@ -206,6 +212,15 @@ private final class QRScannerSession: ObservableObject {
 
     func retry() {
         guard isActive else { return }
+        refresh()
+    }
+
+    /// A new attempt after a payload the caller did not take (an unknown code): scanning goes on with a fresh gate and
+    /// camera. Nothing happens once the presentation ended.
+    func resume() {
+        guard isPresented else { return }
+        payloadGate = ScanPayloadGate()
+        isActive = sceneActive
         refresh()
     }
 
@@ -274,7 +289,7 @@ private enum QRScannerAvailability {
 }
 
 @MainActor
-private struct QRScannerCamera: UIViewControllerRepresentable {
+struct QRScannerCamera: UIViewControllerRepresentable {
     var onPayload: (String) -> Void
     var onUnavailable: () -> Void
 
@@ -297,7 +312,7 @@ private struct QRScannerCamera: UIViewControllerRepresentable {
 
 /// UIKit owns capture lifecycle; SwiftUI owns presentation, permission UI and result handling.
 @MainActor
-private final class QRScannerContainerViewController: UIViewController, DataScannerViewControllerDelegate {
+final class QRScannerContainerViewController: UIViewController, DataScannerViewControllerDelegate {
     var onPayload: ((String) -> Void)?
     var onUnavailable: (() -> Void)?
 

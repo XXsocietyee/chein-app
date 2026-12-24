@@ -11,8 +11,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = ROOT / "CheinUI/Sources"
 KIT = SOURCES / "CheinDesign"
-# Moves to the kit on its own branch: #1069 (games) rebuilds the story card with the kit haptics; drop the line then.
-PENDING = {"CheinUI/Sources/L19Games/L19StoryFork.swift"}
 DIRECT = re.compile(
     r"\.sensoryFeedback\s*\("
     r"|\bUIImpactFeedbackGenerator\b|\bUINotificationFeedbackGenerator\b|\bUISelectionFeedbackGenerator\b"
@@ -29,7 +27,7 @@ class KitHapticsOnly(unittest.TestCase):
     def test_pages_play_haptics_only_through_the_kit(self):
         direct = []
         for path in sorted(SOURCES.rglob("*.swift")):
-            if KIT in path.parents or path.relative_to(ROOT).as_posix() in PENDING:
+            if KIT in path.parents:
                 continue
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
                 if DIRECT.search(code(line)):
