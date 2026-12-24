@@ -94,6 +94,19 @@ enum SRDuelLayout {
         return (p.x, p.y, p.scale * grown, p.degrees)
     }
 
+    /// 骰子头上那支箭头现在在哪、多大。radius 是骰子在屏幕上的半径，它量的是斜着的距离；网页往上飘按平着的距离算，这里先换回来。
+    /// 骰子自己弹起来示范的时候箭头不跟着弹。u 0…1 是飘到第几成。
+    static func arrow(_ u: Double, die: (x: Double, y: Double, radius: Double), camera: DGCamera) -> (x: Double, y: Double, size: Double) {
+        let across = (die.x - camera.width / 2) / camera.focal, down = (die.y - camera.horizon) / camera.focal
+        let far = SRDieGeometry.radius * camera.focal / max(1, die.radius) / (1 + across * across + down * down).squareRoot()
+        let below = DGCamera.eye - SRDieGeometry.inner * SRDieGeometry.radius - 2.6, slant = (far * far * (1 + across * across) + below * below).squareRoot()
+        return (die.x, camera.horizon + (below - u * 2.4) * camera.focal / far, 62 * slant / far)
+    }
+    /// 箭头亮起来、收掉各要几秒。
+    static let arrowIn = 1.0 / 3, arrowOut = 0.2
+    /// 整场进来：先空一拍，再亮起来。
+    static let enterWait = 0.2, enterFade = 0.34
+
     /// 停下来的骰子离中间三分之一还差多远；在里面就是零。
     static func astray(x: Double, width: Double) -> Double { x - clamp(x, width / 3, width * 2 / 3) }
 
@@ -143,6 +156,16 @@ struct SRDuelCluePath: Equatable, Sendable {
         let s = q.scale * 6.4 / paperWidth, middle = camera.width / 2
         return (q.x + (middle - q.x) * u * u, q.y + (endY - q.y) * u, s + (1 - s) * u * u, 63 * (1 - u), -7 * (1 - u) - 1.2 * u)
     }
+}
+
+/// 第 5 层的字和格子，都是 390 宽里的点；字号放大时跟着放大。
+enum SRDuelType {
+    /// 网页的行高是字号的几倍。按钮、大数字、「+2」都是一倍。
+    static let lead = 1.24, clue = 1.6, slip = 1.45
+    /// 系统排出来的一行比网页的高（矮），上下各补多少。
+    static func slack(size: Double, ratio: Double, natural: Double) -> Double { (size * ratio - natural) / 2 }
+    /// 上下两块隔多远；问要不要重掷那一格高 88，网页把它往上提了 24，和上一块叠着，加成那一排才不会被顶起来。
+    static let gap = 10.0, askLift = -24.0
 }
 
 /// 点数落成横杠：格子多宽、把手在哪、光一颗颗什么时候落下来。

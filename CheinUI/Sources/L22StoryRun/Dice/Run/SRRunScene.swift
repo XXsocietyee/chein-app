@@ -118,7 +118,7 @@ private struct SRRunBar: View {
             .buttonStyle(.plain)
             .accessibilityLabel("返回")
             .accessibilityIdentifier("nav.back")
-            if !title.isEmpty { Text(title).font(.system(size: 16, weight: .medium)).lineLimit(1).accessibilityAddTraits(.isHeader) }
+            if !title.isEmpty { Text(title).font(.custom("PingFangSC-Semibold", fixedSize: 14.5)).lineLimit(1).accessibilityAddTraits(.isHeader) }
         }
         .foregroundStyle(Color(duel: director.ink.ink))
         .padding(.horizontal, StoryBarLayout.side)
