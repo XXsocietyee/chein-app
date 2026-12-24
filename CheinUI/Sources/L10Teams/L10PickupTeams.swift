@@ -63,6 +63,8 @@ enum L10PickupFixture {
 private enum L10PickupSheet: String, Identifiable {
     case create, code, safety, share
     var id: String { rawValue }
+    /// zzz-pickup-teams.js: 输入加入码 and 创建队伍 are full pages, the rest are sheets.
+    var isPage: Bool { self == .create || self == .code }
 }
 
 struct PickupTeamsView: View {
@@ -110,7 +112,17 @@ struct PickupTeamsView: View {
             }
             .task { await load() }
             .refreshable { await load() }
-            .sheet(item: $sheet) { item in sheetBody(item).environmentObject(session) }
+            .sheet(item: Binding<L10PickupSheet?>(get: { sheet?.isPage == false ? sheet : nil }, set: { sheet = $0 })) { item in
+                sheetBody(item).environmentObject(session)
+            }
+            #if os(iOS)
+            .fullScreenCover(item: Binding<L10PickupSheet?>(get: { sheet?.isPage == true ? sheet : nil }, set: { sheet = $0 })) { item in
+                sheetBody(item)
+                    .environmentObject(session)
+                    .environment(\.colorScheme, .dark)
+                    .cheinOwnsNavigation()
+            }
+            #endif
             .environment(\.colorScheme, .dark)
             .cheinPageColorScheme(.dark)
             .cheinRoleBoundary(fixed: .dark)
@@ -408,23 +420,59 @@ private struct L10PickupCodeSheet: View {
     @State private var scanMiss = false
     @State private var signedOut = false
 
+    @FocusState private var focused: Bool
+
+    /// zzz-pickup-teams.js:177 `codeHTML`: a full page — back, the big line (输入加入码 / 加入码错误), six cells,
+    /// then 加入 and 扫码 at the bottom.
     var body: some View {
-        L10PickupSheetFrame(title: CheinCopy(zh: "输入加入码", en: "Enter join code"), onClose: onClose) {
-            CheinTextField(CheinCopy(zh: "6 位加入码", en: "6-character join code").text(lang),
-                           text: $code, error: error, keyboard: .capitals, submitLabel: .join, onSubmit: submit)
-            if signedOut, let onSignIn {
-                CheinButton(CheinCopy(zh: "登录", en: "Sign in").text(lang), action: onSignIn)
-            } else {
-                CheinButton(busy ? CheinCopy(zh: "加入中…", en: "Joining…").text(lang) : CheinCopy(zh: "加入", en: "Join").text(lang),
-                            enabled: !busy && L10TablesCode.exact(code) != nil, action: submit)
-                    .onAppear { if error == nil, let initialError { error = initialError } }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                CheinBackButton { onClose() }
+                    .environment(\.cheinSystemBack, false)
+                Spacer(minLength: 0)
             }
-            if L10PickupScanner.isReady {
-                CheinButton(CheinCopy(zh: "扫码", en: "Scan").text(lang), kind: .secondary, haptic: .light) {
-                    scanMiss = false
-                    scanning = true
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, 8)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text((error == nil ? CheinCopy(zh: "输入加入码", en: "Enter join code") : CheinCopy(zh: "加入码错误", en: "Wrong join code")).text(lang))
+                        .font(.chein(.largeTitle, weight: .bold))
+                        .foregroundStyle(CheinPaper.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    cells
+                    if let error {
+                        Text(error)
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.destructive)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, 24)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            VStack(spacing: 10) {
+                if signedOut, let onSignIn {
+                    CheinButton(CheinCopy(zh: "登录", en: "Sign in").text(lang), action: onSignIn)
+                } else {
+                    CheinButton(busy ? CheinCopy(zh: "加入中…", en: "Joining…").text(lang) : CheinCopy(zh: "加入", en: "Join").text(lang),
+                                enabled: !busy && L10TablesCode.exact(code) != nil, action: submit)
+                }
+                if L10PickupScanner.isReady {
+                    CheinButton(CheinCopy(zh: "扫码", en: "Scan").text(lang), kind: .secondary, haptic: .light) {
+                        scanMiss = false
+                        scanning = true
+                    }
                 }
             }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, 12)
+        }
+        .background(CheinPaper.ground.ignoresSafeArea())
+        .onAppear {
+            if error == nil, let initialError { error = initialError }
+            focused = true
         }
         #if os(iOS)
         .fullScreenCover(isPresented: $scanning) {
@@ -467,6 +515,45 @@ private struct L10PickupCodeSheet: View {
             }
         }
         #endif
+    }
+
+    /// Six cells over one hidden field: the field takes the typing (and paste), the cells show it.
+    private var cells: some View {
+        let chars: [Character] = Array(code.uppercased().prefix(6))
+        return ZStack {
+            TextField("", text: $code)
+                .focused($focused)
+                #if os(iOS)
+                .textInputAutocapitalization(.characters)
+                .keyboardType(.asciiCapable)
+                #endif
+                .autocorrectionDisabled()
+                .submitLabel(.join)
+                .onSubmit(submit)
+                .onChange(of: code) { _, next in
+                    if next.count > 20 { code = String(next.prefix(20)) }
+                }
+                .opacity(0.02)
+                .accessibilityLabel(Text(CheinCopy(zh: "六位加入码", en: "Six-character join code").text(lang)))
+            HStack(spacing: 8) {
+                ForEach(0..<6, id: \.self) { index in
+                    Text(index < chars.count ? String(chars[index]) : "")
+                        .font(.chein(.title2, weight: .bold))
+                        .monospaced()
+                        .foregroundStyle(CheinPaper.ink)
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                        .background(CheinPaper.card, in: CheinRadius.continuous(12))
+                        .overlay(
+                            CheinRadius.continuous(12)
+                                .strokeBorder(error != nil ? CheinColor.destructive : (index == chars.count && focused ? CheinPaper.ink3 : Color.clear), lineWidth: 1.5)
+                        )
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { focused = true }
     }
 
     private func submit() {
