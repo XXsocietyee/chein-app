@@ -236,7 +236,7 @@ Selection: every @live picture with the normal picture of its page as layout ref
 
 ## Part 3
 
-Selection: every @live* picture (including impact-month@empty-live), with the normal picture of each @live page as layout reference (judged too, `live ref`); all states of the pages without an @live state (`no live`); all states of pages that looked doubtful (`doubtful page`). Sample: the 35 other states of pages with @live, sorted by name, every fifth (`sample`). Skipped by rule: sc-collection, sc-collection@empty, sc-find, sc-item, sc-make, sc-merchant-home. In this part most @live pictures have no left half (white); where the left half exists it is the live reference.
+Selection: every @live* picture (including impact-month@empty-live), with the normal picture of each @live page as layout reference (judged too, `live ref`); all states of the pages without an @live state (`no live`); all states of pages that looked doubtful (`doubtful page`). Sample: the 35 other states of pages with @live, sorted by name, every fifth (`sample`). The 9 recovery and station dialogs of play-session were judged as `doubtful page` because play-session@live and three other live states are black. Not opened (not selected): channel-chat@poll, @poll-closed, @poll-filled, @poll-new, @poll-voted, channel@dm, clubs@empty, clubs@error, home@error, home@signed-out, im-list@empty, im-list@error, me@signed-out, post-compose@drafts, @edit, @f-filled, post-feed@empty, post-feed@error, roam@denied, roam@signed-out. Skipped by rule: sc-collection, sc-collection@empty, sc-find, sc-item, sc-make, sc-merchant-home. In this part most @live pictures have no left half (white); where the left half exists it is the live reference.
 
 | Page@state | Why chosen | Verdict | What is different |
 |---|---|---|---|
@@ -306,6 +306,54 @@ Selection: every @live* picture (including impact-month@empty-live), with the no
 | login@password-offered | no live | pass | 密码登录 link next to the hint matches. |
 | monopoly | no live | FAIL | Test-like shop labels on the map: Xiáo shuō and Arcade next to Chinese names. Title moved to its own row under the back button (HTML: title beside it); player pins 林 / 周 missing (data). |
 | onb-account | no live | pass | Page behind, sheet with 12 枚印章 card, legal line, Apple / 微信 / 手机号 / 以后再说 match. |
+| onb-hero | no live | pass | Fog with hole, 已有账号, logo, city line, headline, 开始 and hint match; location dot grey instead of blue (allowed). |
+| onb-location | no live | pass | Title, fog preview, three rows with 推荐 / 可选, 继续 / 先不开定位 match. |
+| onb-stamp | no live | pass | Location pill, headline, hold-to-stamp disc and hint match. |
+| order-detail | no live | pass | Same structure: cover, meta, status line, stats, 进度 steps, 订单 group, bottom action; other fixture order (未开始 with 申请退款 / 入场码). |
+| order-list | no live | pass | Tabs, month groups and rows with price and status match; other fixture order. |
+| order-list@empty | no live | pass | 还没有订单 / 报名的路线和活动会出现在这里 / 去发现 match. |
+| order-list@error | no live | pass | 加载失败 instead of 订单没有加载出来 (allowed); tabs, hint and 重试 match. |
+| orient-world | no live | FAIL | Same as play-session: 广播 button, 开始导航 on the hero and the 更多 button are missing. |
+| orienteering | no live | FAIL | 开始导航 on the hero missing; extra people button on the right. Rest matches. |
+| play-chapter | no live | doubtful | Hero picture is a shop alley, HTML shows the person feeding cats under a tree (the chapter's subject); paragraphs break into short fixed lines; ✕ fine. Player bar matches. |
+| play-chapter@normal | no live | doubtful | No left half. Same as play-chapter: hero picture does not fit 树下喂猫的人, short fixed line breaks. |
+| play-nav | no live | pass | Turn card, route line, map buttons, ETA stats and 结束导航 match (data differs). |
+| play-story | no live | no reference | No left half. Same fork sheet as play-story@fork. |
+| play-story@chapter | no live | doubtful | Same chapter view as play-chapter: other hero picture, short fixed line breaks; ✕ instead of the back chevron. |
+| play-story@fork | no live | pass | Bottom system sheet with the close mark on the left instead of a centred card (allowed); title, text, two choices, disabled 确认选择 match. |
+| privacy-nearby | no live | pass | Two map previews, hint, 谁可以在附近看到我 list, 夜间 toggles match. |
+| published-coupons | no live | pass | 全部批次 with three batches and statuses match. |
+| refund | no live | pass | Order card, 退回 amounts, reasons, hint, 退款规则 and 申请退款 match. |
+| safety-share | no live | pass | Contacts row, duration tabs, visible-data rows, message preview match (data differs). |
+| social-privacy | no live | pass | Three groups, rows and toggles match. |
+| theme-editor | no live | FAIL | Hint 圣诞配色只给「星尘」外观，用于圣诞寻树主题。 (in source) under the colour row is missing; colour labels sit right on the bottom bar. |
+| theme-picker | no live | pass | Hero card, stats, 选择, theme stack and 城市玩法 header match. |
+| ticket-detail | no live | FAIL | Debug control 模拟：工作人员扫码核销 at the bottom (only in the i18n table, not on the page); extra more button in the header. Rest matches (other ticket). |
+| ticket-detail@focus-missing | no live | no reference | No left half. 没找到这张票 / 回到参与记录再试一次 / 重试 match the source. |
+| ticket-wallet | no live | pass | Ticket carousel, 1 / 7, team row (in source) and 开始游戏 for an upcoming ticket. |
+| ticket-wallet@empty | no live | FAIL | Detail reads 报名后显示门票; HTML and source say 在小程序报名后会出现在这里. |
+| ticket-wallet@flipped | no live | no reference | No left half. Plausible back side with QR, 订单, 全屏. |
+| ticket-wallet@locked | no live | no reference | No left half. Plausible grey ticket 退款中 without action button. |
+| ticket-wallet@qr-error | no live | no reference | No left half. 入场码没生成 / 重新生成 (in source) on the flipped card. |
+| widgets-gallery | no live | FAIL | Other structure: 标注 button, 天色 and 外观 · iOS 26 segmented controls and the size line are missing; widgets are a different set and design; a 添加小组件 button (not on the page) covers the last row. |
+| widgets-gallery@empty | no live | FAIL | No left half. Same missing controls; the fourth widget is cut under 添加小组件. |
+| xmas-hunt | no live | pass | Route map, 上次走到 card, route list and 0 / 9 图鉴 match. |
+| xmas-intro | no live | pass | Header, intro, 上次走到 card and city grid match. |
+| channel-chat@poll-own | sample | FAIL | Header shows #外滩夜行俱乐部 without the 外滩夜行俱乐部 › line and without the members button; welcome reads 这是 #外滩夜行俱乐部 的开始。, HTML and source 这是「外滩夜行俱乐部」#闲聊 频道的开始。; 群主 / 管理员 tags and the voice button missing. Poll card matches. |
+| clubs@signed-out | sample | pass | 登录后查看俱乐部 with 登录 matches. |
+| me@error | sample | pass | 加载失败 instead of 主页没有加载出来 (allowed); hint and 重试 match. |
+| play-session@recover-pending | sample | doubtful | No left half; 上次提交还没确认 not in proto or handoff. Dialog sits on a black page: the session behind is not drawn. |
+| play-session@sharing-off | sample | doubtful | No left half; 已停止共享位置 not in proto or handoff. Same black page behind the dialog. |
+| post-compose@failed | sample | FAIL | No left half. Failure banner, text and picture plausible; same faults as post-compose: picture and more only, 30/5000 (source /8000). |
+| template@empty | sample | pass | 还没有模板 with 发布 matches. |
+| play-session@menu | doubtful page | FAIL | Other structure: HTML menu sheet 一猫三主 with 队伍广播, 联系主办, the dial note, 同路的人, 暂停这一局, 队伍位置, 切换章节, 旅程手记, 我的权益 · 入场码; app shows a 队伍 sheet with avatars, chat field, quick replies, 联系主办, 同行者榜, 按住结束这一局. |
+| play-session@recover-account | doubtful page | doubtful | No left half; state not in the HTML source and its texts are not in proto or handoff. Dialog sits on a black page: the session behind is not drawn. |
+| play-session@recover-model | doubtful page | doubtful | No left half; state not in the HTML source and its texts are not in proto or handoff. Dialog sits on a black page: the session behind is not drawn. |
+| play-session@recover-permission | doubtful page | doubtful | No left half; state not in the HTML source and its texts are not in proto or handoff. Dialog sits on a black page: the session behind is not drawn. |
+| play-session@recover-resumed | doubtful page | doubtful | No left half; state not in the HTML source and its texts are not in proto or handoff. Dialog sits on a black page: the session behind is not drawn. |
+| play-session@recover-version | doubtful page | doubtful | No left half; state not in the HTML source and its texts are not in proto or handoff. Dialog sits on a black page: the session behind is not drawn. |
+| play-session@recover-web | doubtful page | doubtful | No left half. 加载失败 with 重新载入 / 退出 / 报告游戏问题 on a black page; state not in the HTML source. |
+| play-session@station-closed | doubtful page | doubtful | No left half; state not in the HTML source and its texts are not in proto or handoff. Dialog sits on a black page: the session behind is not drawn. |
 
 ## Shared faults
 
