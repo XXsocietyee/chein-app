@@ -177,7 +177,9 @@ import simd
             Spacer(minLength: CYDS.Space.x2)
             // MP `sc__pill-t`: the scan title (default 扫描这一站的二维码), not a separate AR name.
             (prepared.title.isEmpty ? Text("playkit.scan.title") : Text(verbatim: prepared.title))
-                .cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text).lineLimit(1)
+                // Large text wraps to a second line instead of cutting the scan title.
+                .cyText(.caption, weight: .semibold).foregroundStyle(CYDS.Tone.text).lineLimit(2)
+                .multilineTextAlignment(.center)
                 .padding(.horizontal, CYDS.Space.x3).padding(.vertical, CYDS.Space.x2)
                 .cyGlass(in: Capsule())
                 .accessibilityAddTraits(.isHeader)
