@@ -1,9 +1,12 @@
 import CheinApp
+import CheinDesign
+import CheinRoute
 import SwiftUI
 
 struct LoginView: View {
     let intent: RegistrationIntent
     @EnvironmentObject private var session: AppSession
+    @ObservedObject private var age = CheinAgeSession.shared
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var colorScheme
@@ -54,8 +57,14 @@ struct LoginView: View {
     var body: some View {
         // The sign-in sheet owns one `AuthChannelModel`: Sign in with Apple on the first screen and the pushed phone
         // page share it, so a push never restarts or cancels a running authorization.
-        LoginAuthChannelHost(coordinator: channelCoordinator) { model in
-            stack(model)
+        // The system's age range closes sign-in here the same way as on the sign-in page.
+        if age.closed {
+            CheinAgeDeclinedPage(onBack: { dismiss() })
+                .environment(\.cheinLang, locale.identifier.hasPrefix("zh") ? .zh : .en)
+        } else {
+            LoginAuthChannelHost(coordinator: channelCoordinator) { model in
+                stack(model)
+            }
         }
     }
 

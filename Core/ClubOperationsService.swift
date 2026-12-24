@@ -261,6 +261,7 @@ public struct ClubOperationsSession: Equatable {
     public func perform(_ command: ClubOperationsCommand, target: ClubOperationsTarget, expectedIdentity: ClubReadIdentity) async throws -> ClubOperationsReceipt {
         guard let service, let issued = approvalProvider(), let journal, let session = currentSession(), session.identity == expectedIdentity,
               service.isApproved(issued, session: session, path: command.path) else { throw ClubActionWriteError.notSent(.notConfigured) }
+        if case .create = command { guard AgeSessionGate.shared.enter(.clubJoin) else { throw ClubActionWriteError.notSent(.notConfigured) } }
         let fresh: ClubOperationsSnapshot
         var record = OperationPendingRecord(ownerKey: session.ownerKey, targetKey: targetKey(target))
         do {

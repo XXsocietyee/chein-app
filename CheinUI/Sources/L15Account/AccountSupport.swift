@@ -1558,33 +1558,42 @@ struct AccountShareSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             AccountSheetHeader(title: C("分享", "Share"), onConfirm: nil)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: CheinSpace.side) {
-                    ForEach(items.indices, id: \.self) { index in
-                        let item = items[index]
-                        Button {
-                            hub.closeSheet()
-                            hub.say(item.2)
-                        } label: {
-                            VStack(spacing: AccountMetrics.tight) {
-                                Image(systemName: item.1)
-                                    .font(.chein(.title3, weight: .semibold))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
-                                    .opacity(glass ? 1 : 0)
-                                Text(hub.text(item.0))
-                                    .font(.chein(.caption))
-                                    .foregroundStyle(CheinColor.textSecondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .multilineTextAlignment(.center)
-                            }
-                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                        }
-                        .buttonStyle(AccountPressStyle())
-                    }
+            if !CheinData.samplesAllowed {
+                // Release and live sessions: the system share sheet and a real copy; the toast-only targets stay in previews.
+                CheinShareTargets(title: hub.text(C("城瘾", "Chein")), text: hub.text(C("城瘾", "Chein")), link: CheinShareLink.link()) {
+                    hub.closeSheet()
+                    hub.say(CheinShareTargets.copied)
                 }
                 .padding(.horizontal, CheinSpace.side)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: CheinSpace.side) {
+                        ForEach(items.indices, id: \.self) { index in
+                            let item = items[index]
+                            Button {
+                                hub.closeSheet()
+                                hub.say(item.2)
+                            } label: {
+                                VStack(spacing: AccountMetrics.tight) {
+                                    Image(systemName: item.1)
+                                        .font(.chein(.title3, weight: .semibold))
+                                        .foregroundStyle(CheinColor.textPrimary)
+                                        .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                                        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
+                                        .opacity(glass ? 1 : 0)
+                                    Text(hub.text(item.0))
+                                        .font(.chein(.caption))
+                                        .foregroundStyle(CheinColor.textSecondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .multilineTextAlignment(.center)
+                                }
+                                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                            }
+                            .buttonStyle(AccountPressStyle())
+                        }
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                }
             }
             Spacer(minLength: 0)
         }

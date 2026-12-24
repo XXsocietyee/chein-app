@@ -268,7 +268,7 @@ struct SettingsScreen: View {
             // Without the in-app merchant side the intro says the back-office is in the mini-program (not for the US).
             if inApp || merchantIntroOffered {
                 AccountRow(title: C("切换到商家端", "Switch to merchant side"), systemImage: "storefront.fill", tint: .green, action: {
-                    guard CheinAgeGate.featureAllowed(.merchantSide) else { return } // AgePolicy: no-op for adults
+                    guard CheinAgeGate.enter(.merchantSide) else { return } // AgePolicy: no-op for adults
                     hub.go(CheinLink.to(inApp ? "merchant-home" : "merchant-intro"))
                 })
                     .accessibilityIdentifier("settings.switchToMerchant")

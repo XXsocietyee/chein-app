@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import SwiftUI
 #if os(iOS)
 import UIKit
@@ -452,7 +453,8 @@ struct L01RoamPaceSheet: View {
                     }
                     .buttonStyle(L01PressStyle(scale: 1))
                     .accessibilityValue(Text(open ? CheinCopy(zh: "已展开", en: "Expanded").text(lang) : CheinCopy(zh: "已收起", en: "Collapsed").text(lang)))
-                    if open {
+                    // The sample source has no link, so the copy row stays in previews only.
+                    if open && CheinData.samplesAllowed {
                         Button {
                             toast(CheinCopy(zh: "已复制资料链接", en: "Source link copied"))
                         } label: {
