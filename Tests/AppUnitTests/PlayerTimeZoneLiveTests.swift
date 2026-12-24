@@ -1,3 +1,4 @@
+import CheinRoute
 import Foundation
 import Testing
 @testable import Questify
@@ -28,6 +29,21 @@ private let nextMorning = Date(timeIntervalSince1970: 1_797_084_000)
     #expect(L13LiveMap.playerTime("2026-12-12 08:40:00", zone: newYork) == "2026-12-11 19:40:00")
     #expect(L13LiveMap.playerTime("2026-12-12 08:40:00", zone: shanghai) == "2026-12-12 08:40:00")
     #expect(L13LiveMap.playerTime(nil, zone: newYork) == nil)
+}
+
+/// QA-437: the event page and the order say the same time for one event.
+@MainActor @Test func eventPageAndOrderAgreeInBothMarkets() {
+    let sent = "2026-12-21 08:30:00", zh = Locale(identifier: "zh-Hans")
+    func order(_ market: String) -> String? {
+        L13LiveMap.short(L13LiveMap.eventTime(sent, zone: CheinZone.eventFallback(phone: newYork, market: market)))
+    }
+    func page(_ market: String) -> String {
+        L11CheckoutLive.dateRange(sent, nil, .event, locale: zh, phone: newYork, market: market) ?? ""
+    }
+    #expect(order("CN") == "12.21 08:30")
+    #expect(page("CN").contains("21日") && page("CN").hasSuffix("08:30"))
+    #expect(order("US") == "12.20 19:30")
+    #expect(page("US").contains("20日") && page("US").hasSuffix("19:30"))
 }
 
 @Test func orderValidityDayWithoutATimeNeverMoves() {

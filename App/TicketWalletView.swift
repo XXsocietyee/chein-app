@@ -863,8 +863,8 @@ extension TicketWalletTicket {
         case nil: return nil
         }
     }
-    /// MP signup `sessionLine`: start (`yyyy-MM-dd HH:mm`, read as Beijing time, shown in the phone's zone,
-    /// `CheinZone.place`) in the app's language, then the place:
+    /// MP signup `sessionLine`: start (`yyyy-MM-dd HH:mm`, read as Beijing time, shown by the
+    /// event rule, `CheinZone.place`) in the app's language, then the place:
     /// 「12月5日 19:30 · 地点」/ "Dec 5, 7:30 PM · Place" (`LocaleDisplay.monthDayTime`, not the system region).
     /// Nil for route tickets, upcoming tickets and sessions without a start time.
     func walletSessionLine(locale: Locale) -> String? {

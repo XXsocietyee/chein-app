@@ -39,7 +39,7 @@ final class L13LiveSample: L13OrdersData {
         let parts = calendar.dateComponents([.year, .month, .day], from: day)
         let until = String(format: "%04d-%02d-%02d 23:59:59", parts.year ?? 2026, parts.month ?? 12, parts.day ?? 27)
         return L13CompanionSeat.ticket(invitationID: "9005", ownerID: "31", ownerType: 1, title: "城市相机漫步",
-                                       coverURL: "", usableUntil: until)
+                                       coverURL: "", usableUntil: until, zone: calendar.timeZone)
     }
 
     /// The page's own record for `live` when the picture opens it without an id; `live-seat` opens the wallet on

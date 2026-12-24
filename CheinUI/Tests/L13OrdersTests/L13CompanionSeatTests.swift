@@ -58,7 +58,7 @@ private func own(_ id: String, play: [String: String] = [:]) -> L13Ticket {
 private func seat(_ invitation: String, owner: String = "31", type: Int = 1, title: String = "城市相机漫步",
                   until: String = "2026-12-26 23:59:59") -> L13Ticket? {
     L13CompanionSeat.ticket(invitationID: invitation, ownerID: owner, ownerType: type, title: title, coverURL: "",
-                            usableUntil: until, now: now)
+                            usableUntil: until, now: now, zone: CheinZone.beijing)
 }
 
 /// What the wallet page does when the seats come (`joinSeats`): take them and store them.
@@ -347,3 +347,14 @@ private func place(_ id: String?, in rows: [String], index: Int) -> Int? {
     #expect(L13LiveSample.Variant(state: "normal") == nil)
 }
 #endif
+
+/// QA-437: a seat's expiry is shown in the zone of the other tickets; the server's text is China time.
+@Test func seatExpiryIsWrittenInTheGivenZone() {
+    let newYork = TimeZone(identifier: "America/New_York")!
+    func expiry(_ zone: TimeZone) -> String? {
+        L13CompanionSeat.ticket(invitationID: "9", ownerID: "31", ownerType: 1, title: "票", coverURL: "",
+                                usableUntil: "2026-12-26 23:59:59", now: now, zone: zone)?.expiry?.zh
+    }
+    #expect(expiry(CheinZone.beijing) == "12.26 23:59 前有效")
+    #expect(expiry(newYork) == "12.26 10:59 前有效")
+}

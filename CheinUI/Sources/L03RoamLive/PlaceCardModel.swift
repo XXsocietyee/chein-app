@@ -54,7 +54,7 @@ public struct PlaceCardPlace: Identifiable, Hashable, Sendable {
     /// The place's zone id from the server, nil when it sent none (`Key.zone`).
     public var zoneID: String? = nil
 
-    /// The zone the meeting time is shown in: the place's, else the phone's (`CheinZone` rule 2). `phone`: the phone's
+    /// The zone the meeting time is shown in: the place's, else by market (`CheinZone` rule 2). `phone`: the phone's
     /// zone (tests pass one).
     public func meetingZone(phone: TimeZone = CheinZone.player) -> TimeZone { CheinZone.place(zoneID, phone: phone) }
 

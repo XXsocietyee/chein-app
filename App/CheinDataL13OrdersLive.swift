@@ -405,8 +405,8 @@ enum L13LiveMap {
         } else {
             mode = CheinCopy(zh: "城市定向", en: "City Orienteering"); tone = .warn
         }
-        let start = short(row.startDate) ?? ""
-        let end = short(row.endDate) ?? ""
+        let start = short(eventTime(row.startDate)) ?? ""
+        let end = short(eventTime(row.endDate)) ?? ""
         let when = start.isEmpty && end.isEmpty ? "—" : (end.isEmpty ? start : "\(start) – \(end)")
         let qty = max(row.orderNum ?? 1, 1)
         let pointYuan = number(row.pointDeductAmount)
@@ -414,7 +414,7 @@ enum L13LiveMap {
         let free = row.historyFacts.totalAmountIsZero && cash == 0 && pointYuan == 0
         let address = row.addressName ?? row.meetingPoint
         // When the order was placed, paid and scanned happened to the player: the phone's clock (CheinZone rule 1).
-        // The validity day and the refund deadline are server days and stay as the server wrote them (rule 3).
+        // Until when it can be used and refunded follows the event (rule 2); a day without a time stays as sent.
         let facts = L13OrderFacts(
             paidAt: playerTime(row.paymentTime),
             registrant: row.realName,
@@ -422,8 +422,8 @@ enum L13LiveMap {
             phone: ContactPhoneMask.display(row.phone),
             signupDate: playerTime(row.createTime),
             redeemedAt: playerTime(row.verificationTime),
-            validUntil: row.expiresAt ?? row.endDate,
-            refundDeadline: row.refundDeadlineDisplay)
+            validUntil: eventTime(row.expiresAt ?? row.endDate),
+            refundDeadline: eventTime(row.refundDeadlineDisplay))
         // O8: `refundReason` is the server's refund-policy text, not the player's request reason; showing it under
         // 原因 in 退款进度 misstated why the player asked. The read has no request reason yet (backend checklist),
         // so live leaves 原因 to the reason the player just picked (RefundView writes it after submit).
@@ -485,7 +485,7 @@ enum L13LiveMap {
         if row.isRefunding {
             tag = CheinCopy(zh: "退款中", en: "Refunding")
         } else if row.isUpcoming {
-            if let day = row.upcomingStartMonthDay {
+            if let day = monthDay(eventTime(row.usableFrom)) {
                 tag = CheinCopy(zh: "\(day.month)月\(day.day)日开始", en: "Starts \(day.month)/\(day.day)")
             } else {
                 tag = CheinCopy(zh: "即将开始", en: "Starting soon")
@@ -493,7 +493,7 @@ enum L13LiveMap {
         } else if let cleared = row.clearedFlag {
             tag = cleared ? CheinCopy(zh: "已通关", en: "Cleared") : CheinCopy(zh: "未通关", en: "Not cleared")
         }
-        let until = short(row.usableUntil ?? row.endDate)
+        let until = short(eventTime(row.usableUntil ?? row.endDate))
         let expiry: CheinCopy? = until.map { CheinCopy(zh: "\($0) 前有效", en: "Valid until \($0)") }
         return L13Ticket(
             id: String(row.id),
@@ -564,6 +564,19 @@ enum L13LiveMap {
     /// A day without a time and anything unreadable are kept as sent.
     static func playerTime(_ value: String?, zone: TimeZone = CheinZone.player) -> String? {
         CheinZone.wallText(value, in: zone)
+    }
+
+    /// The time of an event or of a ticket, sent as Beijing text without a zone: the same zone as on the event page
+    /// (CheinZone rule 2). A day without a time and anything unreadable are kept as sent.
+    static func eventTime(_ value: String?, zone: TimeZone = CheinZone.eventFallback()) -> String? {
+        CheinZone.wallText(value, in: zone)
+    }
+
+    /// The month and day a `yyyy-MM-dd…` text starts with (`TicketWalletTicket.upcomingStartMonthDay`'s reading).
+    static func monthDay(_ value: String?) -> (month: Int, day: Int)? {
+        let parts = (value ?? "").prefix(10).split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3, (1...12).contains(parts[1]), (1...31).contains(parts[2]) else { return nil }
+        return (parts[1], parts[2])
     }
 
     /// Source times are Beijing `yyyy-MM-dd HH:mm:ss` (reading keeps Beijing, CheinZone rule 4).
