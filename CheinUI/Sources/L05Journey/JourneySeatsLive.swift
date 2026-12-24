@@ -22,7 +22,6 @@ struct JourneySeatsLivePage: View {
     @State private var toast: CheinCopy?
     /// The last lobby drawn: a refresh that fails keeps it on screen and says 加载失败 once.
     @State private var kept: L05SeatsContent?
-    @State private var refreshing = false
     /// The invitation the player confirmed withdrawing; 已撤回 only once its row is gone after the server's answer.
     @State private var withdrawing: String?
     /// The seat the hand-over form is open for.
@@ -137,13 +136,11 @@ struct JourneySeatsLivePage: View {
     @MainActor private func refresh() async {
         guard let lobby else { return }
         let before = lobby.l05Live
-        refreshing = true
         lobby.l05Load()
         for _ in 0..<40 {
             try? await Task.sleep(nanoseconds: 100_000_000)
             if lobby.l05Live != before { break }
         }
-        refreshing = false
     }
 
     private func observe(_ was: L05SeatsLive, _ now: L05SeatsLive) {
