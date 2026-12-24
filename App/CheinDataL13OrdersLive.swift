@@ -439,8 +439,10 @@ enum L13LiveMap {
 
     /// QA-385: the play 查看记录 opens, by the same rule as the old order detail (`ProfileOrderRecordSection.scope(for:)`,
     /// MP scene-member-order-detail `startPlay`): registered, paid, `purchaseKind` 3, completed, with an owner. Else none.
+    /// Batch 29: with the registration (`registrationId`, plain digits) so the finish page can show 同行席位.
     static func playParams(_ row: ProfileOrder) -> [String: String] {
-        ProfileOrderRecordSection.scope(for: row)?.fields ?? [:]
+        guard let scope = ProfileOrderRecordSection.scope(for: row) else { return [:] }
+        return L13PlayRegistration.adding(row.id, to: scope.fields)
     }
 
     @MainActor static func ticket(_ row: TicketWalletTicket) -> L13Ticket {
@@ -485,8 +487,10 @@ enum L13LiveMap {
     }
 
     /// The same vetted registration facts as `TicketWalletPlayEntry.entry`; anything else opens no real play.
+    /// Batch 29: the vetted entry's own registration goes along as `registrationId`.
     @MainActor private static func playParams(_ row: TicketWalletTicket) -> [String: String] {
-        TicketWalletPlayEntry.entry(ticket: row, requestedID: row.id)?.scope.fields ?? [:]
+        guard let entry = TicketWalletPlayEntry.entry(ticket: row, requestedID: row.id) else { return [:] }
+        return L13PlayRegistration.adding(entry.registrationID, to: entry.scope.fields)
     }
 
     static func coupon(_ row: AccountCollectionCoupon, now: Date) -> L13Coupon {

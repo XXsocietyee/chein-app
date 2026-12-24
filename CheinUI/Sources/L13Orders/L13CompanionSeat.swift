@@ -91,3 +91,17 @@ public enum L13CompanionSeat {
         return String(chars[5...6]) + "." + String(chars[8...9]) + " " + String(chars[11...15])
     }
 }
+
+/// `play-session` accepts `registrationId` from batch 29 (plain digits, `L20JourneyReportLink.plain`), so the finish
+/// page can show 同行席位. Only the player's own tickets and orders pass it; a companion seat never does.
+public enum L13PlayRegistration {
+    public static let key = "registrationId"
+
+    /// The play params with this registration; unchanged without a play or with an id that is not positive.
+    public static func adding(_ registrationID: Int, to play: [String: String]) -> [String: String] {
+        guard !play.isEmpty, registrationID > 0 else { return play }
+        var params = play
+        params[key] = String(registrationID)
+        return params
+    }
+}
