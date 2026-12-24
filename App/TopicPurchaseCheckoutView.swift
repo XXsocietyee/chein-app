@@ -40,6 +40,8 @@ struct TopicPurchaseFlowHost: View {
     /// Observed by the owner of this view, which rebuilds it on every change.
     var phoneLink: TopicCheckoutLinkModel? = nil
     var onPlay: (@MainActor () -> Void)? = nil
+    /// × of the first step; the order step has the way back in its place.
+    var onClose: (@MainActor () -> Void)? = nil
 
     @State private var options: [TopicPurchaseTicketOption] = []
     @State private var selectionID: String?
@@ -128,6 +130,14 @@ struct TopicPurchaseFlowHost: View {
                 .accessibilityIdentifier("topicPurchase.goCheckout")
         }
         .accessibilityIdentifier("topicPurchase.sheet")
+        .toolbar {
+            if let onClose {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(action: onClose) { Image(systemName: "xmark") }
+                        .accessibilityLabel(Text(verbatim: PlayCloseCopy.text("关闭", "Close", locale)))
+                }
+            }
+        }
     }
 
     private func ticketRow(_ option: TopicPurchaseTicketOption) -> some View {
@@ -330,11 +340,16 @@ struct TopicPurchaseFlowHost: View {
         }
     }
 
-    /// No price: a refusal says the server's sentence once, a failed load has one 重试.
+    /// No price: a refusal gives the server's reason in Chinese and our own line in English, with 重新获取价格 as on the
+    /// event sign-up; a failed load has one 重试.
     @ViewBuilder private var priceMissingRow: some View {
         if let refusal = checkout.refusal, !refusal.isEmpty {
-            L11LiveLineRow(refusal, symbol: "exclamationmark.triangle", separator: false)
-                .accessibilityIdentifier("topicPurchase.priceUnknown")
+            L11LiveLineRow(PlayCloseCopy.text(refusal, "This ticket isn’t available right now", locale), symbol: "exclamationmark.triangle",
+                           actionTitle: selected?.kind == .standard ? PlayCloseCopy.text("重新获取价格", "Get the price again", locale) : nil,
+                           separator: false) {
+                Task { await refreshQuote(promo: promoApplied ? promoDraft : nil) }
+            }
+            .accessibilityIdentifier("topicPurchase.priceUnknown")
         } else if selected?.kind == .standard {
             L11LiveLineRow(PlayCloseCopy.text("报价加载失败", "Couldn’t load the price", locale), symbol: "exclamationmark.triangle",
                            actionTitle: text("action.retry"), separator: false) {
