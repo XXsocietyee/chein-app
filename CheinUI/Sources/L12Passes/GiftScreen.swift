@@ -224,9 +224,10 @@ struct MarketGiftScreen: View {
                         if busy { ProgressView().tint(CheinPaper.onPrimary) } else { Text(L12Copy.redeem.text(lang)) }
                     }
                     .buttonStyle(CheinDockButtonStyle(.primary))
-                    // `.r2-btn[disabled]{opacity:.4}`: no code yet fades the finished button once; the tap still says why.
+                    // No code yet fades the finished button once at the app's one disabled opacity
+                    // (CheinButton.disabledOpacity); the tap still says why.
                     .compositingGroup()
-                    .opacity(ready ? 1 : 0.4)
+                    .opacity(ready ? 1 : CheinButton.disabledOpacity)
                     .disabled(busy)
                     .accessibilityHint(ready ? "" : L12Copy.needCode.text(lang))
                 } else {

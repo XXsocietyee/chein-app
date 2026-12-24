@@ -30,12 +30,13 @@ def struct_body(text, name):
 
 class LookWallet1224(unittest.TestCase):
     def test_1_invoice_apply_disabled_button_fades_once(self):
-        # `.r2-btn[disabled]{opacity:.4}`: one fade of the finished button, not 35 % on the capsule and again on the word.
+        # One fade of the finished button at the app's one disabled opacity (CheinButton.disabledOpacity, 0.46, ui-3 on
+        # #1106), not 35 % on the capsule and again on the word.
         body = struct_body(read(WALLET / "L14Chrome.swift"), "L14PrimaryButton")
         fades = re.findall(r"\.opacity\(([^\n]*)\)", body)
         disabled = [f for f in fades if "enabled" in f]
-        self.assertEqual(disabled, ["enabled || busy ? 1 : 0.4"], "one disabled fade of 0.4")
-        self.assertRegex(body, r"\.compositingGroup\(\)\s*\n\s*\.opacity\(enabled \|\| busy \? 1 : 0\.4\)")
+        self.assertEqual(disabled, ["enabled || busy ? 1 : CheinButton.disabledOpacity"], "one disabled fade")
+        self.assertRegex(body, r"\.compositingGroup\(\)\s*\n\s*\.opacity\(enabled \|\| busy \? 1 : CheinButton\.disabledOpacity\)")
         self.assertNotIn("0.35", body)
 
     def test_2_invoice_detail_issuer_opens_nothing_without_a_club_id(self):
@@ -60,7 +61,7 @@ class LookWallet1224(unittest.TestCase):
 
     def test_3_switched_off_main_buttons_fade_once(self):
         # Every main button in L12Passes / L14Wallet that a page switches off by hand fades the finished button once:
-        # `.compositingGroup()` right before one `.opacity(... ? 1 : 0.4)`. Kit styles (CheinDockButtonStyle,
+        # `.compositingGroup()` right before one `.opacity(... ? 1 : CheinButton.disabledOpacity)`. Kit styles (CheinDockButtonStyle,
         # CheinCapsuleButton) fade `.disabled` themselves through CheinDisabledLook.
         wrong = []
         for folder in (WALLET, PASSES):
@@ -72,11 +73,11 @@ class LookWallet1224(unittest.TestCase):
                         continue
                     previous = lines[number - 2].strip() if number > 1 else ""
                     composited = line[:match.start()].rstrip().endswith(".compositingGroup()") or previous == ".compositingGroup()"
-                    if not composited or not re.search(r"\b0\.4\)", line):
+                    if not composited or "CheinButton.disabledOpacity)" not in line:
                         wrong.append(f"{path.relative_to(ROOT).as_posix()}:{number}")
-        self.assertEqual(wrong, [], "a switched-off main button: .compositingGroup().opacity(x ? 1 : 0.4)")
+        self.assertEqual(wrong, [], "a switched-off main button: .compositingGroup().opacity(x ? 1 : CheinButton.disabledOpacity)")
         gift = read(PASSES / "GiftScreen.swift")
-        self.assertIn(".compositingGroup()\n                    .opacity(ready ? 1 : 0.4)", gift)
+        self.assertIn(".compositingGroup()\n                    .opacity(ready ? 1 : CheinButton.disabledOpacity)", gift)
 
     def test_4_missing_cover_is_the_dark_card(self):
         # A missing, loading or failed cover is CheinPaper.card with the symbol in CheinPaper.ink2, not a light fill.
