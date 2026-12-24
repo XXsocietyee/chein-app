@@ -114,8 +114,12 @@ struct L11LiveDetailPage: View {
         L11Scroll {
             content
         }
+        // K3 (#1035): every dock is the kit bar `L11Dock` (padding, then `cheinBottomFade(overlapping: 14)`); a
+        // VStack(spacing: 0) holds a bar that can be absent.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !hidesTools { dock }
+            VStack(spacing: 0) {
+                if !hidesTools { dock }
+            }
         }
         .l11Nav(title: hidesTools ? (isOfficial ? t("官方活动", "Official event") : t("活动", "Event")) : "", showsTitle: hidesTools, back: back) {
             if !hidesTools, shareRequest != nil { L11LiveToolButton(official: isOfficial, tool: $tool) }

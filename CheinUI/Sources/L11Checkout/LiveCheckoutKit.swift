@@ -795,8 +795,10 @@ public struct L11LiveCheckoutPage<Groups: View, Dock: View>: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsDock && !typeSize.isAccessibilitySize {
-                L11Dock(solid: true) { VStack(alignment: .leading, spacing: 6) { dock } }
+            VStack(spacing: 0) {
+                if showsDock && !typeSize.isAccessibilitySize {
+                    L11Dock(solid: true) { VStack(alignment: .leading, spacing: 6) { dock } }
+                }
             }
         }
         .navigationTitle(title)
