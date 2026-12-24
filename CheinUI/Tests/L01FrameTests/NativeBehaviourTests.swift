@@ -51,3 +51,10 @@ import Testing
     let emptied = L01HomeContent.refreshed(shown, with: L01HomeContent.empty, reco: .empty, nearby: .empty, passFailed: false)
     #expect(emptied.reco.isEmpty && emptied.nearby.isEmpty)
 }
+
+/// Check 7: on 主页 only a profile that came back replaces the shown one; a failed or empty read keeps it.
+@Test func profileRefreshReplacesOnlyWithAProfile() {
+    #expect(!L01MeReload.replaces(.failed(message: "")))
+    #expect(!L01MeReload.replaces(.loading))
+    #expect(!L01MeReload.replaces(.empty))
+}

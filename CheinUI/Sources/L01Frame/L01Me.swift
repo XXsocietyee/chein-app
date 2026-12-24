@@ -24,6 +24,7 @@ struct MeRoot: View {
     /// How far the page has scrolled up, clamped to the avatar's 140 pt sink.
     @State private var sink: CGFloat = 0
     @State private var backdropSheet = false
+    @State private var reload = L01MeReload()
     /// zz-bg.js `P.data.userBg`: empty = the default profile-hero.jpg.
     @AppStorage(L01Pictures.bUserBgKey) private var ownBackdrop: String = ""
 
@@ -59,7 +60,7 @@ struct MeRoot: View {
                     ) { session.setState("me", "normal") }
                     .padding(.top, 40)
                 } else if let account = source.account {
-                    L01MeLive(account: account)
+                    L01MeLive(account: account, reload: reload)
                 } else if state == "loading" {
                     L01MeA1Skeleton()
                 } else {
@@ -106,6 +107,8 @@ struct MeRoot: View {
                 }
             }
         }
+        // Native behaviour 7: the signed-in profile reads again; the review host keeps its own pull (`L01TplPullRefresh`).
+        .modifier(L01MeLiveRefresh(enabled: source != .preview && source.account != nil) { await pullRefresh() })
         // Direction A 朱印: the plain paper-dark ground (`.amb{display:none}` on the a1 pages).
         .background(CheinPaper.ground.ignoresSafeArea())
         .cheinSheet(isPresented: $backdropSheet, kind: .tall) {
@@ -116,6 +119,12 @@ struct MeRoot: View {
     }
 
     private func t(_ zh: String, _ en: String) -> String { CheinCopy(zh: zh, en: en).text(lang) }
+
+    private func pullRefresh() async {
+        guard let action = reload.action else { return }
+        let cameBack = await action()
+        if !cameBack { session.toast(CheinCopy(zh: "加载失败", en: "Couldn't load")) }
+    }
 
     // MARK: header (L01MeA1Header) · stats · strip
 
@@ -794,3 +803,17 @@ struct L01MeLevelCard: View {
         .preferredColorScheme(.dark)
 }
 #endif
+
+/// The system pull to refresh, only where the page reads the server.
+private struct L01MeLiveRefresh: ViewModifier {
+    let enabled: Bool
+    let action: () async -> Void
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.refreshable { await action() }
+        } else {
+            content
+        }
+    }
+}
