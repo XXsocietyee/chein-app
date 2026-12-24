@@ -1111,6 +1111,8 @@ struct ClubApplyPage: View {
 
     @State private var mode: String
     @State private var step: Int
+    /// Live: creating a club is open in this market (`createEligibility()`); 创建我的俱乐部 only then.
+    @State private var createOpen = false
     @State private var formHeight: CGFloat?
     @State private var leaderName: String
     @State private var phone: String
@@ -1425,7 +1427,7 @@ struct ClubApplyPage: View {
                         busyKeepsTitle: step == 4 && submitting
                     ) { advance() }
                 }
-            } else if mode == "done" {
+            } else if mode == "done" && (data == nil || createOpen) {
                 L08FmBottomBar {
                     L08ReadyButton(title: CheinCopy(zh: "创建我的俱乐部", en: "Create my club")) {
                         session.leaveForm(to: CheinLink.to("club-create"), state: "step1")
@@ -1816,6 +1818,8 @@ struct ClubApplyPage: View {
         }
         if first { live = "loading" }
         let result = await data.hostStatus()
+        // As club-mine: a market where clubs cannot be created gets no 创建我的俱乐部 (a closed page otherwise).
+        if case .loaded(.closed) = await data.createEligibility() { createOpen = false } else { createOpen = true }
         switch result {
         case .loaded(let status):
             allowance = status.allowance
@@ -3138,6 +3142,8 @@ struct ClubEditPage: View {
     private func picturePath(_ value: String, square: Bool) -> String {
         guard value.isEmpty else { return value }
         if blankMedia { return "" }
+        // A live club without its own picture gets the default art, never the sample club's photos.
+        if live != nil { return square ? "clubs-a/d_logo.png" : "clubs-a/club_cover_default.jpg" }
         let club = L08Data.bund
         return square
             ? (club.logo.isEmpty ? "clubs-a/d_logo.png" : club.logo)
@@ -3771,7 +3777,7 @@ struct ClubEditPage: View {
                 }
                 .overlay(Capsule().strokeBorder(CheinPaper.ink.opacity(0.16)).allowsHitTesting(false))
             }
-            .padding(.horizontal, 19)
+            .padding(.horizontal, CheinSpace.side)
         }
     }
 

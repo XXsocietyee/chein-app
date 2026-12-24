@@ -45,6 +45,17 @@ struct ClubMembersPage: View {
     private var memberCount: Int { data == nil ? L08Data.bund.members : (liveClub?.members ?? people.count) }
     private var joinPolicy: Int { data == nil ? L08Data.bund.joinPolicy : (liveClub?.joinPolicy ?? 0) }
 
+    /// 邀请成员: share this club (its name, and 发给朋友 with the live club), as the club page's share does.
+    private func invite() {
+        guard let liveClub else {
+            session.showShare()
+            return
+        }
+        let club: L08Club = L08LiveMap.club(liveClub)
+        let line = CheinCopy(zh: "在城瘾搜索「\(club.name.zh)」加入俱乐部", en: "Search “\(club.name.en)” in Chein to join the club")
+        session.showShare(line, friend: L08SendToChat.request(clubID: liveClub.id, club: club, picture: liveClub.coverURL, lang: lang))
+    }
+
     /// "yyyy-MM" of this month for 本月新加入 (live rows carry the server's join date).
     private static var monthPrefix: String {
         let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: Date())
@@ -102,7 +113,7 @@ struct ClubMembersPage: View {
             case 2:
                 matchesChip = data == nil
                     ? person.joined.zh.contains("2026-11") || person.joined.zh.contains("2026-12")
-                    : person.joined.zh.contains(Self.monthPrefix)
+                    : person.joinedMonth == Self.monthPrefix
             default: matchesChip = true
             }
             return matchesQuery && matchesChip
@@ -126,7 +137,7 @@ struct ClubMembersPage: View {
         .l08LargeTitle()
         .l08RsNav(forceBack: true) {
             if manage {
-                L08IconButton(symbol: "plus", label: CheinCopy(zh: "邀请成员", en: "Invite members")) { session.showShare() }
+                L08IconButton(symbol: "plus", label: CheinCopy(zh: "邀请成员", en: "Invite members")) { invite() }
             }
         }
         .l08RsPushes($pushed)
@@ -194,7 +205,7 @@ struct ClubMembersPage: View {
                 L08RsBox(
                     symbol: "person.2",
                     title: CheinCopy(zh: "暂无成员", en: "No members yet"),
-                    actions: [L08RsBoxAction(title: CheinCopy(zh: "邀请成员", en: "Invite members"), run: { session.showShare() })]
+                    actions: [L08RsBoxAction(title: CheinCopy(zh: "邀请成员", en: "Invite members"), run: { invite() })]
                 )
             }
         } else {
@@ -884,7 +895,7 @@ struct ClubBadgesPage: View {
             case .loaded(let rows):
                 liveMembers = rows.map { (row: L08LiveBadgeMember) -> L08Person in
                     L08Person(id: row.id, name: L08LiveMap.copy(row.name), role: row.owner ? "owner" : "member", level: 0,
-                              joined: CheinCopy(zh: "成员", en: "Member"), avatar: "")
+                              joined: CheinCopy(zh: "成员", en: "Member"), avatar: row.avatarURL)
                 }
                 membersPhase = "normal"
             case .empty:
@@ -1563,7 +1574,7 @@ struct ClubEnrollPage: View {
                     L08Thumb(path: team.picture, width: 91, height: 91, radius: CheinRadius.s)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                         L08Text(copy: team.name, style: .body, weight: .bold)
-                        L08Text(copy: team.signups >= 0 ? CheinCopy(zh: "\(team.date) · 已报名 \(signupText(team)) 人", en: "\(team.date) · \(signupText(team)) signed up") : CheinCopy(zh: team.date, en: team.date), style: .footnote, color: CheinPaper.ink3)
+                        L08Text(copy: teamLine(team), style: .footnote, color: CheinPaper.ink3)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.right")
@@ -1763,7 +1774,7 @@ struct ClubEnrollPage: View {
             liveDetail = [:]
             open = []
             liveTeams = value.teams.map { row in
-                L08RsTeam(id: row.id, name: CheinCopy(zh: row.name, en: row.name), date: row.date, signups: row.signups ?? -1,
+                L08RsTeam(id: row.id, name: L08LiveMap.copy(row.name), date: row.date, signups: row.signups ?? -1,
                           symbol: "flag", summary: CheinCopy(zh: "", en: ""), money: [], tickets: [], picture: row.imageURL)
             }
             if !value.permitted {
@@ -1812,6 +1823,15 @@ struct ClubEnrollPage: View {
         }
     }
 
+    /// 8月9日 周六 · 已报名 6 人: the date as a player reads it, and only the parts that are there.
+    private func teamLine(_ team: L08RsTeam) -> CheinCopy {
+        let date: CheinCopy? = L08LiveText.when(team.date)
+            ?? (team.date.isEmpty || L08LiveText.isFiller(team.date) ? nil : CheinCopy(zh: team.date, en: team.date))
+        let count: CheinCopy? = team.signups >= 0
+            ? CheinCopy(zh: "已报名 \(signupText(team)) 人", en: "\(signupText(team)) signed up") : nil
+        return L08LiveText.joined([date, count])
+    }
+
     private func team(_ base: L08RsTeam, roster: L08EnrollRoster) -> L08RsTeam {
         // No "—" placeholder: an unknown refundable count is left out of the line.
         var zh = "已支付 \(roster.paidCount) 人"
@@ -1820,10 +1840,9 @@ struct ClubEnrollPage: View {
             zh += " · 可退款 \(refundable) 人"
             en += " · \(refundable) refundable"
         }
-        if let deadline = roster.deadline {
-            let short = deadline.count == 16 ? String(deadline.dropFirst(5)) : deadline
-            zh += " · 截止 \(short)"
-            en += " · Deadline \(short)"
+        if let deadline = roster.deadline.flatMap({ (raw: String) -> CheinCopy? in L08LiveText.when(raw) }) {
+            zh += " · 截止 \(deadline.zh)"
+            en += " · Deadline \(deadline.en)"
         }
         let money: [L08RsMoney] = roster.money.map { row in
             L08RsMoney(id: row.id, title: CheinCopy(zh: row.label ?? "场次", en: row.label ?? "Session"),
@@ -1900,7 +1919,8 @@ struct ClubJoinRequestsPage: View {
                 return
             }
             rows = board.requests.map { (request: L08LiveJoinRequest) -> L08JoinRequest in
-                L08JoinRequest(id: request.id, name: L08LiveMap.copy(request.name), when: L08LiveMap.copy(request.when),
+                L08JoinRequest(id: request.id, name: L08LiveMap.copy(L08LiveText.person(request.name)),
+                               when: L08LiveText.when(request.when) ?? L08LiveMap.copy(""),
                                note: L08LiveMap.copy(request.note), mutual: L08LiveMap.copy(""), avatar: request.avatarURL)
             }
             phase = "normal"

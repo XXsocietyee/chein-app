@@ -157,6 +157,8 @@ enum L08MeetLive {
         case ready(Board)
         case signedOut
         case gone
+        /// The club is there but shows its dates to members only (`L08LiveFail.forbidden`).
+        case membersOnly
         case failed
     }
 
@@ -169,7 +171,8 @@ enum L08MeetLive {
         case .loaded(let value): live = value
         case .failed(let message):
             if message == L08LiveFail.signedOut { return .signedOut }
-            if message == L08LiveFail.gone || message == L08LiveFail.forbidden { return .gone }
+            if message == L08LiveFail.forbidden { return .membersOnly }
+            if message == L08LiveFail.gone { return .gone }
             return .failed
         case .empty: return .gone
         case .loading: return .failed
