@@ -84,8 +84,8 @@ struct MeetupAlbumAdd: View {
             .safeAreaInset(edge: .bottom) { bottom.padding(.horizontal, CheinSpace.side).padding(.bottom, CheinSpace.side) }
         }
         .interactiveDismissDisabled(queue?.isRunning == true)
-        .sensoryFeedback(.selection, trigger: leaveTick)
-        .sensoryFeedback(.success, trigger: resultTick)
+        .cheinHaptic(.selection, trigger: leaveTick)
+        .cheinHaptic(.success, trigger: resultTick)
         .task { start() }
         .onDisappear { uploadTask?.cancel() }
         #if canImport(PhotosUI)

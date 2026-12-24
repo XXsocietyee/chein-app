@@ -89,7 +89,7 @@ struct PrivacyScreen: View {
 
     private var showsManage: Bool {
         switch phase {
-        case "normal", "error", "media-empty", "home-city-error", "presence-error", "roam-error", "media-error", "media-denied",
+        case "normal", "error", "media-empty", "home-city-error", "presence-error", "roam-error", "location-read-error", "media-error", "media-denied",
              "usage-on", "usage-failed", "copy-off", "consent-off", "data-server-off":
             return true
         default:
@@ -278,21 +278,32 @@ struct PrivacyScreen: View {
                 .padding(.bottom, CheinRadius.s + 2)
             }
             AccountGroup(rise: 1) {
-                AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("用当前位置确定首页城市", "Set your home city from your location"), systemImage: "mappin.and.ellipse", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, tint: CheinPaper.discBlue, save: homeCitySave)
-                    .fontWeight(.medium)
-                    .lineSpacing(3)
-                    .padding(.vertical, AccountMetrics.hair)
-                AccountToggleRow(title: C("附近的人位置分享", "Nearby people location sharing"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Nearby people location sharing turned off"), tint: CheinPaper.discGreen, save: nearbySave)
-                    .fontWeight(.medium)
-                    .lineSpacing(3)
-                    .padding(.vertical, AccountMetrics.hair)
+                if showsHomeCitySwitch {
+                    AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("用当前位置确定首页城市", "Set your home city from your location"), systemImage: "mappin.and.ellipse", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, tint: CheinPaper.discBlue, save: homeCitySave)
+                        .fontWeight(.medium)
+                        .lineSpacing(3)
+                        .padding(.vertical, AccountMetrics.hair)
+                        .disabled(!homeCityReady)
+                }
+                if showsNearbySwitch {
+                    AccountToggleRow(title: C("附近的人位置分享", "Nearby people location sharing"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Nearby people location sharing turned off"), tint: CheinPaper.discGreen, save: nearbySave)
+                        .fontWeight(.medium)
+                        .lineSpacing(3)
+                        .padding(.vertical, AccountMetrics.hair)
+                        .disabled(!nearbyReady)
+                }
                 roamRow
                     .padding(.vertical, AccountMetrics.hair)
             }
             if let locationError {
                 AccountBanner(tone: .failure, text: locationError, actionTitle: C("重试", "Retry"), busy: busyID == "loc") {
-                    afterSettle("loc") {
-                        withAnimation(CheinMotion.pop) { phase = "normal" }
+                    if phase == "location-read-error", L15SettingsSource.data != nil {
+                        // A failed read: 重试 reads the settings again.
+                        Task { @MainActor in await loadLive() }
+                    } else {
+                        afterSettle("loc") {
+                            withAnimation(CheinMotion.pop) { phase = "normal" }
+                        }
                     }
                 }
             }
@@ -366,9 +377,7 @@ struct PrivacyScreen: View {
             }
             AccountGroup(rise: 3) {
                 AccountRow(title: C("查看《隐私保护指引》", "View “Privacy Policy”"), systemImage: "doc.text", action: openGuide)
-                AccountRow(title: C("系统权限设置", "System permission settings"), subtitle: C("定位、相机、通知", "Location, camera, notifications"), systemImage: "lock", action: {
-                    hub.say(C("打开 iPhone 设置 › 城瘾", "Open iPhone Settings › Chein"), haptic: .light)
-                })
+                AccountRow(title: C("系统权限设置", "System permission settings"), subtitle: C("定位、相机、通知", "Location, camera, notifications"), systemImage: "lock", action: openSystemSettings)
                 withdrawRow
             }
             .padding(.bottom, CheinSpace.sectionTop)
@@ -655,6 +664,8 @@ struct PrivacyScreen: View {
         switch phase {
         case "home-city-error":
             return C("首页城市定位设置未保存，请重试", "Home city location setting not saved, please retry")
+        case "location-read-error":
+            return C("定位设置加载失败，请重试", "Couldn’t load location settings. Try again")
         case "presence-error":
             return C("附近的人位置分享未能关闭，请重试", "Couldn't turn off location sharing with people nearby, please retry")
         case "roam-error":
@@ -684,6 +695,18 @@ struct PrivacyScreen: View {
             homeCityBinding.wrappedValue = true
             hub.say(C("已开启首页城市自动定位", "Auto-location for home city turned on"), haptic: .selection)
         }
+    }
+
+    /// iPhone 设置 › 城瘾 itself, as the notification settings page does (SavedNotify.swift).
+    private func openSystemSettings() {
+        #if canImport(UIKit)
+        if let url = URL(string: UIApplication.openSettingsURLString) {
+            hub.pulse(.light)
+            UIApplication.shared.open(url)
+            return
+        }
+        #endif
+        hub.say(C("打开 iPhone 设置 › 城瘾", "Open iPhone Settings › Chein"), haptic: .light)
     }
 
     private func openGuide() {
@@ -829,6 +852,10 @@ extension PrivacyScreen {
                 liveCursor = nil
                 phase = "error"
             }
+            // A location setting that could not be read: its switch stays, disabled, and the page offers 重试.
+            if settings.homeCityReadFailed || settings.nearbyReadFailed {
+                phase = "location-read-error"
+            }
         }
     }
 
@@ -896,12 +923,32 @@ extension PrivacyScreen {
         }
     }
 
+    /// Live: a switch takes no tap until the first `privacySettings()` read has ended (no receipt without a save), nor
+    /// after its read failed (the page shows 重试 instead).
+    fileprivate var switchesReady: Bool { L15SettingsSource.data == nil || livePrivacy != nil }
+
+    fileprivate var homeCityReady: Bool { switchesReady && livePrivacy?.homeCityReadFailed != true }
+
+    fileprivate var nearbyReady: Bool { switchesReady && livePrivacy?.nearbyReadFailed != true }
+
+    /// Live: with nothing to read (no account record) no switch claims to work and the group closes up. A failed read
+    /// keeps the switch, disabled, under the page's error with 重试.
+    fileprivate var showsHomeCitySwitch: Bool { livePrivacy.map { $0.homeCity != nil || $0.homeCityReadFailed } ?? true }
+
+    /// Live: without a roam session there is no 附近的人 sharing to read or turn off, so no switch; a failed read keeps it.
+    fileprivate var showsNearbySwitch: Bool { livePrivacy.map { $0.nearby != nil || $0.nearbyReadFailed } ?? true }
+
+
     /// True when the server saved `on`; otherwise the switch shows what the server holds (or goes back) and the page errors.
     @MainActor fileprivate func saveHomeCity(_ on: Bool) async -> Bool {
         guard let data = L15SettingsSource.data else { return false }
         let confirmed: Bool? = await data.privacySetHomeCity(on)
         if let confirmed {
-            hub.homeCity = confirmed
+            // A refusal: the switch shows what the server holds and the page says the setting was not saved.
+            withAnimation(CheinMotion.pop) {
+                hub.homeCity = confirmed
+                if confirmed != on { phase = "home-city-error" }
+            }
             return confirmed == on
         }
         withAnimation(CheinMotion.pop) {
