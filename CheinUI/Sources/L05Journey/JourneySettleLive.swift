@@ -745,7 +745,8 @@ struct JourneySettleLivePage: View {
             }
         case .share:
             L05RptCTA(vertical: false) {
-                L05RptPrimary(title: CheinCopy(zh: "分享", en: "Share"), busy: issuing) { share() }
+                // The sample page's button; a second tap while the link is being issued does nothing (`share()`).
+                CheinButton(CheinCopy(zh: "分享", en: "Share").text(lang)) { share() }
                 CheinButton(CheinCopy(zh: "完成", en: "Done").text(lang), kind: .secondary) { l05.back() }
             }
         case .normal:
