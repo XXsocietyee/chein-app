@@ -412,9 +412,39 @@ Selection: every @live* picture, with the normal picture of each @live page as l
 | ar-reveal | no live | pass | ✕, 显形 · AR pill, scan frame and 外滩信号塔 / 对准这一站的码 card match (the orange 新 tag on the HTML is a review label). |
 | city-picker | no live | FAIL | Header: HTML closes with ✕, app has a back chevron. Search, 当前定位 with 使用 / 重新定位, 最近访问, 热门城市, letter index and B / C groups match; index letters white instead of red (allowed). |
 | club-ai-plan | no live | pass | AI is closed in 1.0: the app shows 此页面暂不可用 with 返回 instead of the AI 策划 form. Not a fault. |
-| club-calendar@empty | sample | FAIL | Title reads 暂无排期; HTML and source say 还没有排期 (source also has the line 新活动发布后会出现在这里, not on the HTML picture: reference old). Header and dashed box match. |
+| club-calendar@empty | extra | FAIL | Title reads 暂无排期; HTML and source say 还没有排期 (source also has the line 新活动发布后会出现在这里, not on the HTML picture: reference old). Header and dashed box match. |
 | club-mine@mine-empty | doubtful page | FAIL | No left half. Same missing back button as club-mine. 还没有俱乐部 / 创建俱乐部 under 我的 and the 附近 list are plausible. |
 | club-transfer | no live | pass | 选择新主理人 with three members, 收入与结算账户一并转交 and the 转让 button match; the app starts with nobody selected (button disabled), the HTML with 阿柚 selected. |
+| dc-calendar | no live | pass | Title, + button, club link, month grid with event dots, 12月12日 周六 and the event card match; selected day white instead of red (allowed). |
+| dc-category-create | no live | pass | Title, club line, 名称 field, 私密分类 toggle and disabled 创建分类 match; title sits close under the back button. |
+| dc-channel-create | no live | pass | 类型 list with four types, 名称 # 新频道 0/20, 分类 聊天 and 私密频道 above 创建频道 match; 私密频道 fades into the button as in the HTML. |
+| dc-channel-settings | no live | pass | 名称 # 集合点, 主题, 已标记消息 2 / 邀请 / 权限, 慢速模式 关闭 and 保存 match. |
+| dc-event-create | no live | pass | 地点 (语音频道 / 线下集合点), 名称 0/40, 时间 开始 12月20日 19:30, 介绍 and 创建活动 match. |
+| dc-event | no live | FAIL | The back button has a red ring (red outside errors). Hero, 今天, title, host line, date / place / 每周重复 card, 活动邀请 card with the map and 感兴趣 match. |
+| dc-events | no live | pass | Calendar and + buttons, club line · 4 个活动, 活动邀请 card, 今天 card with repeat days, 18 人感兴趣, 感兴趣 / share and 即将举行 · 日历 match. |
+| dc-join | no live | pass | 邀请链接 field with 例如 c1x7Kz, 或者 rows 扫一扫邀请码 / 去发现俱乐部 and 通过邀请链接加入 match. |
+| dc-notify | no live | pass | Settings button, 全部 / 提及, five notification rows with pictures, times and unread dots match; dots white instead of red (allowed). |
+| dc-role-edit | no live | pass | 名称与颜色 with seven colour dots, 权限 toggles and 保存 match; on toggles grey instead of green (allowed). |
+| dc-roles | no live | pass | + button, four roles with colour dot, rights and counts, 频道权限 信息 / 聊天 / 语音 match. |
+| dc-search | no live | pass | Search field 在 外滩夜行俱乐部 中搜索, 消息 / 成员 / 媒体 / 文件 / 置顶 and the message results match; coloured letter circles (allowed). |
+| dc-server-create | no live | pass | 选择模板 with six templates and coloured icons (allowed), 已有邀请 · 通过邀请链接加入 match. |
+| dc-server-profile | no live | pass | Avatar with edit mark, 昵称 探索者, 仅在 外滩夜行俱乐部 显示, 简介, 身份组 成员 and 保存 match. |
+| fe-play | no live | pass | Hero, 6 家小店 · 30 天内任意顺序, 1/6 ring, 今晚身份 card, 探索节点 grid with chapter, open status, 排队中 chip and 已体验 match; chips grey instead of orange / purple (allowed). |
+| free-explore | no live | pass | 订单 row, 权益 cards with 可用 / 已预约 / 已使用 and their buttons, 预约记录 match; status chips grey (allowed). Back chevron plain here, round glass elsewhere. |
+| home-feed | no live | pass | 发现 header with scan, search and bell badge, 推荐主题 stamps, 附近 · 官方活动 list match. Scan icon differs from the HTML grid icon. |
+| home-feed@empty | no live | pass | 上海还没有主题 with 切换城市 matches. |
+| home-feed@error | no live | pass | 首页内容加载失败 instead of 首页内容没有加载出来 (allowed), 检查网络后重试 and 重试 match. |
+| market-gift | no live | pass | Stamp with 礼 seal, 来自 阿柚, 好友送你一份通行证, 通行证 / 有效期 / 来自 rows and 领取 match; seal grey (allowed). |
+| market-library | no live | pass | 全部 / 城市定向 / 自由探索, four stamp cards with type, size and ¥0 可玩 / 需通行证 match. |
+| market-membership | no live | FAIL | (Source marks the page 已退役.) Other structure: the HTML has 选择方案 (月卡 ¥19.90 / 年卡 ¥168.00 with 最划算), the consent row 已阅读购买须知：不自动续费、整单退款 and 开通 · ¥19.90; the app shows a 包含 list (有效期, 可玩主题, 适用范围, 续费, 退款) and no plan choice or buy button in view. |
+| market-membership@apple-owned | no live | FAIL | No left half; state not in proto or handoff (StoreKit). The 包含 card disappears under the 恢复购买 / 用户服务协议 / 隐私政策 block at the bottom (content under the bottom area). |
+| market-membership@apple-signed-out | no live | FAIL | No left half; state not in proto or handoff. 包含 card is cut under 恢复购买; there is no sign-in or buy action in view. |
+| market-membership@apple | no live | FAIL | No left half; state not in proto or handoff (StoreKit). The only plan row 月度通行证 $4.99 is half under the 购买 button; price in dollars looks like sandbox test data. |
+| market-membership@owned | no live | no reference | No left half. Plausible owned view: 已开通, 有效期至 2027.01.12, 19 天剩余 / 12 可玩主题, bar, 包含 list. (Source state is called active.) |
+| market-pass-order | no live | pass | ¥19.90, plan line, 已购买, 订单 rows, 退款规则 and 申请退款 match; 申请退款 grey instead of red (allowed). |
+| market-pass | no live | pass | Stamp with 通 seal, 城市包 · 上海, 河畔咖啡, 通票 rows, 690 积分 and 支付 ¥69.00 match. Sub line and 有效期 read 购买后 30 天内有效 where the HTML shows 城市探索 (data). 使用人 fades into the bottom bar as in the HTML. |
+| market-pass@unavailable | no live | FAIL | No left half. 当前设备暂不支持开通 is a card with a lock above 通票; the source puts it as a small line under the disabled 暂不可购买 button. The 通票 list fades under the button. |
+| market | no live | FAIL | The 城瘾30天通行证 row (证 seal, 首发价 ¥19.90) under the 可购买 / 我的订单 / 礼品 tabs is missing. Balance 320 积分 / 未开通, 通票 list and 更多 (游戏主题库, 兑换码) match. (Source marks the market pages 已退役.) |
 
 ## Shared faults
 
