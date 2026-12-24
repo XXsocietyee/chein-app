@@ -80,10 +80,14 @@ public struct G6CapabilitySource {
 
     private let configuration: APIConfiguration
     private let transport: any HTTPTransport
+    private let admission: (URLRequest) throws -> Void
 
-    public init(configuration: APIConfiguration, transport: any HTTPTransport) {
+    /// `admission` is the shared route gate. Tests of the wire format pass their own.
+    public init(configuration: APIConfiguration, transport: any HTTPTransport,
+                admission: @escaping (URLRequest) throws -> Void = { try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction($0) }) {
         self.configuration = configuration
         self.transport = transport
+        self.admission = admission
     }
 
     // MARK: NPC
@@ -218,7 +222,7 @@ public struct G6CapabilitySource {
             throw G6Refusal.notAdmitted
         }
         do {
-            try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(request)
+            try admission(request)
         } catch {
             throw G6Refusal.notAdmitted
         }

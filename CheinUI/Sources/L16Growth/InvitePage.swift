@@ -422,7 +422,7 @@ struct InvitePage: View {
                 }
                 Text(loadingMore
                     ? CheinCopy(zh: "正在加载…", en: "Loading…").text(lang)
-                    : (failedOnce && !retried ? CheinCopy(zh: "没加载出来 · 重试", en: "Didn't load · Retry").text(lang) : CheinCopy(zh: "加载更多", en: "Load more").text(lang)))
+                    : (failedOnce && !retried ? CheinCopy(zh: "加载失败 · 重试", en: "Couldn't load · Retry").text(lang) : CheinCopy(zh: "加载更多", en: "Load more").text(lang)))
                     .font(.chein(.subhead, weight: .medium))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

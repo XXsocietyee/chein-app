@@ -5,3 +5,5 @@ login@password-locked
 channel@live-empty
 channel@live-error
 channel@live-signed-out
+impact-memory@live
+impact-month@empty-live

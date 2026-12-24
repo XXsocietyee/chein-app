@@ -27,7 +27,8 @@ import FoundationNetworking
     private let serverRequestID = "td2_0123456789abcdef0123456789abcdef"
 
     private func g6Source(_ t: G6Recorder) throws -> G6CapabilitySource {
-        G6CapabilitySource(configuration: try APIConfiguration(baseURL: URL(string: "https://ai.example.test")!), transport: t)
+        G6CapabilitySource(configuration: try APIConfiguration(baseURL: URL(string: "https://ai.example.test")!), transport: t,
+                           admission: { _ in }) // wire format only; AIFeatureRoutesTests checks the gate
     }
 
     private func g6Query(_ request: URLRequest) -> [String: String] {

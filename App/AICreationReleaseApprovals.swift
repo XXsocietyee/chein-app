@@ -25,8 +25,9 @@ import QuestifyCore
     static let safetyPath = AISafetyPrecheckRequest.path
     static var allPaths: Set<String> { Set([quotaPath, clubDesignPath, templateFillPath, safetyPath] + themePaths) }
 
-    /// The roles the backend lets through: players may draft themes; club hosts get every creator AI.
-    static func features(role: String) -> [BusinessRuntimeFeature] {
+    /// The roles the backend lets through: players may draft themes; club hosts get every creator AI. None while AI is off.
+    static func features(role: String, enabled: Bool = PlayerLaunch.aiFeaturesEnabled) -> [BusinessRuntimeFeature] {
+        guard enabled else { return [] }
         switch role {
         case "player": return [.publishingAIQuota, .publishingAITheme]
         case "club": return [.publishingAIQuota, .publishingAITheme, .publishingAIClub, .publishingAITemplate, .publishingAISafety]
@@ -45,10 +46,10 @@ import QuestifyCore
         }
     }
 
-    static func routes(baseURL: URL, role: String) -> [BusinessRuntimeFeature: Set<BusinessRuntimeRoute>] {
+    static func routes(baseURL: URL, role: String, enabled: Bool = PlayerLaunch.aiFeaturesEnabled) -> [BusinessRuntimeFeature: Set<BusinessRuntimeRoute>] {
         let production = ChinaReviewedRouteCapability.targetsChinaProduction(baseURL)
         var result: [BusinessRuntimeFeature: Set<BusinessRuntimeRoute>] = [:]
-        for feature in features(role: role) {
+        for feature in features(role: role, enabled: enabled) {
             let served = paths(feature).filter { !production || ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + $0) }
             let routes = Set(served.compactMap { try? BusinessRuntimeRoute.post($0) })
             if !routes.isEmpty { result[feature] = routes }
@@ -59,8 +60,9 @@ import QuestifyCore
     /// Composition-transport admission (called from `acceptsPlayerWrite`, so a live player-write grant for this viewer
     /// is already required). POST only, no query; the quota read has no body, every other call is a JSON object.
     /// The exact field sets are checked again by `PublishingAIRuntimeTransport`. Nil leaves other paths alone.
-    static func decision(relative: String, method: String, request: URLRequest) -> Bool? {
+    static func decision(relative: String, method: String, request: URLRequest, enabled: Bool = PlayerLaunch.aiFeaturesEnabled) -> Bool? {
         guard allPaths.contains(relative) else { return nil }
+        guard enabled else { return false }
         guard method == "POST", request.url?.query == nil else { return false }
         if relative == quotaPath { return request.httpBody == nil || request.httpBody?.isEmpty == true }
         guard request.value(forHTTPHeaderField: "Content-Type")?.lowercased().hasPrefix("application/json") == true,
