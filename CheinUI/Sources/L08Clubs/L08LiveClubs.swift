@@ -195,6 +195,8 @@ struct L08LiveClubDetail: View {
             }
         }
         .task(id: "\(clubID ?? "")#\(attempt)") { await load() }
+        // Pull to refresh: the club stays on screen while the server is read again; a failed read keeps it.
+        .refreshable { await load(quiet: true) }
     }
 
     /// The viewer's role state; an owner whose club has nothing yet (no events, no posts, only the owner) gets the
@@ -207,15 +209,21 @@ struct L08LiveClubDetail: View {
         return role
     }
 
-    private func load() async {
+    private func load(quiet: Bool = false) async {
         // QA-231: a guest reads the club like chein://mp/pages/club/detail (加入 then asks to sign in);
         // only a refused read falls back to the sign-in card.
         guard let clubID, !clubID.isEmpty else {
             phase = "gone"
             return
         }
-        phase = "loading"
-        switch await data.clubDetail(clubID: clubID) {
+        let shown: Bool = quiet && club != nil && phase == "ready"
+        if !shown { phase = "loading" }
+        let detail: CheinLoad<L08LiveClub> = await data.clubDetail(clubID: clubID)
+        if shown {
+            if case .failed = detail { return }
+            if case .loading = detail { return }
+        }
+        switch detail {
         case .loaded(let value):
             var people: [L08Person] = []
             var membersFailed = false

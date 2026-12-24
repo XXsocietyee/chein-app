@@ -74,7 +74,8 @@ struct ClubRolesPage: View {
     private var roster: [L08Person] { data == nil ? L08Data.people.filter { $0.role != "owner" } : liveRoster }
 
     /// Live roles: `api/club/roles/list` + member names, mapped onto the prototype's states.
-    private func loadLive() async {
+    /// `quiet` (pull to refresh): a failed read keeps the roles on screen.
+    private func loadLive(quiet: Bool = false) async {
         guard let data else { return }
         guard data.isSignedIn else {
             phase = "no-permission"
@@ -83,6 +84,10 @@ struct ClubRolesPage: View {
         reloading = true
         let result: CheinLoad<L08LiveRoleBoard> = await data.clubRoles(clubID: clubID, activityID: liveActivity)
         reloading = false
+        if quiet, case .failed = result, liveBoard != nil {
+            session.say(CheinCopy(zh: "没能刷新，请稍后再试", en: "Couldn’t refresh. Try again later"))
+            return
+        }
         switch result {
         case .loaded(let board):
             liveBoard = board
@@ -154,6 +159,8 @@ struct ClubRolesPage: View {
             liveStarted = true
             await loadLive()
         }
+        // Pull to refresh: the roles are read again while the page stays as it is.
+        .refreshable { await loadLive(quiet: true) }
         .onDisappear { token = UUID() }
         .l08EdgeBack()
         .l08Pop($pop)
@@ -440,6 +447,7 @@ struct ClubRolesPage: View {
                         Image(systemName: "magnifyingglass")
                             .font(.chein(.subhead))
                             .foregroundStyle(CheinPaper.ink2)
+                            .accessibilityHidden(true)
                         TextField(CheinCopy(zh: "搜索成员", en: "Search members").text(lang), text: $memberQuery)
                             .font(.chein(.body))
                             .foregroundStyle(CheinPaper.ink)
@@ -475,6 +483,7 @@ struct ClubRolesPage: View {
                             }
                             .buttonStyle(L08PressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "选择成员 \(person.name.zh)", en: "Choose member \(person.name.en)").text(lang)))
+                            .accessibilityAddTraits(memberID == person.id ? .isSelected : [])
                         }
                         if filteredRoster.isEmpty {
                             L08Text(copy: CheinCopy(zh: "没有匹配的成员", en: "No matching members"), style: .subhead, color: CheinPaper.ink2)
@@ -513,6 +522,7 @@ struct ClubRolesPage: View {
                             }
                             .buttonStyle(L08PressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "选择角色 \(item.1.zh)", en: "Choose role \(item.1.en)").text(lang)))
+                            .accessibilityAddTraits(role == item.0 ? .isSelected : [])
                         }
                     }
                     .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
@@ -668,6 +678,8 @@ struct ClubGroupCodePage: View {
             }
         }
         .task { await liveStart() }
+        // Pull to refresh: a new code while the old one stays shown, or the session list read again.
+        .refreshable { await liveRefresh() }
         .onAppear {
             L08OpLaunch.codeName = nil
             L08AdminLaunch.topicID = nil
@@ -716,6 +728,23 @@ struct ClubGroupCodePage: View {
                 phase = message == L08LiveFail.forbidden ? "no-permission" : "error"
             }
         }
+    }
+
+    /// Pull to refresh: a new code while the old one stays shown (`liveIssue` keeps it), or 选择场次 read again.
+    private func liveRefresh() async {
+        guard live != nil else { return }
+        if phase == "ready" {
+            await liveIssue()
+        } else if phase == "normal" {
+            await liveRefreshSessions()
+        }
+    }
+
+    /// Pull to refresh on 选择场次: the list is read again and stays when the read fails; one session is not opened.
+    private func liveRefreshSessions() async {
+        guard let live, let topic = liveTopic else { return }
+        let load: CheinLoad<[L08CodeSession]> = await live.data.codeSessions(clubID: live.clubID, topicID: topic)
+        if case .loaded(let rows) = load { liveSessions = rows }
     }
 
     /// No theme from the opener: the club's themes that are not over (`L08ClubsData.clubEvents`). One theme goes

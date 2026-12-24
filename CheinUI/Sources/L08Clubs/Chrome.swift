@@ -178,6 +178,8 @@ struct L08Scaffold<Content: View>: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        // A field on the page (通知, 角色 search) closes its keyboard when the page is scrolled.
+        .scrollDismissesKeyboard(.interactively)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinPaper.ground)
         .navigationTitle(showsTitle ? title.text(lang) : "")

@@ -496,6 +496,9 @@ struct L08DragSheet<Content: View>: View {
     var full: Bool = false
     var cover: Bool = false
     var dismissTitle: CheinCopy? = nil
+    /// An untitled sheet that brings no close of its own: the kit close at the leading edge, and a body that
+    /// scrolls when large text makes it taller than the sheet (and sizes a medium sheet to its content).
+    var closes: Bool = false
     var onDismiss: () -> Void
     @ViewBuilder var content: () -> Content
 
@@ -511,6 +514,13 @@ struct L08DragSheet<Content: View>: View {
     @ViewBuilder private var sheet: some View {
         if let dismissTitle {
             L08TitledSheet(title: dismissTitle, onClose: onDismiss, content: content)
+        } else if closes {
+            content()
+                .overlay(alignment: .topLeading) {
+                    CheinGlassClose(action: onDismiss)
+                        .padding(.horizontal, CheinSpace.side)
+                }
+                .cheinSheetBody()
         } else {
             content()
         }
@@ -2100,7 +2110,7 @@ struct ClubCreatePage: View {
         .cheinHaptic(.success, trigger: successTicks)
         .cheinHaptic(.error, trigger: failTicks)
         .overlay {
-            L08DragSheet(presented: sheet != nil, onDismiss: { sheet = nil }) {
+            L08DragSheet(presented: sheet != nil, closes: true, onDismiss: { sheet = nil }) {
                 imageSheet(heldSheet)
             }
         }
@@ -2968,6 +2978,7 @@ struct ClubEditPage: View {
             L08DragSheet(
                 presented: sheet != nil,
                 dismissTitle: heldSheet.id == "dissolve" ? CheinCopy(zh: "解散前待处理", en: "To do before disbanding") : nil,
+                closes: true,
                 onDismiss: { sheet = nil }
             ) {
                 editSheet(heldSheet)
@@ -3175,33 +3186,61 @@ struct ClubEditPage: View {
     }
 
     /// 成员保留名额: value + the prototype's `.stepper` (8 pt-corner grey segment, two 44 × 32 halves, hairline split).
+    /// Title, count and stepper in one capsule; at accessibility sizes the title takes its own line above them.
     private var quotaRow: some View {
-        HStack(spacing: CheinRadius.xs) {
-            L08Text(copy: CheinCopy(zh: "成员保留名额", en: "Member reserved spots"), style: .body)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Text(CheinCopy(zh: "\(quota) 个", en: "\(quota)").text(lang))
-                .font(.chein(.subhead))
-                .monospacedDigit()
-                .foregroundStyle(CheinPaper.ink3)
-                .contentTransition(.numericText())
-                .animation(CheinMotion.push, value: quota)
-            HStack(spacing: 0) {
-                stepperButton("minus", enabled: quota > 0, label: CheinCopy(zh: "减少", en: "Reduce")) { quota = max(0, quota - 1) }
-                Rectangle()
-                    .fill(CheinPaper.ink.opacity(0.1))
-                    .frame(width: 0.5, height: 32)
-                stepperButton("plus", enabled: quota < 20, label: CheinCopy(zh: "增加", en: "Increase")) { quota = min(20, quota + 1) }
+        let ax: Bool = typeSize.isAccessibilitySize
+        return Group {
+            if ax {
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    quotaTitle
+                    HStack(spacing: CheinRadius.xs) {
+                        quotaValue
+                        Spacer(minLength: CheinRadius.xs)
+                        quotaStepper
+                    }
+                }
+                .padding(.vertical, CheinRadius.s)
+            } else {
+                HStack(spacing: CheinRadius.xs) {
+                    quotaTitle
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    quotaValue
+                    quotaStepper
+                        .padding(.leading, CheinRadius.xs)
+                }
             }
-            .background(CheinColor.secondaryFill, in: RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous))
-            .padding(.leading, CheinRadius.xs)
         }
         .foregroundStyle(CheinPaper.ink)
         .padding(.leading, CheinFormMetrics.fieldInset)
         .padding(.trailing, 12)
         .frame(minHeight: CheinFormMetrics.fieldHeight)
-        .background(CheinPaper.card, in: Capsule(style: .continuous))
+        .background(CheinPaper.card, in: ax ? AnyShape(RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)) : AnyShape(Capsule(style: .continuous)))
         .accessibilityElement(children: .contain)
+    }
+
+    private var quotaTitle: some View {
+        L08Text(copy: CheinCopy(zh: "成员保留名额", en: "Member reserved spots"), style: .body)
+    }
+
+    private var quotaValue: some View {
+        Text(CheinCopy(zh: "\(quota) 个", en: "\(quota)").text(lang))
+            .font(.chein(.subhead))
+            .monospacedDigit()
+            .foregroundStyle(CheinPaper.ink3)
+            .contentTransition(.numericText())
+            .animation(CheinMotion.push, value: quota)
+    }
+
+    private var quotaStepper: some View {
+        HStack(spacing: 0) {
+            stepperButton("minus", enabled: quota > 0, label: CheinCopy(zh: "减少", en: "Reduce")) { quota = max(0, quota - 1) }
+            Rectangle()
+                .fill(CheinPaper.ink.opacity(0.1))
+                .frame(width: 0.5, height: 32)
+            stepperButton("plus", enabled: quota < 20, label: CheinCopy(zh: "增加", en: "Increase")) { quota = min(20, quota + 1) }
+        }
+        .background(CheinColor.secondaryFill, in: RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous))
     }
 
     private func stepperButton(_ symbol: String, enabled: Bool, label: CheinCopy, action: @escaping () -> Void) -> some View {

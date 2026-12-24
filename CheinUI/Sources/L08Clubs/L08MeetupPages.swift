@@ -27,6 +27,7 @@ struct ClubEventPage: View {
     @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLang) private var lang
     @Environment(\.openURL) private var openURL
+    @Environment(\.cheinPushedPage) private var pushed
 
     @State private var shown: String = ""
     @State private var board: L08MeetLive.Board?
@@ -68,7 +69,10 @@ struct ClubEventPage: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ClubArrivalClose(lang: lang, action: close)
+                // A pushed page has the system back; the Close is for the card and the lane root only.
+                if onClose != nil || !pushed {
+                    ClubArrivalClose(lang: lang, action: close)
+                }
                 // r4 phone 1 (zzz-club-event.js): 分享 top right, with the same text as 邀请好友 (sample only: a live
                 // event has no share link yet, so it gets no button).
                 if let event, let text = shareText(event) {
@@ -84,6 +88,8 @@ struct ClubEventPage: View {
                 await load()
                 arrivalOpen = await arrival.isOpen()
             }
+            // Pull to refresh where the card scrolls (arrival, large text): the event stays while it is read again.
+            .refreshable { await load(quiet: true) }
             .sheet(isPresented: $guestsShown) { guests }
             .alert(CheinCopy(zh: "支付 \(price)", en: "Pay \(price)").text(lang), isPresented: $payAsked) {
                 Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) {}
@@ -140,13 +146,21 @@ struct ClubEventPage: View {
 
     private var liveState: String { found?.state ?? "error" }
 
-    private func load() async {
+    private func load(quiet: Bool = false) async {
         guard case .live(let data) = source else { return }
         loading = true
         defer { loading = false }
         let loop: L08ClubLoopData? = CheinData.resolve(L08ClubLoopData.self)
         if let loop { rsvpOn = await loop.isOn(.rsvp) } else { rsvpOn = false }
-        switch await L08MeetLive.load(data, clubID: clubID) {
+        let result: L08MeetLive.Outcome = await L08MeetLive.load(data, clubID: clubID)
+        // Pull to refresh keeps the event on screen when the read fails.
+        if quiet, board != nil {
+            if case .failed = result {
+                session.say(CheinCopy(zh: "没能刷新，请稍后再试", en: "Couldn’t refresh. Try again later"))
+                return
+            }
+        }
+        switch result {
         case .ready(let value):
             board = value
             rsvp = nil
