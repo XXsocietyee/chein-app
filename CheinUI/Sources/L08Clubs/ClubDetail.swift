@@ -335,6 +335,11 @@ struct ClubDetailPage: View {
     /// Live: the sessions of `directorTopic` (nil until read), the theme being read, and the club's game themes.
     @State private var directorSessions: CheinLoad<[L08DirectorSession]>?
     @State private var directorBusy: String?
+    /// 选择场次 is open for 现场名册与核销 (else for 活动导演台), with the sessions of these themes.
+    @State private var picksRoster = false
+    @State private var rosterTopics: [String] = []
+    /// The theme of the project card whose 场次工具 is open.
+    @State private var toolsTopic = ""
     @State private var gameTopics: Set<String>?
 
     private let club: L08Club
@@ -2203,7 +2208,7 @@ struct ClubDetailPage: View {
                 offline: offline,
                 onPrimary: { ownerPrimary(stage) },
                 onSession: { go("club-event-ops", params: clubParams) },
-                onRoster: { go("club-event-ops", params: clubParams) }
+                onRoster: { openRoster(eventRows.map(\.id)) }
             )
             .id("now-card")
             if role.owner && !hideProjects {
@@ -2289,6 +2294,7 @@ struct ClubDetailPage: View {
                             }
                             if perms.events || perms.activities || perms.director {
                                 miniCapsule(CheinCopy(zh: "场次工具", en: "Session tools")) {
+                                    toolsTopic = event.id
                                     sheet = .sessionTools
                                 }
                             }
@@ -2432,11 +2438,55 @@ struct ClubDetailPage: View {
     /// (the row is busy meanwhile); one opens the page, several open 选择场次, none / a failed read show in the sheet.
     private func openDirector(_ event: L08Event) {
         directorTopic = event.id
+        picksRoster = false
         guard live != nil else {
             sheet = .directorPick
             return
         }
         Task { @MainActor in await readDirectorSessions(topic: event.id, opensSheet: true) }
+    }
+
+    /// 现场名册与核销: the page lists the people of one session, so the session comes first. Live: 选择场次 with the
+    /// sessions of these themes; a single one opens at once. The review host opens the page, as the prototype does.
+    private func openRoster(_ topics: [String]) {
+        guard live != nil else {
+            sheet = nil
+            go("club-event-ops", params: clubParams)
+            return
+        }
+        guard directorBusy == nil else { return }
+        picksRoster = true
+        rosterTopics = topics
+        directorSessions = .loading
+        sheet = .directorPick
+        Task { @MainActor in await readRosterSessions() }
+    }
+
+    private func readRosterSessions() async {
+        guard directorBusy == nil else { return }
+        guard let data = CheinData.resolve(L08DirectorEntryData.self), !club.id.isEmpty else {
+            directorSessions = .failed(message: "")
+            return
+        }
+        directorBusy = "roster"
+        var loads: [CheinLoad<[L08DirectorSession]>] = []
+        for topic in rosterTopics {
+            let load: CheinLoad<[L08DirectorSession]> = await data.l08DirectorSessions(clubID: club.id, topicID: topic)
+            loads.append(load)
+        }
+        directorBusy = nil
+        // Closed meanwhile: nothing opens by itself.
+        guard picksRoster, sheet?.id == L08DetailSheet.directorPick.id else { return }
+        let all: CheinLoad<[L08DirectorSession]> = L08DirectorEntry.merged(loads)
+        directorSessions = all
+        if case .open(let activityID) = L08DirectorEntry.next(all) { openRosterSession(activityID) }
+    }
+
+    /// `club-event-ops` with the session: 本场名册 and 本场管理.
+    private func openRosterSession(_ activityID: Int) {
+        var rows: [L08DirectorSession] = []
+        if case .loaded(let loaded)? = directorSessions { rows = loaded }
+        goAfterSheet("club-event-ops", params: L08DirectorEntry.rosterParams(clubID: club.id, activityID: activityID, rows: rows))
     }
 
     private func readDirectorSessions(topic: String, opensSheet: Bool) async {
@@ -2753,9 +2803,18 @@ struct ClubDetailPage: View {
                 case .directorPick:
                     L08DirectorPick(
                         sessions: live == nil ? nil : (directorSessions ?? .loading),
-                        onRetry: live == nil ? nil : { Task { @MainActor in await readDirectorSessions(topic: directorTopic, opensSheet: false) } },
-                        busy: directorBusy != nil
+                        onRetry: live == nil ? nil : {
+                            Task { @MainActor in
+                                if picksRoster { await readRosterSessions() } else { await readDirectorSessions(topic: directorTopic, opensSheet: false) }
+                            }
+                        },
+                        busy: directorBusy != nil,
+                        roster: picksRoster
                     ) { activityID, next in
+                        if picksRoster, let session = Int(activityID) {
+                            openRosterSession(session)
+                            return
+                        }
                         sheet = nil
                         go("club-director", state: next, params: ["clubId": club.id, "topicId": directorTopic, "activityId": activityID])
                     }
@@ -3717,8 +3776,7 @@ struct ClubDetailPage: View {
                 }
                 if p.events || p.activities {
                     CheinRow(CheinCopy(zh: "现场名册与核销", en: "On-site roster and redemption").text(lang)) {
-                        sheet = nil
-                        go("club-event-ops", params: clubParams)
+                        openRoster(eventRows.map(\.id))
                     }
                 }
             }
@@ -3731,8 +3789,7 @@ struct ClubDetailPage: View {
                 .padding(.horizontal, CheinSpace.side)
             L08Group {
                 CheinRow(CheinCopy(zh: "现场名册与核销", en: "On-site roster and redemption").text(lang)) {
-                    sheet = nil
-                    go("club-event-ops", params: clubParams)
+                    openRoster([toolsTopic])
                 }
                 if L08ManageLive.sessionRolesShown(live: live != nil) {
                     CheinRow(CheinCopy(zh: "分配领队与核销员", en: "Assign leads and verifiers").text(lang)) {
