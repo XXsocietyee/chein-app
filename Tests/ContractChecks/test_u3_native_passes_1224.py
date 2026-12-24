@@ -97,14 +97,16 @@ class Row31WalletPullToRefresh(unittest.TestCase):
             self.assertIn('"%s"' % page, pages)
         self.assertNotIn("invoice-title-edit", pages)
         self.assertIn("live != nil && !isPeek && Self.l14PullPages.contains(route.pageID)", self.live)
-        self.assertIn("await liveLoad(manual: true)", between(self.live, "func livePull() async {", "\n    }\n"))
+        pull = between(self.live, "func livePull() async {", "\n    }\n")
+        self.assertIn("await liveLoad(pulled: true)", pull)
+        self.assertNotIn("manual: true", pull)
 
     def test_failed_pull_keeps_rows(self):
-        load = between(self.live, "func liveLoad(manual: Bool = false) async {", "private func l14QuietOverview")
+        load = between(self.live, "func liveLoad(manual: Bool = false, pulled: Bool = false) async {", "private func l14QuietOverview")
         self.assertNotIn("l14Settle(l14FailureState(message))", load)
-        self.assertEqual(load.count("l14Failed(message, manual: manual)"), 4)
-        failed = between(self.live, "private func l14Failed(_ message: String, manual: Bool) {", "\n    }\n")
-        self.assertIn('if manual, state != "signed-out", Self.l14ShownStates.contains(route.state) {', failed)
+        self.assertEqual(load.count("l14Failed(message, pulled: pulled)"), 4)
+        failed = between(self.live, "private func l14Failed(_ message: String, pulled: Bool) {", "\n    }\n")
+        self.assertIn('if pulled, state != "signed-out", Self.l14ShownStates.contains(route.state) {', failed)
         self.assertLess(failed.index("say(l14NotLoaded, .error)"), failed.index("l14Settle(state)"))
         self.assertIn('Self.l14ShownStates', failed)
 
