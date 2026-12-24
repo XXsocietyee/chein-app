@@ -17,7 +17,8 @@ import QuestifyCore
 /// from what the old screen `RoamItemDetailView` used:
 /// - merchant: `roamReader.roamMerchantDetail(id:)` (`api/merchant/public-detail`; the public whitelist has no phone);
 /// - 我的进度: `RoamPOIActionModel` + `session.makeRoamPOIActions()` (`api/city/nodes/{id}/complete`, the pending
-///   journal, one GCJ-02 fix), the photo through `makeChallengePOIPhotoUploader`, the code through `NativeQRScanner`;
+///   journal, one GCJ-02 fix), the photo through `makeChallengePOIPhotoUploader` and the code through the
+///   `NativeQRScanner` session, both drawn by the module's covers (`CheinDataL03CaptureLive.swift`);
 /// - reviews and sources: `RoamPlaceExtrasProduction` (the reads behind `RoamPlaceExtrasMount`); report and block are
 ///   the native row's (`CheinSafety.data`: `api/comment/report`, the same block call), `UGCBlockedFilterContainer`
 ///   still hides a blocked author;
@@ -184,22 +185,15 @@ import QuestifyCore
 
     override var scannerAvailable: Bool { true }
 
-    override func photoCapture(note: String?, done: @escaping (String) -> Void, cancel: @escaping () -> Void) -> AnyView? {
-        guard let session, let uploader = session.makeChallengePOIPhotoUploader(poiID: poiID) else { return nil }
-        return AnyView(
-            NavigationStack {
-                ScrollView {
-                    ChallengePOIPhotoCapture(lead: note, uploader: uploader, confirmed: false) { url in done(url) }
-                        .padding(CYSpacing.pageHorizontal)
-                }
-                .cyPageTitle("roam.poi.photo.title")
-            }
-        )
+    /// The module's photo cover over the same scoped uploader and stamp camera as `ChallengePOIPhotoCapture`.
+    override func photoEngine() -> L03PhotoEngine? {
+        guard let uploader = session?.makeChallengePOIPhotoUploader(poiID: poiID), uploader.isConfigured,
+              uploader.scope != nil else { return nil }
+        return L03PhotoEngineLive(uploader: uploader)
     }
 
-    override func scanner(done: @escaping (String) -> Void, cancel: @escaping () -> Void) -> AnyView? {
-        AnyView(NativeQRScanner { code in done(code) })
-    }
+    /// The module's scanner cover over the same `NativeQRScanner` session and camera.
+    override func scanEngine() -> L03ScanEngine? { L03ScanEngineLive(session: QRScannerSession()) }
 
     override func openSettings() {
         guard let url = URL(string: UIApplication.openSettingsURLString) else { return }

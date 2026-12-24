@@ -22,7 +22,11 @@ public enum L03RoamLive {
         CheinPageSpec(
             id: "poi-detail",
             title: "据点详情",
-            states: ["normal", "loading", "error", "unavailable", "missing-param", "catalog", "completed", "pending", "merchant-error", "review-fail", "live"]
+            states: [
+                "normal", "loading", "error", "unavailable", "missing-param", "catalog", "completed", "pending", "merchant-error", "review-fail", "live",
+                // Pictures for 28 (DEBUG, L03LiveCaptureSample.swift): report, photo and scanner on scripted engines.
+                "live-review", "live-report", "live-photo", "live-photo-failed", "live-photo-denied", "live-scan", "live-scan-denied"
+            ]
         ),
         CheinPageSpec(id: "official-routes", title: "官方线路", states: ["normal", "loading", "error", "empty"]),
         CheinPageSpec(id: "official-route", title: "线路详情", states: ["normal", "loading", "error", "notfound", "no-nodes"]),
@@ -42,6 +46,8 @@ public enum L03RoamLive {
         // `<page>@live`: the live page with scripted answers (PAGE-STANDARD "Pictures for 27"); never in Release.
         if state == "live" {
             L03LiveSampleRoot(pageID: id, params: params)
+        } else if L03LiveCaptureSample.handles(id, state) {
+            L03LiveCaptureRoot(state: state)
         } else {
             let _ = L03LiveSampleStore.reset()
             L03Root(pageID: id, state: state, params: params)

@@ -197,10 +197,12 @@ public struct L03ProgressSnapshot: Equatable, Sendable {
     open var photoAvailable: Bool { false }
     /// A QR code can be scanned here.
     open var scannerAvailable: Bool { false }
-    /// The app's photo capture and upload; `done` gets the uploaded photo's address. Nil: no photo check-in here.
-    open func photoCapture(note: String?, done: @escaping (String) -> Void, cancel: @escaping () -> Void) -> AnyView? { nil }
-    /// The app's QR scanner; `done` gets the scanned code. Nil: no code check-in here.
-    open func scanner(done: @escaping (String) -> Void, cancel: @escaping () -> Void) -> AnyView? { nil }
+    /// The app's camera and upload for one photo, drawn by the module's photo cover (`L03PhotoCapturePage`). Nil: no
+    /// photo check-in here.
+    open func photoEngine() -> L03PhotoEngine? { nil }
+    /// The app's QR scanner session and camera, drawn by the module's scanner cover (`L03ScannerPage`). Nil: no code
+    /// check-in here.
+    open func scanEngine() -> L03ScanEngine? { nil }
     /// 打开设置 after the location was denied.
     open func openSettings() {}
 }
@@ -394,6 +396,13 @@ enum L03PartsCopy {
 /// `poi-detail@live` (CheinHost and previews only): scripted, public answers that arrive after the node, so the picture
 /// shows every part loading while it is still empty. No player data: the review list answers empty.
 @MainActor final class L03LiveSampleParts: L03PlaceDetailParts {
+    /// `poi-detail@live-review`: one made-up review with its ⋯.
+    private let review: Bool
+
+    init(review: Bool = false) {
+        self.review = review
+    }
+
     func merchant(id: Int) async -> L03PartRead<L03LiveMerchant> {
         try? await Task.sleep(nanoseconds: 900_000_000)
         return .loaded(L03LiveMerchant(
@@ -405,7 +414,7 @@ enum L03PartsCopy {
 
     func progress(poiID: Int) -> L03PlaceProgress? { L03LiveSampleProgress() }
 
-    func extras(poiID: Int) -> L03PlaceExtras? { L03LiveSampleExtras() }
+    func extras(poiID: Int) -> L03PlaceExtras? { L03LiveSampleExtras(review: review) }
 
     var challengeOpen: Bool { false }
     var codeOpen: Bool { false }
@@ -426,12 +435,22 @@ enum L03PartsCopy {
     }
 }
 
-/// Reviews that answer late and empty (no player data in a picture).
+/// Reviews that answer late: empty (no player data in a picture), or one made-up review for `@live-review`.
 @MainActor final class L03LiveSampleExtras: L03PlaceExtras {
+    private let review: Bool
+
+    init(review: Bool = false) {
+        self.review = review
+        super.init()
+    }
+
     override func load() {
+        let reviews = review
+            ? [L03LiveReview(id: "1", memberID: 9001, name: "林野", time: "12月20日", stars: 5, text: "二楼靠窗的位置很好，题目也有意思。")]
+            : []
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 1_300_000_000)
-            self?.snapshot = L03ExtrasSnapshot(reviewsLoaded: true)
+            self?.snapshot = L03ExtrasSnapshot(reviews: reviews, reviewsLoaded: true)
         }
     }
 }
