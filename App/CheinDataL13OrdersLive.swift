@@ -140,6 +140,13 @@ final class L13OrdersLive: L13OrdersData {
         guard let number = Int(ticketID), number > 0 else { return .failed(message: L13LiveText.unavailable) }
         let coordinator = session.makeVerificationCodeCoordinator(target: VerificationCodeTarget(kind: .ticket, id: number))
         await coordinator.present()
+        return Self.entryCode(from: coordinator)
+    }
+
+    /// The page's answer for a presented ticket code. A failure without a server sentence (no connection, a
+    /// timeout, a broken or non-2xx answer) is `.unreachable`: the page keeps a code that still has time and says
+    /// its own line. A reason the server states stays `.failed` with that sentence, shown as it is.
+    static func entryCode(from coordinator: VerificationCodeCoordinator) -> L13EntryCode {
         switch coordinator.phase {
         case .ready:
             guard let code = coordinator.displayCode else { return .failed(message: L13LiveText.codeFailed) }
@@ -148,6 +155,10 @@ final class L13OrdersLive: L13OrdersData {
             return .chooseSeat(count: coordinator.seatCount)
         case .login:
             return .needsSignIn
+        // A scanned seat (`seatVerified`) still ends as 已签到 through the classification below.
+        case .failed where !coordinator.seatVerified
+            && (coordinator.serverMessage ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty:
+            return .unreachable
         default:
             // O8: an already-scanned ticket shows 已签到, not a retryable error (duplicate check-in refused).
             switch TicketEntryRefusal.classify(message: coordinator.serverMessage, seatVerified: coordinator.seatVerified) {
