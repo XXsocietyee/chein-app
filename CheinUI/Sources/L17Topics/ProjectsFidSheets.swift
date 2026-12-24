@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 // Sheets owned by my-projects / project-detail (prototype projects.js `sheets`). Routed from L17Host via L17OwnedSheets.
 
@@ -471,7 +472,8 @@ struct L17CustomersBody: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: L17Metric.stack) {
-            L17SheetHeader(title: L17Copy("客户", "Customers"), isComplete: true, missing: L17Copy("完成", "Done"), actionLabel: L17Copy("定向广播", "Targeted broadcast"), onConfirm: showBroadcast) { session.presented = nil }
+            // The sample broadcast reaches nobody (its 已发送给 3 位玩家 is a toast only): previews only.
+            L17SheetHeader(title: L17Copy("客户", "Customers"), isComplete: true, missing: L17Copy("完成", "Done"), actionLabel: L17Copy("定向广播", "Targeted broadcast"), onConfirm: CheinData.samplesAllowed ? showBroadcast : nil) { session.presented = nil }
             L17ProjSheetGroup {
                 ForEach(Array(L17Data.regs.enumerated()), id: \.element.0) { index, row in
                     if index > 0 { Divider().padding(.leading, L17Metric.inset) }
@@ -488,8 +490,10 @@ struct L17CustomersBody: View {
                     .buttonStyle(L17PressStyle())
                 }
             }
-            CheinButton(L17Copy("定向广播", "Targeted broadcast").text(lang), action: showBroadcast)
-                .padding(.top, L17Metric.tight)
+            if CheinData.samplesAllowed {
+                CheinButton(L17Copy("定向广播", "Targeted broadcast").text(lang), action: showBroadcast)
+                    .padding(.top, L17Metric.tight)
+            }
         }
         .padding(L17Metric.inset)
     }
@@ -531,6 +535,8 @@ struct L17BroadcastBody: View {
             return
         }
         session.presented = nil
+        // Previews only: the entry is hidden in Release and live sessions (the broadcast reaches nobody).
+        guard CheinData.samplesAllowed else { return }
         session.report(L17Copy("已发送给 3 位玩家", "Sent to 3 players"))
     }
 }
@@ -543,6 +549,8 @@ struct L17QRBody: View {
 
     private func saveImage() {
         session.presented = nil
+        // Previews only: the QR entry is hidden in Release and live sessions (nothing is written to Photos).
+        guard CheinData.samplesAllowed else { return }
         session.report(L17Copy("已保存到相册", "Saved to Photos"))
     }
 

@@ -273,3 +273,12 @@ private func face(_ preview: U3WidgetPreview, _ values: U3WidgetValues, _ lang: 
     #expect(page?.title == "小组件")
     #expect(page?.states == ["normal", "empty", "widget-howto"])
 }
+
+// MARK: Black, white and grey (ui-3 12-23)
+
+/// A day not walked is the primary colour at 0.12 to 0.15, and today's fill sits inside its outline, as the widget.
+@Test func streakCellsTellWalkedDaysByOpacity() {
+    #expect(U3StreakCell.notWalkedOpacity >= 0.12)
+    #expect(U3StreakCell.notWalkedOpacity <= 0.15)
+    #expect(U3StreakCell.todayInset == 2)
+}
