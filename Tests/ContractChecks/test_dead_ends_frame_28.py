@@ -104,6 +104,10 @@ class DeadEndsFrame28(unittest.TestCase):
         self.assertIn('var debugDescription: String { "invite link" }', wrapper)
         self.assertIn('shareLink: link.shareURL?.url.absoluteString', read('App/CheinDataL05JourneyLive.swift'))
 
+    def test_passport_share_not_drawn_without_a_passport_link(self):
+        page = read('CheinUI/Sources/L04Passport/PassportPage.swift')
+        self.assertIn('showsShare: !isLive && (mode == "normal" || mode == "mist")', page)
+
 
 if __name__ == '__main__':
     unittest.main()
