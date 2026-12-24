@@ -4,16 +4,17 @@ import UIKit
 
 /// 底下和两边的按钮：主要的一个用字的颜色铺满，次要的浮在面板上。
 struct SRPetModeAction: View {
-    let title: String, colors: SRPetModeColors, isPrimary: Bool, isSilent: Bool, action: () -> Void
+    let title: String, colors: SRPetModeColors, isPrimary: Bool, isSilent: Bool, said: SRPetBubbleTone, action: () -> Void
     /// - isSilent: 点了以后自己会震的，按下去就不再震。
-    init(title: String, colors: SRPetModeColors, isPrimary: Bool, isSilent: Bool = false, action: @escaping () -> Void) { self.title = title; self.colors = colors; self.isPrimary = isPrimary; self.isSilent = isSilent; self.action = action }
+    /// - said: 这个按钮是等着玩家说的一句话，换成玩家那边的颜色；不给就是普通按钮。
+    init(title: String, colors: SRPetModeColors, isPrimary: Bool, isSilent: Bool = false, said: SRPetBubbleTone = .plain, action: @escaping () -> Void) { self.title = title; self.colors = colors; self.isPrimary = isPrimary; self.isSilent = isSilent; self.said = said; self.action = action }
     var body: some View {
         Button(action: action) {
             // 放不下就换行，按钮跟着长高，字不缩
             Text(title).font(.headline).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 12).padding(.vertical, 8)
                 .frame(maxWidth: .infinity, minHeight: 52)
-                .foregroundStyle((isPrimary ? colors.ground : colors.ink).color)
-                .background((isPrimary ? colors.ink : colors.panel).color, in: RoundedRectangle(cornerRadius: colors.look == .paper || colors.look == .cyber ? 8 : 26, style: .continuous))
+                .foregroundStyle((!said.isPlain ? said.mineInk : isPrimary ? colors.ground : colors.ink).color)
+                .petBubbleMine(said, in: RoundedRectangle(cornerRadius: colors.look == .paper || colors.look == .cyber ? 8 : 26, style: .continuous), plain: isPrimary ? colors.ink : colors.panel)
                 .contentShape(Rectangle())
         }.buttonStyle(isSilent ? .storyPressSilent : .storyPress)  // 点了自己会震的由叫的人说
     }
@@ -256,15 +257,12 @@ private struct SRPetModeSpeech: View {
 /// 它在想：三个点轮着亮。
 private struct SRPetModeDots: View {
     let tail: Double, reduced: Bool
+    @Environment(\.srPetBubble) private var tone
     @State private var isOn = false
     var body: some View {
-        HStack(spacing: 5) { ForEach(0..<3, id: \.self) { i in Circle().fill(Color(white: 0.07)).frame(width: 7, height: 7).opacity(isOn ? 1 : 0.35).animation(reduced ? nil : .easeInOut(duration: 0.5).repeatForever(autoreverses: true).delay(Double(i) * 0.15), value: isOn) } }
+        HStack(spacing: 5) { ForEach(0..<3, id: \.self) { i in Circle().fill(tone.ink.color).frame(width: 7, height: 7).opacity(isOn ? 1 : 0.35).animation(reduced ? nil : .easeInOut(duration: 0.5).repeatForever(autoreverses: true).delay(Double(i) * 0.15), value: isOn) } }
             .padding(.vertical, 18).padding(.horizontal, 18)
-            .background {
-                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white)
-                    .overlay(alignment: .bottom) { RoundedRectangle(cornerRadius: 3).fill(.white).frame(width: 14, height: 14).rotationEffect(.degrees(45)).offset(x: tail, y: 5) }
-                    .compositingGroup().shadow(color: .black.opacity(0.18), radius: 12, y: 6)
-            }
+            .background { SRPetBubblePlate(tone: tone, corners: .init(22), tail: tail, shade: .init(alpha: 0.18, radius: 12, y: 6)) }
             .onAppear { isOn = true }
     }
 }

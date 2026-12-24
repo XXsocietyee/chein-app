@@ -15,7 +15,7 @@ private struct SRPetPlayTry: View {
         _stage = StateObject(wrappedValue: SRPetPlayStage(stop: stop, pet: pet, tone: .make(look: look, palette: palette), palette: palette, person: person, seed: 7))
     }
     var body: some View {
-        SRPetPlayView(stage: stage).task {
+        SRPetPlayView(stage: stage).environment(\.srPetBubble, .of(stage.tone.look)).task {
             stage.feel = haptics
             stage.onWin = { stage.gift = SRPetModeGift(stop: 3, k: .hint, n: 1) }
             try? await Task.sleep(for: .seconds(0.8))

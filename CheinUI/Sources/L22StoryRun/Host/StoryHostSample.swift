@@ -88,6 +88,7 @@ public struct StoryRunDemo: View {
     }
     public var body: some View {
         StoryRunView(source: source, store: store, look: look, palette: palette, picked: pet.rawValue, outbox: QZMemoryOutbox(), actions: StoryRunActions(leave: {}, bag: { isBagOpen = true }))
+            .petBubbles(look)
             .sheet(isPresented: $isBagOpen) {
                 StoryToolsSheet(kind: .bag, data: source.page.tools, onClose: { isBagOpen = false }).environment(\.storySkin, StorySkin(look, palette))
             }

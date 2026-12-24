@@ -674,6 +674,7 @@ private struct L19StoryRunScreen: View {
         StoryRunView(source: host, store: host.store, look: look, palette: palette, picked: model.livePlay?.pet, outbox: host.outbox,
                      launch: shot.map { StoryRunLaunch(page: $0.page, cover: $0.cover, ticket: $0.ticket, size: $0.size, scale: $0.scale) },
                      actions: StoryRunActions(leave: { model.leaveGame() }, menu: { model.sheet = .tools }, map: openMap, notice: { model.report($0) }, home: { CheinGameLaunch.shared.quietly { model.back(quietly: true) } }, bag: { isBagOpen = true }))
+            .petBubbles(look)
             .cheinHidesSystemBar()
             .cheinHidesSystemBack()
             .sheet(isPresented: $isBagOpen) {

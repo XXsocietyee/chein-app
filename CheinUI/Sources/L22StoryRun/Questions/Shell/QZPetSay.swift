@@ -10,6 +10,7 @@ public extension View {
 
 private struct QZPetSay: View {
     let visit: QZPetVisit, isOn: Bool, reduced: Bool
+    @Environment(\.srPetBubble) private var tone
     @ScaledMetric(relativeTo: .callout) private var unit = 1.0
 
     var body: some View {
@@ -20,12 +21,13 @@ private struct QZPetSay: View {
         ZStack(alignment: isLeft ? .bottomLeading : .bottomTrailing) {
             if isOn {
                 SRPetPages(parts: parts, seconds: { _ in visit.saySeconds / Double(max(1, parts.count)) }) { words in
-                    QZShellText(text: words, type: b.type, scale: scale, font: .system(size: letter, weight: .semibold)).fixedSize()
+                    QZPetWords(text: words, type: b.type, scale: scale, font: .system(size: letter, weight: .semibold), tone: tone).fixedSize()
                 }
-                .underline(visit.offersHint)
-                .foregroundStyle(Color(white: 0.067))
+                .underline(visit.offersHint && tone.isPlain)
+                .foregroundStyle(tone.ink.color)
                 .padding(.horizontal, b.padX).padding(.vertical, b.padY)
-                .background { shape(b).fill(.white).shadow(color: .black.opacity(0.2), radius: 12, y: 8) }
+                .petBubbleArrow(tone, isOn: visit.offersHint, pad: b.padX)
+                .background { SRPetBubblePlate(tone: tone, corners: corners(b), isActive: visit.offersHint, shade: .init(alpha: 0.2, radius: 12, y: 8)) }
                 .contentShape(Rectangle().inset(by: visit.offersHint ? -8 : 0))
                 .transition(.modifier(active: QZPetSayPop(isIn: false, anchor: UnitPoint(x: isLeft ? 0.1 : 0.9, y: 1)),
                                       identity: QZPetSayPop(isIn: true, anchor: UnitPoint(x: isLeft ? 0.1 : 0.9, y: 1))))
@@ -38,9 +40,24 @@ private struct QZPetSay: View {
         .alignmentGuide(.bottom) { d in d[.bottom] + b.bottom }
     }
 
-    private func shape(_ b: QZPetBubble) -> UnevenRoundedRectangle {
-        UnevenRoundedRectangle(topLeadingRadius: b.round, bottomLeadingRadius: b.tip == .bottomLeft ? b.sharp : b.round,
-                               bottomTrailingRadius: b.tip == .bottomRight ? b.sharp : b.round, topTrailingRadius: b.round, style: .circular)
+    private func corners(_ b: QZPetBubble) -> SRPetBubbleCorners {
+        SRPetBubbleCorners(topLeft: b.round, topRight: b.round, bottomRight: b.tip == .bottomRight ? b.sharp : b.round, bottomLeft: b.tip == .bottomLeft ? b.sharp : b.round)
+    }
+}
+
+/// 题里那句话。框由 `QZShellText` 撑，和原来一样大；有数字时把上了色的盖在同一处，行高、字距照它的算法。
+private struct QZPetWords: View {
+    let text: String, type: QZShellType, scale: Double, font: Font, tone: SRPetBubbleTone
+    @State private var probe = CGSize.zero
+    var body: some View {
+        let whole = QZShellText(text: text, type: type, scale: scale, font: font)
+        if tone.isPlain || !SRPetBubbleTone.cut(text).contains(where: \.isNumber) { whole } else {
+            let gap = type.gap(natural: Double(probe.height), scale: scale)
+            whole.hidden().overlay(alignment: .topLeading) {
+                tone.text(text).font(font).kerning(type.kerning(width: Double(probe.width), scale: scale)).lineSpacing(gap).padding(.vertical, gap / 2).fixedSize()
+            }
+            .background { Text(QZShellType.probe).font(font).kerning(1).lineLimit(1).fixedSize().hidden().accessibilityHidden(true).onGeometryChange(for: CGSize.self) { $0.size } action: { probe = $0 } }
+        }
     }
 }
 
@@ -52,11 +69,13 @@ private struct QZPetSayPop: ViewModifier {
 /// 排序排得太满，底下放不下气泡：有线索的那句话贴在「提示」右下（proto/kinds/order/pet.css 的 .od-tip）。
 struct QZPetTip: View {
     let text: String, scale: Double, onTap: () -> Void
+    @Environment(\.srPetBubble) private var tone
     var body: some View {
         Button(action: onTap) {
-            QZShellText(text: text, type: .hint, scale: scale, font: .system(size: QZShellType.hint.size * scale, weight: .medium)).underline()
-                .foregroundStyle(Color(white: 0.067)).padding(.horizontal, 14).frame(height: 36 * scale)
-                .background(.white, in: UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 18, bottomTrailingRadius: 18, topTrailingRadius: 18, style: .circular))
+            QZPetWords(text: text, type: .hint, scale: scale, font: .system(size: QZShellType.hint.size * scale, weight: .medium), tone: tone).underline(tone.isPlain)
+                .foregroundStyle(tone.ink.color).padding(.horizontal, 14).frame(height: 36 * scale)
+                .petBubbleArrow(tone, isOn: true, pad: 14)
+                .background { SRPetBubblePlate(tone: tone, corners: .init(topLeft: 5, topRight: 18, bottomRight: 18, bottomLeft: 18), isActive: true) }
                 .contentShape(Rectangle().inset(by: -4))
         }
         .buttonStyle(.storyPress)

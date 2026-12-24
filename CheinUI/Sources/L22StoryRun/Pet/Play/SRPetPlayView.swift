@@ -208,6 +208,7 @@ private struct SRPetPlayTalk: View {
     @ObservedObject var stage: SRPetPlayStage
     let ask: SRPetPlayAsk
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.srPetBubble) private var tone
     @ScaledMetric(relativeTo: .callout) private var grown = 1.0
     @ScaledMetric(relativeTo: .subheadline) private var nameGrown = 1.0
     private var room: Double { stage.camera.width - 32 }
@@ -233,7 +234,7 @@ private struct SRPetPlayTalk: View {
     }
     @ViewBuilder private var choices: some View {
         if !ask.replies.isEmpty {
-            VStack(spacing: 8) { ForEach(ask.replies.indices, id: \.self) { i in SRPetModeAction(title: ask.replies[i].text, colors: colors, isPrimary: false, isSilent: true) { stage.reply(i) } } }
+            VStack(spacing: 8) { ForEach(ask.replies.indices, id: \.self) { i in SRPetModeAction(title: ask.replies[i].text, colors: colors, isPrimary: false, isSilent: true, said: tone) { stage.reply(i) } } }
         } else {
             VStack(spacing: 8) {
                 if !ask.things.isEmpty {
@@ -242,7 +243,7 @@ private struct SRPetPlayTalk: View {
                         ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: SRPetTalk.chipGap) { thingButtons } }
                     }
                 }
-                ForEach(ask.questions) { f in SRPetModeAction(title: f.ask ?? "", colors: colors, isPrimary: false, isSilent: true) { stage.question(f.id) } }
+                ForEach(ask.questions) { f in SRPetModeAction(title: f.ask ?? "", colors: colors, isPrimary: false, isSilent: true, said: tone) { stage.question(f.id) } }
                 if ask.canFinish { SRPetModeAction(title: "聊完了", colors: colors, isPrimary: true) { stage.finishAsk() } }
             }
         }
@@ -256,28 +257,39 @@ private struct SRPetPlayTalk: View {
         ForEach(ask.things) { t in
             Button { stage.showThing(t.id) } label: {
                 HStack(spacing: 6) { SRPetPlayPicture(thing: t, colors: colors).frame(width: 36, height: 36); Text(t.name).font(.system(size: nameLetter, weight: .medium)).fixedSize() }
-                    .foregroundStyle(colors.ink.color).padding(.leading, 5).padding(.trailing, 14).frame(minHeight: 44).background(colors.panel.color, in: Capsule())
+                    .foregroundStyle((tone.isPlain ? colors.ink : tone.mineInk).color).padding(.leading, 5).padding(.trailing, 14).frame(minHeight: 44).petBubbleMine(tone, in: Capsule(), plain: colors.panel)
             }.buttonStyle(.storyPressSilent).accessibilityLabel("把\(t.name)给它看")  // 点了自己会震
         }
     }
     @ViewBuilder private func line(_ l: SRPetPlayAsk.Line) -> some View {
         switch l {
-        case .theirs(let t): bubble(t, colors.panel.color, colors.ink.color).frame(maxWidth: .infinity, alignment: .leading)
-        case .mine(let t): bubble(t, colors.ink.color, colors.ground.color).frame(maxWidth: .infinity, alignment: .trailing)
-        case .shown(let t): SRPetPlayPicture(thing: t, colors: colors).frame(width: 84, height: 84).padding(8).background(colors.panel.color, in: RoundedRectangle(cornerRadius: 18)).frame(maxWidth: .infinity, alignment: .trailing).accessibilityElement().accessibilityLabel("给它看：\(t.name)")
+        case .theirs(let t): bubble(t, isMine: false).frame(maxWidth: .infinity, alignment: .leading)
+        case .mine(let t): bubble(t, isMine: true).frame(maxWidth: .infinity, alignment: .trailing)
+        case .shown(let t): SRPetPlayPicture(thing: t, colors: colors).frame(width: 84, height: 84).padding(8).petBubbleMine(tone, in: RoundedRectangle(cornerRadius: 18), line: 1, plain: colors.panel).frame(maxWidth: .infinity, alignment: .trailing).accessibilityElement().accessibilityLabel("给它看：\(t.name)")
         case .road(let t):
             let word = colors.accent.contrast(with: .black) >= colors.accent.contrast(with: .white) ? Color.black : Color.white
             ViewThatFits(in: .horizontal) { HStack(spacing: 10) { Text("多了一条路").bold(); Text(t) }; VStack(alignment: .leading, spacing: 4) { Text("多了一条路").bold(); Text(t).fixedSize(horizontal: false, vertical: true) } }.font(.subheadline).foregroundStyle(word).padding(.horizontal, 16).padding(.vertical, 12).background(colors.accent.color, in: RoundedRectangle(cornerRadius: 18)).accessibilityElement(children: .combine)
         }
     }
     /// 一句最多四行，聊天框矮就再少一行，整句都露得出来；更长的拆成几个框，一个接一个。
-    private func bubble(_ text: String, _ back: Color, _ ink: Color) -> some View {
+    private func bubble(_ text: String, isMine: Bool) -> some View {
         let letter = SRPetTalk.letter(16, grown: grown), rows = SRPetPlayAsk.rows(letter: letter)
         let parts = SRPetRuler.parts(text, letter: letter, weight: .regular, most: min(room - 28, 242 * max(1, grown)), widest: room - 28, comfy: .infinity, rows: rows)
-        return VStack(alignment: back == colors.ink.color ? .trailing : .leading, spacing: 4) {
+        return VStack(alignment: isMine ? .trailing : .leading, spacing: 4) {
             ForEach(parts.indices, id: \.self) { i in
-                Text(parts[i].joined(separator: "\n")).font(.system(size: letter)).foregroundStyle(ink).fixedSize().padding(.horizontal, 14).padding(.vertical, 9).background(back, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                piece(parts[i].joined(separator: "\n"), letter: letter, isMine: isMine)
             }
+        }
+    }
+    /// 它说的是气泡的料；你说的是另一种颜色，里面的数字不另上色。
+    @ViewBuilder private func piece(_ words: String, letter: Double, isMine: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        if isMine {
+            Text(words).font(.system(size: letter)).foregroundStyle((tone.isPlain ? colors.ground : tone.mineInk).color).fixedSize().padding(.horizontal, 14).padding(.vertical, 9)
+                .petBubbleMine(tone, in: shape, line: 1, plain: colors.ink)
+        } else {
+            tone.text(words).font(.system(size: letter)).foregroundStyle((tone.isPlain ? colors.ink : tone.ink).color).fixedSize().padding(.horizontal, 14).padding(.vertical, 9)
+                .background { if tone.isPlain { shape.fill(colors.panel.color) } else { SRPetBubblePlate(tone: tone, corners: .init(18), isFlat: true) } }
         }
     }
 }
@@ -306,10 +318,11 @@ private struct SRPetPlayPicture: View {
 /// 它在想：三个点轮着亮。
 private struct SRPetPlayDots: View {
     let colors: SRPetModeColors, reduced: Bool
+    @Environment(\.srPetBubble) private var tone
     @State private var on = false
     var body: some View {
-        HStack(spacing: 5) { ForEach(0..<3, id: \.self) { i in Circle().fill(colors.ink.color).frame(width: 7, height: 7).opacity(on ? 1 : 0.35).animation(reduced ? nil : .easeInOut(duration: 0.5).repeatForever(autoreverses: true).delay(Double(i) * 0.15), value: on) } }
-            .padding(.horizontal, 14).frame(height: 36).background(colors.panel.color, in: Capsule()).onAppear { on = true }.accessibilityHidden(true)
+        HStack(spacing: 5) { ForEach(0..<3, id: \.self) { i in Circle().fill((tone.isPlain ? colors.ink : tone.ink).color).frame(width: 7, height: 7).opacity(on ? 1 : 0.35).animation(reduced ? nil : .easeInOut(duration: 0.5).repeatForever(autoreverses: true).delay(Double(i) * 0.15), value: on) } }
+            .padding(.horizontal, 14).frame(height: 36).background { if tone.isPlain { Capsule().fill(colors.panel.color) } else { SRPetBubblePlate(tone: tone, corners: .init(18), isFlat: true) } }.onAppear { on = true }.accessibilityHidden(true)
     }
 }
 #endif

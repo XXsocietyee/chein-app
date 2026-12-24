@@ -15,6 +15,7 @@ private struct SRPetVisitDemo: View {
             if let stage { SRPetVisitView(stage: stage, room: room, spot: spot) }
         }
         .ignoresSafeArea()
+        .environment(\.srPetBubble, .of(dark ? .stardust : .paper))
         .task {
             let s = SRPetVisitStage(pet: pet)
             stage = s

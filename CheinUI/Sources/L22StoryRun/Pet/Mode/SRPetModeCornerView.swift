@@ -88,6 +88,7 @@ struct SRPetModeCornerView: View {
     /// 头顶那张纸是带给下一站的，这一章没有下一站就不带。
     var isCarrying = true
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.srPetBubble) private var tone
     /// 刚横着划过：同一下松手别又当成点它。
     @State private var isSwiping = false
     /// 正按着它。
@@ -127,8 +128,8 @@ struct SRPetModeCornerView: View {
                 .accessibilityIdentifier("petmode.corner")
             ZStack { if !corner.isTucked, corner.hand == nil {
                 Button { stage.send(.stow) } label: {
-                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Color(white: 0.07))
-                        .frame(width: 26, height: 26).background(.white.opacity(0.92), in: Circle()).shadow(color: .black.opacity(0.2), radius: 4, y: 2)
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(tone.ink.color)
+                        .frame(width: 26, height: 26).background { SRPetBubbleKnob(tone: tone) }
                         .frame(width: 50, height: 50).contentShape(Rectangle())
                 }
                 .buttonStyle(.storyPressSilent).offset(x: w - 52, y: 2)  // 点了自己会震

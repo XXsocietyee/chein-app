@@ -89,7 +89,7 @@ private struct SRPetTouchDemo: View {
             .onAppear { if show == nil { show = SRPetTouchShow(look: look, tone: tone, camera: camera) } }
             .task(id: show == nil) { await show?.run(act) }
             .onDisappear { show?.stages.forEach { $0.close() } }
-        }.ignoresSafeArea()
+        }.ignoresSafeArea().environment(\.srPetBubble, .of(look))
     }
 }
 
