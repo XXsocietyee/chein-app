@@ -734,7 +734,7 @@ public final class L08ClubAdminFixtureData: L08ClubAdminData {
         return .loaded(world.codeSessions)
     }
 
-    public func issueGroupCode(clubID: String?, topicID: String, activityID: String) async -> L08GroupCodeResult {
+    public func issueGroupCode(clubID: String?, topicID: String?, activityID: String) async -> L08GroupCodeResult {
         guard world.perms.groupCode else { return .noPermission }
         return .issued(L08GroupCodeTicket(code: "FX-\(activityID)", imagePNG: nil,
                                           imageURL: "https://example.com/fixture/groupcode.png", seconds: 120))

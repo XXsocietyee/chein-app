@@ -133,6 +133,8 @@ struct TopicEditorScreen: View {
     @State private var liveLimited = false
     /// 归属俱乐部 with live data: the clubs the author owns (nil until read).
     @State private var liveClubs: [L18PublishOption]?
+    /// The club-creation check (nil until it answers): no 去创建俱乐部 where creating is closed.
+    @State private var liveCreation: L18ClubCreation?
 
     init(mode: TopicEditorMode, state: String, initialName: String = "", initialColor: String = "", initialDesc: String = "",
          topicID: Int? = nil) {
@@ -2190,8 +2192,10 @@ struct TopicEditorScreen: View {
                         toggleRow("square.and.arrow.up", c("发布到创意广场", "Publish to Creative Plaza"), isOn: squareBinding)
                         L18TopicEdSeparator()
                     }
-                    navRow(icon: "person.2", title: c("归属俱乐部", "Owning club"), value: liveSend != nil ? liveClubValue : show(form.club.isEmpty ? "未选择" : form.club), valueSet: !form.club.isEmpty) {
-                        if liveSend != nil { liveTapClubRow() } else { menu = .clubs }
+                    if liveSend == nil || L18ClubEntry.showsRow(liveCreation, owned: liveClubs, pass: passRoute) {
+                        navRow(icon: "person.2", title: c("归属俱乐部", "Owning club"), value: liveSend != nil ? liveClubValue : show(form.club.isEmpty ? "未选择" : form.club), valueSet: !form.club.isEmpty) {
+                            if liveSend != nil { liveTapClubRow() } else { menu = .clubs }
+                        }
                     }
                     // 线索与物品 is a sample with no field the page sends: not offered in a live build.
                     if !livePublish {
@@ -4152,7 +4156,7 @@ struct TopicEditorScreen: View {
                 report(Self.hours[index].1)
             }, onCancel: { menu = nil })
         case .clubs:
-            L18TopicEdActionSheet(title: c("归属俱乐部", "Owning club"), items: (liveSend != nil ? (liveClubs ?? []).map { L18MenuItem(id: String($0.id), title: c($0.name, $0.name)) } : Self.clubs.map { L18MenuItem(id: $0, title: show($0)) }) + [L18MenuItem(id: "create", title: c("去创建俱乐部", "Create a club"))], onPick: { item in
+            L18TopicEdActionSheet(title: c("归属俱乐部", "Owning club"), items: clubMenuItems, onPick: { item in
                 menu = nil
                 if item.id == "create" {
                     openPage("club-create")
@@ -6567,6 +6571,7 @@ extension TopicEditorScreen {
             liveClubs = nil
             return false
         }
+        if liveCreation == nil || liveCreation == .unknown { liveCreation = await data.l18ClubCreation() }
         liveApplyClubRule()
         return true
     }
@@ -6581,8 +6586,17 @@ extension TopicEditorScreen {
         if unchanged { baseline = form }
     }
 
+    /// The 归属俱乐部 sheet: the owned clubs (or the samples), then 去创建俱乐部 unless creating is closed.
+    private var clubMenuItems: [L18MenuItem] {
+        let clubs: [L18MenuItem] = liveSend != nil
+            ? (liveClubs ?? []).map { (club: L18PublishOption) -> L18MenuItem in L18MenuItem(id: String(club.id), title: c(club.name, club.name)) }
+            : Self.clubs.map { (club: String) -> L18MenuItem in L18MenuItem(id: club, title: show(club)) }
+        let creates: Bool = liveSend == nil || L18ClubEntry.offersCreate(liveCreation)
+        return creates ? clubs + [L18MenuItem(id: "create", title: c("去创建俱乐部", "Create a club"))] : clubs
+    }
+
     /// The 归属俱乐部 row with live data: a failed read reads again on a tap (never 创建俱乐部 after a failed read);
-    /// no owned club opens 创建俱乐部; otherwise the list.
+    /// no owned club opens 创建俱乐部 where creating is open; otherwise the list.
     private func liveTapClubRow() {
         if liveClubs == nil {
             Task { @MainActor in
@@ -6595,7 +6609,12 @@ extension TopicEditorScreen {
                 }
             }
         } else if liveClubs?.isEmpty == true {
-            openPage("club-create")
+            if L18ClubEntry.offersCreate(liveCreation) {
+                openPage("club-create")
+            } else {
+                buzz.play(.warning)
+                report(c("暂无可选的俱乐部", "No club to choose"))
+            }
         } else {
             menu = .clubs
         }
@@ -6614,7 +6633,9 @@ extension TopicEditorScreen {
         if let name = liveClubs?.first(where: { String($0.id) == form.club })?.name { return c(name, name) }
         // A stored club that is not among the author's own (or not read yet): set, without a name to show.
         if !form.club.isEmpty { return c("已设置", "Set") }
-        if liveClubs?.isEmpty == true { return c("请先创建俱乐部", "Create a club first") }
+        if liveClubs?.isEmpty == true {
+            return L18ClubEntry.offersCreate(liveCreation) ? c("请先创建俱乐部", "Create a club first") : c("暂无俱乐部", "No club")
+        }
         return c("未选择", "Not chosen")
     }
 

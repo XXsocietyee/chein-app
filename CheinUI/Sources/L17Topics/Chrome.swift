@@ -448,6 +448,9 @@ struct L17Host<Content: View>: View {
         .onChange(of: session.presented?.id) { _, _ in syncLayers() }
         .cheinHaptic(.light, trigger: dismissTick)
         .cheinHaptic(.selection, trigger: snapTick)
+        .cheinHaptic(trigger: L17NoticeBeat(tick: session.noticeTick, haptic: session.noticeHaptic)) { (_: L17NoticeBeat, new: L17NoticeBeat) -> CheinHaptic? in
+            new.haptic
+        }
     }
 
     private func edgeSwipe(width: CGFloat) -> some Gesture {

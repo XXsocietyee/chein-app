@@ -31,7 +31,9 @@ import XCTest
         }
     }
 
-    /// Guide and report-list links open the live CheinUI page; a page without one keeps the parity screen.
+    /// Guide and report-list links open the live CheinUI page. Since 54ce074f6 (one table; the paths without an id open
+    /// their native page) the pass shop opens the native 通行证 page too (row table below, `market`); a key that must stay
+    /// on the reviewed sheet is covered by the `reviewedOnly` test.
     func testGuideAndReportLinksOpenTheNativePage() {
         func request(_ path: String, _ query: [String: String] = [:]) -> CheinOpenRequest? {
             MiniProgramPageLink(path: path, query: query).flatMap { NativeSessionLinkPage.request($0) }
@@ -41,7 +43,9 @@ import XCTest
         let article = request("subpackageA/pages/infomationdetail/infomationdetail", ["id": "12"])
         XCTAssertEqual(article?.page, "info-detail")
         XCTAssertEqual(article?.params, ["id": "12"])
-        XCTAssertNil(request("subpackageMember/market/passes/index"))
+        let passes = request("subpackageMember/market/passes/index")
+        XCTAssertEqual(passes?.page, "market")
+        XCTAssertEqual(passes?.params, [:])
     }
 
     /// std-poi-detail-1223: a place link (share link or MP page) opens the native poi-detail with the node id, a challenge
@@ -574,9 +578,32 @@ import XCTest
         XCTAssertTrue(link("pages/club/edit/index").map { $0 == ("club-mine", [:]) } ?? false)
         // `topicId` of event-ops is not read: never a param.
         XCTAssertTrue(tap("pages/club/event-ops/index?clubId=41&topicId=3") == ("club-event-ops", ["clubId": "41"]))
-        // 入群码 is not moved yet (ui-2 first repairs the hosted page): the reviewed sheet, a tap 首页.
-        XCTAssertNil(link("pages/club/group-code/index?activityId=52"))
-        XCTAssertTrue(tap("pages/club/group-code/index?activityId=52") == ("home", [:]))
+    }
+
+    /// group-code-link-1224: 团核销码 by its session, its theme, or both. Exactly these ids reach the page; a name is
+    /// free text; a broken session keeps the theme; nothing usable opens 我的俱乐部. Made-up ids.
+    func testGroupCodeLinksOpenTheNativePage() {
+        let path = "pages/club/group-code/index"
+        let cases: [(String, [String: String])] = [
+            ("activityId=52", ["activityId": "52"]),
+            ("topicId=41", ["topicId": "41"]),
+            ("topicId=41&activityId=52", ["topicId": "41", "activityId": "52"]),
+            ("activityId=52&activityName=x", ["activityId": "52"]),
+            ("topicId=41&topicName=x", ["topicId": "41"]),
+        ]
+        for (query, params) in cases {
+            XCTAssertTrue(link("\(path)?\(query)").map { $0 == ("club-group-code", params) } ?? false, query)
+            XCTAssertTrue(tap("\(path)?\(query)") == ("club-group-code", params), query)
+        }
+        // Core refuses a link without an id; a tap opens the list.
+        XCTAssertNil(link(path))
+        XCTAssertTrue(tap(path) == ("club-mine", [:]))
+        for bad in Self.badIDs {
+            XCTAssertNil(link("\(path)?activityId=\(bad)"), bad)
+            XCTAssertTrue(tap("\(path)?activityId=\(bad)") == ("club-mine", [:]), bad)
+            XCTAssertTrue(tap("\(path)?topicId=\(bad)") == ("club-mine", [:]), bad)
+            XCTAssertTrue(tap("\(path)?topicId=41&activityId=\(bad)") == ("club-group-code", ["topicId": "41"]), bad)
+        }
     }
 
     /// club-links-1224: the club page by its id, for owner links too; without an id an owner link opens 我的俱乐部.
