@@ -56,10 +56,10 @@ struct L04SeasonBadge: View {
                 .opacity(L04BadgeArt.lit(kind) ? 1 : 0.85)
                 .shadow(color: L04BadgeArt.lit(kind) ? .black.opacity(0.35) : .clear, radius: size * 0.06, y: size * 0.04)
         } else {
-            CheinSeal(kind == .hidden ? "?" : glyph, size: size * 0.8, off: !L04BadgeArt.lit(kind))
+            CheinSeal(kind == .hidden ? "?" : glyph, size: size * 0.8, off: !L04BadgeArt.lit(kind), grid: true)
         }
         #else
-        CheinSeal(kind == .hidden ? "?" : glyph, size: size * 0.8, off: !L04BadgeArt.lit(kind))
+        CheinSeal(kind == .hidden ? "?" : glyph, size: size * 0.8, off: !L04BadgeArt.lit(kind), grid: true)
         #endif
     }
 }
@@ -83,7 +83,7 @@ struct L04SeasonSeals: View {
     var body: some View {
         HStack(spacing: spacing) {
             ForEach(glyphs.indices, id: \.self) { index in
-                CheinSeal(glyphs[index], size: size, off: index >= got)
+                CheinSeal(glyphs[index], size: size, off: index >= got, grid: true)
             }
         }
         .accessibilityElement()

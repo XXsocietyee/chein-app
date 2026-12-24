@@ -131,6 +131,17 @@ class NeutralColourGuard(unittest.TestCase):
     def test_seal_ink_token_is_gone(self):
         self.assertNotIn("static let sealInk", TOKENS.read_text(encoding="utf-8"))
 
+    def test_mark_tone_is_grey(self):
+        # The lit / unlit pair of every on/off grid (CheinMarkTone, coordinator K2): greys only.
+        source = (ROOT / "CheinUI/Sources/CheinDesign/CheinSealKit.swift").read_text(encoding="utf-8")
+        body = source[source.index("public enum CheinMarkTone"):]
+        body = body[:body.index("\n}\n")]
+        values = re.findall(r"static let (\w+) = rgb\(0x([0-9A-Fa-f]{6})\)", body)
+        self.assertGreaterEqual(len(values), 5)
+        for name, value in values:
+            rgb = [(int(value, 16) >> s) & 0xFF for s in (16, 8, 0)]
+            self.assertLessEqual(max(rgb) - min(rgb), 8, f"CheinMarkTone.{name} must be a grey")
+
     def test_collection_tokens_are_grey(self):
         source = TOKENS.read_text(encoding="utf-8")
         for name in ("collectionInk", "collectionPaper"):

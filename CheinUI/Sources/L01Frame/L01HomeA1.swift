@@ -219,7 +219,7 @@ struct HomePage: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 12) {
                     ForEach(Array(pass.seals.enumerated()), id: \.offset) { index, seal in
                         // `.a1-seal` (z 38): drawn heavy (L01A1Seal); the paper seal read thin next to the reference (parity 12-20).
-                        L01A1Seal(glyph: seal.glyph, size: 38, rotation: seal.stamped ? L01A1.tilt(index) : 0, off: !seal.stamped)
+                        L01A1Seal(glyph: seal.glyph, size: 38, rotation: seal.stamped ? L01A1.tilt(index) : 0, off: !seal.stamped, grid: true)
                     }
                 }
                 .padding(.top, 16)

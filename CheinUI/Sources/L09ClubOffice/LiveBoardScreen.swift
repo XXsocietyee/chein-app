@@ -408,9 +408,9 @@ struct LiveBoardScreen: View {
         return [people, team.updatedText].compactMap { $0 }.joined(separator: " · ")
     }
 
-    /// `P.r3.seals`: one 26 pt seal per stop. The grey seal is dark on the dark board, so the states differ by shape and
-    /// ink, not by a colour: a done stop is a light-ink fill with a dark glyph, the current stop a light-ink outline
-    /// (1.5 pt) with a light glyph, a stop ahead a faint outline with a quiet glyph.
+    /// `P.r3.seals`: one 26 pt seal per stop, in the kit's `CheinMarkTone` roles: a done stop is lit (white tile, black
+    /// glyph), the current stop the next one (white outline 1.5 pt, white glyph), a stop ahead unlit (dark tile, grey
+    /// outline, grey glyph).
     private func seals(done: Int, total: Int, glyphs: [String], current: Bool) -> some View {
         HStack(spacing: 11) {
             ForEach(0..<max(total, 0), id: \.self) { index in
@@ -420,16 +420,16 @@ struct LiveBoardScreen: View {
                 Text(glyph)
                     .font(.cheinSerif(13, relativeTo: .footnote))
                     .dynamicTypeSize(.large)
-                    .foregroundStyle(stamped ? CheinPaper.onPrimary : (cur ? CheinColor.textPrimary : CheinColor.textTertiary))
+                    .foregroundStyle(CheinMarkTone.glyph(stamped ? .lit : (cur ? .next : .unlit)))
                     .frame(minWidth: 26, minHeight: 26)
                     .background {
                         RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            .fill(stamped ? CheinColor.textPrimary : Color.clear)
+                            .fill(CheinMarkTone.tile(stamped ? .lit : (cur ? .next : .unlit)))
                     }
                     .overlay {
                         if !stamped {
                             RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .strokeBorder(cur ? CheinColor.textPrimary : CheinColor.textTertiary.opacity(0.35), lineWidth: cur ? 1.5 : 1)
+                                .strokeBorder(CheinMarkTone.line(cur ? .next : .unlit), lineWidth: cur ? 1.5 : 1)
                         }
                     }
             }
