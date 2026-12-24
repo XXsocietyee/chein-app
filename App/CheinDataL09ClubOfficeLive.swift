@@ -208,5 +208,7 @@ extension L09ClubOfficeLive {
         CheinData.register(L09EventOpsData.self, live)
         CheinData.register(L09PayoutData.self, live)
         CheinData.register(L09LiveBoardData.self, live)
+        // 活动导演台: the approved page around the existing `PlayDirectorCoordinator`.
+        CheinData.register(L09DirectorData.self, L09DirectorLive(session: session))
     }
 }

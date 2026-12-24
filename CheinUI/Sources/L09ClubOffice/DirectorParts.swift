@@ -323,7 +323,7 @@ enum L09DirFixture {
 
 /// Every director sheet: the 现场 tools, the four hero shortcuts and J8 rules. Disabled while offline.
 enum L09DirPill: String, CaseIterable, Identifiable {
-    case unlock, teams, roles, incidents, broadcast, pauseStation, members, merchants, invite, code, more, rules
+    case unlock, teams, roles, incidents, broadcast, pauseStation, members, merchants, invite, code, more, rules, fallback
 
     var id: String { rawValue }
 
@@ -341,6 +341,7 @@ enum L09DirPill: String, CaseIterable, Identifiable {
         case .code: CheinCopy(zh: "出示团码", en: "Show group code")
         case .more: CheinCopy(zh: "更多", en: "More")
         case .rules: CheinCopy(zh: "退出与暂停规则", en: "Leave and pause rules")
+        case .fallback: CheinCopy(zh: "默认结局收尾", en: "Default ending")
         }
     }
 
@@ -352,13 +353,15 @@ enum L09DirPill: String, CaseIterable, Identifiable {
     /// D tall sheets (`{ tall: true }` in the prototype).
     var tall: Bool {
         self == .roles || self == .members || self == .merchants || self == .invite || self == .more || self == .rules
-            || self == .broadcast
+            || self == .broadcast || self == .fallback
     }
 }
 
 /// A centred confirm (`P.openDialog`) and what its primary does.
 enum L09DirAsk: String, Identifiable {
     case prepare, start, pauseRun, resume, end, hideBoard, showBoard, offline, cancelSession, endTheme, notReady
+    /// Live: 现场事件 · 暂停本站 (CLUB_STATION_PAUSE) and 默认结局收尾 (PLAN_FALLBACK) ask before they are sent.
+    case pauseStation, fallback
 
     var id: String { rawValue }
 
@@ -375,6 +378,8 @@ enum L09DirAsk: String, Identifiable {
         case .cancelSession: CheinCopy(zh: "确认取消本场？", en: "Cancel this session?")
         case .endTheme: CheinCopy(zh: "确认结束主题？", en: "End the theme?")
         case .notReady: L09DirFixture.prepWarn
+        case .pauseStation: CheinCopy(zh: "确认暂停本站", en: "Confirm pause this stop")
+        case .fallback: CheinCopy(zh: "确认默认结局收尾", en: "Confirm default ending")
         }
     }
 
@@ -386,7 +391,9 @@ enum L09DirAsk: String, Identifiable {
         switch self {
         case .prepare: return CheinCopy(zh: "进入后将开始收集节点和队伍的就绪状态。", en: "Prep starts collecting which stations and teams are ready.")
         case .start: return CheinCopy(zh: "开局后玩家将按当前角色和节点状态进入活动。", en: "After start, players enter with their current roles and station state.")
-        case .pauseRun, .resume: return rules
+        case .pauseRun, .resume, .pauseStation: return rules
+        case .fallback:
+            return CheinCopy(zh: "本局将以默认结局收尾，玩家将不能再提交。", en: "This session ends with the default ending. Players can no longer submit.")
         case .end:
             return CheinCopy(zh: "玩家将不能再提交，复盘随后生成。", en: "Players can no longer submit. The recap follows.")
         case .cancelSession:
@@ -409,8 +416,9 @@ enum L09DirAsk: String, Identifiable {
         switch self {
         case .prepare: CheinCopy(zh: "开始准备", en: "Start preparing")
         case .start: CheinCopy(zh: "开始活动", en: "Start event")
-        case .pauseRun, .resume: CheinCopy(zh: "确认提交", en: "Confirm submission")
+        case .pauseRun, .resume, .pauseStation: CheinCopy(zh: "确认提交", en: "Confirm submission")
         case .end: CheinCopy(zh: "结束活动", en: "End event")
+        case .fallback: CheinCopy(zh: "确认收尾", en: "Confirm")
         case .hideBoard, .showBoard: CheinCopy(zh: "确认", en: "Confirm")
         case .offline: CheinCopy(zh: "开始记录", en: "Start notes")
         case .cancelSession: CheinCopy(zh: "取消本场", en: "Cancel session")
@@ -421,13 +429,13 @@ enum L09DirAsk: String, Identifiable {
 
     var cancel: CheinCopy {
         switch self {
-        case .end, .cancelSession, .endTheme: CheinCopy(zh: "再想想", en: "Not now")
+        case .end, .cancelSession, .endTheme, .fallback: CheinCopy(zh: "再想想", en: "Not now")
         case .offline: CheinCopy(zh: "暂不开始", en: "Not now")
         default: CheinCopy(zh: "取消", en: "Cancel")
         }
     }
 
-    var destructive: Bool { self == .end || self == .cancelSession || self == .endTheme }
+    var destructive: Bool { self == .end || self == .cancelSession || self == .endTheme || self == .fallback }
 }
 
 /// `B.row({ title, sub, value, tone })` — a team / station row; tapping a team opens 队伍进度.
@@ -716,6 +724,8 @@ struct L09DirHero: View {
     let activity: L09DirActivity
     let status: CheinCopy
     let ended: Bool
+    /// The live page draws only the shortcuts that have something behind them.
+    var rounds: [L09DirRound] = L09DirRound.allCases
     let onRound: (L09DirRound) -> Void
     @Environment(\.cheinLang) private var lang
 
@@ -758,12 +768,14 @@ struct L09DirHero: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
                 .accessibilityAddTraits(.isHeader)
-            OfficeWrap(spacing: CheinRadius.s) {
-                meta("calendar", activity.dates)
-                meta("clock", activity.redeem)
+            if !activity.dates.zh.isEmpty || !activity.redeem.zh.isEmpty {
+                OfficeWrap(spacing: CheinRadius.s) {
+                    if !activity.dates.zh.isEmpty { meta("calendar", activity.dates) }
+                    if !activity.redeem.zh.isEmpty { meta("clock", activity.redeem) }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, 6)
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, 6)
             if !activity.tags.isEmpty {
                 OfficeWrap(spacing: CheinRadius.xs) {
                     ForEach(Array(activity.tags.enumerated()), id: \.offset) { _, tag in
@@ -779,7 +791,7 @@ struct L09DirHero: View {
                 .padding(.top, 14)
             }
             HStack(spacing: 0) {
-                ForEach(L09DirRound.allCases) { round in
+                ForEach(rounds) { round in
                     Button { onRound(round) } label: {
                         VStack(spacing: 9) {
                             Image(systemName: round.symbol)
@@ -1073,8 +1085,10 @@ struct L09DirToolsCard: View {
 
 /// `.cdirect-foot`: 退出与暂停规则 above the one primary pill, docked at the bottom over a fade into the ground.
 struct L09DirFoot: View {
-    let title: CheinCopy
+    /// nil: the live page has no primary for this stage (only 退出与暂停规则 stays).
+    let title: CheinCopy?
     let enabled: Bool
+    var busy: Bool = false
     let onRules: () -> Void
     let action: () -> Void
     @Environment(\.cheinLang) private var lang
@@ -1094,9 +1108,17 @@ struct L09DirFoot: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(OfficePressStyle())
-            Button(title.text(lang), action: action)
+            if let title {
+                Button(action: action) {
+                    HStack(spacing: CheinRadius.xs) {
+                        Text(title.text(lang))
+                        if busy { ProgressView().tint(CheinColor.primaryText) }
+                    }
+                }
                 .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
-                .disabled(!enabled)
+                .disabled(!enabled || busy)
+                .accessibilityLabel(Text(title.text(lang)))
+            }
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, 18)
