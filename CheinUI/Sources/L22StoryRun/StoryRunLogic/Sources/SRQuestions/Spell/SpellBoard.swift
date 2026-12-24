@@ -23,6 +23,8 @@ public struct QZRubField: Equatable, Sendable {
         let n = max(1, Int((hypot(b.x - a.x, b.y - a.y) / 9).rounded()))
         for i in 1...n { let t = Double(i) / Double(n); touch(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t) }
     }
+    /// 星尘：手刚按上就落一份药，不等擦开。
+    public mutating func dab(_ p: QZPoint) { if look == .stardust { touch(p.x, p.y) } }
     private mutating func touch(_ x: Double, _ y: Double) {
         let r = Self.radius(look) / Self.grain, cx = x / Self.grain, cy = y / Self.grain
         let x0 = max(0, Int(cx - r)), x1 = min(columns, Int(cx + r + 1)), y0 = max(0, Int(cy - r)), y1 = min(rows, Int(cy + r + 1)); guard x0 < x1, y0 < y1 else { return }
@@ -176,7 +178,7 @@ public struct QZSpellBoard: Equatable, Sendable {
         wake(); moved = 0; last = QZPoint(x, y)
         if let i = layout.tiles.firstIndex(where: { x >= $0.x && x < $0.x + $0.width && y >= $0.y && y < $0.y + $0.height }) {
             if canAct { hold = .tile(i, x, y) }
-        } else if y >= layout.canvas.y, y < layout.canvas.y + layout.canvas.height { hold = .rub }
+        } else if y >= layout.canvas.y, y < layout.canvas.y + layout.canvas.height { hold = .rub; rub.dab(local(x, y)); dirty = true }
     }
     public mutating func move(x: Double, y: Double) {
         idle = 0

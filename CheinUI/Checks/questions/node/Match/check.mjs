@@ -66,7 +66,7 @@ ok(`往下让 ${yields.length} 组（让开 ${yields.filter(y => y[5] > 0).lengt
 const all = logic.map(([, s]) => code(s)).join('\n'), art = code(ui.find(([f]) => f === 'QZMatchArt.swift')[1]);
 ok('Swift 里的常数和上面一样', ['webHalf = 178.0', 'l.asked + QZShellLayout.messageGap + message + 20', 'room = screen - 18', 'max(0.7, (room - l.top - y) / tall)', '1 - pow(0.8, dt * 60)'].every(t => all.includes(t)));
 { const l = match(...talk.最长题, { look: 'paper', width: 375, top: 160.2, bottom: 647 }), first = l.top + (l.row - Math.max(l.leftCells[0].lines.length, l.rightCells[0].lines.length) * l.lineHeight) / 2, [y, k] = give(160.2, l.top, 8 * l.row, 44, 667), clear = l.top + y + (first - l.top) * k - (160.2 + 10 + 44); ok(`小屏最长题：不让时差 ${(first - 214.2).toFixed(1)} 点，让 ${y.toFixed(1)} 点、缩到 ${k.toFixed(3)} 以后空出 ${clear.toFixed(1)} 点，最低 ${(l.top + y + 8 * l.row * k).toFixed(1)}（屏高 667）`, clear > 0); }
-ok('字体走 QZStoryFace，说明是简体', art.includes('QZStoryFace.printed(look, size, .semibold)') && art.includes('kCTLanguageAttributeName') && !/withDesign\(\.serif\)/.test(art));
+ok('字体走 QZStoryFace，说明是简体', art.includes('QZStoryFace.printed(look, size, .medium)') && art.includes('kCTLanguageAttributeName') && !/withDesign\(\.serif\)/.test(art));
 ok('没做对就结束：和答错走同一条路，不再问', /case let \.right\(v\), let \.ended\(v\): answer\(v\)/.test(all) && /if verdict\.outcome == \.ended \{ end\(\) \} else \{ ask\(\) \}/.test(all));
 // 判对错的结论只能来自回执：产品代码里不许自己造一个「对」「错」，也不许拿左右两边的编号互相比
 const product = [...logic, ...ui.filter(([f]) => f !== 'QZMatchPreviews.swift')];

@@ -34,7 +34,7 @@ final class QZOrderModel {
     @ObservationIgnored private var askedAt: Double?
     @ObservationIgnored private var pendingFit: QZContext?
     /// 手按下去的地方是哪一条。
-    @ObservationIgnored private var under: Int?
+    @ObservationIgnored private var under: Int?, pressed = (x: 0.0, y: 0.0)
 
     init(items: [QZItem], word given: String?, peek: QZPeek?, confirmed: [String]?, hasWord: Bool, phase: QZSession.Phase, context: QZContext) {
         let layout = QZOrderFace.layout(items.map(\.text), context, hasWord: hasWord)
@@ -135,6 +135,7 @@ final class QZOrderModel {
             // 掉到屏幕底边的工具画得比它真正的位置高一点，手碰到画的那个就算
             let x = Double(start.x), y = Double(start.y), reach = layout.column / 2 + 10
             let over = board.stage == .fallen && abs(x - board.toolX) < reach && y > toolY - 70 && y < toolY + 24
+            pressed = (x, y)
             under = board.strips.first { y >= $0.y && y < $0.y + layout.row }?.index
             board.down(x: x, y: over ? board.toolY : y)
         }
@@ -218,6 +219,7 @@ final class QZOrderModel {
             switch cue {
             case .grab:
                 held = under
+                if look == .stardust { ring(pressed.x, pressed.y, 0.6) }
                 send(.feel(.grab))
             case .moved:
                 send(.feel(look == .survival ? .snap : .tick))

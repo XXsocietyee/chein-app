@@ -299,7 +299,7 @@ public struct QZStoryKeep: Equatable, Sendable {
     public init(final: QZStoryDesk) {
         let old = final.scene
         self.init(final.final, look: final.look, paper: old.paper)
-        scene.glow = old.glow; scene.glowAt = old.glowAt
+        scene.glow = old.glow; scene.glowAt = old.glowAt; scene.stilled = old.reduced ? old.stilled : old.now
     }
     public init(_ runs: [QZStoryRun], look: Look, paper: Double = 0) {
         var s = QZStoryScene(runs: runs, tones: runs.map { QZStoryTone(written: $0.written, gone: 0) }, look: look, reduced: true, now: 0)
