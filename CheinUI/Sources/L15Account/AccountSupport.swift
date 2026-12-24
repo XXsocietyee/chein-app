@@ -975,7 +975,9 @@ struct AccountRow: View {
     }
 
     private var content: some View {
-            // QA-387: stacked at accessibility sizes, the title on the whole width.
+        // Pictures 27 (settings@en-ax5): the chevron stays at the trailing edge, centred on the row; at accessibility
+        // sizes only icon, title and value stack (QA-387: the title on the whole width left of the chevron).
+        HStack(alignment: .center, spacing: 12) {
             AccountRowLayout.line(typeSize, spacing: 12).callAsFunction {
                 if let systemImage {
                     Image(systemName: systemImage)
@@ -1006,18 +1008,19 @@ struct AccountRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
                 }
-                if showsChevron {
-                    Image(systemName: "chevron.right")
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinPaper.ink3)
-                        .accessibilityHidden(true)
-                }
             }
-            // `.r5a .cell`: 56 pt rows, 12 / 18 padding (64 pt with a 40 pt tile).
-            .padding(.vertical, AccountMetrics.tight)
-            .frame(minHeight: 56)
-            .padding(.horizontal, 18)
-            .contentShape(Rectangle())
+            if showsChevron {
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink3)
+                    .accessibilityHidden(true)
+            }
+        }
+        // `.r5a .cell`: 56 pt rows, 12 / 18 padding (64 pt with a 40 pt tile).
+        .padding(.vertical, AccountMetrics.tight)
+        .frame(minHeight: 56)
+        .padding(.horizontal, 18)
+        .contentShape(Rectangle())
     }
 }
 
