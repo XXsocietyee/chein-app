@@ -205,5 +205,23 @@ class NamePhoneRowsStackAtAXTests(unittest.TestCase):
             self.assertNotIn('lineLimit', row)
 
 
+class HeroKickerNotCutAtAXTests(unittest.TestCase):
+    """#15: the live hero line 状态 · 分类 is not cut with … at accessibility sizes."""
+
+    def test_kicker_stacks_at_ax_only_when_asked(self):
+        chrome = read(L11 / 'Chrome.swift')
+        kicker = chrome.split('struct L11Kicker: View {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('if stacksAtAccessibilitySize && typeSize.isAccessibilitySize {', kicker)
+        self.assertIn('ViewThatFits(in: .horizontal) {', kicker)
+        self.assertIn('CheinPaperDot(status, tint: tone, font: .chein(.footnote, weight: .medium))', kicker)
+        ax = kicker.split('private func unlimitedWords(', 1)[1]
+        self.assertNotIn('lineLimit', ax)
+        self.assertIn('stacksAtAccessibilitySize: Bool = false', kicker)
+
+    def test_live_detail_pages_ask_for_it(self):
+        live = read(L11 / 'L11LiveDetail.swift')
+        self.assertEqual(live.count('stacksAtAccessibilitySize: true)'), 2)
+
+
 if __name__ == '__main__':
     unittest.main()
