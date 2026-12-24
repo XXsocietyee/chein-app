@@ -17,7 +17,15 @@ import SwiftUI
             echo: page.said?.text ?? "", start: [], end: [], kilometres: page.tools?.kilometres.flatMap { Double($0.filter { $0.isNumber || $0 == "." }) },
             stops: stops.map { s in .init(name: s.name, day: "", photo: photos[s.id], point: home.flatMap { h in spot(s.id).map { metres($0, from: h) } }) },
             items: made.map { .init(name: StoryHostKeepsake.name($0) ?? "", picture: StoryHostKeepsake.key($0).flatMap(StoryHostKeepsake.image).flatMap { draw($0.resizable().frame(width: 220, height: 220)) }) },
-            dice: [run?.start, run?.mid, run?.end].compactMap { $0?.n }, ending: ending.name, sticker: pet)
+            dice: [run?.start, run?.mid, run?.end].compactMap { $0?.n }, ending: ending.name, sticker: pet,
+            walked: SRPassportWords.walked(stops.map { if case .done = $0.state { true } else { false } }), clues: clues(page, run),
+            key: StoryPlaceScope(account: page.account, run: run?.sessionId ?? page.run)?.key)
+    }
+
+    /// 手上几条线索：开局赢来的那条，加上主题给的。和「本局线索」那张卡数的是同一份，空的不算。
+    static func clues(_ page: StoryRunPage, _ run: RunState?) -> Int {
+        func isWritten(_ text: String?) -> Bool { !(text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        return (isWritten(run?.clue) ? 1 : 0) + (page.tools?.clues ?? []).filter { isWritten($0.name) || isWritten($0.text) }.count
     }
 
     /// 往东、往北各几米。

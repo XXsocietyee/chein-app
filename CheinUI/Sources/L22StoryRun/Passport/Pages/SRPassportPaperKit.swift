@@ -230,7 +230,7 @@ enum SRPassportPaperKit {
     /// 左边那一栏：第几站、从哪到哪、走了多远。没有公里数就写分钟，都没有就不写。
     static func words(_ c: CGContext, _ t: SRPassportContent, _ W: Double, _ H: Double, _ ink: CGColor) {
         let x = W * left, room = W * (sealAt.x - sealAt.r - 0.04) - x, n = t.stops.count, small = W * 0.0235
-        if n > 0 { block(c, "第 \(n) 站 / 共 \(n) 站", x, H * 0.16, small, least: small * 0.7, .medium, ink, max: room, gap: 0.01) }
+        if let line = t.stations { block(c, line, x, H * 0.16, small, least: small * 0.7, .medium, ink, max: room, gap: 0.01) }
         let names = n > 1 ? [t.stops[0].name, t.stops[n - 1].name] : t.stops.map(\.name)
         let sizes = names.map { fit(short($0), W * 0.071, least: W * 0.034, .black, max: room, lines: 2, gap: -0.035).size }
         for (i, name) in names.enumerated() {

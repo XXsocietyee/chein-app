@@ -12,6 +12,14 @@ struct SRPassportContent {
     var start: [Int], end: [Int], kilometres: Double?
     var stops: [Stop], items: [Item], dice: [Int], ending: String
     var sticker: CGImage?
+    /// 走过几站；没给就当全走过了。全程几站是 stops.count。
+    var walked: Int? = nil
+    /// 手上有几条线索，清点的时候数。
+    var clues = 0
+    /// 谁的哪一局，记住这本走完过没有，重看不再停。没有就不记。
+    var key: String? = nil
+    /// 「第几站 / 共几站」。
+    var stations: String? { SRPassportWords.stations(walked: walked, of: stops.count) }
 }
 /// 一张纸的一面。各层同样大，没有的留空：ink 平时看见的，stamped 盖过章的，glow 自己发光的，shine 光扫过才亮的。
 struct SRPassportSheet { var ink: CGImage, stamped: CGImage?, glow: CGImage?, shine: CGImage? }

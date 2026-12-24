@@ -3,7 +3,7 @@ import CheinDesign
 import SRCore
 import SwiftUI
 
-/// 护照：飞进来、掀开、连翻、盖章、清点，一口气放完；停下来归手翻，按「回到票夹」合上，书退到票的背后就叫 onDone。
+/// 护照：飞进来、掀开、连翻，停下来等「盖章」；按了接着盖章、清点，再停下来归手翻，按「回到票夹」合上，书退到票的背后就叫 onDone。
 struct SRPassportView: View {
     let look: Look
     weak var feel: DGFeelSink?
@@ -26,12 +26,14 @@ struct SRPassportView: View {
                     Color.black
                     if show.isStill || !reduced {
                         SRPassportMetal(kit: kit, show: show).opacity(show.isReady ? 1 : 0)
-                            .animation(reduced ? .linear(duration: 0.4) : nil, value: show.isReady)
+                            .animation(reduced || show.isSeen ? .linear(duration: 0.4) : nil, value: show.isReady)
                     }
                     SRPassportHeading(show: show)
                     hands
                     if let lens = show.lens { SRPassportLens(lens: lens, screen: box.size, reduced: reduced) { show.lens = nil; show.lifted = nil }.id(lens.index) }
-                    SRPassportButton(isOn: show.isResting && show.lens == nil && !isGone) { leave() }
+                    SRPassportButton(title: "盖章", isOn: show.isReady && show.gate.isHeld) { show.stamp() }
+                        .position(x: box.size.width / 2, y: box.size.height - 57)
+                    SRPassportButton(title: "回到票夹", isOn: show.isReady && show.isResting && show.lens == nil && !isGone) { leave() }
                         .position(x: box.size.width / 2, y: box.size.height - 57)
                 }
             }
@@ -46,6 +48,7 @@ struct SRPassportView: View {
     }
 
     private func leave() {
+        guard show.mayLeave else { return }
         guard show.isStill else { return show.leave() }
         withAnimation(.linear(duration: 0.4)) { isGone = true } completion: { onDone() }
     }
@@ -91,10 +94,10 @@ private struct SRPassportHeading: View {
 }
 
 private struct SRPassportButton: View {
-    let isOn: Bool, action: () -> Void
+    let title: String, isOn: Bool, action: () -> Void
     var body: some View {
         Button(action: action) {
-            Text("回到票夹").font(.cheinFigure(16, weight: .bold, relativeTo: .body)).tracking(2).foregroundStyle(Color(white: 17 / 255))
+            Text(title).font(.cheinFigure(16, weight: .bold, relativeTo: .body)).tracking(2).foregroundStyle(Color(white: 17 / 255))
                 .frame(width: 239, height: 54).background(.white, in: Capsule())
         }
         .buttonStyle(.plain).opacity(isOn ? 1 : 0).allowsHitTesting(isOn).accessibilityHidden(!isOn)
@@ -156,7 +159,7 @@ private struct SRPassportFlat: View {
                 }
                 .accessibilityElement().accessibilityLabel("护照，第 \(page + 1) 页，共 2 页").accessibilityValue(content.spoken(page: page))
                 .accessibilityAdjustableAction { page = $0 == .increment ? 1 : 0 }
-                SRPassportButton(isOn: true, action: onDone).position(x: box.size.width / 2, y: box.size.height - 57)
+                SRPassportButton(title: "回到票夹", isOn: true, action: onDone).position(x: box.size.width / 2, y: box.size.height - 57)
             }
             .task {
                 let content = self.content, look = self.look, scale = self.scale

@@ -18,6 +18,8 @@ import UIKit
     /// 停稳了，归手翻。
     @Published private(set) var isResting = false
     @Published private(set) var page = 1
+    /// 照片落定以后停不停，玩家按了没有。
+    @Published private(set) var gate: SRPassportGate
     @Published var lens: Lens? { didSet { if let lens { lifted = lens.index } } }
 
     private(set) var script: SRPassportScript?, store: SRPassportStore?, pose = SRPassportPose(), clock = 0.0
@@ -25,15 +27,22 @@ import UIKit
     var lifted: Int? { didSet { redraw() } }
     weak var surface: SRPassportSurface?
     weak var feel: DGFeelSink?
-    /// 减弱动态：直接是翻开、盖好章的样子，钟不走。
+    /// 减弱动态：直接是翻开的样子，等按了「盖章」换成盖好的，钟不走。
     @Published var isStill = false
     var onDone: () -> Void = {}
 
     /// 给了就停在这一刻，不走。
-    private let fixed: Double?
+    private let fixed: Double?, tally: SRPassportTally
+    /// 这本走完过：不重演，进来就是翻开、盖好章的，归手翻。
+    let isSeen: Bool
     private var ms = 0.0, hand: SRPassportHand?, link: CADisplayLink?, last = 0.0, beats = 0, isLeaving = false, isOver = false, asked = -1, felt = -1.0
 
-    init(content: SRPassportContent, look: Look, fixed: Double? = nil) { self.content = content; self.look = look; self.fixed = fixed }
+    init(content: SRPassportContent, look: Look, fixed: Double? = nil) {
+        self.content = content; self.look = look; self.fixed = fixed
+        tally = SRPassportTally(stops: content.stops.count, clues: content.clues, items: content.items.count, dice: content.dice.count)
+        isSeen = fixed == nil && SRPassportSeals().has(content.key)
+        _gate = Published(initialValue: SRPassportGate(isSealed: isSeen))
+    }
 
     // MARK: 进来和离开
 
@@ -43,8 +52,13 @@ import UIKit
         guard let kit = SRPassportKit.shared, camera != script?.camera else { return }
         let script = SRPassportScript(look: DGLook(look), camera: camera), store = SRPassportStore(kit: kit)
         self.script = script; self.store = store; asked = -1
-        if isStill { isResting = true; page = 0 }
-        if isResting || isStill { hand = SRPassportHand(camera: camera, isStiff: script.isStiff, page: page) }
+        if isStill {
+            ms = gate.step(to: SRPassportGate.at)
+            if !gate.isHeld { isResting = true; page = 0 }
+        } else if isSeen, ms == 0 {
+            ms = SRPassportTimes.rests; isResting = true; page = 0
+        }
+        if isResting { hand = SRPassportHand(camera: camera, isStiff: script.isStiff, page: page) }
         store.start(content, look: look, camera: camera, scale: scale) { [weak self] in MainActor.assumeIsolated { self?.loaded() } }
     }
     private func loaded() {
@@ -69,6 +83,7 @@ import UIKit
     fileprivate func tick(_ now: Double) {
         let dt = last == 0 ? 1 / 60.0 : min(0.034, max(0.001, now - last))
         last = now; beats += 1
+        if store?.isReady == true { SRSharpness.frame(at: now) }
         guard let store, store.isReady else { return }
         if isResting, var h = hand {
             clock += dt * 1000
@@ -79,12 +94,19 @@ import UIKit
             if page != h.page { page = h.page }
             if isLeaving, !h.isBusy { leaveNow(); return }
             guard isBusy || beats % 3 == 0 else { return }   // 没人翻的时候背景慢一点也看不出来，省电
+        } else if gate.isHeld {
+            // 停着等「盖章」：时刻不动，背景照走。
+            clock += dt * 1000
+            ask()
+            guard beats % 3 == 0, store.has(faces(pose(at: ms))) else { return }
         } else {
-            let next = ms + dt * 1000
+            var ahead = gate
+            let next = ahead.step(to: ms + dt * 1000)
             ask(next)
             // 要露出来的那一页还没画好，就在原地等一格，不闪一张空的。
             guard store.has(faces(pose(at: next))) else { return }
             ms = next; clock += dt * 1000
+            if ahead.isHeld { gate = ahead }
             cue()
             if !isLeaving, ms >= SRPassportTimes.rests { rest() }
             if ms >= SRPassportTimes.ends { ms = SRPassportTimes.ends; isOver = true; link?.invalidate(); link = nil }
@@ -94,6 +116,7 @@ import UIKit
     }
     private func rest() {
         guard let script else { return }
+        SRPassportSeals().add(content.key)
         ms = SRPassportTimes.rests; page = 1; asked = -1
         hand = SRPassportHand(camera: script.camera, isStiff: script.isStiff); isResting = true
         ask()
@@ -137,7 +160,7 @@ import UIKit
         asked = Int(now / 100)
         var ids: [Int] = []
         func add(_ p: SRPassportPose) { for id in faces(p) where !ids.contains(id) { ids.append(id) } }
-        if isResting {
+        if isResting || isStill {
             for spread in SRPassportHand.spreads { for low in [false, true] { ids.append(SRPassportScript.face(spread, low: low, count: store.count)) } }
         } else if fixed != nil {
             add(pose(at: now))
@@ -154,15 +177,8 @@ import UIKit
         let day = content.date.split { !$0.isNumber }.compactMap { Int($0) }
         let place = [content.city, day.count >= 3 ? "\(day[1])月\(day[2])日" : ""].filter { !$0.isEmpty }
         let (part, t) = SRPassportTimes.part(ms)
-        guard part == .tally, !isResting else { return place }
-        let gone = t - SRPassportTimes.Tally.turn.to, stops = content.stops.count, items = content.items.count
-        let second = SRPassportLayout.itemsAt(stops: content.stops.filter { $0.photo != nil }.count)
-        if gone < 0 { return place }
-        if items > 0, gone >= second, gone < 1440 { return ["\(min(items, 1 + Int((gone - second) / 80))) 件道具"] }
-        guard stops > 0, gone < 1440 else { return place }
-        let n = min(stops, 1 + Int(gone / max(1, second - 130) * Double(stops)))
-        let noun = switch look { case .paper: "枚邮票"; case .stardust: "枚星图徽章"; case .survival: "块站牌"; case .cyber: "张车票" }
-        return ["\(n) \(noun)" + (content.kilometres.map { String(format: "\u{2002}%.1f 公里", $0 * Double(n) / Double(stops)) } ?? "")]
+        guard part == .tally, !isResting, let now = tally.now(t - SRPassportTimes.Tally.turn.to) else { return place }
+        return [SRPassportWords.tally(now.kind, now.count, look: DGLook(look), stops: content.stops.count, kilometres: content.kilometres)]
     }
     private func cue() {
         let hit = SRPassportTimes.Pass.long + SRPassportTimes.Press.hit(DGLook(look))
@@ -205,14 +221,30 @@ import UIKit
     func turn(_ way: Double) {
         guard isResting, !isLeaving, lens == nil else { return }
         guard isStill else { hand?.go(way); return }
+        fade { hand?.jump(way); page = hand?.page ?? page }
+    }
+    /// 减弱动态：不翻，换过去，旧的那页淡掉。
+    private func fade(_ change: () -> Void) {
         let old = surface?.snapshotView(afterScreenUpdates: false)
-        hand?.jump(way); page = hand?.page ?? page
+        change()
         settle(); redraw()
-        // 不翻，换过去，旧的那页淡掉。
         guard let old, let surface else { return }
         surface.addSubview(old)
         UIView.animate(withDuration: 0.2, delay: 0, options: .curveLinear) { old.alpha = 0 } completion: { _ in old.removeFromSuperview() }
     }
+    /// 按了「盖章」：章落下来，接着走。连点只算一下。
+    func stamp() {
+        var next = gate
+        guard next.press(at: CACurrentMediaTime()) else { return }
+        gate = next; feel?.buzz(.arrive)
+        guard isStill, let script else { return }
+        SRPassportSeals().add(content.key)
+        fade {
+            page = 0; hand = SRPassportHand(camera: script.camera, isStiff: script.isStiff, page: 0); isResting = true
+        }
+    }
+    /// 刚按完「盖章」的第二下，不当成「回到票夹」。
+    var mayLeave: Bool { gate.mayLeave(at: CACurrentMediaTime()) }
     func leave() {
         guard isResting, !isLeaving else { return }
         feel?.buzz(.arrive); isLeaving = true; lens = nil; lifted = nil

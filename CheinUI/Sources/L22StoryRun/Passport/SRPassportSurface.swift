@@ -24,8 +24,8 @@ final class SRPassportSurface: MTKView {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard bounds.width > 1, bounds.height > 1, let window else { return }
-        contentScaleFactor = window.screen.scale
-        show?.appear(size: bounds.size, scale: window.screen.scale)
+        sharpen()
+        show?.appear(size: bounds.size, scale: SRSharpness.scale(window.screen.scale))
     }
     override func didMoveToWindow() { super.didMoveToWindow(); setNeedsLayout() }
 

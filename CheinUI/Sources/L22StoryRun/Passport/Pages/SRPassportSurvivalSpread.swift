@@ -93,11 +93,16 @@ struct SRPassportSurvivalSpread {
     func words(_ color: CGColor, in x: CGContext) {
         let w = page.width, h = page.height, seal = Fig.seal, at = w * Fig.left, max = w * (seal.x - seal.r - 0.04) - at, n = content.stops.count
         func row(_ text: String, _ y: CGFloat, _ size: CGFloat, _ face: String, _ gap: CGFloat, _ height: CGFloat) { Kit.block(text, size, face, color, x: at, middle: h * y, width: max, height: h * height, least: size * 0.6, gap: gap, in: x) }
-        if n > 0 { row("第 \(n) 站 / 共 \(n) 站", 0.16, w * 0.0235, Kit.medium, 0.01, 0.1) }
+        if let line = content.stations { row(line, 0.16, w * 0.0235, Kit.medium, 0.01, 0.1) }
         let ends = [content.stops.first?.name, content.stops.last?.name].compactMap { $0 }, names = n > 1 && ends[0] != ends[1] ? ends : ends.isEmpty ? [content.title] : [ends[0]]
         let sizes = names.map { min(w * 0.071, max / (CGFloat($0.count) * 0.965)) }, least = sizes.min() ?? 0
         for (i, name) in names.enumerated() { row(name, names.count == 1 ? 0.44 : i == 0 ? 0.34 : 0.54, Swift.max(w * 0.036, min(sizes[i], least * 1.1)), Kit.bold, -0.035, 0.18) }
         if let distance { row(distance, 0.70, w * 0.0235, Kit.medium, 0.01, 0.1) }
+    }
+    /// 画了江和街才写：地图数据的署名，右下角一行小字。
+    func credit(_ road: Road?, _ color: CGColor, in x: CGContext) {
+        guard road?.hasTown == true else { return }
+        Kit.write("© OpenStreetMap 贡献者", page.width * 0.02, Kit.medium, color, at: CGPoint(x: page.width * 0.955, y: page.height * 0.962), align: 1, in: x)
     }
     func code(_ color: CGColor, in x: CGContext) {
         Fig.write(code: Fig.code(date: content.date, stops: content.stops.count, metres: Int(((content.kilometres ?? 0) * 1000).rounded()), dice: rolls), page: page, color: color, in: x)
