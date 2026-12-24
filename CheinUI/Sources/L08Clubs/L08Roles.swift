@@ -106,13 +106,15 @@ struct L08StageLine: View {
     }
 }
 
-/// Sheet 选择场次 (`data-ca="director"`): a game topic with several sessions; each opens `club-director`.
+/// Sheet 选择场次 (`data-ca="director"`): a game topic with several sessions; each opens `club-director`, or with
+/// `roster` its 本场名册 (`club-event-ops`).
 /// `sessions` nil: the review host's two sample rows. Live: the server's rows, or 还没有场次 / 场次加载失败 · 重试.
 struct L08DirectorPick: View {
     var sessions: CheinLoad<[L08DirectorSession]>? = nil
     var onRetry: (() -> Void)? = nil
     /// 重试 is reading: shows it and takes no second tap.
     var busy = false
+    var roster = false
     let onPick: (_ activityID: String, _ state: String) -> Void
     @Environment(\.cheinLang) private var lang
 
@@ -138,7 +140,7 @@ struct L08DirectorPick: View {
                     }
                 }
             case .loaded(let rows)?:
-                caption
+                if !roster { caption }
                 L08Group {
                     ForEach(rows) { row in
                         let line = L08DirectorEntry.subtitle(row)
@@ -150,7 +152,11 @@ struct L08DirectorPick: View {
             case .empty?:
                 L08Text(copy: CheinCopy(zh: "还没有可管理的活动场次", en: "No sessions to manage yet"), style: .body, color: CheinPaper.ink2)
                     .frame(maxWidth: .infinity)
-            case .failed?, .loading?:
+            case .loading?:
+                ProgressView()
+                    .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            case .failed?:
                 L08Text(copy: CheinCopy(zh: "场次加载失败", en: "Couldn't load the sessions"), style: .body, color: CheinPaper.ink2)
                     .frame(maxWidth: .infinity)
                 if let onRetry {
