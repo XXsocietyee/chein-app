@@ -134,10 +134,11 @@ struct BadgesPage: View {
     private var groups: [L16BadgeGroup] { liveGroups ?? (L16Live.data != nil ? [] : L16Library.badges) }
     private var all: [L16Badge] { groups.flatMap(\.items) }
 
-    private func loadLive() async {
+    /// `refreshing`: pull to refresh, which keeps the shown content while reading and after a failed read.
+    private func loadLive(refreshing: Bool = false) async {
         guard state == "normal", let data = L16Live.data else { return }
         guard data.isSignedIn else { phase = "signed-out"; return }
-        phase = "loading"
+        if !refreshing { phase = "loading" }
         let result = await data.badgeWall()
         guard !Task.isCancelled else { return }
         retrying = false
@@ -150,6 +151,10 @@ struct BadgesPage: View {
             liveGroups = []
             phase = "empty"
         case .failed(let message):
+            if refreshing, message != "signed-out", message != "not-open" {
+                bus.say(L16Network.loadFailed, lang: lang)
+                return
+            }
             phase = message == "signed-out" ? "signed-out" : "error"
         case .loading:
             break
@@ -194,6 +199,8 @@ struct BadgesPage: View {
                 )
             }
         }
+        // The list comes from the server: pull to read it again (what is shown stays while reading).
+        .refreshable { await loadLive(refreshing: true) }
         .animation(reduceMotion ? nil : CheinMotion.pop, value: phase)
         .cheinHaptic(.selection, trigger: medalTaps)
         .cheinHaptic(.selection, trigger: cardTaps)

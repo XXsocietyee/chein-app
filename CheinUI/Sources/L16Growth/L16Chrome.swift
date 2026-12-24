@@ -4,6 +4,8 @@ import CheinDesign
 
 enum L16Network {
     static let detail = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
+    /// A failed pull to refresh: the shown content stays and this is said once.
+    static let loadFailed = CheinCopy(zh: "加载失败", en: "Couldn't load")
 }
 
 enum L16Tone {

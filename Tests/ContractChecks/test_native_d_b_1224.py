@@ -323,6 +323,25 @@ class ServerListsRefresh(unittest.TestCase):
         self.assertNotIn('state = "loading"', refresh)
         self.assertIn('CheinCopy(zh: "加载失败", en: "Couldn\'t load")', refresh)
 
+    def test_l16_pages_refresh(self) -> None:
+        expected = {"BadgesPage.swift": 1, "GrowthPages.swift": 2, "VideoBountyPage.swift": 1, "AppealPage.swift": 1,
+                    "InvitePage.swift": 1, "ReportPages.swift": 2}
+        for name, count in expected.items():
+            with self.subTest(name):
+                text = read(L16 / name)
+                self.assertEqual(text.count(".refreshable {"), count)
+                self.assertEqual(text.count("loadLive(refreshing: true)"), count)
+                self.assertGreaterEqual(text.count("bus.say(L16Network.loadFailed, lang: lang)"), count)
+        self.assertIn('static let loadFailed = CheinCopy(zh: "加载失败", en: "Couldn\'t load")', read(L16 / "L16Chrome.swift"))
+
+    def test_l16_refresh_is_not_on_sheets(self) -> None:
+        # The refresh sits on the page, before the sheet hosts, so a sheet never inherits it.
+        for name in ("BadgesPage.swift", "GrowthPages.swift", "VideoBountyPage.swift"):
+            with self.subTest(name):
+                text = read(L16 / name)
+                first = text.index("loadLive(refreshing: true)")
+                self.assertLess(first, text.index(".l16Sheet(", first - 2000 if first > 2000 else 0))
+
     def test_l15_failed_refresh_keeps_the_rows(self) -> None:
         for name in ("UserProfileScreen.swift", "FollowListScreen.swift", "AddressScreens.swift", "ConsentRecordScreen.swift"):
             with self.subTest(name):
