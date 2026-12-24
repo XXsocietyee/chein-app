@@ -271,33 +271,29 @@ struct PublishMapScreen: View {
                     .stroke(CheinColor.accent.opacity(0.9), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [2, 7]))
             }
             ForEach(points, id: \.stop.id) { point in
-                Annotation("", coordinate: point.coordinate, anchor: .center) {
+                Annotation(livePinName(point.stop).text(lang), coordinate: point.coordinate, anchor: .center) {
                     livePin(number: point.number, stop: point.stop)
                 }
             }
         }
+        // The system draws each stop's name under its seal and hides the names that would cover each other.
+        .annotationTitles(.automatic)
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
         .saturation(0) // the author look is black, white and grey only
         .environment(\.colorScheme, .dark)
     }
 
+    private func livePinName(_ stop: MapStop) -> CheinCopy {
+        stop.name.zh.isEmpty ? CheinCopy(zh: "未命名节点", en: "Untitled stop") : stop.name
+    }
+
     private func livePin(number: Int, stop: MapStop) -> some View {
         let tilt: [Double] = [-5, 3, -2, 6]
-        let name = stop.name.zh.isEmpty ? CheinCopy(zh: "未命名节点", en: "Untitled stop") : stop.name
+        let name: CheinCopy = livePinName(stop)
         return Button { select(number - 1) } label: {
             CheinPaperSeal("\(number)", size: 30, angle: tilt[(number - 1) % tilt.count])
                 .shadow(color: Color.black.opacity(0.45), radius: 6, y: 4)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .overlay(alignment: .top) {
-                    Text(name.text(lang))
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .shadow(color: Color.black, radius: 1.5, y: 1)
-                        .lineLimit(1)
-                        .fixedSize()
-                        .offset(y: CheinHit.minimum - 3)
-                        .allowsHitTesting(false)
-                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
