@@ -207,6 +207,8 @@ struct L01RoamMapScreen: View {
                 ProgressView()
                     .controlSize(.mini)
                     .tint(CheinColor.textPrimary)
+            } else if symbol == "mappin" {
+                L01APin(style: .caption)
             } else if let symbol {
                 Image(systemName: symbol)
                     .font(.chein(.caption))
