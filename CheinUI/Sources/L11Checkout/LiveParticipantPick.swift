@@ -137,7 +137,7 @@ public struct L11LiveParticipantPick: View {
                     }
                 }
             }
-            foot(t("仅提供给本场主办方核验", "Only shared with this event’s host"))
+            foot(t("仅提供给本场主办方核验", "Only shared with this event’s organizer"))
             L11DockButton(title: t("确认 · \(picked == nil ? 0 : 1)/1", "Confirm · \(picked == nil ? 0 : 1)/1"),
                           enabled: picked != nil) {
                 if let picked { onConfirm(picked) }

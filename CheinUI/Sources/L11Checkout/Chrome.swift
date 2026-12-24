@@ -860,7 +860,7 @@ enum L11Pages {
         case "participation-list": CheinCopy(zh: "我的参与", en: "My participation")
         case "participation-detail": CheinCopy(zh: "参与详情", en: "Participation details")
         case "order-detail": CheinCopy(zh: "订单详情", en: "Order details")
-        case "ticket-wallet": CheinCopy(zh: "票夹", en: "Tickets")
+        case "ticket-wallet": CheinCopy(zh: "票夹", en: "Ticket wallet")
         case "ticket-detail": CheinCopy(zh: "入场码", en: "Entry code")
         case "coupon-wallet": CheinCopy(zh: "优惠券", en: "Coupon")
         case "report": CheinCopy(zh: "举报", en: "Report")
