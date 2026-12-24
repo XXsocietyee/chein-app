@@ -1,3 +1,6 @@
 place-card@normal
 roam-map@map-display
 poi-detail@completed
+roam-session@live
+poi-detail@live
+place-card@live

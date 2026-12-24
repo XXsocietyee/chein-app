@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // G6 parity kit (12-20), lane-private. These follow the approved HTML (direction A, `.r5a` skin in
 // proto/pages/bets-passport/00-r5a-kit.js) and are kit requests for U10 / CheinDesign:
@@ -361,6 +362,30 @@ struct L16TintTile: View {
             .frame(width: size, height: size)
             .background(tint, in: RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous))
             .accessibilityHidden(true)
+    }
+}
+
+/// A badge's own picture (`iconURL`, from the server) in the seal's frame, through the kit's remote picture; the glyph
+/// seal stands in without a picture, while it loads and when it fails. A locked badge's picture is dimmed.
+struct L16BadgeSeal: View {
+    let badge: L16Badge
+    var size: CGFloat = 72
+    var rotation: Double = 0
+
+    var body: some View {
+        if let url = badge.iconURL.flatMap({ URL(string: $0) }) {
+            CheinRemotePicture(url: url, mode: .fit) { _ in seal }
+                .frame(width: size, height: size)
+                .saturation(badge.locked ? 0 : 1)
+                .opacity(badge.locked ? 0.45 : 1)
+                .accessibilityHidden(true)
+        } else {
+            seal
+        }
+    }
+
+    private var seal: some View {
+        L16SealTile(glyph: badge.glyph, kind: .of(badge), size: size, rotation: rotation)
     }
 }
 

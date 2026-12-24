@@ -111,6 +111,74 @@ private final class Script: U3ChannelLiveData {
     func markRead(chatID: Int) async -> Bool { await write("read \(chatID)") }
     func setMuted(_ muted: Bool, chatID: Int) async -> Bool { await write("mute \(chatID) \(muted)") }
     func remove(chatID: Int) async -> Bool { await write("remove \(chatID)") }
+    var clubChatAnswer: Int?
+    var asked: [String] = []
+    func clubChat(clubID: String) async -> Int? {
+        asked.append(clubID)
+        await Task.yield()
+        beforeAnswer?()
+        return clubChatAnswer
+    }
+}
+
+/// A source that only lists: it has no club chat to name.
+@MainActor
+private final class ListOnly: U3ChannelLiveData {
+    let isSignedIn = true
+    let accountKey = "1"
+    func clubs() async -> U3ChannelLiveRead<[U3ChannelLiveClub]> { .loaded([]) }
+    func chats() async -> U3ChannelLiveRead<[U3ChannelLiveChat]> { .loaded([]) }
+    func markRead(chatID: Int) async -> Bool { false }
+    func setMuted(_ muted: Bool, chatID: Int) async -> Bool { false }
+    func remove(chatID: Int) async -> Bool { false }
+}
+
+/// 进入频道 of a club whose chat is not listed yet: the approved channel page with the conversation the server names.
+@MainActor @Suite struct U3ChannelLiveClubChatTests {
+    @Test func theServersConversationOpensTheChannelPage() async {
+        let script = Script()
+        script.clubChatAnswer = 42
+        let store = U3ChannelLiveStore()
+        store.source = { script }
+        #expect(await store.clubChat("7") == 42)
+        #expect(script.asked == ["7"])
+        #expect(U3ChannelLiveRules.clubChatRoute(42) == ["conversation": "42", "kind": "group"])
+    }
+
+    @Test func noAnswerOpensNothing() async {
+        let script = Script()
+        let store = U3ChannelLiveStore()
+        store.source = { script }
+        #expect(await store.clubChat("7") == nil)
+        script.clubChatAnswer = 0
+        #expect(await store.clubChat("7") == nil)
+    }
+
+    @Test func aGuestAsksNothing() async {
+        let script = Script()
+        script.isSignedIn = false
+        script.clubChatAnswer = 42
+        let store = U3ChannelLiveStore()
+        store.source = { script }
+        #expect(await store.clubChat("7") == nil)
+        #expect(script.asked.isEmpty)
+    }
+
+    @Test func anotherPersonGetsNoOldAnswer() async {
+        let script = Script()
+        script.clubChatAnswer = 42
+        script.beforeAnswer = { script.accountKey = "2" }
+        let store = U3ChannelLiveStore()
+        store.source = { script }
+        #expect(await store.clubChat("7") == nil)
+    }
+
+    @Test func aSourceWithoutClubChatsNamesNone() async {
+        let store = U3ChannelLiveStore()
+        let source = ListOnly()
+        store.source = { source }
+        #expect(await store.clubChat("7") == nil)
+    }
 }
 
 @MainActor @Suite struct U3ChannelLiveStoreTests {

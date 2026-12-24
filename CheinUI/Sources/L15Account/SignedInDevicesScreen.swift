@@ -130,7 +130,7 @@ struct SignedInDevicesScreen: View {
                 .padding(.bottom, AccountMetrics.tight)
                 .accessibilityAddTraits(.isHeader)
             // `.sd1-gl`: the rows fill the card, no room above the first or below the last.
-            AccountGroup(inset: 0) {
+            AccountGroup(inset: 0, corner: AccountMetrics.glassListRadius) {
                 ForEach(Array(parts.rows.enumerated()), id: \.element.id) { index, row in
                     if index > 0 {
                         Rectangle().fill(CheinPaper.line).frame(height: 1).accessibilityHidden(true)
@@ -303,7 +303,7 @@ struct SignedInDevicesScreen: View {
                 .frame(width: SignedInDevicesMetrics.phoneWidth, height: SignedInDevicesMetrics.phoneHeight)
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
-            RoundedRectangle(cornerRadius: 26, style: .continuous) // AccountGroup's corners
+            RoundedRectangle(cornerRadius: AccountMetrics.glassListRadius, style: .continuous) // `.sd1-gl`, as the list
                 .fill(CheinPaper.card)
                 .frame(height: (CheinHit.minimum + SignedInDevicesMetrics.rowPad * 2) * 3)
                 .padding(.horizontal, CheinSpace.side)
@@ -446,7 +446,17 @@ struct SignedInDevicesScreen: View {
     private func signOut(_ row: SignedInDevicesRow) async {
         guard case .live(let data) = source else {
             #if DEBUG
-            hub.pulse(.success)
+            // proto mp-partial: the mini-program sign-ins end one by one and the first failure stops them.
+            if state == "mp-partial", row.kind == .miniProgram, row.count > 1 {
+                remove(Array(row.deviceIDs.prefix(1)))
+                hub.pulse(.warning)
+                withAnimation(reduceMotion ? nil : CheinMotion.sheet) {
+                    setLine(SignedInDevicesModel.leftLine(row.count - 1, because: .failed), error: true)
+                }
+                return
+            }
+            // proto not-found (the server no longer knows the device) ends like a sign-out, without an error.
+            if state != "not-found" { hub.pulse(.success) }
             remove(row.deviceIDs)
             #endif
             return

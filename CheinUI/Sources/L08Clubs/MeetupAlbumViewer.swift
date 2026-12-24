@@ -16,6 +16,8 @@ struct MeetupAlbumViewer: View {
     let start: String
     var asks: String?
     var fades: Bool
+    /// False while the album's write routes are off: no 撤下 / 删除.
+    var writable: Bool = true
     let onRemove: @MainActor (MeetupAlbumPhoto, MeetupAlbumRemoval) async -> MeetupAlbumWrite
 
     @EnvironmentObject private var session: L08Session
@@ -28,6 +30,8 @@ struct MeetupAlbumViewer: View {
     @State private var drag: CGFloat = 0
     @State private var removing: MeetupAlbumPhoto?
     @State private var saveTick = 0
+    /// `.ma-wh i`: the 38 px face beside who took it.
+    @ScaledMetric(relativeTo: .body) private var whoFace: CGFloat = 38
 
     private var photos: [MeetupAlbumPhoto] { ids.compactMap { id in album.photos.first { $0.id == id } } }
     private var currentPhoto: MeetupAlbumPhoto? { photos.first { $0.id == (current ?? start) } ?? photos.first }
@@ -110,8 +114,8 @@ struct MeetupAlbumViewer: View {
     }
 
     private func who(_ photo: MeetupAlbumPhoto) -> some View {
-        HStack(spacing: 11) {
-            MeetupAlbumFace(person: album.person(photo.takenBy), side: 38)
+        HStack(spacing: CheinFormMetrics.fieldGap) {
+            MeetupAlbumFace(person: album.person(photo.takenBy), side: whoFace)
             VStack(alignment: .leading, spacing: 2) {
                 Text(album.person(photo.takenBy)?.name ?? "")
                     .font(.chein(.body, weight: .semibold))
@@ -122,8 +126,8 @@ struct MeetupAlbumViewer: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, CheinSpace.side + 2)
-        .padding(.vertical, 14)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinFormMetrics.fieldGap)
         .accessibilityHidden(true) // the photo element already reads who and where
     }
 
@@ -175,14 +179,14 @@ struct MeetupAlbumViewer: View {
                                     saveTick += 1
                                     session.say(CheinCopy(zh: "已存到手机", en: "Saved to Photos"))
                                 } else {
-                                    session.say(CheinCopy(zh: "没存上，请在设置里允许添加照片", en: "Not saved. Allow adding photos in Settings"))
+                                    session.say(CheinCopy(zh: "保存失败，请在设置中允许添加照片", en: "Couldn't save. Allow adding photos in Settings."))
                                 }
                             }
                         } label: {
                             Label(CheinCopy(zh: "存到手机", en: "Save to Photos").text(lang), systemImage: "arrow.down.to.line")
                         }
                     }
-                    if let kind = actions.removal {
+                    if writable, let kind = actions.removal {
                         Section {
                             Button(role: .destructive) { removing = photo } label: {
                                 Label(kind.menuTitle.text(lang), systemImage: kind == .takeDown ? "eye.slash" : "trash")
@@ -251,23 +255,10 @@ struct MeetupAlbumRemoveSheet: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                HStack(alignment: .center, spacing: 12) {
-                    MeetupAlbumImage(picture: photo.preview, points: 64)
-                        .frame(width: 64, height: 64)
-                        .clipShape(CheinRadius.continuous(14))
-                    VStack(alignment: .leading, spacing: 2) {
-                        ForEach(Array(kind.sheetLines(photographer: photographer).enumerated()), id: \.offset) { _, line in
-                            Text(line.text(lang))
-                        }
-                    }
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinPaper.ink2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityElement(children: .combine)
-                }
-                if let failure {
-                    Label(failure == .notOpen ? CheinCopy(zh: "这个功能还没开放", en: "This isn't open yet").text(lang)
-                                              : CheinCopy(zh: "未成功，请重试", en: "Didn't go through. Try again.").text(lang),
+                MeetupAlbumSheetLead(picture: photo.preview,
+                                     lines: kind.sheetLines(photographer: photographer).map { $0.text(lang) })
+                if failure != nil {
+                    Label(CheinCopy(zh: "未成功，请重试", en: "Didn't go through. Try again.").text(lang),
                           systemImage: "exclamationmark.triangle")
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinPaper.ink)
@@ -300,6 +291,7 @@ struct MeetupAlbumRemoveSheet: View {
         }
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
+        .modifier(MeetupAlbumSheetLook())
         .interactiveDismissDisabled(busy)
         .sensoryFeedback(.warning, trigger: shownTick)
         .sensoryFeedback(trigger: failure) { _, new in new == nil ? nil : .error }

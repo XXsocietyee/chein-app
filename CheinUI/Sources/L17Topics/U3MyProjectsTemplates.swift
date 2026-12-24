@@ -419,7 +419,10 @@ struct U3MyProjectsTemplatesPane: View {
                 session.go("template-editor", params: ["game": "import"])
             }
         }
-        Button(L17Copy("试玩", "Try it").text(lang)) { session.report(L17Copy("打开试玩", "Opening the trial")) }
+        // 试玩 opens nothing yet (only a toast): a live app does not offer it.
+        if !L17Live.isLive {
+            Button(L17Copy("试玩", "Try it").text(lang)) { session.report(L17Copy("打开试玩", "Opening the trial")) }
+        }
         Button(L17Copy("编辑信息", "Edit details").text(lang)) { session.go("game-import", params: [:], state: "filled") }
         Button(L17Copy("删除", "Delete").text(lang), role: .destructive) {
             warningTick += 1

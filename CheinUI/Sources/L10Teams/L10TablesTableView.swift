@@ -40,8 +40,9 @@ struct L10TablesTableView: View {
     var body: some View {
         ZStack {
             table
+            // zzz-pickup-teams.js: the name is about 4.3 em wide on a small table, so it breaks onto two lines.
             centerText
-                .frame(width: disc * 0.8)
+                .frame(width: big ? disc * 0.8 : disc * 0.66)
             ForEach(Array(L10TablesLayout.seats(size: size).enumerated()), id: \.offset) { index, point in
                 seatView(index < seats.count ? seats[index] : .free)
                     .frame(width: seat, height: seat)
@@ -73,7 +74,7 @@ struct L10TablesTableView: View {
         switch center {
         case .title(let title):
             Text(verbatim: title)
-                .font(.chein(big ? .title2 : .footnote, weight: .bold))
+                .font(.chein(big ? .title2 : .callout, weight: .semibold))
                 .foregroundStyle(Color.white)
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
@@ -99,7 +100,7 @@ struct L10TablesTableView: View {
                     .multilineTextAlignment(.center)
                     .lineLimit(3)
                     .minimumScaleFactor(0.7)
-                Text(CheinCopy(zh: "散了", en: "Over").text(lang))
+                Text(CheinCopy(zh: "已结束", en: "Ended").text(lang))
                     .font(.chein(.footnote, weight: .medium))
                     .foregroundStyle(Color.white.opacity(0.6))
             }

@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 private struct L16CollDeck: Identifiable {
     let id: String
@@ -91,7 +92,11 @@ struct CollectionBookPage: View {
                 ) { bus.push(CheinLink.to("login"), lang: lang) }
             case "normal":
                 // Top: the 我的城市收藏 entry (moved here 12-19), then the four deck counts as stat columns.
-                L16Arrive(index: 0) { cityCollection }
+                // Collectibles sit behind the server switch `collectibles` and the app has no live reader for them
+                // (no L21 provider in App): with the switch off there is no entry at all, only the review host shows it.
+                if L16CollectiblesEntry.isShown {
+                    L16Arrive(index: 0) { cityCollection }
+                }
                 L16StatGrid(stats: decks.map { L16Stat(value: "\($0.names.count)", label: $0.title.text(lang)) })
                     .padding(.bottom, CheinRadius.xs)
                 ForEach(Array(ordered.enumerated()), id: \.element.id) { index, item in
@@ -319,4 +324,10 @@ private struct L16CollHatch: View {
         }
         .accessibilityHidden(true)
     }
+}
+
+/// 我的城市收藏 → sc-collection. Collectibles are not open in 1.0 (server switch `collectibles`, no live provider):
+/// Release and live Debug sessions draw no entry; only previews and the offline review host (samples allowed) do.
+enum L16CollectiblesEntry {
+    static var isShown: Bool { CheinData.samplesAllowed }
 }

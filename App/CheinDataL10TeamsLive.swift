@@ -120,7 +120,11 @@ final class L10TeamsLive: L10TeamsData {
                 maxMembers: team.reportedMaxMembers,
                 distanceMeters: team.distance,
                 applied: team.viewerStatus == .pending,
-                canApply: team.viewerStatus == NearbyViewerStatus.none && team.viewerHasTicket
+                canApply: team.viewerStatus == NearbyViewerStatus.none && team.viewerHasTicket,
+                needsTicket: !team.viewerHasTicket,
+                activityID: team.activityID.flatMap { (id: Int) -> Int? in id > 0 ? id : nil },
+                activityName: team.activityName.isEmpty ? nil : team.activityName,
+                start: team.startDate?.date()
             )
         }
         return rows.isEmpty ? .empty : .loaded(rows)
@@ -149,8 +153,11 @@ final class L10TeamsLive: L10TeamsData {
         }
         await nearby.confirm(review)
         switch nearby.messageKey {
-        case "nearby.acknowledged", "nearby.simulated":
+        case "nearby.acknowledged":
             return .done
+        case "nearby.simulated":
+            // A simulated write comes only from the DEBUG fixture transports; Release never shows it as done.
+            return L10LiveSimulated.countsAsDone ? .done : .unknown
         case "nearby.dormant":
             return .notSent
         case "nearby.unknown":
@@ -241,8 +248,11 @@ final class L10TeamsLive: L10TeamsData {
         }
         await coordinator.confirm(review)
         switch coordinator.writeState {
-        case .acknowledged, .simulated:
+        case .acknowledged:
             return .joined(teamID: teamID)
+        case .simulated:
+            // DEBUG fixture transports only; Release never shows it as joined.
+            return L10LiveSimulated.countsAsDone ? .joined(teamID: teamID) : .unknown
         case .notSent:
             return .notSent
         case .unknown:
@@ -376,8 +386,26 @@ final class L10TeamsLive: L10TeamsData {
             inviteCode: detail.joined == true ? detail.team.inviteCode.flatMap { $0.isEmpty ? nil : $0 } : nil,
             members: members,
             leader: detail.leader == true,
-            canLeave: TeamAction.leave(teamID: id).isAllowed(detail: detail)
+            canLeave: TeamAction.leave(teamID: id).isAllowed(detail: detail),
+            phase: Self.phase(detail.team.status),
+            publicRecruitment: detail.team.joinMode == .publicApplication ? true : detail.team.joinMode == .invitation ? false : nil,
+            validTickets: detail.seats?.paidOccupied,
+            pendingApplications: detail.seats?.pendingApplications,
+            canDisband: TeamAction.disband(teamID: id).isAllowed(detail: detail),
+            canChangeJoinMode: TeamAction.changeJoinMode(teamID: id, mode: detail.team.joinMode == .publicApplication ? .invitation : .publicApplication).isAllowed(detail: detail),
+            activityID: detail.team.ownerType == 2 ? detail.team.ownerID.flatMap { (owner: Int) -> Int? in owner > 0 ? owner : nil } : nil
         ))
+    }
+
+    static func phase(_ status: TeamStatus) -> L10TeamPhase? {
+        switch status {
+        case .recruiting: return .recruiting
+        case .full: return .full
+        case .inProgress: return .playing
+        case .ended: return .ended
+        case .disbanded: return .disbanded
+        case .unknown: return nil
+        }
     }
 
     func leaveTeam(id: Int) async -> L10TeamWriteResult {
@@ -406,6 +434,92 @@ final class L10TeamsLive: L10TeamsData {
             let message: String? = coordinator.rejectionMessage
             return .rejected(message: (message?.isEmpty ?? true) ? nil : message)
         case .notSent, .simulated:
+            return .notSent
+        case .idle, .checking, .submitting, .blocked:
+            if coordinator.messageKey == "team.signIn" { return .signedOut }
+            return .rejected(message: nil)
+        }
+    }
+
+    func disbandTeam(id: Int) async -> L10TeamWriteResult {
+        await leaderWrite(id: id, action: .disband(teamID: id))
+    }
+
+    func setPublicRecruitment(teamID: Int, on: Bool) async -> L10TeamWriteResult {
+        await leaderWrite(id: teamID, action: .changeJoinMode(teamID: teamID, mode: on ? .publicApplication : .invitation))
+    }
+
+    /// 入队申请 through the existing session lane (`AccountPublishContractLane`, the same request as the map half-sheet).
+    /// Offered only where both routes are admitted (`/api/team/applications`, `/api/team/command`): the China reviewed
+    /// deployment; the US build has no host, so the lane is not installed there and the block stays out.
+    private static var applicantsAdmitted: Bool {
+        AccountPublishContractLane.isInstalled
+            && ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/team/applications")
+            && ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/team/command")
+    }
+
+    func teamApplicants(teamID: Int) async -> CheinLoad<[L10TeamApplicantData]>? {
+        guard Self.applicantsAdmitted, teamID > 0 else { return nil }
+        switch await AccountPublishContractLane.teamApplicants(teamID: teamID) {
+        case .unavailable:
+            return nil
+        case .failed:
+            return .failed(message: "")
+        case .rows(let rows):
+            let items: [L10TeamApplicantData] = rows.map { (row: TeamApplicantItem) -> L10TeamApplicantData in
+                L10TeamApplicantData(id: row.id, name: row.nickname, avatar: row.avatarURL.flatMap { URL(string: $0) },
+                                     message: row.message, appliedAt: row.appliedAt)
+            }
+            return items.isEmpty ? .empty : .loaded(items)
+        }
+    }
+
+    func handleApplicant(teamID: Int, memberID: Int, approve: Bool) async -> L10TeamWriteResult {
+        guard Self.applicantsAdmitted, teamID > 0, memberID > 0 else { return .notSent }
+        switch await AccountPublishContractLane.handleApplicant(memberID: String(memberID), teamID: String(teamID), approved: approve) {
+        case .unavailable:
+            return .notSent
+        case .failed:
+            // Sent or not, the answer was lost: the row stays with 结果待确认 and the list is read again.
+            return .unknown
+        case .sent(let receipt):
+            guard let receipt else { return .unknown }
+            switch receipt.state {
+            case "APPLIED": return .done
+            case "REJECTED": return .rejected(message: receipt.message.isEmpty ? nil : receipt.message)
+            default: return .unknown
+            }
+        }
+    }
+
+    /// The leader's writes on the team the detail page read (same coordinator, so the server's preflight sees it).
+    private func leaderWrite(id: Int, action: TeamAction) async -> L10TeamWriteResult {
+        guard let held = detailCoordinator, held.teamID == id else { return .rejected(message: nil) }
+        let coordinator: TeamCoordinator = held.coordinator
+        guard coordinator.authenticated else { return .signedOut }
+        coordinator.prepare(action)
+        guard let review = coordinator.review else {
+            if coordinator.messageKey == "team.signIn" { return .signedOut }
+            if coordinator.pending != nil { return .unknown }
+            return .rejected(message: nil)
+        }
+        guard coordinator.canSubmit else {
+            coordinator.cancelReview()
+            return .notSent
+        }
+        await coordinator.confirm(review)
+        switch coordinator.writeState {
+        case .acknowledged:
+            return .done
+        case .simulated:
+            // DEBUG fixture transports only; Release never shows it as done.
+            return L10LiveSimulated.countsAsDone ? .done : .unknown
+        case .unknown:
+            return .unknown
+        case .rejected:
+            let message: String? = coordinator.rejectionMessage
+            return .rejected(message: (message?.isEmpty ?? true) ? nil : message)
+        case .notSent:
             return .notSent
         case .idle, .checking, .submitting, .blocked:
             if coordinator.messageKey == "team.signIn" { return .signedOut }
@@ -461,4 +575,16 @@ enum L10TeamsLiveRegistration {
 extension Notification.Name {
     /// O5: posted once the server acknowledged leaving a team; every team location uploader stops.
     static let cheinTeamLeft = Notification.Name("chein.team.left")
+}
+
+/// A "simulated" write is made only by the DEBUG fixture transports (NearbyTeamSyntheticFixtures,
+/// TeamSyntheticFixtures, RoamR3NearbyFixture). In Release it is never a success.
+enum L10LiveSimulated {
+    static var countsAsDone: Bool {
+        #if DEBUG
+        return true
+        #else
+        return false
+        #endif
+    }
 }

@@ -473,6 +473,8 @@ struct L17EarnBarCard: View {
     let months: [CheinCopy]
     let values: [Double]
     var withdraw: Bool = false
+    /// The figures' currency code (nil reads as CNY).
+    var currency: String? = nil
     @Binding var selection: Int
 
     @Environment(\.cheinLang) private var lang
@@ -497,7 +499,7 @@ struct L17EarnBarCard: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .lineLimit(1)
                 Spacer(minLength: L17Metric.tight)
-                Text(verbatim: "¥\(L17Data.money(amount(picked)))")
+                Text(verbatim: "\(L17Currency.sign(currency))\(L17Data.money(amount(picked)))")
                     .font(.chein(.title1, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
@@ -573,7 +575,8 @@ struct L17EarnBarCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(L17PressStyle())
-        .accessibilityLabel(Text(L17Copy("\(month(index).zh) \(L17Data.money(amount(index))) 元", "\(month(index).en) \(L17Data.money(amount(index))) CNY").text(lang)))
+        .accessibilityLabel(Text(L17Copy("\(month(index).zh) \(L17Data.money(amount(index))) \(L17Currency.spoken(currency).zh)",
+                                         "\(month(index).en) \(L17Data.money(amount(index))) \(L17Currency.spoken(currency).en)").text(lang)))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -603,5 +606,50 @@ struct L17EarnMeter: View {
         }
         .frame(height: L17EarnMetric.meter)
         .accessibilityHidden(true)
+    }
+}
+
+/// The currency an amount came with. A code the server did not send reads as CNY (the ledger's only currency before
+/// the US launch); any other code keeps its own sign, so a dollar amount never reads as yuan.
+enum L17Currency {
+    static func code(_ raw: String?) -> String {
+        let value = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        return value.isEmpty || value == "RMB" ? "CNY" : value
+    }
+
+    static func isYuan(_ raw: String?) -> Bool { code(raw) == "CNY" }
+
+    /// The sign before a figure: `¥`, `$`, or the code and a space.
+    static func sign(_ raw: String?) -> String {
+        switch code(raw) {
+        case "CNY": return "¥"
+        case "USD": return "$"
+        case let other: return "\(other) "
+        }
+    }
+
+    /// The unit after a label, `账户收益（元）` / `Balance (¥)`.
+    static func unit(_ raw: String?) -> CheinCopy {
+        switch code(raw) {
+        case "CNY": return L17Copy("元", "¥")
+        case "USD": return L17Copy("美元", "US$")
+        case let other: return L17Copy(other, other)
+        }
+    }
+
+    /// The unit VoiceOver reads after a figure.
+    static func spoken(_ raw: String?) -> CheinCopy {
+        switch code(raw) {
+        case "CNY": return L17Copy("元", "CNY")
+        case "USD": return L17Copy("美元", "USD")
+        case let other: return L17Copy(other, other)
+        }
+    }
+
+    /// A ledger row's figure, `+23.40`; a row in another currency adds its sign (`+$23.40`). Nil without an amount.
+    static func signed(_ amount: String, income: Bool, currency: String?) -> String? {
+        guard !amount.isEmpty else { return nil }
+        let mark = income ? "+" : "−"
+        return isYuan(currency) ? "\(mark)\(amount)" : "\(mark)\(sign(currency))\(amount)"
     }
 }

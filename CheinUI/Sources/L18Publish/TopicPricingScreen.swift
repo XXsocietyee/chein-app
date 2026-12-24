@@ -77,8 +77,23 @@ struct TopicPricingScreen: View {
 
     // MARK: states
 
+    /// `L18PublishData` has no pricing read or write: a live app never shows the sample form or its 终价已确认 (nothing
+    /// would be sent). The review host keeps the sample states.
+    private var closedLive: Bool { state == "normal" && CheinData.resolve(L18PublishData.self) != nil }
+
     @ViewBuilder
     private var content: some View {
+        if closedLive {
+            scroll {
+                L18TpmStateBox(icon: "clock", title: CheinUnavailable.notOpenTitle, detail: nil, action: L18TpmCopy.back) { goBack() }
+            }
+        } else {
+            states
+        }
+    }
+
+    @ViewBuilder
+    private var states: some View {
         switch live {
         case "loading":
             // Prototype r2: R.skeleton('cards') under the 确认终价 large title.
@@ -570,12 +585,18 @@ struct TopicPricingPartnerScreen: View {
     private static let space = "tp-partner-scroll"
 
     init(state: String, partnerIndex: Int = 0, price: Int = 49, params: [String: String] = [:], onClose: (() -> Void)? = nil) {
-        self.state = state
+        #if DEBUG
+        // `@live` (host-states.txt): the signed-in app's own view with scripted answers.
+        let start: (state: String, params: [String: String]) = L18LiveSample.install(pageID: "topic-pricing-partner", state: state, params: params) ?? (state, params)
+        #else
+        let start: (state: String, params: [String: String]) = (state, params)
+        #endif
+        self.state = start.state
         self.partnerIndex = partnerIndex
         self.price = price
-        self.params = params
+        self.params = start.params
         self.onClose = onClose
-        _live = State(initialValue: state)
+        _live = State(initialValue: start.state)
     }
 
     private var partner: PriceQuote.Partner {
@@ -678,6 +699,8 @@ struct TopicPricingPartnerScreen: View {
                     .padding(.top, CheinRadius.xs)
                     // 12-20 parity: the reference goes straight from the terms card to 每卖出 1 份 (no foot line).
 
+                    // A live partner page has no price (the server sends none): no split from the sample 49.
+                    if livePartner == nil {
                     L18TpmSection(
                         title: CheinCopy(zh: "每卖出 1 份", en: "Per ticket sold"),
                         trailing: CheinCopy(zh: "终价 \(PriceQuote.yuan(priceValue))", en: "Price \(PriceQuote.yuan(priceValue))"),
@@ -700,6 +723,7 @@ struct TopicPricingPartnerScreen: View {
                         }
                     }
                     .padding(.top, CheinRadius.s)
+                    }
 
                     if !partner.rows.isEmpty {
                         L18TpmSection(title: CheinCopy(zh: "档案", en: "Profile"))
