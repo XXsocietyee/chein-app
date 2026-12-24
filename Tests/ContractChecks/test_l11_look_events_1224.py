@@ -158,5 +158,22 @@ class ScriptedLiveCovers(unittest.TestCase):
             self.assertIn(state, states)
 
 
+class NoUnavailableCheckout(unittest.TestCase):
+    """ui-3 on #1104 (found by ui-1): nothing leads to `L11UnavailableCheckout` any more; the view and its texts are
+    gone and the lane's last `else` opens the activity list."""
+
+    def test_view_and_texts_are_gone(self):
+        catalog = read("Catalog.swift")
+        self.assertIn("CheinRoutedPage(id: L11CheckoutRoot.fallbackPage)", catalog)
+        self.assertIn('static let fallbackPage = "activity-list"', catalog)
+        for gone in ("L11UnavailableCheckout", "暂时无法在此下单", "暂时无法确认订单状态", "暂时无法选择参与人",
+                     "暂时无法查看此活动", "查看我的订单"):
+            self.assertNotIn(gone, catalog)
+        sources = ROOT / "CheinUI/Sources"
+        users = [p.relative_to(ROOT).as_posix() for p in sources.rglob("*.swift")
+                 if "L11UnavailableCheckout" in p.read_text(encoding="utf-8")]
+        self.assertEqual(users, [])
+
+
 if __name__ == "__main__":
     unittest.main()
