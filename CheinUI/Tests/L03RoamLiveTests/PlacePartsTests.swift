@@ -59,9 +59,9 @@ private func review(id: String = "88", member: Int? = 7) -> L03LiveReview {
 /// Never a success before the upload answered with an address.
 @Test func photoSucceedsOnlyAfterTheUploadAnswered() {
     var flow = L03PhotoFlow()
-    #expect(flow.access(.granted))
+    #expect(flow.access(.granted) == true)
     #expect(flow.url == nil)
-    #expect(flow.shot(.taken))
+    #expect(flow.shot(.taken) == true)
     #expect(flow.phase == .uploading)
     #expect(flow.url == nil)
     flow.uploaded(.uploaded("https://img.invalid/a.jpg"))
@@ -77,11 +77,11 @@ private func review(id: String = "88", member: Int? = 7) -> L03LiveReview {
     flow.uploaded(.failed)
     #expect(flow.phase == .failed)
     #expect(flow.showsPicture)
-    #expect(flow.retry())
+    #expect(flow.retry() == true)
     #expect(flow.phase == .uploading)
     #expect(!L03PhotoFlow(phase: .aim).showsPicture)
     var idle = L03PhotoFlow()
-    #expect(!idle.retry())
+    #expect(idle.retry() == false)
 }
 
 /// An answer that is no longer awaited (after 重拍) changes nothing.
@@ -96,17 +96,17 @@ private func review(id: String = "88", member: Int? = 7) -> L03LiveReview {
 /// Camera refused: 相机没有打开 · 打开设置; no camera: 相机暂时打不开 · 重试; the app's prompt closed: nothing changes.
 @Test func cameraRefusalHasItsOwnState() {
     var flow = L03PhotoFlow()
-    #expect(!flow.access(.denied))
+    #expect(flow.access(.denied) == false)
     #expect(flow.phase == .denied)
-    #expect(!flow.access(.unavailable))
+    #expect(flow.access(.unavailable) == false)
     #expect(flow.phase == .cameraFailed)
     var declined = L03PhotoFlow()
-    #expect(!declined.access(.declined))
+    #expect(declined.access(.declined) == false)
     #expect(declined.phase == .aim)
     var cancelled = L03PhotoFlow()
-    #expect(!cancelled.shot(.cancelled))
+    #expect(cancelled.shot(.cancelled) == false)
     #expect(cancelled.phase == .aim)
-    #expect(!cancelled.shot(.failed))
+    #expect(cancelled.shot(.failed) == false)
     #expect(cancelled.phase == .cameraFailed)
 }
 

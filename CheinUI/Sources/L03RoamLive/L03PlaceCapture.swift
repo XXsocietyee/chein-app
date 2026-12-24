@@ -533,24 +533,26 @@ struct L03ScannerPage: View {
 
     // MARK: Camera
 
+    /// The camera stage without a geometry reader: the frame sits in the middle of the cover, the hint in the half
+    /// above it, the unknown-code line and 手电筒 in the half below; the dim layer cuts the same middle square out.
     private var stage: some View {
-        GeometryReader { geo in
-            let side = min(Self.frameSide, geo.size.width - CheinSpace.titleToContent * 2)
-            ZStack {
-                // The dimmed stage with the frame cut out (play-scan `.op-cam-ui`).
-                Path { path in
-                    path.addRect(CGRect(origin: .zero, size: geo.size))
-                    path.addRoundedRect(in: CGRect(x: (geo.size.width - side) / 2, y: (geo.size.height - side) / 2, width: side, height: side),
-                                        cornerSize: CGSize(width: 24, height: 24), style: .continuous)
+        let side = Self.frameSide
+        return ZStack {
+            Color.black.opacity(0.55)
+                .mask {
+                    ZStack {
+                        Rectangle()
+                        CheinRadius.continuous(24)
+                            .frame(width: side, height: side)
+                            .blendMode(.destinationOut)
+                    }
+                    .compositingGroup()
                 }
-                .fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-                L03ScanCorners()
-                    .frame(width: side, height: side)
-                    .accessibilityElement()
-                    .accessibilityLabel(Text(L03CaptureCopy.scanFrame.text(lang)))
+            VStack(spacing: 0) {
                 VStack(spacing: CheinRadius.xs) {
+                    Spacer(minLength: CheinHit.minimum * 2)
                     Text(L03CaptureCopy.scanAim.text(lang))
                         .font(.chein(.title3, weight: .bold))
                     Text(L03CaptureCopy.scanWhere.text(lang))
@@ -561,8 +563,13 @@ struct L03ScannerPage: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.titleToContent)
-                .frame(maxWidth: .infinity)
-                .position(x: geo.size.width / 2, y: max(CheinHit.minimum * 2, (geo.size.height - side) / 2 - CheinSpace.sectionTop * 1.6))
+                .padding(.bottom, CheinSpace.titleToContent)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                L03ScanCorners()
+                    .stroke(Color.white, style: StrokeStyle(lineWidth: 4, lineCap: .butt))
+                    .frame(width: side, height: side)
+                    .accessibilityElement()
+                    .accessibilityLabel(Text(L03CaptureCopy.scanFrame.text(lang)))
                 VStack(spacing: CheinSpace.side) {
                     if unknown {
                         Text(L03CaptureCopy.unknownCode.text(lang))
@@ -576,13 +583,14 @@ struct L03ScannerPage: View {
                             .transition(.opacity)
                     }
                     if engine.torchAvailable { torchButton }
+                    Spacer(minLength: CheinSpace.side)
                 }
+                .padding(.top, CheinSpace.titleToContent)
                 .padding(.horizontal, CheinSpace.side)
-                .frame(maxWidth: .infinity)
-                .position(x: geo.size.width / 2, y: min(geo.size.height - CheinSpace.cta * 1.6, (geo.size.height + side) / 2 + CheinSpace.sectionTop * 2.4))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
-        .ignoresSafeArea(edges: .bottom)
+        .ignoresSafeArea()
     }
 
     private var torchButton: some View {
@@ -690,30 +698,26 @@ struct L03ScannerPage: View {
     }
 }
 
-/// play-scan `.op-frame` corners: four 40 pt arms, a 4 pt white stroke, 24 pt round outer corners.
-private struct L03ScanCorners: View {
-    var body: some View {
-        GeometryReader { geo in
-            let arm: CGFloat = 40
-            let radius: CGFloat = 24
-            let w = geo.size.width
-            let h = geo.size.height
-            Path { path in
-                path.move(to: CGPoint(x: 0, y: arm))
-                path.addArc(tangent1End: CGPoint(x: 0, y: 0), tangent2End: CGPoint(x: arm, y: 0), radius: radius)
-                path.addLine(to: CGPoint(x: arm, y: 0))
-                path.move(to: CGPoint(x: w - arm, y: 0))
-                path.addArc(tangent1End: CGPoint(x: w, y: 0), tangent2End: CGPoint(x: w, y: arm), radius: radius)
-                path.addLine(to: CGPoint(x: w, y: arm))
-                path.move(to: CGPoint(x: 0, y: h - arm))
-                path.addArc(tangent1End: CGPoint(x: 0, y: h), tangent2End: CGPoint(x: arm, y: h), radius: radius)
-                path.addLine(to: CGPoint(x: arm, y: h))
-                path.move(to: CGPoint(x: w - arm, y: h))
-                path.addArc(tangent1End: CGPoint(x: w, y: h), tangent2End: CGPoint(x: w, y: h - arm), radius: radius)
-                path.addLine(to: CGPoint(x: w, y: h - arm))
-            }
-            .stroke(Color.white, style: StrokeStyle(lineWidth: 4, lineCap: .butt))
-        }
-        .accessibilityHidden(true)
+/// play-scan `.op-frame` corners: four 40 pt arms, 24 pt round outer corners (stroked 4 pt white by the page).
+private struct L03ScanCorners: Shape {
+    func path(in rect: CGRect) -> Path {
+        let arm: CGFloat = 40
+        let radius: CGFloat = 24
+        let w = rect.width
+        let h = rect.height
+        var path = Path()
+        path.move(to: CGPoint(x: 0, y: arm))
+        path.addArc(tangent1End: CGPoint(x: 0, y: 0), tangent2End: CGPoint(x: arm, y: 0), radius: radius)
+        path.addLine(to: CGPoint(x: arm, y: 0))
+        path.move(to: CGPoint(x: w - arm, y: 0))
+        path.addArc(tangent1End: CGPoint(x: w, y: 0), tangent2End: CGPoint(x: w, y: arm), radius: radius)
+        path.addLine(to: CGPoint(x: w, y: arm))
+        path.move(to: CGPoint(x: 0, y: h - arm))
+        path.addArc(tangent1End: CGPoint(x: 0, y: h), tangent2End: CGPoint(x: arm, y: h), radius: radius)
+        path.addLine(to: CGPoint(x: arm, y: h))
+        path.move(to: CGPoint(x: w - arm, y: h))
+        path.addArc(tangent1End: CGPoint(x: w, y: h), tangent2End: CGPoint(x: w, y: h - arm), radius: radius)
+        path.addLine(to: CGPoint(x: w, y: h - arm))
+        return path.offsetBy(dx: rect.minX, dy: rect.minY)
     }
 }
