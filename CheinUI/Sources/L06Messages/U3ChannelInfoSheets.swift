@@ -62,7 +62,7 @@ struct U3ChannelInfoMembersSheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .cheinOwnsNavigation()
-        .sensoryFeedback(.impact(weight: .medium), trigger: changed)
+        .cheinHaptic(.medium, trigger: changed)
     }
 
     private func canManage(_ person: U3ChannelInfoPerson) -> Bool {

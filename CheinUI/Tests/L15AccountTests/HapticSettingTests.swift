@@ -21,6 +21,23 @@ import Testing
     #expect(CheinHapticSetting.isOn(defaults))
 }
 
+// cheinHaptic(trigger:_:): the switch decides first, then the page's closure.
+@MainActor @Test func changingHapticFollowsTheSwitch() {
+    let suite = "chein.haptic-setting-tests.\(UUID().uuidString)"
+    guard let defaults = UserDefaults(suiteName: suite) else {
+        Issue.record("no test defaults")
+        return
+    }
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let onFailure: (Bool, Bool) -> CheinHaptic? = { _, new in new ? .error : nil }
+
+    CheinHapticSetting.set(false, defaults)
+    #expect(CheinHapticSetting.resolve(false, true, onFailure, defaults) == nil)
+    CheinHapticSetting.set(true, defaults)
+    #expect(CheinHapticSetting.resolve(false, true, onFailure, defaults) == .error)
+    #expect(CheinHapticSetting.resolve(true, false, onFailure, defaults) == nil)
+}
+
 // address-edit help: the live page leaves out the 30-day promise nothing keeps; previews keep the HTML sentence.
 @MainActor @Test func liveAddressHelpLeavesOutTheRetentionPromise() {
     let live = AddressEditScreen.helpMessage(live: true)

@@ -12,9 +12,11 @@ import Testing
     }
 }
 
-@Test func playKitLinesUseProductWords() {
-    #expect(L20Copy.s("明天 10:00 揭晓").en == "Revealed tomorrow at 10:00")
-    #expect(L20Copy.s("目标由商家设定 · 低碳 +12 g").en == "Goal set by the merchant · Low carbon +12 g")
-    #expect(L20EN.table["答案与容差都不下发 · 明天 10:00 揭晓"] == nil)
-    #expect(L20EN.table["目标是商家配的，玩家改不得 · 低碳 +12 g"] == nil)
+// play-kit: the two lines stand as the approved HTML has them (proto/pages/gameplay/kits.js:107, :153; English
+// from proto/i18n.js); the shortened lines of #939 are gone.
+@Test func playKitLinesKeepTheApprovedWords() {
+    #expect(L20Copy.s("答案与容差都不下发 · 明天 10:00 揭晓").en == "Answer and tolerance aren’t shown · revealed tomorrow at 10:00")
+    #expect(L20Copy.s("目标是商家配的，玩家改不得 · 低碳 +12 g").en == "Goal is set by the merchant; players can’t change it · Low carbon +12 g")
+    #expect(L20EN.table["明天 10:00 揭晓"] == nil)
+    #expect(L20EN.table["目标由商家设定 · 低碳 +12 g"] == nil)
 }

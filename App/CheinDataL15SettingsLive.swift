@@ -292,10 +292,14 @@ import UIKit
 
     func privacySettings() async -> L15SettingsPrivacy {
         var homeCity: Bool?
+        var homeCityReadFailed = false
         var roam: L15SettingsRoamConsent = .unknown
         if let coordinator = session.accountComplianceCoordinator {
             if let baseline = try? await coordinator.latestHomeCityLocationConsent() {
                 homeCity = baseline.consent?.matches(.homeCityLocation, event: .agree) ?? false
+            } else {
+                // There is an account record to read, so nil here is a failed read, not a missing setting.
+                homeCityReadFailed = true
             }
             await coordinator.loadRoamConsent()
             switch coordinator.state.roamConsent {
@@ -305,7 +309,12 @@ import UIKit
             }
         }
         let nearby: Bool? = await session.readRoamPresenceVisibility()
-        return L15SettingsPrivacy(homeCity: homeCity, nearby: nearby, roam: roam)
+        // nil with a roam session on the server is a failed read; without one there is nothing to read.
+        let hasRoamSession: Bool = session.isSignedIn
+            && ((try? session.roamExperienceReader.history())?.compactMap(\.serverSessionID).last).map { $0 > 0 } == true
+        return L15SettingsPrivacy(homeCity: homeCity, nearby: nearby, roam: roam,
+                                  homeCityReadFailed: homeCityReadFailed,
+                                  nearbyReadFailed: nearby == nil && hasRoamSession)
     }
 
     func privacySetHomeCity(_ on: Bool) async -> Bool? {

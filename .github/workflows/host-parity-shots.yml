@@ -38,6 +38,12 @@ on:
         description: 'zh (default) or en = launch CheinHost with --en (English copy check)'
         required: false
         default: 'zh'
+      textsize:
+        description: 'Text size of the simulator: normal (default) or ax5 = the largest accessibility size; its pictures go to parity-pairs/<branch>-ax5'
+        required: false
+        type: choice
+        options: [normal, ax5]
+        default: normal
       refs:
         description: 'Branches with the HTML halves of pages newer than native/launch-1217 (same folders), space-separated; empty = the lanes'' branches named in the "Compose pairs" step'
         required: false
@@ -59,7 +65,7 @@ concurrency:
   # its runs queue (one running, the newest push pending), so every merge on it still gets a full set of pairs.
   # The system appearance is part of the group, so a light and a dark dispatch on the same branch run side by side.
   # The mode suffix keeps a states=all dispatch from cancelling (or being cancelled by) the push run on the same branch.
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.inputs.appearance || 'dark' }}-${{ github.event.inputs.states == 'all' && 'all' || 'shots' }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.inputs.appearance || 'dark' }}-${{ github.event.inputs.states == 'all' && 'all' || 'shots' }}${{ github.event.inputs.textsize == 'ax5' && '-ax5' || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/ui/preview-1220' }}
 jobs:
   gate:
@@ -141,6 +147,7 @@ jobs:
         env:
           INPUT_APPEARANCE: ${{ github.event.inputs.appearance }}
           INPUT_LANG: ${{ github.event.inputs.lang }}
+          INPUT_TEXTSIZE: ${{ github.event.inputs.textsize }}
         run: |
           udid=$(python3 - <<'EOF'
           import json, subprocess
@@ -169,6 +176,8 @@ jobs:
           case "$INPUT_APPEARANCE" in light) look=light ;; *) look=dark ;; esac
           xcrun simctl ui "$udid" appearance "$look"
           echo "system appearance: $(xcrun simctl ui "$udid" appearance)"
+          if [ "$INPUT_TEXTSIZE" = ax5 ]; then xcrun simctl ui "$udid" content_size accessibility-extra-extra-extra-large; fi
+          echo "text size: $(xcrun simctl ui "$udid" content_size)"
           echo "appearance=$look" >> "$GITHUB_OUTPUT"
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
@@ -291,6 +300,8 @@ jobs:
           [ "${{ steps.sim.outputs.appearance }}" = "light" ] && dest="$dest-light"
           # English runs publish next to the default pairs instead of over them.
           [ "${{ github.event.inputs.lang }}" = "en" ] && dest="$dest-en"
+          # The largest text size likewise.
+          [ "${{ github.event.inputs.textsize }}" = "ax5" ] && dest="$dest-ax5"
           rm -rf /tmp/pp && mkdir -p /tmp/pp && cp pairs/*.jpg pairs/manifest.tsv /tmp/pp/
           cd /tmp/pp
           git init -q && git checkout -q -b pairs

@@ -18,6 +18,12 @@ extension L09ClubOfficeLive: L09LiveBoardData {
             let projection = try await service.directorProjection(activityID: activityID, token: token)
             let board = L09LiveBoardMap.board(projection)
             return board.teams.isEmpty ? .empty : .loaded(board)
+        } catch let refusal as PlayDirectorRefusal {
+            // Not this event's leader (HTTP 200, code 500, GAME_FORBIDDEN_SCOPE), or 601 not prepared for this person.
+            if refusal.reasonCode == "GAME_FORBIDDEN_SCOPE" || refusal.reasonCode == "GAME_SESSION_NOT_PREPARED" || refusal.code == 401 || refusal.code == 403 {
+                return .failed(message: L09LoadMessage.noPermission)
+            }
+            return .failed(message: "")
         } catch PlayExperienceError.unauthorized {
             return .failed(message: L09LoadMessage.noPermission)
         } catch PlayExperienceError.rejected(let code, _) where code == 403 || code == 401 {

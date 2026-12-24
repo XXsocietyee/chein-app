@@ -2,7 +2,8 @@
 
 `.opacity(0.46)` on a stack of capsule and label dims each separately: black label at 46 % over a capsule at 46 %, so
 the label nearly vanishes. The approved HTML dims the finished button. Every use of `CheinButton.capsuleOpacity` or
-`CheinButton.disabledOpacity` inside `.opacity(...)` must sit right after `.compositingGroup()`, and the value is 0.46
+`CheinButton.disabledOpacity` inside `.opacity(...)` (CheinUI pages and the App's live pages) must sit right after
+`.compositingGroup()`, and the value is 0.46
 (4.6:1 for a black label on a white capsule over the black ground).
 """
 import re
@@ -11,6 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = ROOT / "CheinUI/Sources"
+APP = ROOT / "App"
 COMPONENTS = SOURCES / "CheinDesign/CheinComponents.swift"
 USE = re.compile(r"\.opacity\([^\n]*CheinButton\.(capsuleOpacity|disabledOpacity)")
 
@@ -24,7 +26,7 @@ def luminance(v):
 class DisabledButtonComposited(unittest.TestCase):
     def test_every_use_is_composited(self):
         missing = []
-        for path in sorted(SOURCES.rglob("*.swift")):
+        for path in sorted(SOURCES.rglob("*.swift")) + sorted(APP.rglob("*.swift")):
             lines = path.read_text(encoding="utf-8").splitlines()
             for number, line in enumerate(lines, 1):
                 match = USE.search(line)

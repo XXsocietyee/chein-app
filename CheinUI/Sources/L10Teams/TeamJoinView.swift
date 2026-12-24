@@ -516,7 +516,7 @@ struct TeamJoinView: View {
             router.to(CheinLink.to("login"))
         case .failed(let message):
             if phase == "code-entry" || phase == "code-error" {
-                codeMessage = message ?? CheinCopy(zh: "网络没连上，检查网络后重试", en: "Not connected. Check your network and retry.").text(lang)
+                codeMessage = message ?? CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.").text(lang)
                 withAnimation(CheinMotion.push) { phase = "code-error" }
                 session.feel(.error)
             } else {

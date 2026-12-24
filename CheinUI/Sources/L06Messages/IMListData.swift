@@ -109,7 +109,10 @@ struct L06IMListItem: Identifiable {
     let kind: L06IMListKind
     var at: Date
     let title: CheinCopy
-    var preview: CheinCopy
+    /// The second line; nil = none (the title sits centred on the avatar).
+    var preview: CheinCopy?
+    /// Live rows: the last message, resolved against the block list when drawn (`resolved(blocked:)`).
+    var line: L06LiveLine? = nil
     let face: L06IMListFace
     var kindBadge: L06IMListKindBadge? = nil
     var unread: Int = 0
@@ -129,9 +132,17 @@ struct L06IMListItem: Identifiable {
 
     var isSent: Bool { kind == .sent || kind == .outvite }
 
+    /// This row with its line for the current block list. Rows without a live line stay as they are.
+    func resolved(blocked: Set<Int>) -> L06IMListItem {
+        guard let line else { return self }
+        var next = self
+        next.preview = line.copy(blocked: blocked)
+        return next
+    }
+
     func matches(_ needle: String) -> Bool {
         if needle.isEmpty { return true }
-        let haystack = [title.zh, title.en, preview.zh, preview.en, invite?.topic.zh ?? "", invite?.topic.en ?? ""]
+        let haystack = [title.zh, title.en, preview?.zh ?? "", preview?.en ?? "", invite?.topic.zh ?? "", invite?.topic.en ?? ""]
         return haystack.contains { $0.lowercased().contains(needle) }
     }
 }

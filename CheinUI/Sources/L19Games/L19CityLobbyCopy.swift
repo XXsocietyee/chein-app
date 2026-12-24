@@ -49,6 +49,7 @@ enum L19CityLobbyCopy {
 
     // Invite pill
     static let invitesYou = CheinCopy(zh: "邀请你加入队伍", en: "invited you to a team")
+    static func invitedBy(_ name: String) -> CheinCopy { CheinCopy(zh: "\(name)邀请你加入队伍", en: "\(name) invited you to a team") }
     static func teamOf(_ name: String) -> CheinCopy { CheinCopy(zh: "\(name)的队伍", en: "\(name)’s team") }
     static let leaveForInvite = CheinCopy(zh: "离开当前队伍？", en: "Leave your current team?")
     static let leaveAndJoin = CheinCopy(zh: "离开并加入", en: "Leave and join")
@@ -85,6 +86,7 @@ enum L19CityLobbyCopy {
     static let signedOut = CheinCopy(zh: "未登录", en: "Not signed in")
     static let offline = CheinCopy(zh: "网络未连接", en: "No connection")
     static let failed = CheinCopy(zh: "加载失败", en: "Couldn't load")
+    static let loading = CheinCopy(zh: "加载中", en: "Loading")
     static let retry = CheinCopy(zh: "重试", en: "Retry")
     static let close = CheinCopy(zh: "关闭", en: "Close")
     static let done = CheinCopy(zh: "完成", en: "Done")

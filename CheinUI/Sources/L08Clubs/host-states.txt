@@ -14,3 +14,4 @@ club-event@live
 club-calendar@live
 club-event@live-off
 club-calendar@live-off
+club-detail@live-director-pick

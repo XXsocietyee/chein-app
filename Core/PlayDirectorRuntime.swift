@@ -67,6 +67,107 @@ public enum PlayDirectorAction: String, CaseIterable, Identifiable {
     case pause = "CLUB_STATION_PAUSE", resume = "CLUB_STATION_RESUME", reject = "CLUB_REJECT_SUBMISSION"
     public var id: String { rawValue }
 }
+/// The one list of what this build admits for the live club director console (request gate in
+/// `ReviewedProductionFormMutationRoute.acceptsPlayerWrite`, the `.clubDirectorConsole` capability, and the page's buttons).
+/// It says what this build can send, never who may send it: the server decides whether the signed-in person leads the event.
+public enum PlayDirectorGate {
+    /// `GET api/game/session/view` with exactly `activityId` (positive) and `perspective=CLUB`.
+    public static let admitsClubView: Bool = true
+    /// `POST api/game/session/command` with `PlayDirectorCommandBody`. CLUB_STATION_RESUME opens a paused stop again: the page
+    /// shows it in the place of 暂停本站 while the stop is paused.
+    public static let admittedActions: Set<PlayDirectorAction> = [
+        .prepare, .start, .finish, .unlock, .assign, .broadcast, .visibility, .pause, .resume, .reject,
+        // Only while the server limits a takeover to the event's leader and that event's roles.
+        .takeover
+    ]
+    /// The capability `directorCommand` sends `action` under, or nil when this service may not send it.
+    /// `.directorCommands` (fixtures and the test host) is unchanged; `.clubDirectorConsole` sends only `admittedActions`.
+    public static func capability(for action: PlayDirectorAction, enabled: Set<PlayExperienceCapability>) -> PlayExperienceCapability? {
+        if enabled.contains(.directorCommands) { return .directorCommands }
+        if enabled.contains(.clubDirectorConsole), admittedActions.contains(action) { return .clubDirectorConsole }
+        return nil
+    }
+}
+/// The exact JSON `PlayDirectorCommand.json` sends, for the actions in `PlayDirectorGate.admittedActions` only.
+/// Same key, type and bound rules as `PlayDirectorCommand.init`; envelope types as `PlayTeamItemCommandBody`.
+public enum PlayDirectorCommandBody {
+    static let envelopeKeys: Set<String> = ["activityId", "nodeId", "expectedRevision", "requestId", "action", "payload"]
+
+    public static func accepts(_ data: Data) -> Bool {
+        guard data.count <= 16_384, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              Set(object.keys) == envelopeKeys,
+              let activity = exactInt(object["activityId"]), activity > 0,
+              let revision = exactInt(object["expectedRevision"]), revision >= 0,
+              let requestID = object["requestId"] as? String, PlayTeamItemCommandBody.validRequestID(requestID),
+              let raw = object["action"] as? String, let action = PlayDirectorAction(rawValue: raw),
+              PlayDirectorGate.admittedActions.contains(action),
+              let payload = object["payload"] as? [String: Any] else { return false }
+        if action == .pause || action == .resume {
+            guard let node = exactInt(object["nodeId"]), node > 0 else { return false }
+        } else {
+            guard object["nodeId"] is NSNull else { return false }
+        }
+        return payloadAccepts(action, payload)
+    }
+
+    private static func payloadAccepts(_ action: PlayDirectorAction, _ payload: [String: Any]) -> Bool {
+        let keys = Set(payload.keys)
+        func text(_ key: String, _ max: Int) -> Bool {
+            guard let value = payload[key] as? String else { return false }
+            return !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && value.count <= max
+        }
+        func positive(_ key: String) -> Bool { (exactInt(payload[key]) ?? 0) > 0 }
+        switch action {
+        case .prepare, .start, .finish, .resume:
+            return payload.isEmpty
+        case .assign:
+            guard keys == ["teamId", "assignments"], positive("teamId"),
+                  let rows = payload["assignments"] as? [Any], !rows.isEmpty else { return false }
+            return rows.allSatisfy { row in
+                guard let item = row as? [String: Any], Set(item.keys) == ["memberId", "roleCode"],
+                      let member = exactInt(item["memberId"]), member > 0,
+                      let code = item["roleCode"] as? String, !code.isEmpty, code.count <= 64 else { return false }
+                return true
+            }
+        case .broadcast:
+            guard text("content", 200), let target = payload["targetType"] as? String else { return false }
+            switch target {
+            case "ALL": return keys == ["targetType", "content"]
+            case "TEAM": return keys == ["targetType", "targetId", "content"] && positive("targetId")
+            case "ROLE": return keys == ["targetType", "roleCode", "content"] && text("roleCode", 64)
+            default: return false
+            }
+        case .unlock:
+            guard positive("chapterId") else { return false }
+            return keys == ["chapterId"] || (keys == ["chapterId", "reason"] && text("reason", 200))
+        case .visibility:
+            guard keys == ["visible"], let flag = payload["visible"] as? NSNumber else { return false }
+            return CFGetTypeID(flag) == CFBooleanGetTypeID()
+        case .pause:
+            let base: Set<String> = ["reasonCode", "reason", "resumeEta"]
+            guard keys == base || keys == base.union(["fallbackPlanCode", "fallbackPlanVersion"]),
+                  text("reasonCode", 64), text("reason", 200), ((payload["reason"] as? String)?.count ?? 0) >= 2,
+                  text("resumeEta", 64) else { return false }
+            return keys == base || (text("fallbackPlanCode", 64) && positive("fallbackPlanVersion"))
+        case .reject:
+            return keys == ["submissionId", "reasonCode", "reason"] && positive("submissionId")
+                && text("reasonCode", 64) && text("reason", 200) && ((payload["reason"] as? String)?.count ?? 0) >= 2
+        case .takeover:
+            guard keys == ["teamId", "sourceMemberId", "targetMemberId", "reason"], positive("teamId"),
+                  let source = exactInt(payload["sourceMemberId"]), source > 0,
+                  let target = exactInt(payload["targetMemberId"]), target > 0 else { return false }
+            return source != target && text("reason", 200)
+        }
+    }
+
+    /// `PlayTeamItemCommandBody.exactInt`: a JSON number with an integer value, never a boolean.
+    private static func exactInt(_ value: Any?) -> Int? {
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+        let double = number.doubleValue
+        guard double.isFinite, double.rounded() == double, double >= Double(Int.min), double < Double(Int.max) else { return nil }
+        return Int(double)
+    }
+}
 public struct PlayDirectorCommand: Equatable {
     public let activityID: Int; public let nodeID: Int?; public let expectedRevision: Int; public let requestID: String
     public let action: PlayDirectorAction; public let payload: [String: PlayWireValue]
@@ -100,24 +201,36 @@ public struct PlayDirectorCommand: Equatable {
     }
     var json: [String: PlayWireValue] { ["activityId": .int(activityID), "nodeId": nodeID.map(PlayWireValue.int) ?? .null, "expectedRevision": .int(expectedRevision), "requestId": .string(requestID), "action": .string(action.rawValue), "payload": .object(payload)] }
 }
+/// A refused director call (HTTP 200, envelope `code` ≠ 200) with the server's `data.reasonCode`
+/// (GAME_FORBIDDEN_SCOPE, GAME_STATE_CONFLICT, GAME_SESSION_NOT_PREPARED …). `PlayDirectorCoordinator` turns it into the
+/// same `issue` as before (`.rejected(code, message)`) and keeps `reasonCode` as `refusalReason`.
+public struct PlayDirectorRefusal: Error, Equatable {
+    public let code: Int
+    public let message: String?
+    public let reasonCode: String?
+    public init(code: Int, message: String?, reasonCode: String?) { self.code = code; self.message = message; self.reasonCode = reasonCode }
+}
 public struct PlayDirectorReceipt: Equatable {
     public let outcome: String; public let revision: Int; public let result: PlayWireValue
+    /// The top-level `reasonCode` of a FAILED receipt (nil otherwise).
+    public let reasonCode: String?
     public init(_ raw: PlayWireValue, command: PlayDirectorCommand) throws {
         guard raw["activityId"].integer == command.activityID, raw["requestId"].text == command.requestID, raw["action"].text == command.action.rawValue,
               let outcome = raw["outcome"].text, ["PENDING", "APPLIED", "FAILED"].contains(outcome), let revision = raw["revision"].integer, revision >= 0,
               (raw["receiptId"] == .null || (raw["receiptId"].integer ?? 0) > 0), outcome == "PENDING" || (raw["receiptId"].integer ?? 0) > 0 else { throw PlayExperienceError.malformed }
-        self.outcome = outcome; self.revision = revision; result = raw["result"]
+        self.outcome = outcome; self.revision = revision; result = raw["result"]; reasonCode = raw["reasonCode"].text
     }
 }
 extension PlayExperienceService {
     public func directorProjection(activityID: Int, token: String) async throws -> PlayDirectorProjection {
-        try PlayDirectorProjection(await request("api/game/session/view", query: ["activityId": String(activityID), "perspective": "CLUB"], capability: .reads, token: token), activityID: activityID)
+        try PlayDirectorProjection(await directorRequest("api/game/session/view", query: ["activityId": String(activityID), "perspective": "CLUB"], capability: .reads, token: token), activityID: activityID)
     }
     public func directorCommand(_ command: PlayDirectorCommand, token: String) async throws -> PlayDirectorReceipt {
-        try PlayDirectorReceipt(await request("api/game/session/command", json: command.json, capability: .directorCommands, token: token), command: command)
+        guard let capability = PlayDirectorGate.capability(for: command.action, enabled: enabled) else { throw PlayExperienceError.disabled }
+        return try PlayDirectorReceipt(await directorRequest("api/game/session/command", json: command.json, capability: capability, token: token), command: command)
     }
     public func directorReceipt(_ command: PlayDirectorCommand, token: String) async throws -> PlayDirectorReceipt {
-        try PlayDirectorReceipt(await request("api/game/session/receipt", query: ["activityId": String(command.activityID), "requestId": command.requestID], capability: .reads, token: token), command: command)
+        try PlayDirectorReceipt(await directorRequest("api/game/session/receipt", query: ["activityId": String(command.activityID), "requestId": command.requestID], capability: .reads, token: token), command: command)
     }
 }
 @available(macOS 14.0, *)
@@ -128,6 +241,9 @@ extension PlayExperienceService {
     public private(set) var receipt: PlayDirectorReceipt?
     public private(set) var phase = "idle"
     public private(set) var issue: PlayExperienceError?
+    /// The server's `reasonCode` for the last refused read or write (`PlayDirectorRefusal`), or of a FAILED receipt;
+    /// cleared at the start of every read and write.
+    public private(set) var refusalReason: String?
     let service: PlayExperienceService
     let currentSession: () -> PlayExperienceSession?
     private var owner: PlayExperienceSession?
@@ -136,7 +252,7 @@ extension PlayExperienceService {
     public func load() async {
         guard phase != "submitting", let session = currentSession() else { return }
         if let owner, owner != session { projection = nil; receipt = nil; phase = "stale"; return }
-        owner = session; generation &+= 1; let generation = generation; phase = "loading"; issue = nil
+        owner = session; generation &+= 1; let generation = generation; phase = "loading"; issue = nil; refusalReason = nil
         do { let value = try await service.directorProjection(activityID: activityID, token: session.token); try check(session, generation); projection = value; phase = pending == nil ? "ready" : "unknown" }
         catch { fail(error, session, generation) }
     }
@@ -146,13 +262,13 @@ extension PlayExperienceService {
     }
     private func sendExact() async {
         guard let pending, let session = owner, session == currentSession() else { return }
-        let generation = generation; phase = "submitting"
+        let generation = generation; phase = "submitting"; refusalReason = nil
         do { let receipt = try await service.directorCommand(pending, token: session.token); try await accept(receipt, session, generation) }
         catch { fail(error, session, generation) }
     }
     public func recover() async {
         guard phase == "unknown", let pending, let session = owner, session == currentSession() else { return }
-        let generation = generation; phase = "loading"; issue = nil
+        let generation = generation; phase = "loading"; issue = nil; refusalReason = nil
         do { let receipt = try await service.directorReceipt(pending, token: session.token); try await accept(receipt, session, generation) }
         catch { fail(error, session, generation) }
     }
@@ -172,7 +288,7 @@ extension PlayExperienceService {
     private func accept(_ receipt: PlayDirectorReceipt, _ session: PlayExperienceSession, _ generation: UInt64) async throws {
         try check(session, generation); self.receipt = receipt
         if receipt.outcome == "PENDING" { phase = "unknown"; return }
-        if receipt.outcome == "FAILED" { pending = nil; phase = "rejected"; return }
+        if receipt.outcome == "FAILED" { pending = nil; refusalReason = receipt.reasonCode; phase = "rejected"; return }
         let value = try await service.directorProjection(activityID: activityID, token: session.token); try check(session, generation)
         guard value.revision >= receipt.revision, projection?.sessionID == nil || value.sessionID == projection?.sessionID else { throw PlayExperienceError.malformed }
         projection = value; pending = nil; phase = "ready"
@@ -181,6 +297,11 @@ extension PlayExperienceService {
     private func fail(_ error: Error, _ session: PlayExperienceSession, _ generation: UInt64) {
         guard self.generation == generation else { return }
         guard currentSession() == session else { projection = nil; receipt = nil; phase = "stale"; return }
+        if let refusal = error as? PlayDirectorRefusal {
+            // The same issue as before, with the server's reason kept beside it.
+            issue = .rejected(refusal.code, refusal.message); refusalReason = refusal.reasonCode
+            pending = nil; phase = "rejected"; return
+        }
         issue = error as? PlayExperienceError ?? .unknownResult
         if case PlayExperienceError.rejected = error { pending = nil; phase = "rejected" }
         else if case PlayExperienceError.disabled = error { pending = nil; phase = "disabled" }

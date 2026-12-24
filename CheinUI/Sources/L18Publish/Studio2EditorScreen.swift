@@ -100,7 +100,7 @@ struct Studio2EditorScreen: View {
                     AccessibilityNotification.Announcement(s2c("保存失败", "Save failed").text(lang)).post()
                 }
             }
-            .sensoryFeedback(.error, trigger: saveFailTick)
+            .cheinHaptic(.error, trigger: saveFailTick)
             // Author pages are light, like 发布主题 in the mini-program: white paper, black primary.
             .tint(.primary)
             .environment(\.colorScheme, .light)

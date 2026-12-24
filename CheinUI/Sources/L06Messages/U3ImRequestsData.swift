@@ -95,7 +95,7 @@ enum U3ImRequestsSamples {
         L06IMListSeed.items().filter(\.request).map { item in
             let name = item.route?.context?["name"] ?? item.title.zh
             return U3ImRequestsCard(id: item.id, name: item.title, letter: String(name.prefix(1)).uppercased(),
-                                    shared: CheinCopy(zh: "上海", en: "Shanghai"), text: item.preview,
+                                    shared: CheinCopy(zh: "上海", en: "Shanghai"), text: item.preview ?? CheinCopy(zh: "", en: ""),
                                     time: item.route?.context?["time"] ?? "")
         }
     }

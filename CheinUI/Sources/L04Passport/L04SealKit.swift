@@ -100,7 +100,7 @@ struct L04SealRow: View {
                     action()
                 } label: { row }
                 .buttonStyle(CheinPaperA1RowPress())
-                .sensoryFeedback(.selection, trigger: taps)
+                .cheinHaptic(.selection, trigger: taps)
             } else {
                 row.accessibilityElement(children: .combine)
             }

@@ -77,7 +77,7 @@ struct MeetupAlbumPage: View {
                 }
             }
             .task(id: reloads) { await load() }
-            .sensoryFeedback(.success, trigger: successTick)
+            .cheinHaptic(.success, trigger: successTick)
             .sheet(item: $pageSheet) { sheet in pageSheetView(sheet) }
             #if canImport(PhotosUI)
             .photosPicker(isPresented: $picking, selection: $pickedItems, maxSelectionCount: max(1, remaining),
@@ -217,7 +217,7 @@ struct MeetupAlbumPage: View {
             .padding(.vertical, CheinFormMetrics.fieldGap)
         }
         .scrollIndicators(.hidden)
-        .sensoryFeedback(.selection, trigger: filter)
+        .cheinHaptic(.selection, trigger: filter)
     }
 
     /// The photographer's own hidden photos, one row each with its appeal status; a row opens the notice.

@@ -97,6 +97,10 @@ class CityShell(unittest.TestCase):
         self.assertIn('gameOpened(pageID: pageID)', body(ios, 'func makeUIView('))
         self.assertIn('gameClosed()', body(ios, 'static func dismantleUIView('))
         self.assertNotIn('gameClosed', body(code(BUTTON), 'struct L19CityChannelButton: View'))
+        # the mark lives on the corner, also while no channel button is shown: an unknown switch is read again
+        corner = body(code(BUTTON), 'struct L19CityCorner: View')
+        self.assertLess(corner.index('L19CityVisitMark(pageID: pageID)'), corner.index('if play.available'))
+        self.assertNotIn('L19CityVisitMark', body(code(BUTTON), 'struct L19CityChannelButton: View'))
 
     def test_the_frame_is_the_approved_one(self):
         # proto/pages/core/zz-games.js and dist/index.html `.gm-back`: the game fills the screen, one round back button over it

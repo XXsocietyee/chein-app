@@ -359,6 +359,8 @@ enum L09DirPill: String, CaseIterable, Identifiable {
 /// A centred confirm (`P.openDialog`) and what its primary does.
 enum L09DirAsk: String, Identifiable {
     case prepare, start, pauseRun, resume, end, hideBoard, showBoard, offline, cancelSession, endTheme, notReady
+    /// Live: 现场事件 · 暂停本站 / 兜底完成 (CLUB_STATION_PAUSE) asks before it is sent.
+    case pauseStation
 
     var id: String { rawValue }
 
@@ -375,6 +377,7 @@ enum L09DirAsk: String, Identifiable {
         case .cancelSession: CheinCopy(zh: "确认取消本场？", en: "Cancel this session?")
         case .endTheme: CheinCopy(zh: "确认结束主题？", en: "End the theme?")
         case .notReady: L09DirFixture.prepWarn
+        case .pauseStation: CheinCopy(zh: "确认暂停本站", en: "Confirm pause this stop")
         }
     }
 
@@ -386,7 +389,7 @@ enum L09DirAsk: String, Identifiable {
         switch self {
         case .prepare: return CheinCopy(zh: "进入后将开始收集节点和队伍的就绪状态。", en: "Prep starts collecting which stations and teams are ready.")
         case .start: return CheinCopy(zh: "开局后玩家将按当前角色和节点状态进入活动。", en: "After start, players enter with their current roles and station state.")
-        case .pauseRun, .resume: return rules
+        case .pauseRun, .resume, .pauseStation: return rules
         case .end:
             return CheinCopy(zh: "玩家将不能再提交，复盘随后生成。", en: "Players can no longer submit. The recap follows.")
         case .cancelSession:
@@ -409,7 +412,7 @@ enum L09DirAsk: String, Identifiable {
         switch self {
         case .prepare: CheinCopy(zh: "开始准备", en: "Start preparing")
         case .start: CheinCopy(zh: "开始活动", en: "Start event")
-        case .pauseRun, .resume: CheinCopy(zh: "确认提交", en: "Confirm submission")
+        case .pauseRun, .resume, .pauseStation: CheinCopy(zh: "确认提交", en: "Confirm submission")
         case .end: CheinCopy(zh: "结束活动", en: "End event")
         case .hideBoard, .showBoard: CheinCopy(zh: "确认", en: "Confirm")
         case .offline: CheinCopy(zh: "开始记录", en: "Start notes")
@@ -716,6 +719,8 @@ struct L09DirHero: View {
     let activity: L09DirActivity
     let status: CheinCopy
     let ended: Bool
+    /// The live page draws only the shortcuts that have something behind them.
+    var rounds: [L09DirRound] = L09DirRound.allCases
     let onRound: (L09DirRound) -> Void
     @Environment(\.cheinLang) private var lang
 
@@ -723,7 +728,7 @@ struct L09DirHero: View {
         VStack(alignment: .leading, spacing: 0) {
             cover
             HStack(alignment: .top) {
-                CheinPicture(activity.cover)
+                L09DirCover(path: activity.cover)
                     .frame(width: 58, height: 58)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay {
@@ -758,12 +763,14 @@ struct L09DirHero: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
                 .accessibilityAddTraits(.isHeader)
-            OfficeWrap(spacing: CheinRadius.s) {
-                meta("calendar", activity.dates)
-                meta("clock", activity.redeem)
+            if !activity.dates.zh.isEmpty || !activity.redeem.zh.isEmpty {
+                OfficeWrap(spacing: CheinRadius.s) {
+                    if !activity.dates.zh.isEmpty { meta("calendar", activity.dates) }
+                    if !activity.redeem.zh.isEmpty { meta("clock", activity.redeem) }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, 6)
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, 6)
             if !activity.tags.isEmpty {
                 OfficeWrap(spacing: CheinRadius.xs) {
                     ForEach(Array(activity.tags.enumerated()), id: \.offset) { _, tag in
@@ -778,8 +785,9 @@ struct L09DirHero: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, 14)
             }
+            if !rounds.isEmpty {
             HStack(spacing: 0) {
-                ForEach(L09DirRound.allCases) { round in
+                ForEach(rounds) { round in
                     Button { onRound(round) } label: {
                         VStack(spacing: 9) {
                             Image(systemName: round.symbol)
@@ -801,12 +809,13 @@ struct L09DirHero: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, 28)
+            }
         }
     }
 
     /// The cover runs under the transparent navigation bar and fades into the ground (`.cdirect-hero`).
     private var cover: some View {
-        CheinPicture(activity.cover)
+        L09DirCover(path: activity.cover)
             .frame(height: 258)
             .frame(maxWidth: .infinity)
             .overlay {
@@ -937,7 +946,7 @@ struct L09DirThemeCard: View {
     var body: some View {
         Button(action: action) {
             HStack(alignment: .top, spacing: CheinRadius.s) {
-                CheinPicture(activity.cover)
+                L09DirCover(path: activity.cover)
                     .frame(width: 92, height: 92)
                     .clipShape(CheinRadius.continuous(CheinRadius.s))
                 VStack(alignment: .leading, spacing: 0) {
@@ -1073,8 +1082,10 @@ struct L09DirToolsCard: View {
 
 /// `.cdirect-foot`: 退出与暂停规则 above the one primary pill, docked at the bottom over a fade into the ground.
 struct L09DirFoot: View {
-    let title: CheinCopy
+    /// nil: the live page has no primary for this stage (only 退出与暂停规则 stays).
+    let title: CheinCopy?
     let enabled: Bool
+    var busy: Bool = false
     let onRules: () -> Void
     let action: () -> Void
     @Environment(\.cheinLang) private var lang
@@ -1094,23 +1105,38 @@ struct L09DirFoot: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(OfficePressStyle())
-            Button(title.text(lang), action: action)
+            if let title {
+                Button(action: action) {
+                    HStack(spacing: CheinRadius.xs) {
+                        Text(title.text(lang))
+                        if busy { ProgressView().tint(CheinColor.primaryText) }
+                    }
+                }
                 .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
-                .disabled(!enabled)
+                .disabled(!enabled || busy)
+                .accessibilityLabel(Text(title.text(lang)))
+            }
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, 18)
         .padding(.bottom, CheinRadius.xs)
-        .background {
-            // `.cdirect-foot` background: transparent → ground within the first 26 pt, solid below, so the
-            // scrolled sections never show through the rules link (parity club-director).
-            VStack(spacing: 0) {
-                LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 26)
-                CheinColor.ground
-            }
-            .ignoresSafeArea(edges: .bottom)
-            .accessibilityHidden(true)
+        // The kit's fade behind a bottom bar (no flat ground): the scrolled sections fade out under the rules link.
+        .cheinBottomFade(overlapping: 18)
+    }
+}
+
+/// The session's cover: the server's picture (an https address) or a bundled sample path; the raised ground while
+/// it loads or when the read has none.
+struct L09DirCover: View {
+    let path: String
+
+    var body: some View {
+        if path.hasPrefix("https://"), let url = URL(string: path) {
+            CheinRemotePicture(url: url) { _ in CheinColor.raised }
+        } else if path.isEmpty {
+            CheinColor.raised
+        } else {
+            CheinPicture(path)
         }
     }
 }

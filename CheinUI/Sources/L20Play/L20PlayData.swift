@@ -132,4 +132,22 @@ public protocol L20PlayData: AnyObject {
     func l20PoiUploadPhoto(id: Int, jpeg: Data, width: Int, height: Int) async -> L20PoiPhotoResult
     /// Completes the challenge with the uploaded photo and the picked option (server order index).
     func l20PoiSubmit(node: L20PoiNode, photoURL: String?, optionIndex: Int?) async -> L20PoiSubmitResult
+    /// The code page (`citynode-code`) is open for this player here (the App asks `L04CityCodeData.isOpen`,
+    /// as `codeOpen` of the place detail does).
+    var l20CodeOpen: Bool { get }
+}
+
+/// 出示核销码 / 入场码 open `citynode-code`. With live data they show only when a player can get a code there:
+/// the page is open and the node id is a real one (a positive number). Samples (previews, host) as before.
+enum L20CodeEntry {
+    static func shows(live: Bool, codeOpen: Bool, poiID: String?) -> Bool {
+        guard live else { return true }
+        guard codeOpen, let raw = poiID?.trimmingCharacters(in: .whitespacesAndNewlines),
+              let id = Int(raw), id > 0 else { return false }
+        return true
+    }
+
+    @MainActor static func shows(poiID: String?) -> Bool {
+        shows(live: CheinData.isLive, codeOpen: CheinData.resolve(L20PlayData.self)?.l20CodeOpen ?? false, poiID: poiID)
+    }
 }

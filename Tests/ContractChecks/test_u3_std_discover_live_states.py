@@ -17,7 +17,8 @@ NEW_STATES = {
     'activity-list': ['live'],
     'search': ['live'],
     'search-results': ['live'],
-    'my-likes': ['live', 'live-empty'],
+    # live-more (batch 28): more saved posts and themes than one page.
+    'my-likes': ['live', 'live-empty', 'live-more'],
     'notifications': ['live', 'live-empty'],
     'notify-settings': ['live'],
 }
@@ -187,7 +188,8 @@ class LiveStatesTests(unittest.TestCase):
             self.assertGreaterEqual(len(rows), 3, ctor)
             for row in rows:
                 self.assertIn('U3DiscoverLive.picture(', row, ctor)
-            titles = [re.search(r'\b' + key + r': "([^"]+)"', row).group(1) for row in rows]
+            # Rows written out have a literal title; the generated `live-more` rows build theirs from distinct parts.
+            titles = [m.group(1) for m in (re.search(r'\b' + key + r': "([^"]+)"', row) for row in rows) if m]
             self.assertEqual(len(titles), len(set(titles)), ctor)
 
     def test_inbox_has_every_conversation_kind(self):
