@@ -233,7 +233,7 @@ struct L02TopicList: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(CheinCopy(zh: "正在加载推荐主题", en: "Loading featured themes").text(lang)))
         } else if current == "error" {
-            L02TARetryBox(title: CheinCopy(zh: "主题加载失败", en: "Couldn't load themes")) {
+            L02TARetryBox(title: CheinCopy(zh: "推荐主题加载失败", en: "Couldn't load featured themes")) {
                 if L02Live.data != nil {
                     Task { @MainActor in await loadLive(reset: true) }
                 } else {
