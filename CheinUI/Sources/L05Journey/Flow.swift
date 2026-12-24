@@ -65,7 +65,16 @@ public struct L05JourneyFlow: View {
 
     /// `params`: the root page's link params. Only `journey-report` reads them (`JourneyReportAsk.paramKeys`).
     public init(pageID: String, state: String = "normal", cityID: String = "sh", badgeIndex: Int = 0, params: [String: String] = [:]) {
-        _stack = State(initialValue: [L05Frame(pageID: pageID, state: state, params: pageID == "journey-report" ? JourneyReportAsk.params(params) : [:])])
+        var start = state
+        var link = params
+        #if DEBUG
+        // `<page>@live` (CheinHost / previews): the real live view with scripted answers (`L05LiveSample`).
+        if state == "live" {
+            start = MainActor.assumeIsolated { L05LiveSample.start(pageID: pageID, state: state) }
+            if pageID == "journey-report" && start != state { link = L05LiveSample.reportParams }
+        }
+        #endif
+        _stack = State(initialValue: [L05Frame(pageID: pageID, state: start, params: pageID == "journey-report" ? JourneyReportAsk.params(link) : [:])])
         _cityID = State(initialValue: cityID)
         _badgeIndex = State(initialValue: badgeIndex)
     }

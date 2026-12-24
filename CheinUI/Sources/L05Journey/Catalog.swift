@@ -6,7 +6,7 @@ public enum L05Journey {
         CheinPageSpec(
             id: "journey-report",
             title: "本局战报",
-            states: ["normal", "in-progress", "legacy", "loading", "missing-param", "signed-out", "gone", "no-permission", "error", "memory-loading", "memory-empty", "memory-fail", "play-modules"]
+            states: ["normal", "in-progress", "legacy", "loading", "missing-param", "signed-out", "gone", "no-permission", "error", "memory-loading", "memory-empty", "memory-fail", "play-modules", "live"]
         ),
         CheinPageSpec(
             id: "journey-landing",
@@ -31,7 +31,7 @@ public enum L05Journey {
         CheinPageSpec(
             id: "journey-xmas",
             title: "圣诞寻树",
-            states: ["normal", "cover-failed"]
+            states: ["normal", "cover-failed", "live"]
         ),
         CheinPageSpec(
             id: "journey-xmas-city",
@@ -41,7 +41,7 @@ public enum L05Journey {
         CheinPageSpec(
             id: "p3-badge-wall",
             title: "勋章",
-            states: ["normal", "loading", "empty", "error", "partial", "signed-out"]
+            states: ["normal", "loading", "empty", "error", "partial", "signed-out", "live"]
         ),
         CheinPageSpec(
             id: "p3-badge-3d",
@@ -51,7 +51,7 @@ public enum L05Journey {
         CheinPageSpec(
             id: "p3-stamp-album",
             title: "邮票",
-            states: ["normal", "loading", "empty", "error", "next-page", "page-failed", "signed-out", "no-permission"]
+            states: ["normal", "loading", "empty", "error", "next-page", "page-failed", "signed-out", "no-permission", "live"]
         ),
         CheinPageSpec(
             id: "p3-stamp-camera",
@@ -61,7 +61,7 @@ public enum L05Journey {
         CheinPageSpec(
             id: "p3-object-cards",
             title: "藏品",
-            states: ["normal", "gathered", "filtered", "filtered-empty", "loading", "empty", "error", "signed-out", "no-permission", "cat-failed", "rename-fail", "rename-net"]
+            states: ["normal", "gathered", "filtered", "filtered-empty", "loading", "empty", "error", "signed-out", "no-permission", "cat-failed", "rename-fail", "rename-net", "live"]
         ),
         // 回顾 (proto bets-passport/recaps.js, owner bet 4). No recap-story or weekly-diary route in the data layer, and
         // owner decision 58 keeps the weekly crew diary unstarted: live sessions show the unavailable state.
