@@ -138,10 +138,11 @@ struct L17Commit: View {
 }
 
 extension View {
-    /// proto `.r2-btn[disabled]{opacity:.4}`: a switched-off button keeps its own fill and word and fades once, as one
-    /// picture (the word stays black on 40 % white). Put it on the finished button, never on its parts.
+    /// A switched-off button keeps its own fill and word and fades once, as one picture. Put it on the finished button,
+    /// never on its parts. The fade is the kit's `CheinButton.disabledOpacity` (46 %, not the HTML's 40 %: on black the
+    /// word needs 4.6:1), one number for the whole app.
     func l17SwitchedOff(_ off: Bool) -> some View {
-        compositingGroup().opacity(off ? 0.4 : 1)
+        compositingGroup().opacity(off ? CheinButton.disabledOpacity : 1)
     }
 }
 
