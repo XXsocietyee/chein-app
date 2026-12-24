@@ -587,5 +587,10 @@ import XCTest
         let page = try XCTUnwrap(MiniProgramPageLink(path: "subpackageRoam/nearby/index", query: [:]))
         XCTAssertEqual(NativeSessionLinkPage.request(NativeEntryIntent.miniProgramPage(page))?.page, "roam-nearby")
         XCTAssertNil(NativeSessionLinkPage.request(NativeEntryIntent.routeError(.unsupported)))
+        // links-next-1224: a city-node code opens the native place page with its id (both scans ask this).
+        let place = try XCTUnwrap(NativeContentTarget(kind: .poi, id: 41))
+        let request = try XCTUnwrap(NativeSessionLinkPage.request(NativeEntryIntent.content(place)))
+        XCTAssertEqual(request.page, "poi-detail")
+        XCTAssertEqual(request.params, ["id": "41"])
     }
 }

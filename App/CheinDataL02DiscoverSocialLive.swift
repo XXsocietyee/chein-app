@@ -362,8 +362,9 @@ import L02Discover
         switch intent {
         case .content(let target):
             // links-native-1224: the one link table first; this lane's own map stays for what the table does not
-            // open. A city node keeps the landing, as this lane decided (`page(_:)` below).
-            if target.kind != .poi, let request = NativeSessionLinkPage.request(intent) {
+            // open. links-next-1224: a city node opens the native poi-detail too, as the scan page and its link do:
+            // it reads the same node (`api/city/nodes/{id}`) as the old place screen of the landing, on the approved page.
+            if let request = NativeSessionLinkPage.request(intent) {
                 return .open(page: request.page, params: request.params)
             }
             if let page = Self.page(target.kind) {
@@ -410,7 +411,7 @@ import L02Discover
         case .topic: return "topic-detail"
         case .template: return "template-detail"
         case .post: return "post-detail"
-        // The native `poi-detail` drops its params when hosted (找不到这个节点); the landing renders the city node by id.
+        // A city node never reaches this map: the link table above opens poi-detail with its `id` (`L03RootParams`).
         case .poi: return nil
         case .roamSession: return nil
         }

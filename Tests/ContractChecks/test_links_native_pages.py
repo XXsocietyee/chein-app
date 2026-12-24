@@ -238,7 +238,12 @@ class LinksOpenNativePagesTests(unittest.TestCase):
         self.assertIn('case .content, .teamInvitation, .publicMerchant, .badge: pending = intent', app)
         social = block(read('App/CheinDataL02DiscoverSocialLive.swift'), 'func scan(_ payload: String) -> L02LiveScan {', '\n    }\n')
         self.assertLess(social.index('NativeSessionLinkPage.request(intent)'), social.index('Self.page(target.kind)'))
-        self.assertIn('if target.kind != .poi, let request = NativeSessionLinkPage.request(intent) {', social)
+        # links-next-1224: a city node too (the native poi-detail reads its `id`); no kind keeps the landing first.
+        content = block(social, 'case .content(let target):', 'case .miniProgramPage:')
+        self.assertIn('if let request = NativeSessionLinkPage.request(intent) {', content)
+        self.assertNotIn('.poi', content.split('if let request = NativeSessionLinkPage.request(intent) {')[0])
+        self.assertIn('case .poi: page = "poi-detail"', read(INTAKE))
+        self.assertIn('case "poi-detail": keys = ["id", "poiId"]', read(APP_ROOT))
         page = block(social, 'case .miniProgramPage:', 'case .teamInvitation')
         self.assertLess(page.index('NativeSessionLinkPage.request(intent)'), page.index('return landing(intent)'))
 
