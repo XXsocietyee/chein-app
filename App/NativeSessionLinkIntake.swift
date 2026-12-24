@@ -42,7 +42,7 @@ import SwiftUI
                 if link != nil { takeDeepLink() }
             }
             // batch 28: a sign-out or another account drops whatever an invitation link left for journey-landing.
-            .onChange(of: session.account?.id) { _, _ in L05JourneyInviteLive.accountChanged() }
+            .onChange(of: session.account?.id) { old, new in L05JourneyInviteLive.accountChanged(from: old, to: new) }
             .modifier(DebugOpenURLLaunchArgument(session: session, then: takeEntry, openPage: { open = $0 }))
             .modifier(DebugOpenPageLaunchArgument(session: session, openPage: { open = $0 }))
             .cySheet(item: Binding<NativeEntryPresentation?>(

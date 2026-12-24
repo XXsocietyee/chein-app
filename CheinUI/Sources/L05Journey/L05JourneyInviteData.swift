@@ -227,6 +227,13 @@ public struct L05HandOver<Value> {
         held = nil
     }
 
+    /// A guest signs in on this phone (or the session is restored after the link arrived): what waits for `from`
+    /// now waits for `to`. Anything held for another owner is dropped.
+    public mutating func pass(from: String, to: String) {
+        guard let held else { return }
+        self.held = held.owner == from ? (to, held.value) : nil
+    }
+
     public var isEmpty: Bool { held == nil }
 }
 

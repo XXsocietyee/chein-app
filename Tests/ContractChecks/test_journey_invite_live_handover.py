@@ -36,7 +36,7 @@ class JourneyInviteHandOverTests(unittest.TestCase):
         self.assertIn('open = request', branch)
         self.assertNotIn('params', branch)
         self.assertNotIn('token', branch)
-        self.assertIn('L05JourneyInviteLive.accountChanged()', intake)
+        self.assertIn('L05JourneyInviteLive.accountChanged(from: old, to: new)', intake)
 
     def test_no_link_value_is_logged(self):
         for path in (ADAPTER, DATA, PAGE):

@@ -73,9 +73,15 @@ import L05Journey
         return CheinOpenRequest(page: "journey-landing")
     }
 
-    /// Sign-out or account switch (`NativeSessionLinkIntake`).
-    static func accountChanged() {
-        (CheinData.resolve(L05JourneyInviteData.self) as? L05JourneyInviteLive)?.clearHandOver()
+    /// `NativeSessionLinkIntake`, when the account id changes. Sign-out or a switch to another account empties the
+    /// slot; a guest who signs in (or a session restored after the link arrived) keeps what the link left.
+    static func accountChanged(from old: Int?, to new: Int?) {
+        guard let invite = CheinData.resolve(L05JourneyInviteData.self) as? L05JourneyInviteLive else { return }
+        if old == nil, let new {
+            invite.landing.pass(from: "guest", to: "account." + String(new))
+        } else {
+            invite.clearHandOver()
+        }
     }
 }
 

@@ -229,6 +229,18 @@ private func gift(_ edit: (inout L05LandingContent) -> Void = { _ in }) -> L05La
     #expect(slot.take(owner: "account.7") == "new")
 }
 
+@Test func handOverPassesFromAGuestOnlyToTheAccountThatSignsIn() {
+    var slot = L05HandOver<String>()
+    slot.put("v1", owner: "guest")
+    slot.pass(from: "guest", to: "account.7")
+    #expect(slot.take(owner: "account.7") == "v1")
+    // Held for an account: passing from the guest key drops it instead.
+    slot.put("v2", owner: "account.7")
+    slot.pass(from: "guest", to: "account.8")
+    #expect(slot.isEmpty)
+    #expect(slot.take(owner: "account.8") == nil)
+}
+
 @MainActor @Test func scriptedProviderHandsEachLinkOverOnce() {
     let invite = ScriptedInvite()
     #expect(invite.l05TakeLanding() == nil)
