@@ -915,16 +915,24 @@ struct L01ThreadCard: View {
         .cheinMenuSource()
     }
 
-    private var shareAct: some View {
-        actButton(
-            symbol: "paperplane",
-            count: l01FeedCount(card.shares, lang),
-            label: CheinCopy(zh: "分享", en: "Share"),
-            tint: CheinColor.textSecondary,
-            pop: 0,
-            spin: false
-        ) {
-            session.presentShare(shareTarget)
+    @ViewBuilder private var shareAct: some View {
+        let count = l01FeedCount(card.shares, lang)
+        let label = CheinCopy(zh: "分享", en: "Share")
+        if CheinData.samplesAllowed {
+            actButton(symbol: "paperplane", count: count, label: label, tint: CheinColor.textSecondary, pop: 0, spin: false) {
+                session.presentShare(shareTarget)
+            }
+        } else {
+            // Live: the frame's share sheet would hold only 分享到… and 复制链接 (Shell `shareSheet`), so 分享 opens the
+            // system share sheet at once with the same name, text and link.
+            let target = shareTarget
+            let name = target?.name ?? CheinCopy(zh: "城瘾", en: "Chein").text(lang)
+            CheinShareNow(title: name, text: target?.text ?? name, link: target.map { $0.link } ?? CheinShareLink.link()) {
+                actLabel(symbol: "paperplane", count: count, tint: CheinColor.textSecondary, pop: 0, spin: false)
+            }
+            .buttonStyle(L01FeedActPress())
+            .accessibilityLabel(Text(label.text(lang)))
+            .accessibilityValue(Text(count))
         }
     }
 
@@ -1093,36 +1101,40 @@ struct L01ThreadCard: View {
         Button {
             session.consumeTap(action)
         } label: {
-            HStack(spacing: CheinRadius.xs / 2) {
-                if reduceMotion {
-                    Image(systemName: symbol)
-                        .font(.chein(.body))
-                } else if spin {
-                    Image(systemName: symbol)
-                        .font(.chein(.body))
-                        .modifier(L01FeedSpinPop(trigger: pop))
-                } else {
-                    Image(systemName: symbol)
-                        .font(.chein(.body))
-                        .modifier(L01FeedHeartPop(trigger: pop))
-                }
-                if !count.isEmpty {
-                    Text(count)
-                        .font(.chein(.footnote))
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                        .fixedSize()
-                }
-            }
-            .foregroundStyle(tint)
-            .padding(.horizontal, CheinRadius.xs)
-            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-            .contentShape(Rectangle())
-            .animation(reduceMotion ? nil : CheinMotion.pop, value: count)
+            actLabel(symbol: symbol, count: count, tint: tint, pop: pop, spin: spin)
         }
         .buttonStyle(L01FeedActPress())
         .accessibilityLabel(Text(label.text(lang)))
         .accessibilityValue(Text(count))
+    }
+
+    private func actLabel(symbol: String, count: String, tint: Color, pop: Int, spin: Bool) -> some View {
+        HStack(spacing: CheinRadius.xs / 2) {
+            if reduceMotion {
+                Image(systemName: symbol)
+                    .font(.chein(.body))
+            } else if spin {
+                Image(systemName: symbol)
+                    .font(.chein(.body))
+                    .modifier(L01FeedSpinPop(trigger: pop))
+            } else {
+                Image(systemName: symbol)
+                    .font(.chein(.body))
+                    .modifier(L01FeedHeartPop(trigger: pop))
+            }
+            if !count.isEmpty {
+                Text(count)
+                    .font(.chein(.footnote))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .fixedSize()
+            }
+        }
+        .foregroundStyle(tint)
+        .padding(.horizontal, CheinRadius.xs)
+        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+        .contentShape(Rectangle())
+        .animation(reduceMotion ? nil : CheinMotion.pop, value: count)
     }
 }
 
@@ -1366,7 +1378,6 @@ private struct L01FeedViewer: View {
     @State private var loaded: [Int: CGImage] = [:]
     @State private var codes: [Int: String] = [:]
     @State private var saving = false
-    @State private var sharing = false
     @Environment(\.accessibilityReduceMotion) private var reduce
     @GestureState private var drag: CGFloat = 0
 
@@ -1400,8 +1411,11 @@ private struct L01FeedViewer: View {
                             Button(saveTitle, systemImage: "square.and.arrow.down") { save(picture) }
                                 .disabled(saving)
                         }
-                        if share != nil {
-                            Button(repostTitle, systemImage: "arrowshape.turn.up.right") { sharing = true }
+                        if let share {
+                            // The post's share sheet would hold only 分享到… and 复制链接: the system sheet at once.
+                            CheinShareNow(title: share.name, text: share.text, link: share.link) {
+                                Label(repostTitle, systemImage: "arrowshape.turn.up.right")
+                            }
                         }
                         if let code {
                             Button(scanTitle, systemImage: "qrcode.viewfinder") {
@@ -1448,8 +1462,12 @@ private struct L01FeedViewer: View {
                     pill(saveTitle, icon: "square.and.arrow.down") { save(picture) }
                         .disabled(saving)
                 }
-                if share != nil {
-                    pill(repostTitle, icon: "arrowshape.turn.up.right") { sharing = true }
+                if let share {
+                    CheinShareNow(title: share.name, text: share.text, link: share.link) {
+                        pillLabel(repostTitle, icon: "arrowshape.turn.up.right")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(repostTitle))
                 }
             }
             .frame(minHeight: CheinHit.minimum)
@@ -1460,14 +1478,6 @@ private struct L01FeedViewer: View {
         .accessibilityAction(.escape, close)
         .task(id: page) { await load(page) }
         .overlay(alignment: .top) { CheinToastStack(toasts: $toasts) }
-        .cheinShareSheet(isPresented: $sharing) {
-            if let share {
-                CheinShareSheet(name: share.name, text: share.text, link: share.link, onCopied: {
-                    sharing = false
-                    toasts.append(CheinToast(title: CheinShareTargets.copied.text(lang)))
-                }, close: { sharing = false })
-            }
-        }
         .simultaneousGesture(
             DragGesture(minimumDistance: CheinSpace.side)
                 .updating($drag) { value, offset, _ in
@@ -1488,16 +1498,20 @@ private struct L01FeedViewer: View {
 
     private func pill(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: icon)
-                .font(.chein(.subhead, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .padding(.horizontal, CheinSpace.side)
-                .frame(minHeight: CheinHit.minimum)
-                .background(CheinColor.secondaryFill, in: Capsule())
-                .contentShape(Rectangle())
+            pillLabel(title, icon: icon)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(title))
+    }
+
+    private func pillLabel(_ title: String, icon: String) -> some View {
+        Label(title, systemImage: icon)
+            .font(.chein(.subhead, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .padding(.horizontal, CheinSpace.side)
+            .frame(minHeight: CheinHit.minimum)
+            .background(CheinColor.secondaryFill, in: Capsule())
+            .contentShape(Rectangle())
     }
 
     /// Loads the page's photo (bundled sample or https address) through the kit's pipeline, then looks for a QR code.
