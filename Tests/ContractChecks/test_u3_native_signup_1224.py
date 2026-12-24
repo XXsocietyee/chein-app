@@ -232,13 +232,32 @@ class CountryListKeepsTheFormTests(unittest.TestCase):
 
     def test_root_disappearing_under_the_list_is_not_a_close(self):
         self.assertIn('static func cleansUpOnDisappear(listOpen: Bool) -> Bool { !listOpen }', self.src)
-        self.assertIn('.onDisappear { if Self.cleansUpOnDisappear(listOpen: countryRequest != nil) { model.disappear() } }', self.body)
+        self.assertIn('if Self.cleansUpOnDisappear(listOpen: countryRequest != nil) { model.disappear() }', self.body)
         self.assertNotIn('.onDisappear { model.disappear() }', self.body)
 
-    def test_sheet_closing_under_the_list_still_cleans_up(self):
+    def test_list_leaving_is_decided_by_the_root_coming_back(self):
+        # Pure rule, evaluated here: back with the flag still set or cleared keeps the form (the root appeared first);
+        # a sheet closed over the open list cleans up; an already cleaned form is not cleaned twice.
+        rule = self.src.split('static func listLeavingClosesForm(rootShown: Bool, cleanedUp: Bool) -> Bool {', 1)[1].split('}', 1)[0].strip()
+        self.assertEqual(rule, '!rootShown && !cleanedUp')
+        closes = lambda rootShown, cleanedUp: (not rootShown) and (not cleanedUp)
+        self.assertFalse(closes(rootShown=True, cleanedUp=False))   # back / edge swipe, flag still set
+        self.assertFalse(closes(rootShown=True, cleanedUp=False))   # back / picked row, flag cleared
+        self.assertTrue(closes(rootShown=False, cleanedUp=False))   # sheet closed over the open list
+        self.assertFalse(closes(rootShown=False, cleanedUp=True))   # already cleaned up
         dest = self.body.split('.navigationDestination(isPresented: countryPushShown) {', 1)[1].split('// Native audit 1224 #20', 1)[0]
-        self.assertIn('guard self.countryRequest != nil else { return }', dest)
-        self.assertIn('model.disappear()', dest)
+        self.assertIn('guard Self.listLeavingClosesForm(rootShown: model.rootShown, cleanedUp: model.hasLeft) else { return }', dest)
+        self.assertNotIn('self.countryRequest != nil', dest)
+
+    def test_root_marks_itself_shown(self):
+        self.assertIn('.onAppear { model.rootShown = true }', self.body)
+        root = self.body.split('.onDisappear {\n            model.rootShown = false', 1)
+        self.assertEqual(len(root), 2)
+        self.assertIn('if Self.cleansUpOnDisappear(listOpen: countryRequest != nil) { model.disappear() }', root[1][:200])
+        model = self.src.split('final class ParticipantFormModel', 1)[1].split('\n    init(', 1)[0]
+        self.assertIn('    var rootShown = false', model)
+        self.assertNotIn('@Published var rootShown', model)
+        self.assertIn('private(set) var hasLeft = false', model)
 
     def test_coming_back_does_not_reload_unless_the_account_changed(self):
         rule = self.src.split('static func keepsLoadedForm(', 1)[1].split('\n    }\n', 1)[0]

@@ -27,6 +27,11 @@ final class ParticipantFormModel: ObservableObject {
     private var originalRetryIsActive = true
     /// mp-states r3: MP addressinfo.wxml:44 titles a rejected save 参与人信息没有保存 · 重试保存; a rejected delete keeps the shared title.
     @Published private(set) var lastMutationIsDelete = false
+    /// ui-3 review 12-24 (#5): whether the form's root is on screen. Plain on purpose (no redraw): root `onAppear`
+    /// sets it, root `onDisappear` clears it. A pop shows the root before the popped list disappears.
+    var rootShown = false
+    /// True after `disappear()` until the next `load()`, so a second clean-up is skipped.
+    private(set) var hasLeft = false
 
     init(id: Int?, reader: any ProfileReading, coordinator: ParticipantMutationCoordinator) {
         self.id = id; self.reader = reader; self.coordinator = coordinator
@@ -67,6 +72,7 @@ final class ParticipantFormModel: ObservableObject {
         coordinator.leaveScreen(confirmation: confirmation ?? originalCreateRetry?.confirmation)
         confirmation = nil; originalCreateRetry = nil; confirmationSummary = ""; showConfirmation = false
         generation &+= 1
+        hasLeft = false
         let stamp = generation
         loaded = false; loading = true; issue = nil; openFailure = nil; draft = ParticipantFormDraft()
         validationReview = ProfileParticipantValidationReview()
@@ -195,6 +201,7 @@ final class ParticipantFormModel: ObservableObject {
         issue = ParticipantScreenIssue.feedback(for: result)
     }
     func disappear() {
+        hasLeft = true
         generation &+= 1
         coordinator.leaveScreen(confirmation: confirmation ?? originalCreateRetry?.confirmation)
         originalCreateRetry = nil
@@ -269,6 +276,10 @@ struct ParticipantFormView: View {
 
     /// ui-3 review 12-24 (#5 follow-up): the root disappears while the +86 list is pushed; that is not a close.
     static func cleansUpOnDisappear(listOpen: Bool) -> Bool { !listOpen }
+
+    /// The pushed list left. It closes the form only when the root did not come back and nothing cleaned up yet:
+    /// back or edge swipe (flag set or cleared) shows the root first; a sheet closed over the open list does not.
+    static func listLeavingClosesForm(rootShown: Bool, cleanedUp: Bool) -> Bool { !rootShown && !cleanedUp }
 
     /// Only hosts that push the list skip a reload, and only for a form already loaded for the current account.
     static func keepsLoadedForm(pushesCountryList: Bool, loaded: Bool, current: Bool) -> Bool {
@@ -527,10 +538,10 @@ struct ParticipantFormView: View {
         .navigationDestination(isPresented: countryPushShown) {
             if let countryRequest {
                 PhoneCountryPickPage(request: countryRequest)
-                    // Back, edge swipe and a picked row clear `countryRequest` before the list leaves. If it leaves
-                    // while still set, the whole sheet closed under it: clean up as the form's own close would.
+                    // ui-3 review 12-24: decided by whether the root came back, not by the flag. A pop (row, back,
+                    // edge swipe) shows the root first; a sheet closed over the open list never shows it again.
                     .onDisappear {
-                        guard self.countryRequest != nil else { return }
+                        guard Self.listLeavingClosesForm(rootShown: model.rootShown, cleanedUp: model.hasLeft) else { return }
                         self.countryRequest = nil
                         model.disappear()
                     }
@@ -563,7 +574,11 @@ struct ParticipantFormView: View {
         }
         // ui-3 review 12-24: pushing the +86 list hides this root without closing the form; clean up only on a
         // real close (×, swipe down, saved, sign-in from the sheet).
-        .onDisappear { if Self.cleansUpOnDisappear(listOpen: countryRequest != nil) { model.disappear() } }
+        .onAppear { model.rootShown = true }
+        .onDisappear {
+            model.rootShown = false
+            if Self.cleansUpOnDisappear(listOpen: countryRequest != nil) { model.disappear() }
+        }
     }
 }
 
