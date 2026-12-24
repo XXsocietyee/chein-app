@@ -469,6 +469,7 @@ struct L13TicketWalletView: View {
                     }
                     .padding(.bottom, CheinHit.minimum)
                 }
+                .refreshable { await pullRefresh() }
                 .scrollDisabled(flipped)
             }
         }
@@ -527,6 +528,23 @@ struct L13TicketWalletView: View {
         }
     }
 
+    /// Live pull-to-refresh: the same read as coming back, without the skeleton; a failed pull keeps the deck and
+    /// says 加载失败 once.
+    private func pullRefresh() async {
+        guard let data = session.data else { return }
+        let next: String = await session.l13LoadTickets(data)
+        guard next != "error" else {
+            session.toast(L13StateCopy.walletError, haptic: .error)
+            return
+        }
+        live = next
+        if live == "normal", focus != nil, !focusSettled {
+            settleFocus()
+        } else {
+            index = min(index, max(tickets.count - 1, 0))
+        }
+    }
+
     /// 全屏 on the card's back: only while its code is on screen.
     static func offersFullScreen(completed: Bool, qr: String) -> Bool {
         !completed && qr == "ready"
@@ -569,6 +587,7 @@ struct L13TicketWalletView: View {
             }
             .padding(.vertical, CheinSpace.side)
         }
+        .refreshable { await pullRefresh() }
     }
 
     private var pillShape: AnyShape {

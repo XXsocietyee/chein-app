@@ -57,5 +57,25 @@ class ComingBackKeepsTheShownListTests(unittest.TestCase):
             self.assertIn('if shown && next == "error" { return }', reload, name)
 
 
+class PullToRefreshServerPagesTests(unittest.TestCase):
+    """No. 28: order-detail, ticket-wallet and coupon-wallet pull to refresh; the pull awaits the real read."""
+
+    PAGES = (
+        ('OrderDetailView.swift', 'session.l13LoadOrder(data, id: order.id)', 'L13StateCopy.orderError', 1),
+        ('TicketViews.swift', 'session.l13LoadTickets(data)', 'L13StateCopy.walletError', 2),
+        ('CouponViews.swift', 'session.l13LoadCoupons(data)', 'L13StateCopy.couponsError', 1),
+    )
+
+    def test_each_page_awaits_its_read_and_keeps_what_is_shown(self):
+        for name, load, failed, scrolls in self.PAGES:
+            source = read(name)
+            self.assertGreaterEqual(source.count('.refreshable { await pullRefresh() }'), scrolls, name)
+            pull = body(source, 'private func pullRefresh() async {', '\n    }\n')
+            self.assertIn('let next: String = await ' + load, pull, name)
+            self.assertNotIn('"loading"', pull, name)
+            self.assertIn('session.toast(' + failed, pull, name)
+            self.assertLess(pull.index('session.toast('), pull.index('live = next'), name)
+
+
 if __name__ == '__main__':
     unittest.main()

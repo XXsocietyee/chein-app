@@ -250,6 +250,18 @@ struct L13OrderDetailPage: View {
         live = (next == "error" && shown) ? "stale" : next
     }
 
+    /// Live pull-to-refresh: the same read as coming back, without the skeleton; a failed pull keeps the order and
+    /// says 加载失败 once.
+    private func pullRefresh() async {
+        guard let data = session.data else { return }
+        let next: String = await session.l13LoadOrder(data, id: order.id)
+        if next == "error" {
+            session.toast(L13StateCopy.orderError, haptic: .error)
+        } else {
+            live = next
+        }
+    }
+
     private func recover() {
         guard retrying == false else { return }
         retrying = true
@@ -380,6 +392,7 @@ struct L13OrderDetailPage: View {
             }
         }
         .coordinateSpace(name: "l13scroll")
+        .refreshable { await pullRefresh() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // QA-150: inside a stack a state without a footer takes no height.
             VStack(spacing: 0) { footer }

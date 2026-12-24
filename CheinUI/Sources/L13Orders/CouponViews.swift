@@ -38,6 +38,17 @@ struct L13CouponWalletView: View {
         live = next
     }
 
+    /// Live pull-to-refresh: the same read without the skeleton; a failed pull keeps the list and says 加载失败 once.
+    private func pullRefresh() async {
+        guard let data = session.data else { return }
+        let next: String = await session.l13LoadCoupons(data)
+        guard next != "error" else {
+            session.toast(L13StateCopy.couponsError, haptic: .error)
+            return
+        }
+        live = next
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -53,6 +64,7 @@ struct L13CouponWalletView: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        .refreshable { await pullRefresh() }
         .modifier(L13Chrome(title: L13Copy.coupons, showsHeading: false, trailing: nil))
         .modifier(L13EdgeBack(blocked: !covers.isEmpty))
         .overlay { L13CoverHost(stack: $covers) }
