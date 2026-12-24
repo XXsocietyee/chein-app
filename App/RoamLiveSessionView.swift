@@ -262,8 +262,10 @@ import QuestifyCore
                 Button { addressSearchShown = true } label: { Label("roam.live.addressSearch.title", systemImage: "magnifyingglass") }
                     .accessibilityIdentifier("roam.live.addressSearch")
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                AIGuideToolbarButton(surface: .roam, journal: guideJournal, open: openGuide)
+            if PlayerLaunch.aiFeaturesEnabled {
+                ToolbarItem(placement: .topBarTrailing) {
+                    AIGuideToolbarButton(surface: .roam, journal: guideJournal, open: openGuide)
+                }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 InGameChannelToolbarButton(

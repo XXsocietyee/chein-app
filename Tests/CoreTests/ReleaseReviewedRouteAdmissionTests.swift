@@ -51,6 +51,12 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
         for entry in allEntries {
             let sent = try request(entry)
             XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsSignedInRoute(sent, baseURL: base), entry)
+            // The store character pages are an AI feature: reviewed, but not sent while `PlayerLaunch.aiFeaturesEnabled` is false.
+            if AIFeatureRoutes.contains(path: sent.url?.path ?? "") {
+                XCTAssertTrue(entry.contains("/api/merchant/npc/"), entry)
+                XCTAssertThrowsError(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(sent), entry)
+                continue
+            }
             XCTAssertNoThrow(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(sent), entry)
             XCTAssertNoThrow(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(
                 ChinaReviewedRouteAdaptation.adapt(sent) ?? sent), entry)
