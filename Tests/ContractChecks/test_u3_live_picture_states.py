@@ -36,8 +36,14 @@ class LivePictureStatesTests(unittest.TestCase):
         for state in ('activity-detail@live', 'activity-detail@live-ended', 'official-detail@live', 'official-detail@live-joined'):
             self.assertIn(state, l11)
         l12 = code(L12 / 'host-states.txt').split()
-        for state in ('participation-list@live', 'participation-detail@live'):
+        for state in ('participation-list@live', 'participation-detail@live', 'market-membership@owned'):
             self.assertIn(state, l12)
+
+
+    def test_owned_membership_sample_has_no_plans(self):
+        sample = code(L12 / 'L12LiveSample.swift')
+        self.assertIn('(pageID == "market-membership" && state == "owned")', sample)
+        self.assertIn('daysRemaining: 19, libraryCount: 12, plans: [], purchasesEnabled: false))', sample)
 
 
 if __name__ == '__main__':

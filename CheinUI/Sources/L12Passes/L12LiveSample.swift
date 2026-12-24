@@ -4,13 +4,16 @@ import Foundation
 import SwiftUI
 
 /// The live participation pages with scripted answers, for CheinHost pictures and previews only (the app never shows
-/// them): `participation-list@live`, `@live-empty`, `@live-error` and `participation-detail@live`, `@live-completed`.
+/// them): `participation-list@live`, `@live-empty`, `@live-error`, `participation-detail@live`, `@live-completed`, and
+/// `market-membership@owned` (a pass bought in the mini-program, read outside the Apple sale: no plans, no buying).
 /// The screens run their live path (`L12Live.data`), the one Release draws, beside the sample states.
 enum L12LiveSample {
     static let states = ["live", "live-empty", "live-error", "live-completed"]
     static let pages: Set<String> = ["participation-list", "participation-detail"]
 
-    static func handles(_ pageID: String, _ state: String) -> Bool { pages.contains(pageID) && states.contains(state) }
+    static func handles(_ pageID: String, _ state: String) -> Bool {
+        (pages.contains(pageID) && states.contains(state)) || (pageID == "market-membership" && state == "owned")
+    }
 
     /// The record a detail picture opens: an upcoming activity that can still be cancelled, or a completed topic.
     static func recordID(_ state: String) -> String { state == "live-completed" ? "9003" : "9001" }
@@ -34,7 +37,12 @@ private final class L12LiveSampleData: L12PassesData {
     func market() async -> CheinLoad<L12LiveMarket> { .empty }
     func passDetail(productID: String) async -> CheinLoad<L12LivePassDetail> { .empty }
     func passOrder(orderNo: String) async -> CheinLoad<L12LivePassOrder> { .empty }
-    func membership() async -> CheinLoad<L12LiveMembership> { .failed(message: "") }
+    /// The owned pass as `L12PassesLive.ownedOnly` answers it: the active page with its dates, no plans, no buying.
+    func membership() async -> CheinLoad<L12LiveMembership> {
+        guard state == "owned" else { return .failed(message: "") }
+        return .loaded(L12LiveMembership(pageState: "active", active: true, validTo: "2027.01.12", daysTotal: 30,
+                                         daysRemaining: 19, libraryCount: 12, plans: [], purchasesEnabled: false))
+    }
     func library(kind: String) async -> CheinLoad<[L12LiveTheme]> { .empty }
     func claimGift(token: String) async -> L12LiveClaim { .missing }
     func redeemEnabled() async -> Bool { false }
@@ -76,5 +84,6 @@ private final class L12LiveSampleData: L12PassesData {
 }
 
 #Preview("participation-list live") { L12PassesRoot(pageID: "participation-list", state: "live") }
+#Preview("market-membership owned") { L12PassesRoot(pageID: "market-membership", state: "owned") }
 #Preview("participation-detail live") { L12PassesRoot(pageID: "participation-detail", state: "live") }
 #endif

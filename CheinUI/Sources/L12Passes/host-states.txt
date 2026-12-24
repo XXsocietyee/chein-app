@@ -7,3 +7,4 @@ participation-list@live-empty
 participation-list@live-error
 participation-detail@live
 participation-detail@live-completed
+market-membership@owned
