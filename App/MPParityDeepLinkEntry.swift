@@ -234,6 +234,7 @@ enum NotificationTapPage {
     /// mp-nav r3: a City notice lands on the 漫游 tab (`CityNotifications.tapPage`).
     static let roam = "roam"
     static let playPage = "pages/play/index"
+    static let circlePage = "pages/play/circle/index"
 
     /// A delivered notification (`userInfo`) and the pressed action (`UNNotificationResponse.actionIdentifier`).
     static func request(userInfo: [AnyHashable: Any], action: String?) -> CheinOpenRequest {
@@ -401,6 +402,7 @@ enum NotificationTapPage {
         if closedInV1.contains(path) { return CheinOpenRequest(page: home) }
         if let row = rows[path] { return request(row, query: query) }
         if path == playPage { return play(query) }
+        if path == circlePage { return circle(query) }
         return nil
     }
 
@@ -450,10 +452,28 @@ enum NotificationTapPage {
     }
 
     /// A play (MP pages/play/index): play-session reads only its vetted `activityId` or `topicId` (`L19RootParams`).
+    /// links-native-1224: shared play links and QR codes open it too, never the old play page.
+    /// - Only a registration (`registrationId`, or the older `regId`): L12 participation-detail reads it live
+    ///   (`api/registration/info?id=`); no other page opens a registration by its id.
+    /// - `inviteCode` is the 同行 invitation the old play page consumed itself (play/index.js:742). It is not the
+    ///   team code L10 team-join takes (`api/team/join`), and play-session reads no code: the play opens by its id,
+    ///   and the code is in the PR's open list for the games lead. A code alone, without a play, opens 首页.
+    /// - `topicName` is free text and never a param.
     static func play(_ query: [String: String]) -> CheinOpenRequest {
         if let id = digits(query["activityId"]) { return CheinOpenRequest(page: "play-session", params: ["activityId": id]) }
         if let id = digits(query["topicId"]) { return CheinOpenRequest(page: "play-session", params: ["topicId": id]) }
+        if let id = digits(query["registrationId"]) ?? digits(query["regId"]) {
+            return CheinOpenRequest(page: "participation-detail", params: ["id": id])
+        }
         return CheinOpenRequest(page: home)
+    }
+
+    /// MP pages/play/circle/index forwards to the play of its `topicId` (`PlayCircleLegacyLink`): the same
+    /// play-session. Without a topic, L20 play-circle shows its own 探索链接不完整 state, as the mini-program does.
+    /// The rule takes no id check (`ids: []`), so only a digits topic is passed on.
+    static func circle(_ query: [String: String]) -> CheinOpenRequest {
+        if let id = digits(query["topicId"]) { return CheinOpenRequest(page: "play-session", params: ["topicId": id]) }
+        return CheinOpenRequest(page: "play-circle")
     }
 
     private static func chat(_ id: String) -> CheinOpenRequest {
