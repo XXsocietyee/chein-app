@@ -1,0 +1,93 @@
+import Foundation
+import CheinDesign
+
+/// 同伴席位: a seat a friend gave and this player claimed (MP signup `subpackageMember/signup/index.js` 293–300,
+/// approved card `ticketing-b/00-shared.js` w5). It has no order of its own: no entry code, no order, no refund,
+/// no team. 开始游戏 opens the seat's play by `activityId` / `topicId` without a `registrationId`; the play page
+/// asks the server for the seat.
+public enum L13CompanionSeat {
+    /// Seat ids start with this, so a seat's id never equals an order's or a ticket's (those are plain digits).
+    public static let idPrefix = "seat-"
+    public static let line = CheinCopy(zh: "同伴席位", en: "Companion seat")
+
+    public static func isSeat(id: String) -> Bool { id.hasPrefix(idPrefix) }
+
+    /// The card for one claimed seat; nil without an invitation id, or once `usableUntil` has passed (an expired
+    /// ticket leaves the wallet, MP 票夹 F13 `isWalletUsable`). An unreadable `usableUntil` keeps the seat, without
+    /// 剩 N 天.
+    public static func ticket(invitationID: String, ownerID: String, ownerType: Int, title: String, coverURL: String,
+                              usableUntil: String, now: Date = Date()) -> L13Ticket? {
+        let invitation = invitationID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !invitation.isEmpty else { return nil }
+        let until = sourceDate(usableUntil)
+        if let until, until < now { return nil }
+        var sub = line
+        if let days = until.map({ daysLeft(until: $0, now: now) }) {
+            sub = CheinCopy(zh: line.zh + " · 剩 \(days) 天", en: line.en + " · \(days) days left")
+        }
+        let shown = short(usableUntil.trimmingCharacters(in: .whitespacesAndNewlines))
+        let expiry: CheinCopy? = shown.map { CheinCopy(zh: "\($0) 前有效", en: "Valid until \($0)") }
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = trimmedTitle.isEmpty ? "—" : trimmedTitle
+        let cover = coverURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        return L13Ticket(
+            id: idPrefix + invitation,
+            title: CheinCopy(zh: name, en: name),
+            subtitle: sub,
+            tag: nil,
+            expiry: expiry,
+            tone: .info,
+            team: nil,
+            orderID: "",
+            locked: false,
+            completed: false,
+            noGame: false,
+            play: play(ownerID: ownerID, ownerType: ownerType),
+            coverURL: cover.hasPrefix("https://") ? cover : nil,
+            seat: true)
+    }
+
+    /// `activityId` (ownerType 2) or `topicId` (otherwise) from `ownerId` in plain digits; anything else opens
+    /// nothing (no 开始游戏). Never a `registrationId`.
+    public static func play(ownerID: String, ownerType: Int) -> [String: String] {
+        guard plain(ownerID) else { return [:] }
+        return [ownerType == 2 ? "activityId" : "topicId": ownerID]
+    }
+
+    /// Canonical positive digits: no sign, no space, no leading zero (as `L20JourneyReportLink.plain`).
+    public static func plain(_ raw: String) -> Bool {
+        guard !raw.isEmpty, raw.utf8.count <= 18, raw.utf8.allSatisfy({ (48...57).contains($0) }),
+              let value = Int(raw), value > 0, String(value) == raw else { return false }
+        return true
+    }
+
+    /// Whole Beijing calendar days from today to the last usable day (0 on that day).
+    static func daysLeft(until: Date, now: Date) -> Int {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: until)).day ?? 0
+        return max(0, days)
+    }
+
+    /// Server times are Beijing wall clock; a bare day lasts to its end (as `TicketWalletTicket.sourceDate`).
+    static func sourceDate(_ text: String) -> Date? {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count >= 10 else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
+        for format in ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd"] {
+            formatter.dateFormat = format
+            if let date = formatter.date(from: text) { return format == "yyyy-MM-dd" ? date.addingTimeInterval(86_399) : date }
+        }
+        return nil
+    }
+
+    /// `yyyy-MM-dd HH:mm:ss` → `MM.dd HH:mm`, as the other live tickets write their expiry (`L13LiveMap.short`).
+    static func short(_ value: String) -> String? {
+        guard !value.isEmpty else { return nil }
+        guard value.count >= 16 else { return value }
+        let chars = Array(value)
+        return String(chars[5...6]) + "." + String(chars[8...9]) + " " + String(chars[11...15])
+    }
+}

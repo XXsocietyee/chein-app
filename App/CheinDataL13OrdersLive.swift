@@ -140,7 +140,8 @@ final class L13OrdersLive: L13OrdersData {
         guard !Task.isCancelled else { return L13WalletRead(load: .loading, ownFailed: false) }
         let claimed = await seatRows
         guard !Task.isCancelled else { return L13WalletRead(load: .loading, ownFailed: false) }
-        let seats: [L13Ticket] = claimed.map { L13LiveMap.seat($0) }
+        let now = Date()
+        let seats: [L13Ticket] = claimed.compactMap { L13LiveMap.seat($0, now: now) }
         switch own {
         case .success(let rows):
             // MP 票夹 F13: usable tickets, plus refunding ones (shown locked); seats next; upcoming ones last.
@@ -477,20 +478,10 @@ enum L13LiveMap {
             play: playParams(row))
     }
 
-    /// A claimed companion seat (MP 同伴席位 card): the seat's title, no order behind it.
-    static func seat(_ row: WalletSeatInvitation) -> L13Ticket {
-        L13Ticket(
-            id: "seat-" + row.invitationID,
-            title: text(row.title),
-            subtitle: CheinCopy(zh: "同伴席位", en: "Companion seat"),
-            tag: nil,
-            expiry: nil,
-            tone: row.ownerType == 2 ? .info : .warn,
-            team: nil,
-            orderID: "",
-            locked: false,
-            completed: false,
-            noGame: false)
+    /// A claimed companion seat (MP 同伴席位 card, `L13CompanionSeat`); nil once it has expired.
+    static func seat(_ row: WalletSeatInvitation, now: Date) -> L13Ticket? {
+        L13CompanionSeat.ticket(invitationID: row.invitationID, ownerID: row.ownerID, ownerType: row.ownerType,
+                                title: row.title, coverURL: row.coverURL, usableUntil: row.usableUntil, now: now)
     }
 
     /// The same vetted registration facts as `TicketWalletPlayEntry.entry`; anything else opens no real play.

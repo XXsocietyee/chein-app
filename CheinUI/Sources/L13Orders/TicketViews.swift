@@ -775,7 +775,8 @@ struct L13TicketWalletView: View {
             onRetry: regenerate,
             onFull: { openCode(ticket) },
             onOrder: { openOrder(ticket) },
-            coverURL: session.data == nil ? nil : session.order(id: ticket.orderID)?.coverURL
+            // A seat has its own cover and no order to read one from.
+            coverURL: ticket.seat ? ticket.coverURL : (session.data == nil ? nil : session.order(id: ticket.orderID)?.coverURL)
         )
         .frame(width: size.width, height: typeSize.isAccessibilitySize ? nil : size.height)
         let face = interactiveCard(card, activate: activate)
