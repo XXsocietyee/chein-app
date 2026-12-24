@@ -2,6 +2,16 @@ import SwiftUI
 import CheinDesign
 import CheinRoute
 
+/// Pull to refresh on the project and earnings pages: one text for a failed pull, and which failures keep the page.
+enum L17Refresh {
+    static let failed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
+
+    /// A connection or server failure keeps what is shown; signed out changes the page as the first read does.
+    static func keeps(_ message: String) -> Bool {
+        message != "signed out"
+    }
+}
+
 // MARK: - earnings (账户收益)
 
 struct L17Earnings: View {
@@ -72,13 +82,18 @@ struct L17Earnings: View {
     private func refresh() async {
         guard let provider, provider.l17SignedIn else { return }
         let result: CheinLoad<L17LiveEarnings> = await provider.l17Earnings()
-        if case .failed = result, liveValue != nil {
-            session.report(L17Copy("加载失败，请重试", "Couldn't load. Try again"))
+        if case .failed(let message) = result, L17Refresh.keeps(message), liveValue != nil {
+            session.report(L17Refresh.failed)
         } else {
             live = result
         }
         if case .loaded(let value) = await provider.l17Analysis(), value.income.count == 6, value.months.count == 6 {
+            // The picked bar is kept by its month, not by its place in the row (a new month shifts the row).
+            let kept: String? = liveChart.flatMap { (old: L17LiveAnalysis) -> String? in
+                old.months.indices.contains(chartPick) ? old.months[chartPick] : nil
+            }
             liveChart = value
+            chartPick = kept.flatMap { (month: String) -> Int? in value.months.firstIndex(of: month) } ?? 5
         }
     }
 
@@ -511,8 +526,8 @@ struct L17IncomeDetail: View {
         let requested = filter
         let result: CheinLoad<L17LiveIncomePage> = await provider.l17Income(filter: liveFilter(requested), page: 1)
         guard requested == filter else { return }
-        if case .failed = result, !liveRows.isEmpty {
-            session.report(L17Copy("加载失败，请重试", "Couldn't load. Try again"))
+        if case .failed(let message) = result, L17Refresh.keeps(message), !liveRows.isEmpty {
+            session.report(L17Refresh.failed)
             return
         }
         apply(result, page: 1)
@@ -883,9 +898,16 @@ struct L17Analysis: View {
     private func refresh() async {
         guard let provider, provider.l17SignedIn else { return }
         let result: CheinLoad<L17LiveAnalysis> = await provider.l17Analysis()
-        if case .failed = result, liveValue != nil {
-            session.report(L17Copy("加载失败，请重试", "Couldn't load. Try again"))
+        if case .failed(let message) = result, L17Refresh.keeps(message), liveValue != nil {
+            session.report(L17Refresh.failed)
         } else {
+            // Each picked bar is kept by its month, not by its place in the row (a new month shifts the row).
+            if case .loaded(let value) = result, let old = liveValue {
+                picks = picks.map { (index: Int) -> Int in
+                    guard old.months.indices.contains(index) else { return 5 }
+                    return value.months.firstIndex(of: old.months[index]) ?? 5
+                }
+            }
             live = result
         }
     }

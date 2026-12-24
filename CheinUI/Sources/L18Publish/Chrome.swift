@@ -387,6 +387,11 @@ struct L18ShareSheet: View {
     }
 }
 
+/// Pull to refresh on the publishing pages: one text for a failed pull.
+enum L18Refresh {
+    static let failed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
+}
+
 struct L18SheetHeader: View {
     var title: CheinCopy
     var complete: Bool = true

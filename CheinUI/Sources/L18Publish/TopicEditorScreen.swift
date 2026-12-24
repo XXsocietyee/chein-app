@@ -3026,7 +3026,7 @@ struct TopicEditorScreen: View {
                 sheetScroll { liveTemplateRows(query: query) }
                     .task { await loadTemplates() }
                     // Pull to refresh: the rows already shown stay while the list is read again.
-                    .refreshable { await loadTemplates() }
+                    .refreshable { await loadTemplates(pulled: true) }
             } else {
                 segment([c("公共模板", "Public templates"), c("我的模板", "My templates")], selected: gameTab) { pick in
                     withAnimation(CheinMotion.pop) { gameTab = pick }
@@ -3090,7 +3090,8 @@ struct TopicEditorScreen: View {
 
     /// The author's own templates, every page (`Studio2TemplatesData.studio2Templates`, refused ones left out).
     /// Read again on each open of the sheet; the same answer checks the chosen ids.
-    private func loadTemplates(force: Bool = false) async {
+    /// `pulled` (pull to refresh): a failed read keeps the rows shown and says so.
+    private func loadTemplates(force: Bool = false, pulled: Bool = false) async {
         guard let source = CheinData.resolve(Studio2TemplatesData.self) else {
             if liveTemplates == nil { templatesFailed = true }
             return
@@ -3106,7 +3107,7 @@ struct TopicEditorScreen: View {
         case .empty:
             liveTemplates = []
         case .failed, .loading:
-            if liveTemplates == nil { templatesFailed = true }
+            if liveTemplates == nil { templatesFailed = true } else if pulled, case .failed = answer { report(L18Refresh.failed) }
         }
     }
 

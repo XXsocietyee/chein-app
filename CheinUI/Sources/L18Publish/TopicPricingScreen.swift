@@ -816,7 +816,11 @@ struct TopicPricingPartnerScreen: View {
         if !shown { withAnimation(CheinMotion.glass) { live = "loading" } }
         let load: CheinLoad<L18PartnerInfo> = await data.l18Partner(topicID: topicID, type: type, partnerID: partnerID)
         if shown {
-            if case .failed = load { return }
+            // A connection or server failure keeps the partner and says so; 缺少合作方信息 (.empty) changes the page.
+            if case .failed = load {
+                report(L18Refresh.failed)
+                return
+            }
             if case .loading = load { return }
         }
         switch load {

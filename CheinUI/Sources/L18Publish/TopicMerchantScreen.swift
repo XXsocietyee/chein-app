@@ -1186,7 +1186,12 @@ struct TopicMerchantInfoScreen: View {
         }
         let topicID: Int = L18MerchantGate.l18ID(params, "topicId", "topic", "id")
         let result: CheinLoad<L18MerchantTopicInfo> = await data.l18MerchantTopic(topicID: topicID)
-        if shown, case .failed = result { return }
+        // A connection or server failure keeps the topic and says so; the gate above and .empty (no permission) still
+        // change the page.
+        if shown, case .failed = result {
+            report(L18Refresh.failed)
+            return
+        }
         switch result {
         case .loaded(let info):
             liveInfo = info

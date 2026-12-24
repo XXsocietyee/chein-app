@@ -153,10 +153,10 @@ struct ClubEventPage: View {
         let loop: L08ClubLoopData? = CheinData.resolve(L08ClubLoopData.self)
         if let loop { rsvpOn = await loop.isOn(.rsvp) } else { rsvpOn = false }
         let result: L08MeetLive.Outcome = await L08MeetLive.load(data, clubID: clubID)
-        // Pull to refresh keeps the event on screen when the read fails.
+        // Pull to refresh: a connection or server failure keeps the event; 未登录 / 不存在 change the page.
         if quiet, board != nil {
             if case .failed = result {
-                session.say(CheinCopy(zh: "没能刷新，请稍后再试", en: "Couldn’t refresh. Try again later"))
+                session.say(L08Refresh.failed)
                 return
             }
         }

@@ -84,8 +84,8 @@ struct ClubRolesPage: View {
         reloading = true
         let result: CheinLoad<L08LiveRoleBoard> = await data.clubRoles(clubID: clubID, activityID: liveActivity)
         reloading = false
-        if quiet, case .failed = result, liveBoard != nil {
-            session.say(CheinCopy(zh: "没能刷新，请稍后再试", en: "Couldn’t refresh. Try again later"))
+        if quiet, case .failed(let message) = result, L08Refresh.keeps(message), liveBoard != nil {
+            session.say(L08Refresh.failed)
             return
         }
         switch result {
@@ -730,11 +730,12 @@ struct ClubGroupCodePage: View {
         }
     }
 
-    /// Pull to refresh: a new code while the old one stays shown (`liveIssue` keeps it), or 选择场次 read again.
+    /// Pull to refresh: a new code while the old one stays shown (a failed read keeps it while it has time left), or
+    /// 选择场次 read again.
     private func liveRefresh() async {
         guard live != nil else { return }
         if phase == "ready" {
-            await liveIssue()
+            await liveIssue(pulled: true)
         } else if phase == "normal" {
             await liveRefreshSessions()
         }
@@ -789,7 +790,9 @@ struct ClubGroupCodePage: View {
     }
 
     /// `api/verify/groupcode/issue`; a refresh or an expired code issues a fresh one (never replays the old receipt).
-    private func liveIssue() async {
+    /// `pulled` (pull to refresh): a connection or server failure keeps a code that still has seconds left (a leader in
+    /// front of a queue keeps it until its own time is over) and says so; a refusal still changes the page.
+    private func liveIssue(pulled: Bool = false) async {
         guard let live, let topic = liveTopic, let activity = liveActivity, !issuing else { return }
         issuing = true
         if liveTicket == nil { withAnimation(CheinMotion.glass) { phase = "loading" } } else { fading = true }
@@ -807,6 +810,8 @@ struct ClubGroupCodePage: View {
         case .noPermission:
             liveTicket = nil
             withAnimation(CheinMotion.glass) { phase = "no-permission" }
+        case .failed where pulled && liveTicket != nil && left > 0:
+            session.say(L08Refresh.failed)
         case .signedOut, .failed:
             liveTicket = nil
             withAnimation(CheinMotion.glass) { phase = "error" }

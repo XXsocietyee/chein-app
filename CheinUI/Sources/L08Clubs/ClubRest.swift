@@ -63,9 +63,9 @@ struct ClubMembersPage: View {
         }
         if !quiet { phase = "loading" }
         let result: CheinLoad<L08LiveMembers> = await data.clubMembers(clubID: clubID)
-        // Pull to refresh keeps the members on screen when the read fails.
-        if quiet, case .failed = result, !people.isEmpty {
-            session.say(CheinCopy(zh: "没能刷新，请稍后再试", en: "Couldn’t refresh. Try again later"))
+        // Pull to refresh: a connection or server failure keeps the members on screen when the read fails.
+        if quiet, case .failed(let message) = result, L08Refresh.keeps(message), !people.isEmpty {
+            session.say(L08Refresh.failed)
             return
         }
         switch result {
@@ -575,9 +575,9 @@ struct ClubMinePage: View {
         if !quiet { phase = "loading" }
         if case .loaded(.closed) = await data.createEligibility() { createClosed = true } else { createClosed = false }
         let result: CheinLoad<L08LiveClubHome> = await data.clubHome()
-        // Pull to refresh keeps the clubs on screen when the read fails.
-        if quiet, case .failed = result, home != nil {
-            session.say(CheinCopy(zh: "没能刷新，请稍后再试", en: "Couldn’t refresh. Try again later"))
+        // Pull to refresh: a connection or server failure keeps the clubs on screen when the read fails.
+        if quiet, case .failed(let message) = result, L08Refresh.keeps(message), home != nil {
+            session.say(L08Refresh.failed)
             return
         }
         switch result {
@@ -839,9 +839,9 @@ struct ClubBadgesPage: View {
         liveFail = nil
         if liveBoard == nil { phase = "loading" }
         let result: CheinLoad<L08LiveBadgeBoard> = await data.clubBadges(clubID: clubID)
-        // Pull to refresh keeps the badges on screen when the read fails.
-        if quiet, case .failed = result, liveBoard != nil {
-            session.say(CheinCopy(zh: "没能刷新，请稍后再试", en: "Couldn’t refresh. Try again later"))
+        // Pull to refresh: a connection or server failure keeps the badges on screen when the read fails.
+        if quiet, case .failed(let message) = result, L08Refresh.keeps(message), liveBoard != nil {
+            session.say(L08Refresh.failed)
             return
         }
         switch result {
@@ -1755,9 +1755,9 @@ struct ClubEnrollPage: View {
         }
         if !quiet { phase = "loading" }
         let result: CheinLoad<L08EnrollBoard> = await data.enrollBoard(clubID: clubID)
-        // Pull to refresh keeps the roster on screen when the read fails.
-        if quiet, case .failed = result, board != nil {
-            session.say(CheinCopy(zh: "没能刷新，请稍后再试", en: "Couldn’t refresh. Try again later"))
+        // Pull to refresh: a connection or server failure keeps the roster on screen when the read fails.
+        if quiet, case .failed(let message) = result, L08Refresh.keeps(message), board != nil {
+            session.say(L08Refresh.failed)
             return
         }
         switch result {
@@ -1890,9 +1890,9 @@ struct ClubJoinRequestsPage: View {
         }
         if !quiet { phase = "loading" }
         let result: CheinLoad<L08LiveJoinBoard> = await data.joinRequests(clubID: clubID)
-        // Pull to refresh keeps the requests on screen when the read fails.
-        if quiet, case .failed = result, !rows.isEmpty {
-            session.say(CheinCopy(zh: "没能刷新，请稍后再试", en: "Couldn’t refresh. Try again later"))
+        // Pull to refresh: a connection or server failure keeps the requests on screen when the read fails.
+        if quiet, case .failed(let message) = result, L08Refresh.keeps(message), !rows.isEmpty {
+            session.say(L08Refresh.failed)
             return
         }
         switch result {

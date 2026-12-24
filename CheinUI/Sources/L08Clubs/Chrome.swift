@@ -149,6 +149,17 @@ struct L08Text: View {
     }
 }
 
+/// Pull to refresh on the club pages: one text for a failed pull, and which failures keep the page.
+enum L08Refresh {
+    static let failed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
+
+    /// A connection or server failure keeps what is shown; a refusal (signed out, no permission, gone, not open)
+    /// changes the page as the first read does, through the page's own `L08LiveFail` mapping.
+    static func keeps(_ message: String) -> Bool {
+        ![L08LiveFail.signedOut, L08LiveFail.forbidden, L08LiveFail.gone, L08LiveFail.unavailable].contains(message)
+    }
+}
+
 struct L08Scaffold<Content: View>: View {
     @EnvironmentObject private var session: L08Session
     @Environment(\.cheinLang) private var lang

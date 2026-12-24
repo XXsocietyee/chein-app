@@ -372,7 +372,7 @@ struct TeamDetailLiveView: View {
         .task(id: applicantsKey) { await loadApplicants() }
         // Pull to refresh: the team and its applicants are read again while the page stays as it is.
         .refreshable {
-            await refreshQuietly()
+            await refreshPulled()
             await loadApplicants()
         }
     }
@@ -654,6 +654,20 @@ struct TeamDetailLiveView: View {
     fileprivate func refreshQuietly() async {
         let next: CheinLoad<L10TeamDetailData> = await live.team(id: teamID)
         if case .loaded = next { load = next }
+    }
+
+    /// Pull to refresh: a connection or server failure keeps the team and says so; a refusal (signed out, members
+    /// only) changes the page as the first read does (`.failed(team.signIn)`, `.empty`).
+    fileprivate func refreshPulled() async {
+        let next: CheinLoad<L10TeamDetailData> = await live.team(id: teamID)
+        switch next {
+        case .failed(let key) where key != L10TeamsDataMessage.signedOut && loadedTeam != nil:
+            session.say(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"), lang)
+        case .loading:
+            break
+        default:
+            load = next
+        }
     }
 
     private func leave() async {

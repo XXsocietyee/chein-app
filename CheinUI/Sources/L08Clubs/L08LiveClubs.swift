@@ -170,6 +170,7 @@ struct L08ClubLoopFacts: Equatable {
 struct L08LiveClubDetail: View {
     let clubID: String?
     let data: L08ClubsData
+    @EnvironmentObject private var session: L08Session
 
     @State private var phase: String = "loading"
     @State private var club: L08LiveClub?
@@ -220,7 +221,11 @@ struct L08LiveClubDetail: View {
         if !shown { phase = "loading" }
         let detail: CheinLoad<L08LiveClub> = await data.clubDetail(clubID: clubID)
         if shown {
-            if case .failed = detail { return }
+            // A connection or server failure keeps the club and says so; a refusal changes the page below.
+            if case .failed(let message) = detail, L08Refresh.keeps(message) {
+                session.say(L08Refresh.failed)
+                return
+            }
             if case .loading = detail { return }
         }
         switch detail {

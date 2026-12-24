@@ -1155,7 +1155,8 @@ struct L17ProjectDetail: View {
 
     /// Pull to refresh: the project's tab is read again while the page stays; a failed read keeps what is shown.
     private func refresh() async {
-        guard liveMode, let ref = liveRef, let provider = L17Live.provider, provider.l17SignedIn else { return }
+        guard liveMode, let ref = liveRef, let provider = L17Live.provider else { return }
+        guard provider.l17SignedIn else { livePhase = "no-permission"; return }
         let result: CheinLoad<[L17LiveProject]> = await provider.l17MyProjects(kind: ref.kind)
         switch result {
         case .loaded(let rows):
@@ -1163,8 +1164,9 @@ struct L17ProjectDetail: View {
             for row in rows { L17LiveCache.projectRefs["live-\(row.kind)-\(row.id)"] = (row.kind, row.id) }
         case .empty:
             L17LiveCache.projects[ref.kind] = []
-        case .failed:
-            session.report(L17Copy("加载失败，请重试", "Couldn't load. Try again"))
+        case .failed(let message):
+            // A connection or server failure keeps the page; signed out changes it as the first read does.
+            if L17Refresh.keeps(message) { session.report(L17Refresh.failed) } else { livePhase = "error" }
             return
         case .loading:
             return
