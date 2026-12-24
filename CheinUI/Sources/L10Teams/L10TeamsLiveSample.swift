@@ -44,11 +44,11 @@ private final class L10TeamsLiveScript: L10TeamsData {
     func myTeams() async -> CheinLoad<[L10TeamRowData]> {
         await pause()
         return .loaded([
-            L10TeamRowData(id: Self.ledTeam, group: .lead, title: "探索者的队伍", subtitle: "12月27日 周六 19:30 · 外滩夜行 · 霓虹拾光",
+            L10TeamRowData(id: Self.ledTeam, group: .lead, title: "探索者的队伍", subtitle: "12月26日 周六 19:30 · 外滩夜行 · 霓虹拾光",
                            joinedCount: 2, maxMembers: 4, pendingApplicants: 2, applicantsUnread: false),
-            L10TeamRowData(id: 2954, group: .ok, title: "苏州河慢走组", subtitle: "12月28日 周日 14:00 · 苏州河摄影漫步",
+            L10TeamRowData(id: 2954, group: .ok, title: "苏州河慢走组", subtitle: "12月27日 周日 14:00 · 苏州河摄影漫步",
                            joinedCount: 3, maxMembers: 3, pendingApplicants: nil, applicantsUnread: false),
-            L10TeamRowData(id: 3011, group: .wait, title: "老码头集合", subtitle: "队长 周一一 · 12月27日 周六 19:30",
+            L10TeamRowData(id: 3011, group: .wait, title: "老码头集合", subtitle: "队长 周一一 · 12月26日 周六 19:30",
                            joinedCount: 2, maxMembers: 4, pendingApplicants: nil, applicantsUnread: false)
         ])
     }
@@ -85,10 +85,10 @@ private final class L10TeamsLiveScript: L10TeamsData {
     func teamRegistrations() async -> CheinLoad<[L10TeamRegistrationData]> {
         await pause()
         return .loaded([
-            L10TeamRegistrationData(id: 88_412, activityID: 1207, title: "外滩夜行 · 霓虹拾光", subtitle: "12月27日 周六 19:30 · 标准单人票",
-                                    started: false, start: "12月27日 19:30"),
-            L10TeamRegistrationData(id: 88_377, activityID: 1188, title: "苏州河摄影漫步", subtitle: "12月28日 周日 14:00 · 双人票",
-                                    started: false, start: "12月28日 14:00")
+            L10TeamRegistrationData(id: 88_412, activityID: 1207, title: "外滩夜行 · 霓虹拾光", subtitle: "12月26日 周六 19:30 · 标准单人票",
+                                    started: false, start: "12月26日 19:30"),
+            L10TeamRegistrationData(id: 88_377, activityID: 1188, title: "苏州河摄影漫步", subtitle: "12月27日 周日 14:00 · 双人票",
+                                    started: false, start: "12月27日 14:00")
         ])
     }
 
