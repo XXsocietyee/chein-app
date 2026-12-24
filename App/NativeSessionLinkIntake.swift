@@ -173,6 +173,9 @@ enum NativeSessionLinkPage {
             guard let id = link.query["id"], !id.isEmpty else { return nil }
             return CheinOpenRequest(page: "info-detail", params: ["id": id])
         case "subpackageMember/report-mine/index": return CheinOpenRequest(page: "report-list")
+        case L05JourneyReportLive.linkPage:
+            // journey-ways-in-1224: the native 本局战报 is live; a report link no longer opens the old report sheet.
+            return L05JourneyReportLive.request(for: link)
         case "subpackageRoam/poi-detail/index":
             // std-poi-detail-1223: the native place page reads the node from `id` (the MP link names it `poiId`).
             guard let id = canonicalID(link.query["poiId"] ?? link.query["id"]),

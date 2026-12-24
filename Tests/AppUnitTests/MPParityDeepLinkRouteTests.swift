@@ -65,6 +65,29 @@ import XCTest
         XCTAssertEqual(NativeSessionLinkPage.canonicalID("7"), 7)
     }
 
+    /// journey-ways-in-1224: a report link opens the native 本局战报 with exactly the ids the page reads, as digits;
+    /// letters in any id refuse the link (the old route refuses it too), free text never comes along.
+    func testReportLinkOpensTheNativeReport() throws {
+        let full = try XCTUnwrap(L05JourneyReportLive.request(
+            query: ["activityId": "3", "topicId": "4", "runId": "9", "registrationId": "77", "topicName": "城"], open: true))
+        XCTAssertEqual(full.page, "journey-report")
+        XCTAssertEqual(full.params, ["activityId": "3", "topicId": "4", "runId": "9", "registrationId": "77"])
+        XCTAssertEqual(L05JourneyReportLive.request(query: ["topicId": "4"], open: true)?.params, ["topicId": "4"])
+        // Without an activity or topic the page draws its own 链接已失效.
+        XCTAssertEqual(L05JourneyReportLive.request(query: [:], open: true)?.params, [:])
+        for bad in ["4a", "a4", "07", "-7", "0", "4 OR 1"] {
+            XCTAssertNil(L05JourneyReportLive.request(query: ["topicId": bad], open: true), bad)
+            XCTAssertNil(L05JourneyReportLive.request(query: ["topicId": "4", "registrationId": bad], open: true), bad)
+            XCTAssertNil(L05JourneyReportLive.request(query: ["activityId": "3", "runId": bad], open: true), bad)
+        }
+        // No provider: the old way stays.
+        XCTAssertNil(L05JourneyReportLive.request(query: ["topicId": "4"], open: false))
+        // Only the report page; settle (also its public `pub=1` card) keeps its own way.
+        let settle = try XCTUnwrap(MiniProgramPageLink(path: "subpackageJourney/pages/settle/index", query: ["pub": "1", "topicId": "9"]))
+        XCTAssertNil(L05JourneyReportLive.request(for: settle))
+        XCTAssertEqual(L05JourneyReportLive.linkPage, "subpackageJourney/pages/report/index")
+    }
+
     func testGiftAndJourneyLandingAreReachable() {
         let gift = MiniProgramPageLink(path: "/subpackageMember/market/gift/index", query: ["token": "gift-token"])!
         XCTAssertEqual(MPParityRoute(link: gift), .gift(token: "gift-token"))

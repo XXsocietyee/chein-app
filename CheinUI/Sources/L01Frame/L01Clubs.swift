@@ -365,7 +365,7 @@ struct ClubsPage: View {
                 shown == .recommended ? CheinCopy(zh: "去看推荐", en: "See recommended") : CheinCopy(zh: "创建俱乐部", en: "Create club")
             },
             action: action.map { (shown: L01ClubHosting.EmptyAction) -> () -> Void in
-                {
+                return {
                     if shown == .recommended {
                         withAnimation(reduceMotion ? nil : CheinMotion.push) { session.clubsTab = 0 }
                     } else {

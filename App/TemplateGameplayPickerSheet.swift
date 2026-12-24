@@ -386,8 +386,12 @@ struct TemplateGameplayPickerSheet: View {
         }
         items += [
             CatalogItem(id: "method.gps", title: "templateGameplay.item.method.gps.title", summary: "templateGameplay.item.method.gps.summary", systemImage: "location", category: .challenge, badge: nil, payload: .method(.gps)),
-            CatalogItem(id: "method.sensor", title: "templateGameplay.item.method.sensor.title", summary: "templateGameplay.item.method.sensor.summary", systemImage: "gyroscope", category: .challenge, badge: nil, payload: .method(.sensor)),
         ]
+        if isListed(.sensor, current: current) {
+            items.append(
+                CatalogItem(id: "method.sensor", title: "templateGameplay.item.method.sensor.title", summary: "templateGameplay.item.method.sensor.summary", systemImage: "gyroscope", category: .challenge, badge: nil, payload: .method(.sensor))
+            )
+        }
 
         // 5. 营销类
         if includeCreator {
@@ -451,8 +455,10 @@ struct TemplateGameplayPickerSheet: View {
     // MARK: - Preserved Legacy Static Helpers
 
     /// MP `publish/temp/index.js:117-119` (owner decision F, 11-22): 偏好题组 is official-template only.
+    /// App 传感器 (method 7): the server refuses every result, so no player can complete it; the game tasks cover it.
+    /// Both stay listed for a template that already has them, so it opens and can be changed to another type.
     static func isListed(_ method: TemplateAuthoringMethod, current: TemplateAuthoringMethod) -> Bool {
-        method != .preference || current == .preference
+        (method != .preference && method != .sensor) || current == method
     }
 
     static func inferenceSymbol(_ game: TemplateAdvancedGame) -> String {
