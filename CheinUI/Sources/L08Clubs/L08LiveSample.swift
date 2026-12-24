@@ -34,13 +34,45 @@ enum L08LiveSample {
         CheinData.register(L08ClubsData.self, clubs)
         CheinData.register(L08ClubAdminData.self, L08ClubAdminFixtureData(sharing: clubs))
         CheinData.register(L08ClubLoopData.self, L08LiveLoop(on: switchesOn(state)))
+        if state == "live-director-pick" {
+            // 管理 → 活动导演台 on the first theme, with three real-looking sessions (the gate reads true here).
+            let entry = L08LiveDirectorEntry()
+            CheinData.register(L08DirectorEntryData.self, entry)
+            CheinData.register(CheinDirectorAccess.self, entry)
+            opensDirectorPick = true
+        }
     }
 
+    /// `club-detail@live-director-pick` opens 选择场次 once the game themes are read.
+    static var opensDirectorPick = false
+    /// The scripted game theme of 外滩夜行俱乐部 (外滩夜色定向赛).
+    static let directorTopicID = "e-9001-1"
+
     private static var installed = false
+}
+
+/// The scripted sessions of 外滩夜色定向赛 (`club-detail@live-director-pick`).
+@MainActor
+private final class L08LiveDirectorEntry: L08DirectorEntryData, CheinDirectorAccess {
+    let canReadDirector = true
+
+    func l08GameTopicIDs(clubID: String) async -> Set<String>? { [L08LiveSample.directorTopicID] }
+
+    func l08DirectorSessions(clubID: String, topicID: String) async -> CheinLoad<[L08DirectorSession]> {
+        try? await Task.sleep(for: .milliseconds(400))
+        return .loaded([
+            L08DirectorSession(id: 4101, title: "外滩夜色定向赛 · 周五场", timeText: "12月26日 19:30", statusText: "进行中", onSite: nil),
+            L08DirectorSession(id: 4102, title: "外滩夜色定向赛 · 周六场", timeText: "12月27日 14:00", statusText: "未开始", onSite: nil),
+            L08DirectorSession(id: 4103, title: "外滩夜色定向赛 · 元旦场", timeText: "1月1日 10:00", statusText: "未开始", onSite: nil)
+        ])
+    }
+}
+
+extension L08LiveSample {
 
     /// The fixture file's shape (handoff/fixtures/fixture-clubs-1224.json) with names, places and texts as a real club
     /// would have them. No remote pictures: the pages draw their own stand-ins.
-    private static let world: String = #"""
+    static let world: String = #"""
 {
  "clubs": [
   {

@@ -1149,7 +1149,7 @@ struct ClubBadgesPage: View {
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
         } else {
             L08RsErrorNote(
-                title: CheinCopy(zh: "成员列表没加载成功", en: "Couldn't load members"),
+                title: CheinCopy(zh: "成员列表加载失败", en: "Couldn't load members"),
                 detail: L08RsCopy.hiccup,
                 action: L08Strings.retry
             ) { loadMembers(id) }
@@ -1455,7 +1455,9 @@ struct ClubEnrollPage: View {
     /// `data-push="club-checkin" data-params={registrationId} data-pstate`: the 核销 page of the club-office lane.
     private func checkin(registration: String, redeemed: Bool) {
         pushes += 1
-        pushed = L08DtPush(page: CheinLink.to("club-checkin"), state: redeemed ? "normal" : "pending", params: ["registrationId": registration], token: pushes)
+        var params: [String: String] = ["registrationId": registration]
+        if let club: String = board?.clubID ?? clubID { params["clubId"] = club }
+        pushed = L08DtPush(page: CheinLink.to("club-checkin"), state: redeemed ? "normal" : "pending", params: params, token: pushes)
     }
 
     /// The prototype numbers registrations by their position inside their ticket (`j + 1`).

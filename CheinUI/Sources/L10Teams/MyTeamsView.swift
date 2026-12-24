@@ -268,7 +268,7 @@ struct MyTeamsView: View {
                 joinCodeShown = false
                 router.to(CheinLink.to("login"))
             case .failed:
-                joinCodeError = CheinCopy(zh: "网络没连上，检查网络后重试", en: "Not connected. Check your network and retry.").text(lang)
+                joinCodeError = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.").text(lang)
                 session.feel(.error)
             }
         }

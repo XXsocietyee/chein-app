@@ -304,7 +304,7 @@ struct Studio2VersionsAppealSheet: View {
         .presentationDetents([.large])
         .onAppear { store.clearAppealError() }
         .interactiveDismissDisabled(store.appealBusy)
-        .sensoryFeedback(.success, trigger: sentTick)
+        .cheinHaptic(.success, trigger: sentTick)
         .alert(t("撤回申诉？", "Withdraw appeal?"), isPresented: $confirmWithdraw) {
             Button(t("撤回", "Withdraw"), role: .destructive) { withdraw() }
             Button(t("取消", "Cancel"), role: .cancel) {}

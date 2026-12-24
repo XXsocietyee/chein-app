@@ -114,6 +114,21 @@ public struct L09EventOccurrence: Sendable, Equatable, Identifiable {
     }
 }
 
+/// One session opened from 日期清单: the same page with `activityId` (本场管理, 本场名册, 到场).
+enum L09EventOpsSession {
+    /// The session a row opens: none for a date without an activity, or for the session that is already open.
+    static func target(activityID: Int?, open: Int?) -> Int? {
+        guard let activityID, activityID > 0, activityID != open else { return nil }
+        return activityID
+    }
+
+    /// The page's query; `when` is the row's own date, shown over the session.
+    static func query(clubID: Int, activityID: Int, when: String) -> String {
+        let text: String = when.replacingOccurrences(of: "&", with: " ").replacingOccurrences(of: "=", with: " ")
+        return "?clubId=\(clubID)&activityId=\(activityID)&when=\(text)"
+    }
+}
+
 /// Which writes this build may send for this club (the coordinator's `canDispatch`). A closed write is said before
 /// the form is filled in, never after.
 public struct L09EventOpsWrites: Sendable, Equatable {

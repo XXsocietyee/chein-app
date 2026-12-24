@@ -28,9 +28,9 @@ struct L02MyLikes: View {
     /// Live saved post id → the author's picture / whether it is a legacy creativesquare post.
     @State private var liveFaces: [String: String] = [:]
     @State private var liveLegacy: Set<String> = []
-    /// The live read stopped at its page size (more may exist): no 已加载全部 line for that tab.
-    @State private var postsHaveMore = false
-    @State private var topicsHaveMore = false
+    /// Live paging of each list (`L02SavedPaging`): which page comes next, one read at a time, 加载失败 · 重试.
+    @State private var postPaging: L02SavedPaging?
+    @State private var topicPaging: L02SavedPaging?
 
     private var live: String { phase.isEmpty ? state : phase }
     private var showNote: Bool { live == "normal" || live == "refreshing" || live == "partial" }
@@ -64,7 +64,9 @@ struct L02MyLikes: View {
 
     private var scroll: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+            // Lazy from the scroll view down to the cards: a card's `.onAppear` (加载更多) fires when it scrolls into
+            // view, not on the first layout of the whole list.
+            LazyVStack(alignment: .leading, spacing: 0) {
                 CheinPaperSegmented(tabs, selection: $tab)
                     .padding(.horizontal, L02A1.side)
                     .padding(.top, CheinRadius.xs)
@@ -77,6 +79,13 @@ struct L02MyLikes: View {
             .padding(.bottom, CheinSpace.sectionTop * 2)
         }
         .refreshable { await pullRefresh() }
+        // On the scroll view, which is always drawn: the last row on screen went while the list has more.
+        .onChange(of: currentIDs.isEmpty) { _, empty in
+            if empty { readWhenNothingShows() }
+        }
+        .onChange(of: tab) { _, _ in
+            if currentIDs.isEmpty { readWhenNothingShows() }
+        }
     }
 
     private var noteButton: some View {
@@ -190,23 +199,36 @@ struct L02MyLikes: View {
             )
             .padding(.bottom, CheinRadius.s)
         }
-        if currentIDs.isEmpty {
+        if currentIDs.isEmpty, let paging = currentPaging, !paging.showsEmpty {
+            // The last row on screen went, but the server has more: read on, never 暂无收藏 before the list ended.
+            if paging.failed { moreFailedRow } else { loadingRow }
+        } else if currentIDs.isEmpty {
             L02SNStateBox(symbol: "tray", title: emptyTitle.text(lang))
         } else {
-            VStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
+            LazyVStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
                 if tab == 0 {
-                    ForEach(Array(visiblePosts.enumerated()), id: \.element.id) { index, post in
+                    let posts = visiblePosts
+                    ForEach(Array(posts.enumerated()), id: \.element.id) { index, post in
                         postCard(post)
                             .l02SNRise(index)
                             .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
+                            // The card is always drawn; near the end of the list the next page is read.
+                            .onAppear { if index >= posts.count - Self.nearEnd { loadMore("post") } }
                     }
                 } else {
-                    ForEach(Array(visibleFavs.enumerated()), id: \.element.id) { index, item in
+                    let favs = visibleFavs
+                    ForEach(Array(favs.enumerated()), id: \.element.id) { index, item in
                         favCard(item)
                             .l02SNRise(index)
                             .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
+                            .onAppear { if tab == 1, index >= favs.count - Self.nearEnd { loadMore("topic") } }
                     }
                 }
+            }
+            if let paging = currentPaging, paging.failed {
+                moreFailedRow
+            } else if let paging = currentPaging, paging.reading != nil {
+                loadingRow
             }
             if showsLoadedLine {
                 Text(loadedLine.text(lang))
@@ -217,6 +239,36 @@ struct L02MyLikes: View {
                     .padding(.bottom, CheinSpace.cardGap)
             }
         }
+    }
+
+    /// The row while a next page is read.
+    private var loadingRow: some View {
+        ProgressView()
+            .controlSize(.small)
+            .tint(CheinPaper.ink3)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            .padding(.top, CheinRadius.xs)
+            .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
+    }
+
+    /// One row under the list when the next page failed: 加载失败 and 重试; the rows above stay.
+    private var moreFailedRow: some View {
+        HStack(spacing: CheinRadius.s) {
+            Text(CheinCopy(zh: "加载失败", en: "Couldn't load").text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinPaper.ink3)
+                .l02Wrap()
+            Button { retryMore() } label: {
+                Text(L02Copy.retry.text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(L02PressStyle())
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, CheinRadius.xs)
     }
 
     // MARK: cards
@@ -378,11 +430,15 @@ struct L02MyLikes: View {
         let nodes: [L02Fav] = isLive ? [] : L02Favs.nodes
         return (tab == 1 ? (liveTopics ?? L02Favs.topics) : nodes).filter { !session.hiddenFavs.contains(Self.favKey($0.kind, $0.id)) }
     }
-    /// 已加载全部… only when it is true: in live, only when the read came back short of its page size.
+    /// 已加载全部… only when it is true: in live, only once the list has ended (`L02SavedPaging`).
     private var showsLoadedLine: Bool {
         guard isLive else { return true }
-        return tab == 0 ? !postsHaveMore : !topicsHaveMore
+        return currentPaging?.ended ?? true
     }
+    /// The live paging of the tab on screen (nil: samples, or nothing read yet).
+    private var currentPaging: L02SavedPaging? { tab == 0 ? postPaging : (tab == 1 ? topicPaging : nil) }
+    /// The next page is read once one of the last rows shows.
+    private static let nearEnd = 3
     private var currentIDs: [String] { tab == 0 ? visiblePosts.map(\.id) : visibleFavs.map(\.id) }
 
     private var emptySymbol: String {
@@ -452,9 +508,17 @@ struct L02MyLikes: View {
             let result: L02LiveWrite = await data.unsave(kind: kind, id: id)
             switch result {
             case .done:
-                if kind == "post" { livePosts = livePosts?.filter { $0.id != id } }
-                else { liveTopics = liveTopics?.filter { $0.id != id } }
+                // The server's list closed up: the next read starts on the page that holds the next unread row.
+                let dropped: Bool
+                if kind == "post" {
+                    livePosts = livePosts?.filter { $0.id != id }
+                    dropped = postPaging?.removed(id) ?? false
+                } else {
+                    liveTopics = liveTopics?.filter { $0.id != id }
+                    dropped = topicPaging?.removed(id) ?? false
+                }
                 _ = session.hiddenFavs.remove(key)
+                if dropped { loadMore(kind) }
             case .unknown:
                 session.say(CheinCopy(zh: "取消收藏待确认，请稍后刷新", en: "Unsave not confirmed. Refresh later."), lang)
             case .signInRequired, .failed:
@@ -462,6 +526,95 @@ struct L02MyLikes: View {
                 session.say(CheinCopy(zh: "取消收藏失败", en: "Couldn't unsave"), lang)
             }
         }
+    }
+
+    /// Reads the next page of `kind` ("post" / "topic") when its paging allows it. Each list has its own read (one at
+    /// a time per list), so opening 主题 while posts are read still loads the themes.
+    private func loadMore(_ kind: String) {
+        guard let data = L02SocialLive.data else { return }
+        var paging = kind == "post" ? postPaging : topicPaging
+        guard let read = paging?.begin() else { return }
+        store(paging, kind)
+        Task { @MainActor in
+            let result: CheinLoad<L02LiveSavedPage> = await data.savedPage(kind: kind, page: read.page, size: L02LiveSaved.pageSize)
+            // A first page (refresh, another account) may have replaced the paging meanwhile: its ticket then differs.
+            guard var current = kind == "post" ? postPaging : topicPaging else { return }
+            switch result {
+            case .loaded(let value):
+                let rows: [String] = kind == "post" ? value.posts.map(\.id) : value.topics.map(\.id)
+                switch current.receive(ticket: read.ticket, scope: value.scope, rows: rows, total: value.total, more: value.more) {
+                case .added(let fresh):
+                    store(current, kind)
+                    append(value, only: Set(fresh), kind: kind)
+                case .stale:
+                    break
+                case .accountChanged:
+                    dropAll()
+                    await loadLive(first: true)
+                }
+            case .empty:
+                // No rows on that page: the list ends there.
+                if case .added = current.receive(ticket: read.ticket, scope: current.scope, rows: []) { store(current, kind) }
+            case .failed, .loading:
+                current.fail(ticket: read.ticket)
+                store(current, kind)
+            }
+        }
+    }
+
+    /// No row of the tab on screen, but its list has not ended: clear a failure and read the next page.
+    private func readWhenNothingShows() {
+        guard isLive, tab == 0 || tab == 1 else { return }
+        let kind = tab == 0 ? "post" : "topic"
+        var paging = currentPaging
+        guard paging?.showsEmpty == false else { return }
+        paging?.resumeWhenNothingShows()
+        store(paging, kind)
+        loadMore(kind)
+    }
+
+    private func retryMore() {
+        let kind = tab == 0 ? "post" : "topic"
+        var paging = currentPaging
+        paging?.retry()
+        store(paging, kind)
+        loadMore(kind)
+    }
+
+    private func store(_ paging: L02SavedPaging?, _ kind: String) {
+        if kind == "post" { postPaging = paging } else { topicPaging = paging }
+    }
+
+    /// The rows of a next page that are new (by id), after the ones shown.
+    private func append(_ value: L02LiveSavedPage, only fresh: Set<String>, kind: String) {
+        if kind == "post" {
+            let posts = value.posts.filter { fresh.contains($0.id) }
+            livePosts = (livePosts ?? []) + posts.map { item in
+                L02PostCard(id: item.id, who: CheinCopy(zh: item.author, en: item.author), when: CheinCopy(zh: item.when, en: item.when),
+                            text: CheinCopy(zh: item.text, en: item.text), likes: item.likes, comments: item.comments, imageURL: item.imageURL)
+            }
+            for item in posts {
+                if let face = item.authorAvatar { liveFaces[item.id] = face }
+                if item.legacy { liveLegacy.insert(item.id) }
+            }
+        } else {
+            let topics = value.topics.filter { fresh.contains($0.id) }
+            liveTopics = (liveTopics ?? []) + topics.map { item in
+                L02Fav(id: item.id, name: CheinCopy(zh: item.name, en: item.name), type: CheinCopy(zh: item.detail, en: item.detail),
+                       page: "topic-detail", kind: "topic", imageURL: item.imageURL)
+            }
+        }
+    }
+
+    /// Another account answered: nothing of the last one stays on the page.
+    private func dropAll() {
+        livePosts = nil
+        liveTopics = nil
+        liveFaces = [:]
+        liveLegacy = []
+        postPaging = nil
+        topicPaging = nil
+        session.hiddenFavs.removeAll()
     }
 
     /// Reads 我的收藏 from the app. Without a live provider the prototype states stay as they are.
@@ -487,12 +640,17 @@ struct L02MyLikes: View {
             liveFaces = Dictionary(value.posts.compactMap { item in item.authorAvatar.map { (item.id, $0) } },
                                    uniquingKeysWith: { first, _ in first })
             liveLegacy = Set(value.posts.filter(\.legacy).map(\.id))
-            postsHaveMore = value.postsHaveMore
-            topicsHaveMore = value.topicsHaveMore
+            // A first page starts both lists over (pull to refresh, 重试, another account).
+            postPaging = L02SavedPaging(size: L02LiveSaved.pageSize, scope: value.scope, first: value.posts.map(\.id),
+                                        total: value.postsTotal, more: value.postsHaveMore)
+            topicPaging = L02SavedPaging(size: L02LiveSaved.pageSize, scope: value.scope, first: value.topics.map(\.id),
+                                         total: value.topicsTotal, more: value.topicsHaveMore)
             withAnimation(CheinMotion.push) { phase = "normal" }
         case .empty:
             livePosts = []
             liveTopics = []
+            postPaging = nil
+            topicPaging = nil
             withAnimation(CheinMotion.push) { phase = "empty" }
         case .failed:
             withAnimation(CheinMotion.push) { phase = hadData ? "partial" : "error" }
@@ -1104,7 +1262,7 @@ private struct L02SNNoticeRow: View {
             pressed = down
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("\(item.unread ? CheinCopy(zh: "未读，", en: "Unread, ").text(lang) : "")\(item.title.text(lang))，\(item.body.text(lang))，\(item.when.text(lang))"))
+        .accessibilityLabel(Text(verbatim: (item.unread ? CheinCopy(zh: "未读，", en: "Unread, ").text(lang) : "") + [item.title.text(lang), item.body.text(lang), item.when.text(lang)].filter { !$0.isEmpty }.joined(separator: "，")))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(named: Text(L02SNCopy.more.text(lang)), onMore)
     }
@@ -1133,12 +1291,17 @@ private struct L02SNNoticeRow: View {
 
     private var bodyLine: some View {
         HStack(alignment: .top, spacing: CheinRadius.xs) {
-            Text(item.body.text(lang))
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinPaper.ink2)
-                .lineSpacing(CheinRadius.xs / 2)
-                .l02Wrap()
-                .frame(maxWidth: .infinity, alignment: .leading)
+            // An empty body (a chat row without a line) draws no Text; the ⋯ button keeps its place.
+            if item.body.text(lang).isEmpty {
+                Spacer(minLength: 0)
+            } else {
+                Text(item.body.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .lineSpacing(CheinRadius.xs / 2)
+                    .l02Wrap()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             Button(action: onMore) {
                 Image(systemName: "ellipsis")
                     .font(.chein(.footnote, weight: .semibold))

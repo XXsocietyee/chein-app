@@ -670,17 +670,10 @@ final class L08ClubsLive: L08ClubsData {
 enum L08ClubsLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L08ClubsData.self, L08ClubsLive(session: session))
+        // club-detail · 管理 → 活动导演台 → 选择场次 (the approved way into `club-director`).
+        CheinData.register(L08DirectorEntryData.self, L08DirectorEntryLive(session: session))
         // Wave 3 (L08-admin-b): club-edit, club-ai-plan, club-group-code.
         L08ClubAdminLiveRegistration.register(session)
     }
 }
 
-/// Live 活动导演台 for club-detail and `club-director` (owner decision #31).
-@MainActor final class CheinDirectorDeskLive: CheinDirectorDesk {
-    private weak var session: AppSession?
-    init(session: AppSession) { self.session = session }
-    func page(activityID: Int) -> AnyView {
-        guard let session else { return AnyView(CYEmptyState(systemImage: "gamecontroller", "playx.disabled")) }
-        return AnyView(SessionPlayRuntimeView(session: session, destination: .director(activityID)))
-    }
-}

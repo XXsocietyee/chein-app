@@ -294,11 +294,17 @@ public extension EnvironmentValues {
     }
 }
 
-/// Live 活动导演台 (`PlayDirectorView` / `SessionPlayRuntimeView(.director)`). Club detail and
-/// `club-director` resolve this when a signed-in session is registered; previews keep the sample console.
+/// Whether this build may read the live 活动导演台 at all (the CLUB view of a game session). The app registers it with the
+/// director console's provider; nothing registered (previews, CheinHost, tests) reads false.
 @MainActor
-public protocol CheinDirectorDesk: AnyObject {
-    func page(activityID: Int) -> AnyView
+public protocol CheinDirectorAccess: AnyObject {
+    var canReadDirector: Bool { get }
+}
+
+/// The one check every way into 活动导演台 and 队伍状态 follows: where it is false there is no entry in the live app.
+/// When the request gate admits the CLUB read, it turns true and the entries appear without another change.
+public enum CheinDirector {
+    @MainActor public static var canRead: Bool { CheinData.resolve(CheinDirectorAccess.self)?.canReadDirector ?? false }
 }
 
 /// Drop-in for a lane's "unknown page" branch: renders the owning lane's screen, or `fallback`

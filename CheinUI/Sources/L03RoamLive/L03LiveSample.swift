@@ -26,7 +26,9 @@ enum L03LiveSampleStore {
     let pageID: String
     let params: [String: String]
 
-    init(pageID: String, params: [String: String], route: Bool = false) {
+    /// `review`: `poi-detail@live-review`, the review list answers one made-up review (std-poi-parts-1224).
+    /// `route`: `roam-session@live-route`, the scripted walk follows an official route (沿这条线路漫游).
+    init(pageID: String, params: [String: String], review: Bool = false, route: Bool = false) {
         self.pageID = pageID
         self.params = params
         L03LiveSampleStore.reset()
@@ -36,7 +38,7 @@ enum L03LiveSampleStore {
             return id == L03LiveSampleData.place.id ? .loaded(L03LiveSampleData.place) : .notFound
         } as L03PlaceDetailData)
         // std-poi-detail-1223: the merchant, 我的进度 and reviews answer after the node, so each part loads while empty.
-        L03LiveSampleStore.install(L03PlaceDetailParts.self, L03LiveSampleParts() as L03PlaceDetailParts)
+        L03LiveSampleStore.install(L03PlaceDetailParts.self, L03LiveSampleParts(review: review) as L03PlaceDetailParts)
         L03LiveSampleStore.install(PlaceCardFavouriteData.self, PlaceCardFavouriteLive(available: { true }, toggle: { _ in
             try? await Task.sleep(nanoseconds: 300_000_000)
             return true

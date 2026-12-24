@@ -81,7 +81,7 @@ struct ObjectCardsPage: View {
         case "rename-fail":
             return CheinCopy(zh: "改名失败，请稍后重试", en: "Couldn't rename. Please try again later.")
         case "rename-net":
-            return CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again")
+            return CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
         default:
             return nil
         }

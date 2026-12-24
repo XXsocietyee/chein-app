@@ -25,6 +25,8 @@ struct U3ChannelLivePage: View {
     @EnvironmentObject private var session: L01Session
     @ObservedObject private var store = U3ChannelLiveStore.shared
     @ObservedObject private var guests = CheinChannelGuests.shared
+    /// The device block list: a block redraws the direct-chat lines at once, without a new read.
+    @ObservedObject private var blocked = CheinBlocked.shared
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinMe) private var me
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -374,7 +376,7 @@ struct U3ChannelLivePage: View {
 
     private var messages: some View {
         let all = Rules.messages(chats, clubs: store.clubIDs)
-        let rows = all.filter { Rules.matches($0, chatQuery) }
+        let rows = all.filter { Rules.matches($0, chatQuery, blocked: blocked.ids) }
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
                 L01ChanMessagesHead(write: { place.open("im-new", [:]) }) {
@@ -429,7 +431,7 @@ struct U3ChannelLivePage: View {
         let title = Rules.title(chat)
         let system = chat.kind == .system
         return L01ChanItem(
-            id: String(chat.id), kind: .conv, title: title, body: Rules.kindLine(chat.kind), time: Rules.time(chat.at),
+            id: String(chat.id), kind: .conv, title: title, body: Rules.line(chat, blocked: blocked.ids), time: Rules.time(chat.at),
             glyph: Rules.letter(title, lang),
             tint: system ? CheinColor.secondaryFill : chat.peerID.map { L01ChanLook.person(memberID: $0) } ?? tint(String(chat.id)),
             symbol: system ? "bell.fill" : nil, avatar: system ? nil : chat.avatar

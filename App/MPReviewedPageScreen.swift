@@ -606,9 +606,9 @@ import SwiftUI
                     // clubId, so its answers read `api/topic/host-node-answer`; a club link never carries a host scope.
                     .environment(\.clubStoryHostAnswer, session.clubStoryHostAnswerContext(scope: scope.clubID == nil ? query["scope"] : nil))
                 } else {
-                    // CLB-G13: with `activityId` the topic page carries the director block (session-owned host).
+                    // CLB-G13: the old director block is closed in the app (no host); 活动导演台 is the office lane's page.
                     clubRead(.topicOverview, scope, needsClub: false)
-                        .environment(\.clubTopicDirectorHost, scope.activityID == nil ? nil : session.clubTopicDirectorHost)
+                        .environment(\.clubTopicDirectorHost, nil)
                 }
             } else if page == "pages/club/topic-story/index" {
                 // CLB-r9-topic-story-01 (MP topic-story js:160-166, 203-206): no topicId is final; the way out is 返回.

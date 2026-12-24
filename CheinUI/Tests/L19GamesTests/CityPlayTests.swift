@@ -502,7 +502,58 @@ final class CityPlayTests: XCTestCase {
         play.report(person, reason: "SPAM")
         await settle()
         XCTAssertFalse(play.safetyAvailable)
+        XCTAssertEqual(play.notice, .safetyFailed, "the tap that found no route says once that it was not done")
         XCTAssertTrue(play.available, "only block and report are hidden")
+    }
+
+    func testA404OnBlockSaysNotDoneAndKeepsThePerson() async {
+        let data = L19CityFakeData()
+        let person = L19CityPerson(personRef: "r1", nickname: "阿树", avatar: nil, relation: .friend, invite: .canInvite)
+        data.presence = .success(L19CityPresence(asked: true, visible: true, nextInSeconds: 30, count: 1, people: [person], invites: []))
+        data.block = .failure(.off)
+        let play = L19CityPlay()
+        play.connect(data)
+        play.gameOpened(pageID: "orienteering")
+        await settle()
+        play.block(person)
+        await settle()
+        XCTAssertEqual(data.blockScopes.count, 1, "the block reached the server")
+        XCTAssertFalse(play.safetyAvailable)
+        XCTAssertEqual(play.notice, .safetyFailed)
+        XCTAssertEqual(play.people, [person], "nothing claims a block that did not happen")
+    }
+
+    // MARK: - The joined pill waits for the server
+
+    func testJoinWaitShowsOnlyAfterAConfirmedJoin() {
+        let wait = L19CityJoinWait(name: "木木", mark: 3)
+        XCTAssertEqual(wait.settle(joined: 3, busy: true), .wait, "never at the tap")
+        XCTAssertEqual(wait.settle(joined: 3, busy: false), .drop, "a refused or unsure answer drops the name")
+        XCTAssertEqual(wait.settle(joined: 4, busy: true), .show("木木"))
+        XCTAssertEqual(wait.settle(joined: 4, busy: false), .show("木木"))
+    }
+
+    func testJoinedMovesOnlyOnAConfirmedAccept() async {
+        let data = L19CityFakeData()
+        let invite = L19CityInvite(inviteID: "41", fromNickname: "木木", fromAvatar: nil, title: nil, expiresAt: Date().addingTimeInterval(600))
+        data.presence = .success(L19CityPresence(asked: true, visible: true, nextInSeconds: 30, count: 0, people: [], invites: [invite]))
+        data.accept = .failure(.gone)
+        let play = L19CityPlay()
+        play.connect(data)
+        play.gameOpened(pageID: "orienteering")
+        await settle()
+        let refused = L19CityJoinWait(name: invite.fromNickname, mark: play.joined)
+        play.accept(invite)
+        XCTAssertEqual(refused.settle(joined: play.joined, busy: play.busy), .wait)
+        await settle()
+        XCTAssertEqual(refused.settle(joined: play.joined, busy: play.busy), .drop, "a refused accept shows no pill")
+
+        data.accept = .success(teamOf(2, leader: false))
+        let confirmed = L19CityJoinWait(name: invite.fromNickname, mark: play.joined)
+        play.accept(invite)
+        await settle()
+        XCTAssertNotNil(play.team)
+        XCTAssertEqual(confirmed.settle(joined: play.joined, busy: play.busy), .show("木木"))
     }
 
     // MARK: - Review #758: the team in the presence rhythm, and a lost read keeps what is shown
@@ -747,6 +798,7 @@ final class L19CityFakeData: L19CityPlayData {
     var lists: L19CityResult<L19CityInviteLists> = .success(L19CityInviteLists(received: [], sent: []))
     var accept: L19CityResult<L19CityTeam> = .failure(.failed)
     var report: L19CityResult<Bool> = .success(true)
+    var block: L19CityResult<Bool> = .success(true)
     var join: L19CityResult<L19CityTeam> = .failure(.gone)
     /// Holds presence calls open until `release()`, to see what happens while one is out.
     var gated = false
@@ -815,7 +867,7 @@ final class L19CityFakeData: L19CityPlayData {
     func l19InviteCancel(inviteID: String) async -> L19CityResult<L19CityInviteEnd> { cancel }
     func l19PersonBlock(personRef: String, scope: L19CityScope) async -> L19CityResult<Bool> {
         blockScopes.append(scope)
-        return .success(true)
+        return block
     }
     func l19PersonReport(personRef: String, scope: L19CityScope, reason: String, note: String?) async -> L19CityResult<Bool> {
         reportScopes.append(scope)

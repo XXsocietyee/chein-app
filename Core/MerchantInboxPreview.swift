@@ -66,8 +66,9 @@ public enum MerchantInboxPreview {
         switch c.lastMessageType {
         case 2?: preview = nil // [图片]: localized by the caller
         default:
-            let text = (c.lastMessageText ?? "").replacingOccurrences(of: "\r", with: " ").replacingOccurrences(of: "\n", with: " ")
-            preview = text.isEmpty ? nil : text
+            // The merchant inbox has no block list yet, and a last message is shown only through
+            // `MessagingConversationLine` with one; until then the row keeps no text line, as before.
+            preview = nil
         }
         let key = "conv-\(c.id)"
         return MerchantInboxItem(
