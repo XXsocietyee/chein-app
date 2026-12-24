@@ -22,6 +22,8 @@ struct PublishActivityScreen: View {
     @State private var live: String
     @State private var name: String
     @State private var place: String
+    /// The live search row behind `place`: its address and coordinates go out with the event.
+    @State private var placePick: L18PublishPlace?
     @State private var start: L18PAClock.Stamp?
     @State private var end: L18PAClock.Stamp?
     @State private var cats: [String]
@@ -1108,7 +1110,7 @@ struct PublishActivityScreen: View {
                     switch placeResults {
                     case .loaded(let rows):
                         ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                            placeRow(key: row.name, title: CheinCopy(zh: row.name, en: row.name), sub: CheinCopy(zh: row.address, en: row.address))
+                            placeRow(key: row.name, title: CheinCopy(zh: row.name, en: row.name), sub: CheinCopy(zh: row.address, en: row.address), pick: row)
                         }
                     case .loading:
                         ProgressView()
@@ -1135,11 +1137,13 @@ struct PublishActivityScreen: View {
             .padding(.vertical, CheinRadius.s)
     }
 
-    private func placeRow(key: String, title: CheinCopy, sub: CheinCopy) -> some View {
-        let on = place == key
+    private func placeRow(key: String, title: CheinCopy, sub: CheinCopy, pick: L18PublishPlace? = nil) -> some View {
+        // Two search rows can carry one name: the picked row itself has the tick.
+        let on = pick == nil ? place == key : placePick == pick
         return Button {
             selectTick += 1
             place = key
+            placePick = pick
             dirty = true
             errors["addr"] = nil
             sheet = nil
@@ -1952,7 +1956,8 @@ struct PublishActivityScreen: View {
             templateID: Int(template),
             collaboratorIDs: collabs.compactMap { Int($0) },
             tickets: tickets.map { L18ActivityTicket(name: $0.name, price: $0.price, stock: $0.stock) },
-            coverURL: coverURL
+            coverURL: coverURL,
+            place: placePick
         )
     }
 
@@ -2181,6 +2186,7 @@ struct PublishActivityScreen: View {
         live = new
         name = seeded.name
         place = seeded.place
+        placePick = nil
         start = seeded.start
         end = seeded.end
         cats = seeded.cats

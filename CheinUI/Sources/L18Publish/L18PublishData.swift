@@ -838,10 +838,12 @@ public struct L18ActivityDraft: Sendable, Equatable {
     public var tickets: [L18ActivityTicket]
     /// An uploaded cover URL; `nil` when the cover is still a local picture.
     public var coverURL: String?
+    /// The place picked in the search, with its address and coordinates; `nil` for a sample place.
+    public var place: L18PublishPlace?
 
     public init(name: String, about: String, placeName: String, start: String, end: String,
                 categoryIDs: [Int], templateID: Int?, collaboratorIDs: [Int],
-                tickets: [L18ActivityTicket], coverURL: String?) {
+                tickets: [L18ActivityTicket], coverURL: String?, place: L18PublishPlace? = nil) {
         self.name = name
         self.about = about
         self.placeName = placeName
@@ -852,6 +854,7 @@ public struct L18ActivityDraft: Sendable, Equatable {
         self.collaboratorIDs = collaboratorIDs
         self.tickets = tickets
         self.coverURL = coverURL
+        self.place = place
     }
 }
 
