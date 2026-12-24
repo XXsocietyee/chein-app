@@ -98,7 +98,7 @@ struct L14InvoiceList: View {
         let kind = session.titleKindWord(title) ?? ""
         return L14Row(
             lead: .title(company: company),
-            title: session.titleName(title),
+            title: session.titleName(title) ?? "—",
             sub: [kind, session.t(invoice.created)].filter { !$0.isEmpty }.joined(separator: " · "),
             divider: divider,
             action: { session.go(CheinLink.to("invoice-detail"), invoiceID: invoice.id) },
@@ -396,6 +396,13 @@ struct L14InvoiceDetail: View {
         let key = session.detailKey(for: invoice)
         let title = session.invoiceTitle(invoice)
         let pending = state == "cancel-pending"
+        // Rows that are not there draw no rule above the next one (ui-3, 12-24: an application without a title has
+        // no 抬头 / 类型 rows).
+        let reasonShown = key == "rejected" && !pending && session.rejectReason(invoice) != nil
+        let titleName: String? = session.titleName(title)
+        let issuerShown = !session.t(invoice.issuer).isEmpty
+        let number: String? = session.displayedNumber(for: invoice, key: key)
+        let headShown = reasonShown || titleName != nil
         let tone: L14Tone = pending ? .warn : session.invoiceTone(key)
         let word = session.t(pending ? L14Copy.withdrawPending : session.invoiceStatus(key))
         return VStack(alignment: .leading, spacing: 0) {
@@ -435,23 +442,25 @@ struct L14InvoiceDetail: View {
                 if key == "rejected", !pending, let reason = session.rejectReason(invoice) {
                     L14InvoiceRow(key: session.t(L14Copy.rejectReason), value: session.t(reason))
                 }
-                L14InvoiceRow(key: session.t(L14Copy.titlesShort), value: session.titleName(title), rule: key == "rejected" && !pending && session.rejectReason(invoice) != nil)
+                if let titleName {
+                    L14InvoiceRow(key: session.t(L14Copy.titlesShort), value: titleName, rule: reasonShown)
+                }
                 if let kind = session.titleKindWord(title) {
                     L14InvoiceRow(key: session.t(L14Copy.typeShort), value: kind, rule: true)
                 }
                 if let masked = title?.masked {
                     L14InvoiceRow(key: session.t(L14Copy.taxID), value: masked, rule: true)
                 }
-                if !session.t(invoice.issuer).isEmpty {
-                    L14InvoiceRow(key: session.t(L14Copy.issuer), value: session.t(invoice.issuer), rule: true)
+                if issuerShown {
+                    L14InvoiceRow(key: session.t(L14Copy.issuer), value: session.t(invoice.issuer), rule: headShown)
                 }
-                if let number = session.displayedNumber(for: invoice, key: key) {
-                    L14InvoiceRow(key: session.t(L14Copy.invoiceNumber), value: number, showsCopy: true, rule: true) {
+                if let number {
+                    L14InvoiceRow(key: session.t(L14Copy.invoiceNumber), value: number, showsCopy: true, rule: headShown || issuerShown) {
                         session.copyText(number, outcome: L14Copy.numberCopied)
                     }
                 }
                 if let issued = session.displayedIssued(for: invoice, key: key) {
-                    L14InvoiceRow(key: session.t(L14Copy.issuedAt), value: session.t(issued), rule: true)
+                    L14InvoiceRow(key: session.t(L14Copy.issuedAt), value: session.t(issued), rule: headShown || issuerShown || number != nil)
                 }
             }
 
@@ -463,8 +472,14 @@ struct L14InvoiceDetail: View {
             }
             L14Group {
                 ForEach(Array(invoice.orders.enumerated()), id: \.offset) { index, order in
-                    L14InvoiceRow(key: session.t(order.name), value: L14Money.trim(order.amount), chevron: true, rule: index > 0) {
-                        session.go(CheinLink.to("order-detail"), params: ["id": order.orderID ?? "o1"])
+                    // A chevron only on a row that opens something (ui-3, 12-24): live, an order row without its
+                    // order id opens nothing, never the sample order.
+                    if let id = session.orderTarget(order) {
+                        L14InvoiceRow(key: session.t(order.name), value: L14Money.trim(order.amount), chevron: true, rule: index > 0) {
+                            session.go(CheinLink.to("order-detail"), params: ["id": id])
+                        }
+                    } else {
+                        L14InvoiceRow(key: session.t(order.name), value: L14Money.trim(order.amount), rule: index > 0)
                     }
                 }
             }

@@ -79,11 +79,11 @@ import Testing
     #expect(L14Lead.weChat.tint == CheinColor.textPrimary)
     #expect(L14Lead.weChat.tint != CheinPaper.discGreen)
 }
-/// 抬头 / 类型 are never invented: live without a title the name is a dash and the 类型 row goes.
+/// 抬头 / 类型 are never invented: live without a title both rows go (ui-3, 12-24).
 @MainActor @Test func invoiceTitleIsNeverInventedLive() throws {
     let live = L14Session(pageID: "invoice-detail", state: "normal", lang: .zh, params: ["id": "a"],
                           data: L14WalletFixtureData(try L14WalletFixtureDataTests.doc(.member)))
-    #expect(live.titleName(nil) == "—")
+    #expect(live.titleName(nil) == nil)
     #expect(live.titleKindWord(nil) == nil)
     let company = L14Title(id: "t", kind: .company, nameZH: "上海城瘾文化科技有限公司", nameEN: "Shanghai Chengyin Culture", masked: nil, isDefault: false)
     #expect(live.titleName(company) == "上海城瘾文化科技有限公司")
@@ -91,5 +91,15 @@ import Testing
     let samples = L14Session(pageID: "invoice-detail", state: "normal", lang: .zh, params: ["id": "a"], data: nil)
     #expect(samples.titleName(nil) == L14Copy.personalTitle.zh)
     #expect(samples.titleKindWord(nil) == L14Copy.personal.zh)
+}
+
+/// invoice-detail: an order row opens its own order; live without an id it opens nothing (no chevron).
+@MainActor @Test func invoiceOrderRowOpensOnlyItsOwnOrder() throws {
+    let live = L14Session(pageID: "invoice-detail", state: "normal", lang: .zh, params: ["id": "a"],
+                          data: L14WalletFixtureData(try L14WalletFixtureDataTests.doc(.member)))
+    #expect(live.orderTarget(L14InvoiceOrder(name: CheinCopy(zh: "外滩夜行 · 成人票", en: "Bund Night Walk · Adult"), amount: 126)) == nil)
+    #expect(live.orderTarget(L14InvoiceOrder(name: CheinCopy(zh: "外滩夜行 · 成人票", en: "Bund Night Walk · Adult"), amount: 126, orderID: "1024")) == "1024")
+    let samples = L14Session(pageID: "invoice-detail", state: "normal", lang: .zh, params: ["id": "a"], data: nil)
+    #expect(samples.orderTarget(L14InvoiceOrder(name: CheinCopy(zh: "外滩夜行 · 成人票", en: "Bund Night Walk · Adult"), amount: 126)) == "o1")
 }
 #endif

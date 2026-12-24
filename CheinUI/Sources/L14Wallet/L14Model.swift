@@ -681,10 +681,17 @@ final class L14Session: ObservableObject {
         invoice.title ?? titles.first { $0.id == invoice.titleID }
     }
 
-    /// 抬头 of an application. Live without a title on the record: a dash, never an invented 个人抬头.
-    func titleName(_ title: L14Title?) -> String {
+    /// The order an invoice's order row opens: its own id; samples fall back to the sample order `o1`; live
+    /// without an id, nil (the row opens nothing and has no chevron).
+    func orderTarget(_ order: L14InvoiceOrder) -> String? {
+        if let id = order.orderID, !id.isEmpty { return id }
+        return live != nil ? nil : "o1"
+    }
+
+    /// 抬头 of an application. Live without a title on the record: nil, the row is gone; never an invented 个人抬头.
+    func titleName(_ title: L14Title?) -> String? {
         if let title { return title.name(lang) }
-        return live != nil ? "—" : t(L14Copy.personalTitle)
+        return live != nil ? nil : t(L14Copy.personalTitle)
     }
 
     /// 单位 / 个人 of an application; nil (no 类型 row, no word) live when the record has no title.
