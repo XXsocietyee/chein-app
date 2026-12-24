@@ -25,11 +25,9 @@ private func block(_ id: String, _ type: String, text: String = "", node: String
 }
 
 private func chapter(_ stops: [Stop], blocks: [Block], story: String = "") -> Chapter {
-    var value = Chapter.fresh(id: "ch-1", title: "第一章")
-    value.story = story
-    value.nodes = stops
-    value.blocks = blocks
-    return value
+    // As stored (the opening and the first paragraph may differ): no setter runs.
+    Chapter(id: "ch-1", title: "第一章", story: story, outro: "", reward: "", hostUnlock: false, ending: false, need: "all",
+            minStops: 1, opening: false, audio: false, cover: nil, nodes: stops, blocks: blocks)
 }
 
 private func ticket(_ name: String, meeting: String) -> Ticket {

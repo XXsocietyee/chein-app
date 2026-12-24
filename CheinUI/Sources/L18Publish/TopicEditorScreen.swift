@@ -5634,7 +5634,14 @@ extension TopicEditorScreen {
     struct Chapter: Identifiable, Equatable, Codable {
         var id: String
         var title: String
-        var story: String
+        /// The 开场白. It is also the story flow's first paragraph: while the two hold the same text, a change of one is
+        /// a change of the other, so a route never sends an older copy of it. An opening of its own stays as it is.
+        var story: String {
+            didSet {
+                guard let first = blocks.first, first.type == "text", Self.same(first.text, oldValue), first.text != story else { return }
+                blocks[0].text = story
+            }
+        }
         var outro: String
         var reward: String
         var hostUnlock: Bool
@@ -5645,7 +5652,22 @@ extension TopicEditorScreen {
         var audio: Bool
         var cover: Int?
         var nodes: [Stop]
-        var blocks: [Block]
+        var blocks: [Block] {
+            didSet {
+                let after: String = Self.firstParagraph(blocks)
+                guard Self.same(Self.firstParagraph(oldValue), story), story != after else { return }
+                story = after
+            }
+        }
+
+        private static func firstParagraph(_ blocks: [Block]) -> String {
+            guard let first = blocks.first, first.type == "text" else { return "" }
+            return first.text
+        }
+
+        private static func same(_ a: String, _ b: String) -> Bool {
+            a.trimmingCharacters(in: .whitespacesAndNewlines) == b.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
 
         static func fresh(id: String, title: String, opening: Bool = false) -> Chapter {
             Chapter(id: id, title: title, story: "", outro: "", reward: "", hostUnlock: false, ending: false, need: "all", minStops: 1, opening: opening, audio: false, cover: nil, nodes: [], blocks: [Block(id: id + "-b", type: "text", text: "", node: "", playing: false, img: 0)])
