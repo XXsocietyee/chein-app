@@ -1858,9 +1858,10 @@ struct ClubEnrollPage: View {
             }
             let regs: [L08RsReg] = ticket.registrants.map { person in
                 avatars[person.id] = person.avatarURL
-                return L08RsReg(id: person.id, name: CheinCopy(zh: person.nickname, en: person.nickname), redeemed: person.redeemed)
+                return L08RsReg(id: person.id, name: L08LiveMap.copy(L08LiveText.person(person.nickname)), redeemed: person.redeemed)
             }
-            return L08RsTicket(id: ticket.id, name: CheinCopy(zh: ticket.name, en: ticket.name), count: count, regs: regs)
+            // No ticket name from the server: no stand-in dash (the count still says what it is).
+            return L08RsTicket(id: ticket.id, name: L08LiveMap.copy(ticket.name), count: count, regs: regs)
         }
         liveAvatars = avatars
         return L08RsTeam(id: base.id, name: base.name, date: base.date, signups: base.signups, symbol: base.symbol,
