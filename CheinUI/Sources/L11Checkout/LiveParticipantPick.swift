@@ -55,6 +55,12 @@ public struct L11LiveParticipantPick: View {
         return id
     }
 
+    /// The list changed: keep the mark, else take the flow's choice if it arrived before its person was listed
+    /// (新增参与人). A removed person is gone from both, so the mark clears (ui-3 12-24).
+    static func afterListChange(picked: Int?, selected: Int?, people: [L11LivePerson]) -> Int? {
+        kept(picked, in: people) ?? kept(selected, in: people)
+    }
+
     public var body: some View {
         L11Scroll {
             VStack(alignment: .leading, spacing: 0) {
@@ -64,7 +70,7 @@ public struct L11LiveParticipantPick: View {
         // ui-3 review 12-24 point 2: follow the flow's new selection (新增参与人 selects the new person), and drop a
         // person who is no longer listed (removed in 管理参与人) so 确认 cannot confirm someone who is gone.
         .onChange(of: selectedID) { _, next in picked = Self.kept(next, in: people) }
-        .onChange(of: people) { _, next in picked = Self.kept(picked, in: next) }
+        .onChange(of: people) { _, next in picked = Self.afterListChange(picked: picked, selected: selectedID, people: next) }
         .navigationTitle(t("参与人", "Participant info"))
         .navigationBarTitleDisplayMode(.large)
         .toolbar {

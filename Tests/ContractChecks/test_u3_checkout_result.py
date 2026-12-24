@@ -138,7 +138,9 @@ class ParticipantPickFollowsTests(unittest.TestCase):
     def test_pick_follows_the_flow_and_drops_removed_people(self):
         pick = read("CheinUI/Sources/L11Checkout/LiveParticipantPick.swift")
         self.assertIn(".onChange(of: selectedID) { _, next in picked = Self.kept(next, in: people) }", pick)
-        self.assertIn(".onChange(of: people) { _, next in picked = Self.kept(picked, in: next) }", pick)
+        self.assertIn(".onChange(of: people) { _, next in picked = Self.afterListChange(picked: picked, selected: selectedID, people: next) }", pick)
+        self.assertIn("kept(picked, in: people) ?? kept(selected, in: people)", pick)
+        self.assertIn("func participantPickMarksANewPersonArrivingAfterTheChoice()", read("CheinUI/Tests/L11CheckoutTests/LiveSignUpTitle.swift"))
         self.assertIn("_picked = State(initialValue: Self.kept(selectedID, in: people))", pick)
         self.assertIn("enabled: picked != nil", pick)
         tests = read("CheinUI/Tests/L11CheckoutTests/LiveSignUpTitle.swift")
@@ -155,8 +157,15 @@ class SmallReviewTests(unittest.TestCase):
         sheet = read(SHEET)
         check = sheet.split("private struct RegistrationUncertainOrdersCheck")[1].split("private struct RegistrationOrderAndLifecycleModifier")[0]
         matches = check.split("case .matchingOrders(let ids)?:")[1].split("case .notApplicable?")[0]
-        self.assertIn("ProfileOrderDetailView(id: id, reader: reader)", matches)
+        self.assertIn("openOrder = id", matches)
+        self.assertNotIn("NavigationLink", matches)
         self.assertNotIn("Text(verbatim: String(id))", matches)
+        # The page pushes the order from its own state, so the result survives the push and 返回.
+        self.assertIn(".onDisappear { if openOrder == nil { cache.clear() } }", check)
+        self.assertIn(".onChange(of: currentScope) { _, _ in cache.clear() }", check)
+        self.assertIn(".navigationDestination(item: $uncertainOrderID) { id in", sheet)
+        self.assertIn("ProfileOrderDetailView(id: id, reader: orderReader)", sheet)
+        self.assertIn(".onChange(of: flow.identity) { _, _ in uncertainOrderID = nil }", sheet)
 
 
 if __name__ == "__main__":

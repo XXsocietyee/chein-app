@@ -32,3 +32,15 @@ private func ticket(_ price: Double?, closed: Bool = false, left: Int? = nil) ->
     #expect(L11LiveParticipantPick.kept(3, in: people) == nil)
     #expect(L11LiveParticipantPick.kept(nil, in: people) == nil)
 }
+
+/// ui-3 12-24: the choice can arrive before its person is listed; the list update then marks them. A removed person
+/// is in neither, so the mark clears.
+@Test func participantPickMarksANewPersonArrivingAfterTheChoice() {
+    let before = [L11LivePerson(id: 1, name: "林野", phone: nil)]
+    let after = before + [L11LivePerson(id: 4, name: "小满", phone: nil)]
+    // The choice (4) came first, while the list still had only 1: nothing could be marked.
+    #expect(L11LiveParticipantPick.kept(4, in: before) == nil)
+    #expect(L11LiveParticipantPick.afterListChange(picked: nil, selected: 4, people: after) == 4)
+    #expect(L11LiveParticipantPick.afterListChange(picked: 1, selected: 4, people: after) == 1)
+    #expect(L11LiveParticipantPick.afterListChange(picked: 4, selected: 4, people: before) == nil)
+}

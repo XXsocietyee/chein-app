@@ -61,6 +61,8 @@ struct RegistrationSheetView: View {
     @State private var paymentUnknown = false
     /// Last answer of the WeChat hand-off (installed and new enough).
     @State private var weChatReady = true
+    /// The matching order of 核对我的订单 being shown.
+    @State private var uncertainOrderID: Int?
     /// The venue whose meeting-point sheet is open (shared map rows, #1030).
     @State private var placeSheet: String?
     @State private var toastMessage: String?
@@ -151,7 +153,8 @@ struct RegistrationSheetView: View {
                 if flow.hasRetainedIntent {
                     // ui-3: a confirmed result is the `checkout-success` page — header first, no event row.
                     if !resultConfirmed { activitySection }
-                    RegistrationOperationSections(flow: flow,revision:model.revision,orderReader:orderReader,payMethod:chosenPayMethod)
+                    RegistrationOperationSections(flow: flow,revision:model.revision,orderReader:orderReader,payMethod:chosenPayMethod,
+                                                  uncertainOrderID: $uncertainOrderID)
                     resultOrderSection
                 } else if case .pending(let registrationID) = flow.durableCreation {
                     activitySection
@@ -260,6 +263,12 @@ struct RegistrationSheetView: View {
         }
         // Approved `participant-pick` is a pushed page (system back, large title 参与人, + in the bar).
         .navigationDestination(isPresented: $showingParticipantSheet) { participantPickPage }
+        // A matching order of 核对我的订单, pushed from page state (ui-3 review 12-24): read-only order detail.
+        .navigationDestination(item: $uncertainOrderID) { id in
+            if let orderReader { ProfileOrderDetailView(id: id, reader: orderReader) }
+        }
+        .onChange(of: flow.identity) { _, _ in uncertainOrderID = nil }
+        .onChange(of: flow.hasRetainedIntent) { _, retained in if !retained { uncertainOrderID = nil } }
         .overlay { systemDialogs }
         .background {
             // Design fixtures have no session. Production inherits AppSession from SessionRegistrationSheet.
@@ -1989,6 +1998,8 @@ private struct RegistrationOperationSections: View {
     var orderReader: (any ProfileReading)? = nil
     /// P32: the "Pay with" row's choice, so the pay button is that method.
     var payMethod: RegistrationPayMethod? = nil
+    /// The matching order the page has pushed (owned by the page, so the push does not remove its own link).
+    @Binding var uncertainOrderID: Int?
     var body: some View {
         if flow.retainedForAnotherActivity {
             Section { Text(verbatim: PlayCloseCopy.text("另一场活动的报名还没完成", "Another sign-up isn’t finished yet", locale)).foregroundStyle(CheinPaper.ink2) }
@@ -2011,7 +2022,7 @@ private struct RegistrationOperationSections: View {
                 Text(verbatim: PlayCloseCopy.text("可能已报名，请先核对订单，勿重复提交", "You may be signed up. Check your orders; don’t submit again.", locale))
                     .accessibilityIdentifier("registration.form.outcomeUnknown")
                 if let row = RequestReferenceRow(pathFragment: "/api/registration/create") { row }
-                if let orderReader { RegistrationUncertainOrdersCheck(flow: flow, reader: orderReader) }
+                if let orderReader { RegistrationUncertainOrdersCheck(flow: flow, reader: orderReader, openOrder: $uncertainOrderID) }
             }
         case .responseReceived(_, let result):
             // PC-C-2-1: a result in user terms (MP baoming.js:1932-1975 报名成功 / 待支付) that lands on the order
@@ -2165,6 +2176,9 @@ private struct RegistrationUncertainOrdersCheck: View {
     @Environment(\.locale) private var locale
     let flow: RegistrationUIFlow
     let reader: any ProfileReading
+    /// ui-3 review 12-24: the row sets the page's id and the page pushes the order, so the result is not owned by
+    /// the link that pushed it.
+    @Binding var openOrder: Int?
     @Environment(\.scenePhase) private var scenePhase
     @State private var cache = RegistrationUncertainEvidenceCache()
     private var scope: RegistrationUncertainEvidenceScope? {
@@ -2189,8 +2203,10 @@ private struct RegistrationUncertainOrdersCheck: View {
                 }
             }
         }.disabled(currentScope == nil || reading || evidence != nil).accessibilityIdentifier("registration.checkOrders")
+        // A new account, request, visit or a background app clears the result (the scope changes); pushing one of
+        // the matching orders does not, so the rows are still there after 返回.
         .onChange(of: currentScope) { _, _ in cache.clear() }
-        .onDisappear { cache.clear() }
+        .onDisappear { if openOrder == nil { cache.clear() } }
         if reading { RegistrationPaperBusy("registration.form.readingStatus") }
         if failed { Text(verbatim: PlayCloseCopy.text("订单加载失败", "Couldn’t load orders", locale)).accessibilityIdentifier("registration.checkOrders.failed") }
         switch evidence {
@@ -2200,15 +2216,18 @@ private struct RegistrationUncertainOrdersCheck: View {
             Text("registration.w206.matchingOrders \(ids.count)").accessibilityIdentifier("registration.checkOrders.matches")
             // ui-3 review 12-24: one row per matching order keeps the way on (read-only: it only opens the order).
             ForEach(Array(ids.enumerated()), id: \.element) { index, id in
-                NavigationLink {
-                    ProfileOrderDetailView(id: id, reader: reader)
+                Button {
+                    openOrder = id
                 } label: {
                     Text(verbatim: ids.count > 1
                          ? PlayCloseCopy.text("查看订单 \(index + 1)", "View order \(index + 1)", locale)
                          : PlayCloseCopy.text("查看订单", "View order", locale))
                         .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinPaper.ink)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(CheinPaperRowPress())
                 .accessibilityIdentifier("registration.checkOrders.open.\(id)")
             }
         case .notApplicable?, nil: EmptyView()
