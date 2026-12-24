@@ -169,7 +169,8 @@ struct ClubEventPage: View {
             await find(in: value)
             await readOwnAnswer(loop)
         case .signedOut: shown = "signed-out"
-        case .gone: shown = "gone"
+        // club-event: an event of a club the player may not see is not there for them.
+        case .gone, .membersOnly: shown = "gone"
         case .failed: shown = "error"
         }
     }
@@ -316,8 +317,12 @@ struct ClubEventPage: View {
         return CheinCopy(zh: "\(until.zh) 前不去，钱全退", en: "Full refund if you cancel before \(until.en)")
     }
 
+    /// The date and time, or 时间待定 when the event has no readable start (as the calendar says).
     private func whenLine(_ event: L08MeetEvent) -> CheinCopy {
-        CheinCopy(zh: "\(event.dateLine.zh) \(event.timeLine.zh)", en: "\(event.dateLine.en) \(event.timeLine.en)")
+        guard event.start != nil else { return ClubDatesRules.notSet }
+        let zh: String = [event.dateLine.zh, event.timeLine.zh].filter { !$0.isEmpty }.joined(separator: " ")
+        let en: String = [event.dateLine.en, event.timeLine.en].filter { !$0.isEmpty }.joined(separator: " ")
+        return zh.isEmpty ? ClubDatesRules.notSet : CheinCopy(zh: zh, en: en)
     }
 
     /// The server's invitation link is `/e/<token>` (`ClubEventInviteLink`), a token this page does not read: a live
@@ -479,7 +484,9 @@ struct ClubEventPage: View {
     }
 
     private func openMaps(_ event: L08MeetEvent) {
-        let query = event.place.text(lang).addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        let place: String = event.place.text(lang).trimmingCharacters(in: .whitespaces)
+        guard !place.isEmpty else { return }
+        let query = place.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
         guard let url = URL(string: "maps://?q=\(query)") else { return }
         #if os(iOS)
         UIApplication.shared.open(url)
@@ -691,6 +698,7 @@ struct ClubCalendarPage: View {
             }
             shown = (value.upcoming.isEmpty && value.past.isEmpty) ? "empty" : "normal"
         case .signedOut: shown = "signed-out"
+        case .membersOnly: shown = "members-only"
         case .gone: shown = "gone"
         case .failed:
             // A failed refresh keeps the calendar on screen; the error page is only for the first read.
@@ -751,7 +759,7 @@ struct ClubCalendarPage: View {
                         case "gone":
                             L08StateBox(symbol: "calendar", title: CheinCopy(zh: "俱乐部不存在", en: "Club not found"))
                         case "members-only":
-                            L08StateBox(symbol: "lock", title: CheinCopy(zh: "仅限成员", en: "Members only"),
+                            L08StateBox(symbol: "lock", title: CheinCopy(zh: "仅成员可见", en: "Members only"),
                                         primary: CheinCopy(zh: "查看俱乐部", en: "View club"), onPrimary: { openClub() })
                         case "error":
                             L08StateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "加载失败", en: "Couldn't load"),

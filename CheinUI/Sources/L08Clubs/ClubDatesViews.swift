@@ -35,7 +35,7 @@ struct ClubDatesBoard: View {
                 }
             }
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, 40)
     }
 
@@ -133,10 +133,13 @@ struct ClubDatesPastRow: View {
                 : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
             layout {
                 let digits = ClubDatesRules.day(item)
-                ClubDatesNumber(digits: digits.isEmpty ? "--" : digits, photo: item.event.cover,
-                                colour: item.attended == true, dimmed: item.attended != true, size: 128,
-                                alignment: .leading)
-                    .layoutPriority(1)
+                // No readable day: no number (never a "--").
+                if !digits.isEmpty {
+                    ClubDatesNumber(digits: digits, photo: item.event.cover,
+                                    colour: item.attended == true, dimmed: item.attended != true, size: 128,
+                                    alignment: .leading)
+                        .layoutPriority(1)
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.event.title.text(lang))
                         .font(.chein(.body, weight: .semibold))
@@ -273,7 +276,7 @@ struct ClubDatesEmpty: View {
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinPaper.ink)
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.top, 12)
         .accessibilityElement(children: .combine)
     }
@@ -378,7 +381,7 @@ struct ClubDatesAddSheet: View {
             .accessibilityAddTraits(on ? [.isSelected] : [])
         } else {
             HStack(spacing: 13) {
-                Text(digits.isEmpty ? "--" : digits)
+                Text(digits)
                     .font(.chein(.title1, weight: .bold).width(.compressed))
                     .monospacedDigit()
                     .fixedSize()

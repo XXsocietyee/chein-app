@@ -216,7 +216,8 @@ struct L13PublishedCouponsView: View {
         if coupon.status.zh == L13Copy.batchEnded.zh {
             return (title: coupon.status, color: CheinColor.textTertiary, live: false)
         }
-        return (title: coupon.status, color: CheinColor.destructive, live: false)
+        // 已失效 and the other closed states are states, not errors: grey as 已结束.
+        return (title: coupon.status, color: CheinColor.textTertiary, live: false)
     }
 
     private func row(_ coupon: L13PublishedCoupon, divider: Bool) -> some View {

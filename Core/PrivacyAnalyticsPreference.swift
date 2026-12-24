@@ -5,14 +5,14 @@ import FoundationNetworking
 
 // 隐私与定位 › 你的数据 › 使用数据. The switch is OFF until the person turns it on (coordinator 2026-12-22): without that
 // choice the app queues and sends no usage event, signed in or not.
-// Backend contract (chengyin #469, docs/api/analytics-opt-out.md, open draft):
+// Backend contract (chengyin #469, docs/api/analytics-opt-out.md, on master since 2026-12-22, ApiPrivacyAnalyticsController):
 //   POST /api/privacy/analytics/state (no body)              → { enabled, changedAt (ms or null), source: DEFAULT | MEMBER }
 //   POST /api/privacy/analytics/set   { "enabled": Bool }     → same answer
 //   errors: ANALYTICS_LOGIN_REQUIRED, ANALYTICS_ENABLED_REQUIRED, ANALYTICS_PREFERENCE_UNAVAILABLE (try again); 20 changes a minute.
 // `source: DEFAULT` is the server's own setting for a member who never chose. It is not this person's choice, so the app
 // reads it as off whatever `enabled` says.
-// Release refuses both paths until chengyin master serves them (`TestHostOnlyRouteAdmission.signedInRawRoutes`); then
-// the row stays hidden and nothing is sent.
+// Release admits both paths for the signed-in member's own token (`ReleaseReviewedRouteAdmission.signedInRawRoutes`, exact
+// bodies). A server that does not answer them (an older one: 404 or an unreadable answer) hides the row and nothing is sent.
 
 public struct PrivacyAnalyticsState: Equatable, Sendable {
     public enum Source: String, Sendable { case `default` = "DEFAULT", member = "MEMBER" }
@@ -62,12 +62,13 @@ public enum PrivacyAnalyticsReply: Equatable, Sendable {
 extension PlayerGapService {
     public static let privacyAnalyticsPaths: Set<String> = ["api/privacy/analytics/state", "api/privacy/analytics/set"]
 
-    /// Whether the switch can work on this host: the TEST host now, Release once its reviewed list has the route. The
-    /// signed-out row asks this too, so nobody turns on what a member could not turn off again.
+    /// Whether the switch can work on this host: Release admits the route (the reviewed list, with the body `set` sends).
+    /// The signed-out row asks this too, so nobody turns on what a member could not turn off again.
     public static func offersPrivacyAnalytics(baseURL: URL?) -> Bool {
+        guard baseURL != nil else { return false } // no API host: nothing could be read or sent
         let set = "api/privacy/analytics/set"
         return TestHostOnlyRouteAdmission.admitsSignedInRoute(relative: set, method: "POST")
-            || ReleaseReviewedRouteAdmission.admitsSignedInRoute(relative: set, method: "POST")
+            || ReleaseReviewedRouteAdmission.admitsSignedInRoute(relative: set, method: "POST", body: Data(#"{"enabled":false}"#.utf8))
             || ChinaReviewedRouteCapability.offersFeature("/" + set, baseURL: baseURL)
     }
 

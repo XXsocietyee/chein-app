@@ -137,7 +137,7 @@ struct L11LiveDetailPage: View {
         .l11Nav(title: hidesTools ? (isOfficial ? t("官方活动", "Official event") : t("活动", "Event")) : "", showsTitle: hidesTools, back: back) {
             if !hidesTools, shareRequest != nil { L11LiveToolButton(official: isOfficial, tool: $tool) }
         }
-        .modifier(L11LiveTools(request: shareRequest, tool: $tool, topic: topicOpener))
+        .modifier(L11LiveTools(request: shareRequest, tool: $tool, topic: topicOpener, signIn: { go(L11Dest("login")) }))
         // HTML zzz-r2-1219f.js :101: the meeting point opens its sheet. ui-3 (#1030): the shared map rows
         // (CheinMapApp: 苹果地图, 高德地图 / 腾讯地图 when installed, 复制地址) instead of an own Apple Maps link.
         .cheinSheet(isPresented: $placeOpen, kind: .medium) {
