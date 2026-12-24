@@ -907,13 +907,15 @@ struct ClubGroupCodePage: View {
                     .animation(CheinMotion.glass, value: fading)
                     .padding(.vertical, CheinRadius.xs - 2)
                     .accessibilityLabel(Text(CheinCopy(zh: "团核销码", en: "Group redemption code").text(lang)))
-                // A live code can be a long token; only a short, human-readable one is printed under the picture.
-                Text(code.count <= 12 ? code : "")
-                    .font(.chein(.title2, weight: .bold).monospaced())
-                    .tracking(4)
-                    .foregroundStyle(CheinPaper.ink)
-                    .contentTransition(.numericText())
-                    .animation(CheinMotion.glass, value: code)
+                // A live code is a long signed token: only a short, human-readable one gets its line under the picture.
+                if code.count <= 12 {
+                    Text(code)
+                        .font(.chein(.title2, weight: .bold).monospaced())
+                        .tracking(4)
+                        .foregroundStyle(CheinPaper.ink)
+                        .contentTransition(.numericText())
+                        .animation(CheinMotion.glass, value: code)
+                }
                 Text(CheinCopy(zh: "\(left)s 后自动刷新", en: "Refreshes in \(left)s").text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinPaper.ink2)
@@ -1332,7 +1334,7 @@ struct ClubNotifyPage: View {
             previewCard
                 .transition(.l08OpRow)
         }
-        if !previewed { bottomBar }
+        if !previewed { sendButton }
         if deliveryStatus != nil {
             delivery
                 .transition(.l08OpRow)
@@ -1357,14 +1359,17 @@ struct ClubNotifyPage: View {
         .animation(CheinMotion.glass, value: bad)
     }
 
+    /// 发送站内通知: in the form until the audience is previewed (about 20 pt under 预览受众, as in the reference), then
+    /// in the bottom bar. Only the bar carries the kit's fade: its band would push the button down inside the form.
+    private var sendButton: some View {
+        L08OpPill(title: CheinCopy(zh: "发送站内通知", en: "Send in-app notice"), kind: .primary, ready: canSend) { send() }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.s)
+            .padding(.bottom, CheinRadius.xs)
+    }
+
     private var bottomBar: some View {
-        VStack(spacing: CheinRadius.xs) {
-            L08OpPill(title: CheinCopy(zh: "发送站内通知", en: "Send in-app notice"), kind: .primary, ready: canSend) { send() }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.s)
-        .padding(.bottom, CheinRadius.xs)
-        .cheinBottomFade(overlapping: CheinRadius.s)
+        sendButton.cheinBottomFade(overlapping: CheinRadius.s)
     }
 
     private var previewCard: some View {
