@@ -409,7 +409,7 @@ struct JourneySettleLivePage: View {
         switch await run.l05RefreshRank() {
         case .done: break
         case .failed:
-            toast = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again.")
+            toast = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
             warnings += 1
         case .signedOut:
             run.l05Load()
