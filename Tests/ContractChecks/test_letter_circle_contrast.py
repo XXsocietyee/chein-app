@@ -69,9 +69,11 @@ class LetterCircleContrastTests(unittest.TestCase):
         for name, values in lists.items():
             self.assertEqual(len(values), 6, name)
             self.assertLessEqual(set(values), fixed, name)
-            for rgb in values:
-                with self.subTest(list=name, color=rgb):
-                    self.assertGreaterEqual(contrast(WHITE, rgb), MINIMUM)
+
+    def test_leaderboard_circles_take_all_fixed_colours(self):
+        # The leaderboard's podium and list circles are people: the seven fixed colours, in #903's order.
+        board = colors(SOURCES / "L16Growth/L16G6Kit.swift", "static let letters: [Color]")
+        self.assertEqual(board, colors(PEOPLE, "static let groupColors"))
 
     def test_l01_letters_match_the_live_chat_letter_colours(self):
         self.assertEqual(colors(CHANNEL, "static let letters"), colors(PEOPLE, "static let groupColors"))

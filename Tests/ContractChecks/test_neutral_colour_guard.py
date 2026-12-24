@@ -34,7 +34,7 @@ WARM_ALLOWED = {
     "CheinUI/Sources/CheinDesign/CheinMist.swift": "Mist game",
 }
 
-# The letter circles of people and clubs keep their fixed colours, like icons (owner 12-22). Exactly these five
+# The letter circles of people and clubs keep their fixed colours, like icons (owner 12-22). Exactly these six
 # pools: (file, first line, last line) -> reason. test_letter_circle_contrast.py checks their contrast.
 POOL_ALLOWED = {
     ("CheinUI/Sources/L06Messages/People.swift", "static let groupColors: [Color] = [", "]"): "letter circles",
@@ -43,6 +43,7 @@ POOL_ALLOWED = {
         "letter circles",
     ("CheinUI/Sources/L11Checkout/Chrome.swift", "        let tones = [", "]"): "letter circles (L11Avatar hosts)",
     ("CheinUI/Sources/L18Publish/TopicEditorScreen.swift", "static let face: [Color] = [", "]"): "letter circles (roles)",
+    ("CheinUI/Sources/L16Growth/L16G6Kit.swift", "static let letters: [Color] = [", "]"): "letter circles (leaderboard)",
 }
 
 # Single lines allowed in otherwise neutral files: (file, text on the line) -> reason.
