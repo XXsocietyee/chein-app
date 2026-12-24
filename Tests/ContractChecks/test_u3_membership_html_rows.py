@@ -28,6 +28,13 @@ class MembershipHtmlRowsTests(unittest.TestCase):
         self.assertIn('static let wholeOrderRefund = CheinCopy(zh: "整单退款", en: "Whole order")',
                       (L12 / 'Copy.swift').read_text(encoding='utf-8'))
 
+    def test_pass_validity_is_a_period_or_no_row(self):
+        model = (L12 / 'Model.swift').read_text(encoding='utf-8')
+        first = model.split('id: "m1"', 1)[1].split('L12Product(', 1)[0]
+        self.assertIn('validity: L12Copy.monthValidity', first)
+        screen = (L12 / 'PassScreen.swift').read_text(encoding='utf-8')
+        self.assertIn('if !product.validity.text(lang).isEmpty {\n                    L12KVRow(label: L12Copy.validity.text(lang)', screen)
+
 
 if __name__ == '__main__':
     unittest.main()
