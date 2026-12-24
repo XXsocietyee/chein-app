@@ -92,6 +92,9 @@ struct L02SNGlassButton: View {
     var haptic: CheinHaptic = .selection
     /// `.glass-btn` is 44 pt; the saved-card actions (`.home-search-fav .ac .glass-btn`) are 40 pt.
     var size: CGFloat = CheinHit.minimum
+    /// 分享 with a single choice (live): the system share sheet opens at once with this name, text and link, the same as
+    /// the share sheet held; `action` is not called.
+    var share: L02SavedShare? = nil
     let action: () -> Void
     @Environment(\.cheinLang) private var lang
     @State private var taps = 0
@@ -99,24 +102,35 @@ struct L02SNGlassButton: View {
     private var hitPad: CGFloat { max(0, (CheinHit.minimum - size) / 2) }
 
     var body: some View {
-        Button {
-            taps += 1
-            action()
-        } label: {
-            Image(systemName: system)
-                .font(.chein(size < CheinHit.minimum ? .subhead : .body, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(width: size, height: size)
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().stroke(CheinColor.secondaryFill, lineWidth: 0.5))
-                // A disc smaller than 44 pt keeps its drawn size in the layout but a 44 pt hit area.
-                .padding(hitPad)
-                .contentShape(Rectangle())
-                .padding(-hitPad)
+        Group {
+            if let share {
+                CheinShareNow(title: share.name, text: share.text, link: share.link) { face }
+                    .simultaneousGesture(TapGesture().onEnded { taps += 1 })
+            } else {
+                Button {
+                    taps += 1
+                    action()
+                } label: {
+                    face
+                }
+            }
         }
         .buttonStyle(L02PressStyle(scale: 0.9))
         .accessibilityLabel(Text(label.text(lang)))
         .cheinHaptic(haptic, trigger: taps)
+    }
+
+    private var face: some View {
+        Image(systemName: system)
+            .font(.chein(size < CheinHit.minimum ? .subhead : .body, weight: .semibold))
+            .foregroundStyle(tint)
+            .frame(width: size, height: size)
+            .background(.ultraThinMaterial, in: Circle())
+            .overlay(Circle().stroke(CheinColor.secondaryFill, lineWidth: 0.5))
+            // A disc smaller than 44 pt keeps its drawn size in the layout but a 44 pt hit area.
+            .padding(hitPad)
+            .contentShape(Rectangle())
+            .padding(-hitPad)
     }
 }
 

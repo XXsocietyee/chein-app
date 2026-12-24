@@ -387,9 +387,14 @@ struct U3PostChip: View {
         HStack(spacing: 0) {
             Button(action: open) {
                 HStack(spacing: 5) {
-                    Image(systemName: kind.systemImage)
-                        .font(.chein(.footnote))
-                        .accessibilityHidden(true)
+                    // 地点: the kit's drop pin (the approved `I('pin')`), not SF `mappin`.
+                    if kind == .place {
+                        CheinPin(style: .footnote)
+                    } else {
+                        Image(systemName: kind.systemImage)
+                            .font(.chein(.footnote))
+                            .accessibilityHidden(true)
+                    }
                     Text(label)
                         .font(.chein(.footnote))
                         .fixedSize(horizontal: false, vertical: true)

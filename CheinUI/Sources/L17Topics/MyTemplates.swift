@@ -238,22 +238,41 @@ struct L17MyTemplates: View {
         .l17BottomBar(overlapping: CheinRadius.xs + CheinRadius.xs / 4) { dock }
         .overlay(alignment: .bottom) { undoLayer }
         .task { await loadMine() }
-        .cheinActions(
-            menu?.row.title.text(lang),
-            isPresented: Binding(get: { menu != nil }, set: { if !$0 { menu = nil } }),
-            actions: menu.map(menuActions) ?? []
-        )
-        .cheinAlert(
-            confirm.map { L17Copy("删除「\($0.row.title.zh)」？", "Delete “\($0.row.title.en)”?").text(lang) } ?? "",
-            message: confirm.map { deleteMessage($0.list).text(lang) },
-            isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
-            actions: confirm.map { target in
-                [CheinPopupAction(L17Copy("删除", "Delete").text(lang), role: .destructive) { delete(target) }]
-            } ?? []
-        )
+        .overlay { popups }
         .cheinHaptic(.light, trigger: menuTick)
         .cheinHaptic(.warning, trigger: destructiveTick)
         .cheinHaptic(.light, trigger: undoTick)
+    }
+
+    /// The row menu and 删除这个模板？ in the kit hosts: 删除 is chosen while the menu is still closing, and the system
+    /// drops an alert presented in that moment. The alert host waits until the menu has left the screen.
+    @ViewBuilder
+    private var popups: some View {
+        if let target = menu {
+            CheinActionsHost(
+                target.row.title.text(lang),
+                actions: menuActions(target).map { item in
+                    CheinPopupAction(item.title, role: item.role) {
+                        menu = nil
+                        item.action()
+                    }
+                },
+                onClose: { if menu == target { menu = nil } }
+            )
+            .id(target.id)
+        }
+        if let target = confirm {
+            CheinAlertHost(
+                L17Copy("删除「\(target.row.title.zh)」？", "Delete “\(target.row.title.en)”?").text(lang),
+                message: deleteMessage(target.list).text(lang),
+                actions: [CheinPopupAction(L17Copy("删除", "Delete").text(lang), role: .destructive) {
+                    confirm = nil
+                    delete(target)
+                }],
+                onClose: { if confirm == target { confirm = nil } }
+            )
+            .id(target.id)
+        }
     }
 
     // MARK: states
@@ -454,6 +473,7 @@ struct L17MyTemplates: View {
             }
             .buttonStyle(L17PressStyle())
             .accessibilityElement(children: .combine)
+            .cheinMenuSource()
 
             Button { showMenu(row, in: list) } label: {
                 Image(systemName: "ellipsis")
@@ -466,6 +486,7 @@ struct L17MyTemplates: View {
             }
             .buttonStyle(L17PressStyle())
             .accessibilityLabel(Text(L17Copy("管理", "Manage").text(lang)))
+            .cheinMenuSource()
         }
         .padding(.vertical, CheinRadius.s)
         .padding(.leading, L17Metric.inset)

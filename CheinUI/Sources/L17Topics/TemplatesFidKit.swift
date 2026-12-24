@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 // Shared pieces for the four template pages (template-detail, topic-preview,
 // topic-template-detail, template-shelf). Everything here is prefixed L17Tpl.
@@ -152,8 +153,12 @@ struct L17TplCardMenu: ViewModifier {
     func body(content: Content) -> some View {
         content
             .contextMenu {
-                Button(action: { present(.share(shareLine)) }) {
-                    Label(L17Copy("分享", "Share").text(lang), systemImage: "square.and.arrow.up")
+                // Release: a shelf card has only the app's own link (no page link), so no 分享 and no 复制链接 there;
+                // previews keep the approved menu.
+                if CheinData.samplesAllowed {
+                    Button(action: { present(.share(shareLine)) }) {
+                        Label(L17Copy("分享", "Share").text(lang), systemImage: "square.and.arrow.up")
+                    }
                 }
                 // Live: no favourite or feedback write in the contract, so 收藏 and 不感兴趣 (banner-only) are hidden.
                 if !L17Live.isLive {
@@ -161,7 +166,7 @@ struct L17TplCardMenu: ViewModifier {
                         Label(L17Copy("收藏", "Save").text(lang), systemImage: "star")
                     }
                 }
-                if let link = CheinShareLink.link() {
+                if CheinData.samplesAllowed, let link = CheinShareLink.link() {
                     Button(action: { copy(link) }) {
                         Label(L17Copy("复制链接", "Copy link").text(lang), systemImage: "link")
                     }
@@ -764,17 +769,28 @@ struct L17TplDock<Lead: View>: View {
 /// The dock's glass share circle.
 struct L17TplDockShare: View {
     let label: CheinCopy
+    /// 分享 with a single choice: the system share sheet opens at once with this text and link (`L17ShareNow`); `action`
+    /// is not called.
+    var share: L17Share? = nil
     let action: () -> Void
 
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "square.and.arrow.up")
-                .font(.chein(.body, weight: .semibold))
+        Group {
+            if let share {
+                L17ShareNow(share: share) { face }
+            } else {
+                Button(action: action) { face }
+            }
         }
         .buttonStyle(CheinDockButtonStyle(.glass))
         .accessibilityLabel(Text(label.text(lang)))
+    }
+
+    private var face: some View {
+        Image(systemName: "square.and.arrow.up")
+            .font(.chein(.body, weight: .semibold))
     }
 }
 

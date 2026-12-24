@@ -224,6 +224,7 @@ struct L13Chrome: ViewModifier {
                         .buttonStyle(L13PressButtonStyle())
                         .foregroundStyle(CheinColor.textPrimary)
                         .accessibilityLabel(Text((info ? L13Copy.instructions : L13Copy.more).text(lang)))
+                        .cheinMenuSource()
                     }
                 }
             }

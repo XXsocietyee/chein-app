@@ -521,7 +521,7 @@ struct L11LiveActivityBody: View {
                     CheinPaperRow(place, subtitle: t("集合点", "Meeting point"), chevron: openPlace != nil,
                                   separator: activity.dateText == nil ? nil : 70, titleWeight: .semibold,
                                   action: openPlace) {
-                        CheinPaperLeadIcon("mappin")
+                        L11PinLeadIcon()
                     }
                     .accessibilityHint(openPlace == nil ? Text(verbatim: "") : Text(t("打开集合点", "Opens the meeting point")))
                 }
@@ -568,7 +568,7 @@ struct L11LiveOfficialBody: View {
             Label {
                 Text(city)
             } icon: {
-                Image(systemName: "mappin").foregroundStyle(CheinPaper.ink2)
+                CheinPin(style: .subhead).foregroundStyle(CheinPaper.ink2)
             }
         }
     }

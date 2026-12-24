@@ -354,14 +354,25 @@ struct PostComposeView: View {
         guard showsExtras else { return [] }
         return [
             CheinPopupAction(CheinCopy(zh: "添加地点", en: "Add a place").text(lang)) {
-                // The ⋯ sheet closes first; the place sheet opens after it.
+                // The ⋯ sheet closes first; the place sheet opens after it (the kit's gate waits until it is gone).
                 Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(350))
+                    await CheinSystemPopupGate.closed()
                     placePicker = true
                 }
             },
-            CheinPopupAction(CheinCopy(zh: "关联活动", en: "Link an activity").text(lang)) { sheet = .activity },
-            CheinPopupAction(CheinCopy(zh: "发到俱乐部", en: "Post to a club").text(lang)) { sheet = .club }
+            // The same wait: a sheet presented while the ⋯ menu is still closing is dropped (QA-390).
+            CheinPopupAction(CheinCopy(zh: "关联活动", en: "Link an activity").text(lang)) {
+                Task { @MainActor in
+                    await CheinSystemPopupGate.closed()
+                    sheet = .activity
+                }
+            },
+            CheinPopupAction(CheinCopy(zh: "发到俱乐部", en: "Post to a club").text(lang)) {
+                Task { @MainActor in
+                    await CheinSystemPopupGate.closed()
+                    sheet = .club
+                }
+            }
         ]
     }
 

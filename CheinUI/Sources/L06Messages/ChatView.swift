@@ -218,6 +218,7 @@ struct L06ChatView: View {
                 }
                 if !live.isOn || !liveMoreItems.isEmpty {
                     L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) { more() }
+                        .cheinMenuSource()
                 }
             }
         }
@@ -737,6 +738,7 @@ struct L06ChatView: View {
             }
             .buttonStyle(L06PressStyle())
             .accessibilityLabel(Text((unconfirmed ? L06ChatView.unconfirmedLine : CheinCopy(zh: "发送失败，点此重试", en: "Couldn't send. Tap to retry.")).text(lang)))
+            .cheinMenuSource()
             .transition(.scale.combined(with: .opacity))
         }
     }
@@ -842,8 +844,7 @@ struct L06ChatView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: CheinRadius.s) {
                 // Reference: a grey pin on a navy tile (CH.people navy, the prototype's map-tile colour).
-                Image(systemName: "mappin")
-                    .font(.chein(.body, weight: .semibold))
+                CheinPin(style: .body)
                     .foregroundStyle(L06ChatInk.muted)
                     .frame(width: 36, height: 36)
                     .background(L06Lists.groupColors[1].opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
@@ -1653,6 +1654,7 @@ struct L06ChatView: View {
         }
         .buttonStyle(L06PressStyle())
         .accessibilityLabel(Text((live.isOn ? livePlusLabel : CheinCopy(zh: "添加图片、位置或路线", en: "Add images, locations, or routes")).text(lang)))
+        .cheinMenuSource()
     }
 
     var voiceToggle: some View {

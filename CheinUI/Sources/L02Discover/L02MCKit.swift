@@ -372,8 +372,7 @@ struct L02MCTeardrop: View {
     let symbol: String
 
     var body: some View {
-        Image(systemName: symbol)
-            .font(.chein(.subhead, weight: .bold))
+        L02Glyph(symbol, .subhead, weight: .bold)
             .foregroundStyle(CheinColor.primaryText)
             .frame(width: L02MCMetric.pin, height: L02MCMetric.pin)
             .background {
@@ -512,8 +511,7 @@ struct L02MCActCard: View {
 
     private func meta(_ icon: String, _ text: String) -> some View {
         HStack(spacing: CheinRadius.xs - 2) {
-            Image(systemName: icon)
-                .font(.chein(.footnote))
+            L02Glyph(icon, .footnote)
                 .foregroundStyle(CheinColor.textSecondary)
                 .accessibilityHidden(true)
             Text(text)
@@ -573,8 +571,7 @@ struct L02MCAddressSheet: View {
             // The drawn map is sample art with fixed street names: never under a real address.
             if showsMap, CheinData.samplesAllowed { miniMap }
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
-                Image(systemName: "mappin")
-                    .font(.chein(.caption))
+                CheinPin(style: .caption)
                     .accessibilityHidden(true)
                 Text(CheinMapApp.usable(address) ?? L02MCCopy.noAddress.l02(lang))
                     .l02Wrap()

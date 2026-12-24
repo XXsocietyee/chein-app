@@ -53,6 +53,15 @@ private final class ToolBox: @unchecked Sendable {
     }
 }
 
+/// QA-390, second half: 分享活动 opens the share sheet only after the ⋯ menu has left the screen, and only while the page
+/// is still there and nothing else was opened in the meantime.
+@Test func shareOpensAfterTheMenuOnlyOnAQuietPage() {
+    #expect(L11LiveMenu.afterMenu(.share, current: nil, mounted: true) == .share)
+    #expect(L11LiveMenu.afterMenu(.share, current: nil, mounted: false) == nil)
+    #expect(L11LiveMenu.afterMenu(.share, current: .report, mounted: true) == .report)
+    #expect(L11LiveMenu.afterMenu(.share, current: .menu, mounted: true) == .menu)
+}
+
 @MainActor private final class SafetySpy: CheinSafetyData {
     let isSignedIn: Bool
     var viewerID: Int? { nil }

@@ -1457,3 +1457,16 @@ extension L11Participant {
         return "\(digits.prefix(3)) **** \(digits.suffix(4))"
     }
 }
+
+/// `CheinPaperLeadIcon`'s tile (40 pt, radius 12, the ink at 16 %) with the kit's drop pin (`CheinPin`, the approved
+/// `I('pin')`) where the rows drew SF `mappin`. The kit tile itself is left as it is.
+struct L11PinLeadIcon: View {
+    var body: some View {
+        CheinPin(style: .body)
+            .cheinBarText()
+            .foregroundStyle(CheinPaper.ink)
+            .frame(width: 40, height: 40)
+            .background(CheinPaper.ink.opacity(0.16), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}

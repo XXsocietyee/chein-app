@@ -467,6 +467,7 @@ struct L17TopicDetail: View {
             }
             ToolbarItem(placement: .l17Trail) {
                 L17IconButton(name: "ellipsis", label: L17Copy("更多", "More"), action: openMore)
+                    .cheinMenuSource()
             }
         }
     }
@@ -1500,6 +1501,7 @@ struct L17TopicDetail: View {
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
             .buttonStyle(L17PressStyle())
+            .cheinMenuSource()
             .padding(.top, 8)
         }
     }

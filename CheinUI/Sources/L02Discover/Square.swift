@@ -492,6 +492,7 @@ struct L02Square: View {
             }
             .buttonStyle(L02PressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "打开用户主页", en: "Open user profile").text(lang)))
+            .cheinMenuSource()
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
                 : AnyLayout(HStackLayout(spacing: L02SQMetric.gap))
@@ -512,6 +513,7 @@ struct L02Square: View {
                     L02SQGlassButton(system: "ellipsis", label: CheinCopy(zh: "更多操作", en: "More actions").text(lang)) {
                         openPop(.postMenu)
                     }
+                    .cheinMenuSource()
                 }
             }
         }

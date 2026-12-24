@@ -363,6 +363,7 @@ struct FriendProfileView: View {
             }
             .buttonStyle(L06ChannelViewsPressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
+            .cheinMenuSource()
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinSpace.titleToContent)
@@ -1037,6 +1038,7 @@ struct SocialPrivacyView: View {
                         L06PeopleCell(title: CheinCopy(zh: "谁能评论我的帖文", en: "Who can comment on my posts"), value: commentOptions[comments]) {
                             commentSheet()
                         }
+                        .cheinMenuSource()
                         L06PeopleToggleCell(title: CheinCopy(zh: "在帖文里显示我的城市", en: "Show my city in posts"), separator: true, isOn: $showCity) { _ in
                             session.bump(.selection)
                         }
