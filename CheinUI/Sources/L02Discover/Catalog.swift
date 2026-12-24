@@ -81,9 +81,10 @@ public struct L02DiscoverScreen: View {
 
     public init(pageID: String, state: String = "normal", lang: CheinLang = .zh) {
         #if DEBUG
-        // `live`, `live-empty`, `live-error`: the live page with scripted answers (CheinHost launches fresh for every
-        // shot). The providers are in before the session is built, so it starts as a live session does.
-        let opened = U3DiscoverLive.open(state)
+        // The declared `live*` states (`states` in U3DiscoverLiveSample.swift): the live page with scripted answers
+        // (CheinHost launches fresh for every shot). Other pages' `live*` states (search-map's own script) pass through
+        // unchanged. The providers are in before the session is built, so it starts as a live session does.
+        let opened = U3DiscoverLive.open(pageID, state)
         #else
         let opened = state
         #endif

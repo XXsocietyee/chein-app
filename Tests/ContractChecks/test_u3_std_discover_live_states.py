@@ -63,8 +63,14 @@ def in_debug(text, needle):
 
 
 def protocol_funcs(path, name):
-    body = read(path).split(f'protocol {name}: AnyObject {{', 1)[1].split('\n}', 1)[0]
-    return re.findall(r'\bfunc\s+(\w+)\s*\(', code(body)), re.findall(r'\bvar\s+(\w+)\s*:', code(body))
+    """Requirements of `name` that have no default in a `public extension name {` of the same file."""
+    text = read(path)
+    body = text.split(f'protocol {name}: AnyObject {{', 1)[1].split('\n}', 1)[0]
+    funcs = re.findall(r'\bfunc\s+(\w+)\s*\(', code(body))
+    props = re.findall(r'\bvar\s+(\w+)\s*:', code(body))
+    defaults = ''.join(part.split('\n}', 1)[0] for part in text.split(f'extension {name} {{')[1:])
+    given = set(re.findall(r'\bfunc\s+(\w+)\s*\(', code(defaults))) | set(re.findall(r'\bvar\s+(\w+)\s*:', code(defaults)))
+    return [f for f in funcs if f not in given], [p for p in props if p not in given]
 
 
 def calls(text, ctor):
@@ -95,17 +101,18 @@ class LiveStatesTests(unittest.TestCase):
     def test_catalog_installs_only_in_debug(self):
         text = read(CATALOG)
         self.assertEqual(text.count('U3DiscoverLive.'), 1)
-        self.assertTrue(in_debug(text, 'let opened = U3DiscoverLive.open(state)'))
-        release = text.split('let opened = U3DiscoverLive.open(state)', 1)[1].split('#endif', 1)[0]
+        self.assertTrue(in_debug(text, 'let opened = U3DiscoverLive.open(pageID, state)'))
+        release = text.split('let opened = U3DiscoverLive.open(pageID, state)', 1)[1].split('#endif', 1)[0]
         self.assertIn('#else\n        let opened = state', release)
         self.assertIn('L02Session(pageID: pageID, state: opened)', text)
         # The providers go in before the session is built (L02Session reads CheinData.samplesAllowed for its notices).
-        self.assertLess(text.index('U3DiscoverLive.open(state)'), text.index('L02Session(pageID: pageID, state: opened)'))
+        self.assertLess(text.index('U3DiscoverLive.open(pageID, state)'), text.index('L02Session(pageID: pageID, state: opened)'))
 
     def test_open_installs_both_providers_for_live_states_only(self):
         text = code(read(SAMPLE))
-        opener = text.split('static func open(_ state: String) -> String {', 1)[1].split('\n    }', 1)[0]
-        self.assertIn('guard state.hasPrefix("live") else { return state }', opener)
+        opener = text.split('static func open(_ page: String, _ state: String) -> String {', 1)[1].split('\n    }', 1)[0]
+        # Only the declared pages and states: search-map@live keeps #1023's own script.
+        self.assertIn('guard states[page]?.contains(state) == true else { return state }', opener)
         self.assertIn('return "normal"', opener)
         self.assertIn('CheinData.register(L02DiscoverData.self, U3DiscoverLiveSample.shared)', text)
         self.assertIn('CheinData.register(L02DiscoverSocialData.self, U3DiscoverSocialLiveSample.shared)', text)
@@ -127,6 +134,14 @@ class LiveStatesTests(unittest.TestCase):
                 self.assertRegex(body, r'\bfunc ' + name + r'\(', f'{cls} misses {name}')
             for name in props:
                 self.assertRegex(body, r'\b(let|var) ' + name + r'\b', f'{cls} misses {name}')
+
+    def test_open_list_is_the_declared_list(self):
+        text = code(read(SAMPLE))
+        table = text.split('static let states: [String: [String]] = [', 1)[1].split('\n    ]', 1)[0]
+        listed = {page: re.findall(r'"([a-z-]+)"', states)
+                  for page, states in re.findall(r'"([a-z-]+)": \[([^\]]*)\]', table)}
+        self.assertEqual(listed, NEW_STATES)
+        self.assertNotIn('search-map', listed)
 
     def test_every_new_state_is_declared_once(self):
         pages = page_states.catalog(['L02Discover'])

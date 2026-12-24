@@ -21,10 +21,22 @@ enum U3DiscoverLive {
         return .filled
     }
 
-    /// A `live*` state installs the scripted providers and opens the page as `normal` (the live page then reads them);
-    /// any other state opens as itself.
-    @MainActor static func open(_ state: String) -> String {
-        guard state.hasPrefix("live") else { return state }
+    /// The pages and `live*` states these scripted providers draw (declared in each page's spec, Catalog.swift). Every
+    /// other page keeps its own: `search-map@live` / `@live-empty` are #1023's `L02SMScript`.
+    static let states: [String: [String]] = [
+        "topic-list": ["live", "live-empty"],
+        "activity-list": ["live"],
+        "search": ["live"],
+        "search-results": ["live"],
+        "my-likes": ["live", "live-empty"],
+        "notifications": ["live", "live-empty"],
+        "notify-settings": ["live"]
+    ]
+
+    /// A declared `live*` state of `page` installs the scripted providers and opens the page as `normal` (the live page
+    /// then reads them); any other page or state opens as itself.
+    @MainActor static func open(_ page: String, _ state: String) -> String {
+        guard states[page]?.contains(state) == true else { return state }
         install(state)
         return "normal"
     }
