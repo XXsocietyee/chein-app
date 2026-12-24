@@ -18,7 +18,6 @@ import SwiftUI
                 if model.state == .playing || model.state == .paused { model.toggle() } else { review = true }
             }.disabled(model.state == .gated || model.state == .disposed || model.state == .loading)
                 .accessibilityIdentifier("platform.audio.toggle")
-            Text("platform.audio.boundary").cyText(.bodyCompact)
         }
         .cyRevolutConfirmModal(
             isPresented: $review,

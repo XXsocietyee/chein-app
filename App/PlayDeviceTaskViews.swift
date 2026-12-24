@@ -28,7 +28,8 @@ import SwiftUI
     }
     var body: some View {
         let outputContext = model.outputInteractionContext, outputID = model.outputID
-        Section("playx.device.title") {
+        // kits.js photo / scan kits: the task line and its button; no 设备凭证 header, no technical lines.
+        Section {
             if let kind {
                 Text(LocalizedStringKey("playx.device." + kind.rawValue)).cyText(.cardTitle)
                 if unsupportedPhotoSubtype { Text("playhost.photo.unsupported") }
@@ -44,25 +45,22 @@ import SwiftUI
                         CYPillButton("playx.review") { onEvidence(.scan(code), outputContext) }.listRowBackground(Color.clear).disabled(!model.canReviewOutput).accessibilityIdentifier("playx.device.review")
                     case .location(let longitude, let latitude, let coordinateSystem, let accuracyMeters, let measuredAt):
                         Text("playx.device.locationCaptured")
-                        Text(verbatim: coordinateSystem).cyText(.meta)
                         if let accuracyMeters, accuracyMeters.isFinite {
                             LabeledContent("playx.device.accuracy") { Text(verbatim: "±" + accuracyMeters.formatted(.number.precision(.fractionLength(0))) + " m") }
                         }
                         if PlayArrivalAccuracy.isLow(accuracyMeters) { Text("playx.device.lowAccuracy").cyText(.meta).accessibilityIdentifier("playx.device.lowAccuracy") }
                         Button("playx.review") { onEvidence(.location(longitude: longitude, latitude: latitude, coordinateSystem: coordinateSystem, accuracyMeters: accuracyMeters, measuredAt: measuredAt), outputContext) }
                             .disabled(!model.canReviewOutput || coordinateSystem != "GCJ02").accessibilityIdentifier("playx.device.review")
-                    case .photo(let bytes, let mime):
+                    case .photo(let bytes, _):
                         Text("playx.device.photoCaptured")
-                        LabeledContent("playx.media.size") { Text(verbatim: "\(bytes.count) · \(mime)") }
                         if let image = UIImage(data: bytes) { Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 240).accessibilityLabel(Text("playhost.photo.preview")) }
-                        Text("playhost.photo.notice")
                         CYPillButton("playhost.photo.upload") { Task { await model.uploadPhoto(expectedOutputID: outputID) } }
                             .listRowBackground(Color.clear)
                             .disabled(!model.canUpload).accessibilityIdentifier("playhost.photo.upload")
                         if model.uploadedPhoto != nil {
                             Button("playx.review") { if let evidence = model.reviewedPhoto(expectedOutputID: outputID) { onEvidence(evidence, outputContext) } }
                                 .disabled(!model.canReviewOutput).accessibilityIdentifier("playhost.photo.review")
-                        } else { Text("playx.media.uploadGate") }
+                        }
                     case .sample: Text("playx.device.motionCaptured")
                     case .unavailable: Text("playx.device.disabled")
                     }

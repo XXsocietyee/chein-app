@@ -1952,6 +1952,8 @@ private struct RecordedAdvancedRestoreKey: Equatable {
         return .idle
     }
     private var node: PlayNode? { model.snapshot?.visibleNodes.first { $0.id == nodeID } }
+    /// The stop's place in the route, counted as the L19 run counts its stations (visible order, from 1).
+    private var stopNumber: Int? { model.snapshot?.visibleNodes.firstIndex { $0.id == nodeID }.map { $0 + 1 } }
     @Environment(\.accessibilityReduceMotion) private var helpReduceMotion
     /// r17 #10 "can't find the place": free directions to this stop in Maps, outside the paid hint ladder.
     private var directionsAction: (() -> Void)? {
@@ -2127,7 +2129,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                     VStack(alignment: .leading, spacing: CYSpacing.sm) {
                         CYStatusChip(
                             verbatim: CoreLoopCopy(locale: locale).t("今日盲盒任务", "Today's Mystery Task"),
-                            tone: .info,
+                            tone: .neutral,
                             systemImage: "shippingbox.fill"
                         )
                         Text(verbatim: dispatched.displayName)
@@ -2258,6 +2260,10 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                     // In place (xrefs-1 C2 / owner continuity pass): the submit button morphs to Done and the task card
                     // above updates where it is; no full-screen verdict for an ordinary stop.
                     justSubmitted = true
+                    // The result is spoken when it arrives; an arrive / scan stop has its stamp moment instead.
+                    if let text = PlayStationAnnouncement.right(node: node, mode: model.snapshot?.result.mode, locale: locale) {
+                        PlayStationAnnouncement.post(text)
+                    }
                     cooldown.clear()
                     if NativeR2Flags.storyFlow { nr2Result = NR2StageResultTarget(nodeID: nodeID) }
                 } else if new == .pending || new == .failed, case .rejected(_, let message)? = model.issue {
@@ -2265,7 +2271,9 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                     HapticsService.shared.play(.wrongAnswer)
                     // The answer was not accepted: the button returns to its label and the reason stays beside it.
                     // MP index.js:5293, 7627: r.msg, else 答案还没咬合，再看看四周……
-                    rejectionText = message ?? appLocalized("playx.answer.wrongDefault", locale: locale)
+                    let reason = message ?? appLocalized("playx.answer.wrongDefault", locale: locale)
+                    rejectionText = reason
+                    PlayStationAnnouncement.post(reason)
                     // Only a server-judged wrong answer counts (MP `data.answerWrong`): cooldown, and 揭示 after two.
                     if case .failed(let failedID, let refusal)? = model.submitRecovery, failedID == nodeID, refusal.answerWrong {
                         wrongCount += 1
@@ -2360,17 +2368,13 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                     ForEach(options.keys.sorted(), id: \.self) { key in
                         let on = answer == key
                         Button { answer = key } label: {
+                            // kits.js `gameplay-opt`: the letter in a circle, filled when chosen; no tick on the right.
                             HStack(spacing: CYSpacing.md) {
-                                Text(verbatim: key).font(.headline).foregroundStyle(.secondary)
+                                PlayAnswerOptionMark(key: key, on: on)
                                 Text(verbatim: options[key] ?? key)
                                     .foregroundStyle(Color.primary)
                                     .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: 0)
-                                if on {
-                                    Image(systemName: "checkmark").foregroundStyle(CYColor.brand)
-                                        .cySuccessBounce(trigger: on)
-                                        .accessibilityHidden(true)
-                                }
                             }
                             .contentShape(Rectangle())
                         }
@@ -2529,7 +2533,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 if let snapshot = model.snapshot {
                     CYStatusChip(
                         LocalizedStringKey("playx.task." + PlayNodeTask.resolve(mode: snapshot.result.mode, node: node).rawValue),
-                        tone: .info,
+                        tone: .neutral,
                         systemImage: "flag.fill"
                     )
                 }
@@ -2539,7 +2543,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                         : (node.needGPS == true || node.needScan == true
                             ? CoreLoopCopy(locale: locale).t("待到达", "Arrival required")
                             : CoreLoopCopy(locale: locale).t("自由打卡", "Open check-in")),
-                    tone: node.arrived == true ? .success : .neutral,
+                    tone: .neutral,
                     systemImage: node.arrived == true ? "checkmark.circle.fill" : "location.fill"
                 )
             }
@@ -2547,9 +2551,20 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 PlayStationArtwork(image: PlayStationImageResolver.station(for: node, in: result), title: node.playerName ?? "")
                     .accessibilityIdentifier("playx.station.artwork")
             }
-            PlayNodeTitle(name: node.playerName)
-                .cyText(.pageTitle)
-                .foregroundStyle(palette.textPrimary)
+            // play-session.js stop sheet / L19LiveStopSheet: 第 N 站 (grey kicker), then the name in the sibling's title3.
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                if let stopNumber {
+                    Text("playx.station.number \(stopNumber)")
+                        .cyText(.label)
+                        .foregroundStyle(palette.textSecondary)
+                }
+                PlayNodeTitle(name: node.playerName)
+                    .cyText(.sectionTitle)
+                    .foregroundStyle(palette.textPrimary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("playx.station.header")
             if model.snapshot?.isStoryLocked(node) == true {
                 CYStatusChip("playFree.story.locked", tone: .neutral, systemImage: "lock.fill")
                     .accessibilityLabel(Text("playFree.story.locked.a11y"))
@@ -3480,6 +3495,49 @@ private struct PlayCouponToastOverlay: ViewModifier {
                     withAnimation(reduceMotion ? nil : CYMotion.exit) { shown = false }
                 }
             }
+    }
+}
+
+/// The station page speaks a result when it arrives (VoiceOver): the author's pass line (else 对了) after an accepted
+/// answer, and the reason a wrong one was not taken. Arrive and scan stops press their stamp instead.
+enum PlayStationAnnouncement {
+    static func right(node: PlayNode?, mode: Int?, locale: Locale) -> String? {
+        guard let node else { return nil }
+        let task = PlayNodeTask.resolve(mode: mode, node: node)
+        guard task != .arrive, task != .scan else { return nil }
+        if let pass = node.passText?.trimmingCharacters(in: .whitespacesAndNewlines), !pass.isEmpty { return pass }
+        return appLocalized("playx.right.default", locale: locale)
+    }
+
+    static func post(_ text: String) {
+        AccessibilityNotification.Announcement(text).post()
+    }
+}
+
+/// kits.js `.gameplay-opt .o`: an option's letter in a circle (outlined, filled when chosen). Black, white and grey;
+/// a key that is not one letter or digit keeps its text. Decorative: the option text and the selected trait carry it.
+struct PlayAnswerOptionMark: View {
+    let key: String
+    let on: Bool
+
+    var body: some View {
+        Group {
+            if let symbol = Self.symbol(for: key, on: on) {
+                Image(systemName: symbol).font(.title3)
+            } else {
+                Text(verbatim: key).font(.headline)
+            }
+        }
+        .foregroundStyle(on ? Color.primary : Color.secondary)
+        .accessibilityHidden(true)
+    }
+
+    /// `a.circle` / `a.circle.fill` for one ASCII letter or digit; nil for anything else.
+    static func symbol(for key: String, on: Bool) -> String? {
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard trimmed.count == 1, let character = trimmed.first, character.isASCII,
+              character.isLetter || character.isNumber else { return nil }
+        return trimmed + (on ? ".circle.fill" : ".circle")
     }
 }
 
