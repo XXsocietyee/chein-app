@@ -18,7 +18,7 @@ import SwiftUI
     }
 
     /// Remaining seconds rounded up to the step VoiceOver hears.
-    static func spokenSeconds(_ remaining: Int) -> Int {
+    nonisolated static func spokenSeconds(_ remaining: Int) -> Int {
         guard remaining > 0 else { return 0 }
         let step = remaining > 10 ? 10 : 5
         return (remaining + step - 1) / step * step

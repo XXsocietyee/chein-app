@@ -290,7 +290,7 @@ import SwiftUI
             .contentShape(Rectangle())
             // Only the stopwatch stage stops on a tap; countdown and type-in offer no action that would do nothing.
             .accessibilityElement(children: .ignore)
-            .modifier(NativeTimedStageTap(active: kind == .stopwatch, action: stopwatchStop))
+            .modifier(NativeTimedStageTap(active: kind == .stopwatch, action: { stopwatchStop() }))
             .accessibilityValue(stopwatchStageSpoken == nil ? clockAccessibilityValue : Text(verbatim: ""))
             .accessibilityLabel(stopwatchStageSpoken ?? Text(kind == .stopwatch && running && elapsed >= 1000 ? "playkit.stopwatch.hidden" : "playkit.challenge.clock"))
             .cyHaptic(.impactMedium, trigger: timing.phase == .running, where: CYHapticTransition.isOn)
@@ -874,10 +874,10 @@ private extension NativeGameTimedKit {
 /// The stopwatch stage is one big stop target (MP `sw__mid bindtap="onStop"`); other timed kits attach nothing.
 private struct NativeTimedStageTap: ViewModifier {
     let active: Bool
-    let action: () -> Void
+    let action: @MainActor () -> Void
     @ViewBuilder func body(content: Content) -> some View {
         if active {
-            content.onTapGesture(perform: action).accessibilityAction { action() }
+            content.onTapGesture { action() }.accessibilityAction { action() }
         } else {
             content
         }

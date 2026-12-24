@@ -77,7 +77,7 @@ class GamesKitsA(unittest.TestCase):
 
     def test_stopwatch_stage_is_the_only_tap_target(self):
         timed = src("NativeGameTimedKit")
-        self.assertIn(".modifier(NativeTimedStageTap(active: kind == .stopwatch, action: stopwatchStop))", timed)
+        self.assertIn(".modifier(NativeTimedStageTap(active: kind == .stopwatch, action: { stopwatchStop() }))", timed)
         self.assertNotIn(".onTapGesture { stopwatchStop() }", timed)
         self.assertEqual(timed.count(".onSubmit { typingFocused = false }"), 2)
 
