@@ -34,6 +34,8 @@ struct PostDetailView: View {
     @State private var replyDraft = ""
     @State private var replyTarget: String?
     @State private var showShare = false
+    /// A live post's share sheet (`CheinShareSheet`); the sample post keeps `L06ShareSurface`.
+    @State private var liveSharing = false
     @State private var motionMenu: L06Menu?
     @State private var motionDialog: L06Dialog?
     @State private var burstTicks: [Int: Int] = [:]
@@ -83,6 +85,14 @@ struct PostDetailView: View {
             Task { @MainActor in await loadLive(liveID) }
         }
         .l06EdgeBack()
+        .cheinShareSheet(isPresented: $liveSharing) {
+            if let share = liveShare {
+                CheinShareSheet(name: share.name, text: share.text, link: share.link, onCopied: {
+                    liveSharing = false
+                    session.toast(CheinShareTargets.copied)
+                }, close: { liveSharing = false })
+            }
+        }
         .overlay {
             L06DragSheet(isPresented: replyPresented) { replySheet }
             L06DragSheet(isPresented: $showShare) { L06ShareSurface { showShare = false } }
@@ -104,7 +114,25 @@ struct PostDetailView: View {
         session.bump(.warning)
     }
 
-    private func stageShare() { showShare = true; session.bump(.light) }
+    private func stageShare() {
+        if livePost != nil {
+            guard liveShare != nil else { return }
+            liveSharing = true
+        } else {
+            showShare = true
+        }
+        session.bump(.light)
+    }
+
+    /// What a live post shares: its text and, only while a share base is set, its own link (as the 帖文 feed builds it).
+    /// nil when there is nothing to share; then no 分享 control is drawn.
+    private var liveShare: L06PostShare? {
+        guard livePost != nil, let liveID, liveID > 0 else { return nil }
+        return L06PostShare.make(id: liveID, text: post.text.text(lang), author: post.name.text(lang))
+    }
+
+    /// 分享 is drawn for the sample post, and for a live post only when it has something to share.
+    private var canShare: Bool { livePost == nil || liveShare != nil }
 
     // MARK: - States (post.js render: loading / error / gone / missing / closed / empty)
 
@@ -564,7 +592,7 @@ struct PostDetailView: View {
 
     private func holdMenu(_ item: DetailPost) {
         stageMenu(item.name, items: [
-            L06MenuItem("分享", "Share") { stageShare() },
+            canShare ? L06MenuItem("分享", "Share", action: { stageShare() }) : nil,
             CheinData.samplesAllowed ? L06MenuItem("收藏", "Save", action: { session.toast("已收藏，可在「我的收藏」查看", "Saved. Find it in My Saved") }) : nil,
             session.copyLinkItem,
             CheinData.samplesAllowed ? L06MenuItem("不感兴趣", "Not interested", action: { session.toast("将减少此类内容", "You'll see less of this") }) : nil,
@@ -682,12 +710,15 @@ struct PostDetailView: View {
         }
     }
 
+    @ViewBuilder
     private var shareAct: some View {
-        Button { stageShare() } label: {
-            actionLabel(Image(systemName: "paperplane"), countText(post.shares), tint: CheinPaper.ink2)
+        if canShare {
+            Button { stageShare() } label: {
+                actionLabel(Image(systemName: "paperplane"), countText(post.shares), tint: CheinPaper.ink2)
+            }
+            .buttonStyle(L06ChannelViewsPressStyle())
+            .accessibilityLabel(Text(CheinCopy(zh: "分享", en: "Share").text(lang)))
         }
-        .buttonStyle(L06ChannelViewsPressStyle())
-        .accessibilityLabel(Text(CheinCopy(zh: "分享", en: "Share").text(lang)))
     }
 
     private func actionLabel(_ icon: some View, _ value: String, tint: Color) -> some View {
@@ -1409,7 +1440,7 @@ struct PostDetailView: View {
         if post.mine {
             stageMenu(nil, items: [
                 L06MenuItem("编辑", "Edit") { open("post-compose", context: ["edit": postID]) },
-                L06MenuItem("分享", "Share") { stageShare() },
+                canShare ? L06MenuItem("分享", "Share", action: { stageShare() }) : nil,
                 L06MenuItem("删除", "Delete", destructive: true) {
                     if let liveID, livePost != nil {
                         stageAsk(CheinCopy(zh: "删除这条帖文？", en: "Delete this post?"), message: CheinCopy(zh: "删除后无法恢复，评论和点赞也会一起清除。", en: "This can't be undone. Comments and likes will be cleared too."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
@@ -1423,7 +1454,7 @@ struct PostDetailView: View {
                         withAnimation(CheinMotion.push) { phase = "empty" }
                     }
                 }
-            ])
+            ].compactMap { $0 })
             return
         }
         if livePost != nil {
@@ -1545,6 +1576,22 @@ struct PostDetailView: View {
         zh: "周六跟着「苏州河胶片计划」走了一整天，记录一下。\n\n第一站四行仓库：西墙的弹孔在下午三点的斜光里特别清楚，建议 400 度的胶卷，光圈 f/8，站在河对岸往回拍。\n\n第二站沿河往西走到 M50，老厂房和涂鸦很多，路线里标的那家咖啡馆二楼窗边能看到河。\n\n第三站长寿路桥，日落时分桥下的倒影绝了。\n\n终点天已经黑了，河边的灯一盏盏亮起来。最后打卡拿到了限定印章，下次想试试夜间版本！",
         en: "I spent all Saturday walking the Suzhou Creek Film Project route.\n\nAt 3 pm, slanting light picked out the bullet holes on Sihang Warehouse’s west wall. Try ISO 400 at f/8 from across the creek.\n\nWest to M50 for old factories and graffiti. The café on the map has a creek view from its second-floor window.\n\nThe reflections under Changshou Road Bridge were stunning at sunset.\n\nBy dark the riverside lights came on one by one. I checked in for my limited-edition stamp. I’d love to try the night walk next!"
     )
+}
+
+/// A live post's share: the feed's rule (name from the text, else the author; text up to 80 characters; the post's own
+/// link only while a share base is set). nil when there is neither text nor a link.
+struct L06PostShare: Equatable {
+    let name: String
+    let text: String
+    let link: String?
+
+    static func make(id: Int, text: String, author: String, link: (String) -> String? = { CheinShareLink.link($0) }) -> L06PostShare? {
+        guard id > 0 else { return nil }
+        let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let address = link("pages/square/detail/index?id=\(id)")
+        guard !body.isEmpty || address != nil else { return nil }
+        return L06PostShare(name: body.isEmpty ? author : String(body.prefix(30)), text: String(body.prefix(80)), link: address)
+    }
 }
 
 private struct DetailPost: Identifiable {

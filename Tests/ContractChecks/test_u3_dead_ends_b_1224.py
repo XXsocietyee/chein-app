@@ -1,0 +1,35 @@
+"""UI-3 dead ends B (12-24): posts, chats, orders, tickets. Source guards: each fails when its dead end comes back."""
+import pathlib
+import re
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+L06 = 'CheinUI/Sources/L06Messages/'
+L13 = 'CheinUI/Sources/L13Orders/'
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding='utf-8')
+
+
+def body(source, start, end):
+    i = source.index(start)
+    return source[i:source.index(end, i + len(start))]
+
+
+class PostDetailShareTests(unittest.TestCase):
+    def test_a_live_post_opens_the_app_share_sheet(self):
+        post = read(L06 + 'PostViews.swift')
+        self.assertIn('.cheinShareSheet(isPresented: $liveSharing)', post)
+        self.assertIn('CheinShareSheet(name: share.name, text: share.text, link: share.link', post)
+        stage = body(post, 'private func stageShare()', 'session.bump(.light)')
+        self.assertIn('if livePost != nil', stage)
+        self.assertIn('liveSharing = true', stage)
+        # The link only while a share base is set: CheinShareLink.link answers nil without one.
+        self.assertIn('link: (String) -> String? = { CheinShareLink.link($0) }', post)
+
+    def test_the_three_share_controls_need_something_to_share(self):
+        post = read(L06 + 'PostViews.swift')
+        self.assertEqual(post.count('canShare ? L06MenuItem("分享", "Share"'), 2)
+        self.assertNotIn('L06MenuItem("分享", "Share") { stageShare() }', post)
+        self.assertIn('if canShare {', body(post, 'private var shareAct: some View', 'private func actionLabel'))
