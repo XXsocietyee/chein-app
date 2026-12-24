@@ -271,8 +271,12 @@ struct PublishMapScreen: View {
                     .stroke(CheinColor.accent.opacity(0.9), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [2, 7]))
             }
             ForEach(points, id: \.stop.id) { point in
-                Annotation(livePinName(point.stop).text(lang), coordinate: point.coordinate, anchor: .center) {
+                Annotation(coordinate: point.coordinate, anchor: .center) {
                     livePin(number: point.number, stop: point.stop)
+                } label: {
+                    // Drawn by the map under the seal; VoiceOver reads the seal's own label (number and name) once.
+                    Text(livePinName(point.stop).text(lang))
+                        .accessibilityHidden(true)
                 }
             }
         }
