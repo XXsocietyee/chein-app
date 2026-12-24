@@ -48,6 +48,9 @@ struct PostDetailView: View {
     @ObservedObject private var blocked = CheinBlocked.shared
     /// Live data answered for a guest: the read needs sign-in, or the post loaded but replies need sign-in.
     @State private var liveGuest = false
+    /// 编辑 / 引用 / 展开编辑: the editor as a system sheet over this page, as the frame presents a new post. Its own lane,
+    /// so 取消 asks 保存草稿 / 不保存 and the swipe down keeps typed text; the page under it stays.
+    @State private var editor: L06EditorRequest?
     @FocusState private var writing: Bool
 
     private var showsThreads: Bool {
@@ -79,6 +82,9 @@ struct PostDetailView: View {
         }
         .animation(CheinMotion.push, value: phase)
         .onAppear(perform: load)
+        .sheet(item: $editor, onDismiss: rereadAfterEdit) { request in
+            L06MessagesScreen(pageID: "post-compose", params: request.params)
+        }
         // Signing in or out: likes, own posts and the reply field belong to the person.
         .onChange(of: me != nil) {
             guard let liveID else { return }
@@ -1135,6 +1141,12 @@ struct PostDetailView: View {
         revealReplies()
     }
 
+    /// After 编辑 the page reads the post again, so it shows the saved text. The shown post stays while it reads.
+    private func rereadAfterEdit() {
+        guard let liveID else { return }
+        Task { @MainActor in await loadLive(liveID) }
+    }
+
     // MARK: - Live data
 
     private func loadLive(_ id: Int) async {
@@ -1505,6 +1517,11 @@ struct PostDetailView: View {
 
     private func open(_ id: String, context: [String: String]? = nil) {
         if id == "me", let rootTab { rootTab("me", nil, nil); return }
+        if CheinLink.to(id) == "post-compose" {
+            session.bump(.selection)
+            editor = L06EditorRequest(params: context ?? [:])
+            return
+        }
         session.go(CheinLink.to(id), context: context)
     }
 
@@ -1585,6 +1602,12 @@ struct PostDetailView: View {
 
 /// A live post's share: the feed's rule (name from the text, else the author; text up to 80 characters; the post's own
 /// link only while a share base is set). nil when there is neither text nor a link.
+/// One opening of the post editor sheet (`PostDetailView.editor`).
+struct L06EditorRequest: Identifiable {
+    let id = UUID()
+    let params: [String: String]
+}
+
 struct L06PostShare: Equatable {
     let name: String
     let text: String
