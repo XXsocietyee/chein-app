@@ -76,6 +76,8 @@ content.
 MUST use `TabView` + `Tab` (iOS 26 floating Liquid Glass bar), search as `Tab(role: .search)` at the trailing end,
 `.tabBarMinimizeBehavior(.onScrollDown)` where content scrolls, `.tabViewBottomAccessory` for the active-play mini bar.
 MUST NOT build an `HStack` dock, put an action ("+") in a tab, or hide the tab bar on a pushed page (only modals cover it).
+Named exceptions:
+- the tab bar hides on pushed pages, as in the approved HTML (coordinator's review of batch 25, 12-24).
 - `tab-bars.md › Best practices` — "Use a tab bar to support navigation, not to provide actions."
 - `tab-bars.md › Best practices` — "Make sure the tab bar is visible when people navigate to different sections of your app."
 - `tab-bars.md › Phone (iOS)` — "A tab bar can include a dedicated search tab at the trailing end."

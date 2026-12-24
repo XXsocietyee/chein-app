@@ -258,21 +258,11 @@ final class L01Session: ObservableObject {
         return false
     }
 
-    /// QA-221 / NATIVE-RULES R2: plain browsing pages keep the tab bar when pushed. Only pages checked to have no
-    /// bottom button bar, no text or search field, no full-screen map, video or game are listed; every other
-    /// pushed page still hides the bar. The shell hides it again once a listed page goes deeper in its own stack.
-    static let pagesKeepingDock: Set<String> = [
-        "notifications", "notify-settings", "my-likes", "topic-list", "official-inbox", "official-mine",
-        "roam-history", "roam-passport", "p3-badge-wall", "social-privacy", "club-mine", "club-badges",
-        "club-calendar", "my-teams", "participation-list", "order-list", "coupon-wallet",
-        "points-history", "settings", "about", "legal", "growth", "badges", "report-list"
-    ]
-
-    /// The bar shows on a pushed page only when every page in the stack keeps it: a flow further down
-    /// (sign-in, onboarding, checkout, account deletion) keeps it hidden on the pages it opens, like `legal`.
+    /// NATIVE-RULES R2, named exception (coordinator's review of batch 25, 12-24): a pushed page never shows the tab
+    /// bar, as in the approved HTML; the five tab pages do. The bar leaves with the push and returns with the pop.
     var hidesDock: Bool {
         if rootID.hasPrefix("onb-") { return true }
-        if !stack.isEmpty { return !stack.allSatisfy(Self.pagesKeepingDock.contains) }
+        if !stack.isEmpty { return true }
         if (rootID == "post-feed" || rootID == "template") && plusVisible { return true }
         return false
     }

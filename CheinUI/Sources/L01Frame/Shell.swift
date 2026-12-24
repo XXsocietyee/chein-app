@@ -126,10 +126,9 @@ struct L01ShellBody: View {
 
     private var chatOnScreen: Bool { dockHiders.hidesDock }
 
-    /// A pushed page that keeps the bar (R2) hides it again once it goes deeper in its own stack: those inner
-    /// pages are not on `L01Session.pagesKeepingDock`.
+    /// A pushed page never shows the bar (`L01Session.hidesDock`, R2 named exception 12-24).
     /// QA-349: a hosted frame (a frame page inside a lane's stack) never shows a dock of its own.
-    private var hidesDock: Bool { session.hosted || session.hidesDock || chatOnScreen || (innerNavigation && !session.stack.isEmpty) }
+    private var hidesDock: Bool { session.hosted || session.hidesDock || chatOnScreen }
 
     /// QA-349: the page under the top one. A hosted frame's first page has none: it leaves the page around it, and
     /// the root under it (a second Home) is never shown.
