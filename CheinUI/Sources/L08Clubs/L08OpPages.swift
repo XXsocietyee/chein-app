@@ -65,7 +65,7 @@ struct ClubRolesPage: View {
         } else {
             _assigned = State(initialValue: [
                 L08OpAssigned(name: CheinCopy(zh: "老周", en: "Lao Zhou"), role: CheinCopy(zh: "俱乐部运营", en: "Club operations")),
-                L08OpAssigned(name: CheinCopy(zh: "小满", en: "Xiao Man"), role: CheinCopy(zh: "联合主理人", en: "Co-manager"))
+                L08OpAssigned(name: CheinCopy(zh: "小满", en: "Xiao Man"), role: CheinCopy(zh: "联合主理人", en: "Co-host"))
             ])
         }
     }
@@ -416,7 +416,7 @@ struct ClubRolesPage: View {
                 ("EVENT_CHECKIN", CheinCopy(zh: "活动核销员", en: "Event redeemer"), CheinCopy(zh: "仅负责当前场次核销，不获得成员或财务权限", en: "Handles redemption for the current session only; no member or finance permissions"))
             ]
             : [
-                ("CLUB_CO_OWNER", CheinCopy(zh: "联合主理人", en: "Co-manager"), CheinCopy(zh: "可维护俱乐部资料、成员与活动；不能分配角色", en: "Can maintain club info, members, and events. Can't assign roles.")),
+                ("CLUB_CO_OWNER", CheinCopy(zh: "联合主理人", en: "Co-host"), CheinCopy(zh: "可维护俱乐部资料、成员与活动；不能分配角色", en: "Can maintain club info, members, and events. Can't assign roles.")),
                 ("CLUB_OPERATOR", CheinCopy(zh: "俱乐部运营", en: "Club operations"), CheinCopy(zh: "可管理内容、入会审核与成员通知；活动与现场权限按场次单独委派", en: "Can manage content, join approvals, and member notices. Event and on-site permissions are delegated per session."))
             ]
     }
@@ -1160,7 +1160,7 @@ struct ClubNotifyPage: View {
             }
             // Our own words, never the server's sentence.
             _ = message
-            session.say(CheinCopy(zh: "没有发送，请重新预览受众后再发", en: "Not sent. Preview the audience again, then send."))
+            session.say(CheinCopy(zh: "没有发送，请重新预览受众后再发", en: "Not sent. Preview the audience again, then send"))
         case .unknown:
             // Never offer a blind resend: the coordinator keeps this notice locked until its outcome is known.
             sending = false
@@ -1790,7 +1790,7 @@ struct ClubTransferPage: View {
     static func canTransfer(selected: Int?) -> Bool { selected != nil }
 
     private var chosen: CheinCopy { people[selected ?? 0].0 }
-    private var title: CheinCopy { CheinCopy(zh: "转让主理人", en: "Transfer club manager") }
+    private var title: CheinCopy { CheinCopy(zh: "转让主理人", en: "Transfer host role") }
 
     private func reload() {
         phase = "loading"
@@ -1826,7 +1826,7 @@ struct ClubTransferPage: View {
         case "no-permission":
             L08OpStateBox(
                 symbol: "lock",
-                title: CheinCopy(zh: "仅主理人可转让", en: "Only the owner can transfer"),
+                title: CheinCopy(zh: "仅主理人可转让", en: "Only the host can transfer"),
                 detail: L08RsCopy.membersOnly,
                 primary: CheinCopy(zh: "返回俱乐部", en: "Back to the club")
             ) { session.back() }
@@ -1863,7 +1863,7 @@ struct ClubTransferPage: View {
                 .transition(.opacity)
             } else if done {
                 // zz-club3 `done`: the large title stays; a state-box with the bare check icon and 完成 (data-back).
-                L08Scaffold(title: CheinCopy(zh: "转让主理人", en: "Transfer club manager"), forceBack: true) {
+                L08Scaffold(title: CheinCopy(zh: "转让主理人", en: "Transfer host role"), forceBack: true) {
                     L08OpStateBox(
                         symbol: "checkmark",
                         title: CheinCopy(zh: "已发起转让", en: "Transfer started"),
