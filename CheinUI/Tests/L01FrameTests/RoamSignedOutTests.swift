@@ -8,7 +8,7 @@ import Testing
     #expect(!L01RoamIntroStates.startTab.contains("signed-out"))
 }
 
-@Test func guestTilesOpenSignIn() {
+@MainActor @Test func guestTilesOpenSignIn() {
     for tile in L01Fixtures.passportTiles {
         #expect(RoamPassportPane.tilePage(tile.page, guest: true) == "login")
         #expect(RoamPassportPane.tilePage(tile.page, guest: false) == tile.page)
