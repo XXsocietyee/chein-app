@@ -113,3 +113,19 @@ import FoundationNetworking
         do { _ = try await source.upload(image(), attemptID: UUID(), context: context, field: .cover); XCTFail() } catch {}
     }
 }
+
+
+extension ProjectTopicImageUploadTests {
+    func testPlainHTTPBucketAnswerIsKeptAsHTTPS() async throws {
+        let owner = Owner(), source = try client(owner), context = try context(owner)
+        owner.wire.response = Data(#"{"code":200,"url":"http://b.oss-cn-hangzhou.aliyuncs.com/a.jpg?x=1"}"#.utf8)
+        do { _ = try await source.upload(image(), attemptID: UUID(), context: context, field: .cover); XCTFail("The bucket is not approved") } catch {}
+        let api = try APIConfiguration(baseURL: URL(string: "https://api.example")!)
+        owner.approval = try .init(baseURL: api.baseURL, namespace: owner.session.storageNamespace, accountID: 7, fields: [.cover],
+                                   approvedOrigins: ["https://b.oss-cn-hangzhou.aliyuncs.com"], policy: policy(), nativePicker: true)
+        let approved = ProjectTopicImageUploadClient(configuration: api, approval: owner.approval, transport: owner.wire,
+            credentials: { try? .init(session: owner.session, token: "synthetic-topic-token") }, currentApproval: { owner.approval })
+        let receipt = try await approved.upload(image(), attemptID: UUID(), context: context, field: .cover)
+        XCTAssertEqual(approved.permittedURL(receipt, context: context, field: .cover), "https://b.oss-cn-hangzhou.aliyuncs.com/a.jpg?x=1")
+    }
+}

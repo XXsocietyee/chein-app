@@ -205,7 +205,7 @@ extension ProfileAvatarUploadReceipt {
         // Only explicit 4xx rejection is safe to release; malformed/5xx responses are unknown.
         let row = try? ApprovedTopicReleaseWire.envelope(result.0)
         if (400..<500).contains(result.1), row?["code"]?.integer != 200 { throw ProfileAvatarFailure.rejected }
-        guard result.1 == 200, row?["code"]?.integer == 200, let reference = row?["url"]?.text,
+        guard result.1 == 200, row?["code"]?.integer == 200, let reference = (row?["url"]?.text).map(RetainedImageOrigin.secured),
               permitsReference(reference, scope: target.scope) else { throw ProfileAvatarFailure.unknown }
         return .init(id: attemptID, target: target, selectedDigest: ProfileAvatarExact.hash(jpeg), reference: reference)
     }

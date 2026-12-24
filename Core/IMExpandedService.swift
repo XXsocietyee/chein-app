@@ -265,7 +265,7 @@ public struct IMExpandedService {
         request.httpBody = body; request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         let data = try await response(request)
         struct Receipt: Decodable { let url: String }
-        guard let raw = try? JSONDecoder().decode(Receipt.self, from: data).url, let url = URL(string: raw),
+        guard let receipt = try? JSONDecoder().decode(Receipt.self, from: data), let url = URL(string: RetainedImageOrigin.secured(receipt.url)),
               let origin = SocialMessageMediaService.origin(url), approvedMediaOrigins.contains(origin),
               URLComponents(url: url, resolvingAgainstBaseURL: false)?.fragment == nil else { throw APIError.malformedResponse }
         return url

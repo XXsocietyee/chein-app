@@ -241,8 +241,6 @@ extension L18PublishLive {
         let review: ActivityCoverReview
         do {
             review = try service.prepare(selected, target: target, session: account)
-        } catch ActivityCoverFailure.locked {
-            return .locked
         } catch {
             return .unavailable
         }
@@ -251,18 +249,16 @@ extension L18PublishLive {
             receipt = try await service.upload(review, current: { [weak session] in session?.publishingSession == account })
         } catch ActivityCoverFailure.rejected(let message) {
             return .failed(message: message.isEmpty ? nil : message)
-        } catch ActivityCoverFailure.locked {
-            return .locked
         } catch {
-            // Ambiguous response: the service keeps the target locked (old 上传结果未确认).
-            return .locked
+            // No clear answer: the page says 封面上传失败，请重试, and the next try is open (QA-440).
+            return .failed(message: nil)
         }
         var applied: String?
         let ok: Bool = service.apply(receipt, current: { [weak session] in session?.publishingSession == account }, consume: { reference in
             applied = reference
             return true
         })
-        guard ok, let url = applied else { return .locked }
+        guard ok, let url = applied else { return .failed(message: nil) }
         return .uploaded(url: url)
     }
 

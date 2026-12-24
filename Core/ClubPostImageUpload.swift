@@ -322,7 +322,7 @@ public final class ClubPostImageUploadClient: ClubPostImageUploading {
             throw reviewState == "REJECTED" ? ClubPostImageUploadFailure.reviewRejected : ClubPostImageUploadFailure.reviewPending
         }
         guard code == 200,
-              let reference = rawReference?.trimmingCharacters(in: .whitespacesAndNewlines),
+              let reference = (rawReference?.trimmingCharacters(in: .whitespacesAndNewlines)).map(RetainedImageOrigin.secured),
               ClubPostImageReferenceValidator.isValidReference(
                   reference,
                   approvedOrigins: capturedApproval.approvedOrigins
