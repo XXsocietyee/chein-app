@@ -25,7 +25,8 @@ public enum L13CompanionSeat {
         if let days = until.map({ daysLeft(until: $0, now: now) }) {
             sub = CheinCopy(zh: line.zh + " · 剩 \(days) 天", en: line.en + " · \(days) days left")
         }
-        let shown = short(usableUntil.trimmingCharacters(in: .whitespacesAndNewlines))
+        // The expiry line as the other live tickets write it, only from a date that reads.
+        let shown = until == nil ? nil : short(usableUntil.trimmingCharacters(in: .whitespacesAndNewlines))
         let expiry: CheinCopy? = shown.map { CheinCopy(zh: "\($0) 前有效", en: "Valid until \($0)") }
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = trimmedTitle.isEmpty ? "—" : trimmedTitle
