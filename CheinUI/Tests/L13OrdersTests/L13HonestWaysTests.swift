@@ -94,16 +94,10 @@ import Testing
     #expect(!L13TicketDetailView.showsOffline("normal", hasData: false))
 }
 
-/// Failed pages name the page (review 12-24): 订单加载失败, 优惠券加载失败, 票夹没有打开, 门票加载失败; coupon-detail
-/// keeps 加载失败. The second line is the R2 kit's 检查网络后重试 (batch 29).
+/// Error wording of the whole app (#943): 加载失败 / Couldn't load, 网络异常，请稍后重试.
 @Test func walletAndCouponErrorsUseTheAppWording() {
-    #expect(L13StateCopy.ordersError.zh == "订单加载失败")
-    #expect(L13StateCopy.orderError.en == "Couldn’t load this order")
-    #expect(L13StateCopy.couponsError.zh == "优惠券加载失败")
-    #expect(L13StateCopy.walletError.zh == "票夹没有打开")
-    #expect(L13StateCopy.walletError.en == "Couldn’t open ticket wallet")
-    #expect(L13StateCopy.errorDetail.zh == "检查网络后重试")
-    #expect(L13Copy.walletError.zh == "门票加载失败")
+    #expect(L13StateCopy.walletError.zh == "加载失败")
+    #expect(L13Copy.walletError.zh == "加载失败")
     #expect(L13Copy.couponError.zh == "加载失败")
     #expect(L13Copy.walletErrorDetail.zh == "网络异常，请稍后重试")
     #expect(L13Copy.couponNetwork.en == "Network error. Please try again later.")

@@ -350,10 +350,10 @@ enum L03StartLive {
     /// The open walk's banner with its saved distance; without a positive distance it claims none.
     static func unfinished(meters: Double?) -> CheinCopy {
         guard let meters, meters.isFinite, meters >= 50 else {
-            return CheinCopy(zh: "有一次漫游还没结束", en: "A roam hasn't ended yet")
+            return CheinCopy(zh: "有一次漫游还没结束", en: "A Roam hasn't ended yet")
         }
         let km = String(format: "%.1f", meters / 1000)
-        return CheinCopy(zh: "有一次漫游还没结束（已走 \(km) km）", en: "A roam hasn't ended yet (\(km) km walked)")
+        return CheinCopy(zh: "有一次漫游还没结束（已走 \(km) km）", en: "A Roam hasn't ended yet (\(km) km walked)")
     }
 
     static let free = L03StartChoice(
@@ -400,7 +400,7 @@ enum L03StartCopy {
     static let offline = CheinCopy(zh: "离线 · 轨迹先存在本机", en: "Offline · track saved on this phone")
     static let unfinished = CheinCopy(zh: "上一次漫游还没结束 · 已走 1.4 km", en: "Last roam not finished · 1.4 km walked")
     static let unfinishedLive = CheinCopy(zh: "上一次漫游还没结束", en: "Last roam not finished")
-    static let allowWhy = CheinCopy(zh: "用来点亮你走过的街区", en: "To light up the blocks you walk")
+    static let allowWhy = CheinCopy(zh: "用来点亮你走过的街区", en: "To light up the streets you walk")
 
     /// Seal glyph per route row: 源 (外滩源一小圈), 游 (自由漫游), 老 (老城慢行); live routes take their first character.
     static func glyph(_ choice: L03StartChoice, name: String) -> String {

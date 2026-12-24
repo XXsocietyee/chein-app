@@ -1055,7 +1055,7 @@ struct ReportPage: View {
                 }
             }
         case "failed":
-            L16RepResult(kind: .bad, title: CheinCopy(zh: "举报没有提交成功", en: "Report couldn't be submitted"), detail: liveFailure ?? CheinCopy(zh: "说明里包含无法识别的内容，请修改后再试", en: "The description contains unrecognizable content. Edit it and try again.")) {
+            L16RepResult(kind: .bad, title: CheinCopy(zh: "举报没有提交成功", en: "Report couldn't be submitted"), detail: liveFailure ?? CheinCopy(zh: "说明里包含无法识别的内容，请修改后再试", en: "The description contains unrecognizable content. Edit it and try again")) {
                 L16RepPill(CheinCopy(zh: "返回修改", en: "Back to edit").text(lang), haptic: .selection) { go("form") }
                 L16RepPill(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary, haptic: .selection) { bus.pop() }
             }
@@ -1425,7 +1425,7 @@ struct ReportListPage: View {
                 case "not-open":
                     CheinUnavailable()
                 case "error":
-                    L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报记录加载失败", en: "Couldn't load report history"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
+                    L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报记录加载失败", en: "Report history failed to load"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
                         if L16Live.data != nil, state == "normal" { liveTick += 1; return }
                         withAnimation(reduceMotion ? nil : CheinMotion.push) { phase = "normal" }
                     }
@@ -1435,8 +1435,8 @@ struct ReportListPage: View {
                     VStack(alignment: .leading, spacing: CheinRadius.s + CheinRadius.xs / 4) {
                         L16RepTabs(titles: [
                             CheinCopy(zh: "全部", en: "All"),
-                            CheinCopy(zh: "处理中", en: "In progress"),
-                            CheinCopy(zh: "已有结论", en: "Decided"),
+                            CheinCopy(zh: "处理中", en: "Processing"),
+                            CheinCopy(zh: "已有结论", en: "Concluded"),
                         ], index: $tab)
                         list
                             .id(tab)
@@ -1671,7 +1671,7 @@ struct ReportDetailPage: View {
                 case "not-open":
                     CheinUnavailable()
                 case "error":
-                    L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报进度加载失败", en: "Couldn't load report progress"), detail: CheinCopy(zh: "服务暂时不可用", en: "Service temporarily unavailable"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
+                    L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报进度加载失败", en: "Report progress failed to load"), detail: CheinCopy(zh: "服务暂时不可用", en: "Service temporarily unavailable"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
                         if Self.readsLive { liveTick += 1; return }
                         withAnimation(reduceMotion ? nil : CheinMotion.push) { phase = "normal" }
                     }

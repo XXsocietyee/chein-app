@@ -52,12 +52,6 @@ enum L11LiveMenu {
     static func shown(_ step: L11LiveTool, in tool: Binding<L11LiveTool?>) -> Binding<Bool> {
         Binding(get: { tool.wrappedValue == step }, set: { if !$0, tool.wrappedValue == step { tool.wrappedValue = nil } })
     }
-
-    /// The step a menu row opens once the menu has left the screen: only while the page is still there and nothing else
-    /// was opened meanwhile; otherwise what is open stays.
-    static func afterMenu(_ step: L11LiveTool, current: L11LiveTool?, mounted: Bool) -> L11LiveTool? {
-        mounted && current == nil ? step : current
-    }
 }
 
 /// 举报活动: a report needs an account, and the chosen reason is sent once, by the event's server id.
@@ -76,9 +70,10 @@ enum L11LiveReport {
     }
 }
 
-/// The page's open step, handed from `L11LiveTools` down to the sample page's own ⋯ (`ActivityDetailView.tools`).
+/// What ⋯ opens, handed from `L11LiveTools` down to the button, so the system menu stands at ⋯ and not mid-page.
 struct L11LiveMenuContext {
     let tool: Binding<L11LiveTool?>
+    let menu: [CheinPopupAction]
 }
 
 private enum L11LiveMenuKey: EnvironmentKey {
@@ -92,6 +87,21 @@ extension EnvironmentValues {
     }
 }
 
+/// Put on the ⋯ button: the menu opens from it. Only the menu: a second system menu on the same button is dropped while
+/// this one is still closing (QA-390), so the report reasons have their own host on the page (`L11LiveTools.reasonsHost`).
+struct L11LiveMenuAnchor: ViewModifier {
+    @Environment(\.l11LiveMenu) private var context
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let context {
+            content
+                .cheinActions(isPresented: L11LiveMenu.shown(.menu, in: context.tool), actions: context.menu)
+        } else {
+            content
+        }
+    }
+}
+
 struct L11LiveToolButton: View {
     let official: Bool
     @Binding var tool: L11LiveTool?
@@ -101,9 +111,8 @@ struct L11LiveToolButton: View {
         if official {
             L11GlassIcon(systemImage: "square.and.arrow.up", label: L11TextPair.text(lang, zh: "分享", en: "Share")) { tool = .share }
         } else {
-            // The menu is the page's host (`L11LiveTools.menuHost`); the mark opens it at this ⋯.
             L11GlassIcon(systemImage: "ellipsis", label: L11TextPair.text(lang, zh: "更多", en: "More")) { tool = .menu }
-                .cheinMenuSource()
+                .modifier(L11LiveMenuAnchor())
         }
     }
 }
@@ -118,40 +127,13 @@ struct L11LiveTools: ViewModifier {
     var signIn: (() -> Void)?
     @Environment(\.cheinLang) private var lang
     @State private var toasts: [CheinToast] = []
-    @State private var mounted = false
 
     func body(content: Content) -> some View {
         content
-            .environment(\.l11LiveMenu, L11LiveMenuContext(tool: $tool))
-            .overlay(alignment: .topTrailing) { menuHost }
+            .environment(\.l11LiveMenu, L11LiveMenuContext(tool: $tool, menu: menu))
             .overlay(alignment: .bottom) { reasonsHost }
             .cheinShareSheet(isPresented: shown(.share)) { sheet }
             .overlay(alignment: .top) { CheinToastStack(toasts: $toasts) }
-            .onAppear { mounted = true }
-            .onDisappear { mounted = false }
-    }
-
-    /// QA-390: the ⋯ menu is the kit host on the page, not a menu on the bar button: the bar's own hosting view and the
-    /// page's share sheet were not lined up, and the sheet was dropped. Opened by a tap, it stands at the ⋯
-    /// (`cheinMenuSource()`); closing it clears only the menu's step.
-    @ViewBuilder private var menuHost: some View {
-        if tool == .menu {
-            CheinActionsHost(actions: menu, onClose: closeMenu)
-        }
-    }
-
-    private func closeMenu() {
-        if tool == .menu { tool = nil }
-    }
-
-    /// 分享活动: the menu's step is cleared now, and the share sheet opens once the menu has left the screen (the kit's
-    /// gate: a sheet presented while it is still closing is dropped).
-    private func shareAfterMenu() {
-        tool = nil
-        Task { @MainActor in
-            await CheinSystemPopupGate.closed()
-            tool = L11LiveMenu.afterMenu(.share, current: tool, mounted: mounted)
-        }
     }
 
     /// Closing one step never closes the step its own button just opened.
@@ -195,7 +177,7 @@ struct L11LiveTools: ViewModifier {
         return rows.map { row in
             switch row {
             case .share:
-                return CheinPopupAction(t("分享活动", "Share event")) { shareAfterMenu() }
+                return CheinPopupAction(t("分享活动", "Share event")) { tool = .share }
             case .copyLink:
                 return CheinPopupAction(t("复制活动链接", "Copy event link")) {
                     tool = nil

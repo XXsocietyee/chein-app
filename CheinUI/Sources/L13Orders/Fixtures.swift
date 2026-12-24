@@ -53,7 +53,7 @@ public enum L13OrderStatus: String, Sendable {
         case .pendingPayment:
             CheinCopy(zh: "请在 15 分钟内完成支付，超时订单将自动关闭", en: "Please pay within 15 minutes. Unpaid orders close automatically")
         case .notStarted:
-            CheinCopy(zh: "开场前在票夹出示入场码即可入场", en: "Show your entry code in the ticket wallet before start to enter")
+            CheinCopy(zh: "开场前在票夹出示入场码即可入场", en: "Show your entry code in Tickets before start to enter")
         case .inProgress:
             CheinCopy(zh: "已首次扫码，祝你玩得开心", en: "First scan done; have fun")
         case .completed:
@@ -194,18 +194,12 @@ public struct L13Ticket: Identifiable, Sendable {
     let noGame: Bool
     /// `activityId` or `topicId` of the play this registration opens; empty when it opens none.
     let play: [String: String]
-    /// Live seats only: the seat's https cover (tickets take their order's).
-    let coverURL: String?
-    /// A claimed companion seat (`L13CompanionSeat`): no order, no entry code, no refund, no team.
-    public let seat: Bool
 
     public init(id: String, title: CheinCopy, subtitle: CheinCopy, tag: CheinCopy?, expiry: CheinCopy?, tone: L13Tone,
-                team: L13TeamRef?, orderID: String, locked: Bool, completed: Bool, noGame: Bool, play: [String: String] = [:],
-                coverURL: String? = nil, seat: Bool = false) {
+                team: L13TeamRef?, orderID: String, locked: Bool, completed: Bool, noGame: Bool, play: [String: String] = [:]) {
         self.id = id; self.title = title; self.subtitle = subtitle; self.tag = tag; self.expiry = expiry
         self.tone = tone; self.team = team; self.orderID = orderID; self.locked = locked
         self.completed = completed; self.noGame = noGame; self.play = play
-        self.coverURL = coverURL; self.seat = seat
     }
 }
 

@@ -11,11 +11,7 @@ extension L12Copy {
 /// Copy for the R2 state kit (proto ticketing-a/00-r2-1219f.js `R2.error` / `R2.signedOut` and the page renderers in
 /// zzz-r2-1219f.js): shared titles, the one network line, and each page's own error / empty title.
 extension L12Copy {
-    // An error says what failed (…加载失败), then 检查网络后重试, then 重试 (ui-3 look-wallet brief, 12-24).
-    static let r2MarketFailed = CheinCopy(zh: "通行证加载失败", en: "Couldn’t load passes")
-    static let r2PassFailed = CheinCopy(zh: "通票加载失败", en: "Couldn’t load this pass")
-    static let r2OrderFailed = CheinCopy(zh: "订单加载失败", en: "Couldn’t load this order")
-    static let r2MembershipFailed = CheinCopy(zh: "会员信息加载失败", en: "Couldn’t load membership")
+    static let r2LoadFailed = CheinCopy(zh: "加载失败", en: "Couldn’t load")
     static let r2CheckNetwork = CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again")
     static let r2TryAgain = CheinCopy(zh: "重试", en: "Try again")
     static let r2SignInTitle = CheinCopy(zh: "登录后查看", en: "Sign in to continue")

@@ -497,8 +497,6 @@ struct L13TicketWalletView: View {
         .task(id: qr) { await resolveCode() }
         .task(id: launching) { await finishLaunch() }
         .task { await reloadLive() }
-        // Seats join after the own tickets are shown, here only (`joinSeats`).
-        .task(id: session.seatJoinCount) { await joinSeats() }
     }
 
     /// Live: read the wallet (`/api/registration/my`, MP 票夹 rule F13) and show its state. Live data reads it in
@@ -526,15 +524,12 @@ struct L13TicketWalletView: View {
         let next: String = await session.l13LoadTickets(data)
         // Leaving the page during the read says nothing and changes nothing.
         guard !Task.isCancelled else { return }
-        guard next != "cancelled" else { return }
         if shown && next == "error" {
             session.toast(L13Copy.refreshFailedRetry, haptic: .error)
             return
         }
         live = next
         if live == "normal", focus != nil, !focusSettled {
-            await seatsForFocus()
-            guard !Task.isCancelled else { return }
             settleFocus()
         } else {
             keepTicket(keep)
@@ -543,23 +538,18 @@ struct L13TicketWalletView: View {
 
     /// After a re-read the deck stays on the ticket it showed, found by id. When that ticket is gone nothing stays
     /// chosen: the first card, front side, no code.
-    /// Tickets and companion seats alike: a seat's prefixed id never matches a ticket's.
     private func keepTicket(_ id: String?) {
-        let found: Int? = id.flatMap { id in tickets.firstIndex(where: { $0.id == id }) }
-        if let at = Self.keptIndex(id: id, found: found, count: tickets.count, index: index) {
+        guard let id else {
+            index = min(index, max(tickets.count - 1, 0))
+            return
+        }
+        if let at = tickets.firstIndex(where: { $0.id == id }) {
             index = at
         } else {
             index = 0
             flipped = false
             qr = "idle"
         }
-    }
-
-    /// The rule of `keepTicket`: without a shown id the same place inside the deck; with one, where that card now is
-    /// (`found`); nil when it is gone.
-    static func keptIndex(id: String?, found: Int?, count: Int, index: Int) -> Int? {
-        guard id != nil else { return min(max(index, 0), max(count - 1, 0)) }
-        return found
     }
 
     /// Live pull-to-refresh: the same read as coming back, without the skeleton; a failed pull keeps the deck and
@@ -570,15 +560,12 @@ struct L13TicketWalletView: View {
         let next: String = await session.l13LoadTickets(data)
         // Leaving the page during the read says nothing and changes nothing.
         guard !Task.isCancelled else { return }
-        guard next != "cancelled" else { return }
         guard next != "error" else {
             session.toast(L13Copy.refreshFailedRetry, haptic: .error)
             return
         }
         live = next
         if live == "normal", focus != nil, !focusSettled {
-            await seatsForFocus()
-            guard !Task.isCancelled else { return }
             settleFocus()
         } else {
             keepTicket(keep)
@@ -588,23 +575,6 @@ struct L13TicketWalletView: View {
     /// 全屏 on the card's back: only while its code is on screen.
     static func offersFullScreen(completed: Bool, qr: String) -> Bool {
         !completed && qr == "ready"
-    }
-
-    /// A focus that is not among the tickets shown yet may be a companion seat still joining (`seatJoin`): let the
-    /// seats join first, then settle. A ticket's focus never waits.
-    private func seatsForFocus() async {
-        guard let focus, !tickets.contains(where: { $0.id == focus || $0.orderID == focus }), session.seatJoin != nil else { return }
-        await joinSeats()
-    }
-
-    /// The one place seats join the deck: once they have come, in one step on the main actor, the shown card's id,
-    /// the new list, then `keepTicket` (by id; a shown card that is gone leaves the first card, front side, no code).
-    private func joinSeats() async {
-        guard let rows = await session.l13JoinedSeats() else { return }
-        guard !Task.isCancelled else { return }
-        let shown: String? = showsDeck ? current?.id : nil
-        session.liveTickets = rows
-        keepTicket(shown)
     }
 
     /// Turns the deck to the focused ticket (by ticket or order id); `focus-missing` when the wallet has none.
@@ -797,7 +767,7 @@ struct L13TicketWalletView: View {
         }
         let card = L13TicketFace(
             ticket: ticket,
-            flipped: isCurrent && flipped && !ticket.locked && !ticket.seat,
+            flipped: isCurrent && flipped && !ticket.locked,
             qr: qr,
             seed: seed,
             liveCode: isCurrent ? liveCode : nil,
@@ -807,8 +777,7 @@ struct L13TicketWalletView: View {
             onRetry: regenerate,
             onFull: { openCode(ticket) },
             onOrder: { openOrder(ticket) },
-            // A seat has its own cover and no order to read one from.
-            coverURL: ticket.seat ? ticket.coverURL : (session.data == nil ? nil : session.order(id: ticket.orderID)?.coverURL)
+            coverURL: session.data == nil ? nil : session.order(id: ticket.orderID)?.coverURL
         )
         .frame(width: size.width, height: typeSize.isAccessibilitySize ? nil : size.height)
         let face = interactiveCard(card, activate: activate)
@@ -821,8 +790,7 @@ struct L13TicketWalletView: View {
         .accessibilityLabel(Text(cardAccess(ticket, offset: offset)))
         .accessibilityValue(Text(isCurrent && !flipped ? ticket.subtitle.text(lang) : ""))
         .accessibilityAction { activate() }
-        // A seat on top has no back to turn to: the card is not a button there.
-        .accessibilityAddTraits(isCurrent && ticket.seat ? [] : .isButton)
+        .accessibilityAddTraits(.isButton)
         .accessibilityHidden(hidden)
         .animation(CheinMotion.push, value: index)
         .animation(CheinMotion.pop, value: flipped)
@@ -1058,8 +1026,6 @@ struct L13TicketWalletView: View {
         if offset != 0 {
             return L13Copy.adjacentTicket(next: offset > 0, name: ticket.title.text(lang)).text(lang)
         }
-        // A companion seat has no entry code: its name, as the approved card's label.
-        if ticket.seat { return ticket.title.text(lang) }
         if ticket.locked {
             return CheinCopy(
                 zh: "\(ticket.tag?.zh ?? "")，\(ticket.title.zh)",
@@ -1085,8 +1051,6 @@ struct L13TicketWalletView: View {
 
     private func flip() {
         guard !launching, let current else { return }
-        // 同伴席位: the code belongs to the buyer's order; the seat's card does not turn.
-        if current.seat { return }
         if current.locked {
             if current.tag?.zh == L13Copy.refunding.zh {
                 session.toast(L13Copy.refundLocked, haptic: .warning)
@@ -1114,13 +1078,11 @@ struct L13TicketWalletView: View {
     }
 
     private func openOrder(_ ticket: L13Ticket) {
-        guard !ticket.seat, !ticket.orderID.isEmpty else { return }
         session.orderID = ticket.orderID
         session.go(CheinLink.to("order-detail"))
     }
 
     private func openCode(_ ticket: L13Ticket) {
-        guard !ticket.seat else { return }
         session.ticketID = ticket.id
         session.go(CheinLink.to("ticket-detail"), params: ["id": ticket.id])
     }
@@ -1164,8 +1126,7 @@ struct L13TicketWalletView: View {
             if qr == "idle" { liveCode = nil }
             return
         }
-        // A seat never asks for a code with its id.
-        guard let current, !current.seat else {
+        guard let current else {
             qr = "idle"
             return
         }
@@ -1244,8 +1205,7 @@ private struct L13TicketFace: View {
                     .allowsHitTesting(!flipped)
                     .accessibilityHidden(flipped)
             }
-            // A seat has no back (no code, no 订单 · 全屏): only its front is drawn.
-            if !ticket.locked && !ticket.seat && (!typeSize.isAccessibilitySize || flipped) {
+            if !ticket.locked && (!typeSize.isAccessibilitySize || flipped) {
                 back
                     .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0), perspective: 0.4)
                     .opacity(flipped ? 1 : 0)
@@ -1349,15 +1309,15 @@ private struct L13TicketFace: View {
         if let path = L13Pictures.ticket(ticket.id) ?? (coverURL == nil ? nil : "home-bg.jpg") {
             Color.clear
                 .overlay { L13CoverPicture(path: path, url: coverURL) }
-                .background(CheinPaper.card)
+                .background(CheinPaper.raised)
                 .clipped()
                 .accessibilityHidden(true)
         } else {
-            CheinPaper.card
+            CheinPaper.raised
                 .overlay {
                     Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
                         .font(.chein(.largeTitle, weight: .regular))
-                        .foregroundStyle(CheinPaper.ink2)
+                        .foregroundStyle(CheinPaper.ink3)
                 }
                 .accessibilityHidden(true)
         }
@@ -1628,7 +1588,6 @@ struct L13TicketDetailView: View {
                 .buttonStyle(L13PressStyle())
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityLabel(Text(L13Copy.more.text(lang)))
-                .cheinMenuSource()
             }
         }
         .overlay { L13CoverHost(stack: $covers) }
@@ -2080,8 +2039,7 @@ struct L13TicketDetailView: View {
 
     /// Live: issue this ticket's entry code (`api/verify/dyncode/issue`); the countdown is the server's lifetime.
     private func issueLive(announce: Bool = false) async {
-        // A companion seat never asks for a code with its id.
-        guard let data = session.data, !issuing, !ticket.seat else { return }
+        guard let data = session.data, !issuing else { return }
         issuing = true
         defer { issuing = false }
         liveCode = nil
@@ -2117,8 +2075,7 @@ struct L13TicketDetailView: View {
     /// 刷新失败，请重试. The code goes only when its time has run out or the server refuses the ticket (used,
     /// signed out, or a reason it states, which is shown as it is). Returns whether the player was told something.
     private func pullCode(_ data: L13OrdersData) async -> Bool {
-        // A companion seat never asks for a code with its id.
-        guard !issuing, !ticket.seat else { return false }
+        guard !issuing else { return false }
         issuing = true
         defer { issuing = false }
         // When the shown code runs out (the countdown can be reset while this read waits).
@@ -2392,7 +2349,7 @@ struct L13CoverHost: View {
                 switch kind {
                 case .viewOrder:
                     item(L13Copy.viewOrder) {
-                        guard let ticket = session.currentTicket, !ticket.seat else { return }
+                        guard let ticket = session.currentTicket else { return }
                         session.orderID = ticket.orderID
                         session.go(CheinLink.to("order-detail"))
                     }
@@ -2550,7 +2507,6 @@ struct L13CoverHost: View {
                 CheinButton(L13Copy.navigateStore.text(lang), kind: .secondary, haptic: .light) {
                     stack.append(L13Cover(body: .map(coupon.shop ?? coupon.merchant)))
                 }
-                .cheinMenuSource()
             }
             CheinButton(L13Copy.gotIt.text(lang), haptic: .light) { closeTop() }
         }
@@ -2563,7 +2519,7 @@ struct L13CoverHost: View {
             actions: [
                 CheinPopupAction(L13Copy.requestTicketRefund.text(lang)) {
                     stack.removeAll()
-                    guard let ticket = session.currentTicket, !ticket.seat else { return }
+                    guard let ticket = session.currentTicket else { return }
                     session.orderID = ticket.orderID
                     session.go(CheinLink.to("refund"))
                 }

@@ -1,5 +1,4 @@
 #if DEBUG
-import CoreImage
 import Foundation
 import CheinRoute
 import CheinDesign
@@ -740,21 +739,8 @@ public final class L08ClubAdminFixtureData: L08ClubAdminData {
 
     public func issueGroupCode(clubID: String?, topicID: String?, activityID: String) async -> L08GroupCodeResult {
         guard world.perms.groupCode else { return .noPermission }
-        // As the server answers: a long signed code and its picture inline, for five minutes.
-        let code = "fixture-group-code-\(activityID)-not-signed"
-        return .issued(L08GroupCodeTicket(code: code, imagePNG: L08FXCodePicture.png(code), imageURL: "", seconds: 300))
-    }
-}
-
-/// The inline QR picture of a scripted group code.
-enum L08FXCodePicture {
-    static func png(_ text: String) -> Data? {
-        guard let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
-        filter.setValue(Data(text.utf8), forKey: "inputMessage")
-        filter.setValue("M", forKey: "inputCorrectionLevel")
-        guard let small: CIImage = filter.outputImage, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-        let large: CIImage = small.transformed(by: CGAffineTransform(scaleX: 10, y: 10))
-        return CIContext().pngRepresentation(of: large, format: .RGBA8, colorSpace: space)
+        return .issued(L08GroupCodeTicket(code: "FX-\(activityID)", imagePNG: nil,
+                                          imageURL: "https://example.com/fixture/groupcode.png", seconds: 120))
     }
 }
 #endif

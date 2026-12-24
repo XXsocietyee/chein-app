@@ -1,5 +1,4 @@
 import CheinDesign
-import CheinRoute
 import SwiftUI
 
 // Lane-private pieces for the minor pages (kit requests in the PR: a jade seal tone, a solid 44 pt icon-well row and a
@@ -253,7 +252,7 @@ struct MinorRulesSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        CheinSheetRoot {
+        NavigationStack {
             ScrollView {
                 MinorCard {
                     ForEach(Array(L15MinorRules.rows.enumerated()), id: \.offset) { index, rule in
@@ -330,7 +329,7 @@ struct MinorBirthFields: View {
     }
 
     private var pickerSheet: some View {
-        CheinSheetRoot {
+        NavigationStack {
             DatePicker(
                 hub.text(C("出生日期", "Date of birth")),
                 selection: $draft,

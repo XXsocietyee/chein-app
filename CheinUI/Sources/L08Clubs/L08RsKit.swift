@@ -548,7 +548,7 @@ struct L08RsRosterSearch: View {
 
 enum L08RsCopy {
     static let hiccup = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
-    static let logIn = CheinCopy(zh: "登录", en: "Sign in")
+    static let logIn = CheinCopy(zh: "登录", en: "Log in")
     /// c7 `ui.noPermission` default detail.
     static let membersOnly = CheinCopy(zh: "这个页面只对成员开放", en: "This page is open to members only")
 }

@@ -208,7 +208,7 @@ extension EnvironmentValues {
         }
         .safeAreaInset(edge: .bottom) { submitBar }
         .animation(reduceMotion ? nil : CYMotion.standard, value: wrongReply)
-        .modifier(NativeGameFeedback(wrongReply: wrongReplyKeepGoing ? nil : wrongReply, verdict: verdict, celebrate: celebrate, timedOut: timedOut))
+        .modifier(NativeGameFeedback(wrongReply: wrongReplyKeepGoing ? nil : wrongReply, verdict: verdict, celebrate: celebrate))
         .onChange(of: wrongReply) { _, next in flashWrong(wrongReplyKeepGoing ? nil : next) }
         .cySheet(isPresented: $resultPresented) { resultSheet }
         .cyLayeredSheet(isPresented: $hintShown) { hintSheet }
@@ -230,7 +230,7 @@ extension EnvironmentValues {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(reduceMotion ? nil : CYMotion.standard, value: wrongReply)
-        .modifier(NativeGameFeedback(wrongReply: wrongReplyKeepGoing ? nil : wrongReply, verdict: verdict, celebrate: celebrate, timedOut: timedOut))
+        .modifier(NativeGameFeedback(wrongReply: wrongReplyKeepGoing ? nil : wrongReply, verdict: verdict, celebrate: celebrate))
         .onChange(of: wrongReply) { _, next in flashWrong(wrongReplyKeepGoing ? nil : next) }
         .accessibilityIdentifier(identifier)
     }
@@ -238,12 +238,11 @@ extension EnvironmentValues {
     /// The kit's skin, or the route look when the stop is inside a themed route.
     private var palette: NativeGameSkin { NativeGameSkin.resolve(skin, look: look) }
 
-    /// The stage ground. Page standard (games lead 12-24): plain, with the soft warm-gold / indigo radial wash only
-    /// while a theme look is active.
+    /// Ambient atmospheric game stage: OLED dark ground with a soft top-center warm-gold / indigo radial wash.
     private var stageBackdrop: some View {
         ZStack {
             palette.bg.swiftUIColor
-            if look != nil, palette.colorScheme == .dark {
+            if palette.colorScheme == .dark {
                 RadialGradient(
                     colors: [
                         CYDS.Tone.warning.opacity(0.14),
@@ -584,35 +583,21 @@ extension EnvironmentValues {
 }
 
 /// G-007 / G-012: error haptic + VoiceOver announcement for a new wrong reply; success haptic and
-/// `celebrate` for a fresh pass; a fresh fail with no reply line says 失败 / 时间到. Haptics go through
-/// `cyHaptic` (`HapticsService`), so the player's haptics setting applies.
+/// `celebrate` for a fresh pass. Haptics are system `.sensoryFeedback` (they respect the system setting).
 @MainActor private struct NativeGameFeedback: ViewModifier {
     let wrongReply: String?
     let verdict: PlayGameOutcome?
     let celebrate: @MainActor () -> Void
-    var timedOut = false
-    @Environment(\.locale) var locale
     func body(content: Content) -> some View {
         content
-            .cyHaptic(.error, trigger: wrongReply, where: CYHapticTransition.isSet)
-            .cyHaptic(.success, trigger: verdict == .passed, where: CYHapticTransition.turnedOn)
+            .sensoryFeedback(.error, trigger: wrongReply, condition: CYHapticTransition.isSet)
+            .sensoryFeedback(.success, trigger: verdict == .passed, condition: CYHapticTransition.turnedOn)
             .onChange(of: wrongReply) { _, next in
                 if let next, !next.isEmpty { AccessibilityNotification.Announcement(next).post() }
             }
             .onChange(of: verdict) { old, next in
                 if old != .passed && next == .passed { celebrate() }
-                if let spoken = Self.failAnnouncement(old: old, next: next, wrongReply: wrongReply, timedOut: timedOut) {
-                    AccessibilityNotification.Announcement(appLocalized(spoken, locale: locale)).post()
-                }
             }
-    }
-}
-
-extension NativeGameFeedback {
-    /// The verdict word VoiceOver hears for a fresh fail; nil when the wrong-reply line is already spoken.
-    static func failAnnouncement(old: PlayGameOutcome?, next: PlayGameOutcome?, wrongReply: String?, timedOut: Bool) -> String.LocalizationValue? {
-        guard next == .notPassed, old != .notPassed, (wrongReply ?? "").isEmpty else { return nil }
-        return timedOut ? "playVerdict.timeUp" : "playVerdict.failed"
     }
 }
 

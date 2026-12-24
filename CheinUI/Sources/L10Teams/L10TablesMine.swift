@@ -293,9 +293,7 @@ struct L10TablesLeader: View {
         }
         title = detail.title
         size = L10TablesLayout.clamp(detail.maxMembers ?? L10TeamLimits.maxMembers)
-        people = detail.members.filter { !$0.captain && !$0.isMe }.map { (member: L10TeamMemberData) -> L10TablesMember in
-            L10TablesMember(name: L10LiveCopy.person(member.name).text(lang), picture: member.avatar?.absoluteString)
-        }
+        people = detail.members.filter { !$0.captain && !$0.isMe }.map { L10TablesMember(name: $0.name) }
         code = detail.inviteCode
         if let leaderData, case .loaded(let rows) = await leaderData.tablesApplicants(teamID: teamID) {
             asking = rows

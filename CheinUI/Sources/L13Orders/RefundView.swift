@@ -34,8 +34,9 @@ struct L13RefundView: View {
             L13RefundPage(state: session.data == nil ? state : "normal", order: order)
         } else {
             absent
+                .padding(.top, -12)
                 .background { CheinAmbientGround() }
-                .modifier(L13Chrome(title: L13ParityCopy.requestRefund, clear: true, trailing: nil, inline: true))
+                .modifier(L13Chrome(title: L13Copy.refundTitle, showsHeading: false, clear: true, trailing: nil, inline: false))
                 .task { await load() }
         }
     }
@@ -43,9 +44,10 @@ struct L13RefundView: View {
     @ViewBuilder
     private var absent: some View {
         VStack(alignment: .leading, spacing: 0) {
+            L13LargeTitle(copy: L13Copy.refundTitle)
             switch phase {
             case "error":
-                L13StatusBlock(title: L13Copy.refundErrorTitle, detail: L13Copy.refundErrorDetail, symbol: "wifi.slash", actionTitle: L13StateCopy.tryAgain) {
+                L13StatusBlock(title: L13Copy.refundErrorTitle, detail: L13Copy.refundErrorDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
                     Task { await load() }
                 }
             case "signed-out":
@@ -89,6 +91,7 @@ struct L13RefundPage: View {
     @State private var missing: String?
     @State private var primed = false
     @State private var hasScrolled = false
+    @State private var showTitle = false
     @State private var refreshing = false
     @State private var settle: CGFloat = 1
 
@@ -106,11 +109,13 @@ struct L13RefundPage: View {
         Group {
             if live == "loading" {
                 VStack(alignment: .leading, spacing: 0) {
+                    L13LargeTitle(copy: L13Copy.refundTitle)
                     L13Skeleton(rows: 5, thumbs: true)
                 }
             } else if live == "error" {
                 VStack(alignment: .leading, spacing: 0) {
-                    L13StatusBlock(title: L13Copy.refundErrorTitle, detail: L13Copy.refundErrorDetail, symbol: "wifi.slash", actionTitle: L13StateCopy.tryAgain) {
+                    L13LargeTitle(copy: L13Copy.refundTitle)
+                    L13StatusBlock(title: L13Copy.refundErrorTitle, detail: L13Copy.refundErrorDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
                         if let data = session.data {
                             Task {
                                 let next = await session.l13LoadOrder(data, id: order.id)
@@ -126,6 +131,7 @@ struct L13RefundPage: View {
                 }
             } else if live == "signed-out" {
                 VStack(alignment: .leading, spacing: 0) {
+                    L13LargeTitle(copy: L13Copy.refundTitle)
                     L13StatusBlock(title: L13Copy.refundSignedOutTitle, detail: L13Copy.refundSignedOutDetail, symbol: "person", actionTitle: L13Copy.logIn) {
                         session.go(CheinLink.to("login"))
                     }
@@ -148,11 +154,19 @@ struct L13RefundPage: View {
                 form
             }
         }
+        .padding(.top, isForm ? 0 : -12)
         .background { CheinAmbientGround() }
-        // `refund` (zzz-r2-1219f.js) is `large: false`: every state keeps 申请退款 / 取消报名 in the bar.
-        .modifier(L13Chrome(title: formTitle, clear: !hasScrolled, trailing: nil, inline: true))
+        .modifier(L13Chrome(
+            title: isForm || live == "unpaid" ? formTitle : L13Copy.refundTitle,
+            showsHeading: isForm || live == "unpaid" || showTitle,
+            clear: !hasScrolled,
+            trailing: nil,
+            inline: isForm || live == "unpaid"
+        ))
         .onPreferenceChange(L13ScrollMinY.self) { y in
             hasScrolled = y < -1
+            let next = y < -56
+            if next != showTitle { showTitle = next }
         }
         .onAppear(perform: prime)
         .task { await reloadLive() }
@@ -408,6 +422,9 @@ struct L13RefundPage: View {
         ScrollView {
             VStack(spacing: CheinSpace.side) {
                 L13ScrollProbe()
+                L13LargeTitle(copy: L13Copy.refundTitle)
+                    .padding(.horizontal, -CheinSpace.side)
+                    .padding(.top, -CheinSpace.side)
                 result(symbol: "checkmark", tint: CheinColor.success, title: L13Copy.submitted, detail: L13Copy.refundEstimate(cash: L13Money.exact(calc.cash), points: calc.points))
                 L13Timeline(steps: [
                     L13TimelineStep(id: "ask", title: L13Copy.submitRefund, time: L13Copy.justReason(reason >= 0 ? L13Fixtures.reasons[reason].text(lang) : L13Fixtures.reasons[0].text(lang)), phase: .done),
@@ -432,6 +449,9 @@ struct L13RefundPage: View {
         ScrollView {
             VStack(spacing: CheinSpace.side) {
                 L13ScrollProbe()
+                L13LargeTitle(copy: L13Copy.refundTitle)
+                    .padding(.horizontal, -CheinSpace.side)
+                    .padding(.top, -CheinSpace.side)
                 result(symbol: "xmark", tint: CheinColor.destructive, title: L13Copy.notSubmitted, detail: L13Copy.notSubmittedDetail)
             CheinButton(L13Copy.refreshRetry.text(lang), enabled: !refreshing) {
                 guard refreshing == false else { return }
@@ -457,22 +477,31 @@ struct L13RefundPage: View {
         .coordinateSpace(name: "l13scroll")
     }
 
-    /// Why the order can't be refunded: the server's own reason; English pages keep our line.
-    private var closedReason: CheinCopy? {
-        if session.data == nil { return L13Copy.deadlineBanner }
-        guard let line = order.facts?.refundDeadline?.trimmingCharacters(in: .whitespacesAndNewlines), !line.isEmpty else { return nil }
-        return CheinCopy(zh: line, en: L13Copy.cannotSelfLine.en)
-    }
-
-    /// No after-sale write exists, so the one step opens Support.
     private var closed: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L13ScrollProbe()
+                L13LargeTitle(copy: L13Copy.refundTitle)
+                L13Banner(copy: L13Copy.deadlineBanner)
                 summary
-                L13StatusBlock(title: L13Copy.cannotSelf, detail: closedReason, symbol: "lock", actionTitle: L13Copy.contact) {
-                    session.sheet = .customerService
+                L13StatusBlock(title: L13Copy.cannotSelf, detail: L13Copy.cannotSelfDetail, symbol: "lock", actionTitle: L13Copy.requestManual) {
+                    // Live: no after-sale write exists, so the step opens Support at once: no question, no line that
+                    // claims a request was sent.
+                    if session.data != nil {
+                        session.sheet = .customerService
+                        return
+                    }
+                    session.ask(L13Dialog(
+                        title: L13Copy.manualTitle,
+                        message: L13Copy.manualDetail,
+                        confirm: L13Copy.submitRequest,
+                        cancel: L13Copy.cancel,
+                        destructive: false,
+                        onConfirm: { session.toast(L13Copy.manualSent, haptic: .success) }
+                    ))
                 }
+                CheinButton(L13Copy.contact.text(lang), kind: .secondary) { session.sheet = .customerService }
+                    .padding(.horizontal, CheinSpace.side)
             }
         }
         .coordinateSpace(name: "l13scroll")
@@ -482,6 +511,7 @@ struct L13RefundPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L13ScrollProbe()
+                L13LargeTitle(copy: L13Copy.refundTitle)
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
                     halfRow(L13Copy.paidShort, L13Copy.halfAmount.text(lang))
                     halfRow(L13Copy.halfRule, L13Copy.halfRefund.text(lang), warning: true)

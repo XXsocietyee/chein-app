@@ -107,7 +107,7 @@ struct U3ChannelInfoView: View {
             ContentUnavailableView {
                 Label(CheinCopy(zh: "群资料加载失败", en: "Couldn't load group info").text(lang), systemImage: "exclamationmark.triangle")
             } description: {
-                Text(L06StateCopy.network.text(lang))
+                Text(CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.").text(lang))
             } actions: {
                 Button(CheinCopy(zh: "重试", en: "Retry").text(lang)) { retry() }
                     .buttonStyle(.cheinPrimary)
@@ -124,11 +124,11 @@ struct U3ChannelInfoView: View {
             }
         case "signed-out":
             ContentUnavailableView {
-                Label(CheinCopy(zh: "登录后查看", en: "Sign in to view").text(lang), systemImage: "person")
+                Label(CheinCopy(zh: "登录后查看", en: "Log in to view").text(lang), systemImage: "person")
             } description: {
-                Text(CheinCopy(zh: "登录后查看群资料和成员", en: "Sign in to see the group and its members").text(lang))
+                Text(CheinCopy(zh: "登录后查看群资料和成员", en: "Log in to see the group and its members").text(lang))
             } actions: {
-                Button(CheinCopy(zh: "登录", en: "Sign in").text(lang)) { session.go("login") }
+                Button(CheinCopy(zh: "登录", en: "Log in").text(lang)) { session.go("login") }
                     .buttonStyle(.cheinPrimary)
             }
         default:

@@ -31,8 +31,6 @@ struct RoamSessionPage: View {
     @Environment(\.cheinRootTab) private var rootTab
     var state: String
     var isRoot: Bool
-    /// lane-back-1224: this lane was pushed by another lane (the frame), so the first page can be swiped back too.
-    @Environment(\.cheinPushedPage) private var pushed
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -88,8 +86,7 @@ struct RoamSessionPage: View {
             }
         }
         .l03HideSystemBack()
-        // The walk's back asks first (离开): there the swipe is held; signed out and on the recap it pops.
-        .cheinSystemSwipeBack(L03Back.swipe(isRoot: isRoot, pushed: pushed, asks: L03Back.sessionAsks(shown)))
+        .cheinSystemSwipeBack(isRoot ? nil : true)
         .l03Sheet(item: $sheet, tall: { $0.tall }) { item in
             sheetBody(item).l03Sheet(item: $cover, tall: { $0.tall }) { sheetBody($0) }
         }
@@ -287,12 +284,12 @@ struct RoamSessionPage: View {
 
     private var peopleChip: String {
         if L03Data.runners.count == 3 { return L03Text.nearbyThree.text(lang) }
-        return lang == .en ? "\(L03Data.runners.count) \(L03Data.runners.count == 1 ? "person" : "people") nearby" : "附近 \(L03Data.runners.count) 人"
+        return lang == .en ? "Nearby \(L03Data.runners.count) people" : "附近 \(L03Data.runners.count) 人"
     }
 
     private var nearbyA11y: String {
         if L03Data.runners.count == 3 { return L03Text.nearbyThreeA11y.text(lang) }
-        return lang == .en ? "\(L03Data.runners.count) \(L03Data.runners.count == 1 ? "explorer" : "explorers") nearby" : "附近 \(L03Data.runners.count) 位探索者"
+        return lang == .en ? "Nearby \(L03Data.runners.count) explorers" : "附近 \(L03Data.runners.count) 位探索者"
     }
 
     private var challengeChip: String {
@@ -592,7 +589,8 @@ struct RoamSessionPage: View {
             HStack(alignment: .center, spacing: CheinRadius.s) {
                 // `.§arr .ic`: a 40 pt icon tile with the pin, in the kit's tile grey (pictures 27: the glyph stood bare,
                 // the dark seal fill did not show on the card).
-                CheinPin(style: .body)
+                Image(systemName: "mappin")
+                    .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: 40, height: 40)
                     .background(CheinPaper.leadWell, in: CheinRadius.continuous(CheinRadius.s))
@@ -638,7 +636,6 @@ struct RoamSessionPage: View {
             }
             Spacer()
             L03GlassButton(symbol: "ellipsis", label: L03Text.more.text(lang)) { openMore() }
-                .cheinMenuSource()
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -1503,7 +1500,8 @@ struct RoamSessionPage: View {
 
     private func seeRow(_ title: String, symbol: String, sub: String, locked: Bool, on: Binding<Bool>) -> some View {
         HStack(spacing: CheinSpace.cardGap) {
-            L03Glyph(symbol, .body, weight: .semibold)
+            Image(systemName: symbol)
+                .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinSpace.side * 2 + CheinRadius.xs, height: CheinSpace.side * 2 + CheinRadius.xs)
                 .background(CheinColor.secondaryFill, in: Circle())

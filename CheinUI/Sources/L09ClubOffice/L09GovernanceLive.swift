@@ -14,13 +14,10 @@ import SwiftUI
 public struct L09GovMember: Sendable, Equatable, Identifiable {
     public let id: Int
     public let name: String
-    /// The member's picture, when the read carries one.
-    public let avatarURL: String?
 
-    public init(id: Int, name: String, avatarURL: String? = nil) {
+    public init(id: Int, name: String) {
         self.id = id
         self.name = name
-        self.avatarURL = avatarURL
     }
 }
 
@@ -163,39 +160,10 @@ enum L09GovernanceLiveMap {
         platform ? CheinCopy(zh: "平台治理", en: "Platform governance") : CheinCopy(zh: "俱乐部治理", en: "Club governance")
     }
 
-    /// 至 12月20日 / until Dec 20; nothing when the read does not say how long.
     static func expiry(until: String?, platformPermanent: Bool) -> CheinCopy {
         if platformPermanent { return CheinCopy(zh: "平台永久封禁", en: "Permanently banned by the platform") }
-        guard let day = self.day(until) else { return CheinCopy(zh: "", en: "") }
-        return CheinCopy(zh: "至 \(day.zh)", en: "until \(day.en)")
-    }
-
-    /// A server day in the HTML's form: `11月20日`, `10月02日` (`Nov 20`). The server's text is China time; a text
-    /// that is no date stays as sent; a dash or nothing is nil.
-    static func day(_ raw: String?) -> CheinCopy? {
-        guard let text = L09OfficeTime.present(raw) else { return nil }
-        guard let moment = L09OfficeTime.parse(text) else { return CheinCopy(zh: text, en: text) }
-        let civil: (date: String, time: String) = L09EventOpsZone.civil(moment.instant, in: L09EventOpsZone.china)
-        let parts: [Substring] = civil.date.split(separator: "-")
-        guard parts.count == 3, let month = Int(parts[1]), (1...12).contains(month) else { return CheinCopy(zh: text, en: text) }
-        let names: [String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-        let dayNumber: Int = Int(parts[2]) ?? 0
-        return CheinCopy(zh: "\(month)月\(parts[2])日", en: "\(names[month - 1]) \(dayNumber)")
-    }
-
-    /// Parts joined with ` · `, without the ones that are empty.
-    static func joined(_ parts: [CheinCopy]) -> CheinCopy {
-        let shown: [CheinCopy] = parts.filter { (part: CheinCopy) -> Bool in !part.zh.isEmpty }
-        return CheinCopy(
-            zh: shown.map { (part: CheinCopy) -> String in part.zh }.joined(separator: " · "),
-            en: shown.map { (part: CheinCopy) -> String in part.en }.joined(separator: " · ")
-        )
-    }
-
-    /// A member without a nickname is 城瘾玩家 / Chein player.
-    static func nickname(_ text: String) -> CheinCopy {
-        let shown: (zh: String, en: String) = L09OfficeName.person(text)
-        return CheinCopy(zh: shown.zh, en: shown.en)
+        guard let until else { return CheinCopy(zh: "未设期限", en: "No end date") }
+        return CheinCopy(zh: "至 \(until)", en: "until \(until)")
     }
 
     static func caseType(_ kind: String) -> CheinCopy {
@@ -205,16 +173,5 @@ enum L09GovernanceLiveMap {
         case "REPORT_ACTIVITY": return CheinCopy(zh: "活动举报", en: "Activity report")
         default: return CheinCopy(zh: "成员举报", en: "Report member")
         }
-    }
-
-    /// 当前封禁: `俱乐部治理 · 11月20日 至 12月20日` (the HTML's row), parts the read lacks left out.
-    static func appealLine(_ ban: L09GovActiveBan) -> CheinCopy {
-        let source: CheinCopy = self.source(ban.platform)
-        let start: CheinCopy? = day(ban.bannedAt)
-        if !ban.platformPermanent, let end = day(ban.until) {
-            guard let start else { return joined([source, CheinCopy(zh: "至 \(end.zh)", en: "until \(end.en)")]) }
-            return CheinCopy(zh: "\(source.zh) · \(start.zh) 至 \(end.zh)", en: "\(source.en) · \(start.en) until \(end.en)")
-        }
-        return joined([source, start ?? CheinCopy(zh: "", en: ""), expiry(until: nil, platformPermanent: ban.platformPermanent)])
     }
 }

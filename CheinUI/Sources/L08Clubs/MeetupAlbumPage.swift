@@ -122,8 +122,8 @@ struct MeetupAlbumPage: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .signedOut:
             CheinPaperUnavailable(symbol: "person.crop.circle",
-                                  title: CheinCopy(zh: "登录后查看相册", en: "Sign in to see the album").text(lang),
-                                  actionTitle: CheinCopy(zh: "登录", en: "Sign in").text(lang)) { session.open("login", params: ["back": "meetup-album"]) }
+                                  title: CheinCopy(zh: "登录后查看相册", en: "Log in to see the album").text(lang),
+                                  actionTitle: CheinCopy(zh: "登录", en: "Log in").text(lang)) { session.open("login", params: ["back": "meetup-album"]) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .notOpen:
             ScrollView { CheinUnavailable(actionTitle: CheinCopy(zh: "返回", en: "Back")) { session.back() } }
@@ -357,7 +357,7 @@ struct MeetupAlbumPage: View {
         // A reload that fails keeps the album on screen.
         if hadAlbum, case .failed = result {
             pendingOpen = nil
-            session.say(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"))
+            session.say(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again."))
             return
         }
         switch result {

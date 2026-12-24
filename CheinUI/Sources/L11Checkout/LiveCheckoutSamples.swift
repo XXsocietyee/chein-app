@@ -278,7 +278,7 @@ struct L11LiveCheckoutSample: View {
                 L11LiveGroup(hasHeader: false, bare: true) { EmptyView() } rows: {
                     L11LiveSuccessHeader(kicker: t("外滩夜行 · 老城厢灯影", "Bund Night Walk · Old Town Lanterns"),
                                          title: free ? t("报名成功", "Registered") : t("支付成功", "Paid"),
-                                         line: t("票已放入票夹", "Added to your ticket wallet"))
+                                         line: t("票已放入票夹", "Your ticket is in the wallet"))
                     L11LiveTicketCard(kicker: free ? t("体验票 × 1", "Trial ticket × 1") : t("标准票 × 1", "Standard ticket × 1"),
                                       title: t("外滩夜行 · 老城厢灯影", "Bund Night Walk · Old Town Lanterns"),
                                       line: t("12月27日 19:30 · 外滩源", "Dec 27, 19:30 · Rockbund"),
@@ -297,7 +297,7 @@ struct L11LiveCheckoutSample: View {
                 if !free {
                     // The app's pay step after the read-back says paid: the paid line and 查看门票.
                     L11LiveGroup(t("订单支付", "Payment")) {
-                        L11LiveCardRow(first: true) { Text(t("支付成功，票已放入票夹", "Paid. Added to your ticket wallet")) }
+                        L11LiveCardRow(first: true) { Text(t("支付成功，票已放入票夹", "Paid. Your ticket is in the wallet.")) }
                         L11LiveCardRow(first: false) { Text(t("查看门票", "View ticket")).font(.chein(.body, weight: .semibold)) }
                     }
                 }

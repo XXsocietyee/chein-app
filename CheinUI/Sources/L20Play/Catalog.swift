@@ -81,19 +81,6 @@ public enum L20Play {
         hosted && inStack && kitFramed.contains(pageID)
     }
 
-    /// lane-back-1224: inside a stack every native L20 page opens the next one as a real push (`L20Session.framed`), so
-    /// the system back and swipe pop one page and no drawn back stands beside the system one. A borrowed page
-    /// (`entry` names another screen) and a host outside any stack (previews) still swap in place.
-    static func pushesInStack(inStack: Bool, entry: String?) -> Bool {
-        inStack && entry == nil
-    }
-
-    /// A layer drawn over a pushed page (dialog card, seal ceremony, fe-play station card) holds the edge swipe; native
-    /// sheets hold it themselves.
-    static func blocksSwipe(dialog: Bool, seal: Bool, hero: Bool) -> Bool {
-        dialog || seal || hero
-    }
-
     /// play-scan without the live scanner and checkin can only pretend to read a code.
     /// `hosted` + `fixture` (QA-290, Debug `--fixture-world` only): the preview-only pages render natively.
     @MainActor
@@ -122,49 +109,37 @@ public struct L20PlayHost: View {
     private let rootID: String
 
     public init(pageID: String = "play-hub", state: String = "normal", params: [String: String] = [:]) {
-        self.init(pageID: pageID, state: state, params: params, log: nil)
-    }
-
-    /// `log`: the play records of the page that pushed this one (`L20PlayLog`), so a run started or finished on one
-    /// page of the chain shows on the others, as it did when the pages swapped in place.
-    init(pageID: String, state: String, params: [String: String], log: L20PlayLog?) {
         rootID = pageID
         #if DEBUG
         // `poi-challenge@live`: the live page on scripted answers (L20PoiLiveSample.swift); never in Release.
         let start = L20PoiLiveSample.prepare(pageID: pageID, state: state, params: params)
-        _session = StateObject(wrappedValue: L20Session(pageID: pageID, state: start.state, params: start.params, log: log))
+        _session = StateObject(wrappedValue: L20Session(pageID: pageID, state: start.state, params: start.params))
         #else
-        _session = StateObject(wrappedValue: L20Session(pageID: pageID, state: state, params: params, log: log))
+        _session = StateObject(wrappedValue: L20Session(pageID: pageID, state: state, params: params))
         #endif
     }
 
     @ViewBuilder public var body: some View {
         // Only where the router shows the native page (no redirect, no old screen).
-        if L20Play.pushesInStack(inStack: stackHost != nil,
-                                 entry: L20Play.entry(for: rootID, hosted: sessionPage != nil, live: CheinData.resolve(L20PlayData.self) != nil)) {
-            pushing(kit: L20Play.usesKitFrame(rootID, hosted: sessionPage != nil, inStack: stackHost != nil))
+        if L20Play.usesKitFrame(rootID, hosted: sessionPage != nil, inStack: stackHost != nil),
+           L20Play.entry(for: rootID, hosted: true, live: CheinData.resolve(L20PlayData.self) != nil) == nil {
+            framed
         } else {
             swapped
         }
     }
 
-    /// Inside a stack (lane-back-1224): the page sits on the app's stack under the system bar (back and swipe from the
-    /// stack); what it opens is pushed on the same stack and pops one page at a time. `kit`: the kit's frame
-    /// (`L20Play.kitFramed`, system title and toolbar); otherwise the page keeps its drawn row, without its back on a push.
-    private func pushing(kit: Bool) -> some View {
+    /// The kit's frame: the page sits on the app's stack under the system bar (back and swipe from the stack); what it
+    /// opens is pushed on the same stack and pops one page at a time.
+    private var framed: some View {
         L20Router()
             .environmentObject(session)
-            .environment(\.l20KitFrame, kit)
-            // On a push the title and tool join the system back in the one bar (no drawn row under it).
-            .environment(\.l20SystemBar, pushedPage && !kit)
+            .environment(\.l20KitFrame, true)
             // The system bar shows the back on a pushed page; the page's own back steps aside (NATIVE-RULES R1).
             .environment(\.cheinSystemBack, pushedPage)
-            .navigationDestination(item: $session.pushed) { [log = session.log] push in
-                L20PushedPage(push: push, log: log) { [weak session] in session?.pushed = nil }
+            .navigationDestination(item: $session.pushed) { push in
+                L20PushedPage(push: push) { [weak session] in session?.pushed = nil }
             }
-            // A dialog, the seal or the station card over the page: the edge swipe must not pop the page under it.
-            .cheinSystemSwipeBack(L20Play.blocksSwipe(dialog: session.dialog != nil, seal: session.seal != nil,
-                                                      hero: session.heroID != nil && session.pageID == "fe-play") ? false : nil)
             .onAppear {
                 session.framed = true
                 let pop = localBack
@@ -217,13 +192,12 @@ public struct L20PlayHost: View {
 /// lane's page through the app's router. The system back and swipe pop it; its own back runs `pop`.
 private struct L20PushedPage: View {
     let push: L20Push
-    let log: L20PlayLog
     let pop: @MainActor @Sendable () -> Void
 
     @ViewBuilder var body: some View {
         Group {
             if L20Play.ownPages.contains(push.pageID) {
-                L20PlayHost(pageID: push.pageID, state: push.state, params: push.params, log: log)
+                L20PlayHost(pageID: push.pageID, state: push.state, params: push.params)
             } else {
                 CheinRoutedPage(id: push.pageID, state: push.state, params: push.params) {
                     StateBox(system: "link", title: "链接已失效", action: "返回") { pop() }

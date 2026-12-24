@@ -71,7 +71,7 @@ struct U3ChannelInfoFace: View {
             if let path = person.picture {
                 CheinPicture(path)
                     .frame(width: size, height: size)
-                    .background(CheinPaper.card)
+                    .background(CheinColor.raised)
                     .clipShape(Circle())
             } else {
                 Text(person.letter)

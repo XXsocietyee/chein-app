@@ -78,26 +78,12 @@ struct L12Nav<Content: View>: View {
                         .accessibilityLabel(trailingLabel)
                         .cheinHaptic(.selection, trigger: trailingTaps)
                     }
-                    // The button is the approved 44 pt glass circle itself: no second disc of the bar's glass behind it.
-                    .l12OwnGlass()
                 }
             }
         if clear || hidesBar {
             base.toolbarBackground(.hidden, for: .navigationBar)
         } else {
             base
-        }
-    }
-}
-
-extension ToolbarContent {
-    /// Drops the shared iOS 26 glass behind a toolbar item that draws its own circle (as `l02OwnGlass()` in L02).
-    @ToolbarContentBuilder
-    func l12OwnGlass() -> some ToolbarContent {
-        if #available(iOS 26.0, macOS 26.0, *) {
-            self.sharedBackgroundVisibility(.hidden)
-        } else {
-            self
         }
     }
 }

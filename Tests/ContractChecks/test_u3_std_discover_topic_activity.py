@@ -86,13 +86,11 @@ class TopicListCategoryEmptyTests(unittest.TestCase):
         self.assertNotIn('下还没有主题', topic_list())
 
 class TopicListTagDotTests(unittest.TestCase):
-    def test_row_tag_has_no_dot_the_activity_status_keeps_it(self):
-        # ui-3 review 12-24 10:55 #5 (pictures 27 part 4): the topic row's tag has no dot; the activity status keeps it.
+    def test_row_tag_has_the_dot_like_the_activity_status(self):
         src = topic_list()
         self.assertIn('topicTag(topic.tag.text(lang).isEmpty ? topic.meta.text(lang) : topic.tag.text(lang))', src)
         tag = between(src, 'private func topicTag(_ title: String) -> some View {', '\n    }\n')
-        self.assertNotIn('CheinPaperDot', tag)
-        self.assertIn('Text(title)', tag)
+        self.assertIn('CheinPaperDot(title, tint: CheinPaper.hot, font: .chein(.subhead))', tag)
         self.assertIn('CheinPaperDot(event.status.text(lang), tint:', activity_list())
 
 class ActivityListSignedOutTests(unittest.TestCase):

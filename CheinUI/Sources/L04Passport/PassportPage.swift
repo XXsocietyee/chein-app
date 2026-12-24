@@ -376,7 +376,7 @@ struct PassportPage: View {
         guard let live else { return L04Copy.streakTitle }
         // A streak the server did not send is not shown as 0 days.
         guard let days = live.streakDays else { return CheinCopy(zh: "连续漫游", en: "Roam streak") }
-        return CheinCopy(zh: "连续漫游 \(days) 天", en: "\(days)-day roam streak")
+        return CheinCopy(zh: "连续漫游 \(days) 天", en: "Roam streak \(days) days")
     }
 
     private var streakTomorrow: CheinCopy? {

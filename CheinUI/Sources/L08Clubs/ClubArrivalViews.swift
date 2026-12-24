@@ -95,7 +95,7 @@ struct ClubArrivalInvitationView: View {
         VStack(alignment: .leading, spacing: 0) {
             if fill { Spacer(minLength: photoHeight * 0.55) } else { Color.clear.frame(height: photoHeight * 0.55) }
             if let over = invite.over {
-                Text(over == .ended ? CheinCopy(zh: "已结束", en: "Ended").text(lang) : CheinCopy(zh: "已取消", en: "Canceled").text(lang))
+                Text(over == .ended ? CheinCopy(zh: "已结束", en: "Ended").text(lang) : CheinCopy(zh: "已取消", en: "Cancelled").text(lang))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(Color.white)
                     .padding(.horizontal, 11)
@@ -492,7 +492,7 @@ struct ClubArrivalStampView: View {
                         .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                 }
                 if answer == .noPermission {
-                    link(CheinCopy(zh: "定位设置", en: "Location settings")) { onAction(.settings) }
+                    link(CheinCopy(zh: "定位设置", en: "Location Settings")) { onAction(.settings) }
                 }
                 if codeOffered && words.action != .code {
                     link(CheinCopy(zh: "输入签到码", en: "Enter code")) { onAction(.code) }
@@ -522,8 +522,8 @@ struct ClubArrivalStampView: View {
         case .nextEvent: CheinCopy(zh: "看下一场", en: "See the next one")
         case .invitation: CheinCopy(zh: "看邀请", en: "See the invitation")
         case .retry: CheinCopy(zh: "重试", en: "Try again")
-        case .login: CheinCopy(zh: "登录", en: "Sign in")
-        case .settings: CheinCopy(zh: "定位设置", en: "Location settings")
+        case .login: CheinCopy(zh: "登录", en: "Log in")
+        case .settings: CheinCopy(zh: "定位设置", en: "Location Settings")
         }
     }
 }

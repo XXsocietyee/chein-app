@@ -186,7 +186,7 @@ struct OfficialDetailView: View {
                 titleWeight: .semibold,
                 action: { store.toast(t("打开地图导航到\(checkIn.place.zh)", "Opening Maps to \(checkIn.place.en)")) }
             ) {
-                L11PinLeadIcon()
+                CheinPaperLeadIcon("mappin")
             } trailing: {
                 Text(t("导航", "Directions"))
                     .font(.chein(.subhead, weight: .medium))
@@ -194,7 +194,7 @@ struct OfficialDetailView: View {
             }
             CheinPaperRow(
                 checkIn.host.text(lang),
-                subtitle: t("主办方", "Organizer"),
+                subtitle: t("主办方", "Host"),
                 separator: 70,
                 titleWeight: .semibold,
                 action: callHost
@@ -358,7 +358,7 @@ struct OfficialDetailView: View {
         case "ended": return (t("已结束", "Ended"), CheinPaper.ink3)
         case "offline": return (t("已下线", "Offline"), CheinPaper.ink3)
         case "paused": return (t("已暂停", "Paused"), CheinPaper.warn)
-        case "settling": return (t("待结算", "Results pending"), CheinPaper.ink3)
+        case "settling": return (t("待结算", "Settling"), CheinPaper.ink3)
         case "soon": return (t("即将开放", "Opening soon"), CheinPaper.warn)
         default:
             if joined { return (t("已报名", "Signed up"), CheinPaper.coral) }
@@ -387,7 +387,7 @@ struct OfficialDetailView: View {
                     Label {
                         Text(t("上海 · 外滩", "Shanghai · the Bund"))
                     } icon: {
-                        CheinPin(style: .subhead).foregroundStyle(CheinPaper.ink2)
+                        Image(systemName: "mappin").foregroundStyle(CheinPaper.ink2)
                     }
                     .frame(minHeight: CheinHit.minimum)
                     .contentShape(Rectangle())
@@ -405,14 +405,14 @@ struct OfficialDetailView: View {
     private var inline: L11InlineStatus? {
         switch state {
         case "paused": return L11InlineStatus(symbol: "pause.circle", tint: CheinPaper.warn, title: t("活动已暂停", "Event paused"), sub: t("恢复前不能报名", "Sign-up reopens when it resumes"))
-        case "settling": return L11InlineStatus(symbol: "clock", tint: CheinPaper.ink3, title: t("活动待结算", "Results pending"), sub: t("奖励结算后发放", "Rewards arrive after the results"))
+        case "settling": return L11InlineStatus(symbol: "clock", tint: CheinPaper.ink3, title: t("活动待结算", "Settling"), sub: t("奖励结算后发放", "Rewards arrive after settlement"))
         case "offline": return L11InlineStatus(symbol: "tray", tint: CheinPaper.ink3, title: t("活动已下线", "Event offline"), sub: nil)
-        case "invalid": return L11InlineStatus(symbol: "exclamationmark.triangle", tint: CheinPaper.danger, title: t("参与资格已失效", "Your entry is no longer valid"), sub: t("可联系主办方", "Contact the organizer"))
+        case "invalid": return L11InlineStatus(symbol: "exclamationmark.triangle", tint: CheinPaper.danger, title: t("参与资格已失效", "Your entry is no longer valid"), sub: t("可联系主办方", "Contact the host"))
         case "blocked": return L11InlineStatus(symbol: "lock", tint: CheinPaper.danger, title: t("暂时不能报名这一场", "You can’t sign up for this one"), sub: t("按平台规则", "Per platform rules"))
         case "ended": return L11InlineStatus(symbol: "flag", tint: CheinPaper.ink3, title: t("本期已于 12月8日 结束", "Ended on Dec 8"), sub: t("下一期开放会通知你", "We’ll tell you when the next one opens"))
         case "soon": return L11InlineStatus(symbol: "clock", tint: CheinPaper.warn, title: t("报名即将开放", "Sign-up opens soon"), sub: t("开放后通知你", "We’ll let you know"))
         case "wait-start": return L11InlineStatus(symbol: "clock", tint: CheinPaper.coral, title: t("已报名 · 待开始", "Signed up · starts soon"), sub: t("12月20日 19:00 集合", "Meet Dec 20, 19:00"))
-        case "topic-miss": return L11InlineStatus(symbol: "exclamationmark.triangle", tint: CheinPaper.warn, title: t("绑定的主题未找到", "Linked theme not found"), sub: t("点任务仍可前往绑定主题", "Tap the task to open the linked theme"))
+        case "topic-miss": return L11InlineStatus(symbol: "exclamationmark.triangle", tint: CheinPaper.warn, title: t("绑定的主题未找到", "The bound topic is missing"), sub: t("点任务仍可前往绑定主题", "Tap the task to open the bound topic"))
         default: return nil
         }
     }
@@ -504,8 +504,8 @@ struct OfficialDetailView: View {
     }
 
     private func missionSub(_ mission: L11Mission) -> String {
-        if state == "topic-miss" && mission.id == 2 { return t("点此前往绑定主题", "Tap to open the linked theme") }
-        if let topic = mission.topic { return t("主题 · \(topic.zh)", "Theme · \(topic.en)") }
+        if state == "topic-miss" && mission.id == 2 { return t("点此前往绑定主题", "Tap to open the bound topic") }
+        if let topic = mission.topic { return t("主题 · \(topic.zh)", "Topic · \(topic.en)") }
         return mission.detail.text(lang)
     }
 
@@ -552,7 +552,7 @@ struct OfficialDetailView: View {
 
     private func status(_ mission: L11Mission) -> CheinCopy {
         if joined && mission.done { return CheinCopy(zh: "已验证", en: "Verified") }
-        if state == "topic-miss" && mission.id == 2 { return CheinCopy(zh: "主题未找到", en: "Theme not found") }
+        if state == "topic-miss" && mission.id == 2 { return CheinCopy(zh: "主题未找到", en: "Topic missing") }
         if mission.unsupported { return CheinCopy(zh: "暂不支持", en: "Not supported") }
         if mission.arrive { return CheinCopy(zh: "去验证", en: "Verify") }
         return CheinCopy(zh: "自动同步", en: "Auto-sync")
@@ -694,7 +694,7 @@ struct OfficialDetailView: View {
 
     private var organizer: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CheinPaperSection(t("主办", "Organizer"))
+            CheinPaperSection(t("主办", "Host"))
             CheinPaperList {
                 CheinPaperRow(
                     t("主办控制台", "Host console"),
@@ -733,7 +733,7 @@ struct OfficialDetailView: View {
             if let locked = lockedCTA {
                 L11DockButton(title: locked, enabled: false) {}
             } else if state == "theme" {
-                L11DockButton(title: t("去绑定主题", "Open the linked theme")) {
+                L11DockButton(title: t("去绑定主题", "Open the bound topic")) {
                     store.go(CheinLink.to("topic-detail"), params: ["id": "t1"])
                 }
             } else if state == "explore" {
@@ -779,7 +779,7 @@ struct OfficialDetailView: View {
         switch state {
         case "ended": t("活动已结束", "Ended")
         case "offline": t("活动已下线", "Offline")
-        case "settling": t("活动待结算", "Results pending")
+        case "settling": t("活动待结算", "Settling")
         case "paused": t("活动已暂停", "Paused")
         case "invalid": t("参与资格已失效", "Entry invalid")
         case "soon": t("报名即将开放", "Opens soon")

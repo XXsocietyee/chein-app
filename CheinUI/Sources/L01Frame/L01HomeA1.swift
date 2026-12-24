@@ -46,7 +46,7 @@ struct HomePage: View {
                     L01TabState(
                         symbol: "wifi.slash",
                         title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
-                        detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
+                        detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
                         actionTitle: CheinCopy(zh: "重试", en: "Retry")
                     ) { retry() }
                 } else if phase == "loading" {
@@ -124,7 +124,10 @@ struct HomePage: View {
                 // No city yet (none chosen, none located): 选择城市 opens the full city list.
                 if cityKey == nil { session.open("city-picker") } else { citySheet = true }
             } label: {
-                cityLabel(pin: typeSize < .xLarge)
+                ViewThatFits(in: .horizontal) {
+                    cityLabel(pin: true)
+                    cityLabel(pin: false)
+                }
             }
             .buttonStyle(CheinPaperGlassStyle(.capsule))
             .accessibilityShowsLargeContentViewer { Label { Text(cityName ?? L01HomeCity.choose.text(lang)) } icon: { L01APin(style: .body) } }
@@ -182,15 +185,14 @@ struct HomePage: View {
         .padding(.bottom, 6)
     }
 
-    /// The city on one line; with large text the pin goes first, then the name gets a little smaller. Not `ViewThatFits`:
-    /// it measured the label with the pin and then drew the one without it, in a capsule too wide for it.
+    /// The city on one line; with large text the pin goes first, then the name gets a little smaller.
     private func cityLabel(pin: Bool) -> some View {
         HStack(spacing: 6) {
             if pin { L01APin(style: .footnote) } // the HTML's filled drop pin, as on onb-hero
             Text(cityName ?? L01HomeCity.choose.text(lang))
                 .font(.chein(.body, weight: .semibold))
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(pin ? 1 : 0.7)
             Image(systemName: "chevron.down").font(.chein(.caption, weight: .semibold))
         }
     }
@@ -292,7 +294,7 @@ struct HomePage: View {
             : content.pass.total != nil
                 ? CheinCopy(zh: "打开印章册", en: "Opens the stamp book")
                 : content.pass.hasStamps
-                    ? CheinCopy(zh: "打开漫游护照", en: "Opens the roam passport")
+                    ? CheinCopy(zh: "打开漫游护照", en: "Opens the Roam Passport")
                     : CheinCopy(zh: "打开漫游", en: "Opens Roam")).text(lang)))
     }
 
@@ -334,7 +336,7 @@ struct HomePage: View {
                 L01A1Row(
                     tile: "ticket.fill",
                     tint: CheinPaper.seal,
-                    title: CheinCopy(zh: "我的票夹", en: "My ticket wallet").text(lang),
+                    title: CheinCopy(zh: "我的票夹", en: "My tickets").text(lang),
                     value: content.tickets.map { CheinCopy(zh: "\($0) 张待使用", en: "\($0) to use").text(lang) },
                     titleWeight: .regular
                 ) {
@@ -502,7 +504,7 @@ struct HomePage: View {
             L01A1Group {
                 L01A1Row(tile: "map.fill", tint: CheinPaper.seal,
                          title: CheinCopy(zh: "发布城市主题", en: "Publish a city theme").text(lang),
-                         sub: CheinCopy(zh: "地点 + 玩法 + 故事", en: "Places + games + story").text(lang)) {
+                         sub: CheinCopy(zh: "地点 + 玩法 + 故事", en: "Places + play + story").text(lang)) {
                     session.switchRoot("template", nil, nil)
                 }
                 L01A1Divider(inset: 64)
@@ -606,7 +608,7 @@ struct HomePage: View {
 
     private func openCard(_ card: L01LiveHomeCard) {
         taps += 1
-        session.open(card.isActivity ? "activity-detail" : "topic-detail", params: isSample ? [:] : ["id": card.id])
+        session.open(card.isActivity ? "activity-detail" : "topic-detail", params: isSample ? [:] : ["id": card.id], fromCard: true)
     }
 
     /// System pull to refresh. The review host has nothing to read. A read that fails keeps the page and says so once.
@@ -958,7 +960,7 @@ enum L01A1 {
         if card.beta { return CheinCopy(zh: "Beta 试玩", en: "Beta").text(lang) }
         switch card.productType {
         case 1: return CheinCopy(zh: "城市定向", en: "City Orienteering").text(lang)
-        case 2: return CheinCopy(zh: "自由探索", en: "Free explore").text(lang)
+        case 2: return CheinCopy(zh: "自由探索", en: "Free Explore").text(lang)
         default:
             if !card.eyebrow.isEmpty { return card.eyebrow }
             return card.isActivity ? CheinCopy(zh: "活动", en: "Event").text(lang) : CheinCopy(zh: "主题", en: "Theme").text(lang)

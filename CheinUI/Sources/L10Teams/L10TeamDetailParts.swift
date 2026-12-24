@@ -104,9 +104,7 @@ struct L10TeamSeat: Identifiable {
     var role: CheinCopy?
     var captain = false
     var avatar: String?
-    /// Live: the member's own picture from the server; the letter stands in while it loads and without one.
-    var remote: URL?
-    var open: Bool { avatar == nil && remote == nil && role == nil }
+    var open: Bool { avatar == nil && role == nil }
 }
 
 /// `.c7-stat`: 26 pt bold value, 13 pt ink3 label, optional 4 pt green meter.
@@ -209,7 +207,7 @@ struct L10TeamSeatsCard: View {
         } else {
             Button { onSeat?(seat) } label: {
                 VStack(spacing: 6) {
-                    L10TeamFace(name: seat.name, diameter: 52, picture: seat.avatar, remote: seat.remote)
+                    L10Avatar(name: seat.name, diameter: 52, picture: seat.avatar)
                     Text(seat.name)
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(CheinPaper.ink)
@@ -226,27 +224,6 @@ struct L10TeamSeatsCard: View {
             .buttonStyle(L10Press())
             .disabled(onSeat == nil)
             .accessibilityElement(children: .combine)
-        }
-    }
-}
-
-/// A member's face: the server's picture (live), a bundled one (samples), else the letter disc.
-struct L10TeamFace: View {
-    let name: String
-    let diameter: CGFloat
-    var picture: String?
-    var remote: URL?
-
-    var body: some View {
-        if let remote {
-            CheinRemotePicture(url: remote) { (_: CheinPictureState) in
-                L10Avatar(name: name, diameter: diameter)
-            }
-            .frame(width: diameter, height: diameter)
-            .clipShape(Circle())
-            .accessibilityHidden(true)
-        } else {
-            L10Avatar(name: name, diameter: diameter, picture: picture)
         }
     }
 }
@@ -330,7 +307,6 @@ struct L10TeamTag: View {
 struct L10TeamPersonRow<Under: View, Trailing: View>: View {
     let name: String
     var avatar: String?
-    var remote: URL? = nil
     @ViewBuilder var under: () -> Under
     @ViewBuilder var trailing: () -> Trailing
     var onOpen: (() -> Void)?
@@ -339,7 +315,7 @@ struct L10TeamPersonRow<Under: View, Trailing: View>: View {
         HStack(alignment: .center, spacing: 14) {
             Button { onOpen?() } label: {
                 HStack(alignment: .center, spacing: 14) {
-                    L10TeamFace(name: name, diameter: 38, picture: avatar, remote: remote)
+                    L10Avatar(name: name, diameter: 38, picture: avatar)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(name)
                             .font(.chein(.body, weight: .medium))
@@ -366,8 +342,6 @@ struct L10TeamLeaveBar: View {
     let leaveTitle: CheinCopy
     var leaving = false
     var disbandTitle: CheinCopy?
-    /// False: the note alone (a member of a team that plays or ended has no leave, team.js still shows the note).
-    var showsButtons = true
     let onLeave: () -> Void
     var onDisband: (() -> Void)?
     var onOrders: (() -> Void)?
@@ -380,7 +354,6 @@ struct L10TeamLeaveBar: View {
             ? AnyLayout(VStackLayout(spacing: 10))
             : AnyLayout(HStackLayout(spacing: 10))
         return VStack(spacing: 14) {
-            if showsButtons {
             layout {
                 Button(action: onLeave) {
                     ZStack {
@@ -406,7 +379,6 @@ struct L10TeamLeaveBar: View {
                     }
                     .buttonStyle(L10Press())
                 }
-            }
             }
             HStack(spacing: 4) {
                 Text(CheinCopy(zh: "退队不退款，退票请到订单", en: "Leaving doesn't refund; refunds are in Orders").text(lang))

@@ -28,7 +28,7 @@ FILTERED = {
     'L10Teams': {'club-topic-detail': {'topicId'}, 'club-topic-story': {'topicId'}, 'team-join': {'code'}, 'my-teams': {'code'}},
     'L13Orders': {'ticket-detail': {'id'}, 'order-detail': {'id'}, 'refund': {'id'}, 'ticket-wallet': {'focusId'}},
     'L19Games': {'play-session': {'activityId', 'topicId'}},
-    'L20Play': {'play-merchant': {'id'}, 'poi-challenge': {'poiId'}, 'free-explore': {'activityId', 'topicId', 'registrationId', 'poiId'}},
+    'L20Play': {'play-merchant': {'id'}, 'poi-challenge': {'poiId'}},
 }
 # links-next-1224: every page closed in 1.0 and its parent (review's rule). A new closed page must be listed here.
 CLOSED = {'city-stamp': 'roam', 'citynode-code': 'roam', 'market-pass': 'market', 'video-bounty': 'home', 'play-circle': 'roam',

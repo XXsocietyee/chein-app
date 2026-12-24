@@ -13,7 +13,7 @@ struct L14Counterpart: Equatable, Sendable {
 
     var roleCopy: CheinCopy {
         switch role {
-        case .organiser: CheinCopy(zh: "主理人", en: "Host")
+        case .organiser: CheinCopy(zh: "主理人", en: "Organiser")
         case .merchant: CheinCopy(zh: "商家", en: "Merchant")
         }
     }
@@ -54,7 +54,7 @@ enum L14CounterpartCopy {
     static let noneTitle = CheinCopy(zh: "暂无提现联系人", en: "No withdrawal contact")
     static let noneDetail = CheinCopy(
         zh: "仅显示为你结算收益的主理人或商家。",
-        en: "Only hosts and merchants who settle your earnings appear here.")
+        en: "Only organizers and merchants who settle your earnings appear here.")
 }
 
 /// Prototype `.ob-bal` family: a surface card with a 44 pt initial avatar, name (600 17), role · org (13, ink2),
@@ -140,7 +140,7 @@ private struct L14CounterpartContact: ViewModifier {
 
     func body(content: Content) -> some View {
         let who = session.counterpart
-        let role = who?.roleCopy ?? CheinCopy(zh: "主理人", en: "Host")
+        let role = who?.roleCopy ?? CheinCopy(zh: "主理人", en: "Organiser")
         return content.alert(session.t(L14CounterpartCopy.alertTitle(role)), isPresented: $isPresented) {
             Button(session.t(L14CounterpartCopy.back), role: .cancel) {}
             if let who {

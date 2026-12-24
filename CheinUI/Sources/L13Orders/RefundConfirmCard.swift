@@ -27,8 +27,8 @@ enum L13RefundCopy {
     static let rule = CheinCopy(zh: "退款规则", en: "Refund rule")
     static let body = CheinCopy(
         zh: "取消后报名资格失效，现金退款和积分返还按本单实际支付记录处理。",
-        en: "Canceling ends your sign-up. Cash and points are returned according to this order's payment record.")
-    static let freeBody = CheinCopy(zh: "本单未收取费用，取消后报名资格失效。", en: "No fee was charged. Canceling ends your sign-up.")
+        en: "Cancelling ends your sign-up. Cash and points are returned according to this order's payment record.")
+    static let freeBody = CheinCopy(zh: "本单未收取费用，取消后报名资格失效。", en: "No fee was charged. Cancelling ends your sign-up.")
     static let sampleDeadline = CheinCopy(zh: "可免费取消至 2026-12-11 19:30。", en: "Free cancellation until 2026-12-11 19:30.")
     static let freeSpot = CheinCopy(zh: "名额释放，需要时请重新报名", en: "Spot released. Sign up again if you need it")
     static let voids = CheinCopy(zh: "此操作不可撤销，取消后这张票作废", en: "This can't be undone; the ticket becomes void")
@@ -142,10 +142,9 @@ struct L13RefundConfirmCard: View {
                             .background(CheinColor.primaryFill, in: Capsule())
                     }
                     Spacer(minLength: CheinRadius.xs)
-                    // 不退 is a rule, not an error: the same ink as the other tiers (red is for errors only).
                     Text(tier.outcome.text(lang))
                         .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .foregroundStyle(tier == .none ? CheinColor.destructive : CheinColor.textPrimary)
                         .multilineTextAlignment(.trailing)
                         .fixedSize(horizontal: false, vertical: true)
                 }

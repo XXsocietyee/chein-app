@@ -50,13 +50,13 @@ struct InvitePage: View {
         guard let liveInvitees = liveInvitees ?? (L16Live.data != nil ? [L16LiveInvitee]() : nil) else {
             return syncing
                 ? CheinCopy(zh: "已邀请 4 人", en: "4 invited")
-                : CheinCopy(zh: "已邀请 4 人 · 已到账 3 人", en: "4 invited · 3 rewarded")
+                : CheinCopy(zh: "已邀请 4 人 · 已到账 3 人", en: "4 invited · 3 paid")
         }
         let invited = liveTotal ?? liveInvitees.count
         let paid = liveEarned.count
         return syncing
             ? CheinCopy(zh: "已邀请 \(invited) 人", en: "\(invited) invited")
-            : CheinCopy(zh: "已邀请 \(invited) 人 · 已到账 \(paid) 人", en: "\(invited) invited · \(paid) rewarded")
+            : CheinCopy(zh: "已邀请 \(invited) 人 · 已到账 \(paid) 人", en: "\(invited) invited · \(paid) paid")
     }
 
     /// `refreshing`: pull to refresh, which keeps the shown content while reading and after a failed read.
@@ -132,7 +132,7 @@ struct InvitePage: View {
     private var states: some View {
         switch phase {
         case "signed-out":
-            L16ComplStateBox(symbol: "person", title: CheinCopy(zh: "登录后查看邀请记录", en: "Sign in to view invite history"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {
+            L16ComplStateBox(symbol: "person", title: CheinCopy(zh: "登录后查看邀请记录", en: "Sign in to view invitation records"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {
                 bus.push(CheinLink.to("login"), lang: lang)
             }
         case "no-permission":
@@ -148,8 +148,9 @@ struct InvitePage: View {
                 if L16Live.data != nil, state == "normal" { liveTick += 1 } else { phase = "normal" }
             }
         case "empty":
-            // trust.js `ui.artEmpty`: the two-layer empty drawing and one line, no action.
-            CheinEmptyArt(CheinCopy(zh: "还没有人接受你的邀请", en: "Nobody has accepted your invite yet").text(lang))
+            // trust.js `ui.artEmpty`: the two-layer empty illustration and one line, no action. Asset request:
+            // empty_state_bg / empty_state_figure are not in CheinAssets yet, so a symbol tile stands in.
+            L16ComplStateBox(symbol: "person.2.fill", title: CheinCopy(zh: "还没有人接受你的邀请", en: "Nobody has accepted your invite yet"))
         case "normal", "pending-sync":
             L16Arrive(index: 0) { summary }
             ForEach(Array(months.enumerated()), id: \.element.id) { offset, month in
@@ -271,7 +272,7 @@ struct InvitePage: View {
     /// trust.js month total: `N 人` while syncing or when nobody in the month was paid, else the month's reward.
     private func monthTotal(_ month: L16InviteMonth) -> String {
         let paid = month.people.contains { !$0.muted && !$0.syncing }
-        if syncing || !paid { return CheinCopy(zh: "\(month.people.count) 人", en: "\(month.people.count) \(month.people.count == 1 ? "person" : "people")").text(lang) }
+        if syncing || !paid { return CheinCopy(zh: "\(month.people.count) 人", en: "\(month.people.count) people").text(lang) }
         return month.reward.text(lang)
     }
 

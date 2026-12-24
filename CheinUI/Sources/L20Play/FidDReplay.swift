@@ -192,7 +192,7 @@ struct FidDReplay: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(L20Copy.both(
             "\(record.title) 路线回放：\(String(format: "%.1f", record.km)) 公里，\(record.stamps) 枚印章",
-            "\(L20Copy.s(record.title).en) route replay: \(String(format: "%.1f", record.km)) km, \(record.stamps) \(record.stamps == 1 ? "stamp" : "stamps")"
+            "\(L20Copy.s(record.title).en) route replay: \(String(format: "%.1f", record.km)) km, \(record.stamps) stamps"
         ).text(lang)))
         .accessibilityAddTraits(.isImage)
     }
@@ -233,8 +233,7 @@ struct FidDReplay: View {
                 hairline
                 counter("\(Int((Double(record.mins) * ec).rounded()))", "分钟")
                 hairline
-                let shownStamps = Int((Double(record.stamps) * ec).rounded())
-                counter("\(shownStamps)", "枚印章", en: shownStamps == 1 ? "stamp" : "stamps")
+                counter("\(Int((Double(record.stamps) * ec).rounded()))", "枚印章")
                 hairline
                 counter(String(format: "%.1f", record.pct * ec), "城市 %")
             }
@@ -249,14 +248,14 @@ struct FidDReplay: View {
         CheinColor.secondaryFill.opacity(0.4).frame(width: 0.5).padding(.vertical, CheinRadius.xs)
     }
 
-    private func counter(_ value: String, _ label: String, en: String? = nil) -> some View {
+    private func counter(_ value: String, _ label: String) -> some View {
         VStack(spacing: CheinRadius.xs / 4) {
             Text(verbatim: value)
                 .font(.chein(.title3, weight: .heavy))
                 .monospacedDigit()
                 .foregroundStyle(CheinColor.textPrimary)
                 .contentTransition(.numericText())
-            Txt(label, en: en, style: .caption, role: .tertiary, align: .center)
+            Txt(label, style: .caption, role: .tertiary, align: .center)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, CheinRadius.s)

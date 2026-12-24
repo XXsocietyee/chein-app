@@ -100,7 +100,7 @@ struct L06IMListRow: View {
         if let preview = item.preview { parts.append(preview.text(lang)) }
         parts.append(L06IMListClock.label(item.at).text(lang))
         if item.unread > 0 { parts.append(CheinCopy(zh: "未读", en: "Unread").text(lang)) }
-        if item.muted { parts.append(CheinCopy(zh: "已开启免打扰", en: "Muted").text(lang)) }
+        if item.muted { parts.append(CheinCopy(zh: "已开启免打扰", en: "Do Not Disturb on").text(lang)) }
         if let invite = item.invite { parts.append(invite.status.text(lang)) }
         if let delivery = L06UnservedGate.delivery(item.delivery) { parts.append(delivery.label.text(lang)) }
         return parts.joined(separator: "，")
@@ -257,7 +257,7 @@ struct L06IMListRow: View {
             Image(systemName: "bell.slash")
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
-                .accessibilityLabel(Text(CheinCopy(zh: "已开启免打扰", en: "Muted").text(lang)))
+                .accessibilityLabel(Text(CheinCopy(zh: "已开启免打扰", en: "Do Not Disturb on").text(lang)))
         }
         if item.system {
             tag(CheinCopy(zh: "系统", en: "System"))

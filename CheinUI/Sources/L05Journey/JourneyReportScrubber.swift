@@ -141,10 +141,10 @@ enum JourneyReportScrubberCopy {
         return stops.indices.map { "\($0 + 1)" }
     }
 
-    static let rulerLabel = CheinCopy(zh: "站点刻度", en: "Stop timeline")
+    static let rulerLabel = CheinCopy(zh: "站点刻度", en: "Stop ruler")
     static let previous = CheinCopy(zh: "上一站", en: "Previous stop")
     static let next = CheinCopy(zh: "下一站", en: "Next stop")
-    static let routeLabel = CheinCopy(zh: "本局路线", en: "This run's route")
+    static let routeLabel = CheinCopy(zh: "本局路线", en: "Route of this run")
 }
 
 // MARK: - Hero

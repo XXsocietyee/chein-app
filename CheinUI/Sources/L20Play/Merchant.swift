@@ -225,7 +225,7 @@ struct PlayMerchantPage: View {
                 .padding(.horizontal, CheinSpace.side)
             PlayCard {
                 detailLayout(alignment: .center, spacing: CheinSpace.cardGap) {
-                    CheinPin(style: .body).foregroundStyle(CheinColor.textPrimary)
+                    Image(systemName: "mappin").foregroundStyle(CheinColor.textPrimary)
                     VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
                         Txt("上海市徐汇区永嘉路 291 弄")
                         Txt("今日 10:00–21:00", role: .secondary)
@@ -359,7 +359,8 @@ struct PlayMerchantPage: View {
             #endif
             session.report("上海市徐汇区永嘉路 291 弄 · 已复制")
         }, haptic: .light) {
-            CheinPin(style: .body)
+            Image(systemName: "mappin")
+                .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(minWidth: CheinSpace.rowHeight + CheinSpace.side, minHeight: CheinSpace.cta)
                 .background(CheinColor.secondaryFill, in: Capsule())
@@ -547,7 +548,7 @@ struct MerchantRateSheet: View {
                             .foregroundStyle(CheinColor.warning)
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
-                    .accessibilityLabel(Text(L20Copy.both("\(star) 星", "\(star) \(star == 1 ? "star" : "stars")").text(lang)))
+                    .accessibilityLabel(Text(L20Copy.both("\(star) 星", "\(star) stars").text(lang)))
                 }
             }
             .frame(maxWidth: .infinity)
@@ -561,7 +562,7 @@ struct MerchantRateSheet: View {
                 PButton("提交评价", enabled: false, reason: missing) {}
             }
         }
-        .accessibilityAction(named: Text(L20Copy.both("提交评价", "Submit review").text(lang))) {
+        .accessibilityAction(named: Text(L20Copy.both("提交评价", "Submit the review").text(lang))) {
             guard ready else { session.report(missing); return }
             laneClose(session, laneNav)
             session.report("评价已提交，审核通过后公开")

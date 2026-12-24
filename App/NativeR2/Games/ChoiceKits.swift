@@ -10,8 +10,6 @@ import UIKit
 @MainActor struct ChoiceBranchKit: View {
     let context: GamesBKitContext
     var cast: CastStoryContext? = nil
-    /// The option whose row was tapped; the system confirmation is open for it.
-    @State private var confirming: PlayKitOption?
     private var raw: PlayWireValue { context.segment }
     /// MP R5 feedback branch: `writable` false (another member decides, or the step is closed) greys every option.
     static func writable(_ raw: PlayWireValue) -> Bool { raw["writable"].bool != false }
@@ -19,9 +17,8 @@ import UIKit
         Binding(get: { context.selection.wrappedValue.first ?? "" },
                 set: { context.selection.wrappedValue = $0.isEmpty ? [] : [$0]; context.markDirty() })
     }
-    /// kits.js K.branch: step title → story body → option rows (chevron in a circle, text). A tap opens the system
-    /// confirmation, then sends CHOOSE (games lead 12-24: no picker, no separate 确认选择); a single option (a
-    /// feedback step's 继续) still sends on tap; the end step shows 结局.
+    /// MP `playkit-branch`: step title → story body → numbered option lines (pick, can change) → 确认选择 on the bottom
+    /// bar (`nativeKitSubmitB`); a single option (a feedback step's 继续) confirms on tap; the end step shows 结局.
     var body: some View {
         Section {
             if let echo = CastBranchEcho(branch: raw) {
@@ -58,33 +55,19 @@ import UIKit
             }
         } else if !ended, options.count > 1 {
             Section {
-                ForEach(options) { option in
-                    Button {
-                        pick.wrappedValue = option.id
-                        confirming = option
-                    } label: {
-                        ChoiceBranchRow(label: option.label)
+                Picker(selection: pick) {
+                    ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
+                        Text(verbatim: "\(index + 1) · \(option.label)")
+                            .accessibilityLabel(Text(verbatim: option.label))
+                            .accessibilityIdentifier("playkit.branch.option." + option.id)
+                            .tag(option.id)
                     }
-                    .buttonStyle(.plain)
-                    .disabled(!context.enabled || !Self.writable(raw))
-                    .accessibilityLabel(Text(verbatim: option.label))
-                    .accessibilityAddTraits(pick.wrappedValue == option.id ? .isSelected : [])
-                    .accessibilityIdentifier("playkit.branch.option." + option.id)
-                    // On the tapped row, not on the Section: a dialog on a multi-row Section is asked for once per row.
-                    .confirmationDialog(Text(verbatim: option.label),
-                                        isPresented: Binding(get: { confirming?.id == option.id },
-                                                             set: { if !$0, confirming?.id == option.id { confirming = nil } }),
-                                        titleVisibility: .visible) {
-                        Button("playkit.branch.confirmPick") {
-                            confirming = nil
-                            context.submit("CHOOSE", ["optionId": .string(option.id)])
-                        }
-                        .accessibilityIdentifier("playkit.branch.confirm")
-                        Button("playkit.cancel", role: .cancel) { confirming = nil }
-                    }
+                } label: {
+                    Text("nativeR2.gamesB.branch.choose")
                 }
-            } header: {
-                Text("nativeR2.gamesB.branch.choose")
+                .pickerStyle(.inline)
+                .labelsHidden()
+                .disabled(!context.enabled || !Self.writable(raw))
             }
         }
         if ended {
@@ -94,29 +77,6 @@ import UIKit
                     .accessibilityIdentifier("playkit.branch.ended")
             }
         }
-    }
-}
-
-/// kits.js `.gameplay-opt` with `.o` holding a chevron: a 22 pt ring at half opacity, then the option text.
-@MainActor struct ChoiceBranchRow: View {
-    let label: String
-    @ScaledMetric(relativeTo: .body) private var ring: CGFloat = 22
-    var body: some View {
-        HStack(spacing: CYSpacing.md) {
-            Image(systemName: "chevron.right")
-                .font(.caption.weight(.bold))
-                .frame(width: ring, height: ring)
-                .overlay(Circle().strokeBorder(lineWidth: 2))
-                .opacity(0.5)
-                .accessibilityHidden(true)
-            Text(verbatim: label)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, CYSpacing.sm)
-        .frame(minHeight: 52)
-        .contentShape(Rectangle())
     }
 }
 
@@ -140,7 +100,6 @@ import UIKit
                 if let seconds = raw["durationSeconds"].integer, seconds > 0 {
                     Text(verbatim: String(format: "%d:%02d", seconds / 60, seconds % 60)).monospacedDigit()
                         .accessibilityLabel(Text("playkitLegacy.music.duration"))
-                        .accessibilityValue(Text(Duration.seconds(seconds), format: .units(allowed: [.minutes, .seconds], width: .wide)))
                 }
             } label: {
                 Label {
@@ -202,21 +161,6 @@ import UIKit
     static let tearDistance: CGFloat = 80
     static let dragDamp: CGFloat = 0.7
 
-    /// MP `ds__hint`: 出票中 → 按住小票，往下拉 (+ 撕不下来？点这里) → 刮开今日签文 → nothing once revealed.
-    @ViewBuilder private var dailyFooterParts: some View {
-        if !torn {
-            Text(printing ? LocalizedStringKey("playkit.daily.printing") : LocalizedStringKey("roamSub.w208.stamp.tearHint"))
-            if !printing {
-                Button("playkit.daily.tearAlt") { tear() }
-                    .buttonStyle(.cy(.text, fullWidth: false))
-                    .accessibilityLabel(Text("playkit.daily.tearAlt.a11y"))
-                    .accessibilityIdentifier("playkit.dailySign.tearTap")
-            }
-        } else if !isRevealed {
-            Text("playkit.daily.scratchHint")
-        }
-    }
-
     var body: some View {
         Section {
             VStack(alignment: .leading, spacing: CYSpacing.md) {
@@ -230,15 +174,23 @@ import UIKit
             .gesture(tearGesture, including: torn || printing ? .subviews : .all)
             .listRowBackground(CYChanceKitPalette.slipPaper)
             .accessibilityIdentifier("playkit.dailySign.ticket")
-            .cyHaptic(.success, trigger: stage >= 1, where: CYHapticTransition.turnedOn)
-            .cyHaptic(.impactMedium, trigger: torn, where: CYHapticTransition.turnedOn)
+            .sensoryFeedback(.success, trigger: stage >= 1, condition: CYHapticTransition.turnedOn)
+            .sensoryFeedback(.impact(weight: .medium), trigger: torn, condition: CYHapticTransition.turnedOn)
             .onChange(of: claimed, initial: true) { _, next in if next { renderShareImage() } }
         } footer: {
             // MP `ds__hint`: 出票中 → 按住小票，往下拉 (+ 撕不下来？点这里) → 刮开今日签文 → nothing once revealed.
-            // Large text: the hint and 撕不下来？ stack instead of squeezing.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: CYSpacing.sm) { dailyFooterParts }
-                VStack(spacing: CYSpacing.xs) { dailyFooterParts }
+            HStack(spacing: CYSpacing.sm) {
+                if !torn {
+                    Text(printing ? LocalizedStringKey("playkit.daily.printing") : LocalizedStringKey("roamSub.w208.stamp.tearHint"))
+                    if !printing {
+                        Button("playkit.daily.tearAlt") { tear() }
+                            .buttonStyle(.cy(.text, fullWidth: false))
+                            .accessibilityLabel(Text("playkit.daily.tearAlt.a11y"))
+                            .accessibilityIdentifier("playkit.dailySign.tearTap")
+                    }
+                } else if !isRevealed {
+                    Text("playkit.daily.scratchHint")
+                }
             }
             .foregroundStyle(CYChanceKitPalette.slipFaint)
             .frame(maxWidth: .infinity)
@@ -262,12 +214,8 @@ import UIKit
                     .disabled(albumSaving)
                     .accessibilityIdentifier("nativeR2.gamesB.daily.save")
                 } else if renderFailed {
-                    // Page standard (games lead 12-24): 保存失败 alone, then a plain 重试.
-                    Text("playkit.daily.saveFailed")
-                        .foregroundStyle(CYColor.dangerText)
-                        .fixedSize(horizontal: false, vertical: true)
                     Button { renderShareImage() } label: {
-                        Label("playkit.imageRetry", systemImage: "arrow.clockwise")
+                        Label("playkit.daily.saveFailed", systemImage: "arrow.clockwise")
                     }
                     .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("playkit.dailySign.saveRetry")
@@ -501,7 +449,7 @@ import UIKit
                 CYPermissionPrimer.openSettings(using: openURL)
             case .unavailable:
                 albumTone = .warning
-                albumNotice = appLocalized("playkit.daily.saveFailed", locale: locale)
+                albumNotice = locale.pick("没存进相册，检查存储空间后再试", "Couldn't save it to Photos. Check storage and try again.")
             }
         }
     }
@@ -513,7 +461,7 @@ import UIKit
             return
         }
         albumTone = .warning
-        albumNotice = appLocalized("playkit.daily.saveFailed", locale: locale)
+        albumNotice = locale.pick("没存进相册，检查存储空间后再试", "Couldn't save it to Photos. Check storage and try again.")
     }
 }
 

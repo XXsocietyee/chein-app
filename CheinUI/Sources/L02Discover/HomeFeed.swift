@@ -851,9 +851,7 @@ struct L02HomeFeed: View {
                 if isLive && cards.isEmpty && liveFailed.contains(3 + kind) {
                     G1CUnavailable(
                         symbol: "wifi.slash",
-                        // ui-3 12-24 11:07: the theme rail's failure is 推荐主题加载失败, as topic-list.
-                        title: (kind == 0 ? CheinCopy(zh: "推荐主题加载失败", en: "Couldn't load featured themes")
-                                          : CheinCopy(zh: "\(noun.zh)加载失败", en: "Couldn't load events")).text(lang),
+                        title: CheinCopy(zh: "\(noun.zh)加载失败", en: kind == 0 ? "Couldn't load themes" : "Couldn't load events").text(lang),
                         actionTitle: L02Copy.retry.text(lang),
                         busy: retrying
                     ) { retry() }

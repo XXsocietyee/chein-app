@@ -493,7 +493,7 @@ struct L01ThreadCard: View {
             .padding(.top, CheinRadius.s)
             .padding(.bottom, CheinRadius.xs / 2)
             .contentShape(Rectangle())
-            .onTapGesture { session.consumeTap { session.open("post-detail", params: card.detailParams) } }
+            .onTapGesture { session.consumeTap { session.open("post-detail", params: card.detailParams, fromCard: true) } }
         }
         .accessibilityElement(children: .contain)
         .cheinHaptic(.light, trigger: lightTicks)
@@ -595,7 +595,7 @@ struct L01ThreadCard: View {
             .foregroundStyle(CheinColor.textPrimary)
             .multilineTextAlignment(.leading)
             .contentShape(Rectangle())
-            .onTapGesture { if opensProfile { openProfile() } else { session.consumeTap { session.open("post-detail", params: card.detailParams) } } }
+            .onTapGesture { if opensProfile { openProfile() } else { session.consumeTap { session.open("post-detail", params: card.detailParams, fromCard: true) } } }
             // The adjacent 44pt avatar announces this name and activates the same profile.
             .accessibilityHidden(true)
         if card.verified {
@@ -636,7 +636,6 @@ struct L01ThreadCard: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(L01PressStyle(scale: 0.9))
-        .cheinMenuSource()
         .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
         .padding(.vertical, typeSize.isAccessibilitySize ? 0 : -CheinRadius.s)
         .padding(.trailing, typeSize.isAccessibilitySize ? 0 : -CheinRadius.s + CheinRadius.xs / 4)
@@ -769,7 +768,7 @@ struct L01ThreadCard: View {
         ]
         return VStack(spacing: 0) {
             Button {
-                session.consumeTap { session.open(detail) }
+                session.consumeTap { session.open(detail, fromCard: true) }
             } label: {
                 HStack(alignment: .top, spacing: CheinRadius.s - 2) {
                     CheinPicture(thumb)
@@ -777,7 +776,7 @@ struct L01ThreadCard: View {
                         .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 8) {
-                        L01Text(isTopic ? CheinCopy(zh: "主题", en: "Theme") : CheinCopy(zh: "玩法模板", en: "Game template"))
+                        L01Text(isTopic ? CheinCopy(zh: "主题", en: "Theme") : CheinCopy(zh: "玩法模板", en: "Gameplay template"))
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(CheinColor.accent)
                         L01Text(play.title)
@@ -805,7 +804,7 @@ struct L01ThreadCard: View {
                             .accessibilityHidden(true)
                     }
                     Button {
-                        session.consumeTap { session.open(acts[i].1) }
+                        session.consumeTap { session.open(acts[i].1, fromCard: true) }
                     } label: {
                         Text(acts[i].0.text(lang))
                             .font(.chein(.footnote, weight: acts[i].2 ? .bold : .semibold))
@@ -884,7 +883,7 @@ struct L01ThreadCard: View {
             pop: 0,
             spin: false
         ) {
-            session.open("post-detail", params: card.detailParams)
+            session.open("post-detail", params: card.detailParams, fromCard: true)
         }
     }
 
@@ -912,53 +911,20 @@ struct L01ThreadCard: View {
                 session.menu = session.threadRepostMenu()
             }
         }
-        .cheinMenuSource()
     }
 
-    @ViewBuilder private var shareAct: some View {
-        #if os(iOS)
-        if #available(iOS 18.0, *) {
-            if CheinData.samplesAllowed {
-                sheetShareAct
-            } else {
-                liveShareAct
-            }
-        } else {
-            sheetShareAct
-        }
-        #else
-        sheetShareAct
-        #endif
-    }
-
-    /// 分享 through the frame's share sheet; like every other action of the card it goes through `consumeTap`.
-    private var sheetShareAct: some View {
-        actButton(symbol: "paperplane", count: l01FeedCount(card.shares, lang), label: CheinCopy(zh: "分享", en: "Share"),
-                  tint: CheinColor.textSecondary, pop: 0, spin: false) {
+    private var shareAct: some View {
+        actButton(
+            symbol: "paperplane",
+            count: l01FeedCount(card.shares, lang),
+            label: CheinCopy(zh: "分享", en: "Share"),
+            tint: CheinColor.textSecondary,
+            pop: 0,
+            spin: false
+        ) {
             session.presentShare(shareTarget)
         }
     }
-
-    #if os(iOS)
-    /// Live (iOS 18, where the card's hold is `L01CardPress`): the frame's share sheet would hold only 分享到… and
-    /// 复制链接 (Shell `shareSheet`), so 分享 opens the system share sheet at once with the same name, text and link.
-    /// A `ShareLink` cannot ask `suppressTap`, so 分享 is outside the card's hold (`l01OutsideHold`): a press there
-    /// never opens the card's menu. iOS 17's hold is a SwiftUI long press that cannot leave a control out, so it keeps
-    /// the sheet.
-    @available(iOS 18.0, *)
-    private var liveShareAct: some View {
-        let count = l01FeedCount(card.shares, lang)
-        let target = shareTarget
-        let name = target?.name ?? CheinCopy(zh: "城瘾", en: "Chein").text(lang)
-        return CheinShareNow(title: name, text: target?.text ?? name, link: target.map { $0.link } ?? CheinShareLink.link()) {
-            actLabel(symbol: "paperplane", count: count, tint: CheinColor.textSecondary, pop: 0, spin: false)
-        }
-        .buttonStyle(L01FeedActPress())
-        .accessibilityLabel(Text(CheinCopy(zh: "分享", en: "Share").text(lang)))
-        .accessibilityValue(Text(count))
-        .l01OutsideHold()
-    }
-    #endif
 
     /// A live post shares its own link (as 复制链接 builds it), its text and author; sample posts share the app.
     private var shareTarget: L01ShareTarget? {
@@ -1125,40 +1091,36 @@ struct L01ThreadCard: View {
         Button {
             session.consumeTap(action)
         } label: {
-            actLabel(symbol: symbol, count: count, tint: tint, pop: pop, spin: spin)
+            HStack(spacing: CheinRadius.xs / 2) {
+                if reduceMotion {
+                    Image(systemName: symbol)
+                        .font(.chein(.body))
+                } else if spin {
+                    Image(systemName: symbol)
+                        .font(.chein(.body))
+                        .modifier(L01FeedSpinPop(trigger: pop))
+                } else {
+                    Image(systemName: symbol)
+                        .font(.chein(.body))
+                        .modifier(L01FeedHeartPop(trigger: pop))
+                }
+                if !count.isEmpty {
+                    Text(count)
+                        .font(.chein(.footnote))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                        .fixedSize()
+                }
+            }
+            .foregroundStyle(tint)
+            .padding(.horizontal, CheinRadius.xs)
+            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
+            .animation(reduceMotion ? nil : CheinMotion.pop, value: count)
         }
         .buttonStyle(L01FeedActPress())
         .accessibilityLabel(Text(label.text(lang)))
         .accessibilityValue(Text(count))
-    }
-
-    private func actLabel(symbol: String, count: String, tint: Color, pop: Int, spin: Bool) -> some View {
-        HStack(spacing: CheinRadius.xs / 2) {
-            if reduceMotion {
-                Image(systemName: symbol)
-                    .font(.chein(.body))
-            } else if spin {
-                Image(systemName: symbol)
-                    .font(.chein(.body))
-                    .modifier(L01FeedSpinPop(trigger: pop))
-            } else {
-                Image(systemName: symbol)
-                    .font(.chein(.body))
-                    .modifier(L01FeedHeartPop(trigger: pop))
-            }
-            if !count.isEmpty {
-                Text(count)
-                    .font(.chein(.footnote))
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .fixedSize()
-            }
-        }
-        .foregroundStyle(tint)
-        .padding(.horizontal, CheinRadius.xs)
-        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-        .contentShape(Rectangle())
-        .animation(reduceMotion ? nil : CheinMotion.pop, value: count)
     }
 }
 
@@ -1402,6 +1364,7 @@ private struct L01FeedViewer: View {
     @State private var loaded: [Int: CGImage] = [:]
     @State private var codes: [Int: String] = [:]
     @State private var saving = false
+    @State private var sharing = false
     @Environment(\.accessibilityReduceMotion) private var reduce
     @GestureState private var drag: CGFloat = 0
 
@@ -1435,11 +1398,8 @@ private struct L01FeedViewer: View {
                             Button(saveTitle, systemImage: "square.and.arrow.down") { save(picture) }
                                 .disabled(saving)
                         }
-                        if let share {
-                            // The post's share sheet would hold only 分享到… and 复制链接: the system sheet at once.
-                            CheinShareNow(title: share.name, text: share.text, link: share.link) {
-                                Label(repostTitle, systemImage: "arrowshape.turn.up.right")
-                            }
+                        if share != nil {
+                            Button(repostTitle, systemImage: "arrowshape.turn.up.right") { sharing = true }
                         }
                         if let code {
                             Button(scanTitle, systemImage: "qrcode.viewfinder") {
@@ -1486,12 +1446,8 @@ private struct L01FeedViewer: View {
                     pill(saveTitle, icon: "square.and.arrow.down") { save(picture) }
                         .disabled(saving)
                 }
-                if let share {
-                    CheinShareNow(title: share.name, text: share.text, link: share.link) {
-                        pillLabel(repostTitle, icon: "arrowshape.turn.up.right")
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text(repostTitle))
+                if share != nil {
+                    pill(repostTitle, icon: "arrowshape.turn.up.right") { sharing = true }
                 }
             }
             .frame(minHeight: CheinHit.minimum)
@@ -1502,6 +1458,14 @@ private struct L01FeedViewer: View {
         .accessibilityAction(.escape, close)
         .task(id: page) { await load(page) }
         .overlay(alignment: .top) { CheinToastStack(toasts: $toasts) }
+        .cheinShareSheet(isPresented: $sharing) {
+            if let share {
+                CheinShareSheet(name: share.name, text: share.text, link: share.link, onCopied: {
+                    sharing = false
+                    toasts.append(CheinToast(title: CheinShareTargets.copied.text(lang)))
+                }, close: { sharing = false })
+            }
+        }
         .simultaneousGesture(
             DragGesture(minimumDistance: CheinSpace.side)
                 .updating($drag) { value, offset, _ in
@@ -1522,20 +1486,16 @@ private struct L01FeedViewer: View {
 
     private func pill(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            pillLabel(title, icon: icon)
+            Label(title, systemImage: icon)
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinHit.minimum)
+                .background(CheinColor.secondaryFill, in: Capsule())
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(title))
-    }
-
-    private func pillLabel(_ title: String, icon: String) -> some View {
-        Label(title, systemImage: icon)
-            .font(.chein(.subhead, weight: .semibold))
-            .foregroundStyle(CheinColor.textPrimary)
-            .padding(.horizontal, CheinSpace.side)
-            .frame(minHeight: CheinHit.minimum)
-            .background(CheinColor.secondaryFill, in: Capsule())
-            .contentShape(Rectangle())
     }
 
     /// Loads the page's photo (bundled sample or https address) through the kit's pipeline, then looks for a QR code.

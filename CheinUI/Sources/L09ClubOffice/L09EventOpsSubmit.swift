@@ -1,4 +1,3 @@
-import CheinDesign
 import Foundation
 
 /// The state of one write on `club-event-ops` (create, edit, cancel or mark): busy, its answer, and the `requestId`.
@@ -121,19 +120,6 @@ struct L09EventOpsSubmit: Equatable {
         guard !busy, !awaitsCheck else { return }
         phase = .idle
         requestID = makeID()
-    }
-}
-
-/// The reason of a refused write: the server's (or the app's own) sentence when a reader can use it, else our general
-/// line. A Chinese sentence is for the Chinese page only; a code or a raw error never shows.
-enum L09Reason {
-    static func words(_ message: String?, else general: CheinCopy) -> CheinCopy {
-        let text: String = (message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let low: String = text.lowercased()
-        guard !text.isEmpty, text.count <= 80, !low.contains("exception"), !low.contains("error") else { return general }
-        if L09EventOpsText.hasChinese(text) { return CheinCopy(zh: text, en: general.en) }
-        guard let first = text.first, first.isUppercase, text.contains(" "), !text.contains("(") else { return general }
-        return CheinCopy(zh: general.zh, en: text)
     }
 }
 

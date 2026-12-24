@@ -165,7 +165,7 @@ struct L02InviteCardLayer: View {
         VStack(spacing: 0) {
             CheinPicture(invite.inviterAvatar)
                 .frame(width: L02InviteMetric.avatar, height: L02InviteMetric.avatar)
-                .background(CheinPaper.card)
+                .background(CheinPaper.raised)
                 .clipShape(Circle())
                 .padding(3)
                 .overlay(Circle().strokeBorder(CheinPaper.ink, lineWidth: 1.5))

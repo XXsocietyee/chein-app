@@ -9,8 +9,6 @@ struct GovernanceScreen: View {
         let name: CheinCopy
         /// `B.members[].avatar` — 老陈 has none and shows his initial.
         var avatar: String = ""
-        /// Live: the member's picture from the server.
-        var avatarURL: String? = nil
     }
 
     private struct Ban: Identifiable {
@@ -666,7 +664,9 @@ struct GovernanceScreen: View {
         guard let ban = snapshot?.activeBan else {
             return CheinCopy(zh: "俱乐部治理 · 11月20日 · 至 12月20日", en: "Club governance · Nov 20 · to Dec 20")
         }
-        return L09GovernanceLiveMap.appealLine(ban)
+        let source: CheinCopy = L09GovernanceLiveMap.source(ban.platform)
+        let end: CheinCopy = L09GovernanceLiveMap.expiry(until: ban.until, platformPermanent: ban.platformPermanent)
+        return CheinCopy(zh: "\(source.zh) · \(ban.bannedAt) · \(end.zh)", en: "\(source.en) · \(ban.bannedAt) · \(end.en)")
     }
 
     private var appealReason: CheinCopy {
@@ -747,14 +747,14 @@ struct GovernanceScreen: View {
         let chosenTransfer: Int? = L09RefreshKeep.id(at: transferTo, in: oldIDs)
         snapshot = value
         members = value.members.map { (person: L09GovMember) -> Member in
-            Member(id: person.id, name: L09GovernanceLiveMap.nickname(person.name), avatarURL: person.avatarURL)
+            Member(id: person.id, name: Self.nickname(person.name))
         }
         bans = value.bans.map { (row: L09GovBan) -> Ban in
             Ban(
                 id: row.id,
-                name: L09GovernanceLiveMap.nickname(row.name),
+                name: Self.nickname(row.name),
                 source: L09GovernanceLiveMap.source(row.platform),
-                at: L09GovernanceLiveMap.day(row.bannedAt) ?? CheinCopy(zh: "", en: ""),
+                at: L09Live.server(row.bannedAt),
                 exp: L09GovernanceLiveMap.expiry(until: row.until, platformPermanent: row.platformPermanent),
                 status: row.status,
                 canUnban: row.status == "active" && row.unbanVersion != nil,
@@ -769,7 +769,7 @@ struct GovernanceScreen: View {
                 type: L09GovernanceLiveMap.caseType(row.kind),
                 reason: row.reason,
                 reasonEn: row.reason,
-                at: L09GovernanceLiveMap.day(row.submittedAt) ?? CheinCopy(zh: "", en: ""),
+                at: L09Live.server(row.submittedAt),
                 status: row.status,
                 decision: row.decision.map { (text: String) -> CheinCopy in L09Live.server(text) }
             )
@@ -847,8 +847,12 @@ struct GovernanceScreen: View {
         case .unavailable:
             office.report(CheinCopy(zh: "此功能暂不可用", en: "This feature is currently unavailable"), .warning)
         case .failed(let message):
-            // Why it was refused, when the answer says so.
-            office.report(L09Reason.words(message, else: CheinCopy(zh: "没有完成，请稍后重试", en: "That didn't go through. Try again later")), .warning)
+            // A server sentence in English only when it has no Chinese characters.
+            let refusal: CheinCopy = CheinCopy(zh: message, en: L09EventOpsText.hasChinese(message) ? "That didn't go through" : message)
+            office.report(
+                message.isEmpty ? CheinCopy(zh: "没有完成，请稍后重试", en: "That didn't go through. Try again later") : refusal,
+                .warning
+            )
             // A refused ban, unban or appeal: the form opens again with what was typed.
             switch kind {
             case .ban: draft = text; form = .ban
@@ -948,8 +952,9 @@ struct GovernanceScreen: View {
     /// Prototype en mode swaps the leading 至 for "until" before translating (`b.exp.replace(/^至\s*/, 'until ')`).
     private func banLine(_ ban: Ban) -> CheinCopy {
         let platform = ban.status == "active" && ban.platform
-        let only: CheinCopy = platform ? CheinCopy(zh: "仅平台可解封", en: "Only the platform can unban") : CheinCopy(zh: "", en: "")
-        return L09GovernanceLiveMap.joined([ban.source, ban.at, ban.exp, only])
+        let zh = "\(ban.source.zh) · \(ban.at.zh) · \(ban.exp.zh)" + (platform ? " · 仅平台可解封" : "")
+        let en = "\(ban.source.en) · \(ban.at.en) · \(ban.exp.en)" + (platform ? " · Only the platform can unban" : "")
+        return CheinCopy(zh: zh, en: en)
     }
 
     private func noteLine(_ note: CheinCopy) -> CheinCopy {
@@ -963,7 +968,12 @@ struct GovernanceScreen: View {
     private func caseLine(_ item: Ticket) -> CheinCopy {
         let zh: String = item.decision?.zh ?? item.reason
         let en: String = item.decision?.en ?? item.reasonEn
-        return L09GovernanceLiveMap.joined([item.at, CheinCopy(zh: zh, en: en)])
+        return CheinCopy(zh: "\(item.at.zh) · \(zh)", en: "\(item.at.en) · \(en)")
+    }
+
+    /// A member without a nickname: never the server id.
+    private static func nickname(_ text: String) -> CheinCopy {
+        text.isEmpty ? CheinCopy(zh: "未设置昵称", en: "No nickname") : L09Live.server(text)
     }
 
     private var unbanTitle: CheinCopy {
@@ -1008,7 +1018,7 @@ struct GovernanceScreen: View {
         let choice = selected ? CheinCopy(zh: "已选", en: "Selected") : CheinCopy(zh: "选择", en: "Select")
         return Button(action: action) {
             HStack(spacing: CheinRadius.s) {
-                OfficeMark(name: person.name.text(lang), avatar: person.avatar, remote: person.avatarURL)
+                OfficeMark(name: person.name.text(lang), avatar: person.avatar)
                 Text(person.name.text(lang))
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)

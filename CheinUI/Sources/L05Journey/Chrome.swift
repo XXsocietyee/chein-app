@@ -741,6 +741,7 @@ private struct L05StackLevel<Content: View>: View {
             L05DragSheet(
                 full: cover.full,
                 title: cover.title,
+                controls: cover.kind == "memory" ? .close : .none,
                 onDismiss: { covers.removeAll { $0.id == cover.id } }
             ) {
                 content(cover)
@@ -749,6 +750,10 @@ private struct L05StackLevel<Content: View>: View {
             .id(cover.id)
         }
     }
+}
+
+enum L05SheetControls {
+    case none, close, closeAndDone
 }
 
 private struct L05SheetNavKey: EnvironmentKey {
@@ -764,9 +769,10 @@ extension EnvironmentValues {
     }
 }
 
-/// The system sheet bar: Close (×) at `.cancellationAction`. A sheet that saves has its own button in the content,
-/// as in the approved pages, so the bar carries no second one.
+/// The system sheet bar: Close (×) at `.cancellationAction`, optional Done (✓) at `.confirmationAction`.
 struct L05SheetToolbar: ToolbarContent {
+    var showsDone = false
+    var onDone: (() -> Void)? = nil
     var dismiss: () -> Void
     var lang: CheinLang
 
@@ -779,13 +785,24 @@ struct L05SheetToolbar: ToolbarContent {
             }
             .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
         }
+        if showsDone || onDone != nil {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(action: onDone ?? dismiss) {
+                    Image(systemName: "checkmark")
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(l05ConfirmInk)
+                }
+                .accessibilityLabel(Text(CheinCopy(zh: "完成", en: "Done").text(lang)))
+            }
+        }
     }
 }
 
-/// Wraps sheet content in the system navigation bar (its own stack, since a sheet is a new presentation): inline title, Close at `.cancellationAction`.
+/// Wraps sheet content in the system navigation bar (its own stack, since a sheet is a new presentation): inline title, Close at `.cancellationAction` (and Done).
 /// Content that draws an `L05SheetHeader` inside it moves that header into this bar.
 struct L05SheetNav<Content: View>: View {
     var title: CheinCopy?
+    var showsDone = false
     var onDismiss: () -> Void
     @ViewBuilder var content: () -> Content
     @Environment(\.cheinLang) private var lang
@@ -797,7 +814,7 @@ struct L05SheetNav<Content: View>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .navigationTitle(title?.text(lang) ?? "")
                 .l05TitleMode(large: false)
-                .toolbar { L05SheetToolbar(dismiss: onDismiss, lang: lang) }
+                .toolbar { L05SheetToolbar(showsDone: showsDone, dismiss: onDismiss, lang: lang) }
         }
         .cheinOwnsNavigation()
         .environment(\.l05SheetInNav, true)
@@ -805,11 +822,14 @@ struct L05SheetNav<Content: View>: View {
     }
 }
 
-/// Sheet title row. Inside `L05SheetNav` / `L05DragSheet` it becomes the system bar title with Close in
-/// the bar. Outside a navigation stack (legacy album sheets) it draws the bold title only; the
+/// Sheet title row. Inside `L05SheetNav` / `L05DragSheet` it becomes the system bar title with Close (and Done) in
+/// the bar. Outside a navigation stack (legacy album sheets) it draws the bold title and the Done check only; the
 /// system sheet keeps its grabber and swipe-down dismiss. Wrap such sheets in `L05SheetNav` to get the bar Close.
 struct L05SheetHeader: View {
     let title: CheinCopy
+    var showsDone = false
+    var onDone: (() -> Void)? = nil
+    @Environment(\.l05DismissSheet) private var dismiss
     @Environment(\.l05SheetInNav) private var inNav
     @Environment(\.cheinLang) private var lang
 
@@ -819,29 +839,47 @@ struct L05SheetHeader: View {
                 .frame(height: 0)
                 .accessibilityHidden(true)
                 .navigationTitle(title.text(lang))
+                .toolbar {
+                    if showsDone || onDone != nil {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button(action: onDone ?? dismiss) {
+                                Image(systemName: "checkmark")
+                                    .font(.chein(.body, weight: .semibold))
+                                    .foregroundStyle(l05ConfirmInk)
+                            }
+                            .accessibilityLabel(Text(CheinCopy(zh: "完成", en: "Done").text(lang)))
+                        }
+                    }
+                }
         } else {
-            L05Text(copy: title, style: .title3, weight: .bold)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.hit, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side)
-                .padding(.bottom, CheinRadius.s)
+            HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+                L05Text(copy: title, style: .title3, weight: .bold)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.hit, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                if showsDone || onDone != nil {
+                    CheinRoundButton(systemName: "checkmark", label: CheinCopy(zh: "完成", en: "Done").text(lang), action: onDone ?? dismiss)
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.side)
+            .padding(.bottom, CheinRadius.s)
         }
     }
 }
 
-/// A lane sheet. With a title: system navigation bar (inline title, Close at `.cancellationAction`).
-/// Without one (photo viewer): the bare content.
+/// A lane sheet. With a title: system navigation bar (inline title, Close at `.cancellationAction`, Done at
+/// `.confirmationAction` for `.closeAndDone`). Without one (photo viewer): the bare content.
 struct L05DragSheet<Content: View>: View {
     var full: Bool
     var title: CheinCopy?
+    var controls: L05SheetControls = .none
     var onDismiss: () -> Void
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         CheinSheetHost(kind: full ? .tall : .medium, onClose: onDismiss) {
             if let title {
-                L05SheetNav(title: title, onDismiss: onDismiss) {
+                L05SheetNav(title: title, showsDone: controls == .closeAndDone, onDismiss: onDismiss) {
                     content()
                 }
             } else {
@@ -995,7 +1033,7 @@ enum L05Format {
 enum L05Outside {
     static func title(_ id: String) -> CheinCopy {
         switch id {
-        case "login": CheinCopy(zh: "登录", en: "Sign in")
+        case "login": CheinCopy(zh: "登录", en: "Log in")
         case "home": CheinCopy(zh: "首页", en: "Home")
         case "friend-profile": CheinCopy(zh: "主页", en: "Profile")
         case "play-session": CheinCopy(zh: "游玩", en: "Play")
@@ -1004,7 +1042,7 @@ enum L05Outside {
         case "template-detail": CheinCopy(zh: "玩法", en: "Games")
         case "xmas-hunt": CheinCopy(zh: "圣诞寻树", en: "Christmas Tree Hunt")
         case "roam-start": CheinCopy(zh: "开始漫游", en: "Start roaming")
-        case "poi-detail": CheinCopy(zh: "据点详情", en: "Spot details")
+        case "poi-detail": CheinCopy(zh: "据点详情", en: "Stronghold details")
         default: CheinCopy(zh: id, en: id)
         }
     }
@@ -1023,3 +1061,9 @@ extension L05Status {
     }
 }
 
+/// iOS 26 draws a `.confirmationAction` toolbar button filled with the inherited tint, which is white on the player
+/// side (`cheinAccentTint`), so its label takes `primaryText` there and stays `textPrimary` below iOS 26.
+private var l05ConfirmInk: Color {
+    if #available(iOS 26.0, macOS 26.0, *) { return CheinColor.primaryText }
+    return CheinColor.textPrimary
+}

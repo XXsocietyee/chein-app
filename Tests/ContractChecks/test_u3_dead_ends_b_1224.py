@@ -76,29 +76,11 @@ class CouponNotStartedFetchAgainTests(unittest.TestCase):
 
 
 class RefundClosedManualTests(unittest.TestCase):
-    def test_the_closed_refund_has_one_step_and_claims_nothing(self):
-        refund = read(L13 + 'RefundView.swift')
-        closed = body(refund, 'private var closed: some View', 'private var half: some View')
-        self.assertEqual(closed.count('session.sheet = .customerService'), 1)
-        self.assertIn('detail: closedReason, symbol: "lock", actionTitle: L13Copy.contact)', closed)
-        self.assertNotIn('CheinButton(', closed)
-        self.assertNotIn('session.ask(', closed)
-        reason = body(refund, 'private var closedReason: CheinCopy? {', 'private var closed: some View')
-        self.assertIn('order.facts?.refundDeadline', reason)
-        self.assertNotIn('manualSent', read(L13 + 'Copy.swift'))
-
-    def test_every_refund_state_keeps_the_bar_title(self):
-        refund = read(L13 + 'RefundView.swift')
-        self.assertNotIn('L13LargeTitle(', refund)
-        self.assertIn('.modifier(L13Chrome(title: formTitle, clear: !hasScrolled, trailing: nil, inline: true))', refund)
-        self.assertIn('.modifier(L13Chrome(title: L13ParityCopy.requestRefund, clear: true, trailing: nil, inline: true))', refund)
-
-
-class PublishedCouponRunningIconTests(unittest.TestCase):
-    def test_the_running_batch_has_the_bright_icon(self):
-        coupons = read(L13 + 'L13PublishedCoupons.swift')
-        self.assertIn('lead: .icon("gift.fill", tint: status.running ? CheinColor.accent : CheinColor.textTertiary)', coupons)
-        self.assertIn('return (title: L13ParityCopy.batchLive, color: CheinColor.success, running: true)', coupons)
+    def test_live_names_the_step_contact_support_and_claims_nothing(self):
+        closed = body(read(L13 + 'RefundView.swift'), 'private var closed: some View', 'private var half: some View')
+        live = closed.index('if session.data != nil {\n                        session.sheet = .customerService\n                        return')
+        self.assertLess(live, closed.index('session.ask(L13Dialog('))
+        self.assertIn('onConfirm: { session.toast(L13Copy.manualSent, haptic: .success) }', closed)
 
 
 class TicketWalletStartGameTests(unittest.TestCase):

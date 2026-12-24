@@ -71,18 +71,14 @@ struct L06Page<Content: View>: View {
     var large = true
     /// The 消息 root list. Every page, root or pushed, carries its title and buttons in the system bar.
     var root = false
-    /// The trailing buttons draw their own glass (`L06IconButton(glass: true)`, the 创建 capsule): iOS 26 must not
-    /// wrap them in one more capsule (`l06OwnGlass`, as the chats do).
-    var ownGlass = false
     private let trailing: AnyView
     private let content: Content
 
-    init(title: CheinCopy, settings: Bool = false, large: Bool = true, root: Bool = false, ownGlass: Bool = false, @ViewBuilder trailing: () -> some View = { EmptyView() }, @ViewBuilder content: () -> Content) {
+    init(title: CheinCopy, settings: Bool = false, large: Bool = true, root: Bool = false, @ViewBuilder trailing: () -> some View = { EmptyView() }, @ViewBuilder content: () -> Content) {
         self.title = title
         self.settings = settings
         self.large = large
         self.root = root
-        self.ownGlass = ownGlass
         self.trailing = AnyView(trailing())
         self.content = content()
     }
@@ -98,12 +94,7 @@ struct L06Page<Content: View>: View {
                 if canGoBack && !systemBack {
                     ToolbarItem(placement: .l06Lead) { CheinBackButton { session.back() } }
                 }
-                if ownGlass {
-                    ToolbarItem(placement: .l06Trail) { trailing }.l06OwnGlass()
-                }
-                if !ownGlass {
-                    ToolbarItem(placement: .l06Trail) { trailing }
-                }
+                ToolbarItem(placement: .l06Trail) { trailing }
             }
     }
 

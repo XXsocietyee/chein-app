@@ -49,13 +49,12 @@ private let nextMorning = Date(timeIntervalSince1970: 1_797_084_000)
 
 /// QA-385: the L13 order's 查看记录 opens the play by the old order detail's rule (`ProfileOrderRecordSection.scope`,
 /// MP scene-member-order-detail `startPlay`): registered, paid, purchaseKind 3, completed, with an owner. Else none.
-/// Batch 29: the order's registration goes along as `registrationId`.
 @Test func orderRecordPlayFollowsTheOldDetailRule() throws {
     func row(_ json: String) throws -> ProfileOrder { try JSONDecoder().decode(ProfileOrder.self, from: Data(json.utf8)) }
     let topic = try row(#"{"id":41,"ownerType":1,"ownerId":77,"registrationStatus":2,"paymentStatus":2,"purchaseKind":3,"verificationStatus":1}"#)
-    #expect(L13LiveMap.playParams(topic) == ["topicId": "77", "registrationId": "41"])
+    #expect(L13LiveMap.playParams(topic) == ["topicId": "77"])
     let activity = try row(#"{"id":42,"ownerType":2,"ownerId":12,"registrationStatus":2,"paymentStatus":2,"purchaseKind":3,"verificationStatus":1}"#)
-    #expect(L13LiveMap.playParams(activity) == ["activityId": "12", "registrationId": "42"])
+    #expect(L13LiveMap.playParams(activity) == ["activityId": "12"])
     // No scope, no play: another purchase kind, unpaid, not completed, or no owner.
     for json in [
         #"{"id":43,"ownerType":1,"ownerId":77,"registrationStatus":2,"paymentStatus":2,"purchaseKind":2,"verificationStatus":1}"#,

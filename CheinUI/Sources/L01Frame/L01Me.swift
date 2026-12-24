@@ -76,7 +76,7 @@ struct MeRoot: View {
                     CheinPaperStats(stats)
                     L01MeA1Strip(title: t("冬季 · 老城", "Winter · Old Town"), seals: seals) { session.open("stamp-set") }
                         .padding(.top, 20)
-                    L01MeA1TicketButton(title: t("票夹", "Ticket wallet")) { session.open("ticket-wallet") }
+                    L01MeA1TicketButton(title: t("票夹", "Tickets")) { session.open("ticket-wallet") }
                         .padding(.top, 16)
                     CheinPaperSegmented(
                         [t("我的", "Profile"), t("成就", "Achievements"), t("帖文", "Posts"), t("关于", "About")],
@@ -176,7 +176,7 @@ struct MeRoot: View {
                             lead: .picture(AnyView(CheinPicture(L01Pictures.bOrderCover))),
                             title: t("外滩夜行路线", "Bund Night Walk route"),
                             sub: t("12月12日 · ¥68", "Dec 12 · ¥68"),
-                            action: { session.consumeTap { session.open("order-detail", params: ["id": "o1"]) } }
+                            action: { session.consumeTap { session.open("order-detail", params: ["id": "o1"], fromCard: true) } }
                         ) { CheinStatusDot(t("已完成", "Completed"), tone: .off) }
                     }
                 }
@@ -280,7 +280,7 @@ struct MeRoot: View {
                 .foregroundStyle(CheinColor.textPrimary)
             L01Text(CheinCopy(
                 zh: "选一条附近的主题路线，走到第一站盖下你的第一枚印章。印章、徽章和明信片都会收进收集册。",
-                en: "Pick a nearby theme route and get your first stamp at the first stop. Stamps, badges and postcards all go into your Collection."
+                en: "Pick a nearby theme route and stamp your first seal at the first stop. Seals, badges and postcards all go into your Collection."
             ))
             .font(.chein(.footnote))
             .foregroundStyle(CheinColor.textSecondary)
@@ -371,7 +371,7 @@ struct MeRoot: View {
     private var about: some View {
         VStack(alignment: .leading, spacing: 12) {
             CheinPaperList(radius: CheinPaperMetric.a1Radius) {
-                CheinPaperA1Row(title: t("个人简介", "Bio"), sub: t("喜欢在城市里慢慢走的人。", "Someone who likes to wander the city slowly."),
+                CheinPaperA1Row(title: t("个人简介", "Bio"), sub: t("喜欢在城市里慢慢走的人。", "For people who like to wander the city slowly."),
                                 dense: true, action: { session.open("profile-edit") })
                 CheinPaperA1Row(title: t("常驻城市", "Home city"), dense: true, divider: true,
                                 action: { session.open("profile-edit") }) { Text(verbatim: L01Fixtures.city.text(lang)) }

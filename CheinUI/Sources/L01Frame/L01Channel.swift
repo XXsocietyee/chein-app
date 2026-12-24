@@ -149,10 +149,10 @@ struct ChannelRoot: View {
 
     private func railLabel(_ server: L01Fixtures.Server, _ totals: (unread: Int, mention: Int)) -> CheinCopy {
         if totals.mention > 0 {
-            return CheinCopy(zh: "\(server.name.zh)，\(totals.mention) 条提及", en: "\(server.name.en), \(totals.mention) \(totals.mention == 1 ? "mention" : "mentions")")
+            return CheinCopy(zh: "\(server.name.zh)，\(totals.mention) 条提及", en: "\(server.name.en), \(totals.mention) mentions")
         }
         if totals.unread > 0 {
-            return CheinCopy(zh: "\(server.name.zh)，有未读", en: "\(server.name.en), unread")
+            return CheinCopy(zh: "\(server.name.zh)，有未读", en: "\(server.name.en), Unread")
         }
         return server.name
     }
@@ -410,7 +410,7 @@ struct ChannelRoot: View {
             muted: session.mutedRooms.contains(room.id),
             unread: roomUnread(room),
             count: roomMention(room),
-            countLabel: CheinCopy(zh: "\(roomMention(room)) 条提及", en: "\(roomMention(room)) \(roomMention(room) == 1 ? "mention" : "mentions")")
+            countLabel: CheinCopy(zh: "\(roomMention(room)) 条提及", en: "\(roomMention(room)) mentions")
         )
     }
 
@@ -658,7 +658,7 @@ struct ChannelRoot: View {
         case .conv:
             let muted = isMuted(item)
             let muteAct = L01ChanAct(
-                title: muted ? CheinCopy(zh: "恢复提醒", en: "Unmute") : CheinCopy(zh: "免打扰", en: "Do Not Disturb"),
+                title: muted ? CheinCopy(zh: "恢复提醒", en: "Restore reminders") : CheinCopy(zh: "免打扰", en: "Do not disturb"),
                 symbol: muted ? "bell.fill" : "bell.slash.fill",
                 fill: CheinColor.swipeMute
             ) { toggleMute(item) }
@@ -742,7 +742,7 @@ struct ChannelRoot: View {
         case .conv:
             add(CheinCopy(zh: "打开会话", en: "Open conversation")) { openItem(item) }
             add(CheinCopy(zh: "标为已读", en: "Mark as read")) { markRead(item) }
-            add(isMuted(item) ? CheinCopy(zh: "恢复提醒", en: "Unmute") : CheinCopy(zh: "免打扰", en: "Do Not Disturb")) { toggleMute(item) }
+            add(isMuted(item) ? CheinCopy(zh: "恢复提醒", en: "Restore reminders") : CheinCopy(zh: "免打扰", en: "Do not disturb")) { toggleMute(item) }
             add(CheinCopy(zh: "删除会话", en: "Delete conversation"), destructive: true) { delete(item) }
         case .note:
             add(CheinCopy(zh: "查看", en: "View")) { openItem(item) }
@@ -825,7 +825,7 @@ struct ChannelRoot: View {
     private func answer(_ item: L01ChanItem, ok: Bool) {
         withAnimation(reduce ? nil : CheinMotion.pop) { store.statuses[item.id] = ok ? .accepted : .declined }
         session.toast(ok
-            ? CheinCopy(zh: "已接受合作，主办方会收到通知", en: "Collaboration accepted. The organizer will be notified")
+            ? CheinCopy(zh: "已接受合作，主办方会收到通知", en: "Collaboration accepted. The host will be notified")
             : CheinCopy(zh: "已拒绝邀请", en: "Invite declined"))
     }
 
@@ -947,10 +947,18 @@ struct L01ChanItem: Identifiable {
 
 /// Server and person looks. The prototype uses photos and hex tints; here every tint is a CheinColor token.
 enum L01ChanLook {
-    /// Fixed letter-circle fills: the kit's one list (`CheinLetterColor.all`), the same as `L06Lists.groupColors`.
+    /// Fixed letter-circle fills, the same values as `L06Lists.groupColors` (L01Frame cannot import L06Messages).
     /// A white letter reads on each at 3:1 or more (`test_letter_circle_contrast.py`). Owner 12-22: the interface is
     /// black, white and grey, but the letter circles of people and clubs keep their own colours, like icons.
-    static let letters: [Color] = CheinLetterColor.all
+    static let letters: [Color] = [
+        Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255),
+        Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255),
+        Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255),
+        Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255),
+        Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255),
+        Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255),
+        Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
+    ]
 
     /// One person, one colour: a member's letter circle by the member id, the rule and palette of
     /// `L06Lists.personColor` (test_person_letter_colours.py keeps the two equal).
@@ -1008,7 +1016,7 @@ fileprivate enum L01ChanFeed {
             L01ChanItem(id: "you", kind: .conv, title: CheinCopy(zh: "阿柚", en: "A-You"), body: CheinCopy(zh: "[位置] 四行仓库", en: "[Location] Sihang Warehouse"), time: CheinCopy(zh: "26 分钟前", en: "26 min ago"), glyph: you.glyph, tint: you.tint, unread: 2),
             L01ChanItem(id: "n9", kind: .note, title: CheinCopy(zh: "群主 在 #闲聊 提到了你", en: "The owner mentioned you in #chat"), body: CheinCopy(zh: "今晚 19:30 老码头集合 @探索者 记得带上次的通关卡", en: "Meet at Old Dock at 19:30 tonight @Explorer — bring last time's clear card"), time: CheinCopy(zh: "27 分钟前", en: "27 min ago"), glyph: host.glyph, tint: host.tint, badge: "at", badgeTint: CheinColor.strong, unread: 1, page: "channel-chat"),
             L01ChanItem(id: "s1", kind: .sent, title: CheinCopy(zh: "阿柚", en: "A-You"), body: CheinCopy(zh: "组队邀请 · 苏州河胶片计划 · 周六 14:00", en: "Team invite · Suzhou Creek Film Project · Sat 14:00"), time: CheinCopy(zh: "42 分钟前", en: "42 min ago"), glyph: you.glyph, tint: you.tint, badge: "paperplane.fill", badgeTint: CheinColor.secondaryFill, tag: sent, page: "im-chat", status: .read),
-            L01ChanItem(id: "n3", kind: .note, title: CheinCopy(zh: "外滩夜行 明晚 19:30 开始", en: "Bund Night Walk starts tomorrow at 19:30"), body: CheinCopy(zh: "请提前 15 分钟到老码头集合，电子票已在票夹里。", en: "Meet at Old Dock 15 minutes early. Your e-ticket is in your ticket wallet."), time: CheinCopy(zh: "20:28", en: "20:28"), tint: CheinColor.secondaryFill, symbol: "ticket.fill", tag: system, unread: 1, page: "ticket-detail"),
+            L01ChanItem(id: "n3", kind: .note, title: CheinCopy(zh: "外滩夜行 明晚 19:30 开始", en: "Bund Night Walk starts tomorrow at 19:30"), body: CheinCopy(zh: "请提前 15 分钟到老码头集合，电子票已在票夹里。", en: "Meet at Old Dock 15 minutes early. Your e-ticket is in your wallet."), time: CheinCopy(zh: "20:28", en: "20:28"), tint: CheinColor.secondaryFill, symbol: "ticket.fill", tag: system, unread: 1, page: "ticket-detail"),
             L01ChanItem(id: "s2", kind: .sent, title: CheinCopy(zh: "林野", en: "Lin Ye"), body: CheinCopy(zh: "服务器邀请 · 外滩夜行俱乐部 · 48 小时内有效", en: "Server invite · Bund Night Walk Club · valid for 48 hours"), time: CheinCopy(zh: "15:10", en: "15:10"), glyph: lin.glyph, tint: lin.tint, badge: "paperplane.fill", badgeTint: CheinColor.secondaryFill, tag: sent, page: "im-chat", status: .pending),
             L01ChanItem(id: "iv1", kind: .invite, title: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), body: CheinCopy(zh: "邀请你合作 · 外滩夜行", en: "invited you to collaborate · Bund Night Walk"), time: CheinCopy(zh: "14:30", en: "14:30"), glyph: "外", tint: L01ChanLook.letters[0], badge: "person.2.fill", badgeTint: CheinColor.strong, tag: CheinCopy(zh: "邀请", en: "Invite"), page: "invite", status: .wait),
             L01ChanItem(id: "sys", kind: .conv, title: CheinCopy(zh: "城瘾小助手", en: "Chein Assistant"), body: CheinCopy(zh: "[系统卡片] 报名成功", en: "[System card] You're in"), time: CheinCopy(zh: "10:02", en: "10:02"), tint: CheinColor.secondaryFill, symbol: "bell.fill", unread: 2),

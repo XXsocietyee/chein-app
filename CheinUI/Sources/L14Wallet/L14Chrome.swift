@@ -591,12 +591,9 @@ struct L14PrimaryButton: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 .background(CheinColor.primaryFill, in: Capsule())
+                .opacity(enabled || busy ? 1 : 0.35)
             }
             .buttonStyle(L14Press())
-            // Switched off, the finished button fades once at the app's one disabled opacity (CheinButton, 0.46: the
-            // word stays black, 4.6:1 on the black ground), not the label stack layer by layer.
-            .compositingGroup()
-            .opacity(enabled || busy ? 1 : CheinButton.disabledOpacity)
             .cheinHaptic(.medium, trigger: goTaps)
             .cheinHaptic(.light, trigger: warnTaps)
 

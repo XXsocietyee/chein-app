@@ -58,8 +58,8 @@ struct PublishTemplateScreen: View {
                         nav
                         L18TopicEdStateBox(
                             icon: "person",
-                            title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
-                            detail: CheinCopy(zh: "登录后创建节点玩法，草稿会保存在你的账号里", en: "Sign in to create a stop game. Drafts are saved to your account."),
+                            title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
+                            detail: CheinCopy(zh: "登录后创建节点玩法，草稿会保存在你的账号里", en: "Log in to create a node play. Drafts are saved to your account."),
                             button: L18Copy.login
                         ) {
                             opened = CheinLink.to("login")

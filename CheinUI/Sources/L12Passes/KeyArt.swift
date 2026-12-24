@@ -22,8 +22,7 @@ struct L12KeyArt: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let mode: Mode
-    /// Every mode fills the proposed frame: `.spin` draws one sprite cell the width and height of that frame
-    /// (`.r2ta-gk{width:100%;aspect-ratio:5/4;background-size:600% 400%}`), so nothing is cut on any phone.
+    /// `.spin` draws a `size * 2 - 8` pt box (96 pt for `CheinSpace.cta`); intro/idle fill the proposed frame.
     var size: CGFloat = CheinSpace.rowHeight
     @State private var start = Date()
 
@@ -53,10 +52,8 @@ struct L12KeyArt: View {
     private func content(at elapsed: TimeInterval) -> some View {
         switch mode {
         case .spin:
-            GeometryReader { proxy in
-                L12KeySprite(index: reduceMotion ? 0 : Int(elapsed / L12KeyArt.spriteStep) % L12KeyArt.idleFrames,
-                             cell: proxy.size)
-            }
+            L12KeySprite(index: reduceMotion ? 0 : Int(elapsed / L12KeyArt.spriteStep) % L12KeyArt.idleFrames,
+                         box: size * 2 - L12Metric.tight)
         case .intro, .idle:
             CheinPicture(L12KeyArt.stagePath(mode: mode, elapsed: elapsed, reduce: reduceMotion), mode: .fit)
         }
@@ -90,23 +87,23 @@ struct L12KeyArt: View {
     }
 }
 
-/// One cell of the 6 × 4 glass-key sprite (`background-size: 600% 400%`): the cell is the frame it is given.
+/// One cell of the 6 × 4 glass-key sprite (`background-size: 600% 400%`).
 private struct L12KeySprite: View {
     static let path = "ticketing-a/glass-key.webp"
     static let columns = 6
     static let rows = 4
     let index: Int
-    let cell: CGSize
+    let box: CGFloat
 
     var body: some View {
         let column = CGFloat(index % L12KeySprite.columns)
         let row = CGFloat(index / L12KeySprite.columns)
         return Color.clear
-            .frame(width: cell.width, height: cell.height)
+            .frame(width: box, height: box)
             .overlay(alignment: .topLeading) {
                 sheet
-                    .frame(width: cell.width * CGFloat(L12KeySprite.columns), height: cell.height * CGFloat(L12KeySprite.rows))
-                    .offset(x: -column * cell.width, y: -row * cell.height)
+                    .frame(width: box * CGFloat(L12KeySprite.columns), height: box * CGFloat(L12KeySprite.rows))
+                    .offset(x: -column * box, y: -row * box)
             }
             .clipped()
     }

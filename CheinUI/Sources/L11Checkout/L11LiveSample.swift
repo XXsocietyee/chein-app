@@ -6,21 +6,9 @@ import SwiftUI
 
 /// The live event pages with scripted answers, for CheinHost pictures and previews only (the app never shows them):
 /// `activity-detail@live`, `@live-ended`, `@live-empty`, `@live-error` and `official-detail@live`, `@live-joined`,
-/// `@live-empty`, `@live-error`, `@live-nocover`. They draw `L11LiveDetailRoot`, the view Release draws, beside the sample
-/// page's states. The scripted covers are bundled pictures the sample pages use; `live-nocover` keeps the missing-cover look.
+/// `@live-empty`, `@live-error`. They draw `L11LiveDetailRoot`, the view Release draws, beside the sample page's states.
 enum L11LiveSample {
-    static let states = ["live", "live-ended", "live-joined", "live-empty", "live-error", "live-nocover"]
-
-    /// The scheme of a scripted cover: `chein-sample:<bundled picture>`. Only this DEBUG file writes it and only
-    /// `L11LiveCover` (DEBUG) reads it; Release takes https covers only.
-    static let coverScheme = "chein-sample:"
-
-    /// The bundled picture a scripted cover names, nil for every other address.
-    static func bundledCover(_ raw: String?) -> String? {
-        guard let raw, raw.hasPrefix(coverScheme) else { return nil }
-        let path = String(raw.dropFirst(coverScheme.count))
-        return path.isEmpty ? nil : path
-    }
+    static let states = ["live", "live-ended", "live-joined", "live-empty", "live-error"]
 
     static func handles(_ pageID: String, _ state: String) -> Bool {
         L11LiveDetailRoute.isLive(pageID) && states.contains(state)
@@ -46,7 +34,7 @@ private final class L11LiveSampleData: L11CheckoutData {
         }
         let ended = state == "live-ended"
         return .loaded(L11LiveActivity(
-            id: id, name: "外滩夜行 · 冬夜篇", coverURL: cover, stage: ended ? .ended : .open,
+            id: id, name: "外滩夜行 · 冬夜篇", coverURL: Self.picture("fe-night.jpg"), stage: ended ? .ended : .open,
             statusText: nil, dateText: "12月12日 周六 19:30 – 22:00", category: "城市探索",
             place: "外滩源 · 圆明园路 169 号", joined: ended ? 86 : 42, rating: nil, reviewCount: nil,
             about: "跟着老建筑的灯光走完外滩源，七个节点，每到一处解开一段百年前的故事。全程步行约 3 公里，适合两到四人同行。",
@@ -67,7 +55,7 @@ private final class L11LiveSampleData: L11CheckoutData {
         }
         let joined = state == "live-joined"
         return .loaded(L11LiveOfficialEvent(
-            id: id, title: "外滩夜行档案", subtitle: "一个月内，沿黄浦江完成四项城市任务", coverURL: cover,
+            id: id, title: "外滩夜行档案", subtitle: "一个月内，沿黄浦江完成四项城市任务", coverURL: Self.picture("shanghai-slice.jpg"),
             stage: .open, city: "上海 · 外滩", dateText: "12月1日 – 12月31日", participants: 1284,
             story: "十二月的每个夜晚，外滩的灯会为走完任务的人多亮一会儿。四项任务可以按任意顺序完成。",
             missions: [
@@ -89,8 +77,11 @@ private final class L11LiveSampleData: L11CheckoutData {
                               button: AnyView(L11LiveSampleSignUp()))
     }
 
-    /// The sample pages' cover (`activity.img`, the official hero): fe-night.jpg; none in `live-nocover`.
-    private var cover: String? { state == "live-nocover" ? nil : L11LiveSample.coverScheme + "fe-night.jpg" }
+    /// A bundled picture by address, so the page loads it the way it loads a server's.
+    private static func picture(_ path: String) -> String? {
+        Bundle.main.url(forResource: "CheinUI_CheinAssets", withExtension: "bundle").flatMap(Bundle.init(url:))?
+            .url(forResource: path, withExtension: nil, subdirectory: "assets")?.absoluteString
+    }
 }
 
 private struct L11LiveSampleSignUp: View {

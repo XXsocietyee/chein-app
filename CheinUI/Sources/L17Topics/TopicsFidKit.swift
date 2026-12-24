@@ -97,13 +97,12 @@ struct L17TdArt: View {
     var showsSymbol = true
 
     var body: some View {
-        // A cover that is missing, still loads or failed is the dark card with the symbol in ink2 (as 我的模板).
         ZStack {
-            CheinPaper.card
+            CheinColor.secondaryFill
             if let picture, picture.hasPrefix("https://"), let url = URL(string: picture) {
-                CheinRemotePicture(url: url) { _ in
-                    if showsSymbol {
-                        L17Icon(name: symbol, style: style, color: CheinPaper.ink2)
+                CheinRemotePicture(url: url) { state in
+                    if state == .failed, showsSymbol {
+                        L17Icon(name: symbol, style: style, color: CheinColor.textSecondary)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
                         Color.clear
@@ -112,7 +111,7 @@ struct L17TdArt: View {
             } else if let path = L17Pic.usable(picture) {
                 CheinPicture(path)
             } else if showsSymbol {
-                L17Icon(name: symbol, style: style, color: CheinPaper.ink2)
+                L17Icon(name: symbol, style: style, color: CheinColor.textSecondary)
             }
         }
         .clipped()
@@ -197,15 +196,14 @@ struct L17TdBusyPill: View {
                 } else {
                     Text(title.text(lang))
                         .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.primaryText)
+                        .foregroundStyle(isComplete ? CheinColor.primaryText : CheinColor.textSecondary)
                         .transition(.opacity)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            .background(CheinColor.primaryFill, in: Capsule())
+            .background(isComplete ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
         }
         .buttonStyle(L17PressStyle())
-        .l17SwitchedOff(!isComplete)
         .animation(CheinMotion.glass, value: busy)
         .animation(CheinMotion.glass, value: isComplete)
         .cheinHaptic(isComplete ? .medium : .warning, trigger: taps)

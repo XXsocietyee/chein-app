@@ -8,7 +8,7 @@
 | 接口 | 方法/编码 | 请求字段 | 成功响应（App 解码要求） | 失败/错误码 → App 状态 | 测试 |
 |---|---|---|---|---|---|
 | `/api/login/phone` | POST multipart | phone(`^1\d{10}$`), code(6 位) | `code:200`(数字), `token`(非空 ASCII), `data{id:数字>0,nickname,avatar,role,userType:数字}` | `code:500,msg:"验证码错误或已过期"` → codeRejected；其它 500 → businessCode | AppAuthWireContractTest |
-| `/api/sms/send` | POST multipart | phone | `code:200` | `code:500` + **`errorCode`**：SMS_RATE_LIMITED→rateLimited，SMS_DAILY_LIMIT→smsDailyLimit，SMS_INTL_NOT_CONFIGURED→smsRegionUnavailable；SMS_INVALID_PHONE→invalidPhone；其余（SMS_NOT_CONFIGURED / SMS_SEND_FAILED / 无 errorCode）→smsNotSent（验证码发送失败） | AppAuthWireContractTest |
+| `/api/sms/send` | POST multipart | phone | `code:200` | `code:500` + **`errorCode`**：SMS_RATE_LIMITED→rateLimited，SMS_DAILY_LIMIT→smsDailyLimit，SMS_INTL_NOT_CONFIGURED→smsRegionUnavailable；另有 SMS_INVALID_PHONE / SMS_NOT_CONFIGURED / SMS_SEND_FAILED（App 走通用失败） | AppAuthWireContractTest |
 | `/api/userInfo` | POST 无 body，Header `Authorization: <token>` | — | `code:200`, `appUser{userId:数字>0,nickName,avatar,userType,`**`role`**`}`；role ∉ {player,club,merchant} 时 App 判为 malformed | `code:401`/HTTP 401 → unauthorized | AppAuthWireContractTest |
 | `/api/login/apple` | POST multipart | identityToken, givenName?, familyName? | 同 login/phone | 未配置/校验失败 → `code:500` | AppAuthWireContractTest |
 | `/api/login/wechat/app` | POST multipart | code | 同 login/phone（+linkedMiniProgram 仅展示） | `code:500` | 既有 ApiLoginControllerHttpContractTest |

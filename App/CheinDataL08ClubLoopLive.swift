@@ -260,38 +260,9 @@ enum ClubLoopMapping {
     }
 }
 
-/// The club's sessions by month for `club-calendar` and `club-event`: the read the club page's workbench uses, with the
-/// signed-in session's checks, given to the pages as the server's `data`.
-@MainActor final class ClubDatesSessionsLive: ClubDatesSessionsData {
-    private weak var session: AppSession?
-
-    init(session: AppSession) { self.session = session }
-
-    func clubDatesSessions(clubID: String, month: String) async -> CheinLoad<Data> {
-        guard let session, let monthKey = ClubEventMonth(key: month) else { return .failed(message: Self.message(nil)) }
-        guard let id = Int(clubID), id > 0 else { return .failed(message: ClubDatesSessionsFail.gone) }
-        do {
-            return .loaded(try await session.clubGovernanceAccess.readCalendarSessionsData(clubID: id, month: monthKey))
-        } catch {
-            return .failed(message: Self.message(ClubCalendarSessionsRefusal(error)))
-        }
-    }
-
-    /// The page's word for a refusal; empty: a plain failure.
-    static func message(_ refusal: ClubCalendarSessionsRefusal?) -> String {
-        switch refusal {
-        case .signedOut: return ClubDatesSessionsFail.signedOut
-        case .membersOnly: return ClubDatesSessionsFail.membersOnly
-        case .clubMissing: return ClubDatesSessionsFail.gone
-        case nil: return ""
-        }
-    }
-}
-
 @MainActor
 enum L08ClubLoopLiveRegistration {
     static func register(_ session: AppSession, flags: ClubLoopFlags) {
         CheinData.register(L08ClubLoopData.self, L08ClubLoopLive(session: session, flags: flags))
-        CheinData.register(ClubDatesSessionsData.self, ClubDatesSessionsLive(session: session))
     }
 }

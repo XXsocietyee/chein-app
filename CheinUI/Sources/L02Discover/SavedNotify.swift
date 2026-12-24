@@ -45,7 +45,7 @@ struct L02MyLikes: View {
     private var tabs: [String] {
         // Live: saved strongholds have no read in the app, so the 据点 segment is not offered (it could only be empty).
         if isLive { return [L02Copy.posts.text(lang), L02Copy.themes.text(lang)] }
-        return [L02Copy.posts.text(lang), L02Copy.themes.text(lang), CheinCopy(zh: "据点", en: "Spots").text(lang)]
+        return [L02Copy.posts.text(lang), L02Copy.themes.text(lang), CheinCopy(zh: "据点", en: "Stronghold").text(lang)]
     }
 
     var body: some View {
@@ -158,7 +158,7 @@ struct L02MyLikes: View {
         if live == "signed-out" {
             L02SNStateBox(
                 symbol: "lock",
-                title: CheinCopy(zh: "登录后查看收藏", en: "Sign in to view saved items").text(lang),
+                title: CheinCopy(zh: "登录后查看收藏", en: "Log in to view saved items").text(lang),
                 actionTitle: L02SNCopy.login.text(lang),
                 action: { session.open(CheinLink.to("login")) }
             )
@@ -325,7 +325,6 @@ struct L02MyLikes: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // `.home-search-fav .glass-btn`: 36 pt disc in the card head (hit area stays 44 pt).
                 L02SNGlassButton(system: "ellipsis", label: L02SNCopy.more, size: 36) { postMenu = Self.favKey("post", post.id) }
-                    .cheinMenuSource()
             }
             Text(post.text.text(lang))
                 .font(.chein(.subhead))
@@ -344,14 +343,14 @@ struct L02MyLikes: View {
             HStack(spacing: CheinSpace.titleToContent - CheinRadius.xs / 4) {
                 if isLive {
                     // Live: liking from here has no write in the app, so the count shows without a button.
-                    lineLabel("heart", L02Format.social(post.likes, lang: lang), CheinPaper.ink2)
+                    lineLabel("heart", "\(post.likes)", CheinPaper.ink2)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text(CheinCopy(zh: "\(post.likes) 个赞", en: "\(post.likes) likes").text(lang)))
                 } else {
                     Button {
                         toggleLike(post)
                     } label: {
-                        lineLabel(on ? "heart.fill" : "heart", L02Format.social(post.likes + (on ? 1 : 0), lang: lang), on ? CheinPaper.hot : CheinPaper.ink2)
+                        lineLabel(on ? "heart.fill" : "heart", "\(post.likes + (on ? 1 : 0))", on ? CheinPaper.hot : CheinPaper.ink2)
                             .scaleEffect(on ? 1.06 : 1)
                     }
                     .buttonStyle(L02PressStyle(scale: 0.9))
@@ -359,14 +358,14 @@ struct L02MyLikes: View {
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
                 Button { openPost(post) } label: {
-                    lineLabel("bubble.right", L02Format.social(post.comments, lang: lang), CheinPaper.ink2)
+                    lineLabel("bubble.right", "\(post.comments)", CheinPaper.ink2)
                 }
                 .buttonStyle(L02PressStyle(scale: 0.9))
                 .accessibilityLabel(Text(CheinCopy(zh: "评论", en: "Comments").text(lang)))
                 Spacer(minLength: CheinSpace.side)
                 // Nothing to share (no text, no link): no 分享.
                 if canShare(item) {
-                    shareButton(item) {
+                    Button { startShare(item) } label: {
                         lineLabel("square.and.arrow.up", nil, CheinPaper.ink2)
                     }
                     .buttonStyle(L02PressStyle(scale: 0.9))
@@ -436,7 +435,7 @@ struct L02MyLikes: View {
     }
 
     private func favCard(_ item: L02Fav) -> some View {
-        let noun = item.kind == "node" ? CheinCopy(zh: "据点", en: "spot") : CheinCopy(zh: "主题", en: "theme")
+        let noun = item.kind == "node" ? CheinCopy(zh: "据点", en: "stronghold") : CheinCopy(zh: "主题", en: "theme")
         let shared = shareItem(item)
         return ZStack(alignment: .bottomLeading) {
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
@@ -455,7 +454,7 @@ struct L02MyLikes: View {
             .allowsHitTesting(false)
             HStack(spacing: CheinRadius.xs) {
                 if canShare(shared) {
-                    L02SNGlassButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享\(noun.zh)", en: "Share \(noun.en)"), size: L02SNMetric.favAction, share: isLive ? shared : nil) { startShare(shared) }
+                    L02SNGlassButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享\(noun.zh)", en: "Share \(noun.en)"), size: L02SNMetric.favAction) { startShare(shared) }
                 }
                 L02SNGlassButton(system: "heart.fill", label: L02SNCopy.unsave, tint: CheinPaper.hot, haptic: .light, size: L02SNMetric.favAction) { unsave(Self.favKey(item.kind, item.id)) }
             }
@@ -513,18 +512,6 @@ struct L02MyLikes: View {
     /// Samples always draw 分享 (the prototype panel); live draws it only when there is something to share.
     private func canShare(_ item: L02SavedShare?) -> Bool { !isLive || item != nil }
 
-    /// 分享 on a card. Live: the system share sheet at once (`CheinShareNow`), with the name, text and link the share sheet
-    /// held (it had only 分享到… and 复制链接). Samples: the prototype panel. A hold on the card opens its context menu,
-    /// which takes the touch, so the hold never reaches 分享.
-    @ViewBuilder
-    private func shareButton<Face: View>(_ item: L02SavedShare?, @ViewBuilder face: () -> Face) -> some View {
-        if isLive, let item {
-            CheinShareNow(title: item.name, text: item.text, link: item.link, label: face)
-        } else {
-            Button(action: { startShare(item) }, label: face)
-        }
-    }
-
     private func startShare(_ item: L02SavedShare?) {
         if isLive {
             sharing = item
@@ -581,7 +568,7 @@ struct L02MyLikes: View {
     private var emptyTitle: CheinCopy {
         switch tab {
         case 1: return CheinCopy(zh: "暂无收藏的主题", en: "No saved themes")
-        case 2: return CheinCopy(zh: "暂无收藏的据点", en: "No saved spots")
+        case 2: return CheinCopy(zh: "暂无收藏的据点", en: "No saved strongholds")
         default: return CheinCopy(zh: "暂无收藏的帖文", en: "No saved posts")
         }
     }
@@ -589,7 +576,7 @@ struct L02MyLikes: View {
     private var loadedLine: CheinCopy {
         switch tab {
         case 1: return CheinCopy(zh: "已加载全部主题", en: "All themes loaded")
-        case 2: return CheinCopy(zh: "已加载全部据点", en: "All spots loaded")
+        case 2: return CheinCopy(zh: "已加载全部据点", en: "All strongholds loaded")
         default: return CheinCopy(zh: "已加载全部帖文", en: "All posts loaded")
         }
     }
@@ -912,10 +899,9 @@ struct L02Notifications: View {
             overlays
         }
         .l02PaperScreen()
-        .l02SNBar(L02SNCopy.notifications.text(lang), ownGlass: true, onBack: { session.pop() }) {
+        .l02SNBar(L02SNCopy.notifications.text(lang), onBack: { session.pop() }) {
             // A1: 全部标为已读 and 通知设置 live only in the toolbar ⋯.
             L02SNGlassButton(system: "ellipsis", label: L02SNCopy.more) { menu = true }
-                .cheinMenuSource()
         }
         .overlay {
             L02InviteCardLayer(
@@ -946,8 +932,8 @@ struct L02Notifications: View {
                 if live == "signed-out" {
                     L02SNStateBox(
                         symbol: "person",
-                        title: CheinCopy(zh: "登录后查看", en: "Sign in to view").text(lang),
-                        detail: CheinCopy(zh: "登录后查看点赞、评论和活动提醒", en: "Sign in to view likes, comments, and event reminders").text(lang),
+                        title: CheinCopy(zh: "登录后查看", en: "Log in to view").text(lang),
+                        detail: CheinCopy(zh: "登录后查看点赞、评论和活动提醒", en: "Log in to view likes, comments, and event reminders").text(lang),
                         actionTitle: L02SNCopy.login.text(lang),
                         action: { session.open(CheinLink.to("login")) }
                     )
@@ -1217,7 +1203,7 @@ struct L02Notifications: View {
         case .unknown:
             return CheinCopy(zh: "结果待确认，请下拉刷新", en: "Not confirmed yet. Pull down to refresh.")
         case .signInRequired:
-            return CheinCopy(zh: "请先登录", en: "Sign in first")
+            return CheinCopy(zh: "请先登录", en: "Please log in first")
         case .done, .failed:
             return CheinCopy(zh: "操作失败，请稍后重试", en: "Something went wrong. Try again later.")
         }
@@ -1232,7 +1218,7 @@ struct L02Notifications: View {
         Task { @MainActor in
             let result: L02LiveWrite = await data.noticeMute(param: item.param)
             if result == .done {
-                session.say(CheinCopy(zh: "已设为免打扰", en: "Muted"), lang)
+                session.say(CheinCopy(zh: "已设为免打扰", en: "Conversation muted"), lang)
             } else {
                 session.say(writeFailure(result), lang)
             }
@@ -1465,7 +1451,6 @@ private struct L02SNNoticeRow: View {
             }
             .buttonStyle(L02PressStyle(scale: 0.9))
             .accessibilityLabel(Text(L02SNCopy.more.text(lang)))
-            .cheinMenuSource()
         }
     }
 
@@ -1578,16 +1563,16 @@ struct L02NotifySettings: View {
         if live == "signed-out" {
             L02SNStateBox(
                 symbol: "person",
-                title: CheinCopy(zh: "登录后查看", en: "Sign in to view").text(lang),
-                detail: CheinCopy(zh: "登录后设置要接收哪些提醒", en: "Sign in to choose which reminders you get").text(lang),
+                title: CheinCopy(zh: "登录后查看", en: "Log in to view").text(lang),
+                detail: CheinCopy(zh: "登录后设置要接收哪些提醒", en: "Log in to choose which reminders you get").text(lang),
                 actionTitle: L02SNCopy.login.text(lang),
                 action: { session.open(CheinLink.to("login")) }
             )
         } else if live == "error" {
             L02SNStateBox(
                 symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "提醒设置加载失败", en: "Couldn't load reminder settings").text(lang),
-                detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again").text(lang),
+                title: CheinCopy(zh: "加载失败", en: "Couldn't load").text(lang),
+                detail: CheinCopy(zh: "请检查网络后重试", en: "Check your connection and try again.").text(lang),
                 actionTitle: L02Copy.retry.text(lang),
                 busy: busy,
                 action: retry
@@ -1655,7 +1640,6 @@ struct L02NotifySettings: View {
                     value: quietValue.text(lang),
                     action: { quietSheet = true }
                 )
-                .cheinMenuSource()
             }
         }
     }

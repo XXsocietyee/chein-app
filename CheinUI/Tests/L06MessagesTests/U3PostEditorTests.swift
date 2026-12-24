@@ -13,6 +13,7 @@ import Testing
     #expect(live.icons)
     #expect(live.options)
     #expect(live.audience)
+    #expect(!live.editNote)
     #expect(!live.failed)
     #expect(live.action.zh == "发布")
 }
@@ -39,6 +40,7 @@ import Testing
         #expect(!edit.icons)
         #expect(!edit.audience)
         #expect(!edit.options)
+        #expect(edit.editNote)
         #expect(edit.action.zh == "保存")
     }
     #expect(U3PostEditorLayout.title(editing: true).zh == "编辑帖文")

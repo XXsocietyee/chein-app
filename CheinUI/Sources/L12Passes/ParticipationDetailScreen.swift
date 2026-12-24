@@ -384,8 +384,7 @@ struct ParticipationDetailScreen: View {
                 CheinPaperA1Row(lead: .well("bubble.left"), title: L12Copy.support.text(lang), sub: L12Support.hours?.text(lang), divider: !finished,
                                 action: { sheet = feed == nil ? .support : .contactNote })
                 if !finished && cancelAllowed {
-                    // The same `r2-lead.ic` as the rows above it (36 pt well, 68 pt rule inset); the word stays red.
-                    CheinPaperA1Row(lead: .well("trash"), title: L12Copy.cancelSignup.text(lang),
+                    CheinPaperA1Row(lead: .icon("trash", tint: CheinPaper.danger), title: L12Copy.cancelSignup.text(lang),
                                     sub: (feed != nil ? L12Copy.liveCancelVia : L12Copy.fullRefund).text(lang),
                                     destructive: true, chevron: false, divider: true,
                                     action: {
@@ -730,15 +729,6 @@ enum L12ParticipationPlay {
 
     static func params(_ record: L12LiveRecord) -> [String: String]? {
         guard isActive(record), let id = Int(record.sourceID), id > 0 else { return nil }
-        var params = [record.isTopic ? "topicId" : "activityId": String(id)]
-        // play-session reads `registrationId` (batch 29) so the finish page can show 同行席位: plain digits only.
-        if let registration = registrationID(record.id) { params["registrationId"] = registration }
-        return params
-    }
-
-    /// The record's registration id when it is plain ASCII digits; missing, empty or with any other character: nil.
-    static func registrationID(_ raw: String) -> String? {
-        guard !raw.isEmpty, raw.unicodeScalars.allSatisfy({ ("0"..."9").contains($0) }) else { return nil }
-        return raw
+        return [record.isTopic ? "topicId" : "activityId": String(id)]
     }
 }

@@ -137,7 +137,7 @@ public enum U3PushCategories {
                                             options: [.foreground],
                                             icon: UNNotificationActionIcon(systemImageName: "location.north"))
         let ticket = UNNotificationAction(identifier: U3PushContract.startTicketAction,
-                                          title: english ? "Open ticket" : "打开票",
+                                          title: english ? "Open Ticket" : "打开票",
                                           options: [.foreground],
                                           icon: UNNotificationActionIcon(systemImageName: "ticket"))
         let start = UNNotificationCategory(identifier: U3PushContract.startCategory, actions: [navigate, ticket],

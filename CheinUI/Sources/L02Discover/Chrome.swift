@@ -142,29 +142,6 @@ struct L02ChipButton: View {
     }
 }
 
-/// A symbol in a small part of the lane (state box, teardrop, meta line, halo tile): `mappin` draws the kit's drop pin
-/// (`CheinPin`, the approved `I('pin')`) at the size of the text style; every other name stays the SF symbol.
-struct L02Glyph: View {
-    let symbol: String
-    let style: CheinTextStyle
-    var weight: Font.Weight? = nil
-
-    init(_ symbol: String, _ style: CheinTextStyle, weight: Font.Weight? = nil) {
-        self.symbol = symbol
-        self.style = style
-        self.weight = weight
-    }
-
-    var body: some View {
-        if symbol == "mappin" {
-            CheinPin(style: style)
-        } else {
-            Image(systemName: symbol)
-                .font(.chein(style, weight: weight))
-        }
-    }
-}
-
 struct L02StateBox: View {
     let title: String
     var detail: String?
@@ -176,7 +153,8 @@ struct L02StateBox: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             if let symbol {
-                L02Glyph(symbol, .title2)
+                Image(systemName: symbol)
+                    .font(.chein(.title2))
                     .foregroundStyle(CheinColor.textSecondary)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .accessibilityHidden(true)
@@ -597,7 +575,8 @@ struct L02AddressPanel: View {
             }
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            CheinPin(style: .title2)
+            Image(systemName: "mappin")
+                .font(.chein(.title2))
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityHidden(true)
         }
@@ -630,8 +609,9 @@ struct L02HaloTile: View {
     private static let outer: CGFloat = 148
 
     var body: some View {
-        L02Glyph(symbol, .title3, weight: .semibold)
+        Image(systemName: symbol)
             .symbolVariant(.fill)
+            .font(.chein(.title3, weight: .semibold))
             .foregroundStyle(CheinColor.textPrimary)
             .frame(width: Self.tile, height: Self.tile)
             .background(

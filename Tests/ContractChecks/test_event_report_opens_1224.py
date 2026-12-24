@@ -31,16 +31,9 @@ class EventReportOpensTests(unittest.TestCase):
         self.share = code(L11 / 'L11LiveShare.swift')
 
     def test_the_more_button_carries_one_system_menu(self):
-        # Moved for ui/u3-menus-pins-1224 (QA-390, second half): the ⋯ carries no system menu of its own any more; the
-        # menu is the kit host on the page, opened at the ⋯ by its mark, and it opens nothing but the menu.
-        self.assertNotIn('struct L11LiveMenuAnchor', self.share)
-        button = body(self.share, 'struct L11LiveToolButton: View {')
-        self.assertNotIn('.cheinActions(', button)
-        self.assertIn('{ tool = .menu }\n                .cheinMenuSource()', button)
-        tools = body(self.share, 'struct L11LiveTools: ViewModifier {')
-        host = body(tools, '@ViewBuilder private var menuHost: some View {')
-        self.assertIn('CheinActionsHost(actions: menu, onClose: closeMenu)', host)
-        self.assertNotIn('.report', host)
+        anchor = body(self.share, 'struct L11LiveMenuAnchor: ViewModifier {')
+        self.assertEqual(anchor.count('.cheinActions('), 1)
+        self.assertNotIn('.report', anchor)
 
     def test_the_reasons_open_in_the_host_that_waits(self):
         tools = body(self.share, 'struct L11LiveTools: ViewModifier {')

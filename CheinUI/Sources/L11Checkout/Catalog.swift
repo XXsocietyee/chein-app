@@ -117,15 +117,9 @@ public struct L11CheckoutRoot: View {
             // No official-ops route in the data layer yet: the honest state, never sample duties.
             L11OfficialUnavailable(pageID: pageID)
         } else {
-            // PR #1104: no way into this branch is left in Release (checkout / checkout-success / participant-pick are
-            // the app's own sign-up sheet; the detail pages read the registered live data). A DEBUG `chein://page/…` link
-            // that still names one opens the activity list, as 看看其他活动 does.
-            CheinRoutedPage(id: L11CheckoutRoot.fallbackPage)
+            L11UnavailableCheckout(pageID: pageID)
         }
     }
-
-    /// Where a page of this lane with no live route opens instead.
-    static let fallbackPage = "activity-list"
 
     @ViewBuilder private var preview: some View {
         #if DEBUG
@@ -141,6 +135,59 @@ public struct L11CheckoutRoot: View {
         #else
         L11CheckoutPreview(pageID: pageID, state: state, params: params)
         #endif
+    }
+}
+
+struct L11UnavailableCheckout: View {
+    let pageID: String
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinLocalBack) private var localBack
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
+    @Environment(\.l11Orders) private var orders
+    @State private var showsOrders = false
+
+    var heading: CheinCopy {
+        switch pageID {
+        case "activity-detail", "official-detail", "participant-pick": L11Pages.title(for: pageID)
+        case "checkout-success": CheinCopy(zh: "订单状态", en: "Order status")
+        default: L11Pages.title(for: "checkout")
+        }
+    }
+
+    private var message: CheinCopy {
+        switch pageID {
+        case "activity-detail", "official-detail":
+            CheinCopy(zh: "暂时无法查看此活动", en: "Event details unavailable")
+        case "participant-pick":
+            CheinCopy(zh: "暂时无法选择参与人", en: "Participant selection unavailable")
+        case "checkout-success":
+            CheinCopy(zh: "暂时无法确认订单状态", en: "Order status unconfirmed")
+        default:
+            CheinCopy(zh: "暂时无法在此下单", en: "Checkout unavailable")
+        }
+    }
+
+    var body: some View {
+        CheinNavigationRoot {
+            L11Scroll {
+                L11Status(
+                    systemImage: "doc.text",
+                    title: message.text(lang),
+                    detail: nil,
+                    actionTitle: orders == nil ? nil : CheinCopy(zh: "查看我的订单", en: "View my orders").text(lang),
+                    action: { showsOrders = true }
+                )
+            }
+            .l11Nav(title: heading.text(lang), back: {
+                if let localBack { localBack() }
+                else if isPresented { dismiss() }
+                else if !CheinRoute.exitRoute() { dismiss() }
+            }, trailing: { EmptyView() })
+        }
+        .sheet(isPresented: $showsOrders) {
+            if let orders { orders().cheinOwnsNavigation() }
+        }
     }
 }
 

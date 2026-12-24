@@ -9,12 +9,11 @@ import Foundation
 /// - `im-list@live` / `@live-empty` / `@live-error`: the one live 消息 list (no outbox, no invitations, no notices); the
 ///   rows show a text, a picture, a recalled message, a row without a line, a muted and an unread row.
 /// - `im-new@live` / `@live-empty` / `@live-error`: 最近私信, the people of the player's direct chats.
-/// - `post-detail@live` / `@live-empty` (no comments yet) / `@live-error`: a Square post as the server sends it, with the
-///   heart and reply under every comment; `@live-reply`: the same post where one comment has an answer (`parentId`).
+/// - `post-detail@live` / `@live-empty` (no comments yet) / `@live-error`: a Square post as the server sends it.
 /// - `post-compose@live`: the editor without the controls the live publish call does not send.
 @MainActor
 final class L06LiveSample: L06MessagesData {
-    enum Answer { case filled, empty, failed, reply }
+    enum Answer { case filled, empty, failed }
 
     /// The scripted source for a route, or nil when the state is not one of the `@live` picture states above.
     static func make(pageID: String, state: String) -> L06LiveSample? {
@@ -24,12 +23,10 @@ final class L06LiveSample: L06MessagesData {
         case "live": answer = .filled
         case "live-empty": answer = .empty
         case "live-error": answer = .failed
-        case "live-reply": answer = .reply
         default: return nil
         }
         switch pageID {
-        case "post-detail": return L06LiveSample(answer: answer)
-        case "im-list", "im-new": return answer == .reply ? nil : L06LiveSample(answer: answer)
+        case "im-list", "im-new", "post-detail": return L06LiveSample(answer: answer)
         case "post-compose": return answer == .filled ? L06LiveSample(answer: answer) : nil
         default: return nil
         }
@@ -53,7 +50,7 @@ final class L06LiveSample: L06MessagesData {
         switch answer {
         case .failed: return .failed(message: "")
         case .empty: return .empty
-        case .filled, .reply: return .loaded(Self.conversationList)
+        case .filled: return .loaded(Self.conversationList)
         }
     }
 
@@ -88,7 +85,6 @@ final class L06LiveSample: L06MessagesData {
         case .failed: return .failed(.network)
         case .empty: return .loaded(L06LivePostDetail(post: Self.post(comments: 0), comments: [], commentsFailed: false))
         case .filled: return .loaded(L06LivePostDetail(post: Self.post(comments: 50), comments: Self.comments, commentsFailed: false))
-        case .reply: return .loaded(L06LivePostDetail(post: Self.post(comments: 51), comments: Self.comments + [Self.answer], commentsFailed: false))
         }
     }
 
@@ -107,10 +103,6 @@ final class L06LiveSample: L06MessagesData {
         L06LiveComment(id: 9003, authorID: 33, authorName: "苏州河摄影社", body: "第 3 站拍江面记得带三脚架，快门 2 秒左右刚好。",
                        when: stamp(minutesAgo: 420), likes: 27, liked: true)
     ]
-
-    /// An answer to lemira_88's comment, as the server sends it (`parentId` and `rootId` 9001).
-    private static let answer = L06LiveComment(id: 9004, authorID: 21, authorName: "chein.official", body: "谢谢喜欢，下周还有新站点 🌙",
-                                               when: stamp(minutesAgo: 60), likes: 3, liked: false, parentID: 9001, rootID: 9001)
 
     /// A server-style time (Beijing, `yyyy-MM-dd HH:mm:ss`), as `CheinPostTime` reads it.
     private static func stamp(minutesAgo: Double) -> String {
@@ -133,16 +125,5 @@ final class L06LiveSample: L06MessagesData {
     func confirmPost(acceptGuideline: Bool) async -> L06PostComposeResult { .published }
 
     func cancelPost() {}
-}
-
-/// The picture states' community writer: the heart and reply are offered and every write answers `.done`. Nothing is sent.
-extension L06LiveSample: CheinCommunityData {
-    var viewerID: Int? { accountID }
-    var sendsCommentActions: Bool { true }
-    func setLike(postID: Int, liked: Bool) async -> CheinSafetyResult { .done }
-    func comment(postID: Int, text: String) async -> CheinSafetyResult { .done }
-    func delete(postID: Int) async -> CheinSafetyResult { .failed(message: nil) }
-    func setCommentLike(postID: Int, commentID: Int, liked: Bool) async -> CheinSafetyResult { .done }
-    func reply(postID: Int, commentID: Int, text: String) async -> CheinSafetyResult { .done }
 }
 #endif

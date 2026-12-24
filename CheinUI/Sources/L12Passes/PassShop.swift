@@ -114,12 +114,12 @@ enum L12PassShopCopy {
     static let paid = CheinCopy(zh: "付款已完成", en: "Payment received")
 
     static let waiting = CheinCopy(zh: "等待批准", en: "Waiting for Approval")
-    static let delivering = CheinCopy(zh: "正在开通", en: "Activating pass")
-    static let purchaseFailed = CheinCopy(zh: "购买未完成", en: "Purchase not completed")
-    static let undelivered = CheinCopy(zh: "通行证尚未开通", en: "Pass not activated")
+    static let delivering = CheinCopy(zh: "正在开通", en: "Activating Pass")
+    static let purchaseFailed = CheinCopy(zh: "购买未完成", en: "Purchase Not Completed")
+    static let undelivered = CheinCopy(zh: "通行证尚未开通", en: "Pass Not Activated")
     static let otherAccount = CheinCopy(zh: "通行证属于另一个城瘾账号", en: "Pass Belongs to Another Chein Account")
     static let nothingToRestore = CheinCopy(zh: "没有可恢复的购买", en: "No Purchases to Restore")
-    static let restoreFailed = CheinCopy(zh: "恢复未完成", en: "Restore not completed")
+    static let restoreFailed = CheinCopy(zh: "恢复未完成", en: "Restore Not Completed")
 
     static func planName(_ code: String) -> CheinCopy {
         switch code {

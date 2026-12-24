@@ -71,8 +71,8 @@ struct AppealPage: View {
                 case "normal", "restricted":
                     L16ComplTabs(titles: [
                         CheinCopy(zh: "全部", en: "All"),
-                        CheinCopy(zh: "处理中", en: "In progress"),
-                        CheinCopy(zh: "已有结论", en: "Decided"),
+                        CheinCopy(zh: "处理中", en: "Processing"),
+                        CheinCopy(zh: "已有结论", en: "Concluded"),
                     ], index: $tab)
                     // trust.js: 24 pt under the reputation card, then the rows 14 + 2 pt under the segments (batch 25 picture).
                     .padding(.top, CheinRadius.xs)
@@ -180,8 +180,8 @@ struct AppealPage: View {
     private func row(_ item: L16AppealItem) -> some View {
         let adopted = item.result?.zh == "已采纳"
         let word = item.decided
-            ? (item.result?.text(lang) ?? CheinCopy(zh: "已有结论", en: "Decided").text(lang))
-            : CheinCopy(zh: "处理中", en: "In progress").text(lang)
+            ? (item.result?.text(lang) ?? CheinCopy(zh: "已有结论", en: "Concluded").text(lang))
+            : CheinCopy(zh: "处理中", en: "Processing").text(lang)
         let tone = item.decided ? (adopted ? CheinColor.success : CheinColor.textTertiary) : CheinColor.warning
         let label = HStack(alignment: .center, spacing: CheinRadius.s) {
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {

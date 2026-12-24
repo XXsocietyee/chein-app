@@ -183,34 +183,6 @@ final class AuthChannelCoordinatorTests: XCTestCase {
         XCTAssertEqual(coordinator.state.issue, .smsOutcomeUnknown); XCTAssertFalse(coordinator.state.smsSent)
         XCTAssertEqual(coordinator.smsCooldownRemaining, 60); XCTAssertEqual(service.calls.count, 1)
     }
-    /// QA-436: the server's SMS service refused. The page says the code was not sent and never blames the number.
-    func testRefusedSMSSaysTheCodeWasNotSent() async throws {
-        let service = ControlledAuthChannelService(), host = AuthChannelHost(), coordinator = host.coordinator(service)
-        let task = Task { await coordinator.sendSMSCode(phone: "10000000000") }
-        await service.waitForCalls(1)
-        service.sms.removeFirst().resume(throwing: APIError.businessCode(500))
-        await task.value
-        XCTAssertEqual(coordinator.state.issue, .smsNotSent); XCTAssertFalse(coordinator.state.smsSent)
-        XCTAssertEqual(AuthChannelIssue.smsNotSent.localizationKey, "auth.channels.smsNotSent")
-        XCTAssertFalse(coordinator.state.issueIsApple); XCTAssertEqual(service.calls.count, 1)
-    }
-    /// What the server refuses after Sign in with Apple stays under the Apple button, with its reason when there is one.
-    func testRefusedAppleExchangeStaysWithApple() async throws {
-        let cases: [(Error, AuthChannelIssue)] = [(APIError.businessCode(500), .appleFailed), (AuthChannelError.accountFrozen, .accountFrozen),
-                                                  (URLError(.notConnectedToInternet), .network)]
-        for (error, expected) in cases {
-            let service = ControlledAuthChannelService(), host = AuthChannelHost(), coordinator = host.coordinator(service, apple: true)
-            let attempt = try XCTUnwrap(coordinator.beginAppleAuthorization())
-            let task = Task { await coordinator.completeAppleAuthorization(attempt, identityToken: "synthetic.apple.token") }
-            await service.waitForCalls(1)
-            service.logins.removeFirst().resume(throwing: error)
-            await task.value
-            XCTAssertEqual(coordinator.state.issue, expected); XCTAssertTrue(coordinator.state.issueIsApple)
-            // The next problem is the phone form's own.
-            await coordinator.sendSMSCode(phone: "invalid")
-            XCTAssertEqual(coordinator.state.issue, .invalidPhone); XCTAssertFalse(coordinator.state.issueIsApple)
-        }
-    }
     func testCancelledSMSCompletionCannotShowSuccess() async throws {
         let service = ControlledAuthChannelService(), host = AuthChannelHost(), coordinator = host.coordinator(service)
         let task = Task { await coordinator.sendSMSCode(phone: "10000000000") }

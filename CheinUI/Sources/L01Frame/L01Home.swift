@@ -107,12 +107,8 @@ struct L01HomeCitySheet: View {
                 if let current {
                     Button { pick(current.key) } label: {
                         HStack(spacing: CheinRadius.s) {
-                            if current.located {
-                                Image(systemName: "location.fill")
-                                    .font(.chein(.body, weight: .semibold))
-                            } else {
-                                L01APin(style: .body)
-                            }
+                            Image(systemName: current.located ? "location.fill" : "mappin")
+                                .font(.chein(.body, weight: .semibold))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(L01HomeCity.full(current.key, lang))
                                     .font(.chein(.subhead, weight: .semibold))

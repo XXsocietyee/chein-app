@@ -436,8 +436,7 @@ struct L10TablesFloor: View {
             defer { gate.end(team.id) }
             failed.remove(team.id)
             unconfirmed.remove(team.id)
-            let result: L10TeamWriteResult = await live.leaveTeam(id: team.id)
-            switch result {
+            switch await live.leaveTeam(id: team.id) {
             case .done:
                 done()
                 await onReload?()
@@ -455,11 +454,7 @@ struct L10TablesFloor: View {
                 }
             case .signedOut:
                 session.say(CheinCopy(zh: "请先登录", en: "Sign in first"), lang)
-            case .rejected:
-                // A refusal says its reason.
-                failed.insert(team.id); failedText[team.id] = L10LiveCopy.writeFailure(result)
-                session.feel(.error)
-            case .notSent:
+            case .rejected, .notSent:
                 failed.insert(team.id); failedText[team.id] = nil
                 session.feel(.error)
             }
@@ -564,11 +559,7 @@ struct L10TablesFloor: View {
         for id in next.keys where next[id] == .joined {
             guard case .loaded(let detail) = await live.team(id: id) else { continue }
             members[id] = detail.members.sorted { $0.captain && !$1.captain }
-                .map { (member: L10TeamMemberData) -> L10TablesMember in
-                    // /info: the member's picture once I am in (zzz-pickup-teams.js MATES); 城瘾玩家 without a name.
-                    L10TablesMember(name: L10LiveCopy.person(member.name).text(lang), picture: member.avatar?.absoluteString,
-                                    isMe: member.isMe)
-                }
+                .map { L10TablesMember(name: $0.name, isMe: $0.isMe) }
             codes[id] = detail.inviteCode
             if joinedTeam?.id == id {
                 joinedTeam?.leader = detail.members.first(where: { $0.captain })?.name ?? ""
@@ -789,9 +780,7 @@ private struct L10TablesFocus: View {
         case .joined: return L10TablesWords.joined
         case .asking: return L10TablesWords.pending
         case .refused: return L10TablesWords.refused
-        case .none:
-            // An unknown count is never a number: the table's name instead of 剩余 N 位.
-            return team.countKnown ? L10TablesWords.missing(team.missing) : CheinCopy(zh: team.title, en: team.title)
+        case .none: return L10TablesWords.missing(team.missing)
         }
     }
 

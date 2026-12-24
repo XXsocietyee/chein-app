@@ -27,7 +27,7 @@ enum L13ParityCopy {
     static let payment = CheinCopy(zh: "支付", en: "Payment")
     static let signup = CheinCopy(zh: "报名", en: "Sign-up")
     static let time = CheinCopy(zh: "时间", en: "Time")
-    static let host = CheinCopy(zh: "主办方", en: "Organizer")
+    static let host = CheinCopy(zh: "主办方", en: "Host")
     static let ticketRow = CheinCopy(zh: "票", en: "Ticket")
     static let entryCode = CheinCopy(zh: "入场码", en: "Entry code")
     static let requestRefund = CheinCopy(zh: "申请退款", en: "Request refund")

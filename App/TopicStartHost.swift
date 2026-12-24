@@ -31,7 +31,7 @@ enum TopicStartCopy {
     static func starting(_ locale: Locale) -> String { PlayCloseCopy.text("正在开始", "Starting", locale) }
     static func getPass(_ locale: Locale) -> String { PlayCloseCopy.text("购买通行证", "Get Chein Pass", locale) }
     static func included(_ locale: Locale) -> String { PlayCloseCopy.text("包含在通行证内", "Included in Chein Pass", locale) }
-    static func failed(_ locale: Locale) -> String { PlayCloseCopy.text("路线未开始", "Route not started", locale) }
+    static func failed(_ locale: Locale) -> String { PlayCloseCopy.text("路线未开始", "Route Not Started", locale) }
     static func retry(_ locale: Locale) -> String { PlayCloseCopy.text("重试", "Try again", locale) }
 }
 

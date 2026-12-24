@@ -36,7 +36,7 @@ enum L17StartCopy {
     static let starting = L17Copy("正在开始", "Starting")
     static let getPass = L17Copy("购买通行证", "Get Chein Pass")
     static let included = L17Copy("包含在通行证内", "Included in Chein Pass")
-    static let failed = L17Copy("路线未开始", "Route not started")
+    static let failed = L17Copy("路线未开始", "Route Not Started")
     static let retry = L17Copy("重试", "Try again")
 }
 

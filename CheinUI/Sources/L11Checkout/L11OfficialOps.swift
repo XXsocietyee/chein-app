@@ -364,7 +364,7 @@ struct OfficialInboxView: View {
                         Text(summary.text(lang)).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2).fixedSize(horizontal: false, vertical: true)
                     }
                     if duty.role == .organizer {
-                        Text(CheinCopy(zh: "转交主办需先邀请对方接受", en: "To hand over, invite the new host first").text(lang))
+                        Text(CheinCopy(zh: "要换主办，先邀请对方接受，再由你转交", en: "To change organizer, invite them to accept, then hand over").text(lang))
                             .font(.chein(.footnote)).foregroundStyle(CheinPaper.ink3)
                     }
                     if failed {
@@ -420,12 +420,10 @@ struct OfficialInboxView: View {
                 .foregroundStyle(ink)
                 .frame(maxWidth: .infinity, minHeight: 46)
                 .background(fill, in: Capsule())
+                .opacity(enabled ? 1 : 0.6)
         }
         .buttonStyle(CheinPressStyle(.pill))
         .disabled(!enabled)
-        // Switched off: the finished pill fades once, as one picture, to the kit's disabled opacity (CheinPressStyle adds none).
-        .compositingGroup()
-        .opacity(enabled ? 1 : CheinButton.disabledOpacity)
     }
 
     private enum Action { case accept, decline, withdraw }
@@ -706,7 +704,7 @@ struct OfficialOrganizerView: View {
                 case "missing":
                     gate("link", CheinCopy(zh: "链接已失效", en: "This link has expired"), nil, CheinCopy(zh: "看看我发布的", en: "My published events")) { store.pop() }
                 case "denied":
-                    L11OpsNoAccess(title: CheinCopy(zh: "只有本场主办方可以使用控制台", en: "Only this event’s organizer can use the console"))
+                    L11OpsNoAccess(title: CheinCopy(zh: "只有本场主办方可以使用控制台", en: "Only this event’s host can use the console"))
                 case "error":
                     L11OpsError(title: CheinCopy(zh: "控制台加载失败", en: "Console didn’t load")) { shown = "ready" }
                 case "account":
@@ -866,7 +864,7 @@ struct OfficialOrganizerView: View {
                 confirm = L11Confirm(
                     title: CheinCopy(zh: "恢复「外滩夜行档案」？", en: "Resume “Bund Night Files”?"),
                     message: CheinCopy(zh: "平台会先重新做发布检查，不通过会拒绝恢复并给出原因。恢复后活动按当前时间回到对应阶段。如果活动已过结束时间，会转入待结算而不是恢复运行。",
-                                       en: "The platform re-runs the publish check first and refuses with a reason if it fails. The event returns to the stage for the current time; past its end it moves to pending results instead."),
+                                       en: "The platform re-runs the publish check first and refuses with a reason if it fails. The event returns to the stage for the current time; past its end it moves to settlement instead."),
                     action: CheinCopy(zh: "恢复活动", en: "Resume")
                 ) { finish("ready", CheinCopy(zh: "活动已恢复", en: "Event resumed")) }
             }
@@ -1102,17 +1100,14 @@ private struct L11OpsNote: View {
     @Binding var text: String
     var limit = 200
 
-    static let minHeight: CGFloat = 64
-
     var body: some View {
         TextField(placeholder, text: $text, axis: .vertical)
             .font(.chein(.subhead))
             .foregroundStyle(CheinPaper.ink)
-            // `.r2ta-ta.sm` is a two-row textarea: 15 px at 1.5 line height plus 10 px above and below, 64 pt.
-            .lineLimit(2...6)
+            .lineLimit(1...6)
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: L11OpsNote.minHeight, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
             .background(CheinPaper.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .onChange(of: text) { _, value in
                 if value.count > limit { text = String(value.prefix(limit)) }

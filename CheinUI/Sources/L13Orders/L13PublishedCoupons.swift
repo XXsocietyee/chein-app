@@ -208,16 +208,16 @@ struct L13PublishedCouponsView: View {
         }
     }
 
-    private func tone(_ coupon: L13PublishedCoupon) -> (title: CheinCopy, color: Color, running: Bool) {
+    private func tone(_ coupon: L13PublishedCoupon) -> (title: CheinCopy, color: Color, live: Bool) {
         if coupon.status.zh == L13Copy.batchInProgress.zh {
-            // The running batch has the bright tile and a solid dot, as the reference batch list.
-            return (title: L13ParityCopy.batchLive, color: CheinColor.success, running: true)
+            // A solid dot, as the reference batch list.
+            return (title: L13ParityCopy.batchLive, color: CheinColor.success, live: false)
         }
         if coupon.status.zh == L13Copy.batchEnded.zh {
-            return (title: coupon.status, color: CheinColor.textTertiary, running: false)
+            return (title: coupon.status, color: CheinColor.textTertiary, live: false)
         }
         // 已失效 and the other closed states are states, not errors: grey as 已结束.
-        return (title: coupon.status, color: CheinColor.textTertiary, running: false)
+        return (title: coupon.status, color: CheinColor.textTertiary, live: false)
     }
 
     private func row(_ coupon: L13PublishedCoupon, divider: Bool) -> some View {
@@ -232,10 +232,10 @@ struct L13PublishedCouponsView: View {
             L13RowLabel(
                 title: coupon.name.text(lang),
                 subtitle: sub,
-                lead: .icon("gift.fill", tint: status.running ? CheinColor.accent : CheinColor.textTertiary),
+                lead: .icon("gift.fill", tint: status.live ? CheinColor.accent : CheinColor.textTertiary),
                 divider: divider
             ) {
-                L13ValueColumn(dot: L13StatusDot(title: status.title.text(lang), color: status.color))
+                L13ValueColumn(dot: L13StatusDot(title: status.title.text(lang), color: status.color, live: status.live))
             }
         }
         .buttonStyle(L13RowPressStyle())

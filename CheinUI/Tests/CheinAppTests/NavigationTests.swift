@@ -16,7 +16,7 @@ import CheinRoute
             session.dockCollapsed = true
             session.roamTab = 1
             session.open("post-detail", params: ["id": "p1"])
-            session.open("post-compose")
+            session.open("post-compose", fromCard: true)
             #expect(session.composePresented)
             session.composePresented = false
             session.presentSheet(.share)
@@ -31,6 +31,7 @@ import CheinRoute
             #expect(session.rootID == target)
             #expect(session.stack.isEmpty)
             #expect(!CheinRoute.hasExit)
+            #expect(!session.cardOrigin)
             #expect(!session.dockCollapsed)
             #expect(!session.hidesDock)
             #expect(session.sheet == nil)

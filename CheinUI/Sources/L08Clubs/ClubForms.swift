@@ -79,7 +79,7 @@ enum L08ClubCopy {
         en: "Every Friday night, walk a night route between the Bund, the North Bund, and Old Dock: solve puzzles, take photos, and eat a bowl of noodles by the river. Newcomers get the hang of it after one walk."
     )
     static let hiccup = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
-    static let logIn = CheinCopy(zh: "登录", en: "Sign in")
+    static let logIn = CheinCopy(zh: "登录", en: "Log in")
 }
 
 struct L08Cert: Identifiable, Equatable {
@@ -1234,7 +1234,7 @@ struct ClubApplyPage: View {
                     L08FmStateBox(
                         symbol: "exclamationmark.triangle",
                         title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
-                        detail: CheinCopy(zh: "暂时无法确认当前账号的主理人资格，请重试", en: "Couldn't confirm this account's host status. Try again."),
+                        detail: CheinCopy(zh: "暂时无法确认当前账号的主理人资格，请重试", en: "Couldn't confirm this account can lead a club. Try again."),
                         primary: L08Strings.retry,
                         primaryBusy: checking,
                         onPrimary: recheck
@@ -1244,7 +1244,7 @@ struct ClubApplyPage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     L08FmStateBox(
                         symbol: "person",
-                        title: CheinCopy(zh: "登录后申请成为主理人", en: "Sign in to apply to be a host"),
+                        title: CheinCopy(zh: "登录后申请成为主理人", en: "Log in to apply to be a club manager"),
                         primary: L08ClubCopy.logIn,
                         onPrimary: { session.leaveForm(to: CheinLink.to("login")) }
                     )
@@ -1254,7 +1254,7 @@ struct ClubApplyPage: View {
                     L08FmStateBox(
                         symbol: "lock",
                         title: CheinCopy(zh: "这个账号已经是商家", en: "This account is already a merchant"),
-                        detail: CheinCopy(zh: "一个账号不能同时是商家和俱乐部主理人，切换到商家端继续经营", en: "One account can't be both a merchant and a club host. Switch to the merchant side to continue."),
+                        detail: CheinCopy(zh: "一个账号不能同时是商家和俱乐部主理人，切换到商家端继续经营", en: "One account can't be both a merchant and a club manager. Switch to the merchant side to continue."),
                         primary: CheinCopy(zh: "切换到商家端", en: "Switch to merchant view"),
                         onPrimary: { session.leaveForm(to: CheinLink.to("merchant-intro")) },
                         secondary: L08Strings.back,
@@ -1265,7 +1265,7 @@ struct ClubApplyPage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     L08FmStateBox(
                         symbol: "exclamationmark.triangle",
-                        title: CheinCopy(zh: "主理人状态未确认", en: "Host status isn't confirmed"),
+                        title: CheinCopy(zh: "主理人状态未确认", en: "Leader status isn't confirmed"),
                         primary: CheinCopy(zh: "重新确认", en: "Reconfirm"),
                         onPrimary: {
                             withAnimation(CheinMotion.push) {
@@ -1280,7 +1280,7 @@ struct ClubApplyPage: View {
                     L08FmStateBox(
                         symbol: "lock",
                         title: CheinCopy(zh: "这个账号已经是商家", en: "This account is already a merchant"),
-                        detail: CheinCopy(zh: "这个账号有商家入驻记录，一个账号不能同时是商家和俱乐部主理人", en: "This account has a merchant record. One account can't be both a merchant and a club host."),
+                        detail: CheinCopy(zh: "这个账号有商家入驻记录，一个账号不能同时是商家和俱乐部主理人", en: "This account has a merchant record. One account can't be both a merchant and a club leader."),
                         primary: CheinCopy(zh: "查看商家入驻", en: "View merchant application"),
                         onPrimary: { session.leaveForm(to: CheinLink.to("merchant-intro")) },
                         secondary: L08Strings.back,
@@ -1744,7 +1744,7 @@ struct ClubApplyPage: View {
         expError = nil
         // Prototype rule (a sample name); a live merchant account is told by the host status read.
         if data == nil && leaderName.trimmingCharacters(in: .whitespaces) == "商家" {
-            say(CheinCopy(zh: "商家账号不能申请主理人", en: "A merchant account can't apply to be a host"))
+            say(CheinCopy(zh: "商家账号不能申请主理人", en: "A merchant account can't apply to lead a club"))
             return
         }
         if step < 4 {
@@ -1804,7 +1804,7 @@ struct ClubApplyPage: View {
             }
             successTicks += 1
             withAnimation(CheinMotion.push) { mode = "done" }
-            say(CheinCopy(zh: "已成为俱乐部主理人", en: "You're now a club host"))
+            say(CheinCopy(zh: "已成为俱乐部主理人", en: "Became a club manager"))
         }
     }
 
@@ -1857,7 +1857,7 @@ struct ClubApplyPage: View {
             if let granted { allowance = granted }
             successTicks += 1
             withAnimation(CheinMotion.push) { mode = "done" }
-            say(CheinCopy(zh: "已成为俱乐部主理人", en: "You're now a club host"))
+            say(CheinCopy(zh: "已成为俱乐部主理人", en: "Became a club manager"))
         case .signedOut:
             failTicks += 1
             signInResume = "normal"
@@ -2056,7 +2056,7 @@ struct ClubCreatePage: View {
                 blocked(
                     L08FmStateBox(
                         symbol: "person",
-                        title: CheinCopy(zh: "登录后创建俱乐部", en: "Sign in to create a club"),
+                        title: CheinCopy(zh: "登录后创建俱乐部", en: "Log in to create a club"),
                         primary: L08ClubCopy.logIn,
                         onPrimary: { session.leaveForm(to: CheinLink.to("login")) }
                     )
@@ -2086,7 +2086,7 @@ struct ClubCreatePage: View {
                     L08FmStateBox(
                         symbol: "tray",
                         title: CheinCopy(zh: "已达创建上限", en: "Creation limit reached"),
-                        detail: CheinCopy(zh: "每位主理人最多创建 2 个俱乐部", en: "Each host can create up to 2 clubs"),
+                        detail: CheinCopy(zh: "每位主理人最多创建 2 个俱乐部", en: "Each club manager can create up to 2 clubs"),
                         primary: CheinCopy(zh: "管理我的俱乐部", en: "Manage my clubs"),
                         // Live: no club id here, so the list of the owner's clubs (club-detail without an id is 已失效).
                         onPrimary: { session.leaveForm(to: CheinLink.to(data == nil ? "club-detail" : "club-mine"), state: data == nil ? "owner" : "normal") },
@@ -2098,7 +2098,7 @@ struct ClubCreatePage: View {
                 blocked(
                     L08FmStateBox(
                         spinner: true,
-                        title: CheinCopy(zh: "正在前往主理人申请", en: "Opening the host application"),
+                        title: CheinCopy(zh: "正在前往主理人申请", en: "Opening the leader application"),
                         detail: CheinCopy(zh: "即将打开申请页", en: "The application opens next")
                     )
                 )
@@ -2419,7 +2419,7 @@ struct ClubCreatePage: View {
     /// and a grey 拍摄 pill with the camera glyph (it hands back home-bg.jpg, as the prototype does).
     private func imageSheet(_ kind: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            L08Text(copy: kind == "cover" ? CheinCopy(zh: "选择封面", en: "Choose a cover") : CheinCopy(zh: "选择 Logo", en: "Choose logo"), style: .body, weight: .semibold)
+            L08Text(copy: kind == "cover" ? CheinCopy(zh: "选择封面", en: "Choose a cover") : CheinCopy(zh: "选择 Logo", en: "Choose Logo"), style: .body, weight: .semibold)
                 .frame(maxWidth: .infinity)
                 .padding(.top, CheinRadius.xs / 2)
                 .padding(.bottom, 18)
@@ -2932,7 +2932,7 @@ struct ClubEditPage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     L08FmStateBox(
                         symbol: "person",
-                        title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
+                        title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
                         detail: CheinCopy(zh: "请登录后查看俱乐部信息", en: "Sign in to view this club"),
                         primary: L08ClubCopy.logIn,
                         onPrimary: { session.leaveForm(to: CheinLink.to("login")) }
@@ -3122,7 +3122,7 @@ struct ClubEditPage: View {
                 .disabled(operationsLocked)
                 .opacity(operationsLocked ? 0.5 : 1)
             CheinFieldFooter(helper: operationsLocked
-                ? "\(currentOperations.text(lang)) · \(CheinCopy(zh: "仅主理人可设置", en: "Only the host can set this").text(lang))"
+                ? "\(currentOperations.text(lang)) · \(CheinCopy(zh: "仅主理人可设置", en: "Only the club manager can set this").text(lang))"
                 : currentOperations.text(lang))
         }
         // Live: dissolve is owner-only and needs the governance context (ClubEditDissolveAccess).
@@ -3444,7 +3444,7 @@ struct ClubEditPage: View {
         case .rejected(let message):
             failTicks += 1
             withAnimation(CheinMotion.pop) { saveError = true }
-            if let message, !message.isEmpty { say(L08LiveMap.server(message, english: "Couldn't save. Try again")) }
+            if let message, !message.isEmpty { say(L08LiveMap.server(message, english: "Couldn't save. Try again.")) }
         case .notSent:
             failTicks += 1
             withAnimation(CheinMotion.pop) { saveError = true }
@@ -3462,7 +3462,7 @@ struct ClubEditPage: View {
         guard uploading == nil else { return }
         guard let bytes, !bytes.isEmpty else {
             failTicks += 1
-            say(CheinCopy(zh: "这张照片读取失败，请换一张", en: "Couldn't read that photo. Try another one"))
+            say(CheinCopy(zh: "这张照片读取失败，请换一张", en: "Couldn't read that photo. Try another one."))
             return
         }
         uploading = kind
@@ -3484,10 +3484,10 @@ struct ClubEditPage: View {
             say(CheinCopy(zh: "登录状态已变化，请重新登录", en: "Your sign-in changed. Please sign in again"))
         case .unreadable:
             failTicks += 1
-            say(CheinCopy(zh: "这张照片无法使用，请换一张", en: "This photo can't be used. Try another one"))
+            say(CheinCopy(zh: "这张照片无法使用，请换一张", en: "This photo can't be used. Try another one."))
         case .rejected:
             failTicks += 1
-            say(CheinCopy(zh: "图片未通过检查，请换一张", en: "The image didn't pass the check. Try another one"))
+            say(CheinCopy(zh: "图片未通过检查，请换一张", en: "The image didn't pass the check. Try another one."))
         case .notSent:
             failTicks += 1
             say(CheinCopy(zh: "没有上传成功，请重试", en: "Upload didn't go through. Please retry"))
