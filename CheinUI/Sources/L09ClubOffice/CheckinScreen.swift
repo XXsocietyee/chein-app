@@ -670,9 +670,10 @@ struct CheckinScreen: View {
 }
 
 /// The live 核销详情 texts, in the approved HTML's forms (`2026-08-31 14:00`, `08-28 20:16`, `14:08`) and our own
-/// status words. Times are the server's China time, shown in the phone's zone (the record names no event zone).
+/// status words. Times are the server's China time, the record names no event zone: the
+/// session and what happens at it follow `CheinZone.eventFallback`, the order's time the phone's zone.
 enum L09CheckinText {
-    static func session(_ record: L09CheckinRecord, zone: TimeZone = .current) -> String {
+    static func session(_ record: L09CheckinRecord, zone: TimeZone = CheinZone.eventFallback()) -> String {
         L09OfficeTime.fullText(record.sessionTimeText, zone: zone) ?? ""
     }
 
@@ -681,12 +682,12 @@ enum L09CheckinText {
     }
 
     /// 核销时间: `08-31 14:08`, the server's 未核销 kept, `—` when there is none.
-    static func verifyTime(_ record: L09CheckinRecord, zone: TimeZone = .current) -> String {
+    static func verifyTime(_ record: L09CheckinRecord, zone: TimeZone = CheinZone.eventFallback()) -> String {
         L09OfficeTime.shortText(record.verifyTimeText, zone: zone) ?? "—"
     }
 
     /// The status time beside the dot: `14:08` on the session's day, else `08-30 18:20`; empty when unknown.
-    static func statusTime(_ record: L09CheckinRecord, zone: TimeZone = .current) -> String {
+    static func statusTime(_ record: L09CheckinRecord, zone: TimeZone = CheinZone.eventFallback()) -> String {
         guard let shown = L09OfficeTime.present(record.statusTimeText) else { return "" }
         guard let moment = L09OfficeTime.parse(shown) else { return shown }
         return L09OfficeTime.clockOrShort(moment, sameDayAs: L09OfficeTime.parse(record.sessionTimeText), in: zone)

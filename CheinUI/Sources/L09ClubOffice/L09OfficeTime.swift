@@ -45,7 +45,7 @@ enum L09OfficeTime {
         return moment.instant
     }
 
-    /// The zone a time is shown in: the event's own when it has a readable one, else the phone's.
+    /// The zone a time is shown in: the event's own when it has a readable one, else the rule for events.
     static func zone(_ eventZone: String?, phone: TimeZone = .current) -> TimeZone {
         L09EventOpsZone.displayZone(sessionZone: eventZone, phone: phone)
     }
