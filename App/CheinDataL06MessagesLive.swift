@@ -1224,8 +1224,23 @@ final class U3ChannelLiveAdapter: U3ChannelLiveData {
             // A mute state the server did not send is unknown, not off (IMConversationRowAction.available).
             canMute: row.muted != nil && IMConversationReplyPolicy(conversationID: row.id, conversation: row)
                 .permits(.mute(conversationID: row.id, muted: true)),
-            canRemove: IMSafetyMenu(conversation: row, blockedByMe: nil).items.contains(.hide)
+            canRemove: IMSafetyMenu(conversation: row, blockedByMe: nil).items.contains(.hide),
+            line: line(row)
         )
+    }
+
+    /// The row's last message through Core's one rule (`MessagingConversationLine`), against the block list the page
+    /// passes in. The key is an in-memory hash of what the rule reads, so a changed row redraws; it is never logged.
+    static func line(_ row: MessagingConversation) -> U3ChannelLiveLine {
+        var hasher = Hasher()
+        hasher.combine(row.id)
+        hasher.combine(row.type)
+        hasher.combine(row.counterparty?.id)
+        hasher.combine(row.lastMessageText)
+        hasher.combine(String(describing: row.lastMessageSender))
+        return U3ChannelLiveLine(key: hasher.finalize()) { blocked, zh in
+            MessagingConversationLine.line(for: row, blockedMemberIDs: blocked, language: zh ? .zh : .en)
+        }
     }
 
     /// `club_<id>` is the club's own group chat; a channel names its club in the directory fields (kind 1 is a club).
