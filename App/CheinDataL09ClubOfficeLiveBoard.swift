@@ -78,7 +78,10 @@ enum L09LiveBoardMap {
             teams: teams,
             checkedIn: readiness["checkedInMembers"].tolerantInteger ?? readiness["arrived"].tolerantInteger,
             expected: readiness["expectedMembers"].tolerantInteger ?? readiness["expected"].tolerantInteger,
-            topicID: (projection.club["topicId"].integer).flatMap { (id: Int) -> Int? in id > 0 ? id : nil }
+            topicID: (projection.club["topicId"].integer).flatMap { (id: Int) -> Int? in id > 0 ? id : nil },
+            stopNames: projection.stations.map { (station: PlayWireValue) -> String in
+                text(station, ["nodeName", "name", "title"]) ?? "" // unnamed: the page says 第 n 站
+            }
         )
     }
 

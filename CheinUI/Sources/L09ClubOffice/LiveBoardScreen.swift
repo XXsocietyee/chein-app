@@ -101,6 +101,7 @@ struct LiveBoardScreen: View {
                 refreshing = true
                 try? await Task.sleep(for: .milliseconds(700))
                 refreshing = false
+                reportUpdated()
             }
             return
         }
@@ -118,6 +119,7 @@ struct LiveBoardScreen: View {
            let line = L09BoardDiff.announcement(L09BoardDiff.changes(from: board, to: value)) {
             L09LiveAnnounce.post(line.text(lang))
         }
+        if spinner, case .loaded = result { reportUpdated() }
         withAnimation(CheinMotion.push) {
             switch result {
             case .loaded(let value):
@@ -139,6 +141,12 @@ struct LiveBoardScreen: View {
                 }
             }
         }
+    }
+
+    /// The prototype's refresh toast: 已更新 · 14:32.
+    private func reportUpdated() {
+        let time: String = Date().formatted(date: .omitted, time: .shortened)
+        office.report(CheinCopy(zh: "已更新 · \(time)", en: "Updated · \(time)"), .success)
     }
 
     // MARK: Content
@@ -408,7 +416,19 @@ struct LiveBoardScreen: View {
     /// `P.r3.seals`: one 26 pt seal per stop. The grey seal is dark on the dark board, so the states differ by shape and
     /// ink, not by a colour: a done stop is a light-ink fill with a dark glyph, the current stop a light-ink outline
     /// (1.5 pt) with a light glyph, a stop ahead a faint outline with a quiet glyph.
+    /// Every stop as a seal when they fit the card; a long route (or a large text size) shows done / total instead.
     private func seals(done: Int, total: Int, glyphs: [String], current: Bool) -> some View {
+        ViewThatFits(in: .horizontal) {
+            sealRow(done: done, total: total, glyphs: glyphs, current: current)
+            Text("\(min(done, total)) / \(total)")
+                .font(.chein(.footnote, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(CheinColor.textSecondary)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func sealRow(done: Int, total: Int, glyphs: [String], current: Bool) -> some View {
         HStack(spacing: 11) {
             ForEach(0..<max(total, 0), id: \.self) { index in
                 let glyph = index < glyphs.count ? glyphs[index] : "\(index + 1)"
@@ -482,6 +502,7 @@ struct L09LiveBoardTeamDetail: View {
     var sample: Bool = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.cheinLang) private var lang
+    @Environment(\.office) private var office
 
     private var total: Int { team.total ?? board?.stopGlyphs.count ?? 0 }
     private var detail: L09LiveBoardFixture.TeamDetail? { sample ? L09LiveBoardFixture.detail[team.id] : nil }
@@ -597,6 +618,9 @@ struct L09LiveBoardTeamDetail: View {
                         .padding(.top, CheinRadius.s)
                         .accessibilityElement(children: .combine)
                     }
+                    if let names = board?.stopNames, !names.isEmpty {
+                        stopList(names)
+                    }
                     Label {
                         Text(CheinCopy(zh: "仅导演和队长可见", en: "Directors and leaders only").text(lang))
                     } icon: {
@@ -639,6 +663,91 @@ struct L09LiveBoardTeamDetail: View {
                 }
             }
         }
+    }
+
+    /// `.tsb-lab` 站点 and the stop timeline: done, the current stop (答题 / 在路上) and the stops not reached.
+    /// 路线 (club-topic-story) has no live page, so it shows in the review host only.
+    private func stopList(_ names: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(CheinCopy(zh: "站点", en: "Stops").text(lang))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: CheinSpace.side)
+                if sample {
+                    Button {
+                        dismiss()
+                        office.open("club-topic-story")
+                    } label: {
+                        Text(CheinCopy(zh: "路线", en: "Route").text(lang))
+                            .font(.chein(.subhead, weight: .semibold))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .trailing)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(OfficePressStyle())
+                }
+            }
+            .padding(.top, CheinSpace.sectionTop)
+            VStack(spacing: 0) {
+                ForEach(Array(names.enumerated()), id: \.offset) { item in
+                    stopRow(index: item.offset, name: item.element)
+                    if item.offset < names.count - 1 {
+                        Divider().padding(.leading, CheinSpace.side + 28 + CheinRadius.s)
+                    }
+                }
+            }
+            .background(CheinColor.surface, in: RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
+            .padding(.top, CheinRadius.s)
+        }
+    }
+
+    private enum StopState { case done, current, todo }
+
+    private func stopState(_ index: Int) -> StopState {
+        if index < team.done || team.state == .finished { return .done }
+        if index == team.done, team.state == .moving || team.state == .answering, !ended { return .current }
+        return .todo
+    }
+
+    private func stopRow(index: Int, name: String) -> some View {
+        let state: StopState = stopState(index)
+        let title: String = name.isEmpty ? CheinCopy(zh: "第 \(index + 1) 站", en: "Stop \(index + 1)").text(lang) : name
+        let sub: CheinCopy
+        switch state {
+        case .done: sub = CheinCopy(zh: "已完成", en: "Done")
+        case .current: sub = team.state == .answering ? CheinCopy(zh: "正在答题", en: "Answering now") : CheinCopy(zh: "在路上", en: "On the way")
+        case .todo: sub = CheinCopy(zh: "未到", en: "Not reached")
+        }
+        return HStack(alignment: .center, spacing: CheinRadius.s) {
+            ZStack {
+                Circle()
+                    .fill(state == .done ? CheinColor.textPrimary : Color.clear)
+                Circle()
+                    .strokeBorder(state == .todo ? CheinColor.separator : CheinColor.textPrimary, lineWidth: state == .current ? 2 : 1)
+                Text("\(index + 1)")
+                    .font(.chein(.caption, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(state == .done ? CheinColor.ground : (state == .todo ? CheinColor.textTertiary : CheinColor.textPrimary))
+            }
+            .frame(width: 28, height: 28)
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.chein(.body, weight: state == .current ? .semibold : .regular))
+                    .foregroundStyle(state == .todo ? CheinColor.textSecondary : CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(sub.text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(state == .current && team.state == .answering ? CheinColor.warning : CheinColor.textTertiary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.s)
+        .frame(minHeight: CheinSpace.rowHeight)
+        .accessibilityElement(children: .combine)
     }
 
     /// `.tsb-hero`: the system map with the team's route and faces (fixture only; the live projection carries no positions).
