@@ -1,13 +1,14 @@
 #if DEBUG
 import Foundation
 import CheinRoute
+import Observation
 
 /// `<page>@live` picture states (PAGE-STANDARD "Pictures for 27"): the REAL live view of journey-report, journey-xmas,
 /// p3-badge-wall, p3-stamp-album and p3-object-cards, fed by scripted answers that arrive late (a loading frame first),
 /// in CheinHost and previews only. No real player, address or place of a player: public places and generic names.
 /// The app never shows it (DEBUG only; `L05JourneyFlow` installs it only for the state `live`).
 @MainActor enum L05LiveSample {
-    static let pages: Set<String> = ["journey-report", "journey-xmas", "p3-badge-wall", "p3-stamp-album", "p3-object-cards"]
+    static let pages: Set<String> = ["journey-report", "journey-xmas", "p3-badge-wall", "p3-stamp-album", "p3-object-cards", "journey-landing"]
 
     /// For `state == "live"` on one of `pages`: registers the scripted providers and answers the state the page
     /// opens in (`normal`), else returns `state` unchanged.
@@ -15,6 +16,8 @@ import CheinRoute
         guard state == "live", pages.contains(pageID) else { return state }
         CheinData.register(L05JourneyData.self, L05JourneyLiveSampleData())
         CheinData.register(JourneyReportData.self, JourneyReportLiveSampleData())
+        // batch 28: a seat invitation handed over by a link, answered late; the claim answers after the tap.
+        if pageID == "journey-landing" { CheinData.register(L05JourneyInviteData.self, L05InviteLiveSampleData()) }
         return "normal"
     }
 
@@ -137,5 +140,69 @@ import CheinRoute
         await L05LiveSample.late()
         return JourneyReportLiveNearby(activityID: 12, title: "苏州河晨跑", coverURL: nil, distanceMeters: 640)
     }
+}
+
+/// `journey-landing@live`: one seat invitation in the slot (taken once), read after a short wait. A tap on
+/// 领取同行席位 answers seat 2 after the same wait. Generic names only.
+@MainActor private final class L05InviteLiveSampleData: L05JourneyInviteData {
+    private var slot = L05HandOver<String>()
+    let l05HandOvers = 1
+
+    init() {
+        slot.put("sample-seat", owner: "sample")
+    }
+
+    func l05TakeLanding() -> (any L05InviteLanding)? {
+        guard slot.take(owner: "sample") != nil else { return nil }
+        return L05InviteLiveSampleLanding()
+    }
+}
+
+@MainActor @Observable private final class L05InviteLiveSampleLanding: L05InviteLanding {
+    private(set) var l05Live: L05LandingLive = .loading
+    let l05SignInShown = false
+    private var content = L05LandingContent(
+        kind: .seat, inviterName: "小周", title: "外滩夜行",
+        facts: [.inviteValid("12月24日 21:00")],
+        modes: [
+            L05LandingMode(key: "SHARED_TEAM", name: .together, note: .teamScore, reason: nil, available: true,
+                           rules: [L05LandingRule(kind: .hint, on: true), L05LandingRule(kind: .progress, on: true),
+                                   L05LandingRule(kind: .score, on: true), L05LandingRule(kind: .team, on: true, count: "2/4")]),
+            L05LandingMode(key: "SOLO", name: .solo, note: nil, reason: nil, available: true,
+                           rules: [L05LandingRule(kind: .hint, on: false), L05LandingRule(kind: .progress, on: false),
+                                   L05LandingRule(kind: .score, on: false)])
+        ],
+        activeMode: "SHARED_TEAM", primary: .claimSeat, activityID: "9", topicID: "4"
+    )
+
+    func l05Load() {
+        l05Live = .loading
+        Task { @MainActor in
+            await L05LiveSample.late()
+            l05Live = .ready(content)
+        }
+    }
+
+    func l05SelectMode(_ key: String) {
+        content.activeMode = key
+        l05Live = .ready(content)
+    }
+
+    func l05Claim() {
+        guard !content.busy, !content.claimed else { return }
+        content.busy = true
+        l05Live = .ready(content)
+        Task { @MainActor in
+            await L05LiveSample.late()
+            content.busy = false
+            content.claimed = true
+            content.seatNo = "2"
+            content.facts = [.seat("2")]
+            content.primary = .enterRun
+            l05Live = .ready(content)
+        }
+    }
+
+    func l05SignIn() {}
 }
 #endif

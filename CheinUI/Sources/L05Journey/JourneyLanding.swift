@@ -90,10 +90,12 @@ struct PlayModePicker: View {
 }
 
 /// `.§rule` row. After a mode change every row re-enters with `.§rise` (i × 0.06 s).
-private struct L05InvRuleRow: View {
+struct L05InvRuleRow: View {
     let rule: (CheinCopy, Bool)
     let index: Int
     let rises: Bool
+    /// Live rows: the team count (`3/5`) in place of 开 / 关.
+    var value: CheinCopy? = nil
 
     var body: some View {
         HStack(spacing: CheinRadius.xs + CheinRadius.xs / 4) {
@@ -103,7 +105,7 @@ private struct L05InvRuleRow: View {
             L05Text(copy: rule.0, style: .footnote)
             Spacer(minLength: CheinRadius.xs)
             L05Text(
-                copy: rule.1 ? CheinCopy(zh: "开", en: "On") : CheinCopy(zh: "关", en: "Off"),
+                copy: value ?? (rule.1 ? CheinCopy(zh: "开", en: "On") : CheinCopy(zh: "关", en: "Off")),
                 style: .footnote,
                 color: CheinColor.textSecondary
             )

@@ -41,6 +41,8 @@ import SwiftUI
             .onChange(of: session.pendingDeepLink, initial: true) { _, link in
                 if link != nil { takeDeepLink() }
             }
+            // batch 28: a sign-out or another account drops whatever an invitation link left for journey-landing.
+            .onChange(of: session.account?.id) { old, new in L05JourneyInviteLive.accountChanged(from: old, to: new) }
             .modifier(DebugOpenURLLaunchArgument(session: session, then: takeEntry, openPage: { open = $0 }))
             .modifier(DebugOpenPageLaunchArgument(session: session, openPage: { open = $0 }))
             .cySheet(item: Binding<NativeEntryPresentation?>(
@@ -96,6 +98,14 @@ import SwiftUI
             landing = nil
             open = CheinOpenRequest(page: page)
         } else if case .miniProgramPage(let link) = entry.intent, let request = NativeSessionLinkPage.request(link) {
+            session.dismissNativeEntry()
+            landing = nil
+            open = request
+        } else if case .miniProgramPage(let link) = entry.intent, let request = L05JourneyInviteLive.request(for: link) {
+            // batch 28: an invitation, gift or seat link (`chein://landing?k=&t=`, `chein://referral|gift|seat/…`, or the
+            // landing page link) opens the native journey-landing. Its values go to the page through the invite
+            // adapter's one-time slot, never through the page's params; the old sheet stays only where the native page
+            // cannot serve the link (see `L05JourneyInviteLive.request`).
             session.dismissNativeEntry()
             landing = nil
             open = request
