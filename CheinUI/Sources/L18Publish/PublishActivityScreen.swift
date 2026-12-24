@@ -1404,6 +1404,7 @@ struct PublishActivityScreen: View {
             .animation(CheinMotion.glass, value: list.map(\.id))
         }
         .l18Sheet()
+        .task { await reloadTemplates() }
     }
 
     private func templateCard(_ item: L18PAData.Game) -> some View {
@@ -1916,6 +1917,16 @@ struct PublishActivityScreen: View {
         let peopleRead: CheinLoad<[L18PublishOption]> = await data.l18Options(.collaborators(keyword: ""))
         livePeople = Self.rows(peopleRead)
         peopleFailed = Self.failed(peopleRead)
+    }
+
+    /// Each time 选择模板 opens: a template made from this sheet, or approved meanwhile, is there without leaving the
+    /// form (QA-447). The rows already shown stay while it reads, and when the read fails.
+    private func reloadTemplates() async {
+        guard let data = liveData, !optionsRetrying else { return }
+        let read: CheinLoad<[L18PublishOption]> = await data.l18Options(.templates(keyword: ""))
+        guard !Task.isCancelled, !Self.failed(read) else { return }
+        liveGames = Self.rows(read)
+        gamesFailed = false
     }
 
     /// 重试 in a sheet whose live list did not load: the three lists are read again.
