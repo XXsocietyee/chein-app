@@ -60,12 +60,16 @@ import SwiftUI
 
     /// 界面量好以后告诉导演，都是整屏坐标。
     var pieceFrames: [Int: CGRect] = [:], starFrames: [Int: CGRect] = [:]
+    /// 这台手机有没有动作传感器；读不读得到。
+    var hasSensor = false, canShake = false
     var barFrame = CGRect.zero, paperSize = CGSize.zero, bottomInset = 0.0
 
     private var machine: SRDuelMachine
     private let origin: (x: Double, y: Double, width: Double)?, known: DGReceipt?
     private(set) var isOver = false
     private var isStarted = false, hasPrompted = false, isFreshlyBurnt = false, throwWaits = false
+    /// 正在摇手机：骰子是它拎着的，手指这时候不算。值是拎在屏幕上哪里。
+    private var wave: SRDuelPoint?
     private var network: Task<Void, Never>?, timer: Task<Void, Never>?, acts: [Task<Void, Never>] = [], request = 0
 
     // 镜头要去的地方；两颗骰子肚子里的光现在多亮、要去多亮。
@@ -75,8 +79,8 @@ import SwiftUI
     private var rollStart = 0.0, shuffleAt = 0.0, swing = 0.0, stepsLeft = false, tauntAt = Double.infinity, taunt = 0
     /// 骰子和宠物的光交给输赢那一层了。
     private var isHandedOver = false
-    /// 松手那一刻的光，和上一次晃着掷是什么时候。
-    private var carriedHeat: Double?, shookAt: Double?
+    /// 松手那一刻的光。
+    private var carriedHeat: Double?
     /// 宠物该站的地方。人还没走到就又往前挪一点时，从这儿接着算。
     var post: DGGround
     /// 手指按在离把手中心多远的地方。
@@ -185,6 +189,7 @@ import SwiftUI
         acts.forEach { $0.cancel() }
         everyFrame = nil; die.onBeat = nil; hint = nil
         verdict?.leave()
+        wave = nil
         if isHeld { isHeld = false; onHold(false) }
         speak(nil)
         let at = die.onScreen, wide = camera.width, seconds = clock.reduced ? 0 : 0.46
@@ -280,35 +285,65 @@ import SwiftUI
         send(.release(vx: 0, vy: 0))
     }
 
-    /// 现在晃手机算不算：轮到你、手里没拎着、骰子也站稳了。
-    var canHearShake: Bool {
+    /// 现在能不能掷：轮到你、手里没拎着、骰子也站稳了。
+    private var canThrow: Bool {
         phase == .waiting && !isHeld && !isBusy && !isOver && !isRetreating && (die as? any SRDuelShakenDie)?.canBeThrown != false
     }
+    /// 现在摇手机算不算：能掷，或者骰子正是摇起来的。手指按着的时候不算。
+    var canHearShake: Bool { wave != nil ? isHeld && phase == .waiting && !isOver && !isRetreating : canThrow }
     /// 没到掷的力气：灯跟着晃一下。
     func slosh(x: Double, y: Double) { (die as? any SRDuelShakenDie)?.slosh(x: x, y: y) }
 
-    /// 晃手机：照手甩的方向扔出去，走的和手扔是同一条路，点数还是服务器定。
-    func throwToward(vx: Double, vy: Double) {
-        guard canHearShake, shookAt.map({ clock.now - $0 > SRDuelShakeRule.rest }) ?? true else { return }
-        shookAt = clock.now
-        heard()   // 它还在问你：算你听完了
-        buzz(web: .arrive)   // 网页是 12 毫秒，和这一下一样长
-        send(.release(vx: vx, vy: vy))
+    /// 摇手机：拎起来、跟着晃、停手掷出去，走的都是手指那一套，点数还是服务器定。
+    func shaken(_ heard: SRDuelShakeRule.Heard) {
+        guard canHearShake else { return }
+        switch heard {
+        case .begin(let x, let y):
+            guard wave == nil else { return }
+            let at = die.onScreen
+            die.grab()
+            die.carry(to: at.x, at.y)
+            wave = (at.x, at.y - SRDuelShakeRule.lift)
+            held(true)
+            swing(x, y)
+        case .move(let x, let y): swing(x, y)
+        case .end: shakeStopped()
+        case .toss(let v):
+            guard wave != nil else { return }
+            wave = nil
+            held(false)
+            if let carriedHeat { heatGoal = carriedHeat }
+            carriedHeat = nil
+            send(.release(vx: v.x, vy: v.y))
+        }
+    }
+    /// 手里那颗跟着晃：手停了它就回到拎着的地方。减弱动态只拎着，不晃。
+    private func swing(_ x: Double, _ y: Double) {
+        guard let wave else { return }
+        let to = clock.reduced ? wave : SRDuelShakeRule.swayed(x: x, y: y, from: wave)
+        die.carry(to: to.x, to.y)
+    }
+    /// 没摇够就停了，或者摇到一半切后台、按返回：骰子放回手边，什么都不发。
+    func shakeStopped() {
+        guard wave != nil else { return }
+        wave = nil
+        guard isHeld, !isOver, !isRetreating else { return }
+        (die as? any SRDuelShakenDie)?.putDown()
+        held(false)
     }
 
-    /// 外面报的摇一摇（系统自己认的，比传感器晚）：同一次晃动传感器已经掷过，就不再掷。
+    /// 系统自己认的「摇一摇」只要一下就报，走着路也会报：读得到动作的手机不听它，只给模拟器用。
     func shakenOutside() {
-        guard canHearShake, shookAt.map({ clock.now - $0 > 1.5 }) ?? true else { return }
-        shookAt = clock.now
+        guard !hasSensor else { return }
         throwByButton()
     }
 
-    /// 这一场还会不会再掷：不会了就把传感器关掉。
-    var mayStillThrow: Bool { !isOver && !isOut && !isRetreating && phase != .clue && phase != .dealing && phase != .done }
+    /// 要不要听摇手机：轮到你掷才听，掷出去就关。
+    var wantsShake: Bool { phase == .waiting && !isOut && !isOver && !isRetreating }
 
     /// 旁白的「掷」：替玩家扔一下。
     func throwByButton() {
-        guard canHearShake else { return }
+        guard canThrow else { return }
         isAsking = false
         buzz(.tap)
         send(.release(vx: 0.15, vy: -1.3))

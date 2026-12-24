@@ -45,13 +45,16 @@ struct SRDuelStage<Ground: View, Win: View, Pet: View, Die: View>: View {
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .coordinateSpace(.named(SRDuelSpace.name))
             .offset(x: -edge.leading, y: -edge.top)
-            .onAppear { begin(size, edge.bottom); isIn = true }
+            .onAppear {
+                director.hasSensor = shaker.isAvailable; director.canShake = shaker.isAvailable
+                begin(size, edge.bottom); isIn = true
+            }
             .onChange(of: size) { _, now in begin(now, edge.bottom) }
         }
         .onChange(of: reduceMotion) { _, on in director.setReduced(on) }
         .onChange(of: shake) { _, _ in director.shakenOutside() }
-        // 切后台、按返回、不会再掷了，传感器都立刻停。
-        .onChange(of: scenePhase == .active && director.mayStillThrow, initial: true) { _, on in
+        // 掷出去、切后台、按返回，传感器都立刻停。
+        .onChange(of: scenePhase == .active && director.wantsShake, initial: true) { _, on in
             if on { shaker.start(for: director) } else { shaker.stop() }
         }
         .onDisappear { shaker.stop(); director.leave() }

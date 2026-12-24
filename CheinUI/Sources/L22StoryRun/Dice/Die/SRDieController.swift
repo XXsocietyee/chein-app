@@ -192,6 +192,11 @@ import UIKit
 
     /// 现在扔得出去吗：正飞回手里、正滚着的不行。
     var canBeThrown: Bool { motion.canGrab || falling != nil }
+    /// 示范怎么摇：它自己左右晃 x 个场景单位，0 就是回原位。手一碰、在转身、在滚都不动。
+    func nod(_ x: Double) {
+        guard stage?.live == true, motion.nod(x) else { return }
+        stage?.wake()
+    }
     /// 手机晃了一下还不到掷的力气：灯跟着荡。
     func slosh(x: Double, y: Double) {
         guard stage?.live == true else { return }

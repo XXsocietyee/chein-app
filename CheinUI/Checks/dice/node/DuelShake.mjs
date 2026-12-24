@@ -1,32 +1,41 @@
-// 晃手机算不算一掷、松手算不算放回去、「认了 / 再掷」那一排多大，node 版：和 Dice/Duel/Logic/SRDuelShakeRule.swift、Dice/Die/Logic/SRDieHand.swift、
+// 摇手机算不算一掷、松手算不算放回去、「认了 / 再掷」那一排多大，node 版：和 Dice/Duel/Logic/SRDuelShakeRule.swift、Dice/Die/Logic/SRDieHand.swift、
 // SRDieMotion.slosh、SRDuelStage.swift 的 SRDuelAskType 一行对一行，数从 Swift 源码里读。它验的是规则，不等于 Swift 测试通过。
 // 用法：node CheinUI/Checks/dice/node/DuelShake.mjs
-//   node …/DuelShake.mjs --export <原型 proto/run/src>   把网页 dice.js 的 hear、fire、g.up 原样拿出来跑，灯直接跑 die.js，记成 vectors/DuelShake.json
+//   node …/DuelShake.mjs --mini <小程序 pages/playrun>   真跑小程序的 shake.js：先拿三种快慢、几百段读数逐格对，再记成 vectors/DuelShake.json 里的 waves
+//   node …/DuelShake.mjs --export <原型 proto/run/src>   把网页 dice.js 的 g.up 原样拿出来跑，灯直接跑 die.js，记成 vectors/DuelShake.json（waves 不动）
 import fs from 'node:fs'; import assert from 'node:assert/strict'; import {fileURLToPath} from 'node:url'; import {createRequire} from 'node:module';
 const VEC = fileURLToPath(new URL('../vectors/DuelShake.json', import.meta.url)), SRC = fileURLToPath(new URL('../../../Sources/L22StoryRun/Dice/', import.meta.url)), read = f => fs.readFileSync(SRC + f, 'utf8');
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), r6 = v => Math.round(v * 1e6) / 1e6, HZ = 60, G = 9.81;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), r6 = v => Math.round(v * 1e6) / 1e6;
 
-/* ---------- 几段晃动：每秒 60 次，单位是 g，正负照系统报的 ---------- */
-const pulse = (at, long, [x, y, z], size) => t => { const u = (t - at) / long; return u <= 0 || u >= 1 ? [0, 0, 0] : [x, y, z].map(v => v * size * Math.sin(u * Math.PI)); };
-const wave = (at, long, hz, [x, y, z], size) => t => { if (t < at || t > at + long) return [0, 0, 0]; const k = size(t - at) * Math.sin((t - at) * hz * 2 * Math.PI); return [x * k, y * k, z * k]; };
-const noise = size => { let s = 7; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647 - .5; }; return () => [r() * size, r() * size, r() * size]; };
-const add = (...f) => t => f.reduce((a, q) => q(t).map((v, i) => v + a[i]), [0, 0, 0]), flick = (at, v) => t => Math.abs(t - at) < .004 ? v : [0, 0, 0], always = () => true;
+/* ---------- 造出来的读数：带重力和杂音，单位 g。做法照小程序 test/shake.test.js；一格一行 [x, y, z, 毫秒] ---------- */
+const {sin, cos, PI, exp, abs, hypot} = Math, g0 = 9.80665, bump = (t, at, w, h) => abs(t - at) < w ? h * cos((t - at) / w * PI / 2) : 0;
+let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647 - .5, r4 = v => Math.round(v * 1e4) / 1e4;
+const heldAt = (deg, up, x, y) => { const c = cos(deg * PI / 180), s = sin(deg * PI / 180), v = g0 + up; return [(x || 0) / g0 + rnd() * .06, (-v * s + (y || 0)) / g0 + rnd() * .06, -v * c / g0 + rnd() * .06]; };
+/* 前面先拿稳半秒，摇完再拿稳 1.2 秒；每次的间隔有快有慢，和真机一样不准 */
+const record = (f, sec, step = 20) => { seed = 7; const rows = []; for (let t = 1e6; t < 1e6 + sec * 1000 + 1700; t += Math.round((step + rnd() * step * .4) * 10) / 10) { const u = (t - 1e6) / 1000 - .5; rows.push([...(u < 0 || u > sec ? heldAt(50, 0) : f(u)).map(r4), r4(t - 1e6)]); } return rows; };
+const run = (hz, peak) => { const air = v => -g0 * .95 * Math.min(1, sin(v * PI) * 1.6), mean = d => { let s = 0; for (let i = 0; i < 400; i++) { const p = (i + .5) / 400; s += p < d ? peak * sin(p / d * PI) : air((p - d) / (1 - d)); } return s; }; let lo = .05, hi = .8; for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (mean(m) < 0) lo = m; else hi = m; } return u => { const p = u * hz % 1; return p < lo ? peak * sin(p / lo * PI) : air((p - lo) / (1 - lo)); }; };
+const wag = (hz, amp, n, axis) => { const q = u => u < n / hz ? amp * sin(2 * PI * hz * u) : 0; return u => heldAt(50, 0, axis === 'y' ? 0 : q(u), axis === 'x' ? 0 : q(u)); }, jog = run(2.7, 22);
+/* 名字、几秒、怎么动、该掷几次 */
 const WAVES = [
-  ['轻晃，不到掷的力气', 1, wave(.1, .8, 3, [.8, .6, 0], () => .9), always], ['手抖、走路的噪声', 2, noise(.5), always], ['一下猛的，往右上', .6, pulse(.1, .1, [-.8, -.6, 0], 3), always], ['一下猛的，往左', .6, pulse(.1, .1, [1, 0, 0], 2.2), always], ['一下猛的，往下', .6, pulse(.1, .1, [0, 1, 0], 2.6), always], ['用尽力气', .6, pulse(.1, .12, [-.5, -.8, .3], 7), always],
-  ['来回甩，回来那下更重', .6, wave(.1, .2, 10, [-.9, -.4, .1], t => t < .05 ? 1.6 : 4), always], ['同方向越来越重，取最重的', .6, add(pulse(.1, .03, [-1, 0, 0], 1.6), pulse(.12, .05, [-.7, -.7, 0], 3)), always], ['连着两下，隔得近，只算一下', 1.4, add(pulse(.1, .1, [-1, 0, 0], 3), pulse(.5, .1, [1, 0, 0], 3)), always], ['连着两下，隔得远，算两下', 1.8, add(pulse(.1, .1, [-1, 0, 0], 3), pulse(1.1, .1, [1, 0, 0], 3)), always],
-  ['正拎着时晃', .6, pulse(.1, .1, [-1, 0, 0], 3), () => false], ['刚晃就把骰子拎起来了', .6, pulse(.1, .1, [-1, 0, 0], 3), t => t < .14], ['晃到一半才轮到你', .8, wave(.05, .5, 4, [-1, 0, 0], () => 3), t => t > .22], ['只是磕了一下屏幕', .6, pulse(.1, .05, [0, 0, 1], 2), always],
-  ['刚好不到门槛', .4, flick(.1, [-11.99 / G, 0, 0]), always], ['刚好过门槛', .4, flick(.1, [-12.01 / G, 0, 0]), always], ['刚好不到灯晃的门槛', .2, flick(.1, [0, 1.199 / G, 0]), always], ['刚好过灯晃的门槛', .2, flick(.1, [0, 1.201 / G, 0]), always],
-  ...Array.from({length: 8}, (_, i) => ['朝第 ' + i + ' 个方向', .4, pulse(.1, .1, [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4), .2], 2.4), always])];
+  ['走路一颠一颠', 6, u => heldAt(50, 3.5 * sin(2 * PI * 1.9 * u) + 1.2 * sin(2 * PI * 3.8 * u), 1.5 * sin(2 * PI * .95 * u)), 0],
+  ['小跑', 6, u => heldAt(50, jog(u), 5 * sin(2 * PI * 1.35 * u)), 0],
+  ['上下楼', 6, u => heldAt(45, 6.5 * sin(2 * PI * 1.7 * u) + bump(u % .59, .1, .05, 6), 2 * sin(2 * PI * .85 * u)), 0],
+  ['放进口袋', 2, u => heldAt(50 + 130 * Math.min(1, u / .6), bump(u, .25, .12, 9) + bump(u, .75, .06, -14), bump(u, .45, .1, 13), 0), 0],
+  ['慢慢倾斜', 5, u => { const a = 1.3 * sin(u * 1.6); return [sin(a) + rnd() * .05, -.7 * cos(a) + rnd() * .05, -.7 * cos(a)]; }, 0],
+  ['桌上放下', 2, u => heldAt(50 - 50 * Math.min(1, u / .5), bump(u, .52, .02, 38) + (u > .54 ? 30 * exp(-(u - .54) * 28) * sin(2 * PI * 21 * (u - .54)) : 0), u > .52 ? 18 * exp(-(u - .52) * 30) : 0), 0],
+  ['轻晃一次', 1, wag(2.5, 13, 1, 'x'), 0], ['使劲晃一次', 1, wag(3, 26, 1, 'x'), 0], ['轻轻晃好几次', 3.4, wag(2.5, 7, 8, 'x'), 0],
+  ...[['慢', 2, 17], ['平常', 3.5, 22], ['快', 6, 34]].flatMap(([k, hz, amp]) => [['x', '横着'], ['y', '竖着'], ['xy', '斜着']].map(([axis, name]) => [`来回摇，${k}，${name}`, 4 / hz, wag(hz, amp, 4, axis), 1])),
+  ['一直摇，停了才掷', 3, wag(3.5, 22, 10.5, 'x'), 1], ['摇完歇一下再摇', 3, u => heldAt(50, 0, u < 1 || u > 2 ? 22 * sin(2 * PI * 3 * u) : 0), 2],
+  ['边走边摇，停不干净', 3, u => heldAt(50, 5.5 * sin(2 * PI * 1.9 * u), u < 1.2 ? 24 * sin(2 * PI * 3.3 * u) : 0), 1],
+  ['往右那下最猛', 1, u => heldAt(50, 0, 18 * sin(2 * PI * 3 * u) + bump(u, .75, .08, 20)), 1], ['往左那下最猛', 1, u => heldAt(50, 0, 18 * sin(2 * PI * 3 * u) - bump(u, .58, .08, 20)), 1]];
 /* 松手：按了几毫秒、离按下的地方几点、最后那一段多快（点/毫秒），每样取边界两侧 */
 const UPS = []; for (const ms of [40, 319, 321, 900]) for (const far of [0, 69.9, 70.1, 200]) for (const speed of [0, .119, .121, 1.5]) UPS.push([ms, far, speed]);
 const SHOVES = [[.3, 0], [0, -.4], [1.6, 1.1], [-4, 3]];
+const FROM = 'waves：读数 x y z（g，手往哪边推哪边正）和第几毫秒，真跑小程序 run-duel/engine/shake.js，heard 是第几格、听出什么、横、竖。up：网页 dice.js 的 g.up 原样取出来跑，按了几毫秒、多远、多快、算什么；灯是 die.js make() 里那盏';
 
 if (process.argv[2] === '--export') {
   const dir = process.argv[3], dice = fs.readFileSync(dir + '/dice.js', 'utf8'), cut = (a, b) => { const i = dice.indexOf(a), j = dice.indexOf(b, i); assert(i >= 0 && j > i, a); return dice.slice(i, j); };
-  const src = cut('const fire = (x, y, m) =>', 'const listen = () =>'), up = cut('g.up = p => {', 'const lay = () =>');
-  const waves = WAVES.map(([name, long, f, open]) => { let now = 0, Q = [], toss = [], slosh = [], held = false, st = 'wait'; const cur = {get st() { return st; }, busy: () => held, slosh: (x, y) => slosh.push([r6(now), r6(x), r6(y)]), shake: v => { if (!held) { toss.push([r6(now), r6(v[0]), r6(v[1])]); st = 'roll'; } }};
-    const hear = new Function('cur', 'clamp', 'performance', 'setTimeout', 'let ios = true, g = [0, 0, 0], best = null, quiet = 0; ' + src + '; return hear;')(cur, clamp, {now: () => now * 1000 + 1e4}, (fn, ms) => Q.push([now + ms / 1000, fn])), rows = [];
-    for (let k = 0; k <= long * HZ; k++) { const t = k / HZ, v = f(t).map(r6); while (Q.length && Q[0][0] <= t + 1e-9) { const q = Q.shift(); now = q[0]; q[1](); } now = t; held = !open(t); rows.push([...v, held ? 0 : 1]); hear({acceleration: {x: v[0] * G, y: v[1] * G, z: v[2] * G}}); st = 'wait'; /* 掷出去那一格不听，下一格就当又轮到你，才量得出歇的那 0.7 秒 */ } return {name, rows, toss, slosh}; });
+  const up = cut('g.up = p => {', 'const lay = () =>'), waves = JSON.parse(fs.readFileSync(VEC, 'utf8')).waves;
   const ups = UPS.map(([ms, far, speed]) => { let did = ''; const end = 5000, p = {x: 100 + far, y: 300}, held = {l: {x: 100, y: 300}, t: end - ms, h: [[p.x - speed * 100, 300, end - 100], [p.x, 300, end]]};
     const g = {}; new Function('g', 'held', 'now', 'SHAKE', 'lay', 'cast', up)(g, held, () => end, {ask: false}, () => { did = 'back'; }, () => { did = 'throw'; }); g.up(p); return [ms, far, speed, did]; });
   // 灯：骰子站着不动，晃它一下，看灯怎么荡
@@ -35,34 +44,52 @@ if (process.argv[2] === '--export') {
   const lamps = SHOVES.map(([x, y]) => { const sc = new T3.Object3D(), X = {T3, ct: [0, 0], yaw: () => 0, V: (a, b, c) => new T3.Vector3(a, b, c), sc, add: m => sc.add(m), del: m => sc.remove(m), G: {t: 0, sh: '#000000'}, still: () => false, f: () => 603, hz: () => 249.4, W: () => 390, Y: r => 200 + 494 * r, ahead: (d, q) => [q, -d], proj: () => ({x: 0, y: 0}), spawn() { X.toy = {m: new T3.Object3D(), sh: {}}; }}, K = DIE.make(X, {D: 14, hidden: true}), rows = [], at = () => { const v = K.body.U.lp.value.clone().applyQuaternion(K.body.m.quaternion); return [v.x, v.y, v.z].map(r6); };
     for (let k = 0; k < 120; k++) K.step(1 / 120); const from = at(); K.slosh(x, y); for (let k = 1; k <= 96; k++) { K.step(1 / 120); if (k % 4 === 0) rows.push(at()); } return {x, y, from, rows}; });
   const ask = JSON.parse(fs.readFileSync(VEC, 'utf8')).ask;   // 浏览器里量的，不从算式来，重新导出时原样留着
-  fs.writeFileSync(VEC, '{"from": "dice.js SHAKE 的 hear、fire 和 g.up 原样取出来跑；灯是 die.js make() 里那盏。rows：系统读数 x y z（g）和这时听不听；toss：第几秒、横、竖（点/毫秒）；up：按了几毫秒、多远、多快、算什么", "waves": [\n' + waves.map(v => JSON.stringify(v)).join(',\n') + '\n], "up": ' + JSON.stringify(ups) + ', "lamps": [\n' + lamps.map(v => JSON.stringify(v)).join(',\n') + '\n],\n"ask": [\n' + ask.map(v => JSON.stringify(v)).join(',\n') + '\n]}\n');
+  fs.writeFileSync(VEC, '{"from": "' + FROM + '", "waves": [\n' + waves.map(v => JSON.stringify(v)).join(',\n') + '\n], "up": ' + JSON.stringify(ups) + ', "lamps": [\n' + lamps.map(v => JSON.stringify(v)).join(',\n') + '\n],\n"ask": [\n' + ask.map(v => JSON.stringify(v)).join(',\n') + '\n]}\n');
   console.log('导出', waves.length, '段晃动', ups.length, '种松手', lamps.length, '下灯'); process.exit(0);
 }
 
 /* ---------- 数从 Swift 源码里读：那边改了一个，这边就红 ---------- */
 const rule = read('Duel/Logic/SRDuelShakeRule.swift'), hand = read('Die/Logic/SRDieHand.swift'), motion = read('Die/Logic/SRDieMotion.swift'), body = read('Die/Logic/SRDieBody.swift'), stage = read('Duel/SRDuelStage.swift'), director = read('Duel/SRDuelDirector.swift');
 const has = (s, t) => assert(s.includes(t), '源码里没有：' + t), num = (s, name) => { const m = s.match(new RegExp('\\b' + name + ' = (-?[\\d.]+)')); assert(m, '找不到 ' + name); return +m[1]; };
-const K = Object.fromEntries(['sway', 'gate', 'gather', 'rest', 'lean'].map(k => [k, num(rule, k)])), H = Object.fromEntries(['still', 'near', 'long'].map(k => [k, num(hand, k)]));
-/* ---------- SRDuelShakeRule。bad 是故意改坏哪一条 ---------- */
-const push = (x, y, z, bad) => { has(rule, '(-x * 9.81, -y * 9.81, -z * 9.81)'); const s = bad === '方向没反过来' ? G : -G; return [x * s, y * s, z * s]; };
-const tossOf = (x, y, force) => { const flat = Math.hypot(x, y), l = flat > 0 ? flat : 1, power = Math.min(1, Math.max(.12, (force - 10) / 24)); return [x / l * (.35 + 1.35 * power) * Math.min(1, Math.abs(x) / l + .15), -(.75 + 1.75 * power)]; };
-class Rule { constructor(bad) { this.bad = bad; this.best = null; this.quiet = -Infinity; }
-  hear(v, now, listening) { if (!listening && this.bad !== '拎着也听') { this.best = null; return {}; }
-    if (this.best && now >= this.best[3] + K.gather - 1e-9) { const b = this.best; this.best = null; this.quiet = this.bad === '掷完不歇' ? -Infinity : b[3] + K.gather + K.rest; return {toss: tossOf(b[0], b[1], b[2])}; }
-    const force = Math.hypot(...v), out = {slosh: force > K.sway ? [-v[0] * K.lean, -v[1] * K.lean] : null}; if (now < this.quiet) return out;
-    if (this.best) { const b = this.best; if (force > b[2] && (v[0] * b[0] + v[1] * b[1] > 0 || this.bad === '往回甩的也算')) this.best = [v[0], v[1], force, b[3]]; } else if (force > (this.bad === '门槛低了' ? 8 : K.gate)) this.best = [v[0], v[1], force, now];
-    return out; } }
-const near = (a, b, e, m) => assert(Math.abs(a - b) <= e, `${m}：${a} ≠ ${b}`), web = JSON.parse(fs.readFileSync(VEC, 'utf8'));
-const replay = (w, bad) => { const r = new Rule(bad), toss = [], slosh = []; w.rows.forEach(([x, y, z, open], k) => { const t = k / HZ, h = r.hear(push(x, y, z, bad), t, !!open); if (h.slosh) slosh.push([t, ...h.slosh]); if (h.toss) toss.push([t, ...h.toss]); }); return {toss, slosh}; };
-const matches = (w, bad) => { const m = replay(w, bad); assert.equal(m.toss.length, w.toss.length, `${w.name} 掷了几次`); m.toss.forEach((q, i) => { const p = w.toss[i]; assert(q[0] >= p[0] - 1e-5 && q[0] < p[0] + 1 / HZ, `${w.name} 早晚 ${q[0]} ${p[0]}`); near(q[1], p[1], 2e-5, w.name + ' 横'); near(q[2], p[2], 2e-5, w.name + ' 竖'); }); assert.equal(m.slosh.length, w.slosh.length, `${w.name} 灯晃了几下`); m.slosh.forEach((q, i) => q.forEach((v, j) => near(v, w.slosh[i][j], 2e-5, w.name + ' 灯'))); };
+const K = Object.fromEntries(['hit', 'flip', 'near', 'far', 'on', 'need', 'calm', 'rest', 'long'].map(k => [k, num(rule, k)])), H = Object.fromEntries(['still', 'near', 'long'].map(k => [k, num(hand, k)]));
+/* ---------- SRDuelShakeRule：一行对一行。bad 是故意改坏哪一条 ---------- */
+class Rule { constructor(bad) { this.bad = bad; this.g = null; this.last = this.loud = 0; this.reset(); }
+  reset() { this.n = 0; this.now = this.best = null; }
+  keep() { if (this.now && this.now.m > (this.best ? this.best.m : 0) && !(this.bad === '只认头一下' && this.best)) this.best = {...this.now}; }
+  shed([x, y, z], ms) { const g = this.g; if (!g) { this.g = [x, y, z]; this.last = ms; return null; } const k = 1 - Math.exp(-clamp(ms - this.last, 5, 60) / 1000 * 5); this.last = ms; [x, y, z].forEach((v, i) => { g[i] += (v - g[i]) * k; }); const a = (x - g[0]) * 9.80665, b = (y - g[1]) * 9.80665; return [a, b, Math.hypot(a, b)]; }
+  feed(a, ms) { const q = this.shed(a, ms); if (!q) return null; const m = q[2], x = m > 1.5 ? q[0] : 0, y = m > 1.5 ? q[1] : 0, was = this.n >= K.on, hit = this.bad === '门槛低了' ? 6 : K.hit, need = this.bad === '一下就算' ? 1 : K.need;
+    if (m > K.calm) this.loud = ms; if (this.now && this.n < need && ms - this.now.at > (this.bad === '断了也接着数' ? 1e9 : K.far)) { this.reset(); if (was) return ['end', 0, 0]; }
+    if (m > hit) { const s = this.now, turned = s ? (x * s.x + y * s.y) / (m * s.m) < K.flip : false; if (!s || turned && ms - s.first >= K.near) { this.keep(); this.n++; this.now = {x, y, m, at: ms, first: ms}; } else if (!turned) { if (m > s.m) Object.assign(s, {x, y, m}); s.at = ms; } }
+    if (this.n >= need && (this.bad === '不等停手' || ms - this.loud >= K.rest || ms - this.now.at >= K.long)) { this.keep(); const b = this.best, p = clamp(b.m / 14, .8, 2.2); this.reset(); return ['toss', b.x / b.m * p * .8, -Math.max(.5, Math.abs(b.y / b.m)) * p]; }
+    return this.n < K.on ? null : [was ? 'move' : 'begin', x, y]; } }
+for (const t of ['ms - s.at > Self.far { reset(); if was { return .end } }', '(m * $0.force) < Self.flip', 'turned && ms - now!.first >= Self.near', 'ms - loud >= Self.rest || ms - s.at >= Self.long', 'min(2.2, max(0.8, force / 14))', 'x / force * power * 0.8, y: -max(0.5, abs(y / force)) * power', 'min(60, max(5, ms - last)) / 1000 * 5', '* 9.80665', 'q.force > 1.5 ? q.x : 0', '{ (-x, -y, -z) }']) has(rule, t);
+const near = (a, b, e, m) => assert(Math.abs(a - b) <= e, `${m}：${a} ≠ ${b}`);
+const replay = (rows, bad) => { const r = new Rule(bad), out = []; rows.forEach((q, i) => { const e = r.feed(q, q[3]); if (e) out.push([i, ...e]); }); return out; };
+const same = (mine, theirs, name) => { assert.equal(mine.length, theirs.length, name + ' 几格有动静'); mine.forEach((q, i) => { assert.equal(q[0] + q[1], theirs[i][0] + theirs[i][1], name); near(q[2], theirs[i][2], 1e-3, name + ' 横'); near(q[3], theirs[i][3], 1e-3, name + ' 竖'); }); };
+
+if (process.argv[2] === '--mini') {
+  const {createShaker, RULE} = createRequire(import.meta.url)(fs.realpathSync(process.argv[3]) + '/components/run-duel/engine/shake.js'), KIND = {on: 'begin', move: 'move', off: 'end', go: 'toss'};
+  assert.deepEqual([K.hit, K.flip, [K.near, K.far], K.on, K.need, K.calm, K.rest, K.long], [RULE.hit, RULE.flip, RULE.gap, RULE.on, RULE.need, RULE.calm, RULE.rest, RULE.long], '门槛和小程序的 RULE');
+  const theirs = rows => { const s = createShaker(), out = []; rows.forEach(([x, y, z, ms], i) => { const e = s.feed({x, y, z}, ms + 1e6); if (e) out.push([i, KIND[e.k], ...(e.k === 'go' ? e.v : e.k === 'off' ? [0, 0] : [e.x, e.y])]); }); return out; };
+  let cells = 0, n = 0; const check = (name, rows) => { same(replay(rows), theirs(rows), name); cells += rows.length; n++; };
+  for (const [name, sec, f] of WAVES) for (const step of [16, 20, 40]) check(`${name} ${step}`, record(f, sec, step));
+  for (let i = 0; i < 400; i++) { const hz = 1.5 + i % 9 * .7, amp = 8 + i % 23 * 1.4, a = i * .37; check('随便摇 ' + i, record(u => heldAt(20 + i % 60, 3 * sin(12 * u), amp * cos(a) * sin(2 * PI * hz * u), amp * sin(a) * sin(2 * PI * hz * u + i % 3)), 1.5, 14 + i % 30)); }
+  const old = JSON.parse(fs.readFileSync(VEC, 'utf8')), waves = WAVES.map(([name, sec, f, times]) => { const rows = record(f, sec); return {name, times, rows, heard: theirs(rows).map(q => [q[0], q[1], r4(q[2]), r4(q[3])])}; });
+  fs.writeFileSync(VEC, `{"from": "${FROM}", "waves": [\n` + waves.map(v => JSON.stringify(v)).join(',\n') + '\n], "up": ' + JSON.stringify(old.up) + ', "lamps": [\n' + old.lamps.map(v => JSON.stringify(v)).join(',\n') + '\n], "ask": [\n' + old.ask.map(v => JSON.stringify(v)).join(',\n') + '\n]}\n');
+  console.log(`和小程序 shake.js 逐格对上：${n} 段，${cells} 格；记下 ${waves.length} 段`); process.exit(0);
+}
+
+const web = JSON.parse(fs.readFileSync(VEC, 'utf8'));
 const putsBack = (speed, far, held, bad) => speed < H.still && far < (bad === '拎远了也放回' ? 1e9 : H.near) && (held > H.long || bad === '点一下也放回');
 const upMatches = bad => { for (const [ms, far, speed, did] of web.up) assert.equal(putsBack(speed, far, ms / 1000, bad) ? 'back' : 'throw', did, `${ms} 毫秒 ${far} 点 ${speed}`); };
 
 let checks = 0; const test = (name, fn) => { fn(); checks++; console.log('过', name); };
-test(`晃：${web.waves.length} 段，掷没掷、方向、力气、灯晃多少，和网页一样`, () => { for (const w of web.waves) matches(w); const n = s => web.waves.find(w => w.name.startsWith(s)).toss.length; assert.deepEqual(['轻晃', '手抖', '一下猛的，往右上', '来回甩', '连着两下，隔得近', '连着两下，隔得远', '正拎着', '刚晃就', '刚好不到门槛', '刚好过门槛'].map(n), [0, 0, 1, 1, 1, 2, 0, 0, 0, 1]); });
-test('手往右上甩，系统报的是负的，骰子往右前飞', () => { const v = replay(web.waves.find(w => w.name === '一下猛的，往右上')).toss[0]; assert(v[1] > 0 && v[2] < -.75, String(v)); });
+test(`摇：${web.waves.length} 段，哪一格开始、停、掷，往哪边、多大力，和小程序 shake.js 逐格一样`, () => { for (const w of web.waves) same(replay(w.rows), w.heard, w.name); });
+test('该掷几次就几次：走路、上下楼、放进口袋、轻晃都是 0', () => { for (const w of web.waves) assert.equal(replay(w.rows).filter(q => q[1] === 'toss').length, w.times, w.name); });
+test('没停手不掷：一直摇着的三秒里一次都没有，停了以后 0.18～0.4 秒掷', () => { const w = web.waves.find(q => q.name.startsWith('一直摇')), at = w.rows[replay(w.rows).find(q => q[1] === 'toss')[0]][3] / 1000 - .5; assert(at > 3 + .08 && at < 3 + .4, String(at)); });
+test('方向取最猛那一下，总往前滚', () => { const v = s => replay(web.waves.find(w => w.name === s).rows).find(q => q[1] === 'toss'); assert(v('往右那下最猛')[2] > 0 && v('往左那下最猛')[2] < 0); for (const w of web.waves) for (const q of replay(w.rows)) if (q[1] === 'toss') assert(q[3] < -.3 && Math.abs(q[2]) <= 1.76, w.name); });
 test(`松手：${web.up.length} 种，和网页一样；真放回去的有 ${web.up.filter(u => u[3] === 'back').length} 种`, () => { upMatches(); has(hand, 'speed < still && distance < near && held > long'); });
-test('反例：规则改坏任何一条都会红', () => { for (const bad of ['方向没反过来', '拎着也听', '掷完不歇', '往回甩的也算', '门槛低了']) assert.throws(() => web.waves.forEach(w => matches(w, bad)), {name: 'AssertionError'}, bad); for (const bad of ['拎远了也放回', '点一下也放回']) assert.throws(() => upMatches(bad), {name: 'AssertionError'}, bad); });
+test('反例：规则改坏任何一条都会红', () => { for (const bad of ['门槛低了', '一下就算', '断了也接着数', '不等停手', '只认头一下']) assert.throws(() => web.waves.forEach(w => same(replay(w.rows, bad), w.heard, w.name)), {name: 'AssertionError'}, bad); for (const bad of ['拎远了也放回', '点一下也放回']) assert.throws(() => upMatches(bad), {name: 'AssertionError'}, bad); });
 
 /* ---------- SRDieBody.Swing 和 SRDieMotion.slosh ---------- */
 class Swing { constructor() { this.at = [0, 0, 0]; this.v = [0, 0, 0]; this.was = null; }
@@ -78,5 +105,5 @@ const widths = W => { const one = Math.max(0, W - A.side * 2 - A.gap - A.inset *
 test('「认了」「再掷」：每一样的位置和浏览器里量的一样', () => { has(stage, 'luck > 3 ? 17 : 20'); has(stage, 'RoundedRectangle(cornerRadius: 26)'); has(stage, '(one + inset * 2, one * 2.2)'); let n = 0; const same = (a, b, m) => { n++; b.forEach((v, i) => near(a[i], v, .3, m)); };
   for (const v of web.ask) { const W = v.width, b = v.height - 34, [q, a] = widths(W), L = v.luck, e = edge(L), s0 = star(0, L, W, b), id = `${W} ${L} 颗`; same([A.side, b - A.height, q, A.height], v.quit, id + ' 认了'); same([A.side + q + A.gap, b - A.height, a, A.height], v.again, id + ' 再掷'); v.stars.forEach((r, i) => same(star(i, L, W, b), r, id + ' 星')); const to = s0[0] + L * (e + 1) - 1 + A.costGap; same([to, s0[1] + e / 2 - 7, 8, 14], v.to, id + ' 尖角'); v.no.forEach((r, i) => same([to + 8 + A.costGap + i * (e + 1), s0[1], e, e], r, id + ' 空位')); } console.log(`   ${web.ask.length} 屏，${n} 样`); });
 test('375 宽、五颗星、最大字号：装得下', () => { for (const W of [375, 390, 393, 402, 440]) for (let L = 1; L <= 5; L++) { const [q, a] = widths(W); assert(q >= 44 && costWide(L) <= a, `${W} ${L}: ${costWide(L)} > ${a}`); assert(A.side + q + A.gap + a <= W - A.side + 1e-9); } has(stage, '.dynamicTypeSize(...DynamicTypeSize.accessibility3)'); assert(17 * 40 / 17 + A.wordGap + 20 <= A.height, '最大字号高出去了'); });
-test('接线：晃和手扔走同一条路，星星从按钮里起飞', () => { has(stage, 'shaker.stop(); director.leave()'); has(stage, 'scenePhase == .active && director.mayStillThrow, initial: true'); has(stage, 'director.shakenOutside()'); has(stage, '再掷一次，花光 \\(luck) 颗幸运，剩 0 颗'); has(director, 'starFrames[$0] ?? SRDuelAskType.star('); has(director, 'send(.release(vx: vx, vy: vy))'); });
+test('接线：晃和手扔走同一条路，星星从按钮里起飞', () => { has(stage, 'shaker.stop(); director.leave()'); has(stage, 'scenePhase == .active && director.wantsShake, initial: true'); has(stage, 'director.shakenOutside()'); has(stage, '再掷一次，花光 \\(luck) 颗幸运，剩 0 颗'); has(director, 'starFrames[$0] ?? SRDuelAskType.star('); has(director, 'send(.release(vx: v.x, vy: v.y))'); has(director, 'var wantsShake: Bool { phase == .waiting'); has(director, 'guard !hasSensor else { return }'); });
 console.log(`共 ${checks} 组全过`);

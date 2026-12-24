@@ -19,6 +19,9 @@ extension SRDieController: SRDuelDie {}
 /// 晃手机要用到的骰子那两样。假骰子没有也行。
 @MainActor protocol SRDuelShakenDie: AnyObject {
     var canBeThrown: Bool { get }
+    /// 摇到一半停了：直着落回原处。
+    func putDown()
+    func nod(_ x: Double)
     func slosh(x: Double, y: Double)
 }
 extension SRDieController: SRDuelShakenDie {}
