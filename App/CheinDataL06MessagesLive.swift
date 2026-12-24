@@ -372,6 +372,11 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     private weak var session: AppSession?
     /// The engine's history reducer per conversation (validates pages and keeps the cursor).
     private var histories: [Int: MessagingHistory] = [:]
+    /// Who blocked whom, as last said by the server for a conversation (`MessagingPage`).
+    private var blocks: [Int: (either: Bool?, mine: Bool?)] = [:]
+    /// Conversations the server refused, closed or that were deleted here: never shown from memory again until it
+    /// answers with their messages. The history itself stays, a closed chat on screen still needs it (举报).
+    private var refused: Set<Int> = []
     private var rows: [Int: MessagingConversation] = [:]
     /// When `rows` was read. One list read serves `U3ChatLiveEntry` and the store's `open()` together, no longer.
     private var rowsReadAt: Date?
@@ -402,6 +407,8 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         guard key != now else { return }
         key = now
         histories = [:]
+        blocks = [:]
+        refused = []
         rows = [:]
         rowsReadAt = nil
         heldAttachment = [:]
@@ -443,6 +450,8 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             var history = (fresh ? nil : histories[id]) ?? MessagingHistory(conversationID: id)
             if fresh || histories[id] == nil { try history.replace(with: page) } else { try history.mergeLatest(page) }
             histories[id] = history
+            blocks[id] = (page.blocked, page.blockedByMe)
+            refused.remove(id)
             settleSentPicture(conversationID: id, page: page)
             // The newest messages were read: a create without an answer past its closing time, or a day old, is let go
             // when none of this person's polls among them has its key (nil while one of them is not read yet).
@@ -460,8 +469,18 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             return .loaded(U3ChatLivePage(messages: page.messages.map { Self.message($0, accountID: accountID) },
                                           hasMore: history.hasMore, blocked: page.blocked, blockedByMe: page.blockedByMe))
         } catch {
-            return .failed(readFailure(error, account: captured))
+            let failure = readFailure(error, account: captured)
+            if [.missing, .denied, .closed].contains(failure), still(captured) { refused.insert(id) }
+            return .failed(failure)
         }
+    }
+
+    func remembered(conversationID id: Int) -> U3ChatLiveMemory? {
+        sync()
+        guard id > 0, let session, session.account != nil, !refused.contains(id), let history = histories[id] else { return nil }
+        let page = U3ChatLivePage(messages: history.messages.map { Self.message($0, accountID: accountID) },
+                                  hasMore: history.hasMore, blocked: blocks[id]?.either, blockedByMe: blocks[id]?.mine)
+        return U3ChatLiveMemory(conversation: rows[id].map(Self.conversation), page: page)
     }
 
     func older(conversationID id: Int) async -> U3ChatLiveRead {
@@ -651,7 +670,9 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         guard let session, let owner = session.imSafetyCoordinator(for: id) else { return .unavailable }
         owner.cancelReview()
         guard owner.review(.hide(conversationID: id)) else { return .unavailable }
-        return await run(owner)
+        let outcome = await run(owner)
+        if outcome == .done { refused.insert(id) }
+        return outcome
     }
 
     private func run(_ owner: IMSafetyCoordinator) async -> U3ChatLiveOutcome {
