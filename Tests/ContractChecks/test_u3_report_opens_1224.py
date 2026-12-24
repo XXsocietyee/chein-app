@@ -1,5 +1,6 @@
-"""QA-386: 举报 in a menu of the messages pages opens the reasons only after that menu has left the screen."""
+"""QA-386: 举报 in a menu of the messages and theme pages opens the reasons only after that menu has left the screen."""
 from pathlib import Path
+import re
 import unittest
 
 BASE = Path(__file__).resolve().parents[2] / 'CheinUI/Sources/L06Messages'
@@ -22,6 +23,14 @@ class ReportOpens(unittest.TestCase):
 
     def test_profile(self):
         self.waits_before(body('PeopleViews.swift', 'func afterMenu(', 'var items: [L06PeopleAction]'), 'work()')
+
+    def test_theme(self):
+        page = (BASE.parent / 'L17Topics/Topics.swift').read_text(encoding='utf-8')
+        opens = page.split('let opensPopup: Set<String> = [', 1)[1].split(']', 1)[0]
+        menu = page.split('private func handleMenu(', 1)[1].split('default: break', 1)[0]
+        for row in re.findall(r'case "([\w-]+)": (?:session\.present|openPoster)', menu):
+            self.assertIn(f'"{row}"', opens)
+        self.waits_before(page.split('.onChange(of: session.menuTick)', 1)[1][:700], 'handleMenu(pick)\n            }')
 
 
 if __name__ == '__main__':
