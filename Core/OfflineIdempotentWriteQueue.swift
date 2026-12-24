@@ -432,6 +432,8 @@ public final class OfflineIdempotentWriteQueue {
             if !item.bodyData.isEmpty {
                 request.httpBody = item.bodyData
             }
+            // Kept for later: a closed session does not send it, and the item stays queued.
+            if AgeSessionGate.shared.closed, AgeClosedRoutes.match(request) != nil { continue }
 
             do {
                 let (data, status) = try await transport.send(request)

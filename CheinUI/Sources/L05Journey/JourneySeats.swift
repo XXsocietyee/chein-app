@@ -322,12 +322,21 @@ private struct InviteSheet: View {
             .frame(maxWidth: .infinity)
             .frame(height: CheinSpace.rowHeight * 3 - CheinRadius.xs + CheinRadius.xs / 4)
             .clipShape(CheinRadius.continuous(CheinRadius.m))
-            CheinButton(CheinCopy(zh: "发给微信好友", en: "Send to WeChat friends").text(lang)) {
-                dismissSheet()
-                outcome(CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend"))
-            }
-            L05BusyButton(title: CheinCopy(zh: "保存图片", en: "Save image"), kind: .secondary) {
-                outcome(CheinCopy(zh: "已保存到相册", en: "Saved to Photos"))
+            if CheinData.samplesAllowed {
+                CheinButton(CheinCopy(zh: "发给微信好友", en: "Send to WeChat friends").text(lang)) {
+                    dismissSheet()
+                    outcome(CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend"))
+                }
+                L05BusyButton(title: CheinCopy(zh: "保存图片", en: "Save image"), kind: .secondary) {
+                    outcome(CheinCopy(zh: "已保存到相册", en: "Saved to Photos"))
+                }
+            } else {
+                // Release and live sessions: nothing above is sent or saved, so the system share sheet and a real copy instead.
+                let name = CheinCopy(zh: "城瘾", en: "Chein").text(lang)
+                CheinShareTargets(title: name, text: name, link: CheinShareLink.link()) {
+                    dismissSheet()
+                    outcome(CheinShareTargets.copied)
+                }
             }
         }
         .padding(CheinSpace.side)
