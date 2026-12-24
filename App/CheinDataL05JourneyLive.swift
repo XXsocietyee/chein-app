@@ -285,6 +285,8 @@ import L05Journey
     static func register(_ session: AppSession) {
         CheinData.register(L05JourneyData.self, L05JourneyLive(session: session))
         CheinData.register(JourneyReportData.self, L05JourneyReportLive(session: session))
+        // batch 28: journey-landing on live data (App/CheinDataL05JourneyInviteLive.swift).
+        L05JourneyInviteLiveRegistration.register(session)
     }
 }
 
