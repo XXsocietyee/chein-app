@@ -56,7 +56,9 @@ class EventReportOpensTests(unittest.TestCase):
         ask = body(self.share, 'private func askReport() {')
         self.assertIn('L11LiveReport.step(CheinSafety.data)', ask)
         self.assertIn('signIn()', ask)
-        self.assertIn('tool = .report', ask)
+        # 28 on a phone: the reasons were still dropped, so the row waits for the menu like 分享活动.
+        self.assertIn('openAfterMenu(.report)', ask)
+        self.assertNotIn('tool = .report', ask)
         detail = code(L11 / 'L11LiveDetail.swift')
         self.assertIn('L11LiveTools(request: shareRequest, tool: $tool, topic: topicOpener, signIn: { go(L11Dest("login")) })', detail)
 
@@ -69,6 +71,14 @@ class EventReportOpensTests(unittest.TestCase):
         self.assertNotIn('else { return }', send)
         rule = body(self.share, 'static func send(')
         self.assertIn('safety.report(.activity(id: number), reason: reason.zh', rule)
+
+    def test_view_my_ticket_names_the_event(self):
+        detail = code(L11 / 'L11LiveDetail.swift')
+        self.assertIn('go(L11Dest("ticket-wallet", params: L11LiveIDs.walletParams(event: id)))', detail)
+        wallet = code(ROOT / 'CheinUI/Sources/L13Orders/TicketViews.swift')
+        self.assertIn('$0.eventID == event', body(wallet, 'static func focusIndex('))
+        live = code(ROOT / 'App/CheinDataL13OrdersLive.swift')
+        self.assertIn('eventID: activity ? row.ownerID.map { String($0) } : nil', live)
 
     def test_the_kit_host_waits_for_a_closing_menu(self):
         kit = code(KIT)

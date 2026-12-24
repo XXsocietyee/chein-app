@@ -100,10 +100,11 @@ class EventShareOpensAfterTheMenu(unittest.TestCase):
     def test_the_share_step_is_not_set_in_the_turn_of_the_menu_row(self):
         self.assertIn('CheinPopupAction(t("分享活动", "Share event")) { shareAfterMenu() }', self.share)
         self.assertNotIn('{ tool = .share }\n', block(self.tools, 'private var menu: [CheinPopupAction] {'))
-        wait = block(self.tools, 'private func shareAfterMenu() {')
+        self.assertIn('private func shareAfterMenu() { openAfterMenu(.share) }', self.tools)
+        wait = block(self.tools, 'private func openAfterMenu(')
         self.assertIn('tool = nil\n        Task { @MainActor in', wait)
         self.assertIn('await CheinSystemPopupGate.closed()', wait)
-        self.assertIn('tool = L11LiveMenu.afterMenu(.share, current: tool, mounted: mounted)', wait)
+        self.assertIn('tool = L11LiveMenu.afterMenu(step, current: tool, mounted: mounted)', wait)
         rule = block(self.share, 'static func afterMenu(')
         self.assertIn('mounted && current == nil ? step : current', rule)
 

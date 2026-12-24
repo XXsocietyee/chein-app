@@ -593,7 +593,7 @@ struct L13TicketWalletView: View {
     /// A focus that is not among the tickets shown yet may be a companion seat still joining (`seatJoin`): let the
     /// seats join first, then settle. A ticket's focus never waits.
     private func seatsForFocus() async {
-        guard let focus, !tickets.contains(where: { $0.id == focus || $0.orderID == focus }), session.seatJoin != nil else { return }
+        guard let focus, Self.focusIndex(focus, in: tickets) == nil, session.seatJoin != nil else { return }
         await joinSeats()
     }
 
@@ -607,11 +607,25 @@ struct L13TicketWalletView: View {
         keepTicket(shown)
     }
 
-    /// Turns the deck to the focused ticket (by ticket or order id); `focus-missing` when the wallet has none.
+    /// `activity-<id>`: the ticket of an event (查看报名 on the event page), anything else a ticket or order id.
+    static let eventFocus = "activity-"
+    static func focusIndex(_ focus: String, in tickets: [L13Ticket]) -> Int? {
+        if focus.hasPrefix(eventFocus) {
+            let event = String(focus.dropFirst(eventFocus.count))
+            return tickets.firstIndex(where: { $0.eventID == event })
+        }
+        return tickets.firstIndex(where: { $0.id == focus || $0.orderID == focus })
+    }
+
+    /// Turns the deck to the focused ticket (by ticket, order or event id); `focus-missing` when the wallet has none.
     private func settleFocus() {
         guard let focus else { return }
-        if let found = tickets.firstIndex(where: { $0.id == focus || $0.orderID == focus }) {
+        if let found = Self.focusIndex(focus, in: tickets) {
             index = found
+            focusSettled = true
+            live = "normal"
+        } else if focus.hasPrefix(Self.eventFocus) {
+            // Opened from an event page: without a ticket of that event the deck itself is the answer.
             focusSettled = true
             live = "normal"
         } else {

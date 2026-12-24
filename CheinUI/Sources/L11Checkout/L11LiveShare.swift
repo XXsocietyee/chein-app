@@ -146,11 +146,15 @@ struct L11LiveTools: ViewModifier {
 
     /// 分享活动: the menu's step is cleared now, and the share sheet opens once the menu has left the screen (the kit's
     /// gate: a sheet presented while it is still closing is dropped).
-    private func shareAfterMenu() {
+    private func shareAfterMenu() { openAfterMenu(.share) }
+
+    /// Always waits, also when no closing menu is seen yet: a row can run in the moment between the tap and the
+    /// system's closing, where the host's own check (`openWhenClear`) finds nothing to wait for (QA-390 on 28).
+    private func openAfterMenu(_ step: L11LiveTool) {
         tool = nil
         Task { @MainActor in
             await CheinSystemPopupGate.closed()
-            tool = L11LiveMenu.afterMenu(.share, current: tool, mounted: mounted)
+            tool = L11LiveMenu.afterMenu(step, current: tool, mounted: mounted)
         }
     }
 
@@ -160,7 +164,7 @@ struct L11LiveTools: ViewModifier {
     }
 
     /// QA-390: 举报活动 is chosen while the ⋯ menu is still closing, and the system drops a menu that is presented in that
-    /// moment. The kit host mounts here and opens the reasons once the first menu has left the screen, at the bottom of
+    /// moment. The step is set once the menu has left the screen (`openAfterMenu`); the reasons open at the bottom of
     /// the page. Closing it without a reason clears the step; a chosen reason clears it itself.
     @ViewBuilder private var reasonsHost: some View {
         if tool == .report {
@@ -219,7 +223,7 @@ struct L11LiveTools: ViewModifier {
             tool = nil
             signIn()
         } else {
-            tool = .report
+            openAfterMenu(.report)
         }
     }
 

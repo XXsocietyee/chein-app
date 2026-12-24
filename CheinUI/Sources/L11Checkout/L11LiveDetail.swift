@@ -374,7 +374,7 @@ struct L11LiveDetailPage: View {
             }
         case .signedUp?:
             L11Dock {
-                L11DockButton(title: t("查看报名", "View my ticket")) { go(L11Dest("ticket-wallet")) }
+                L11DockButton(title: t("查看报名", "View my ticket")) { go(L11Dest("ticket-wallet", params: L11LiveIDs.walletParams(event: id))) }
             }
         case .unavailable(let reason)?:
             L11Dock {
