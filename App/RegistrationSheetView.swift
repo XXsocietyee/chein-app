@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 
 /// Design fixtures (`t5-baoming`) render as a screenshot of the real page: the 离线演示 note is hidden there while
 /// the offline-fixture creation policy still keeps every write offline. UI-test fixtures keep the note.
@@ -210,11 +211,12 @@ struct RegistrationSheetView: View {
         .listStyle(.insetGrouped)
         .contentMargins(.bottom, CYDS.Space.x4, for: .scrollContent)
         .scrollContentBackground(.hidden)
-        .background(CYDS.Tone.bg)
+        .background(CheinPaper.ground.ignoresSafeArea())
         .themeDomain(.player)
         .cyDomainPageBackground()
+        // Approved `checkout`: system back, then the 34 pt large title 结算 that glides to the bar on scroll.
         .appNavigationTitle("registration.form.title")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
         .cyHideTabBar()
         .cyToast(verbatimMessage: $toastMessage)
         .environment(\.registrationPayMethodChoice, effectivePayMethod)
@@ -2418,9 +2420,11 @@ private extension View {
     }
 }
 
-/// pq-social (std-refs "Liquid Dark", MP baoming.wxml `sec-title` + `setly` cards): the checkout's sections as
-/// Liquid grouped cards — 13 pt header above, rows spaced inside one 26 pt card without dividers, footer below,
-/// 24 pt between sections, 16 pt page margins. iOS 17 has no section resolution, so it keeps the grouped Form.
+/// The approved `checkout` groups (proto ticketing-a/zzz-r2-1219f.js `checkout`, native `CheckoutView.swift`): each
+/// section is an `.r2-sec` title (22 pt bold) above one `.r2-list` card (22 pt corner, rows 12 / 16 with a hairline
+/// between them), its footer under the card, on the paper ground with the 16 pt page margin. Bare rows (the event
+/// row, inline fields) draw their own surface. Every embedded section (pay, promotion, readiness, offline) takes the
+/// same look. iOS 17 has no section resolution, so it keeps a grouped Form on the same ground.
 private struct RegistrationLiquidSections<Content: View>: View {
     private let content: Content
 
@@ -2431,50 +2435,79 @@ private struct RegistrationLiquidSections<Content: View>: View {
     var body: some View {
         if #available(iOS 18.0, *) {
             ScrollView {
-                VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                VStack(alignment: .leading, spacing: 0) {
                     ForEach(sections: content) { section in
-                        let bareOnly = !section.content.isEmpty
-                            && section.content.allSatisfy { $0.containerValues.registrationBareRow }
-                        VStack(alignment: .leading, spacing: CYDS.Space.x2) {
-                            if !section.header.isEmpty {
-                                section.header
-                                    .font(.footnote.weight(.medium))
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                    .textCase(nil)
-                                    .padding(.horizontal, CYDS.Space.x1)
-                                    .accessibilityAddTraits(.isHeader)
-                            }
-                            if bareOnly {
-                                ForEach(section.content) { row in
-                                    row.frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                            } else if !section.content.isEmpty {
-                                CYGroupedCard {
-                                    ForEach(section.content) { row in
-                                        let bare = row.containerValues.registrationBareRow
-                                        row
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                            .padding(.horizontal, bare ? 0 : CYDS.Space.x4)
-                                            .padding(.vertical, bare ? CYDS.Space.x1 : CYDS.Space.x3)
-                                    }
-                                }
-                            }
-                            if !section.footer.isEmpty {
-                                section.footer
-                                    .font(.footnote)
-                                    .foregroundStyle(CYDS.Tone.text2)
-                                    .padding(.horizontal, CYDS.Space.x1)
-                            }
-                        }
+                        RegistrationPaperGroup(section: section)
                     }
                 }
-                .padding(.horizontal, CYDS.Space.pageX)
-                .padding(.top, CYDS.Space.x2)
-                .padding(.bottom, CYDS.Space.x6)
+                .padding(.bottom, CheinSpace.sectionTop)
             }
+            .background(CheinPaper.ground.ignoresSafeArea())
         } else {
             Form { content }
                 .scrollContentBackground(.hidden)
+                .background(CheinPaper.ground.ignoresSafeArea())
+        }
+    }
+}
+
+@available(iOS 18.0, *)
+private struct RegistrationPaperGroup: View {
+    let section: SectionConfiguration
+
+    private var bareOnly: Bool {
+        !section.content.isEmpty && section.content.allSatisfy { $0.containerValues.registrationBareRow }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !section.header.isEmpty {
+                section.header
+                    .font(.chein(.title2, weight: .bold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .textCase(nil)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CheinPaperMetric.side)
+                    .padding(.top, 30)
+                    .padding(.bottom, 12)
+                    .accessibilityAddTraits(.isHeader)
+            } else {
+                Color.clear.frame(height: 12)
+            }
+            if bareOnly {
+                ForEach(section.content) { row in
+                    row
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CheinPaperMetric.side)
+                }
+            } else if !section.content.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(Array(section.content.enumerated()), id: \.element.id) { index, row in
+                        let bare = row.containerValues.registrationBareRow
+                        row
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinPaper.ink)
+                            .tint(CheinPaper.ink)
+                            .frame(maxWidth: .infinity, minHeight: bare ? 0 : 52, alignment: .leading)
+                            .padding(.horizontal, bare ? 0 : 16)
+                            .padding(.vertical, bare ? 0 : 12)
+                            .overlay(alignment: .top) {
+                                if index > 0 { CheinPaperHairline() }
+                            }
+                    }
+                }
+                .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinPaperMetric.listRadius, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: CheinPaperMetric.listRadius, style: .continuous))
+                .padding(.horizontal, CheinPaperMetric.side)
+            }
+            if !section.footer.isEmpty {
+                section.footer
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinPaper.ink3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CheinPaperMetric.side + 4)
+                    .padding(.top, 8)
+            }
         }
     }
 }
