@@ -20,7 +20,7 @@ class IMMessageVisibilityContract(unittest.TestCase):
                      'guard c.contains(.lastMsgSenderId) else { return .notSent }',
                      'case .notSent: return blockedMemberIDs.isEmpty',
                      'blockedMemberIDs.contains(peer) { return false }',
-                     '"[消息已撤回]"', '"<redacted>"']:
+                     '"[消息已撤回]"', '"<redacted>"', '"[Photo]"']:
             self.assertIn(text, model)
         self.assertNotIn('lastMessageText = nil\n        lastMessageAt', model)
         tests = self.read('Tests/CoreTests/MessagingContractTests.swift')
@@ -31,7 +31,8 @@ class IMMessageVisibilityContract(unittest.TestCase):
         model = self.read('Core/MessagingContracts.swift')
         rule = model.split('public enum MessagingConversationLine', 1)[1]
         # The recalled check runs before any other marker or the plain text is returned.
-        self.assertLess(rule.index('hasPrefix("[消息已撤回]")'), rule.index('for entry in markers'))
+        self.assertLess(rule.index('flat.hasPrefix(recalledMarker)'), rule.index('markers.first'))
+        self.assertIn('static let recalledMarker = "[消息已撤回]"', rule)
         self.assertIn('return language == .zh ? "消息已撤回" : "Message recalled"', rule)
     def test_all_payload_projection_surfaces_require_visibility(self):
         for path in ['Core/SocialMessageMedia.swift', 'Core/GroupPollContracts.swift', 'Core/IMExpandedContracts.swift']:

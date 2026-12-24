@@ -395,19 +395,19 @@ public enum MessagingLineLanguage: Equatable, Sendable {
 /// The second line of a chat row in 消息, the channel page and notifications. Pure: no I/O, no logging.
 /// nil means the row has no second line; it never stands in a kind of chat (私信 / 群聊) or an invented text.
 public enum MessagingConversationLine {
-    /// Server markers that stand alone or start the text, and the words the chat itself uses for them.
-    /// Longer markers first, so `[系统卡片]` is not read as something shorter.
-    static let markers: [(marker: String, zh: String, en: String)] = [
-        ("[消息已撤回]", "消息已撤回", "Message recalled"),
-        ("[系统卡片]", "卡片", "Card"),
-        ("[报名卡]", "报名卡", "Sign-up card"),
-        ("[图片]", "图片", "Photo"),
-        ("[语音]", "语音", "Voice"),
-        ("[位置]", "位置", "Location"),
-        ("[路线]", "路线", "Route"),
-        ("[投票]", "投票", "Poll"),
-        ("[卡片]", "卡片", "Card"),
+    /// Server markers that stand alone or start the text, as the approved HTML shows them (`CH.preview`): Chinese keeps
+    /// the marker as sent, English says the same in brackets. Longer markers first (`[系统卡片]` before `[卡片]`).
+    static let markers: [(marker: String, en: String)] = [
+        ("[系统卡片]", "[Card]"),
+        ("[报名卡]", "[Sign-up card]"),
+        ("[图片]", "[Photo]"),
+        ("[语音]", "[Voice]"),
+        ("[位置]", "[Location]"),
+        ("[路线]", "[Route]"),
+        ("[投票]", "[Poll]"),
+        ("[卡片]", "[Card]"),
     ]
+    static let recalledMarker = "[消息已撤回]"
 
     public static func line(for conversation: MessagingConversation,
                             blockedMemberIDs: Set<Int>,
@@ -416,16 +416,16 @@ public enum MessagingConversationLine {
         guard visible(conversation, blockedMemberIDs: blockedMemberIDs) else { return nil }
         let flat = oneLine(raw)
         guard !flat.isEmpty else { return nil }
-        if flat == "[消息已撤回]" || flat.hasPrefix("[消息已撤回]") {
+        if flat.hasPrefix(recalledMarker) {
             // A recalled message: the old text never shows, whatever follows the marker.
             return language == .zh ? "消息已撤回" : "Message recalled"
         }
-        for entry in markers where flat.hasPrefix(entry.marker) {
-            let word = language == .zh ? entry.zh : entry.en
+        var text = flat
+        if language == .en, let entry = markers.first(where: { flat.hasPrefix($0.marker) }) {
             let rest = flat.dropFirst(entry.marker.count).trimmingCharacters(in: .whitespaces)
-            return rest.isEmpty ? word : word + " " + rest
+            text = rest.isEmpty ? entry.en : entry.en + " " + rest
         }
-        return flat
+        return text
     }
 
     /// Whether the reader may see the last text at all.

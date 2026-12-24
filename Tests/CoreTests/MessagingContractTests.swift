@@ -204,8 +204,8 @@ final class MessagingContractTests: XCTestCase {
     }
     func testPictureAndRecalledInBothLanguages() throws {
         let picture = try row(#""type":1,"lastMsgText":"[图片]""#)
-        XCTAssertEqual(line(picture, .zh), "图片")
-        XCTAssertEqual(line(picture, .en), "Photo")
+        XCTAssertEqual(line(picture, .zh), "[图片]")
+        XCTAssertEqual(line(picture, .en), "[Photo]")
         let recalled = try row(#""type":1,"lastMsgText":"[消息已撤回]""#)
         XCTAssertEqual(line(recalled, .zh), "消息已撤回")
         XCTAssertEqual(line(recalled, .en), "Message recalled")
@@ -220,18 +220,23 @@ final class MessagingContractTests: XCTestCase {
             XCTAssertFalse(String(reflecting: recalled).contains("OLD-PRIVATE-TEXT"))
         }
     }
-    func testCardsPollsRoutesUseTheChatsWordsAndUnknownBracketsStay() throws {
-        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[路线] 外滩夜行""#)), "路线 外滩夜行")
-        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[路线] 外滩夜行""#), .en), "Route 外滩夜行")
-        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[位置] 人民广场""#), .en), "Location 人民广场")
-        XCTAssertEqual(line(try row(#""type":4,"lastMsgText":"[投票]""#)), "投票")
-        XCTAssertEqual(line(try row(#""type":4,"lastMsgText":"[投票]""#), .en), "Poll")
-        XCTAssertEqual(line(try row(#""type":4,"lastMsgText":"[卡片]""#), .en), "Card")
-        XCTAssertEqual(line(try row(#""type":2,"lastMsgText":"[系统卡片] 报名成功""#)), "卡片 报名成功")
-        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[语音]""#), .en), "Voice")
-        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[报名卡]""#), .en), "Sign-up card")
+    func testMarkersKeepTheirBracketsAndUnknownBracketsStay() throws {
+        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[路线] 外滩夜行""#)), "[路线] 外滩夜行")
+        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[路线] 外滩夜行""#), .en), "[Route] 外滩夜行")
+        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[位置] 人民广场""#)), "[位置] 人民广场")
+        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[位置] 人民广场""#), .en), "[Location] 人民广场")
+        XCTAssertEqual(line(try row(#""type":4,"lastMsgText":"[投票]""#)), "[投票]")
+        XCTAssertEqual(line(try row(#""type":4,"lastMsgText":"[投票]""#), .en), "[Poll]")
+        XCTAssertEqual(line(try row(#""type":4,"lastMsgText":"[卡片]""#), .en), "[Card]")
+        XCTAssertEqual(line(try row(#""type":2,"lastMsgText":"[系统卡片] 报名成功""#)), "[系统卡片] 报名成功")
+        XCTAssertEqual(line(try row(#""type":2,"lastMsgText":"[系统卡片] 报名成功""#), .en), "[Card] 报名成功")
+        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[语音]""#)), "[语音]")
+        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[语音]""#), .en), "[Voice]")
+        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[报名卡]""#)), "[报名卡]")
+        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[报名卡]""#), .en), "[Sign-up card]")
         XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[剧透] 结局""#), .en), "[剧透] 结局")
         XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[新东西]""#)), "[新东西]")
+        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[新东西]""#), .en), "[新东西]")
     }
     func testDirectChatWithABlockedPersonHasNoLine() throws {
         let direct = try row(#""type":1,"counterparty":{"id":5,"nickname":"阿青"},"lastMsgText":"到了吗""#)
