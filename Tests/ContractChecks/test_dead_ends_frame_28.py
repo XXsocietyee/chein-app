@@ -87,6 +87,23 @@ class DeadEndsFrame28(unittest.TestCase):
         # The sample page keeps the approved 已到账 arrow.
         self.assertIn('l05.open(CheinLink.to("withdraw-history"))', between(promo, 'private var live: some View {', '\n}\n'))
 
+    def test_journey_promo_invite_link_shares_its_own_link(self):
+        promo = read('CheinUI/Sources/L05Journey/JourneyPromo.swift')
+        live = between(promo, 'private func liveBody(', 'private var blockedBody: some View {')
+        self.assertIn('if link.active, let shareLink = link.shareLink {', live)
+        self.assertIn('sharing = (title, shareLink)', live)
+        self.assertIn('L05ShareSheet(name: sharing.title, link: sharing.link) { toast = $0 }', promo)
+        # Without a link of its own the 有效 row has no arrow and no tap.
+        state_only = between(live, '} else if link.active {', '} else {')
+        self.assertNotIn('chevron', state_only)
+        binding = read('App/PlayerJourneyPromoBinding.swift')
+        self.assertIn('PublicContentShareLink.journeyLanding(intake).map(JourneyPromoShareURL.init(url:))', binding)
+        # The token never reaches a log or a dump.
+        wrapper = between(binding, 'struct JourneyPromoShareURL', '\n}\n')
+        self.assertIn('var customMirror: Mirror { Mirror(self, children: [:]) }', wrapper)
+        self.assertIn('var debugDescription: String { "invite link" }', wrapper)
+        self.assertIn('shareLink: link.shareURL?.url.absoluteString', read('App/CheinDataL05JourneyLive.swift'))
+
 
 if __name__ == '__main__':
     unittest.main()
