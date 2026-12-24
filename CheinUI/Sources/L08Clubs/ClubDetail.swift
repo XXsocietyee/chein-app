@@ -405,7 +405,9 @@ struct ClubDetailPage: View {
                 ClubEventPage(
                     state: "normal",
                     clubID: live?.clubID,
-                    params: nextMeetup.map { (event: L08Event) -> [String: String] in ["eventId": event.id] } ?? [:],
+                    // The club's event rows are topics: the next meetup goes by its topic id. With no next meetup the
+                    // card opens with no id and says 活动不存在 (QA-423), never another event.
+                    params: nextMeetup.map { (event: L08Event) -> [String: String] in ["topicId": event.id] } ?? [:],
                     onClose: { inviteShown = false },
                     onNavigate: { page, state, params in
                         // 打开俱乐部 lands on this club: just close the card.

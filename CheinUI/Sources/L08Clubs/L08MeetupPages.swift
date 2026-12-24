@@ -30,6 +30,8 @@ struct ClubEventPage: View {
 
     @State private var shown: String = ""
     @State private var board: L08MeetLive.Board?
+    /// The event the route asks for (QA-423): the tapped session or the topic row, never another one.
+    @State private var found: ClubEventShown?
     @State private var loading = false
     @State private var guestsShown = false
     @State private var payAsked = false
@@ -92,27 +94,31 @@ struct ClubEventPage: View {
 
     private var price: String { "¥39" }
 
-    private var club: L08MeetClub {
-        if let board { return board.club }
-        return L08MeetFixture.club
+    /// The loaded club (live), the sample club (review host). Nil while a live club is not loaded.
+    private var club: L08MeetClub? {
+        if isSample { return L08MeetFixture.club }
+        return board?.club
+    }
+
+    /// The club the links use: the route's club in a live page.
+    private var routeClubID: String? {
+        if isSample { return L08MeetFixture.club.id }
+        return clubID ?? params["clubId"] ?? board?.club.id
     }
 
     private var event: L08MeetEvent? {
         switch source {
         case .sample: return L08MeetFixture.invite
         case .unavailable: return nil
-        case .live:
-            guard let board else { return nil }
-            let all = board.upcoming + board.past
-            if let id = params["eventId"] ?? params["activityId"], let match = all.first(where: { $0.id == id }) { return match }
-            return board.upcoming.first ?? board.past.first
+        case .live: return found?.event
         }
     }
 
-    private var liveState: String {
-        guard let event else { return "error" }
-        return event.ended ? "ended" : "normal"
+    private var links: ClubEventLinks? {
+        event.map { ClubEventLinks.of($0, clubID: routeClubID) }
     }
+
+    private var liveState: String { found?.state ?? "error" }
 
     private func load() async {
         guard case .live(let data) = source else { return }
@@ -122,11 +128,62 @@ struct ClubEventPage: View {
         case .ready(let value):
             board = value
             rsvp = nil
-            shown = (value.upcoming.isEmpty && value.past.isEmpty) ? "empty" : ""
+            await find(in: value)
         case .signedOut: shown = "signed-out"
         case .gone: shown = "gone"
         case .failed: shown = "error"
         }
+    }
+
+    /// The asked event: a session from the calendar's month reads, a topic among the club-events rows.
+    private func find(in board: L08MeetLive.Board) async {
+        let ask = ClubEventLookup.Ask(params: params)
+        guard let activityID = ask.activityID else {
+            found = ClubEventLookup.find(ask, sessionRows: nil, events: board.upcoming + board.past, now: Date())
+            shown = found == nil ? "gone" : ""
+            return
+        }
+        guard let calendar = CheinData.resolve(ClubDatesSessionsData.self) else {
+            found = nil
+            shown = "gone"
+            return
+        }
+        // With the route's month: that one read. Without one: the months the calendar reads.
+        let months = ask.month.map { [$0] } ?? ClubDatesSessions.readMonths(around: Date())
+        let reads = await Self.read(months, clubID: board.club.id, from: calendar)
+        switch ClubEventLookup.session(activityID, reads: reads, now: Date()) {
+        case .found(let value):
+            found = value
+            shown = ""
+        case .notFound:
+            found = nil
+            shown = "gone"
+        case .failed(let message):
+            found = nil
+            if ask.month != nil {
+                let state = ClubDatesSessions.state(for: message)
+                shown = ["signed-out", "gone"].contains(state) ? state : "error"
+            } else {
+                // Some month was not read: 加载失败 with 重试, never 活动不存在.
+                shown = "error"
+            }
+        }
+    }
+
+    /// The month reads, all at the same time, kept in month order.
+    private static func read(_ months: [String], clubID: String, from calendar: ClubDatesSessionsData) async -> [ClubDatesMonthRead] {
+        let reads: [Int: ClubDatesMonthRead] = await withTaskGroup(of: (Int, ClubDatesMonthRead).self) { group in
+            for (index, month) in months.enumerated() {
+                group.addTask { @MainActor in
+                    let load = await calendar.clubDatesSessions(clubID: clubID, month: month)
+                    return (index, ClubDatesSessions.read(load, clubID: clubID, month: month))
+                }
+            }
+            var out: [Int: ClubDatesMonthRead] = [:]
+            for await (index, read) in group { out[index] = read }
+            return out
+        }
+        return months.indices.map { reads[$0] ?? .failed(nil) }
     }
 
     // MARK: layout
@@ -186,7 +243,9 @@ struct ClubEventPage: View {
             if ClubArrivalStates.arrival.contains(state) { return arrivalOpen ? .arrival : .invitation }
             return state == "ended" || state == "cancelled" ? .over : .invitation
         }
-        return ClubArrivalClock.form(now: now, start: event.start, end: event.end, ended: event.ended, switchOn: arrivalOpen)
+        // No activity id: no check-in form.
+        return ClubArrivalClock.form(now: now, start: event.start, end: event.end, cancelled: found?.cancelled ?? false,
+                                     ended: event.ended, switchOn: arrivalOpen && event.activityID != nil)
     }
 
     // MARK: invitation (phone 1)
@@ -209,15 +268,18 @@ struct ClubEventPage: View {
         CheinCopy(zh: "\(event.dateLine.zh) \(event.timeLine.zh)", en: "\(event.dateLine.en) \(event.timeLine.en)")
     }
 
-    private func shareText(_ event: L08MeetEvent) -> String {
-        [event.title.text(lang), CheinShareLink.link("/e/\(event.id)")].compactMap { $0 }.joined(separator: "\n")
+    /// The server's invitation link is `/e/<token>` (`ClubEventInviteLink`), a token this page does not read: a live
+    /// page offers no 邀请好友 rather than a link built from an id.
+    private func shareText(_ event: L08MeetEvent) -> String? {
+        guard isSample else { return nil }
+        return [event.title.text(lang), CheinShareLink.link("/e/\(event.id)")].compactMap { $0 }.joined(separator: "\n")
     }
 
     private func inviteCard(_ event: L08MeetEvent, state: String, over: Bool) -> some View {
         let paidEvent = isSample && state == "paid"
         let invite = ClubArrivalInvite(
             title: event.title,
-            hostLine: CheinCopy(zh: "\(club.host.zh) · \(club.name.zh)", en: "\(club.host.en) · \(club.name.en)"),
+            hostLine: ClubEventLookup.hostLine(club),
             when: whenLine(event),
             place: event.place,
             cover: event.cover,
@@ -231,7 +293,7 @@ struct ClubEventPage: View {
             went: isSample ? 11 : nil,
             signedIn: state != "signed-out",
             // Only when there is an album source: until the server routes are on, a real build would only reach "not open yet".
-            album: CheinData.resolve(MeetupAlbumSource.self) != nil || CheinData.samplesAllowed,
+            album: links?.album != nil && (CheinData.resolve(MeetupAlbumSource.self) != nil || CheinData.samplesAllowed),
             // The guest list (谁会去) exists only in the sample until the RSVP summary is wired here.
             guestList: isSample,
             replyPlace: replyPlace,
@@ -250,10 +312,11 @@ struct ClubEventPage: View {
     private static let replies: [ClubArrivalInviteAction] = [.going, .queue, .pay, .undo, .unqueue]
 
     private func act(_ action: ClubArrivalInviteAction, event: L08MeetEvent, state: String) {
+        let links = ClubEventLinks.of(event, clubID: routeClubID)
         if replyPlace == .topicPage, Self.replies.contains(action) {
-            // No RSVP write yet: the reply is given on the session's topic page (the existing registration flow);
-            // the count reloads from the server when the card opens again.
-            navigate("topic-detail", state: "club-session", params: ["id": event.id, "via": "session", "clubId": club.id])
+            // No RSVP write yet: the reply is given on the session's topic page (the existing registration flow), or,
+            // with only an activity id, on the page that sells or registers it; the count reloads when the card opens again.
+            if let target = links.reply { go(target) }
             return
         }
         switch action {
@@ -272,9 +335,9 @@ struct ClubEventPage: View {
         case .calendar: addToCalendar(event)
         case .maps: openMaps(event)
         case .guests: if isSample { guestsShown = true }
-        case .next: navigate("club-calendar", state: "normal", params: ["clubId": club.id])
+        case .next: if let target = links.calendar { go(target) }
         case .login: navigate("login", state: "normal", params: ["back": "club-event"])
-        case .album: navigate("meetup-album", state: "normal", params: ["meetupId": event.id, "clubId": club.id])
+        case .album: if let target = links.album { go(target) }
         }
     }
 
@@ -302,16 +365,26 @@ struct ClubEventPage: View {
 
     // MARK: arrival (phones 2 and 3)
 
-    private func arrivalCard(_ event: L08MeetEvent, state: String) -> some View {
+    @ViewBuilder private func arrivalCard(_ event: L08MeetEvent, state: String) -> some View {
+        let links = ClubEventLinks.of(event, clubID: routeClubID)
+        if let checkIn = links.checkIn {
+            arrivalPanel(event, state: state, checkIn: checkIn, links: links)
+        } else {
+            inviteCard(event, state: state, over: false)
+        }
+    }
+
+    /// `checkIn`: the activity id the check-in writes read.
+    private func arrivalPanel(_ event: L08MeetEvent, state: String, checkIn: String, links: ClubEventLinks) -> some View {
         ClubArrivalPanel(
-            eventID: event.id,
+            eventID: checkIn,
             title: event.title,
             place: event.place,
             startLine: whenLine(event),
             cover: event.cover,
             glyph: sealGlyph(event),
-            // The data layer has no event zone yet: the sample's Shanghai, else the phone's.
-            zone: ClubArrivalClock.zone(event: isSample ? ClubArrivalStates.sampleZone : nil),
+            // The sample's Shanghai; live, the event's zone as the calendar shows it, else the phone's.
+            zone: ClubArrivalClock.zone(event: isSample ? ClubArrivalStates.sampleZone : event.zone),
             seed: isSample ? ClubArrivalStates.seed(state) : nil,
             startsWithCode: isSample && (state == "code" || state == "wrong-code"),
             startsWrong: isSample && state == "wrong-code",
@@ -319,8 +392,8 @@ struct ClubEventPage: View {
             source: arrival,
             exit: { exit in
                 switch exit {
-                case .tonight: navigate("topic-detail", state: "club-session", params: ["id": event.id, "via": "session", "clubId": club.id])
-                case .nextEvent: navigate("club-calendar", state: "normal", params: ["clubId": club.id])
+                case .tonight: if let target = links.reply { go(target) }
+                case .nextEvent: if let target = links.calendar { go(target) }
                 case .invitation: inviteForced = true
                 case .login: navigate("login", state: "normal", params: ["back": "club-event"])
                 case .meetingPoint: openMaps(event)
@@ -369,11 +442,16 @@ struct ClubEventPage: View {
         if let onClose { onClose() } else { session.back() }
     }
 
+    private func go(_ target: ClubEventLinks.Target) {
+        navigate(target.page, state: target.state, params: target.params)
+    }
+
+    /// The club of the next page is only ever `clubId`: a topic or activity id is never read as a club.
     private func navigate(_ page: String, state: String, params: [String: String]) {
         if let onNavigate {
             onNavigate(page, state, params)
         } else {
-            session.open(page, state: state, clubID: params["clubId"] ?? params["id"], params: params)
+            session.open(page, state: state, clubID: params["clubId"], params: params)
         }
     }
 
@@ -456,7 +534,10 @@ struct ClubCalendarPage: View {
         return ["subscribed", "add", "past"].contains(value) ? "normal" : value
     }
 
-    private var club: L08MeetClub { board?.club ?? L08MeetFixture.club }
+    /// The loaded club (live), the sample club (review host). Nil while a live club is not loaded: no club button.
+    private var club: L08MeetClub? { source.isSample ? L08MeetFixture.club : board?.club }
+    /// The club the links use: the route's club in a live page.
+    private var linkClubID: String? { source.isSample ? L08MeetFixture.club.id : (clubID ?? board?.club.id) }
     private var upcoming: [ClubDatesItem] {
         #if DEBUG
         if case .sample = source { return current == "empty" ? [] : ClubDatesFixture.upcoming }
@@ -493,7 +574,7 @@ struct ClubCalendarPage: View {
                 if !isRoot || CheinRoute.hasExit {
                     ToolbarItem(placement: .l08Lead) { L08Back { session.back() } }
                 }
-                if !["loading", "gone"].contains(current) {
+                if !["loading", "gone"].contains(current), let club {
                     ToolbarItem(placement: .principal) { ClubDatesClubButton(club: club) { openClub() } }
                 }
                 if canAddAny {
@@ -622,14 +703,17 @@ struct ClubCalendarPage: View {
     }
 
     private func openClub() {
-        session.open("club-detail", state: "normal", clubID: club.id, params: ["id": club.id])
+        guard let id = linkClubID else { return }
+        session.open("club-detail", state: "normal", clubID: id, params: ["id": id])
     }
 
-    /// One event page: the existing route to `club-event` with this event's id (review on #792).
+    /// One event page: the existing route to `club-event` with the ids this row knows (QA-423): the session's activity
+    /// id and the month it was read in, its topic id when it has one. Never one id in the other's place.
     private func openEvent(_ item: ClubDatesItem) {
-        returningMonth = ClubDatesSessions.readMonth(of: item.id, in: sessionMonths)
-        session.open("club-event", state: ClubDatesRules.eventState(item), clubID: club.id,
-                     params: ["eventId": item.event.id, "clubId": club.id])
+        let month = ClubDatesSessions.readMonth(of: item.id, in: sessionMonths)
+        returningMonth = month
+        session.open("club-event", state: ClubDatesRules.eventState(item), clubID: linkClubID,
+                     params: ClubEventLookup.calendarRoute(item, clubID: linkClubID, month: month))
     }
 
     private func openAdd() {
@@ -656,8 +740,8 @@ struct ClubCalendarPage: View {
 
     private func writeICS(_ events: [L08MeetEvent]) -> URL? {
         guard events.contains(where: { $0.start != nil }) else { return nil }
-        let body = L08MeetDate.ics(name: club.name.text(lang), events: events, lang: lang)
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("club-\(club.id).ics")
+        let body = L08MeetDate.ics(name: club?.name.text(lang) ?? "", events: events, lang: lang)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("club-\(linkClubID ?? "events").ics")
         do {
             try body.data(using: .utf8)?.write(to: url, options: .atomic)
             return url
@@ -779,9 +863,13 @@ struct MeetupCheckinPage: View {
 
     private var isArrivalForm: Bool { current != "leader" && current != "no-app" }
 
+    /// The sample's club (this page draws only the sample: live shows the unavailable state).
+    private var sampleClubID: String { clubID ?? L08MeetFixture.club.id }
+    private var links: ClubEventLinks { ClubEventLinks.of(event, clubID: sampleClubID) }
+
     private var arrivalPanel: some View {
         ClubArrivalPanel(
-            eventID: event.id,
+            eventID: links.checkIn ?? "",
             title: event.title,
             place: event.place,
             startLine: CheinCopy(zh: "\(event.dateLine.zh) 19:30", en: "\(event.dateLine.en) 19:30"),
@@ -795,9 +883,12 @@ struct MeetupCheckinPage: View {
             source: ClubArrivalSources.current(hosted: sessionPage != nil),
             exit: { exit in
                 switch exit {
-                case .tonight: session.open("topic-detail", state: "club-session", params: ["id": event.id, "via": "session"])
-                case .nextEvent: session.open("club-calendar", clubID: clubID ?? L08MeetFixture.club.id)
-                case .invitation: session.open("club-event", clubID: clubID ?? L08MeetFixture.club.id, params: ["eventId": event.id])
+                case .tonight: if let target = links.reply { session.open(target.page, state: target.state, params: target.params) }
+                case .nextEvent: session.open("club-calendar", clubID: sampleClubID)
+                case .invitation:
+                    var params = ["clubId": sampleClubID]
+                    if let id = event.activityID { params["activityId"] = id }
+                    session.open("club-event", clubID: sampleClubID, params: params)
                 case .login: session.open("login", params: ["back": "meetup-checkin"])
                 case .meetingPoint: session.say(CheinCopy(zh: "已在地图中打开", en: "Opened in Maps"))
                 case .settings: openSettings()
@@ -907,7 +998,7 @@ struct MeetupCheckinPage: View {
             }
         }
         CheinButton(CheinCopy(zh: "出示团码", en: "Show group code").text(lang), kind: .secondary, haptic: .light) {
-            session.open("club-group-code", clubID: clubID ?? L08MeetFixture.club.id)
+            session.open("club-group-code", clubID: sampleClubID)
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)

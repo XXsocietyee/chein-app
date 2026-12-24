@@ -14,11 +14,11 @@ public enum L06Messages {
         CheinPageSpec(id: "blocked-users", title: "黑名单", states: ["normal", "empty"]),
         CheinPageSpec(id: "social-privacy", title: "私信与帖文隐私", states: ["normal"]),
         CheinPageSpec(id: "channel-create", title: "新建群聊", states: ["normal", "empty", "submitting", "success", "failed", "signed-out"]),
-        CheinPageSpec(id: "channel-chat", title: "频道", states: ["normal", "loading", "empty", "error", "muted", "readonly", "banned", "not-member", "ended", "failed", "offline", "keyboard", "voice", "signed-out", "live"]),
+        CheinPageSpec(id: "channel-chat", title: "频道", states: ["normal", "loading", "empty", "error", "muted", "readonly", "banned", "not-member", "ended", "failed", "offline", "keyboard", "voice", "signed-out", "live", "poll", "poll-voted", "poll-own", "poll-closed", "poll-new", "poll-filled"]),
         CheinPageSpec(id: "channel-info", title: "频道信息", states: ["normal", "owner", "loading", "error", "no-permission", "signed-out"]),
         CheinPageSpec(id: "chat-photos", title: "照片", states: ["normal", "one", "viewer", "saving", "saved", "save-denied", "empty", "loading", "error", "offline", "local"]),
         CheinPageSpec(id: "post-detail", title: "帖文", states: ["normal", "no-media", "long-value", "loading", "error", "gone", "missing", "closed", "empty", "comments-empty", "comments-error", "signed-out"]),
-        CheinPageSpec(id: "post-compose", title: "新建帖文", states: ["normal", "draft", "edit", "submitting", "success", "review", "failed", "signed-out", "f-empty", "f-focused", "f-filled", "f-error", "f-loading", "drafts"])
+        CheinPageSpec(id: "post-compose", title: "新建帖文", states: ["normal", "draft", "edit", "submitting", "success", "review", "failed", "signed-out", "f-empty", "f-focused", "f-filled", "f-error", "f-loading", "drafts", "drafts-empty"])
     ]
 }
 
@@ -283,3 +283,4 @@ private struct L06RouteStack: View {
 #Preview("新建帖文 · failed") { L06MessagesScreen(pageID: "post-compose", state: "failed").cheinMessagesPreview(true) }
 #Preview("新建帖文 · edit") { L06MessagesScreen(pageID: "post-compose", state: "edit").cheinMessagesPreview(true) }
 #Preview("新建帖文 · 草稿箱") { L06MessagesScreen(pageID: "post-compose", state: "drafts").cheinMessagesPreview(true) }
+#Preview("新建帖文 · 草稿箱 · 空") { L06MessagesScreen(pageID: "post-compose", state: "drafts-empty").cheinMessagesPreview(true) }

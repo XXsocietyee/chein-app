@@ -618,7 +618,14 @@ struct L19PlaySession: View {
                     .frame(height: CheinSpace.rowHeight * 4)
                     .clipShape(CheinRadius.continuous(CheinRadius.card))
                 HStack(spacing: CheinSpace.side) {
-                    CheinButton(L19Copy.saveImage.text(lang), kind: .secondary) { model.saveImage() }
+                    // Saves the card the share sheet shows (L19PlayShareCard), as a picture.
+                    L19CardPicture(key: theme.id, ground: CheinPaper.card) {
+                        L19PlayShareCard(theme: theme)
+                    } content: { picture in
+                        CheinButton(L19Copy.saveImage.text(lang), kind: .secondary, enabled: !model.savingPicture) {
+                            model.savePicture(picture)
+                        }
+                    }
                     CheinButton(L19Copy.share.text(lang)) {
                         model.sheet = .playShare
                         model.pulse()

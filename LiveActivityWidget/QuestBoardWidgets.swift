@@ -3,8 +3,9 @@ import WidgetKit
 
 /// Components r1 (C2): Home Screen, Lock Screen and StandBy widgets fed by the App Group sections in
 /// `QuestWidgetBoard` (written by the app where it already has the values). No network: each widget shows only
-/// what the app stored and falls back to an entry that opens the matching MP page. Dark high-contrast surface with
-/// one accent per widget from the feature's existing tint (roam green, play orange, passport accent, messages blue).
+/// what the app stored and falls back to an entry that opens the matching MP page. Dark high-contrast surface in black,
+/// white and grey (ui-3 12-23, the owner's rule): only the icons keep the feature's tint (roam green, play orange,
+/// passport accent, messages blue); numbers, rings, the grid, times and buttons are in the primary colour.
 /// System fonts, SF Symbols, `Text(timerInterval:)`, `Gauge`, `ProgressView` and `.contentTransition(.numericText())`.
 
 // MARK: Shared surface
@@ -23,7 +24,7 @@ extension View {
     }
 }
 
-/// Small caption heading with the widget's accent glyph.
+/// Small caption heading; its glyph is the only part in the widget's tint.
 struct QuestBoardHeading: View {
     let title: LocalizedStringKey
     let symbol: String
@@ -45,36 +46,49 @@ enum QuestBoardCount {
     static func text(_ value: Int) -> String { value > 99 ? "99+" : String(value) }
 }
 
-/// A big counter that rolls between timeline entries.
+/// A big counter that rolls between timeline entries: primary, grey at 0.
 struct QuestBoardCounter: View {
     let value: Int
-    let tint: Color
     var body: some View {
         Text(verbatim: QuestBoardCount.text(value))
             .font(.system(.largeTitle, design: .rounded).weight(.bold))
             .monospacedDigit()
-            .foregroundStyle(value > 0 ? tint : Color.secondary)
+            .foregroundStyle(value > 0 ? Color.primary : Color.secondary)
             .contentTransition(.numericText(value: Double(value)))
             .minimumScaleFactor(0.6)
             .lineLimit(1)
     }
 }
 
-/// Capsule call to action ("加入", "开始漫游") on medium widgets.
+/// Capsule call to action ("加入", "开始漫游") on medium widgets: a primary (white) capsule with the label and its icon
+/// in the surface's colour, as the app's black and white buttons. On the tinted and clear Home Screen
+/// (`widgetRenderingMode` not `.fullColor`) the system draws everything in one colour, so the label is cut out of the
+/// capsule instead and the wallpaper shows through it.
 struct QuestBoardAction: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
     let title: LocalizedStringKey
     let symbol: String
-    let tint: Color
     let url: URL
     var body: some View {
         Link(destination: url) {
-            Label(title, systemImage: symbol)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.black)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(tint, in: Capsule())
+            if renderingMode == .fullColor {
+                label
+                    .foregroundStyle(Color.black)
+                    .background(Color.primary, in: Capsule())
+            } else {
+                label
+                    .blendMode(.destinationOut)
+                    .background(Color.primary, in: Capsule())
+                    .compositingGroup()
+            }
         }
+    }
+
+    private var label: some View {
+        Label(title, systemImage: symbol)
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
     }
 }
 
@@ -127,7 +141,7 @@ struct QuestEventProvider: TimelineProvider {
     }
 }
 
-/// "Starts in 3:51:20" inside the window, the start date further out, "进行中" once started.
+/// "Starts in 3:51:20" inside the window, the start date further out, "进行中" once started; primary and bold.
 struct QuestEventWhen: View {
     let event: QuestWidgetBoard.Event
     let date: Date
@@ -135,16 +149,17 @@ struct QuestEventWhen: View {
 
     var body: some View {
         if event.startsAt <= date {
-            Text("widget.event.started").font(font).foregroundStyle(Color.orange)
+            Text("widget.event.started").font(font).foregroundStyle(Color.primary)
         } else if event.startsAt.timeIntervalSince(date) <= QuestEventProvider.countdownWindow {
             Text(timerInterval: date...event.startsAt, countsDown: true)
                 .font(font)
                 .monospacedDigit()
-                .foregroundStyle(Color.orange)
+                .foregroundStyle(Color.primary)
         } else {
+            // ui-3 12-23: primary instead of orange; the bolder weight carries the stress.
             Text(event.startsAt, format: .dateTime.month().day().hour().minute())
-                .font(.headline)
-                .foregroundStyle(Color.orange)
+                .font(.headline.weight(.bold))
+                .foregroundStyle(Color.primary)
         }
     }
 }
@@ -213,7 +228,7 @@ struct QuestEventMedium: View {
                 QuestEventWhen(event: event, date: date).lineLimit(1).minimumScaleFactor(0.6)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            QuestBoardAction(title: "widget.event.join", symbol: "arrow.right.circle.fill", tint: .orange,
+            QuestBoardAction(title: "widget.event.join", symbol: "arrow.right.circle.fill",
                              url: QuestWidgetBoard.ticket(event.ticketID))
         }
     }
@@ -358,24 +373,105 @@ struct QuestStreakGrid: View {
     }
 }
 
+/// The small size's grid: five week rows (oldest on top), Monday-first columns, today outlined, future cells empty.
+struct QuestStreakSmallGrid: View {
+    let days: QuestWidgetBoard.RoamDays
+    let date: Date
+    var weeks = 5
+
+    var body: some View {
+        var calendar = Calendar.current
+        calendar.firstWeekday = 2
+        let today = calendar.startOfDay(for: date)
+        let weekday = (calendar.component(.weekday, from: today) - calendar.firstWeekday + 7) % 7
+        let thisWeek = calendar.date(byAdding: .day, value: -weekday, to: today) ?? today
+        let start = calendar.date(byAdding: .day, value: -7 * (weeks - 1), to: thisWeek) ?? thisWeek
+        return QuestStreakRowsLayout(rows: weeks, columns: 7, gap: 3, maxCell: 10) {
+            ForEach(0..<(weeks * 7), id: \.self) { index in
+                let day = calendar.date(byAdding: .day, value: index, to: start) ?? start
+                QuestStreakFlexCell(walked: days.walked(on: day, calendar: calendar),
+                                    isToday: day == today, isFuture: day > today)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Square cells in rows × columns, as large as the offered space allows, up to `maxCell`.
+struct QuestStreakRowsLayout: Layout {
+    let rows: Int
+    let columns: Int
+    let gap: CGFloat
+    let maxCell: CGFloat
+
+    private func side(width: CGFloat?, height: CGFloat?) -> CGFloat {
+        let byWidth = width.map { ($0 - CGFloat(max(0, columns - 1)) * gap) / CGFloat(max(1, columns)) } ?? maxCell
+        let byHeight = height.map { ($0 - CGFloat(max(0, rows - 1)) * gap) / CGFloat(max(1, rows)) } ?? maxCell
+        return max(0, min(maxCell, byWidth, byHeight))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let cell = side(width: proposal.width, height: proposal.height)
+        return CGSize(width: CGFloat(columns) * cell + CGFloat(max(0, columns - 1)) * gap,
+                      height: CGFloat(rows) * cell + CGFloat(max(0, rows - 1)) * gap)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let cell = side(width: bounds.width, height: bounds.height)
+        for (index, subview) in subviews.enumerated() {
+            let origin = CGPoint(x: bounds.minX + CGFloat(index % max(1, columns)) * (cell + gap),
+                                 y: bounds.minY + CGFloat(index / max(1, columns)) * (cell + gap))
+            subview.place(at: origin, anchor: .topLeading, proposal: ProposedViewSize(width: cell, height: cell))
+        }
+    }
+}
+
+/// The grid's colours (ui-3 12-23): a walked day in the primary colour, a day not walked at 0.14, future cells empty.
+/// Today is outlined in the primary colour and its fill sits 2 pt inside the outline, so a walked today still shows
+/// the outline. Only the opacity tells the days apart, so the tinted and clear Home Screen keep the difference.
+enum QuestStreakCellStyle {
+    static let notWalkedOpacity = 0.14
+    static let todayInset: CGFloat = 2
+
+    static func fill(walked: Bool, isFuture: Bool) -> Color {
+        if isFuture { return Color.clear }
+        return walked ? Color.primary : Color.primary.opacity(notWalkedOpacity)
+    }
+}
+
+/// `QuestStreakCell` without a fixed size, for the flexible small grid.
+struct QuestStreakFlexCell: View {
+    let walked: Bool
+    let isToday: Bool
+    let isFuture: Bool
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+            .fill(QuestStreakCellStyle.fill(walked: walked, isFuture: isFuture))
+            .padding(isToday ? QuestStreakCellStyle.todayInset : 0)
+            .overlay {
+                if isToday {
+                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                        .strokeBorder(Color.primary, lineWidth: 1)
+                }
+            }
+    }
+}
+
 struct QuestStreakCell: View {
     let walked: Bool
     let isToday: Bool
     let isFuture: Bool
     let size: CGFloat
 
-    private var fill: Color {
-        if isFuture { return Color.clear }
-        return walked ? Color.green : Color.white.opacity(0.12)
-    }
-
     var body: some View {
         RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
-            .fill(fill)
+            .fill(QuestStreakCellStyle.fill(walked: walked, isFuture: isFuture))
+            .padding(isToday ? QuestStreakCellStyle.todayInset : 0)
             .overlay {
                 if isToday {
                     RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.8), lineWidth: 1)
+                        .strokeBorder(Color.primary, lineWidth: 1)
                 }
             }
             .frame(width: size, height: size)
@@ -387,6 +483,8 @@ struct QuestStreakHeadline: View {
     let days: QuestWidgetBoard.RoamDays
     let date: Date
     let span: Int
+    /// The small size leaves the walked line out (its grid shows it); VoiceOver still reads it.
+    var showsWalked = true
 
     var body: some View {
         let streak = days.streak(now: date)
@@ -396,14 +494,16 @@ struct QuestStreakHeadline: View {
                 Text(verbatim: String(streak))
                     .font(.system(.largeTitle, design: .rounded).weight(.bold))
                     .monospacedDigit()
-                    .foregroundStyle(streak > 0 ? Color.green : Color.secondary)
+                    .foregroundStyle(streak > 0 ? Color.primary : Color.secondary)
                     .contentTransition(.numericText(value: Double(streak)))
                 // i18n r1: "days in a row" is three words in English; let it wrap beside the big number.
                 Text("widget.streak.days").font(.caption).foregroundStyle(.secondary)
                     .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
-            Text("widget.streak.walked \(walked) \(span)").font(.caption2).foregroundStyle(.secondary)
-                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            if showsWalked {
+                Text("widget.streak.walked \(walked) \(span)").font(.caption2).foregroundStyle(.secondary)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("widget.streak.a11y \(streak) \(walked) \(span)"))
@@ -434,9 +534,11 @@ struct QuestStreakSmall: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             QuestBoardHeading(title: "widget.streak.heading", symbol: "figure.walk", tint: .green)
-            QuestStreakHeadline(days: days, date: date, span: 35)
-            Spacer(minLength: 0)
-            QuestStreakGrid(days: days, date: date, weeks: 5, cell: 11)
+            QuestStreakHeadline(days: days, date: date, span: 35, showsWalked: false)
+            // ui-3 12-23: week rows that take the height left (cells 10 pt at most), so the grid fits every small
+            // size (138, 126, 123 or 116 pt inside the margins; 7 pt cells at 116 pt, 6 pt at xLarge).
+            QuestStreakSmallGrid(days: days, date: date)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -451,8 +553,7 @@ struct QuestStreakMedium: View {
                 QuestBoardHeading(title: "widget.streak.heading", symbol: "figure.walk", tint: .green)
                 QuestStreakHeadline(days: days, date: date, span: 84)
                 Spacer(minLength: 0)
-                QuestBoardAction(title: "widget.roam.start", symbol: "figure.walk", tint: .green,
-                                 url: QuestWidgetLinks.roam)
+                QuestBoardAction(title: "widget.roam.start", symbol: "figure.walk", url: QuestWidgetLinks.roam)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             QuestStreakGrid(days: days, date: date, weeks: 12, cell: 12)
@@ -532,7 +633,7 @@ enum QuestCityText {
     }
 }
 
-/// The ring: a system `Gauge` in its circular capacity style, tinted with the passport accent.
+/// The ring: a system `Gauge` in its circular capacity style, in the primary colour (the system draws its track lighter).
 struct QuestCityRing: View {
     let revealed: Double
     var body: some View {
@@ -542,7 +643,34 @@ struct QuestCityRing: View {
             Text(verbatim: QuestCityText.percent(revealed)).monospacedDigit()
         }
         .gaugeStyle(.accessoryCircularCapacity)
-        .tint(Color.accentColor)
+        .tint(Color.primary)
+        .accessibilityLabel(Text("widget.city.revealed"))
+        .accessibilityValue(Text(verbatim: QuestCityText.percent(revealed)))
+    }
+}
+
+/// The small size's ring: as large as the space allows, square, 76 pt at most (the gauge only scales, it cannot fit).
+/// The lit share in the primary colour on a track of the primary colour at 0.2.
+struct QuestCityFlexRing: View {
+    let revealed: Double
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.primary.opacity(0.2), lineWidth: 7)
+            Circle()
+                .trim(from: 0, to: max(0, min(1, revealed)))
+                .stroke(Color.primary, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Text(verbatim: QuestCityText.percent(revealed))
+                .font(.caption.weight(.semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(9)
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .frame(maxWidth: 76, maxHeight: 76)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("widget.city.revealed"))
         .accessibilityValue(Text(verbatim: QuestCityText.percent(revealed)))
     }
@@ -552,7 +680,7 @@ struct QuestStampsCounter: View {
     let stamps: Int
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            QuestBoardCounter(value: stamps, tint: .accentColor)
+            QuestBoardCounter(value: stamps)
             Text("widget.city.stamps").font(.caption).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .ignore)
@@ -599,14 +727,16 @@ struct QuestCitySmall: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             QuestCityHeading(progress: progress)
-            Spacer(minLength: 0)
             if let revealed = progress?.revealed {
-                QuestCityRing(revealed: revealed).scaleEffect(1.3).frame(maxWidth: .infinity)
-                Spacer(minLength: 0)
+                // ui-3 12-23: the ring takes the height that is left (76 pt at most): 72 pt on the smallest iPhones.
+                QuestCityFlexRing(revealed: revealed)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Text("widget.city.revealed").font(.caption).foregroundStyle(.secondary)
             } else if let stamps = progress?.stamps {
+                Spacer(minLength: 0)
                 QuestStampsCounter(stamps: stamps)
             } else {
+                Spacer(minLength: 0)
                 QuestPassportEntry()
             }
         }
@@ -624,6 +754,7 @@ struct QuestCityMedium: View {
                 QuestStampsCounter(stamps: progress?.stamps ?? 0)
                 Link(destination: QuestWidgetLinks.passport) {
                     Label("widget.passport.title", systemImage: "book.closed").font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.primary)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -709,7 +840,7 @@ struct QuestCommunityProvider: TimelineProvider {
     }
 }
 
-/// One counter tile: glyph, rolling number, caption.
+/// One counter tile: glyph (the only part in `tint`), rolling number, caption.
 struct QuestCommunityTile: View {
     let title: LocalizedStringKey
     let symbol: String
@@ -721,7 +852,7 @@ struct QuestCommunityTile: View {
         VStack(alignment: .leading, spacing: 2) {
             Image(systemName: symbol).font(.title3).foregroundStyle(tint).accessibilityHidden(true)
             Spacer(minLength: 0)
-            QuestBoardCounter(value: value, tint: tint)
+            QuestBoardCounter(value: value)
             Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -745,6 +876,13 @@ struct QuestCommunityWidgetView: View {
     private var unreadTile: QuestCommunityTile {
         QuestCommunityTile(title: "widget.community.unread", symbol: "bubble.left.and.bubble.right.fill", tint: .blue,
                            value: unread, a11y: Text("widget.community.unread.a11y \(unread)"))
+    }
+
+    private var smallTiles: some View {
+        HStack(spacing: 8) {
+            unreadTile
+            postsTile
+        }
     }
 
     private var postsTile: QuestCommunityTile {
@@ -771,7 +909,7 @@ struct QuestCommunityWidgetView: View {
         case .systemMedium:
             HStack(spacing: 16) {
                 Link(destination: QuestWidgetBoard.messages) { unreadTile }
-                Divider().overlay(Color.white.opacity(0.2))
+                Divider().overlay(Color.primary.opacity(0.2))
                 Link(destination: QuestWidgetBoard.club(entry.community?.clubID)) {
                     VStack(alignment: .leading, spacing: 2) {
                         postsTile
@@ -782,13 +920,15 @@ struct QuestCommunityWidgetView: View {
                 }
             }
         default:
-            VStack(alignment: .leading, spacing: 8) {
-                QuestBoardHeading(title: "widget.community.heading", symbol: "bubble.left.and.bubble.right.fill",
-                                  tint: .blue)
-                HStack(spacing: 8) {
-                    unreadTile
-                    postsTile
+            // ui-3 12-23: with the heading where it fits, else the two counters alone (116 pt at xLarge: 123 → 96 pt);
+            // the numbers keep their size.
+            ViewThatFits(in: .vertical) {
+                VStack(alignment: .leading, spacing: 8) {
+                    QuestBoardHeading(title: "widget.community.heading", symbol: "bubble.left.and.bubble.right.fill",
+                                      tint: .blue)
+                    smallTiles
                 }
+                smallTiles
             }
         }
     }

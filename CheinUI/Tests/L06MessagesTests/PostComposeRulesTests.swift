@@ -61,17 +61,17 @@ private func draftRoot() throws -> URL {
     let root = try draftRoot()
     defer { try? FileManager.default.removeItem(at: root) }
     let picture = L06PostComposeImage(data: Data([0xFF, 0xD8, 0xFF]), mimeType: "image/jpeg")
-    #expect(L06PostComposeDraftStore.save(text: "夜跑", images: [picture], account: 7, root: root))
+    #expect(L06PostComposeDraftStore.save(text: "夜跑", images: [picture], account: 7, root: root) != .failed)
 
-    #expect(L06PostComposeDraftStore.load(account: 8, root: root) == nil)
-    let own = try #require(L06PostComposeDraftStore.load(account: 7, root: root))
+    #expect(L06PostComposeDraftStore.entries(account: 8, root: root).isEmpty)
+    let own = try #require(L06PostComposeDraftStore.newest(account: 7, root: root))
     #expect(own.text == "夜跑")
     #expect(own.images.map(\.data) == [picture.data])
 
-    #expect(L06PostComposeDraftStore.save(text: "看展", images: [], account: 8, root: root))
+    #expect(L06PostComposeDraftStore.save(text: "看展", images: [], account: 8, root: root) != .failed)
     L06PostComposeDraftStore.clear(account: 8, root: root)
-    #expect(L06PostComposeDraftStore.load(account: 8, root: root) == nil)
-    #expect(L06PostComposeDraftStore.load(account: 7, root: root)?.text == "夜跑")
+    #expect(L06PostComposeDraftStore.entries(account: 8, root: root).isEmpty)
+    #expect(L06PostComposeDraftStore.newest(account: 7, root: root)?.text == "夜跑")
 }
 
 @Test func theOldDraftOfTheWholePhoneIsRemovedAndNeverShown() throws {
@@ -80,7 +80,7 @@ private func draftRoot() throws -> URL {
     let old = root.appendingPathComponent(L06PostComposeDraftStore.sharedFile)
     try Data(#"{"text":"别人的草稿","images":[]}"#.utf8).write(to: old)
 
-    #expect(L06PostComposeDraftStore.load(account: 7, root: root) == nil)
+    #expect(L06PostComposeDraftStore.entries(account: 7, root: root).isEmpty)
     #expect(!FileManager.default.fileExists(atPath: old.path))
 }
 
@@ -89,5 +89,5 @@ private func draftRoot() throws -> URL {
     defer { try? FileManager.default.removeItem(at: root) }
     // A file stands where the folder would go.
     try Data().write(to: root.appendingPathComponent(L06PostComposeDraftStore.folder))
-    #expect(!L06PostComposeDraftStore.save(text: "夜跑", images: [], account: 7, root: root))
+    #expect(L06PostComposeDraftStore.save(text: "夜跑", images: [], account: 7, root: root) == .failed)
 }

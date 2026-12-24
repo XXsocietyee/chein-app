@@ -1,7 +1,7 @@
 """U10 owner decision 12-22: the whole app is black, white and grey.
 
 Guards that the removed colours do not come back:
-- `CheinColor.sealInk` (the red seal) is not used outside the files listed in SEAL_ALLOWED;
+- `CheinColor.sealInk` (the red seal) is deleted and not named anywhere;
 - `collectionInk` and `collectionPaper` stay grey in CheinTokens.swift;
 - no warm raw colour (red channel highest, blue lowest, red - blue above 40) appears in the Swift sources outside
   WARM_ALLOWED: the Christmas theme's drawings, error and destructive red, the owner's games, and the three letter
@@ -19,12 +19,8 @@ SOURCES = [ROOT / "CheinUI/Sources"]
 TOKENS = ROOT / "CheinUI/Sources/CheinDesign/CheinTokens.swift"
 SPREAD = 40
 
-# Only the token itself and batch 25's Widgets.swift still name it: #926 deletes that file in batch 26, and then the
-# token and this table go.
-SEAL_ALLOWED = {
-    "CheinUI/Sources/CheinDesign/CheinTokens.swift",
-    "CheinUI/Sources/L01Frame/Widgets.swift",
-}
+# The token is deleted; no file may name it again.
+SEAL_ALLOWED = set()
 
 # Files allowed to hold a warm raw colour, with the reason.
 WARM_ALLOWED = {
@@ -36,8 +32,6 @@ WARM_ALLOWED = {
     # The games lead owns the other raw colours of the games.
     "CheinUI/Sources/L19Games": "games (games lead)",
     "CheinUI/Sources/CheinDesign/CheinMist.swift": "Mist game",
-    # Batch 25's file, left unchanged: #926 deletes it in batch 26, and ui-3 makes the widgets neutral.
-    "CheinUI/Sources/L01Frame/Widgets.swift": "widgets (deleted by #926)",
 }
 
 # The letter circles of people and clubs keep their fixed colours, like icons (owner 12-22). Exactly these five
@@ -53,12 +47,13 @@ POOL_ALLOWED = {
 
 # Single lines allowed in otherwise neutral files: (file, text on the line) -> reason.
 LINE_ALLOWED = {
-    ("CheinUI/Sources/L01Frame/Widgets.swift", "l01StandbyNightRed = Color("): "iOS StandBy night red being imitated",
     ("CheinUI/Sources/L07Discord/DiscordPalette.swift", "Color(red: 255 / 255, green: 179 / 255, blue: 64 / 255)"):
         "chat role colour (approved channel page)",
     ("CheinUI/Sources/L07Discord/DiscordPalette.swift", "Color(red: 255 / 255, green: 105 / 255, blue: 97 / 255)"):
         "chat role colour (approved channel page)",
     ("CheinUI/Sources/L17Topics/TemplatesFidShelf.swift", "0x7C9CF5, 0xF4D35E"): "colours a user picks for a theme",
+    ("CheinUI/Sources/L01Frame/U3WidgetsGallery.swift", "static let event = Color.orange"):
+        "widget icon, drawn as the widget extension ships it (icons only, ui-3 12-23)",
 }
 
 HEX = re.compile(r"0x([0-9A-Fa-f]{6})\b")
@@ -116,7 +111,7 @@ def scan():
         pools = pool_lines(rel, lines)
         for number, line in enumerate(lines, 1):
             code = line.split("//", 1)[0]
-            if "CheinColor.sealInk" in code and rel not in SEAL_ALLOWED:
+            if re.search(r"\bCheinColor\.sealInk\b", code) and rel not in SEAL_ALLOWED:
                 seal.append(f"{rel}:{number}")
             if allowed(rel, WARM_ALLOWED) or number in pools or any(f == rel and text in line for f, text in LINE_ALLOWED):
                 continue
@@ -132,6 +127,9 @@ class NeutralColourGuard(unittest.TestCase):
         seal, _ = scan()
         self.assertEqual(seal, [], "CheinColor.sealInk is gone (owner 12-22): use CheinPaper.seal, textPrimary, "
                                    "primaryFill or destructive by role")
+
+    def test_seal_ink_token_is_gone(self):
+        self.assertNotIn("static let sealInk", TOKENS.read_text(encoding="utf-8"))
 
     def test_collection_tokens_are_grey(self):
         source = TOKENS.read_text(encoding="utf-8")

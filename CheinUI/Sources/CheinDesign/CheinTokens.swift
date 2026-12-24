@@ -245,9 +245,6 @@ public enum CheinColor {
     public static let d20Lost = Color(white: 0.7)
     public static let collectionPaper = Color(red: 229 / 255, green: 229 / 255, blue: 234 / 255)
     public static let collectionInk = Color(red: 58 / 255, green: 58 / 255, blue: 60 / 255)
-    /// Going away (owner 12-22). Only batch 25's `L01Frame/Widgets.swift` still uses it; #926 deletes that file in
-    /// batch 26, and then this token goes. test_neutral_colour_guard keeps it out of every other file.
-    public static let sealInk = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)
     public static let textPrimary = p.textPrimary
     public static let textSecondary = p.textSecondary
     public static let textTertiary = p.textTertiary

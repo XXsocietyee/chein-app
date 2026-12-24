@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// RTEAMS-1 (MP pages/topic/index wxml:264-279, js `_loadTeams` / `openTeamLobby`): under the brands, the 组队 card —
@@ -94,7 +95,8 @@ extension EnvironmentValues {
         return String(localized: LocalizedStringResource("topic.teams.untitled", locale: locale))
     }
 
-    /// MP `buildTeams` sub: start time (China time, as the server writes it) · meeting place; either may be missing.
+    /// MP `buildTeams` sub: start time (read as China time, as the server writes it; shown in the phone's zone,
+    /// `CheinZone.place`) · meeting place; either may be missing.
     private func subLine(_ team: NearbyTeam) -> String {
         [startText(team), team.addressName].filter { !$0.isEmpty }.joined(separator: " · ")
     }
@@ -102,7 +104,7 @@ extension EnvironmentValues {
     private func startText(_ team: NearbyTeam) -> String {
         let china = TimeZone(identifier: "Asia/Shanghai") ?? .current
         guard let date = team.startDate?.date(timeZone: china) else { return "" }
-        let style = Date.FormatStyle(locale: locale, timeZone: china).month(.defaultDigits).day().hour().minute()
+        let style = Date.FormatStyle(locale: locale, timeZone: CheinZone.fixed(CheinZone.place(nil))).month(.defaultDigits).day().hour().minute()
         return date.formatted(style)
     }
 

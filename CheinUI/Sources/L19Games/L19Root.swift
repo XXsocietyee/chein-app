@@ -67,8 +67,7 @@ struct L19Stage: View {
     @Environment(\.isPresented) private var isPresented
     @Environment(\.dismiss) private var dismiss
 
-    private var cardVisible: Bool { model.poster || model.seal != nil }
-    private var pageCovered: Bool { model.sheet != nil || model.dialog != nil || cardVisible }
+    private var pageCovered: Bool { model.sheet != nil || model.dialog != nil || model.seal != nil }
 
     @State private var settled = true
 
@@ -114,9 +113,6 @@ struct L19Stage: View {
                     .scaleEffect(settled ? 1 : 0.92)
                 L19SheetLevel(layers: model.covered + (model.sheet.map { [$0] } ?? []), depth: 0)
                 L19DialogCard()
-                if model.poster {
-                    L19PosterCard()
-                }
             }
             .animation(reduceMotion ? nil : CheinMotion.push, value: settled)
             .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)

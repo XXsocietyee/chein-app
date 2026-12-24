@@ -110,7 +110,7 @@ struct SettingsScreen: View {
                             AccountRow(title: C("清除缓存", "Clear cache"), value: cacheValue, systemImage: "trash.fill", action: clearCache)
                         }
                         AccountGroup(rise: 4) {
-                            AccountRow(title: C("添加小组件", "Add a widget"), systemImage: "sparkles", action: { widgetHowtoShown = true })
+                            AccountRow(title: C("添加小组件", "Add a widget"), systemImage: "sparkles", action: { hub.go(CheinLink.to("widgets-gallery")) })
                             AccountRow(title: C("重新体验新手引导", "Replay the first-run tour"), systemImage: "location.north.fill", action: { hub.go(CheinLink.to("onb-hero")) })
                         }
                         .padding(.top, CheinSpace.cardGap)

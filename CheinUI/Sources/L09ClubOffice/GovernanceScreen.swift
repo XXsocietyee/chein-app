@@ -72,6 +72,9 @@ struct GovernanceScreen: View {
     @State private var draft = ""
     @State private var pendingKind: PendingKind?
     @State private var pendingText = ""
+    /// A ban, unban or appeal without a clear answer, and 查看结果 reading it.
+    @State private var unconfirmed: L09GovernanceWrite?
+    @State private var checking = false
     /// Live (`L09GovernanceData` registered): the last read, the club it was read for, and a reload counter.
     @State private var snapshot: L09GovernanceSnapshot?
     @State private var liveClubID: Int?
@@ -158,6 +161,18 @@ struct GovernanceScreen: View {
                 officeData.l09SignInView()
             }
         }
+        .task(id: checking) {
+            guard checking else { return }
+            guard let write = unconfirmed, let live, let clubID = liveClubID else {
+                checking = false
+                return
+            }
+            let settled: Bool = await live.l09GovernanceCheck(write, clubID: clubID)
+            checking = false
+            guard settled else { return }
+            unconfirmed = nil
+            liveRun += 1
+        }
         .task(id: pendingKind) {
             guard let kind = pendingKind else { return }
             let text = pendingText
@@ -185,8 +200,21 @@ struct GovernanceScreen: View {
         }
     }
 
+    /// 未确认 with 查看结果 after a ban, unban or appeal without a clear answer.
+    @ViewBuilder private var unconfirmedNote: some View {
+        if unconfirmed != nil {
+            OfficeInlineError(
+                title: CheinCopy(zh: "未确认", en: "Not confirmed"),
+                actionTitle: CheinCopy(zh: "查看结果", en: "Check result"),
+                busy: checking,
+                action: { checking = true }
+            )
+        }
+    }
+
     private var manageBody: some View {
         VStack(alignment: .leading, spacing: 0) {
+            unconfirmedNote
             OfficeSection(CheinCopy(zh: "治理记录", en: "Moderation records"))
             if bans.isEmpty {
                 emptyCard(CheinCopy(zh: "暂无治理记录", en: "No moderation records"))
@@ -353,6 +381,7 @@ struct GovernanceScreen: View {
 
     private var appealBody: some View {
         VStack(alignment: .leading, spacing: 0) {
+            unconfirmedNote
             OfficeSection(CheinCopy(zh: "对当前有效封禁提出申诉", en: "Appeal the current active ban"))
             if mode == "appeal-none" {
                 OfficeCard {
@@ -761,10 +790,21 @@ struct GovernanceScreen: View {
         case .unavailable:
             office.report(CheinCopy(zh: "此功能暂不可用", en: "This feature is currently unavailable"), .warning)
         case .failed(let message):
+            // A server sentence in English only when it has no Chinese characters.
+            let refusal: CheinCopy = CheinCopy(zh: message, en: L09EventOpsText.hasChinese(message) ? "That didn't go through" : message)
             office.report(
-                message.isEmpty ? CheinCopy(zh: "没有完成，请稍后重试", en: "That didn't go through. Try again later") : L09Live.server(message),
+                message.isEmpty ? CheinCopy(zh: "没有完成，请稍后重试", en: "That didn't go through. Try again later") : refusal,
                 .warning
             )
+            // A refused ban, unban or appeal: the form opens again with what was typed.
+            switch kind {
+            case .ban: draft = text; form = .ban
+            case .unban: draft = text; form = .unban
+            case .appeal: draft = text; form = .appeal
+            case .transfer, .report: break
+            }
+        case .unconfirmed:
+            unconfirmed = write
         }
     }
 
