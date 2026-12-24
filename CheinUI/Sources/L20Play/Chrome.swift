@@ -1,5 +1,6 @@
 import CheinRoute
 import CheinDesign
+import Combine
 import SwiftUI
 
 // Token stand-ins, called out for the lane:
@@ -145,6 +146,15 @@ extension EnvironmentValues {
     }
 }
 
+/// The play records of one L20 push chain (lane-back-1224). In place, the pages swapped inside one session and shared
+/// these; as real pushes each page has its own session, and the pages of a chain share this one log.
+final class L20PlayLog: ObservableObject {
+    @Published var playRun: L20PlayRun? = L20PlayRun.seed
+    @Published var playHistory: [RecapFix] = HubGames.history
+    @Published var playLast: RecapFix?
+    @Published var doneNodes: Set<String> = ["n4"]
+}
+
 /// A page that a framed L20 page pushed (`L20Session.framed`).
 struct L20Push: Identifiable, Hashable {
     let pageID: String
@@ -166,7 +176,6 @@ final class L20Session: ObservableObject {
     @Published var heroID: String?
     @Published var link: String
     @Published var released: Set<Int> = [0, 1, 2]
-    @Published var doneNodes: Set<String> = ["n4"]
     @Published var hideEnds = true
     @Published var reserveStore = 0
     @Published var reserveDate = "12月14日 周六"
@@ -184,10 +193,26 @@ final class L20Session: ObservableObject {
     @Published var seal: L20Seal?
     /// Route parameters restored with the current page on back navigation.
     @Published var params: [String: String] = [:]
-    /// `P.play`: the active run, the finished runs (newest first) and the one just finished.
-    @Published var playRun: L20PlayRun? = L20PlayRun.seed
-    @Published var playHistory: [RecapFix] = HubGames.history
-    @Published var playLast: RecapFix?
+    /// `P.play`: the active run, the finished runs (newest first) and the one just finished, and fe-play's stamped
+    /// nodes. They live in `log`, which every page of one push chain shares (lane-back-1224).
+    let log: L20PlayLog
+    private var logWatch: AnyCancellable?
+    var playRun: L20PlayRun? {
+        get { log.playRun }
+        set { log.playRun = newValue }
+    }
+    var playHistory: [RecapFix] {
+        get { log.playHistory }
+        set { log.playHistory = newValue }
+    }
+    var playLast: RecapFix? {
+        get { log.playLast }
+        set { log.playLast = newValue }
+    }
+    var doneNodes: Set<String> {
+        get { log.doneNodes }
+        set { log.doneNodes = newValue }
+    }
 
     private var stack: [(String, String, [String: String])] = []
 
@@ -200,7 +225,8 @@ final class L20Session: ObservableObject {
     @Published var pushed: L20Push?
     var leave: (() -> Void)?
 
-    init(pageID: String, state: String, params: [String: String] = [:]) {
+    /// `log`: the records of the page that pushed this one; nil starts a new chain.
+    init(pageID: String, state: String, params: [String: String] = [:], log: L20PlayLog? = nil) {
         // Direct fe-play links show the dealt board. The hub explicitly requests pack for a new run.
         // play-proof (preview-only walkthrough) opens on the prototype's default render: the scored retake (fail).
         let requested = state != "normal" ? state : pageID == "fe-play" ? "dealt" : pageID == "play-proof" ? "fail" : state
@@ -212,7 +238,11 @@ final class L20Session: ObservableObject {
         self.state = resolved
         self.params = params
         self.link = CheinLink.to(pageID)
+        let records = log ?? L20PlayLog()
+        self.log = records
         apply(resolved)
+        // A change on any page of the chain redraws this page too.
+        logWatch = records.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
     }
 
     var shopID: Int {
