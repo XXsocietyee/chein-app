@@ -53,4 +53,33 @@ import XCTest
         do { _ = try await access(wire).publishCheck(eventID: 0); XCTFail() } catch { XCTAssertEqual(error as? OfficialOrganizerFailure, .invalid) }
         XCTAssertTrue(wire.requests.isEmpty)
     }
+    /// ui-3 1224: the 主办控制台 entry's check is asked by the page (`OfficialOrganizerEntryGate`); a `.task` on the
+    /// empty entry row never ran.
+    func testOrganizerGateFromNothingLoadedAsksOnceAndAnAnswerBelongsToOneEvent() async throws {
+        let wire = Wire(); wire.reply = (clean, 200)
+        let organizer = try access(wire)
+        var gate = OfficialOrganizerEntryGate()
+        let key = OfficialOrganizerEntryGate.key(eventID: 42, access: organizer)
+        XCTAssertTrue(gate.needsCheck(for: key)); XCTAssertFalse(gate.isOpen(for: key))
+        gate.accept(try? await organizer.publishCheck(eventID: key.eventID), for: key)
+        XCTAssertEqual(wire.requests.count, 1)
+        XCTAssertTrue(gate.isOpen(for: key)); XCTAssertFalse(gate.needsCheck(for: key))
+        // A changed event shows nothing until its own answer arrives.
+        let other = OfficialOrganizerEntryGate.key(eventID: 43, access: organizer)
+        XCTAssertFalse(gate.isOpen(for: other)); XCTAssertTrue(gate.needsCheck(for: other))
+    }
+    func testOrganizerGateRefusalFailureAndTurnedOffAccessShowNothing() async throws {
+        let wire = Wire(); wire.reply = (#"{"msg":"无权查看该活动发布检查","code":500}"#, 200)
+        let organizer = try access(wire)
+        var gate = OfficialOrganizerEntryGate()
+        let key = OfficialOrganizerEntryGate.key(eventID: 42, access: organizer)
+        gate.accept(try? await organizer.publishCheck(eventID: key.eventID), for: key)
+        XCTAssertEqual(wire.requests.count, 1); XCTAssertFalse(gate.isOpen(for: key))
+        gate.accept(nil, for: key); XCTAssertFalse(gate.isOpen(for: key))
+        let off = OfficialOrganizerHTTPAccess(configuration: try APIConfiguration(baseURL: URL(string: "https://example.test/prod-api/")!),
+                                              transport: wire, enabled: { false }, session: { (7, "synthetic-token") })
+        XCTAssertFalse(OfficialOrganizerEntryGate().needsCheck(for: OfficialOrganizerEntryGate.key(eventID: 42, access: off)))
+        XCTAssertFalse(OfficialOrganizerEntryGate().needsCheck(for: OfficialOrganizerEntryGate.key(eventID: 42, access: nil)))
+        XCTAssertEqual(wire.requests.count, 1)
+    }
 }

@@ -164,4 +164,36 @@ import XCTest
         let stale = TicketWalletTeamModel(target: saved, reader: reader, coordinator: coordinator)
         XCTAssertNil(stale.appear()); XCTAssertFalse(stale.ownerIsCurrent); XCTAssertEqual(service.lists, 0)
     }
+    /// ui-3 1224: 我的队伍 is read by the page (`TicketWalletTeamSlot`); a `.task` on the empty row never ran.
+    func testTeamSlotFromNothingLoadedCallsTheLoaderAndAnAnswerBelongsToOneTicket() async throws {
+        let service = TicketTeamServiceFixture(); service.rows = [try team()]
+        let fixed = try session()
+        let make = { TeamCoordinator(service: service, journal: TicketTeamJournalFixture(), currentSession: { fixed }) }
+        var slot = TicketWalletTeamSlot()
+        let id = try XCTUnwrap(TicketWalletTeamSlot.requestID(ticket: try ticket(), requestedID: 41))
+        XCTAssertTrue(slot.needsLoad(for: id)); XCTAssertNil(slot.team(for: id))
+        let found = await TicketWalletTeamSlot.read(ticket: try ticket(), requestedID: id, makeCoordinator: make)
+        XCTAssertEqual(service.lists, 1)
+        slot.accept(found, for: id)
+        XCTAssertEqual(slot.team(for: id)?.id, 101); XCTAssertFalse(slot.needsLoad(for: id))
+        // Another ticket (a swipe in the wallet) never shows this team and asks for its own.
+        XCTAssertNil(slot.team(for: 42)); XCTAssertTrue(slot.needsLoad(for: 42))
+        XCTAssertNil(slot.team(for: nil)); XCTAssertFalse(slot.needsLoad(for: nil))
+    }
+    func testTeamSlotRefusalOrTicketWithoutTeamShowsNothing() async throws {
+        let service = TicketTeamServiceFixture(); service.failure = TeamFailure.unavailable
+        let fixed = try session()
+        let make = { TeamCoordinator(service: service, journal: TicketTeamJournalFixture(), currentSession: { fixed }) }
+        var slot = TicketWalletTeamSlot()
+        let refused = await TicketWalletTeamSlot.read(ticket: try ticket(), requestedID: 41, makeCoordinator: make)
+        XCTAssertEqual(service.lists, 1); XCTAssertNil(refused)
+        slot.accept(refused, for: 41)
+        XCTAssertNil(slot.team(for: 41)); XCTAssertFalse(slot.needsLoad(for: 41))
+        // A ticket that can have no team is never asked.
+        XCTAssertNil(TicketWalletTeamSlot.requestID(ticket: try ticket(["ownerType": 3]), requestedID: 41))
+        XCTAssertNil(TicketWalletTeamSlot.requestID(ticket: nil, requestedID: 41))
+        let none = await TicketWalletTeamSlot.read(ticket: try ticket(["ownerType": 3]), requestedID: 41, makeCoordinator: make)
+        XCTAssertNil(none)
+        XCTAssertEqual(service.lists, 1)
+    }
 }

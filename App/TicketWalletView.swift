@@ -29,6 +29,8 @@ import SwiftUI
     @State private var playTicketID: Int?
     /// The ticket in the middle of the peek carousel (cloud-1205 wallet-springs). Nil: the first one.
     @State private var walletCentreID: Int?
+    /// 我的队伍 of the centre ticket, read by the carousel page (an empty team row cannot start its own read).
+    @State private var teamSlot = TicketWalletTeamSlot()
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
     @QuestifyReduceMotion private var reduceMotion
@@ -254,6 +256,10 @@ import SwiftUI
             get: { tickets.firstIndex(where: { $0.id == walletCentreID }) ?? 0 },
             set: { index in walletCentreID = tickets.indices.contains(index) ? tickets[index].id : nil }
         )
+        let centreTicket = tickets.indices.contains(centre.wrappedValue) ? tickets[centre.wrappedValue] : nil
+        // pp10 (12-10): MP signup team-entry「我的队伍」follows the centre ticket; no read for a locked ticket.
+        let teamTicket = makeTeamCoordinator == nil || centreTicket?.isWalletLocked != false ? nil : centreTicket
+        let teamRequestID = TicketWalletTeamSlot.requestID(ticket: teamTicket, requestedID: teamTicket?.id ?? 0)
         ScrollView {
             VStack(alignment: .leading, spacing: CYDS.Space.x4) {
                 CYPeekCarousel(
@@ -278,11 +284,10 @@ import SwiftUI
                 ) { ticket, role in
                     walletCarouselFace(ticket, role: role)
                 }
-                // pp10 (12-10): MP signup team-entry「我的队伍」follows the centre ticket; no row when it has no team.
-                if let makeTeamCoordinator, let centreTicket = tickets.indices.contains(centre.wrappedValue) ? tickets[centre.wrappedValue] : nil,
-                   !centreTicket.isWalletLocked {
-                    TicketWalletSignupTeamRow(ticket: centreTicket, requestedID: centreTicket.id, makeCoordinator: makeTeamCoordinator)
-                        .id(centreTicket.id)
+                // No row while the centre ticket's answer is pending or has no team; another ticket's team never shows.
+                if let makeTeamCoordinator, let team = teamSlot.team(for: teamRequestID) {
+                    TicketWalletSignupTeamRow(team: team, makeCoordinator: makeTeamCoordinator)
+                        .id(teamRequestID)
                         .padding(.horizontal, CYDS.Space.pageX)
                 }
                 if !companions.isEmpty {
@@ -303,6 +308,13 @@ import SwiftUI
                 }
             }
             .padding(.vertical, CYDS.Space.x3)
+            // On the stack, which is always drawn: a swipe changes the id, cancels the old read and asks for the new ticket.
+            .task(id: teamRequestID) {
+                guard let teamRequestID, teamSlot.needsLoad(for: teamRequestID), let makeTeamCoordinator, let teamTicket else { return }
+                let team = await TicketWalletTeamSlot.read(ticket: teamTicket, requestedID: teamRequestID, makeCoordinator: makeTeamCoordinator)
+                guard !Task.isCancelled else { return }
+                teamSlot.accept(team, for: teamRequestID)
+            }
         }
         .cyLiquidCanvas()
         .refreshable { await refreshWallet() }

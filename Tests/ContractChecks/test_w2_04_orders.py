@@ -108,9 +108,10 @@ class W204OrderParityChecks(unittest.TestCase):
         self.assertLess(sections.index('profile.orderParity.section.registrant'), sections.index('profile.orderParity.section.voucher'))
         self.assertIn('if order.showsSourcePaymentInfo {', sections)
         self.assertIn('var showsSourcePaymentInfo: Bool { paymentStatus == 2 }', timeline)
-        # 71ac8de83/c9dd60b21: the file also holds ProfileOrderConsentSection, which runs the existing marketing GET
-        # (list only). The source sections stay presentation-only; the consent section never writes.
-        source_sections, consent = sections.split('struct ProfileOrderConsentSection: View {', 1)
+        # ui-3 1224: 1.0 has no merchant-message consent section on the order detail (ProfileOrderConsentSection
+        # and its marketing GET are gone). The source sections stay presentation-only.
+        self.assertNotIn('ProfileOrderConsentSection', sections)
+        source_sections = sections
         # 5043b2ced FIN-17-4: ProfileOrderTeamSeatClubSection (same file) carries the MP host-club follow
         # (`followClub` -> /api/user/follow/action). That is its only write; it never pays, refunds or cancels.
         source_sections, team_seat_club = source_sections.split('struct ProfileOrderTeamSeatClubSection: View {', 1)
@@ -123,10 +124,6 @@ class W204OrderParityChecks(unittest.TestCase):
         for forbidden in ['Task {', 'await ', 'transport', 'URLSession', 'Button(']:
             self.assertNotIn(forbidden, source_sections)
             self.assertNotIn(forbidden, timeline)
-        self.assertEqual(consent.count('await '), 2)
-        self.assertIn('let rows = (try? await pair.0.marketing(session: pair.1)) ?? []', consent)
-        for forbidden in ['setMarketing', '.consent(', 'recoverMarketing', 'transport', 'URLSession', 'Button(', 'Toggle(']:
-            self.assertNotIn(forbidden, consent)
 
     def test_detail_facts_are_lenient_and_single_mount(self):
         profile = read('Core/ProfileContracts.swift')

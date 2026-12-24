@@ -24,11 +24,17 @@ import SwiftUI
     @State private var playEntry = TicketWalletPlayEntry()
     @State private var playReadOwner: TicketWalletPlayOwner?
     @State private var presenting = false
+    @State private var teamSlot = TicketWalletTeamSlot()
     /// Confirmed only after the signed-in account is compared with `memberID`. Starts closed when an owner id exists.
     @State private var ownerActionsMatch = false
     @Namespace private var presentHero
     private var key: TicketWalletLoadKey { TicketWalletLoadKey(reader: reader, id: id) }
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
+    /// 我的队伍 is read for the shown ticket only when its owner actions are open.
+    private var teamRequestID: Int? {
+        guard makeTeamCoordinator != nil, let ticket = model.value(owner: key), ticket.id == id, allowsOwnerActions(ticket) else { return nil }
+        return TicketWalletTeamSlot.requestID(ticket: ticket, requestedID: id)
+    }
     private var listCore: some View {
         let offeredPresentation = model.presentation
         return ScrollView { VStack(alignment: .leading, spacing: 24) {
@@ -61,8 +67,8 @@ import SwiftUI
                         } else { cardFace(ticket) }
                     } else { cardFace(ticket) }
                 }
-                if allowsOwnerActions(ticket), let makeTeamCoordinator {
-                    TicketWalletSignupTeamRow(ticket: ticket, requestedID: id, makeCoordinator: makeTeamCoordinator)
+                if let makeTeamCoordinator, let team = teamSlot.team(for: teamRequestID) {
+                    TicketWalletSignupTeamRow(team: team, makeCoordinator: makeTeamCoordinator)
                 }
                 if allowsOwnerActions(ticket), ticket.hasGame, let playProvider, playReadOwner == playProvider.owner,
                    playEntry.canOpen(ticket: ticket, requestedID: id, reader: reader, provider: playProvider) {
@@ -91,6 +97,14 @@ import SwiftUI
         // The scroll host can flatten a screen-level identifier. Group its content, keeping each action accessible.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ticketWallet.detail")
+        // On the stack, which is always drawn, so the read starts (a task on the empty team row never ran).
+        .task(id: teamRequestID) {
+            guard let requestID = teamRequestID, teamSlot.needsLoad(for: requestID), let makeTeamCoordinator,
+                  let ticket = model.value(owner: key), ticket.id == requestID else { return }
+            let team = await TicketWalletTeamSlot.read(ticket: ticket, requestedID: requestID, makeCoordinator: makeTeamCoordinator)
+            guard !Task.isCancelled, teamRequestID == requestID else { return }
+            teamSlot.accept(team, for: requestID)
+        }
         }
         .cyLiquidCanvas()
         .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.isLoading)
@@ -422,64 +436,66 @@ private struct TicketWalletSignupTag: View {
     }
 }
 
-/// 「我的队伍」under the current card. No row when this ticket has no eligible team.
-/// Counts render only when both exist, and never as a filled-in 0/0.
-struct TicketWalletSignupTeamRow: View {
-    let ticket: TicketWalletTicket
-    let requestedID: Int
-    let makeCoordinator: () -> TeamCoordinator
-    @Environment(\.locale) private var locale
-    @State private var team: OwnedTeam?
-    private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
-    var body: some View {
-        Group {
-            if let team {
-                CYGroupedCard {
-                    NavigationLink {
-                        TeamDetailView(lookup: .id(team.id), coordinator: makeCoordinator(), makeCoordinator: makeCoordinator, requiresMembership: true)
-                    } label: {
-                        HStack(spacing: CYDS.Space.x2) {
-                            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                                Text("team.orient.myTeam")
-                                    .cyText(.caption)
-                                    .foregroundStyle(CYColor.textSecondary)
-                                let title = team.title.trimmingCharacters(in: .whitespacesAndNewlines)
-                                if !title.isEmpty {
-                                    Text(verbatim: title)
-                                        .cyText(.body)
-                                        .foregroundStyle(CYColor.textPrimary)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                            }
-                            Spacer(minLength: 0)
-                            if let joined = team.joinedCount, let max = team.maxMembers, !(joined == 0 && max == 0) {
-                                Text(verbatim: "\(joined)/\(max)")
-                                    .cyText(.body)
-                                    .foregroundStyle(CYColor.textSecondary)
-                            }
-                            Image(systemName: "chevron.right").foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
-                        }
-                        .frame(minHeight: CYDS.Size.touch)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("ticketWallet.signup.team")
-                }
-            }
-        }
-        .frame(height: team == nil ? 0 : nil)
-        .listRowInsets(team == nil ? EdgeInsets() : nil)
-        .listRowBackground(team == nil ? Color.clear : nil)
-        .listRowSeparator(team == nil ? .hidden : .automatic)
-        .accessibilityHidden(team == nil)
-        .task { await load() }
+/// 「我的队伍」for one ticket, held by the page: a `.task` on an empty row never runs (the modifier sits on each
+/// child and an empty group has none), so the row cannot load itself. The answer belongs to one ticket id; another
+/// ticket shows nothing until its own answer arrives, and an answered ticket is not asked again.
+struct TicketWalletTeamSlot: Equatable {
+    private(set) var ticketID: Int?
+    private(set) var team: OwnedTeam?
+    /// The ticket to read a team for, or nil when this ticket can have none (no request is sent).
+    static func requestID(ticket: TicketWalletTicket?, requestedID: Int) -> Int? {
+        guard let ticket, TicketWalletTeamContext(ticket: ticket, requestedID: requestedID) != nil else { return nil }
+        return ticket.id
     }
-    private func load() async {
-        guard TicketWalletTeamContext(ticket: ticket, requestedID: requestedID) != nil else { return }
+    func needsLoad(for id: Int?) -> Bool { id != nil && ticketID != id }
+    func team(for id: Int?) -> OwnedTeam? { id != nil && ticketID == id ? team : nil }
+    mutating func accept(_ team: OwnedTeam?, for id: Int) { ticketID = id; self.team = team }
+    /// One `teams` read; the ticket's newest wallet-eligible team, or nil (no team, or a refused read).
+    @MainActor static func read(ticket: TicketWalletTicket, requestedID: Int, makeCoordinator: () -> TeamCoordinator) async -> OwnedTeam? {
+        guard TicketWalletTeamContext(ticket: ticket, requestedID: requestedID) != nil else { return nil }
         let coordinator = makeCoordinator()
         await coordinator.loadTeams()
-        guard !Task.isCancelled else { return }
-        guard let context = TicketWalletTeamContext(ticket: ticket, requestedID: requestedID) else { return }
-        team = coordinator.teams.last { context.includes($0) }
+        guard let context = TicketWalletTeamContext(ticket: ticket, requestedID: requestedID) else { return nil }
+        return coordinator.teams.last { context.includes($0) }
+    }
+}
+
+/// 「我的队伍」under the current card, drawn only with a team the page has read (`TicketWalletTeamSlot`).
+/// Counts render only when both exist, and never as a filled-in 0/0.
+struct TicketWalletSignupTeamRow: View {
+    let team: OwnedTeam
+    let makeCoordinator: () -> TeamCoordinator
+    var body: some View {
+        CYGroupedCard {
+            NavigationLink {
+                TeamDetailView(lookup: .id(team.id), coordinator: makeCoordinator(), makeCoordinator: makeCoordinator, requiresMembership: true)
+            } label: {
+                HStack(spacing: CYDS.Space.x2) {
+                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+                        Text("team.orient.myTeam")
+                            .cyText(.caption)
+                            .foregroundStyle(CYColor.textSecondary)
+                        let title = team.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !title.isEmpty {
+                            Text(verbatim: title)
+                                .cyText(.body)
+                                .foregroundStyle(CYColor.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    if let joined = team.joinedCount, let max = team.maxMembers, !(joined == 0 && max == 0) {
+                        Text(verbatim: "\(joined)/\(max)")
+                            .cyText(.body)
+                            .foregroundStyle(CYColor.textSecondary)
+                    }
+                    Image(systemName: "chevron.right").foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+                }
+                .frame(minHeight: CYDS.Size.touch)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("ticketWallet.signup.team")
+        }
     }
 }
