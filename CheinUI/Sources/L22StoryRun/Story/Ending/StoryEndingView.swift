@@ -183,7 +183,7 @@ public struct StoryEndingView: View {
         let calm = still
         return Button { if gate.open() { leave() } } label: {  // 验收放行 S16：自己带示范：StoryEndingNudge，到底以后动一下，五秒没动再动一下
             StoryEndingNudge(since: bottomAt, up: true) {
-                Text(verbatim: take ?? StoryEndingCopy.keep(title).text(lang)).font(.system(size: unit * 24, weight: .bold)).foregroundStyle(skin.ink)
+                Text(verbatim: take ?? (roll == nil ? StoryEndingCopy.keep(title) : StoryEndingCopy.passport).text(lang)).font(.system(size: unit * 24, weight: .bold)).foregroundStyle(skin.ink)
                     .multilineTextAlignment(.center).modifier(StoryEndingShade())
                     .storyHeadingMove(StoryEndingCopy.moveID, in: calm ? nil : titleSpace)
             }
@@ -206,6 +206,8 @@ enum StoryEndingCopy {
     static let ending = CheinCopy(zh: "结局", en: "Ending")
     /// 「收下纪念」走到纪念卡上面时，两边认的编号。
     static let moveID = "story-keepsake"
+    /// 掷骰的主题收下的是护照。
+    static let passport = CheinCopy(zh: "收下护照", en: "Keep the passport")
     static func keep(_ title: String?) -> CheinCopy {
         title.map { CheinCopy(zh: "收下《\($0)》的纪念", en: "Keep a memento of \($0)") } ?? CheinCopy(zh: "收下这份纪念", en: "Keep this memento")
     }
