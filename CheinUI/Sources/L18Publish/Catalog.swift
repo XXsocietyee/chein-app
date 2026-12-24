@@ -119,14 +119,9 @@ public struct L18PublishScreen: View {
     private let params: [String: String]
 
     public init(pageID: String, state: String, params: [String: String] = [:]) {
-        var start: (state: String, params: [String: String]) = (state, params)
-        #if DEBUG
-        // `<page>@live` (host-states.txt): the signed-in app's own view with scripted answers.
-        if let live = L18LiveSample.install(pageID: pageID, state: state, params: params) { start = live }
-        #endif
-        self.params = start.params
+        self.params = params
         self.pageID = pageID
-        self.state = start.state
+        self.state = state
     }
 
     public var body: some View {

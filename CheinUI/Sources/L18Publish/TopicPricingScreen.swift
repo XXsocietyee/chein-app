@@ -585,12 +585,18 @@ struct TopicPricingPartnerScreen: View {
     private static let space = "tp-partner-scroll"
 
     init(state: String, partnerIndex: Int = 0, price: Int = 49, params: [String: String] = [:], onClose: (() -> Void)? = nil) {
-        self.state = state
+        #if DEBUG
+        // `@live` (host-states.txt): the signed-in app's own view with scripted answers.
+        let start: (state: String, params: [String: String]) = L18LiveSample.install(pageID: "topic-pricing-partner", state: state, params: params) ?? (state, params)
+        #else
+        let start: (state: String, params: [String: String]) = (state, params)
+        #endif
+        self.state = start.state
         self.partnerIndex = partnerIndex
         self.price = price
-        self.params = params
+        self.params = start.params
         self.onClose = onClose
-        _live = State(initialValue: state)
+        _live = State(initialValue: start.state)
     }
 
     private var partner: PriceQuote.Partner {

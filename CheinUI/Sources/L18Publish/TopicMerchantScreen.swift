@@ -54,9 +54,15 @@ struct TopicMerchantInfoScreen: View {
     private static let chapterTitle = CheinCopy(zh: "第二章 · 消失的钟楼", en: "Chapter 2 · The vanished clock tower")
 
     init(state: String, params: [String: String] = [:]) {
-        self.state = state
-        self.params = params
-        _live = State(initialValue: state == "normal" && CheinData.resolve(L18PublishData.self) != nil ? "loading" : state)
+        #if DEBUG
+        // `@live` (host-states.txt): the signed-in app's own view with scripted answers.
+        let start: (state: String, params: [String: String]) = L18LiveSample.install(pageID: "topic-merchant-info", state: state, params: params) ?? (state, params)
+        #else
+        let start: (state: String, params: [String: String]) = (state, params)
+        #endif
+        self.state = start.state
+        self.params = start.params
+        _live = State(initialValue: start.state == "normal" && CheinData.resolve(L18PublishData.self) != nil ? "loading" : start.state)
     }
 
     private var topicTitleCopy: CheinCopy {

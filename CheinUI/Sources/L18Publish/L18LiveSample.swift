@@ -3,7 +3,7 @@ import CheinRoute
 import Foundation
 
 /// The signed-in app's own merchant and partner pages with scripted answers: the `@live` host states
-/// (`host-states.txt`) beside the approved pages' sample states. DEBUG only; the app never registers it.
+/// (listed in `L17Topics/host-states.txt`, so the publishing lane keeps `L18Publish/host-states.txt` to itself) beside the approved pages' sample states. DEBUG only; the app never registers it.
 enum L18LiveSample {
     static let pages: Set<String> = ["topic-merchant-info", "topic-merchant-apply", "topic-pricing-partner"]
 

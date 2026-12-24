@@ -3,3 +3,6 @@ project-detail@live
 earnings@live
 income-detail@live
 earnings-analysis@live
+topic-merchant-info@live
+topic-merchant-apply@live
+topic-pricing-partner@live

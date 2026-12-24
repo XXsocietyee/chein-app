@@ -1,3 +1,0 @@
-topic-merchant-info@live
-topic-merchant-apply@live
-topic-pricing-partner@live
