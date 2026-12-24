@@ -637,7 +637,9 @@ enum L17ProjOps {
                 return opened
             case "audit": return action
             case "off", "on", "delete": return writes ? action : nil
-            case "cancel": return L17Live.cancelActivity && kind == "activity" ? action : nil
+            // 取消活动 (a refund) is held until the coordinator decides (review 12-24); the writer and its China /
+            // refund-switch rule stay (`L17Live.cancelActivity`), so offering it again is this one line.
+            case "cancel": return nil
             default: return nil
             }
         }
