@@ -11,16 +11,25 @@ import CheinDesign
 private final class RefreshFake: L19GamesData {
     var next: CheinLoad<L19PlayRead>
     var reads = 0
-    /// Called inside the read, before it answers: what the page looks like while the read runs.
-    var during: (() -> Void)?
+    var account: String? = "account-a"
+    var signedIn = true
+    var answerOutcome: L19CommandOutcome = .unavailable(.notOpen)
+    /// Called inside the read, before it answers: what the page looks like, or what lands, while the read runs.
+    var during: (() async -> Void)?
 
     init(_ next: CheinLoad<L19PlayRead>) { self.next = next }
 
-    var l19SignedIn: Bool { true }
-    var l19AccountKey: String? { "account-a" }
-    func l19Play(scope: L19PlayScope) async -> CheinLoad<L19PlayRead> { reads += 1; during?(); return next }
+    var l19SignedIn: Bool { signedIn }
+    var l19AccountKey: String? { account }
+    func l19Play(scope: L19PlayScope) async -> CheinLoad<L19PlayRead> {
+        reads += 1
+        let pending = during
+        during = nil
+        await pending?()
+        return next
+    }
     func l19Arrive(scope: L19PlayScope, stationID: Int) async -> L19CommandOutcome { .unavailable(.notOpen) }
-    func l19Answer(scope: L19PlayScope, stationID: Int, answer: String) async -> L19CommandOutcome { .unavailable(.notOpen) }
+    func l19Answer(scope: L19PlayScope, stationID: Int, answer: String) async -> L19CommandOutcome { answerOutcome }
     func l19Scan(scope: L19PlayScope, stationID: Int, code: String) async -> L19CommandOutcome { .unavailable(.notOpen) }
     func l19Scanner(onCode: @escaping (String) -> Void) -> AnyView? { nil }
 }
@@ -48,6 +57,7 @@ struct L19LiveRefreshTests {
         let model = refreshSession(fake)
         var seen: (String, Bool)?
         fake.during = { [weak model] in if let model { seen = (model.state, model.livePlayGated) } }
+        // (The fake runs `during` once per set.)
         await model.loadLivePlay()
         #expect(seen?.0 == "loading")
         #expect(seen?.1 == true)
@@ -96,6 +106,84 @@ struct L19LiveRefreshTests {
         #expect(model.state == "success")
         #expect(model.livePlayGated)
         #expect(!model.liveRun)
+    }
+
+    @Test func aReceiptThatLandsDuringTheReadStays() async {
+        let fake = RefreshFake(.loaded(refreshRead()))
+        let model = refreshSession(fake)
+        await model.loadLivePlay()
+        let newer = refreshRead(done: true)
+        fake.answerOutcome = .confirmed(newer)
+        // The refresh answers with the older read, after the receipt was accepted.
+        fake.next = .loaded(refreshRead())
+        fake.during = { [weak model] in await model?.liveAnswer(1, answer: "x") }
+        let ticks = model.outcomeTick
+        await model.loadLivePlay(keepsPage: true)
+        #expect(model.livePlay == newer)
+        #expect(model.liveStation(1)?.done == true)
+        #expect(model.outcomeTick == ticks + 1, "only the receipt's message; the dropped read says nothing")
+        #expect(model.outcome == L19LiveCopy.confirmedDone)
+    }
+
+    @Test func anAccountSwitchDuringTheReadStaysOnItsScreen() async {
+        let fake = RefreshFake(.loaded(refreshRead()))
+        let model = refreshSession(fake)
+        await model.loadLivePlay()
+        fake.next = .loaded(refreshRead(done: true))
+        fake.during = { [weak model, weak fake] in
+            fake?.account = "account-b"
+            await model?.liveAnswer(1, answer: "x")
+        }
+        await model.loadLivePlay(keepsPage: true)
+        #expect(model.state == L19Recovery.account.rawValue)
+        #expect(model.livePlayGated)
+        #expect(model.livePlay == nil, "the other account's read is never shown")
+    }
+
+    @Test func anExpiredSignInSaysSignedOutNotLinkExpired() async {
+        let fake = RefreshFake(.loaded(refreshRead()))
+        let model = refreshSession(fake)
+        await model.loadLivePlay()
+        // In place: `.unauthorized` reads empty and the app signs the player out meanwhile.
+        fake.next = .empty
+        fake.during = { [weak fake] in fake?.signedIn = false }
+        await model.loadLivePlay(keepsPage: true)
+        #expect(model.state == "signed-out")
+        #expect(model.livePlayGated)
+        #expect(model.livePlay == nil)
+        // First load: the same.
+        let other = RefreshFake(.empty)
+        let first = refreshSession(other)
+        other.during = { [weak other] in other?.signedIn = false }
+        await first.loadLivePlay()
+        #expect(first.state == "signed-out")
+        // Still signed in: the link is incomplete, as before.
+        let signedIn = RefreshFake(.empty)
+        let third = refreshSession(signedIn)
+        await third.loadLivePlay()
+        #expect(third.state == "missing-param")
+    }
+
+    @Test func theLastGoodReadWithoutANetworkSaysSo() async {
+        // First load: accepted as today, with the message.
+        let fake = RefreshFake(.loaded(refreshRead().markingLastGood(true)))
+        let model = refreshSession(fake)
+        await model.loadLivePlay()
+        #expect(model.liveRun)
+        #expect(model.outcome == L19Copy.networkBlip)
+        // In place: what is shown stays, with the message.
+        fake.next = .loaded(refreshRead().markingLastGood(false))
+        await model.loadLivePlay(keepsPage: true)
+        let shown = model.livePlay
+        model.outcome = nil
+        let ticks = model.outcomeTick
+        fake.next = .loaded(refreshRead(done: true).markingLastGood(true))
+        await model.loadLivePlay(keepsPage: true)
+        #expect(model.livePlay == shown)
+        #expect(model.liveStation(1)?.done == false)
+        #expect(model.outcome == L19Copy.networkBlip)
+        #expect(model.outcomeTick == ticks + 1)
+        #expect(model.haptic == .warning)
     }
 
     @Test func withoutTheRunOnScreenARefreshReadsAsBefore() async {

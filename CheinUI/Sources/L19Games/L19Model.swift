@@ -888,8 +888,10 @@ final class L19Session: ObservableObject {
     /// where `localGameAllowed` (a theme's 本地试玩, previews); everywhere else the page says the link is incomplete.
     ///
     /// `keepsPage` (pull to refresh, a closed station sheet, 刷新 in a station): while the run is on screen the page
-    /// stays up during the read (scroll position, map pictures and the refresh task are kept). A failed read keeps what
-    /// the page shows and says so; a loaded read is accepted as always. Elsewhere it reads as without it.
+    /// stays up during the read (scroll position, map pictures and the refresh task are kept). A failed read, or the
+    /// runtime's last good read without a network, keeps what the page shows and says so; a loaded read is accepted as
+    /// always. Something newer that landed during the read (a receipt, a return, an account switch, a recovery screen)
+    /// wins: the older answer is then dropped without a message. Elsewhere it reads as without `keepsPage`.
     func loadLivePlay(keepsPage: Bool = false) async {
         guard pageID == "play-session" else { return }
         guard let data = CheinData.resolve(L19GamesData.self), let scope = L19PlayScope.from(params: routeParams) else {
@@ -909,19 +911,25 @@ final class L19Session: ObservableObject {
             && livePlay?.scope == scope && !L19ResumePolicy.accountChanged(from: liveAccount, to: account)
         if inPlace {
             liveAccount = account
+            let shown = livePlay
             let result: CheinLoad<L19PlayRead> = await data.l19Play(scope: scope)
             guard pageID == "play-session", L19PlayScope.from(params: routeParams) == scope else { return }
+            // An older answer never wins over what arrived during the read.
+            guard !livePlayGated, state == "normal", livePlay == shown, data.l19AccountKey == account else { return }
             switch result {
             case .loading:
                 return
             case .empty:
-                livePlay = nil
-                livePlayGated = true
-                show("missing-param")
+                emptyRead(data)
             case .failed:
                 report(L19Copy.networkBlip, haptic: .warning)
             case .loaded(let read):
-                accept(read)
+                if read.showsLastGoodRead {
+                    // No network: the runtime gave back its last good read; the page keeps what it shows.
+                    report(L19Copy.networkBlip, haptic: .warning)
+                } else {
+                    accept(read)
+                }
             }
             return
         }
@@ -939,14 +947,22 @@ final class L19Session: ObservableObject {
         case .loading:
             return
         case .empty:
-            livePlay = nil
-            show("missing-param")
+            emptyRead(data)
         case .failed:
             livePlay = nil
             show("error")
         case .loaded(let read):
             accept(read)
+            if read.showsLastGoodRead { report(L19Copy.networkBlip, haptic: .warning) }
         }
+    }
+
+    /// An empty read: the play cannot be opened, or the sign-in expired during the read (`.unauthorized` reads empty
+    /// and the app signs the player out), which shows signed-out (登录已过期), not 链接已失效.
+    private func emptyRead(_ data: L19GamesData) {
+        livePlay = nil
+        livePlayGated = true
+        show(data.l19SignedIn ? "missing-param" : "signed-out")
     }
 
     /// Progress on the live run changes only here, from a server read or a receipt's readback.
