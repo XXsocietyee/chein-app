@@ -656,3 +656,131 @@ public struct L11LiveTicketCard: View {
         .accessibilityElement(children: .contain)
     }
 }
+
+// MARK: - Composition (ui-3: one view for the app sheet and the pictures)
+
+/// One group of the approved checkout: the `.r2-sec` title (30 pt above, 12 below), one `.r2-list` card of rows, an
+/// optional footnote. The app's live sheet draws every section through it, and so do CheinHost's `@live` pictures.
+public struct L11LiveGroup<Header: View, Rows: View, Footer: View>: View {
+    private let hasHeader: Bool
+    private let bare: Bool
+    private let header: Header
+    private let rows: Rows
+    private let footer: Footer
+
+    /// `bare`: the rows bring their own surface (event row, page states, notes); no card around them.
+    public init(hasHeader: Bool = true, bare: Bool = false, @ViewBuilder header: () -> Header,
+                @ViewBuilder rows: () -> Rows, @ViewBuilder footer: () -> Footer) {
+        self.hasHeader = hasHeader
+        self.bare = bare
+        self.header = header()
+        self.rows = rows()
+        self.footer = footer()
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if hasHeader {
+                header
+                    .font(.chein(.title2, weight: .bold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .textCase(nil)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CheinPaperMetric.side)
+                    .padding(.top, 30)
+                    .padding(.bottom, 12)
+                    .accessibilityAddTraits(.isHeader)
+            } else {
+                Color.clear.frame(height: 12)
+            }
+            if bare {
+                rows.frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                VStack(spacing: 0) { rows }
+                    .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinPaperMetric.listRadius, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: CheinPaperMetric.listRadius, style: .continuous))
+                    .padding(.horizontal, CheinPaperMetric.side)
+            }
+            footer
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinPaper.ink3)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CheinPaperMetric.side + 4)
+                .padding(.top, 8)
+        }
+    }
+}
+
+extension L11LiveGroup where Footer == EmptyView {
+    public init(hasHeader: Bool = true, bare: Bool = false, @ViewBuilder header: () -> Header, @ViewBuilder rows: () -> Rows) {
+        self.init(hasHeader: hasHeader, bare: bare, header: header, rows: rows) { EmptyView() }
+    }
+}
+
+extension L11LiveGroup where Header == Text, Footer == EmptyView {
+    /// A group with a plain title.
+    public init(_ title: String, bare: Bool = false, @ViewBuilder rows: () -> Rows) {
+        self.init(hasHeader: true, bare: bare, header: { Text(title) }, rows: rows) { EmptyView() }
+    }
+}
+
+/// A card row of a group as the live sheet lays it out: 12 / 16 padding, 52 pt, hairline above every row but the first.
+/// Rows of this kit that pad themselves pass `padded: false`.
+public struct L11LiveCardRow<Content: View>: View {
+    private let first: Bool
+    private let padded: Bool
+    private let content: Content
+
+    public init(first: Bool, padded: Bool = true, @ViewBuilder content: () -> Content) {
+        self.first = first
+        self.padded = padded
+        self.content = content()
+    }
+
+    public var body: some View {
+        content
+            .font(.chein(.body))
+            .foregroundStyle(CheinPaper.ink)
+            .tint(CheinPaper.ink)
+            .frame(maxWidth: .infinity, minHeight: padded ? 52 : 0, alignment: .leading)
+            .padding(.horizontal, padded ? 16 : 0)
+            .padding(.vertical, padded ? 12 : 0)
+            .overlay(alignment: .top) {
+                if !first { CheinPaperHairline() }
+            }
+    }
+}
+
+/// The approved checkout page: paper ground, the groups in one scroll, large title 结算 (system back is the bar's),
+/// the dock pinned at the bottom (inline at accessibility sizes, as `CheckoutView`).
+public struct L11LiveCheckoutPage<Groups: View, Dock: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private let title: String
+    private let groups: Groups
+    private let dock: Dock
+
+    public init(title: String, @ViewBuilder groups: () -> Groups, @ViewBuilder dock: () -> Dock) {
+        self.title = title
+        self.groups = groups()
+        self.dock = dock()
+    }
+
+    public var body: some View {
+        ZStack {
+            CheinPaper.ground.ignoresSafeArea()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    groups
+                    if typeSize.isAccessibilitySize { dock }
+                }
+                .padding(.bottom, CheinSpace.sectionTop)
+            }
+            .scrollDismissesKeyboard(.interactively)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !typeSize.isAccessibilitySize { dock }
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.large)
+    }
+}

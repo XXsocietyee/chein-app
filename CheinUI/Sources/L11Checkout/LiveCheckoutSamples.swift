@@ -44,9 +44,11 @@ struct L11LiveCheckoutSample: View {
     private var soldOut: Bool { state == "live-soldout" }
     private var unknown: Bool { state == "live-unknown" }
 
+    /// Same composition as the app sheet: `L11LiveCheckoutPage` with one `L11LiveGroup` per section and
+    /// `L11LiveCardRow` per row, in the sheet's order (event, 参与人, 候补, 费用, 包含, rules).
     private var checkout: some View {
-        L11LiveScroll {
-            event
+        L11LiveCheckoutPage(title: t("结算", "Checkout")) {
+            L11LiveGroup(hasHeader: false, bare: true) { EmptyView() } rows: { event }
             if unknown {
                 unknownGroup
             } else {
@@ -54,12 +56,13 @@ struct L11LiveCheckoutSample: View {
                 if soldOut { waitlist }
                 fees
                 if !free { included }
-                if !free { L11LiveNote(title: t("退款与购票规则", "Refunds and ticket rules"), text: rules) }
+                if !free {
+                    L11LiveGroup(hasHeader: false, bare: true) { EmptyView() } rows: {
+                        L11LiveNote(title: t("退款与购票规则", "Refunds and ticket rules"), text: rules)
+                    }
+                }
             }
-        }
-        .navigationTitle(t("结算", "Checkout"))
-        .navigationBarTitleDisplayMode(.large)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        } dock: {
             if !unknown { dock }
         }
     }
@@ -73,32 +76,42 @@ struct L11LiveCheckoutSample: View {
     }
 
     private var participants: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            L11LiveSectionTitle(t("参与人", "Participants"), trailing: "1/1")
-            CheinPaperList {
+        L11LiveGroup {
+            HStack(alignment: .firstTextBaseline) {
+                Text(t("参与人", "Participants"))
+                Spacer(minLength: 12)
+                Text("1/1")
+                    .font(.chein(.subhead, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinPaper.ink3)
+            }
+        } rows: {
+            L11LiveCardRow(first: true, padded: false) {
                 L11LivePersonRow(name: t("林野", "Lin Ye"), phone: "138 **** 0000", action: {})
             }
         }
     }
 
     private var waitlist: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            L11LiveSectionTitle(t("候补", "Waitlist"))
-            CheinPaperList {
-                L11LiveLineRow(t("本票种已满，按加入顺序保留名额", "Sold out. Spots are held in order"), symbol: "clock",
-                               actionTitle: t("加入候补", "Join"), separator: false, action: {})
+        L11LiveGroup(t("候补状态", "Waitlist status")) {
+            L11LiveCardRow(first: true, padded: false) {
+                L11LiveLineRow(t("本票种已满", "Sold out"), symbol: "clock", separator: false)
+            }
+            L11LiveCardRow(first: false) {
+                Text(t("加入候补", "Join waitlist")).font(.chein(.body, weight: .semibold))
             }
         }
     }
 
     private var fees: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            L11LiveSectionTitle(t("费用", "Price"))
-            CheinPaperList {
+        L11LiveGroup(t("费用", "Price")) {
+            L11LiveCardRow(first: true, padded: false) {
                 L11LiveValueRow(free ? t("体验票", "Trial ticket") : t("标准票", "Standard ticket"),
                                 detail: t("截止 12月27日 18:00", "Closes Dec 27, 18:00"),
                                 value: free ? t("免费", "Free") : "¥68", separator: false, action: {})
-                if !free {
+            }
+            if !free {
+                L11LiveCardRow(first: false) {
                     Toggle(isOn: $points) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(t("积分抵扣", "Use points"))
@@ -110,33 +123,46 @@ struct L11LiveCheckoutSample: View {
                         }
                     }
                     .toggleStyle(CheinToggleStyle())
-                    .padding(.vertical, 12)
-                    .padding(.horizontal, 16)
-                    .overlay(alignment: .top) { CheinPaperHairline() }
-                    L11LiveValueRow(t("优惠码", "Promo code"), value: t("输入", "Enter"), action: {})
                 }
-                L11LiveValueRow(t("合计", "Total"), value: free ? t("免费", "Free") : "¥68", strong: true)
+                L11LiveCardRow(first: false, padded: false) {
+                    L11LiveValueRow(t("优惠码", "Promo code"), value: t("输入", "Enter"), separator: false, action: {})
+                }
+            }
+            L11LiveCardRow(first: false) {
+                HStack {
+                    Text(t("合计", "Total")).font(.chein(.body, weight: .semibold))
+                    Spacer()
+                    Text(free ? t("免费", "Free") : "¥68")
+                        .font(.cheinNumber(28, relativeTo: .title))
+                        .monospacedDigit()
+                }
             }
         }
     }
 
     private var included: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            L11LiveSectionTitle(t("包含", "Included"))
-            CheinPaperList {
-                L11LiveValueRow(t("线索卡", "Clue cards"), value: t("每人 1 套", "1 set each"), separator: false)
-                L11LiveValueRow(t("终点热饮", "Hot drink"), value: t("每人 1 杯", "1 each"))
-            }
+        L11LiveGroup(t("包含", "Included")) {
+            L11LiveCardRow(first: true) { kv(t("线索卡", "Clue cards"), t("每人 1 套", "1 set each")) }
+            L11LiveCardRow(first: false) { kv(t("终点热饮", "Hot drink"), t("每人 1 杯", "1 each")) }
         }
     }
 
+    private func kv(_ label: String, _ value: String) -> some View {
+        HStack(spacing: 12) {
+            Text(label)
+            Spacer(minLength: 12)
+            Text(value).foregroundStyle(CheinPaper.ink2)
+        }
+    }
+
+    /// Create outcome unknown: one title, one line, one way on (查看我的订单); never a second submit.
     private var unknownGroup: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            L11LiveSectionTitle(t("报名结果待确认", "Sign-up not confirmed yet"))
-            CheinPaperList {
-                L11LiveLineRow(t("请求已发出，结果还没有返回", "The request was sent; no answer yet"), symbol: "clock",
-                               separator: false)
-                L11LiveActionRow(t("查看我的订单", "View my orders")) {}
+        L11LiveGroup(t("报名结果待确认", "Sign-up not confirmed yet")) {
+            L11LiveCardRow(first: true) {
+                Text(t("请到我的订单查看", "Check your orders")).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2)
+            }
+            L11LiveCardRow(first: false) {
+                Text(t("查看我的订单", "View my orders")).font(.chein(.body, weight: .semibold))
             }
         }
     }
@@ -185,25 +211,24 @@ struct L11LiveCheckoutSample: View {
     // MARK: success
 
     private var success: some View {
-        L11LiveScroll {
-            L11LiveSuccessHeader(kicker: t("外滩夜行 · 老城厢灯影", "Bund Night Walk · Old Town Lanterns"),
-                                 title: t("支付成功", "Paid"), line: t("票已放入票夹", "Your ticket is in the wallet"))
-            L11LiveTicketCard(kicker: t("标准票 × 1", "Standard ticket × 1"),
-                              title: t("外滩夜行 · 老城厢灯影", "Bund Night Walk · Old Town Lanterns"),
-                              line: t("12月27日 19:30 · 外滩源", "Dec 27, 19:30 · Rockbund"),
-                              fields: [.init(t("参与人", "Guest"), t("林野", "Lin Ye")),
-                                       .init(t("入场", "Entry"), t("出示入场码", "Show code"))])
-            L11LiveSectionTitle(t("订单", "Order"))
-            CheinPaperList {
-                L11LiveValueRow(t("订单号", "Order number"), value: "CY2026122719301", separator: false)
-                L11LiveValueRow(t("实付", "Paid"), value: "¥68.00")
-                L11LiveActionRow(t("查看订单", "View order")) {}
+        L11LiveCheckoutPage(title: "") {
+            L11LiveGroup(hasHeader: false, bare: true) { EmptyView() } rows: {
+                L11LiveSuccessHeader(kicker: t("外滩夜行 · 老城厢灯影", "Bund Night Walk · Old Town Lanterns"),
+                                     title: t("支付成功", "Paid"), line: t("票已放入票夹", "Your ticket is in the wallet"))
+                L11LiveTicketCard(kicker: t("标准票 × 1", "Standard ticket × 1"),
+                                  title: t("外滩夜行 · 老城厢灯影", "Bund Night Walk · Old Town Lanterns"),
+                                  line: t("12月27日 19:30 · 外滩源", "Dec 27, 19:30 · Rockbund"),
+                                  fields: [.init(t("参与人", "Guest"), t("林野", "Lin Ye")),
+                                           .init(t("入场", "Entry"), t("出示入场码", "Show code"))])
             }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            L11LiveDock {
-                L11LiveDockButton(t("查看票夹", "Open wallet"), systemImage: "ticket") {}
+            L11LiveGroup(t("订单", "Order")) {
+                L11LiveCardRow(first: true) { kv(t("订单号", "Order number"), "CY2026122719301") }
+                L11LiveCardRow(first: false) { kv(t("实付", "Paid"), "¥68.00") }
+                L11LiveCardRow(first: false) { Text(t("查看门票", "View ticket")).font(.chein(.body, weight: .semibold)) }
+                L11LiveCardRow(first: false) { Text(t("查看订单", "View order")).font(.chein(.body, weight: .semibold)) }
             }
+        } dock: {
+            EmptyView()
         }
     }
 
