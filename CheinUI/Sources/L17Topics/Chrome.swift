@@ -127,17 +127,22 @@ struct L17Commit: View {
         }) {
             Text(title.text(lang))
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(isComplete && kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(fill, in: Capsule())
+                .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
         }
         .buttonStyle(L17PressStyle())
+        .l17SwitchedOff(!isComplete)
         .cheinHaptic(isComplete ? .medium : .warning, trigger: taps)
     }
+}
 
-    private var fill: Color {
-        if !isComplete { return CheinColor.secondaryFill }
-        return kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill
+extension View {
+    /// A switched-off button keeps its own fill and word and fades once, as one picture. Put it on the finished button,
+    /// never on its parts. The fade is the kit's `CheinButton.disabledOpacity` (46 %, not the HTML's 40 %: on black the
+    /// word needs 4.6:1), one number for the whole app.
+    func l17SwitchedOff(_ off: Bool) -> some View {
+        self.compositingGroup().opacity(off ? CheinButton.disabledOpacity : 1)
     }
 }
 
@@ -192,12 +197,13 @@ struct L17Mark: View {
     var picture: String? = nil
 
     var body: some View {
+        // No picture: the dark card with the symbol in ink2, never a light block on the black page.
         ZStack {
-            CheinColor.secondaryFill
+            CheinPaper.card
             if let path = L17Pic.usable(picture) {
                 CheinPicture(path)
             } else {
-                L17Icon(name: symbol, style: .title3, color: CheinColor.textPrimary)
+                L17Icon(name: symbol, style: .title3, color: CheinPaper.ink2)
             }
         }
         .clipShape(CheinRadius.continuous(CheinRadius.s))
@@ -444,6 +450,10 @@ struct L17Host<Content: View>: View {
         }
         .animation(reduceMotion ? nil : CheinMotion.glass, value: session.noticeTick)
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: hasOverlay) }
+        // The system edge swipe (a lane push, or a system push from a tab) must not pop the page under an overlay.
+        // The preference above only holds the shell's outer swipe; the navigation controller's pop is gated here, once
+        // per page: the kit keeps one rule per page, so a second probe on the page (L17Chrome's) would overwrite it.
+        .cheinSystemSwipeBack(hasOverlay ? false : nil)
         .environment(\.l17Session, $session)
         .onChange(of: session.presented?.id) { _, _ in syncLayers() }
         .cheinHaptic(.light, trigger: dismissTick)
