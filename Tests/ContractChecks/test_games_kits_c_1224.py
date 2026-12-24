@@ -115,6 +115,24 @@ class ChanceKitsC1224(unittest.TestCase):
             self.assertEqual(entry(key), pair, key)
             self.assertIn('"%s"' % key, body)
 
+    def test_outcome_cards_before_the_throw(self):
+        body = code(source())
+        cards = between(body, "private struct ChanceOutcomeCards", "@MainActor enum ChanceAnnounce")
+        self.assertIn("if !items.isEmpty {", cards)
+        self.assertIn("typeSize.isAccessibilitySize ? 1 : columns", cards)
+        self.assertNotIn(".lineLimit(", cards)
+        coin = between(body, "struct ChanceCoinFlipKit", "private struct ChanceCoinFace")
+        self.assertIn("if key.isEmpty, !spinning {\n                    ChanceOutcomeCards(items: outcomeItems, columns: 2", coin)
+        self.assertIn('["heads", "tails"].filter { !action($0).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }', coin)
+        self.assertIn("if values.isEmpty, count == 1 {\n                    ChanceOutcomeCards(items: faceItems, columns: 3", body)
+        self.assertIn('return task.isEmpty ? nil : Text(verbatim: "\\(index + 1) · " + task)', body)
+
+    def test_third_deck_colour_is_grey(self):
+        palette = (ROOT / "App/DesignSystem/CYChanceKitPalette.swift").read_text(encoding="utf-8")
+        self.assertIn("case 2: return colors?.pop.swiftUIColor ?? CYRGB(hex: 0x6E6E73).swiftUIColor", palette)
+        self.assertNotIn("0xC5372F", code(palette))
+        unit = (ROOT / "Tests/AppUnitTests/ChanceKitPaletteTests.swift").read_text(encoding="utf-8")
+        self.assertIn("deckTheme(2, look: nil), CYRGB(hex: 0x6E6E73).swiftUIColor", unit)
 
 if __name__ == "__main__":
     unittest.main()

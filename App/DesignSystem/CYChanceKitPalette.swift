@@ -45,12 +45,13 @@ enum CYChanceKitPalette {
 
     // MARK: random (playkit-random/index.js `THEMES`, index.wxss `.dk`)
 
-    /// `THEMES`: `var(--pk-embed-bg, #0b6adc)`, `var(--lk-card, #d99a16)`, `var(--lk-pop, #c5372f)`, rotating by card position.
+    /// `THEMES`: `var(--pk-embed-bg, #0b6adc)`, `var(--lk-card, #d99a16)`, then grey (games lead 12-24: red is for errors
+    /// only, so the MP's `#c5372f` third colour is grey `#6e6e73` outside a theme), rotating by card position.
     static func deckTheme(_ index: Int, look: CYThemeLook?) -> Color {
         let colors = look?.colors
         switch ((index % 3) + 3) % 3 {
         case 1: return colors?.card.swiftUIColor ?? CYRGB(hex: 0xD99A16).swiftUIColor
-        case 2: return colors?.pop.swiftUIColor ?? CYRGB(hex: 0xC5372F).swiftUIColor
+        case 2: return colors?.pop.swiftUIColor ?? CYRGB(hex: 0x6E6E73).swiftUIColor
         default: return colors?.bg.swiftUIColor ?? CYRGB(hex: 0x0B6ADC).swiftUIColor
         }
     }

@@ -5,11 +5,11 @@ import SwiftUI
 /// G8-kits chance group: the kits that paint their own field follow the MP wxss fallbacks by default and the topic
 /// look inside a theme (`--pk-embed-*` / `--lk-*`).
 @MainActor final class ChanceKitPaletteTests: XCTestCase {
-    /// playkit-random/index.js `themeFor`: blue / yellow / red, rotating by card position (same card, same colour).
+    /// playkit-random/index.js `themeFor`: blue / yellow / grey (red only for errors), rotating by card position.
     func testDeckThemeRotatesByPosition() {
         XCTAssertEqual(CYChanceKitPalette.deckTheme(0, look: nil), CYRGB(hex: 0x0B6ADC).swiftUIColor)
         XCTAssertEqual(CYChanceKitPalette.deckTheme(1, look: nil), CYRGB(hex: 0xD99A16).swiftUIColor)
-        XCTAssertEqual(CYChanceKitPalette.deckTheme(2, look: nil), CYRGB(hex: 0xC5372F).swiftUIColor)
+        XCTAssertEqual(CYChanceKitPalette.deckTheme(2, look: nil), CYRGB(hex: 0x6E6E73).swiftUIColor)
         XCTAssertEqual(CYChanceKitPalette.deckTheme(3, look: nil), CYChanceKitPalette.deckTheme(0, look: nil))
         XCTAssertEqual(CYChanceKitPalette.deckTheme(-1, look: nil), CYChanceKitPalette.deckTheme(2, look: nil))
     }

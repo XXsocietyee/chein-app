@@ -59,19 +59,14 @@ import SwiftUI
                     else { Text(spinning ? LocalizedStringKey("playkit.coin.waiting") : LocalizedStringKey("playkit.coin.idle")) }
                 }
                 .font(.title.weight(.black))
-                // MP `cf__lab`: `正面 · 动作` / `反面 · 动作` before the flip, nothing while it spins, the action after.
-                Group {
-                    if !key.isEmpty {
-                        if !action(key).isEmpty { Text(verbatim: action(key)) }
-                    } else if !spinning {
-                        VStack(spacing: 4) {
-                            ForEach(["heads", "tails"], id: \.self) { face in
-                                faceLabel(face) + Text(verbatim: " · " + action(face))
-                            }
-                        }
-                    }
+                // MP `cf__lab`: the face's action once it has settled, nothing while it spins.
+                if !key.isEmpty, !action(key).isEmpty {
+                    Text(verbatim: action(key)).font(.body).opacity(0.66).lineSpacing(6)
                 }
-                .font(.body).opacity(0.66).lineSpacing(6)
+                // HTML `K.coin`: before the flip, one card per face that has a server action (正面 · … / 反面 · …).
+                if key.isEmpty, !spinning {
+                    ChanceOutcomeCards(items: outcomeItems, columns: 2, fill: ink.opacity(0.12))
+                }
                 // MP `cf__hint`: 轻点或摇一摇 before the flip, 再抛一次 once the face has settled; only while a flip is open.
                 if context.enabled {
                     Label(!faceKey.isEmpty && !spinning ? LocalizedStringKey("playkit.coin.flipAgain") : LocalizedStringKey("playkit.chance.tapOrShake"),
@@ -150,6 +145,11 @@ import SwiftUI
     private func faceLabel(_ face: String) -> Text {
         if let label = faceName(raw[face]["label"].text, fallback: nil) { return Text(verbatim: label) }
         return Text(face == "heads" ? "playkit.coin.heads" : "playkit.coin.tails")
+    }
+    /// The outcome cards before the flip: only faces whose action the server sent.
+    private var outcomeItems: [Text] {
+        ["heads", "tails"].filter { !action($0).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .map { faceLabel($0) + Text(verbatim: " · " + action($0)) }
     }
     /// VoiceOver hears the settled face once: the face name and its action.
     private func spokenFace(_ face: String) -> String {
@@ -289,6 +289,11 @@ private struct ChanceCoinFace: View, Animatable {
                         .accessibilityIdentifier("playkit.dice.total")
                 }
                 if let sub = subLine(values) { sub.font(.body).opacity(0.66).lineSpacing(5).frame(maxWidth: 360) }
+                // HTML `K.dice`: before the roll, one card per die face with a server task (one die only: the server
+                // sends no ranges for two dice).
+                if values.isEmpty, count == 1 {
+                    ChanceOutcomeCards(items: faceItems, columns: 3, fill: CYChanceKitPalette.diceInk(look).opacity(0.06))
+                }
                 // MP `dz__hint` (full screen only): 轻点或摇一摇 before the roll, 再掷一次 after it; only while a roll is open.
                 if !context.inline, context.enabled {
                     Label(values.isEmpty ? LocalizedStringKey("playkit.chance.tapOrShake") : LocalizedStringKey("playkit.dice.rollAgain"),
@@ -324,6 +329,13 @@ private struct ChanceCoinFace: View, Animatable {
             try? await Task.sleep(for: .milliseconds(900))
             rolling = false
             ChanceAnnounce.post(spokenRoll(next))
+        }
+    }
+    /// The outcome cards before the roll: `N · task` for each face the server filled.
+    private var faceItems: [Text] {
+        (raw["faces"].array ?? []).prefix(6).enumerated().compactMap { (index, face) -> Text? in
+            let task = face.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return task.isEmpty ? nil : Text(verbatim: "\(index + 1) · " + task)
         }
     }
     /// VoiceOver hears the settled roll once: the total, then the face's task when there is one.
@@ -468,6 +480,32 @@ private struct ChanceFieldButton: ViewModifier {
                 .accessibilityHint(Text(hint))
         } else {
             content.accessibilityElement(children: .combine)
+        }
+    }
+}
+
+/// HTML `K.coin` / `K.dice` outcome cards (`.gameplay-card`): the server's outcome texts shown before the throw, two or
+/// three to a row, one to a row at the accessibility text sizes; nothing at all when the server sent none.
+private struct ChanceOutcomeCards: View {
+    let items: [Text]
+    let columns: Int
+    let fill: Color
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var body: some View {
+        if !items.isEmpty {
+            let count = typeSize.isAccessibilitySize ? 1 : columns
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm), count: count),
+                      spacing: CYSpacing.sm) {
+                ForEach(items.indices, id: \.self) { index in
+                    items[index]
+                        .font(.footnote)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity)
+                        .padding(CYSpacing.sm)
+                        .background(fill, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+                }
+            }
         }
     }
 }
