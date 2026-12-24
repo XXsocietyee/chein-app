@@ -71,7 +71,7 @@ struct ProfileEditScreen: View {
                 }
                 .padding(.top, showsSave ? 0 : CheinHit.minimum)
                 .ignoresSafeArea(edges: showsSave ? .top : [])
-                AccountNav(trailing: AnyView(AccountIconButton(systemImage: "ellipsis", label: C("更多", "More"), action: more)), hero: true)
+                AccountNav(trailing: AnyView(AccountIconButton(systemImage: "ellipsis", label: C("更多", "More"), action: more).cheinMenuSource()), hero: true)
                     .padding(.horizontal, AccountMetrics.thumbGap)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -263,23 +263,26 @@ struct ProfileEditScreen: View {
                     AccountPhoneJoiningRow()
                 } else {
                     ProfileLine(title: C("手机号", "Phone number"), trailing: phoneValue, trailingEmpty: shown.phone.isEmpty, spokenTrailing: spokenPhone, action: phoneEditable ? phoneSheet : nil)
+                        .cheinMenuSource()
                 }
             }
             profileGroup(2) {
                 ProfileLine(title: C("探索作品", "Showcase"), pictures: Array(shown.pics.prefix(3)), trailing: picsTrailing, trailingEmpty: shown.pics.isEmpty && shown.stagedWorkCount == 0, action: picsSheet)
+                    .cheinMenuSource()
                 ProfileLine(title: C("联系二维码", "Contact QR code"), pictures: shown.wechat && L15ALive.data == nil ? [AccountSample.wechatPicture] : [], trailing: wechatTrailing, trailingEmpty: !shown.wechat && !shown.stagedQR, action: wechatSheet)
+                    .cheinMenuSource()
                 ProfileLine(title: C("路线偏好", "Route preferences"), chips: prefChips, trailing: shown.prefs.isEmpty ? C("未填写", "Not set") : nil, trailingEmpty: shown.prefs.isEmpty, action: prefsSheet)
             }
             // proto: the save status sits in a .pad block under the last group, above the sticky 保存.
             if phase == "submitting" {
                 AccountBanner(tone: .info, text: C("正在保存资料 · 请勿离开本页", "Saving profile · Don't leave this page"), busy: true)
             } else if phase == "success" {
-                AccountBanner(tone: .success, text: C("资料已保存", "Info saved"))
+                AccountBanner(tone: .success, text: C("资料已保存", "Profile saved"))
             } else if phase == "failed" {
                 AccountBanner(
                     tone: .failure,
                     text: C("资料没有保存", "Profile not saved"),
-                    detail: liveFailure ?? C("网络没连上，请检查后重试", "No connection, check your network and retry"),
+                    detail: liveFailure ?? C("网络没连上，请检查后重试", "No connection. Check your network and try again"),
                     actionTitle: C("重试保存", "Retry saving")
                 ) {
                     withAnimation(CheinMotion.glass) { phase = "submitting" }
@@ -289,7 +292,7 @@ struct ProfileEditScreen: View {
                 AccountBanner(
                     tone: .failure,
                     text: C("资料没有保存", "Profile not saved"),
-                    detail: C("昵称已被占用，请换一个", "That nickname is taken, please choose another"),
+                    detail: C("昵称已被占用，请换一个", "That nickname is taken. Please choose another"),
                     actionTitle: C("改昵称", "Change nickname")
                 ) {
                     hub.go("profile-edit", params: ["from": "profile", "focus": "nick", "taken": "1"], state: "f-error")
@@ -365,6 +368,7 @@ struct ProfileEditScreen: View {
                 }
                 .buttonStyle(AccountPressStyle())
                 .accessibilityLabel(Text(hub.text(C("修改头像", "Change avatar"))))
+                .cheinMenuSource()
                 Text(hub.text(displayName))
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -410,6 +414,7 @@ struct ProfileEditScreen: View {
                             .background(CheinColor.primaryFill.opacity(AccountMetrics.ruleAlpha), in: CheinRadius.continuous(CheinRadius.s))
                     }
                     .buttonStyle(AccountPressStyle())
+                    .cheinMenuSource()
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, 14)
                 }
@@ -543,7 +548,7 @@ struct ProfileEditScreen: View {
                 AccountAction(title: C("解除绑定", "Unlink"), destructive: true) {
                     hub.ask(
                         C("解除绑定手机号？", "Unlink phone number?"),
-                        message: C("解绑后将无法通过短信验证注销账号", "After unlinking, you can't cancel your account with SMS verification"),
+                        message: C("解绑后将无法通过短信验证注销账号", "After unlinking, you can't delete your account with SMS verification"),
                         confirm: C("解除绑定", "Unlink"),
                         destructive: true
                     ) {
@@ -790,7 +795,7 @@ private struct NameSheet: View {
     }
 
     private var taken: Bool {
-        issue == C("这个昵称已被占用，换一个试试", "That nickname is taken, try another")
+        issue == C("这个昵称已被占用，换一个试试", "That nickname is taken. Try another")
     }
 
     private var suggestions: [String] {
@@ -941,7 +946,7 @@ private struct PicsSheet: View {
         ProfileEditor(title: C("探索作品", "Showcase"), onConfirm: {
             hub.profile.pics = pics
             hub.dismissOverlays()
-            hub.say(C("探索作品已更新", "Exploration work updated"))
+            hub.say(C("探索作品已更新", "Showcase updated"))
         }) {
             ProfileMediaGrid {
                 ForEach(pics.indices, id: \.self) { index in
@@ -963,7 +968,7 @@ private struct PicsSheet: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(AccountPressStyle())
-                        .accessibilityLabel(Text(hub.text(C("删除这张作品图", "Delete this work image"))))
+                        .accessibilityLabel(Text(hub.text(C("删除这张作品图", "Delete this photo"))))
                     }
                     .aspectRatio(1, contentMode: .fit)
                     .transition(.asymmetric(insertion: .scale(scale: 0.98).combined(with: .opacity).combined(with: .offset(y: 8)), removal: .scale(scale: 0.6).combined(with: .opacity)))
@@ -1394,7 +1399,7 @@ struct ProfileKitForm: View {
             multiline: true,
             focus: $bioFocus
         )
-        CheinPickerField(hub.text(C("路线偏好", "Route preference")), value: prefsText) {
+        CheinPickerField(hub.text(C("路线偏好", "Route preferences")), value: prefsText) {
             nickFocus = false
             bioFocus = false
             hub.present(PrefsSheet(target: $prefs), full: false)

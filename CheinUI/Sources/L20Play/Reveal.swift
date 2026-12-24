@@ -277,7 +277,7 @@ struct StationRevealPage: View {
             .padding(.top, 12)
             if model.heavy {
                 RevealCard {
-                    RevealStatusRow(tone: CheinColor.warning, title: t("模型偏大", "Heavy model"), detail: t("建议 10 万面、2048² 以内", "Keep under 100K faces, 2048²"))
+                    RevealStatusRow(tone: CheinColor.warning, title: t("模型偏大", "Model too large"), detail: t("建议 10 万面、2048² 以内", "Keep under 100K faces, 2048²"))
                 }
                 .padding(.top, 12)
             }
@@ -450,7 +450,7 @@ struct StationRevealPage: View {
                     }
                 }
             }
-            RevealFoot(t("放在地上、认一张图可以加 3D 模型", "On the ground / on a picture can use a 3D model"))
+            RevealFoot(t("放在地上、认一张图可以加 3D 模型", "“On the ground” and “On a picture” can use a 3D model"))
         }
         .presentationDetents([.medium])
     }
@@ -831,7 +831,7 @@ struct RevealSheet<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        NavigationStack {
+        CheinSheetRoot {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) { content() }
                     .padding(.top, 8)

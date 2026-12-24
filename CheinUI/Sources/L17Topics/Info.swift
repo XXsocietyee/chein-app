@@ -97,7 +97,7 @@ struct L17InfoGuide: View {
                 L17ProjGroup {
                     mode(L17Copy("城市定向", "City orienteering"), L17Copy("按顺序走完每一站", "Stops in order"), "flag.fill", index: 0) { session.go("home") }
                     mode(L17Copy("自由探索", "Free exploring"), L17Copy("按自己的顺序盖章", "Collect stamps in any order"), "point.topleft.down.to.point.bottomright.curvepath", index: 1) { session.go("home") }
-                    mode(L17Copy("漫游", "Roaming"), L17Copy("走过的街区会被点亮", "Streets you walk light up"), "location.fill", index: 2) { session.go("roam") }
+                    mode(L17Copy("漫游", "Roaming"), L17Copy("走过的街区会被点亮", "Blocks you walk light up"), "location.fill", index: 2) { session.go("roam") }
                 }
                 .padding(.top, L17Metric.tight)
                 .l17ProjRise(0)
@@ -360,10 +360,13 @@ struct L17InfoDetail: View {
                 .accessibilityHidden(!titleInBar)
         }
         // proto `ifd.nav`: share stays on the loading skeleton and the load error (12-21 pairs).
-        if ["normal", "loading", "error"].contains(phase) {
+        // Release: 分享 only with the article's own link, and only once the article itself is read (while it loads or
+        // after an error the page has no title of its own to send); previews keep the approved states.
+        if CheinData.samplesAllowed ? ["normal", "loading", "error"].contains(phase) : (phase == "normal" && shareLink != nil) {
             ToolbarItem(placement: .l17Trail) {
-                L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share")) {
-                    session.show(.share(shareText))
+                L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share"),
+                              share: CheinData.samplesAllowed ? nil : L17Share(text: shareText, link: shareLink)) {
+                    session.show(.share(shareText, link: shareLink))
                 }
             }
         }
@@ -454,6 +457,9 @@ struct L17InfoDetail: View {
                             L17Text(item, style: .body)
                                 .lineSpacing(L17Metric.tight)
                         }
+                        // `.r2a-doc` 17/1.65 = 28 pt lines: 8 pt leading between the lines of a point, its half above and
+                        // below a point, then `li{margin:0 0 8px}`: 36 pt from point to point.
+                        .padding(.vertical, L17Metric.tight / 2)
                     }
                 }
                 .padding(.bottom, 14)
@@ -474,6 +480,21 @@ struct L17InfoDetail: View {
     private var shareText: String {
         let brand = lang == .en ? "Chein" : "城瘾"
         return "\(brand) · \(doc.title.text(lang))"
+    }
+
+    /// The article's own link: the guide-article page the app's link router opens as info-detail
+    /// (`NativeSessionLinkPage`), by the live article's server id. nil in previews and for a non-server id.
+    private var shareLink: String? {
+        guard provider != nil, let path = Self.sharePath(docID: session.docID) else { return nil }
+        return CheinShareLink.link(path)
+    }
+
+    /// The article page's path by its server id, from either form the page gets: `12` (a link) or `info-12` (the list
+    /// and 其他文章). A sample id (`d1`) has none.
+    nonisolated static func sharePath(docID: String) -> String? {
+        let raw = docID.hasPrefix("info-") ? String(docID.dropFirst("info-".count)) : docID
+        guard let id = Int(raw), id > 0, String(id) == raw else { return nil }
+        return "subpackageA/pages/infomationdetail/infomationdetail?id=\(id)"
     }
 }
 

@@ -75,7 +75,7 @@ enum L05ReportData {
 
     /// R4 moment: kicker over the serif title (`R4.moment`).
     static let kicker = CheinCopy(zh: "外滩夜行 · 圣诞颂歌 · 12月10日", en: "Bund Night Walk · A Christmas Carol · Dec 10")
-    static let allSealed = CheinCopy(zh: "六站全印", en: "All six sealed")
+    static let allSealed = CheinCopy(zh: "六站全印", en: "All six stamped")
     static let stopInProgress = CheinCopy(zh: "第 4 站 · 进行中", en: "Stop 4 · in progress")
     static let clearedOn = CheinCopy(zh: "已通关 · 12月10日", en: "Cleared · Dec 10")
     static let players = 128
@@ -120,21 +120,21 @@ struct L05Badge {
 }
 
 enum L05Badges {
-    static let city = CheinCopy(zh: "城市纪念章", en: "City commemorative stamp")
+    static let city = CheinCopy(zh: "城市纪念章", en: "City badges")
     static let feat = CheinCopy(zh: "成就", en: "Achievements")
-    static let shop = CheinCopy(zh: "探店", en: "Shop exploring")
-    static let cityRarity = CheinCopy(zh: "城市纪念章", en: "City commemorative stamp")
+    static let shop = CheinCopy(zh: "探店", en: "Shop visits")
+    static let cityRarity = CheinCopy(zh: "城市纪念章", en: "City badges")
     static let featRarity = CheinCopy(zh: "成就徽章", en: "Achievement badges")
     static let shopRarity = CheinCopy(zh: "探店勋章", en: "Shop explorer badges")
-    static let reward = CheinCopy(zh: "城市节点点亮奖励", en: "City node lighting rewards")
+    static let reward = CheinCopy(zh: "城市节点点亮奖励", en: "Rewards for lighting up the city")
 
     static let all: [L05Badge] = [
         L05Badge(group: city, name: CheinCopy(zh: "外滩源", en: "Rockbund"), meta: CheinCopy(zh: "12月10日", en: "Dec 10"), glyph: "外", tone: 0, detail: reward, condition: CheinCopy(zh: "到达外滩源并完成地点挑战", en: "Reach Rockbund and finish the location challenge"), rarity: cityRarity, locked: false),
         L05Badge(group: city, name: CheinCopy(zh: "老门柱", en: "Old gatepost"), meta: CheinCopy(zh: "12月10日", en: "Dec 10"), glyph: "门", tone: 1, detail: reward, condition: CheinCopy(zh: "在老门柱投一张城市签", en: "Cast a city fortune at the old gatepost"), rarity: cityRarity, locked: false),
         L05Badge(group: city, name: CheinCopy(zh: "苏州河", en: "Suzhou Creek"), meta: CheinCopy(zh: "尚未点亮", en: "Not lit yet"), glyph: "河", tone: 2, detail: reward, condition: CheinCopy(zh: "沿苏州河走完 3 公里", en: "Walk 3 km along Suzhou Creek"), rarity: cityRarity, locked: true),
-        L05Badge(group: feat, name: CheinCopy(zh: "开始在场", en: "Start Being Here"), meta: CheinCopy(zh: "已点亮", en: "Lit up"), glyph: "★", tone: 3, detail: CheinCopy(zh: "第一次在城市里留下足迹", en: "Left your first footprints in the city"), condition: CheinCopy(zh: "完成第一次漫游", en: "Complete your first Roam"), rarity: featRarity, locked: false),
+        L05Badge(group: feat, name: CheinCopy(zh: "开始在场", en: "Start being here"), meta: CheinCopy(zh: "已点亮", en: "Lit up"), glyph: "★", tone: 3, detail: CheinCopy(zh: "第一次在城市里留下足迹", en: "Left your first footprints in the city"), condition: CheinCopy(zh: "完成第一次漫游", en: "Complete your first roam"), rarity: featRarity, locked: false),
         L05Badge(group: feat, name: CheinCopy(zh: "老城慢行者", en: "Old town stroller"), meta: CheinCopy(zh: "12月10日", en: "Dec 10"), glyph: "慢", tone: 0, detail: CheinCopy(zh: "慢慢走，才看得见城市", en: "Walk slowly to really see the city"), condition: CheinCopy(zh: "一次漫游超过 3 公里", en: "Go over 3 km in one roam"), rarity: featRarity, locked: false),
-        L05Badge(group: feat, name: CheinCopy(zh: "夜行者", en: "Night walker"), meta: CheinCopy(zh: "天黑后漫游一次", en: "Roam once after dark"), glyph: "夜", tone: 1, detail: CheinCopy(zh: "", en: ""), condition: CheinCopy(zh: "在 19:00 之后开始一次漫游", en: "Start a Roam after 19:00"), rarity: featRarity, locked: true),
+        L05Badge(group: feat, name: CheinCopy(zh: "夜行者", en: "Night walker"), meta: CheinCopy(zh: "天黑后漫游一次", en: "Roam once after dark"), glyph: "夜", tone: 1, detail: CheinCopy(zh: "", en: ""), condition: CheinCopy(zh: "在 19:00 之后开始一次漫游", en: "Start a roam after 19:00"), rarity: featRarity, locked: true),
         L05Badge(group: shop, name: CheinCopy(zh: "三家店", en: "Three shops"), meta: CheinCopy(zh: "11月15日", en: "Nov 15"), glyph: "店", tone: 2, detail: CheinCopy(zh: "一次漫游探三家店", en: "Explore three shops in one roam"), condition: CheinCopy(zh: "一次漫游内到店互动 3 家", en: "Interact with 3 shops in one roam"), rarity: shopRarity, locked: false),
         L05Badge(group: shop, name: CheinCopy(zh: "老主顾", en: "Regular customer"), meta: CheinCopy(zh: "同一家店去 3 次", en: "Visit the same shop 3 times"), glyph: "熟", tone: 3, detail: CheinCopy(zh: "", en: ""), condition: CheinCopy(zh: "在同一家店完成 3 次互动", en: "Complete 3 interactions at the same shop"), rarity: shopRarity, locked: true)
     ]
@@ -209,9 +209,9 @@ enum L05Objects {
         L05Object(id: "o2", title: CheinCopy(zh: "豆浆杯", en: "Soy milk cup"), category: CheinCopy(zh: "食物", en: "Food"), key: "food", place: CheinCopy(zh: "巷口豆浆", en: "Soy milk at the alley entrance"), symbol: "cup.and.saucer", tone: 1, generating: false),
         L05Object(id: "o3", title: CheinCopy(zh: "旧书一本", en: "An old book"), category: CheinCopy(zh: "书籍", en: "Books"), key: "books", place: CheinCopy(zh: "苏州河书店", en: "Suzhou Creek Bookstore"), symbol: "book", tone: 2, generating: true),
         L05Object(id: "o4", title: CheinCopy(zh: "帆布包", en: "Canvas bag"), category: CheinCopy(zh: "包袋", en: "Bags"), key: "bags", place: CheinCopy(zh: "武康路", en: "Wukang Rd"), symbol: "bag", tone: 3, generating: false),
-        L05Object(id: "o5", title: CheinCopy(zh: "胶片相机", en: "Film camera"), category: CheinCopy(zh: "电子", en: "Electronic"), key: "electronics", place: CheinCopy(zh: "弄堂照相馆", en: "Alley Photo Studio"), symbol: "camera", tone: 0, generating: false),
+        L05Object(id: "o5", title: CheinCopy(zh: "胶片相机", en: "Film camera"), category: CheinCopy(zh: "电子", en: "Electronics"), key: "electronics", place: CheinCopy(zh: "弄堂照相馆", en: "Alley Photo Studio"), symbol: "camera", tone: 0, generating: false),
         L05Object(id: "o6", title: CheinCopy(zh: "围巾", en: "Scarf"), category: CheinCopy(zh: "服饰", en: "Apparel"), key: "clothing", place: CheinCopy(zh: "北外滩", en: "North Bund"), symbol: "tshirt", tone: 1, generating: false),
-        L05Object(id: "o7", title: CheinCopy(zh: "小熊挂件", en: "Little bear charm"), category: CheinCopy(zh: "玩具", en: "Toy"), key: "toys", place: CheinCopy(zh: "豫园", en: "Yu Garden"), symbol: "teddybear", tone: 2, generating: false)
+        L05Object(id: "o7", title: CheinCopy(zh: "小熊挂件", en: "Little bear charm"), category: CheinCopy(zh: "玩具", en: "Toys"), key: "toys", place: CheinCopy(zh: "豫园", en: "Yu Garden"), symbol: "teddybear", tone: 2, generating: false)
     ]
 
     /// A live card once p3-object-cards loaded it, else a sample.
@@ -225,9 +225,9 @@ enum L05Objects {
         L05Category(name: CheinCopy(zh: "书籍", en: "Books"), key: "books", symbol: "book"),
         L05Category(name: CheinCopy(zh: "包袋", en: "Bags"), key: "bags", symbol: "bag"),
         L05Category(name: CheinCopy(zh: "服饰", en: "Apparel"), key: "clothing", symbol: "tshirt"),
-        L05Category(name: CheinCopy(zh: "电子", en: "Electronic"), key: "electronics", symbol: "camera"),
+        L05Category(name: CheinCopy(zh: "电子", en: "Electronics"), key: "electronics", symbol: "camera"),
         L05Category(name: CheinCopy(zh: "日用", en: "Daily essentials"), key: "daily", symbol: "cup.and.saucer"),
-        L05Category(name: CheinCopy(zh: "玩具", en: "Toy"), key: "toys", symbol: "teddybear"),
+        L05Category(name: CheinCopy(zh: "玩具", en: "Toys"), key: "toys", symbol: "teddybear"),
         L05Category(name: CheinCopy(zh: "其他", en: "Other"), key: "other", symbol: "tag")
     ]
 }

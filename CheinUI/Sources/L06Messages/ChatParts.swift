@@ -381,6 +381,7 @@ struct L06ChatViewer: View {
                         }
                         .buttonStyle(L06PressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
+                        .cheinMenuSource()
                     } else {
                         Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }

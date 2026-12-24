@@ -71,6 +71,19 @@ final class L18PublishLive: L18PublishData {
     }
 
     func l18Options(_ kind: L18PublishOptionKind) async -> CheinLoad<[L18PublishOption]> {
+        if case .templateCategories = kind {
+            // A stop game's categories (type 4), the old template editor's read, never the route categories (type 1).
+            guard let session else { return .failed(message: "") }
+            let request: DiscoveryReadRequest<[DiscoveryCategory]> = session.templateMetadataCategoriesRequest()
+            do {
+                let rows: [DiscoveryCategory] = try await request.read()
+                let options: [L18PublishOption] = rows.filter { $0.id > 0 }.map { L18PublishOption(id: $0.id, name: $0.name) }
+                return options.isEmpty ? .empty : .loaded(options)
+            } catch {
+                if (error as? APIError) == .unauthorized { request.onUnauthorized() }
+                return .failed(message: "")
+            }
+        }
         guard let session, let service = session.publishingService, let account = session.publishingSession else {
             return .failed(message: "")
         }
@@ -78,7 +91,7 @@ final class L18PublishLive: L18PublishData {
         switch kind {
         case .activityCategories:
             query = .categories(activity: true)
-        case .topicCategories:
+        case .topicCategories, .templateCategories:
             query = .categories(activity: false)
         case .templates(let keyword):
             query = .templates(keyword: keyword, scope: "")
@@ -88,11 +101,39 @@ final class L18PublishLive: L18PublishData {
         do {
             let value: ProjectEditJSON = try await service.read(query, session: account)
             let options: [PublishingOption] = try PublishingContracts.options(value, kind: query)
-            let rows: [L18PublishOption] = options.map { L18PublishOption(id: $0.id, name: $0.name, detail: $0.detail) }
+            var rows: [L18PublishOption] = options.map { L18PublishOption(id: $0.id, name: $0.name, detail: $0.detail) }
+            switch kind {
+            case .templates:
+                rows = rows.map { Self.l18TemplateOption($0, value: value) }
+            case .collaborators:
+                // No follow count is left out (never `—`); the page names a person without a nickname 城瘾玩家.
+                rows = rows.map { option in
+                    var next: L18PublishOption = option
+                    if next.detail == "—" { next.detail = "" }
+                    return next
+                }
+            default:
+                break
+            }
             return rows.isEmpty ? .empty : .loaded(rows)
         } catch {
             return .failed(message: error.localizedDescription)
         }
+    }
+
+    /// 选择模板: the row's cover, players, minutes and 审核中 (`draftStatus 1` / `status 0`), as the old picker read them.
+    static func l18TemplateOption(_ option: L18PublishOption, value: ProjectEditJSON) -> L18PublishOption {
+        guard let row = (value.object?["rows"]?.array ?? []).compactMap({ $0.object }).first(where: { $0["id"]?.integer == option.id }) else {
+            return option
+        }
+        var next: L18PublishOption = option
+        next.picture = (row["imgUrl"]?.text ?? "").split(whereSeparator: { $0 == "," || $0 == ";" })
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { $0.lowercased().hasPrefix("https://") && URL(string: $0)?.host != nil }
+        next.detail = (row["players"]?.text ?? row["players"]?.integer.map(String.init) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if let duration = row["duration"]?.integer, duration > 0 { next.minutes = duration > 300 ? duration / 60 : duration }
+        if let choice = try? ActivityTemplateChoice(.object(row)) { next.reviewing = choice.availability == .reviewing }
+        return next
     }
 
     func l18MerchantAccess() async -> L18MerchantAccess {
@@ -405,7 +446,7 @@ extension L18PublishLive {
         case 2: footKey = "publisherPricing.termsFreezeWhenSalesOpenSettlement44"
         default: footKey = "publisherPricing.theLineupFreezesWhenSalesOpen"
         }
-        let info = L18PartnerInfo(
+        var info = L18PartnerInfo(
             partnerID: partnerID,
             club: club,
             name: name,
@@ -416,6 +457,7 @@ extension L18PublishLive {
             fixedFee: Double(terms.fixedFee ?? "") ?? 0,
             foot: Self.l18Text(footKey) ?? ""
         )
+        info.termsKnown = L18PartnerTerms.known(mode: terms.mode, share: share, fee: terms.fixedFee)
         return .loaded(info)
     }
 
@@ -617,7 +659,9 @@ extension L18PublishLive {
         case .pending: state = "normal"
         case .rejected: state = "rejected"
         case .confirmed, .running: state = "done"
-        case .ended, .cooped: state = "closed"
+        case .ended: state = "closed"
+        // An accepted co-op invite is hosting (合作已达成), not over; past the topic's end it is over.
+        case .cooped: state = L18MerchantCoop.state(endDay: facts.endDate, today: facts.today)
         }
         let detail: MerchantContentValue = facts.detail
         func text(_ value: MerchantContentValue) -> String {
@@ -644,6 +688,7 @@ extension L18PublishLive {
             verified: facts.verified
         )
         info.registrationID = facts.registrationID ?? 0
+        info.countsKnown = detail["totalOrderNum"].integer != nil && detail["verifiedNum"].integer != nil
         info.canResubmit = facts.registrationID != nil
             && MerchantRegistrationEditEligibility.allows(status: facts.status, auditStatus: detail["auditStatus"].integer)
         return .loaded(info)

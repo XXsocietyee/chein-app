@@ -362,8 +362,7 @@ struct L02SearchMap: View {
 
     private var permissionCard: some View {
         HStack(spacing: CheinRadius.s - 2) {
-            Image(systemName: "mappin")
-                .font(.chein(.body))
+            CheinPin(style: .body)
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityHidden(true)
             Text(L02MCCopy.permOff.l02(lang))

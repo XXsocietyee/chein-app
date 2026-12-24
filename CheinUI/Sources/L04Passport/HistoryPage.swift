@@ -177,24 +177,11 @@ struct HistoryPage: View {
         }
     }
 
-    /// Reference roam-history@empty: the prototype's empty figure (168 × 150), 还没有漫游记录, then the full-width primary.
+    /// Reference roam-history@empty (roam.js 239, `xcxArt`): the kit's empty drawing, 还没有漫游记录, then the primary.
     private var emptyState: some View {
-        VStack(spacing: CheinSpace.side) {
-            CheinPicture("empty/empty_state_figure.png", mode: .fit)
-                .frame(width: 168, height: 150)
-                .accessibilityHidden(true)
-            Text(L04Copy.noHistory.text(lang))
-                .font(.chein(.subhead, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .l04Wrap(.center)
-            CheinButton(L04Copy.firstRoam.text(lang)) {
-                session.open(CheinLink.to("roam-start"))
-            }
+        CheinEmptyArt(L04Copy.noHistory.text(lang), actionTitle: L04Copy.firstRoam.text(lang)) {
+            session.open(CheinLink.to("roam-start"))
         }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop)
     }
 
     private func historyState(

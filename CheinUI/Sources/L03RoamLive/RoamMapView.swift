@@ -18,6 +18,8 @@ enum MapSheet: Identifiable, Equatable {
 struct RoamMapPage: View {
     var state: String
     var isRoot: Bool
+    /// lane-back-1224: this lane was pushed by another lane (the frame), so the first page can be swiped back too.
+    @Environment(\.cheinPushedPage) private var pushed
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -144,7 +146,7 @@ struct RoamMapPage: View {
         .background(CheinColor.surface.ignoresSafeArea())
         .l03HideBar()
         .l03HideSystemBack()
-        .cheinSystemSwipeBack(isRoot ? nil : true)
+        .cheinSystemSwipeBack(L03Back.swipe(isRoot: isRoot, pushed: pushed))
         .overlay {
             L03SheetStack(items: stack, tall: { if case .list = $0 { return true }; return false }, onPop: popTop) { item in
                 sheetBody(item)
@@ -311,8 +313,7 @@ struct RoamMapPage: View {
     private func pill(_ title: String, symbol: String? = nil, trailing: String? = nil, dark: Bool = false) -> some View {
         HStack(spacing: dark ? 6 : 3) {
             if let symbol {
-                Image(systemName: symbol)
-                    .font(.chein(.caption, weight: .semibold))
+                L03Glyph(symbol, .caption, weight: .semibold)
             }
             Text(title)
                 .font(.chein(.footnote, weight: .semibold))
@@ -802,8 +803,8 @@ struct RoamMapPage: View {
 enum L03RoamMapLive {
     static let noPast = CheinCopy(zh: "还没有漫游记录", en: "No roams yet")
     static let here = CheinCopy(zh: "当前位置", en: "Current area")
-    static let noPlaces = CheinCopy(zh: "附近还没有据点", en: "No places around here yet")
-    static let placesFail = CheinCopy(zh: "据点加载失败，请检查网络或定位", en: "Couldn't load places. Check your network or location")
+    static let noPlaces = CheinCopy(zh: "附近还没有据点", en: "No spots nearby yet")
+    static let placesFail = CheinCopy(zh: "据点加载失败，请检查网络或定位", en: "Couldn't load spots. Check your network or location")
     static let shop = CheinCopy(zh: "商户", en: "Shop")
     static let found = CheinCopy(zh: "已发现", en: "Found")
     static let redeem = CheinCopy(zh: "待兑换", en: "To redeem")

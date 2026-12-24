@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 /// 漫游 intro pieces from `proto/pages/roam-journey/xcx-roam-root.js` (`banners`, `passport`, `overlayIntro`, the
@@ -61,7 +62,7 @@ extension L01Fixtures {
         IntroSeal(glyph: "源", name: CheinCopy(zh: "外滩源", en: "Rockbund")),
         IntroSeal(glyph: "邮", name: CheinCopy(zh: "邮政大楼", en: "Post Office Building")),
         IntroSeal(glyph: "湾", name: CheinCopy(zh: "苏河湾", en: "Suhe Bay")),
-        IntroSeal(glyph: "渡", name: CheinCopy(zh: "外白渡桥", en: "Garden Bridge")),
+        IntroSeal(glyph: "渡", name: CheinCopy(zh: "外白渡桥", en: "Waibaidu Bridge")),
         IntroSeal(glyph: "仓", name: CheinCopy(zh: "四行仓库", en: "Sihang Warehouse")),
         IntroSeal(glyph: "园", name: CheinCopy(zh: "豫园", en: "Yu Garden")),
         IntroSeal(glyph: "庙", name: CheinCopy(zh: "城隍庙", en: "City God Temple")),
@@ -240,7 +241,7 @@ struct L01RoamIntroPassportLoading: View {
             .padding(.horizontal, CheinSpace.titleToContent)
             .padding(.top, CheinRadius.s)
             .accessibilityElement()
-            .accessibilityLabel(Text(CheinCopy(zh: "正在读取漫游护照", en: "Loading Roam Passport").text(lang)))
+            .accessibilityLabel(Text(CheinCopy(zh: "正在读取漫游护照", en: "Loading roam passport").text(lang)))
         }
         .padding(.bottom, CheinSpace.rowHeight + CheinSpace.titleToContent)
     }
@@ -270,13 +271,13 @@ struct L01RoamIntroCityPassport: View {
             CheinPaperGroupTitle(CheinCopy(zh: "我的", en: "Mine").text(lang))
             CheinPaperList(radius: 26, side: CheinSpace.side) {
                 row("roam-journey/passport/history.png", CheinCopy(zh: "漫游记录", en: "Roam history"), "4 " + CheinCopy(zh: "次", en: "times").text(lang)) {
-                    session.open("roam-history", fromCard: true)
+                    session.open("roam-history")
                 }
                 row("roam-journey/passport/stamp.png", CheinCopy(zh: "集邮册", en: "Stamp album"), "7 " + CheinCopy(zh: "张", en: "stamps").text(lang), divider: true) {
-                    session.open("p3-stamp-album", fromCard: true)
+                    session.open("p3-stamp-album")
                 }
                 row("roam-journey/passport/goals.png", CheinCopy(zh: "探索目标", en: "Exploration goals"), "2 / 5", divider: true) {
-                    session.open("tools-goals", fromCard: true)
+                    session.open("tools-goals")
                 }
             }
             CheinPaperSection(CheinCopy(zh: "去走走", en: "Go explore").text(lang), top: 32, side: CheinSpace.side)
@@ -285,9 +286,9 @@ struct L01RoamIntroCityPassport: View {
                     trip(0, CheinCopy(zh: "官方活动", en: "Official event"), CheinCopy(zh: "限时任务与奖励", en: "Timed tasks and rewards"),
                          "roam-journey/passport/event.webp", action: onTasks)
                     trip(1, CheinCopy(zh: "官方路线", en: "Official route"), CheinCopy(zh: "6 条路线", en: "6 routes"),
-                         "roam-journey/passport/routes.webp") { session.open("official-routes", fromCard: true) }
+                         "roam-journey/passport/routes.webp") { session.open("official-routes") }
                     trip(2, CheinCopy(zh: "发现附近店铺", en: "Discover nearby shops"), CheinCopy(zh: "现在能去哪", en: "Where you can go now"),
-                         "roam-journey/passport/discover.webp") { session.open("roam-nearby", fromCard: true) }
+                         "roam-journey/passport/discover.webp") { session.open("roam-nearby") }
                 }
                 .scrollTargetLayout()
                 .padding(.horizontal, CheinSpace.side)
@@ -306,7 +307,7 @@ struct L01RoamIntroCityPassport: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .lastTextBaseline, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    L01Text(CheinCopy(zh: "上海 · 探索者", en: "Shanghai · explorer"))
+                    L01Text(CheinCopy(zh: "上海 · 探索者", en: "Shanghai · Explorer"))
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinPaper.accent)
                     L01Text(CheinCopy(zh: "城市护照", en: "City Passport"))
@@ -535,7 +536,7 @@ struct L01RoamIntroEntrySheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        CheinSheetRoot {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     switch entry.state {
@@ -639,7 +640,7 @@ struct L01RoamIntroEntrySheet: View {
                 .contentShape(CheinRadius.continuous(14))
             }
             .buttonStyle(L01CardTap())
-            .accessibilityLabel(Text(CheinCopy(zh: "查看队伍 周末小队", en: "View team Weekend squad").text(lang)))
+            .accessibilityLabel(Text(CheinCopy(zh: "查看队伍 周末小队", en: "View team: Weekend squad").text(lang)))
             if joined {
                 CheinButton(CheinCopy(zh: "发起组队", en: "Start a team").text(lang)) {
                     leave(to: "activity-detail")
@@ -702,8 +703,7 @@ struct L01RoamIntroEntrySheet: View {
         VStack(alignment: .leading, spacing: 0) {
             heading(CheinCopy(zh: "山阴路", en: "Shanyin Road"))
             HStack(spacing: 10) {
-                Image(systemName: "mappin")
-                    .font(.chein(.footnote, weight: .semibold))
+                L01APin(style: .footnote)
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: L01RoamIntroMetric.pinDisc, height: L01RoamIntroMetric.pinDisc)
                     .background(CheinColor.secondaryFill, in: Circle())
@@ -787,7 +787,7 @@ struct L01RoamIntroTasksSheet: View {
     private var emptyTitle: CheinCopy {
         switch filter {
         case 1: return CheinCopy(zh: "暂无即将上线的活动", en: "No upcoming events")
-        case 2: return CheinCopy(zh: "暂无已结束的活动", en: "No ended events")
+        case 2: return CheinCopy(zh: "暂无已结束的活动", en: "No past events")
         case 3: return CheinCopy(zh: "你还没有参加活动", en: "You haven't joined any events")
         default: return CheinCopy(zh: "暂无进行中的活动", en: "No ongoing events")
         }

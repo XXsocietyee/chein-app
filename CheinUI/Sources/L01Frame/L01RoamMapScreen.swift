@@ -207,6 +207,8 @@ struct L01RoamMapScreen: View {
                 ProgressView()
                     .controlSize(.mini)
                     .tint(CheinColor.textPrimary)
+            } else if symbol == "mappin" {
+                L01APin(style: .caption)
             } else if let symbol {
                 Image(systemName: symbol)
                     .font(.chein(.caption))
@@ -261,7 +263,7 @@ struct L01RoamMapScreen: View {
                     endPoint: .bottom
                 )
                 VStack(alignment: .leading, spacing: 4) {
-                    L01Text(CheinCopy(zh: "城市定向", en: "City orienteering"))
+                    L01Text(CheinCopy(zh: "城市定向", en: "City Orienteering"))
                         .font(.chein(.caption, weight: .bold))
                         .foregroundStyle(L01RoamWalkTone.ink)
                         .padding(.horizontal, 7)

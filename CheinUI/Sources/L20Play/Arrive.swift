@@ -191,7 +191,7 @@ struct PlayArrivePage: View {
 
     private var offline: some View {
         VStack(alignment: .leading, spacing: PlayMeasure.visitGap) {
-            VisitNotice(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time", role: .destructive, system: "wifi.slash")
+            VisitNotice(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection. Showing what was saved last time", role: .destructive, system: "wifi.slash")
                 .padding(.horizontal, CheinSpace.side)
             VerificationCard {
                 Txt("网络没连上", style: .title3, weight: .bold)
@@ -299,7 +299,7 @@ struct AppealSheet: View {
             CheinTextField(
                 CheinCopy(zh: "说明", en: "Details").text(lang),
                 text: $session.appealText,
-                helper: CheinCopy(zh: "例如：我站在老码头 3 号门口，定位一直漂到江对岸", en: "e.g. I was at gate 3 of the old pier and the location kept jumping across the river").text(lang),
+                helper: CheinCopy(zh: "例如：我站在老码头 3 号门口，定位一直漂到江对岸", en: "e.g. I was at gate 3 of the Old Dock and the location kept jumping across the river").text(lang),
                 limit: 200,
                 rule: CheinFieldRule(minLength: 6, message: CheinCopy(zh: "至少 6 个字，说清楚当时的情况", en: "At least 6 characters — say what happened")),
                 multiline: true
@@ -424,7 +424,7 @@ struct PlayScanPage: View {
                 refusal = message.isEmpty ? nil : message
                 session.setState("invalid")
             case .pending:
-                session.report(L20Copy.both("已提交，等待确认", "Sent. Awaiting confirmation"), haptic: .warning)
+                session.report(L20Copy.both("已提交，等待确认", "Sent, awaiting confirmation"), haptic: .warning)
             case .unavailable:
                 session.report(L20Copy.both("这一站现在不能扫码到达", "This stop can't take a code right now"), haptic: .warning)
             }
@@ -1044,7 +1044,7 @@ struct ArriveAppealForm: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinHit.minimum)
-            CheinFormPage(t("填写申诉", "Appeal"), subtitle: t("老码头 · 第 3 站 · 距离 41 m · 精度 ±11 m", "Old Pier · stop 3 · 41 m away · accuracy ±11 m")) {
+            CheinFormPage(t("填写申诉", "Appeal"), subtitle: t("老码头 · 第 3 站 · 距离 41 m · 精度 ±11 m", "Old Dock · stop 3 · 41 m away · accuracy ±11 m")) {
                 CheinPickerField(t("申诉理由", "Reason"), value: reason.map { r in t(r, Self.reasons.first { $0.0 == r }?.1 ?? r) }) { picking = true }
                 CheinTextField(
                     t("说明", "Details"),
@@ -1095,7 +1095,7 @@ struct ArriveAppealForm: View {
         .alert(t("申诉怎么处理", "How appeals work"), isPresented: $help) {
             Button(t("知道了", "OK"), role: .cancel) {}
         } message: {
-            Text(t("主办方会对照你的定位轨迹和照片，24 小时内给出结果；通过后这一站记为已到达。", "The organiser checks your location trail and photos and decides within 24 hours; if accepted, this stop counts as arrived."))
+            Text(t("主办方会对照你的定位轨迹和照片，24 小时内给出结果；通过后这一站记为已到达。", "The organizer checks your location trail and photos and decides within 24 hours; if accepted, this stop counts as arrived."))
         }
     }
 

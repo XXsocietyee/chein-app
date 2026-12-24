@@ -670,7 +670,7 @@ private struct NativeSessionLogin: View {
 
     /// QA-343: an Apple problem is shown under the Apple button, never on the phone field. Cancelling shows nothing.
     private func appleIssue(_ model: AuthChannelModel) -> String? {
-        guard let issue = model.state.issue, issue.isApple, issue != .appleIncomplete else { return nil }
+        guard let issue = model.state.issue, model.state.issueIsApple, issue != .appleIncomplete else { return nil }
         return appLocalized(String.LocalizationValue(stringLiteral: issue.localizationKey), locale: locale)
     }
 
@@ -686,7 +686,7 @@ private struct NativeSessionLogin: View {
         }
         // QA-343: this text sits on the phone field or the code boxes; Apple's own problems go to `appleIssue`.
         var messages: [String] = []
-        if let issue = state.issue, !issue.isApple { messages.append(issue.localizationKey) }
+        if let issue = state.issue, !state.issueIsApple { messages.append(issue.localizationKey) }
         if state.requiresAppUpdate && state.issue != .upgradeRequired { messages.append(AuthChannelIssue.upgradeRequired.localizationKey) }
         return messages.isEmpty ? nil : messages.map { appLocalized(String.LocalizationValue(stringLiteral: $0), locale: locale) }.joined(separator: "\n")
     }

@@ -63,19 +63,44 @@ struct L06PostPhoto: View {
     }
 }
 
+enum L06PostMetric {
+    /// `.th2-post` bottom padding (10 pt) under a reply that has no action line.
+    static let replyBottom: CGFloat = CheinRadius.xs + CheinRadius.xs / 4
+}
+
 /// Round post / reply avatar (threads.js `img.avatar`, 36 pt): the picture, or the person's letter disc.
 @MainActor
 struct L06PostFace: View {
     let id: String
     let path: String?
+    /// A live person (`u42`) without a picture: the first letter of this name, in the member-id colour of 消息 and
+    /// the chat (`L06Lists.personColor`), not the first letter of the id.
+    var name: CheinCopy? = nil
+    @Environment(\.cheinLang) private var lang
+
+    /// The member id of a live person's id (`u42` → 42).
+    static func member(_ id: String) -> Int? {
+        guard id.hasPrefix("u"), let value = Int(id.dropFirst()), value > 0 else { return nil }
+        return value
+    }
 
     var body: some View {
         if let path {
             CheinPicture(path)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinColor.secondaryFill)
+                .background(CheinPaper.card)
                 .clipShape(Circle())
                 .accessibilityLabel(Text(L06People.name(id).zh))
+        } else if let member = Self.member(id) {
+            let shown = name?.text(lang).trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            ZStack {
+                Circle().fill(L06Lists.personColor(memberID: member))
+                Text(verbatim: shown.isEmpty ? "?" : String(shown.prefix(1)).uppercased())
+                    .font(.chein(.body, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+            }
+            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            .accessibilityLabel(Text(shown))
         } else {
             L06Avatar(id: id)
         }
@@ -323,6 +348,7 @@ struct L06PostViewer: View {
                             menu = L06Menu(title: nil, items: more())
                             session.bump(.medium)
                         }
+                        .cheinMenuSource()
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .opacity(fade)

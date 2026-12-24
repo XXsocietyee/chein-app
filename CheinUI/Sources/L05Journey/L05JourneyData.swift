@@ -346,7 +346,7 @@ enum L05JourneyLive {
     static func object(_ live: L05JourneyObjectLive, index: Int) -> L05Object {
         let category = L05Objects.categories.first { $0.key == live.category } ?? L05Objects.categories[L05Objects.categories.count - 1]
         let title = live.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return L05Object(id: live.id, title: title.isEmpty ? CheinCopy(zh: "藏品", en: "Item") : copy(title), category: category.name,
+        return L05Object(id: live.id, title: title.isEmpty ? CheinCopy(zh: "藏品", en: "Collectible") : copy(title), category: category.name,
                          key: category.key, place: copy(live.place), symbol: category.symbol, tone: index % 4,
                          generating: live.generating, remote: live.picture.isEmpty ? nil : live.picture)
     }

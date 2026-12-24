@@ -215,7 +215,7 @@ struct TopicEditorScreen: View {
             .environment(\.l18TemplateCreated, { made in adoptCreatedTemplate(templateID: made.id, title: made.title) })
             .environment(\.l18MapDraft, pushed?.pageID == "publish-map"
                 ? L18MapDraft(chapters: $form.chapters, selection: $form.mapSelection, title: chTitle, copy: show,
-                              name: form.name.isEmpty ? c("未命名主题", "Untitled topic") : show(form.name)) : nil)
+                              name: form.name.isEmpty ? c("未命名主题", "Untitled theme") : show(form.name)) : nil)
     }
 
     /// What the page shows in its present state.
@@ -233,7 +233,7 @@ struct TopicEditorScreen: View {
                 ScrollView {
                     L18Cuv(
                         icon: "lock.fill",
-                        title: c("无法打开这份主题", "Can’t open this topic"),
+                        title: c("无法打开这份主题", "Can’t open this theme"),
                         detail: c("它不属于当前账号", "It belongs to another account"),
                         button: c("我的项目", "My projects")
                     ) {
@@ -640,8 +640,8 @@ struct TopicEditorScreen: View {
     /// r2 `page1` name: 主题名称 label, one large field card, then 必填 · ● 已存本机 / ● 已存云端.
     private var titleField: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            groupLabel(c("主题名称", "Topic name"))
-            TextField(c("未命名主题", "Untitled topic").text(lang), text: nameBinding, prompt: Text.cheinPrompt(c("未命名主题", "Untitled topic").text(lang)), axis: .vertical)
+            groupLabel(c("主题名称", "Theme name"))
+            TextField(c("未命名主题", "Untitled theme").text(lang), text: nameBinding, prompt: Text.cheinPrompt(c("未命名主题", "Untitled theme").text(lang)), axis: .vertical)
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(1...4)
@@ -652,7 +652,7 @@ struct TopicEditorScreen: View {
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + 6, alignment: .leading)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 .padding(.horizontal, CheinSpace.side)
-                .accessibilityLabel(c("主题名称", "Topic name").text(lang))
+                .accessibilityLabel(c("主题名称", "Theme name").text(lang))
             HStack(spacing: CheinRadius.xs / 2) {
                 if form.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     L18Label(copy: c("必填", "Required"), style: .footnote, color: CheinColor.destructive)
@@ -690,7 +690,7 @@ struct TopicEditorScreen: View {
     /// r2 `page1` topic group: 主题详情 / 模式 / 票务设置 / 角色 / 角色露面 as one inset-grouped card.
     private var topicGroup: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            groupLabel(c("主题", "Topic"))
+            groupLabel(c("主题", "Theme"))
             VStack(alignment: .leading, spacing: 0) {
                 topicRow(
                     title: c("主题详情", "Details"),
@@ -698,7 +698,7 @@ struct TopicEditorScreen: View {
                     subMiss: !detailGaps.isEmpty,
                     value: nil,
                     valueMiss: false,
-                    a11y: c("打开主题详情", "Open topic details")
+                    a11y: c("打开主题详情", "Open theme details")
                 ) {
                     if form.coverV.isEmpty {
                         topicRowIcon("doc.text.fill")
@@ -881,7 +881,7 @@ struct TopicEditorScreen: View {
     }
 
     private func chapterCard(_ chapter: Chapter, index: Int) -> some View {
-        let storyDone = !chapter.story.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let storyDone = Self.storyWritten(chapter)
         let games = chapter.nodes.filter { !$0.game.isEmpty }.count
         return VStack(alignment: .leading, spacing: 0) {
             Button {
@@ -901,7 +901,8 @@ struct TopicEditorScreen: View {
             }
             .buttonStyle(L18NodeTap())
             .accessibilityLabel(c("编辑\(chTitle(chapter, index).zh)故事流", "Edit the story flow of \(chTitle(chapter, index).en)").text(lang))
-            if form.playMode == 2 {
+            // A live route has no 商家承接 field (it is not offered there): no line about it.
+            if form.playMode == 2, !livePublish {
                 L18Label(
                     copy: form.merchantOpen
                         ? c("已开放承接 · 咖啡 · 4 家可承接", "Open for takers · Coffee · 4 can take it")
@@ -985,7 +986,7 @@ struct TopicEditorScreen: View {
                 guard !holdAte else { return }
                 beginNodeEdit(chapterIndex, nodeIndex)
             } label: {
-                CheinPicture(Self.gameCover(node.game))
+                stopThumb(node)
                     .frame(width: 48, height: 48)
                     .background(CheinColor.secondaryFill)
                     .clipShape(CheinRadius.continuous(CheinRadius.xs))
@@ -1078,7 +1079,7 @@ struct TopicEditorScreen: View {
                     group {
                         toggleRow("storefront", c("开放给商家承接", "Open to merchants"), isOn: merchantBinding)
                         L18TopicEdSeparator()
-                        navRow(icon: "info.circle", title: c("开放招商需要俱乐部主理人身份，发布时会再核一次", "Opening to merchants requires club manager status, which is checked again when you publish"), small: true) {
+                        navRow(icon: "info.circle", title: c("开放招商需要俱乐部主理人身份，发布时会再核一次", "Opening to merchants requires being a club host. This is checked again when you publish"), small: true) {
                             openPage("topic-merchant-info")
                         }
                     }
@@ -1151,6 +1152,9 @@ struct TopicEditorScreen: View {
                     group {
                         if liveSend != nil, liveIdentity == .registered || liveIdentity == .notRequired {
                             liveIdentityDone
+                        } else if liveSend != nil, let liveIdentity, L18TopicSend.identityUnknown(liveIdentity) {
+                            // Not read (or not confirmed): say so with 重试, never empty fields as if unregistered.
+                            liveIdentityUnknown(liveIdentity)
                         } else {
                         VStack(alignment: .leading, spacing: CheinRadius.xs + 2) {
                             L18Label(copy: c("真实姓名", "Real name"), style: .footnote, color: CheinColor.textTertiary)
@@ -1342,7 +1346,7 @@ struct TopicEditorScreen: View {
                 .padding(.top, 4)
                 .l18TopicRise(0)
         } else if mode == .edit && !liveCloudDraft && (live == "normal" || live == "step3") {
-            statusCard(CheinColor.textTertiary, c("编辑已发布的主题", "Editing a live topic"), c("保存后重新审核", "Saving sends it for review"))
+            statusCard(CheinColor.textTertiary, c("编辑已发布的主题", "Editing a live theme"), c("保存后重新审核", "Saving sends it for review"))
                 .padding(.top, 4)
                 .l18TopicRise(0)
         }
@@ -1833,7 +1837,7 @@ struct TopicEditorScreen: View {
                 }
             } label: {
                 HStack(spacing: CheinRadius.s) {
-                    CheinPicture(Self.gameCover(node?.game ?? ""))
+                    stopThumb(node)
                         .frame(width: 52, height: 52)
                         .background(CheinColor.secondaryFill)
                         .clipShape(CheinRadius.continuous(CheinRadius.s))
@@ -2245,11 +2249,15 @@ struct TopicEditorScreen: View {
             return
         }
         if liveSend == nil { liveSend = L18TopicLive(data: data, topicID: editTopicID) }
-        var rows: [L18PublishOption] = []
-        if case .loaded(let loaded) = await data.l18Options(.topicCategories) { rows = loaded }
-        liveCats = rows
-        let keys: [String] = rows.map { String($0.id) }
-        form.cats = form.cats.filter { keys.contains($0) }
+        // Only an answered list may drop a stored category; a failed read keeps the route's own.
+        let answer: CheinLoad<[L18PublishOption]> = await data.l18Options(.topicCategories)
+        if let rows: [L18PublishOption] = L18TopicCats.answered(answer) {
+            liveCats = rows
+            let keys: [String] = rows.map { String($0.id) }
+            form.cats = form.cats.filter { keys.contains($0) }
+        } else if liveCats == nil {
+            liveCats = []
+        }
         // Back from a pushed page: the route stays as edited; only clubs, registration and templates are read again.
         if L18TopicSend.routeLoaded(liveRouteKey, account: data.l18AccountKey, topicID: editTopicID) {
             if let sender = liveSend { liveIdentity = await sender.readIdentity() }
@@ -2267,7 +2275,7 @@ struct TopicEditorScreen: View {
 
     private func startLiveMedia(_ use: L18ImageUse) {
         guard !mediaUploading else {
-            report(c("正在上传，请稍候", "Uploading. One moment."))
+            report(c("正在上传，请稍候", "Uploading. One moment"))
             return
         }
         mediaUse = use
@@ -2280,7 +2288,7 @@ struct TopicEditorScreen: View {
         let raw: Data? = try? await item.loadTransferable(type: Data.self)
         guard let raw, !raw.isEmpty else {
             buzz.play(.warning)
-            report(c("这张照片读取失败，请换一张", "Couldn't read that photo. Try another one."))
+            report(c("这张照片读取失败，请换一张", "Couldn't read that photo. Try another one"))
             return
         }
         let use: L18ImageUse = mediaUse
@@ -2307,14 +2315,10 @@ struct TopicEditorScreen: View {
             report(c("当前账号暂不能上传主题封面", "This account can't upload theme covers yet"))
         case .locked:
             buzz.play(.warning)
-            report(c("上传结果未确认，请稍后再试", "The upload result isn't confirmed. Try again later."))
+            report(c("上传结果未确认，请稍后再试", "The upload result isn't confirmed. Try again later"))
         case .failed(let message):
             buzz.play(.warning)
-            if let message, !message.isEmpty {
-                report(c(message, message))
-            } else {
-                report(c("封面上传失败，请重试", "Cover upload failed. Try again."))
-            }
+            report(L18Reason.words(message, else: c("封面上传失败，请重试", "Cover upload failed. Try again")))
         }
     }
 
@@ -3307,6 +3311,27 @@ struct TopicEditorScreen: View {
         }
     }
 
+    /// A stop's thumb. Live: the stop's own photo, else a quiet dark tile (never a sample game's picture); the review
+    /// host: the prototype game's cover.
+    @ViewBuilder
+    private func stopThumb(_ node: Stop?) -> some View {
+        if livePublish {
+            if let url = node?.photoURL, !url.isEmpty {
+                L18LivePicture(path: url)
+            } else {
+                ZStack {
+                    CheinColor.raised
+                    Image(systemName: "mappin")
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textSecondary)
+                }
+                .accessibilityHidden(true)
+            }
+        } else {
+            CheinPicture(Self.gameCover(node?.game ?? ""))
+        }
+    }
+
     /// Live stop photo: one real picture (stored or uploaded), never a sample. Same tiles as the prototype row.
     @ViewBuilder
     private func liveStopPhoto(_ node: Stop) -> some View {
@@ -3355,7 +3380,7 @@ struct TopicEditorScreen: View {
         let raw: Data? = try? await item.loadTransferable(type: Data.self)
         guard let raw, !raw.isEmpty, let data = CheinData.resolve(L18PublishData.self) else {
             buzz.play(.warning)
-            report(c("这张照片读取失败，请换一张", "Couldn't read that photo. Try another one."))
+            report(c("这张照片读取失败，请换一张", "Couldn't read that photo. Try another one"))
             return
         }
         stopPhotoUploading = stopID
@@ -3375,7 +3400,7 @@ struct TopicEditorScreen: View {
             live = "signed-out"
         case .unavailable, .locked, .failed:
             buzz.play(.warning)
-            report(c("未成功，请重试", "Didn't go through. Try again."))
+            report(c("未成功，请重试", "Didn't go through. Try again"))
         }
     }
 
@@ -3386,7 +3411,7 @@ struct TopicEditorScreen: View {
         storyReplaceID = nil
         guard let raw, !raw.isEmpty, replace != nil || form.chapters.indices.contains(storyPickChapter) else {
             buzz.play(.warning)
-            report(c("这张照片读取失败，请换一张", "Couldn't read that photo. Try another one."))
+            report(c("这张照片读取失败，请换一张", "Couldn't read that photo. Try another one"))
             return
         }
         if let replace {
@@ -3456,7 +3481,7 @@ struct TopicEditorScreen: View {
         guard let raw = read, L18TopicAudio.refusal(fileName: name, byteCount: raw.count) == nil,
               replace != nil || form.chapters.indices.contains(audioPickChapter) else {
             buzz.play(.warning)
-            report(c("文件读取失败，请重试", "Couldn't read the file. Try again."))
+            report(c("文件读取失败，请重试", "Couldn't read the file. Try again"))
             return
         }
         if let replace {
@@ -4493,11 +4518,9 @@ struct TopicEditorScreen: View {
 
     private func fmtDate(_ value: String) -> CheinCopy {
         if value.isEmpty { return c("未设置", "Not set") }
-        let bits = value.split(separator: " ")
-        let date = bits[0].split(separator: "-")
-        guard date.count == 3, let month = Int(date[1]), let day = Int(date[2]) else { return c(value, value) }
-        let time = bits.count > 1 ? " \(bits[1])" : ""
-        return c("\(month)月\(day)日\(time)", "\(Self.monthEn[month] ?? "") \(day)\(time)")
+        guard let parts = L18TopicDates.parts(value) else { return c("未设置", "Not set") }
+        let time: String = parts.time.map { " \($0)" } ?? ""
+        return c("\(parts.month)月\(parts.day)日\(time)", "\(Self.monthEn[parts.month] ?? "") \(parts.day)\(time)")
     }
 
     private func ticketLine(_ ticket: Ticket) -> CheinCopy {
@@ -4774,7 +4797,7 @@ struct TopicEditorScreen: View {
     private func beginNode(_ index: Int, skipStoryCheck: Bool = false) {
         guard form.chapters.indices.contains(index) else { return }
         let chapter = form.chapters[index]
-        if !skipStoryCheck, form.playMode == 1, chapter.story.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if !skipStoryCheck, form.playMode == 1, !Self.storyWritten(chapter) {
             closeSheet()
             buzz.play(.warning)
             report(c("先写这一章的剧情，再创建节点", "Write this chapter's story first, then create nodes"))
@@ -5812,6 +5835,12 @@ extension TopicEditorScreen {
     /// `pj1.cover` (`D.projects[0]`, the project `project-edit` opens by default).
     static let projectCover = "topic-template/route_city_cover.jpg"
     /// `D.findGame(n.gameId).cover`; an empty / unknown game falls back to `D.games[0]` like the prototype.
+    /// 剧情已写: the 开场白, or any written paragraph of the chapter's story flow.
+    static func storyWritten(_ chapter: Chapter) -> Bool {
+        if !chapter.story.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
+        return chapter.blocks.contains { $0.type == "text" && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
     static func gameCover(_ title: String) -> String {
         (games.first { $0.title == title } ?? games[0]).cover
     }
@@ -6171,7 +6200,7 @@ extension TopicEditorScreen {
                 .padding(.top, CheinSpace.side)
                 .cheinHaptic(.selection, trigger: coverZoom)
                 L18Label(
-                    copy: c("3:4 竖图会用在主题卡和详情页顶部。拖动滑块放大，主体放在中间偏下更好看。", "The 3:4 portrait picture is used on the theme card and at the top of the details page. Drag the slider to zoom in; the subject looks best just below the centre."),
+                    copy: c("3:4 竖图会用在主题卡和详情页顶部。拖动滑块放大，主体放在中间偏下更好看。", "The 3:4 portrait picture is used on the theme card and at the top of the details page. Drag the slider to zoom in; the subject looks best just below the center."),
                     style: .footnote,
                     color: CheinColor.textTertiary,
                     align: .center
@@ -6554,7 +6583,8 @@ extension TopicEditorScreen {
                 // The server's rule for an approved route: dates, structure and prices are read only here.
                 if seed.limited { soldLocked = true }
                 liveCloudDraft = seed.isCloudDraft
-                livePlace = sender.place
+                // The loaded route is the server's own: 已存云端 until the author changes it.
+                livePlace = sender.place ?? .cloud
                 live = "normal"
                 if !Task.isCancelled { liveRouteKey = routeKey }
             case .failed, .empty, .loading:
@@ -6627,7 +6657,7 @@ extension TopicEditorScreen {
                     if liveClubs?.isEmpty == false { menu = .clubs }
                 } else {
                     buzz.play(.warning)
-                    report(c("加载失败，请重试", "Couldn't load. Try again."))
+                    report(c("加载失败，请重试", "Couldn't load. Try again"))
                 }
             }
         } else if liveClubs?.isEmpty == true {
@@ -6738,7 +6768,7 @@ extension TopicEditorScreen {
             live = "signed-out"
         case .failed:
             buzz.play(.warning)
-            report(c("未成功，请重试", "Didn't go through. Try again."))
+            report(c("未成功，请重试", "Didn't go through. Try again"))
         }
     }
 
@@ -6914,6 +6944,8 @@ extension TopicEditorScreen {
     private var liveIdentityGaps: Int {
         guard let sender = liveSend, sender.data.l18TopicNeedsIdentity(liveDraftWithIDs()) else { return 0 }
         if liveIdentity == .registered || liveIdentity == .notRequired { return 0 }
+        // Unknown status: one open item (read it again), not three empty fields.
+        if let liveIdentity, L18TopicSend.identityUnknown(liveIdentity) { return 1 }
         return (form.realName.isEmpty ? 1 : 0) + (form.idNo.isEmpty ? 1 : 0) + (liveConsent ? 0 : 1)
     }
 
@@ -6930,6 +6962,24 @@ extension TopicEditorScreen {
         .padding(.vertical, CheinRadius.m - 2)
         .padding(.horizontal, CheinSpace.side)
         .accessibilityElement(children: .combine)
+    }
+
+    /// The publisher status could not be read (or a registration is not confirmed): our words and 重试.
+    private func liveIdentityUnknown(_ status: L18PublisherIdentityStatus) -> some View {
+        HStack(spacing: CheinRadius.xs + 2) {
+            Image(systemName: "exclamationmark.circle")
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textSecondary)
+                .accessibilityHidden(true)
+            L18Label(copy: L18TopicSend.identityWords(status) ?? c("实名状态未读取，请重试", "Status not read. Try again."), style: .body)
+            Spacer(minLength: 0)
+            L18TopicEdPill(title: L18Copy.retry, kind: .secondary, small: true) {
+                guard let sender = liveSend else { return }
+                Task { @MainActor in liveIdentity = await sender.readIdentity() }
+            }
+        }
+        .padding(.vertical, CheinRadius.m - 2)
+        .padding(.horizontal, CheinSpace.side)
     }
 
     /// The explicit consent tick, with the registration view's full consent text.
@@ -6981,4 +7031,33 @@ extension TopicEditorScreen {
 
 #Preview("publish-topic · f-loading") {
     NavigationStack { TopicEditorScreen(mode: .publish, state: "f-loading") }
+}
+
+/// The editor's date rows as the approved `fmtDate` writes them: `12月13日 19:30` / `Dec 13 19:30`, the time cut to
+/// minutes; a day without a time (or 00:00) gets none. Nil for a value that is not a date.
+enum L18TopicDates {
+    static func parts(_ raw: String) -> (month: Int, day: Int, time: String?)? {
+        let text: String = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "T", with: " ")
+        let bits: [Substring] = text.split(separator: " ")
+        guard let head = bits.first else { return nil }
+        let date: [Substring] = head.split(separator: "-")
+        guard date.count == 3, let month = Int(date[1]), let day = Int(date[2]), (1...12).contains(month), (1...31).contains(day) else { return nil }
+        var time: String?
+        if bits.count > 1 {
+            let clock: String = String(bits[1].prefix(5))
+            if clock.count == 5, clock != "00:00" { time = clock }
+        }
+        return (month, day, time)
+    }
+}
+
+/// 类别 of a route: the server's list when it answered (loaded or empty); nil for a failed read.
+enum L18TopicCats {
+    static func answered(_ load: CheinLoad<[L18PublishOption]>) -> [L18PublishOption]? {
+        switch load {
+        case .loaded(let rows): return rows
+        case .empty: return []
+        case .failed, .loading: return nil
+        }
+    }
 }

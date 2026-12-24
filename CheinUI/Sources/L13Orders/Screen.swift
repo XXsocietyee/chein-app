@@ -10,15 +10,16 @@ public struct L13OrdersRoot: View {
     @Environment(\.cheinLocalBack) private var localBack
     @Environment(\.cheinLang) private var lang
 
-    /// `params` are the prototype push params (`{ id }` for an order, ticket or coupon). DEBUG state `live`: the
-    /// live page with scripted answers (`L13LiveSample`), opened in `normal` as Release opens it.
+    /// `params` are the prototype push params (`{ id }` for an order, ticket or coupon). DEBUG states `live`,
+    /// `live-seat` and `live-seat-only`: the live page with scripted answers (`L13LiveSample`), opened in `normal` as
+    /// Release opens it.
     public init(pageID: String, state: String = "normal", params: [String: String] = [:]) {
         self.pageID = pageID
         #if DEBUG
-        if state == "live" {
+        if let variant = L13LiveSample.Variant(state: state) {
             self.state = "normal"
-            self.params = L13LiveSample.params(for: pageID, params)
-            _session = StateObject(wrappedValue: L13Session(data: L13LiveSample()))
+            self.params = L13LiveSample.params(for: pageID, params, variant: variant)
+            _session = StateObject(wrappedValue: L13Session(data: L13LiveSample(variant: variant)))
             return
         }
         #endif
@@ -223,6 +224,7 @@ struct L13Chrome: ViewModifier {
                         .buttonStyle(L13PressButtonStyle())
                         .foregroundStyle(CheinColor.textPrimary)
                         .accessibilityLabel(Text((info ? L13Copy.instructions : L13Copy.more).text(lang)))
+                        .cheinMenuSource()
                     }
                 }
             }
@@ -472,7 +474,7 @@ struct L13SheetHost: View {
         case .ticketDetailMenu:
             [
                 row(L13Copy.viewOrder) {
-                    guard let ticket = session.currentTicket else { return }
+                    guard let ticket = session.currentTicket, !ticket.seat else { return }
                     session.orderID = ticket.orderID
                     session.go("order-detail")
                 },
@@ -529,9 +531,10 @@ struct L13SheetHost: View {
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: CheinSpace.side)
+                            // 不退 is a rule, not an error: the same ink as the other tiers (red is for errors only).
                             Text(tier.outcome.text(lang))
                                 .font(.chein(.subhead, weight: .semibold))
-                                .foregroundStyle(tier == .none ? CheinColor.destructive : CheinColor.textPrimary)
+                                .foregroundStyle(CheinColor.textPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(.horizontal, CheinSpace.side)

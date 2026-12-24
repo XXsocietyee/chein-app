@@ -246,10 +246,10 @@ enum GameImportCopy {
     static func shotCount(_ count: Int, _ limit: Int) -> CheinCopy {
         CheinCopy(zh: "截图 \(count)/\(limit)", en: "Shots \(count)/\(limit)")
     }
-    static let scanned = CheinCopy(zh: "已识别二维码", en: "QR code recognised")
-    static let signedOutTitle = CheinCopy(zh: "登录后查看", en: "Log in to view")
+    static let scanned = CheinCopy(zh: "已识别二维码", en: "QR code recognized")
+    static let signedOutTitle = CheinCopy(zh: "登录后查看", en: "Sign in to view")
     static let signedOutDetail = CheinCopy(zh: "登录后导入你自己做的游戏", en: "Sign in to import a game you made")
-    static let login = CheinCopy(zh: "登录", en: "Log in")
+    static let login = CheinCopy(zh: "登录", en: "Sign in")
 
     static func confirmTitle(_ name: String) -> CheinCopy {
         CheinCopy(zh: "导入「\(name)」？", en: "Import \"\(name)\"?")

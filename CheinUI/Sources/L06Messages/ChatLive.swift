@@ -106,6 +106,7 @@ extension L06ChatView {
                     L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) {
                         session.showMenu(nil, items: [liveMuteItem])
                     }
+                    .cheinMenuSource()
                 }
             }
         }
@@ -116,8 +117,8 @@ extension L06ChatView {
     var liveMuteItem: L06MenuItem {
         let muted = live.muted
         let title = kind == .room
-            ? (muted ? CheinCopy(zh: "恢复通知", en: "Restore notifications") : CheinCopy(zh: "频道免打扰", en: "Mute channel"))
-            : (muted ? CheinCopy(zh: "恢复提醒", en: "Restore reminders") : CheinCopy(zh: "消息免打扰", en: "Do not disturb"))
+            ? (muted ? CheinCopy(zh: "恢复通知", en: "Unmute channel") : CheinCopy(zh: "频道免打扰", en: "Mute channel"))
+            : (muted ? CheinCopy(zh: "恢复提醒", en: "Unmute") : CheinCopy(zh: "消息免打扰", en: "Mute"))
         return L06MenuItem(title.zh, title.en) { setLiveMuted(!muted) }
     }
 
@@ -410,7 +411,7 @@ extension L06ChatView {
         Task { @MainActor in
             let outcome = await live.setMuted(value)
             liveOutcome(outcome,
-                        done: value ? CheinCopy(zh: "已开启免打扰", en: "Do Not Disturb on") : CheinCopy(zh: "已关闭免打扰", en: "Do Not Disturb turned off"),
+                        done: value ? CheinCopy(zh: "已开启免打扰", en: "Muted") : CheinCopy(zh: "已关闭免打扰", en: "Unmuted"),
                         failed: value ? CheinCopy(zh: "免打扰没有开启", en: "Couldn't mute") : CheinCopy(zh: "免打扰没有关闭", en: "Couldn't unmute"))
         }
     }
@@ -528,7 +529,7 @@ struct L06ChatLiveRoutes: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L06Search(prompt: CheinCopy(zh: "搜索路线", en: "Search routes"), text: $query)
             if failed {
-                L06ChatStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "路线加载失败", en: "Couldn't load routes"), detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
+                L06ChatStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "路线加载失败", en: "Couldn't load routes"), detail: L06StateCopy.network,
                                 actionTitle: CheinCopy(zh: "重试", en: "Retry")) { Task { await read(reset: true) } }
             } else if rows.isEmpty, loading {
                 ProgressView().tint(CheinColor.textSecondary)
@@ -553,7 +554,7 @@ struct L06ChatLiveRoutes: View {
             ForEach(rows) { row in
                 Button { choose(row) } label: {
                     HStack(spacing: CheinRadius.s) {
-                        CheinRemotePicture(url: row.cover) { _ in CheinColor.raised }
+                        CheinRemotePicture(url: row.cover, fill: CheinPaper.card, ink: CheinPaper.ink2)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         .accessibilityHidden(true)

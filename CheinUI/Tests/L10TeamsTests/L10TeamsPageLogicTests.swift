@@ -148,12 +148,13 @@ import Testing
                           canLeave: true, phase: .playing, activityID: activityID, session: session)
     }
 
-    @Test func sessionPresentDrawsNameTimeAndPlace() {
+    @Test func sessionPresentDrawsNameTimeAndCountAsTheHTML() {
         let session = L10TeamSessionData(activityID: 1301, name: "外滩夜行", start: start(), placeName: "外滩源")
-        let parts: L10EventLine.Parts? = L10EventLine.parts(session, lang: .zh, timeZone: zone)
-        #expect(parts?.title == "外滩夜行")
-        #expect(parts?.subtitle?.hasSuffix(" · 外滩源") == true)
-        #expect(parts?.subtitle?.contains("19:30") == true)
+        let parts: L10EventLine.Parts? = L10EventLine.parts(session, joined: 2, capacity: 4, lang: .zh, timeZone: zone)
+        // team.js `.td-topic`: 12月13日 周六 19:30 · 2/4 人
+        #expect(parts == L10EventLine.Parts(title: "外滩夜行", subtitle: "12月26日 周六 19:30 · 2/4 人"))
+        let english: L10EventLine.Parts? = L10EventLine.parts(session, joined: 2, capacity: 4, lang: .en, timeZone: zone)
+        #expect(english?.subtitle == "Sat Dec 26 19:30 · 2/4")
         #expect(team(session).playActivityID == 1301)
     }
 
@@ -169,11 +170,12 @@ import Testing
     @Test func aBrokenDateIsLeftOutNeverADash() {
         // The adapter reads an unparseable startDate as nil.
         let session = L10TeamSessionData(activityID: 1301, name: "外滩夜行", start: nil, placeName: "外滩源")
-        #expect(L10EventLine.parts(session, lang: .zh) == L10EventLine.Parts(title: "外滩夜行", subtitle: "外滩源"))
+        #expect(L10EventLine.parts(session, joined: 2, capacity: 4, lang: .zh) == L10EventLine.Parts(title: "外滩夜行", subtitle: "2/4 人"))
         let nameOnly = L10TeamSessionData(activityID: nil, name: "外滩夜行", start: nil, placeName: nil)
         #expect(L10EventLine.parts(nameOnly, lang: .en) == L10EventLine.Parts(title: "外滩夜行", subtitle: nil))
+        // The HTML's line has no place: a session with nothing but a place has no line.
         let placeOnly = L10TeamSessionData(activityID: nil, name: nil, start: nil, placeName: "外滩源")
-        #expect(L10EventLine.parts(placeOnly, lang: .zh) == L10EventLine.Parts(title: "外滩源", subtitle: nil))
+        #expect(L10EventLine.parts(placeOnly, lang: .zh) == nil)
     }
 
     @Test func invitePreviewActivityIDPresentAndMissing() {

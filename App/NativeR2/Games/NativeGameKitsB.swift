@@ -44,12 +44,8 @@ extension PlayKitScreen {
     var nativeKitSubmitB: NativeGameSubmit? {
         switch kind {
         case .branch:
-            // MP: 确认选择 only with more than one option and before the end step; a single option confirms on tap.
-            let options = projection.options
-            guard !projection.complete, raw["currentStep"]["terminal"].bool != true, options.count > 1 else { return nil }
-            let choice = selected.first ?? ""
-            return nativeSubmit("CHOOSE", ["optionId": .string(choice)], valid: options.contains { $0.id == choice } && ChoiceBranchKit.writable(raw),
-                                title: Text("playkit.branch.confirmPick"), identifier: "playkit.submit.branch")
+            // kits.js K.branch: each row confirms in the system dialog and sends; there is no bottom 确认选择.
+            return nil
         case .coinFlip:
             // MP `playkit-coinflip`: the screen deliberately has no button; the coin itself is the tap target.
             return nil
@@ -149,12 +145,17 @@ extension PlayKitScreen {
                         // MP `hd__scene` aria-label 在图上点中藏起来的目标.
                         .accessibilityLabel(Text("playkit.hidden.sceneTarget"))
                         .accessibilityHint(Text("playkit.hidden.hint"))
-                        .accessibilityAction(named: Text("playkit.hidden.center")) {
-                            if enabled { nativePrepare("SUBMIT_HIDDEN_OBJECT", ["x": .number(0.5), "y": .number(0.5)]) }
+                        // VoiceOver: nine named zones (左上 … 右下); each is one real try at the zone's centre, as a tap is.
+                        .accessibilityActions {
+                            ForEach(NativeHiddenZone.all) { zone in
+                                Button(zone.title) {
+                                    if enabled { nativePrepare("SUBMIT_HIDDEN_OBJECT", ["x": .number(zone.x), "y": .number(zone.y)]) }
+                                }
+                            }
                         }
                     } else if phase.error != nil {
                         ContentUnavailableView {
-                            Label("playkit.imageUnavailable", systemImage: "photo.badge.exclamationmark")
+                            Label("mp.common.loadFailed", systemImage: "photo.badge.exclamationmark")
                         } actions: { CYStateActions {
                             Button("playkit.imageRetry") { childReset = UUID() }
                                 .buttonStyle(.cy(.secondary))
@@ -175,12 +176,13 @@ extension PlayKitScreen {
             Section {
                 ForEach(targets.filter { !$0.label.isEmpty }) { target in
                     let done = found.contains(target.id) || target.raw["found"].bool == true
+                    // Page standard: ink text; only the found check is green.
                     Label {
                         Text(verbatim: target.label)
                     } icon: {
                         Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(done ? Color.green : Color.primary)
                     }
-                    .foregroundStyle(done ? Color.green : Color.primary)
                     .accessibilityAddTraits(done ? .isSelected : [])
                 }
                 // MP `hd__prog`: label size in var(--sub).
@@ -196,6 +198,21 @@ extension PlayKitScreen {
                 Text("nativeR2.gamesB.hidden.targets")
             }
         }
+    }
+
+    /// The nine VoiceOver zones of the hidden-object scene, row by row; x / y are the zone centre (0…1, as a tap sends).
+    struct NativeHiddenZone: Identifiable {
+        let id: String
+        let x: Double
+        let y: Double
+        var title: LocalizedStringKey { LocalizedStringKey("playkit.hidden.zone." + id) }
+        static let all: [NativeHiddenZone] = {
+            let names = [["topLeft", "top", "topRight"], ["left", "center", "right"], ["bottomLeft", "bottom", "bottomRight"]]
+            let centres = [1.0 / 6, 0.5, 5.0 / 6]
+            return names.enumerated().flatMap { row, line in
+                line.enumerated().map { column, name in NativeHiddenZone(id: name, x: centres[column], y: centres[row]) }
+            }
+        }()
     }
 
     struct HiddenFoundDot: Identifiable { let id: String; let x: Double; let y: Double }
@@ -320,7 +337,7 @@ extension PlayKitScreen {
                 }
                 .buttonStyle(.cy())
                 .disabled(!context.enabled)
-                .sensoryFeedback(.impact(weight: .light), trigger: stage)
+                .cyHaptic(.impactLight, trigger: stage)
                 .accessibilityIdentifier("playkit.blindTaste.got")
             } else {
                 // MP `bt__dark`: while the button is held the eyes stay closed — 3 → 好, 别睁眼，慢慢尝 / 尝好了，松手睁眼.
@@ -336,7 +353,7 @@ extension PlayKitScreen {
                         .foregroundStyle(CYDS.Tone.onMedia)
                         .frame(maxWidth: .infinity, minHeight: 180)
                         .background(Color.black, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
-                        .sensoryFeedback(.impact(weight: .medium), trigger: left == 0)
+                        .cyHaptic(.impactMedium, trigger: left == 0)
                     }
                     .accessibilityHidden(true)
                 }
@@ -356,7 +373,7 @@ extension PlayKitScreen {
                             if Date().timeIntervalSince(start) >= 3 { stage = 2 } else { peeked = true }
                         }
                     })
-                    .sensoryFeedback(.impact(weight: .light), trigger: holdStart != nil)
+                    .cyHaptic(.impactLight, trigger: holdStart != nil)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text("playkit.blind.holdClose.a11y"))
                     .accessibilityAddTraits(.isButton)
@@ -370,7 +387,7 @@ extension PlayKitScreen {
                 }
                 if peeked {
                     Label("playkit.blind.peeked", systemImage: "eye")
-                        .font(.footnote).foregroundStyle(CYColor.warningText)
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
             }
         }
@@ -407,8 +424,8 @@ extension PlayKitScreen {
             Text("playkitLegacy.blind.question")
         } footer: {
             // MP `xpLabel`: 答对 +N XP, built from the server `xp`.
-            // MP `.bt__foot` colour `--cy-color-status-success`.
-            if let xp = raw["xp"].integer, xp > 0 { Text("playkit.blind.xp \(xp)").foregroundStyle(NativeGameSkin.success.swiftUIColor) }
+            // MP `.bt__foot`; page standard: secondary ink, no green text.
+            if let xp = raw["xp"].integer, xp > 0 { Text("playkit.blind.xp \(xp)").foregroundStyle(.secondary) }
         }
     }
 }
@@ -438,13 +455,13 @@ extension PlayKitScreen {
                     }
                 }
                 .foregroundStyle(CYDS.Tone.onMedia)
-                .frame(width: 120, height: 120)
+                .frame(minWidth: 120, minHeight: 120)
                 Group {
                     if left > 0 {
                         Text("playkit.blind.dontPeek")
                     } else {
                         // MP `bt__dark`: 尝好了，松手睁眼 once the count ends.
-                        Text(verbatim: locale.pick("尝好了，松手睁眼", "Done tasting. Let go to open your eyes"))
+                        Text("playkit.blind.releaseOpen")
                     }
                 }
                 .font(.headline).foregroundStyle(CYDS.Tone.onMedia.opacity(0.8))
@@ -455,7 +472,7 @@ extension PlayKitScreen {
             .background(Color.black)
             .contentShape(Rectangle())
             .onTapGesture { onOpen(left == 0) }
-            .sensoryFeedback(.impact(weight: .medium), trigger: left == 0)
+            .cyHaptic(.impactMedium, trigger: left == 0)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { onOpen(left == 0) }

@@ -362,6 +362,7 @@ struct POIDetailLivePage: View {
                     }
                     if place.located {
                         tile(L03Text.navigate.text(lang), symbol: "mappin") { directions(place) }
+                            .cheinMenuSource()
                     }
                     if canStamp {
                         tile(L03Text.drop.text(lang), symbol: "camera.fill") {
@@ -380,8 +381,7 @@ struct POIDetailLivePage: View {
     private func tile(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                Image(systemName: symbol)
-                    .font(.chein(.subhead, weight: .semibold))
+                L03Glyph(symbol, .subhead, weight: .semibold)
                     .foregroundStyle(CheinColor.accent)
                     .accessibilityHidden(true)
                 Text(title)
@@ -587,6 +587,7 @@ struct POIDetailLivePage: View {
                     L03R4Row(title: L03Text.address.text(lang), subtitle: address, divider: divider)
                 }
                 .buttonStyle(L03R4RowStyle())
+                .cheinMenuSource()
             } else {
                 L03R4Row(title: L03Text.address.text(lang), subtitle: address, chevron: false, divider: divider)
                     .accessibilityElement(children: .combine)
@@ -638,6 +639,7 @@ struct POIDetailLivePage: View {
     @ViewBuilder private func dockButtons(_ place: L03LivePlaceDetail, challenge: Bool, done: Bool, pending: Bool) -> some View {
         if place.located {
             CheinButton(L03Text.navigate.text(lang), kind: challenge ? .secondary : .primary) { directions(place) }
+                .cheinMenuSource()
         }
         if challenge {
             CheinButton(done ? L03Text.challengeDone.text(lang) : pending ? L03Text.pending.text(lang) : L03Text.startChallenge.text(lang),
