@@ -2318,7 +2318,7 @@ private struct RegistrationOrderAndLifecycleModifier: ViewModifier {
                         ParticipantFormView(reader: participantReader, coordinator: participantCoordinator,
                             onSaved: { if participantCoordinator.savedParticipant == nil { Task { await flow.loadParticipants() } } },
                             onCreated: { row, identity in Task { await flow.selectCreatedParticipant(row, identity: identity) } },
-                            isDirty: $participantFormDirty)
+                            isDirty: $participantFormDirty, pushesCountryList: true)
                     }
                     .cheinDirtyGuard($participantFormDirty)
                     .themeDomain(.player)

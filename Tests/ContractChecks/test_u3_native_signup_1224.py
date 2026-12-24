@@ -39,5 +39,29 @@ class AddParticipantSheetTests(unittest.TestCase):
         self.assertIn('if let requestDismiss { requestDismiss() } else { model.disappear(); dismiss() }', src)
 
 
+class CountryListInsideFormTests(unittest.TestCase):
+    """#5: the +86 list inside the sign-up's participant form is pushed, not a sheet on the form's sheet."""
+
+    def test_signup_form_pushes_the_list(self):
+        reg = read(APP / 'RegistrationSheetView.swift')
+        self.assertIn('isDirty: $participantFormDirty, pushesCountryList: true)', reg)
+        form = read(APP / 'ParticipantFormView.swift')
+        self.assertIn('pushCountry: countryPusher', form)
+        self.assertIn('guard pushesCountryList else { return nil }', form)
+        body = form.split('    var body: some View {', 1)[1]
+        self.assertIn('.navigationDestination(isPresented: countryPushShown) {', body)
+        self.assertIn('PhoneCountryPickPage(request: countryRequest)', body)
+
+    def test_field_keeps_its_own_sheet_elsewhere(self):
+        src = read(APP / 'PhoneCountryField.swift')
+        self.assertIn('pushCountry: ((PhoneCountryPushRequest) -> Void)? = nil', src)
+        self.assertIn('if let pushCountry {', src)
+        self.assertIn('showingCountryPicker = true', src)
+        page = src.split('struct PhoneCountryPickPage: View {', 1)[1].split('\n}\n', 1)[0]
+        self.assertNotIn('.sheet(', page)
+        self.assertNotIn('NavigationStack', page)
+        self.assertIn('dismiss()', page)
+
+
 if __name__ == '__main__':
     unittest.main()

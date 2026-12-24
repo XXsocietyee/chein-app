@@ -229,6 +229,9 @@ struct ParticipantFormView: View {
     /// (the blank form, or the bound phone) and nothing has been saved, so an untouched form closes without asking.
     let isDirty: Binding<Bool>?
     @State private var baseline: ParticipantFormDraft?
+    /// #5: the sign-up's form pushes the +86 list inside its own `NavigationStack`; other hosts keep today's way.
+    let pushesCountryList: Bool
+    @State private var countryRequest: PhoneCountryPushRequest?
 
     /// addressinfo.js validateForm: empty name, empty phone, and a non-empty invalid phone are different sentences.
     private func addressInfoFieldErrorKey(_ field: ProfileParticipantValidationField) -> String {
@@ -250,10 +253,12 @@ struct ParticipantFormView: View {
          onSaved: @escaping () -> Void = {},
          onCreated: @escaping (ProfileParticipant, ProfileReadIdentity) -> Void = { _, _ in },
          boundPhoneLoader: (() async -> String?)? = nil,
-         isDirty: Binding<Bool>? = nil) {
+         isDirty: Binding<Bool>? = nil,
+         pushesCountryList: Bool = false) {
         _model = StateObject(wrappedValue: ParticipantFormModel(id: id, reader: reader, coordinator: coordinator))
         self.onSaved = onSaved; self.onCreated = onCreated; self.boundPhoneLoader = boundPhoneLoader
         self.isDirty = isDirty
+        self.pushesCountryList = pushesCountryList
     }
 
     /// Typed input that a swipe down or × would lose (#4). Pure, so the rule is pinned by a contract check.
@@ -266,6 +271,17 @@ struct ParticipantFormView: View {
         guard let isDirty else { return }
         let value = Self.hasUnsavedInput(draft: model.draft, baseline: baseline, saved: savedTick > 0)
         if isDirty.wrappedValue != value { isDirty.wrappedValue = value }
+    }
+
+    /// Typed separately so the field call type-checks: nil keeps the field's own sheet.
+    private var countryPusher: ((PhoneCountryPushRequest) -> Void)? {
+        guard pushesCountryList else { return nil }
+        let push: (PhoneCountryPushRequest) -> Void = { request in countryRequest = request }
+        return push
+    }
+
+    private var countryPushShown: Binding<Bool> {
+        Binding(get: { countryRequest != nil }, set: { if !$0 { countryRequest = nil } })
     }
 
     /// MP addressinfo.js:59-72 `loadBoundPhone` + :107 `ownPhone`: a valid bound phone fills the form and
@@ -345,7 +361,8 @@ struct ParticipantFormView: View {
                             identifier: "participant.form.phone",
                             focus: $focusedField,
                             equals: .phone,
-                            errorMessage: validationMessage(for: .phone)
+                            errorMessage: validationMessage(for: .phone),
+                            pushCountry: countryPusher
                         )
                         .submitLabel(.done)
                         .onSubmit {
@@ -498,6 +515,10 @@ struct ParticipantFormView: View {
             }
         }
         .interactiveDismissDisabled(model.busy)
+        // #5: on the body, which is always drawn (not inside the form's conditions).
+        .navigationDestination(isPresented: countryPushShown) {
+            if let countryRequest { PhoneCountryPickPage(request: countryRequest) }
+        }
         .sensoryFeedback(.success, trigger: savedTick)
         .cyDialogSheet("participant.form.confirmSave", isPresented: deleteConfirmationShown) {
             Button("participant.form.save") {

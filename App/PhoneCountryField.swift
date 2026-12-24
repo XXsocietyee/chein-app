@@ -12,6 +12,74 @@ extension PhoneCountryCode {
     }
 }
 
+/// Native audit 1224 #5: inside a sheet the country list is pushed in that sheet's own `NavigationStack`, never a
+/// second sheet. The field hands this to its host, which owns the always-drawn `navigationDestination`.
+struct PhoneCountryPushRequest {
+    let selected: PhoneCountryCode
+    let onPick: (PhoneCountryCode) -> Void
+}
+
+/// The country list as a pushed page (system back, search in the bar): the same rows as `CYRevolutPickerSheet`.
+struct PhoneCountryPickPage: View {
+    let request: PhoneCountryPushRequest
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
+    @State private var query = ""
+    @State private var pickTick = 0
+
+    private var options: [CYRevolutPickerOption<PhoneCountryCode>] {
+        PhoneCountryCode.allCases.map { option in
+            CYRevolutPickerOption(
+                id: option,
+                title: "\(option.flag) \(appLocalized(String.LocalizationValue(stringLiteral: option.nameKey), locale: locale))",
+                trailing: option.dialCode
+            )
+        }
+    }
+
+    private var filtered: [CYRevolutPickerOption<PhoneCountryCode>] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return options }
+        return options.filter {
+            $0.title.localizedCaseInsensitiveContains(trimmed)
+                || ($0.trailing?.localizedCaseInsensitiveContains(trimmed) ?? false)
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            if filtered.isEmpty {
+                CYSearchPromptRow("liquid.search.noResults")
+            } else {
+                CYGroupedCard {
+                    LazyVStack(spacing: 0) {
+                        ForEach(filtered) { option in
+                            CYGroupedRow(
+                                verbatim: option.title,
+                                value: option.trailing.flatMap { $0.isEmpty ? nil : Text(verbatim: $0) },
+                                chevron: false,
+                                isSelected: option.id == request.selected
+                            ) {
+                                pickTick += 1
+                                request.onPick(option.id)
+                                dismiss()
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, CYDS.Space.pageX)
+            }
+        }
+        .cyLiquidCanvas()
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                    prompt: Text(verbatim: appLocalized("auth.phone.countryCode", locale: locale)))
+        .appNavigationTitle(key: "auth.phone.countryCode")
+        .navigationBarTitleDisplayMode(.inline)
+        .cyHaptic(.selection, trigger: pickTick)
+        .accessibilityIdentifier("phone.countryCode.page")
+    }
+}
+
 /// US launch r1: +86 / +1 phone entry for forms that keep the server string in their draft (activity
 /// registration, profile participants). `wire` carries the server value: China the bare digits it always
 /// sent, the US E.164 `+1XXXXXXXXXX`. The field shows the US number grouped as `(555) 123-4567`.
@@ -24,6 +92,8 @@ struct PhoneCountryField<Field: Hashable>: View {
     private let focusValue: Field
     private let errorMessage: String?
     private let helper: String?
+    /// #5: set by a host inside a sheet (the participant form) to push the list; nil keeps today's own sheet.
+    private let pushCountry: ((PhoneCountryPushRequest) -> Void)?
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var country: PhoneCountryCode
@@ -32,7 +102,8 @@ struct PhoneCountryField<Field: Hashable>: View {
 
     init(_ titleKey: LocalizedStringKey, wire: Binding<String>, prompt: Text? = nil, identifier: String,
          focus: FocusState<Field?>.Binding, equals focusValue: Field,
-         errorMessage: String? = nil, helper: String? = nil) {
+         errorMessage: String? = nil, helper: String? = nil,
+         pushCountry: ((PhoneCountryPushRequest) -> Void)? = nil) {
         self.titleKey = titleKey
         _wire = wire
         self.prompt = prompt
@@ -41,6 +112,7 @@ struct PhoneCountryField<Field: Hashable>: View {
         self.focusValue = focusValue
         self.errorMessage = errorMessage
         self.helper = helper
+        self.pushCountry = pushCountry
         let stored = PhoneCountryCode.split(wire: wire.wrappedValue)
         let start = wire.wrappedValue.isEmpty ? PhoneCountryCode.launchDefault : stored.country
         _country = State(initialValue: start)
@@ -165,7 +237,11 @@ struct PhoneCountryField<Field: Hashable>: View {
 
     private var countryButton: some View {
         Button {
-            showingCountryPicker = true
+            if let pushCountry {
+                pushCountry(PhoneCountryPushRequest(selected: country, onPick: { picked in country = picked }))
+            } else {
+                showingCountryPicker = true
+            }
         } label: {
             HStack(spacing: CYDS.Space.x1) {
                 Text(verbatim: country.flag)
