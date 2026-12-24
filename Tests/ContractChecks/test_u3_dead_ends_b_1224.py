@@ -42,3 +42,11 @@ class PostDetailExpandEditorTests(unittest.TestCase):
         gate = post.rfind('if livePost == nil {', 0, expand)
         self.assertGreater(gate, post.rfind('TextField(placeholder', 0, expand))
         self.assertEqual(post.count('"展开编辑"'), 1)
+
+
+class LiveChatHeaderNameTests(unittest.TestCase):
+    def test_without_a_member_id_the_name_is_plain_text(self):
+        hero = body(read(L06 + 'ChatView.swift'), 'var hero: some View {', 'private var heroName')
+        plain = hero.index('if live.isOn && liveMember(model.peer) == nil {')
+        self.assertLess(plain, hero.index('Button { openProfile(model.peer) }'))
+        self.assertNotIn('Button', hero[plain:hero.index('} else {', plain)])
