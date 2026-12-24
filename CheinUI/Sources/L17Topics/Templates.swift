@@ -46,6 +46,7 @@ struct L17TemplateDetail: View {
         switch await provider.l17Game(id: id) {
         case .loaded(let value):
             L17LiveCache.games[gameID] = L17Live.game(value, samples: L17Data.sampleShelfGames + L17Data.sampleGuideTemplates, id: gameID)
+            L17LiveCache.gameDetails[gameID] = L17Live.detail(value)
             livePhase = "normal"
         case .empty:
             livePhase = "missing-param"
@@ -74,7 +75,11 @@ struct L17TemplateDetail: View {
 
     private var effectiveSize: DynamicTypeSize { max(typeSize, reading.size) }
     private var game: L17Game { L17Data.game(gameID) }
-    private var detail: L17GameDetail { L17Data.detail(of: game) }
+    /// Live: only what the template read sent (`L17Live.detail`); the title-based generator is for the sample pages.
+    private var detail: L17GameDetail {
+        guard L17Live.isLive else { return L17Data.detail(of: game) }
+        return L17LiveCache.gameDetails[gameID] ?? L17Live.detail(L17LiveGame(id: 0, title: "", summary: "", minutes: 0, players: "", difficulty: "", uses: 0))
+    }
     /// Live intro is the server summary. The sample generator invents player count and a stock paragraph.
     private var introText: CheinCopy { L17Live.isLive ? game.short : detail.description }
     private var detailStats: [(value: String, labelZH: String, labelEN: String)] {
@@ -155,10 +160,12 @@ struct L17TemplateDetail: View {
             statusLine
             L17TplStats(items: stats)
                 .padding(.top, 26)
-            L17TplSegment(titles: [L17Copy("详情", "Details"), L17Copy("能力", "Capabilities")], selection: $tab)
-                .padding(.top, 30)
+            if showsCapabilities {
+                L17TplSegment(titles: [L17Copy("详情", "Details"), L17Copy("能力", "Capabilities")], selection: $tab)
+                    .padding(.top, 30)
+            }
             Group {
-                if tab == 0 { details } else { capabilities }
+                if tab == 0 || !showsCapabilities { details } else { capabilities }
             }
             .id(tab)
             .transition(.opacity)
@@ -262,7 +269,10 @@ struct L17TemplateDetail: View {
 
     /// Difficulty, players and the supplies, as one chip row (proto 所需物料).
     private var supplies: [CheinCopy] {
-        [L17Copy("难度 \(game.difficulty.zh)", "Difficulty \(game.difficulty.en)"), game.people] + detail.materials
+        var items: [CheinCopy] = []
+        if !game.difficulty.zh.isEmpty { items.append(L17Copy("难度 \(game.difficulty.zh)", "Difficulty \(game.difficulty.en)")) }
+        if !game.people.zh.isEmpty { items.append(game.people) }
+        return items + detail.materials
     }
 
     private var details: some View {
@@ -304,8 +314,10 @@ struct L17TemplateDetail: View {
                 }
                 .padding(.horizontal, L17Metric.inset)
             }
-            L17TplSection(L17Copy("怎么验证", "How it’s checked"))
-            L17TplKV(rows: verifyRows)
+            if !verifyRows.isEmpty {
+                L17TplSection(L17Copy("怎么验证", "How it’s checked"))
+                L17TplKV(rows: verifyRows)
+            }
             if !detail.scenes.isEmpty {
                 L17TplSection(L17Copy("适用场景", "Good for"))
                 L17Flow(spacing: CheinRadius.xs) {
@@ -334,19 +346,21 @@ struct L17TemplateDetail: View {
                 }
                 .padding(.horizontal, L17Metric.inset)
             }
-            L17TplSection(L17Copy("所需物料", "You’ll need"))
-            L17Flow(spacing: CheinRadius.xs) {
-                ForEach(Array(supplies.enumerated()), id: \.offset) { _, item in
-                    Text(item.text(lang))
-                        .font(.chein(.footnote, weight: .medium))
-                        .foregroundStyle(CheinPaper.ink)
-                        .lineLimit(1)
-                        .padding(.horizontal, CheinRadius.s)
-                        .frame(minHeight: 30)
-                        .background(CheinPaper.card, in: Capsule())
+            if !supplies.isEmpty {
+                L17TplSection(L17Copy("所需物料", "You’ll need"))
+                L17Flow(spacing: CheinRadius.xs) {
+                    ForEach(Array(supplies.enumerated()), id: \.offset) { _, item in
+                        Text(item.text(lang))
+                            .font(.chein(.footnote, weight: .medium))
+                            .foregroundStyle(CheinPaper.ink)
+                            .lineLimit(1)
+                            .padding(.horizontal, CheinRadius.s)
+                            .frame(minHeight: 30)
+                            .background(CheinPaper.card, in: Capsule())
+                    }
                 }
+                .padding(.horizontal, L17Metric.inset)
             }
-            .padding(.horizontal, L17Metric.inset)
             // The creator's note is the sample's; live games carry none.
             if !L17Live.isLive {
                 L17TplSection(L17Copy("创作者说", "From the creator"))
@@ -374,7 +388,8 @@ struct L17TemplateDetail: View {
     }
 
     private var verifyRows: [(CheinCopy, CheinCopy)] {
-        var rows: [(CheinCopy, CheinCopy)] = [(L17Copy("核验方式", "Check"), detail.methodName)]
+        var rows: [(CheinCopy, CheinCopy)] = []
+        if !detail.methodName.zh.isEmpty { rows.append((L17Copy("核验方式", "Check"), detail.methodName)) }
         if let question = detail.question { rows.append((L17Copy("节点题面", "Prompt"), question)) }
         return rows
     }
@@ -406,10 +421,9 @@ struct L17TemplateDetail: View {
     // MARK: 能力
 
     private var capabilityRows: [(CheinCopy, CheinCopy)] {
-        var rows: [(CheinCopy, CheinCopy)] = [
-            (L17Copy("方式", "Method"), detail.methodName),
-            (L17Copy("来源", "Source"), publisher)
-        ]
+        var rows: [(CheinCopy, CheinCopy)] = []
+        if !detail.methodName.zh.isEmpty { rows.append((L17Copy("方式", "Method"), detail.methodName)) }
+        rows.append((L17Copy("来源", "Source"), publisher))
         // Version history is the sample's; live games carry none.
         if !L17Live.isLive {
             rows.append((L17Copy("版本", "Version"), L17Copy("v1.3 · 更新于 12月1日 · 2 次修订", "v1.3 · Updated Dec 1 · 2 revisions")))
@@ -417,25 +431,31 @@ struct L17TemplateDetail: View {
         return rows
     }
 
+    /// The 能力 tab is drawn only with something in it.
+    private var showsCapabilities: Bool { !L17Live.isLive || !capabilityRows.isEmpty }
+
     private var capabilities: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L17TplKV(rows: capabilityRows)
-                .padding(.top, CheinSpace.titleToContent)
-            L17TplList {
-                CheinPaperRow(L17Copy("节点预览", "Preview a stop").text(lang), subtitle: L17Copy("看玩家在这一站看到什么", "See what players see here").text(lang), action: {
-                    session.present(.preview(game.id))
-                }) {
-                    CheinPaperLeadIcon("eye")
-                }
-                if !L17Live.isLive {
+            if !capabilityRows.isEmpty {
+                L17TplKV(rows: capabilityRows)
+                    .padding(.top, CheinSpace.titleToContent)
+            }
+            // Live: no 节点预览 (it plays the sample prompt) and no 评价 (sample reviews).
+            if !L17Live.isLive {
+                L17TplList {
+                    CheinPaperRow(L17Copy("节点预览", "Preview a stop").text(lang), subtitle: L17Copy("看玩家在这一站看到什么", "See what players see here").text(lang), action: {
+                        session.present(.preview(game.id))
+                    }) {
+                        CheinPaperLeadIcon("eye")
+                    }
                     CheinPaperRow(L17Copy("评价", "Reviews").text(lang), subtitle: "\(detail.rating) · " + L17Copy("\(detail.comments) 条来自真实玩家", "\(detail.comments) reviews from players").text(lang), separator: 70, action: {
                         session.present(.reviews(game.id))
                     }) {
                         CheinPaperLeadIcon("star")
                     }
                 }
+                .padding(.top, 14)
             }
-            .padding(.top, 14)
         }
     }
 
@@ -1061,11 +1081,13 @@ struct L17TopicTemplateDetail: View {
                 }
                 L17TplList {
                     ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
+                        // A stop without a game id opens nothing: a plain row, no chevron.
                         CheinPaperRow(
                             stop.name.text(lang),
                             subtitle: L17Copy("\(stop.game.zh) · \(stop.minutes) 分钟", "\(stop.game.en) · \(stop.minutes) min").text(lang),
+                            chevron: !stop.gameID.isEmpty,
                             separator: index > 0 ? 70 : nil,
-                            action: {
+                            action: stop.gameID.isEmpty ? nil : {
                                 L17TplHandoff.gameID = stop.gameID
                                 session.go("template-detail", params: ["id": stop.gameID])
                             }

@@ -426,12 +426,16 @@ struct ParticipationDetailScreen: View {
 
     private func contactNote(dismiss: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            Text(L12Copy.contactFixture.text(lang))
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, CheinSpace.side)
+            // The fixed 3-day rule is sample text; a live record carries no rule, so the live sheet shows only the
+            // ways to reach support (投诉建议 always among them).
+            if feed == nil {
+                Text(L12Copy.contactFixture.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CheinSpace.side)
+            }
             supportRows
             if let toast = session.toast { L12ToastBanner(text: toast) }
             CheinButton(L12Copy.closeSheet.text(lang), kind: .secondary, action: dismiss)
