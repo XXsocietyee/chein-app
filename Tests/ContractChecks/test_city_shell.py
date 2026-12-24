@@ -89,6 +89,26 @@ class CityShell(unittest.TestCase):
         for word in ['city.', 'held', 'hostsChannel', 'available']:
             self.assertNotIn(word, before)
 
+    def test_loading_is_one_white_spinner_after_half_a_second(self):
+        # GAME-HOST-1222 loading (HBO Max, Matter): the system spinner on black, after 0.5 s, gone once the page loaded
+        loading = code('CheinUI/Sources/L19Games/L19GameLoading.swift')
+        for word in ['static let delay: Duration = .milliseconds(500)', 'ProgressView()', '.tint(.white)',
+                     '.allowsHitTesting(false)', 'try? await Task.sleep(for: Self.delay)',
+                     'AccessibilityNotification.Announcement(Self.spoken.text(lang)).post()',
+                     'static let spoken = CheinCopy(zh: "加载中", en: "Loading")']:
+            self.assertIn(word, loading)
+        self.assertNotIn('Text(Self.spoken', loading.replace('accessibilityLabel(Text(Self.spoken', ''))
+        shell = code(SHELL)
+        game = body(shell, 'private var game: some View')
+        self.assertIn('onDrawn: { drawnBox = box }', game)
+        self.assertRegex(game, r'if drawnBox != box \{\s*L19GameLoading\(\)\s*\.id\(box\)')
+        finish = body(shell, 'func webView(_ webView: WKWebView, didFinish')
+        self.assertIn('finished = true', finish)
+        self.assertIn('drawn()', finish)
+        # a continued game is already drawn: both platforms say so when they hand the paused web view back
+        self.assertEqual(shell.count('context.coordinator.drawnIfFinished()'), 2)
+        self.assertEqual(shell.count('relay.drawn = onDrawn'), 2)
+
     def test_every_holder_lets_go_for_itself(self):
         hold = body(code(ROUTE), 'struct CheinCityHold: ViewModifier')
         self.assertIn('.onDisappear { CheinCityShell.shared.hold(false, by: holder) }', hold)

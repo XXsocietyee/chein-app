@@ -1,3 +1,4 @@
+import CheinDesign
 import Testing
 @testable import L19Games
 
@@ -43,4 +44,12 @@ private final class Visit {}
     #expect(!L19CityCornerRules.draws(hasTeam: false, available: false, playSwitch: .off))
     #expect(L19CityCornerRules.draws(hasTeam: false, available: true, playSwitch: .on))
     #expect(L19CityCornerRules.draws(hasTeam: true, available: false, playSwitch: .off))
+}
+
+// Loading a city game: the spinner waits half a second, and VoiceOver hears 加载中 / Loading.
+
+@Test func theLoadingSpinnerWaitsHalfASecond() {
+    #expect(L19GameLoading.delay == .milliseconds(500))
+    #expect(L19GameLoading.spoken.zh == "加载中")
+    #expect(L19GameLoading.spoken.en == "Loading")
 }
