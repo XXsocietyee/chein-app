@@ -121,6 +121,7 @@ struct PostDetailView: View {
     }
 
     private func stageMenu(_ title: CheinCopy? = nil, items: [L06MenuItem]) {
+        guard !items.isEmpty else { return }
         motionMenu = L06Menu(title: title, items: items)
         session.bump(.medium)
     }

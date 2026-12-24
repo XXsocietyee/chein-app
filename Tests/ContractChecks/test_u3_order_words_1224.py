@@ -30,6 +30,8 @@ class OrderWords(unittest.TestCase):
         viewer = page.split('private func viewerMore', 1)[1].split('private func closeViewer', 1)[0]
         self.assertIn('item.mine ? nil : L06MenuItem("举报"', hold)
         self.assertIn('post.mine ? nil : L06MenuItem("举报"', viewer)
+        # Without a share address an own picture post has no entry left: no empty menu.
+        self.assertIn('guard !items.isEmpty else { return }', page.split('func stageMenu(', 1)[1][:200])
 
 
 if __name__ == '__main__':
