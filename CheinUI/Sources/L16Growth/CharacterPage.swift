@@ -153,7 +153,7 @@ struct CharacterPage: View {
         case "upgrade":
             return L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "需要更新 App", en: "Update required"))
         case "error":
-            return L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "角色卡没有加载出来", en: "Couldn’t load the card"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) {
+            return L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "加载失败", en: "Couldn't load"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) {
                 phase = "normal"
             }
         default:

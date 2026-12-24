@@ -114,7 +114,7 @@ struct TemplateEditorScreen: View {
                         .scrollDisabled(true)
                 case "error":
                     gateBox(.error(
-                        CheinCopy(zh: "玩法没加载出来", en: "Couldn’t load this game"),
+                        CheinCopy(zh: "加载失败", en: "Couldn't load"),
                         button: CheinCopy(zh: "重新加载", en: "Reload"),
                         busy: reloading,
                         action: reload
