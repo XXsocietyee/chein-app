@@ -35,7 +35,7 @@
             <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>glb</string></array><key>public.mime-type</key><array><string>model/gltf-binary</string></array></dict></dict>
     </array>
     <key>LSSupportsOpeningDocumentsInPlace</key><false/>
-    <key>LSApplicationQueriesSchemes</key><array><string>weixin</string><string>weixinULAPI</string><string>weixinURLParamsAPI</string><string>alipay</string><string>alipays</string><string>iosamap</string><string>baidumap</string></array>
+    <key>LSApplicationQueriesSchemes</key><array><string>weixin</string><string>weixinULAPI</string><string>weixinURLParamsAPI</string><string>alipay</string><string>alipays</string><string>iosamap</string><string>baidumap</string><string>qqmap</string></array>
     <key>NSPhotoLibraryAddUsageDescription</key><string>Save your first stamp photo, a walk card, a medal card, a city stamp slip, a club game code, or a game picture to Photos when you choose to save it to Photos.</string>
     <key>NSSupportsLiveActivities</key><true/>
     <key>UIAppFonts</key><array><string>NotoSerifSC-Regular.otf</string><string>NotoSerifSC-Bold.otf</string><string>CYWenKai-Regular.ttf</string></array>

@@ -83,17 +83,20 @@ struct L13OrderListView: View {
         .background { CheinAmbientGround() }
         .modifier(L13Chrome(title: L13Copy.orders, showsHeading: false, clear: !hasScrolled, trailing: nil))
         .toolbar {
-            // `nav.right: [{ icon: 'doc', label: 发票, push: 'invoice-list' }]`.
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { session.go("invoice-list") } label: {
-                    Image(systemName: "doc.text")
-                        .font(.chein(.body, weight: .semibold))
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .contentShape(Rectangle())
+            // `nav.right: [{ icon: 'doc', label: 发票, push: 'invoice-list' }]`, only where invoices are open for
+            // this player (never a way into 发票功能暂未开放).
+            if session.invoicesOpen {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { session.go("invoice-list") } label: {
+                        Image(systemName: "doc.text")
+                            .font(.chein(.body, weight: .semibold))
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(L13PressStyle())
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .accessibilityLabel(Text(L13ParityCopy.invoices.text(lang)))
                 }
-                .buttonStyle(L13PressStyle())
-                .foregroundStyle(CheinColor.textPrimary)
-                .accessibilityLabel(Text(L13ParityCopy.invoices.text(lang)))
             }
         }
         .onPreferenceChange(L13ScrollMinY.self) { y in

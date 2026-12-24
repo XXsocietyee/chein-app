@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 /// The scroll below the home hero (`home-feed`, `proto/pages/home-search/feed.js`, normal state):
@@ -635,22 +636,24 @@ struct L01HomeFeed: View {
         value > 0 ? CheinCopy(zh: "¥\(value) 起", en: "From ¥\(value)") : CheinCopy(zh: "免费", en: "Free")
     }
 
-    /// `hs-addr`: the place, then the three map apps and 复制地址 — each reports its outcome.
+    /// `hs-addr`: the place, then the map apps on this phone and 复制地址. Only a refused app gets a message.
     private func addressMenu(name: CheinCopy, place: CheinCopy) -> L01Menu {
         let owner = session
         let shownPlace = place.text(lang)
-        let open: (CheinCopy) -> L01MenuItem = { [weak owner] title in
-            L01MenuItem(title: title) {
-                owner?.toast(CheinCopy(zh: "正在打开" + title.zh, en: "Opening " + title.en))
+        let shownName = name.text(lang)
+        let apps = CheinData.samplesAllowed ? CheinMapApp.allCases : CheinMapApp.installed()
+        let rows = apps.map { app in
+            L01MenuItem(title: app.title) { [weak owner] in
+                Task { @MainActor in
+                    guard await !app.open(name: shownName, address: shownPlace) else { return }
+                    owner?.toast(app.failure)
+                }
             }
         }
         return L01Menu(
             title: name,
             message: place,
-            items: [
-                open(CheinCopy(zh: "苹果地图", en: "Apple Maps")),
-                open(CheinCopy(zh: "高德地图", en: "Amap")),
-                open(CheinCopy(zh: "腾讯地图", en: "Tencent Maps")),
+            items: rows + [
                 L01MenuItem(title: CheinCopy(zh: "复制地址", en: "Copy address")) { [weak owner] in
                     // The place on the menu, written before the message says it was copied.
                     CheinShareTargets.copy(shownPlace)
