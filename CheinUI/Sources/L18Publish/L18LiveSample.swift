@@ -70,7 +70,7 @@ private final class L18LiveSampleData: L18PublishData {
         return .loaded(L18MerchantApplyTarget(
             topicID: topicID, nodeID: nodeID, topicTitle: "老城厢年份线索", chapterTitle: "第二章 · 消失的钟楼",
             nodeName: "老城厢 · 钟楼旧址", shop: shop, shopHours: "10:00–21:30",
-            shopCoverURL: "topic-template/covers/game-diy-drink.jpg", places: [shop, node]))
+            shopCoverURL: "topic-template/covers/topic-fe-tea.jpg", places: [shop, node]))
     }
 }
 #endif

@@ -390,6 +390,13 @@ enum NotificationTapPage {
             Detail(key: "clubId", page: "club-event-ops", param: "clubId"),
             Detail(key: "id", page: "club-event-ops", param: "clubId", also: ["activityId": "activityId"]),
             Detail(key: "id", page: "club-event-ops", param: "clubId")]),
+        // group-code-link-1224: 团核销码 (L08 club-group-code reads `topicId` and `activityId`, `L08Launch`). The theme
+        // with its session, the theme alone (选择场次), or the session alone, which issues at once (MP group-code
+        // index.js:44-62). The link carries no club; the server checks the role. `activityName` / `topicName` are free text.
+        "pages/club/group-code/index": Row(page: "club-mine", details: [
+            Detail(key: "topicId", page: "club-group-code", param: "topicId", also: ["activityId": "activityId"]),
+            Detail(key: "topicId", page: "club-group-code", param: "topicId"),
+            Detail(key: "activityId", page: "club-group-code", param: "activityId")]),
         "pages/deregister/index": Row(page: "deregister"),
         "pages/gerenziliao/gerenziliao": Row(page: "profile-edit"),
         "pages/mylike/mylike": Row(page: "my-likes"),

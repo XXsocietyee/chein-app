@@ -77,11 +77,17 @@ struct TopicMerchantInfoScreen: View {
         return text.isEmpty ? CheinCopy(zh: "本站", en: "This stop") : CheinCopy(zh: text, en: text)
     }
 
-    private var liveDates: CheinCopy {
+    /// The theme's window as the project page writes it (`12月13日 – 1月31日`); nil leaves the line out.
+    private var liveDates: CheinCopy? {
         guard let liveInfo else { return CheinCopy(zh: "12月13日 – 12月31日", en: "Dec 13 – Dec 31") }
-        let start: String = liveInfo.start.isEmpty ? "?" : liveInfo.start
-        let end: String = liveInfo.end.isEmpty ? "?" : liveInfo.end
-        return CheinCopy(zh: "\(start) – \(end)", en: "\(start) – \(end)")
+        return L18MerchantDates.range(start: liveInfo.start, end: liveInfo.end)
+    }
+
+    /// 邀请你承接 while the invitation is open; once it is accepted (承接中) the approved page's 我承接的.
+    private var kicker: CheinCopy {
+        live == "done"
+            ? CheinCopy(zh: "我承接的 · \(chapterTitleCopy.zh)", en: "You're hosting · \(chapterTitleCopy.en)")
+            : CheinCopy(zh: "邀请你承接 · \(chapterTitleCopy.zh)", en: "You're invited to host · \(chapterTitleCopy.en)")
     }
 
     private var showsChrome: Bool { ["normal", "done", "closed", "rejected", "loading"].contains(live) }
@@ -349,7 +355,7 @@ struct TopicMerchantInfoScreen: View {
     private var head: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs - 2) {
             L18TpmLabel(
-                copy: CheinCopy(zh: "邀请你承接 · \(chapterTitleCopy.zh)", en: "You're invited to host · \(chapterTitleCopy.en)"),
+                copy: kicker,
                 style: .footnote,
                 weight: .semibold,
                 color: CheinColor.textSecondary
@@ -366,8 +372,10 @@ struct TopicMerchantInfoScreen: View {
                     .accessibilityHidden(true)
                 L18TpmLabel(copy: statusTitle, style: .subhead, weight: .medium, color: CheinColor.textSecondary)
                     .contentTransition(.opacity)
-                L18TpmLabel(copy: liveDates, style: .subhead, weight: .medium, color: CheinColor.textSecondary)
-                    .padding(.leading, CheinRadius.s)
+                if let dates = liveDates {
+                    L18TpmLabel(copy: dates, style: .subhead, weight: .medium, color: CheinColor.textSecondary)
+                        .padding(.leading, CheinRadius.s)
+                }
             }
             .accessibilityElement(children: .combine)
         }
@@ -1372,4 +1380,36 @@ enum L18TpmApplyEdit {
 
 extension CheinCopy: Identifiable {
     public var id: String { zh + "|" + en }
+}
+
+/// The date line of topic-merchant-info: the server's `yyyy-MM-dd[ HH:mm[:ss]]` days in the project page's form,
+/// `12月13日 – 1月31日` / `Dec 13 – Jan 31` (no year, also across a year). Nil when a date is missing or broken.
+enum L18MerchantDates {
+    private static let months: [String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+    /// Month and day of a server date; nil when it is not a real calendar day.
+    static func day(_ raw: String) -> (month: Int, day: Int)? {
+        let text: String = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count >= 10 else { return nil }
+        let head: String = String(text.prefix(10))
+        let parts: [Substring] = head.split(separator: head.contains("/") ? "/" : "-", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
+              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]),
+              year > 0, (1...12).contains(month) else { return nil }
+        let leap: Bool = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+        let lengths: [Int] = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+        guard (1...lengths[month - 1]).contains(day) else { return nil }
+        if text.count > 10 {
+            let next: Character = text[text.index(text.startIndex, offsetBy: 10)]
+            guard next == " " || next == "T" else { return nil }
+        }
+        return (month, day)
+    }
+
+    static func range(start: String, end: String) -> CheinCopy? {
+        guard let from = day(start), let to = day(end) else { return nil }
+        let zh: String = "\(from.month)月\(from.day)日 – \(to.month)月\(to.day)日"
+        let en: String = "\(months[from.month - 1]) \(from.day) – \(months[to.month - 1]) \(to.day)"
+        return CheinCopy(zh: zh, en: en)
+    }
 }

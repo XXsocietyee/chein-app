@@ -117,6 +117,15 @@ import SwiftUI
         AnyView(NativeLoginHost(session: session))
     }
 
+    /// 创建俱乐部 only where creating a club is open: club-mine's own check.
+    func l09ClubCreation() async -> L09ClubCreation {
+        switch await L08ClubCreationCheck.closed() {
+        case .some(true): return .closed
+        case .some(false): return .allowed
+        case .none: return .unknown
+        }
+    }
+
     // MARK: mapping
 
     /// Owner decision 9: ¥ with two decimals through the shared club formatter.

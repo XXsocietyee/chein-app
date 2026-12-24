@@ -342,9 +342,16 @@ import XCTest
         XCTAssertTrue(owner.dismissed(item, source: source, active: true))
         XCTAssertEqual(owner.consume(source: source, visible: true, active: true), source)
         XCTAssertNil(owner.consume(source: source, visible: true, active: true))
-        XCTAssertEqual(access.sends, 1); XCTAssertTrue(coordinator.isLocked(review.command, identity: review.identity))
-        do { _ = try await coordinator.prepare(review.command); XCTFail("The return must not unlock the write") }
-        catch { XCTAssertEqual(error as? ClubGovernanceFailure, .outcomeLocked) }
+        XCTAssertEqual(access.sends, 1); XCTAssertEqual(coordinator.state, .acknowledged)
+        // acf876269 (club write locks): an accepted series edit is a definite answer and releases its coordinator lock
+        // (`releasableOperations`). The edit carries `expectedVersion`, so the same write again is the server's 409,
+        // never a second edit. The return itself never starts the write again: it is retired once consumed.
+        XCTAssertTrue(ClubGovernanceCoordinator.releasableOperations.contains(.updateSeries))
+        XCTAssertFalse(coordinator.isLocked(review.command, identity: review.identity))
+        XCTAssertEqual(review.command.fields["expectedVersion"], .integer(7))
+        XCTAssertNil(owner.item)
+        XCTAssertFalse(owner.begin(review, state: .reviewing, item: item, source: source, active: true))
+        XCTAssertEqual(access.sends, 1)
     }
     func testDismissBeforeVisibleKeepsPendingUntilVisible() async throws {
         let access = Access(), owner = ClubSeriesUpdateReturn(), source = try source(access)
