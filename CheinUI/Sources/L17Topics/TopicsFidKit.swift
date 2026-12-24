@@ -197,14 +197,15 @@ struct L17TdBusyPill: View {
                 } else {
                     Text(title.text(lang))
                         .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(isComplete ? CheinColor.primaryText : CheinColor.textSecondary)
+                        .foregroundStyle(CheinColor.primaryText)
                         .transition(.opacity)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            .background(isComplete ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+            .background(CheinColor.primaryFill, in: Capsule())
         }
         .buttonStyle(L17PressStyle())
+        .l17SwitchedOff(!isComplete)
         .animation(CheinMotion.glass, value: busy)
         .animation(CheinMotion.glass, value: isComplete)
         .cheinHaptic(isComplete ? .medium : .warning, trigger: taps)

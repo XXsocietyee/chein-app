@@ -127,17 +127,21 @@ struct L17Commit: View {
         }) {
             Text(title.text(lang))
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(isComplete && kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(fill, in: Capsule())
+                .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
         }
         .buttonStyle(L17PressStyle())
+        .l17SwitchedOff(!isComplete)
         .cheinHaptic(isComplete ? .medium : .warning, trigger: taps)
     }
+}
 
-    private var fill: Color {
-        if !isComplete { return CheinColor.secondaryFill }
-        return kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill
+extension View {
+    /// proto `.r2-btn[disabled]{opacity:.4}`: a switched-off button keeps its own fill and word and fades once, as one
+    /// picture (the word stays black on 40 % white). Put it on the finished button, never on its parts.
+    func l17SwitchedOff(_ off: Bool) -> some View {
+        compositingGroup().opacity(off ? 0.4 : 1)
     }
 }
 

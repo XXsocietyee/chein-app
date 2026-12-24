@@ -105,5 +105,33 @@ class InfoDetailPointsFollowAt36(unittest.TestCase):
         self.assertNotIn("frame(height", bullets)
 
 
+# (name, file, struct start, end marker)
+SWITCHABLE = (
+    ("L17Commit", "Chrome.swift", "struct L17Commit: View {", "struct L17TextLink: View {"),
+    ("L17TdBusyPill", "TopicsFidKit.swift", "struct L17TdBusyPill: View {", "/// proto `.topic-template-tpd-spoil`"),
+    ("L17ProjCommit", "ProjectsFidKit.swift", "struct L17ProjCommit: View {", "private func warn()"),
+    ("L17EarnPill", "EarningsFidKit.swift", "struct L17EarnPill: View {", "private func tap()"),
+)
+
+
+class SwitchedOffButtonFadesOnce(unittest.TestCase):
+    """Sweep: a switched-off main button keeps its fill and word and fades once at 40 % (.r2-btn[disabled]{opacity:.4})."""
+
+    def test_one_composited_fade(self):
+        chrome = read(L17 + "Chrome.swift")
+        helper = between(chrome, "func l17SwitchedOff(_ off: Bool) -> some View {", "}")
+        self.assertIn("compositingGroup().opacity(off ? 0.4 : 1)", helper)
+
+    def test_each_switchable_button(self):
+        for name, rel, start, end in SWITCHABLE:
+            with self.subTest(button=name):
+                body = between(read(L17 + rel), start, end)
+                self.assertEqual(body.count(".l17SwitchedOff("), 1)
+                # No colour of its own for the off state, and no second fade of the parts.
+                self.assertNotIn("isComplete ? CheinColor", body)
+                self.assertNotIn("if !isComplete { return", body)
+                self.assertNotIn(".opacity(0.5)", body)
+
+
 if __name__ == "__main__":
     unittest.main()
