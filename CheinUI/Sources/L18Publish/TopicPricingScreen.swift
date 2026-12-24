@@ -510,7 +510,7 @@ struct PriceQuote {
                 Row(key: CheinCopy(zh: "所在城市", en: "City"), value: CheinCopy(zh: "上海", en: "Shanghai")),
                 Row(key: CheinCopy(zh: "俱乐部类型", en: "Club type"), value: CheinCopy(zh: "城市探索", en: "City exploration")),
                 Row(key: CheinCopy(zh: "成员数", en: "Members"), value: CheinCopy(zh: "26 人", en: "26 people")),
-                Row(key: CheinCopy(zh: "等级", en: "Level"), value: CheinCopy(zh: "Lv.3 活跃俱乐部", en: "Lv.3 Active Club"))
+                Row(key: CheinCopy(zh: "等级", en: "Level"), value: CheinCopy(zh: "Lv.3 活跃俱乐部", en: "Lv.3 active club"))
             ],
             foot: CheinCopy(zh: "开售后条款锁定，按实际票款分成结算", en: "Terms lock once on sale; settled by revenue share of actual ticket sales")
         ),
@@ -882,7 +882,7 @@ struct TopicPricingPartnerScreen: View {
         [
             Part(name: CheinCopy(zh: "平台服务费", en: "Platform fee"), value: fee, color: CheinColor.textTertiary),
             Part(name: partner.name, value: partnerCut, color: CheinColor.gold),
-            Part(name: CheinCopy(zh: "主办方", en: "Host"), value: hostCut, color: CheinColor.success)
+            Part(name: CheinCopy(zh: "主办方", en: "Organizer"), value: hostCut, color: CheinColor.success)
         ].filter { $0.value > 0 }
     }
 

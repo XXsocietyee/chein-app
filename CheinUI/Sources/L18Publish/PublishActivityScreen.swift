@@ -279,10 +279,10 @@ struct PublishActivityScreen: View {
             // Prototype r2: R.empty(lock, 需要主理人身份) with the one action 申请成为主理人.
             L18Cuv(
                 icon: "lock.fill",
-                title: CheinCopy(zh: "需要主理人身份", en: "Club directors only"),
+                title: CheinCopy(zh: "需要主理人身份", en: "Hosts only"),
                 // Our own words, never the server's reason.
-                detail: CheinCopy(zh: "主理人才能发布单场活动", en: "Only directors can publish events"),
-                button: CheinCopy(zh: "申请成为主理人", en: "Become a director")
+                detail: CheinCopy(zh: "主理人才能发布单场活动", en: "Only hosts can publish events"),
+                button: CheinCopy(zh: "申请成为主理人", en: "Become a host")
             ) {
                 pushPage("club-apply")
             }
@@ -568,7 +568,7 @@ struct PublishActivityScreen: View {
                 .padding(.bottom, CheinRadius.xs)
                 .accessibilityAddTraits(.isHeader)
             if registered {
-                L18Label(copy: CheinCopy(zh: "已登记。如需变更实名信息，请联系平台客服。", en: "Registered. To change your verified identity, contact platform Support."), style: .footnote, color: CheinColor.textSecondary)
+                L18Label(copy: CheinCopy(zh: "已登记。如需变更实名信息，请联系平台客服。", en: "Registered. To change your verified identity, contact platform support."), style: .footnote, color: CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
                     .padding(.bottom, CheinRadius.s + 2)
             } else {
@@ -1754,7 +1754,7 @@ struct PublishActivityScreen: View {
         }
         guard let raw, !raw.isEmpty else {
             warnTick += 1
-            report(CheinCopy(zh: "这张照片读取失败，请换一张", en: "Couldn't read that photo. Try another one."))
+            report(CheinCopy(zh: "这张照片读取失败，请换一张", en: "Couldn't read that photo. Try another one"))
             return
         }
         coverUploading = true
@@ -1777,11 +1777,11 @@ struct PublishActivityScreen: View {
             report(CheinCopy(zh: "当前账号暂不能上传活动封面", en: "This account can't upload event covers yet"))
         case .locked:
             warnTick += 1
-            report(CheinCopy(zh: "上一次封面上传结果未确认，请稍后再试", en: "The last cover upload isn't confirmed yet. Try again later."))
+            report(CheinCopy(zh: "上一次封面上传结果未确认，请稍后再试", en: "The last cover upload isn't confirmed yet. Try again later"))
         case .failed:
             warnTick += 1
             // Our own words, never the server's sentence.
-            report(CheinCopy(zh: "封面上传失败，请重试", en: "Cover upload failed. Try again."))
+            report(CheinCopy(zh: "封面上传失败，请重试", en: "Cover upload failed. Try again"))
         }
     }
 

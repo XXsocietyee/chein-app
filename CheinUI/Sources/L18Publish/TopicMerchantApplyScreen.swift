@@ -325,7 +325,7 @@ struct TopicMerchantApplyScreen: View {
                 .opacity(checkShown ? 1 : 0)
                 .accessibilityHidden(true)
                 L18TpmLabel(copy: edit ? CheinCopy(zh: "修改已保存", en: "Changes saved") : CheinCopy(zh: "报名已提交", en: "Sign-up submitted"), style: .title2, weight: .bold, align: .center)
-                L18TpmLabel(copy: edit ? CheinCopy(zh: "已重新提交审核", en: "Resubmitted for review") : CheinCopy(zh: "主理人确认后生效，预计 1–3 天", en: "Takes effect after the club manager confirms, usually 1–3 days"), style: .subhead, color: CheinColor.textSecondary, align: .center)
+                L18TpmLabel(copy: edit ? CheinCopy(zh: "已重新提交审核", en: "Resubmitted for review") : CheinCopy(zh: "主理人确认后生效，预计 1–3 天", en: "Takes effect after the host confirms, usually 1–3 days"), style: .subhead, color: CheinColor.textSecondary, align: .center)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     L18TpmLabel(copy: topicTitleCopy, style: .body, weight: .semibold)
                     L18TpmWrap(spacing: CheinRadius.s - 2) {
@@ -402,7 +402,7 @@ struct TopicMerchantApplyScreen: View {
                         top: false
                     ) {
                         if liveEditID != nil {
-                            report(CheinCopy(zh: "修改报名时不能更改日期，如需调整请联系主办方", en: "Dates can't be changed when editing. Contact the organizer to adjust them."))
+                            report(CheinCopy(zh: "修改报名时不能更改日期，如需调整请联系主办方", en: "Dates can't be changed when editing. Contact the organizer to adjust them"))
                             return
                         }
                         calA = startDay
@@ -1158,10 +1158,10 @@ struct TopicMerchantApplyScreen: View {
         case .invalid, .failed:
             // Our own words, never the server's sentence.
             withAnimation(CheinMotion.pop) { live = "normal" }
-            report(CheinCopy(zh: "报名没有提交成功，请稍后重试", en: "The sign-up didn't go through. Try again later."))
+            report(CheinCopy(zh: "报名没有提交成功，请稍后重试", en: "The sign-up didn't go through. Try again later"))
         case .unknown:
             withAnimation(CheinMotion.pop) { live = "normal" }
-            report(CheinCopy(zh: "报名结果未确认，请稍后在承接进度里查看，不要重复提交", en: "The sign-up result isn't confirmed yet. Check hosting progress later instead of resubmitting."))
+            report(CheinCopy(zh: "报名结果未确认，请稍后在承接进度里查看，不要重复提交", en: "The sign-up result isn't confirmed yet. Check hosting progress later instead of resubmitting"))
         }
     }
 
@@ -1194,10 +1194,10 @@ struct TopicMerchantApplyScreen: View {
         case .invalid, .failed:
             // Our own words, never the server's sentence.
             withAnimation(CheinMotion.pop) { live = "normal" }
-            report(CheinCopy(zh: "修改没有保存成功，请稍后重试", en: "The changes weren't saved. Try again later."))
+            report(CheinCopy(zh: "修改没有保存成功，请稍后重试", en: "The changes weren't saved. Try again later"))
         case .unknown:
             withAnimation(CheinMotion.pop) { live = "normal" }
-            report(CheinCopy(zh: "修改结果未确认，请稍后在承接进度里查看，不要重复提交", en: "The result isn't confirmed yet. Check hosting progress later instead of resubmitting."))
+            report(CheinCopy(zh: "修改结果未确认，请稍后在承接进度里查看，不要重复提交", en: "The result isn't confirmed yet. Check hosting progress later instead of resubmitting"))
         }
     }
 

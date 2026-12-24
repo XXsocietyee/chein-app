@@ -39,7 +39,7 @@ enum L18Copy {
     static let delete = CheinCopy(zh: "删除", en: "Delete")
     static let done = CheinCopy(zh: "完成", en: "Done")
     static let more = CheinCopy(zh: "更多", en: "More")
-    static let login = CheinCopy(zh: "去登录", en: "Log in")
+    static let login = CheinCopy(zh: "去登录", en: "Sign in")
     static let projects = CheinCopy(zh: "查看我的项目", en: "View my projects")
     static let keepEditing = CheinCopy(zh: "继续编辑", en: "Continue editing")
     static let giveUp = CheinCopy(zh: "放弃", en: "Give up")
@@ -827,7 +827,7 @@ enum L18English {
         "休闲娱乐": "Leisure and entertainment",
         "优势 · 两颗取高": "Advantage · Keep the higher of two dice",
         "优惠券": "Coupon",
-        "优惠券 / 勋章": "Coupons / Badges",
+        "优惠券 / 勋章": "Coupons / badges",
         "作答规则": "Answer rules",
         "作者还没设正确数值": "The author hasn't set the correct value yet",
         "你已抵达": "You've arrived",
@@ -867,7 +867,7 @@ enum L18English {
         "分类": "Category",
         "创建节点玩法": "Create node game",
         "创建页面没有打开": "Create page didn't open",
-        "创建页面没有打开，请重试": "Couldn't open the create page. Try again.",
+        "创建页面没有打开，请重试": "Couldn't open the create page. Try again",
         "删除活动封面": "Delete event cover",
         "到期揭晓": "Revealed at expiry",
         "到达后的剧情": "Story after arrival",
@@ -893,7 +893,7 @@ enum L18English {
         "反面朝上，照做吧": "Face down, just do it",
         "发布": "Publish",
         "发布前摘要": "Pre-publish summary",
-        "发布单场活动需要俱乐部主理人身份。": "Publishing a single event requires being a club manager.",
+        "发布单场活动需要俱乐部主理人身份。": "Publishing a single event requires being a club host.",
         "发布后进入你的模板库，发布主题时可以直接选用": "Once published it goes into your template library, ready to use when you publish a theme",
         "发布失败，请重试": "Couldn't publish. Please try again.",
         "发布成功，活动已进入项目列表。": "Published. The event is now in your project list.",
@@ -913,7 +913,7 @@ enum L18English {
         "咖啡茶饮": "Coffee and tea",
         "商业": "Commercial",
         "喊一嗓子": "Give a shout",
-        "回答不正确，再试一次": "Wrong answer. Try again.",
+        "回答不正确，再试一次": "Wrong answer. Try again",
         "图片选项": "Image options",
         "在你上传的图上点中藏起来的目标": "Tap the hidden target in the image you uploaded",
         "在建筑上找到指定细节并拍照": "Find the specified detail on the building and photograph it",
@@ -962,7 +962,7 @@ enum L18English {
         "已添加图片": "Image added",
         "已添加的打勾，再点一次移除": "Added items are checked; tap again to remove",
         "已清除勋章图片": "Badge image cleared",
-        "已登记。如需变更实名信息，请联系平台客服。": "Registered. To change your verified identity, contact platform Support.",
+        "已登记。如需变更实名信息，请联系平台客服。": "Registered. To change your verified identity, contact platform support.",
         "已移除": "Removed",
         "已移除合作者": "Collaborator removed",
         "已选择优惠券": "Coupon selected",
@@ -1122,10 +1122,10 @@ enum L18English {
         "玩法详情加载失败": "Couldn’t load gameplay details",
         "玩法进行时循环播放": "Loops during gameplay",
         "用手上的东西一步步换到目标": "Trade up step by step to the goal with what you have",
-        "申请成为俱乐部主理人": "Apply to be a club manager",
-        "登录后发布活动": "Log in to publish events",
-        "登录后可以保存草稿、发布到你的模板库": "Log in to save drafts and publish to your template library",
-        "登录后编辑玩法模板": "Log in to edit gameplay templates",
+        "申请成为俱乐部主理人": "Apply to be a club host",
+        "登录后发布活动": "Sign in to publish events",
+        "登录后可以保存草稿、发布到你的模板库": "Sign in to save drafts and publish to your template library",
+        "登录后编辑玩法模板": "Sign in to edit gameplay templates",
         "盲停在目标秒数上，差多少算多少": "Stop blind on the target seconds; the closer the better",
         "盲品挑战": "Blind tasting challenge",
         "直接参与": "Join directly",
@@ -1160,7 +1160,7 @@ enum L18English {
         "继续故事": "Continue story",
         "继续编辑": "Continue editing",
         "编辑玩法模板": "Edit gameplay template",
-        "网络开小差了，请稍后重试": "Connection hiccup. Try again in a moment.",
+        "网络开小差了，请稍后重试": "Connection hiccup. Try again in a moment",
         "网络暂时不可用，内容已保留，请重试": "Network is temporarily unavailable; your content is saved. Please retry",
         "罗盘指向": "Compass points",
         "美食探店": "Food shop hunting",

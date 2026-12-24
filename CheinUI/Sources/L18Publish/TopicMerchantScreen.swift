@@ -104,7 +104,7 @@ struct TopicMerchantInfoScreen: View {
             case "done": return CheinCopy(zh: "承接中", en: "Hosting")
             case "closed": return CheinCopy(zh: "已结束", en: "Ended")
             case "rejected": return CheinCopy(zh: "未通过", en: "Not approved")
-            default: return CheinCopy(zh: "待主办确认", en: "Awaiting host confirmation")
+            default: return CheinCopy(zh: "待主办确认", en: "Awaiting organizer confirmation")
             }
         }
         return switch live {
@@ -123,14 +123,14 @@ struct TopicMerchantInfoScreen: View {
             case "rejected":
                 let reason: String = liveInfo.reason.isEmpty ? "主办方未填写原因" : liveInfo.reason
                 return CheinCopy(zh: reason, en: liveInfo.reason.isEmpty ? "The host gave no reason" : reason)
-            default: return CheinCopy(zh: "报名已提交，等待主办方确认", en: "Sign-up sent. Waiting for the host to confirm")
+            default: return CheinCopy(zh: "报名已提交，等待主办方确认", en: "Sign-up sent. Waiting for the organizer to confirm")
             }
         }
         return switch live {
         case "done": CheinCopy(zh: "玩家可到店核销", en: "Players can redeem in store")
         case "closed": CheinCopy(zh: "可随时重新申请承接其他章节", en: "You can reapply to take on other chapters anytime")
         case "rejected": CheinCopy(zh: "门店照片与承接说明不一致，请补充现场照片后重新提交", en: "The store photo doesn't match the hosting note. Add on-site photos and resubmit")
-        default: CheinCopy(zh: "主办方邀请你承接「第二章 · 消失的钟楼」", en: "The host invites you to take on \"Chapter 2 · The Vanished Clock Tower\"")
+        default: CheinCopy(zh: "主办方邀请你承接「第二章 · 消失的钟楼」", en: "The organizer invites you to take on \"Chapter 2 · The Vanished Clock Tower\"")
         }
     }
 
@@ -255,7 +255,7 @@ struct TopicMerchantInfoScreen: View {
                 assignedCard
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinRadius.xs)
-                L18TpmSection(title: CheinCopy(zh: "主题内容", en: "Topic"))
+                L18TpmSection(title: CheinCopy(zh: "主题内容", en: "Theme"))
                     .padding(.top, CheinRadius.s)
                 if liveInfo == nil {
                     L18TpmTabs(items: [CheinCopy(zh: "站点", en: "Stops"), CheinCopy(zh: "任务向导", en: "Guide")], selection: $tab)
@@ -321,7 +321,7 @@ struct TopicMerchantInfoScreen: View {
     private func askDecline() {
         ask = L18Ask(
             title: CheinCopy(zh: "婉拒这条邀请？", en: "Decline this invitation?"),
-            message: CheinCopy(zh: "婉拒后主办方会邀请其他商家承接本章。", en: "The host will invite another merchant for this chapter."),
+            message: CheinCopy(zh: "婉拒后主办方会邀请其他商家承接本章。", en: "The organizer will invite another merchant for this chapter."),
             confirm: CheinCopy(zh: "婉拒", en: "Decline"),
             cancel: L18Copy.cancel,
             danger: true,
@@ -503,7 +503,7 @@ struct TopicMerchantInfoScreen: View {
                 if live == "done", liveInfo == nil {
                     L18TpmKeyValue(key: CheinCopy(zh: "本期剩余", en: "Left this run"), value: CheinCopy(zh: "32 人次", en: "32 check-ins"))
                 }
-                L18TpmKeyValue(key: CheinCopy(zh: "票款", en: "Ticket money"), value: CheinCopy(zh: "主办方收取", en: "Collected by host"))
+                L18TpmKeyValue(key: CheinCopy(zh: "票款", en: "Ticket money"), value: CheinCopy(zh: "主办方收取", en: "Collected by organizer"))
             }
             if live != "normal" || liveInfo != nil {
                 L18TpmWrap(spacing: CheinRadius.xs) {
@@ -979,7 +979,7 @@ struct TopicMerchantInfoScreen: View {
             default:
                 return [
                     (CheinCopy(zh: "报名已提交", en: "Sign-up submitted"), .done, none),
-                    (CheinCopy(zh: "待主办确认", en: "Awaiting host confirmation"), .now, CheinCopy(zh: "进行中", en: "In progress")),
+                    (CheinCopy(zh: "待主办确认", en: "Awaiting organizer confirmation"), .now, CheinCopy(zh: "进行中", en: "In progress")),
                     (CheinCopy(zh: "开始接待", en: "Start hosting"), .idle, start),
                     (CheinCopy(zh: "结束", en: "End"), .idle, end)
                 ]
@@ -1001,7 +1001,7 @@ struct TopicMerchantInfoScreen: View {
             ]
         default:
             return [
-                (CheinCopy(zh: "主办方发出邀请", en: "Host sent an invitation"), .done, CheinCopy(zh: "12月9日", en: "Dec 9")),
+                (CheinCopy(zh: "主办方发出邀请", en: "Organizer sent an invitation"), .done, CheinCopy(zh: "12月9日", en: "Dec 9")),
                 (CheinCopy(zh: "等你接受", en: "Waiting for you to accept"), .now, CheinCopy(zh: "进行中", en: "In progress")),
                 (CheinCopy(zh: "开始接待", en: "Start hosting"), .idle, CheinCopy(zh: "待定", en: "TBD")),
                 (CheinCopy(zh: "结束", en: "End"), .idle, CheinCopy(zh: "待定", en: "TBD"))

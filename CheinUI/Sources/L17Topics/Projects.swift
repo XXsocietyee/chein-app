@@ -87,7 +87,7 @@ struct L17MyProjects: View {
             if phase != "signed-out" && phase != "no-permission" {
                 // proto `ui.seg(['主题', '活动', '模板'])` on the card fill with the underline thumb (12-20 pair), the
                 // same strip as 收益明细 / 分析.
-                L17EarnSegment(titles: [L17Copy("主题", "Topics"), L17Copy("活动", "Events"), L17Copy("模板", "Templates")], selection: $tab, filled: true)
+                L17EarnSegment(titles: [L17Copy("主题", "Themes"), L17Copy("活动", "Events"), L17Copy("模板", "Templates")], selection: $tab, filled: true)
                     .padding(.horizontal, L17Metric.inset)
                     .padding(.top, CheinRadius.xs / 2)
             }
@@ -267,7 +267,7 @@ struct L17MyProjects: View {
         case 2:
             return L17ProjStateBox(symbol: "sparkle", title: L17Copy("还没有模板", "No templates yet"), actionTitle: L17Copy("做一个玩法", "Make a game")) { session.go("publish-template") }
         default:
-            return L17ProjStateBox(symbol: "flag", title: L17Copy("还没有主题", "No topics yet"), actionTitle: L17Copy("发布主题", "Publish a topic")) { session.go("publish-topic") }
+            return L17ProjStateBox(symbol: "flag", title: L17Copy("还没有主题", "No themes yet"), actionTitle: L17Copy("发布主题", "Publish a theme")) { session.go("publish-topic") }
         }
     }
 
@@ -294,7 +294,7 @@ struct L17MyProjects: View {
 
     /// projects.js topicTplCard as an `.r2-row`: thumb, title, 主题模板, chevron.
     private func topicTemplateRow(_ item: L17Project, line: Bool) -> some View {
-        L17ProjRow(title: item.title, subtitle: L17Copy("主题模板", "Topic template"), line: line, action: {
+        L17ProjRow(title: item.title, subtitle: L17Copy("主题模板", "Theme template"), line: line, action: {
             // projects.js topicTplCard: push topic-template-detail { id: t.id }; an id the
             // shelf does not know (tt1, tt-pj…) opens the default theme, like findTopicAny.
             L17TplHandoff.themeID = item.id
@@ -1384,7 +1384,7 @@ struct L17ProjectDetail: View {
             }
             .padding(.horizontal, 6)
             .padding(.bottom, 22)
-            L17Text(liveMode ? L17Copy("主办", "Host") : L17Copy("主办 · 城市定向", "Host · City orienteering"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+            L17Text(liveMode ? L17Copy("主办", "Organizer") : L17Copy("主办 · 城市定向", "Organizer · City Orienteering"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
                 .padding(.bottom, 6)
             Text(project.title.text(lang))
                 .font(.cheinSerif(32, relativeTo: .largeTitle))

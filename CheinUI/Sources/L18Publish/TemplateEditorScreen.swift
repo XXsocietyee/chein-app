@@ -3195,7 +3195,7 @@ private struct EditorPreview: View {
                 rewardRow(coupon.title, coupon.sub, "券")
             }
             if draft.rwMedal, !draft.medalName.isEmpty {
-                rewardRow(CheinCopy(zh: draft.medalName, en: L18English.of(draft.medalName)), CheinCopy(zh: draft.medalStyle == "enamel" ? "3D 珐琅勋章" : "二维发光勋章", en: draft.medalStyle == "enamel" ? "3D enamel medal" : "Flat glow medal"), "章", picture: draft.medalImg, ink: CheinColor.accent)
+                rewardRow(CheinCopy(zh: draft.medalName, en: L18English.of(draft.medalName)), CheinCopy(zh: draft.medalStyle == "enamel" ? "3D 珐琅勋章" : "二维发光勋章", en: draft.medalStyle == "enamel" ? "3D enamel badge" : "Flat glow badge"), "章", picture: draft.medalImg, ink: CheinColor.accent)
             }
             if !(draft.rwCoupon && EditorGames.coupon(draft.coupon) != nil) && !(draft.rwMedal && !draft.medalName.isEmpty) {
                 // Prototype fallback row: gift tile + 未配置奖励模块.
@@ -4050,7 +4050,7 @@ private enum EditorGames {
 
     static let modules: [EditorModule] = [
         EditorModule(key: "finish", title: CheinCopy(zh: "玩法", en: "Games"), sub: CheinCopy(zh: "选一个玩法，这是节点体验的核心", en: "Pick a game mode. It's the core of the node experience"), symbol: "checkmark", ink: CheinPaper.leadWell),
-        EditorModule(key: "reward", title: CheinCopy(zh: "完成奖励", en: "Completion reward"), sub: CheinCopy(zh: "优惠券 / 勋章", en: "Coupons / Badges"), symbol: "gift", ink: CheinPaper.leadWell),
+        EditorModule(key: "reward", title: CheinCopy(zh: "完成奖励", en: "Completion reward"), sub: CheinCopy(zh: "优惠券 / 勋章", en: "Coupons / badges"), symbol: "gift", ink: CheinPaper.leadWell),
         EditorModule(key: "story", title: CheinCopy(zh: "剧情故事", en: "Story"), sub: CheinCopy(zh: "到达后的剧情", en: "Story after arrival"), symbol: "pencil", ink: CheinPaper.leadWell),
         EditorModule(key: "voice", title: CheinCopy(zh: "语音讲解", en: "Audio narration"), sub: CheinCopy(zh: "上传一段音频导览", en: "Upload an audio guide"), symbol: "play.fill", ink: CheinPaper.leadWell)
     ]

@@ -215,7 +215,7 @@ struct TopicEditorScreen: View {
             .environment(\.l18TemplateCreated, { made in adoptCreatedTemplate(templateID: made.id, title: made.title) })
             .environment(\.l18MapDraft, pushed?.pageID == "publish-map"
                 ? L18MapDraft(chapters: $form.chapters, selection: $form.mapSelection, title: chTitle, copy: show,
-                              name: form.name.isEmpty ? c("未命名主题", "Untitled topic") : show(form.name)) : nil)
+                              name: form.name.isEmpty ? c("未命名主题", "Untitled theme") : show(form.name)) : nil)
     }
 
     /// What the page shows in its present state.
@@ -233,7 +233,7 @@ struct TopicEditorScreen: View {
                 ScrollView {
                     L18Cuv(
                         icon: "lock.fill",
-                        title: c("无法打开这份主题", "Can’t open this topic"),
+                        title: c("无法打开这份主题", "Can’t open this theme"),
                         detail: c("它不属于当前账号", "It belongs to another account"),
                         button: c("我的项目", "My projects")
                     ) {
@@ -640,8 +640,8 @@ struct TopicEditorScreen: View {
     /// r2 `page1` name: 主题名称 label, one large field card, then 必填 · ● 已存本机 / ● 已存云端.
     private var titleField: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            groupLabel(c("主题名称", "Topic name"))
-            TextField(c("未命名主题", "Untitled topic").text(lang), text: nameBinding, prompt: Text.cheinPrompt(c("未命名主题", "Untitled topic").text(lang)), axis: .vertical)
+            groupLabel(c("主题名称", "Theme name"))
+            TextField(c("未命名主题", "Untitled theme").text(lang), text: nameBinding, prompt: Text.cheinPrompt(c("未命名主题", "Untitled theme").text(lang)), axis: .vertical)
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(1...4)
@@ -652,7 +652,7 @@ struct TopicEditorScreen: View {
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + 6, alignment: .leading)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 .padding(.horizontal, CheinSpace.side)
-                .accessibilityLabel(c("主题名称", "Topic name").text(lang))
+                .accessibilityLabel(c("主题名称", "Theme name").text(lang))
             HStack(spacing: CheinRadius.xs / 2) {
                 if form.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     L18Label(copy: c("必填", "Required"), style: .footnote, color: CheinColor.destructive)
@@ -690,7 +690,7 @@ struct TopicEditorScreen: View {
     /// r2 `page1` topic group: 主题详情 / 模式 / 票务设置 / 角色 / 角色露面 as one inset-grouped card.
     private var topicGroup: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            groupLabel(c("主题", "Topic"))
+            groupLabel(c("主题", "Theme"))
             VStack(alignment: .leading, spacing: 0) {
                 topicRow(
                     title: c("主题详情", "Details"),
@@ -698,7 +698,7 @@ struct TopicEditorScreen: View {
                     subMiss: !detailGaps.isEmpty,
                     value: nil,
                     valueMiss: false,
-                    a11y: c("打开主题详情", "Open topic details")
+                    a11y: c("打开主题详情", "Open theme details")
                 ) {
                     if form.coverV.isEmpty {
                         topicRowIcon("doc.text.fill")
@@ -1068,7 +1068,7 @@ struct TopicEditorScreen: View {
                     group {
                         toggleRow("storefront", c("开放给商家承接", "Open to merchants"), isOn: merchantBinding)
                         L18TopicEdSeparator()
-                        navRow(icon: "info.circle", title: c("开放招商需要俱乐部主理人身份，发布时会再核一次", "Opening to merchants requires club manager status, which is checked again when you publish"), small: true) {
+                        navRow(icon: "info.circle", title: c("开放招商需要俱乐部主理人身份，发布时会再核一次", "Opening to merchants requires being a club host. This is checked again when you publish"), small: true) {
                             openPage("topic-merchant-info")
                         }
                     }
@@ -1335,7 +1335,7 @@ struct TopicEditorScreen: View {
                 .padding(.top, 4)
                 .l18TopicRise(0)
         } else if mode == .edit && !liveCloudDraft && (live == "normal" || live == "step3") {
-            statusCard(CheinColor.textTertiary, c("编辑已发布的主题", "Editing a live topic"), c("保存后重新审核", "Saving sends it for review"))
+            statusCard(CheinColor.textTertiary, c("编辑已发布的主题", "Editing a live theme"), c("保存后重新审核", "Saving sends it for review"))
                 .padding(.top, 4)
                 .l18TopicRise(0)
         }
@@ -2264,7 +2264,7 @@ struct TopicEditorScreen: View {
 
     private func startLiveMedia(_ use: L18ImageUse) {
         guard !mediaUploading else {
-            report(c("正在上传，请稍候", "Uploading. One moment."))
+            report(c("正在上传，请稍候", "Uploading. One moment"))
             return
         }
         mediaUse = use
@@ -2277,7 +2277,7 @@ struct TopicEditorScreen: View {
         let raw: Data? = try? await item.loadTransferable(type: Data.self)
         guard let raw, !raw.isEmpty else {
             buzz.play(.warning)
-            report(c("这张照片读取失败，请换一张", "Couldn't read that photo. Try another one."))
+            report(c("这张照片读取失败，请换一张", "Couldn't read that photo. Try another one"))
             return
         }
         let use: L18ImageUse = mediaUse
@@ -2304,13 +2304,13 @@ struct TopicEditorScreen: View {
             report(c("当前账号暂不能上传主题封面", "This account can't upload theme covers yet"))
         case .locked:
             buzz.play(.warning)
-            report(c("上传结果未确认，请稍后再试", "The upload result isn't confirmed. Try again later."))
+            report(c("上传结果未确认，请稍后再试", "The upload result isn't confirmed. Try again later"))
         case .failed(let message):
             buzz.play(.warning)
             if let message, !message.isEmpty {
                 report(c(message, message))
             } else {
-                report(c("封面上传失败，请重试", "Cover upload failed. Try again."))
+                report(c("封面上传失败，请重试", "Cover upload failed. Try again"))
             }
         }
     }
@@ -3373,7 +3373,7 @@ struct TopicEditorScreen: View {
         let raw: Data? = try? await item.loadTransferable(type: Data.self)
         guard let raw, !raw.isEmpty, let data = CheinData.resolve(L18PublishData.self) else {
             buzz.play(.warning)
-            report(c("这张照片读取失败，请换一张", "Couldn't read that photo. Try another one."))
+            report(c("这张照片读取失败，请换一张", "Couldn't read that photo. Try another one"))
             return
         }
         stopPhotoUploading = stopID
@@ -3393,7 +3393,7 @@ struct TopicEditorScreen: View {
             live = "signed-out"
         case .unavailable, .locked, .failed:
             buzz.play(.warning)
-            report(c("未成功，请重试", "Didn't go through. Try again."))
+            report(c("未成功，请重试", "Didn't go through. Try again"))
         }
     }
 
@@ -3404,7 +3404,7 @@ struct TopicEditorScreen: View {
         storyReplaceID = nil
         guard let raw, !raw.isEmpty, replace != nil || form.chapters.indices.contains(storyPickChapter) else {
             buzz.play(.warning)
-            report(c("这张照片读取失败，请换一张", "Couldn't read that photo. Try another one."))
+            report(c("这张照片读取失败，请换一张", "Couldn't read that photo. Try another one"))
             return
         }
         if let replace {
@@ -3474,7 +3474,7 @@ struct TopicEditorScreen: View {
         guard let raw = read, L18TopicAudio.refusal(fileName: name, byteCount: raw.count) == nil,
               replace != nil || form.chapters.indices.contains(audioPickChapter) else {
             buzz.play(.warning)
-            report(c("文件读取失败，请重试", "Couldn't read the file. Try again."))
+            report(c("文件读取失败，请重试", "Couldn't read the file. Try again"))
             return
         }
         if let replace {
@@ -6171,7 +6171,7 @@ extension TopicEditorScreen {
                 .padding(.top, CheinSpace.side)
                 .cheinHaptic(.selection, trigger: coverZoom)
                 L18Label(
-                    copy: c("3:4 竖图会用在主题卡和详情页顶部。拖动滑块放大，主体放在中间偏下更好看。", "The 3:4 portrait picture is used on the theme card and at the top of the details page. Drag the slider to zoom in; the subject looks best just below the centre."),
+                    copy: c("3:4 竖图会用在主题卡和详情页顶部。拖动滑块放大，主体放在中间偏下更好看。", "The 3:4 portrait picture is used on the theme card and at the top of the details page. Drag the slider to zoom in; the subject looks best just below the center."),
                     style: .footnote,
                     color: CheinColor.textTertiary,
                     align: .center
@@ -6627,7 +6627,7 @@ extension TopicEditorScreen {
                     if liveClubs?.isEmpty == false { menu = .clubs }
                 } else {
                     buzz.play(.warning)
-                    report(c("加载失败，请重试", "Couldn't load. Try again."))
+                    report(c("加载失败，请重试", "Couldn't load. Try again"))
                 }
             }
         } else if liveClubs?.isEmpty == true {
@@ -6738,7 +6738,7 @@ extension TopicEditorScreen {
             live = "signed-out"
         case .failed:
             buzz.play(.warning)
-            report(c("未成功，请重试", "Didn't go through. Try again."))
+            report(c("未成功，请重试", "Didn't go through. Try again"))
         }
     }
 
