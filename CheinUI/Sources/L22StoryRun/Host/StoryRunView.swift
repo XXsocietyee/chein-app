@@ -129,7 +129,7 @@ public struct StoryRunView: View {
         guided
         .task(id: isEnded) { await pack() }
         .onChange(of: host.seen) { _, seen in if run != nil, seen != .init(), let placeScope { StorySeenDefaults().save(seen, placeScope) } }
-        .onAppear { posts.isHere = true }
+        .onAppear { posts.isHere = true; if store.snapshot != .off { net.start() } }
         .onChange(of: store.snapshot == .off, initial: true) { _, isPlain in if isPlain { net.stop() } else { net.start() } }
         .onChange(of: net.backs) { netBack() }
         .onDisappear { net.stop(); posts.leave(); feel.stop(); buddy?.stage.shutdown() }

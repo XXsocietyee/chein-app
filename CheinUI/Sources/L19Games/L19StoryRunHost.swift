@@ -630,6 +630,7 @@ struct L19StoryRunFork: ViewModifier {
         // 老页面自己读出来了，说明网好了：不等玩家点「重新加载」
         .onChange(of: model.liveRun) { _, isLive in if isLive { askAgain() } }
         .onChange(of: phase) { _, now in if now == .active { net.look() } }
+        .onAppear { if said == .unknown { net.start() } }
         .onDisappear { net.stop() }
     }
 
