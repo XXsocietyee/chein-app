@@ -612,7 +612,11 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         let outcome = await run(owner)
         // The device block list the chat and 消息 read (`CheinBlocked` follows it): the list row loses its line now.
         if outcome == .done, case .acknowledged(let action) = owner.visibleState {
-            let store = session.makeUGCSafetyContext().blockedStore
+            let safety = session.makeUGCSafetyContext()
+            // Scope the device list to the signed-in account first, as the other callers do, so a block after an
+            // account change never lands in the list of the account before.
+            _ = safety.isBlocked(memberID: nil)
+            let store = safety.blockedStore
             switch action {
             case .block(_, let target): store.recordLocalBlock(memberID: target)
             case .unblock(_, let target): store.recordLocalUnblock(memberID: target)
