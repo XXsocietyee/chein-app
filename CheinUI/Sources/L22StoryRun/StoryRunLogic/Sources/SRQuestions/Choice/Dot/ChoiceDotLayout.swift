@@ -26,6 +26,11 @@ public struct QZChoiceDotLayout: Equatable, Sendable {
     public typealias Measure = @Sendable (String, Double) -> Double
     static let table: [(reach: Double, r: Double, size: Double)] = [(96, 128, 54), (96, 128, 54), (104, 100, 48), (118, 97, 44), (132, 88, 40), (138, 77, 34), (134, 63, 28)]
     public let title: String, options: [String], width: Double, top: Double, bottom: Double
+    /// 停稳以后圆的外沿离左右屏边至少多远；0 是没开掷骰的主题，照网页的数，圆会出屏一点。照小程序 q-dot 的 edge。
+    public static let safeEdge = 6.0
+    let rim: Double, isMulti: Bool
+    /// 圆和圆至少隔多远（390 宽上）。
+    static let touch = 4.0
     /// 最下面那个圆最低到哪。
     let low: Double
     private let measure: Measure
@@ -33,13 +38,13 @@ public struct QZChoiceDotLayout: Equatable, Sendable {
 
     /// `context.top` 给题面本来的上沿：这种题自己画标题，外壳不画。
     /// `isMulti`：底下是交的按钮，几个圆让到它上面（q-shell/layout.js 的 under、q-dot 的 foot）。
-    public init(title: String, options: [String], context: QZContext, isMulti: Bool = false, measure: @escaping Measure) {
-        self.title = title; self.options = options; self.measure = measure
+    public init(title: String, options: [String], context: QZContext, isMulti: Bool = false, edge: Double = 0, measure: @escaping Measure) {
+        self.title = title; self.options = options; self.measure = measure; rim = edge; self.isMulti = isMulti
         width = context.width; top = context.top - 10; bottom = context.bottom
         // 按钮的下沿比 `bottom` 高 4；圆离按钮 24
         low = isMulti ? context.bottom - 4 - QZShellLayout.buttonHeight - 24 : context.bottom + 30
     }
-    public static func == (a: Self, b: Self) -> Bool { a.title == b.title && a.options == b.options && a.width == b.width && a.top == b.top && a.bottom == b.bottom && a.low == b.low }
+    public static func == (a: Self, b: Self) -> Bool { a.title == b.title && a.options == b.options && a.width == b.width && a.top == b.top && a.bottom == b.bottom && a.low == b.low && a.rim == b.rim }
 
     // MARK: 排字
 
@@ -226,20 +231,47 @@ public struct QZChoiceDotLayout: Equatable, Sendable {
 
     // MARK: 一圈圆
 
+    /// 圆的外沿横着最远到离正中多远。多选点亮了外面还有一圈边。
+    private var limit: Double { width / 2 - rim - (isMulti ? 3.2 * width / 390 : 0) }
+    /// 角度 `a` 上的圆心横着在哪。
+    public func across(_ a: Double, _ ring: Ring) -> Double {
+        let far = cos(a) * ring.reach
+        guard rim > 0 else { return width / 2 + far }
+        let most = max(0, limit - ring.r)
+        return width / 2 + max(-most, min(most, far))
+    }
+    /// 往里收以后圆和圆不碰：摆好、拨到底两种停法都算，最多收到八成。
+    private func snug(_ n: Int, reach: Double, r: Double) -> Double {
+        guard rim > 0 else { return r }
+        func gap(_ r: Double, _ from: Double) -> Double {
+            let most = max(0, limit - r), at = (0..<n).map { i -> QZPoint in let a = from + .pi * 2 / Double(n) * Double(i); return QZPoint(max(-most, min(most, cos(a) * reach)), sin(a) * reach) }
+            return at.indices.map { i in let q = at[(i + 1) % n]; return hypot(at[i].x - q.x, at[i].y - q.y) }.min().map { $0 - r * 2 } ?? 0
+        }
+        var now = min(r, limit)
+        while n > 1, now > r * 0.8, min(gap(now, .pi / 2), gap(now, .pi / 2 + .pi / Double(n))) < Self.touch * width / 390 { now -= 0.25 }
+        return now
+    }
+    /// 圆收小了字不跟着缩：四角都还在圆里就用原来那一份，碰到边的才按收小的圆排。
+    private func label(_ i: Int, _ r: Double, _ whole: Double, _ most: Double) -> Block {
+        let b = option(options[i], whole * 1.46, whole * 1.2, most, 9.5), mid = Double(b.lines.count - 1) / 2
+        guard r < whole, b.lines.indices.contains(where: { hypot(b.widths[$0] / 2, abs(Double($0) - mid) * b.lineHeight + b.size / 2) > r }) else { return b }
+        return option(options[i], r * 1.46, r * 1.2, most, 9.5)
+    }
+
     /// `scale`：矮屏加长字时圆再缩多少，只有多选用。
     public func ring(_ alive: [Int], scale: Double = 1) -> Ring {
         let n = max(1, alive.count), t = Self.table[min(6, n)], up = n % 2 == 1 ? 1 : cos(.pi / Double(n)), all = t.reach * (1 + up) + t.r * 2
-        let k = max(0.4, min(width / 390 * scale, (low - 14 - top - 120) / all)), reach = t.reach * k, r = t.r * k, c = low - reach - r, step = .pi * 2 / Double(n)
+        let k = max(0.4, min(width / 390 * scale, (low - 14 - top - 120) / all)), reach = t.reach * k, whole = t.r * k, r = snug(n, reach: reach, r: whole), c = low - reach - whole, step = .pi * 2 / Double(n)
         var labels: [Int: Block] = [:]
-        for i in alive { labels[i] = option(options[i], r * 1.46, r * 1.2, t.size * k, 9.5) }
+        for i in alive { labels[i] = label(i, r, whole, t.size * k) }
         // 只有小过 11 号的才照弦长重排，不比别的圆里的字大。
         let ceiling = labels.values.map(\.size).filter { $0 >= Self.leastLabel }.min() ?? t.size * k
         for i in alive where labels[i]!.size < Self.leastLabel { if let b = round(options[i], r, ceiling, labels[i]!.size) { labels[i] = b } }
         let least = labels.values.map(\.size).min() ?? 99
         // 字号收齐：最大的不超过最小的 1.35 倍。
-        let most = (least * 1.35).rounded(); for i in alive where labels[i]!.size > most { labels[i] = option(options[i], r * 1.46, r * 1.2, most, 9.5) }
+        let most = (least * 1.35).rounded(); for i in alive where labels[i]!.size > most { labels[i] = label(i, r, whole, most) }
         for i in alive { labels[i]!.x = -labels[i]!.width / 2; labels[i]!.y = -labels[i]!.height / 2 }
-        return Ring(centerY: c, reach: reach, r: r, angles: Dictionary(uniqueKeysWithValues: alive.enumerated().map { ($0.element, .pi / 2 + step * (Double($0.offset) + 0.5)) }), labels: labels, headBottom: c - reach * up - r - 14)
+        return Ring(centerY: c, reach: reach, r: r, angles: Dictionary(uniqueKeysWithValues: alive.enumerated().map { ($0.element, .pi / 2 + step * (Double($0.offset) + 0.5)) }), labels: labels, headBottom: c - reach * up - whole - 14)
     }
     public func head(_ ring: Ring, note: String = "", stop: Bool = false) -> Head {
         let h = ring.headBottom - top

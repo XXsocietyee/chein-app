@@ -72,7 +72,7 @@ public struct QZChoiceDotRing: Equatable, Sendable {
     public func place(_ i: Int) -> QZChoiceDotLayout.Disc {
         let q = circles[i], w = q.swell
         if q.isDead { return sinking(q) }
-        let a = (ring.angles[i] ?? .pi / 2) + turn; var x = layout.width / 2 + cos(a) * ring.reach, y = ring.centerY + sin(a) * ring.reach, r = ring.r * q.squash
+        let a = (ring.angles[i] ?? .pi / 2) + turn; var x = layout.across(a, ring), y = ring.centerY + sin(a) * ring.reach, r = ring.r * q.squash
         if let p = q.from { let k = ease(seg(time, regroup, regroup + 0.55)); x = p.x + (x - p.x) * k; y = p.y + (y - p.y) * k; r = p.r + (r - p.r) * k }
         if w != 0 { x += (layout.width / 2 - x) * w * 0.35; y += (ring.centerY - y) * w * 0.35; r *= 1 + w * 0.62 }
         else if let p = picked, p != i, circles[p].swell > 0 {

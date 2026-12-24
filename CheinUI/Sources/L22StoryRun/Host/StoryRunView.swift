@@ -61,6 +61,8 @@ public struct StoryRunView: View {
     /// 掷完了，倒下去的那一页正在立起来。
     @State private var isStanding = false
     @State private var isWithPet = false
+    /// 点了宠物头像，它还没备好：先记着。
+    @State private var knock = StoryPetKnock()
     /// 提前备好的骰子数字，这一局里一直拿着。
     @State private var warm: AnyObject?
     /// 骰子备过了（没有显卡也算）。开局前先等它，落地就能掷。
@@ -378,12 +380,12 @@ public struct StoryRunView: View {
     private var bagCount: Int? { actions.bag == nil ? nil : page.tools.flatMap { StoryHudBag.count($0) } }
     /// 右下角那只不出来的站，头像也不画。
     private var petFace: Pet? {
-        guard buddy != nil, let run, !run.road.over, !run.place.quiet.contains(run.road.now) else { return nil }
+        guard let run, !run.road.over, !run.place.quiet.contains(run.road.now) else { return nil }
         return pet
     }
     /// 收在边上的先叫出来，再进宠物那一面。
     private func visitPet() {
-        guard let stage = buddy?.stage else { return }
+        guard knock.tapped(isReady: buddy != nil), let stage = buddy?.stage else { return }
         if stage.corner.isTucked { stage.send(.unstow) }
         stage.send(.open)
     }
@@ -395,6 +397,7 @@ public struct StoryRunView: View {
         if let buddy { buddy.follow(run, meters: meters) } else { buddy = StoryHostPet(run, store: store, pet: pet, look: look, palette: palette, feel: feel.haptics, meters: meters) }
         // 这一站已经到了，按「回到故事」收起来以后直接开它的题；没到就只是回去接着读，不报到站
         buddy?.stage.onOpenStop = { openStop($0, fromPet: true) }
+        if knock.ready(), host.cover == nil { visitPet() }
     }
 
     /// 玩到一半按返回，先回到故事里刚才那一行；在故事里再按才是离开。左边缘往右滑走的是同一个出口。
@@ -660,6 +663,8 @@ public struct StoryRunView: View {
     }
 
     private func handle(_ event: StoryEvent) {
+        // 点了头像在等，又去做别的了：那一下不算
+        if case .feel = event {} else { knock.drop() }
         switch event {
         case .leave: actions.leave()
         case .openMenu: actions.menu()

@@ -13,6 +13,7 @@ public struct QZSpellView: View {
     @State private var model = QZSpellModel()
     @GestureState private var pressing = false
     @Environment(\.qzQuestionReady) private var ready
+    @Environment(\.feelIsDice) private var isDice
 
     public init(question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: @escaping (QZEvent) -> Void) {
         self.question = question; self.phase = phase; self.context = context; self.onEvent = onEvent
@@ -46,7 +47,7 @@ public struct QZSpellView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .task(id: QZSpellModel.Key(context)) { await model.prepare(question, context) }
+        .task(id: QZSpellModel.Key(context)) { model.tips = isDice; await model.prepare(question, context) }
         .onChange(of: model.isReady) { sync(); if model.isReady { ready?() } }
         .onChange(of: phase) { sync() }
         .onChange(of: context.refusals) { sync() }
@@ -160,6 +161,12 @@ private struct QZSpellLive: View {
                 .animation(desk.reduced ? nil : .easeOut(duration: 0.2), value: waiting)
                 .offset(y: over && !desk.reduced ? 40 : 0)
                 .animation(desk.reduced ? nil : .timingCurve(0.4, 0, 0.8, 0.4, duration: 0.5), value: over)
+                if let glow = desk.tipGlow {
+                    // 减弱动态：不演手，要擦的那一格亮一下
+                    Circle().fill(RadialGradient(colors: [Color(tint.join).opacity(0.7), Color(tint.join).opacity(0)], center: .center, startRadius: 0, endRadius: min(glow.frame.width, glow.frame.height) * 0.35))
+                        .frame(width: min(glow.frame.width, glow.frame.height), height: min(glow.frame.width, glow.frame.height))
+                        .opacity(glow.shown).position(x: glow.frame.x + glow.frame.width / 2, y: glow.frame.y + glow.frame.height / 2)
+                }
                 if let hand = desk.hand { QZSpellHand(look: desk.look, ink: Color(skin.deep)).opacity(desk.handShown).position(x: hand.x, y: hand.y) }
                 if let drag = desk.board.drag, layout.tiles.indices.contains(drag.tile) {
                     QZSpellTile(char: model.pool[drag.tile], side: layout.tiles[drag.tile].width, tint: tint, look: desk.look)
@@ -208,6 +215,8 @@ final class QZSpellModel {
     @ObservationIgnored private(set) var isTouching = false
     @ObservationIgnored private var at = CGPoint.zero
     @ObservationIgnored private var last: Date?
+    /// 没开掷骰的主题不示范怎么擦。
+    @ObservationIgnored var tips = false
     /// 题面高度变了，但正在等回执或手还按着：等静下来再换。
     @ObservationIgnored private var waiting: (question: QZQuestion, context: QZContext)?
 
@@ -229,7 +238,7 @@ final class QZSpellModel {
     private func make(_ question: QZQuestion, _ context: QZContext) -> QZSpellDesk? {
         var q = question
         if let desk, desk.board.stage == .settled { q.confirmed = .slots(desk.placed) }
-        return QZSpellDesk(question: q, context: context, letters: desk?.placed ?? [:])
+        return QZSpellDesk(question: q, context: context, letters: desk?.placed ?? [:], isTipped: desk?.board.isTipped ?? false, tips: tips)
     }
     private func all(_ plate: QZSpellPlate) -> [Int: [Float]] { Dictionary(uniqueKeysWithValues: plate.letters.indices.map { ($0, plate.ink(of: $0)) }) }
 

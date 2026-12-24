@@ -160,8 +160,11 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
     private(set) var time = 0.0
     var reduced = false { didSet { pet.reduced = reduced } }
 
-    private enum Job: Equatable { case none, dig(DGGround, since: Double?), fetch, back, visit(DGGround), home }
+    private enum Job: Equatable { case none, dig(DGGround, since: Double?), fetch, back, visit(DGGround), home, snack }
     private var job = Job.none { didSet { let on = job != .back && !isPlaying; if hands.isEnabled != on { hands.isEnabled = on } } }   // 叼着球跑回来的时候不给抓
+    private var snack = SRPetModeSnack()
+    /// 这一块是递到它嘴边的：站在哪都当场吃。
+    var isAtMouth = false
     private var waitUntil = 0.0, isLuring = false, wasDown = false, ball: SRPetModeBall?
     private var shown = 0.0, isWalking = false, owesPart = false, foundAt = 0.0, partFly: (from: CGPoint, at: Double)?, eating: Double?, saidAt = -9.0, speechUntil = 0.0, stampFrom: Double?
     private var puffs: [(spot: DGGround, height: Double, at: Double)] = [], ring: (spot: DGGround, at: Double, big: Double)?, ringAt = 0.0
@@ -296,7 +299,14 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
         ball = SRPetModeBall(side: side, up: up, floats: look == .stardust); isBallOut = true; job = .fetch; walkTold = nil
     }
     func lure(_ on: Bool) { isLuring = on; hands.busy(for: 0); if on, job != .fetch, job != .back { job = .none } else if !on, pet.player.clip == .sniff { pet.play(.idle, duration: nil) } }
+    /// 喂了一块：在远处就走回来吃，球、要刨的先放一放。
     func eat() {
+        let now = snack.fed(at: pet.spot, home: home, atMouth: isAtMouth, isInHand: isInHand)
+        isAtMouth = false
+        guard now else { hands.busy(for: 0); waitUntil = min(waitUntil, time); walkTold = nil; if !isInHand { job = .snack }; return }
+        chew()
+    }
+    private func chew() {
         job = .none; eating = time; occupy(1.1); pet.hop(2); pet.play(.poke, duration: 1.1)
         for t in [0.52, 0.7, 0.88] { after(t) { [weak self] in guard let self else { return }; self.pet.squash(-2.4); self.feel?.feel(.tap, strength: 1); self.puff(self.pet.spot, self.pet.tall * 0.4) } }
         after(0.9) { [weak self] in self?.speak(.eat) }
@@ -388,7 +398,7 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
                 if wasDown { wasDown = false; waitUntil = max(waitUntil, time + 1.3) }
                 think(dt)
             }
-            let isFree = job == .none && !holdsPart && !owesPart && !isLuring && !isWalking && !isHere && eating == nil && time > waitUntil
+            let isFree = job == .none && !holdsPart && !owesPart && snack.owed == 0 && !isLuring && !isWalking && !isHere && eating == nil && time > waitUntil
             if hands.roams != isFree { hands.roams = isFree }
         }
         world.frame &+= 1
@@ -449,8 +459,11 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
         case .home:
             guard time > waitUntil || holdsPart else { return }
             if go(home, holdsPart ? 22 : 24) { job = .none; if holdsPart { pet.hold(.cheer, frame: 5) } else { pet.play(isWalking ? .walkb : .idle, duration: nil) } }
+        case .snack:
+            if go(home, SRPetModeSnack.speed) { if snack.arrived() { chew() } else { job = .none } }
         case .none:
             guard time > waitUntil else { return }
+            if snack.owed > 0 { walkTold = nil; job = .snack; return }
             if holdsPart { if pet.player.clip != .cheer { pet.hold(.cheer, frame: 5) }; return }
             if ball != nil { job = .fetch; walkTold = nil; return }   // 追到一半去吃饼干、去刨东西了，回头接着追
             if owesPart { dig(); return }

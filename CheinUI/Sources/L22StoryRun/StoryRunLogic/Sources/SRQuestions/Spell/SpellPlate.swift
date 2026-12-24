@@ -182,6 +182,23 @@ public struct QZSpellPlate: Sendable {
         return row.map { layout.canvas.y + Double($0 + inY) / 2 }
     }
 
+    /// 示范擦开哪一角：格子里靠边一圈八处，挑墨最多的那处，露得出字的一角。没墨就在正中。页面坐标。
+    func corner(_ i: Int) -> QZPoint {
+        let f = layout.cells[i].frame, (x0, y0) = origin(i), r = Int(0.27 * Double(min(cellW, cellH))), cx = x0 + cellW / 2, cy = y0 + cellH / 2
+        var best = (x: cx, y: cy), most: Float = 0
+        for k in 0..<8 {
+            let a = Double(k) * .pi / 4, px = cx + Int(cos(a) * Double(cellW) * 0.2), py = cy + Int(sin(a) * Double(cellH) * 0.19)
+            var sum: Float = 0
+            for y in stride(from: -r, through: r, by: 4) { for x in stride(from: -r, through: r, by: 4) {
+                let u = px + x, v = py + y
+                guard x * x + y * y < r * r * 3 / 5, u >= x0, u < x0 + cellW, v >= y0, v < y0 + cellH else { continue }
+                sum += cover[v * inW + u]
+            } }
+            if sum > most { most = sum; best = (px, py) }
+        }
+        return QZPoint(f.x + Double(best.x - x0) / 2, f.y + Double(best.y - y0) / 2)
+    }
+
     /// 相纸上字的晕：四分之一大，糊三遍。
     private mutating func bloom() {
         var q = [Float](repeating: 0, count: bloomW * bloomH)
