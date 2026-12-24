@@ -111,29 +111,24 @@ struct L19SheetHost: View {
     }
 
     private var share: some View {
-        L19ShareBoard { model.sheet = nil }
+        L19ShareBoard(title: L19Copy.card.text(lang), ground: CheinPaper.card) {
+            L19Knit(title: L19Copy.merry.text(lang), flips: false)
+                .frame(height: CheinSpace.rowHeight * 4)
+        }
     }
 
     private var playShare: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L19Card {
-                L19Text(text: L19Copy.clearedKicker.text(lang), style: .caption, weight: .semibold, color: CheinPaper.ink2, align: .center)
-                L19Text(text: L19Copy.fortune.text(lang), style: .title3, weight: .bold, align: .center)
-                CheinRadius.continuous(CheinRadius.m).fill(CheinPaper.ground).frame(height: CheinSpace.rowHeight * 3)
-                L19Text(text: model.theme.name.text(lang), style: .body, weight: .bold, align: .center)
-                L19Text(
-                    text: lang == .en
-                        ? "\(model.theme.city.en) · \(model.theme.orderedStops.count) stops · \(model.theme.kilometers) km"
-                        : "\(model.theme.city.zh) · \(model.theme.orderedStops.count) 站 · \(model.theme.kilometers) 公里",
-                    style: .footnote,
-                    color: CheinPaper.ink2,
-                    align: .center
-                )
-            }
-            HStack(spacing: CheinSpace.side) {
-                CheinButton(L19Copy.saveToAlbum.text(lang), kind: .secondary) { model.saveImage() }
-                CheinButton(L19Copy.sendChannel.text(lang), haptic: .light) {
-                    model.go("channel-chat", outcome: L19Copy.postedChannel)
+        let theme = model.theme
+        return L19CardPicture(key: theme.id, ground: CheinPaper.card) {
+            L19PlayShareCard(theme: theme)
+        } content: { picture in
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                L19PlayShareCard(theme: theme)
+                HStack(spacing: CheinSpace.side) {
+                    CheinButton(L19Copy.saveToAlbum.text(lang), kind: .secondary, enabled: !model.savingPicture) {
+                        model.savePicture(picture)
+                    }
+                    L19PictureShareButton(title: L19Copy.share.text(lang), preview: theme.name.text(lang), picture: picture)
                 }
             }
         }
@@ -491,7 +486,14 @@ struct L19SheetHost: View {
             L19Knit(title: L19Copy.merry.text(lang))
                 .frame(height: CheinSpace.rowHeight * 4)
             HStack(spacing: CheinSpace.side) {
-                CheinButton(L19Copy.saveAlbum.text(lang), kind: .secondary) { model.saveImage() }
+                L19CardPicture(key: "card", ground: CheinPaper.card) {
+                    L19Knit(title: L19Copy.merry.text(lang), flips: false)
+                        .frame(height: CheinSpace.rowHeight * 4)
+                } content: { picture in
+                    CheinButton(L19Copy.saveAlbum.text(lang), kind: .secondary, enabled: !model.savingPicture) {
+                        model.savePicture(picture)
+                    }
+                }
                 CheinButton(L19Copy.sendFriend.text(lang), haptic: .light) {
                     model.sheet = .share
                     model.pulse()
@@ -671,61 +673,50 @@ struct L19SwipeBack: ViewModifier {
     }
 }
 
-struct L19ShareBoard: View {
-    var dismiss: () -> Void
+struct L19ShareBoard<Card: View>: View {
+    /// The picture's name in the share sheet.
+    let title: String
+    let ground: Color
+    /// The card the player sees; the same view becomes the picture.
+    @ViewBuilder let card: () -> Card
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: CheinSpace.side) {
-                target(L19Proto.text(L19Copy.wechat, lang), system: "message") {
-                    dismiss()
-                    model.report(CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend"), haptic: .success)
+        L19CardPicture(key: title, ground: ground, card: card) { picture in
+            HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+                // Link nil: a local trial's theme may not be published.
+                CheinShareTargets(title: title, text: title, link: nil, image: picture?.image) {}
+                Button { model.savePicture(picture) } label: {
+                    target(L19Copy.savePicture, system: "arrow.down.to.line")
                 }
-                target(L19Copy.moments.text(lang), system: "sparkles") {
-                    dismiss()
-                    model.shareMoments()
-                }
-                if CheinShareLink.isAvailable {
-                    target(L19Copy.copyLink.text(lang), system: "square.and.arrow.up") {
-                        dismiss()
-                        model.copyShareLink()
-                    }
-                }
-                target(L19Proto.text(L19Copy.makePoster, lang), system: "camera") {
-                    dismiss()
-                    model.makePoster()
-                }
-                target(L19Proto.text(L19Copy.savePicture, lang), system: "arrow.down") {
-                    dismiss()
-                    model.saveImage()
-                }
+                .buttonStyle(.plain)
+                .disabled(model.savingPicture)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    private func target(_ title: String, system: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: CheinSpace.side) {
-                Image(systemName: system)
-                    .font(.chein(.title3, weight: .semibold))
-                    .foregroundStyle(CheinPaper.ink)
-                    .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
-                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
-                Text(title)
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinPaper.ink2)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(width: CheinSpace.rowHeight + CheinSpace.side)
-            }
-            .frame(minHeight: CheinHit.minimum)
+    /// CheinShareTargets' tile: symbol on the fill square, caption under it.
+    private func target(_ label: CheinCopy, system: String) -> some View {
+        VStack(spacing: CheinRadius.s) {
+            Image(systemName: system)
+                .font(.chein(.title3))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+                .accessibilityHidden(true)
+            Text(label.text(lang))
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .buttonStyle(L19PressStyle())
+        .frame(minWidth: CheinSpace.rowHeight + CheinSpace.side, minHeight: CheinHit.minimum)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
-
 
 /// Native sheet (C) with the kit header; `above` is presented from inside it.
 struct L19MotionSheet<Content: View, Above: View>: View {

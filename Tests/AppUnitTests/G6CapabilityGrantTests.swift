@@ -25,18 +25,18 @@ import XCTest
         }
         let prepare = jsonRequest(base.appendingPathComponent("api/ai/theme/draft/prepare"),
             #"{"idea":"coffee","prepareKey":"0f8fad5b-d9cb-469f-a165-70867728950e","productType":1}"#, token: player.session.token)
-        _ = try await transport.send(prepare)
-        XCTAssertEqual(recorder.paths.last, "api/ai/theme/draft/prepare")
+        // Version 1.0 has no AI features: the shared route gate refuses the drafts and nothing reaches the wire.
+        await assertClosed { try await transport.send(prepare) }
         let execute = jsonRequest(base.appendingPathComponent("api/ai/theme/draft/execute"),
             #"{"requestId":"td2_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}"#, token: player.session.token)
-        _ = try await transport.send(execute)
-        XCTAssertEqual(recorder.paths.last, "api/ai/theme/draft/execute")
+        await assertClosed { try await transport.send(execute) }
+        await assertClosed { try await transport.send(try self.getRequest(base.appendingPathComponent("api/ai/theme/draft/recovery"), query: [], token: player.session.token)) }
+        XCTAssertEqual(recorder.paths, [])
 
         let reads: [(String, [URLQueryItem])] = [
             ("api/ai/npc/profile", [URLQueryItem(name: "scope", value: "global")]),
             ("api/ai/npc/event", [URLQueryItem(name: "profileId", value: "31"), URLQueryItem(name: "eventType", value: "roam_start"),
                                   URLQueryItem(name: "cacheOnly", value: "true")]),
-            ("api/ai/theme/draft/recovery", []),
             ("api/marketing/promotions/catalog", [URLQueryItem(name: "ownerType", value: "2"), URLQueryItem(name: "ownerId", value: "42")]),
             ("api/marketing/revenue/author/mine", []),
             ("api/marketing/product/88", [])

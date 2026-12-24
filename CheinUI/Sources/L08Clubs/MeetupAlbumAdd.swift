@@ -180,7 +180,7 @@ struct MeetupAlbumAdd: View {
                     .foregroundStyle(CheinPaper.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text(CheinCopy(zh: "\(queue.doneCount) / \(queue.items.count) 已加好", en: "\(queue.doneCount) of \(queue.items.count) added").text(lang))
+                Text(CheinCopy(zh: "\(queue.doneCount) / \(queue.items.count) 已添加", en: "\(queue.doneCount) of \(queue.items.count) added").text(lang))
                     .font(.chein(.subhead))
                     .monospacedDigit()
                     .foregroundStyle(CheinPaper.ink3)
@@ -255,7 +255,7 @@ struct MeetupAlbumAdd: View {
         switch upload.phase {
         case .waiting: CheinCopy(zh: "等待中", en: "Waiting")
         case .sending(let p): CheinCopy(zh: "上传中 \(Int((p * 100).rounded()))%", en: "Uploading \(Int((p * 100).rounded()))%")
-        case .done: CheinCopy(zh: "已加好", en: "Added")
+        case .done: CheinCopy(zh: "已添加", en: "Added")
         case .failed: CheinCopy(zh: "上传失败", en: "Upload failed")
         case .tooLarge: CheinCopy(zh: "太大了，传不了", en: "Too large to upload")
         }

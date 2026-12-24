@@ -567,30 +567,37 @@ struct L03ShareSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: CheinSpace.cardGap) {
-                    ForEach(Array(actions.enumerated()), id: \.offset) { _, action in
-                        Button {
-                            onClose()
-                            // F10: no real share target here; outside previews say so instead of a fake success.
-                            chrome.say(CheinData.samplesAllowed ? action.2 : CheinCopy(zh: "暂时不能分享", en: "Sharing isn't available right now"), lang)
-                        } label: {
-                            VStack(spacing: L03Measure.tight) {
-                                Image(systemName: action.1)
-                                    .font(.chein(.body, weight: .semibold))
-                                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
-                                Text(action.0.text(lang))
-                                    .font(.chein(.caption))
-                                    .foregroundStyle(CheinColor.textSecondary)
-                                    .multilineTextAlignment(.center)
-                                    .l03Fit()
-                                    .frame(width: CheinSpace.rowHeight)
+            if !CheinData.samplesAllowed {
+                // Release and live sessions: the system share sheet and a real copy; the toast-only targets stay in previews.
+                CheinShareTargets(title: L03Text.brand.text(lang), text: L03Text.brand.text(lang), link: CheinShareLink.link()) {
+                    onClose()
+                    chrome.say(CheinShareTargets.copied, lang)
+                }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+                        ForEach(Array(actions.enumerated()), id: \.offset) { _, action in
+                            Button {
+                                onClose()
+                                chrome.say(action.2, lang)
+                            } label: {
+                                VStack(spacing: L03Measure.tight) {
+                                    Image(systemName: action.1)
+                                        .font(.chein(.body, weight: .semibold))
+                                        .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                                        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
+                                    Text(action.0.text(lang))
+                                        .font(.chein(.caption))
+                                        .foregroundStyle(CheinColor.textSecondary)
+                                        .multilineTextAlignment(.center)
+                                        .l03Fit()
+                                        .frame(width: CheinSpace.rowHeight)
+                                }
+                                .frame(minHeight: CheinHit.minimum)
                             }
-                            .frame(minHeight: CheinHit.minimum)
+                            .buttonStyle(L03L03MapPressStyle())
+                            .foregroundStyle(CheinColor.textPrimary)
                         }
-                        .buttonStyle(L03L03MapPressStyle())
-                        .foregroundStyle(CheinColor.textPrimary)
                     }
                 }
             }

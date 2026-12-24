@@ -11,8 +11,6 @@ struct InvitePage: View {
     @State private var more = false
     @State private var loadingMore = false
     @State private var failedOnce = false
-    @State private var shareCard = false
-    @State private var shareOpen = false
     @State private var retried = false
     @State private var moreTaps = 0
     /// Live invitees (L16GrowthData); nil keeps the prototype sample.
@@ -27,11 +25,6 @@ struct InvitePage: View {
     }
 
     private var syncing: Bool { phase == "pending-sync" }
-    /// QA-164: the invite code is prototype-only (preview / DEBUG samples). The backend issues no personal invite
-    /// code, so live mode (or Release without a provider) hides the code, its reward line and the copy button.
-    private var sampleInviteCode: String? {
-        L16Live.data == nil && CheinData.samplesAllowed ? "CY8816" : nil
-    }
     private var months: [L16InviteMonth] {
         if let liveInvitees { return L16LiveMap.inviteMonths(liveInvitees) }
         if L16Live.data != nil { return [] }
@@ -57,13 +50,13 @@ struct InvitePage: View {
         guard let liveInvitees = liveInvitees ?? (L16Live.data != nil ? [L16LiveInvitee]() : nil) else {
             return syncing
                 ? CheinCopy(zh: "已邀请 4 人", en: "4 invited")
-                : CheinCopy(zh: "已邀请 4 人 · 已到账 3 人", en: "4 invited · Received by 3")
+                : CheinCopy(zh: "已邀请 4 人 · 已到账 3 人", en: "4 invited · 3 paid")
         }
         let invited = liveTotal ?? liveInvitees.count
         let paid = liveEarned.count
         return syncing
             ? CheinCopy(zh: "已邀请 \(invited) 人", en: "\(invited) invited")
-            : CheinCopy(zh: "已邀请 \(invited) 人 · 已到账 \(paid) 人", en: "\(invited) invited · Received by \(paid)")
+            : CheinCopy(zh: "已邀请 \(invited) 人 · 已到账 \(paid) 人", en: "\(invited) invited · \(paid) paid")
     }
 
     private func loadLive() async {
@@ -119,81 +112,13 @@ struct InvitePage: View {
 
     private static let title = CheinCopy(zh: "邀请记录", en: "Invite history")
 
-    /// trust.js `invite` state screens (loading / empty / error / signed-out / no-permission) have no share button
-    /// in the bar; only the loaded history offers 邀请好友 (12-21 pairs).
-    private var showsShare: Bool { phase == "normal" || phase == "pending-sync" }
-
+    /// trust.js `invite`: the bar carries only the title (`nav: { title: '邀请记录' }`); the page has no invite or
+    /// share button of its own.
     var body: some View {
-        page
-        .task(id: liveTick) { await loadLive() }
-        .animation(CheinMotion.push, value: more)
-        .animation(CheinMotion.push, value: phase)
-        .l16SwipeBack(enabled: !shareCard && !shareOpen)
-        .l16Sheet(isPresented: $shareCard) {
-            L16Sheet(title: CheinCopy(zh: "邀请好友", en: "Invite friends"), fits: true, onConfirm: { shareOpen = true }) {
-                VStack(spacing: CheinSpace.side) {
-                    if let code = sampleInviteCode {
-                        Text(CheinCopy(zh: "我的邀请码", en: "My invite code").text(lang))
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textTertiary)
-                        Text(code)
-                            .font(Font.chein(.largeTitle, weight: .heavy).monospacedDigit())
-                            .tracking(CheinRadius.xs / 2)
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .textSelection(.enabled)
-                        Text(CheinCopy(zh: "好友首次购买后，你获得 120 积分", en: "You earn 120 points after a friend's first purchase").text(lang))
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                    } else {
-                        // QA-164: the backend has no personal invite code or fixed reward (MP myinvite shares
-                        // `/pages/index/index?inviter=<userId>`); live mode shows no code and no made-up amount.
-                        Text(CheinCopy(zh: "好友通过你的邀请首次购买后，你会获得积分", en: "You'll earn points after a friend makes their first purchase through your invite").text(lang))
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .padding(CheinSpace.side)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                HStack(spacing: CheinSpace.side) {
-                    if let code = sampleInviteCode {
-                        CheinButton(CheinCopy(zh: "复制邀请码", en: "Copy invite code").text(lang), kind: .secondary) {
-                            L16GrowClipboard.copy(code)
-                            bus.say(CheinCopy(zh: "已复制邀请码 \(code)", en: "Copied invite code \(code)"), lang: lang)
-                            shareCard = false
-                        }
-                    }
-                    CheinButton(CheinCopy(zh: "分享给好友", en: "Share with friends").text(lang)) {
-                        shareOpen = true
-                    }
-                }
-            }
-            .l16Sheet(isPresented: $shareOpen) {
-                L16Sheet(title: CheinCopy(zh: "分享", en: "Share"), fits: true) {
-                    L16ShareCover(link: L16Live.data?.inviteLink, live: L16Live.data != nil) {
-                        shareOpen = false
-                        shareCard = false
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var page: some View {
-        if showsShare {
-            L16Page(title: Self.title, trail: {
-                L16IconButton(systemName: "square.and.arrow.up", label: CheinCopy(zh: "邀请好友", en: "Invite friends")) {
-                    shareCard = true
-                }
-            }) { states }
-        } else {
-            L16Page(title: Self.title) { states }
-        }
+        L16Page(title: Self.title) { states }
+            .task(id: liveTick) { await loadLive() }
+            .animation(CheinMotion.push, value: more)
+            .animation(CheinMotion.push, value: phase)
     }
 
     @ViewBuilder
@@ -239,11 +164,11 @@ struct InvitePage: View {
     /// total in the display figure, the avatar stack with the invited line, then 已邀请 / 已到账 / 积分余额 columns.
     private var summary: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L16Kicker(text: CheinCopy(zh: "首购奖励积分", en: "First purchase reward points").text(lang)) {
+            L16Kicker(text: CheinCopy(zh: "首购奖励积分", en: "First-purchase rewards").text(lang)) {
                 bus.push(CheinLink.to("points-history"), lang: lang)
             }
             if syncing {
-                Text(CheinCopy(zh: "待同步", en: "Pending sync").text(lang))
+                Text(CheinCopy(zh: "待同步", en: "Syncing").text(lang))
                     .font(.chein(.largeTitle, weight: .heavy))
                     .foregroundStyle(CheinColor.textTertiary)
                     .padding(.horizontal, CheinSpace.side)
@@ -254,9 +179,8 @@ struct InvitePage: View {
             HStack(spacing: CheinRadius.s) {
                 HStack(spacing: -CheinRadius.xs) {
                     // `.member-stack img`: round photos with a ground ring, −8 pt overlap.
-                    ForEach(Array(faceAvatars.enumerated()), id: \.offset) { offset, path in
-                        CheinPicture(path)
-                            .frame(width: faceSize, height: faceSize)
+                    ForEach(Array(faces.enumerated()), id: \.offset) { offset, person in
+                        face(person, size: faceSize)
                             .background(faceTone(offset))
                             .clipShape(Circle())
                             .overlay(Circle().stroke(CheinColor.ground, lineWidth: CheinRadius.xs / 4))
@@ -281,8 +205,8 @@ struct InvitePage: View {
         let paid = liveInvitees == nil ? people.filter { !$0.muted }.count : liveEarned.count
         var stats = [
             L16Stat(value: "\(invited)", label: CheinCopy(zh: "已邀请", en: "Invited").text(lang)),
-            // trust.js: 已到账 is — while the rewards sync.
-            L16Stat(value: syncing ? "—" : "\(paid)", label: CheinCopy(zh: "已到账", en: "Received").text(lang)),
+            // trust.js: 已到账 is — while the rewards are syncing.
+            L16Stat(value: syncing ? "—" : "\(paid)", label: CheinCopy(zh: "已到账", en: "Paid out").text(lang)),
         ]
         // The balance comes with the sample only; live pages reach it from the kicker (积分明细).
         if liveInvitees == nil, L16Live.data == nil {
@@ -302,60 +226,75 @@ struct InvitePage: View {
         }
     }
 
-    private var faceAvatars: [String] {
-        months.flatMap(\.people).prefix(4).map(\.avatar)
+    private var faces: [L16InvitePerson] {
+        Array(months.flatMap(\.people).prefix(4))
     }
 
-    /// Newest live invitee whose reward arrived.
-    private var newestEarned: L16InvitePerson? {
-        guard let liveInvitees else { return nil }
-        for item in liveInvitees {
-            if case .earned = item.reward { return L16LiveMap.invitePerson(item) }
-        }
-        return nil
-    }
-
-    /// `.member-earn`: the newest reward, with the green scan beam over the avatar and the check that pops in after it.
-    private var earn: some View {
-        Button {
-            // Live rows carry no member link the profile page can open safely; the sample keeps its demo profile.
-            if liveInvitees == nil { bus.push(CheinLink.to("user-profile"), param: "u2", lang: lang) }
-        } label: {
-            HStack(spacing: CheinSpace.side - CheinRadius.xs / 4) {
-                L16InvScan(avatar: newestEarned?.avatar ?? L16Library.invites[0].people[0].avatar)
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                    Text((newestEarned.map { CheinCopy(zh: "\($0.reward.zh) 积分", en: "\($0.reward.en) pts") } ?? CheinCopy(zh: "+120 积分", en: "+120 pts")).text(lang))
-                        .font(.chein(.body, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    Text((newestEarned.map { CheinCopy(zh: "\($0.name.zh) · 首购奖励已到账", en: "\($0.name.en) · First purchase reward received") } ?? CheinCopy(zh: "阿柚 · 首购奖励已到账", en: "A-You · First purchase reward received")).text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Text((newestEarned.map { CheinCopy(zh: String($0.when.zh.prefix(10)), en: String($0.when.en.prefix(10))) } ?? CheinCopy(zh: "12月9日", en: "Dec 9")).text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
+    /// An invitee's picture: the prototype file in the sample; live the server's picture, else the letter circle.
+    @ViewBuilder
+    private func face(_ person: L16InvitePerson, size: CGFloat) -> some View {
+        if !person.avatar.isEmpty {
+            CheinPicture(person.avatar)
+                .frame(width: size, height: size)
+        } else {
+            CheinRemotePicture(url: person.avatarURL.flatMap { URL(string: $0) }) { _ in
+                Text(person.mark)
+                    .font(.chein(size < L16Metric.tile ? .caption : .body, weight: .bold))
+                    .foregroundStyle(L16Ink.avatarInk)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(L16Ink.avatarWell)
             }
-            .padding(CheinRadius.s + CheinRadius.xs / 4)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            .contentShape(CheinRadius.continuous(CheinRadius.card))
-            .padding(.horizontal, CheinSpace.side)
+            .frame(width: size, height: size)
         }
-        .buttonStyle(L16Press())
+    }
+
+    /// trust.js `invStatus`: 已加入 · 奖励发放中 while syncing, 已加入 · 首购待完成, else 首购奖励已到账.
+    private func statusWord(_ person: L16InvitePerson) -> CheinCopy {
+        if syncing || person.syncing { return CheinCopy(zh: "已加入 · 奖励发放中", en: "Joined · Reward on its way") }
+        if person.muted { return CheinCopy(zh: "已加入 · 首购待完成", en: "Joined · First purchase pending") }
+        return CheinCopy(zh: "首购奖励已到账", en: "First-purchase reward paid")
+    }
+
+    /// trust.js `invReward`: 发放中 while syncing, 待解锁 before the first purchase, else `+120 积分`.
+    private func rewardWord(_ person: L16InvitePerson) -> String {
+        if syncing || person.syncing { return CheinCopy(zh: "发放中", en: "Paying out").text(lang) }
+        if person.muted { return CheinCopy(zh: "待解锁", en: "Locked").text(lang) }
+        return "\(person.reward.text(lang)) \(CheinCopy(zh: "积分", en: "pts").text(lang))"
+    }
+
+    /// trust.js month total: `N 人` while syncing or when nobody in the month was paid, else the month's reward.
+    private func monthTotal(_ month: L16InviteMonth) -> String {
+        let paid = month.people.contains { !$0.muted && !$0.syncing }
+        if syncing || !paid { return CheinCopy(zh: "\(month.people.count) 人", en: "\(month.people.count) people").text(lang) }
+        return month.reward.text(lang)
+    }
+
+    /// The profile an invitee row opens: live only with the server's member id (digits), the sample its demo profile.
+    private func profileID(_ person: L16InvitePerson) -> String? {
+        if liveInvitees != nil || L16Live.data != nil {
+            guard let key = person.key, let member = Int(key), member > 0, String(member) == key else { return nil }
+            return key
+        }
+        switch person.name.zh {
+        case "阿柚": return "u2"
+        case "老周": return "u3"
+        case "一颗橙": return "u4"
+        default: return "u6"
+        }
     }
 
     /// Month header (`.r5-sec`: 17 pt bold label, secondary total) over one `.r5-list` card.
     private func monthBlock(_ month: L16InviteMonth) -> some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
             HStack(alignment: .firstTextBaseline) {
-                Text(month.label.text(lang))
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
+                if !month.label.zh.isEmpty {
+                    Text(month.label.text(lang))
+                        .font(.chein(.title3, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 Spacer()
-                // trust.js: while rewards sync the month shows its head count.
-                Text(syncing ? L16LiveMap.InviteCopy.people(month.people.count).text(lang) : month.reward.text(lang))
+                Text(monthTotal(month))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textSecondary)
                     .contentTransition(.opacity)
@@ -371,43 +310,34 @@ struct InvitePage: View {
         }
     }
 
-    /// Where a row's avatar leads: the invitee's own profile (live member id), the sample's demo profile, or nowhere.
-    private func profileLink(_ person: L16InvitePerson) -> (page: String, param: String)? {
-        if liveInvitees != nil || L16Live.data != nil {
-            return L16LiveMap.profileID(person.key).map { (page: "member-profile", param: $0) }
-        }
-        let demo = ["阿柚": "u2", "老周": "u3", "一颗橙": "u4"][person.name.zh] ?? "u6"
-        return (page: "user-profile", param: demo)
-    }
-
-    /// `.r5-item`: 44 pt avatar, name, `● 首购奖励已到账` dot line, accent `+120 积分` trailing (muted: secondary word).
+    /// `.r5-item`: 44 pt avatar, name, the status dot line, the reward trailing (`chev: false`). The row opens the
+    /// profile only when there is one to open.
     @ViewBuilder
     private func personRow(_ person: L16InvitePerson) -> some View {
-        if let link = profileLink(person) {
+        if let id = profileID(person) {
             Button {
-                bus.push(CheinLink.to(link.page), param: link.param, lang: lang)
+                if liveInvitees != nil || L16Live.data != nil {
+                    bus.push("member-profile", param: id, lang: lang)
+                } else {
+                    bus.push(CheinLink.to("user-profile"), param: id, lang: lang)
+                }
             } label: {
                 personLine(person)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(L16ComplRowPress())
-            .accessibilityHint(Text(person.when.text(lang)))
             .l16Settle()
         } else {
             personLine(person)
                 .accessibilityElement(children: .combine)
-                .accessibilityHint(Text(person.when.text(lang)))
                 .l16Settle()
         }
     }
 
     private func personLine(_ person: L16InvitePerson) -> some View {
-        let mute = person.muted || syncing
-        let reward = syncing ? L16LiveMap.InviteCopy.issuingReward.text(lang) : person.reward.text(lang)
-        let shown = reward.hasPrefix("+") ? "\(reward) \(CheinCopy(zh: "积分", en: "pts").text(lang))" : reward
-        let status = syncing ? L16LiveMap.InviteCopy.issuing : person.status
+        let mute = person.muted || person.syncing || syncing
         return HStack(spacing: CheinRadius.s) {
-            CheinPicture(person.avatar)
-                .frame(width: L16Metric.tile, height: L16Metric.tile)
+            face(person, size: L16Metric.tile)
                 .background(CheinColor.secondaryFill)
                 .clipShape(Circle())
                 .accessibilityHidden(true)
@@ -416,10 +346,10 @@ struct InvitePage: View {
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                L16DotStatus(word: status.text(lang), tone: mute ? CheinColor.warning : CheinColor.success)
+                L16DotStatus(word: statusWord(person).text(lang), tone: mute ? CheinColor.warning : CheinColor.success)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(shown)
+            Text(rewardWord(person))
                 .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(mute ? CheinColor.textSecondary : CheinColor.accent)
                 .multilineTextAlignment(.trailing)
@@ -427,7 +357,6 @@ struct InvitePage: View {
         }
         .frame(minHeight: L16Metric.rowHeight)
         .padding(.horizontal, L16Metric.rowInset)
-        .contentShape(Rectangle())
     }
 
     /// `member-lnk` 加载更多 → 正在加载… → (once, sometimes) 没加载出来 · 重试.
@@ -444,7 +373,7 @@ struct InvitePage: View {
                 }
                 Text(loadingMore
                     ? CheinCopy(zh: "正在加载…", en: "Loading…").text(lang)
-                    : (failedOnce && !retried ? CheinCopy(zh: "没加载出来 · 重试", en: "Didn't load · Retry").text(lang) : CheinCopy(zh: "加载更多", en: "Load more").text(lang)))
+                    : (failedOnce && !retried ? CheinCopy(zh: "加载失败 · 重试", en: "Couldn't load · Retry").text(lang) : CheinCopy(zh: "加载更多", en: "Load more").text(lang)))
                     .font(.chein(.subhead, weight: .medium))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -478,56 +407,6 @@ struct InvitePage: View {
                 return
             }
             more = true
-        }
-    }
-}
-
-/// `.member-scan`: a 52 pt avatar with a green beam that sweeps down and back twice (1.4 s each),
-/// then a check badge that pops in with the spring at 2.6 s. Reduce Motion shows the badge with no beam.
-private struct L16InvScan: View {
-    let avatar: String
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var down = false
-    @State private var beamOn = true
-    @State private var badge = false
-
-    private var size: CGFloat { CheinHit.minimum + CheinRadius.xs }
-
-    var body: some View {
-        ZStack(alignment: .top) {
-            // `.member-scan img`: 52 pt round photo of the invitee.
-            CheinPicture(avatar)
-                .frame(width: size, height: size)
-                .background(CheinColor.secondaryFill)
-                .clipShape(Circle())
-            if !reduceMotion && beamOn {
-                LinearGradient(colors: [Color.clear, CheinColor.success, Color.clear], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: size, height: CheinRadius.xs / 2 - CheinRadius.xs / 8)
-                    .offset(y: down ? size - CheinRadius.xs / 2 : 0)
-                    .transition(.opacity)
-            }
-        }
-        .frame(width: size, height: size)
-        .overlay(alignment: .bottomTrailing) {
-            Image(systemName: "checkmark")
-                .font(.chein(.caption, weight: .bold))
-                .foregroundStyle(CheinColor.primaryText)
-                .frame(width: CheinRadius.card, height: CheinRadius.card)
-                .background(CheinColor.success, in: Circle())
-                .offset(x: CheinRadius.xs / 2, y: CheinRadius.xs / 2)
-                .scaleEffect(badge || reduceMotion ? 1 : 0.4)
-                .opacity(badge || reduceMotion ? 1 : 0)
-        }
-        .accessibilityHidden(true)
-        .onAppear {
-            guard !reduceMotion else { return }
-            // member-beam: 1.4 s ease-in-out, down and back, two runs.
-            withAnimation(.easeInOut(duration: 0.7).repeatCount(4, autoreverses: true)) { down = true }
-            withAnimation(CheinMotion.pop.delay(2.6)) { badge = true }
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 2_800_000_000)
-                withAnimation(CheinMotion.glass) { beamOn = false }
-            }
         }
     }
 }

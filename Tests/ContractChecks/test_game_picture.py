@@ -97,6 +97,25 @@ class GamePicture(unittest.TestCase):
         self.assertIn(english, primer)
         self.assertIn(chinese, primer)
 
+    def test_games_never_report_a_share_or_save_that_did_not_happen(self):
+        # A local trial's finish page and the Christmas card once said these and did nothing.
+        sent = ('已发送给微信好友', '已分享到朋友圈', '已发到频道')
+        saved = re.compile(r'已保存到相册|Saved to Photos|savedPhotos|CheinPhotoSave\.saved')
+        found = []
+        for path in sorted((ROOT / 'CheinUI/Sources/L19Games').glob('*.swift')):
+            text = path.read_text(encoding='utf-8')
+            if path.name == 'L19GamePicture.swift':
+                text = text.replace(page_script(), '')  # the owner's page script keeps its own demo lines
+            for word in sent:
+                self.assertFalse(word in text, path.name + ': ' + word)
+            found += [(path.name, line.strip()) for line in re.sub(r'//[^\n]*', '', text).splitlines() if saved.search(line)]
+        # 'saved to Photos' only as the answer to a real save
+        self.assertEqual(found, [('L19GamePicture.swift', 'case .saved: return (CheinPhotoSave.saved, .success)')])
+        share = code('CheinUI/Sources/L19Games/L19SharePicture.swift')
+        flow = share[share.index('func savePicture('):]
+        self.assertLess(flow.index('let saved = await L19GamePicture.save(png)'), flow.index('L19GamePicture.note(for: saved)'))
+        self.assertIn('self.report(note.copy, haptic: note.haptic)', flow)
+
     def test_the_web_test_runs_the_shipped_script(self):
         web = read('Tests/GamePictureWeb/game_picture_page.test.js')
         self.assertIn("'CheinUI/Sources/L19Games/L19GamePicture.swift'", web)

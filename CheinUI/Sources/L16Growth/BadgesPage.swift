@@ -13,7 +13,7 @@ struct L16BadgeDetail: View {
         L16Sheet(title: CheinCopy(zh: "", en: "")) {
             VStack(spacing: CheinRadius.xs) {
                 L16PopIn {
-                    L16SealTile(glyph: badge.glyph, kind: .of(badge), size: CheinSpace.fieldHeight * 2 - CheinRadius.xs / 2, rotation: -3)
+                    L16BadgeSeal(badge: badge, size: CheinSpace.fieldHeight * 2 - CheinRadius.xs / 2, rotation: -3)
                 }
                 .frame(maxWidth: .infinity)
                 Text(badge.name.text(lang))
@@ -192,7 +192,7 @@ struct BadgesPage: View {
         case "error":
             L16BadgeWallStateBox(
                 symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "勋章没有加载出来", en: "Couldn’t load badges"),
+                title: CheinCopy(zh: "勋章加载失败", en: "Couldn't load badges"),
                 detail: L16Network.detail,
                 actionTitle: CheinCopy(zh: "重试", en: "Retry"),
                 busy: retrying
@@ -200,7 +200,7 @@ struct BadgesPage: View {
         case "partial":
             L16BadgeWallStateBox(
                 symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "部分勋章没有加载出来", en: "Some badges didn’t load"),
+                title: CheinCopy(zh: "部分勋章加载失败", en: "Couldn't load some badges"),
                 detail: L16Network.detail,
                 actionTitle: CheinCopy(zh: "重试", en: "Retry"),
                 busy: retrying
@@ -378,7 +378,7 @@ fileprivate struct L16BadgeMedalTile: View {
     var index = 0
 
     var body: some View {
-        L16SealTile(glyph: badge.glyph, kind: .of(badge), rotation: [-5, 3, -2, 6][index % 4])
+        L16BadgeSeal(badge: badge, rotation: [-5, 3, -2, 6][index % 4])
             .scaleEffect(pressed ? 0.94 : 1)
             .animation(reduceMotion ? nil : CheinMotion.pop, value: pressed)
     }
@@ -408,7 +408,20 @@ struct Badge3DPage: View {
         _phase = State(initialValue: L16Live.data != nil && state == "normal" ? "loading" : state)
     }
 
-    private var badge: L16Badge { liveBadge ?? L16Library.badge(named: name) }
+    /// Live: only the server's badge; while it loads (or when the wall could not be read) the tapped name alone,
+    /// never the sample's rarity or date.
+    private var badge: L16Badge {
+        if let liveBadge { return liveBadge }
+        if L16Live.data != nil {
+            let key = name ?? ""
+            return L16Badge(name: L16LiveMap.same(key), glyph: L16LiveMap.mark(key), tone: .accent, earned: nil,
+                            rarity: L16LiveMap.same(""), about: L16LiveMap.same(""), condition: L16LiveMap.same(""))
+        }
+        return L16Library.badge(named: name)
+    }
+
+    /// Live without the server's record of this badge: no rarity and no earned or 未点亮 line.
+    private var liveUnknown: Bool { L16Live.data != nil && (liveBadge == nil || phase == "fallback") }
 
     private func loadLive() async {
         guard state == "normal", let data = L16Live.data else { return }
@@ -432,7 +445,7 @@ struct Badge3DPage: View {
         case .failed, .loading:
             // The wall could not be read: show the tapped badge by name only, as a still preview (no earned claim).
             liveBadge = L16Badge(name: L16LiveMap.same(key), glyph: L16LiveMap.mark(key), tone: .accent,
-                                 earned: L16LiveMap.same("—"), rarity: L16LiveMap.groupTitle(""),
+                                 earned: nil, rarity: L16LiveMap.same(""),
                                  about: L16LiveMap.same(""), condition: L16LiveMap.same(""))
             phase = "fallback"
         }
@@ -448,14 +461,14 @@ struct Badge3DPage: View {
             if phase == "missing-param" {
                 L16BadgeWallStateBox(
                     symbol: "exclamationmark.triangle",
-                    title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
+                    title: CheinCopy(zh: "链接已失效", en: "Link expired"),
                     actionTitle: CheinCopy(zh: "返回", en: "Back")
                 ) { bus.pop() }
             } else {
                 stage
                 info
                 HStack(spacing: CheinRadius.s) {
-                    CheinButton(CheinCopy(zh: "翻面", en: "Flip over").text(lang), kind: .secondary) { flip() }
+                    CheinButton(CheinCopy(zh: "翻面", en: "Flip").text(lang), kind: .secondary) { flip() }
                     CheinButton(CheinCopy(zh: "分享", en: "Share").text(lang)) { bus.share() }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -474,11 +487,13 @@ struct Badge3DPage: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            L16DotStatus(
-                word: badge.rarity.text(lang),
-                tone: rarityDot,
-                rest: [badge.locked ? CheinCopy(zh: "未点亮", en: "Not lit").text(lang) : (badge.earned?.text(lang) ?? "")]
-            )
+            if !liveUnknown {
+                L16DotStatus(
+                    word: badge.rarity.text(lang),
+                    tone: rarityDot,
+                    rest: [badge.locked ? CheinCopy(zh: "未点亮", en: "Locked").text(lang) : (badge.earned?.text(lang) ?? "")]
+                )
+            }
             Text(status.text(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
@@ -541,7 +556,7 @@ struct Badge3DPage: View {
             default: break
             }
         }
-        .accessibilityAction(named: Text(CheinCopy(zh: "翻面", en: "Flip over").text(lang))) { flip() }
+        .accessibilityAction(named: Text(CheinCopy(zh: "翻面", en: "Flip").text(lang))) { flip() }
     }
 
     private var rotate: some Gesture {

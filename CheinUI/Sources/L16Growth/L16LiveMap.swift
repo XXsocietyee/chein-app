@@ -31,7 +31,8 @@ enum L16LiveMap {
             earned: live.earnedAt.map(same),
             rarity: groupTitle(live.group),
             about: same(live.about ?? ""),
-            condition: same(live.condition ?? "")
+            condition: same(live.condition ?? ""),
+            iconURL: live.iconURL.flatMap { $0.isEmpty ? nil : $0 }
         )
     }
 
@@ -49,7 +50,8 @@ enum L16LiveMap {
 
     static func boardRows(_ live: L16LiveBoard) -> [L16BoardRow] {
         live.rows.enumerated().map { pair in
-            L16BoardRow(name: same(pair.element.name), mark: mark(pair.element.name), tone: tone(pair.offset), points: pair.element.points)
+            L16BoardRow(name: same(pair.element.name), mark: mark(pair.element.name), tone: tone(pair.offset), points: pair.element.points,
+                        memberID: pair.element.memberID)
         }
     }
 
@@ -131,38 +133,27 @@ enum L16LiveMap {
 
     // MARK: invites
 
-    /// trust.js `invite` row texts (`invStatus` / `invReward` / `invTime`).
-    enum InviteCopy {
-        static let earned = CheinCopy(zh: "首购奖励已到账", en: "First purchase reward received")
-        static let pending = CheinCopy(zh: "已加入 · 首购待完成", en: "Joined · First purchase pending")
-        static let pendingReward = CheinCopy(zh: "待解锁", en: "Locked")
-        static let issuing = CheinCopy(zh: "已加入 · 奖励发放中", en: "Joined · Reward being issued")
-        static let issuingReward = CheinCopy(zh: "发放中", en: "Issuing")
-        static let noTime = CheinCopy(zh: "邀请时间暂未记录", en: "Invite time not recorded")
-        /// Month total while nothing in it is paid out (or rewards are syncing): the head count.
-        static func people(_ count: Int) -> CheinCopy { CheinCopy(zh: "\(count) 人", en: count == 1 ? "1 person" : "\(count) people") }
-    }
-
-    /// The invitee's server member id when it can open their profile (`member-profile`), nil otherwise.
-    static func profileID(_ key: String?) -> String? {
-        guard let key, let id = Int(key), id > 0, String(id) == key else { return nil }
-        return key
-    }
-
+    /// The status and reward words are the page's (InvitePage, trust.js `invStatus` / `invReward`); an unknown join
+    /// time is no date at all.
     static func invitePerson(_ live: L16LiveInvitee) -> L16InvitePerson {
         let name = live.name ?? ""
         let shown = name.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : same(name)
-        let when = live.joinedAt.map { same(String($0.prefix(16))) } ?? InviteCopy.noTime
+        let when = live.joinedAt.map { same(String($0.prefix(16))) } ?? same("")
+        let picture = live.avatarURL.flatMap { $0.isEmpty ? nil : $0 }
         switch live.reward {
         case .earned(let points):
-            return L16InvitePerson(name: shown, mark: mark(name), avatar: "member/avatar-default.webp", when: when,
-                                   status: InviteCopy.earned, reward: same("+\(points)"), muted: false, key: live.id)
+            return L16InvitePerson(name: shown, mark: mark(name), avatar: "", when: when,
+                                   status: CheinCopy(zh: "首购奖励已到账", en: "First-purchase reward paid"),
+                                   reward: same("+\(points)"), muted: false, key: live.id, avatarURL: picture)
         case .pendingFirstPurchase:
-            return L16InvitePerson(name: shown, mark: mark(name), avatar: "member/avatar-default.webp", when: when,
-                                   status: InviteCopy.pending, reward: InviteCopy.pendingReward, muted: true, key: live.id)
+            return L16InvitePerson(name: shown, mark: mark(name), avatar: "", when: when,
+                                   status: CheinCopy(zh: "已加入 · 首购待完成", en: "Joined · First purchase pending"),
+                                   reward: CheinCopy(zh: "待解锁", en: "Locked"), muted: true, key: live.id, avatarURL: picture)
         case .notSynced:
-            return L16InvitePerson(name: shown, mark: mark(name), avatar: "member/avatar-default.webp", when: when,
-                                   status: InviteCopy.issuing, reward: InviteCopy.issuingReward, muted: true, key: live.id)
+            return L16InvitePerson(name: shown, mark: mark(name), avatar: "", when: when,
+                                   status: CheinCopy(zh: "已加入 · 奖励发放中", en: "Joined · Reward on its way"),
+                                   reward: CheinCopy(zh: "发放中", en: "Paying out"), muted: true, key: live.id,
+                                   avatarURL: picture, syncing: true)
         }
     }
 
@@ -181,24 +172,18 @@ enum L16LiveMap {
         return order.map { key in
             let rows = buckets[key] ?? []
             var sum = Decimal(0)
-            var paid = 0
-            for row in rows {
-                if case .earned(let p) = row.reward {
-                    paid += 1
-                    if let value = Decimal(string: p) { sum += value }
-                }
-            }
+            for row in rows { if case .earned(let p) = row.reward, let value = Decimal(string: p) { sum += value } }
             let label: CheinCopy
             let parts = key.split(separator: "-")
             if parts.count == 2, let y = Int(parts[0]), let m = Int(parts[1]) {
                 let en = months.indices.contains(m - 1) ? months[m - 1] : String(m)
                 label = CheinCopy(zh: "\(y)年\(m)月", en: "\(en) \(y)")
             } else {
-                label = InviteCopy.noTime
+                // No join time: the group has no month heading (never a made-up date or a note).
+                label = same("")
             }
             let total = NSDecimalNumber(decimal: sum).stringValue
-            let reward = paid == 0 ? InviteCopy.people(rows.count) : CheinCopy(zh: "+\(total) 积分", en: "+\(total) pts")
-            return L16InviteMonth(label: label, reward: reward, people: rows.map(invitePerson))
+            return L16InviteMonth(label: label, reward: CheinCopy(zh: "+\(total) 积分", en: "+\(total) pts"), people: rows.map(invitePerson))
         }
     }
 

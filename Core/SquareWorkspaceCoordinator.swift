@@ -265,6 +265,7 @@ public struct SquareWorkspaceRevisionRead {
     }
     public func confirm(_ value: SquareWorkspaceReview, unchangedDraft: SquareWorkspaceDraft, acceptCurrentGuideline: Bool) async throws {
         guard !busy, review == value, value.draft == unchangedDraft, !usedReviews.contains(value.id) else { throw SquareWorkspaceFailure.staleReview }
+        guard AgeSessionGate.shared.enter(.studioPublishing) else { throw SquareWorkspaceFailure.disabled }
         try check(value.session)
         if value.lane == .communityV1 { guard grants.legal, acceptCurrentGuideline else { throw SquareWorkspaceFailure.disabled } }
         let (api, token) = try connection(); busy = true; defer { busy = false }; review = nil

@@ -191,7 +191,9 @@ final class CheinSafetyLive: CheinSafetyData {
             return .done
         case .failed:
             if flow.phase == .failed || flow.phase == .unknown { blacklist = nil }
-            return isSignedIn ? .failed(message: nil) : .signedOut
+            guard isSignedIn else { return .signedOut }
+            // The unblock went out and no receipt came back: its result is unknown, not a failure.
+            return flow.phase == .unknown ? .unconfirmed : .failed(message: nil)
         }
     }
 
@@ -210,7 +212,8 @@ final class CheinSafetyLive: CheinSafetyData {
         }
     }
 
-    private static func result(_ error: Error) -> CheinSafetyResult {
+    static func result(_ error: Error) -> CheinSafetyResult {
+        if CheinSafety.isUnconfirmed(error) { return .unconfirmed }
         switch error as? UGCContentSafetyError {
         case .signedOut?: return .signedOut
         case .serverRejected(let message)?: return .failed(message: message)
@@ -240,7 +243,7 @@ final class CheinSafetyLive: CheinSafetyData {
             }
             return .done
         } catch {
-            return .failed(message: nil)
+            return CheinSafety.isUnconfirmed(error) ? .unconfirmed : .failed(message: nil)
         }
     }
 
