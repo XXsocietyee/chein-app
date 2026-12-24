@@ -259,8 +259,19 @@ import QuestifyCore
         }
         guard let snapshot = runtime.snapshot, let read = Self.read(runtime, scope: scope) else { return .pending(nil) }
         let node = snapshot.result.nodes.first { $0.id == stationID }
-        let landed = node.map { snapshot.isDone($0) || $0.arrived == true } ?? false
-        return landed ? .confirmed(read) : .rejected(.server(""), read: read)
+        // A refusal was settled above: the server took the command. A read that does not show it yet (an old read
+        // offline, a kit still open) waits for confirmation (已提交，等待确认), never 未通过.
+        return Self.landed(node, in: snapshot, evidence: evidence) ? .confirmed(read) : .pending(read)
+    }
+
+    /// A submit landed when the server's read shows its effect: an answer only by the station being done (an arrival
+    /// from before is no receipt for the answer, so the page never says 已确认到达 for it); a code also by the arrival
+    /// it proves.
+    static func landed(_ node: PlayNode?, in snapshot: PlaySnapshot, evidence: PlayCompletionEvidence) -> Bool {
+        guard let node else { return false }
+        if snapshot.isDone(node) { return true }
+        if case .answer = evidence { return false }
+        return node.arrived == true
     }
 
     /// The scope's coordinator with a current read; nil without a reviewed write path.
@@ -380,7 +391,10 @@ import QuestifyCore
             decisions: (snapshot.route?.decisionLog?.entries ?? []).map {
                 L19StoryDecision(fromStationID: $0.fromNodeID, toStationID: $0.toNodeID, time: $0.recordedAt?.displayText)
             },
-            chapters: chapters(snapshot)
+            chapters: chapters(snapshot),
+            // 已结束 only when the route says so; any other unplayable state shows the server's own line.
+            over: PlayRunRouteNotice.of(snapshot.route) == .ended,
+            unavailableNote: PlayRunRouteNotice.timeLine(result)
         )
     }
 
