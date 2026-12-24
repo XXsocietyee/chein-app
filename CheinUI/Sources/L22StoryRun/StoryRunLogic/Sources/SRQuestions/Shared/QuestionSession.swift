@@ -178,6 +178,8 @@ public struct QZSession: Equatable, Sendable {
         switch (payload, body) {
         case let (.pick(i, id), .choice(items)), let (.pick(i, id), .image(items)):
             return items.indices.contains(i) && items[i].id == id
+        case let (.picks(ids), .choice(items)):
+            return !ids.isEmpty && Set(ids).count == ids.count && Set(ids).isSubset(of: Set(items.map(\.id)))
         case let (.slots(map), .spell(slots, _)):
             let open = Set(slots.filter(\.isFillable).map(\.index))
             return !map.isEmpty && map.allSatisfy { open.contains($0.key) && !$0.value.isEmpty }

@@ -2,7 +2,7 @@ import Foundation
 
 /// 交上去之前先存一份：断网、杀掉重进都还在。只存玩家交了什么，不存对错。
 public struct QZSavedRequest: Codable, Equatable, Sendable {
-    private enum Kind: String, Codable, Sendable { case pick, slots, order, pairs, placement, round, branch }
+    private enum Kind: String, Codable, Sendable { case pick, picks, slots, order, pairs, placement, round, branch }
     public private(set) var version = 1
     /// 哪个账号的哪一局。换了账号、换了一局，读不到别人的。
     public let scope: String, questionID: String, requestID: String
@@ -17,6 +17,7 @@ public struct QZSavedRequest: Codable, Equatable, Sendable {
         self.scope = scope; questionID = request.questionID; requestID = request.id; self.stepID = stepID; seq = request.seq
         switch request.payload {
         case let .pick(i, id): kind = .pick; index = i; option = id
+        case let .picks(list): kind = .picks; ids = list
         case let .slots(map):
             kind = .slots
             var text: [String: String] = [:]
@@ -35,6 +36,7 @@ public struct QZSavedRequest: Codable, Equatable, Sendable {
         case .pick:
             guard let index, let option else { return nil }
             return .pick(index: index, optionID: option)
+        case .picks: return ids.map { QZPayload.picks($0) }
         case .branch:
             guard let index, let option else { return nil }
             return .branch(index: index, optionID: option)

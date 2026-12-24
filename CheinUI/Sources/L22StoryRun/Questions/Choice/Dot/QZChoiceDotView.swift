@@ -28,6 +28,7 @@ public struct QZChoiceDotView: View {
     @GestureState private var pressing = false
     @Environment(\.qzChoiceDotStory) private var story
     @Environment(\.qzQuestionReady) private var ready
+    @Environment(\.qzStoryScope) private var scope
 
     public init(question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: @escaping (QZEvent) -> Void) {
         self.question = question; self.phase = phase; self.context = context; self.onEvent = onEvent
@@ -53,18 +54,19 @@ public struct QZChoiceDotView: View {
                 .accessibilityHidden(true)
                 if model.isOpen { hand(geo.size) }
                 voices
+                if !model.button.isEmpty { go }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         }
         .onAppear {
-            send(model.open(question, phase, context)); model.say(story.hint)
+            send(model.open(question, phase, context, scope: scope)); model.say(story.hint)
             if model.isOpen { ready?() }
         }
         .task(id: context.look) { await model.wear(context.look) }
         .onChange(of: question) { old, new in
             // 换了一道题：从头来，坏掉的不带过去
             guard QZChoiceAgain.isAnother(old, new) else { return }
-            model.reset(); send(model.open(new, phase, context)); model.say(story.hint)
+            model.reset(); send(model.open(new, phase, context, scope: scope)); model.say(story.hint)
             if model.isOpen { ready?() }
         }
         .onChange(of: phase) { sync() }
@@ -75,6 +77,13 @@ public struct QZChoiceDotView: View {
             if !on, model.isTouching { send(model.up(cancelled: true)) }
         }
         .onDisappear { if model.isTouching { send(model.up(cancelled: true)) } }
+    }
+
+    /// 多选：交。按钮的下沿比题能画到的地方高 4。
+    private var go: some View {
+        let page = QZChoiceDotView.page(context)
+        return QZChoiceGo(text: model.button, look: context.look, ground: page.ink, ink: page.ground, width: context.width) { send(model.submit(phase)) }
+            .offset(x: QZShellLayout.side, y: context.bottom - 4 - QZShellLayout.buttonHeight)
     }
 
     private func enter(_ size: CGSize) -> QZChoiceDotEnter {
@@ -144,27 +153,39 @@ final class QZChoiceDotModel {
     private(set) var isQuiet = false
     private(set) var isSettled = false
     private(set) var handTop = 0.0
+    /// 多选：按钮上的字，空就是没有。
+    private(set) var button = ""
     private(set) var wearImage: Image?
     @ObservationIgnored private(set) var isTouching = false
     @ObservationIgnored private var options: [QZItem] = []
+    @ObservationIgnored private var draft: (question: QZQuestion, scope: String)?
     @ObservationIgnored private var phase: QZSession.Phase = .entering
     @ObservationIgnored private var last: Date?
     @ObservationIgnored private var waiting: (question: QZQuestion, context: QZContext)?
 
     nonisolated static func layout(_ question: QZQuestion, _ context: QZContext) -> QZChoiceDotLayout? {
         guard case let .choice(items) = question.body, !items.isEmpty else { return nil }
-        return QZChoiceDotLayout(title: question.title, options: items.map(\.text), context: context, measure: QZChoiceDotFont.measure(context.look))
+        return QZChoiceDotLayout(title: question.title, options: items.map(\.text), context: context, isMulti: question.isMulti, measure: QZChoiceDotFont.measure(context.look))
     }
 
-    func reset() { desk = nil; isOpen = false; isTouching = false; last = nil; waiting = nil; options = []; voices = [] }
+    func reset() { desk = nil; isOpen = false; isTouching = false; last = nil; waiting = nil; options = []; voices = []; button = ""; draft = nil }
 
-    func open(_ question: QZQuestion, _ phase: QZSession.Phase, _ context: QZContext) -> [QZEvent] {
+    func open(_ question: QZQuestion, _ phase: QZSession.Phase, _ context: QZContext, scope: String) -> [QZEvent] {
         guard desk == nil, case let .choice(items) = question.body, let layout = Self.layout(question, context) else { return [] }
         options = items; self.phase = phase
         var done: Int?
         if phase.isOver {
             // 重进时已经做完了，没有收尾可演
             if case let .pick(index, _)? = question.confirmed, items.indices.contains(index) { done = index } else { return [.settled] }
+        }
+        if question.isMulti {
+            let on = question.multiStart(sent: context.lastPicks, draft: QZChoiceDraft.picks(question, scope: scope))
+            var made = QZChoiceDotDesk(options: items, many: on, layout: layout, context: context)
+            // 杀掉重进：交过没送到的那几颗直接绷着等
+            let events = context.lastPicks.isEmpty ? made.sync(phase: phase, refusals: context.refusals) : made.putBack(phase: phase, refusals: context.refusals)
+            draft = (question, scope); desk = made; isOpen = true
+            refresh()
+            return events
         }
         var made = QZChoiceDotDesk(options: items, confirmed: done, layout: layout, context: context)
         // 杀掉重进：上次选的那一个先胀回去，回执来了就在它身上演
@@ -216,6 +237,7 @@ final class QZChoiceDotModel {
     }
     func move(_ at: CGPoint, _ top: Double) -> [QZEvent] { change { $0.move(x: Double(at.x), y: Double(at.y) + top) } }
     func up(cancelled: Bool) -> [QZEvent] { isTouching = false; return change { $0.up(cancelled: cancelled) } }
+    func submit(_ phase: QZSession.Phase) -> [QZEvent] { change { $0.submit(phase: phase) } }
     func choose(_ i: Int, _ phase: QZSession.Phase) -> [QZEvent] { change { $0.choose(i, phase: phase) } }
     func sync(_ phase: QZSession.Phase, _ refusals: Int) -> [QZEvent] {
         self.phase = phase
@@ -239,6 +261,9 @@ final class QZChoiceDotModel {
         if isSettled != over { isSettled = over }
         let top = max(0, desk.ring.ring.headBottom - 20)
         if handTop != top, !isTouching { handTop = top }
+        let text = desk.button(phase)
+        if button != text { button = text }
+        if let draft { QZChoiceDraft.set(phase.isOver ? [] : desk.picks.map { options[$0].id }, draft.question, scope: draft.scope) }
         let next = QZChoiceDotVoice.all(desk, options: options, phase: phase)
         if voices != next { voices = next }
     }
@@ -246,16 +271,16 @@ final class QZChoiceDotModel {
 
 /// 做完以后留在故事里的那一件：答案，后面一个句号。静态。
 public struct QZChoiceDotKeepsake: View {
-    private let question: QZQuestion, context: QZContext, index: Int
+    private let question: QZQuestion, context: QZContext, text: String?
 
     public init(question: QZQuestion, answer: QZPayload, context: QZContext) {
         self.question = question; self.context = context
-        if case let .pick(index, _) = answer { self.index = index } else { self.index = 0 }
+        text = question.chosen(answer)
     }
 
     public var body: some View {
-        if let layout = QZChoiceDotModel.layout(question, context), layout.options.indices.contains(index) {
-            let seal = layout.seal(index), skin = context.skin, top = layout.keepsakeTop
+        if let text, let layout = QZChoiceDotModel.layout(question, context) {
+            let seal = layout.seal(text: text), skin = context.skin, top = layout.keepsakeTop
             Canvas { canvas, _ in
                 var c = canvas
                 c.translateBy(x: 0, y: -top)
@@ -263,7 +288,7 @@ public struct QZChoiceDotKeepsake: View {
             }
             .frame(width: context.width, height: QZChoiceDotLayout.keepsakeHeight)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(layout.options[index])
+            .accessibilityLabel(text)
             .accessibilityAddTraits(.isImage)
         }
     }

@@ -48,8 +48,8 @@ import SwiftUI
             guard let desk = QZStoryDesk(question: question, record: QZStoryMemory.record(question.id, scope: scope), scope: scope, context: context, measure: QZStoryFace.measure(look)) else { return }
             await QZStoryArt.ready(desk.scene.runs, look: look, width: context.width)
         case .choice(let items) where look.choiceStyle != .dot:
-            let texts = items.map(\.text), layout = QZChoiceBambooFace.layout(texts, context, hintLines: QZChoiceBambooFace.hintLines(question, texts))
-            _ = await QZChoiceBambooArt.load(QZChoiceBambooMap(layout: layout, context: context), look)
+            let texts = items.map(\.text), layout = QZChoiceBambooFace.layout(texts, context, hintLines: QZChoiceBambooFace.hintLines(question, texts), isMulti: question.isMulti)
+            _ = await QZChoiceBambooArt.load(QZChoiceBambooMap(layout: layout, context: context, left: question.isMulti ? QZChoiceBambooMulti.left : 44), look)
         case .choice, .sorting, .order: break
         }
     }

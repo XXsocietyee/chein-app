@@ -193,6 +193,8 @@ struct QZChoiceDotPainter {
 
     /// 最底下露出半个的那个句号：拨到这里。
     private func stop(_ c: GraphicsContext, _ k: Double) {
+        // 多选不拨，底下是交的按钮
+        guard ring.many == nil else { return }
         let p = page(1), y = height + 8, held = ring.isDragging
         if isReduced, ring.stage == .play, !held {
             // 减弱动态的示范：不动，底下一圈一圈由粗到细、由亮到暗
@@ -221,18 +223,34 @@ struct QZChoiceDotPainter {
         stop(c, 1)
         for i in ring.circles.indices where !ring.circles[i].isDead && i != picked { circle(c, i, next) }
         if let picked { circle(c, picked, next) }
+        // 多选：几颗已经并成一颗
+        if let label = ring.many?.merged, let o = ring.burstFrom {
+            ink.disc(c, o, next.ground)
+            let scale = o.r / ring.ring.r
+            ink.label(c, label, x: o.x, y: o.y, scaleX: scale, scaleY: scale, next.ink)
+        }
     }
 
     private func circle(_ c: GraphicsContext, _ i: Int, _ p: QZChoiceDotPage) {
         let q = ring.circles[i], o = desk.spot(i), scale = ring.labelScale(i)
         ink.disc(c, o, off: skin.look == .survival && q.swell > 0 ? 6 + q.swell * 16 : 0, p.ground)
-        var color = p.ink
-        if desk.isUnsent, desk.pending == i {
+        var color = p.ink, alpha = 1.0
+        if let many = ring.many {
+            let lit = many.lit[i], lamp = QZChoiceDotPage.lamp(skin.look)
+            alpha = many.ink
+            if lit > 0.6 { color = lamp.ink }
+            if lit * o.r > 5 {
+                // 亮着：里面一盏灯，外面一圈细边
+                ink.disc(c, Disc(x: o.x, y: o.y, r: o.r * min(1, lit)), lamp.ground)
+                let r = o.r + 1.5 * lit
+                c.stroke(Path(ellipseIn: CGRect(x: o.x - r, y: o.y - r, width: r * 2, height: r * 2)), with: .color(Color(page(0).ink).opacity(lit)), lineWidth: 3.4)
+            }
+        } else if desk.isUnsent, desk.pending == i {
             // 没送到：还胀着，里面是空的
             ink.disc(c, Disc(x: o.x, y: o.y, r: max(0, o.r - 4)), off: skin.look == .survival ? 6 + q.swell * 16 : 0, page(0).ground)
             color = page(0).ink
         }
-        if scale > 0.16, let b = desk.labels[i] { ink.label(c, b, x: o.x, y: o.y, scaleX: scale, scaleY: scale * (q.isDead ? 1 - q.swell * 0.4 : 1), color) }
+        if scale > 0.16, let b = desk.labels[i] { ink.label(c, b, x: o.x, y: o.y, scaleX: scale, scaleY: scale * (q.isDead ? 1 - q.swell * 0.4 : 1), alpha: alpha, color) }
     }
 
     // MARK: 胀破、海报、收尾
@@ -258,12 +276,12 @@ struct QZChoiceDotPainter {
     }
 
     private func burst(_ c: GraphicsContext, _ t: Double) {
-        guard let i = ring.picked, let o = ring.burstFrom else { return }
+        guard let o = ring.burstFrom, let label = ring.many?.merged ?? ring.picked.flatMap({ desk.labels[$0] }) else { return }
         let p = part(t, 0, 0.62), far = QZChoiceDotPace.cover(o.x, o.y, width: width, height: height)
         flood(c, Disc(x: o.x, y: o.y, r: QZChoiceDotPace.mix(o.r, far, pow(p, 2.6))), p) { inner in
             poster(inner, t)
             let fade = 1 - part(t, 0.02, 0.3), scale = o.r / ring.ring.r * (1 + p * 0.8)
-            if fade > 0, let b = desk.labels[i] { ink.label(inner, b, x: o.x, y: o.y, scaleX: scale, scaleY: scale, alpha: fade, page(1).ink) }
+            if fade > 0 { ink.label(inner, label, x: o.x, y: o.y, scaleX: scale, scaleY: scale, alpha: fade, page(1).ink) }
         }
     }
 

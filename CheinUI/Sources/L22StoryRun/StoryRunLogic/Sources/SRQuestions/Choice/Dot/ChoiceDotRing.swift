@@ -8,7 +8,10 @@ public struct QZChoiceDotRing: Equatable, Sendable {
         /// 没做对就结束了：瘪下去的那个当了句号，停住。
         case over
     }
-    public enum Cue: Equatable, Sendable { case press, tick, bottom, submit(Int), burst, refused, right, settled }
+    public enum Cue: Equatable, Sendable { case press, tick, bottom, submit(Int), burst, refused, right, settled
+        /// 多选：按了按钮，交亮着的这几颗。
+        case send([Int])
+    }
     public struct Circle: Equatable, Sendable {
         public let index: Int
         public internal(set) var isDead = false
@@ -23,6 +26,8 @@ public struct QZChoiceDotRing: Equatable, Sendable {
     /// 标题：竖着被压多少，歪多少；这一版标题是什么时候换上的。
     public private(set) var headScale = 1.0, headTilt = 0.0, headAt = -9.0
     public private(set) var isUnsent = false
+    /// 多选才有：点一下就亮着，再点一下灭掉，圆不拨。单选是 nil。
+    public private(set) var many: QZChoiceDotMany?
     private struct Hold: Equatable, Sendable { var index: Int, angle: Double, wound: Double, goal: Double }
     private var hold: Hold?, turnV = 0.0, scaleV = 0.0, tiltV = 0.0, since = 0.0, idle = 0.0, tick = 0, from = 0.0, turning = 0.0, verdict: QZVerdict?, regroup = -9.0, sag = 0.0, sagV = 0.0, burst: QZChoiceDotLayout.Disc?, note = "", isLast = false
     /// 停住了，不用再画。
@@ -40,15 +45,17 @@ public struct QZChoiceDotRing: Equatable, Sendable {
     /// 弹簧快慢：星尘松一点，末世硬一点。
     private var feel: (k: Double, c: Double) { switch look { case .stardust: (1, 0.72); case .survival: (1.5, 1.15); case .paper: (1.1, 1.25); case .cyber: (2, 0.9) } }
 
-    public init(options: Int, confirmed: Int? = nil, layout: QZChoiceDotLayout, look: Look, reduced: Bool) {
+    /// `many`：多选，里面带着上次亮着的那几颗。
+    public init(options: Int, confirmed: Int? = nil, many: QZChoiceDotMany? = nil, layout: QZChoiceDotLayout, look: Look, reduced: Bool) {
         self.layout = layout; self.look = look; self.reduced = reduced
         circles = (0..<options).map { Circle(index: $0) }; ring = layout.ring(Array(0..<options)); head = layout.head(ring)
         picked = confirmed; stage = confirmed != nil ? .settled : reduced ? .play : .enter; isStopped = confirmed != nil
+        if let many { self.many = many; (ring, head) = layout.arrange(Array(0..<options), note: "") }
     }
-    public static func == (a: Self, b: Self) -> Bool { a.stage == b.stage && a.circles == b.circles && a.turn == b.turn && a.time == b.time && a.head == b.head && a.headScale == b.headScale && a.demo == b.demo }
+    public static func == (a: Self, b: Self) -> Bool { a.stage == b.stage && a.circles == b.circles && a.turn == b.turn && a.time == b.time && a.head == b.head && a.headScale == b.headScale && a.demo == b.demo && a.many == b.many }
     public mutating func takeCues() -> [Cue] { defer { cues = [] }; return cues }
     public var alive: [Int] { circles.filter { !$0.isDead }.map(\.index) }
-    public var isWaiting: Bool { stage == .swell && verdict == nil }
+    public var isWaiting: Bool { (many.map { $0.state == .hold } ?? (stage == .swell)) && verdict == nil }
     public var isDragging: Bool { hold != nil }
     /// 这一步过了多久，画收尾、胀破、海报用。
     public var stageTime: Double { time - since }
@@ -72,7 +79,7 @@ public struct QZChoiceDotRing: Equatable, Sendable {
             let low = ring.headBottom + 8 + r
             if push > 0, y < low { let D = o.r + r + 3, dy = low - o.y; y = low; if abs(dy) < D { x = o.x + (x < o.x ? -1 : 1) * max(abs(x - o.x), (D * D - dy * dy).squareRoot()) } }
         }
-        return .init(x: x, y: y, r: r)
+        return gathered(i, .init(x: x, y: y, r: r))
     }
     /// 错的那个：先瘪，再飞到话的末尾当句号。
     private func sinking(_ q: Circle) -> QZChoiceDotLayout.Disc {
@@ -91,12 +98,14 @@ public struct QZChoiceDotRing: Equatable, Sendable {
     // MARK: 手
 
     public mutating func down(x: Double, y: Double) {
+        if many != nil { press(x: x, y: y); return }
         guard stage == .play, hold == nil, let i = alive.first(where: { let o = place($0); return hypot(o.x - x, o.y - y) < o.r + 4 }) else { return }
         demo = nil; idle = 0; tick = 0; isAtBottom = false
         hold = Hold(index: i, angle: atan2(y - ring.centerY, x - layout.width / 2), wound: turn, goal: turn); circles[i].v = -3; cues.append(.press)
     }
     /// 从哪一边绕下来都行。
     public mutating func move(x: Double, y: Double) {
+        if let m = many { if hypot(x - m.finger.x, y - m.finger.y) > 34 * layout.width / 390 { up(cancelled: true) }; return }
         guard var h = hold else { return }
         let a = atan2(y - ring.centerY, x - layout.width / 2); var d = a - h.angle; if d > .pi { d -= .pi * 2 }; if d < -.pi { d += .pi * 2 }
         h.angle = a; h.wound += d
@@ -107,10 +116,12 @@ public struct QZChoiceDotRing: Equatable, Sendable {
     }
     public mutating func up(cancelled: Bool = false) {
         guard let h = hold else { return }
+        if many != nil { hold = nil; idle = 0; if !cancelled { toggle(h.index) }; return }
         hold = nil; idle = 0; if isAtBottom, !cancelled { choose(h.index) }; isAtBottom = false
     }
-    /// 旁白：直接选这个。
+    /// 旁白：直接选这个。多选是点亮、灭掉。
     public mutating func choose(_ i: Int) {
+        if many != nil { toggle(i); return }
         guard stage == .play, circles.indices.contains(i), !circles[i].isDead else { return }
         demo = nil; hold = nil; picked = i; verdict = nil; from = turn; tick = 0; turning = reduced ? 0 : 0.34 + abs(from) * 0.2; stage = .swell; since = time; cues.append(.submit(i))
     }
@@ -120,9 +131,12 @@ public struct QZChoiceDotRing: Equatable, Sendable {
     public mutating func receive(_ v: QZVerdict) { guard isWaiting else { return }; verdict = v; isUnsent = false }
     public mutating func setUnsent(_ on: Bool) { isUnsent = on }
     /// 没收：放气，圆回原位。
-    public mutating func release() { guard isWaiting, let i = picked else { return }; circles[i].swell = 0; picked = nil; isUnsent = false; stage = .play; since = time; idle = 0 }
+    public mutating func release() {
+        if many != nil { letGo(); return }
+        guard isWaiting, let i = picked else { return }; circles[i].swell = 0; picked = nil; isUnsent = false; stage = .play; since = time; idle = 0
+    }
     /// 外壳要说的话（提示）。空就回到只有题目。
-    public mutating func say(_ text: String) { guard text != note, stage == .play || stage == .enter else { return }; swap(text, stop: false, at: time) }
+    public mutating func say(_ text: String) { guard text != note, stage == .play || stage == .enter else { return }; if many != nil { rearrange(text, at: time) } else { swap(text, stop: false, at: time) } }
 
     private mutating func swap(_ text: String, stop: Bool, at: Double) { oldHead = head; note = text; head = layout.head(ring, note: text, stop: stop); headAt = at }
 
@@ -136,7 +150,7 @@ public struct QZChoiceDotRing: Equatable, Sendable {
         if reduced { headScale = 1; headTilt = 0 }
         switch stage {
         case .enter: if t >= Self.enterTime { stage = .play; since = time; idle = 0 }
-        case .play: play(dt, f)
+        case .play: if many != nil { together(dt) } else { play(dt, f) }
         case .swell: swell(t)
         case .bad:
             Self.spring(&sag, &sagV, 0, 230, 8, dt); if let i = picked { circles[i].swell = reduced ? 0 : sag * (1 - seg(t, 0.4, 0.6)) }
@@ -174,4 +188,138 @@ public struct QZChoiceDotRing: Equatable, Sendable {
     private static func spring(_ x: inout Double, _ v: inout Double, _ to: Double, _ k: Double, _ c: Double, _ dt: Double) { let n = max(1, Int((dt / 0.009).rounded(.up))), h = dt / Double(n); for _ in 0..<n { v += ((to - x) * k - v * c) * h; x += v * h } }
     private func seg(_ t: Double, _ a: Double, _ b: Double) -> Double { min(1, max(0, (t - a) / (b - a))) }
     private func ease(_ k: Double) -> Double { k <= 0 ? 0 : k >= 1 ? 1 : k < 0.5 ? pow(2, 18 * k - 9) / 2 : (2 - pow(2, 9 - 18 * k)) / 2 }
+}
+
+/// 句号多选的状态。照小程序 q-dot/engine/many.js；手和时间在 `QZChoiceDotRing` 里走。
+public struct QZChoiceDotMany: Equatable, Sendable {
+    public enum State: Equatable, Sendable { case idle, hold, bad, win
+        /// 已经并成一颗，后面接单选的胀破。
+        case gone
+    }
+    public internal(set) var state = State.idle, time = 0.0
+    public internal(set) var isOn: [Bool], lit: [Double]
+    /// 上一次没交上：按钮写「重试」。灭掉一颗就不算了。
+    public internal(set) var isLost = false
+    /// 并成的那一颗里的字。
+    public internal(set) var merged: QZChoiceDotLayout.Block?
+    var demo: Int?, demoTime = 0.0, turn = 0, finger = QZPoint(0, 0)
+
+    public static let holdTime = 0.62, mergeTime = 0.62, badTime = 1.2, demoSpan = 1.1
+    /// 不动多久示范一次、隔多久再来（q-shell/index.js 的 PACE）。
+    static let demoFirst = 3.4, demoEvery = 5.2
+
+    public init(options: Int, on: [Int] = [], isLost: Bool = false) {
+        isOn = (0..<options).map { on.contains($0) }; lit = isOn.map { $0 ? 1 : 0 }; self.isLost = isLost
+    }
+    public var picks: [Int] { isOn.indices.filter { isOn[$0] } }
+    /// 并到一起的时候字先淡掉，不叠成一团。
+    public var ink: Double { state == .win ? 1 - min(1, max(0, time / 0.28)) : 1 }
+    /// 灯还在变、在示范、在等在演。
+    public var isBusy: Bool { state != .idle || demo != nil || isOn.indices.contains { lit[$0] != (isOn[$0] ? 1 : 0) } }
+}
+
+extension QZChoiceDotRing {
+    private var isClosed: Bool { many?.state != .idle || isUnsent || (stage != .play && stage != .enter) }
+
+    private mutating func press(x: Double, y: Double) {
+        guard !isClosed, hold == nil, let i = alive.first(where: { let o = place($0); return hypot(o.x - x, o.y - y) < o.r + 4 }) else { return }
+        open()
+        isAtBottom = false; many?.finger = QZPoint(x, y)
+        hold = Hold(index: i, angle: 0, wound: 0, goal: 0)
+    }
+    /// 开场还没演完就动手：直接到能玩的样子。
+    private mutating func open() {
+        many?.demo = nil; idle = 0
+        if stage == .enter { stage = .play; since = time }
+    }
+    private mutating func toggle(_ i: Int) {
+        guard var m = many, !isClosed, hold == nil, circles.indices.contains(i) else { return }
+        let on = !m.isOn[i]
+        m.isOn[i] = on; m.isLost = m.isLost && on
+        if reduced { m.lit[i] = on ? 1 : 0 }
+        many = m; open()
+        circles[i].v = on ? 3.4 : -2.6
+        cues.append(on ? .bottom : .tick)
+    }
+    /// 按了按钮。
+    mutating func submit() {
+        guard let m = many, !isClosed, !m.picks.isEmpty else { return }
+        hold = nil; verdict = nil; many?.demo = nil; many?.isLost = false; enter(.hold)
+        cues.append(.send(m.picks))
+    }
+    /// 没送到以后又交了一次：从头绷起。
+    mutating func resent() { if isUnsent, many?.state == .hold { many?.time = 0 }; isUnsent = false }
+    /// 杀掉重进：找回来的那几颗已经亮着，直接绷着等。
+    mutating func putBack() {
+        guard let m = many, m.state == .idle, !m.picks.isEmpty else { return }
+        open(); enter(.hold); many?.time = QZChoiceDotMany.holdTime
+    }
+    private mutating func letGo() {
+        guard isWaiting else { return }
+        isUnsent = false; many?.isLost = true; idle = 0; enter(.idle)
+    }
+    private mutating func enter(_ state: QZChoiceDotMany.State) { many?.state = state; many?.time = 0 }
+    private mutating func rearrange(_ text: String, at: Double) {
+        oldHead = head; note = text; (ring, head) = layout.arrange(alive, note: text); headAt = at
+    }
+    var said: String { note }
+
+    /// 多选在能玩那一屏里的每一帧：示范、绷着、错、并成一颗。
+    private mutating func together(_ dt: Double) {
+        guard var m = many else { return }
+        m.time += dt
+        if m.demo != nil { m.demoTime += dt; if m.demoTime > QZChoiceDotMany.demoSpan { m.demo = nil } }
+        if m.state == .idle, hold == nil, !reduced {
+            idle += dt
+            let off = m.isOn.indices.filter { !m.isOn[$0] }
+            if idle >= QZChoiceDotMany.demoFirst {
+                idle -= QZChoiceDotMany.demoEvery
+                if !off.isEmpty { m.demo = off[m.turn % off.count]; m.demoTime = 0; m.turn += 1 }
+            }
+        }
+        many = m
+        switch m.state {
+        case .hold:
+            guard let v = verdict, m.time >= (reduced ? 0.05 : QZChoiceDotMany.holdTime) else { break }
+            verdict = nil
+            guard v.outcome == .wrong || v.outcome == .ended else { enter(.win); break }
+            isLast = v.outcome == .ended
+            for i in m.picks { many?.isOn[i] = false; circles[i].v = -7 }
+            scaleV = -5; tiltV = 2.2; enter(.bad)
+            rearrange(v.reply, at: time + (reduced ? -1 : 0.3)); cues.append(.refused)
+        case .bad:
+            guard m.time > (reduced ? 0.05 : QZChoiceDotMany.badTime) else { break }
+            enter(.idle); idle = 0
+            if isLast { stage = .over; since = time }
+        case .win:
+            guard m.time > (reduced ? 0.02 : QZChoiceDotMany.mergeTime) else { break }
+            let one = layout.merged(ring, m.picks.map { layout.options[$0] }.joined(separator: "、"))
+            many?.merged = one.label; burst = one.disc; enter(.gone)
+            for i in circles.indices { circles[i].isDead = true }
+            stage = .hit; since = time; cues.append(.burst)
+        case .idle, .gone: break
+        }
+        guard var now = many else { return }
+        let k = reduced ? 1 : 1 - exp(-dt * (now.state == .win ? 7 : 13))
+        for i in now.lit.indices {
+            let hint = now.demo == i ? sin(.pi * min(1, now.demoTime / QZChoiceDotMany.demoSpan)) * 0.62 : 0
+            let to = now.state == .win ? 0 : now.isOn[i] ? 1 : hint
+            now.lit[i] += (to - now.lit[i]) * k
+            if abs(to - now.lit[i]) < 0.004 { now.lit[i] = to }
+        }
+        many = now
+    }
+
+    /// 等结果时亮着的轻轻颤；对了，亮着的往正中并，没亮的缩没。
+    private func gathered(_ i: Int, _ o: QZChoiceDotLayout.Disc) -> QZChoiceDotLayout.Disc {
+        guard let m = many else { return o }
+        var o = o
+        func inOut(_ x: Double) -> Double { let v = min(1, max(0, x)); return v < 0.5 ? 4 * v * v * v : 1 - pow(-2 * v + 2, 3) / 2 }
+        if m.state == .win, m.isOn[i] {
+            let u = inOut(m.time / QZChoiceDotMany.mergeTime)
+            o.x += (layout.width / 2 - o.x) * u; o.y += (ring.centerY - o.y) * u; o.r += (min(ring.r * 1.5, 150) - o.r) * u
+        } else if m.state == .win { o.r *= 1 - inOut(m.time / 0.4) }
+        if m.state == .hold, m.isOn[i], !reduced, !isUnsent { o.r *= 1 + sin(time * 70 + Double(i)) * 0.012 * min(1, m.time * 3) }
+        return o
+    }
 }

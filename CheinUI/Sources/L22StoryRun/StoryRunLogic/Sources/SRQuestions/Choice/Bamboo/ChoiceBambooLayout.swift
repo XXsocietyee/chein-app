@@ -42,13 +42,22 @@ public struct QZChoiceBambooLayout: Equatable, Sendable {
         return QZText.wrap(text, width - 56) { measure($0, font) }.count
     }
 
-    public init(texts: [String], context: QZContext, hintLines: Int = 0, measure: Measure) {
-        let start = context.top + Self.gap(hintLines: hintLines), end = context.bottom + Self.below
+    /// 多选（multi.js 开头、q-choice/index.js 的 top 和 bottom）：从题面底下 44 起，窄屏 57；到交的按钮上面 12 止。
+    /// `context.bottom` 就是按钮的下沿，按钮高 52。
+    public static func multiStart(_ context: QZContext, hintLines: Int) -> Double {
+        context.top + max(context.width < 390 ? 57 : 44, hintLines > 0 ? 22 + 22 * Double(hintLines) : 0)
+    }
+    public static func multiEnd(_ context: QZContext) -> Double { context.bottom - QZShellLayout.buttonHeight - 12 }
+
+    /// `isMulti`：不在竹片上写回应，不用给它留地方；最下面让给交的按钮。
+    public init(texts: [String], context: QZContext, hintLines: Int = 0, isMulti: Bool = false, measure: Measure) {
+        let start = isMulti ? Self.multiStart(context, hintLines: hintLines) : context.top + Self.gap(hintLines: hintLines)
+        let end = isMulti ? Self.multiEnd(context) : context.bottom + Self.below
         let column = context.width - 92, room = max(1, end - start - Self.cap * 2)
         var chosen: [(lines: [QZChoiceBambooLine], w: Double, h: Double, need: Double)] = [], isTight = false
         for (step, s) in Self.sizes.enumerated() {
             // 回应由服务器给，提前不知道多长：先留两行的地方。
-            let pad = s.tight ? 16.0 : 40.0, reply = s.tight ? 46.0 : 65.0, floor = s.tight ? 44.0 : 52.0
+            let pad = s.tight ? 16.0 : 40.0, reply = isMulti ? 0 : s.tight ? 46.0 : 65.0, floor = s.tight ? 44.0 : 52.0
             var fits = true, total = 0.0; chosen = []; isTight = s.tight
             for text in texts {
                 let (head, tail) = Self.split(text), font = QZChoiceBambooFont(size: s.size, big: s.big)
@@ -69,6 +78,11 @@ public struct QZChoiceBambooLayout: Equatable, Sendable {
                 chosen.append((lines, w, h, need))
             }
             if (fits && total <= room) || step == Self.sizes.count - 1 { break }
+        }
+        if isMulti, chosen.reduce(0, { $0 + $1.need }) > room {
+            // 矮屏加长字：下面还有按钮，把每根的上下空收紧，字不缩
+            let pad = max(3, (room - chosen.reduce(0) { $0 + $1.h }) / Double(max(1, chosen.count)))
+            for i in chosen.indices { chosen[i].need = chosen[i].h + pad }
         }
         let sum = chosen.reduce(0) { $0 + $1.need }, squeeze = min(1, room / max(1, sum))
         let extra = max(0, min(room - sum, sum * 0.42)), height = sum * squeeze + extra

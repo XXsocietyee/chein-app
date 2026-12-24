@@ -88,6 +88,8 @@ public struct QZShell: Equatable, Sendable {
     public private(set) var isRestored = false
     /// 找回来的那一份选的是第几项。又交了新的、服务器没收，就不算了。
     public private(set) var lastPick: Int?
+    /// 同上，多选的那几项。
+    public private(set) var lastPicks: [String] = []
     public private(set) var path: [QZStoryChoice] = []
     /// 冷却一共多长，画那条越来越短的线用。
     public private(set) var cooldownTotal: Double = 0
@@ -134,6 +136,7 @@ public struct QZShell: Equatable, Sendable {
             self.answer = payload.added(to: question.confirmed)
             isRestored = true
             if case let .pick(index, _) = payload { lastPick = index }
+            if case let .picks(ids) = payload { lastPicks = ids }
             stage = .live
         }
     }
@@ -189,11 +192,11 @@ public struct QZShell: Equatable, Sendable {
     }
     private static func words(_ step: QZStoryStep) -> String { [step.title, step.text].filter { !QZShellTime.replyLines($0).isEmpty }.joined(separator: "\n") }
 
-    /// 题面底下那一两行现在写什么。竹简坏掉的那句里已经写着回应，这里不再写，只念；剧情选择没有题面，字交给画面插在正文和选项之间。
+    /// 题面底下那一两行现在写什么。竹简坏掉的那句里已经写着回应，这里不再写，只念（多选不说是哪几根，照样写在这里）；剧情选择没有题面，字交给画面插在正文和选项之间。
     public func feedback(_ now: Double) -> String {
         switch session.question.body.kind {
         case .story: ""
-        case .choice where message?.tone == .wrong: ""
+        case .choice where message?.tone == .wrong && !session.question.isMulti: ""
         default: messageText(now)
         }
     }
@@ -239,7 +242,7 @@ public struct QZShell: Equatable, Sendable {
         guard stage == .live, let deadline, now >= deadline else { return [] }
         let id = session.pending?.id
         guard session.expire(QZVerdict(.ended, reply: "时间到")) else { return [] }
-        stage = .reading; message = nil; isRestored = false; lastPick = nil; answer = session.question.confirmed; heldUntil = deadline + QZShell.lateHold
+        stage = .reading; message = nil; isRestored = false; lastPick = nil; lastPicks = []; answer = session.question.confirmed; heldUntil = deadline + QZShell.lateHold
         return (id.map { [.erase(requestID: $0)] } ?? []) + [.announce("时间到")] + release()
     }
 
@@ -271,7 +274,7 @@ public struct QZShell: Equatable, Sendable {
             if session.phase.canTouch { refusals += 1 }
             return left > 0 && session.phase.canTouch ? [.announce("还要等 \(Int(left.rounded(.up))) 秒")] : []
         }
-        answered = asked; answer = payload; message = nil; isRestored = false; lastPick = nil
+        answered = asked; answer = payload; message = nil; isRestored = false; lastPick = nil; lastPicks = []
         var step: String?
         if case let .story(s) = asked.body { step = s.id }
         return release() + [.save(QZSavedRequest(request, scope: scope, stepID: step)), .send(request), .announce("交上去了")]
@@ -294,7 +297,7 @@ public struct QZShell: Equatable, Sendable {
             return [.announce("没送到。点一下再交一次")]
         case let .refused(retryAt):
             session.refused(id, retryAt: retryAt)
-            isRestored = false; lastPick = nil; refusals += 1
+            isRestored = false; lastPick = nil; lastPicks = []; refusals += 1
             cooldownTotal = max(0, retryAt - now)
             return [.erase(requestID: id), .announce("这次没有交上，可以再交")]
         case let .verdict(verdict): return receive(verdict, for: id, now: now)
@@ -325,7 +328,7 @@ public struct QZShell: Equatable, Sendable {
         switch verdict.outcome {
         case .wrong:
             cooldownTotal = max(0, verdict.cooldown)
-            message = verdict.reply.isEmpty ? nil : Message(text: verdict.reply, tone: .wrong, showAt: now + QZShellTime.wrongReplyDelay(session.question.body.kind, look))
+            message = verdict.reply.isEmpty ? nil : Message(text: verdict.reply, tone: .wrong, showAt: now + (session.question.isMulti ? QZChoiceBambooMulti.crushTime : QZShellTime.wrongReplyDelay(session.question.body.kind, look)))
             effects += [.missed(misses: session.misses), .petWrong(misses: session.misses), .announce("不对。" + verdict.reply)]
         case .step:
             answer = session.question.confirmed

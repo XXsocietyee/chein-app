@@ -10,5 +10,5 @@ public enum QZChoiceAgain {
         return !to.isOver
     }
     /// 换了一道题。只改了提示、认下的步数不算。
-    public static func isAnother(_ old: QZQuestion, _ new: QZQuestion) -> Bool { old.id != new.id || old.body != new.body }
+    public static func isAnother(_ old: QZQuestion, _ new: QZQuestion) -> Bool { old.id != new.id || old.body != new.body || old.isMulti != new.isMulti }
 }

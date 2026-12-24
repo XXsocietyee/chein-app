@@ -26,15 +26,20 @@ public struct QZChoiceDotLayout: Equatable, Sendable {
     public typealias Measure = @Sendable (String, Double) -> Double
     static let table: [(reach: Double, r: Double, size: Double)] = [(96, 128, 54), (96, 128, 54), (104, 100, 48), (118, 97, 44), (132, 88, 40), (138, 77, 34), (134, 63, 28)]
     public let title: String, options: [String], width: Double, top: Double, bottom: Double
+    /// 最下面那个圆最低到哪。
+    let low: Double
     private let measure: Measure
     private var inner: Double { width - 48 }
 
     /// `context.top` 给题面本来的上沿：这种题自己画标题，外壳不画。
-    public init(title: String, options: [String], context: QZContext, measure: @escaping Measure) {
+    /// `isMulti`：底下是交的按钮，几个圆让到它上面（q-shell/layout.js 的 under、q-dot 的 foot）。
+    public init(title: String, options: [String], context: QZContext, isMulti: Bool = false, measure: @escaping Measure) {
         self.title = title; self.options = options; self.measure = measure
         width = context.width; top = context.top - 10; bottom = context.bottom
+        // 按钮的下沿比 `bottom` 高 4；圆离按钮 24
+        low = isMulti ? context.bottom - 4 - QZShellLayout.buttonHeight - 24 : context.bottom + 30
     }
-    public static func == (a: Self, b: Self) -> Bool { a.title == b.title && a.options == b.options && a.width == b.width && a.top == b.top && a.bottom == b.bottom }
+    public static func == (a: Self, b: Self) -> Bool { a.title == b.title && a.options == b.options && a.width == b.width && a.top == b.top && a.bottom == b.bottom && a.low == b.low }
 
     // MARK: 排字
 
@@ -221,9 +226,10 @@ public struct QZChoiceDotLayout: Equatable, Sendable {
 
     // MARK: 一圈圆
 
-    public func ring(_ alive: [Int]) -> Ring {
+    /// `scale`：矮屏加长字时圆再缩多少，只有多选用。
+    public func ring(_ alive: [Int], scale: Double = 1) -> Ring {
         let n = max(1, alive.count), t = Self.table[min(6, n)], up = n % 2 == 1 ? 1 : cos(.pi / Double(n)), all = t.reach * (1 + up) + t.r * 2
-        let low = bottom + 30, k = max(0.4, min(width / 390, (low - 14 - top - 120) / all)), reach = t.reach * k, r = t.r * k, c = low - reach - r, step = .pi * 2 / Double(n)
+        let k = max(0.4, min(width / 390 * scale, (low - 14 - top - 120) / all)), reach = t.reach * k, r = t.r * k, c = low - reach - r, step = .pi * 2 / Double(n)
         var labels: [Int: Block] = [:]
         for i in alive { labels[i] = option(options[i], r * 1.46, r * 1.2, t.size * k, 9.5) }
         // 只有小过 11 号的才照弦长重排，不比别的圆里的字大。
@@ -254,14 +260,31 @@ public struct QZChoiceDotLayout: Equatable, Sendable {
         }
         return Head(title: t, note: m, dot: dot)
     }
-    public func poster(_ i: Int) -> Poster {
+    /// 多选：放不下就把圆缩一点，字不缩到看不清（q-dot/engine/model.js 的 arrange）。
+    public func arrange(_ alive: [Int], note: String) -> (ring: Ring, head: Head) {
+        var made = ring(alive), top = head(made, note: note)
+        for step in 1...4 where top.title.size < 13 || (top.note?.size ?? 13) < 13 {
+            made = ring(alive, scale: 1 - Double(step) * 0.07); top = head(made, note: note)
+        }
+        return (made, top)
+    }
+    /// 几颗并成的那一颗：多大、里面的字。
+    func merged(_ ring: Ring, _ text: String) -> (disc: Disc, label: Block) {
+        let r = min(ring.r * 1.5, 150)
+        var b = option(text, r * 1.46, r * 1.2, 40, 9.5)
+        b.x = -b.width / 2; b.y = -b.height / 2
+        return (Disc(x: width / 2, y: ring.centerY, r: r), b)
+    }
+    public func poster(_ i: Int) -> Poster { poster(text: options[i]) }
+    public func poster(text: String) -> Poster {
         var q = fit(title, inner, 78, 19, 13); q.y = top; let y = top + q.height + 26
-        var a = big(options[i], max(60, bottom - 164 - y - 2), 150, 24); a.y = y
+        var a = big(text, max(60, bottom - 164 - y - 2), 150, 24); a.y = y
         return Poster(title: q, answer: a, stop: Disc(x: width - 98, y: min(bottom - 56, max(y + a.height + 104, bottom - 164)), r: 74))
     }
-    public func seal(_ i: Int) -> Seal {
-        let r = 50.0, x = width - 26 - r, w = x - r - 24 - 18, one = fit(options[i], w, 58, 46, 32, shrinks: false), cy = top + 238
-        var f = one.lines.count == 1 && one.width <= w ? one : option(options[i], w, 132, 46, 14)
+    public func seal(_ i: Int) -> Seal { seal(text: options[i]) }
+    public func seal(text: String) -> Seal {
+        let r = 50.0, x = width - 26 - r, w = x - r - 24 - 18, one = fit(text, w, 58, 46, 32, shrinks: false), cy = top + 238
+        var f = one.lines.count == 1 && one.width <= w ? one : option(text, w, 132, 46, 14)
         f.y = cy - f.height / 2; let h = max(r * 2 + 8, f.height)
         return Seal(text: f, stop: Disc(x: x, y: cy, r: r), top: cy - h / 2 - 6, height: h + 12)
     }
