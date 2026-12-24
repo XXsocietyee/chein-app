@@ -812,7 +812,10 @@ struct TopicMerchantInfoScreen: View {
                     L18MenuItem(id: "host", title: CheinCopy(zh: "联系主办", en: "Contact organizer")),
                     L18MenuItem(id: "player", title: CheinCopy(zh: "查看玩家主题页", en: "View player theme page")),
                     L18MenuItem(id: "report", title: CheinCopy(zh: "举报", en: "Report"), destructive: true)
-                ].filter { (item: L18MenuItem) -> Bool in liveInfo == nil || item.id != "host" },
+                ]
+                // Live: no 联系主办 (no organizer in the read) and no 举报 here: the report page confirms members only
+                // (L16 ReportPages), and the topic is reported on its player page (查看玩家主题页 → topic-detail).
+                .filter { (item: L18MenuItem) -> Bool in liveInfo == nil || (item.id != "host" && item.id != "report") },
                 onPick: { pickNav($0.id) },
                 onCancel: { sheet = nil }
             )

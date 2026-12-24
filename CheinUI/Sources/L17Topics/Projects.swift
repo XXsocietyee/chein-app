@@ -12,6 +12,8 @@ struct L17MyProjects: View {
     @State private var undo: L17ProjUndoItem?
     @State private var deleteTick = 0
     @State private var undoTick = 0
+    /// 发布 (the page's main action) gives the medium tap like the kit's buttons.
+    @State private var publishTaps = 0
     /// Live read (`L17TopicsData.l17MyProjects`, `api/project/my` like the old list): phase per tab.
     @State private var livePhase: [Int: String] = [:]
     /// A card write is on its way: the cards take no tap until its answer and the re-read are in.
@@ -100,11 +102,15 @@ struct L17MyProjects: View {
 
     /// The tab decides what 发布 starts (主题 → publish-topic, 活动 → publish-activity, 模板 → publish-template).
     private var dock: some View {
-        Button(action: { session.go(tab == 1 ? "publish-activity" : tab == 2 ? "publish-template" : "publish-topic") }) {
+        Button(action: {
+            publishTaps += 1
+            session.go(tab == 1 ? "publish-activity" : tab == 2 ? "publish-template" : "publish-topic")
+        }) {
             Label(L17Copy("发布", "Publish").text(lang), systemImage: "plus")
                 .labelStyle(.titleAndIcon)
         }
         .buttonStyle(CheinDockButtonStyle(.primary))
+        .cheinHaptic(.medium, trigger: publishTaps)
         .padding(.horizontal, L17Metric.inset)
         .padding(.top, 10)
         .padding(.bottom, 8)
@@ -693,7 +699,7 @@ struct L17ProjectCard: View {
                 Text(project.title.text(lang))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .lineLimit(1)
+                    .l17OneLine()
                 HStack(spacing: 6) {
                     if project.invite {
                         L17Text(L17Copy("受邀", "Invited"), style: .subhead, color: CheinColor.textSecondary)
@@ -707,10 +713,10 @@ struct L17ProjectCard: View {
                         Text(subline)
                             .font(.chein(.subhead))
                             .foregroundStyle(CheinColor.textSecondary)
-                            .lineLimit(1)
+                            .l17OneLine()
                     }
                 }
-                .lineLimit(1)
+                .l17OneLine()
                 if project.status == "未通过", let reason = project.reason {
                     L17Text(L17Copy("审核意见：\(reason.zh)", "Review comments: \(reason.en)"), style: .footnote, color: CheinColor.destructive)
                         .lineLimit(2)
@@ -810,7 +816,7 @@ struct L17TemplateCard: View {
                 Text(project.title.text(lang))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .lineLimit(1)
+                    .l17OneLine()
                 HStack(spacing: 6) {
                     L17ProjStatusDot(title: L17StatusCopy(shortStatus), tone: L17ProjStatusTone(shortStatus))
                     Text(verbatim: "·")
@@ -820,7 +826,7 @@ struct L17TemplateCard: View {
                     Text(L17MarketCopy(market).text(lang))
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textSecondary)
-                        .lineLimit(1)
+                        .l17OneLine()
                         .contentTransition(.opacity)
                         .animation(CheinMotion.push, value: market)
                 }
@@ -1248,7 +1254,7 @@ struct L17ProjectDetail: View {
             .buttonStyle(L17PressStyle())
             .accessibilityLabel(Text(L17Copy("状态：\(statusText.zh)，查看审核记录", "Status: \(statusText.en), review history").text(lang)))
             L17Text(hours, style: .subhead, color: CheinColor.textSecondary)
-                .lineLimit(1)
+                .l17OneLine()
             Spacer(minLength: 0)
         }
     }
@@ -1784,7 +1790,7 @@ struct L17ProjQuickFace: View {
                 .frame(width: 56, height: 56)
                 .background(CheinColor.surface, in: Circle())
             L17Text(title, style: .footnote, weight: .medium, alignment: .center)
-                .lineLimit(1)
+                .l17OneLine()
         }
         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         .contentShape(Rectangle())

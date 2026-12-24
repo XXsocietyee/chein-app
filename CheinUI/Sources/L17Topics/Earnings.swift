@@ -195,7 +195,7 @@ struct L17Earnings: View {
                     .frame(width: L17EarnMetric.action, height: L17EarnMetric.action)
                     .background(primary ? CheinColor.primaryFill : CheinColor.surface, in: Circle())
                 L17Text(title, style: .footnote, weight: .medium, alignment: .center)
-                    .lineLimit(1)
+                    .l17OneLine()
                     .minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
