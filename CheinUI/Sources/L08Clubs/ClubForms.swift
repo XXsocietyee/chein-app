@@ -496,6 +496,9 @@ struct L08DragSheet<Content: View>: View {
     var full: Bool = false
     var cover: Bool = false
     var dismissTitle: CheinCopy? = nil
+    /// An untitled sheet whose body scrolls when large text makes it taller than the sheet (and sizes a medium sheet
+    /// to its content). No ✕: the approved sheets start with their own title (`<h4>`), so they close by the grabber.
+    var scrolls: Bool = false
     var onDismiss: () -> Void
     @ViewBuilder var content: () -> Content
 
@@ -511,6 +514,9 @@ struct L08DragSheet<Content: View>: View {
     @ViewBuilder private var sheet: some View {
         if let dismissTitle {
             L08TitledSheet(title: dismissTitle, onClose: onDismiss, content: content)
+        } else if scrolls {
+            content()
+                .cheinSheetBody()
         } else {
             content()
         }
@@ -1128,6 +1134,9 @@ struct ClubApplyPage: View {
     @State private var checking = false
     @State private var token = UUID()
     @State private var seededSubmit = false
+    /// What the fields held when the page opened: leaving asks 放弃修改？ only once they differ.
+    @State private var seed: String = ""
+    @State private var leaveAsk: L08Dialog?
     @State private var localized = false
     @State private var successTicks = 0
     @State private var failTicks = 0
@@ -1171,6 +1180,26 @@ struct ClubApplyPage: View {
         _certs = State(initialValue: filled ? [L08Cert(uploading: false, failed: false)] : [])
         _submitting = State(initialValue: state == "submitting")
         _failOnce = State(initialValue: state == "failed")
+        _seed = State(initialValue: Self.signature(
+            leaderName: filled ? "阿柚" : "", phone: filled ? Self.samplePhone : "", identity: filled ? "户外领队" : "",
+            coFounders: "", experience: filled ? "5-20场" : "", maxSize: "", avgSize: "",
+            caps: filled ? ["canDesignRoute", "canMerchantCoop"] : [], hasCert: false, certs: filled ? 1 : 0
+        ))
+    }
+
+    /// The typed fields as one value, to tell an untouched form from one with something entered.
+    private static func signature(leaderName: String, phone: String, identity: String, coFounders: String, experience: String,
+                                  maxSize: String, avgSize: String, caps: Set<String>, hasCert: Bool, certs: Int) -> String {
+        [leaderName, phone, identity, coFounders, experience, maxSize, avgSize, caps.sorted().joined(separator: ","),
+         hasCert ? "1" : "0", String(certs)].joined(separator: "\u{1F}")
+    }
+
+    /// Something was entered and not sent: leaving asks first.
+    private var dirty: Bool {
+        mode != "done" && Self.signature(
+            leaderName: leaderName, phone: phone, identity: identity, coFounders: coFounders, experience: experience,
+            maxSize: maxSize, avgSize: avgSize, caps: caps, hasCert: hasCert, certs: certs.count
+        ) != seed
     }
 
     private var canNext: Bool {
@@ -1261,7 +1290,9 @@ struct ClubApplyPage: View {
                 wizard
             }
         }
-        .l08FormChrome(CheinCopy(zh: "成为主理人", en: "Become a club host"), guarded: mode == "form" || submitting, hidesTitle: true, back: goBack)
+        // 介绍 with nothing entered leaves at once with the system back and the swipe; with fields filled the back asks.
+        .l08FormChrome(CheinCopy(zh: "成为主理人", en: "Become a club host"), guarded: mode == "form" || submitting || dirty, hidesTitle: true, back: goBack)
+        .l08Pop($leaveAsk)
         .toolbar {
             if mode == "form" { L08FmStepCount(step: step) }
         }
@@ -1677,6 +1708,17 @@ struct ClubApplyPage: View {
                 expError = nil
                 submitError = nil
             }
+            return
+        }
+        if dirty {
+            leaveAsk = L08Dialog(
+                title: CheinCopy(zh: "放弃修改？", en: "Discard changes?"),
+                message: nil,
+                confirmTitle: CheinCopy(zh: "放弃", en: "Discard"),
+                cancelTitle: CheinCopy(zh: "继续编辑", en: "Keep editing"),
+                destructive: true,
+                onConfirm: { session.leaveForm() }
+            )
             return
         }
         session.leaveForm()
@@ -2100,7 +2142,7 @@ struct ClubCreatePage: View {
         .cheinHaptic(.success, trigger: successTicks)
         .cheinHaptic(.error, trigger: failTicks)
         .overlay {
-            L08DragSheet(presented: sheet != nil, onDismiss: { sheet = nil }) {
+            L08DragSheet(presented: sheet != nil, scrolls: true, onDismiss: { sheet = nil }) {
                 imageSheet(heldSheet)
             }
         }
@@ -2968,6 +3010,7 @@ struct ClubEditPage: View {
             L08DragSheet(
                 presented: sheet != nil,
                 dismissTitle: heldSheet.id == "dissolve" ? CheinCopy(zh: "解散前待处理", en: "To do before disbanding") : nil,
+                scrolls: true,
                 onDismiss: { sheet = nil }
             ) {
                 editSheet(heldSheet)
@@ -3175,33 +3218,61 @@ struct ClubEditPage: View {
     }
 
     /// 成员保留名额: value + the prototype's `.stepper` (8 pt-corner grey segment, two 44 × 32 halves, hairline split).
+    /// Title, count and stepper in one capsule; at accessibility sizes the title takes its own line above them.
     private var quotaRow: some View {
-        HStack(spacing: CheinRadius.xs) {
-            L08Text(copy: CheinCopy(zh: "成员保留名额", en: "Member reserved spots"), style: .body)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Text(CheinCopy(zh: "\(quota) 个", en: "\(quota)").text(lang))
-                .font(.chein(.subhead))
-                .monospacedDigit()
-                .foregroundStyle(CheinPaper.ink3)
-                .contentTransition(.numericText())
-                .animation(CheinMotion.push, value: quota)
-            HStack(spacing: 0) {
-                stepperButton("minus", enabled: quota > 0, label: CheinCopy(zh: "减少", en: "Reduce")) { quota = max(0, quota - 1) }
-                Rectangle()
-                    .fill(CheinPaper.ink.opacity(0.1))
-                    .frame(width: 0.5, height: 32)
-                stepperButton("plus", enabled: quota < 20, label: CheinCopy(zh: "增加", en: "Increase")) { quota = min(20, quota + 1) }
+        let ax: Bool = typeSize.isAccessibilitySize
+        return Group {
+            if ax {
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    quotaTitle
+                    HStack(spacing: CheinRadius.xs) {
+                        quotaValue
+                        Spacer(minLength: CheinRadius.xs)
+                        quotaStepper
+                    }
+                }
+                .padding(.vertical, CheinRadius.s)
+            } else {
+                HStack(spacing: CheinRadius.xs) {
+                    quotaTitle
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    quotaValue
+                    quotaStepper
+                        .padding(.leading, CheinRadius.xs)
+                }
             }
-            .background(CheinColor.secondaryFill, in: RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous))
-            .padding(.leading, CheinRadius.xs)
         }
         .foregroundStyle(CheinPaper.ink)
         .padding(.leading, CheinFormMetrics.fieldInset)
         .padding(.trailing, 12)
         .frame(minHeight: CheinFormMetrics.fieldHeight)
-        .background(CheinPaper.card, in: Capsule(style: .continuous))
+        .background(CheinPaper.card, in: ax ? AnyShape(RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)) : AnyShape(Capsule(style: .continuous)))
         .accessibilityElement(children: .contain)
+    }
+
+    private var quotaTitle: some View {
+        L08Text(copy: CheinCopy(zh: "成员保留名额", en: "Member reserved spots"), style: .body)
+    }
+
+    private var quotaValue: some View {
+        Text(CheinCopy(zh: "\(quota) 个", en: "\(quota)").text(lang))
+            .font(.chein(.subhead))
+            .monospacedDigit()
+            .foregroundStyle(CheinPaper.ink3)
+            .contentTransition(.numericText())
+            .animation(CheinMotion.push, value: quota)
+    }
+
+    private var quotaStepper: some View {
+        HStack(spacing: 0) {
+            stepperButton("minus", enabled: quota > 0, label: CheinCopy(zh: "减少", en: "Reduce")) { quota = max(0, quota - 1) }
+            Rectangle()
+                .fill(CheinPaper.ink.opacity(0.1))
+                .frame(width: 0.5, height: 32)
+            stepperButton("plus", enabled: quota < 20, label: CheinCopy(zh: "增加", en: "Increase")) { quota = min(20, quota + 1) }
+        }
+        .background(CheinColor.secondaryFill, in: RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous))
     }
 
     private func stepperButton(_ symbol: String, enabled: Bool, label: CheinCopy, action: @escaping () -> Void) -> some View {

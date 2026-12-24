@@ -191,8 +191,10 @@ struct MarketMembershipScreen: View {
                     if let shop {
                         appleRows(shop)
                     } else {
-                        L12KVRow(label: L12Copy.validity.text(lang), value: period.text(lang))
-                        L12KVRow(label: L12Copy.playableThemes.text(lang), value: themesLine.text(lang), divider: true) {
+                        if let period {
+                            L12KVRow(label: L12Copy.validity.text(lang), value: period.text(lang))
+                        }
+                        L12KVRow(label: L12Copy.playableThemes.text(lang), value: themesLine.text(lang), divider: period != nil) {
                             session.open(CheinLink.to("market-library"))
                         }
                         L12KVRow(label: L12Copy.scope.text(lang), value: L12Copy.memberOnly.text(lang), divider: true)
@@ -245,9 +247,13 @@ struct MarketMembershipScreen: View {
         return items
     }
 
-    private var period: CheinCopy {
-        if let days = livePlan(session.plan)?.validDays { return CheinCopy(zh: "\(days) 天", en: "\(days) days") }
-        return session.plan == "YEAR" ? L12Copy.days365 : L12Copy.days30
+    /// 有效期: live, the held pass's length or the chosen plan's as the server sent it, else no row.
+    /// The fixed 30 / 365 days are the sample's.
+    private var period: CheinCopy? {
+        guard let feed else { return session.plan == "YEAR" ? L12Copy.days365 : L12Copy.days30 }
+        let days: Int? = feed.active ? feed.daysTotal : livePlan(session.plan)?.validDays
+        guard let days, days > 0 else { return nil }
+        return CheinCopy(zh: "\(days) 天", en: "\(days) days")
     }
 
     private func retryLoad() {

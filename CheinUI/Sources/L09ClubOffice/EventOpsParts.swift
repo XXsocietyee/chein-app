@@ -184,6 +184,35 @@ struct L09EventOpsBusyPill: View {
     }
 }
 
+/// The number fields of the schedule form.
+enum L09NumberSlot: Hashable {
+    case count, capacity, offer
+}
+
+/// A number pad has no return key: 完成 over the keyboard closes it (kit gap: no shared keyboard accessory yet).
+struct L09NumberPadDone: ViewModifier {
+    let shown: Bool
+    let done: () -> Void
+    @Environment(\.cheinLang) private var lang
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content.toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                if shown {
+                    Spacer()
+                    Button(CheinCopy(zh: "完成", en: "Done").text(lang), action: done)
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                }
+            }
+        }
+        #else
+        content
+        #endif
+    }
+}
+
 extension View {
     /// Number pad for the count / capacity / offer fields (`inputmode="numeric"`).
     @ViewBuilder

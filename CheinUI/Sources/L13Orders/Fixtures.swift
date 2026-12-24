@@ -124,19 +124,21 @@ public struct L13Order: Identifiable, Sendable {
     /// QA-385: `activityId` or `topicId` of the play 查看记录 opens (as `L13Ticket.play`); empty when it opens none.
     /// Live it is set only for a registered, paid, completed explore order with an owner (`ProfileOrderRecordSection`).
     var play: [String: String]
+    /// Live only: the organiser's club id from the order read (`club.id`); nil when the order names none. Sample nil.
+    var clubID: String?
 
     public init(id: String, title: CheinCopy, mode: CheinCopy, modeTone: L13Tone, when: CheinCopy, address: CheinCopy?,
                 status: L13OrderStatus, price: Double, qty: Int, points: Int, pointYuan: Double, number: String,
                 ticket: CheinCopy, org: CheinCopy, team: Bool, free: Bool, reason: CheinCopy?,
                 transactionID: String? = nil, canRefund: Bool? = nil, facts: L13OrderFacts? = nil,
                 paymentLabel: String? = nil, coverURL: String? = nil, invoice: L13InvoiceStatus? = nil,
-                play: [String: String] = [:]) {
+                play: [String: String] = [:], clubID: String? = nil) {
         self.id = id; self.title = title; self.mode = mode; self.modeTone = modeTone; self.when = when
         self.address = address; self.status = status; self.price = price; self.qty = qty; self.points = points
         self.pointYuan = pointYuan; self.number = number; self.ticket = ticket; self.org = org; self.team = team
         self.free = free; self.reason = reason; self.transactionID = transactionID; self.canRefund = canRefund
         self.facts = facts; self.paymentLabel = paymentLabel; self.coverURL = coverURL; self.invoice = invoice
-        self.play = play
+        self.play = play; self.clubID = clubID
     }
 
     var gross: Double { price * Double(qty) }

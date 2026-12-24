@@ -26,7 +26,7 @@ public enum L19Games {
             // core/zz-games.js def('orient-world', 'orient'): the theme-world home of 城市定向 (hero, routes, 开始导航).
             id: "orient-world",
             title: "城市定向",
-            states: ["normal"]
+            states: ["normal", "recover-web"]
         ),
         CheinPageSpec(
             id: "play-session",

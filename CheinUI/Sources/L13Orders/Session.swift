@@ -339,7 +339,7 @@ final class L13Session: ObservableObject {
         go(CheinLink.to("play-session"), params: ticket.play.merging(["id": ticket.id, "title": ticket.title.zh]) { kept, _ in kept })
     }
 
-    /// QA-384: a finished ticket's 查看记录 opens its play; live without a play there is none (no button).
+    /// QA-384: 开始游戏 and a finished ticket's 查看记录 open its play; live without a play entry there is none (no button).
     func opensRecord(_ ticket: L13Ticket) -> Bool {
         data == nil || !ticket.play.isEmpty
     }

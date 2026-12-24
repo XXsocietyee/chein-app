@@ -74,6 +74,10 @@ struct L17MyTplRow: Identifiable, Equatable {
     var note: CheinCopy
     /// A row read from the server (`l17MyProjects(kind: "template")`): management writes stay off.
     var live: Bool = false
+    /// Live: the server state of my own template (`offline`, `rejected`, …), for the state its page opens in.
+    var serverState: String? = nil
+    /// Live: my own template's member-template id.
+    var serverID: Int? = nil
 }
 
 /// Proto `S`: kept for the session so a pushed page and back shows the same lists (like the module-level `S`).
@@ -491,6 +495,12 @@ struct L17MyTemplates: View {
 
     private func openDetail(_ row: L17MyTplRow) {
         guard let id = row.gameID else { return }
+        if row.live, let serverID = row.serverID {
+            let laneID: String = L17Live.openOwnTemplate(id: serverID, title: row.title)
+            L17TplHandoff.gameID = laneID
+            session.go("template-detail", params: ["id": laneID], state: L17Live.ownTemplateState(row.serverState))
+            return
+        }
         L17TplHandoff.gameID = id
         session.go("template-detail", params: ["id": id], state: row.live ? "mine" : "normal")
     }
@@ -631,7 +641,7 @@ struct L17MyTemplates: View {
                     id: laneID, gameID: laneID, title: L17Live.copy(live.title), cover: nil, symbol: "sparkles",
                     status: Self.status(live),
                     note: live.state == "offline" ? L17Copy("已下架 · 可以重新发布", "Taken down · You can publish again") : L17Live.copy(live.when),
-                    live: true
+                    live: true, serverState: live.state, serverID: live.kind == "template" ? live.id : nil
                 )
             }
             livePhase = "normal"

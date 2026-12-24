@@ -208,7 +208,7 @@ struct L17AuditBody: View {
                         session.report(L17Copy("原申诉结果：平台复核中", "Original appeal result: Under platform review"))
                     }
                 }
-                CheinButton(L17Copy("关闭", "Close").text(lang), kind: .secondary, haptic: .light) { session.presented = nil }
+                // No 关闭 here: the header's ✕ closes the sheet (the approved sheet draws no bottom close).
             }
         }
         .padding(L17Metric.inset)
