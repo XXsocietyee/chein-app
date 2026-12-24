@@ -64,7 +64,7 @@ import UIKit
     private func loaded() {
         guard let store, store.isReady else { return }
         ask()
-        guard store.has(faces(pose(at: ms))) || (fixed == nil && !isStill) else { return }
+        guard store.has(faces(pose(at: fixed ?? ms))) || (fixed == nil && !isStill) else { return }
         if !isReady { isReady = true }
         if fixed != nil || isStill { settle(); redraw() }
     }
