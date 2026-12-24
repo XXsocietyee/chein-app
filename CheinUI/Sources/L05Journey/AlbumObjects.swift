@@ -95,14 +95,15 @@ struct ObjectCardsPage: View {
 
     /// Live: the latest cards in `liveFilter`. Signed out → `signed-out`; 403 → `no-permission`;
     /// nothing → `empty` (all) or `filtered-empty` (one category).
-    private func load() async {
+    /// `refreshing`: pull to refresh, which keeps the shown pile (and 聚成一团) while reading and after a failed read.
+    private func load(refreshing: Bool = false) async {
         guard let data = L05JourneyLive.data else { return }
         guard data.l05IsSignedIn else {
             state = "signed-out"
             return
         }
         let filter = liveFilter
-        state = "loading"
+        if !refreshing { state = "loading" }
         let result = await data.l05Objects(category: filter)
         guard filter == liveFilter else { return }
         switch result {
@@ -112,7 +113,7 @@ struct ObjectCardsPage: View {
             liveObjects = cards
             if cards.isEmpty {
                 state = filter == "all" ? "empty" : "filtered-empty"
-            } else {
+            } else if !(refreshing && state == "gathered") {
                 state = filter == "all" ? "normal" : "filtered"
             }
         case .empty:
@@ -120,9 +121,14 @@ struct ObjectCardsPage: View {
             liveObjects = []
             state = filter == "all" ? "empty" : "filtered-empty"
         case .failed(let message):
-            state = L05JourneyLive.failedState(message)
+            let failed: String = L05JourneyLive.failedState(message)
+            if refreshing, liveObjects != nil, failed != "signed-out" {
+                toast = CheinCopy(zh: "加载失败", en: "Couldn't load")
+                return
+            }
+            state = failed
         case .loading:
-            state = "loading"
+            if !refreshing { state = "loading" }
         }
     }
 
@@ -206,6 +212,7 @@ struct ObjectCardsPage: View {
                 .frame(minHeight: L05AlbPile.height)
                 .padding(.horizontal, CheinSpace.side)
             }
+            .refreshable { await load(refreshing: true) }
         default:
             ScrollView {
                 VStack(spacing: CheinRadius.xs) {
@@ -219,6 +226,8 @@ struct ObjectCardsPage: View {
                 }
                 .padding(.horizontal, CheinSpace.side)
             }
+            // Cards come from the server: pull to read them again (the pile stays while reading).
+            .refreshable { await load(refreshing: true) }
         }
     }
 }
