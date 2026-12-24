@@ -51,6 +51,16 @@ class LiveAddressSheetTests(unittest.TestCase):
         self.assertIn('PlayCloseCopy.text("打开集合点", "Opens the meeting point", locale)', app)
         self.assertNotIn("registration.sheet.opensInMaps", app)
 
+    def test_the_event_point_reaches_the_map_rows(self):
+        sheet = read("CheinUI/Sources/L11Checkout/LiveAddressSheet.swift")
+        self.assertIn("point: CheinMapPoint? = nil", sheet)
+        self.assertIn("app.open(name: name, address: address, point: point)", sheet)
+        app = read("App/RegistrationSheetView.swift")
+        point = app.split("private var eventPoint: CheinMapPoint? {")[1].split("}\n")[0:3]
+        self.assertIn("guard summary.hasValidCoordinates else { return nil }", "}".join(point))
+        self.assertIn("return CheinMapPoint(latitude: summary.latitude, longitude: summary.longitude)", app)
+        self.assertIn("point: eventPoint, onClose:", app)
+
 
 if __name__ == "__main__":
     unittest.main()

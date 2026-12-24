@@ -251,7 +251,7 @@ struct RegistrationSheetView: View {
         .cheinSheet(isPresented: $showingTicketSheet, kind: .medium) { ticketSheetContent }
         .cheinSheet(isPresented: Binding(get: { placeSheet != nil }, set: { if !$0 { placeSheet = nil } }), kind: .medium) {
             if let placeSheet {
-                L11LiveAddressSheet(name: placeSheet, address: placeSheet, onClose: { self.placeSheet = nil })
+                L11LiveAddressSheet(name: placeSheet, address: placeSheet, point: eventPoint, onClose: { self.placeSheet = nil })
             }
         }
         // Approved `participant-pick` is a pushed page (system back, large title 参与人, + in the bar).
@@ -470,6 +470,13 @@ struct RegistrationSheetView: View {
         return [date, place].compactMap { $0 }.joined(separator: " · ")
     }
 
+    /// The event's coordinates, unchanged, when the summary says they are valid (ui-3 review 12-24 point 3, #1062);
+    /// otherwise the map rows search the venue text, as before.
+    private var eventPoint: CheinMapPoint? {
+        let summary = flow.activity.summary
+        guard summary.hasValidCoordinates else { return nil }
+        return CheinMapPoint(latitude: summary.latitude, longitude: summary.longitude)
+    }
     /// ui-3 (#1030): the venue opens the meeting-point sheet with the shared map rows; no usable venue, no action.
     private func placeAction(_ place: String?) -> (() -> Void)? {
         guard let place else { return nil }

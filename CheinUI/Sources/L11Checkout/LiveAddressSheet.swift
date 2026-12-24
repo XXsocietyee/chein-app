@@ -9,6 +9,8 @@ public struct L11LiveAddressSheet: View {
     @Environment(\.cheinLang) private var lang
     private let name: String
     private let address: String
+    /// The event's own point (`summary.hasValidCoordinates`), so the map opens the place itself; nil searches the text.
+    private let point: CheinMapPoint?
     private let onClose: () -> Void
     /// Asked once when the sheet appears (never while drawing); the pictures show all three rows.
     @State private var apps: [CheinMapApp] = [.apple]
@@ -16,9 +18,10 @@ public struct L11LiveAddressSheet: View {
     @State private var outcome: String?
     @State private var taps = 0
 
-    public init(name: String, address: String, onClose: @escaping () -> Void) {
+    public init(name: String, address: String, point: CheinMapPoint? = nil, onClose: @escaping () -> Void) {
         self.name = name
         self.address = address
+        self.point = point
         self.onClose = onClose
     }
 
@@ -83,7 +86,7 @@ public struct L11LiveAddressSheet: View {
 
     private func open(_ app: CheinMapApp) {
         Task { @MainActor in
-            guard await !app.open(name: name, address: address) else { return }
+            guard await !app.open(name: name, address: address, point: point) else { return }
             outcome = app.failure.text(lang)
         }
     }
