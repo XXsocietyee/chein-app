@@ -130,6 +130,8 @@ enum NativeSessionLinkPage {
     }
 
     /// 城瘾玩法, a guide article and 我的举报 have live CheinUI pages; the link opens those instead of the older screens.
+    /// The special rules below (guide, reports, place, challenge, code, club keys) come first; every other page asks
+    /// the one table.
     static func request(_ link: MiniProgramPageLink) -> CheinOpenRequest? {
         switch link.page {
         case "subpackageA/pages/infomation/infomation": return CheinOpenRequest(page: "info-guide")
@@ -158,7 +160,10 @@ enum NativeSessionLinkPage {
                   let raw = link.query["id"], let id = Int(raw), String(id) == raw,
                   let target = NativeContentTarget(kind: .club, id: id) else { return nil }
             return request(target)
-        default: return nil
+        default:
+            // links-native-1224: every other reviewed page asks the one table (`NotificationTapPage.page`), which
+            // notification taps, the scan page and island links use too. Nil keeps the reviewed sheet.
+            return NotificationTapPage.page(path: link.page, query: link.query, content: false)
         }
     }
 

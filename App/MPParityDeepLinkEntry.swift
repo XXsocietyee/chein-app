@@ -263,33 +263,148 @@ enum NotificationTapPage {
 
     /// One row per mini-program page that has a new page. Each value names the new page id and, for each param that
     /// page reads, the query key it comes from (ids are digits only, or the row falls back).
+    /// links-native-1224: this is the one table for every way in. Links (`NativeSessionLinkPage.request(_:)`), share
+    /// links, scanned codes, notification rows and taps, island and widget links all ask `page(path:query:)`.
     struct Row: Equatable {
         let page: String
         /// New param name → mini-program query key.
         var params: [String: String] = [:]
         /// Opened when a needed id is missing or not digits.
         var fallback: String? = nil
+        /// Detail pages tried in order before `page`: the first whose key is in the query opens, with that id. A key
+        /// that is there but not digits opens `page` (the list), never a detail that then says 找不到.
+        var details: [Detail] = []
+        /// Query keys whose presence keeps the reviewed screen for a link (a flow the new page does not take, a
+        /// claim token, the other side's scope). A tap with one of them opens 首页.
+        var reviewedOnly: Set<String> = []
+    }
+
+    /// A detail page a row opens when its query key holds an id.
+    struct Detail: Equatable {
+        /// The mini-program query key.
+        let key: String
+        let page: String
+        /// The param name the page reads; nil when the page reads none and the key only picks the page.
+        var param: String? = nil
     }
 
     static let rows: [String: Row] = [
         // im.message.reply: L06 im-chat reads `conversation` (a positive Int); a group chat's `type` is not needed.
         "subpackageB/pages/im/chat/index": Row(page: "im-chat", params: ["conversation": "conversationId"], fallback: "im-list"),
         "subpackageB/pages/im/list/index": Row(page: "im-list"),
-        // Sign-up done, refund (L13 order-list reads no params).
-        CheinSessionPage.orders: Row(page: "order-list"),
+        // Sign-up done, refund (L13 order-list reads no params). links-native-1224: `?detailId=` is the order
+        // (MP order.js:24-28); L13 order-detail reads it as `id` (`L13RootParams`).
+        CheinSessionPage.orders: Row(page: "order-list", details: [Detail(key: "detailId", page: "order-detail", param: "id")]),
         // Waiting list: the event (L11 activity-detail reads `id`).
         "pages/activity/baoming/baoming": Row(page: "activity-detail", params: ["id": "activityId"], fallback: "ticket-wallet"),
-        "subpackageMember/signup/index": Row(page: "ticket-wallet"),
+        // links-native-1224: `focusId` (MP registrationId from 参与记录 · 报名凭证) turns 票夹 to that ticket
+        // (L13TicketWalletView reads `focusId`; `L13RootParams` lets it through).
+        "subpackageMember/signup/index": Row(page: "ticket-wallet", details: [Detail(key: "focusId", page: "ticket-wallet", param: "focusId")]),
         "pages/shezhi/shezhi": Row(page: "settings"),
         // The island's and the inbox strip's team invitation: 消息, where the invitation row opens its sheet. No new
         // page reads the invitation id, so it is not passed on. (Keyed by `IslandRoutes`, the path the app itself sends.)
         IslandRoutes.coopInvitePage: Row(page: "im-list"),
         // Server paths (review of #791). 我的项目 (L17) and the club workbench (L09, hosted) read no params.
+        // links-native-1224: a workbench link names its club; L09 reads `clubId` (`L09ClubOffice.routeParams`).
         "subpackageA/pages/myproject/index": Row(page: "my-projects"),
-        "pages/club/workbench/index": Row(page: "club-workbench"),
+        "pages/club/workbench/index": Row(page: "club-workbench", details: [Detail(key: "clubId", page: "club-workbench", param: "clubId"),
+                                                                           Detail(key: "id", page: "club-workbench", param: "clubId")]),
         // An official event: L11 official-detail reads `id` like activity-detail.
         "pages/activity/official-detail/index": Row(page: "official-detail", params: ["id": "id"]),
+
+        // links-native-1224: the review's pages with a live new page that reads no id from a link. Query keys that
+        // are free text, a closed set the page does not read, or not an id are not passed on.
+        "pages/activity/list/index": Row(page: "activity-list"),
+        "pages/address/address": Row(page: "address-list"),
+        "pages/agreement/index": Row(page: "legal"),
+        "pages/club/apply/index": Row(page: "club-apply"),
+        "pages/club/create/index": Row(page: "club-create"),
+        // L08 reads the club from `id` or `clubId` (`L08Screen`); without one the page loads the one owned club.
+        "pages/club/enroll/index": Row(page: "club-enroll", details: [Detail(key: "clubId", page: "club-enroll", param: "clubId"),
+                                                                     Detail(key: "id", page: "club-enroll", param: "clubId")]),
+        "pages/deregister/index": Row(page: "deregister"),
+        "pages/gerenziliao/gerenziliao": Row(page: "profile-edit"),
+        "pages/mylike/mylike": Row(page: "my-likes"),
+        // Taps (a link takes `NativeSessionLinkPage`'s challenge rule first): L20 poi-challenge reads `poiId`
+        // (`L20RootParams`). A `photo=` prefill keeps the reviewed page, which owns that step.
+        "pages/play/poi-challenge/index": Row(page: "poi-challenge", params: ["poiId": "poiId"], reviewedOnly: ["photo"]),
+        "pages/privacy/index": Row(page: "privacy"),
+        // `?id=` edits an activity of 我的项目: publish-activity reads no id (`L18RootParams`), so the list opens.
+        // `scope` is the other side's publish form: the reviewed screen.
+        "pages/publish/activity/index": Row(page: "publish-activity", details: [Detail(key: "id", page: "my-projects")],
+                                            reviewedOnly: ["scope"]),
+        "pages/publish/template-intro/index": Row(page: "publish-template", reviewedOnly: ["scope"]),
+        "pages/publish/topicadd/topicadd": Row(page: "publish-topic"),
+        // `keyword` is free text and never a param: the search page opens empty.
+        "pages/search2/index": Row(page: "search"),
+        "pages/searchmap/index": Row(page: "search-map"),
+        "pages/shezhi/about/index": Row(page: "about"),
+        "pages/shezhi/marketing/index": Row(page: "marketing"),
+        "pages/square/list/index": Row(page: "square"),
+        // `entry=code` (the only accepted form): 加入码 opens as a sheet over 我的队伍 (L10 team-join).
+        "pages/team/join/index": Row(page: "team-join"),
+        "subpackageA/pages/assetcenter/analysis/index": Row(page: "earnings-analysis"),
+        "subpackageA/pages/assetcenter/earnings/index": Row(page: "earnings"),
+        "subpackageA/pages/assetcenter/income-detail/income-detail": Row(page: "income-detail"),
+        "subpackageJourney/pages/promo/index": Row(page: "journey-promo"),
+        "subpackageMember/appeal-mine/index": Row(page: "appeal"),
+        "subpackageMember/complaint/index": Row(page: "complaint"),
+        "subpackageMember/coupon-wallet/index": Row(page: "coupon-wallet"),
+        "subpackageMember/invoice-titles/index": Row(page: "invoice-titles"),
+        // `?id=` is one invoice, but L14 gets no params from the root (`CheinLane.screen`): the history opens.
+        "subpackageMember/invoice/index": Row(page: "invoice-list"),
+        // A gift `token` is a claim: the reviewed gift landing keeps it (a token never goes into a page's params).
+        "subpackageMember/market/gift/index": Row(page: "market-gift", reviewedOnly: ["token"]),
+        "subpackageMember/market/library/index": Row(page: "market-library"),
+        "subpackageMember/market/membership/index": Row(page: "market-membership"),
+        // L12 market-pass-order reads `orderNo`; only a digits number is passed, anything else opens 通行证 (orders tab).
+        "subpackageMember/market/pass-order/index": Row(page: "market", details: [Detail(key: "orderNo", page: "market-pass-order", param: "orderNo")]),
+        "subpackageMember/market/passes/index": Row(page: "market"),
+        "subpackageMember/mycanyu/mycanyu": Row(page: "participation-list"),
+        "subpackageMember/myinvite/myinvite": Row(page: "invite"),
+        "subpackageMember/points-history/index": Row(page: "points-history"),
+        "subpackageMember/tixianjilu/tixianjilu": Row(page: "withdraw-history"),
+        "subpackageP3/pages/badge-wall/index/index": Row(page: "p3-badge-wall"),
+        "subpackageP3/pages/growthcenter/index/index": Row(page: "growth"),
+        "subpackageP3/pages/growthcenter/leaderboard/index": Row(page: "leaderboard"),
+        "subpackageP3/pages/object-cards/index/index": Row(page: "p3-object-cards"),
+        "subpackageP3/pages/stamp-album/index/index": Row(page: "p3-stamp-album"),
+        "subpackageP3/pages/stamp-camera/index/index": Row(page: "p3-stamp-camera"),
+        "subpackagePass/reveal/index": Row(page: "pass-reveal"),
+        "subpackageRoam/citystamp/index": Row(page: "city-stamp"),
+        "subpackageRoam/history/index": Row(page: "roam-history"),
+        // L10 gets no params from the root: `ownerId` / `tab` are not passed; 我的队伍 opens on its own tab.
+        "subpackageRoam/my-teams/index": Row(page: "my-teams"),
+        "subpackageRoam/nearby/index": Row(page: "roam-nearby"),
+        "subpackageRoam/official-routes/index": Row(page: "official-routes"),
+        "subpackageTools/anniversary/index": Row(page: "tools-anniversary"),
+        "subpackageTools/exploration-export/index": Row(page: "tools-export"),
+        "subpackageTools/exploration-goals/index": Row(page: "tools-goals"),
+        "subpackageTools/monthly-recap/index": Row(page: "tools-monthly-recap"),
     ]
+
+    /// links-native-1224: pages closed in 1.0 (owner decision 2026-12-19 #8: video bounty is hidden). A link or a tap
+    /// opens 首页, as the mini-program does for a page it does not know: never the old sheet, never a dead end.
+    static let closedInV1: Set<String> = ["subpackageA/pages/video-bounty/index"]
+
+    /// links-native-1224: the one lookup. Tab pages switch the tab, closed pages open 首页, a row opens its page,
+    /// play links open the play. `content` adds the activity / club / topic / post / template pages by `id` (taps;
+    /// a link to those comes as a content link, and its `ref` stays with the reviewed screen). Nil: no new page
+    /// takes this path (a link keeps the reviewed sheet, a tap opens 首页).
+    static func page(path: String, query: [String: String], content: Bool) -> CheinOpenRequest? {
+        // MP tabBar pages switch tabs.
+        if let tab = HomeLanding.tabRoots[path] { return CheinOpenRequest(page: tabPage(tab)) }
+        // Activity, club, topic, post and template pages: the same pages and `id` as their chein:// links.
+        if content, let kind = NativeContentTarget.Kind.allCases.first(where: { $0.inboundPathMatches(path) }),
+           let id = digits(query["id"]).flatMap({ Int($0) }), let target = NativeContentTarget(kind: kind, id: id),
+           let request = NativeSessionLinkPage.request(target) {
+            return request
+        }
+        if closedInV1.contains(path) { return CheinOpenRequest(page: home) }
+        if let row = rows[path] { return request(row, query: query) }
+        if path == playPage { return play(query) }
+        return nil
+    }
 
     static func request(pagePath raw: String) -> CheinOpenRequest {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -300,21 +415,7 @@ enum NotificationTapPage {
         let path = c.path
         var query: [String: String] = [:]
         for item in c.queryItems ?? [] where query[item.name] == nil { query[item.name] = item.value ?? "" }
-        // MP tabBar pages switch tabs.
-        if let tab = HomeLanding.tabRoots[path] { return CheinOpenRequest(page: tabPage(tab)) }
-        // Activity, club, topic, post and template pages: the same pages and `id` as their chein:// links.
-        if let kind = NativeContentTarget.Kind.allCases.first(where: { $0.inboundPathMatches(path) }),
-           let id = digits(query["id"]).flatMap({ Int($0) }), let target = NativeContentTarget(kind: kind, id: id),
-           let request = NativeSessionLinkPage.request(target) {
-            return request
-        }
-        if let row = rows[path] { return request(row, query: query) }
-        // A play (MP pages/play/index): play-session reads only its vetted `activityId` or `topicId` (`L19RootParams`).
-        if path == playPage {
-            if let id = digits(query["activityId"]) { return CheinOpenRequest(page: "play-session", params: ["activityId": id]) }
-            if let id = digits(query["topicId"]) { return CheinOpenRequest(page: "play-session", params: ["topicId": id]) }
-            return CheinOpenRequest(page: home)
-        }
+        if let request = page(path: path, query: query, content: true) { return request }
         // mp-nav r3 (26), MP onPageNotFound: a retired collection detail opens its topic; anything else opens 首页.
         if case .content(let topic)? = PushTapRouter.pageNotFoundIntent(page: trimmed),
            let request = NativeSessionLinkPage.request(topic) {
@@ -333,13 +434,28 @@ enum NotificationTapPage {
         }
     }
 
-    private static func request(_ row: Row, query: [String: String]) -> CheinOpenRequest {
+    /// Nil only for a `reviewedOnly` key; otherwise the detail page of the first key present, or the row's page.
+    private static func request(_ row: Row, query: [String: String]) -> CheinOpenRequest? {
+        guard !row.reviewedOnly.contains(where: { !(query[$0] ?? "").isEmpty }) else { return nil }
+        for detail in row.details {
+            guard let raw = query[detail.key], !raw.isEmpty else { continue }
+            // A broken id opens the list, never a detail that then says 找不到.
+            guard let id = digits(raw) else { break }
+            return CheinOpenRequest(page: detail.page, params: detail.param.map { [$0: id] } ?? [:])
+        }
         var params: [String: String] = [:]
         for (name, key) in row.params {
             guard let id = digits(query[key]) else { return CheinOpenRequest(page: row.fallback ?? home) }
             params[name] = id
         }
         return CheinOpenRequest(page: row.page, params: params)
+    }
+
+    /// A play (MP pages/play/index): play-session reads only its vetted `activityId` or `topicId` (`L19RootParams`).
+    static func play(_ query: [String: String]) -> CheinOpenRequest {
+        if let id = digits(query["activityId"]) { return CheinOpenRequest(page: "play-session", params: ["activityId": id]) }
+        if let id = digits(query["topicId"]) { return CheinOpenRequest(page: "play-session", params: ["topicId": id]) }
+        return CheinOpenRequest(page: home)
     }
 
     private static func chat(_ id: String) -> CheinOpenRequest {
