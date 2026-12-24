@@ -495,6 +495,9 @@ struct RenameSheet: View {
                     .accessibilityLabel(Text(fieldLabel.text(lang)))
                     .animation(CheinMotion.glass, value: message.isEmpty)
                     .disabled(saving)
+                    // The return key saves, the same as 保存.
+                    .submitLabel(.done)
+                    .onSubmit { save() }
                     .onChange(of: name) { _, value in
                         if value.count > 64 {
                             name = String(value.prefix(64))

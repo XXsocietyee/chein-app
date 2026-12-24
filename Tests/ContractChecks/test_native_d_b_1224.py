@@ -119,6 +119,18 @@ class KeyboardCloses(unittest.TestCase):
         text = read(L15 / "DeregisterScreen.swift")
         self.assertIn("a scroll closes the keyboard.\n            .scrollDismissesKeyboard(.interactively)", text)
 
+    def test_object_card_rename_saves_on_return(self) -> None:
+        text = read(L05 / "AlbumObjects.swift")
+        self.assertIn(".submitLabel(.done)\n                    .onSubmit { save() }", text)
+
+    def test_l16_forms_close_the_keyboard_on_scroll(self) -> None:
+        for name in ("VideoBountyPage.swift", "ReportPages.swift", "ComplaintPage.swift"):
+            with self.subTest(name):
+                self.assertIn(".scrollDismissesKeyboard(.interactively)", read(L16 / name))
+
+    def test_bounty_link_field_content_type(self) -> None:
+        self.assertIn(".textContentType(field == .url ? .URL : nil)", read(L16 / "VideoBountyPage.swift"))
+
 
 if __name__ == "__main__":
     unittest.main()
