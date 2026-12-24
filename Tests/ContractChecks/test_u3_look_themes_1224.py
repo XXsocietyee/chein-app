@@ -133,5 +133,14 @@ class SwitchedOffButtonFadesOnce(unittest.TestCase):
                 self.assertNotIn(".opacity(0.5)", body)
 
 
+class SessionSheetEmptyUsesTheStateView(unittest.TestCase):
+    """Sweep: the session sheet without sessions uses L17EmptyState, not a line of small grey text."""
+
+    def test_live_sample_body(self):
+        body = between(read(L17 + "Topics.swift"), "private var sampleBody: some View {", 'label(L17Copy("日期", "Date"))')
+        self.assertIn('symbol: "calendar",\n                            title: L17Copy("暂无可选场次"', body)
+        self.assertNotIn("style: .footnote", body)
+
+
 if __name__ == "__main__":
     unittest.main()

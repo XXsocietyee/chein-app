@@ -2423,9 +2423,15 @@ struct L17SessionSheet: View {
                     L17SheetHeader(title: L17Copy("选择场次", "Choose a session"), onClose: { session.dismissSheet() })
                     if live {
                         // The live topic contract has no sessions or ticket types; the dates and seats below are samples.
-                        L17Text(L17Copy("暂无可选场次，请以主办方公布的安排为准", "No sessions to choose yet. Follow the organizer's schedule"), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, CheinSpace.sectionTop)
+                        // The module's state view, as the live sheet above: symbol, bold title, one line.
+                        L17EmptyState(
+                            symbol: "calendar",
+                            title: L17Copy("暂无可选场次", "No sessions to choose yet"),
+                            detail: L17Copy("请以主办方公布的安排为准", "Follow the organizer's schedule"),
+                            compact: true
+                        )
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, CheinSpace.sectionTop)
                     } else {
                         label(L17Copy("日期", "Date"))
                         ScrollView(.horizontal, showsIndicators: false) {
