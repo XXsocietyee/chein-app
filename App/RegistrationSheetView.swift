@@ -2190,6 +2190,19 @@ private struct RegistrationUncertainOrdersCheck: View {
             Text("registration.w206.noMatchingOrder").accessibilityIdentifier("registration.checkOrders.none")
         case .matchingOrders(let ids)?:
             Text("registration.w206.matchingOrders \(ids.count)").accessibilityIdentifier("registration.checkOrders.matches")
+            // ui-3 review 12-24: one row per matching order keeps the way on (read-only: it only opens the order).
+            ForEach(Array(ids.enumerated()), id: \.element) { index, id in
+                NavigationLink {
+                    ProfileOrderDetailView(id: id, reader: reader)
+                } label: {
+                    Text(verbatim: ids.count > 1
+                         ? PlayCloseCopy.text("查看订单 \(index + 1)", "View order \(index + 1)", locale)
+                         : PlayCloseCopy.text("查看订单", "View order", locale))
+                        .font(.chein(.body, weight: .semibold))
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                }
+                .accessibilityIdentifier("registration.checkOrders.open.\(id)")
+            }
         case .notApplicable?, nil: EmptyView()
         }
     }

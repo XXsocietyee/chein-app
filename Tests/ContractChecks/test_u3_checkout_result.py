@@ -151,6 +151,13 @@ class SmallReviewTests(unittest.TestCase):
         self.assertIn('PlayCloseCopy.text("选择参与人", "Choose participant", locale)', sheet)
         self.assertNotIn('PlayCloseCopy.text("选择参与人", "Add participant", locale)', sheet)
 
+    def test_each_matching_order_opens_read_only(self):
+        sheet = read(SHEET)
+        check = sheet.split("private struct RegistrationUncertainOrdersCheck")[1].split("private struct RegistrationOrderAndLifecycleModifier")[0]
+        matches = check.split("case .matchingOrders(let ids)?:")[1].split("case .notApplicable?")[0]
+        self.assertIn("ProfileOrderDetailView(id: id, reader: reader)", matches)
+        self.assertNotIn("Text(verbatim: String(id))", matches)
+
 
 if __name__ == "__main__":
     unittest.main()
