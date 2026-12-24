@@ -45,11 +45,14 @@ struct SRDieLaunch: Sendable {
         if p.y < floor { p.y = floor }
         let pw = tap ? 0.45 : M.clamp(speed / 2.6, 0.08, 1)
         // 往前：第一下落在场地里，还留着往前滚的地方。先按大约一秒的空中估，多高定了再细算。
-        let fwd = (tap ? 1 : 0.6 + 0.6 * M.clamp(-fy / 2.6, 0, 1)) * heft.fwd * (1 + u() * heft.vary)
+        let eager = tap ? 1.0 : 0.6 + 0.6 * M.clamp(-fy / 2.6, 0, 1)
+        let fwd = eager * heft.fwd * (1 + u() * heft.vary)
         let to = M.clamp(-p.z + fwd, yard.near + R * 0.5, yard.middle), wide = max(0.5, yard.half(to, radius: R)) * 0.7
         // 要到多高：点按钮照 up，甩的看力气；手已经举高了就少抛一点，再高也不压到屏幕最上面。
-        let want = (tap ? heft.up * heft.up / (2 * g) + p.y : floor + 2 * R * (heft.low + (heft.high - heft.low) * pw)) + u() * heft.vary * R * 0.3
-        let top = min(want, yard.ceiling((to - p.z) / 2, radius: R, brow: heft.brow), yard.ceiling(to, radius: R, brow: heft.brow), floor + 2 * R * heft.high)
+        let button = p.y + heft.up * heft.up / (2 * g), swung = floor + 2 * R * (heft.low + (heft.high - heft.low) * pw)
+        let want = (tap ? button : swung) + u() * heft.vary * R * 0.3
+        let half = yard.ceiling((to - p.z) / 2, radius: R, brow: heft.brow), full = yard.ceiling(to, radius: R, brow: heft.brow), most = floor + 2 * R * heft.high
+        let top = min(min(want, most), min(half, full))
         let lift = (2 * g * max(R * 0.3, top - p.y)).squareRoot()
         let air = (lift + (lift * lift + 2 * g * max(0, p.y - R)).squareRoot()) / g
         let side = tap ? -p.x * 0.5 : fx * 6.5
@@ -222,7 +225,7 @@ struct SRDieRigid {
                 M[m] = vx; M[m + 1] = vy; M[m + 2] = vz; M[m + 3] = wx; M[m + 4] = wy; M[m + 5] = wz
                 k += 1
             }
-            let energy = (vx * vx + vy * vy + vz * vz + (wx * wx + wy * wy + wz * wz) * I) / 2 + g * py
+            let speed2 = vx * vx + vy * vy + vz * vz, spin2 = wx * wx + wy * wy + wz * wz, energy = 0.5 * (speed2 + spin2 * I) + g * py
             var left = h, pass = 0, touch = 0, flat = 0, solved = false, big = 0.0, bigPlane = 0, bigSpeed = 0.0
             while left > 1e-9 && pass < 6 {
                 pass += 1
@@ -257,7 +260,8 @@ struct SRDieRigid {
                             if dp < 0.03 { close += 1 }
                             if dp <= skin {
                                 let rx = VW[a], ry = VW[a + 1], rz = VW[a + 2]
-                                let un = (vx + wy * rz - wz * ry) * nx + (vy + wz * rx - wx * rz) * ny + (vz + wx * ry - wy * rx) * nz
+                                let ux = vx + wy * rz - wz * ry, uy = vy + wz * rx - wx * rz, uz = vz + wx * ry - wy * rx
+                                let un = ux * nx + uy * ny + uz * nz
                                 // 弹性只跟撞上去的速度走。
                                 var e = 0.0
                                 if -un > hush {
@@ -297,9 +301,11 @@ struct SRDieRigid {
                             var ii = 0
                             while ii < na {
                                 let a = ACT[ii] * 3, rx = VW[a], ry = VW[a + 1], rz = VW[a + 2]
-                                let un = (vx + wy * rz - wz * ry) * nx + (vy + wz * rx - wx * rz) * ny + (vz + wx * ry - wy * rx) * nz
+                                let ux = vx + wy * rz - wz * ry, uy = vy + wz * rx - wx * rz, uz = vz + wx * ry - wy * rx
+                                let un = ux * nx + uy * ny + uz * nz
                                 let cx = ry * nz - rz * ny, cy = rz * nx - rx * nz, cz = rx * ny - ry * nx
-                                let kn = 1 + (cx * cx + cy * cy + cz * cz) / I, old = PU[ii], sum = max(0, old + (GO[ii] - un) / kn), J = sum - old
+                                let kn = 1 + (cx * cx + cy * cy + cz * cz) / I, old = PU[ii]
+                                let sum = max(0, old + (GO[ii] - un) / kn), J = sum - old
                                 PU[ii] = sum
                                 ii += 1
                                 vx += nx * J; vy += ny * J; vz += nz * J
@@ -311,7 +317,8 @@ struct SRDieRigid {
                                 if sl > 1e-7 {
                                     let ax = tx / sl, ay = ty / sl, az = tz / sl
                                     let ex = ry * az - rz * ay, ey = rz * ax - rx * az, ez = rx * ay - ry * ax
-                                    let grip = (standing ? tip : mu) * (it == 0 ? J : sum / Double(rounds)), stick = sl / (1 + (ex * ex + ey * ey + ez * ez) / I), F = -max(0, min(grip, stick))
+                                    let rub = standing ? tip : mu, load = it == 0 ? J : sum / Double(rounds)
+                                    let stick = sl / (1 + (ex * ex + ey * ey + ez * ez) / I), F = -max(0, min(rub * load, stick))
                                     vx += ax * F; vy += ay * F; vz += az * F
                                     wx += ex * F / I; wy += ey * F / I; wz += ez * F / I
                                 }
@@ -329,7 +336,8 @@ struct SRDieRigid {
                 var go = left, lo = 0.0, hi = left, tries = 0
                 while true {
                     px = ox + vx * go; pz = oz + vz * go
-                    py = oy + vy * go + (pushed ? 0 : g * go * (left - go / 2))
+                    let drop = pushed ? 0 : g * go * (left - go / 2)
+                    py = oy + vy * go + drop
                     if spin > 1e-9 {
                         let half = spin * go / 2, f = sin(half) / spin, bx = wx * f, by = wy * f, bz = wz * f, bw = cos(half)
                         qx = bw * ax + bx * aw + by * az - bz * ay
@@ -349,7 +357,8 @@ struct SRDieRigid {
                         let mx = nx + qw * ux + uy * qz - uz * qy, my = ny + qw * uy + uz * qx - ux * qz, mz = nz + qw * uz + ux * qy - uy * qx
                         var i = 0
                         while i < 36 {
-                            let d = gap + (VX[i] * mx + VX[i + 1] * my + VX[i + 2] * mz) * R
+                            let sx = VX[i] * mx, sy = VX[i + 1] * my, sz = VX[i + 2] * mz
+                            let d = gap + (sx + sy + sz) * R
                             if d < low { low = d }
                             i += 3
                         }
@@ -368,14 +377,15 @@ struct SRDieRigid {
                 let ux = 2 * qz, uz = -2 * qx, mx = qw * ux - uz * qy, my = 1 + uz * qx - ux * qz, mz = qw * uz + ux * qy
                 var i = 0, low = 0.0
                 while i < 36 {
-                    let d = py + (VX[i] * mx + VX[i + 1] * my + VX[i + 2] * mz) * R
+                    let sx = VX[i] * mx, sy = VX[i + 1] * my, sz = VX[i + 2] * mz
+                    let d = py + (sx + sy + sz) * R
                     if d < low { low = d }
                     i += 3
                 }
                 py -= low
                 wx *= roll; wy *= roll; wz *= roll; vx *= drag; vz *= drag
             }
-            let moving = (vx * vx + vy * vy + vz * vz + (wx * wx + wy * wy + wz * wz) * I) / 2
+            let go2 = vx * vx + vy * vy + vz * vz, turn2 = wx * wx + wy * wy + wz * wz, moving = 0.5 * (go2 + turn2 * I)
             if solved || touch > 0 {
                 let most = energy - g * py
                 if moving > most { let f = moving > 0 ? (max(0, most) / moving).squareRoot() : 0; vx *= f; vy *= f; vz *= f; wx *= f; wy *= f; wz *= f }
@@ -388,8 +398,10 @@ struct SRDieRigid {
                     flying = true; peak = 0; peakAt = now
                     let n = s.peaks.count
                     if picky && n > 0 {
-                        let rise = (py - floor + max(0, vy) * max(0, vy) / (2 * g)) / die
-                        if n == 1 && (rise < lo2 || rise > hi2) || n == 2 && (rise < lo3 || rise > hi3) || n > 2 && rise * die > s.peaks[n - 1].height { break }
+                        let jump = max(0, vy), rise = py - floor + jump * jump / (2 * g), tall = rise / die
+                        if n == 1 && (tall < lo2 || tall > hi2) { break }
+                        if n == 2 && (tall < lo3 || tall > hi3) { break }
+                        if n > 2 && rise > s.peaks[n - 1].height { break }
                     }
                 }
                 if py - floor > peak { peak = py - floor; peakAt = now }

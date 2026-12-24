@@ -56,42 +56,47 @@ final class DieMotionTests: XCTestCase {
                 return out
             }
             _ = follow(wait)
-            let got = m.loop!.land(on: 13, after: m.flight + 0.05, avoid: [], tense: 1, seed: 8)
-            XCTAssertTrue(m.join(at: got.at, plan: got.plan))
+            if wait == 0 { m.step(frame); _ = m.drainBeats() }
+            m.answer(13)
+            XCTAssertEqual(m.mode, .rolling)
             let beats = follow(6)
             XCTAssertEqual(m.mode, .resting)
             XCTAssertEqual(beats.last, .settled(face: 13))
             XCTAssertEqual(beats.filter { if case .slow = $0 { return true }; return false }.count, 1)
-            XCTAssertTrue(beats.contains { if case .bounce = $0 { return true }; return false })
-            XCTAssertEqual(SRDieGeometry.facing(m.rotation, eye: SRDieGeometry.eye(from: m.position, camera: c))[0], 13)
+            XCTAssertTrue(beats.contains { if case .hit = $0 { return true }; return false })
+            XCTAssertEqual(SRDieJudge.front(m.rotation, at: m.position), 13)
             _ = run(&m, 1.5)
             XCTAssertGreaterThan(m.body[.lit], 0.9)
         }
     }
 
-    func testLateSeamIsRefused() {
+    // 原来这里查「接缝过了就不接」。现在没有接缝：结果到了只换编号，正放着的那一把不动。
+    /// 点数和出手同一刻到、还没放第一格：记着，一放就接上。
+    func testNumberBeforeTheFirstFrame() {
         var m = idle()
         m.toss(velocityX: 0, velocityY: 0, seed: 1)
-        let got = m.loop!.land(on: 4, after: 0.1, avoid: [], tense: 0, seed: 1)
-        _ = run(&m, 1)
-        XCTAssertFalse(m.join(at: got.at, plan: got.plan))
-        XCTAssertEqual(m.mode, .looping)
+        m.answer(4)
+        XCTAssertEqual(m.pending, 4)
+        _ = run(&m, 5)
+        XCTAssertEqual(m.mode, .resting)
+        XCTAssertEqual(m.face, 4)
+        XCTAssertNil(m.pending)
     }
 
     /// 点数还没到就点了快进：点数一到直接落定，不再多滚。
     func testSkipBeforeAndAfterTheNumber() {
         var m = idle()
         m.toss(velocityX: 1, velocityY: -1, seed: 2)
+        m.step(frame)
         m.finish()
         XCTAssertEqual(m.mode, .looping)
-        let got = m.loop!.land(on: 9, after: 0.2, avoid: [], tense: 0, seed: 1)
-        XCTAssertTrue(m.join(at: got.at, plan: got.plan))
+        m.answer(9)
         XCTAssertEqual(m.mode, .resting)
         XCTAssertEqual(m.drainBeats().last, .settled(face: 9))
         m.reset()
         m.toss(velocityX: 1, velocityY: -1, seed: 5)
-        let two = m.loop!.land(on: 2, after: 0.05, avoid: [], tense: 0, seed: 1)
-        XCTAssertTrue(m.join(at: two.at, plan: two.plan))
+        m.step(frame)
+        m.answer(2)
         _ = run(&m, 1)
         m.finish()
         XCTAssertEqual(m.face, 2)
@@ -102,7 +107,9 @@ final class DieMotionTests: XCTestCase {
         var m = idle()
         m.inviting = false
         m.toss(velocityX: 1, velocityY: -2, seed: 2)
-        _ = run(&m, SRDieLoop.patience)
+        // 原来等 8 秒；现在 35 秒以内不放弃。
+        XCTAssertEqual(SRDieMotion.patience, 35)
+        _ = run(&m, SRDieMotion.patience)
         XCTAssertEqual(m.mode, .looping)
         m.comeBack()
         XCTAssertTrue(run(&m, 1).contains(.home))
@@ -111,7 +118,7 @@ final class DieMotionTests: XCTestCase {
         m.toss(velocityX: 0, velocityY: 0, seed: 3)     // 可以再扔
         XCTAssertEqual(m.mode, .looping)
         // 外面忘了收，也不会永远滚下去。
-        XCTAssertTrue(run(&m, 14).contains(.home))
+        XCTAssertTrue(run(&m, SRDieMotion.longest + 1).contains(.home))
     }
 
     func testReducedMotionKeepsEveryStep() {
@@ -314,7 +321,7 @@ final class DieMotionTests: XCTestCase {
         XCTAssertLessThan(pack(b).x, 0.01)
         var c = SRDieBody(skin: .make(look: .paper, palette: .red), isOwn: true)
         c.blaze(age: 1, left: 6, number: 13); XCTAssertEqual(pack(c).x, 0)
-        let p = SRDiePlan.make(face: 7, throwing: SRDieThrow(velocityX: 120, velocityY: -1500, start: DGVec3(0, 1.6, -11), rotation: .identity), camera: DGCamera(width: 390, height: 844), avoid: [], tense: 0.4, seed: 5)
+        let cam = DGCamera(width: 390, height: 844), p = SRDieSeek(thrown: SRDieThrow(velocityX: 1.2, velocityY: -1.5, start: DGVec3(0, 1.7, -14), rotation: .identity), camera: cam, avoid: []).toss(seed: 5, tries: 60)
         var last = Double.infinity
         for i in 0...40 { let a = p.left(at: p.duration * Double(i) / 40); XCTAssertLessThanOrEqual(a, last + 1e-9); last = a }
         XCTAssertEqual(last, 0, accuracy: 1e-9); XCTAssertGreaterThan(p.left(at: 0), 6)

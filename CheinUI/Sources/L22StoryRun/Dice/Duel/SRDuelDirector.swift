@@ -550,13 +550,15 @@ import SwiftUI
         guard phase == .rolling, !clock.rushing, !clock.reduced, let spot = dieSpot else { return }
         isReaching = true
         leaning = 0; stretch = 0
-        let wind = 0.28   // 「戳」那个动作抬手到碰着用这么久
+        let wind = 0.24   // 「戳」那个动作从抬手到身子探到头用这么久（18 帧一秒的第 4、5 帧）
         petPlay(.walkf, max(0.1, left - wind))
         // 站在骰子后面一点、偏左，手够得着，也不挡它。
         go(to: DGGround(distance: spot.distance + 3.4, x: spot.x - 2.6), speed: 5)
         later(max(0, left - wind)) { me in
             guard me.isReaching, me.phase == .rolling else { return }
+            // 身子跟着往前一探，看得出是它给的力。
             me.petPlay(.poke, 0.8)
+            me.go(to: DGGround(distance: spot.distance + 2.2, x: spot.x - 1.8), speed: 9)
         }
     }
     /// 正要拨，结果到了：收手，退回去接着看。

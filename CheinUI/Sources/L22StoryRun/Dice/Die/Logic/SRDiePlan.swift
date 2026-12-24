@@ -162,16 +162,20 @@ struct SRDieJudge: Sendable {
 
     func look(_ end: SRDieRigid.End, _ s: SRDieScratch, standing: Bool) -> Verdict {
         typealias M = SRDieMath
-        func off(_ v: Double, _ r: ClosedRange<Double>) -> Double { max(0, r.lowerBound - v, v - r.upperBound) }
+        func off(_ v: Double, _ r: ClosedRange<Double>) -> Double { max(0, max(r.lowerBound - v, v - r.upperBound)) }
         let x = end.position.x, d = -end.position.z, az = atan2(-x, d), die = 2 * radius
         let eye = DGVec3(sin(az) * cos(SRDieGeometry.gaze), sin(SRDieGeometry.gaze), cos(az) * cos(SRDieGeometry.gaze))
         // 一样都不能差的：停稳、不压别人、整颗在画面里、在场地里、后一下比前一下低。
-        let lap = max(0, overlap(x, d)), side = max(0, abs(x) - max(0, yard.half(d, radius: radius))), deep = max(0, yard.near + SRDieGeometry.inner * radius - 0.1 - d, d - yard.far - heft.spare)
+        let lap = max(0, overlap(x, d)), side = max(0, abs(x) - max(0, yard.half(d, radius: radius)))
+        let front = yard.near + SRDieGeometry.inner * radius - 0.1 - d, back = d - yard.far - heft.spare, deep = max(0, max(front, back))
         var worse = 0.0, i = 1
         while i < s.peaks.count { if s.peaks[i].height >= s.peaks[i - 1].height { worse += 1 }; i += 1 }
         // 朝人的那一面偏多少。
         let n = end.rotation.rotate(SRDieGeometry.byNumber[Self.front(end.rotation, at: end.position)].normal), raw = atan2(n.x, n.z) - az, skew = abs(atan2(sin(raw), cos(raw)))
-        var bad = (lap > 0 ? 0.5 : 0) + lap * 0.1 + side + deep * 0.5 + worse * 2 + (end.calm ? 0 : 9) + max(0, skew - heft.skew) * 4 + (abs(n.y - 1 / 3.0) > 0.05 ? 3 : 0)
+        var bad = lap * 0.1 + side + deep * 0.5 + worse * 2 + max(0, skew - heft.skew) * 4
+        if lap > 0 { bad += 0.5 }
+        if !end.calm { bad += 9 }
+        if abs(n.y - 1 / 3.0) > 0.05 { bad += 3 }
         if standing {
             bad += end.fall > 0 ? off(end.fall, heft.spell) : 3
         } else if let length {
@@ -208,7 +212,7 @@ struct SRDieSeek: Sendable {
 
     /// 出手：最多试 tries 把；until 是到这个时刻就交卷（纳秒）。
     func toss(seed: UInt64, tries: Int, until: UInt64? = nil) -> SRDieTrack {
-        let yard = yard, thrown = thrown, heft = heft
+        let yard = self.yard, thrown = self.thrown, heft = self.heft
         let judge = SRDieJudge(yard: yard, camera: camera, avoid: avoid, radius: SRDieGeometry.radius, heft: heft, length: heft.length)
         return Self.search(judge, seed: seed, tries: tries, until: until) { SRDieLaunch(thrown, yard: yard, heft: heft, random: &$0) }
     }
@@ -235,7 +239,7 @@ struct SRDieSeek: Sendable {
 
     /// 结果没到：空中这一段和 track 一模一样，磕地以后立起来转的一把。
     func standing(after track: SRDieTrack, seed: UInt64, tries: Int, until: UInt64? = nil) -> SRDieTrack {
-        let yard = yard, at = track.pose(at: track.firstHit).position, heft = heft
+        let yard = self.yard, heft = self.heft, at = track.pose(at: track.firstHit).position
         let judge = SRDieJudge(yard: yard, camera: camera, avoid: avoid, radius: SRDieGeometry.radius, heft: heft, length: nil)
         let paper = SRDieScratch(seconds: 6)
         var body = SRDieRigid(launch: track.launch, walls: yard.walls), best: SRDieTrack?, i = 0
@@ -262,12 +266,13 @@ struct SRDieSeek: Sendable {
         var body = SRDieRigid(launch: launch(&first), radius: judge.radius, walls: judge.yard.walls), best: SRDieTrack?, i = 0
         body.heft = heft
         body.seconds = seconds
+        let strict = (second: heft.second, third: heft.third)
         let loose = (second: heft.second.lowerBound * 0.5...heft.second.upperBound * 1.3, third: heft.third.lowerBound * 0.3...heft.third.upperBound * 1.5)
         while i < tries && (best == nil || !best!.fits || best!.score > heft.fine) {
             if i % 8 == 7, let until, now() > until { break }
             var r = DGRandom(seed: seed &+ UInt64(i) &* 7919)
             body.launch = launch(&r)
-            body.guide = judge.length == nil ? nil : i % 6 == 5 ? loose : (second: heft.second, third: heft.third)
+            if judge.length != nil { body.guide = i % 6 == 5 ? loose : strict }
             i += 1
             let end = body.run(into: paper)
             guard end.calm else { continue }
