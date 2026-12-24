@@ -130,7 +130,8 @@ final class L06Session: ObservableObject {
         reportTarget = target
         bump(.light)
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(60))
+            // The menu this came from is still closing: the system drops a sheet that opens before it has left (QA-386).
+            await CheinSystemPopupGate.closed()
             withAnimation(CheinMotion.sheet) { reportWhat = what }
         }
     }
