@@ -2715,7 +2715,7 @@ struct ClubDetailPage: View {
     /// Sheets that had only the drag indicator get the kit's close at the leading edge (UI-STANDARD §4.2).
     private func closesWithKit(_ item: L08DetailSheet) -> Bool {
         switch item {
-        case .settings, .poster, .publish, .projectTools, .sessionTools, .welcomeNote: return true
+        case .settings, .poster, .publish, .projectTools, .sessionTools: return true
         default: return false
         }
     }
@@ -2723,7 +2723,7 @@ struct ClubDetailPage: View {
     @ViewBuilder private func sheetBody(_ item: L08DetailSheet) -> some View {
         let menu = VStack(alignment: .leading, spacing: CheinSpace.side) {
             if closesWithKit(item) {
-                L08DetailSheetClose(asks: holdsDraft(item)) { sheet = nil }
+                CheinGlassClose { sheet = nil }
                     .padding(.horizontal, CheinSpace.side)
             }
             switch item {
@@ -4361,20 +4361,6 @@ private struct L08DtScanWindow: View {
             // Reduce Motion: the scan line stays lit instead of breathing.
             guard !reduceMotion else { lit = true; return }
             withAnimation(CheinMotion.sheet.speed(0.3).repeatForever(autoreverses: true)) { lit = true }
-        }
-    }
-}
-
-/// The kit close of a club-page sheet: with typed text it asks first (the stack's `cheinDirtyGuard`), else it closes.
-private struct L08DetailSheetClose: View {
-    @Environment(\.cheinRequestDismiss) private var requestDismiss
-    /// The sheet holds typed text: ask 放弃修改 / 继续编辑 before closing.
-    let asks: Bool
-    let close: () -> Void
-
-    var body: some View {
-        CheinGlassClose {
-            if asks, let requestDismiss { requestDismiss() } else { close() }
         }
     }
 }
