@@ -108,12 +108,7 @@ public struct StoryPageView: View {
                 if let cover = page.cover {
                     cover.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                StoryBarView(title: StoryHudTitle.text(theme: page.theme, chapter: chapter.name), snapshot: snapshot, dragging: dragging, onBack: page.onBack, asked: isBarAway, bare: page.barSkin != nil, hud: hud, onEvent: onEvent)
-                    .environment(\.storySkin, page.barSkin ?? skin)
-                    .modifier(StoryPageAround(raised: raised))
-                    .accessibilityElement(children: .contain)
-                    .accessibilitySortPriority(StoryPageOrder.bar.priority)
-                    .accessibilityHidden(page.overlay != nil)
+                // 红印在下面：小雷达长出来盖住它
                 if skin.look == .paper, let count = page.stopsDone, count > 0 {
                     StorySeals(count: count)
                         .modifier(StoryPageAround(raised: raised))
@@ -123,6 +118,12 @@ public struct StoryPageView: View {
                         .opacity(isBarAway ? 0 : 1)
                         .animation(reduced ? nil : .easeOut(duration: 0.22), value: isBarAway)
                 }
+                StoryBarView(title: StoryHudTitle.text(theme: page.theme, chapter: chapter.name), snapshot: snapshot, dragging: dragging, onBack: page.onBack, asked: isBarAway, bare: page.barSkin != nil, hud: hud, onEvent: onEvent)
+                    .environment(\.storySkin, page.barSkin ?? skin)
+                    .modifier(StoryPageAround(raised: raised))
+                    .accessibilityElement(children: .contain)
+                    .accessibilitySortPriority(StoryPageOrder.bar.priority)
+                    .accessibilityHidden(page.overlay != nil)
                 if page.overlay == nil {
                     ZStack(alignment: .bottomTrailing) {
                         if let pet = page.pet { pet.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing) }
