@@ -172,5 +172,16 @@ class StatsKeepAGap(unittest.TestCase):
         self.assertIn('value: km, unit: "km")', read('CheinUI/Sources/L04Passport/HistoryPage.swift'))
 
 
+class WidgetHowtoFigureFits(unittest.TestCase):
+    """Point 12: the small widget of settings@widget-howto shows 17.4% whole."""
+
+    def test_fits(self):
+        text = read('CheinUI/Sources/CheinRoute/U3WidgetHowto.swift')
+        art = text[text.index('struct U3WidgetHowtoSearchArt: View {'):text.index('private extension View {')]
+        block = art[art.index('Text(verbatim: "17.4%")'):art.index('.frame(width: 52, height: 52')]
+        self.assertIn('.lineLimit(1)', block)
+        self.assertIn('.minimumScaleFactor(0.5)', block)
+
+
 if __name__ == '__main__':
     unittest.main()
