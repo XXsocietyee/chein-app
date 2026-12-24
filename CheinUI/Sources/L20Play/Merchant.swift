@@ -1,6 +1,9 @@
 import CheinAssets
 import CheinDesign
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 struct PlayMerchantPage: View {
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -139,15 +142,10 @@ struct PlayMerchantPage: View {
                 if next != scrolled { scrolled = next }
             }
             if !largeText {
+                // The kit's soft edge, as on every play page's bottom bar (`PlayScreen`); the bar's 16 pt top padding is
+                // part of the band, and the scroll content ends 30 pt deep, so its last line scrolls clear.
                 bar
-                    .background(
-                        LinearGradient(
-                            stops: [.init(color: CheinColor.ground.opacity(0), location: 0), .init(color: CheinColor.ground, location: 0.35)],
-                            startPoint: .top, endPoint: .bottom
-                        )
-                        .padding(.top, -CheinSpace.side)
-                        .ignoresSafeArea(edges: .bottom)
-                    )
+                    .cheinBottomFade(overlapping: CheinSpace.side, overlaysContent: true)
             }
         }
     }
@@ -354,7 +352,13 @@ struct PlayMerchantPage: View {
     }
 
     @ViewBuilder private var tools: some View {
-        Tap(action: { session.report("上海市徐汇区永嘉路 291 弄 · 已复制") }, haptic: .light) {
+        Tap(action: {
+            // The address on the message, written before the message says it was copied.
+            #if canImport(UIKit)
+            UIPasteboard.general.string = "上海市徐汇区永嘉路 291 弄"
+            #endif
+            session.report("上海市徐汇区永嘉路 291 弄 · 已复制")
+        }, haptic: .light) {
             Image(systemName: "mappin")
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)

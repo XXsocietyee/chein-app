@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 #if os(iOS)
 import UIKit.UIGestureRecognizerSubclass
 #endif
@@ -448,8 +451,10 @@ struct L13TicketWalletView: View {
                         if showsDeck {
                             deck(height: L13PresentMetrics.deckHeight)
                                 .padding(.top, 12)
+                            // ui-3 (pictures of 25): the HTML leaves about 37 pt between `1 / n` and the team row;
+                            // 10 pt left it about 18 pt under the counter.
                             teamSlot
-                                .padding(.top, 10)
+                                .padding(.top, 29)
                             if showStart {
                                 startButton
                                     .padding(.horizontal, CheinSpace.side)
@@ -510,6 +515,11 @@ struct L13TicketWalletView: View {
         } else {
             index = min(index, max(tickets.count - 1, 0))
         }
+    }
+
+    /// 全屏 on the card's back: only while its code is on screen.
+    static func offersFullScreen(completed: Bool, qr: String) -> Bool {
+        !completed && qr == "ready"
     }
 
     /// Turns the deck to the focused ticket (by ticket or order id); `focus-missing` when the wallet has none.
@@ -602,7 +612,8 @@ struct L13TicketWalletView: View {
                 retryLive()
             }
         case "focus-missing":
-            L13BusyStatus(title: L13Copy.focusMissing, detail: L13Copy.focusMissingDetail, symbol: "ticket", actionTitle: L13StateCopy.tryAgain) {
+            // zzz-r2-1219f.js:355: 没找到这张票 · 回到参与记录再试一次 · 重试.
+            L13BusyStatus(title: L13Copy.walletTicketNotFound, detail: L13Copy.walletTicketNotFoundDetail, symbol: "ticket", actionTitle: L13StateCopy.tryAgain) {
                 retryLive()
             }
         case "signed-out":
@@ -1309,7 +1320,8 @@ private struct L13TicketFace: View {
                 Button(CheinCopy(zh: "订单", en: "Order").text(lang), action: onOrder)
                     .buttonStyle(L13PaperLinkStyle())
                 Spacer(minLength: 8)
-                if !ticket.completed {
+                // 全屏 only with a code on the card (not while it loads or failed, ticket-wallet@qr-error).
+                if L13TicketWalletView.offersFullScreen(completed: ticket.completed, qr: qr) {
                     Button(action: onFull) {
                         Label(CheinCopy(zh: "全屏", en: "Full screen").text(lang), systemImage: "qrcode")
                     }
@@ -1439,6 +1451,7 @@ struct L13TicketDetailView: View {
     @EnvironmentObject private var session: L13Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var scenePhase
     @State private var live: String
     @State private var bright = true
     @State private var land: Bool
@@ -1449,6 +1462,8 @@ struct L13TicketDetailView: View {
     @State private var retrying = false
     @State private var brightTold: Date?
     @State private var brightnessHint: CheinCopy?
+    /// The screen brightness before 提亮 raised it; restored when the code goes or the page leaves.
+    @State private var savedBrightness: CGFloat?
     @State private var covers: [L13Cover] = []
     /// Live: the server-issued entry code (memory only); nil while issuing.
     @State private var liveCode: String?
@@ -1461,6 +1476,14 @@ struct L13TicketDetailView: View {
         self.ticket = ticket
         _live = State(initialValue: state)
         _land = State(initialValue: state == "landscape")
+    }
+
+    /// The sample `offline` picture (cached content, 离线码). Live has no offline code: codes are issued by the server
+    /// and kept in memory, so without a network the page shows its error block with 重试 (ui-3, 12-24).
+    private var offline: Bool { Self.showsOffline(live, hasData: session.data != nil) }
+
+    static func showsOffline(_ live: String, hasData: Bool) -> Bool {
+        !hasData && live == "offline"
     }
 
     /// This ticket's order. QA-384: live, nil until it is read (`readOrder`), never a sample or another order; its
@@ -1507,8 +1530,19 @@ struct L13TicketDetailView: View {
             }
         }
         .overlay { L13CoverHost(stack: $covers) }
-        .onAppear(perform: announceBright)
-        .onChange(of: live) { _, _ in announceBright() }
+        .onAppear {
+            syncBrightness()
+            announceBright()
+        }
+        .onChange(of: live) { _, _ in
+            syncBrightness()
+            announceBright()
+        }
+        .onChange(of: bright) { _, _ in syncBrightness() }
+        // An app's brightness stays until the phone locks: give it back when the scene leaves `.active` (Home Screen,
+        // app switcher), raise it again on return while the code still shows.
+        .onChange(of: scenePhase) { _, _ in syncBrightness() }
+        .onDisappear(perform: restoreBrightness)
         .task(id: live) { await tick() }
         .task { await issueLive() }
         .task { await readOrder() }
@@ -1535,7 +1569,7 @@ struct L13TicketDetailView: View {
     private var present: some View {
         ScrollView {
             VStack(spacing: 0) {
-                if live == "offline" {
+                if offline {
                     L13ErrBanner(copy: L13Copy.offlineBanner)
                         .padding(.bottom, CheinRadius.s)
                 }
@@ -1710,7 +1744,7 @@ struct L13TicketDetailView: View {
                     }
                     .padding(12)
                     .rotationEffect(.degrees(land && typeSize > .large ? 90 : 0))
-                    .overlay { if live != "offline" { L13ScanBand() } }
+                    .overlay { if !offline { L13ScanBand() } }
                 }
                 .buttonStyle(L13PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "入场码，轻点刷新", en: "Entry code, tap to refresh").text(lang)))
@@ -1748,7 +1782,7 @@ struct L13TicketDetailView: View {
     private var countdown: some View {
         VStack(spacing: 8) {
             Group {
-                if live == "offline" {
+                if offline {
                     Text(L13Copy.offlineCode.text(lang))
                 } else if live == "error" {
                     Text(L13Copy.codeMissing.text(lang))
@@ -1762,7 +1796,7 @@ struct L13TicketDetailView: View {
             .font(.chein(.footnote))
             .foregroundStyle(CheinPaper.ink2)
             .multilineTextAlignment(.center)
-            if live != "error" && live != "offline" {
+            if live != "error" && !offline {
                 Capsule()
                     .fill(CheinPaper.fill)
                     .frame(width: 120, height: 4)
@@ -1973,6 +2007,45 @@ struct L13TicketDetailView: View {
         }
     }
 
+    /// 已调至最高亮度，离开后恢复 is true: while 提亮 is on and a code is shown, the screen runs at full brightness;
+    /// otherwise, and when the page leaves, the player's own brightness comes back.
+    static func raisesBrightness(bright: Bool, live: String, active: Bool = true) -> Bool {
+        active && bright && ["normal", "landscape", "offline"].contains(live)
+    }
+
+    private func syncBrightness() {
+        if Self.raisesBrightness(bright: bright, live: live, active: scenePhase == .active) {
+            brighten()
+        } else {
+            restoreBrightness()
+        }
+    }
+
+    #if canImport(UIKit)
+    /// The screen of the active window scene (as `official-detail` brightens its check-in code).
+    private var screen: UIScreen? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.screen
+    }
+    #endif
+
+    /// Saves the player's own brightness once, before raising it; never the raised value (a second call while
+    /// raised keeps the first saved value).
+    private func brighten() {
+        #if canImport(UIKit)
+        guard savedBrightness == nil, let screen else { return }
+        savedBrightness = screen.brightness
+        screen.brightness = 1
+        #endif
+    }
+
+    private func restoreBrightness() {
+        #if canImport(UIKit)
+        if let savedBrightness, let screen { screen.brightness = savedBrightness }
+        savedBrightness = nil
+        #endif
+    }
+
     private func announceBright() {
         guard live == "normal", bright else { return }
         if let brightTold, Date().timeIntervalSince(brightTold) < 8 { return }
@@ -1983,7 +2056,7 @@ struct L13TicketDetailView: View {
 
     private func tick() async {
         guard live == "normal" || live == "landscape" || live == "offline" else { return }
-        let spoken = live != "offline"
+        let spoken = !offline
         var silent = 0
         while !Task.isCancelled {
             try? await Task.sleep(nanoseconds: 1_000_000_000)
@@ -2133,9 +2206,9 @@ struct L13CoverHost: View {
         case .walletMenu:
             [
                 item(L13Copy.orders) { session.go(CheinLink.to("order-list")) },
-                item(L13Copy.coupons) { session.go(CheinLink.to("coupon-wallet")) },
-                item(L13Copy.invoices) { session.go(CheinLink.to("invoice-list")) },
-                item(L13Copy.refreshWallet) { session.toast(L13Copy.walletFresh, haptic: .success) }
+                item(L13Copy.coupons) { session.go(CheinLink.to("coupon-wallet")) }
+            ] + (session.invoicesOpen ? [item(L13Copy.invoices) { session.go(CheinLink.to("invoice-list")) }] : []) + [
+                item(L13Copy.refreshWallet) { session.refreshWalletFromMenu() }
             ]
         case .ticketMenu:
             // O8: the ticket wallet only reads; a refund is asked for from the order (申请退款), not here.
@@ -2212,24 +2285,30 @@ struct L13CoverHost: View {
     private var invite: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L13Text(copy: L13Copy.inviteBlurb, style: .subhead, color: CheinColor.textSecondary)
-            ForEach([
-                (L13Copy.ayou, L13Copy.walksOften),
-                (L13Copy.laoZhou, L13Copy.clubMember),
-                (L13Copy.kiki, L13Copy.mutuals)
-            ], id: \.0.zh) { person in
-                Button {
-                    session.toast(L13Copy.sentTo(person.0.text(lang)), haptic: .success)
-                } label: {
-                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                        L13Text(copy: person.0, style: .body, weight: .semibold)
-                        L13Text(copy: person.1, style: .footnote, color: CheinColor.textSecondary)
+            // The sample friends receive nothing, so the list (and its 已发送给) stays in previews only.
+            if CheinData.samplesAllowed {
+                ForEach([
+                    (L13Copy.ayou, L13Copy.walksOften),
+                    (L13Copy.laoZhou, L13Copy.clubMember),
+                    (L13Copy.kiki, L13Copy.mutuals)
+                ], id: \.0.zh) { person in
+                    Button {
+                        session.toast(L13Copy.sentTo(person.0.text(lang)), haptic: .success)
+                    } label: {
+                        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                            L13Text(copy: person.0, style: .body, weight: .semibold)
+                            L13Text(copy: person.1, style: .footnote, color: CheinColor.textSecondary)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                     }
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+                    .buttonStyle(L13PressStyle())
                 }
-                .buttonStyle(L13PressStyle())
             }
-            CheinButton(L13Copy.copyInvite.text(lang), haptic: .light) {
-                session.copyOutcome(CheinLink.to("ticket-wallet"), L13Copy.inviteCopied)
+            // The copied value is a page id, not an invite link, so the button stays in previews only.
+            if CheinData.samplesAllowed {
+                CheinButton(L13Copy.copyInvite.text(lang), haptic: .light) {
+                    session.copyOutcome(CheinLink.to("ticket-wallet"), L13Copy.inviteCopied)
+                }
             }
         }
     }

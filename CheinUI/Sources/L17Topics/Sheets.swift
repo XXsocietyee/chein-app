@@ -378,7 +378,10 @@ struct L17CustomersSheet: View {
                 }
                 .buttonStyle(L17PressStyle())
             }
-            CheinButton(L17Copy("定向广播", "Direct notice").text(lang)) { session.present(.broadcast) }
+            // The sample broadcast reaches nobody (its 已发送给 3 位玩家 is a toast only): previews only.
+            if CheinData.samplesAllowed {
+                CheinButton(L17Copy("定向广播", "Direct notice").text(lang)) { session.present(.broadcast) }
+            }
         }
         .padding(L17Metric.inset)
     }
@@ -408,6 +411,8 @@ struct L17BroadcastSheet: View {
             return
         }
         session.dismissSheet()
+        // Previews only: the entry is hidden in Release and live sessions (the broadcast reaches nobody).
+        guard CheinData.samplesAllowed else { return }
         session.report(L17Copy("已发送给 3 位玩家", "Sent to 3 players"))
     }
 }
@@ -421,8 +426,11 @@ struct L17QRSheet: View {
             L17SheetHeader(title: L17Copy("主题二维码", "Theme QR code")) { session.dismissSheet() }
             L17Mark(symbol: "qrcode").frame(width: L17Metric.hero, height: L17Metric.hero)
             L17Text(L17Copy("玩家扫码直接进入主题购票页", "A scan opens the theme's ticket page"), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
-            CheinButton(L17Copy("保存图片", "Save image").text(lang)) {
-                session.report(L17Copy("已保存到相册", "Saved to Photos"))
+            // The QR is a placeholder symbol and nothing is written to Photos: previews only.
+            if CheinData.samplesAllowed {
+                CheinButton(L17Copy("保存图片", "Save image").text(lang)) {
+                    session.report(L17Copy("已保存到相册", "Saved to Photos"))
+                }
             }
         }
         .padding(L17Metric.inset)

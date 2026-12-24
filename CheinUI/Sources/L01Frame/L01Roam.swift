@@ -325,8 +325,8 @@ struct RoamPage: View {
     private var passportError: some View {
         L01RoamStateBox(
             symbol: "exclamationmark.triangle",
-            title: CheinCopy(zh: "漫游护照读取失败", en: "Couldn’t load Roam Passport"),
-            detail: CheinCopy(zh: "网络开小差了，再试一次", en: "Network hiccup, try again"),
+            title: CheinCopy(zh: "漫游护照加载失败", en: "Couldn't load Roam Passport"),
+            detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
             actionTitle: CheinCopy(zh: "重试", en: "Retry")
         ) {
             taps += 1
@@ -390,7 +390,7 @@ struct RoamPage: View {
     /// `P.ui.error` in the band: 出错了 and a full-width 重试 (the live read's message is read out to VoiceOver).
     private var peekError: some View {
         VStack(spacing: CheinSpace.side) {
-            L01Text(CheinCopy(zh: "出错了", en: "Something went wrong"))
+            L01Text(CheinCopy(zh: "加载失败", en: "Couldn't load"))
                 .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityHint(Text(roamErrorDetail.text(lang)))

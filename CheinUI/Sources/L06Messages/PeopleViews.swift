@@ -530,7 +530,7 @@ struct FriendProfileView: View {
                 L06PeopleEmpty(
                     icon: "exclamationmark.triangle",
                     title: CheinCopy(zh: "主页加载失败", en: "Couldn't load this profile"),
-                    detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
+                    detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
                     actionTitle: CheinCopy(zh: "重试", en: "Retry")
                 ) {
                     withAnimation(CheinMotion.push) { phase = "normal" }
@@ -729,7 +729,7 @@ struct FriendProfileView: View {
         var items: [L06PeopleAction] = [
             L06PeopleAction(title: CheinCopy(zh: "发私信", en: "Send direct message")) {
                 // AgePolicy: DMs to non-connections are gated per band (no-op for adults).
-                guard CheinAgeGate.featureAllowed(.directMessagesWithNonConnections) else { return }
+                guard CheinAgeGate.enter(.directMessagesWithNonConnections) else { return }
                 session.go(CheinLink.to("im-chat"), state: isBlocked ? "blocked" : "normal", context: ["peer": peer])
             },
             L06PeopleAction(title: CheinCopy(zh: "分享主页", en: "Share profile")) {

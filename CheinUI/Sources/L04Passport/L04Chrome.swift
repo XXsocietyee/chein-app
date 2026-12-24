@@ -809,15 +809,24 @@ struct L04ShareSheet: View {
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(maxWidth: .infinity)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: CheinSpace.side) {
-                    share(L04Copy.wechatFriend, "bubble.left", L04Copy.sentWeChat)
-                    share(L04Copy.moments, "sparkle", L04Copy.sharedMoments)
-                    share(L04Copy.copyLink, "square.and.arrow.up", L04Copy.linkCopied)
-                    share(L04Copy.makePoster, "camera", L04Copy.posterReady)
-                    share(L04Copy.saveImage, "square.and.arrow.down", L04Copy.savedPhotos)
+            if !CheinData.samplesAllowed {
+                // Release and live sessions: the system share sheet and a real copy; the toast-only targets stay in previews.
+                CheinShareTargets(title: L04Copy.cityFog.text(lang), text: L04Copy.cityFog.text(lang), link: CheinShareLink.link()) {
+                    session.dismissOverlays()
+                    session.say(CheinShareTargets.copied)
                 }
                 .padding(.vertical, CheinSpace.side)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: CheinSpace.side) {
+                        share(L04Copy.wechatFriend, "bubble.left", L04Copy.sentWeChat)
+                        share(L04Copy.moments, "sparkle", L04Copy.sharedMoments)
+                        share(L04Copy.copyLink, "square.and.arrow.up", L04Copy.linkCopied)
+                        share(L04Copy.makePoster, "camera", L04Copy.posterReady)
+                        share(L04Copy.saveImage, "square.and.arrow.down", L04Copy.savedPhotos)
+                    }
+                    .padding(.vertical, CheinSpace.side)
+                }
             }
         }
         .padding(CheinSpace.side)
@@ -828,8 +837,7 @@ struct L04ShareSheet: View {
     private func share(_ title: CheinCopy, _ symbol: String, _ outcome: CheinCopy) -> some View {
         L04Hit(haptic: .light) {
             session.dismissOverlays()
-            // F10: no real share target behind these rows; outside previews say so instead of a fake success.
-            session.say(CheinData.samplesAllowed ? outcome : CheinCopy(zh: "暂时不能分享", en: "Sharing isn't available right now"))
+            session.say(outcome)
         } label: {
             VStack(spacing: CheinRadius.xs) {
                 Image(systemName: symbol)

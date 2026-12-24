@@ -151,4 +151,87 @@ struct AgePolicyTests {
             "CLUB_JOIN", "EVENT_REGISTRATION", "DM_NON_CONNECTION", "PUBLIC_LOCATION", "PAID_ORDER", "MERCHANT_SIDE", "STUDIO_PUBLISH"
         ])
     }
+
+    // MARK: the system's age range at first start
+
+    private static let replies: [SystemAgeReply?] = [
+        nil, .range(lower: 18, upper: nil), .range(lower: 16, upper: 18), .range(lower: nil, upper: 13), .declined, .unavailable
+    ]
+
+    @Test("China and an unknown market never ask and keep the app's own question", arguments: [RegionalMarket.china, nil])
+    func otherMarketsNeverAsk(market: RegionalMarket?) {
+        #expect(SystemAgeCheck.runs(in: market) == false)
+        for eligibility in [SystemAgeEligibility.applies, .doesNotApply, .unavailable] {
+            #expect(SystemAgeCheck.asks(market: market, eligibility: eligibility) == false)
+            for reply in Self.replies {
+                #expect(SystemAgeCheck.access(market: market, eligibility: eligibility, reply: reply) == .ownQuestion)
+            }
+        }
+    }
+
+    @Test("US: the system is asked only when age features apply")
+    func asksOnlyWhenEligible() {
+        #expect(SystemAgeCheck.runs(in: .unitedStates))
+        #expect(SystemAgeCheck.asks(market: .unitedStates, eligibility: .applies))
+        for eligibility in [SystemAgeEligibility.doesNotApply, .unavailable] {
+            #expect(SystemAgeCheck.asks(market: .unitedStates, eligibility: eligibility) == false)
+            for reply in Self.replies {
+                #expect(SystemAgeCheck.access(market: .unitedStates, eligibility: eligibility, reply: reply) == .ownQuestion)
+            }
+        }
+    }
+
+    private func access(_ reply: SystemAgeReply?) -> AgeAccess {
+        SystemAgeCheck.access(market: .unitedStates, eligibility: .applies, reply: reply)
+    }
+
+    @Test("18 or over is open and skips the app's question, whatever it stored earlier")
+    func adultRangeOpens() {
+        #expect(access(.range(lower: 18, upper: nil)) == .open)
+        #expect(access(.range(lower: 21, upper: nil)) == .open)
+        for confirmed in [true, false] {
+            for declined in [true, false] {
+                #expect(SystemAgeCheck.signInStep(.open, confirmedEarlier: confirmed, declinedEarlier: declined) == .proceed)
+            }
+        }
+    }
+
+    @Test("Under 18 closes, also when the app's question was confirmed earlier", arguments: [
+        SystemAgeReply.range(lower: nil, upper: 13), .range(lower: 13, upper: 16), .range(lower: 16, upper: 18), .range(lower: 16, upper: 17)
+    ])
+    func minorRangeCloses(reply: SystemAgeReply) {
+        #expect(access(reply) == .closed)
+        #expect(SystemAgeCheck.signInStep(access(reply), confirmedEarlier: true, declinedEarlier: false) == .blocked)
+        #expect(SystemAgeCheck.canAskAgain(reply) == false)
+    }
+
+    @Test("Declined, or a range that does not show 18, is never adult and may be asked again", arguments: [
+        SystemAgeReply.declined, .range(lower: nil, upper: nil), .range(lower: 16, upper: nil)
+    ])
+    func declinedIsNeverAdult(reply: SystemAgeReply) {
+        #expect(access(reply) == .closed)
+        #expect(SystemAgeCheck.signInStep(access(reply), confirmedEarlier: true, declinedEarlier: false) == .blocked)
+        #expect(SystemAgeCheck.canAskAgain(reply))
+    }
+
+    @Test("An error, or no answer yet, never locks: the app's own question decides as before")
+    func errorNeverLocks() {
+        for reply in [SystemAgeReply.unavailable, nil] {
+            #expect(access(reply) == .ownQuestion)
+            #expect(SystemAgeCheck.canAskAgain(reply) == false)
+        }
+        #expect(SystemAgeCheck.signInStep(.ownQuestion, confirmedEarlier: false, declinedEarlier: false) == .ask)
+        #expect(SystemAgeCheck.signInStep(.ownQuestion, confirmedEarlier: true, declinedEarlier: false) == .proceed)
+        #expect(SystemAgeCheck.signInStep(.ownQuestion, confirmedEarlier: false, declinedEarlier: true) == .blocked)
+        #expect(SystemAgeCheck.signInStep(.ownQuestion, confirmedEarlier: true, declinedEarlier: true) == .blocked)
+    }
+
+    @Test("Asking again: a new answer counts, an error keeps the earlier one")
+    func askingAgain() {
+        let adult = SystemAgeReply.range(lower: 18, upper: nil)
+        #expect(SystemAgeCheck.latest(adult, after: .declined) == adult)
+        #expect(access(SystemAgeCheck.latest(adult, after: .range(lower: 16, upper: 18))) == .open)
+        #expect(SystemAgeCheck.latest(.unavailable, after: .declined) == .declined)
+        #expect(SystemAgeCheck.latest(.unavailable, after: nil) == .unavailable)
+    }
 }

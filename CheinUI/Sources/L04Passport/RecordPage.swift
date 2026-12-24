@@ -402,9 +402,12 @@ struct RecordPage: View {
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             HStack(alignment: .top, spacing: CheinSpace.side) {
-                L04BusyButton(title: L04Copy.savePhotos, busyTitle: L04Copy.savedPhotos) {
-                    session.dismissOverlays()
-                    session.say(L04Copy.savedPhotos)
+                // Nothing is written to Photos here, so the save stays in previews only.
+                if CheinData.samplesAllowed {
+                    L04BusyButton(title: L04Copy.savePhotos, busyTitle: L04Copy.savedPhotos) {
+                        session.dismissOverlays()
+                        session.say(L04Copy.savedPhotos)
+                    }
                 }
                 CheinButton(L04Copy.wechatShare.text(lang), kind: .secondary) {
                     session.presentShare()
@@ -431,8 +434,11 @@ struct RecordPage: View {
             }
             if mode != "share-drawing" && mode != "share-unmade" {
                 HStack(alignment: .top, spacing: CheinSpace.side) {
-                    L04BusyButton(title: L04Copy.savePhotos, busyTitle: L04Copy.savedPhotos) {
-                        session.say(L04Copy.savedPhotos)
+                    // Nothing is written to Photos here, so the save stays in previews only.
+                    if CheinData.samplesAllowed {
+                        L04BusyButton(title: L04Copy.savePhotos, busyTitle: L04Copy.savedPhotos) {
+                            session.say(L04Copy.savedPhotos)
+                        }
                     }
                     CheinButton(L04Copy.wechatShare.text(lang), kind: .secondary) {
                         session.presentShare()

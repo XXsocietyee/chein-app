@@ -24,7 +24,7 @@ enum U3SendToChatCopy {
     static let sent = CheinCopy(zh: "已发送", en: "Sent")
     static let retry = CheinCopy(zh: "重试", en: "Retry")
     static let offline = CheinCopy(zh: "网络未连接", en: "You're offline")
-    static let loadFailed = CheinCopy(zh: "最近的聊天没有加载出来", en: "Couldn't load recent chats")
+    static let loadFailed = CheinCopy(zh: "最近的聊天加载失败", en: "Couldn't load recent chats")
     static let searchFailed = CheinCopy(zh: "没有搜到，稍后再试", en: "Search didn't work. Try again later")
     static let group = CheinCopy(zh: "群聊", en: "Group")
     static let picked = CheinCopy(zh: "已选", en: "Selected")

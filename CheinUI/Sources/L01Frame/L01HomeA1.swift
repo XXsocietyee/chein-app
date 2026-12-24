@@ -37,7 +37,7 @@ struct HomePage: View {
                     // Prototype home@error (`A1.error`): the bar stays, the feed is replaced by one retry box.
                     L01ClubsStateBox(
                         symbol: "wifi.slash",
-                        title: CheinCopy(zh: "首页没有加载出来", en: "Home didn't load"),
+                        title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
                         detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
                         actionTitle: CheinCopy(zh: "重试", en: "Retry"),
                         largeGlyph: true

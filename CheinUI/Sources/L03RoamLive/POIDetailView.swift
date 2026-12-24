@@ -24,7 +24,7 @@ enum L03POICopy {
     static let allReviews = CheinCopy(zh: "全部评价", en: "All reviews")
     static let deleteMine = CheinCopy(zh: "删除我的评价", en: "Delete my review")
     static let reviewFail = CheinCopy(zh: "评价没有发出去 · 请重试", en: "Review not sent · try again")
-    static let merchantFail = CheinCopy(zh: "商家信息没读到 · 轻点重试", en: "Shop info didn't load · tap to retry")
+    static let merchantFail = CheinCopy(zh: "商家信息加载失败 · 轻点重试", en: "Couldn't load shop info · Tap to retry")
 
     /// `PLACE_G`: the seal carved for each place.
     static func glyph(_ poi: L03POI) -> String {

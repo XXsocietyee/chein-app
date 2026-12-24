@@ -32,6 +32,8 @@ public enum L09PayoutWrite: Sendable, Equatable {
 @MainActor public protocol L09PayoutData: AnyObject {
     /// Bind and unbind need the payout area open (the old page hid both buttons otherwise).
     var l09PayoutWritesOpen: Bool { get }
+    /// Bind can succeed only with the one-time WeChat code; without it 同意并绑定 / 重新绑定 are not shown.
+    var l09PayoutBindOpen: Bool { get }
     /// The club whose receiver the page reads when the link names none: the first of `/api/club/settlement/mine`
     /// (the old `mine` route). `.empty` is the page's `no-club` state.
     func l09PayoutDefaultClub() async -> CheinLoad<Int>

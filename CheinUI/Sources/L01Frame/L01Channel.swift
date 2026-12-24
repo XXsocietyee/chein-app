@@ -484,7 +484,12 @@ struct ChannelRoot: View {
     }
 
     /// zz-ix.js menuFor(.dc-ch).
+    /// The sample rooms have no link, so 复制链接 (it copied nothing) stays in previews only.
     private func roomMenu(_ room: L01Fixtures.Room) -> [L01ChanLiftItem] {
+        roomMenuRows(room).filter { CheinData.samplesAllowed || $0.title.zh != "复制链接" }
+    }
+
+    private func roomMenuRows(_ room: L01Fixtures.Room) -> [L01ChanLiftItem] {
         [
             L01ChanLiftItem(title: CheinCopy(zh: "标为已读", en: "Mark as read"), symbol: "checkmark") {
                 withAnimation(reduce ? nil : CheinMotion.pop) { _ = session.readRooms.insert(room.id) }

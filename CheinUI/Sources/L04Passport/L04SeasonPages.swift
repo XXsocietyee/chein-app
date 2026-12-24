@@ -49,7 +49,7 @@ struct L04PassportSetsPage: View {
             switch state {
             case "loading": L04SeasonSkeleton()
             case "error":
-                L04StateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "印章册没有读到", en: "Couldn't load the stamp books"),
+                L04StateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
                             detail: L04Copy.networkAgain, actionTitle: CheinCopy(zh: "重试", en: "Try again"), style: .halo) { session.open("passport-sets") }
             case "empty":
                 VStack(spacing: 10) {

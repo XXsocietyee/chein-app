@@ -251,12 +251,14 @@ struct MerchantOperationsEditor: View {
             MerchantNPCKnowledgeDraftEntry(document: model).id(coordinator.draftIdentity)
             MerchantNPCMapPointEntry(document: model)
         case .template(let value):
-            Section {
-                Button("merchant.assist.title", systemImage: "sparkles") {
-                    let flow = templateAssistFactory?(coordinator) ?? MerchantTemplateAssistFlow(coordinator: coordinator, client: nil)
-                    assist = .init(flow: flow)
-                }.disabled(!coordinator.isCurrent || coordinator.isLocked || coordinator.confirmation != nil)
-                    .accessibilityIdentifier("merchant.assist.open")
+            if PlayerLaunch.aiFeaturesEnabled {
+                Section {
+                    Button("merchant.assist.title", systemImage: "sparkles") {
+                        let flow = templateAssistFactory?(coordinator) ?? MerchantTemplateAssistFlow(coordinator: coordinator, client: nil)
+                        assist = .init(flow: flow)
+                    }.disabled(!coordinator.isCurrent || coordinator.isLocked || coordinator.confirmation != nil)
+                        .accessibilityIdentifier("merchant.assist.open")
+                }
             }
             MerchantOperationsMediaPreview(source: value.imgURL, title: "merchant.operations.cover", isExample: isExample)
             Section("merchant.operations.template") {

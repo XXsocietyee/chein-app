@@ -93,7 +93,7 @@ struct OrientScorePage: View {
                         action: CheinCopy(zh: "去漫游", en: "Explore").text(lang)
                     ) { bus.push(CheinLink.to("roam"), lang: lang) }
                 case "error":
-                    L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "计分没有加载出来", en: "Couldn’t load the score"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重新读取", en: "Reload"), busy: true) {
+                    L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "计分加载失败", en: "Couldn't load the score"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重新读取", en: "Reload"), busy: true) {
                         phase = "normal"
                     }
                 case "choosing":
@@ -346,7 +346,7 @@ struct OrientScorePage: View {
             if phase == "board-empty" {
                 L16InlineEmpty(symbol: "trophy", title: CheinCopy(zh: "本场暂无成绩", en: "No results yet"))
             } else if phase == "board-error" {
-                L16InlineEmpty(symbol: "wifi.slash", title: CheinCopy(zh: "榜单没加载出来", en: "Couldn’t load the board"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
+                L16InlineEmpty(symbol: "wifi.slash", title: CheinCopy(zh: "榜单加载失败", en: "Couldn't load the board"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
                     withAnimation(reduceMotion ? nil : CheinMotion.push) {
                         showBoard = true
                         phase = "normal"

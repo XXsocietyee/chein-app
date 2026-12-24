@@ -234,7 +234,5 @@ enum L20ENPoiLive {
         "无法打开相机": "Can't open the camera",
         "登录后才能完成挑战": "Sign in to complete the challenge",
         "还没有配置挑战": "This place has no challenge yet",
-        "官方地点挑战": "Official place challenge",
-        "拍下你到达这里的样子": "Take a photo of yourself here"
     ]
 }

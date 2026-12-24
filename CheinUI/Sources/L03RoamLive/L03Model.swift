@@ -661,7 +661,7 @@ enum L03Text {
     static let stops = CheinCopy(zh: "节点", en: "Stop")
     static let suggested = CheinCopy(zh: "参考停留", en: "Suggested stay")
     static let copyName = CheinCopy(zh: "复制线路名", en: "Copy route name")
-    static let network = CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment.")
+    static let network = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
     static let loading = CheinCopy(zh: "正在读取", en: "Loading")
     static let depart = CheinCopy(zh: "外滩源一小圈 · 12月11日 15:42 出发", en: "Rockbund mini loop · Departs Dec 11 15:42")
     static let show = CheinCopy(zh: "显示", en: "Show")

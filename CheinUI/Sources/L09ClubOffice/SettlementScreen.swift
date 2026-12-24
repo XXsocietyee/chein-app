@@ -50,6 +50,18 @@ struct SettlementScreen: View {
 
     private var isLive: Bool { !prototype }
 
+    private var stageRows: [(String, String)] {
+        var rows: [(String, String)] = [
+            (CheinCopy(zh: "待结算", en: "Pending").text(lang), CheinCopy(zh: "活动结束后进入客诉期", en: "Complaint period starts after the event").text(lang)),
+            (CheinCopy(zh: "客诉中", en: "In dispute").text(lang), CheinCopy(zh: "暂不可提现", en: "Not withdrawable yet").text(lang)),
+            (CheinCopy(zh: "可提现", en: "Withdrawable").text(lang), CheinCopy(zh: "联系平台客服", en: "Contact platform support").text(lang))
+        ]
+        if !isLive {
+            rows.append((CheinCopy(zh: "自由探索", en: "Free roam").text(lang), CheinCopy(zh: "线下结款，平台不代收", en: "Settled offline, not collected by the platform").text(lang)))
+        }
+        return rows
+    }
+
     private var topics: [L09SettlementTopic] {
         if isLive {
             return (liveSummary?.topics ?? []).map { (row: L09LiveTopic) -> L09SettlementTopic in L09Live.topic(row) }
@@ -601,8 +613,7 @@ struct SettlementScreen: View {
                     .padding(.top, CheinRadius.xs / 2)
                 if unverified > 0 {
                     OfficeText(
-                        copy: CheinCopy(zh: "\(unverified) 笔已结算记录缺少入账证据，合计待核验",
-                                        en: "\(unverified) settled records lack credit evidence; the total is pending verification"),
+                        copy: CheinCopy(zh: "\(unverified) 笔金额待核验", en: "\(unverified) amounts pending verification"),
                         style: .caption,
                         color: CheinColor.textTertiary
                     )
@@ -849,11 +860,8 @@ struct SettlementScreen: View {
             }
         case .stage:
             L09SettlementSheetBody(title: CheinCopy(zh: "资金阶段", en: "Funding stage")) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    OfficeText(copy: CheinCopy(zh: "待结算（活动未结束）：活动结束后进入客诉期。", en: "Awaiting settlement (event not ended): The complaint period starts after the event ends."), style: .footnote, color: CheinColor.textSecondary)
-                    OfficeText(copy: CheinCopy(zh: "客诉处理中：客诉期内的金额暂不可提现。", en: "Complaint in progress: Amounts within the complaint period can't be withdrawn yet."), style: .footnote, color: CheinColor.textSecondary)
-                    OfficeText(copy: CheinCopy(zh: "可提现：可以联系平台客服发起提现。", en: "Withdrawable: contact platform support to start a withdrawal."), style: .footnote, color: CheinColor.textSecondary)
-                }
+                // The prototype's key/value list; 自由探索 only where the free-roam block shows (review host).
+                L09SettlementKVList(rows: stageRows)
                 L09SettlementSheetButton(title: CheinCopy(zh: "知道了", en: "Got it"), haptic: .light)
                     .padding(.top, CheinRadius.xs / 4)
             }

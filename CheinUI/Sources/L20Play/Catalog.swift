@@ -70,6 +70,15 @@ public enum L20Play {
     /// This lane's page ids.
     static let ownPages: Set<String> = Set(pages.map(\.id))
 
+    /// The pages a live player sees (poi-challenge from the place page, play-circle by an old link, studio2-test from
+    /// the story editor). Opened from the app's router inside its stack, they use the kit's frame: the system bar with
+    /// its back and swipe, and every page they open is a real push. Previews keep the lane's own frame.
+    static let kitFramed: Set<String> = ["poi-challenge", "play-circle", "studio2-test"]
+
+    static func usesKitFrame(_ pageID: String, hosted: Bool, inStack: Bool) -> Bool {
+        hosted && inStack && kitFramed.contains(pageID)
+    }
+
     /// play-scan without the live scanner and checkin can only pretend to read a code.
     /// `hosted` + `fixture` (QA-290, Debug `--fixture-world` only): the preview-only pages render natively.
     @MainActor
@@ -92,12 +101,50 @@ public struct L20PlayHost: View {
     @StateObject private var session: L20Session
     @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLocalBack) private var localBack
+    @Environment(\.cheinStackHost) private var stackHost
+    @Environment(\.cheinPushedPage) private var pushedPage
+    @Environment(\.dismiss) private var dismiss
+    private let rootID: String
 
     public init(pageID: String = "play-hub", state: String = "normal", params: [String: String] = [:]) {
+        rootID = pageID
         _session = StateObject(wrappedValue: L20Session(pageID: pageID, state: state, params: params))
     }
 
     @ViewBuilder public var body: some View {
+        // Only where the router shows the native page (no redirect, no old screen).
+        if L20Play.usesKitFrame(rootID, hosted: sessionPage != nil, inStack: stackHost != nil),
+           L20Play.entry(for: rootID, hosted: true, live: CheinData.resolve(L20PlayData.self) != nil) == nil {
+            framed
+        } else {
+            swapped
+        }
+    }
+
+    /// The kit's frame: the page sits on the app's stack under the system bar (back and swipe from the stack); what it
+    /// opens is pushed on the same stack and pops one page at a time.
+    private var framed: some View {
+        L20Router()
+            .environmentObject(session)
+            .environment(\.l20KitFrame, true)
+            // The system bar shows the back on a pushed page; the page's own back steps aside (NATIVE-RULES R1).
+            .environment(\.cheinSystemBack, pushedPage)
+            .navigationDestination(item: $session.pushed) { push in
+                L20PushedPage(push: push) { [weak session] in session?.pushed = nil }
+            }
+            .onAppear {
+                session.framed = true
+                let pop = localBack
+                let dismiss = dismiss
+                session.leave = {
+                    MainActor.assumeIsolated {
+                        if let pop { pop() } else { dismiss() }
+                    }
+                }
+            }
+    }
+
+    @ViewBuilder private var swapped: some View {
         Group {
             // Gate the entire router: a direct broadcast link also seeds a sheet.
             if let entry = L20Play.entry(for: session.pageID, hosted: sessionPage != nil, live: CheinData.resolve(L20PlayData.self) != nil) {
@@ -130,5 +177,26 @@ public struct L20PlayHost: View {
             guard session?.canGoBack == true else { return }
             session?.back()
         }
+    }
+}
+
+/// A page that a framed L20 page pushed: an L20 page in its own host (framed again when it is a live page), or another
+/// lane's page through the app's router. The system back and swipe pop it; its own back runs `pop`.
+private struct L20PushedPage: View {
+    let push: L20Push
+    let pop: @MainActor @Sendable () -> Void
+
+    @ViewBuilder var body: some View {
+        Group {
+            if L20Play.ownPages.contains(push.pageID) {
+                L20PlayHost(pageID: push.pageID, state: push.state, params: push.params)
+            } else {
+                CheinRoutedPage(id: push.pageID, state: push.state, params: push.params) {
+                    StateBox(system: "link", title: "链接已失效", action: "返回") { pop() }
+                }
+            }
+        }
+        .environment(\.cheinLocalBack, pop)
+        .environment(\.cheinPushedPage, true)
     }
 }
