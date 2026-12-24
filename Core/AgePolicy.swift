@@ -226,3 +226,75 @@ public struct AgePolicy: Hashable, Sendable {
         (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
     }
 }
+
+// MARK: - The system's age range at first start (US storefront)
+
+/// Whether the system says age features apply to this person.
+public enum SystemAgeEligibility: Hashable, Sendable {
+    case applies, doesNotApply, unavailable
+}
+
+/// What the system answered. Kept in memory for the running app only: never stored, logged or sent, so not `Codable`.
+public enum SystemAgeReply: Hashable, Sendable {
+    case range(lower: Int?, upper: Int?)
+    case declined
+    /// An error, an older system, a missing permission.
+    case unavailable
+}
+
+/// What this session may do after the system's answer.
+public enum AgeAccess: Hashable, Sendable {
+    case open
+    case closed
+    /// No answer from the system: the app's own question at sign-in decides.
+    case ownQuestion
+}
+
+public enum SignInAgeStep: Hashable, Sendable {
+    case ask, proceed, blocked
+}
+
+/// Market, eligibility and the system's answer → what this session may do. Pure; the app runs the system calls.
+public enum SystemAgeCheck {
+    /// Only the US storefront. China and an unknown market never reach the system.
+    public static func runs(in market: RegionalMarket?) -> Bool { market == .unitedStates }
+
+    public static func asks(market: RegionalMarket?, eligibility: SystemAgeEligibility) -> Bool {
+        runs(in: market) && eligibility == .applies
+    }
+
+    /// `reply` is nil until the system has answered.
+    public static func access(market: RegionalMarket?, eligibility: SystemAgeEligibility, reply: SystemAgeReply?) -> AgeAccess {
+        guard asks(market: market, eligibility: eligibility), let reply else { return .ownQuestion }
+        switch reply {
+        case .range(let lower?, _) where lower >= AgePolicy.adultAge: return .open
+        // Under 18, or a range that does not show 18 or over. Never adult.
+        case .range, .declined: return .closed
+        case .unavailable: return .ownQuestion
+        }
+    }
+
+    /// The person may ask the system again, unless the range already shows under 18. The system reports the next gate
+    /// above the age as the upper bound, so 16–17 arrives as 16...18.
+    public static func canAskAgain(_ reply: SystemAgeReply?) -> Bool {
+        switch reply {
+        case .declined: return true
+        case .range(let lower, let upper): return (lower ?? 0) < AgePolicy.adultAge && (upper ?? .max) > AgePolicy.adultAge
+        case .unavailable, nil: return false
+        }
+    }
+
+    /// An error while asking again does not replace an answer.
+    public static func latest(_ reply: SystemAgeReply, after earlier: SystemAgeReply?) -> SystemAgeReply {
+        reply == .unavailable ? earlier ?? reply : reply
+    }
+
+    /// The step before sign-in. The answers stored earlier by the app's own question count only without a system answer.
+    public static func signInStep(_ access: AgeAccess, confirmedEarlier: Bool, declinedEarlier: Bool) -> SignInAgeStep {
+        switch access {
+        case .open: return .proceed
+        case .closed: return .blocked
+        case .ownQuestion: return declinedEarlier ? .blocked : confirmedEarlier ? .proceed : .ask
+        }
+    }
+}

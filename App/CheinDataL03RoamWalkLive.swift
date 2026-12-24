@@ -222,7 +222,7 @@ import QuestifyCore
             environmentSession: target,
             routes: ["/api/roam/reveal", "/api/compliance/consents"]
         ) {
-            await owner.start(purposeAccepted: true, presenceAccepted: presence)
+            await owner.start(purposeAccepted: true, presenceAccepted: presence && !AgeSessionGate.shared.closed)
         }
         if !walking, owner.record != nil { session?.recordUsage(.roamStarted) }
         changed()
@@ -239,7 +239,7 @@ import QuestifyCore
 
     func resume(presence: Bool) async {
         guard let owner = controller else { return }
-        await owner.resume(purposeAccepted: purposeAccepted, presenceAccepted: presence)
+        await owner.resume(purposeAccepted: purposeAccepted, presenceAccepted: presence && !AgeSessionGate.shared.closed)
     }
 
     func recover() async {

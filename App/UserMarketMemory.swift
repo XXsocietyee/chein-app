@@ -23,6 +23,7 @@ enum UserMarketMemory {
     static func recordAccountRegion(_ region: String?, defaults: UserDefaults = .standard) {
         guard let market = UserMarketResolver.market(region: region) else { return }
         defaults.set(market.rawValue, forKey: accountRegionKey)
+        Task { @MainActor in CheinAgeRangeLive.marketMayHaveChanged() }
     }
 
     /// Legal pages follow the storefront. A US player must not be shown the China source as if it were US law.
@@ -39,5 +40,6 @@ enum UserMarketMemory {
         } else {
             defaults.removeObject(forKey: signInDialCodeKey)
         }
+        Task { @MainActor in CheinAgeRangeLive.marketMayHaveChanged() }
     }
 }

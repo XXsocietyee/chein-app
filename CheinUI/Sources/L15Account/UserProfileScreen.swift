@@ -392,7 +392,11 @@ struct UserProfileScreen: View {
             hub.go("profile-edit")
         } else {
             hub.choose(nil, [
-                AccountAction(title: C("复制简介", "Copy description")) { hub.say(C("已复制简介", "Bio copied")) }
+                AccountAction(title: C("复制简介", "Copy description")) {
+                    // The bio shown on the row, written before the message says it was copied.
+                    CheinShareTargets.copy(hub.text(C("喜欢胶片和老街的人。", "For people who love film and old streets.")))
+                    hub.say(C("已复制简介", "Bio copied"))
+                }
             ])
         }
     }
@@ -509,12 +513,15 @@ private struct PostCard: View {
         .modifier(AccountCardZoom(id: zoom == nil ? nil : "post-\(post.id)", namespace: zoom))
         .contextMenu {
             Button { hub.share() } label: { Label(hub.text(C("分享", "Share")), systemImage: "square.and.arrow.up") }
-            Button {
-                hub.say(C("已收藏，可在 我的 → 收藏 查看", "Saved. Find it under Me → Saved"))
-            } label: { Label(hub.text(C("收藏", "Save")), systemImage: "star") }
-            Button {
-                hub.say(C("已复制链接", "Link copied"), haptic: .selection)
-            } label: { Label(hub.text(C("复制链接", "Copy link")), systemImage: "link") }
+            // 收藏 and 复制链接 save and copy nothing here (a post has no public link yet): previews only.
+            if CheinData.samplesAllowed {
+                Button {
+                    hub.say(C("已收藏，可在 我的 → 收藏 查看", "Saved. Find it under Me → Saved"))
+                } label: { Label(hub.text(C("收藏", "Save")), systemImage: "star") }
+                Button {
+                    hub.say(C("已复制链接", "Link copied"), haptic: .selection)
+                } label: { Label(hub.text(C("复制链接", "Copy link")), systemImage: "link") }
+            }
             Button {
                 hub.cardZoom = post.id
                 hub.go("post-detail", params: ["id": post.id])

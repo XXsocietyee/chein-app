@@ -868,9 +868,12 @@ struct TopicMerchantInfoScreen: View {
                 L18TpmLabel(copy: CheinCopy(zh: "长期有效，可保存后张贴", en: "Valid long term. Save it to post"), style: .caption, color: CheinColor.textTertiary, align: .center)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, CheinRadius.xs)
-                CheinCapsuleButton(CheinCopy(zh: "保存到相册", en: "Save to Photos").text(lang), haptic: .success) {
-                    sheet = nil
-                    report(L18Copy.savedPhotos)
+                // The code is a placeholder symbol and nothing is written to Photos: previews only.
+                if CheinData.samplesAllowed {
+                    CheinCapsuleButton(CheinCopy(zh: "保存到相册", en: "Save to Photos").text(lang), haptic: .success) {
+                        sheet = nil
+                        report(L18Copy.savedPhotos)
+                    }
                 }
             }
         case .progress:

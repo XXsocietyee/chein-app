@@ -480,7 +480,7 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
 
 // MARK: dates go with create / update
 
-@Test func missingDatesAreTodayAndOneYearAndSaleEndsWithTheRoute() throws {
+@MainActor @Test func missingDatesAreTodayAndOneYearAndSaleEndsWithTheRoute() throws {
     var wire = ProjectEditDraft(product: .freeExplore)
     wire.recruitDeadline = "2027-01-01"
     let now = try #require(ISO8601DateFormatter().date(from: "2026-12-22T10:00:00Z"))
@@ -521,7 +521,7 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
 
 // MARK: 查看结果 after a lost publish-draft answer
 
-@Test func aKeptPublishRequestIsResentOnlyForTheSamePageWhileStillADraft() {
+@MainActor @Test func aKeptPublishRequestIsResentOnlyForTheSamePageWhileStillADraft() {
     let draft = TopicPublicationStatus(draft: .init(isDraft: true))
     let review = TopicPublicationStatus(draft: .init(isDraft: false), review: .init(state: "PENDING", pending: true))
     // Unchanged (same hash, or an older record without one), still a draft: the same request again.
@@ -538,7 +538,7 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(L18PublishLive.l18KeptRequestStep(review, keptHash: "h1", pageHash: "h2") == .sent(keepLocal: true))
 }
 
-@Test func aRefusedPublishLooksOnceWhetherTheFirstRequestFinished() {
+@MainActor @Test func aRefusedPublishLooksOnceWhetherTheFirstRequestFinished() {
     // 该主题不是草稿: the first request finished in between, so the state is shown.
     #expect(L18PublishLive.l18PublishedMeanwhile(TopicPublicationStatus(draft: .init(isDraft: false), review: .init(state: "PENDING"))) == true)
     // Still a draft: the server's message, as before.
@@ -567,7 +567,7 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
 
 // MARK: pass routes (owner's server notes, 22 Dec)
 
-@Test func passRouteDatesAreChinaTimeFromAPhoneInLosAngeles() throws {
+@MainActor @Test func passRouteDatesAreChinaTimeFromAPhoneInLosAngeles() throws {
     // 22 Dec 23:30 in Los Angeles is 23 Dec 15:30 in China.
     let now = try #require(ISO8601DateFormatter().date(from: "2026-12-23T07:30:00Z"))
     var wire = ProjectEditDraft(product: .city)
@@ -618,7 +618,7 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(L18PublishLive.l18Outcome(TopicPublicationStatus(review: .init(passed: true), visibility: .init(visible: true))) == .inReview)
 }
 
-@Test func aRefusedWriteKeepsTheServersOwnText() {
+@MainActor @Test func aRefusedWriteKeepsTheServersOwnText() {
     #expect(ProjectEditHTTPService.rejectionText(Data(#"{"code":500,"msg":"节点坐标不在所选国家"}"#.utf8)) == "节点坐标不在所选国家")
     #expect(ProjectEditHTTPService.rejectionText(Data(#"{"code":500}"#.utf8)) == nil)
 }
@@ -690,7 +690,7 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(throws: APIError.self) { try TopicPlaceCountry.request(baseURL: base, topicID: 501, code: "U1", token: "synthetic-topic-send-7") }
 }
 
-@Test func placeCountryIsSkippedForANewRouteInChinaOrWithoutAValue() {
+@MainActor @Test func placeCountryIsSkippedForANewRouteInChinaOrWithoutAValue() {
     #expect(TopicPlaceCountry.shouldSend(nil, newRoute: true) == false)
     #expect(TopicPlaceCountry.shouldSend("CN", newRoute: true) == false)
     #expect(TopicPlaceCountry.shouldSend("cn", newRoute: true) == false)
@@ -702,7 +702,7 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(TopicPlaceCountry.shouldSend("USA", newRoute: false) == false)
 }
 
-@Test func placeCountryAnswers() {
+@MainActor @Test func placeCountryAnswers() {
     #expect(TopicPlaceCountry.decode(Data(#"{"code":200,"data":null}"#.utf8), status: 200) == .saved)
     #expect(TopicPlaceCountry.decode(Data(#"{"code":500,"msg":"国家代码无效"}"#.utf8), status: 200) == .rejected("国家代码无效"))
     #expect(TopicPlaceCountry.decode(Data(), status: 401) == .unauthorized)
@@ -716,7 +716,7 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
 
 // MARK: the registration form is never printed
 
-@Test func registrationFormDescriptionsAreRedacted() {
+@MainActor @Test func registrationFormDescriptionsAreRedacted() {
     let form = L18PublisherRegistration(name: "测试姓名", idNumber: "ID-NOT-A-REAL-NUMBER", consent: true)
     #expect(!String(describing: form).contains("ID-NOT-A-REAL-NUMBER"))
     #expect(!String(reflecting: form).contains("ID-NOT-A-REAL-NUMBER"))
@@ -724,7 +724,7 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(Mirror(reflecting: form).children.isEmpty)
 }
 
-@Test func aStoredDraftSentWithUSPlacesCanGoBackToChina() {
+@MainActor @Test func aStoredDraftSentWithUSPlacesCanGoBackToChina() {
     // Created by this send: CN (and nothing) is skipped.
     #expect(!L18PublishLive.l18SendsCountry("CN", justCreated: true))
     #expect(!L18PublishLive.l18SendsCountry(nil, justCreated: true))
@@ -759,7 +759,7 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
 
 // MARK: a lost first create and a different route
 
-@Test func aLostCreateIsContinuedOnlyByItsOwnRoute() {
+@MainActor @Test func aLostCreateIsContinuedOnlyByItsOwnRoute() {
     let kept = Data(#"{"form":{"routeID":"route-a","name":"第一条路线"},"version":1}"#.utf8)
     // The same route with a changed name after the lost answer: continue (the change goes out as the update).
     let edited = Data(#"{"form":{"routeID":"route-a","name":"第一条路线 · 改"},"version":1}"#.utf8)
@@ -773,7 +773,7 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(!L18PublishLive.l18ContinuesLockedCreate(kept: nil, page: edited))
 }
 
-@Test func aStopPhotoIsSentAsTheNodePicture() {
+@MainActor @Test func aStopPhotoIsSentAsTheNodePicture() {
     let with = L18TopicEditWire.node(L18TopicStop(name: "钟楼", address: "一号路", about: "", minutes: 30, photoURL: "https://media.example/stop.jpg"))
     #expect(with.imgUrl == "https://media.example/stop.jpg")
     let without = L18TopicEditWire.node(L18TopicStop(name: "钟楼", address: "一号路", about: "", minutes: 30))
@@ -786,7 +786,7 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(merged.chapters[0].nodes.map { $0.localMetadata["id"] } == [.number(1000), .number(1001), .number(1002)])
 }
 
-@Test func aFailedCheckBeforeTheCreateIsTheDraftStepNotABlockedAccount() {
+@MainActor @Test func aFailedCheckBeforeTheCreateIsTheDraftStepNotABlockedAccount() {
     #expect(L18PublishLive.l18Blocked("projectEdit.preflightFailed", step: .draft, topicID: nil)
             == .failed(step: .draft, topicID: nil, network: false, message: nil))
     #expect(L18PublishLive.l18Blocked("projectEdit.preflightFailed", step: .publish, topicID: 501)
@@ -795,7 +795,7 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(other != .failed(step: .draft, topicID: nil, network: false, message: nil))
 }
 
-@Test func realNameFollowsTheServersRuleOnTicketsAndSelfPlay() {
+@MainActor @Test func realNameFollowsTheServersRuleOnTicketsAndSelfPlay() {
     var route = L18TopicDraft(name: "路线", about: "", categoryIDs: [], coverURL: nil, freeExplore: false, start: "2027-01-01",
                               end: "2027-12-31", recruitDeadline: "", chapters: [], tickets: [], galleryURLs: [])
     // No tickets: required.

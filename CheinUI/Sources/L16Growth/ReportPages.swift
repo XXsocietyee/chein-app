@@ -167,8 +167,8 @@ struct L16ShareCover: View {
     }
 
     var body: some View {
-        if live {
-            // Live: the system share sheet and a real copy of the invite link, not banner-only success.
+        if live || !CheinData.samplesAllowed {
+            // Live and Release: the system share sheet and a real copy of the invite link, not banner-only success.
             let text = CheinCopy(zh: "城瘾 · 邀请你一起探索城市", en: "Chein · Come explore the city with me").text(lang)
             CheinShareTargets(title: text, text: text, link: link) {
                 onPick()

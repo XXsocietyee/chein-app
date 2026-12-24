@@ -5,6 +5,7 @@ import CheinRoute
 /// Pages resolve these through `CheinData`; with nothing registered (guest) they show the prototype fixtures.
 @MainActor enum CheinDataLiveRegistry {
     private static weak var current: AppSession?
+    static var isSignedIn: Bool { current?.account != nil }
 
     /// Idempotent per session: SwiftUI re-creates the root view often; providers keep their caches.
     static func register(_ session: AppSession) {
