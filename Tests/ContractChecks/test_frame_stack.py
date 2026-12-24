@@ -53,7 +53,7 @@ class FrameStackTests(unittest.TestCase):
         for kept in ('cheinDockHiders', 'cheinPosts', 'cheinRootTab', 'ownRootTab(origin: id)'):
             self.assertIn(kept, page, kept)
         self.assertIn('.environment(\\.l01StackIndex, index)', page)
-        self.assertIn('session.entryState(at: $0)', page)
+        self.assertIn('session.entry(at: $0, id: id).state', page)
         self.assertIn('.id(id + state)', shell)
         self.assertIn('ground(route.id)', shell)
 
@@ -95,6 +95,16 @@ class FrameStackTests(unittest.TestCase):
         month = read('CheinUI/Sources/L01Frame/ImpactSafety.swift')
         self.assertNotIn('{ if shown == nil { shareCardButton } }', month)
         self.assertIn('.l01SystemTitle(CheinCopy(zh: "本月足迹", en: "This month")) { EmptyView() }', month)
+
+    def test_linked_page_reads_one_entry_by_route(self):
+        session = read('CheinUI/Sources/L01Frame/Session.swift')
+        linked = session.split('struct L01LinkedPage: View {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('session.entry(at: $0, id: id).params', linked)
+        self.assertIn('session.entry(at: $0, id: id).state', linked)
+        self.assertNotIn('states["safety-share"] =', session)
+        intake = read('CheinUI/Sources/L01Frame/L01OpenIntake.swift')
+        self.assertIn('L01OpenPlacement.carryOut(placement', intake)
+        self.assertNotIn('session.setState(request.page', intake)
 
 
 if __name__ == '__main__':

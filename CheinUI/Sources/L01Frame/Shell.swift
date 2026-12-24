@@ -178,7 +178,7 @@ struct L01ShellBody: View {
     /// One page of the stack, root or pushed: its ground (by its own id), the frame's environment, its own identity.
     /// `index`: the page's entry on the stack (its own params and state); nil for the tab page.
     private func framePage(_ id: String, index: Int?) -> some View {
-        page(id, state: index.map { session.entryState(at: $0) } ?? session.state(for: id))
+        page(id, state: index.map { session.entry(at: $0, id: id).state } ?? session.state(for: id))
             .environment(\.l01StackIndex, index)
             .environment(\.cheinDockHiders, dockHiders)
             .environment(\.cheinPosts, session.posts)

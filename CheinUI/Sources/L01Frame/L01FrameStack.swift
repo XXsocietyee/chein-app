@@ -47,12 +47,34 @@ enum L01FrameStack {
 
     /// The entries for a new `stack`: the front part whose ids still match keeps its own values; pages added on top
     /// take the per-id values of their push (`open` writes them before it appends).
+    /// `left`: entries that left the stack, by their route. A closing page is still drawn while it slides out, so it
+    /// keeps reading its values there until a page takes that same route again. Merged, never replaced: several pops
+    /// can land in one update, and a pop can be followed by an `open` at once.
     static func fit(_ entries: [L01StackEntry], to stack: [String], params: [String: [String: String]],
-                    states: [String: String]) -> [L01StackEntry] {
+                    states: [String: String], left: [L01FrameRoute: L01StackEntry]) -> (entries: [L01StackEntry], left: [L01FrameRoute: L01StackEntry]) {
         var kept = 0
         while kept < entries.count, kept < stack.count, entries[kept].id == stack[kept] { kept += 1 }
-        let added = stack[kept...].map { L01StackEntry(id: $0, params: params[$0] ?? [:], state: states[$0] ?? "normal") }
-        return Array(entries.prefix(kept)) + added
+        var gone = left
+        for index in entries.indices.dropFirst(kept) {
+            gone[L01FrameRoute(index: index, id: entries[index].id)] = entries[index]
+        }
+        let added = stack.indices.dropFirst(kept).map { index in
+            L01StackEntry(id: stack[index], params: params[stack[index]] ?? [:], state: states[stack[index]] ?? "normal")
+        }
+        for (offset, entry) in added.enumerated() {
+            gone.removeValue(forKey: L01FrameRoute(index: kept + offset, id: entry.id))
+        }
+        return (Array(entries.prefix(kept)) + added, gone)
+    }
+
+    /// The values of the page at `index` with `id`: its entry when the stack still holds that page there; the entry
+    /// that left that route (a page sliding out); the per-id values. A page replaced at the same index never reads its
+    /// successor's values, because the id must match.
+    static func entry(at index: Int, id: String, entries: [L01StackEntry], left: [L01FrameRoute: L01StackEntry],
+                      params: [String: [String: String]], states: [String: String]) -> L01StackEntry {
+        if entries.indices.contains(index), entries[index].id == id { return entries[index] }
+        if let gone = left[L01FrameRoute(index: index, id: id)] { return gone }
+        return L01StackEntry(id: id, params: params[id] ?? [:], state: states[id] ?? "normal")
     }
 }
 

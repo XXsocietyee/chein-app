@@ -1,3 +1,4 @@
+import CheinDesign
 import Testing
 @testable import L01Frame
 
@@ -98,14 +99,14 @@ import Testing
     session.boot(page: "post-feed", state: "normal")
     session.open("post-detail", params: ["id": "A"])
     session.open("post-detail", params: ["id": "B"])
-    #expect(session.entryParams(at: 0) == ["id": "A"])
-    #expect(session.entryParams(at: 1) == ["id": "B"])
+    #expect(session.entry(at: 0, id: "post-detail").params == ["id": "A"])
+    #expect(session.entry(at: 1, id: "post-detail").params == ["id": "B"])
     session.back()
     #expect(session.stack == ["post-detail"])
-    #expect(session.entryParams(at: 0) == ["id": "A"])
+    #expect(session.entry(at: 0, id: "post-detail").params == ["id": "A"])
     session.open("post-detail", params: ["id": "B"])
     session.systemPath(Array(session.stackPath.prefix(1)))
-    #expect(session.entryParams(at: 0) == ["id": "A"])
+    #expect(session.entry(at: 0, id: "post-detail").params == ["id": "A"])
 }
 
 @MainActor @Test func aRequestForTheLowerCopyGoesBackToIt() {
@@ -125,19 +126,94 @@ import Testing
     session.open("post-detail", params: ["id": "A"])
     session.open("post-detail", params: ["id": "B"])
     session.setState("post-detail", "loading")
-    #expect(session.entryState(at: 1) == "loading")
-    #expect(session.entryState(at: 0) == "normal")
+    #expect(session.entry(at: 1, id: "post-detail").state == "loading")
+    #expect(session.entry(at: 0, id: "post-detail").state == "normal")
 }
 
 @Test func entriesFollowTheStack() {
     let a = L01StackEntry(id: "member", params: ["id": "A"], state: "normal")
-    let kept = L01FrameStack.fit([a], to: ["member", "member"], params: ["member": ["id": "B"]], states: [:])
-    #expect(kept == [a, L01StackEntry(id: "member", params: ["id": "B"], state: "normal")])
-    #expect(L01FrameStack.fit(kept, to: ["member"], params: [:], states: [:]) == [a])
-    #expect(L01FrameStack.fit(kept, to: [], params: [:], states: [:]).isEmpty)
+    let b = L01StackEntry(id: "member", params: ["id": "B"], state: "normal")
+    let two = L01FrameStack.fit([a], to: ["member", "member"], params: ["member": ["id": "B"]], states: [:], left: [:])
+    #expect(two.entries == [a, b] && two.left.isEmpty)
+    let one = L01FrameStack.fit(two.entries, to: ["member"], params: [:], states: [:], left: two.left)
+    #expect(one.entries == [a])
+    #expect(one.left == [L01FrameRoute(index: 1, id: "member"): b])
+    // Several pops in one update: merged, not replaced.
+    let none = L01FrameStack.fit(one.entries, to: [], params: [:], states: [:], left: one.left)
+    #expect(none.entries.isEmpty)
+    #expect(none.left == [L01FrameRoute(index: 0, id: "member"): a, L01FrameRoute(index: 1, id: "member"): b])
     // A page put in another's place takes the per-id values of its own push.
-    #expect(L01FrameStack.fit([a], to: ["settings"], params: [:], states: ["settings": "live"])
+    #expect(L01FrameStack.fit([a], to: ["settings"], params: [:], states: ["settings": "live"], left: [:]).entries
         == [L01StackEntry(id: "settings", params: [:], state: "live")])
+}
+
+/// Review of 11:26: a closing page is still drawn while it slides out, so it keeps its values until a page takes
+/// that same route again.
+@MainActor @Test func aClosingPageKeepsItsValues() {
+    let session = L01Session()
+    session.boot(page: "post-feed", state: "normal")
+    session.open("post-detail", params: ["id": "A"])
+    session.back()
+    #expect(session.stack.isEmpty)
+    #expect(session.entry(at: 0, id: "post-detail").params == ["id": "A"])
+}
+
+@MainActor @Test func twoClosingPagesKeepTheirOwnValues() {
+    let session = L01Session()
+    session.boot(page: "post-feed", state: "normal")
+    session.open("post-detail", params: ["id": "A"])
+    session.open("post-detail", params: ["id": "B"])
+    session.back()
+    session.back()
+    #expect(session.entry(at: 1, id: "post-detail").params == ["id": "B"])
+    #expect(session.entry(at: 0, id: "post-detail").params == ["id": "A"])
+}
+
+@MainActor @Test func aReplacedPageNeverReadsItsSuccessor() {
+    let session = L01Session()
+    session.params["x"] = ["id": "x"]
+    session.params["y"] = ["id": "y"]
+    session.stack = ["x"]
+    session.stack = ["y"]
+    #expect(session.entry(at: 0, id: "x").params == ["id": "x"])
+    #expect(session.entry(at: 0, id: "y").params == ["id": "y"])
+}
+
+@MainActor @Test func aNewPushOnTheSameRouteTakesTheNewValues() {
+    let session = L01Session()
+    session.boot(page: "post-feed", state: "normal")
+    session.open("post-detail", params: ["id": "A"])
+    session.back()
+    session.open("post-detail", params: ["id": "C"])
+    #expect(session.entry(at: 0, id: "post-detail").params == ["id": "C"])
+    #expect(session.leftEntries[L01FrameRoute(index: 0, id: "post-detail")] == nil)
+}
+
+@MainActor @Test func stopSharingPutsThePageOnTheStackBackToNormal() {
+    let session = L01Session()
+    session.boot(page: "home", state: "normal")
+    session.open("safety-share")
+    session.setState("safety-share", "sharing")
+    session.sharing = true
+    session.stopSharing(CheinCopy(zh: "已结束", en: "Ended"))
+    #expect(session.entry(at: 0, id: "safety-share").state == "normal")
+}
+
+/// Review of 11:26: a DEBUG open request with a state changes the copy it lands on, never a copy lower down.
+@MainActor @Test func anOpenRequestStateGoesToTheRightCopy() {
+    let back = L01Session()
+    back.boot(page: "post-feed", state: "normal")
+    back.open("post-detail", params: ["id": "A"])
+    back.open("checkout")
+    L01OpenPlacement.carryOut(.back(to: 0), page: "post-detail", params: ["state": "error"], openOver: nil, on: back)
+    #expect(back.stack == ["post-detail"])
+    #expect(back.entry(at: 0, id: "post-detail").state == "error")
+    let open = L01Session()
+    open.boot(page: "post-feed", state: "normal")
+    open.open("post-detail", params: ["id": "A"])
+    L01OpenPlacement.carryOut(.open, page: "post-detail", params: ["id": "B", "state": "error"], openOver: nil, on: open)
+    #expect(open.entry(at: 0, id: "post-detail").state == "normal")
+    #expect(open.entry(at: 1, id: "post-detail").state == "error")
 }
 
 /// An account that ends signs the frame out: every pushed page closes, and with it every entry of the old account.
@@ -150,7 +226,6 @@ import Testing
     session.accountChanged(from: .signedIn(L01CurrentAccount(id: 7, nickname: "a")), to: .signedOut)
     #expect(session.stack.isEmpty)
     #expect(session.entries.isEmpty)
-    #expect(session.entryParams(at: 0).isEmpty)
 }
 
 /// A hosted frame's first page keeps its own entry under the pages it opens; a tab page keeps its per-id values.
@@ -158,10 +233,10 @@ import Testing
     let hosted = L01FrameShell.l01Preboot(page: "impact-month", state: "first-month", hosted: true)
     hosted.open("impact-month")
     hosted.setState("impact-month", "error")
-    #expect(hosted.entryState(at: 1) == "error")
-    #expect(hosted.entryState(at: 0) == "first-month")
+    #expect(hosted.entry(at: 1, id: "impact-month").state == "error")
+    #expect(hosted.entry(at: 0, id: "impact-month").state == "first-month")
     hosted.systemPath([])
-    #expect(hosted.stack == ["impact-month"] && hosted.entryState(at: 0) == "first-month")
+    #expect(hosted.stack == ["impact-month"] && hosted.entry(at: 0, id: "impact-month").state == "first-month")
     let tab = L01Session()
     tab.boot(page: "roam", state: "map")
     tab.open("post-detail", params: ["id": "A"])

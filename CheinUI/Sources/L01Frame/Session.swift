@@ -126,20 +126,19 @@ final class L01Session: ObservableObject {
     @Published var stack: [String] = [] {
         didSet {
             syncExit()
-            entries = L01FrameStack.fit(entries, to: stack, params: params, states: states)
+            let next = L01FrameStack.fit(entries, to: stack, params: params, states: states, left: leftEntries)
+            leftEntries = next.left
+            entries = next.entries
         }
     }
     /// The params and state of each page on the stack, entry by entry (`L01StackEntry`), in step with `stack`.
     @Published private(set) var entries: [L01StackEntry] = []
+    /// Entries that left the stack, by route, for a page that is still sliding out (`L01FrameStack.fit`).
+    private(set) var leftEntries: [L01FrameRoute: L01StackEntry] = [:]
 
-    /// The link params of the page at `index` on the stack.
-    func entryParams(at index: Int) -> [String: String] {
-        entries.indices.contains(index) ? entries[index].params : (stack.indices.contains(index) ? params[stack[index]] ?? [:] : [:])
-    }
-
-    /// The state of the page at `index` on the stack.
-    func entryState(at index: Int) -> String {
-        entries.indices.contains(index) ? entries[index].state : (stack.indices.contains(index) ? state(for: stack[index]) : "normal")
+    /// The params and state of the page `id` at `index` on the stack (`L01FrameStack.entry`).
+    func entry(at index: Int, id: String) -> L01StackEntry {
+        L01FrameStack.entry(at: index, id: id, entries: entries, left: leftEntries, params: params, states: states)
     }
 
     /// QA-349: a frame page a lane opened (`L01FrameShell(page:hosted:)`, the route resolver's `.frame` case) is a page
@@ -330,7 +329,7 @@ final class L01Session: ObservableObject {
         guard sharing else { return }
         sharing = false
         shareEnds = nil
-        states["safety-share"] = "normal"
+        setState("safety-share", "normal")
         shareStops += 1
         toast(message)
     }
@@ -1577,8 +1576,8 @@ struct L01LinkedPage: View {
     /// The page's own stack entry: a page open twice (member A under member B) keeps its own params and state.
     @Environment(\.l01StackIndex) private var index
 
-    private var params: [String: String] { index.map { session.entryParams(at: $0) } ?? session.params[id] ?? [:] }
-    private var state: String { index.map { session.entryState(at: $0) } ?? session.states[id] ?? "normal" }
+    private var params: [String: String] { index.map { session.entry(at: $0, id: id).params } ?? session.params[id] ?? [:] }
+    private var state: String { index.map { session.entry(at: $0, id: id).state } ?? session.states[id] ?? "normal" }
 
     var body: some View {
         if let sessionPage, let hosted = L01HostedPage.sessionPath(for: id, params: params) {
