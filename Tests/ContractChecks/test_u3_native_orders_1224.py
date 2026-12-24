@@ -173,5 +173,19 @@ class OrderDetailRowsStackAtLargestTextTests(unittest.TestCase):
         self.assertNotIn('lineLimit', timeline)
 
 
+class SegmentBarStacksAtLargestTextTests(unittest.TestCase):
+    """No. 13: the four filter segments stack with whole labels at accessibility sizes (order-list, coupon-wallet)."""
+
+    def test_segments_switch_layout_and_drop_the_line_limit(self):
+        bar = body(read('L13Rows.swift'), 'struct L13SegmentBar: View {', '\n}\n')
+        self.assertIn('private var stacked: Bool { typeSize.isAccessibilitySize }', bar)
+        self.assertIn('let layout = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))', bar)
+        self.assertIn('.lineLimit(stacked ? nil : 1)', bar)
+        self.assertNotIn('.lineLimit(1)', bar)
+        self.assertIn('.background(CheinColor.surface, in: track)', bar)
+        for page in ('OrderListView.swift', 'CouponViews.swift'):
+            self.assertIn('L13SegmentBar(tabs: tabs', read(page), page)
+
+
 if __name__ == '__main__':
     unittest.main()

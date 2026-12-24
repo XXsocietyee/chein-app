@@ -345,10 +345,20 @@ struct L13SegmentBar: View {
     let selected: Int
     let onSelect: (Int) -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Namespace private var thumb
 
+    /// Largest text: the segments stack, one whole label per line (`AnyLayout`); the kit's `CheinPaperSegmented`
+    /// has another track and thumb at normal size, so the lane keeps its own.
+    private var stacked: Bool { typeSize.isAccessibilitySize }
+
+    private var track: AnyShape {
+        stacked ? AnyShape(RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous)) : AnyShape(Capsule())
+    }
+
     var body: some View {
-        HStack(spacing: 0) {
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        layout {
             ForEach(tabs.indices, id: \.self) { index in
                 Button {
                     onSelect(index)
@@ -357,7 +367,7 @@ struct L13SegmentBar: View {
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(selected == index ? CheinColor.primaryText : CheinColor.textSecondary)
                         .multilineTextAlignment(.center)
-                        .lineLimit(1)
+                        .lineLimit(stacked ? nil : 1)
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .padding(.horizontal, CheinRadius.xs)
                         .background {
@@ -374,7 +384,7 @@ struct L13SegmentBar: View {
             }
         }
         .padding(3)
-        .background(CheinColor.surface, in: Capsule())
+        .background(CheinColor.surface, in: track)
         .animation(CheinMotion.push, value: selected)
         .padding(.horizontal, CheinSpace.side)
     }
