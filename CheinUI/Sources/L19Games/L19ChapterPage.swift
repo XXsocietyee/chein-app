@@ -160,6 +160,9 @@ struct L19ChapterCover: ViewModifier {
                 if let chapter = model.liveChapterRead(ref.id) {
                     L19ChapterPage(chapter: chapter)
                         .environmentObject(model)
+                } else {
+                    // The chapter went away while the cover was up (a new read): never an empty cover without Close.
+                    Color.clear.task { model.closeLiveChapter() }
                 }
             }
             .onAppear {
