@@ -199,11 +199,14 @@ public struct L03WalkMapScene: Equatable, Sendable {
     public var track: [L03WalkPoint]
     public var fix: L03WalkPoint?
     public var places: [L03WalkPlace]
+    /// The controls over the map (`L03MapFreeArea`): the surface uses it as the map's safe-area padding.
+    public var free: L03MapFreeArea
 
-    public init(track: [L03WalkPoint], fix: L03WalkPoint?, places: [L03WalkPlace]) {
+    public init(track: [L03WalkPoint], fix: L03WalkPoint?, places: [L03WalkPlace], free: L03MapFreeArea = .walk) {
         self.track = track
         self.fix = fix
         self.places = places
+        self.free = free
     }
 }
 

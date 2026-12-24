@@ -186,6 +186,8 @@ struct RecordLivePage: View {
         guard let recordID else { return }
         let result = await data.l04Record(id: recordID)
         guard !Task.isCancelled else { return }
+        // Read again on the way back from a place: a lost connection keeps the walk that is already shown.
+        if case .failed = result, record != nil { return }
         read = result
     }
 

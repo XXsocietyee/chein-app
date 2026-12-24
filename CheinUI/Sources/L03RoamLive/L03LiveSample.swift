@@ -33,7 +33,7 @@ enum L03LiveSampleStore {
         L03LiveSampleStore.install(L03RoamWalkData.self, L03LiveSampleWalk() as L03RoamWalkData)
         L03LiveSampleStore.install(L03PlaceDetailData.self, L03PlaceDetailLive { id in
             try? await Task.sleep(nanoseconds: 400_000_000)
-            return id == L03LiveSampleData.poiID ? .loaded(L03LiveSampleData.place) : .notFound
+            return id == L03LiveSampleData.place.id ? .loaded(L03LiveSampleData.place) : .notFound
         } as L03PlaceDetailData)
         // std-poi-detail-1223: the merchant, 我的进度 and reviews answer after the node, so each part loads while empty.
         L03LiveSampleStore.install(L03PlaceDetailParts.self, L03LiveSampleParts() as L03PlaceDetailParts)
