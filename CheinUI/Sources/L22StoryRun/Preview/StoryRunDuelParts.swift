@@ -577,9 +577,13 @@ struct StoryRunDuelPet: View {
 
     var body: some View {
         let turned = win.outside.petFlip && pet.bubble == nil && !pet.walk.isWalking
-        SRPetView(controller: pet, top: 112)
-            .scaleEffect(x: turned ? -1 : 1, y: 1, anchor: UnitPoint(x: pet.camera.project(pet.spot).x / max(1, pet.camera.width), y: 0.5))
-            .winPetLight(win).winLens(win)
+        ZStack(alignment: .topLeading) {
+            SRPetView(controller: pet, top: 112)
+                .scaleEffect(x: turned ? -1 : 1, y: 1, anchor: UnitPoint(x: pet.camera.project(pet.spot).x / max(1, pet.camera.width), y: 0.5))
+                .winPetLight(win)
+            SRPetDyeLayer(dice: kit.dice, pet: pet, win: win, tone: win.tone)
+        }
+        .winLens(win)
     }
 }
 

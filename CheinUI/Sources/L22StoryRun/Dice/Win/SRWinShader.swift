@@ -213,6 +213,33 @@ enum SRWinShader {
     }
     fragment float4 srWinPetLight(PetOut in [[stage_in]], constant float4 *v [[buffer(0)]], texture2d<float> pet [[texture(0)]]) { return petLight(spotOf(in.position, v), v, pet); }
 
+    // 骰子的光染到毛上（网页 run.js 的 DYE_FS）：轮廓鼓起来，一缕一缕的明暗当成高低，照出来是毛，不是盖一层色。常量见 SRPetDye.slots：
+    // 4 你那颗在哪、多亮 ｜ 5 它那颗 ｜ 6 宠物 x z、朝人转了多少 ｜ 7 你那颗的颜色、没照到的地方暗多少 ｜ 8 它那颗的颜色
+    static float4 furAt(float2 u, texture2d<float> pet, float l) { float4 c = pet.sample(petSampler, float2(u.x, 1.0 - u.y), level(l)); return float4(c.rgb / max(c.a, 0.004), c.a); }
+    static float furLum(float2 u, texture2d<float> pet, float l) { float4 c = furAt(u, pet, l); return dot(c.rgb, float3(0.3, 0.59, 0.11)) * c.a; }
+    static float3 lampOn(float4 P, float3 c, float R, float3 w, float3 rt, float3 nm, float3 n, float3 own, float l, float ed) {
+        float3 v = P.xyz - w, d = float3(dot(v, rt), v.y, dot(v, nm)); float r = length(d); d /= max(r, 0.01);
+        float wr = clamp((dot(n, d) + 0.18) / 1.18, 0.0, 1.0), at = 1.0 / (1.0 + pow(r / R, 3.4)) * exp(-max(0.0, w.y - P.y - 1.2) / 2.3);
+        float side = max(0.0, dot(normalize(n.xy + 0.0001), normalize(d.xy + 0.0001))) * ed;
+        return c * P.w * at * (wr * wr * (own * 0.95 + float3(l) * 0.75 + 0.05) + side * (0.45 + l) * 1.1);
+    }
+    static float4 dyed(float2 px, constant float4 *v, texture2d<float> pet) {
+        float2 g = float2(px.x - v[21].x, v[21].y - px.y) / v[21].z, u = petAt(g.x, g.y, v);
+        if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) return float4(0.0);
+        float4 t = furAt(u, pet, 0.0); if (t.a < 0.12) return float4(0.0);
+        float2 e = float2(0.00446, 0.00454), b = float2(0.0386, 0.0390), ex = float2(e.x, 0.0), ey = float2(0.0, e.y), bx = float2(b.x, 0.0), by = float2(0.0, b.y);
+        float l = furLum(u, pet, 0.0);
+        float2 k = float2(furLum(u + ex, pet, 0.0) - furLum(u - ex, pet, 0.0), furLum(u + ey, pet, 0.0) - furLum(u - ey, pet, 0.0));
+        float2 a = float2(furAt(u + bx, pet, 0.0).a - furAt(u - bx, pet, 0.0).a, furAt(u + by, pet, 0.0).a - furAt(u - by, pet, 0.0).a);
+        float3 n = normalize(float3(-a * 1.05 - k * 2.6, 0.62)), right = float3(cos(v[6].z), 0.0, -sin(v[6].z)), nm = float3(sin(v[6].z), 0.0, cos(v[6].z));
+        float3 w = float3(v[6].x, g.y, v[6].y) + right * g.x, rt = right * v[20].w; float ed = clamp(length(a), 0.0, 1.0);
+        float3 one = lampOn(v[4], v[7].rgb, 9.5, w, rt, nm, n, t.rgb, l, ed), o = one + lampOn(v[5], v[8].rgb, 4.4, w, rt, nm, n, t.rgb, l, ed);
+        o *= 0.45 + S(0.05, 0.6, l); o = 0.78 * (1.0 - exp(-o * 0.95));
+        float om = max(o.r, max(o.g, o.b)), hue = clamp((length(v[7].rgb - float3(1.0, 0.48, 0.16)) - 0.05) * 3.6, 0.0, 1.0) * S(0.0, 0.55, max(one.r, max(one.g, one.b)));
+        return float4(o * t.a, clamp(v[7].w * (1.0 - clamp(om * 1.6, 0.0, 1.0)) + mix(0.50, 0.74, step(0.9, v[7].r) * step(v[7].g, 0.4)) * hue, 0.0, 0.8) * t.a);
+    }
+    fragment float4 srWinDye(PetOut in [[stage_in]], constant float4 *v [[buffer(0)]], texture2d<float> pet [[texture(0)]]) { return dyed(spotOf(in.position, v), v, pet); }
+
     // 一格一格，平躺在地上；冲过去的那几格立在空中，朝着人。cells：x、多远、第几格、多高
     struct StepOut { float4 position [[position]]; float2 u; float n [[flat]]; };
     vertex StepOut srWinStep(uint id [[vertex_id]], uint which [[instance_id]], constant float4 *v [[buffer(0)]], constant float4 *cells [[buffer(1)]]) {
