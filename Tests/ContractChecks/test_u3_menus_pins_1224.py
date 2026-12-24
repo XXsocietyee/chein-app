@@ -207,14 +207,40 @@ class ShareInOneStep(unittest.TestCase):
     def test_l17_shares_without_a_friend_open_at_once(self):
         sheets = code('L17Topics/Sheets.swift')
         now = block(sheets, 'struct L17ShareNow<Face: View>: View {')
-        self.assertIn('CheinShareNow(title: L17StageShare.name(text), text: text, link: CheinShareLink.link(), label: face)', now)
+        self.assertIn('CheinShareNow(title: L17StageShare.name(share.text), text: share.text, link: share.link, label: face)', now)
         stage = block(sheets, 'struct L17StageShare: View {')
         self.assertIn('name: Self.name(text)', stage)
-        self.assertIn('link: friend == nil ? CheinShareLink.link() : friend?.link', stage)
-        self.assertIn('label: L17Copy("分享", "Share"), share: shareText) {', code('L17Topics/Info.swift'))
+        self.assertIn('link: friend == nil ? (link ?? CheinShareLink.link()) : friend?.link', stage)
+        self.assertIn('case share(String, friend: CheinSendToChatRequest? = nil, link: String? = nil)', code('L17Topics/Session.swift'))
+
+    def test_l17_shares_carry_the_page_link_or_are_not_drawn_in_release(self):
+        # A share carries the page's name and its own link; with only the app's link left, no button in Release.
         templates = code('L17Topics/Templates.swift')
-        self.assertIn('L17TplDockShare(label: L17Copy("分享玩法", "Share game"), share: shareLine(game.title))', templates)
-        self.assertIn('L17TplDockShare(label: L17Copy("分享主题模板", "Share theme template"), share: shareLine)', templates)
+        game = block(templates, 'struct L17TemplateDetail: View {')
+        link = block(game, 'private var shareLink: String? {')
+        self.assertIn('guard L17Live.isLive, let id = sourceParam else { return nil }', link)
+        self.assertIn('CheinShareLink.link("pages/templatedetail/templatedetail?id=\\(id)")', link)
+        self.assertIn('private var showsShare: Bool { CheinData.samplesAllowed || shareLink != nil }', game)
+        self.assertIn('showsShare ? L17MenuItem(id: "tpl-share"', game)
+        self.assertIn('if showsShare {\n                L17IconButton(name: "ellipsis", label: L17Copy("更多", "More"))', game)
+        self.assertIn('share: CheinData.samplesAllowed ? nil : L17Share(text: shareLine(game.title), link: shareLink)', game)
+        self.assertIn('session.present(.share(shareLine(game.title), link: shareLink))', game)
+        self.assertNotIn('session.present(.share(shareLine(game.title)))', game)
+        theme = block(templates, 'struct L17TopicTemplateDetail: View {')
+        self.assertIn('hasTrailing: CheinData.samplesAllowed', theme)
+        self.assertIn('if CheinData.samplesAllowed {\n                L17IconButton(name: "ellipsis"', theme)
+        self.assertIn('if CheinData.samplesAllowed {\n                    L17TplDockShare(label: L17Copy("分享主题模板"', theme)
+        info = code('L17Topics/Info.swift')
+        self.assertIn('CheinShareLink.link("subpackageA/pages/infomationdetail/infomationdetail?id=\\(session.docID)")', info)
+        self.assertIn('.contains(phase), CheinData.samplesAllowed || shareLink != nil {', info)
+        self.assertIn('share: CheinData.samplesAllowed ? nil : L17Share(text: shareText, link: shareLink)', info)
+
+    def test_the_routes_behind_those_links(self):
+        intake = (ROOT / 'App/NativeSessionLinkIntake.swift').read_text(encoding='utf-8')
+        self.assertIn('case "subpackageA/pages/infomationdetail/infomationdetail":', intake)
+        self.assertIn('case .template: page = "template-detail"', intake)
+        routing = (ROOT / 'Core/NativeEntryRouting.swift').read_text(encoding='utf-8')
+        self.assertIn('case .template: return "/pages/templatedetail/templatedetail"', routing)
 
     def test_sheets_that_can_show_a_friend_stay(self):
         self.assertIn('friend: CheinSendToChatRequest(kind: .club', code('L01Frame/U3ChannelLivePage.swift'))

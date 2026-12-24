@@ -360,10 +360,12 @@ struct L17InfoDetail: View {
                 .accessibilityHidden(!titleInBar)
         }
         // proto `ifd.nav`: share stays on the loading skeleton and the load error (12-21 pairs).
-        if ["normal", "loading", "error"].contains(phase) {
+        // Release: 分享 only with the article's own link; previews keep the approved share.
+        if ["normal", "loading", "error"].contains(phase), CheinData.samplesAllowed || shareLink != nil {
             ToolbarItem(placement: .l17Trail) {
-                L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share"), share: shareText) {
-                    session.show(.share(shareText))
+                L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share"),
+                              share: CheinData.samplesAllowed ? nil : L17Share(text: shareText, link: shareLink)) {
+                    session.show(.share(shareText, link: shareLink))
                 }
             }
         }
@@ -477,6 +479,13 @@ struct L17InfoDetail: View {
     private var shareText: String {
         let brand = lang == .en ? "Chein" : "城瘾"
         return "\(brand) · \(doc.title.text(lang))"
+    }
+
+    /// The article's own link: the guide-article page the app's link router opens as info-detail
+    /// (`NativeSessionLinkPage`), by the live article's server id. nil in previews and for a non-server id.
+    private var shareLink: String? {
+        guard provider != nil, Int(session.docID) != nil else { return nil }
+        return CheinShareLink.link("subpackageA/pages/infomationdetail/infomationdetail?id=\(session.docID)")
     }
 }
 

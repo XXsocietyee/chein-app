@@ -19,8 +19,8 @@ struct L17SheetRouter: View {
         switch item {
         case .menu(let menu):
             L17StageMenu(menu: menu, session: $session)
-        case .share(let text, let friend):
-            L17StageShare(text: text, friend: friend, session: $session)
+        case .share(let text, let friend, let link):
+            L17StageShare(text: text, friend: friend, link: link, session: $session)
         case .audit(let id):
             L17AuditSheet(projectID: id, session: $session)
         case .appeal(let id):
@@ -539,14 +539,15 @@ struct L17StageModel: Equatable {
 
     /// A share opened from the page itself. The page presents it, so the friend picker can follow over the same page.
     var pageShare: L17PageShare? {
-        guard stack.count == 1, case .item(.share(let text, let friend)) = stack[0] else { return nil }
-        return L17PageShare(text: text, friend: friend)
+        guard stack.count == 1, case .item(.share(let text, let friend, let link)) = stack[0] else { return nil }
+        return L17PageShare(text: text, friend: friend, link: link)
     }
 }
 
 struct L17PageShare: Identifiable, Equatable {
     let text: String
     let friend: CheinSendToChatRequest?
+    var link: String? = nil
     var id: String { "share" }
 }
 
@@ -584,7 +585,7 @@ private struct L17Chrome: ViewModifier {
             .accessibilityHidden(!session.stage.stack.isEmpty)
             .overlay { L17StageHost(session: $session) }
             .cheinShareSheet(item: pageShare) { share in
-                L17StageShare(text: share.text, friend: share.friend, session: $session)
+                L17StageShare(text: share.text, friend: share.friend, link: share.link, session: $session)
             }
     }
 
@@ -671,20 +672,27 @@ struct L17StageMenu: View {
     }
 }
 
+/// What a one-step 分享 sends: the text (its first line is the name) and the page's own link.
+struct L17Share: Equatable {
+    let text: String
+    let link: String?
+}
+
 /// 分享 with a single choice: a share with no 发给朋友 (no `friend`) held only 分享到… and 复制链接, so the system share
 /// sheet opens at once, with the same name, text and link `L17StageShare` gives that sheet.
 struct L17ShareNow<Face: View>: View {
-    let text: String
+    let share: L17Share
     @ViewBuilder let face: () -> Face
 
     var body: some View {
-        CheinShareNow(title: L17StageShare.name(text), text: text, link: CheinShareLink.link(), label: face)
+        CheinShareNow(title: L17StageShare.name(share.text), text: share.text, link: share.link, label: face)
     }
 }
 
 struct L17StageShare: View {
     let text: String
     var friend: CheinSendToChatRequest?
+    var link: String? = nil
     @Binding var session: L17Session
 
     /// The share's name: the first line of its text.
@@ -696,7 +704,7 @@ struct L17StageShare: View {
         CheinShareSheet(
             name: Self.name(text),
             text: text,
-            link: friend == nil ? CheinShareLink.link() : friend?.link,
+            link: friend == nil ? (link ?? CheinShareLink.link()) : friend?.link,
             friend: friend,
             onCopied: {
                 session.dismissSheet()

@@ -68,8 +68,9 @@ struct L17IconButton: View {
     let name: String
     let label: CheinCopy
     var haptic: CheinHaptic = .light
-    /// 分享 with a single choice: the system share sheet opens at once with this text (`L17ShareNow`); `action` is not called.
-    var share: String? = nil
+    /// 分享 with a single choice: the system share sheet opens at once with this text and link (`L17ShareNow`); `action`
+    /// is not called.
+    var share: L17Share? = nil
     let action: () -> Void
 
     @Environment(\.cheinLang) private var lang
@@ -78,7 +79,7 @@ struct L17IconButton: View {
     var body: some View {
         Group {
             if let share {
-                L17ShareNow(text: share) { face }
+                L17ShareNow(share: share) { face }
                     .simultaneousGesture(TapGesture().onEnded { taps += 1 })
             } else {
                 Button(action: {
