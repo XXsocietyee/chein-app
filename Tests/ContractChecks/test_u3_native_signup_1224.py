@@ -107,5 +107,32 @@ class PhoneClearLabelTests(unittest.TestCase):
         self.assertIn('"Clear"', entry)
 
 
+class SignupHapticsThroughKitTests(unittest.TestCase):
+    """#20: sign-up haptics go through cyHaptic (App) and cheinHaptic (CheinUI), so 触感反馈 off is obeyed."""
+
+    FILES = [
+        APP / 'RegistrationAppPayRows.swift',
+        APP / 'RegistrationAlipayPayRows.swift',
+        APP / 'RegistrationStripePaySection.swift',
+        APP / 'ParticipantFormView.swift',
+        APP / 'PhoneCountryField.swift',
+        L11 / 'LiveParticipantPick.swift',
+    ] + sorted(APP.glob('Registration*.swift'))
+
+    def test_no_raw_haptics(self):
+        raw = re.compile(r'\.sensoryFeedback\(|UI(Impact|Notification|Selection)FeedbackGenerator')
+        for path in self.FILES:
+            self.assertIsNone(raw.search(read(path)), path.name)
+
+    def test_kit_haptics_in_place(self):
+        self.assertIn('.cyHaptic(.success, trigger: stage, where: Self.becamePaid)', read(APP / 'RegistrationAppPayRows.swift'))
+        self.assertIn('.cyHaptic(.warning, trigger: stage, where: Self.becameCancelled)', read(APP / 'RegistrationAlipayPayRows.swift'))
+        self.assertIn('.cyHaptic(.success, trigger: stage, where: Self.becamePaid)', read(APP / 'RegistrationStripePaySection.swift'))
+        self.assertIn('.cyHaptic(.success, trigger: savedTick)', read(APP / 'ParticipantFormView.swift'))
+        pick = read(L11 / 'LiveParticipantPick.swift')
+        self.assertIn('.onChange(of: picked) { _, now in if now != nil { pickTick += 1 } }', pick)
+        self.assertIn('.cheinHaptic(.selection, trigger: pickTick)', pick)
+
+
 if __name__ == '__main__':
     unittest.main()

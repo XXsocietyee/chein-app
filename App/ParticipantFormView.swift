@@ -519,7 +519,8 @@ struct ParticipantFormView: View {
         .navigationDestination(isPresented: countryPushShown) {
             if let countryRequest { PhoneCountryPickPage(request: countryRequest) }
         }
-        .sensoryFeedback(.success, trigger: savedTick)
+        // Native audit 1224 #20: through HapticsService, so 设置 › 触感反馈 off is obeyed.
+        .cyHaptic(.success, trigger: savedTick)
         .cyDialogSheet("participant.form.confirmSave", isPresented: deleteConfirmationShown) {
             Button("participant.form.save") {
                 Task { await commitMutation() }
