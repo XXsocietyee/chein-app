@@ -179,6 +179,12 @@ class VoiceOverNamesAndDecoration(unittest.TestCase):
                 .accessibilityHidden(true)
             Text((liveFailure""", read(L16 / "ComplaintPage.swift"))
 
+    def test_quiz_option_state_in_words(self) -> None:
+        text = read(L20 / "FidAKit.swift")
+        self.assertNotIn('mark == .correct ? "✓"', text)
+        self.assertIn('CheinCopy(zh: "正确", en: "Correct").text(optionLang)', text)
+        self.assertIn('CheinCopy(zh: "错误", en: "Wrong").text(optionLang)', text)
+
     def test_badge_wall_chevron_hidden(self) -> None:
         text = read(L05 / "AlbumBadges.swift")
         self.assertIn(""".font(.chein(.footnote, weight: .semibold))
