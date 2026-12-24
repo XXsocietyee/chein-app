@@ -172,8 +172,10 @@ final class L10TeamsLive: L10TeamsData {
         case "nearby.signIn":
             return .signedOut
         default:
+            // The machine code says why (`L10Refusal`); the sentence is only matched, never shown.
             let message: String = nearby.serverMessage
-            return .rejected(message: message.isEmpty ? nil : message)
+            let code: String = nearby.errorCode
+            return .rejected(message: message.isEmpty ? nil : message, code: code.isEmpty ? nil : code)
         }
     }
 
@@ -278,7 +280,7 @@ final class L10TeamsLive: L10TeamsData {
             case "TEAM_FULL": return .full
             default:
                 let message: String? = coordinator.rejectionMessage
-                return .rejected(message: (message?.isEmpty ?? true) ? nil : message)
+                return .rejected(message: (message?.isEmpty ?? true) ? nil : message, code: coordinator.rejectionCode)
             }
         case .idle, .checking, .submitting, .blocked:
             if coordinator.messageKey == "team.signIn" { return .signedOut }
@@ -365,7 +367,7 @@ final class L10TeamsLive: L10TeamsData {
             return .unknown
         case .rejected:
             let message: String? = coordinator.rejectionMessage
-            return .rejected(message: (message?.isEmpty ?? true) ? nil : message)
+            return .rejected(message: (message?.isEmpty ?? true) ? nil : message, code: coordinator.rejectionCode)
         case .notSent, .simulated:
             return .notSent
         case .idle, .checking, .submitting, .blocked:
@@ -473,7 +475,7 @@ final class L10TeamsLive: L10TeamsData {
             return .unknown
         case .rejected:
             let message: String? = coordinator.rejectionMessage
-            return .rejected(message: (message?.isEmpty ?? true) ? nil : message)
+            return .rejected(message: (message?.isEmpty ?? true) ? nil : message, code: coordinator.rejectionCode)
         case .notSent, .simulated:
             return .notSent
         case .idle, .checking, .submitting, .blocked:
@@ -527,7 +529,9 @@ final class L10TeamsLive: L10TeamsData {
             guard let receipt else { return .unknown }
             switch receipt.state {
             case "APPLIED": return .done
-            case "REJECTED": return .rejected(message: receipt.message.isEmpty ? nil : receipt.message)
+            case "REJECTED":
+                return .rejected(message: receipt.message.isEmpty ? nil : receipt.message,
+                                 code: receipt.errorCode.isEmpty ? nil : receipt.errorCode)
             default: return .unknown
             }
         }
@@ -559,7 +563,7 @@ final class L10TeamsLive: L10TeamsData {
             return .unknown
         case .rejected:
             let message: String? = coordinator.rejectionMessage
-            return .rejected(message: (message?.isEmpty ?? true) ? nil : message)
+            return .rejected(message: (message?.isEmpty ?? true) ? nil : message, code: coordinator.rejectionCode)
         case .notSent:
             return .notSent
         case .idle, .checking, .submitting, .blocked:

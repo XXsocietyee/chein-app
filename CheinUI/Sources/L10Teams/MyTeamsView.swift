@@ -399,16 +399,17 @@ struct MyTeamsView: View {
             case .ended:
                 session.feel(.warning)
                 session.say(CheinCopy(zh: "队伍已结束", en: "Team has ended"), lang)
-            case .rejected:
-                // Our own words, never the server's sentence.
+            case .rejected(let message, let code):
+                // The reason in our own words, never the server's sentence.
                 session.feel(.error)
-                session.say(CheinCopy(zh: "暂时不能加入，请稍后再试", en: "Can't join right now. Try again later."), lang)
+                session.say(L10Refusal.line(code: code, message: message)
+                    ?? CheinCopy(zh: "暂时不能加入，请稍后再试", en: "Can't join right now. Try again later"), lang)
             case .notSent:
                 session.feel(.error)
                 session.say(CheinCopy(zh: "暂时不能加入，请稍后再试", en: "Can't join right now. Try again later."), lang)
             case .unknown:
                 session.feel(.warning)
-                session.say(CheinCopy(zh: "结果待确认，请稍后在“我的队伍”查看", en: "Result not confirmed yet. Check My teams later."), lang)
+                session.say(CheinCopy(zh: "结果未确认，请稍后在“我的队伍”查看", en: "Result not confirmed. Check My teams later"), lang)
             case .signedOut:
                 openInvite = nil
                 router.to(CheinLink.to("login"))

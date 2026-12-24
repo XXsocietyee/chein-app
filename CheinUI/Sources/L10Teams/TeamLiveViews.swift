@@ -258,10 +258,11 @@ struct TeamCreateLiveView: View {
                 phase = .created(teamID: teamID, inviteCode: code, title: title, size: size, inviteOnly: sentInviteOnly)
             }
             session.feel(.success)
-        case .rejected:
-            // team.js `error`: our own words, never the server's sentence.
+        case .rejected(let text, let code):
+            // The reason in our own words, else team.js `error`; never the server's sentence.
             phase = .ready(sizes: sizes)
-            message = CheinCopy(zh: "创建队伍失败，请稍后重试", en: "Couldn't create the team. Try again later.").text(lang)
+            message = (L10Refusal.line(code: code, message: text)
+                ?? CheinCopy(zh: "创建队伍失败，请稍后重试", en: "Couldn't create the team. Try again later")).text(lang)
             session.feel(.error)
         case .notSent:
             phase = .ready(sizes: sizes)
@@ -269,7 +270,7 @@ struct TeamCreateLiveView: View {
             session.feel(.error)
         case .unknown:
             phase = .ready(sizes: sizes)
-            message = CheinCopy(zh: "结果待确认，请稍后在“我的队伍”查看", en: "Result not confirmed yet. Check My teams later.").text(lang)
+            message = CheinCopy(zh: "结果未确认，请稍后在“我的队伍”查看", en: "Result not confirmed. Check My teams later").text(lang)
             session.feel(.warning)
         case .signedOut:
             phase = .signedOut
@@ -298,7 +299,7 @@ struct TeamDetailLiveView: View {
     @State private var writing = false
     /// 入队申请 (leader of a recruiting team only): nil until read, or when the block is not offered.
     @State private var applicants: CheinLoad<[L10TeamApplicantData]>?
-    /// Applicants being answered, and those whose answer was lost (结果待确认).
+    /// Applicants being answered, and those whose answer was lost (结果未确认).
     @State private var handling: Set<Int> = []
     @State private var unconfirmed: Set<Int> = []
     @State private var confirmReject: L10TeamApplicantData?
@@ -778,7 +779,7 @@ extension TeamDetailLiveView {
                     L10Text(copy: applied, style: .footnote, color: CheinPaper.ink3)
                 }
                 if unconfirmed.contains(person.id) {
-                    L10Text(copy: CheinCopy(zh: "结果待确认", en: "Result pending"), style: .footnote, color: CheinColor.warning)
+                    L10Text(copy: CheinCopy(zh: "结果未确认", en: "Result not confirmed"), style: .footnote, color: CheinPaper.ink3)
                 }
                 if let message = person.message, !message.isEmpty {
                     L10Text(copy: CheinCopy(zh: "“\(message)”", en: "“\(message)”"), style: .footnote, color: CheinPaper.ink3)
@@ -809,7 +810,7 @@ extension TeamDetailLiveView {
         let read: CheinLoad<[L10TeamApplicantData]>? = await live.teamApplicants(teamID: team.id)
         switch read {
         case .loaded(let rows)?:
-            // A person no longer in the list was answered: 结果待确认 goes.
+            // A person no longer in the list was answered: 结果未确认 goes.
             let ids: Set<Int> = Set(rows.map(\.id))
             unconfirmed = unconfirmed.filter { ids.contains($0) }
             applicants = read
@@ -826,7 +827,7 @@ extension TeamDetailLiveView {
     }
 
     /// 同意 / 拒绝: the row goes only on the server's answer, then the team and the list are read again; a lost answer
-    /// keeps the row with 结果待确认.
+    /// keeps the row with 结果未确认.
     fileprivate func answer(_ person: L10TeamApplicantData, approve: Bool) async {
         guard !handling.contains(person.id) else { return }
         handling.insert(person.id)

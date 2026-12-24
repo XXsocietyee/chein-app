@@ -66,9 +66,16 @@ import Testing
         #expect(L10FaceMark.live(count: 1, names: [], pictures: [url.absoluteString]) == [.picture(url.absoluteString, name: "")])
     }
 
-    @Test func aRefusedWriteSaysOurOwnWords() {
-        let copy: CheinCopy = L10LiveCopy.writeFailure(.rejected(message: "服务器繁忙"))
-        #expect(copy == CheinCopy(zh: "操作失败，请稍后重试", en: "Something went wrong. Try again later."))
+    @Test func aRefusalWithoutAKnownReasonSaysTheGeneralLine() {
+        #expect(L10LiveCopy.writeFailure(.rejected(message: "服务器繁忙")) == L10Refusal.general)
+        #expect(L10LiveCopy.writeFailure(.rejected(message: nil, code: "SOMETHING_NEW")) == L10Refusal.general)
+        #expect(L10LiveCopy.writeFailure(.rejected(message: nil)) == L10Refusal.general)
+    }
+
+    @Test func aLostAnswerIsUnconfirmedAndNotSentIsNoRefusal() {
+        #expect(L10LiveCopy.writeFailure(.unknown) == CheinCopy(zh: "结果未确认，请稍后刷新", en: "Result not confirmed. Refresh later"))
+        #expect(L10LiveCopy.writeFailure(.notSent) != L10Refusal.general)
+        #expect(L10LiveCopy.writeFailure(.notSent) != L10Refusal.unconfirmed)
     }
 }
 
@@ -177,5 +184,61 @@ import Testing
         #expect(team.taken == 1)
         let known = L10TablesTeam(id: 1, title: "苏河夜跑", leader: "林夏", taken: 2, size: 4)
         #expect(L10TablesWords.missing(known.missing).zh == "剩余 2 位")
+    }
+}
+
+@Suite struct L10RefusalTests {
+    private func line(_ code: String?, _ message: String? = nil) -> CheinCopy? { L10Refusal.line(code: code, message: message) }
+
+    @Test func eachCodeKeepsItsReason() {
+        #expect(line("TEAM_FULL") == CheinCopy(zh: "队伍已满", en: "Team is full"))
+        #expect(line("TICKET_REQUIRED") == CheinCopy(zh: "需要先买这一场的票", en: "Buy a ticket for this session first"))
+        #expect(line("ALREADY_JOINED") == L10Refusal.alreadyOnTeam)
+        #expect(line("ALREADY_IN_GAME_TEAM") == L10Refusal.otherTeam)
+        #expect(line("SYNTHETIC_ALREADY_IN_TEAM") == L10Refusal.otherTeam)
+        #expect(line("ACTIVITY_STARTED") == CheinCopy(zh: "场次已开始", en: "The session has started"))
+        #expect(line("TEAM_UNDER_REVIEW") == L10Refusal.underReview)
+        #expect(line("TEAM_NOT_PUBLIC") == L10Refusal.notPublic)
+        #expect(line("APPLY_PENDING") == L10Refusal.pending)
+        #expect(line("APPLY_REJECTED") == L10Refusal.declined)
+        #expect(line("APPLY_BLOCKED") == L10Refusal.blocked)
+        #expect(line("APPLY_NOT_PENDING") == L10Refusal.handled)
+        #expect(line("APPLY_STATE_CHANGED") == L10Refusal.handled)
+        #expect(line("INVITE_UNAVAILABLE") == CheinCopy(zh: "邀请已失效", en: "Invitation expired"))
+        #expect(line("INVITE_EXPIRED") == L10Refusal.inviteExpired)
+        #expect(line("INVITE_REVOKED") == L10Refusal.inviteExpired)
+        #expect(line("TEAM_STATE_CHANGED") == L10Refusal.changed)
+        #expect(line("LEADER_HANDOVER_FAILED") == L10Refusal.handover)
+        #expect(line("TEAM_NOT_MEMBER") == L10Refusal.notMember)
+        #expect(line("NOT_LEADER") == L10Refusal.notCaptain)
+        #expect(line("RECRUIT_CLOSED") == L10Refusal.closed)
+        #expect(line("TEAM_CLOSED") == L10Refusal.closed)
+        #expect(line("VERIFICATION_REQUIRED") == L10Refusal.verify)
+        #expect(line("TEAM_NOT_FOUND") == L10Refusal.gone)
+        #expect(line("NOT_SIGNED_IN") == L10Refusal.signIn)
+        #expect(line(" team_full ") == L10Refusal.full)
+    }
+
+    @Test func aKnownSentenceKeepsItsReasonWhenNoCodeSays() {
+        #expect(line(nil, "队伍已满，无法加入") == L10Refusal.full)
+        #expect(line(nil, "你已不是队长") == L10Refusal.notCaptain)
+        #expect(line(nil, "你已在本场的另一支队伍中") == L10Refusal.otherTeam)
+        #expect(line(nil, "活动已开始") == L10Refusal.started)
+        #expect(line(nil, "请先购买本场票") == L10Refusal.ticket)
+        #expect(line(nil, "邀请已失效") == L10Refusal.inviteExpired)
+        #expect(line(nil, "队伍审核中") == L10Refusal.underReview)
+        #expect(line(nil, "请先完成实名认证") == L10Refusal.verify)
+        // A code wins over the sentence; an unknown sentence is no reason.
+        #expect(line("TEAM_FULL", "邀请已失效") == L10Refusal.full)
+        #expect(line(nil, "系统繁忙") == nil)
+        #expect(line(nil, nil) == nil)
+    }
+
+    @Test func everyPageSaysTheReason() {
+        // my-teams 撤回 / 申请 and the team-detail writes go through writeFailure.
+        #expect(L10LiveCopy.writeFailure(.rejected(message: nil, code: "APPLY_NOT_PENDING")) == L10Refusal.handled)
+        #expect(L10LiveCopy.writeFailure(.rejected(message: "你已不是队长", code: nil)) == L10Refusal.notCaptain)
+        // The tables (pickup-teams) too.
+        #expect(L10TablesAnswer.afterWithdraw(.rejected(message: nil, code: "APPLY_NOT_PENDING")) == .failed(L10Refusal.handled))
     }
 }

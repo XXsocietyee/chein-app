@@ -557,8 +557,10 @@ struct TeamJoinView: View {
         case .ended:
             withAnimation(CheinMotion.push) { phase = "ended" }
             session.feel(.warning)
-        case .rejected(let message):
-            joinMessage = message
+        case .rejected(let message, let code):
+            // The reason in our own words, never the server's sentence.
+            joinMessage = (L10Refusal.line(code: code, message: message)
+                ?? CheinCopy(zh: "暂时不能加入，请稍后再试", en: "Can't join right now. Try again later")).text(lang)
             withAnimation(CheinMotion.push) { phase = "join-error" }
             session.feel(.error)
         case .notSent:
@@ -566,7 +568,7 @@ struct TeamJoinView: View {
             withAnimation(CheinMotion.push) { phase = "join-error" }
             session.feel(.error)
         case .unknown:
-            joinMessage = CheinCopy(zh: "结果待确认，请稍后在“我的队伍”查看", en: "Result not confirmed yet. Check My teams later.").text(lang)
+            joinMessage = CheinCopy(zh: "结果未确认，请稍后在“我的队伍”查看", en: "Result not confirmed. Check My teams later").text(lang)
             withAnimation(CheinMotion.push) { phase = "join-error" }
             session.feel(.warning)
         case .signedOut:

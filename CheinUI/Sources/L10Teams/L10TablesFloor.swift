@@ -436,7 +436,8 @@ struct L10TablesFloor: View {
             defer { gate.end(team.id) }
             failed.remove(team.id)
             unconfirmed.remove(team.id)
-            switch await live.leaveTeam(id: team.id) {
+            let result: L10TeamWriteResult = await live.leaveTeam(id: team.id)
+            switch result {
             case .done:
                 done()
                 await onReload?()
@@ -454,7 +455,11 @@ struct L10TablesFloor: View {
                 }
             case .signedOut:
                 session.say(CheinCopy(zh: "请先登录", en: "Sign in first"), lang)
-            case .rejected, .notSent:
+            case .rejected:
+                // A refusal says its reason.
+                failed.insert(team.id); failedText[team.id] = L10LiveCopy.writeFailure(result)
+                session.feel(.error)
+            case .notSent:
                 failed.insert(team.id); failedText[team.id] = nil
                 session.feel(.error)
             }
