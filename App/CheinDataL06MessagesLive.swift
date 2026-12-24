@@ -25,6 +25,8 @@ final class L06MessagesLive: L06MessagesData {
 
     var isSignedIn: Bool { session?.account != nil }
     var accountID: Int? { session?.account?.id }
+    /// The community lane (FOLLOWERS / PRIVATE) needs the guideline grant, as `preparePost` checks it.
+    var allowsLimitedAudience: Bool { session?.squareWorkspace()?.grants.legal == true }
     var viewerName: String? {
         guard let name = session?.account?.nickname.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
         return name
@@ -106,7 +108,9 @@ final class L06MessagesLive: L06MessagesData {
             switch read {
             case .unavailable: return .missing
             case .signInRequired: return .signInRequired
-            case .communityRequired, .cityRequired, .topicRequired: return .closed
+            // Only feed reads ask for a community, city or topic; a post's own read never does. Should one arrive here,
+            // the post is not there for this person: 没有找到这条帖文, never 社区暂未开放 (no way into a closed page in 1.0).
+            case .communityRequired, .cityRequired, .topicRequired: return .missing
             case .server: return .network
             }
         }
@@ -355,6 +359,10 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     var sessionKey: String { session?.messagingViewIdentity ?? "" }
     /// Only the account: the read approval inside `messagingViewIdentity` is reissued every hour for the same person.
     var accountKey: String { session?.account.map { String($0.id) } ?? "" }
+    var viewerName: String? {
+        guard let name = session?.account?.nickname.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+        return name
+    }
 
     /// Another account (or none) drops everything held for the old one. A renewed read approval for the same account
     /// keeps the histories and, above all, the send ledger, so a not confirmed message can still be checked.
@@ -1193,6 +1201,7 @@ final class U3ChannelLiveAdapter: U3ChannelLiveData {
             clubID: club?.id, isClubMain: club?.isMain ?? false, at: L06MessagesLiveTime.date(row.lastMessageAt),
             unread: row.unread ?? 0, muted: row.muted ?? false,
             avatar: kind == .direct || kind == .merchant ? IMRemoteAvatar<EmptyView>.url(row.counterparty?.avatar) : nil,
+            peerID: kind == .direct ? row.counterparty?.id.flatMap { $0 > 0 ? $0 : nil } : nil,
             // A mute state the server did not send is unknown, not off (IMConversationRowAction.available).
             canMute: row.muted != nil && IMConversationReplyPolicy(conversationID: row.id, conversation: row)
                 .permits(.mute(conversationID: row.id, muted: true)),
@@ -1208,6 +1217,19 @@ final class U3ChannelLiveAdapter: U3ChannelLiveData {
         }
         if let place = row.directoryContext, place.kind == 1 { return (String(place.spaceID), false) }
         return nil
+    }
+
+    // MARK: Club chat
+
+    /// 进入频道 of a club without its chat in the list: `POST api/club/chat` (get or create, members only) through the
+    /// session's `ClubChatCoordinator`, which also checks the conversation is this club's group. nil on any other answer.
+    func clubChat(clubID: String) async -> Int? {
+        guard let id = Int(clubID), id > 0, String(id) == clubID, let session, isSignedIn,
+              let owner = session.clubChatCoordinator(clubID: id), owner.canEnter else { return nil }
+        let captured = accountKey
+        await owner.enter()
+        guard still(captured), case .ready(let conversation) = owner.visiblePhase, conversation.id > 0 else { return nil }
+        return conversation.id
     }
 
     // MARK: Read, mute, hide
