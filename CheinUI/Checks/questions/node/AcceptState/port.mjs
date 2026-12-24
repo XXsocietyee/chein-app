@@ -61,7 +61,7 @@ export function judgeVerdict(j, body, { word = null, tried = null } = {}) {
   const base = { reply: '', cooldown: 0, seq: j.seq, confirmed: confirmedOf(j, body), rounds: roundsOf(j, body), peek: null, word: null };
   return j.result === 'step' ? { o: 'step', ...base } : j.result === 'solved' ? { o: 'right', ...base, word } : j.result === 'wrong' ? { o: 'wrong', wrongIDs: ids, ...base, reply: saidOf(j.text), peek: shown(j, body, tried) } : null;
 }
-export const V = (o, x = {}) => ({ o, reply: '', wrongIDs: null, cooldown: 0, seq: null, confirmed: null, rounds: null, peek: null, word: null, ...x });
+export const V = (o, x = {}) => ({ o, reply: '', wrongIDs: null, cooldown: 0, seq: null, confirmed: null, rounds: null, peek: null, word: null, rule: 0, ...x });
 
 // ---------- QuestionSession.swift ----------
 /** 连同是不是多选一起看 */
@@ -184,7 +184,7 @@ export class Shell {
   /** 做完以后写在回应那里的话：画面自己写过了就是空的 */
   get closing() { if (this.isEndingWritten) return ''; const r = this.s.verdict?.reply ?? ''; return words(r) || !this.s.isOver || this.s.body.kind !== 'story' ? r : ending(this.s.body.step); }
   /** 题面底下写什么；竹简坏掉那句里已经写着，剧情选择交给画面 */
-  get feedback() { return this.s.body.kind === 'story' || (this.s.body.kind === 'choice' && !this.s.question.isMulti && this.s.phase === 'wrong') ? '' : this.message ?? ''; }
+  get feedback() { return this.s.body.kind === 'story' || (this.s.body.kind === 'choice' && !this.s.question.isMulti && !this.s.question.table && this.s.phase === 'wrong') ? '' : this.message ?? ''; }
   get storyHint() { return this.s.body.kind === 'story' ? this.message ?? '' : ''; }
   opened() { return this.sendFinal(); }
   sendFinal() { if (!this.s.final || this.finalState === 'sending') return []; this.finalState = 'sending'; return [['send', this.s.final]]; }
@@ -239,25 +239,30 @@ const stepOf = s => ({ id: txt(s?.id) ?? '', title: txt(s?.title) ?? '', text: t
 const saidOf = v => { const s = (txt(v) ?? '').trim(); return s.startsWith('[手写]') ? s.slice(4).trim() : s; };
 export function verdictOf(c) {
   const right = c.passed === true || c.solved === true, reply = saidOf(c.solved === true ? c.feedback : txt(c.lastFeedback) ?? c.feedback);
-  if (right) return V('right', { reply }); if (c.finished === true) return V('ended', { reply }); if (!((whole(c.attempts) ?? 0) > 0)) return null;
-  return V('wrong', { reply: !reply && many(c) ? '还不对，可以再选一次。' : reply, cooldown: Math.min(30, Math.max(0, whole(c.mistakeCooldownSec) ?? 0)) });
+  if (right) return V('right', { reply }); const rule = Math.max(0, whole(c.lastRule) ?? 0); if (c.finished === true) return V('ended', { reply, rule }); if (!((whole(c.attempts) ?? 0) > 0)) return null;
+  return V('wrong', { reply: !reply && many(c) ? '还不对，可以再选一次。' : reply, rule, cooldown: Math.min(30, Math.max(0, whole(c.mistakeCooldownSec) ?? 0)) });
 }
 /** 不判对错的题服务器只收一项，照旧当单选 */
 const many = c => c.multi === true && c.judge !== false;
 const words = t => (t ?? '').split('\n').some(l => l.trim()), ending = s => [s.title, s.text].filter(words).join('\n');
 export function nextOf(c) { const s = stepOf(c.currentStep); return !s.id ? null : s.terminal ? V('ended', { reply: ending(s) }) : V('next', { step: s }); }
+function tableOf(c, items) {
+  const t = c.table ?? {}, columns = list(t.columns).map(x => txt(x) ?? ''), rs = list(t.rows); if (c.multi === true || columns.length < 2 || rs.length < 2 || !same(rs.map(r => txt(r?.id) ?? ''), items.map(o => o.id))) return null;
+  const missed = (whole(c.attempts) ?? 0) > 0 && c.passed !== true, wrong = missed ? txt(c.lastOptionId) ?? null : null;
+  return { columns, rows: rs.map(r => ({ id: txt(r.id) ?? '', cells: columns.map((_, i) => txt(list(r.cells)[i]) ?? '') })), rules: list(c.rules).map(r => ({ k: txt(r?.k) ?? '', t: txt(r?.t) ?? '' })), wrongID: wrong, wrongRule: wrong == null ? 0 : Math.max(0, whole(c.lastRule) ?? 0) };
+}
 export function kitOf(kit, c, { id = 'q', title = '', fallbackTitle = '' } = {}) {
   const first = keys => keys.map(k => txt(c[k])).find(t => t?.trim()) ?? '';
-  let typed = false, asked = first(['prompt', 'title']), body = null; const https = u => (u && u.startsWith('https://') ? u : null);
+  let typed = false, asked = first(['prompt', 'title']), body = null, table = null; const https = u => (u && u.startsWith('https://') ? u : null);
   if (kit === 'qa') {
     const mode = (txt(c.mode) ?? '').toUpperCase();
     if (mode === 'TYPE') { const pool = texts(c.letterPool?.chars), n = whole(c.letterPool?.answerLength) ?? 0; if (!pool.length || n < 1 || n > pool.length) return null; typed = true; body = { kind: 'spell', slots: Array.from({ length: n }, (_, i) => ({ index: i, kind: 'BLANK', char: '' })), pool }; }
     else {
-      if (mode !== 'PICK' || filled(c.table) || filled(c.audioUrl) || filled(c.imageUrl)) return null;
+      if (mode !== 'PICK' || filled(c.audioUrl) || filled(c.imageUrl)) return null;
       const items = list(c.options).map(o => ({ id: txt(o.id) ?? '', text: txt(o.label) ?? '', image: https(txt(o.img) ?? txt(o.imageUrl)) })); if (!sound(items, 2)) return null;
       if (many(c) && items.some(x => x.image)) return null;
-      const pics = items.filter(x => x.image).length;
-      if (pics === items.length && items.length <= 6) body = { kind: 'image', items }; else if (!pics && items.length <= 6 && items.every(x => x.text)) body = { kind: 'choice', items }; else return null;
+      const pics = items.filter(x => x.image).length; table = tableOf(c, items);
+      if (table) body = { kind: 'choice', items }; else if (pics === items.length && items.length <= 6) body = { kind: 'image', items }; else if (!pics && items.length <= 6 && items.every(x => x.text)) body = { kind: 'choice', items }; else return null;
     }
   } else if (kit === 'hangman') {
     const pool = texts(c.pool), slots = list(c.slots).map((s, i) => { const k = ['BLANK', 'FILLED', 'PREFILLED', 'SEPARATOR'].includes(s.kind) ? s.kind : 'BLANK'; return { index: whole(s.i) ?? i, kind: k, char: k === 'BLANK' ? '' : txt(s.ch) ?? '', ...(k === 'BLANK' && stubOf(s.stub) ? { stub: stubOf(s.stub) } : {}) }; });
@@ -270,6 +275,7 @@ export function kitOf(kit, c, { id = 'q', title = '', fallbackTitle = '' } = {})
   if (body.kind === 'spell') asked = first(['prompt', 'title', 'question']) || (fallbackTitle.trim() ? fallbackTitle : title);
   const out = { question: { id, title: asked.trim(), body, confirmed: null, rounds: 0 }, passed: null, typed, missedBefore: kit !== 'branch' && (whole(c.attempts) ?? 0) > 0 && c.passed !== true };
   if (kit === 'qa' && body.kind === 'choice' && many(c)) out.question.isMulti = true;
+  if (table) out.question.table = table;
   if (body.kind === 'order') out.question.hasWord = c.hasWord === true; if (whole(c.limitSeconds) > 0) out.question.limit = c.limitSeconds;
   if (body.kind === 'story') out.passed = body.step.terminal ? V('ended', { reply: ending(body.step) }) : null; else { const v = verdictOf(c); if (v && v.o !== 'wrong') out.passed = v; }
   return out;

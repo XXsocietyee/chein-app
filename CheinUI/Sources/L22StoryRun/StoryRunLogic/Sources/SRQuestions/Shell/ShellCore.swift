@@ -196,6 +196,7 @@ public struct QZShell: Equatable, Sendable {
     public func feedback(_ now: Double) -> String {
         switch session.question.body.kind {
         case .story: ""
+        case .choice where session.question.table != nil: messageText(now)
         case .choice where message?.tone == .wrong && !session.question.isMulti: ""
         default: messageText(now)
         }
@@ -328,7 +329,8 @@ public struct QZShell: Equatable, Sendable {
         switch verdict.outcome {
         case .wrong:
             cooldownTotal = max(0, verdict.cooldown)
-            message = verdict.reply.isEmpty ? nil : Message(text: verdict.reply, tone: .wrong, showAt: now + (session.question.isMulti ? QZChoiceBambooMulti.crushTime : QZShellTime.wrongReplyDelay(session.question.body.kind, look)))
+            let delay = session.question.table != nil ? QZTableBoard.wrongTime : session.question.isMulti ? QZChoiceBambooMulti.crushTime : QZShellTime.wrongReplyDelay(session.question.body.kind, look)
+            message = verdict.reply.isEmpty ? nil : Message(text: verdict.reply, tone: .wrong, showAt: now + delay)
             effects += [.missed(misses: session.misses), .petWrong(misses: session.misses), .announce("不对。" + verdict.reply)]
         case .step:
             answer = session.question.confirmed

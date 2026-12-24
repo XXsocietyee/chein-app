@@ -17,10 +17,13 @@ final class KitTests: XCTestCase {
         XCTAssertEqual(p.question.body.kind, .image)
     }
 
-    func testWhatIsNotOneOfTheSevenGoesToTheOldScreen() {
+    func testWhatIsNotOneOfTheSevenGoesToTheOldScreen() throws {
         let two = #""options":[{"id":"a","label":"甲"},{"id":"b","label":"乙"}]"#
-        for more in [#""table":{"rows":[1]}"#, #""audioUrl":"https://x.test/a.mp3""#, #""imageUrl":"https://x.test/a.jpg""#] { XCTAssertNil(kit("qa", "{\"mode\":\"PICK\",\(two),\(more)}"), more) }
+        for more in [#""audioUrl":"https://x.test/a.mp3""#, #""imageUrl":"https://x.test/a.jpg""#] { XCTAssertNil(kit("qa", "{\"mode\":\"PICK\",\(two),\(more)}"), more) }
         XCTAssertNotNil(kit("qa", "{\"mode\":\"PICK\",\(two),\"multi\":false,\"table\":null,\"audioUrl\":\"\"}"))
+        // 表和选项对不上，当普通选择题；对得上才带着表
+        XCTAssertNil(try XCTUnwrap(kit("qa", "{\"mode\":\"PICK\",\(two),\"table\":{\"rows\":[1]}}")).question.table)
+        XCTAssertNotNil(kit("qa", "{\"mode\":\"PICK\",\(two),\"table\":{\"columns\":[\"人\",\"哪天\"],\"rows\":[{\"id\":\"a\",\"cells\":[\"甲\",\"周一\"]},{\"id\":\"b\",\"cells\":[]}]}}")?.question.table)
         XCTAssertNil(kit("qa", #"{"mode":"PICK","options":[{"id":"a","label":"甲","img":"https://x.test/a.jpg"},{"id":"b","label":"乙"}]}"#), "只有一半有图")
         XCTAssertNil(kit("qa", #"{"mode":"PICK","options":[{"id":"a","label":"甲"},{"id":"a","label":"乙"}]}"#), "编号重了")
         XCTAssertNil(kit("qa", #"{"mode":"PICK","options":[{"id":"1","label":"1"},{"id":"2","label":"2"},{"id":"3","label":"3"},{"id":"4","label":"4"},{"id":"5","label":"5"},{"id":"6","label":"6"},{"id":"7","label":"7"}]}"#), "竹简画不下七句")

@@ -3,10 +3,12 @@
 import path from 'node:path'; import { ui, logic, read, loc, files, code, line, tally, short } from './lib.mjs';
 const Q = path.join(ui, 'Questions'), S = logic, V = {
   bamboo: ['选择·竹简', 'Choice/Bamboo/QZChoiceBambooView.swift', ['Choice/Bamboo'], ['Choice/Bamboo']], dot: ['选择·句号', 'Choice/Dot/QZChoiceDotView.swift', ['Choice/Dot'], ['Choice/Dot']], image: ['选图', 'Image/QZImageView.swift', ['Image'], ['Image']], spell: ['选字', 'Spell/QZSpellView.swift', ['Spell'], ['Spell']],
+  table: ['选择·证据表', 'Table/QZTableView.swift', ['Table'], ['Table']],
   order: ['排序', 'Order/QZOrderView.swift', ['Order'], ['Order']], match: ['连线', 'Match/QZMatchView.swift', ['Match'], ['Match']], sorting: ['分类', 'Sorting/QZSortingView.swift', ['Sorting'], ['Sorting']], story: ['剧情选择', 'Story/QZStoryView.swift', ['Story'], ['Story']],
 };
 // 每条：[清单里的事, 在哪找（view 只看那个界面文件，all 看这种题全部源码）, 要有的写法]
 const VOICE = {
+  table: [['每一行、每条规则有名字', 'view', /accessibilityLabel\(voice\.label\)/], ['有状态', 'view', /accessibilityValue\(voice\.value\)/], ['双击就选', 'view', /accessibilityAction \{ press\(voice\) \}/], ['能划掉、恢复', 'view', /Button\(name\) \{ send\(model\.act \{ \$0\.strike/], ['全部恢复、确认是按钮', 'view', /Text\("全部恢复"\)[\s\S]*\$0\.submit\(phase: phase\)/], ['选错过的念「不能再选」', 'all', /不对，不能再选/], ['没送到念得出', 'all', /已选，没送到/]],
   bamboo: [['每一句有名字', 'view', /accessibilityLabel\(voice\.label\)/], ['每一句有状态（选了、等结果、没送到、不对）', 'view', /accessibilityValue\(voice\.value\)/], ['双击就选', 'view', /accessibilityAction \{ model\.choose\(voice\.index\) \}/], ['选了会交', 'all', /send\(\.submit\(\.pick/], ['坏掉的念「不能再选」', 'all', /不对，不能再选/], ['没送到念得出', 'all', /没送到/]],
   dot: [['题面是标题', 'view', /return \.isHeader/], ['每个圆有名字', 'view', /accessibilityLabel\(voice\.label\)/], ['有状态', 'view', /accessibilityValue\(voice\.value\)/], ['双击就选', 'view', /accessibilityAction \{ if let i = voice\.option, voice\.canChoose/], ['选过的还念得到', 'all', /选过了，不对/], ['没送到念得出', 'all', /选了，没送到/]],
   image: [['每张图有名字', 'view', /accessibilityLabel\(voice\.label\)/], ['有状态（圈着、圈错、圈过）', 'view', /accessibilityValue\(state\(voice\)\)/], ['双击就圈', 'view', /accessibilityAction \{ send\(model\.choose\(voice\.id\)\) \}/], ['没下来能重新下载', 'view', /Button\("重新下载"\)/], ['没送到念得出', 'all', /圈着，没送到/]],
@@ -18,6 +20,7 @@ const VOICE = {
 };
 // 减弱动态「一步不少」：进场、示范、等回执、错、对和收尾，每一步都要看得到 reduced 的分支。
 const CALM = {
+  table: [['进场直接摆好', /shown = isReduced \? 1/], ['示范是静的', /if isReduced \{\s*let isFresh/], ['等回执不闪', /board\.isReduced \? 0 : sin/], ['错', /t > \(isReduced \? 0\.1 : Self\.wrongTime\)/], ['对和收尾', /t > \(isReduced \? 0\.05 : Self\.winTime\)/]],
   bamboo: [['进场直接摆好', /stage = reduced \? \.free : \.intro/], ['示范是静的', /if bench\.reduced[\s\S]{0,90}guide\(/], ['等回执不闪', /reduced \? 0\.5 : 0\.5 - 0\.5 \* cos/], ['错', /t > \(reduced \? 0\.1 : 0\.62\)/], ['对和收尾', /let end = reduced \? 0\.02/]],
   dot: [['进场直接摆好', /: reduced \? \.play : \.enter/], ['示范是静的', /if isReduced, ring\.stage == \.play/], ['等回执不抖', /reduced \? 0\.6 : o \*/], ['错', /t > \(reduced \? 0\.6 : 1\.2\)/], ['对和收尾', /t > \(reduced \? 0\.05 : 1\.4\)/]],
   image: [['进场直接摆好', /if reduced \{ shown = 1 \}/], ['示范是静的', /if reduced \{ if stroke\.isEmpty/], ['等回执不闪', /context\.reduced \? 0\.72/], ['错', /broken = reduced \? 0\.9/], ['对和收尾', /won = reduced \? 3/]],
@@ -41,11 +44,11 @@ for (const [k, f, what] of twice) { const file = path.join(Q, f), hit = what.fil
 { const f = path.join(Q, 'Shell/QZQuestionScreen.swift'), s = code(read(f) || ''), fb = s.slice(s.indexOf('private var feedback'), s.indexOf('private var hintButton'));
   const shell = f => code(read(path.join(S, 'Shell', f)) || ''), mute = /case \.choice where message\?\.tone == \.wrong && !session\.question\.isMulti: ""/.test(shell('ShellCore.swift')) && /shell\.feedback\(model\.now\)/.test(fb);
   line(mute ? '过' : '不过', '竹简答错的回应只写一处', mute ? '' : `${loc(f, 'private var feedback')} · 坏掉的那句里已经写了（${loc(path.join(Q, V.bamboo[1]), 'Text(slat.reply)')}），外壳又在题面底下写一遍；网页那里是空的（kinds/choice/kind.js:135 的 x.wrong(' ', 1.1)）`);
-  const own = /if !isCovered \{ title \}/.test(s) && /isCovered\([^)]*\) -> Bool \{ question\.body\.kind == \.choice && look\.choiceStyle == \.dot \}/.test(shell('ShellCover.swift')); line(own ? '过' : '不过', '句号那版外壳不再画题面', own ? '' : loc(f, 'private var title: some View')); }
+  const own = /if !isCovered \{ title \}/.test(s) && /isCovered\([^)]*\) -> Bool \{ question\.body\.kind == \.choice && question\.table == nil && look\.choiceStyle == \.dot \}/.test(shell('ShellCover.swift')); line(own ? '过' : '不过', '句号那版外壳不再画题面', own ? '' : loc(f, 'private var title: some View')); }
 { const f = path.join(S, 'Image/ImageBoard.swift'), s = code(read(f) || ''), gone = /if t > 1\.6 \{ stopDemo\(\) \}/.test(s) && /idle > 5, !fading, !reduced/.test(s); line(gone ? '不过' : '过', '选图减弱动态时示范一直看得到', gone ? `${loc(f, 'if t > 1.6 { stopDemo() }')} · 大半圈摆 1.6 秒就没了，以后也不再出来（${loc(f, 'idle > 5')}）；别的题是一直摆到动手。网页也是 1.6 秒，但任务书要静态示范、五秒再示范：reduced 时别停，手一碰再收` : ''); }
 
 // ---- 点按层挡不挡旁白：看不见的手势层要对旁白藏起来
-for (const k of ['image', 'spell', 'match', 'dot']) { const s = sources[k].view; if (s) { const i = s.indexOf('DragGesture('), t = s.slice(i, i + 1500); line(/accessibilityHidden\(true\)/.test(t) ? '过' : '不过', `${V[k][0]} 的手势层对旁白藏着`); } }
+for (const k of ['image', 'spell', 'match', 'dot', 'table']) { const s = sources[k].view; if (s) { const i = s.indexOf('DragGesture('), t = s.slice(i, i + 1500); line(/accessibilityHidden\(true\)/.test(t) ? '过' : '不过', `${V[k][0]} 的手势层对旁白藏着`); } }
 
 // ---- 查得出坏样本吗：把动作、状态、reduced 从源码里抹掉，每种题都要报缺
 { const dull = []; for (const k in VOICE) if (sources[k].view) { const cut = { view: sources[k].view.replace(/accessibility(Action|Actions|Value|Label)/g, 'gone').replace(/Button\(/g, 'gone('), all: sources[k].all }; if (missing(VOICE[k], cut).length < 3) dull.push(V[k][0]); if (CALM[k].every(([, re]) => re.test(code(sources[k].all).replace(/[rR]educed/g, 'gone')))) dull.push(V[k][0] + ' 减弱动态'); } line(dull.length ? '不过' : '过', '抹掉以后都查得出来', dull.join('、')); }

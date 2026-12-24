@@ -154,6 +154,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     /// 盖在题上面的几样用的字色、底色。
     private var topInk: Color { page.map { Color($0.ink) } ?? ink }
     private var topGround: Color { Color(page?.ground ?? context.skin.ground) }
+    private var hasTable: Bool { shell.question.table != nil }
     /// 题的画面自己摆不回去的，才用成品顶着。
     private var showsRestored: Bool { shell.isRestored && isWaiting && !QZShell.putsBack(shell.question.body.kind) }
     private var readied: (@MainActor @Sendable () -> Void)? {
@@ -222,7 +223,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         model.host = host; model.hearts = hearts; model.context = context; model.layout = layout
         if shown, shell.stage != .landing, shell.stage != .closed { host.hideStory(.all) }
         veiled = true
-        let plays = QZEnter.plays(shell.question.body.kind, look, glyphs: glyphs, reduced: reduced) && shell.stage == .entering
+        let plays = QZEnter.plays(shell.question.body.kind, look, glyphs: glyphs, reduced: reduced, hasTable: hasTable) && shell.stage == .entering
         unfold = far
         if plays || isCovered { bodyShown = true } else { ease(fadeIn) { bodyShown = true } }
         model.begin(plays: plays)
@@ -245,7 +246,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
             guard !reduced else { unfold = far; return }
             unfold = 2
             withAnimation(.timingCurve(0.215, 0.61, 0.355, 1, duration: QZEnter.unfoldTime)) { unfold = far }
-        } else if QZEnter.plays(shell.question.body.kind, look, glyphs: glyphs, reduced: reduced) {
+        } else if QZEnter.plays(shell.question.body.kind, look, glyphs: glyphs, reduced: reduced, hasTable: hasTable) {
             bodyShown = false; titleShown = false
             model.replay { ease(.easeOut(duration: QZShellTime.fade)) { bodyShown = true }; ease(fadeIn) { titleShown = true } }
         } else {
@@ -268,7 +269,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         } else {
             veiled = false
             ease(.easeOut(duration: QZReturn.bodyFade)) { bodyShown = false }
-            if shell.stage != .reading, QZEnter.plays(shell.question.body.kind, look, glyphs: glyphs, reduced: reduced) {
+            if shell.stage != .reading, QZEnter.plays(shell.question.body.kind, look, glyphs: glyphs, reduced: reduced, hasTable: hasTable) {
                 backAt = Date()
                 away = QZReturn.seconds
                 Task { @MainActor in
@@ -341,6 +342,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                             .environment(\.qzMessageHeight, wordsHeight)
                             .environment(\.qzStoryHint, shell.storyHint(model.now))
                             .environment(\.qzQuestionReady, readied)
+                            .environment(\.qzTableResend, { model.resend() })
                             .frame(width: layout.width, height: layout.height, alignment: .topLeading)
                             // 只看手还在不在，不抢题自己的手势
                             .simultaneousGesture(DragGesture(minimumDistance: 0).updating($isPressing) { _, state, _ in state = true })
@@ -413,7 +415,8 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         let lineY = isCovered ? layout.coverLineY - y : -6
         let text = shell.feedback(model.now), tone = shell.message?.tone ?? .plain
         return ZStack(alignment: .topLeading) {
-            if shell.phase == .unsent, !shell.question.isMulti {
+            // 证据表自己的按钮写着「重试」，多选的在底下另有一个，这里不再摆
+            if shell.phase == .unsent, hasTable || shell.question.isMulti { EmptyView() } else if shell.phase == .unsent {
                 Button { model.resend() } label: {
                     Label("再交一次", systemImage: "arrow.clockwise")
                         .font(font(16, .semibold))
@@ -471,7 +474,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     }
 
     /// 做对那一下「提示」就没了，不等回应出来（spell、sorting、竹简的 .won）。句号没有这一条，留到回应那一页。
-    private var isWon: Bool { !isCovered && [.spell, .sorting, .choice].contains(shell.question.body.kind) && shell.session.phase.isOver }
+    private var isWon: Bool { !isCovered && !hasTable && [.spell, .sorting, .choice].contains(shell.question.body.kind) && shell.session.phase.isOver }
 
     private var hintButton: some View {
         Button { model.handle(.hint) } label: {

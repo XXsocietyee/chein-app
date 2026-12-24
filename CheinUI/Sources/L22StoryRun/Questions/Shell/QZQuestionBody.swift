@@ -21,6 +21,7 @@ struct QZQuestionBody: View {
     @MainActor static func isReady(_ question: QZQuestion, _ context: QZContext, told: Bool) -> Bool {
         if told { return true }
         guard QZShell.canStart(question, look: context.look) else { return false }
+        if question.table != nil { return false }
         switch question.body.kind {
         // 这几种摆好了自己会报
         case .choice, .image, .spell, .story: return false
@@ -32,6 +33,7 @@ struct QZQuestionBody: View {
 
     var body: some View {
         switch question.body.kind {
+        case .choice where question.table != nil: QZTableView(question: question, phase: phase, context: context, onEvent: onEvent)
         case .choice:
             if context.look.choiceStyle == .dot {
                 QZChoiceDotView(question: question, phase: phase, context: context, onEvent: onEvent)
@@ -64,6 +66,7 @@ public struct QZKeepsake: View {
         case .match: QZMatchView.keepsakeTop(question: question, context: context)
         case .spell: QZSpellView.keepsakeTop(question: question, context: context)
         case .sorting: QZSortingView.keepsakeTop(question: question, context: context)
+        case .choice where question.table != nil: answer.flatMap { QZTableKeepsake.place(question, $0, context)?.y }
         case .choice where context.look.choiceStyle == .bamboo && question.isMulti:
             answer.flatMap { QZChoiceBambooMultiView.keepsakeTop(question: question, answer: $0, context: context) }
         case .choice where context.look.choiceStyle == .bamboo:
@@ -89,6 +92,7 @@ public struct QZKeepsake: View {
 
     public var body: some View {
         switch question.body.kind {
+        case .choice where question.table != nil: QZTableKeepsake(question: question, answer: answer, context: context)
         case .choice:
             if context.look.choiceStyle == .dot {
                 QZChoiceDotKeepsake(question: question, answer: answer, context: context)
@@ -144,7 +148,8 @@ enum QZQuestionPlace {
     /// `message` 是题面底下那句话多高，`isWrong` 是不是答错的回应（连线只为这句自己让）。
     static func box(_ question: QZQuestion, _ context: QZContext, screen: Double, message: Double, isWrong: Bool) -> QZShellYield.Box? {
         switch question.body {
-        case .choice, .story: return nil
+        case .choice: return QZTableModel.layout(question, context).map { QZShellYield.Box($0, bottom: context.bottom) }
+        case .story: return nil
         case let .order(items, _):
             return QZShellYield.Box(QZOrderFace.layout(items.map(\.text), context, hasWord: question.hasWord), sag: 7 * Double(max(0, items.count - 1)))
         case .sorting: return sorting(question, context).map { QZShellYield.Box($0) }
@@ -162,6 +167,7 @@ enum QZQuestionPlace {
 enum QZQuestionPet {
     @MainActor static func cue(_ question: QZQuestion, _ context: QZContext) -> QZPetCue {
         switch question.body.kind {
+        case .choice where question.table != nil: QZTableView.petCue
         case .choice where question.isMulti: QZChoiceMultiPet.cue(context.look.choiceStyle == .dot ? QZChoiceDotView.petCue : QZChoiceBambooView.petCue)
         case .choice: context.look.choiceStyle == .dot ? QZChoiceDotView.petCue : QZChoiceBambooView.petCue
         case .image: QZImageView.petCue
@@ -182,6 +188,7 @@ enum QZQuestionPet {
         case .image: return (QZImageView.petSpot(question, context, height: height), false)
         case .spell: return (QZSpellView.petSpot(question, context, height: height), false)
         case .sorting: return (QZSortingView.petSpot(question: question, context: context, screen: height), false)
+        case .choice where question.table != nil: return (QZTableView.petSpot, false)
         case .choice where context.look.choiceStyle == .dot:
             return (QZShellPet.lowered(QZChoiceDotView.petSpot(question: question, context: context), screen: height, bottom: context.bottom - QZShellLayout.slack(.choice, isDot: true)), false)
         case .choice: return (QZChoiceBambooView.petSpot(question: question, context: context), false)

@@ -28,18 +28,18 @@ process.on('exit', () => { if (room) fs.rmSync(room, { recursive: true, force: t
 
 const LOOKS = { q: 'paper' }, seg = { qa: 'qa', hangman: 'hangman', sort: 'sort', match: 'match', classify: 'classify', branch: 'branch' };
 const kitView = c => (c.side ? mini.C.sideKit({ side: { tries: 0, done: false, reply: null, question: { kit: c.kit, config: c.config, ...(c.title ? { q: c.title } : {}) } } }) : mini.view.pickPlayKit({ sessionId: 's', version: 1, playKit: { [seg[c.kit]]: c.config } }, new Date(0)));
-const KIND = k => (k === 'choice-dot' ? 'choice' : k || null);
+const KIND = k => (k === 'choice-dot' || k === 'table' ? 'choice' : k || null);
 /** App 的作答 → contract.js 认的样子 */
 const forMini = (p, d) => ({ pick: () => ({ index: p.index }), picks: () => ({ indexes: p.ids.map(id => d.options.findIndex(o => o.id === id)) }), branch: () => ({ index: p.index }), slots: () => ({ picks: p.map }), order: () => ({ order: p.ids }), pairs: () => ({ pairs: p.list }), placement: () => ({ placement: p.map }), round: () => ({ bin: p.bin, rows: p.rows, in: p.inside }) })[p.t]();
 function miniKit(c) {
   const k = kitView(c), kind = KIND(mini.C.kindOf(k, LOOKS.q)); if (!kind) return { kind: null };
   const d = mini.C.question(k, LOOKS.q), type = k.type, face = kind === 'spell' ? { slots: d.slots.map(s => [s.i, s.kind, s.ch]), pool: d.pool } : kind === 'story' ? { step: d.stepId, text: d.body, options: d.options.map(o => [o.id, o.label]) }
-    : kind === 'match' ? { left: d.left.map(o => [o.id, o.label]), right: d.right.map(o => [o.id, o.label]) } : kind === 'sorting' ? { bins: d.bins.map(o => [o.id, o.label]), items: d.items.map(o => [o.id, o.label]) } : { items: (d.items ?? d.options).map(o => [o.id, o.label]) };
+    : kind === 'match' ? { left: d.left.map(o => [o.id, o.label]), right: d.right.map(o => [o.id, o.label]) } : kind === 'sorting' ? { bins: d.bins.map(o => [o.id, o.label]), items: d.items.map(o => [o.id, o.label]) } : { items: (d.items ?? d.options).map(o => [o.id, o.label]), ...(d.kind === 'table' ? { table: { columns: d.columns, rows: d.rows, rules: d.rules } } : {}) };
   return { kind, title: kind === 'story' ? '' : d.q, face, writes: (c.ask ?? []).map(p => { const s = p.t === 'pick' && d.options[p.index]?.id !== p.id ? null : mini.C.submit(d, forMini(p, d)); return s ? { action: mini.view.serverAction(type, s.action), payload: mini.view.serverPayload(type, s.action, s.detail) } : null; }) };
 }
 function miniReceipt(c) {
   const k = kitView(c), d = mini.C.question(k, LOOKS.q) ?? {}, r = mini.C.receipt(k, d); if (!(r.all || r.over || r.seq > 0 || c.wrongAnyway)) return null;
-  return { outcome: r.all ? 'right' : r.over ? 'over' : 'wrong', reply: r.text, cooldown: r.all || r.over ? 0 : r.cool };
+  return { outcome: r.all ? 'right' : r.over ? 'over' : 'wrong', reply: r.text, cooldown: r.all || r.over ? 0 : r.cool, rule: r.all ? 0 : r.rule };
 }
 function miniJudge(c) {
   const k = kitView(c); let j = { stop: 1, kind: null, seq: 0, result: '', bad: [], done: null }, st = { stop: 1, run: { enabled: true, judges: {} } }; j.kind = mini.C.question(k, LOOKS.q, st).kind; j.done = { match: { pairs: [] }, sorting: { placement: {}, cats: {} }, order: { order: [] }, spell: { text: '' } }[j.kind];
@@ -141,20 +141,20 @@ if (mini) {
 } else say(null, '真的点小程序六个组件', '第六节第 2 条', '没有 chengyin，加 --chengyin <目录>');
 
 head('转换层 QZKit 和小程序 contract.js');
-const R7 = '第七节：contract.js 的考题逐条对', faceOf = b => (b.kind === 'spell' ? { slots: b.slots.map(s => [s.index, s.kind, s.char]), pool: b.pool } : b.kind === 'story' ? { step: b.step.id, text: b.step.text, options: b.step.options.map(o => [o.id, o.text]) } : b.kind === 'match' ? { left: b.left.map(o => [o.id, o.text]), right: b.right.map(o => [o.id, o.text]) } : b.kind === 'sorting' ? { bins: b.bins.map(o => [o.id, o.text]), items: b.items.map(o => [o.id, o.text]) } : { items: b.items.map(o => [o.id, o.text]) });
+const R7 = '第七节：contract.js 的考题逐条对', faceOf = (b, t) => (t ? { items: b.items.map(o => [o.id, o.text]), table: { columns: t.columns, rows: t.rows, rules: t.rules } } : b.kind === 'spell' ? { slots: b.slots.map(s => [s.index, s.kind, s.char]), pool: b.pool } : b.kind === 'story' ? { step: b.step.id, text: b.step.text, options: b.step.options.map(o => [o.id, o.text]) } : b.kind === 'match' ? { left: b.left.map(o => [o.id, o.text]), right: b.right.map(o => [o.id, o.text]) } : b.kind === 'sorting' ? { bins: b.bins.map(o => [o.id, o.text]), items: b.items.map(o => [o.id, o.text]) } : { items: b.items.map(o => [o.id, o.text]) });
 const known = (bad, c) => (bad.length && c.diff ? [true, '有意不同：' + c.diff] : bad.length ? [false, bad.join('；')] : c.diff ? [false, '写着不同，其实一样了，去掉 diff'] : [true, '']);
 for (const c of cases.kits) {
   const k = A.kitOf(c.kit, c.config, { title: c.title }), w = c.want, bad = [];
   if (c.ended) { if (!(k?.passed?.o === 'ended')) bad.push('走到头没认出来'); } else if ((k?.question.body.kind ?? null) !== w.kind) bad.push(`App ${k?.question.body.kind ?? '不接'}，小程序 ${w.kind ?? '不接'}`);
   else if (k) {
-    if (k.question.title !== w.title) bad.push(`题面 App「${k.question.title}」，小程序「${w.title}」`); if (!same(faceOf(k.question.body), w.face)) bad.push('题面里的条目不一样 ' + JSON.stringify(faceOf(k.question.body)) + ' / ' + JSON.stringify(w.face));
+    if (k.question.title !== w.title) bad.push(`题面 App「${k.question.title}」，小程序「${w.title}」`); if (!same(faceOf(k.question.body, k.question.table), w.face)) bad.push('题面里的条目不一样 ' + JSON.stringify(faceOf(k.question.body, k.question.table)) + ' / ' + JSON.stringify(w.face));
     (c.ask ?? []).forEach((p, i) => { const mine = A.wholeOf(k, p); if (!same(mine, w.writes[i])) bad.push(`交 ${JSON.stringify(p)}：App ${JSON.stringify(mine)}，小程序 ${JSON.stringify(w.writes[i])}`); });
   }
   if (c.todo) { say(bad.length ? null : false, c.name, R7 + '；' + c.from, bad.length ? `App 还没做：${c.todo}` : '已经一样了，去掉 todo'); continue; }
   say(known(bad, c)[0], c.name, R7 + '；' + c.from, known(bad, c)[1]);
 }
 for (const c of cases.receipts) {
-  const v = A.verdictOf(c.config), mine = v && { outcome: v.o === 'ended' ? 'over' : v.o, reply: v.reply, cooldown: v.o === 'wrong' ? v.cooldown : 0 }, bad = same(mine, c.want) ? [] : [`App ${JSON.stringify(mine)}，小程序 ${JSON.stringify(c.want)}`];
+  const v = A.verdictOf(c.config), mine = v && { outcome: v.o === 'ended' ? 'over' : v.o, reply: v.reply, cooldown: v.o === 'wrong' ? v.cooldown : 0, rule: v.rule }, bad = same(mine, c.want) ? [] : [`App ${JSON.stringify(mine)}，小程序 ${JSON.stringify(c.want)}`];
   say(known(bad, c)[0], '回执：' + c.name, R7 + '；contract.js receipt', known(bad, c)[1]);
 }
 for (const c of cases.judges) {
