@@ -29,11 +29,18 @@ class DeadEndsFrame28(unittest.TestCase):
         self.assertEqual(bindings.count('.modifier(PlayerJourneySignInSheet('), 1)
         # A request waits for its host; the host closes the page's own sheet first, then opens.
         self.assertIn('func request(reason: String? = nil) { self.reason = reason; pending = true }', bindings)
-        self.assertIn('PlayerJourneySignInPresenter.closeSheets { bridge.presented = true }', bindings)
+        self.assertIn('PlayerJourneySignInPresenter.closeSheets { cover in', bindings)
+        self.assertIn('bridge.presented = true', bindings)
+        # A full-screen cover is never closed: the sign-in opens over it and its page stays.
+        self.assertIn('style == .fullScreen || style == .overFullScreen', bindings)
+        self.assertIn('if let cover { base = cover }', bindings)
+        self.assertIn('cover.present(controller, animated: true)', bindings)
+        self.assertIn('pending && !presented && !overCover && entryHost == nil', bindings)
         # A link entry sheet above the shell takes the request while it is up, with the player sign-in.
         entry = read('App/NativeEntryLandingView.swift')
         self.assertIn('PlayerJourneySignInBridge.shared.entryHost = entry.id', entry)
-        self.assertIn('PlayerJourneySignInPresenter.closeSheets(keeping: 1) { bridgeLogin = true; showsLogin = true }', entry)
+        self.assertIn('PlayerJourneySignInPresenter.closeSheets(keeping: 1) { cover in', entry)
+        self.assertIn('bridgeLogin = true\n                    showsLogin = true', entry)
         self.assertIn('if bridgeLogin { LoginView(intent: .player) }', entry)
 
     def test_l01_1_no_status_menu_in_the_live_app(self):

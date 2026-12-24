@@ -44,10 +44,11 @@ import SwiftUI
     @StateObject private var dirtyTracker = DeepLinkDirtyTracker()
     @State private var showsDiscardModal = false
     @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var scheme
     private let discardPrompt = DeepLinkSceneDiscardPrompt()
     /// QA-312: sign-in from a linked page opens the player sign-in sheet over this entry; a signed-in player is not asked.
     private var entrySignIn: RootSignIn {
-        let session = session
+        let session = self.session
         return RootSignIn(presentsOverEntry: true) { resume in
             guard session.account == nil else { resume?(); return }
             showsLogin = true
@@ -156,9 +157,19 @@ import SwiftUI
             let bridge = PlayerJourneySignInBridge.shared
             guard now, bridge.entryHost == entry.id else { return }
             bridge.pending = false
-            bridge.reason = nil
-            guard !showsLogin else { return }
-            PlayerJourneySignInPresenter.closeSheets(keeping: 1) { bridgeLogin = true; showsLogin = true }
+            guard !showsLogin, !bridge.overCover else { return }
+            let session = self.session
+            let locale = self.locale
+            let scheme = self.scheme
+            PlayerJourneySignInPresenter.closeSheets(keeping: 1) { cover in
+                if let cover {
+                    // A cover inside this entry stays: the sign-in opens over it.
+                    PlayerJourneySignInPresenter.present(over: cover, bridge: bridge, session: session, locale: locale, scheme: scheme)
+                } else {
+                    bridgeLogin = true
+                    showsLogin = true
+                }
+            }
         }
         .onDisappear {
             dirtyTracker.isDirty = false

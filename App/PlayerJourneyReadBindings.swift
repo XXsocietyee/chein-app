@@ -40,11 +40,13 @@ extension AppSession {
     var pending = false
     /// The link entry sheet that is up, if any. While set, the root host leaves the request to that entry.
     var entryHost: UUID?
+    /// True while the sign-in is up over a full-screen cover (presented from the cover, the cover's page stays).
+    var overCover = false
     func request(reason: String? = nil) { self.reason = reason; pending = true }
 
-    /// The root host takes the request unless an entry sheet is up. Pure, for tests.
-    static func rootTakes(pending: Bool, presented: Bool, entryHost: UUID?) -> Bool {
-        pending && !presented && entryHost == nil
+    /// The root host takes the request unless an entry sheet is up or a sign-in is up already. Pure, for tests.
+    static func rootTakes(pending: Bool, presented: Bool, overCover: Bool, entryHost: UUID?) -> Bool {
+        pending && !presented && !overCover && entryHost == nil
     }
 }
 
@@ -55,6 +57,8 @@ extension AppSession {
 @MainActor struct PlayerJourneySignInRootHost: ViewModifier {
     @Bindable var bridge: PlayerJourneySignInBridge
     let session: AppSession
+    @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
         content
@@ -66,33 +70,115 @@ extension AppSession {
         // An entry sheet that is up takes the request itself (NativeEntryLandingView).
         guard bridge.pending, bridge.entryHost == nil else { return }
         let opens = PlayerJourneySignInBridge.rootTakes(pending: bridge.pending, presented: bridge.presented,
-                                                        entryHost: bridge.entryHost)
+                                                        overCover: bridge.overCover, entryHost: bridge.entryHost)
         bridge.pending = false
         guard opens else { return } // the sign-in is up already
-        let bridge = bridge
-        PlayerJourneySignInPresenter.closeSheets { bridge.presented = true }
+        let bridge = self.bridge
+        let session = self.session
+        let locale = self.locale
+        let scheme = self.scheme
+        PlayerJourneySignInPresenter.closeSheets { cover in
+            if let cover {
+                PlayerJourneySignInPresenter.present(over: cover, bridge: bridge, session: session, locale: locale, scheme: scheme)
+            } else {
+                bridge.presented = true
+            }
+        }
     }
 }
 
 @MainActor enum PlayerJourneySignInPresenter {
     /// Closes the sheets above `keeping` presentation levels (0: the shell, 1: a link entry sheet over it; one dismiss
-    /// closes the whole stack above that level), then opens.
-    static func closeSheets(keeping levels: Int = 0, then open: @escaping @MainActor () -> Void) {
+    /// closes the whole stack above that level), then opens. A full-screen cover in that stack (a play or game page,
+    /// a purchase) is never closed: only the sheets above the top cover close, and `open` gets that cover to present
+    /// from, so the cover's page stays. Nil: no cover, the SwiftUI host presents.
+    static func closeSheets(keeping levels: Int = 0, then open: @escaping @MainActor (UIViewController?) -> Void) {
         // The app's own window, not a gate or overlay window above it.
         let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             .flatMap(\.windows).filter { $0.windowLevel == .normal }
         let root = (windows.first(where: \.isKeyWindow) ?? windows.first)?.rootViewController
-        guard var base = root else { open(); return }
+        guard var base = root else { open(nil); return }
         for _ in 0..<max(0, levels) {
-            guard let next = base.presentedViewController else { open(); return }
+            guard let next = base.presentedViewController else { open(nil); return }
             base = next
         }
-        guard let shown = base.presentedViewController else { open(); return }
+        let cover = topCover(above: base)
+        if let cover { base = cover }
+        guard let shown = base.presentedViewController else { open(cover); return }
         if shown.isBeingDismissed {
-            Task { @MainActor in try? await Task.sleep(nanoseconds: 400_000_000); open() }
+            Task { @MainActor in try? await Task.sleep(nanoseconds: 400_000_000); open(cover) }
             return
         }
-        base.dismiss(animated: true) { Task { @MainActor in open() } }
+        base.dismiss(animated: true) { Task { @MainActor in open(cover) } }
+    }
+
+    /// The last full-screen cover in the presentation chain above `base`, if any.
+    static func topCover(above base: UIViewController) -> UIViewController? {
+        var found: UIViewController?
+        var next = base.presentedViewController
+        while let current = next {
+            if !current.isBeingDismissed, isCover(current.modalPresentationStyle) { found = current }
+            next = current.presentedViewController
+        }
+        return found
+    }
+
+    static func isCover(_ style: UIModalPresentationStyle) -> Bool {
+        style == .fullScreen || style == .overFullScreen
+    }
+
+    /// The sign-in over a full-screen cover: presented from the cover itself, so the page under it stays open.
+    static func present(over cover: UIViewController, bridge: PlayerJourneySignInBridge, session: AppSession,
+                        locale: Locale, scheme: ColorScheme) {
+        let reason = bridge.reason
+        let controller = PlayerJourneySignInCoverController(rootView: AnyView(EmptyView()))
+        controller.rootView = AnyView(
+            PlayerJourneySignInCoverPage(session: session, reason: reason) { [weak controller] in
+                guard let controller, controller.presentingViewController != nil, !controller.isBeingDismissed else { return }
+                controller.dismiss(animated: true)
+            }
+            .environment(\.locale, locale)
+            .environment(\.colorScheme, scheme)
+        )
+        controller.overrideUserInterfaceStyle = scheme == .dark ? .dark : .light
+        controller.onClose = {
+            bridge.overCover = false
+            bridge.reason = nil
+        }
+        bridge.overCover = true
+        cover.present(controller, animated: true)
+    }
+}
+
+/// The sign-in presented from a cover. Closing it in any way (signed in, 取消, swipe down) ends `overCover`.
+final class PlayerJourneySignInCoverController: UIHostingController<AnyView> {
+    var onClose: (@MainActor () -> Void)?
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        guard isBeingDismissed || presentingViewController == nil else { return }
+        let close = onClose
+        onClose = nil
+        close?()
+    }
+}
+
+/// The player sign-in with its reason line, as `PlayerJourneySignInSheet` draws it; it closes itself once signed in.
+private struct PlayerJourneySignInCoverPage: View {
+    @ObservedObject var session: AppSession
+    let reason: String?
+    let close: @MainActor () -> Void
+
+    var body: some View {
+        LoginView(intent: .player).environmentObject(session)
+            .safeAreaInset(edge: .top) {
+                if let reason {
+                    Text(verbatim: reason).font(.subheadline).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity).padding(.top, CYSpacing.md)
+                        .accessibilityIdentifier("journey.signIn.reason")
+                }
+            }
+            .onChange(of: session.account?.id) { _, id in if id != nil { close() } }
     }
 }
 
