@@ -109,5 +109,30 @@ class NothingCutAtLargestText(unittest.TestCase):
         self.assert_wraps('Scan.swift', 'struct L02ScanEntry: View {', ['Text(title.l02(lang))'])
 
 
+class PullToRefresh(unittest.TestCase):
+    """21: pulling down re-reads search and search-results, keeps what is shown, and says only 加载失败."""
+
+    def setUp(self):
+        self.src = strip_comments(read(L02 / 'Search.swift'))
+
+    def test_search_entry(self):
+        page = block(self.src, 'struct L02Search: View {')
+        self.assertIn('.refreshable { await pullRefresh() }', page)
+        pull = block(page, 'private func pullRefresh() async {', '\n    }\n')
+        self.assertIn('await data.l02SearchEntry()', pull)
+        self.assertIn('session.say(L02SearchPull.failed, lang)', pull)
+        self.assertNotIn('liveCatState = "loading"', pull)
+
+    def test_search_results(self):
+        page = block(self.src, 'struct L02SearchResults: View {')
+        self.assertIn('.refreshable { await pullSearch() }', page)
+        pull = block(page, 'private func pullSearch() async {', '\n    }\n')
+        self.assertIn('await data.l02Search(request)', pull)
+        self.assertIn('session.say(L02SearchPull.failed, lang)', pull)
+        self.assertNotIn('phase = "loading"', pull)
+        self.assertNotIn('Task {', pull)
+        self.assertIn('static let failed = CheinCopy(zh: "加载失败", en: "Couldn\'t load")', self.src)
+
+
 if __name__ == '__main__':
     unittest.main()

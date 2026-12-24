@@ -57,6 +57,38 @@ struct L02Search: View {
         }
     }
 
+    /// Pull to refresh: the same entry read, awaited. Hot words and categories stay while it reads; a failed pull
+    /// keeps them and says 加载失败 once.
+    private func pullRefresh() async {
+        guard let data = L02Live.data else { return }
+        let result = await data.l02SearchEntry()
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loaded(let value):
+            if value.categoriesFailed, let kept = liveEntry, !kept.categories.isEmpty {
+                // The categories failed this time: keep the ones on screen, take the new hot words.
+                withAnimation(CheinMotion.push) {
+                    liveEntry = L02LiveSearchEntry(hot: value.hot, categories: kept.categories)
+                }
+                session.say(L02SearchPull.failed, lang)
+            } else {
+                withAnimation(CheinMotion.push) {
+                    liveEntry = value
+                    liveCatState = value.categoriesFailed ? "error" : (value.categories.isEmpty ? "no-category" : "normal")
+                }
+            }
+        case .empty:
+            withAnimation(CheinMotion.push) {
+                liveEntry = L02LiveSearchEntry(hot: [], categories: [])
+                liveCatState = "no-category"
+            }
+        case .failed:
+            session.say(L02SearchPull.failed, lang)
+        case .loading:
+            break
+        }
+    }
+
     // proto zzz-a1-1219f.js `search` (Direction A, ref handoff/parity-ref-1220/search.png): large title, the
     // `.a1-searchf` field with 筛选 inside, 最近 / 热门 chip rows, the 类别 grouped list and 在地图上找.
     var body: some View {
@@ -85,6 +117,7 @@ struct L02Search: View {
                 .padding(.bottom, 32)
             }
             .scrollDismissesKeyboard(.interactively)
+            .refreshable { await pullRefresh() }
             if showFilter { filterSheet }
         }
         .background(CheinPaper.ground.ignoresSafeArea())
@@ -570,6 +603,7 @@ struct L02SearchResults: View {
                 .padding(.bottom, CheinSpace.sectionTop)
             }
             .scrollDismissesKeyboard(.interactively)
+            .refreshable { await pullSearch() }
             .safeAreaInset(edge: .top, spacing: 0) {
                 L02SRNavBar { invalidateSearch(); session.pop() }
                     // Align the bare back button with the v36 nav and keep its full 44 pt hit area.
@@ -1144,25 +1178,7 @@ struct L02SearchResults: View {
                 if submitted { CheinUsage.data?.searchSubmitted(results: L02Live.count(result), categoryID: request.categoryID) }
                 guard token == searchToken else { return }
                 retrying = false
-                withAnimation(CheinMotion.push) {
-                    switch result {
-                    case .loaded(let value):
-                        liveRows = value.results.map { L02Live.result($0) }
-                        phase = value.results.isEmpty ? "empty" : (value.clubDenied ? "club-denied" : "normal")
-                    case .empty:
-                        liveRows = []
-                        phase = "empty"
-                    case .failed(let message):
-                        liveRows = nil
-                        // A search service this build/account has not configured is unavailable, not a failed search.
-                        phase = message == "notConfigured" ? "unavailable" : "error"
-                    case .loading:
-                        phase = "loading"
-                    }
-                    // One request returns every lane; there is no next page.
-                    loadedMore = true
-                    draw += 1
-                }
+                show(result)
             }
             return
         }
@@ -1174,6 +1190,43 @@ struct L02SearchResults: View {
                 draw += 1
             }
         }
+    }
+
+    private func show(_ result: CheinLoad<L02LiveResults>) {
+        withAnimation(CheinMotion.push) {
+            switch result {
+            case .loaded(let value):
+                liveRows = value.results.map { L02Live.result($0) }
+                phase = value.results.isEmpty ? "empty" : (value.clubDenied ? "club-denied" : "normal")
+            case .empty:
+                liveRows = []
+                phase = "empty"
+            case .failed(let message):
+                liveRows = nil
+                // A search service this build/account has not configured is unavailable, not a failed search.
+                phase = message == "notConfigured" ? "unavailable" : "error"
+            case .loading:
+                phase = "loading"
+            }
+            // One request returns every lane; there is no next page.
+            loadedMore = true
+            draw += 1
+        }
+    }
+
+    /// Pull to refresh: the same live search, awaited, without the loading state, so the results stay while it
+    /// reads. A failed pull keeps them and says 加载失败 once; a failed page (错误 / 不可用) reads again as a retry.
+    private func pullSearch() async {
+        guard let data = L02Live.data, live != "loading" else { return }
+        let request = L02Live.query(keyword: session.liveCategoryID == nil ? session.keyword : "", categoryID: session.liveCategoryID, filter: session.filter)
+        let token = searchToken
+        let result = await data.l02Search(request)
+        guard token == searchToken, !Task.isCancelled else { return }
+        if case .failed = result, liveRows != nil {
+            session.say(L02SearchPull.failed, lang)
+            return
+        }
+        show(result)
     }
 
     private func submit() {
@@ -1692,6 +1745,11 @@ struct L02FilterSheet: View {
             day = parts[2]
         }
     }
+}
+
+/// The one line a failed pull to refresh shows (search, search-results); a pull that works says nothing.
+enum L02SearchPull {
+    static let failed = CheinCopy(zh: "加载失败", en: "Couldn't load")
 }
 
 /// A choice page pushed inside the filter sheet's own stack.
