@@ -127,7 +127,7 @@ struct L10TablesFloor: View {
             .padding(.bottom, 24)
         }
         .scrollIndicators(.hidden)
-        .safeAreaInset(edge: .bottom) { startButton }
+        .safeAreaInset(edge: .bottom, spacing: 0) { startButton }
         .l10TablesCover(item: $focus) { team in cover(team) }
         .task(id: state) { await seed() }
         .task(id: waitingKey) { await poll() }
@@ -231,6 +231,7 @@ struct L10TablesFloor: View {
         .padding(.horizontal, 18)
         .padding(.top, 8)
         .padding(.bottom, 8)
+        .cheinBottomFade(overlapping: 8)
     }
 
     private func open(_ team: L10TablesTeam) {

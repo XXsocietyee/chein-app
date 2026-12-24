@@ -442,7 +442,7 @@ struct L10ReceivedInviteSheet: View {
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 8)
-        .background(CheinPaper.ground)
+        .cheinBottomFade(overlapping: 8)
     }
 
     private var disabledTitle: CheinCopy {

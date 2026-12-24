@@ -361,8 +361,11 @@ struct EventOpsScreen: View {
             if let office09 { office09.l09SignInView() }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsEditor && !formWriteClosed && !noThemeToCreate {
-                ctaBar
+            // QA-150: inside a stack an absent bar takes no height.
+            VStack(spacing: 0) {
+                if showsEditor && !formWriteClosed && !noThemeToCreate {
+                    ctaBar
+                }
             }
         }
         .clubPushSettle(leaving)
@@ -463,14 +466,7 @@ struct EventOpsScreen: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
         .frame(maxWidth: .infinity)
-        .background {
-            LinearGradient(
-                colors: [CheinColor.ground.opacity(0), CheinColor.ground, CheinColor.ground],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea(edges: .bottom)
-        }
+        .cheinBottomFade(overlapping: CheinSpace.side)
         .animation(CheinMotion.push, value: undo)
         .animation(CheinMotion.push, value: flow)
     }
