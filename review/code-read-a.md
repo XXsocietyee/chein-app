@@ -50,6 +50,11 @@ Head as listed. Own commits: f329371fe, 6891ca479, 6992dd31c, 7c88ac045, d896acb
 - On a phone: the five `@live` pictures and AX5 for the tickets (fixed widths); pull to refresh then leave the step (no. 1); the Photos question on 保存纪念海报; the share sheet with the issued link; the system back from settle to report.
 - Merge commits: 3e3233bba equal, e8599ce20 equal, 618c9251c equal, 8672a2622 equal; **2a5fafd32 different**: it resolved conflicts in `CheinDataL05JourneyLive.swift`, `NativeSessionLinkIntake.swift`, `CheinAppRoot.swift`, `Flow.swift`, `L05JourneyLiveSample.swift`, `host-states.txt` (and changed `JourneySettleLiveTests.swift`, `test_journey_settle_live.py`). All of these are read above in the final diff against batch 28; the resolution keeps the seats and invite lines next to the settle lines.
 
+
+### #1082 second look @b6df818a015289d821df9dcacc572022c2b1ac37
+
+New since 3e3233bba: b6df818a0 only (`JourneySettleLive.swift`, +1 −1): the English refresh line loses its full stop ("Couldn't refresh. Try again"), now as the rule writes it. Nothing new found; rows 1-3 above stand.
+
 ## #1098 @cbe8f4ed34951b1446b6492b52dd94f03642df20
 
 Listed head was d5f269919; the branch has moved on: own commits cfee5ad7e, d5f269919, 56671aa97, then merge cbe8f4ed3 (batch 28 into the branch). Read at cbe8f4ed3.
@@ -69,3 +74,16 @@ Listed head was d5f269919; the branch has moved on: own commits cfee5ad7e, d5f26
 - On a phone: the map's own titles over a dark, desaturated map (legible? hidden when crowded?); VoiceOver on map seals (no. 1); the QR scans to the theme page; the Photos question and the toast above the QR sheet; the dark cover tile on the light stamp paper.
 - Note (not a fault): `@live-no-cover` opens the same row as `@live` (`noCoverID = detailID`), so the two review states show the same thing; the new tests only check the tool list and the tone mapping, not that the page draws `tools`.
 - Merge commits: cbe8f4ed3 equal (`merge-tree` tree cfec3bfbe = the commit's tree).
+
+### #1098 second look @60087d20eb5ad3643a0bf114a879992e5e4f3b1a
+
+New since cbe8f4ed3: 779beb5d9, 72cfbb904, fc9e5c6c8, 60087d20e (14 files, +373 −41). Read all of it: `App/CheinDataL08ClubsLive.swift` (+15), `App/CheinDataL09ClubOfficeLive.swift` (+9), `App/CheinDataL18TopicSendLive.swift` (+9), `L09ClubOffice/L09ClubOfficeData.swift` (+23), `L09ClubOffice/WorkbenchScreen.swift` (+19 −6), `L17Topics/Projects.swift` (+81 −14), `L17Topics/ProjectsFidSheets.swift` (+15 −8), `L18Publish/L18PublishData.swift` (+26), `L18Publish/TopicEditorScreen.swift` (+33 −6), `L18Publish/TopicMerchantScreen.swift` (+54 −8), tests (+130, skimmed). Around it: club-mine's own check (`L08Clubs/ClubRest.swift:569-577, 616, 668`), `createEligibility` (`App/CheinDataL08ClubsLive.swift:133-155`), club-create's own states (`L08Clubs/ClubForms.swift:2643-2671`), every `"club-create"` opening in `CheinUI/Sources` and `App`. No merge commit in the new part; merges with 28: yes (re-run on 60087d20e, no conflict).
+
+The new check matches club-mine's: only `.loaded(.closed)` hides the entry, a failed check keeps it (`ClubRest.swift:576`). Old finding no. 2 (QR haptic) stands: 60087d20e now closes the sheet on either answer, so both haptics (`savedTick`, `refusedTick`) change in the same update that removes their view.
+
+| no. | certain? | file:line | what a player sees, with the steps | smallest fix |
+|---|---|---|---|---|
+| 3 | certain | `CheinUI/Sources/L09ClubOffice/PayoutScreen.swift:65-72`; `CheinUI/Sources/L01Frame/U3ChannelLivePage.swift:150` with `:604`; `CheinUI/Sources/L15Account/SettingsScreen.swift:505` | The list asks that **every** way into creating a club follows the club list's check; three live ones still do not. Outside China (creating `.closed`): (a) club office → 收款 with no own club (`no-club`) shows 创建俱乐部; (b) 频道, signed in, shows the + 创建俱乐部 action; (c) 设置 › 俱乐部, when the server route says `.createClub`, opens club-create (that route never asks `createEligibility`, `App/AppSession+SettingsAccountProfile.swift:16-21`). Each opens club-create, which then shows only its `closed` state with the way back (`ClubForms.swift:2662-2664`): a button that leads to "closed". | Use the same `L09CreateEntry`/`L08ClubCreationCheck` on the payout `no-club` box and on the channel's `create` (pass nil while closed), and map `.create` in settings to the check before `hub.go`. |
+| 4 | needs a look | `CheinUI/Sources/L18Publish/TopicEditorScreen.swift:6608-6616` with `L18PublishData.swift` `L18ClubEntry.showsRow` | 发布 a route outside CN (a pass route, which needs a club) with no own club where creating is closed: the 归属俱乐部 row stays (on purpose, `showsRow` keeps it for `pass`), its value says 暂无俱乐部, and a tap only buzzes and says 暂无可选的俱乐部. The route can then never pass the club rule and nothing on the page says what to do. Whether a US author can have a club at all is a product question I cannot answer from the code. | Lead/owner to decide what such an author sees; if nothing can be done, say why on the publish check instead of a row that only shows a sentence. |
+
+Pages touched (new): `club-office` workbench `no-club`, `publish-topic` (归属俱乐部 row and sheet), `project-detail` live (更多 without 票种/定价, 查看玩家视角 to the row's own `topic-detail`/`activity-detail` by `id`, only while players can open it), `topic-merchant-info` (date line `12月13日 – 1月31日`, kicker 我承接的 once accepted).
