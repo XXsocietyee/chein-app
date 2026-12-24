@@ -30,8 +30,8 @@ jobs:
   release:
     needs: gate
     if: needs.gate.outputs.mac == 'true'
-    runs-on: macos-26
-    timeout-minutes: 170
+    runs-on: macos-26-intel
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: { persist-credentials: false }
