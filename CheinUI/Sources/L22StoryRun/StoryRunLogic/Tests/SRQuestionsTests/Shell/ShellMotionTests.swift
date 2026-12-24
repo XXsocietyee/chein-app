@@ -127,6 +127,14 @@ final class QuestionShellMotionTests: XCTestCase {
         }
     }
 
+    /// 成品画出来多宽就按多宽缩：排序 366 正好不缩，连线 380 缩一点，都还在正中。
+    func testReadingScalesByTheArtItself() {
+        let layout = QZShellLayout(), item = QZRect(x: 0, y: 200, width: 390, height: 300)
+        let order = layout.reading(item: item, replyHeight: 40, art: 366), match = layout.reading(item: item, replyHeight: 40, art: 380)
+        near(order.scale, 1, "排序"); near(order.x, 0, "排序"); near(match.scale, 366.0 / 380, "连线"); near(match.x, (390 - 390 * 366.0 / 380) / 2, "连线")
+        near(layout.reading(item: item, replyHeight: 40).scale, 366.0 / 390, "不给就按整张")
+    }
+
     func testReadingFitsEveryPhone() {
         let phones: [(Double, Double, Double, Double)] = [(375, 667, 20, 0), (375, 812, 44, 34), (393, 852, 59, 34), (402, 874, 62, 34), (440, 956, 62, 34)]
         for (w, h, top, bottom) in phones {

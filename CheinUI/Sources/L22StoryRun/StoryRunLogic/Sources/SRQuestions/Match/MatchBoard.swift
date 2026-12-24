@@ -33,7 +33,7 @@ public struct QZMatchBoard: Equatable, Sendable {
     /// 没做对就结束了：最后那对弹开以后停住，不再问，也碰不动。
     public private(set) var isEnded = false
     private var dragging: Int?, start = (x: 0.0, y: 0.0), origin = (x: 0.0, y: 0.0), sheetV = 0.0, pushingSheet = false, touching = false, tapRow: Int?
-    private var queue: [Int] = [], asking: Int?, unsent = false, idle = 0.0, shown = false, nudge: (strip: Int, until: Double)?
+    private var queue: [Int] = [], asking: Int?, unsent = false, idle = 0.0, shown = false, isTaught = false, nudge: (strip: Int, until: Double)?
     private var split = false, finaleAt = 0.0, rang = false, autoRow: (strip: Int, row: Int, at: Double)?
     let look: Look, reduced: Bool, layout: QZMatchLayout
 
@@ -267,10 +267,11 @@ public struct QZMatchBoard: Equatable, Sendable {
         if t > (reduced ? 0.1 : look == .stardust ? 1.7 : 1.35) { sweep = 4000; shift = 9; isSettled = true; cues.append(.settled) }
     }
 
-    /// 最上面还没贴上的那条自己往撕口挪一下。开场一次，之后五秒没动再来。
+    /// 最上面还没贴上的那条自己往撕口挪一下。开场一次，之后五秒没动再来；咬上过一条（对错都算）就会了，不再教。
     private mutating func demonstrate(_ dt: Double) {
         if let n = nudge, time > n.until { nudge = nil }
-        guard !reduced, finaleRow == nil, !isEnded, !touching, selected == nil, asking == nil, autoRow == nil else { idle = 0; return }
+        if rows.contains(where: { $0.strip != nil }) { isTaught = true }
+        guard !reduced, !isTaught, finaleRow == nil, !isEnded, !touching, selected == nil, asking == nil, autoRow == nil else { idle = 0; return }
         idle += dt
         if idle > (shown ? 5 : 2.2), let i = strips.indices.filter({ !strips[$0].done }).min(by: { strips[$0].slot < strips[$1].slot }) { nudge = (i, time + 0.38); idle = 0; shown = true }
     }

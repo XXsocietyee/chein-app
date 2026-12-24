@@ -248,6 +248,15 @@ final class QuestionShellCoreTests: XCTestCase {
         XCTAssertEqual(QZShell(question: QZSamples.short(.sorting), scope: "局1", saved: back).answer, .placement([ids[0]: bins[0].id]))
     }
 
+    /// 出错的样子演完才说话，每种题长短不一。
+    func testWordsWaitForTheMistakeToShow() {
+        for (kind, look, wait) in [(QZKind.match, Look.survival, 0.6), (.sorting, .paper, 0.5), (.image, .stardust, 0.85), (.spell, .paper, 0.7), (.spell, .cyber, 1.1), (.order, .cyber, 0.7)] {
+            var s = live(kind); s.look = look
+            _ = s.handle(.submit(QZSamples.answer(s.question.body)), now: 0, id: "a"); _ = s.receive(.verdict(.init(.wrong, reply: "不对")), for: "a", now: 1)
+            XCTAssertEqual(s.message?.showAt ?? 0, 1 + wait, accuracy: 1e-9, "\(kind) \(look)")
+        }
+    }
+
     private func timed(_ kind: QZKind, _ limit: Double = 10) -> QZShell {
         var q = QZSamples.short(kind); q.limit = limit
         var s = QZShell(question: q, scope: "局1"); s.startClock(0); XCTAssertNil(s.secondsLeft(0), "进场不走表")

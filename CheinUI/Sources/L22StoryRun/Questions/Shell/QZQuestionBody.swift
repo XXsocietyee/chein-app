@@ -70,6 +70,19 @@ public struct QZKeepsake: View {
         }
     }
 
+    /// 成品自己多宽，照各自 kind.js 收尾时裁的那一块。选图随图变，按最宽的算。
+    static func artWidth(question: QZQuestion, context: QZContext) -> Double {
+        let width = context.width
+        return switch question.body.kind {
+        case .order: width - 24
+        case .match: width - (context.look == .cyber ? 18 : 10)
+        case .sorting: width - 22
+        case .spell: QZSpellView.keepsakeWidth(question: question, context: context) ?? width
+        case .image: width - 12
+        case .choice, .story: width
+        }
+    }
+
     public var body: some View {
         switch question.body.kind {
         case .choice:

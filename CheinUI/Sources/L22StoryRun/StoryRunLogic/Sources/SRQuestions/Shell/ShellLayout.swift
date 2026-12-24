@@ -1,4 +1,5 @@
 import Foundation
+import SRCore
 
 /// 外壳的版式。数字来自原型 core.css、core.js 的 read()；原型是 390 × 844，上面让 47、下面让 34，
 /// 这里都改成从安全区算起，所以同一台手机上和原型一点不差。
@@ -43,10 +44,11 @@ public struct QZShellLayout: Equatable, Sendable {
     }
 
     /// 做完以后成品停在哪、缩多少，回应从哪开始。`replyHeight` 是 0 就是没有回应。
-    public func reading(item: QZRect, replyHeight: Double) -> Reading {
+    /// `art` 是成品自己画出来多宽：它不到整屏宽时，按它算要不要缩，不按那张整屏宽的底。
+    public func reading(item: QZRect, replyHeight: Double, art: Double? = nil) -> Reading {
         let has = replyHeight > 0
         let room = height - (safeBottom + 82) - readTop - (has ? replyHeight + 24 : 0)
-        let k = max(0.5, min(1, min(room / max(1, item.height), (width - 24) / max(1, item.width))))
+        let k = max(0.5, min(1, min(room / max(1, item.height), (width - 24) / max(1, art ?? item.width))))
         let y = has ? readTop : max(readTop, (height - (safeBottom + 82) - item.height * k) / 2)
         return Reading(x: (width - item.width * k) / 2, y: y, scale: k, replyTop: readTop + item.height * k + 24)
     }
@@ -70,6 +72,16 @@ public enum QZShellTime {
     public static let storyFade: Double = 0.3
     /// 答错：东西自己先让人看出错，再过这么久才说话。
     public static let wrongReplyDelay: Double = 0.7
+    /// 每种题、每种材料出错的样子长短不一，照各自 kind.js。
+    public static func wrongReplyDelay(_ kind: QZKind, _ look: Look) -> Double {
+        switch kind {
+        case .match: 0.6
+        case .sorting: 0.5
+        case .image: 0.85
+        case .spell where look == .cyber: 1.1
+        default: wrongReplyDelay
+        }
+    }
     public static let lift: Double = 0.7
     public static func replyDelay(_ line: Int) -> Double { 0.45 + Double(line) * 0.28 }
     public static let replyFade: Double = 0.6

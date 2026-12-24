@@ -171,7 +171,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         ZStack(alignment: .topLeading) {
             veil
             ZStack(alignment: .topLeading) {
-                if !isReading { live.transition(.opacity) }
+                if !isReading { live.feelShake(model.shakes).transition(.opacity) }
             }
             .frame(width: layout.width, height: layout.height, alignment: .topLeading)
             .clipShape(QZUnfoldShape(center: unfoldFrom, radius: unfold))
@@ -313,7 +313,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         let share: Double = look == .cyber ? 0.88 : look == .survival ? (context.skin.isLight ? 0.65 : 0.6) : 0
         return ground.opacity(veiled && !ending ? share : 0)
             .contentShape(Rectangle())
-            .animation(reduced ? nil : .easeOut(duration: QZShellTime.leave), value: veiled && !ending)
+            .animation(reduced ? nil : .easeOut(duration: ending ? QZShellTime.endFade : QZShellTime.leave), value: veiled && !ending)
             .accessibilityHidden(true)
     }
 
@@ -376,11 +376,18 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
             .frame(maxHeight: layout.questionMaxHeight, alignment: .topLeading)
             .offset(x: QZShellLayout.side, y: layout.questionTop)
             .opacity(titleShown ? 1 : 0)
+            .opacity(model.isHushed ? 0.2 : 1)
+            .animation(.easeInOut(duration: 0.25), value: model.isHushed)
+            // 选图圈对了，图要推近，题面先让开
+            .opacity(isFramed ? 0 : 1)
+            .animation(reduced ? nil : .easeInOut(duration: 0.4).delay(0.5), value: isFramed)
             .allowsHitTesting(false)
             .accessibilityAddTraits(.isHeader)
             .accessibilityHidden(shell.question.title.isEmpty)
             .onPreferenceChange(QZTitleHeight.self) { titleHeight = shell.question.title.isEmpty ? 0 : $0 }
     }
+
+    private var isFramed: Bool { if case .right = shell.phase { shell.question.body.kind == .image } else { false } }
 
     private func wording(_ tone: QZShell.Message.Tone) -> Color {
         switch tone {
@@ -459,7 +466,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         }
         .buttonStyle(.plain)
         .disabled(!shell.canHint)
-        .opacity(titleShown ? (shell.canHint ? 1 : 0.35) : 0)
+        .opacity(titleShown ? 1 : 0)
         .offset(x: layout.hintX, y: layout.hintY)
     }
 
@@ -469,7 +476,8 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     private var item: QZRect {
         QZRect(x: 0, y: QZKeepsake.top(question: shell.answered, answer: shell.answer, context: context, scope: model.scope) ?? context.top + max(0, (layout.bodyBottom - context.top - itemHeight) / 2), width: layout.width, height: itemHeight)
     }
-    private var rest: QZShellLayout.Reading { layout.reading(item: item, replyHeight: replies.isEmpty ? 0 : replyHeight + QZShellType.replyGap) }
+    private var rest: QZShellLayout.Reading { layout.reading(item: item, replyHeight: replies.isEmpty ? 0 : replyHeight + QZShellType.replyGap,
+                                                                       art: QZKeepsake.artWidth(question: shell.answered, context: context)) }
     /// 剧情选择停好以后每一行字在哪，宠物据此找地方坐。
     private var storyLines: [QZRect] {
         guard shell.stage == .reading, shell.question.body.kind == .story else { return [] }
@@ -514,7 +522,8 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: QZShellType.replyGap) {
                 ForEach(Array(replies.enumerated()), id: \.offset) { index, line in
-                    QZShellText(text: line, type: .reply, scale: textScale, font: font(QZShellType.reply.size, .regular))
+                    QZShellText(text: line, type: .reply, scale: textScale,
+                                font: font(QZShellType.reply.size, index == 0 && replies.count > 1 && shell.question.body.kind == .story ? .semibold : .regular))
                         .foregroundStyle(ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .opacity(replyShown && !ending ? 1 : 0)

@@ -101,6 +101,8 @@ public struct QZShell: Equatable, Sendable {
     public private(set) var refusals = 0
     /// 剧情选择走到头：最后一段的字已经由画面接在写过的几句下面了，外壳不再写一遍。
     public private(set) var isEndingWritten = false
+    /// 哪套主题：答错以后隔多久说话，每种材料不一样。
+    public var look = Look.stardust
     /// 限时到哪一刻；没开始走、不限都是 nil。
     public private(set) var deadline: Double?
     /// 到点以后「继续」先不亮，到这一刻才亮。服务器到点后还收五秒，这中间回到故事再点开，还能接着答。
@@ -323,7 +325,7 @@ public struct QZShell: Equatable, Sendable {
         switch verdict.outcome {
         case .wrong:
             cooldownTotal = max(0, verdict.cooldown)
-            message = verdict.reply.isEmpty ? nil : Message(text: verdict.reply, tone: .wrong, showAt: now + QZShellTime.wrongReplyDelay)
+            message = verdict.reply.isEmpty ? nil : Message(text: verdict.reply, tone: .wrong, showAt: now + QZShellTime.wrongReplyDelay(session.question.body.kind, look))
             effects += [.missed(misses: session.misses), .petWrong(misses: session.misses), .announce("不对。" + verdict.reply)]
         case .step:
             answer = session.question.confirmed
