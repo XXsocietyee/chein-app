@@ -50,10 +50,12 @@ struct JourneyPromoPage: View {
         case .empty:
             state = "empty"
         case .failed(let message):
-            if L05JourneyLive.failedState(message) == "signed-out" {
-                state = "signed-out"
+            // A refusal changes the page as the first read does; only a connection or server failure keeps it.
+            let failed: String = L05JourneyLive.failedState(message)
+            if failed == "error" {
+                toast = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again.")
             } else {
-                toast = CheinCopy(zh: "加载失败", en: "Couldn't load")
+                state = failed == "no-permission" ? "error" : failed
             }
         case .loading:
             break
