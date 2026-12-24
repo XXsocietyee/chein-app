@@ -15,14 +15,18 @@ enum L17ProjectsLiveSample {
     /// `project-detail@live-no-cover`: a route on sale whose row has no cover (the stamp's dark tile).
     static let noCoverID = "live-topic-304"
 
+    /// `project-detail@live-ended`: a route whose dates are over (已结束, never 售票中).
+    static let endedID = "live-topic-305"
+
     /// Registers the scripted provider and turns `live` into the page's own live state. Nil when `state` is not live.
     @MainActor
     static func install(pageID: String, state: String, params: [String: String]) -> (state: String, params: [String: String])? {
         let noCover: Bool = pageID == "project-detail" && state == "live-no-cover"
-        guard (state == "live" && pages.contains(pageID)) || noCover else { return nil }
+        let ended: Bool = pageID == "project-detail" && state == "live-ended"
+        guard (state == "live" && pages.contains(pageID)) || noCover || ended else { return nil }
         CheinData.register(L17TopicsData.self, L17ProjectsLiveSampleData.shared)
         var next = params
-        if pageID == "project-detail", next["id"] == nil { next["id"] = noCover ? noCoverID : detailID }
+        if pageID == "project-detail", next["id"] == nil { next["id"] = noCover ? noCoverID : ended ? endedID : detailID }
         return ("normal", next)
     }
 }
@@ -146,12 +150,10 @@ private final class L17ProjectsLiveSampleData: L17TopicsData {
     ]
 
     private static func row(_ id: String, _ event: Int, _ title: String, day: Int, amount: String, income: Bool = true) -> L17LiveIncomeRow {
-        let date = Calendar(identifier: .gregorian).date(byAdding: .day, value: -day, to: Date()) ?? Date()
-        let parts = Calendar(identifier: .gregorian).dateComponents([.month, .day], from: date)
-        let month = parts.month ?? 12, dayOfMonth = parts.day ?? 1
-        let zh: String = day == 0 ? "今天" : day == 1 ? "昨天" : "\(month)月\(dayOfMonth)日"
-        let en: String = day == 0 ? "Today" : day == 1 ? "Yesterday" : "\(englishMonth(month)) \(dayOfMonth)"
-        return L17LiveIncomeRow(id: id, event: event, title: title, dateZH: zh, dateEN: en, income: income, amount: amount, currency: "CNY")
+        // As the app writes a server time: China time, labelled in the scripted zone.
+        let date: Date = Calendar(identifier: .gregorian).date(byAdding: .day, value: -day, to: Date()) ?? Date()
+        let label: (zh: String, en: String) = L17LiveDay.label(date, timed: true, zone: L17LiveWhen.china)
+        return L17LiveIncomeRow(id: id, event: event, title: title, dateZH: label.zh, dateEN: label.en, income: income, amount: amount, currency: "CNY")
     }
 
     private static func monthDate(_ back: Int) -> Date {
