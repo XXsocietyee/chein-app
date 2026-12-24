@@ -466,18 +466,22 @@ private struct ChanceCoinFace: View, Animatable {
 }
 
 /// The coin and the full-screen dice floor are the task's only button (MP: no other button on these screens). A real
-/// `Button`, so VoiceOver, Switch Control and Voice Control reach it with its name; a closed task (or inline dice, which
-/// keep 掷骰子 on the bar) is a plain block.
+/// `Button`, so VoiceOver, Switch Control and Voice Control reach it with its name. It stays the same view for the whole
+/// visit: `enabled` is false while a throw is sent, and a change of view there would end the spin and lose VoiceOver's
+/// place. Not `.disabled`, which greys the coin; a closed field takes no tap and is no button to VoiceOver, and `flip` /
+/// `roll` check again. Inline dice keep 掷骰子 on the bar, so they are a plain block.
 private struct ChanceFieldButton: ViewModifier {
     let isButton: Bool
     let enabled: Bool
     let hint: LocalizedStringKey
     let action: () -> Void
     @ViewBuilder func body(content: Content) -> some View {
-        if isButton, enabled {
+        if isButton {
             Button(action: action) { content.contentShape(Rectangle()) }
                 .buttonStyle(.plain)
-                .accessibilityHint(Text(hint))
+                .allowsHitTesting(enabled)
+                .accessibilityRemoveTraits(enabled ? [] : .isButton)
+                .accessibilityHint(enabled ? Text(hint) : Text(verbatim: ""))
         } else {
             content.accessibilityElement(children: .combine)
         }
