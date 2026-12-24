@@ -35,7 +35,14 @@ class UsRouteStart(unittest.TestCase):
         self.assertNotIn('contactless', read('Core/TopicSelfPlayFlow.swift').lower())
         self.assertNotIn('contactless', read('Core/TopicSelfPlayContracts.swift').lower())
         transport = read('Core/TopicSelfPlayRuntimeTransport.swift')
-        self.assertIn('Set(body.keys) == ["ownerType", "ownerId", "realName", "phone", "isUsePoint", "payChannel", "requestId"]', transport)
+        self.assertIn('let required: Set<String> = ["ownerType", "ownerId", "realName", "phone", "isUsePoint", "requestId"]', transport)
+        self.assertIn('let optional: Set<String> = ["payChannel", "sourceClubId", "sourceChannelCode"]', transport)
+
+    def test_a_free_form_order_names_no_pay_channel(self):
+        # Purchases are off in the live build: its request check refuses an order that names a channel.
+        self.assertIn('if !free { try c.encode("APP", forKey: .payChannel) }', read('Core/TopicSelfPlayContracts.swift'))
+        self.assertIn('free: price == 0)', read('Core/TopicSelfPlayFlow.swift'))
+        self.assertIn('guard let channel = object["payChannel"] else { return true }', read('App/ReviewedPlayerWriteLeases.swift'))
 
     def test_payments_stay_closed(self):
         leases = read('App/ReviewedPlayerWriteLeases.swift')
