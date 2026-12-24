@@ -62,6 +62,7 @@ extension L12Copy {
     // participation
     static let fullDetails = CheinCopy(zh: "完整详情", en: "Full details")
     static let openSource = CheinCopy(zh: "查看活动", en: "Open the event")
+    static let openTopicSource = CheinCopy(zh: "查看主题", en: "Open the topic")
     static let needsChanges = CheinCopy(zh: "报名信息需修改", en: "Your sign-up needs changes")
     static let hostSentBack = CheinCopy(zh: "主办方退回了报名", en: "The host sent it back")
     static let timeUsed = CheinCopy(zh: "用时", en: "Time")

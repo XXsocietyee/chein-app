@@ -260,7 +260,7 @@ struct ParticipationDetailScreen: View {
                     .multilineTextAlignment(.leading)
                 }
                 .buttonStyle(L12LibraryPressStyle(scale: 0.99))
-                .accessibilityHint(L12Copy.openSource.text(lang))
+                .accessibilityHint((feed?.isTopic == true ? L12Copy.openTopicSource : L12Copy.openSource).text(lang))
                 if live == "modify" {
                     L12PaperList {
                         CheinPaperA1Row(lead: .icon("exclamationmark.triangle", tint: CheinPaper.coral), title: L12Copy.needsChanges.text(lang),

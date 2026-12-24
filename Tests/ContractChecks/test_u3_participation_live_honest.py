@@ -48,6 +48,9 @@ class ParticipationLiveHonestTests(unittest.TestCase):
         self.assertNotIn('.sheet(item: $picked)', src)
         self.assertNotIn('.presentationDetents(', src)
 
+    def test_hero_hint_names_a_topic(self):
+        self.assertIn('.accessibilityHint((feed?.isTopic == true ? L12Copy.openTopicSource : L12Copy.openSource).text(lang))', self.src)
+
 
 if __name__ == '__main__':
     unittest.main()
