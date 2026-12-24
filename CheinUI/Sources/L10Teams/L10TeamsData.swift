@@ -187,6 +187,10 @@ public struct L10InvitePreviewData: Sendable, Equatable {
     public let expired: Bool
     /// `team.activityId` of the preview: the session 去买这一场的票 opens. Nil when an older server sends none.
     public let activityID: Int?
+    /// `invite.expiresAt` read as a time (China time without a zone); the sheet counts down to it (`23 小时后过期`).
+    public let inviteExpires: Date?
+    /// The preview's members (`members[]` without ids for a non-member): name and picture of each, in the server's order.
+    public let members: [L10InviteMemberData]
 
     public init(
         teamID: Int,
@@ -199,7 +203,9 @@ public struct L10InvitePreviewData: Sendable, Equatable {
         status: L10InviteStatus,
         ticketRequired: Bool,
         expired: Bool,
-        activityID: Int? = nil
+        activityID: Int? = nil,
+        inviteExpires: Date? = nil,
+        members: [L10InviteMemberData] = []
     ) {
         self.teamID = teamID
         self.code = code
@@ -212,6 +218,19 @@ public struct L10InvitePreviewData: Sendable, Equatable {
         self.ticketRequired = ticketRequired
         self.expired = expired
         self.activityID = activityID.flatMap { (id: Int) -> Int? in id > 0 ? id : nil }
+        self.inviteExpires = inviteExpires
+        self.members = members
+    }
+}
+
+/// One member of an invitation preview: the server's name and picture, either may be missing.
+public struct L10InviteMemberData: Sendable, Equatable {
+    public let name: String
+    public let avatar: URL?
+
+    public init(name: String, avatar: URL?) {
+        self.name = name
+        self.avatar = L10LiveURL.accepted(avatar)
     }
 }
 

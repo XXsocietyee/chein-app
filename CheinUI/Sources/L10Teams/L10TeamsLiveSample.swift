@@ -111,9 +111,13 @@ private final class L10TeamsLiveScript: L10TeamsData {
         await pause()
         guard isSignedIn else { return .signedOut }
         guard code.uppercased() == Self.inviteCode else { return .wrongCode(message: nil) }
+        // As the adapter maps /api/team/info by code: an expiry time (no text), the members with a picture and one without.
         return .found(L10InvitePreviewData(teamID: 3130, code: Self.inviteCode, title: "三队 · 苏河", joinedCount: 2, maxMembers: 4,
-                                           publicRecruitment: false, inviteExpiresText: "23 小时后过期", status: .open,
-                                           ticketRequired: false, expired: false, activityID: 1207))
+                                           publicRecruitment: false, inviteExpiresText: nil, status: .open,
+                                           ticketRequired: false, expired: false, activityID: 1207,
+                                           inviteExpires: Date(timeIntervalSinceNow: 23 * 3600 + 600),
+                                           members: [L10InviteMemberData(name: "林夏", avatar: Self.picture("clubs-b/memoji-1.webp")),
+                                                     L10InviteMemberData(name: "周一一", avatar: nil)]))
     }
 
     func joinTeam(teamID: Int, code: String) async -> L10TeamJoinResult { await pause(); return .joined(teamID: teamID) }

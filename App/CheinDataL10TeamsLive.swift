@@ -218,11 +218,16 @@ final class L10TeamsLive: L10TeamsData {
         case .unknown: publicRecruitment = nil
         }
         var expired = false
-        var expiresText: String? = nil
+        // The sheet counts down to the expiry (`23 小时后过期`); the server's text is never shown as sent.
+        var expires: Date? = nil
         switch TeamSeatPresentation.inviteLine(detail.invite) {
         case .some(.unavailable): expired = true
-        case .some(.expires(let raw)): expiresText = NearbyTeamPresentation.startText(raw) ?? raw
+        case .some(.expires(let raw)): expires = L10ServerTime.date(raw)
         case .none: break
+        }
+        let members: [L10InviteMemberData] = detail.members.map { (member: TeamMember) -> L10InviteMemberData in
+            let avatar: URL? = member.memberAvatar.flatMap { (text: String) -> URL? in text.isEmpty ? nil : URL(string: text) }
+            return L10InviteMemberData(name: member.name, avatar: avatar)
         }
         let blocker: String? = TeamSeatPresentation.blockerKey(detail.viewer, entry: .join)
         let joined: Int? = detail.team.joinedCount ?? (detail.members.isEmpty ? nil : detail.members.count)
@@ -233,11 +238,13 @@ final class L10TeamsLive: L10TeamsData {
             joinedCount: joined,
             maxMembers: detail.team.maxMembers,
             publicRecruitment: publicRecruitment,
-            inviteExpiresText: expiresText,
+            inviteExpiresText: nil,
             status: status,
             ticketRequired: blocker == "team.blocker.TICKET_REQUIRED",
             expired: expired,
-            activityID: detail.team.activityID
+            activityID: detail.team.activityID,
+            inviteExpires: expires,
+            members: members
         )
     }
 

@@ -240,8 +240,9 @@ struct MyTeamsView: View {
                 invites.insert(invite, at: 0)
             }
             openInvite = invite
-        case .wrongCode(let message):
-            session.say(message.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "邀请已失效", en: "Invitation expired"), lang)
+        case .wrongCode:
+            // Our own words, never the server's sentence.
+            session.say(CheinCopy(zh: "邀请已失效", en: "Invitation expired"), lang)
         case .signedOut:
             // After a sign-in the code is used once: a second refusal shows the lock, the sign-in is not opened again.
             gate.refused(code: resumed ? nil : code)
@@ -255,7 +256,8 @@ struct MyTeamsView: View {
         }
     }
 
-    private static let wrongCode = CheinCopy(zh: "加入码不正确", en: "Incorrect code")
+    /// zz-invite-1219d.js `teamJoinCode` error line.
+    private static let wrongCode = CheinCopy(zh: "加入码不对，检查一下再试", en: "That code didn’t match — check it and try again")
 
     private static func previewInviteStatus(_ state: String) -> L10ReceivedInvite.Status? {
         switch state {
@@ -315,8 +317,8 @@ struct MyTeamsView: View {
                 }
                 foundInvite = invite
                 joinCodeShown = false
-            case .wrongCode(let message):
-                joinCodeError = message ?? Self.wrongCode.text(lang)
+            case .wrongCode:
+                joinCodeError = Self.wrongCode.text(lang)
                 session.feel(.error)
             case .signedOut:
                 // The typed code waits for the sign-in and is looked up once after it.

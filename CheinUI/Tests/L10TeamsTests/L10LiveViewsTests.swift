@@ -132,3 +132,28 @@ import Testing
         #expect(L10LiveCopy.registrationStart(none, lang: .zh) == nil)
     }
 }
+
+@Suite struct L10LiveTeamJoinTests {
+    private func preview(expires: Date?, members: [L10InviteMemberData], joined: Int? = 2) -> L10InvitePreviewData {
+        L10InvitePreviewData(teamID: 3130, code: "K7Q2MX", title: "三队", joinedCount: joined, maxMembers: 4,
+                             publicRecruitment: false, inviteExpiresText: nil, status: .open, ticketRequired: false,
+                             expired: false, activityID: 1207, inviteExpires: expires, members: members)
+    }
+
+    @Test func theExpiryCountsDownAsTheHTMLNeverTheServersText() {
+        let now = Date(timeIntervalSince1970: 1_792_461_600)
+        let invite: L10ReceivedInvite = L10ReceivedInvite.live(preview(expires: now.addingTimeInterval(23 * 3600 + 120), members: []))
+        #expect(invite.expiry(.zh, now: now) == "23 小时后过期")
+        #expect(invite.expiry(.en, now: now) == "Expires in 23 h")
+        #expect(invite.expiry(.zh, now: now.addingTimeInterval(24 * 3600)) == nil)
+        #expect(L10ReceivedInvite.live(preview(expires: nil, members: [])).expiry(.zh, now: now) == nil)
+    }
+
+    @Test func theMembersAreDrawnWithTheirPictures() {
+        let url: URL = URL(string: "https://img.example/a.jpg")!
+        let found = preview(expires: nil, members: [L10InviteMemberData(name: "林夏", avatar: url),
+                                                    L10InviteMemberData(name: "", avatar: nil)], joined: 3)
+        #expect(L10ReceivedInvite.marks(found) == [.picture(url.absoluteString, name: "林夏"), .person, .person])
+        #expect(L10ReceivedInvite.live(found).memberMarks.count == 3)
+    }
+}
