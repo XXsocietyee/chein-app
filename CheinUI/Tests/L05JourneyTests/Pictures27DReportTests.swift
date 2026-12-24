@@ -18,7 +18,7 @@ import CheinRoute
     let route = try #require(JourneyReportLiveMapping.route(report: report, play: play, memory: nil))
     // At least three stops with coordinates, and a line without walking directions.
     #expect(route.stops.filter { $0.point != nil }.count >= 3)
-    let path = try #require(JourneyReportRoute.build(route))
+    let path = try #require(JourneyReportPath.build(route))
     #expect(path.source == .track)
     #expect(path.drawsLine)
     // One stop carries a bundled picture.
