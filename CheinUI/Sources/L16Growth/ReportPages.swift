@@ -1374,10 +1374,11 @@ struct ReportListPage: View {
         _phase = State(initialValue: state)
     }
 
-    private func loadLive() async {
+    /// `refreshing`: pull to refresh, which keeps the shown content while reading and after a failed read.
+    private func loadLive(refreshing: Bool = false) async {
         guard state == "normal", let data = L16Live.data else { return }
         guard data.isSignedIn else { phase = "signed-out"; return }
-        phase = "loading"
+        if !refreshing { phase = "loading" }
         let result = await data.reports()
         guard !Task.isCancelled else { return }
         switch result {
@@ -1390,6 +1391,10 @@ struct ReportListPage: View {
             liveReports = []
             phase = "empty"
         case .failed(let message):
+            if refreshing, message != "signed-out", message != "not-open" {
+                bus.say(L16Network.loadFailed, lang: lang)
+                return
+            }
             phase = message == "signed-out" || message == "not-open" ? message : "error"
         case .loading:
             break
@@ -1433,6 +1438,8 @@ struct ReportListPage: View {
             .id(phase)
             .transition(.opacity)
         }
+        // Reports come from the server: pull to read them again (what is shown stays while reading).
+        .refreshable { await loadLive(refreshing: true) }
         .task(id: liveTick) { await loadLive() }
     }
 
@@ -1609,12 +1616,13 @@ struct ReportDetailPage: View {
         return L16Library.report(id: reportID)
     }
 
-    private func loadLive() async {
+    /// `refreshing`: pull to refresh, which keeps the shown content while reading and after a failed read.
+    private func loadLive(refreshing: Bool = false) async {
         guard Self.readsLive else { return }
         guard let data = L16Live.data else { phase = "error"; return }
         guard let reportID, !reportID.isEmpty else { phase = "missing-param"; return }
         guard data.isSignedIn else { phase = "no-permission"; return }
-        phase = "loading"
+        if !refreshing { phase = "loading" }
         let result = await data.report(id: reportID)
         guard !Task.isCancelled else { return }
         switch result {
@@ -1625,6 +1633,10 @@ struct ReportDetailPage: View {
         case .empty:
             phase = "missing-param"
         case .failed(let message):
+            if refreshing, message != "signed-out", message != "not-open" {
+                bus.say(L16Network.loadFailed, lang: lang)
+                return
+            }
             phase = message == "not-open" ? message : (message == "no-permission" || message == "signed-out" ? "no-permission" : "error")
         case .loading:
             break
@@ -1661,6 +1673,8 @@ struct ReportDetailPage: View {
             .id(phase == "appealing" ? "normal" : phase)
             .transition(.opacity)
         }
+        // The status changes on the server while the player is away: pull to read it again.
+        .refreshable { if phase == "normal" { await loadLive(refreshing: true) } }
         .onAppear(perform: openEntrySheet)
         .l16SwipeBack(enabled: covers.isEmpty)
         .task(id: liveTick) { await loadLive() }
