@@ -22,6 +22,7 @@ while IFS='|' read -r name logic view; do
 done <<'L' | tee "$out/4"
 选择（竹简）|Choice/Bamboo/ChoiceBambooStack.swift|Choice/Bamboo/QZChoiceBambooView.swift
 选择（句号）|Choice/Dot/ChoiceDotDesk.swift|Choice/Dot/QZChoiceDotView.swift
+多选（竹简）|Choice/Bamboo/ChoiceBambooMulti.swift|Choice/Bamboo/QZChoiceBambooMultiView.swift
 选图|Image/ImageDesk.swift|Image/QZImageView.swift
 选字|Spell/SpellDesk.swift|Spell/QZSpellView.swift
 排序|Order/OrderBoard.swift|Order/QZOrderView.swift

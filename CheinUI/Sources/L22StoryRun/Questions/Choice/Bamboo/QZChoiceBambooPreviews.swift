@@ -7,7 +7,7 @@ import SwiftUI
 /// 假外壳：真的 `QZSession`，不联网，照设定回话。
 private struct QZChoiceBambooDemo: View {
     enum Way { case open, waiting, right, wrong, unsent, ended }
-    var look: Look, way: Way = .open, long = false, reduced = false, width = 393.0, palette: Palette = .standard
+    var look: Look, way: Way = .open, long = false, reduced = false, width = 393.0, palette: Palette = .standard, multi = false
     @State private var session: QZSession?
     @State private var refusals = 0
 
@@ -17,14 +17,20 @@ private struct QZChoiceBambooDemo: View {
         return ZStack(alignment: .topLeading) {
             Color(context.skin.ground)
             if let session {
-                QZChoiceBambooView(question: session.question, phase: session.phase, context: context) { handle($0) }
+                if multi {
+                    QZChoiceBambooMultiView(question: session.question, phase: session.phase, context: context) { handle($0) }
+                } else {
+                    QZChoiceBambooView(question: session.question, phase: session.phase, context: context) { handle($0) }
+                }
                 Text(session.question.title).foregroundStyle(Color(context.skin.ink)).padding(.horizontal, 28).padding(.top, 122)
             }
         }
         .frame(width: width, height: 844)
         .ignoresSafeArea()
         .onAppear {
-            var made = QZSession(question: long ? QZSamples.longest(.choice) : QZSamples.short(.choice))
+            var question = long ? QZSamples.longest(.choice) : QZSamples.short(.choice)
+            question.isMulti = multi
+            var made = QZSession(question: question)
             made.entered()
             session = made
         }
@@ -70,6 +76,11 @@ private struct QZChoiceBambooDemo: View {
 #Preview("最长 440") { QZChoiceBambooDemo(look: .cyber, way: .wrong, long: true, width: 440) }
 #Preview("减弱动态 纸本") { QZChoiceBambooDemo(look: .paper, way: .right, reduced: true) }
 #Preview("减弱动态 城市") { QZChoiceBambooDemo(look: .cyber, way: .wrong, reduced: true) }
+#Preview("多选 纸本 对") { QZChoiceBambooDemo(look: .paper, way: .right, multi: true) }
+#Preview("多选 城市 错") { QZChoiceBambooDemo(look: .cyber, way: .wrong, multi: true) }
+#Preview("多选 纸本 没送到") { QZChoiceBambooDemo(look: .paper, way: .unsent, multi: true) }
+#Preview("多选 城市 等回执") { QZChoiceBambooDemo(look: .cyber, way: .waiting, multi: true) }
+#Preview("多选 最长 375") { QZChoiceBambooDemo(look: .paper, way: .wrong, long: true, width: 375, multi: true) }
 #Preview("留在故事里") {
     ScrollView {
         VStack(spacing: 24) {

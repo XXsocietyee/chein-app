@@ -19,7 +19,7 @@ final class KitTests: XCTestCase {
 
     func testWhatIsNotOneOfTheSevenGoesToTheOldScreen() {
         let two = #""options":[{"id":"a","label":"甲"},{"id":"b","label":"乙"}]"#
-        for more in [#""multi":true"#, #""table":{"rows":[1]}"#, #""audioUrl":"https://x.test/a.mp3""#, #""imageUrl":"https://x.test/a.jpg""#] { XCTAssertNil(kit("qa", "{\"mode\":\"PICK\",\(two),\(more)}"), more) }
+        for more in [#""table":{"rows":[1]}"#, #""audioUrl":"https://x.test/a.mp3""#, #""imageUrl":"https://x.test/a.jpg""#] { XCTAssertNil(kit("qa", "{\"mode\":\"PICK\",\(two),\(more)}"), more) }
         XCTAssertNotNil(kit("qa", "{\"mode\":\"PICK\",\(two),\"multi\":false,\"table\":null,\"audioUrl\":\"\"}"))
         XCTAssertNil(kit("qa", #"{"mode":"PICK","options":[{"id":"a","label":"甲","img":"https://x.test/a.jpg"},{"id":"b","label":"乙"}]}"#), "只有一半有图")
         XCTAssertNil(kit("qa", #"{"mode":"PICK","options":[{"id":"a","label":"甲"},{"id":"a","label":"乙"}]}"#), "编号重了")
@@ -28,6 +28,20 @@ final class KitTests: XCTestCase {
         XCTAssertNil(kit("hangman", #"{"inputMode":"keyboard","pool":["甲"],"slots":[{"i":0,"kind":"BLANK"}]}"#))
         XCTAssertNil(kit("sort", #"{"items":[{"id":"a","label":"甲"}]}"#)); XCTAssertNil(kit("sort", #"{"items":[{"id":"a","img":"https://x.test/a.jpg"},{"id":"b","label":"乙"}]}"#))
         XCTAssertNil(kit("match", #"{"left":[{"id":"a"},{"id":"b"}],"right":[{"id":"1"}]}"#)); XCTAssertNil(kit("photo", "{}")); XCTAssertNil(kit("qa", "null"))
+    }
+
+    /// 多选：交 optionIds，按选项的顺序；不判对错的照旧当单选；选项是图的还走现有画面。
+    func testMulti() throws {
+        let two = #""options":[{"id":"a","label":"甲"},{"id":"b","label":"乙"},{"id":"c","label":"丙"}]"#
+        let k = try XCTUnwrap(kit("qa", "{\"mode\":\"PICK\",\"multi\":true,\(two)}"))
+        XCTAssertTrue(k.question.isMulti); XCTAssertEqual(k.question.body.kind, .choice)
+        XCTAssertEqual(k.whole(.picks(["c", "a"])), .init(action: "SUBMIT_QA", payload: ["optionIds": str(["a", "c"])]))
+        XCTAssertNil(k.whole(.picks([]))); XCTAssertNil(k.whole(.picks(["a", "a"]))); XCTAssertNil(k.whole(.picks(["x"]))); XCTAssertNil(k.whole(.pick(index: 0, optionID: "a")), "多选不收单个")
+        let single = try XCTUnwrap(kit("qa", "{\"mode\":\"PICK\",\"multi\":true,\"judge\":false,\(two)}"))
+        XCTAssertFalse(single.question.isMulti); XCTAssertNil(single.whole(.picks(["a"])), "单选不收几个")
+        XCTAssertNil(kit("qa", #"{"mode":"PICK","multi":true,"options":[{"id":"a","img":"https://x.test/a.jpg"},{"id":"b","img":"https://x.test/b.jpg"}]}"#))
+        let done = try XCTUnwrap(kit("qa", "{\"mode\":\"PICK\",\"multi\":true,\"attempts\":1,\"passed\":true,\"lastOptionIds\":[\"c\",\"a\"],\(two)}"))
+        XCTAssertEqual(done.passed?.outcome, .right); XCTAssertEqual(done.answer, .picks(["a", "c"]))
     }
 
     func testSpellFromBothKits() throws {

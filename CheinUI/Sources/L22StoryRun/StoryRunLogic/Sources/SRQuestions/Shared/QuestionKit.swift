@@ -47,11 +47,13 @@ public struct QZKit: Equatable, Sendable {
                 typed = true
                 body = .spell(slots: (0..<n).map { QZSlot(index: $0, kind: .blank) }, pool: pool)
             } else {
-                guard mode == "PICK", c["multi"].flag != true, !c["table"].isFilled, !c["audioUrl"].isFilled, !c["imageUrl"].isFilled else { return nil }
+                guard mode == "PICK", !c["table"].isFilled, !c["audioUrl"].isFilled, !c["imageUrl"].isFilled else { return nil }
                 let items = c["options"].list.map { o in
                     QZItem(id: o["id"].text ?? "", text: o["label"].text ?? "", image: (o["img"].text ?? o["imageUrl"].text).flatMap { $0.isEmpty ? nil : image($0) })
                 }
                 guard Self.isSound(items, 2) else { return nil }
+                // 选图的多选还没搬，走现有画面
+                if Self.isMulti(c), items.contains(where: { $0.image != nil }) { return nil }
                 let pictures = items.filter { $0.image != nil }.count
                 if pictures == items.count, items.count <= Self.most.image { body = .image(items) }
                 else if pictures == 0, items.count <= Self.most.choice, items.allSatisfy({ !$0.text.isEmpty }) { body = .choice(items) }
@@ -94,12 +96,13 @@ public struct QZKit: Equatable, Sendable {
         // 没有这个字段就是没填
         if body.kind == .order { question.hasWord = c["hasWord"].flag == true }
         if let limit = c["limitSeconds"].whole, limit > 0 { question.limit = Double(limit) }
+        question.isMulti = kit == "qa" && body.kind == .choice && Self.isMulti(c)
         isTyped = typed
         missedBefore = kit != "branch" && (c["attempts"].whole ?? 0) > 0 && c["passed"].flag != true
         if case let .story(step) = body {
             passed = step.terminal ? QZVerdict(.ended, reply: Self.ending(step)) : nil
         } else if let v = Self.verdict(c), v.outcome != .wrong {
-            passed = v; answer = Self.last(c, body)
+            passed = v; answer = Self.last(c, question)
         }
     }
 
@@ -112,8 +115,13 @@ public struct QZKit: Equatable, Sendable {
         if isRight { return QZVerdict(.right, reply: reply) }
         if c["finished"].flag == true { return QZVerdict(.ended, reply: reply) }
         guard (c["attempts"].whole ?? 0) > 0 else { return nil }
-        return QZVerdict(.wrong, reply: reply, cooldown: Double(min(30, max(0, c["mistakeCooldownSec"].whole ?? 0))))
+        return QZVerdict(.wrong, reply: reply.isEmpty && isMulti(c) ? multiReply : reply, cooldown: Double(min(30, max(0, c["mistakeCooldownSec"].whole ?? 0))))
     }
+
+    /// 不判对错的题服务器只收一项，照旧当单选（contract.js 的 many）。
+    private static func isMulti(_ c: JSONValue) -> Bool { c["multi"].flag == true && c["judge"].flag != false }
+    /// 多选没写回应时的那一句（contract.js 的 receipt）。
+    static let multiReply = "还不对，可以再选一次。"
 
     /// 作者写的一句话，去掉两头的空白和「[手写]」记号。
     static func said(_ text: String?) -> String {
@@ -132,8 +140,11 @@ public struct QZKit: Equatable, Sendable {
 
     /// 玩家的作答 → 现有接口。没做完、对不上题面回 nil。
     public func whole(_ payload: QZPayload) -> Write? {
-        guard QZSession.fits(payload, question.body) else { return nil }
+        guard QZSession.fits(payload, question) else { return nil }
         switch (payload, question.body) {
+        // 多选只认 optionIds，单选只认 optionId：发错了服务器不报错，会当成另一种读
+        case let (.picks(ids), .choice(items)):
+            return Write(action: "SUBMIT_QA", payload: ["optionIds": .array(items.map(\.id).filter { ids.contains($0) }.map(JSONValue.string))])
         case let (.pick(_, id), _): return Write(action: "SUBMIT_QA", payload: ["optionId": .string(id)])
         case let (.branch(_, id), _): return Write(action: "CHOOSE", payload: ["optionId": .string(id)])
         case let (.order(ids), _): return Write(action: "SUBMIT_SORT", payload: ["order": .array(ids.map(JSONValue.string))])
@@ -172,9 +183,12 @@ public struct QZKit: Equatable, Sendable {
         QZStoryStep(id: s["id"].text ?? "", title: s["title"].text ?? "", text: s["body"].text ?? "", options: rows(s["options"].list), terminal: s["terminal"].flag == true)
     }
 
-    private static func last(_ c: JSONValue, _ body: QZBody) -> QZPayload? {
-        let said: QZPayload?
+    private static func last(_ c: JSONValue, _ question: QZQuestion) -> QZPayload? {
+        let said: QZPayload?, body = question.body
         switch body {
+        case let .choice(items) where question.isMulti:
+            let ids = c["lastOptionIds"].list.compactMap(\.text)
+            said = .picks(items.map(\.id).filter { ids.contains($0) })
         case let .choice(items), let .image(items):
             // 次数用完时服务器会给正确的那个；成品摆玩家自己选的
             said = items.firstIndex { $0.id == c["lastOptionId"].text }.map { .pick(index: $0, optionID: items[$0].id) }
@@ -183,7 +197,7 @@ public struct QZKit: Equatable, Sendable {
         case .order: said = .order(c["lastOrder"].texts)
         case .match, .sorting, .story: said = nil
         }
-        return said.flatMap { QZSession.fits($0, body) ? $0 : nil }
+        return said.flatMap { QZSession.fits($0, question) ? $0 : nil }
     }
 }
 

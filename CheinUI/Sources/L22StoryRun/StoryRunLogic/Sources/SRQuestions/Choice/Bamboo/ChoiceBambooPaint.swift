@@ -40,7 +40,8 @@ public struct QZChoiceBambooMap: Equatable, Sendable {
     public let inkY: Int, glowY: Int
     public let lines: [Line]
 
-    public init(layout: QZChoiceBambooLayout, context: QZContext) {
+    /// `left`：左对齐时字从哪起。
+    public init(layout: QZChoiceBambooLayout, context: QZContext, left: Double = 44) {
         let from = ((layout.slats.first?.top ?? context.top) - QZChoiceBambooLayout.cap - 26).rounded(.down)
         origin = from; width = context.width
         height = max(1, (context.bottom + 44 - from).rounded(.up))
@@ -52,7 +53,7 @@ public struct QZChoiceBambooMap: Equatable, Sendable {
         for slat in layout.slats {
             var y = slat.top + slat.extent / 2 - slat.height / 2 - from
             for line in slat.lines {
-                let x: Double = layout.centered ? (context.width - line.width) / 2 : 44
+                let x: Double = layout.centered ? (context.width - line.width) / 2 : left
                 all.append(Line(text: line.text, font: line.font, x: x, baseline: y + line.height * (line.font.big ? 0.80 : 0.74)))
                 y += line.height
             }
@@ -184,7 +185,7 @@ public struct QZChoiceBambooFrame: Equatable, Sendable {
     }
 
     /// 着色器的 120 个数。0…1 画布多大；2…5 整叠的框；6…7 上下两道缝；8 时间；9 显出来多少；10 浅底；11 字多大；12 走到几成；
-    /// 13 压了几成；14 掉灰；15…17 字放大多少、绕哪放大、压垮的一下；18…23 灰图的摆法；24 起每层在哪；56 起每层怎样；88 起水纹。全是两倍的点。
+    /// 13 压了几成；14 掉灰；15…17 字放大多少、绕哪放大、压垮的一下；18…23 灰图的摆法；24 起每层在哪；56 起每层怎样；88 起水纹（只有相纸用；多选的纸和灯箱用来放每根抽出来多远）。全是两倍的点。
     public func values(_ stack: QZChoiceBambooStack, layout: QZChoiceBambooLayout, map: QZChoiceBambooMap, light: Bool) -> [Float] {
         let d = QZChoiceBambooMap.scale, n = stack.slats.count, cap = QZChoiceBambooLayout.cap
         var u = [Double](repeating: 0, count: Self.count)
