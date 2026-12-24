@@ -165,7 +165,7 @@ final class PlayDirectorCommandBodyTests: XCTestCase {
 
     func testLeftOutAndUnknownActionsAreRefused() throws {
         var body = try object(try Self.body(Self.sample(.start)))
-        let closed = ["CLUB_STATION_RESUME", "takeover_role", "start", "Start", "", "PLAN_FALLBACK", "ITEM_USE", "ITEM_DISCARD", "ITEM_RECEIVE",
+        let closed = ["club_station_resume", "takeover_role", "start", "Start", "", "PLAN_FALLBACK", "ITEM_USE", "ITEM_DISCARD", "ITEM_RECEIVE",
                       "ARRIVAL_ATTEST", "STATION_PAUSE", "STATION_ACCEPT", "VERIFY_SUBMISSION", "PLAYER_CHOICE", "REFUND", "SETTLE", "PAY"]
             + PlaySharedRunOps.actions
         for action in closed {
