@@ -28,8 +28,10 @@ public struct QZChoiceDotRing: Equatable, Sendable {
     public private(set) var isUnsent = false
     /// 多选才有：点一下就亮着，再点一下灭掉，圆不拨。单选是 nil。
     public private(set) var many: QZChoiceDotMany?
-    private struct Hold: Equatable, Sendable { var index: Int, angle: Double, wound: Double, goal: Double }
+    private struct Hold: Equatable, Sendable { var index: Int, angle: Double, wound: Double, goal: Double, begin = 0.0 }
     private var hold: Hold?, turnV = 0.0, scaleV = 0.0, tiltV = 0.0, since = 0.0, idle = 0.0, isTouched = false, tick = 0, from = 0.0, turning = 0.0, verdict: QZVerdict?, regroup = -9.0, sag = 0.0, sagV = 0.0, burst: QZChoiceDotLayout.Disc?, note = "", isLast = false
+    /// 刚点过哪一个：只点没拨，多半是不知道要拨到底下去。`shows` 是示范过几次。
+    private var tapped: Int?, shows = 0
     /// 停住了，不用再画。
     public private(set) var isStopped = false
     let layout: QZChoiceDotLayout, look: Look, reduced: Bool
@@ -102,8 +104,8 @@ public struct QZChoiceDotRing: Equatable, Sendable {
     public mutating func down(x: Double, y: Double) {
         if many != nil { press(x: x, y: y); return }
         guard stage == .play, hold == nil, let i = alive.first(where: { let o = place($0); return hypot(o.x - x, o.y - y) < o.r + 4 }) else { return }
-        demo = nil; idle = 0; isTouched = true; tick = 0; isAtBottom = false
-        hold = Hold(index: i, angle: atan2(y - ring.centerY, x - layout.width / 2), wound: turn, goal: turn); circles[i].v = -3; cues.append(.press)
+        demo = nil; idle = 0; isTouched = true; tapped = nil; tick = 0; isAtBottom = false
+        hold = Hold(index: i, angle: atan2(y - ring.centerY, x - layout.width / 2), wound: turn, goal: turn, begin: turn); circles[i].v = -3; cues.append(.press)
     }
     /// 从哪一边绕下来都行。
     public mutating func move(x: Double, y: Double) {
@@ -119,13 +121,14 @@ public struct QZChoiceDotRing: Equatable, Sendable {
     public mutating func up(cancelled: Bool = false) {
         guard let h = hold else { return }
         if many != nil { hold = nil; idle = 0; if !cancelled { toggle(h.index) }; return }
-        hold = nil; idle = 0; if isAtBottom, !cancelled { choose(h.index) }; isAtBottom = false
+        hold = nil; idle = 0; tapped = !cancelled && abs(h.wound - h.begin) < 0.06 ? h.index : nil
+        if isAtBottom, !cancelled { choose(h.index) }; isAtBottom = false
     }
     /// 旁白：直接选这个。多选是点亮、灭掉。
     public mutating func choose(_ i: Int) {
         if many != nil { toggle(i); return }
         guard stage == .play, circles.indices.contains(i), !circles[i].isDead else { return }
-        demo = nil; hold = nil; picked = i; verdict = nil; from = turn; tick = 0; turning = reduced ? 0 : 0.34 + abs(from) * 0.2; stage = .swell; since = time; cues.append(.submit(i))
+        demo = nil; hold = nil; tapped = nil; picked = i; verdict = nil; from = turn; tick = 0; turning = reduced ? 0 : 0.34 + abs(from) * 0.2; stage = .swell; since = time; cues.append(.submit(i))
     }
 
     // MARK: 问服务器
@@ -167,9 +170,17 @@ public struct QZChoiceDotRing: Equatable, Sendable {
     private mutating func play(_ dt: Double) {
         if let h = hold { turn += (h.goal - turn) * (reduced ? 1 : 1 - exp(-dt * 26)); turnV = 0; return }
         idle += dt
-        // 示范：先整整齐齐停着，过一会儿整圈往下带一带再回来，一共两次；碰过就不来。
-        demo = reduced || alive.isEmpty || isTouched || idle >= Self.demoEvery * Double(QZStill.demos) ? nil : Self.demo(idle: idle)
-        let z = demo.map { sin(min(1, $0 * 1.1) * .pi) * 0.42 } ?? 0, side = alive.first.map { need($0) < 0 ? -1.0 : 1.0 } ?? 1
+        // 示范：先整整齐齐停着，过一会儿整圈往下带一带再回来；碰过就不来，只点了一个没拨的，两秒后再来一次。一共两次。
+        let was = demo
+        if let _ = tapped, !reduced, was != nil || shows < QZStill.demos {
+            let u = (idle - QZStill.puzzled) / (Self.demoEvery - Self.demoAfter)
+            demo = u > 0 && u < 1 ? u : nil
+            if u >= 1 { tapped = nil }
+        } else {
+            demo = reduced || alive.isEmpty || isTouched || idle >= Self.demoEvery * Double(QZStill.demos) ? nil : Self.demo(idle: idle)
+        }
+        if demo != nil, was == nil { shows += 1 }
+        let z = demo.map { sin(min(1, $0 * 1.1) * .pi) * 0.42 } ?? 0, side = (tapped ?? alive.first).map { need($0) < 0 ? -1.0 : 1.0 } ?? 1
         if reduced { turn = 0 } else { Self.spring(&turn, &turnV, z * side, 150 * pace, QZStill.damping(150 * pace), dt) }
     }
     private mutating func swell(_ t: Double) {

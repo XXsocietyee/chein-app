@@ -64,6 +64,18 @@ final class ImageTests: XCTestCase {
     }
     func testRefusedAndOffline() { var b = board(); circle(&b, 0); b.setUnsent(true); run(&b, 3); XCTAssertTrue(b.isUnsent); XCTAssertTrue(b.isClosed); b.release(); run(&b, 1); XCTAssertEqual(b.stage, .play); XCTAssertTrue(b.stroke.isEmpty); XCTAssertEqual(b.spoiled[0], 0); XCTAssertEqual(submits(circle(&b, 0)), [0]) }
     func testReopening() { let b = board(confirmed: 2); XCTAssertEqual(b.stage, .settled); XCTAssertEqual(b.picked, 2); XCTAssertFalse(b.stroke.isEmpty) }
+    /// 点了一张没圈：两秒没动把那一张圈给他看，不交；一共最多两次，手一碰就收。
+    func testATapThenTwoStillSecondsCirclesThatPhoto() {
+        for width in [320.0, 375, 390, 430] { for look in Look.allCases {
+            let ar = [1.33, 0.75, 1, 1.5]; var b = QZImageBoard(items: ar.indices.map { QZItem(id: "o\($0)", text: "") }, layout: QZImageLayout(ratios: ar, context: QZContext(look: look, width: width)), look: look, reduced: false)
+            let p = b.layout.photos[2]
+            b.down(x: p.x, y: p.y); b.up(); run(&b, 1.9); XCTAssertFalse(b.isDemonstrating, "\(look) \(width)")
+            run(&b, 1.1); XCTAssertTrue(b.isDemonstrating); let m = b.stroke.reduce(QZPoint(0, 0)) { QZPoint($0.x + $1.x / Double(b.stroke.count), $0.y + $1.y / Double(b.stroke.count)) }
+            XCTAssertEqual(b.layout.hit(m), 2, "圈的是点的那一张")
+            b.down(x: p.x, y: p.y); XCTAssertFalse(b.isDemonstrating, "手一碰就收"); b.up(); var third = false; for _ in 0..<540 { b.step(1 / 60); third = third || b.isDemonstrating }
+            XCTAssertFalse(third, "最多两次"); XCTAssertEqual(submits(b.takeCues()), [])
+        } }
+    }
     func testDemoTakesTurnsAndNeverAnswers() {
         var b = board(); XCTAssertTrue(b.isDemonstrating); XCTAssertEqual(submits(run(&b, 5)), []); XCTAssertFalse(b.isDemonstrating); XCTAssertTrue(b.stroke.isEmpty); run(&b, 4.4); XCTAssertTrue(b.isDemonstrating, "五秒没动再来一次")
         b.down(x: 5, y: 5); XCTAssertFalse(b.isDemonstrating); b.up(); var r = board(reduced: true); run(&r, 0.3); XCTAssertEqual(r.stroke.count, 66)

@@ -9,6 +9,9 @@ public enum QZStill {
     /// 自己示范最多几次；碰过就不再出。
     public static let demos = 2
 
+    /// 点了一条却没往下做：停这么久示范一次怎么选。算在上面那两次里，手一碰就收。
+    public static let puzzled = 2.0
+
     /// 落定走到几成。
     public static func land(_ t: Double) -> Double { QZEase.out(t / settle) }
     /// 等的时候暗下去几成：只变明暗，不挪、不缩放。
