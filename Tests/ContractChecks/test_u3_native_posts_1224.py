@@ -132,5 +132,24 @@ class ChannelBannerTests(unittest.TestCase):
         self.assertLess(banner.index('.background(alignment: .bottomLeading) {'), banner.index('picture()'))
 
 
+class AccessibilityStackTests(unittest.TestCase):
+    """14: at accessibility sizes the channel tiles, the impact stats and the chart date line stack."""
+
+    def test_channel_tiles_stack(self):
+        panel = body(read(L01 + 'U3ChannelLivePage.swift'), 'private func clubPanel(', 'L01ChanTile(symbol: "calendar"')
+        self.assertIn('let tiles = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))', panel)
+        self.assertIn('tiles {', panel)
+
+    def test_impact_stats_and_dates_stack(self):
+        kit = read(L01 + 'G1BImpactKit.swift')
+        stats = body(kit, 'struct G1BStats: View {', 'struct G1BDailyChart: View {')
+        self.assertIn('typeSize.isAccessibilitySize\n            ? AnyLayout(VStackLayout(alignment: .leading', stats)
+        self.assertIn('.lineLimit(typeSize.isAccessibilitySize ? nil : 1)', stats)
+        self.assertNotIn('HStack(alignment: .top, spacing: CheinRadius.s) {', stats)
+        chart = body(kit, 'struct G1BDailyChart: View {', 'private var grid: some View')
+        self.assertIn('let dates = typeSize.isAccessibilitySize', chart)
+        self.assertIn('dates {', chart)
+
+
 if __name__ == '__main__':
     unittest.main()

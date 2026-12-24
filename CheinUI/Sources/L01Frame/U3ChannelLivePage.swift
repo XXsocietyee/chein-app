@@ -28,6 +28,7 @@ struct U3ChannelLivePage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinMe) private var me
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
     @State private var lift: L01ChanLift?
     @State private var roomQuery = ""
@@ -236,6 +237,8 @@ struct U3ChannelLivePage: View {
         let query = roomQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         let fold = "u3-\(club.id)"
         let closed = session.closedRooms.contains(fold) && query.isEmpty
+        // At accessibility sizes the three tiles stack, so no title is squeezed (audit 14).
+        let tiles = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
         let rows = all.filter { room in
             if !query.isEmpty { return [room.name.zh, room.name.en].contains { $0.localizedCaseInsensitiveContains(query) } }
             return !closed || unread(room.chat) > 0
@@ -249,7 +252,7 @@ struct U3ChannelLivePage: View {
                 ) {
                     CheinRemotePicture(url: club.cover ?? club.logo) { _ in Color.clear }
                 }
-                HStack(spacing: 6) {
+                tiles {
                     L01ChanTile(symbol: "person.badge.plus", title: Self.invite) { invited = club }
                     L01ChanTile(symbol: "calendar", title: CheinCopy(zh: "活动", en: "Events")) { place.open("club-calendar", ["clubId": club.id]) }
                     L01ChanTile(symbol: "person.2.fill", title: CheinCopy(zh: "俱乐部", en: "Club")) { place.open("club-detail", ["id": club.id]) }
