@@ -69,7 +69,8 @@ struct L17TplFlipCard: View {
     let chapters: [L17Chapter]
     let index: Int
     let onClose: () -> Void
-    let onStart: () -> Void
+    /// nil leaves 开始这一章 out: a template is not a play, so live has no run to open.
+    let onStart: (() -> Void)?
 
     @State private var open = false
     @State private var closeTick = 0
@@ -193,11 +194,13 @@ struct L17TplFlipCard: View {
                 .padding(.vertical, L17Metric.stack + 2)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            L17TplBusyButton(title: L17Copy("开始这一章", "Start this chapter")) {
-                close(then: onStart)
+            if let onStart {
+                L17TplBusyButton(title: L17Copy("开始这一章", "Start this chapter")) {
+                    close(then: onStart)
+                }
+                .padding(.horizontal, L17Metric.inset + 2)
+                .padding(.bottom, L17Metric.inset + 2)
             }
-            .padding(.horizontal, L17Metric.inset + 2)
-            .padding(.bottom, L17Metric.inset + 2)
         }
         .background(.ultraThinMaterial)
         .background(CheinColor.surface.opacity(0.9))

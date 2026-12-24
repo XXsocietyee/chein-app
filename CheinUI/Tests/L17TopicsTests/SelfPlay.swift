@@ -29,3 +29,26 @@ import Testing
     #expect(L17Live.offersFreeSelfPlay(topic.id))
     #expect(L17LiveCache.tickets[topic.id] == [ticket])
 }
+
+// Topic-detail dock: 免费开玩 only where the flow opens; no 免费报名 without a sign-up; no empty session sheet.
+
+@Test func freeSelfPlayThatOpensIsOffered() {
+    #expect(L17LiveOffer.of(freeSelfPlay: true, selfPlayOpens: true, hasSessions: false) == .selfPlay)
+}
+
+@Test func closedSelfPlayIsNotOffered() {
+    #expect(L17LiveOffer.of(freeSelfPlay: true, selfPlayOpens: false, hasSessions: true) == .sessions)
+    #expect(L17LiveOffer.of(freeSelfPlay: true, selfPlayOpens: false, hasSessions: false) == .none)
+}
+
+@Test func paidOrMissingSelfPlayIsNotOfferedEvenWhereItOpens() {
+    #expect(L17LiveOffer.of(freeSelfPlay: false, selfPlayOpens: true, hasSessions: true) == .sessions)
+}
+
+@Test func topicWithoutSessionsOffersNothingToTap() {
+    let offer = L17LiveOffer.of(freeSelfPlay: false, selfPlayOpens: false, hasSessions: false)
+    #expect(offer == .none)
+    #expect(offer.title.zh == "暂无场次")
+    #expect(offer.title.en == "No sessions")
+    #expect(L17LiveOffer.sessions.title.zh == "查看场次")
+}
