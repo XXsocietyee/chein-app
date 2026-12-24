@@ -123,7 +123,8 @@ final class L11Store {
     var promoError = ""
     var promoBusy = false
     var usePoints = false
-    var consent = true
+    /// 把姓名和手机号提供给主办方核验: off on every way into the page; paying without it keeps the reminder.
+    var consent = false
     var payMethod = "apple"
     var triedParticipants = false
     var waitlist: L11Wait = .none
@@ -263,7 +264,7 @@ final class L11Store {
         promoError = ""
         promoBusy = false
         usePoints = false
-        consent = true
+        consent = false
         payMethod = "apple"
         triedParticipants = false
         waitlist = .none
