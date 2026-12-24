@@ -55,7 +55,9 @@ struct PassportPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                L04Header(title: L04Copy.passport, showsShare: mode == "normal" || mode == "mist", titleSpacing: 0)
+                // Live: the summary has no public passport link and no picture of it, and the general app link is not
+                // a passport, so 分享 is not drawn. Previews keep the approved share.
+                L04Header(title: L04Copy.passport, showsShare: !isLive && (mode == "normal" || mode == "mist"), titleSpacing: 0)
                 switch mode {
                 case "loading":
                     loading.padding(.top, 6)

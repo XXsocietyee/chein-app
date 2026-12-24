@@ -2,7 +2,8 @@ import Foundation
 import SwiftUI
 
 /// Read-only affiliate summary for the shipped China composition.
-/// `GET /api/marketing/affiliate/summary?limit=20`. No referral token, gift claim, withdraw, or payout.
+/// `GET /api/marketing/affiliate/summary?limit=20`. No referral issue, gift claim, withdraw, or payout; a credential's
+/// token only becomes that invitation's own share link and is never logged.
 @MainActor @Observable final class PlayerJourneyPromoModel: JourneyPromoBinding {
     private(set) var phase: JourneyPromoPhase = .loading
     private let source: JourneyLoopSource
@@ -98,9 +99,24 @@ enum PlayerJourneyPromoProjection {
             let target = idText(row["targetId"]) ?? ""
             let issued = text(row["issuedAt"]) ?? ""
             let id = type.isEmpty && target.isEmpty && issued.isEmpty ? "link-\(index)" : "\(type):\(target):\(issued)"
-            return JourneyPromoLink(id: id, title: text(row["targetTitle"]), active: jsonBool(row["active"]) == true,
-                                    expiresText: expiryDay(row["expiresAt"]))
+            let active = jsonBool(row["active"]) == true
+            return JourneyPromoLink(id: id, title: text(row["targetTitle"]), active: active,
+                                    expiresText: expiryDay(row["expiresAt"]),
+                                    shareURL: active ? shareURL(row) : nil)
         }
+    }
+
+    /// The invitation's own landing link: the credential's `token` with its target (1 topic, 2 activity, as the
+    /// referral issue sends it), built by `PublicContentShareLink.journeyLanding`. Nil when any part does not parse.
+    private static func shareURL(_ row: [String: Any]) -> JourneyPromoShareURL? {
+        guard let token = text(row["token"]) else { return nil }
+        let target = integral(row["targetId"]) ?? idText(row["targetId"]).flatMap { Int($0) }
+        guard let target, target > 0 else { return nil }
+        let type = integral(row["targetType"])
+        guard type == 1 || type == 2 else { return nil }
+        let intake = JourneyLinkIntake(kind: .referral, token: token, activityID: type == 2 ? target : nil,
+                                       topicID: type == 1 ? target : nil)
+        return PublicContentShareLink.journeyLanding(intake).map(JourneyPromoShareURL.init(url:))
     }
 
     /// MP journey-view.js `dateText(c.expiresAt)`: the Beijing day of a timestamp (epoch millis or a dated string).
@@ -150,4 +166,12 @@ enum PlayerJourneyPromoProjection {
 
 private extension JourneyPromoBucket.Kind {
     static var allCases: [JourneyPromoBucket.Kind] { [.pending, .confirmed, .paid, .reversed] }
+}
+
+/// An invitation's landing link. It carries a token: never printed, dumped or logged (no description, no mirror).
+struct JourneyPromoShareURL: Equatable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    let url: URL
+    var description: String { "invite link" }
+    var debugDescription: String { "invite link" }
+    var customMirror: Mirror { Mirror(self, children: [:]) }
 }

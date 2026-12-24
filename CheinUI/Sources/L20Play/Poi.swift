@@ -76,6 +76,12 @@ struct PoiChallengePage: View {
                 default:
                     if let node = live.node, live.step == "quiz", node.hasQuiz {
                         quizStep
+                        // A too-far answer on the quiz step shows the same 还差 N 米 · 开始导航 pill as the photo step.
+                        if session.state == "too-far" {
+                            tooFar
+                                .padding(.top, CheinSpace.cardGap)
+                                .fidARise()
+                        }
                     } else {
                         photo
                         // parity-ref poi-challenge@too-far: the 还差 230 米 · 开始导航 pill sits right under the photo step.
@@ -227,7 +233,8 @@ struct PoiChallengePage: View {
                 session.setState("photo")
             case .tooFar(let gap, let message):
                 live.gapMeters = gap
-                live.step = current
+                // The quiz step stays the quiz step (also after 答案不正确), so the distance pill is drawn under it.
+                live.step = current == "wrong" ? "quiz" : current
                 if gap == nil { live.note = message }
                 session.setState("too-far")
             case .failed(let message):
