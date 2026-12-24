@@ -100,6 +100,7 @@ struct L02TopicList: View {
         L02TAPage(
             title: CheinCopy(zh: "推荐主题", en: "Featured themes").text(lang),
             onBack: { session.pop() },
+            ownGlass: true,
             trailing: {
                 HStack(spacing: CheinSpace.cardGap / 2) {
                     L02TAGlassButton(system: "magnifyingglass", label: L02Copy.search) { session.open(CheinLink.to("search")) }
@@ -915,6 +916,8 @@ fileprivate enum L02TAStagger {
 fileprivate struct L02TAPage<Trailing: View, Content: View>: View {
     let title: String
     let onBack: () -> Void
+    /// topic-list's search / map bring their own disc; activity-list's ⋯ keeps the bar's glass.
+    var ownGlass = false
     @ViewBuilder var trailing: () -> Trailing
     @ViewBuilder var content: () -> Content
 
@@ -924,7 +927,7 @@ fileprivate struct L02TAPage<Trailing: View, Content: View>: View {
                 .padding(.bottom, CheinSpace.sectionTop)
         }
         .scrollDismissesKeyboard(.interactively)
-        .l02SNBar(title, onBack: onBack, trailing: trailing)
+        .l02SNBar(title, ownGlass: ownGlass, onBack: onBack, trailing: trailing)
     }
 }
 

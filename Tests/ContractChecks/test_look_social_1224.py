@@ -232,5 +232,21 @@ class FriendProfileHeroFade(unittest.TestCase):
         self.assertIn("static let fadeSolid: CGFloat = 0.85", read("L06Messages/PeopleViews.swift"))
 
 
+class DiscoverBarOwnGlass(unittest.TestCase):
+    """Review 12-24 10:55 #1/#2: discover bar buttons with their own disc are not wrapped in the bar's glass again."""
+
+    def test_bar_can_be_told(self):
+        part = body(read("L02Discover/L02SNKit.swift"), "struct L02SNBar<Trailing: View>: ViewModifier {", 2400)
+        self.assertIn("if Trailing.self != EmptyView.self && ownGlass {", part)
+        self.assertIn(".l02OwnGlass()", part)
+        self.assertIn("if Trailing.self != EmptyView.self && !ownGlass {", part)
+
+    def test_topic_list_not_activity_list(self):
+        text = read("L02Discover/TopicActivity.swift")
+        self.assertIn('title: CheinCopy(zh: "推荐主题", en: "Featured themes").text(lang),\n            onBack: { session.pop() },\n            ownGlass: true,', text)
+        events = body(text, 'title: CheinCopy(zh: "官方活动", en: "Official events").text(lang),', 200)
+        self.assertNotIn("ownGlass", events)
+
+
 if __name__ == "__main__":
     unittest.main()
