@@ -55,3 +55,11 @@ struct L06LiveSampleStateTests {
         #expect(!list.contains { $0.title.lowercased().contains("test") })
     }
 }
+
+/// One person, one colour: the member id picks the letter colour.
+struct L06PersonColourTests {
+    @Test func theMemberIDPicksTheColour() {
+        #expect(L06Lists.personColorIndex(memberID: 13) == 13 % L06Lists.groupColors.count)
+        #expect(L06Lists.personColorIndex(memberID: 13 + L06Lists.groupColors.count) == L06Lists.personColorIndex(memberID: 13))
+    }
+}

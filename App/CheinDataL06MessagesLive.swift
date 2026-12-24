@@ -1197,6 +1197,7 @@ final class U3ChannelLiveAdapter: U3ChannelLiveData {
             clubID: club?.id, isClubMain: club?.isMain ?? false, at: L06MessagesLiveTime.date(row.lastMessageAt),
             unread: row.unread ?? 0, muted: row.muted ?? false,
             avatar: kind == .direct || kind == .merchant ? IMRemoteAvatar<EmptyView>.url(row.counterparty?.avatar) : nil,
+            peerID: kind == .direct ? row.counterparty?.id.flatMap { $0 > 0 ? $0 : nil } : nil,
             // A mute state the server did not send is unknown, not off (IMConversationRowAction.available).
             canMute: row.muted != nil && IMConversationReplyPolicy(conversationID: row.id, conversation: row)
                 .permits(.mute(conversationID: row.id, muted: true)),

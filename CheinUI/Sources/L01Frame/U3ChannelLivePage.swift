@@ -430,7 +430,8 @@ struct U3ChannelLivePage: View {
         let system = chat.kind == .system
         return L01ChanItem(
             id: String(chat.id), kind: .conv, title: title, body: Rules.kindLine(chat.kind), time: Rules.time(chat.at),
-            glyph: Rules.letter(title, lang), tint: system ? CheinColor.secondaryFill : tint(String(chat.id)),
+            glyph: Rules.letter(title, lang),
+            tint: system ? CheinColor.secondaryFill : chat.peerID.map { L01ChanLook.person(memberID: $0) } ?? tint(String(chat.id)),
             symbol: system ? "bell.fill" : nil, avatar: system ? nil : chat.avatar
         )
     }

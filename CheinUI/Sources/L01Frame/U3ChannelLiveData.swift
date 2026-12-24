@@ -49,11 +49,13 @@ public struct U3ChannelLiveChat: Sendable, Equatable, Identifiable {
     public var unread: Int
     public var muted: Bool
     public let avatar: URL?
+    /// The other person of a direct chat (their member id), for their letter colour; nil otherwise.
+    public let peerID: Int?
     public let canMute: Bool
     public let canRemove: Bool
 
     public init(id: Int, kind: Kind, title: String, clubID: String? = nil, isClubMain: Bool = false, at: Date?, unread: Int,
-                muted: Bool, avatar: URL? = nil, canMute: Bool = true, canRemove: Bool = false) {
+                muted: Bool, avatar: URL? = nil, peerID: Int? = nil, canMute: Bool = true, canRemove: Bool = false) {
         self.id = id
         self.kind = kind
         self.title = title
@@ -63,6 +65,7 @@ public struct U3ChannelLiveChat: Sendable, Equatable, Identifiable {
         self.unread = unread
         self.muted = muted
         self.avatar = avatar
+        self.peerID = peerID
         self.canMute = canMute
         self.canRemove = canRemove
     }

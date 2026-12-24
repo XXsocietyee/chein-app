@@ -154,7 +154,11 @@ struct IMListView: View {
         if conversation.kind == .system {
             face = .symbol("bell", CheinColor.secondaryFill)
         } else {
-            face = .letter(String(title.zh.prefix(1)), L06Lists.groupColors[Int(conversation.id.magnitude % UInt(L06Lists.groupColors.count))])
+            // A direct chat takes the other person's colour (as in the chat); other chats their conversation's.
+            let color = conversation.kind == .direct && (conversation.peerID ?? 0) > 0
+                ? L06Lists.personColor(memberID: conversation.peerID ?? 0)
+                : L06Lists.groupColors[Int(conversation.id.magnitude % UInt(L06Lists.groupColors.count))]
+            face = .letter(String(title.zh.prefix(1)), color)
         }
         let peer: String = conversation.peerID.map { "u\($0)" } ?? ""
         var context: [String: String] = ["peer": peer, "conversation": String(conversation.id)]
