@@ -671,8 +671,13 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         owner.cancelReview()
         guard owner.review(.hide(conversationID: id)) else { return .unavailable }
         let outcome = await run(owner)
-        if outcome == .done { refused.insert(id) }
+        if outcome == .done { forget(conversationID: id) }
         return outcome
+    }
+
+    func forget(conversationID id: Int) {
+        sync()
+        refused.insert(id)
     }
 
     private func run(_ owner: IMSafetyCoordinator) async -> U3ChatLiveOutcome {
@@ -1364,6 +1369,7 @@ final class U3ChannelLiveAdapter: U3ChannelLiveData {
         }
         guard case .acknowledged = owner.visibleState else { return false }
         rows[id] = nil
+        CheinData.resolve((any U3ChatLiveData).self)?.forget(conversationID: id)
         return true
     }
 
