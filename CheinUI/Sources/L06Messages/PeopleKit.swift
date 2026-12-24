@@ -346,9 +346,9 @@ struct L06PeoplePill: View {
             .contentShape(Capsule())
         }
         .buttonStyle(L06ChannelViewsPressStyle())
-        // Switched off (提交举报 before a reason, proto.css `.btn[disabled]{opacity:.4}`): the finished pill fades once.
+        // Switched off (提交举报 before a reason): the finished pill fades once, at the kit's `CheinButton.disabledOpacity`.
         .compositingGroup()
-        .opacity(enabled ? 1 : 0.4)
+        .opacity(enabled ? 1 : CheinButton.disabledOpacity)
         .animation(CheinMotion.press, value: busy)
     }
 
