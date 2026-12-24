@@ -16,6 +16,8 @@ struct L19LivePlay: View {
     var sampleMap: String? = nil
     /// The stations' map pictures, made once and kept while this page lives.
     @StateObject private var maps = L19LiveMapShots()
+    /// How the open station (`model.liveStop`) is shown: the fork card, its sheet, or the station page after the card.
+    @State private var stops = L19LiveStopFlow()
 
     var body: some View {
         if let read = model.livePlay {
@@ -53,12 +55,22 @@ struct L19LivePlay: View {
                 }
             }
             .background(CheinColor.settingsGround)
-            .refreshable { await model.loadLivePlay() }
-            .sheet(item: $model.liveStop, onDismiss: stopClosed) { ref in
-                if let station = model.liveStation(ref.id), station.fork, !station.done {
-                    // The fork sheet owns its height (as tall as its content) and grabber (`cheinPresentation`).
-                    L19StoryForkSheet(stationID: ref.id)
+            .refreshable { await model.loadLivePlay(keepsPage: true) }
+            // One source of truth, `liveStop`; `stops` keeps how it is shown (L19LiveStopFlow). A fork that is not done
+            // opens the centred card (proto play-story A1); every other station its sheet. The station's own page
+            // asked for from the card opens as a sheet only after the card's cover has gone.
+            .l19ForkCover(item: forkCard, onDismiss: presentationGone) { ref in
+                L19StoryForkCard(stationID: ref.id) { exit in
+                    l19Instantly { stops.cardLeaves(exit) }
+                }
+                .environmentObject(model)
+            }
+            .sheet(item: stationSheet, onDismiss: presentationGone) { ref in
+                if stops.showsStationPage(ref), let page = model.liveStationPage(ref.id) {
+                    // After the fork card: the branch ended, or the player asked for 这一站的其他内容.
+                    L19LiveKitSheet(page: page)
                         .environmentObject(model)
+                        .presentationDetents([.large])
                 } else if let page = model.liveStationPage(ref.id),
                           model.liveStation(ref.id)?.kit == true || model.liveStation(ref.id)?.task == .other {
                     L19LiveKitSheet(page: page)
@@ -72,6 +84,7 @@ struct L19LivePlay: View {
                         .presentationDragIndicator(.visible)
                 }
             }
+            .onChange(of: model.liveStop, initial: true) { _, stop in stopChanged(stop) }
             // ui-1 play-chapter: the chapter page (cover, leading Close) and opening an unlocked chapter on a free page.
             .modifier(L19ChapterCover())
             // QA-097: a started, unfinished run hides the host's back and asks 离开这一局？ from the bar's Close.
@@ -80,7 +93,42 @@ struct L19LivePlay: View {
     }
 
     private func refresh() {
-        Task { await model.loadLivePlay() }
+        Task { await model.loadLivePlay(keepsPage: true) }
+    }
+
+    /// The fork card's cover: only while the open stop is a fork card that is not on its way out.
+    private var forkCard: Binding<L19LiveStopRef?> {
+        Binding(get: { stops.card(model.liveStop) }, set: { value in
+            // A dismissal the system made (macOS sheet): the stop closes. The card's own way out goes through
+            // `cardLeaves`, which already took the item away, so a late write here changes nothing.
+            if value == nil, stops.card(model.liveStop) != nil { model.liveStop = nil }
+        })
+    }
+
+    /// The station sheet: every other station, and the station page after the card.
+    private var stationSheet: Binding<L19LiveStopRef?> {
+        Binding(get: { stops.sheet(model.liveStop) }, set: { value in
+            if value == nil, stops.sheet(model.liveStop) != nil { model.liveStop = nil }
+        })
+    }
+
+    /// `liveStop` changed: a new stop opens (the card without the system slide; it fades and scales in itself).
+    private func stopChanged(_ stop: L19LiveStopRef?) {
+        let station = stop.flatMap { model.liveStation($0.id) }
+        if L19LiveStopFlow.route(for: station) == .card {
+            l19Instantly { stops.opened(stop, station: station) }
+        } else {
+            stops.opened(stop, station: station)
+        }
+    }
+
+    /// The card's cover or the sheet has gone. The station page after the card keeps the stop open; otherwise this is
+    /// the real end, and `stopClosed` runs once. A stop opened meanwhile opens now.
+    private func presentationGone() {
+        guard let ended = stops.dismissed(model.liveStop) else { return }
+        if model.liveStop?.id == ended { model.liveStop = nil }
+        stopClosed()
+        stopChanged(model.liveStop)
     }
 
     /// A chapter unlocked while the station sheet was up opens now (if nothing else is open), then the page reads again.
@@ -194,6 +242,7 @@ struct L19LiveStopSheet: View {
             }
             .padding(CheinSpace.side)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(CheinColor.ground)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let station = model.liveStation(stationID), let narration = model.livePlay?.narration(for: station) {
@@ -251,7 +300,7 @@ struct L19LiveStopSheet: View {
                 codeEntry(station)
             }
             CheinButton(L19LiveCopy.refresh.text(lang), kind: .secondary, enabled: !busy, identifier: "play.live.otherRefresh") {
-                Task { await model.loadLivePlay() }
+                Task { await model.loadLivePlay(keepsPage: true) }
             }
         }
         if busy {
@@ -281,11 +330,11 @@ struct L19LiveStopSheet: View {
             CheinButton(L19LiveCopy.scan.text(lang), kind: .secondary, enabled: !busy, haptic: .light, identifier: "play.live.scan") {
                 scanning = true
             }
-            CheinField(L19LiveCopy.typeCode.text(lang), text: $code)
+            // CheinField's look, with return sending through the button's own guard (CheinField keeps 下一项).
+            CheinTextField(L19LiveCopy.typeCode.text(lang), text: $code, submitLabel: .send, onSubmit: { sendCode(station) })
                 .accessibilityIdentifier("play.live.codeField")
             CheinButton(L19LiveCopy.sendCode.text(lang), kind: .secondary, enabled: !busy && !code.isEmpty, haptic: .light, identifier: "play.live.sendCode") {
-                let value = code
-                Task { await model.liveScan(station.id, code: value) }
+                sendCode(station)
             }
         }
     }
@@ -296,11 +345,10 @@ struct L19LiveStopSheet: View {
                 L19Text(text: station.question, style: .body, weight: .semibold)
             }
             if station.options.isEmpty {
-                CheinField(L19LiveCopy.yourAnswer.text(lang), text: $answer)
+                CheinTextField(L19LiveCopy.yourAnswer.text(lang), text: $answer, submitLabel: .send, onSubmit: { sendAnswer(station) })
                     .accessibilityIdentifier("play.live.answerField")
                 CheinButton(L19LiveCopy.submit.text(lang), enabled: !busy && !answer.isEmpty, haptic: .light, identifier: "play.live.submit") {
-                    let value = answer
-                    Task { await model.liveAnswer(station.id, answer: value) }
+                    sendAnswer(station)
                 }
             } else {
                 ForEach(station.options, id: \.id) { option in
@@ -310,6 +358,20 @@ struct L19LiveStopSheet: View {
                 }
             }
         }
+    }
+
+    /// 发送编号 and the return key: one path, the button's guard.
+    private func sendCode(_ station: L19PlayStation) {
+        guard !busy, !code.isEmpty else { return }
+        let value = code
+        Task { await model.liveScan(station.id, code: value) }
+    }
+
+    /// 提交 and the return key: one path, the button's guard.
+    private func sendAnswer(_ station: L19PlayStation) {
+        guard !busy, !answer.isEmpty else { return }
+        let value = answer
+        Task { await model.liveAnswer(station.id, answer: value) }
     }
 
     @ViewBuilder

@@ -277,6 +277,8 @@ struct L19NarrationBar: View {
     @StateObject private var player: L19NarrationPlayer
     @Environment(\.cheinLang) private var lang
     @State private var scrub: Double?
+    /// The accessibility text sizes: two rows (play, title, speed; then the slider and the time) on a rounded card.
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(narration: L19ChapterNarration) {
         self.narration = narration
@@ -284,6 +286,7 @@ struct L19NarrationBar: View {
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
         HStack(spacing: 12) {
             Button(action: player.toggle) {
                 Image(systemName: player.playing ? "pause.fill" : "play.fill")
@@ -299,25 +302,11 @@ struct L19NarrationBar: View {
                 HStack(alignment: .firstTextBaseline) {
                     L19Text(text: L19NarrationCopy.listen.text(lang), style: .subhead, weight: .semibold)
                     Spacer(minLength: 8)
-                    Text(timeText)
-                        .font(.chein(.caption))
-                        .monospacedDigit()
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .accessibilityHidden(true)
+                    if !twoRows { time }
                 }
-                if let duration = player.duration {
-                    Slider(value: Binding(get: { scrub ?? player.position }, set: { scrub = $0 }), in: 0...duration) { editing in
-                        if !editing, let value = scrub {
-                            player.seek(to: value)
-                            scrub = nil
-                        }
-                    }
-                    .tint(CheinColor.textPrimary)
-                    .accessibilityLabel(L19NarrationCopy.position.text(lang))
-                    .accessibilityValue("\(Self.clock(player.position)) / \(Self.clock(duration))")
-                }
-                if player.failed {
-                    L19Text(text: L19NarrationCopy.failed.text(lang), style: .caption, color: CheinColor.destructive)
+                if !twoRows {
+                    slider
+                    failure
                 }
             }
             Button(action: player.cycleRate) {
@@ -331,15 +320,55 @@ struct L19NarrationBar: View {
             .accessibilityLabel(L19NarrationCopy.speed.text(lang))
             .accessibilityValue(Self.rateText(player.rate))
         }
+        if twoRows {
+            HStack(spacing: 12) {
+                slider
+                time
+            }
+            failure
+        }
+        }
         .padding(.leading, 9)
         .padding(.trailing, 16)
         .padding(.vertical, 9)
-        .background(CheinColor.raised, in: Capsule())
+        .background(CheinColor.raised, in: twoRows ? AnyShape(CheinRadius.continuous(CheinRadius.card)) : AnyShape(Capsule()))
         .padding(.horizontal, 12)
         .task { await player.loadLength() }
         .onDisappear { player.stop() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("play.story.narration")
+    }
+
+    private var twoRows: Bool { typeSize.isAccessibilitySize }
+
+    private var time: some View {
+        Text(timeText)
+            .font(.chein(.caption))
+            .monospacedDigit()
+            .foregroundStyle(CheinColor.textSecondary)
+            .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var slider: some View {
+        if let duration = player.duration {
+            Slider(value: Binding(get: { scrub ?? player.position }, set: { scrub = $0 }), in: 0...duration) { editing in
+                if !editing, let value = scrub {
+                    player.seek(to: value)
+                    scrub = nil
+                }
+            }
+            .tint(CheinColor.textPrimary)
+            .accessibilityLabel(L19NarrationCopy.position.text(lang))
+            .accessibilityValue("\(Self.clock(player.position)) / \(Self.clock(duration))")
+        }
+    }
+
+    @ViewBuilder
+    private var failure: some View {
+        if player.failed {
+            L19Text(text: L19NarrationCopy.failed.text(lang), style: .caption, color: CheinColor.destructive)
+        }
     }
 
     private var timeText: String {
