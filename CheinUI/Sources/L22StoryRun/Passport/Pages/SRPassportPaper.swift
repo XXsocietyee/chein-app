@@ -62,7 +62,7 @@ struct SRPassportPaper: SRPassportArt {
             }
             c.setBlendMode(.normal)
             if up { return c }
-            if isStamped { Kit.picture(c, seal(), CGRect(x: x - r / 0.96, y: y - r / 0.96, width: r / 0.48, height: r / 0.48)) } else { SRPassportPaperStamp.ghost(c, x, y, r, ink, scale) }
+            if isStamped { Kit.picture(c, printed(), CGRect(x: x - r / 0.96, y: y - r / 0.96, width: r / 0.48, height: r / 0.48)) } else { SRPassportPaperStamp.ghost(c, x, y, r, ink, scale) }
             Ink.gem(c, t, W, H, scale)
             Kit.words(c, t, W, H, ink)
             // 网页是 0.6，在浅纸上只有 3.3 倍，小字要 4.5
@@ -121,8 +121,10 @@ struct SRPassportPaper: SRPassportArt {
 
     // MARK: 章、封皮、桌面
 
+    /// 木柄邮戳：座、颈、柄三件排在一张里，翻页那边一件件放。
+    func seal() -> CGImage { SRPassportPaperSeal.picture() }
     /// 木章印下去的那一枚，透明底；正中压在下面那面的 (0.683 W, 0.455 H)，边长是 0.46875 W。
-    func seal() -> CGImage {
+    private func printed() -> CGImage {
         SRPassportPaperStamp.image(stop: t.stops.last?.name ?? "", date: t.date, route: t.title, ink: Self.ink, seed: seed, side: Kit.sealAt.r * 2 * W / 0.96, scale: scale)
     }
     /// 封皮四边比纸多出 0.013 W，靠中缝那边不多；顶边是中缝。
