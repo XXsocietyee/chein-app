@@ -145,3 +145,24 @@ private func review(id: String = "88", member: Int? = 7) -> L03LiveReview {
         #endif
     }
 }
+
+// MARK: Card rule (#1026 Open 3)
+
+/// The challenge card opens poi-challenge only for a node it can finish (a photo or a quiz, nothing typed or scanned
+/// besides); photo + answer and photo + code finish from 我的进度 instead.
+@Test func challengeCardOpensOnlyWhatPoiChallengeCanFinish() {
+    func rule(_ method: L03CheckInMethod, photo: Bool) -> L03CheckInRule {
+        L03CheckInRule(method: method, photoFirst: photo, question: "几号门？",
+                       options: method == .choice ? [L03CheckInOption(id: "A", text: "3")] : [], photoNote: nil, radiusMeters: 50)
+    }
+    #expect(rule(.choice, photo: false).challengeFinishes)
+    #expect(rule(.choice, photo: true).challengeFinishes)
+    #expect(rule(.plain, photo: true).challengeFinishes)
+    #expect(rule(.photo, photo: true).challengeFinishes)
+    #expect(!rule(.plain, photo: false).challengeFinishes)
+    #expect(!rule(.photo, photo: false).challengeFinishes)
+    #expect(!rule(.answer, photo: false).challengeFinishes)
+    #expect(!rule(.code, photo: false).challengeFinishes)
+    #expect(!rule(.answer, photo: true).challengeFinishes)
+    #expect(!rule(.code, photo: true).challengeFinishes)
+}

@@ -340,9 +340,10 @@ struct POIDetailLivePage: View {
 
     // MARK: Challenge
 
-    /// The challenge works natively when the node asks for a photo or a quiz (as `poi-challenge` reads it).
+    /// The challenge works natively when `poi-challenge` can finish the node: a photo or a quiz, and no typed answer
+    /// or code besides (`L03CheckInRule.challengeFinishes`); those finish from 我的进度.
     private func challengeReady(_ place: L03LivePlaceDetail) -> Bool {
-        place.published && parts?.challengeOpen == true && (place.checkIn.photoFirst || place.checkIn.method == .choice)
+        place.published && parts?.challengeOpen == true && place.checkIn.challengeFinishes
     }
 
     @ViewBuilder private func challengeBlock(_ place: L03LivePlaceDetail, snapshot: L03ProgressSnapshot) -> some View {

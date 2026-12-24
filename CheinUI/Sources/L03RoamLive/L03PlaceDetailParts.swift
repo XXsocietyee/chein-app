@@ -114,6 +114,18 @@ public struct L03CheckInRule: Equatable, Sendable {
 
     public static let plain = L03CheckInRule(method: .plain, photoFirst: false, question: nil, options: [], photoNote: nil, radiusMeters: nil)
 
+    /// The native `poi-challenge` can finish this node. It sends a photo and a quiz option only (`answer` is the option,
+    /// `code` is always empty: App `ChallengePOIRequestBuilder`), and opens only for a photo node or a quiz. A node that
+    /// also needs a typed answer or a scanned code is finished from 我的进度 (the photo cover, then the answer sheet or
+    /// the scanner), so its card stays a plain card and the dock has no 开始挑战 (std-poi-parts-1224, #1026 Open 3).
+    var challengeFinishes: Bool {
+        switch method {
+        case .choice: return true
+        case .plain, .photo: return photoFirst
+        case .answer, .code: return false
+        }
+    }
+
     /// The challenge words of the HTML card line (拍照 · 观察题) that this rule really asks for; empty when neither.
     var challengeParts: [CheinCopy] {
         var parts: [CheinCopy] = []
