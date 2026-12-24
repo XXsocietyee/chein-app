@@ -155,6 +155,7 @@ struct L19Stage: View {
                     L19GameShell()
                 }
             }
+            .modifier(L19StoryRunFork())
             .task(id: model.routeParams) {
                 // O5: opening (or relaunching into) a real play reads the server first and settles a pending command.
                 if model.liveRegistered, L19PlayScope.from(params: model.routeParams) != nil {
