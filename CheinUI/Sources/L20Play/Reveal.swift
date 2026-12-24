@@ -831,7 +831,7 @@ struct RevealSheet<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        NavigationStack {
+        CheinSheetRoot {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) { content() }
                     .padding(.top, 8)

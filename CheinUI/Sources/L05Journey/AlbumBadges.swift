@@ -281,7 +281,7 @@ struct BadgeSheet: View {
     private var pinSide: CGFloat { CheinSpace.rowHeight * 2 + CheinSpace.titleToContent }
 
     var body: some View {
-        NavigationStack {
+        CheinSheetRoot {
             ScrollView {
                 content
             }

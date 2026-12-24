@@ -423,7 +423,7 @@ struct L01RoamPaceSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        CheinSheetRoot {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     L01Text(CheinCopy(zh: "山阴路", en: "Shanyin Road"))
@@ -530,7 +530,7 @@ struct L01RoamSearchSheet: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        NavigationStack {
+        CheinSheetRoot {
             VStack(spacing: CheinRadius.s) {
                 CheinTextField(
                     CheinCopy(zh: "路名、门牌号或店名", en: "Street, house number or shop").text(lang),

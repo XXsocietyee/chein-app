@@ -655,9 +655,9 @@ struct L01ShellBody: View {
         L01SheetScroll(fits: sheet == .share) {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 HStack {
-                    if sheetKind(sheet) == .tall { Spacer() }
+                    // Close on the leading side for every sheet height, as the kit's sheets have it (batch 29).
                     CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { session.dismissSheet() }
-                    if sheetKind(sheet) != .tall { Spacer() }
+                    Spacer()
                 }
                 switch sheet {
                 case .qr: qrSheet
