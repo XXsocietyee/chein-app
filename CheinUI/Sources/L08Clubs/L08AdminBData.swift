@@ -209,8 +209,8 @@ public protocol L08ClubAdminData: AnyObject {
     // club-group-code
     /// Sessions of one theme (`api/topic/info-to-user` activityList). `.empty` = no sessions to lead.
     func codeSessions(clubID: String?, topicID: String) async -> CheinLoad<[L08CodeSession]>
-    /// `api/verify/groupcode/issue` through the governance coordinator.
-    func issueGroupCode(clubID: String?, topicID: String, activityID: String) async -> L08GroupCodeResult
+    /// `api/verify/groupcode/issue` through the governance coordinator. `topicID` nil: opened by a session link.
+    func issueGroupCode(clubID: String?, topicID: String?, activityID: String) async -> L08GroupCodeResult
 }
 
 extension L08Clubs {
