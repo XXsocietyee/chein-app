@@ -113,6 +113,7 @@ struct L13ODRow: View {
     /// `R.dot(colour, label)`: a 7 pt status dot before the value.
     var dot: Color?
     var action: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if let action {
@@ -124,27 +125,37 @@ struct L13ODRow: View {
     }
 
     private var row: some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
+        // Largest text: the value goes under the label (`AnyLayout`, as `L13PresentTools`), both wrap.
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinRadius.s))
+        return layout {
             Text(label)
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: CheinRadius.s)
-            if let dot {
-                Circle()
-                    .fill(dot)
-                    .frame(width: 7, height: 7)
-                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
-                    .accessibilityHidden(true)
+            if !stacked {
+                Spacer(minLength: CheinRadius.s)
             }
-            trailing
-            if chevron {
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .accessibilityHidden(true)
+            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
+                if let dot {
+                    Circle()
+                        .fill(dot)
+                        .frame(width: 7, height: 7)
+                        .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+                        .accessibilityHidden(true)
+                }
+                trailing
+                if chevron {
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .accessibilityHidden(true)
+                }
             }
         }
+        .frame(maxWidth: stacked ? .infinity : nil, alignment: .leading)
         .padding(.vertical, 10)
         .frame(minHeight: 52)
         .contentShape(Rectangle())
@@ -168,7 +179,7 @@ struct L13ODRow: View {
         return combined
             .font(.chein(.body, weight: total ? .semibold : .regular))
             .monospacedDigit()
-            .multilineTextAlignment(.trailing)
+            .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -179,6 +190,14 @@ struct L13ODRow: View {
 struct L13ODTimeline: View {
     let steps: [L13TimelineStep]
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Largest text: a step's time goes under its title (`AnyLayout`, as `L13PresentTools`).
+    private var stepLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CheinRadius.s))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -186,27 +205,32 @@ struct L13ODTimeline: View {
                 let last = index == steps.count - 1
                 HStack(alignment: .center, spacing: CheinRadius.s) {
                     mark(step.phase)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(step.title.text(lang))
-                            .font(.chein(.body, weight: step.phase == .todo ? .medium : .semibold))
-                            .foregroundStyle(step.phase == .todo ? CheinColor.textSecondary : CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if let sub = step.sub {
-                            Text(sub.text(lang))
+                    stepLayout {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(step.title.text(lang))
+                                .font(.chein(.body, weight: step.phase == .todo ? .medium : .semibold))
+                                .foregroundStyle(step.phase == .todo ? CheinColor.textSecondary : CheinColor.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if let sub = step.sub {
+                                Text(sub.text(lang))
+                                    .font(.chein(.footnote))
+                                    .foregroundStyle(CheinColor.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        if !typeSize.isAccessibilitySize {
+                            Spacer(minLength: CheinRadius.s)
+                        }
+                        if let time = step.time {
+                            Text(time.text(lang))
                                 .font(.chein(.footnote))
+                                .monospacedDigit()
                                 .foregroundStyle(CheinColor.textSecondary)
+                                .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    Spacer(minLength: CheinRadius.s)
-                    if let time = step.time {
-                        Text(time.text(lang))
-                            .font(.chein(.footnote))
-                            .monospacedDigit()
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .multilineTextAlignment(.trailing)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, alignment: .leading)
                 }
                 .frame(minHeight: 32)
                 .padding(.bottom, last ? 0 : 28)

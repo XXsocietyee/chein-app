@@ -153,5 +153,25 @@ class RowTrailingStacksAtLargestTextTests(unittest.TestCase):
         self.assertIn('.fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)', dot)
 
 
+class OrderDetailRowsStackAtLargestTextTests(unittest.TestCase):
+    """No. 12: order-detail key/value rows and timeline steps stack with an AnyLayout switch at accessibility sizes."""
+
+    def test_key_value_rows_switch_layout(self):
+        parts = read('OrderDetailParts.swift')
+        row = body(parts, 'struct L13ODRow: View {', 'private var trailing: some View')
+        self.assertIn('let stacked = typeSize.isAccessibilitySize', row)
+        self.assertIn('? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))', row)
+        self.assertIn(': AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinRadius.s))', row)
+        self.assertIn('if !stacked {\n                Spacer(minLength: CheinRadius.s)', row)
+        self.assertNotIn('lineLimit', row)
+
+    def test_timeline_steps_switch_layout(self):
+        timeline = body(read('OrderDetailParts.swift'), 'struct L13ODTimeline: View {', 'private func mark(')
+        self.assertIn('? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))', timeline)
+        self.assertIn('stepLayout {', timeline)
+        self.assertIn('if !typeSize.isAccessibilitySize {\n                            Spacer(minLength: CheinRadius.s)', timeline)
+        self.assertNotIn('lineLimit', timeline)
+
+
 if __name__ == '__main__':
     unittest.main()
