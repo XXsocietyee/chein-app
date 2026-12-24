@@ -440,8 +440,11 @@ private struct L10PickupCodeSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                CheinBackButton { onClose() }
-                    .environment(\.cheinSystemBack, false)
+                // A full-screen task: 取消 on the leading edge. Only a typed code would be lost, so it does not ask.
+                Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), action: onClose)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinPaper.ink)
+                    .frame(minHeight: CheinHit.minimum)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, CheinSpace.side)

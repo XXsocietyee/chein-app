@@ -279,6 +279,7 @@ struct TeamCreateLiveView: View {
 /// members and invite code, and 退出队伍 through /api/team/quit. No ready control: there is no endpoint for it.
 struct TeamDetailLiveView: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.l10Router) private var router
     @EnvironmentObject private var session: L10Session
 
@@ -369,6 +370,11 @@ struct TeamDetailLiveView: View {
         }
         .task(id: teamID) { await reload() }
         .task(id: applicantsKey) { await loadApplicants() }
+        // Pull to refresh: the team and its applicants are read again while the page stays as it is.
+        .refreshable {
+            await refreshQuietly()
+            await loadApplicants()
+        }
     }
 
     /// The applicants are read for the leader of a recruiting team only; a member asks nothing.
@@ -455,6 +461,8 @@ struct TeamDetailLiveView: View {
     }
 
     private func codeSheetBody(_ code: String) -> some View {
+        // Scrolls only when large text makes it taller than the sheet.
+        ScrollView {
         VStack(spacing: CheinSpace.side) {
             L10SheetTitle(title: CheinCopy(zh: "队伍二维码与加入码", en: "Team QR and join code"))
             if let qr = Self.qr(code) {
@@ -481,6 +489,8 @@ struct TeamDetailLiveView: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinSpace.side)
+        }
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     /// The join code as a QR with a four-module quiet zone; nil where CoreImage is missing.
@@ -631,8 +641,12 @@ struct TeamDetailLiveView: View {
     }
 
     private func reload() async {
-        load = .loading
-        load = await live.team(id: teamID)
+        // Coming back to the page (回到游戏, 去订单) keeps the team on screen while it is read again.
+        let shown: Bool = loadedTeam?.id == teamID
+        if !shown { load = .loading }
+        let next: CheinLoad<L10TeamDetailData> = await live.team(id: teamID)
+        if shown, case .failed = next { return }
+        load = next
     }
 
     /// After a leader action: read the team again without emptying the page. The loaded page stays until the answer
@@ -699,7 +713,11 @@ extension TeamDetailLiveView {
 
     fileprivate func applicantRow(_ person: L10TeamApplicantData, openSeats: Int) -> some View {
         let busy: Bool = handling.contains(person.id)
-        return HStack(alignment: .center, spacing: 14) {
+        // At accessibility sizes 拒绝 / 同意 go under the name instead of squeezing it.
+        let layout: AnyLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
+        return layout {
             CheinRemotePicture(url: person.avatar, label: nil) { _ in
                 L10Avatar(name: person.name, diameter: 38)
             }
