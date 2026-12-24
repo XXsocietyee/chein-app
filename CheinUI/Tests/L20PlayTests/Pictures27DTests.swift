@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import L20Play
 
@@ -7,4 +8,36 @@ import Testing
 @Test func paperPagesUseTheSamePageEdgeAsTheirCards() {
     #expect(PlayMeasure.edge(paper: true) == 16)
     #expect(PlayMeasure.edge(paper: false) == 16)
+}
+
+private func l20Source(_ file: String) throws -> String {
+    let here = URL(fileURLWithPath: #filePath)
+    let url = here.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Sources/L20Play").appendingPathComponent(file)
+    return try String(contentsOf: url, encoding: .utf8)
+}
+
+private func slice(_ text: String, from start: String, to end: String) throws -> Substring {
+    let a = try #require(text.range(of: start), "\(start) is missing")
+    let b = try #require(text.range(of: end, range: a.upperBound..<text.endIndex), "\(end) is missing after \(start)")
+    return text[a.upperBound..<b.lowerBound]
+}
+
+// 1. play-scan: the camera's dark layer was drawn inside the scroll view, which clipped it under the bar.
+@Test func scanDarkLayerIsDrawnByThePageNotInsideTheScrollView() throws {
+    let text = try l20Source("Arrive.swift")
+    // One place draws the layer: the shared modifier.
+    #expect(text.components(separatedBy: "backgroundPreferenceValue(L20PlayScanHoleKey.self)").count == 2)
+    let dim = try slice(text, from: "struct L20ScanDim", to: "\n}\n")
+    #expect(dim.contains("backgroundPreferenceValue(L20PlayScanHoleKey.self)"))
+    #expect(dim.contains(".ignoresSafeArea()"))
+    // play-scan puts it on its full-screen stack, after (outside) the scroll view.
+    let scan = try slice(text, from: "struct PlayScanPage", to: "private var hasReveal")
+    let scroll = try #require(scan.range(of: ".scrollBounceBehavior(.basedOnSize)"))
+    #expect(scan[scroll.upperBound...].contains(".modifier(L20ScanDim())"))
+    let camera = try slice(text, from: "private func camera(compact: Bool)", to: "private func round(")
+    #expect(!camera.contains("L20ScanDim"))
+    // play-proof's camera uses the same layer.
+    let proof = try slice(text, from: "private var captureScreen", to: "private func scoring(")
+    #expect(proof.contains(".modifier(L20ScanDim())"))
 }
