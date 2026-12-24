@@ -110,7 +110,10 @@ private struct L21CabinetPage: View {
             .onAppear { scrollIfAsked(proxy) }
         }
         .background(L21CabinetInk.ground.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom) { bottom }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // QA-150: inside a stack the empty bar (loading, a city with shops) takes no height.
+            VStack(spacing: 0) { bottom }
+        }
         .animation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.9), value: flow.selectedID)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: flow.phase)
         .environment(\.cheinPalette, .player)
@@ -409,6 +412,9 @@ private struct L21CabinetPage: View {
             .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, 12)
+            // The cabinet is drawn on black, so the fade ends in black; the button carries it, so no band is left
+            // when there is no button.
+            .cheinBottomFade(ground: L21CabinetInk.ground)
     }
 }
 
