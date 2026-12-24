@@ -3,6 +3,19 @@ import SwiftUI
 import CheinDesign
 
 public enum L18Publish {
+    /// Standard E: studio2 pages that would show 暂未开放 in Release because the app registers no live provider for
+    /// their data (`Studio2PublicSource`, `Studio2VersionsSource`, `Studio2ResultsSourceBox`, `Studio2InviteSource`).
+    /// In Release no route opens them: the root router does not own them (`CheinApp.install`). Debug and the review
+    /// host keep them, so the pictures stay comparable. Take an id out in the same change that registers its provider.
+    /// Inside the lane only studio2-versions opens studio2-results, and nothing opens the others.
+    public static let closedInRelease: Set<String> = {
+        #if DEBUG
+        return []
+        #else
+        return ["studio2-public", "studio2-versions", "studio2-results", "studio2-invite", "studio2-invite-join"]
+        #endif
+    }()
+
     /// Contract order. Titles and states are the prototype registrations in proto/pages.
     public static let pages: [CheinPageSpec] = [
         CheinPageSpec(
@@ -12,7 +25,7 @@ public enum L18Publish {
         ),
         CheinPageSpec(
             id: "studio2-site",
-            title: "去现场看过",
+            title: "实地核验",
             states: ["normal", "all-checked", "expired", "camera-denied", "hours", "closed", "door", "ask", "question", "answer-gone", "done", "no-place", "loading", "error"]
         ),
         CheinPageSpec(

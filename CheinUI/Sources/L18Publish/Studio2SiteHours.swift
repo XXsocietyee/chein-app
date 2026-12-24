@@ -13,6 +13,7 @@ struct Studio2SiteHoursPage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinPalette) private var palette
     @State private var hours: Studio2SiteHours
     @State private var kept: Studio2SiteHours
     @State private var dragFrom: Int?
@@ -40,55 +41,73 @@ struct Studio2SiteHoursPage: View {
     private var arriveText: String { Studio2SiteLogic.clock(hours.arrive, english: en) }
 
     var body: some View {
-        Form {
-            Section {
-                plot
-                weekdayRow
-                Stepper(value: arrival, in: axis.lowerBound + 20...axis.upperBound - 20, step: 10) {
-                    LabeledContent(t("到达", "Arrival"), value: arriveText)
-                        .monospacedDigit()
-                }
-            } header: {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
                 if let door = model.chapter(chapterID) {
+                    // Proto `.S`: the chapter under the title, 13.5 px grey.
                     Text(t("第 \(door.number) 章 · \(door.chapter.title)", "Chapter \(door.number) · \(door.chapter.title)"))
-                        .textCase(nil)
+                        .font(.chein(.footnote))
+                        .foregroundStyle(palette.textSecondary)
+                        .accessibilityAddTraits(.isHeader)
                 }
-            }
-            Section {
-                LabeledContent {
-                    TextField(t("备选地点", "Backup place"), text: $hours.rainPlace, prompt: Text(t("选填", "Optional")))
-                        .multilineTextAlignment(.trailing)
-                } label: {
-                    Label(t("备选地点", "Backup place"), systemImage: "umbrella")
-                }
-                LabeledContent {
-                    TextField(t("等候位置", "Waiting spot"), text: $hours.standAt, prompt: Text(t("未填写", "Not set")))
-                        .multilineTextAlignment(.trailing)
-                } label: {
-                    Label(t("等候位置", "Waiting spot"), systemImage: "figure.stand")
-                }
-                Picker(selection: $hours.wheelchair) {
-                    Text(t("未填写", "Not set")).tag(Studio2SiteWheelchair?.none)
-                    ForEach(Studio2SiteWheelchair.allCases, id: \.self) { option in
-                        Text(option.label(english: en)).tag(Optional(option))
+                // Proto `.hrs`: the week plot, the weekday names and the arrival in one white card.
+                Studio2Card(padded: true) {
+                    plot
+                    weekdayRow
+                    Studio2Hairline(inset: 0)
+                        .padding(.top, CheinRadius.xs)
+                    Stepper(value: arrival, in: axis.lowerBound + 20...axis.upperBound - 20, step: 10) {
+                        HStack(spacing: CheinRadius.s) {
+                            Text(t("到达", "Arrival"))
+                                .foregroundStyle(palette.textPrimary)
+                            Spacer(minLength: 0)
+                            Text(arriveText)
+                                .monospacedDigit()
+                                .foregroundStyle(palette.textSecondary)
+                        }
+                        .font(.chein(.body))
                     }
-                } label: {
-                    Label(t("轮椅通行", "Wheelchair access"), systemImage: "figure.roll")
+                    .frame(minHeight: CheinFormMetrics.rowHeight)
                 }
-            } footer: {
+                // Proto `.lst`: icon, label, value on the right; 54 pt rows with hairlines.
+                Studio2Card {
+                    Studio2SiteInfoRow(title: t("备选地点", "Backup place"), symbol: "umbrella") {
+                        TextField(t("备选地点", "Backup place"), text: $hours.rainPlace, prompt: Text(t("选填", "Optional")))
+                            .multilineTextAlignment(.trailing)
+                    }
+                    Studio2SiteInfoRow(title: t("等候位置", "Waiting spot"), symbol: "figure.stand", separator: true) {
+                        TextField(t("等候位置", "Waiting spot"), text: $hours.standAt, prompt: Text(t("未填写", "Not set")))
+                            .multilineTextAlignment(.trailing)
+                    }
+                    Studio2SiteInfoRow(title: t("轮椅通行", "Wheelchair access"), symbol: "figure.roll", separator: true) {
+                        Picker(selection: $hours.wheelchair) {
+                            Text(t("未填写", "Not set")).tag(Studio2SiteWheelchair?.none)
+                            ForEach(Studio2SiteWheelchair.allCases, id: \.self) { option in
+                                Text(option.label(english: en)).tag(Optional(option))
+                            }
+                        } label: {
+                            Text(t("轮椅通行", "Wheelchair access"))
+                        }
+                        .pickerStyle(.menu)
+                        .labelsHidden()
+                    }
+                }
                 if failed {
                     Text(t("保存失败，请重试", "Couldn't save. Try again"))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(palette.destructive)
+                        .padding(.horizontal, CheinSpace.side)
                 }
+                CheinFormDockSlot()
             }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.titleToContent)
         }
-        .scrollContentBackground(.hidden)
-        .background(.background.secondary)
-        .tint(.primary)
         .navigationTitle(title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.large)
         #endif
-        .safeAreaInset(edge: .bottom) {
+        .cheinFormDock {
             Button {
                 Task { await keep(thenLeave: true) }
             } label: {
@@ -96,8 +115,6 @@ struct Studio2SiteHoursPage: View {
             }
             .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
             .disabled(saving)
-            .padding(.horizontal, 14)
-            .padding(.bottom, 8)
         }
         .sheet(item: $editing) { edit in
             Studio2SiteDaySheet(weekday: edit.weekday, start: week[edit.weekday], filled: isFilled(edit.weekday),
@@ -120,6 +137,7 @@ struct Studio2SiteHoursPage: View {
             // Going back keeps what was changed, like 保存.
             if hours != kept { Task { await keep(thenLeave: false) } }
         }
+        .studio2AuthorSide()
     }
 
     private var arrival: Binding<Int> {
@@ -134,31 +152,31 @@ struct Studio2SiteHoursPage: View {
                 if !isFilled(index) {
                     // Not filled in: a light, empty bar. Never drawn as open or closed.
                     BarMark(x: .value("day", names[index]), yStart: .value("time", -axis.upperBound), yEnd: .value("time", -axis.lowerBound), width: .fixed(20))
-                        .foregroundStyle(Color.secondary.opacity(0.06))
+                        .foregroundStyle(palette.systemFill.opacity(0.5))
                         .cornerRadius(10)
                 } else if stretches.isEmpty {
                     BarMark(x: .value("day", names[index]), yStart: .value("time", -axis.upperBound), yEnd: .value("time", -axis.lowerBound), width: .fixed(20))
-                        .foregroundStyle(Color.secondary.opacity(0.12))
+                        .foregroundStyle(palette.systemFill)
                         .cornerRadius(10)
                 } else {
                     ForEach(stretches.indices, id: \.self) { k in
                         BarMark(x: .value("day", names[index]), yStart: .value("time", -stretches[k].upperBound), yEnd: .value("time", -stretches[k].lowerBound), width: .fixed(20))
-                            .foregroundStyle(closed.contains(index) ? Color.secondary.opacity(0.35) : Color.primary)
+                            .foregroundStyle(closed.contains(index) ? palette.strong : palette.primaryFill)
                             .cornerRadius(10)
                     }
                 }
             }
             RuleMark(y: .value("arrive", -hours.arrive))
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(palette.primaryFill)
                 .lineStyle(StrokeStyle(lineWidth: 2))
                 .annotation(position: .overlay, alignment: .center) {
                     Text(t("\(arriveText) 到达", "Arrive \(arriveText)"))
-                        .font(.subheadline.weight(.semibold))
+                        .font(.chein(.subhead, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(.background)
-                        .padding(.horizontal, 12)
+                        .foregroundStyle(palette.primaryText)
+                        .padding(.horizontal, CheinRadius.s)
                         .padding(.vertical, 4)
-                        .background(Color.primary, in: Capsule())
+                        .background(palette.primaryFill, in: Capsule())
                 }
         }
         .chartXScale(domain: names)
@@ -167,7 +185,6 @@ struct Studio2SiteHoursPage: View {
         .chartYAxis(.hidden)
         .chartLegend(.hidden)
         .frame(height: plotHeight)
-        .padding(.vertical, 6)
         .contentShape(Rectangle())
         .highPriorityGesture(
             DragGesture(minimumDistance: 2)
@@ -203,9 +220,9 @@ struct Studio2SiteHoursPage: View {
                     editing = Studio2SiteDayEdit(weekday: index)
                 } label: {
                     Text(names[index])
-                        .font(.subheadline.weight(closed.contains(index) || !isFilled(index) ? .regular : .semibold))
-                        .foregroundStyle(closed.contains(index) || !isFilled(index) ? Color.secondary : Color.primary)
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .font(.chein(.footnote, weight: closed.contains(index) || !isFilled(index) ? .regular : .semibold))
+                        .foregroundStyle(closed.contains(index) || !isFilled(index) ? palette.textTertiary : palette.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -286,45 +303,38 @@ struct Studio2SiteDaySheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Toggle(t("营业", "Open"), isOn: $isOpen)
-                        .toggleStyle(.chein)
+            // Proto `.shx`: bold weekday header, then the switches and the time choices, 12 pt apart.
+            ScrollView {
+                VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
+                    Studio2SheetHeader(t("周\(Studio2SiteLogic.weekdayZH[weekday])", Studio2SiteLogic.weekdayEN[weekday]))
+                        .padding(.bottom, CheinRadius.xs)
+                    CheinToggleField(t("营业", "Open"), isOn: $isOpen)
                     if isOpen {
-                        Picker(t("开门时间", "Opens"), selection: $day.open) {
-                            ForEach(times(0, 23 * 60 + 30), id: \.self) { Text(clock($0)).tag($0) }
-                        }
-                        Picker(t("关门时间", "Closes"), selection: $day.close) {
-                            ForEach(times(day.open + 30, Studio2SiteDay.latestClose), id: \.self) { Text(clock($0)).tag($0) }
-                        }
+                        Studio2SiteTimeField(title: t("开门时间", "Opens"), selection: $day.open,
+                                             options: times(0, 23 * 60 + 30), clock: clock)
+                        Studio2SiteTimeField(title: t("关门时间", "Closes"), selection: $day.close,
+                                             options: times(day.open + 30, Studio2SiteDay.latestClose), clock: clock)
                     }
-                }
-                if offerSame {
-                    Section {
-                        Toggle(t("应用到每天", "Apply to every day"), isOn: $sameEveryDay)
-                            .toggleStyle(.chein)
+                    if offerSame {
+                        CheinToggleField(t("应用到每天", "Apply to every day"), isOn: $sameEveryDay)
                     }
-                }
-                if isOpen {
-                    Section {
-                        Toggle(t("休息时段", "Break"), isOn: hasBreak)
-                            .toggleStyle(.chein)
+                    if isOpen {
+                        CheinToggleField(t("休息时段", "Break"), isOn: hasBreak)
                             .disabled(day.close - day.open < 180 && !day.hasBreak)
                         if day.hasBreak, let start = day.breakStart, let end = day.breakEnd {
-                            Picker(t("休息开始", "Break starts"), selection: Binding(get: { start }, set: { day.breakStart = $0; if (day.breakEnd ?? 0) <= $0 { day.breakEnd = $0 + 30 } })) {
-                                ForEach(times(day.open + 30, day.close - 60), id: \.self) { Text(clock($0)).tag($0) }
-                            }
-                            Picker(t("休息结束", "Break ends"), selection: Binding(get: { end }, set: { day.breakEnd = $0 })) {
-                                ForEach(times(start + 30, day.close - 30), id: \.self) { Text(clock($0)).tag($0) }
-                            }
+                            Studio2SiteTimeField(title: t("休息开始", "Break starts"),
+                                                 selection: Binding(get: { start }, set: { day.breakStart = $0; if (day.breakEnd ?? 0) <= $0 { day.breakEnd = $0 + 30 } }),
+                                                 options: times(day.open + 30, day.close - 60), clock: clock)
+                            Studio2SiteTimeField(title: t("休息结束", "Break ends"),
+                                                 selection: Binding(get: { end }, set: { day.breakEnd = $0 }),
+                                                 options: times(start + 30, day.close - 30), clock: clock)
                         }
                     }
                 }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.titleToContent)
+                .padding(.bottom, CheinSpace.titleToContent)
             }
-            .scrollContentBackground(.hidden)
-            .background(.background.secondary)
-            .tint(.primary)
-            .navigationTitle(t("周\(Studio2SiteLogic.weekdayZH[weekday])", Studio2SiteLogic.weekdayEN[weekday]))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -343,7 +353,9 @@ struct Studio2SiteDaySheet: View {
             .onChange(of: day.close) { normalise() }
         }
         .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .studio2Sheet()
+        // The light author side, as before (a plain sheet: no role boundary of its own).
+        .environment(\.cheinPalette, .merchant)
         .environment(\.colorScheme, .light)
         .preferredColorScheme(.light)
     }
@@ -354,6 +366,77 @@ struct Studio2SiteDaySheet: View {
         if let start = day.breakStart, let end = day.breakEnd, start <= day.open || end >= day.close || start >= end {
             day.breakStart = nil
             day.breakEnd = nil
+        }
+    }
+}
+
+/// One time choice in the day sheet: the kit field capsule (as `CheinToggleField`) with the label leading and a menu
+/// of half-hour times trailing (proto `.shx .tr` + `select`).
+private struct Studio2SiteTimeField: View {
+    let title: String
+    @Binding var selection: Int
+    let options: [Int]
+    let clock: (Int) -> String
+
+    @Environment(\.cheinPalette) private var palette
+    @Environment(\.cheinSheetDepth) private var depth
+
+    var body: some View {
+        HStack(spacing: CheinRadius.s) {
+            Text(title)
+                .font(.chein(.body))
+                .foregroundStyle(palette.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityHidden(true)
+            Picker(title, selection: $selection) {
+                ForEach(options, id: \.self) { Text(clock($0)).tag($0) }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .font(.chein(.body))
+            .monospacedDigit()
+            .tint(palette.textSecondary)
+        }
+        .padding(.leading, CheinFormMetrics.fieldInset)
+        .padding(.trailing, CheinRadius.xs)
+        .padding(.vertical, CheinRadius.xs)
+        .frame(minHeight: CheinFormMetrics.fieldHeight)
+        .background(palette.fieldRest(inSheet: depth > 0), in: Capsule(style: .continuous))
+    }
+}
+
+/// One `.lst` row on the hours page: symbol and label leading (hidden from VoiceOver, the control carries the same
+/// label), the control trailing; 56 pt minimum, hairline above when `separator`.
+private struct Studio2SiteInfoRow<Control: View>: View {
+    let title: String
+    let symbol: String
+    var separator = false
+    @ViewBuilder var control: Control
+
+    @Environment(\.cheinPalette) private var palette
+
+    var body: some View {
+        HStack(spacing: CheinRadius.s) {
+            Label {
+                Text(title)
+                    .foregroundStyle(palette.textPrimary)
+            } icon: {
+                Image(systemName: symbol)
+                    .foregroundStyle(palette.textPrimary)
+            }
+            .layoutPriority(1)
+            .accessibilityHidden(true)
+            control
+                .foregroundStyle(palette.textSecondary)
+                .tint(palette.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .font(.chein(.subhead))
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.xs)
+        .frame(maxWidth: .infinity, minHeight: CheinFormMetrics.rowHeight, alignment: .leading)
+        .overlay(alignment: .top) {
+            if separator { Studio2Hairline() }
         }
     }
 }

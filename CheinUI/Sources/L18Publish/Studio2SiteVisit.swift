@@ -26,6 +26,8 @@ struct Studio2SiteVisitCover: View {
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Always the dark room (the cover sets the same palette below for the kit parts inside it).
+    private let palette = CheinPalette.player
     @State private var access: Studio2SiteCamera.Access = .unknown
     @State private var showCamera = false
     @State private var library: PhotosPickerItem?
@@ -60,6 +62,8 @@ struct Studio2SiteVisitCover: View {
             stack
             #endif
         }
+        // The visit is the camera's dark room in the HTML (`.studio2-site-dk`): the dark palette roles, black ground.
+        .environment(\.cheinPalette, .player)
         .environment(\.colorScheme, .dark)
         .cheinPageColorScheme(.dark)
         .cheinRoleBoundary(fixed: .dark)
@@ -78,21 +82,22 @@ struct Studio2SiteVisitCover: View {
     private var stack: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 18) {
+                // Proto `.vw`: the photo 14 pt in, 26 px corners, 390 pt (236 pt once done); `.pn` under it.
+                VStack(spacing: CheinSpace.side) {
                     if visit.hasPhoto {
                         Studio2SitePicture(data: visit.photo, sample: visit.samplePicture)
                             .frame(maxWidth: .infinity)
                             .frame(height: visit.isDone ? 236 : 390)
-                            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                            .clipShape(CheinRadius.continuous(CheinRadius.l))
                             .accessibilityLabel(Text(t("门口照片", "Door photo")))
                             .animation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.9), value: visit.step)
                     }
                     panel
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, CheinRadius.s)
             }
-            .background(Color.black.ignoresSafeArea())
+            .background(palette.ground.ignoresSafeArea())
             .navigationTitle(navigationTitle)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -112,7 +117,7 @@ struct Studio2SiteVisitCover: View {
                     ToolbarItem(placement: .principal) {
                         ProgressView(value: Double(min(visit.step, visit.questions.count + 1)), total: Double(visit.questions.count + 1))
                             .frame(maxWidth: 160)
-                            .tint(.white)
+                            .tint(palette.textPrimary)
                             .accessibilityLabel(Text(t("进度", "Progress")))
                             .accessibilityValue(Text(stepText))
                     }
@@ -141,42 +146,43 @@ struct Studio2SiteVisitCover: View {
             photoStep
         } else if let question = visit.question {
             let copy = question.text(english: en)
-            VStack(spacing: 14) {
+            VStack(spacing: CheinRadius.m) {
                 Text(copy.ask)
-                    .font(.title2.bold())
+                    .font(.chein(.title2, weight: .bold))
+                    .foregroundStyle(palette.textPrimary)
                     .multilineTextAlignment(.center)
                     .id(question)
                     .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+                // Proto `.yn`: two 54 pt capsules, 8 pt apart.
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { answers(copy) }
-                    VStack(spacing: 8) { answers(copy) }
+                    HStack(spacing: CheinRadius.xs) { answers(copy) }
+                    VStack(spacing: CheinRadius.xs) { answers(copy) }
                 }
                 Button(t("重新拍摄", "Retake")) { retake() }
                     .buttonStyle(.cheinText)
-                    .frame(minHeight: 44)
+                    .frame(minHeight: CheinHit.minimum)
             }
         } else {
+            // Proto `.sum`: 42 pt rows, label leading, grey value trailing, hairlines between; then 存好.
             VStack(alignment: .leading, spacing: 0) {
                 Text(t("已到访", "Visited"))
-                    .font(.title2.bold())
+                    .font(.chein(.title2, weight: .bold))
+                    .foregroundStyle(palette.textPrimary)
                     .frame(maxWidth: .infinity)
-                    .padding(.bottom, 14)
+                    .padding(.bottom, CheinRadius.m)
                 ForEach(visit.questions, id: \.self) { question in
                     let copy = question.text(english: en)
-                    LabeledContent(copy.short, value: visit.answers[question] == true ? copy.yes : copy.no)
-                        .frame(minHeight: 44)
-                    Divider()
+                    summaryRow(copy.short, value: visit.answers[question] == true ? copy.yes : copy.no)
+                    Studio2Hairline(inset: 0)
                 }
-                LabeledContent(t("有效期至", "Valid until"),
-                               value: Studio2SiteLogic.dateText(Studio2SiteLogic.expiry(of: Date()), english: en))
-                    .frame(minHeight: 44)
+                summaryRow(t("有效期至", "Valid until"),
+                           value: Studio2SiteLogic.dateText(Studio2SiteLogic.expiry(of: Date()), english: en))
                 saveError
                 Button(t("保存", "Save")) { Task { await keep() } }
                     .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                     .disabled(saving)
-                    .padding(.top, 16)
+                    .padding(.top, CheinSpace.side)
             }
-            .font(.body)
         }
     }
 
@@ -188,12 +194,27 @@ struct Studio2SiteVisitCover: View {
             .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
     }
 
+    /// One summary line: label and value read together (as `LabeledContent` did).
+    private func summaryRow(_ label: String, value: String) -> some View {
+        HStack(spacing: CheinRadius.s) {
+            Text(label)
+                .foregroundStyle(palette.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(value)
+                .foregroundStyle(palette.textSecondary)
+                .multilineTextAlignment(.trailing)
+        }
+        .font(.chein(.body))
+        .frame(minHeight: CheinHit.minimum)
+        .accessibilityElement(children: .combine)
+    }
+
     @ViewBuilder
     private var saveError: some View {
         if saveFailed {
             Text(t("保存失败，请重试", "Couldn't save. Try again"))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                .font(.chein(.footnote))
+                .foregroundStyle(palette.textSecondary)
         }
     }
 
@@ -203,27 +224,32 @@ struct Studio2SiteVisitCover: View {
     @ViewBuilder
     private var photoStep: some View {
         if reading {
+            // Proto `.spin`: grey 15 px line under the spinner.
             ProgressView(t("处理中", "Processing"))
+                .font(.chein(.subhead))
+                .foregroundStyle(palette.textSecondary)
+                .tint(palette.textPrimary)
                 .frame(maxWidth: .infinity, minHeight: 240)
         } else {
-            VStack(spacing: 14) {
+            VStack(spacing: CheinRadius.m) {
                 if access == .denied {
-                    ContentUnavailableView(t("无法使用相机", "Camera unavailable"), systemImage: "camera")
+                    L18Cuv(icon: "camera", title: CheinCopy(zh: "无法使用相机", en: "Camera unavailable"))
                     #if os(iOS)
                     Button(t("设置", "Settings")) { Studio2SiteCamera.openSettings() }
                         .buttonStyle(.cheinText)
-                        .frame(minHeight: 44)
+                        .frame(minHeight: CheinHit.minimum)
                     #endif
                 } else if access == .unknown {
                     ProgressView()
+                        .tint(palette.textPrimary)
                         .frame(minHeight: 120)
                 } else {
-                    ContentUnavailableView(t("门口照片", "Door photo"), systemImage: "door.left.hand.open")
+                    L18Cuv(icon: "door.left.hand.open", title: CheinCopy(zh: "门口照片", en: "Door photo"))
                 }
                 if unreadable {
                     Text(t("无法读取照片", "Couldn't read photo"))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .font(.chein(.footnote))
+                        .foregroundStyle(palette.textSecondary)
                 }
                 if access == .allowed {
                     Button(t("拍摄", "Take photo")) {
@@ -244,7 +270,7 @@ struct Studio2SiteVisitCover: View {
                             visit.step = 1
                         }
                         .buttonStyle(.cheinText)
-                        .frame(minHeight: 44)
+                        .frame(minHeight: CheinHit.minimum)
                     }
                     #endif
                 }

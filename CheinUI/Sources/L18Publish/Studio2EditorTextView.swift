@@ -510,6 +510,8 @@ struct Studio2EditorTextView: UIViewRepresentable {
                 Studio2EditorFormatPanel()
                     .environmentObject(store)
                     .environment(\.cheinLang, parent.lang)
+                    // Its own hosting root: the author palette does not reach it from the page.
+                    .environment(\.cheinPalette, .merchant)
             ))
             host.sizingOptions = .intrinsicContentSize
             host.view.backgroundColor = .clear

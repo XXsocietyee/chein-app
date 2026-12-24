@@ -17,14 +17,12 @@ struct Studio2VersionsScreen: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l18PopAction) private var popAction
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var route: L18Route?
     @State private var noteTarget: Studio2VersionsTarget?
     @State private var restoreTarget: Studio2VersionsTarget?
     @State private var forcedApplied = false
     @State private var restoredTick = 0
-    @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 62
 
     init(state: String, params: [String: String]) {
         self.state = state
@@ -40,11 +38,6 @@ struct Studio2VersionsScreen: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            // Light page root (same as #670): the bars, status bar, menus, alerts and keyboard follow the page, not the dark app.
-            .environment(\.colorScheme, .light)
-            .cheinPageColorScheme(.light)
-            .cheinRoleBoundary(fixed: .light)
-            .preferredColorScheme(.light)
             .task {
                 guard store.phase == .loading else { return }
                 await store.load()
@@ -64,6 +57,9 @@ struct Studio2VersionsScreen: View {
             .sensoryFeedback(.success, trigger: restoredTick)
             .sensoryFeedback(.selection, trigger: store.selectedID)
             .l18CloseWhenFirst { leave() }
+            // Light author side (same as #670): palette, ground, bars, status bar, menus, alerts, keyboard and the
+            // restore sheet follow the page, not the dark app.
+            .studio2AuthorSide()
             .accessibilityIdentifier("studio2-versions")
     }
 
@@ -75,33 +71,34 @@ struct Studio2VersionsScreen: View {
         case .ready:
             if let version = store.selected { page(version) } else { loading }
         case .notOpen:
-            unavailable(title: t("版本", "Versions"), symbol: "clock", detail: t("暂未开放", "Not open yet"),
-                        action: t("返回", "Back")) { leave() }
+            unavailable(title: CheinCopy(zh: "版本", en: "Versions"), symbol: "clock", detail: CheinCopy(zh: "暂未开放", en: "Not open yet"),
+                        action: CheinCopy(zh: "返回", en: "Back")) { leave() }
         case .signedOut:
-            unavailable(title: t("请先登录", "Sign in first"), symbol: "person.crop.circle", detail: nil,
-                        action: t("登录", "Sign in")) { route = L18Route("login") }
+            unavailable(title: CheinCopy(zh: "请先登录", en: "Sign in first"), symbol: "person.crop.circle", detail: nil,
+                        action: CheinCopy(zh: "登录", en: "Sign in")) { route = L18Route("login") }
         case .empty:
-            unavailable(title: t("暂无版本", "No versions"), symbol: "square.stack", detail: nil,
-                        action: t("返回", "Back")) { leave() }
+            unavailable(title: CheinCopy(zh: "暂无版本", en: "No versions"), symbol: "square.stack", detail: nil,
+                        action: CheinCopy(zh: "返回", en: "Back")) { leave() }
         case .failed:
-            unavailable(title: t("加载失败", "Couldn't load"), symbol: "exclamationmark.triangle", detail: nil,
-                        action: t("重试", "Try again")) { Task { await store.load() } }
+            unavailable(title: CheinCopy(zh: "加载失败", en: "Couldn't load"), symbol: "exclamationmark.triangle", detail: nil,
+                        action: CheinCopy(zh: "重试", en: "Try again")) { Task { await store.load() } }
         }
     }
 
     // MARK: page
 
+    /// HTML `.sc`: 14 pt sides (CheinSpace.side), the hero 12 pt under the bar, the timeline 16 pt under the hero.
     private func page(_ version: Studio2VersionsVersion) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 Studio2VersionsCover(version: version, badge: Studio2VersionsLogic.badge(version, in: store.list))
                     .animation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.38), value: version.id)
                 timeline
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 24)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinFormMetrics.fieldGap)
+            .padding(.bottom, CheinSpace.titleToContent)
         }
-        .background(.background.secondary)
         .safeAreaInset(edge: .bottom) { bottom(version) }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -127,47 +124,18 @@ struct Studio2VersionsScreen: View {
         let live = Studio2VersionsLogic.isLive(version, in: store.list)
         let selected = store.selected?.id == version.id
         let trail = trailText(version)
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))
         return Button {
             store.selectedID = version.id
         } label: {
-            HStack(spacing: 12) {
-                VStack(spacing: 0) {
-                    Rectangle().fill(first ? Color.clear : Color.secondary.opacity(0.35)).frame(width: 1.5).frame(maxHeight: .infinity)
-                    Image(systemName: live ? "circle.fill" : "circle")
-                        .font(.footnote.weight(.bold))
-                        .foregroundStyle(live ? Color.primary : Color.secondary)
-                    Rectangle().fill(last ? Color.clear : Color.secondary.opacity(0.35)).frame(width: 1.5).frame(maxHeight: .infinity)
-                }
-                .frame(width: 22)
-                .accessibilityHidden(true)
-                layout {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(t("第 \(version.number) 版", "Version \(version.number)"))
-                            .font(.body.weight(selected ? .bold : .semibold))
-                            .foregroundStyle(.primary)
-                        Text(version.change)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    if live {
-                        Text(t("上线中", "Live"))
-                            .font(.caption.weight(.semibold))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 3)
-                            .foregroundStyle(.background)
-                            .background(Color.primary, in: Capsule())
-                    } else if !trail.isEmpty {
-                        Text(trail)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .padding(.vertical, 8)
-            }
-            .frame(minHeight: rowHeight)
-            .contentShape(.rect)
+            Studio2VersionsTimelineRow(
+                title: t("第 \(version.number) 版", "Version \(version.number)"),
+                change: version.change,
+                liveText: live ? t("上线中", "Live") : nil,
+                trail: trail,
+                selected: selected,
+                first: first,
+                last: last
+            )
         }
         .buttonStyle(.plain)
         .accessibilityLabel(rowLabel(version, live: live, trail: trail))
@@ -193,18 +161,16 @@ struct Studio2VersionsScreen: View {
         }
     }
 
+    /// HTML `.btm` + `.kb`: one black capsule over a fade to the ground.
     private func bottom(_ version: Studio2VersionsVersion) -> some View {
         let action = Studio2VersionsLogic.action(for: version, in: store.list)
-        return Button {
-            perform(action, version)
-        } label: {
-            Text(title(action))
+        return Studio2VersionsDock {
+            Button(title(action)) {
+                perform(action, version)
+            }
+            .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
+            .disabled(action == .waiting)
         }
-        .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
-        .disabled(action == .waiting)
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 8)
     }
 
     private func title(_ action: Studio2VersionsLogic.Action) -> String {
@@ -234,37 +200,21 @@ struct Studio2VersionsScreen: View {
 
     private var loading: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .fill(.quaternary)
-                    .aspectRatio(292.0 / 262.0, contentMode: .fit)
-                ForEach(0..<4, id: \.self) { _ in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: "第 0 版")
-                        Text(verbatim: "第 0 章换了一处提示").font(.footnote)
-                    }
-                    .padding(.leading, 34)
-                    .frame(minHeight: rowHeight)
-                }
-            }
-            .padding(.horizontal, 16)
+            Studio2VersionsSkeleton()
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinFormMetrics.fieldGap)
         }
-        .redacted(reason: .placeholder)
-        .background(.background.secondary)
+        .scrollDisabled(true)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(t("正在读取版本", "Loading versions"))
     }
 
-    private func unavailable(title: String, symbol: String, detail: String?, action: String, run: @escaping () -> Void) -> some View {
-        ContentUnavailableView {
-            Label(title, systemImage: symbol)
-        } description: {
-            if let detail { Text(detail) }
-        } actions: {
-            Button(action, action: run)
-                .buttonStyle(.cheinPrimary)
+    /// HTML `.mid`: one title, at most one line, one action (`L18Cuv`, palette-aware).
+    private func unavailable(title: CheinCopy, symbol: String, detail: CheinCopy?, action: CheinCopy, run: @escaping () -> Void) -> some View {
+        ScrollView {
+            L18Cuv(icon: symbol, title: title, detail: detail, button: action, action: run)
         }
-        .background(.background.secondary)
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     private func leave() { l18Leave(popAction, dismiss) }
@@ -298,10 +248,13 @@ struct Studio2VersionsTarget: Identifiable, Hashable {
 }
 
 /// The large cover: the version's picture, its badge and its number. The picture fades when the selection changes.
+/// HTML `.hero`: 292:262, 28 pt corner, scrim to the bottom, 32 pt heavy number and 13.5 pt change line 18 pt in,
+/// `.bdg` 12.5 pt bold capsule 14 pt in (white for the live version, dark glass otherwise).
 struct Studio2VersionsCover: View {
     var version: Studio2VersionsVersion
     var badge: Studio2VersionsLogic.Badge
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var en: Bool { lang == .en }
@@ -316,7 +269,7 @@ struct Studio2VersionsCover: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CheinFormMetrics.titleToSubtitle) {
             Color.clear
                 .aspectRatio(292.0 / 262.0, contentMode: .fit)
                 .overlay {
@@ -326,27 +279,29 @@ struct Studio2VersionsCover: View {
                 }
                 .overlay {
                     if !typeSize.isAccessibilitySize {
-                        LinearGradient(colors: [.clear, .black.opacity(0.78)], startPoint: .center, endPoint: .bottom)
+                        // Scrim on the photo: the light side's primary fill (black), so the caption reads in primaryText.
+                        LinearGradient(colors: [palette.primaryFill.opacity(0), palette.primaryFill.opacity(0.78)],
+                                       startPoint: .center, endPoint: .bottom)
                     }
                 }
                 .overlay(alignment: .bottomLeading) {
                     if !typeSize.isAccessibilitySize {
-                        caption.foregroundStyle(.white).padding(18)
+                        caption.foregroundStyle(palette.primaryText).padding(CheinSpace.side)
                     }
                 }
                 .overlay(alignment: .topLeading) {
                     Text(badgeText)
-                        .font(.caption.weight(.bold))
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 5)
-                        .foregroundStyle(badge == .live ? Color.black : Color.white)
-                        .background(badge == .live ? Color.white : Color.black.opacity(0.55), in: Capsule())
-                        .padding(14)
+                        .font(.chein(.caption, weight: .bold))
+                        .padding(.horizontal, CheinRadius.s)
+                        .padding(.vertical, CheinFormMetrics.helperGap)
+                        .foregroundStyle(badge == .live ? palette.textPrimary : palette.primaryText)
+                        .background(badge == .live ? palette.surface : palette.primaryFill.opacity(0.55), in: Capsule())
+                        .padding(CheinSpace.bannerInset)
                 }
-                .clipShape(.rect(cornerRadius: 28, style: .continuous))
+                .clipShape(CheinRadius.continuous(CheinRadius.l))
             if typeSize.isAccessibilitySize {
                 // At accessibility sizes the number and the change sit under the picture, so nothing is clipped.
-                caption.foregroundStyle(.primary)
+                caption.foregroundStyle(palette.textPrimary)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -358,28 +313,145 @@ struct Studio2VersionsCover: View {
         if let path = version.coverURL, !path.isEmpty {
             L18LivePicture(path: path)
         } else {
-            Rectangle().fill(.quaternary)
+            Rectangle().fill(palette.systemFillStrong)
         }
     }
 
     private var caption: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(t("第 \(version.number) 版", "Version \(version.number)"))
-                .font(.largeTitle.weight(.heavy))
+                .font(.chein(.largeTitle, weight: .heavy))
             Text(version.change)
-                .font(.subheadline)
+                .font(.chein(.footnote))
                 .opacity(0.85)
         }
     }
 }
 
+/// One timeline row (HTML `.tl button`): 30 pt rail with an 11 pt dot (ringed grey, filled black with a halo when live)
+/// and a 1.5 pt joining line, 16 pt semibold number over the 12.5 pt change, and the trailing date / state or the black
+/// 上线中 capsule. 62 pt minimum height. Drawing only; the caller owns the button and its accessibility.
+struct Studio2VersionsTimelineRow: View {
+    var title: String
+    var change: String
+    /// 上线中 when this is the live version (drawn as the black capsule); nil otherwise.
+    var liveText: String?
+    var trail: String
+    var selected: Bool
+    var first: Bool
+    var last: Bool
+    @Environment(\.cheinPalette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = CheinSpace.rowHeight
+    @ScaledMetric(relativeTo: .body) private var rail: CGFloat = 30
+    @ScaledMetric(relativeTo: .body) private var dot: CGFloat = 11
+
+    private var live: Bool { liveText != nil }
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinFormMetrics.helperGap))
+            : AnyLayout(HStackLayout(spacing: CheinRadius.xs))
+        HStack(spacing: 0) {
+            VStack(spacing: 0) {
+                Rectangle().fill(first ? Color.clear : palette.separator).frame(width: 1.5).frame(maxHeight: .infinity)
+                Circle()
+                    .fill(live ? palette.textPrimary : palette.ground)
+                    .overlay(Circle().strokeBorder(live ? palette.textPrimary : palette.textTertiary.opacity(0.5), lineWidth: 2))
+                    .frame(width: dot, height: dot)
+                    .background(Circle().fill(live ? palette.systemFill : Color.clear).padding(-4))
+                Rectangle().fill(last ? Color.clear : palette.separator).frame(width: 1.5).frame(maxHeight: .infinity)
+            }
+            // HTML: the dot 5 pt in from the rail's edge, the line through its centre.
+            .frame(width: dot + CheinFormMetrics.buttonGap)
+            .frame(width: rail, alignment: .leading)
+            .accessibilityHidden(true)
+            layout {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.chein(.body, weight: selected ? .bold : .semibold))
+                        .foregroundStyle(palette.textPrimary)
+                    Text(change)
+                        .font(.chein(.caption))
+                        .foregroundStyle(palette.textTertiary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let liveText {
+                    Text(liveText)
+                        .font(.chein(.caption, weight: .semibold))
+                        .padding(.horizontal, CheinFormMetrics.buttonGap)
+                        .padding(.vertical, 3)
+                        .foregroundStyle(palette.primaryText)
+                        .background(palette.primaryFill, in: Capsule())
+                } else if !trail.isEmpty {
+                    Text(trail)
+                        .font(.chein(.footnote))
+                        .foregroundStyle(palette.textTertiary)
+                }
+            }
+            .padding(.vertical, CheinRadius.xs)
+        }
+        .frame(minHeight: rowHeight)
+        .contentShape(.rect)
+    }
+}
+
+/// HTML `.btm`: the bottom action area, 14 pt sides, over a fade into the page fill (ground on the list, surface on
+/// the review note).
+struct Studio2VersionsDock<Content: View>: View {
+    var onSurface = false
+    @ViewBuilder var content: () -> Content
+    @Environment(\.cheinPalette) private var palette
+
+    private var fill: Color { onSurface ? palette.surface : palette.ground }
+
+    var body: some View {
+        content()
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinFormMetrics.buttonGap)
+            .padding(.bottom, CheinRadius.xs)
+            .background {
+                LinearGradient(colors: [fill.opacity(0), fill], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.34))
+                    .ignoresSafeArea()
+            }
+    }
+}
+
+/// HTML `.vsk`: the 292:262 hero block and four 20 pt bars (60 / 80 / 70 / 75 % wide), 12 pt apart.
+struct Studio2VersionsSkeleton: View {
+    @Environment(\.cheinPalette) private var palette
+    @ScaledMetric(relativeTo: .body) private var bar: CGFloat = 20
+
+    private var fill: Color { palette.textPrimary.opacity(0.08) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
+            CheinRadius.continuous(CheinRadius.l)
+                .fill(fill)
+                .aspectRatio(292.0 / 262.0, contentMode: .fit)
+            ForEach([0.6, 0.8, 0.7, 0.75] as [CGFloat], id: \.self) { share in
+                Capsule()
+                    .fill(fill)
+                    .frame(height: bar)
+                    .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in
+                        (width - 2 * CheinSpace.side) * share
+                    }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 /// 换回第 N 版？: says which version new groups will play and that groups already playing finish the one they started.
 /// One reason must be chosen. Confirming waits for the server; the sheet stays open with a note if it fails.
+/// HTML `.shx`: sheet header (20 pt bold title, 14.5 pt grey line), the reasons as 36 pt chips 8 pt apart, one black
+/// capsule.
 struct Studio2VersionsRestoreSheet: View {
     @ObservedObject var store: Studio2VersionsStore
     let versionID: String
     var restored: (Int) -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
     @Environment(\.dismiss) private var dismiss
     @State private var reason: Studio2VersionsReason?
     /// The live version when the sheet opened. After a successful restore the store already has the new one,
@@ -403,43 +475,46 @@ struct Studio2VersionsRestoreSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Text(fact)
-                        .foregroundStyle(.secondary)
-                }
-                Section {
-                    Picker(t("原因", "Reason"), selection: $reason) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Studio2SheetHeader(t("换回第 \(number) 版？", "Restore version \(number)?"), subtitle: fact)
+                    Studio2VersionsChipFlow(spacing: CheinRadius.xs) {
                         ForEach(Studio2VersionsReason.allCases) { item in
-                            Text(item.title(live: live, en: en)).tag(Optional(item))
+                            Studio2VersionsChip(title: item.title(live: live, en: en), selected: reason == item) {
+                                reason = item
+                            }
                         }
                     }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                } header: {
-                    Text(t("原因", "Reason"))
-                } footer: {
+                    .padding(.top, CheinFormMetrics.fieldGap)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(t("原因", "Reason"))
                     if store.restoreFailed {
-                        Text(t("未成功，请重试", "Failed. Try again"))
+                        CheinFieldFooter(error: t("未成功，请重试", "Failed. Try again"))
+                            .padding(.top, CheinFormMetrics.helperGap)
                     }
+                    Button {
+                        confirm()
+                    } label: {
+                        HStack(spacing: CheinRadius.xs) {
+                            if store.restoring { ProgressView() }
+                            Text(t("换回", "Restore"))
+                        }
+                    }
+                    .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
+                    .disabled(store.restoring || !Studio2VersionsLogic.canRestore(versionID, in: store.list, reason: reason))
+                    .padding(.top, CheinSpace.cardGap)
                 }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.titleToContent)
+                .padding(.bottom, CheinSpace.side)
             }
-            .scrollContentBackground(.hidden)
-            .background(.background.secondary)
-            .navigationTitle(t("换回第 \(number) 版？", "Restore version \(number)?"))
+            .scrollBounceBehavior(.basedOnSize)
+            .background(palette.surface.ignoresSafeArea())
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
                 Studio2VersionsCloseItem(en: en) { dismiss() }
-                ToolbarItem(placement: .confirmationAction) {
-                    if store.restoring {
-                        ProgressView()
-                    } else {
-                        Button(t("换回", "Restore")) { confirm() }
-                            .disabled(!Studio2VersionsLogic.canRestore(versionID, in: store.list, reason: reason))
-                    }
-                }
             }
         }
         .presentationDetents([.medium, .large])
@@ -449,11 +524,10 @@ struct Studio2VersionsRestoreSheet: View {
             opened = true
             store.clearRestoreError()
         }
-        .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(store.restoring)
         .sensoryFeedback(.error, trigger: store.restoreFailed) { _, failed in failed }
-        .environment(\.colorScheme, .light)
-        .preferredColorScheme(.light)
+        .studio2Sheet()
+        .cheinMerchantSide()
     }
 
     private func confirm() {
@@ -465,6 +539,80 @@ struct Studio2VersionsRestoreSheet: View {
                 restored(n)
             }
         }
+    }
+}
+
+/// HTML `.rsn button`: a 36 pt reason chip (grey, black when chosen), its hit area 4 pt taller on each side (44 pt).
+struct Studio2VersionsChip: View {
+    var title: String
+    var selected: Bool
+    var action: () -> Void
+    @Environment(\.cheinPalette) private var palette
+    @ScaledMetric(relativeTo: .subheadline) private var height: CGFloat = 36
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.chein(.subhead))
+                .foregroundStyle(selected ? palette.primaryText : palette.textPrimary)
+                .padding(.horizontal, CheinSpace.bannerInset)
+                .frame(minHeight: height)
+                .background(selected ? palette.primaryFill : palette.systemFill, in: Capsule())
+                .padding(.vertical, (CheinHit.minimum - 36) / 2)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Wraps the reason chips onto as many lines as they need (HTML `.rsn{flex-wrap:wrap}`).
+struct Studio2VersionsChipFlow: Layout {
+    var spacing: CGFloat = CheinRadius.xs
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .greatestFiniteMagnitude
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var lineHeight: CGFloat = 0
+        var widest: CGFloat = 0
+        for view in subviews {
+            let size = fitted(view, maxWidth: maxWidth)
+            if x > 0, x + spacing + size.width > maxWidth {
+                x = 0
+                y += lineHeight
+                lineHeight = 0
+            }
+            x += (x > 0 ? spacing : 0) + size.width
+            widest = max(widest, x)
+            lineHeight = max(lineHeight, size.height)
+        }
+        return CGSize(width: proposal.width ?? widest, height: y + lineHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        var y = bounds.minY
+        var lineHeight: CGFloat = 0
+        for view in subviews {
+            let size = fitted(view, maxWidth: bounds.width)
+            if x > bounds.minX, x + spacing + size.width > bounds.maxX {
+                x = bounds.minX
+                y += lineHeight
+                lineHeight = 0
+            }
+            if x > bounds.minX { x += spacing }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: size.width, height: size.height))
+            x += size.width
+            lineHeight = max(lineHeight, size.height)
+        }
+    }
+
+    /// A chip wider than the line (accessibility sizes) wraps its text inside the line width.
+    private func fitted(_ view: LayoutSubview, maxWidth: CGFloat) -> CGSize {
+        let ideal = view.sizeThatFits(.unspecified)
+        guard ideal.width > maxWidth else { return ideal }
+        return view.sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))
     }
 }
 

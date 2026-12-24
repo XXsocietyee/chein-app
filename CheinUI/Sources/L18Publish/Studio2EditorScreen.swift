@@ -47,7 +47,9 @@ struct Studio2EditorScreen: View {
 
     var body: some View {
         content
-            .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // proto `.studio2-editor`: white paper in every state (the flow sheet is the grey ground).
+            .background { Studio2EditorPaper() }
             .navigationTitle(store.chapter.title.isEmpty ? s2c("故事编辑器", "Story editor").text(lang) : store.chapter.title)
             .l18TitleMode(large: false)
             .toolbar { toolbar }
@@ -55,6 +57,7 @@ struct Studio2EditorScreen: View {
                 Studio2EditorFlowSheet(onOpen: openChapter, onTestAll: { openPage("studio2-test", chapterID: store.draft.chapters.first?.id) })
                     .environmentObject(store)
                     .environment(\.cheinLang, lang)
+                    .cheinMerchantSide()
             }
             .sheet(item: $store.gamePick) { pick in
                 Studio2EditorGamePicker(pick: pick, list: games, onRetry: loadGames, onSignIn: {
@@ -62,6 +65,7 @@ struct Studio2EditorScreen: View {
                     pushed = L18Route("login")
                 }, onDone: { store.pickGame($0, for: pick) })
                 .environment(\.cheinLang, lang)
+                .cheinMerchantSide()
                 .onAppear(perform: loadGames)
             }
             .l18Push($pushed)
@@ -99,11 +103,7 @@ struct Studio2EditorScreen: View {
             }
             .sensoryFeedback(.error, trigger: saveFailTick)
             // Author pages are light, like 发布主题 in the mini-program: white paper, black primary.
-            .tint(.primary)
-            .environment(\.colorScheme, .light)
-            .cheinPageColorScheme(.light)
-            .cheinRoleBoundary(fixed: .light)
-            .preferredColorScheme(.light)
+            .studio2AuthorSide()
     }
 
     // MARK: states
@@ -113,40 +113,23 @@ struct Studio2EditorScreen: View {
         case .loading:
             skeleton
         case .signedOut:
-            ContentUnavailableView {
-                Label(s2c("未登录", "Not signed in").text(lang), systemImage: "person.crop.circle")
-            } actions: {
-                Button(s2c("登录", "Sign in").text(lang)) { pushed = L18Route("login") }
-                    .buttonStyle(.cheinPrimary)
+            L18Cuv(icon: "person.crop.circle", title: s2c("未登录", "Not signed in"), button: s2c("登录", "Sign in")) {
+                pushed = L18Route("login")
             }
         case .failed:
-            ContentUnavailableView {
-                Label(s2c("无法打开草稿", "Can’t open the draft").text(lang), systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(s2c("文件仍在本机", "The file is still on this device").text(lang))
-            } actions: {
-                Button(s2c("重试", "Try again").text(lang)) { load(retry: true) }
-                    .buttonStyle(.cheinPrimary)
-            }
+            L18Cuv(
+                icon: "exclamationmark.triangle",
+                title: s2c("加载失败", "Couldn’t load"),
+                detail: s2c("文件仍在本机", "The file is still on this device"),
+                button: s2c("重试", "Try again")
+            ) { load(retry: true) }
         case .ready:
             editor
         }
     }
 
     private var skeleton: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("章节名称占位").font(.chein(.title1, weight: .heavy))
-            Text("故事 · 第 1 章 · 000 字").font(.chein(.caption))
-            ForEach(0..<3, id: \.self) { _ in
-                Text(String(repeating: "正文占位文字", count: 6)).font(.chein(.body))
-            }
-            RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.background.secondary).frame(height: 110)
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .redacted(reason: .placeholder)
-        .accessibilityLabel(s2c("加载中", "Loading").text(lang))
+        Studio2EditorSkeleton(label: s2c("加载中", "Loading").text(lang))
     }
 
     // MARK: editor
@@ -159,17 +142,18 @@ struct Studio2EditorScreen: View {
                     .font(.chein(.title1, weight: .heavy))
                     .focused($focus, equals: .title)
                     .accessibilityAddTraits(.isHeader)
-                meta
+                Studio2EditorMeta(photoFailed: photoFailed)
                     .padding(.top, 4)
-                    .padding(.bottom, 12)
+                    .padding(.bottom, CheinFormMetrics.fieldGap)
                 ForEach(store.segments) { segment in
                     segmentView(segment)
                         .id(segment.id)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
-            .padding(.bottom, 40)
+            // proto `.paper`: 20 pt sides; 40 pt under the last block.
+            .padding(.horizontal, CheinFormMetrics.fieldInset)
+            .padding(.top, CheinRadius.xs)
+            .padding(.bottom, CheinSpace.titleToContent + CheinSpace.side)
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
@@ -199,32 +183,6 @@ struct Studio2EditorScreen: View {
         })
     }
 
-    private var meta: some View {
-        HStack(spacing: 8) {
-            let story = store.draft.title.isEmpty ? s2c("未命名故事", "Untitled story").text(lang) : store.draft.title
-            let chapter = lang == .en ? "Chapter \(store.chapterIndex + 1)" : "第 \(store.chapterIndex + 1) 章"
-            let words = lang == .en ? "\(store.words) characters" : "\(store.words) 字"
-            Text([story, chapter, words].joined(separator: " · "))
-                .font(.chein(.caption))
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-                .contentTransition(.numericText())
-            if case .failed = store.saveState {
-                Button { store.save() } label: {
-                    Label(s2c("保存失败 · 重试", "Save failed · Retry").text(lang), systemImage: "exclamationmark.triangle.fill")
-                        .font(.chein(.caption, weight: .semibold))
-                        .frame(minHeight: 44)
-                }
-                .buttonStyle(.plain)
-            }
-            if photoFailed {
-                Label(s2c("图片保存失败", "Couldn’t save the picture").text(lang), systemImage: "photo")
-                    .font(.chein(.caption))
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
     @ViewBuilder private func segmentView(_ segment: Studio2EditorSegment) -> some View {
         switch segment.kind {
         case .text:
@@ -238,11 +196,7 @@ struct Studio2EditorScreen: View {
             )
             .overlay(alignment: .topLeading) {
                 if blocks.count == 1, paragraphs.first?.runs.isEmpty == true {
-                    Text(s2c("开始写", "Start writing").text(lang))
-                        .font(.chein(.body))
-                        .foregroundStyle(.tertiary)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+                    Studio2EditorStartHint(text: s2c("开始写", "Start writing").text(lang))
                 }
             }
             .overlay(alignment: .topLeading) {
@@ -430,44 +384,64 @@ struct Studio2EditorFlowSheet: View {
     @EnvironmentObject private var store: Studio2EditorStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
     var onOpen: (String) -> Void
     var onTestAll: () -> Void
+
+    /// One white card (proto `.fcard`): the rows sit edge to edge at the page sides, no separators.
+    private let cardInsets = EdgeInsets(top: 0, leading: CheinSpace.side, bottom: 0, trailing: CheinSpace.side)
 
     var body: some View {
         let rows = Studio2EditorFlow.rows(store.draft)
         CheinNavigationRoot {
+            // A List only for `.onMove`; plain, our own rows (numbered discs, the dotted joining line).
             List {
-                Section {
-                    ForEach(rows) { row in
-                        Button { onOpen(row.id) } label: {
-                            Studio2EditorFlowRowView(row: row, last: row.number == rows.count)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAction(named: Text(s2c("上移", "Move up").text(lang))) {
-                            if row.number > 1 { store.moveChapters(from: IndexSet(integer: row.number - 1), to: row.number - 2) }
-                        }
-                        .accessibilityAction(named: Text(s2c("下移", "Move down").text(lang))) {
-                            if row.number < rows.count { store.moveChapters(from: IndexSet(integer: row.number - 1), to: row.number + 1) }
-                        }
+                // proto `.sum`: 13 pt grey, 14 pt above the card.
+                Text(Studio2EditorFlow.summary(store.draft, en: lang == .en))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(palette.textSecondary)
+                    .monospacedDigit()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                    .listRowInsets(EdgeInsets(top: 0, leading: CheinSpace.side, bottom: CheinSpace.bannerInset, trailing: CheinSpace.side))
+                    .studio2FlowListRow()
+                ForEach(rows) { row in
+                    Button { onOpen(row.id) } label: {
+                        Studio2EditorFlowRowView(row: row, first: row.number == 1, last: row.number == rows.count)
                     }
-                    .onMove { store.moveChapters(from: $0, to: $1) }
-                } header: {
-                    Text(Studio2EditorFlow.summary(store.draft, en: lang == .en))
-                        .monospacedDigit()
-                }
-                Section {
-                    Button {
-                        store.addChapter()
-                        dismiss()
-                    } label: {
-                        Label(s2c("添加章节", "Add chapter").text(lang), systemImage: "plus")
-                            .font(.chein(.body, weight: .semibold))
+                    .buttonStyle(.plain)
+                    .accessibilityAction(named: Text(s2c("上移", "Move up").text(lang))) {
+                        if row.number > 1 { store.moveChapters(from: IndexSet(integer: row.number - 1), to: row.number - 2) }
                     }
+                    .accessibilityAction(named: Text(s2c("下移", "Move down").text(lang))) {
+                        if row.number < rows.count { store.moveChapters(from: IndexSet(integer: row.number - 1), to: row.number + 1) }
+                    }
+                    .listRowInsets(cardInsets)
+                    .studio2FlowListRow()
                 }
+                .onMove { store.moveChapters(from: $0, to: $1) }
+                // proto `.add`: its own white card 10 pt under the chapters.
+                Button {
+                    store.addChapter()
+                    dismiss()
+                } label: {
+                    Label(s2c("添加章节", "Add chapter").text(lang), systemImage: "plus")
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(palette.textPrimary)
+                        .labelStyle(.titleAndIcon)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(maxWidth: .infinity, minHeight: CheinFormMetrics.buttonHeight, alignment: .leading)
+                        .background(palette.surface, in: CheinRadius.continuous(CheinRadius.card))
+                        .contentShape(CheinRadius.continuous(CheinRadius.card))
+                }
+                .buttonStyle(.plain)
+                .listRowInsets(EdgeInsets(top: CheinFormMetrics.buttonGap, leading: CheinSpace.side, bottom: CheinSpace.sectionTop, trailing: CheinSpace.side))
+                .studio2FlowListRow()
             }
-            .listStyle(.insetGrouped)
+            .listStyle(.plain)
             .scrollContentBackground(.hidden)
-            .background(Color(uiColor: .systemGroupedBackground))
+            .environment(\.defaultMinListRowHeight, 0)
+            .background(palette.ground.ignoresSafeArea())
             .navigationTitle(store.draft.title.isEmpty ? s2c("未命名故事", "Untitled story").text(lang) : store.draft.title)
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
@@ -491,9 +465,16 @@ struct Studio2EditorFlowSheet: View {
         }
         .cheinOwnsNavigation()
         .presentationDetents([.large])
-        .tint(.primary)
-        .environment(\.colorScheme, .light)
-        .preferredColorScheme(.light)
+        .studio2Sheet()
+        .cheinMerchantSide()
+    }
+}
+
+extension View {
+    /// A story-flow List row: no system background or separator (the row draws its own card).
+    fileprivate func studio2FlowListRow() -> some View {
+        listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
     }
 }
 
@@ -506,70 +487,114 @@ private struct Studio2EditorDash: Shape {
     }
 }
 
+/// proto `.ch`: a 54 pt rail (numbered disc, the dotted line to the next chapter), the name and place, the forks
+/// under it, the grip. The first and last rows round the card's corners, so the rows read as one `.fcard`.
 private struct Studio2EditorFlowRowView: View {
     var row: Studio2EditorFlowRow
+    var first: Bool
     var last: Bool
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .footnote) private var dot: CGFloat = 26
 
+    /// proto `.n`: the disc sits in the middle of a 66 pt line (`CheinSpace.rowHeight` 62).
+    private var discTop: CGFloat { max(0, (CheinSpace.rowHeight - dot) / 2) }
+    /// proto `.n` grid: a 54 pt column, the disc 14 pt in.
+    private var railWidth: CGFloat { dot + 2 * CheinSpace.bannerInset }
+    /// proto `.fcard` padding: 4 pt above the first and below the last chapter.
+    private let cardPad: CGFloat = 4
+
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(spacing: 4) {
-                Text("\(row.number)")
-                    .font(.chein(.footnote, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(row.unfinished ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color(uiColor: .systemBackground)))
-                    .frame(width: dot, height: dot)
-                    .background(Circle().fill(row.unfinished ? Color.clear : Color.primary))
-                    .overlay(Circle().stroke(row.unfinished ? Color(uiColor: .systemGray3) : .clear, lineWidth: 1.5))
-                if !last {
-                    Studio2EditorDash()
-                        .stroke(style: StrokeStyle(lineWidth: 2, dash: [3, 4]))
-                        .foregroundStyle(.tertiary)
-                        .frame(width: 2)
-                        .frame(maxHeight: .infinity)
-                }
-            }
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 6) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(row.title.isEmpty ? s2c("未命名章节", "Untitled chapter").text(lang) : row.title)
-                        .font(.chein(.body, weight: .semibold))
-                    subline
-                        .font(.chein(.footnote))
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(row.forks.indices, id: \.self) { index in
-                    let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
-                    layout {
-                        ForEach(row.forks[index].indices, id: \.self) { n in
-                            let branch = row.forks[index][n]
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(branch.label.isEmpty ? s2c("未命名选项", "Untitled option").text(lang) : branch.label)
-                                    .font(.chein(.subhead, weight: .semibold))
-                                Text(Studio2EditorFlow.targetLabel(branch.target, en: lang == .en))
-                                    .font(.chein(.caption))
-                                    .foregroundStyle(.secondary)
-                            }
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 9)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        }
-                    }
-                }
-            }
-            .padding(.vertical, 6)
+        HStack(alignment: .top, spacing: 0) {
             Spacer(minLength: 0)
-            Image(systemName: "line.3.horizontal")
-                .foregroundStyle(.tertiary)
-                .padding(.top, 10)
-                .accessibilityHidden(true)
+                .frame(width: railWidth)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(row.title.isEmpty ? s2c("未命名章节", "Untitled chapter").text(lang) : row.title)
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(palette.textPrimary)
+                        subline
+                            .font(.chein(.footnote))
+                            .foregroundStyle(palette.textSecondary)
+                    }
+                    .padding(.vertical, CheinRadius.xs)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "line.3.horizontal")
+                        .foregroundStyle(palette.textTertiary)
+                        .frame(width: CheinHit.minimum)
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: CheinSpace.rowHeight)
+                ForEach(row.forks.indices, id: \.self) { index in
+                    forkPair(row.forks[index])
+                }
+            }
         }
+        // The rail is drawn over the row's full height, so the dotted line runs past the forks to the next row.
+        .overlay(alignment: .topLeading) { rail }
+        .padding(.top, first ? cardPad : 0)
+        .padding(.bottom, last ? cardPad : 0)
+        .background(palette.surface, in: UnevenRoundedRectangle(
+            topLeadingRadius: first ? CheinRadius.card : 0, bottomLeadingRadius: last ? CheinRadius.card : 0,
+            bottomTrailingRadius: last ? CheinRadius.card : 0, topTrailingRadius: first ? CheinRadius.card : 0,
+            style: .continuous
+        ))
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityHint(s2c("轻点打开这一章", "Tap to open this chapter").text(lang))
+    }
+
+    /// The disc and the dotted line: from the row above into the disc, and from the disc down to the next row.
+    private var rail: some View {
+        VStack(spacing: 0) {
+            dash.frame(height: discTop).opacity(first ? 0 : 1)
+            Text("\(row.number)")
+                .font(.chein(.footnote, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(row.unfinished ? palette.textSecondary : palette.primaryText)
+                .frame(width: dot, height: dot)
+                .background(Circle().fill(row.unfinished ? palette.surface : palette.primaryFill))
+                .overlay(Circle().strokeBorder(row.unfinished ? palette.strong : Color.clear, lineWidth: 1.5))
+            dash.frame(maxHeight: .infinity).opacity(last ? 0 : 1)
+        }
+        .frame(width: railWidth)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .accessibilityHidden(true)
+    }
+
+    /// proto: a 2 pt line, 3 pt dashes 4 pt apart.
+    private var dash: some View {
+        Studio2EditorDash()
+            .stroke(palette.strong, style: StrokeStyle(lineWidth: 2, dash: [3, 4]))
+            .frame(width: 2)
+    }
+
+    /// proto `.fork`: two grey cells under the chapter, 8 pt apart, 12 pt from the card's right and bottom.
+    private func forkPair(_ branches: [Studio2EditorFlowRow.Branch]) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: CheinRadius.xs))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CheinRadius.xs))
+        return layout {
+            ForEach(branches.indices, id: \.self) { n in
+                let branch = branches[n]
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(branch.label.isEmpty ? s2c("未命名选项", "Untitled option").text(lang) : branch.label)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(palette.textPrimary)
+                    Text(Studio2EditorFlow.targetLabel(branch.target, en: lang == .en))
+                        .font(.chein(.caption))
+                        .foregroundStyle(palette.textSecondary)
+                }
+                .padding(.horizontal, CheinRadius.s)
+                .padding(.vertical, CheinFormMetrics.labelTop)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(palette.ground, in: CheinRadius.continuous(CheinRadius.s))
+            }
+        }
+        .padding(.trailing, CheinFormMetrics.fieldGap)
+        .padding(.bottom, CheinFormMetrics.fieldGap)
     }
 
     @ViewBuilder private var subline: some View {
@@ -579,6 +604,99 @@ private struct Studio2EditorFlowRowView: View {
         } else {
             Text(s2c("未选地点 · 未完成", "No place · Unfinished").text(lang))
         }
+    }
+}
+
+// MARK: - page parts (children of the page root, so they read the author palette it sets)
+
+/// proto `.studio2-editor`: the white paper behind every state of the page.
+private struct Studio2EditorPaper: View {
+    @Environment(\.cheinPalette) private var palette
+
+    var body: some View {
+        palette.surface.ignoresSafeArea()
+    }
+}
+
+/// proto `.meta`: story · chapter · count in 12 pt grey, then the save retry and the picture note when they apply.
+private struct Studio2EditorMeta: View {
+    var photoFailed: Bool
+    @EnvironmentObject private var store: Studio2EditorStore
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
+
+    var body: some View {
+        HStack(spacing: CheinRadius.xs) {
+            let story = store.draft.title.isEmpty ? s2c("未命名故事", "Untitled story").text(lang) : store.draft.title
+            let chapter = lang == .en ? "Chapter \(store.chapterIndex + 1)" : "第 \(store.chapterIndex + 1) 章"
+            let words = lang == .en ? "\(store.words) characters" : "\(store.words) 字"
+            Text([story, chapter, words].joined(separator: " · "))
+                .font(.chein(.caption))
+                .foregroundStyle(palette.textSecondary)
+                .monospacedDigit()
+                .contentTransition(.numericText())
+            if case .failed = store.saveState {
+                Button { store.save() } label: {
+                    Label(s2c("保存失败 · 重试", "Save failed · Retry").text(lang), systemImage: "exclamationmark.triangle.fill")
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(palette.textPrimary)
+                        .frame(minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
+            }
+            if photoFailed {
+                Label(s2c("图片保存失败", "Couldn’t save the picture").text(lang), systemImage: "photo")
+                    .font(.chein(.caption))
+                    .foregroundStyle(palette.textSecondary)
+            }
+        }
+    }
+}
+
+/// proto `.doc.blank`: 开始写 in the placeholder grey over an empty chapter.
+private struct Studio2EditorStartHint: View {
+    var text: String
+    @Environment(\.cheinPalette) private var palette
+
+    var body: some View {
+        Text(text)
+            .font(.chein(.body))
+            .foregroundStyle(palette.placeholder)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// proto `.skl`: a 30 pt title bar (48 %), an 11 pt meta bar (36 %), 16 pt text lines and a 110 pt block, 14 pt
+/// apart. Widths are shares of the 362 pt reference column; they shrink on narrower screens.
+private struct Studio2EditorSkeleton: View {
+    var label: String
+    @Environment(\.cheinPalette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.bannerInset) {
+            bar(30, width: 174)
+            bar(11, width: 130)
+                .padding(.bottom, CheinRadius.xs)
+            bar(16)
+            bar(16, width: 311)
+            bar(16, width: 232)
+            CheinRadius.continuous(CheinRadius.m).fill(palette.systemFill).frame(height: 110)
+            bar(16)
+            bar(16, width: 261)
+        }
+        .padding(.horizontal, CheinFormMetrics.fieldInset)
+        .padding(.top, CheinRadius.xs)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+    }
+
+    private func bar(_ height: CGFloat, width: CGFloat = .infinity) -> some View {
+        CheinRadius.continuous(CheinRadius.xs)
+            .fill(palette.systemFill)
+            .frame(maxWidth: width)
+            .frame(height: height)
     }
 }
 
@@ -642,7 +760,8 @@ struct Studio2EditorScreen: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        ContentUnavailableView(s2c("故事编辑器", "Story editor").text(lang), systemImage: "iphone")
+        L18Cuv(icon: "iphone", title: s2c("故事编辑器", "Story editor"))
+            .studio2AuthorSide()
     }
 }
 #endif

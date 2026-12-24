@@ -180,7 +180,8 @@ public enum CheinApp {
             // `Font.cheinSerif` reads the face's one-time `static let` registration, so CheinDesign needs no new API.
             Task.detached(priority: .userInitiated) { _ = Font.cheinSerif(12, relativeTo: .body) }
         }
-        CheinRoute.owns = { CheinLane.owner[$0] != nil }
+        // Standard E: a page that is closed in Release has no way in (`L18Publish.closedInRelease`, empty in Debug).
+        CheinRoute.owns = { CheinLane.owner[$0] != nil && !L18Publish.closedInRelease.contains($0) }
         CheinGameReportEntry.sheet = { pageID, lang in L19GameReport.sheet(pageID: pageID, lang: lang) } // G6
         #if DEBUG
         CheinPhoneLinkSample.form = L01PhoneLinkSampleHost.form
@@ -190,7 +191,7 @@ public enum CheinApp {
         CheinRoute.resolver = { id, state, params in
             // The frame owns the root tabs; a link to a root tab from inside a lane opens the tab page
             // itself, never a second shell.
-            guard let lane = CheinLane.owner[id] else { return nil }
+            guard let lane = CheinLane.owner[id], !L18Publish.closedInRelease.contains(id) else { return nil }
             // studio2-test reads its draft by `draftID` and opens at `chapterID`; the play lane passes no other params.
             if id == "studio2-test" {
                 return AnyView(L20PlayHost(pageID: id, state: state, params: params.filter { ["draftID", "chapterID"].contains($0.key) }).cheinRoleBoundary().cheinPageMarker(id))

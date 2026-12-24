@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 import CheinRoute
 @testable import L18Publish
 
-// studio2-site · 去现场看过: expiry, opening hours, voided checks, answer gone, and the photo on disk.
+// studio2-site · 实地核验: expiry, opening hours, voided checks, answer gone, and the photo on disk.
 
 private func studio2SitePlace(_ name: String = "圆明园路", latitude: Double = 31.2425, longitude: Double = 121.4878) -> Studio2Place {
     Studio2Place(name: name, address: "近北京东路", latitude: latitude, longitude: longitude, radius: 30)

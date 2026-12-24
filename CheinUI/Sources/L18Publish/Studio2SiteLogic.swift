@@ -4,7 +4,7 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-// studio2-site · 去现场看过: the rules, ported from `P.s2site` in proto/pages/studio2/zz-studio2-site.js.
+// studio2-site · 实地核验: the rules, ported from `P.s2site` in proto/pages/studio2/zz-studio2-site.js.
 // Pure values and functions only: no UI, no files, no clock of its own.
 
 /// One weekday's opening hours in minutes after that day's midnight. `close` may pass 24:00 (1440) when the place
