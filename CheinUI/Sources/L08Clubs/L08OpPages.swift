@@ -575,8 +575,8 @@ struct ClubGroupCodePage: View {
         if let live {
             _liveTopic = State(initialValue: live.topicID)
             _liveActivity = State(initialValue: live.activityID)
-            // No theme: read the club's themes first (`liveStart`); none → 缺少路线或场次信息 (the old missing-link state).
-            _phase = State(initialValue: live.topicID == nil && live.clubID == nil ? "invalid" : "loading")
+            // No session, theme or club → 缺少路线或场次信息 (the old missing-link state).
+            _phase = State(initialValue: live.start == .invalid ? "invalid" : "loading")
         } else {
             _phase = State(initialValue: state)
         }
@@ -691,21 +691,17 @@ struct ClubGroupCodePage: View {
 
     // MARK: live (L08ClubAdminData)
 
-    /// First appearance: the opener's session is issued straight away; otherwise the theme's sessions are listed
-    /// (one session is issued directly, like the old screen's single-session link).
+    /// First appearance: the opener's session is issued straight away, with or without its theme (a session link has
+    /// none); otherwise the theme's sessions are listed (one session is issued directly), else the club's themes.
     private func liveStart() async {
-        guard live != nil, !liveStarted else { return }
-        if liveTopic == nil {
-            liveStarted = true
-            await liveLoadThemes()
-            return
-        }
+        guard let live, !liveStarted else { return }
         liveStarted = true
-        if liveActivity != nil {
-            await liveIssue()
-            return
+        switch live.start {
+        case .issue: await liveIssue()
+        case .sessions: await liveLoadSessions()
+        case .themes: await liveLoadThemes()
+        case .invalid: break
         }
-        await liveLoadSessions()
     }
 
     /// The theme's sessions (first load, and 重试 after the list itself failed — there is no session to issue for yet).
@@ -793,10 +789,10 @@ struct ClubGroupCodePage: View {
     /// `pulled` (pull to refresh): a connection or server failure keeps a code that still has seconds left (a leader in
     /// front of a queue keeps it until its own time is over) and says so; a refusal still changes the page.
     private func liveIssue(pulled: Bool = false) async {
-        guard let live, let topic = liveTopic, let activity = liveActivity, !issuing else { return }
+        guard let live, let activity = liveActivity, !issuing else { return }
         issuing = true
         if liveTicket == nil { withAnimation(CheinMotion.glass) { phase = "loading" } } else { fading = true }
-        let result: L08GroupCodeResult = await live.data.issueGroupCode(clubID: live.clubID, topicID: topic, activityID: activity)
+        let result: L08GroupCodeResult = await live.data.issueGroupCode(clubID: live.clubID, topicID: liveTopic, activityID: activity)
         issuing = false
         fading = false
         switch result {

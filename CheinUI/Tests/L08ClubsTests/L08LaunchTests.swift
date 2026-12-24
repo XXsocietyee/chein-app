@@ -76,6 +76,16 @@ private func topicRow(_ id: String) -> L08MeetEvent {
     #expect(params["id"] ?? params["clubId"] == nil)
 }
 
+@MainActor @Test func launchGroupCodeStart() {
+    // A session link has no theme and no club: the code is issued at once, never 缺少路线或场次信息.
+    #expect(L08GroupCodeLive.start(clubID: nil, topicID: nil, activityID: "52") == .issue)
+    #expect(L08GroupCodeLive.start(clubID: "9001", topicID: nil, activityID: "52") == .issue)
+    #expect(L08GroupCodeLive.start(clubID: nil, topicID: "61", activityID: "52") == .issue)
+    #expect(L08GroupCodeLive.start(clubID: nil, topicID: "61", activityID: nil) == .sessions)
+    #expect(L08GroupCodeLive.start(clubID: "9001", topicID: nil, activityID: nil) == .themes)
+    #expect(L08GroupCodeLive.start(clubID: nil, topicID: nil, activityID: nil) == .invalid)
+}
+
 @MainActor @Test func launchEventFromALink() throws {
     let rows = [session(11), session(12, topic: 61)]
     let events = [topicRow("61")]

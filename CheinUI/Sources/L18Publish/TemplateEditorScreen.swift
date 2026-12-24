@@ -322,7 +322,11 @@ struct TemplateEditorScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 gameRow
                 if EditorGames.find(draft.game) != nil, draft.game != "album", draft.game != "bingo" {
-                    choiceRow(CheinCopy(zh: "呈现方式", en: "Display style"), value: presentCopy) { overlay = .choice("present") }
+                    if onlyFullscreen {
+                        valueRow(CheinCopy(zh: "呈现方式", en: "Display style"), value: presentCopy)
+                    } else {
+                        choiceRow(CheinCopy(zh: "呈现方式", en: "Display style"), value: presentCopy) { overlay = .choice("present") }
+                    }
                 }
             }
             .padding(.vertical, -6)
@@ -1673,6 +1677,17 @@ struct TemplateEditorScreen: View {
         .buttonStyle(L18PressStyle())
     }
 
+    /// The same row with nothing to choose: no chevron, not a button.
+    private func valueRow(_ title: CheinCopy, value: CheinCopy) -> some View {
+        HStack {
+            L18Label(copy: title, style: .body)
+            Spacer(minLength: CheinSpace.side)
+            L18Label(copy: value, style: .subhead, color: CheinColor.textSecondary)
+        }
+        .frame(minHeight: CheinSpace.rowHeight)
+        .accessibilityElement(children: .combine)
+    }
+
     private func addLabel(_ title: CheinCopy) -> some View {
         HStack(spacing: 6) {
             Image(systemName: "plus")
@@ -2706,8 +2721,13 @@ struct TemplateEditorScreen: View {
     }
     private func zh(_ message: String) -> CheinCopy { CheinCopy(zh: message, en: EditorDraft.errorEnglish(message)) }
 
+    /// The chosen game only plays full screen (Core `presentationRequiresFullscreen`; the save sends 整屏 for it).
+    private var onlyFullscreen: Bool {
+        CheinData.resolve(L18PublishData.self)?.l18GameNeedsFullscreen(draft.game) ?? false
+    }
+
     private var presentCopy: CheinCopy {
-        draft.present == "fullscreen" ? CheinCopy(zh: "整屏", en: "Full screen") : CheinCopy(zh: "内嵌故事流", en: "Embedded story feed")
+        draft.present == "fullscreen" || onlyFullscreen ? CheinCopy(zh: "整屏", en: "Full screen") : CheinCopy(zh: "内嵌故事流", en: "Embedded story feed")
     }
 
     private var joinCopy: (title: CheinCopy, sub: CheinCopy) {

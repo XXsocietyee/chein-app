@@ -43,6 +43,15 @@ import L08Clubs
         XCTAssertEqual(L08ClubsLive.previewFailure(.forbidden), .failed(message: ClubGovernanceFailure.forbidden.message))
     }
 
+    /// 创建俱乐部 where hosting is closed for the market: closed for a member account too (and for a guest), before
+    /// any role or count read; where it is open a guest is signed out and an account reads its snapshot.
+    func testClubCreateIsClosedInAClosedMarketForAMember() {
+        XCTAssertEqual(L08ClubsLive.createAnswerBeforeRead(hostingOpen: false, signedIn: true), .closed)
+        XCTAssertEqual(L08ClubsLive.createAnswerBeforeRead(hostingOpen: false, signedIn: false), .closed)
+        XCTAssertEqual(L08ClubsLive.createAnswerBeforeRead(hostingOpen: true, signedIn: false), .signedOut)
+        XCTAssertNil(L08ClubsLive.createAnswerBeforeRead(hostingOpen: true, signedIn: true))
+    }
+
     func testNoAnswerIsNoResult() {
         for settlement: ClubGovernanceSettlement in [.unknown, .current(changed: false), .absent] {
             XCTAssertEqual(L08ClubsLive.notifyCheck(settlement, receipt: receipt), .noResult, "\(settlement)")
