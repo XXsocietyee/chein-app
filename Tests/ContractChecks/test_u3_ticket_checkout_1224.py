@@ -25,15 +25,24 @@ class TicketCheckoutTests(unittest.TestCase):
         # The notice the consent refers to stays readable on the page.
         self.assertIn('Link(destination: documentURL)', self.view)
 
-    def test_a_failed_price_has_one_retry_and_a_refusal_says_why(self):
+    def test_a_missing_price_can_be_read_again(self):
         row = self.view.split('private var priceMissingRow: some View {')[1].split('private func billLine')[0]
-        self.assertEqual(row.count('actionTitle:'), 1)
-        self.assertLess(row.index('checkout.refusal'), row.index('报价加载失败'))
+        refused, failed = row.split('} else if selected?.kind == .standard {')[:2]
+        for part in (refused, failed):
+            self.assertEqual(part.count('actionTitle:'), 1)
+            self.assertIn('await refreshQuote(', part)
+        # The server's reason on the Chinese page only.
+        self.assertIn('PlayCloseCopy.text(refusal, "This ticket', refused)
+        self.assertIn('"重新获取价格"', refused)
 
     def test_the_composer_is_closed_not_done(self):
-        bar = self.sheet.split('ToolbarItem(placement: .confirmationAction) {')[1].split('.task { await openFlow() }')[0]
-        self.assertIn('if showsComposer {', bar)
-        self.assertIn('Image(systemName: "xmark")', bar)
+        bar = self.sheet.split('.toolbar {')[1].split('.task { await openFlow() }')[0]
+        self.assertIn('if !showsComposer {', bar)
+        self.assertNotIn('xmark', bar)
+        self.assertIn('onClose: { model.flow.leave(); dismiss() }', self.sheet)
+        ticket = self.view.split('private var ticketScreen: some View {')[1].split('private func ticketRow')[0]
+        self.assertIn('ToolbarItem(placement: .cancellationAction)', ticket)
+        self.assertIn('Image(systemName: "xmark")', ticket)
 
 
 if __name__ == '__main__':

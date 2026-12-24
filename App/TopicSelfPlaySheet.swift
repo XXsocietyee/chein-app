@@ -159,12 +159,9 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet; var i
             }
             .modifier(TopicRecoveryTitle(shown: !showsComposer))
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    // Nothing is finished while the order is being composed: × leaves it.
-                    if showsComposer {
-                        Button { model.flow.leave(); dismiss() } label: { Image(systemName: "xmark") }
-                            .accessibilityLabel(Text(verbatim: PlayCloseCopy.text("关闭", "Close", locale)))
-                    } else {
+                // Nothing is finished while the order is being composed: that page has × instead.
+                if !showsComposer {
+                    ToolbarItem(placement: .confirmationAction) {
                         Button("action.done") { model.flow.leave(); dismiss() }
                     }
                 }
@@ -237,7 +234,8 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet; var i
             onPay: pay,
             phoneLink: phoneLink,
             // Back to the route page, which reads the topic again and offers to start.
-            onPlay: { dismiss() }
+            onPlay: { dismiss() },
+            onClose: { model.flow.leave(); dismiss() }
         )
     }
     private var billSection: some View {
