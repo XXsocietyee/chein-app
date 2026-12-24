@@ -1,19 +1,24 @@
 import Foundation
 
-/// 按钮、垫子用的颜色，全从脚下那块地算出来，不另配。
+/// 按钮、垫子用的颜色。宠物模式那条路自己带着一份；别处从脚下那块地算出来。
 public struct SRPetModeColors: Equatable, Sendable {
     public let ink: SRGroundRGB, ground: SRGroundRGB, panel: SRGroundRGB, accent: SRGroundRGB, pad: SRGroundRGB, shadow: SRGroundRGB, shadowAlpha: Double
     public let look: DGLook
 
     public init(_ tone: SRGroundTone) {
-        look = tone.look; ink = SRGroundRGB(hex: tone.ink); ground = SRGroundRGB(hex: tone.ground)
+        look = tone.look; shadow = SRGroundRGB(hex: tone.shadow)
+        if let road = tone.road {
+            ink = SRGroundRGB(hex: road.ink); ground = SRGroundRGB(hex: road.back); panel = SRGroundRGB(hex: road.panel); accent = SRGroundRGB(hex: road.accent); pad = SRGroundRGB(hex: road.pad); shadowAlpha = road.shadowOpacity
+            return
+        }
+        ink = SRGroundRGB(hex: tone.ink); ground = SRGroundRGB(hex: tone.ground)
         // 面板先往字的方向浮起来一点；字会看不清，就改往反方向沉下去。
         let raised = ground.mixed(ink, 0.14), sunk = ground.mixed(tone.isLight ? .white : .black, 0.34)
         panel = raised.contrast(with: ink) >= 4.6 ? raised : sunk
         let bright = SRGroundRGB(hex: tone.accent)
         accent = bright.contrast(with: ground) >= 3 && bright.contrast(with: panel) >= 3 ? bright : ink
         pad = ground.mixed(ink, 0.3)
-        shadow = SRGroundRGB(hex: tone.shadow); shadowAlpha = tone.look == .stardust ? 0 : tone.shadowOpacity
+        shadowAlpha = tone.look == .stardust ? 0 : tone.shadowOpacity
     }
 }
 

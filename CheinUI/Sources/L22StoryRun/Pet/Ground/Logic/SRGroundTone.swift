@@ -15,6 +15,8 @@ public struct SRGroundTone: Equatable, Sendable {
     /// 这一格的骰子在画面上有多亮（网页里读像素读出来的）。换了别的骰子，由外面传新的。
     public var dieLuminance: Double
     public var sheet: SRGroundSheet?
+    /// 宠物模式走的那条路；别处是 nil。
+    public var road: SRGroundRoad?
 
     private struct Cell { var sky: String, ground: String, ink: String, accent: String, accent2: String, die: Double }
 
@@ -99,7 +101,7 @@ public struct SRGroundTone: Equatable, Sendable {
         let pool = light || look == .survival || look == .cyber ? 0.22 : 0.27
         return SRGroundTone(sky: sky, ground: ground, ink: ink, haze: sky, look: look, accent: accent, accent2: accent2,
                             lit: lit.hex, pool: pool, isLight: light, shadow: low.mixed(.black, light ? 0.72 : 0.9).hex,
-                            shadowOpacity: light ? 0.3 : 0.5, dieLuminance: die, sheet: nil)
+                            shadowOpacity: light ? 0.3 : 0.5, dieLuminance: die, sheet: nil, road: nil)
     }
 
     static func readable(_ ink: SRGroundRGB, on ground: SRGroundRGB) -> SRGroundRGB {

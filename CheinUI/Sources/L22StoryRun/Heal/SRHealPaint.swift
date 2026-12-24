@@ -18,8 +18,15 @@ struct SRHealPaint {
     func icon(_ c: GraphicsContext, _ stat: DGStat, scale s: Double, full: Bool, alpha: Double = 1) {
         let shape = outline(SRFeelShape.make(stat), s), color = Self.tint(stat)
         var c = c; c.opacity *= full ? alpha : alpha * 0.75
+        if !full { under(c, shape, 1.5 * s) }
         if full { c.fill(shape, with: .color(color)) }
         c.stroke(shape, with: .color(full ? color : ink), style: StrokeStyle(lineWidth: 1.5 * s, lineJoin: .round))
+    }
+
+    /// 末世的天有亮有暗，字的颜色在亮的那几张上不到两倍：边底下垫一道深的，哪张都看得清。
+    private func under(_ c: GraphicsContext, _ shape: Path, _ line: Double) {
+        guard look == .survival else { return }
+        c.stroke(shape, with: .color(Color(white: 0.05).opacity(0.75)), style: StrokeStyle(lineWidth: line + 3, lineJoin: .round))
     }
 
     /// filled 0…1；shaken 刚挨了一下是 1，慢慢退到 0；t 是它自己的秒数。原点在图形中间。
@@ -51,6 +58,7 @@ struct SRHealPaint {
             var g = c; g.opacity *= 0.9
             g.stroke(outline(shape, s) { i in ((seed(i) - 0.5) * 1.3, (seed(i + 50) - 0.5) * 1.3) }, with: .color(ink), style: StrokeStyle(lineWidth: 2.4, lineJoin: .round))
         case .survival:   // 一道道划满
+            under(c, whole, 2.4)
             var g = c; g.clip(to: whole)
             for i in 0..<Int((30 * u).rounded(.up)) {
                 let y = 23 - Double(i) * 0.78 - shape.middle, w = (seed(i * 3) - 0.5) * 1.6

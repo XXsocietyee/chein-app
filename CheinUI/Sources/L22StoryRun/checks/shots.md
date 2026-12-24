@@ -100,7 +100,7 @@
 | dice-reroll-lost | 重掷还是没过 | 重掷还是没过 | `SRRunScene` | 全部 | 默认 | 减弱 | 定了，不再问。App 等 21 秒 |
 | dice-no-luck | 没有幸运，没过就定了 | 没有幸运，没过就定了 | `SRRunScene` | 全部 | 默认 | 减弱 | 不出现「再掷」。App 等 11 秒 |
 | dice-back | 骰子飞回那个字后面 | 路上险胜 | `SRRunScene` | 全部 | 默认 | 减弱 | 页面立起来，骰子落回句尾。App 等 13 秒 |
-| dice-end-ready | 结尾：等你拎 | 结尾可以掷 | `SRRunScene` | 全部 | 默认 | 减弱 | 宠物坐下来把自己那颗震亮，22；支线 +2 在里面，没有开局的线索；「最后一次，我陪你掷」。App 等 4 秒 |
+| dice-end-ready | 结尾：等你拎 | 结尾可以掷 | `SRRunScene` | 全部 | 默认 | 减弱 | 宠物坐下来把自己那颗震亮，22；支线 +2 在里面，没有开局的线索；「这回，我可不让你」。App 等 4 秒 |
 | dice-end-whole | 结尾过了 | 圆满 | `SRRunScene` | 全部 | 默认 | 减弱 | 三场里最重的一下。App 等 12 秒 |
 | dice-end-regret | 结尾没过 | 遗憾 | `SRRunScene` | 全部 | 默认 | 减弱 | 光停在半路。App 等 12 秒 |
 | dice-end-direct | 结尾：没有支线的加成 | 绕过骰子那一站，直接掷结尾 | `SRRunScene` | 全部 | 默认 | 减弱 | 只列服务器给的加成。App 等 4 秒 |
