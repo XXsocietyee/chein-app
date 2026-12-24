@@ -92,5 +92,17 @@ class InboxHandoverSentence(unittest.TestCase):
         self.assertEqual(old, [])
 
 
+class OrganizerNoteTwoRows(unittest.TestCase):
+    """official-organizer `.r2ta-ta.sm` (rows 2, 15 px / 1.5, padding 10): the 补充说明 field is 64 pt, and grows."""
+
+    def test_note_is_two_rows(self):
+        note = body(read("L11OfficialOps.swift"), "private struct L11OpsNote: View {")
+        self.assertIn("static let minHeight: CGFloat = 64", note)
+        self.assertIn(".lineLimit(2...6)", note)
+        self.assertIn("minHeight: L11OpsNote.minHeight", note)
+        self.assertNotIn(".frame(height", note)
+        self.assertNotIn("lineLimit(1...", note)
+
+
 if __name__ == "__main__":
     unittest.main()

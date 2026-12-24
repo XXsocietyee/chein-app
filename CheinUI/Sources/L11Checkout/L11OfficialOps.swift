@@ -1100,14 +1100,17 @@ private struct L11OpsNote: View {
     @Binding var text: String
     var limit = 200
 
+    static let minHeight: CGFloat = 64
+
     var body: some View {
         TextField(placeholder, text: $text, axis: .vertical)
             .font(.chein(.subhead))
             .foregroundStyle(CheinPaper.ink)
-            .lineLimit(1...6)
+            // `.r2ta-ta.sm` is a two-row textarea: 15 px at 1.5 line height plus 10 px above and below, 64 pt.
+            .lineLimit(2...6)
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: L11OpsNote.minHeight, alignment: .topLeading)
             .background(CheinPaper.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .onChange(of: text) { _, value in
                 if value.count > limit { text = String(value.prefix(limit)) }
