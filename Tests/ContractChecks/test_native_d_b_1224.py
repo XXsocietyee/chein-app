@@ -230,6 +230,24 @@ class RowsStackAtLargestText(unittest.TestCase):
         self.assertIn("ScrollView {", body)
         self.assertIn(".scrollBounceBehavior(.basedOnSize)", body)
 
+    def test_account_state_button_wraps_at_largest_text(self) -> None:
+        text = read(L15 / "AccountSupport.swift")
+        button = text[text.index("struct AccountStateButton: View"):]
+        button = button[:button.index(".buttonStyle(AccountPressStyle())")]
+        self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : 1)", button)
+        self.assertNotIn(".lineLimit(1)", button)
+
+    def test_deregister_code_row(self) -> None:
+        self._assert_stacks(read(L15 / "DeregisterScreen.swift"), "struct DeregisterScreen: View", "extension DeregisterScreen")
+
+    def test_seals_are_clamped_only_where_decorative(self) -> None:
+        address = read(L15 / "AddressScreens.swift")
+        self.assertIn(".dynamicTypeSize(...DynamicTypeSize.xxxLarge)\n                        .foregroundStyle(CheinPaper.onSeal)", address)
+        marketing = read(L15 / "MarketingScreen.swift")
+        mark = marketing[marketing.index("Text(merchant.mark)"):marketing.index("Text(hub.text(merchant.name))")]
+        self.assertIn(".dynamicTypeSize(...DynamicTypeSize.xLarge)", mark)
+        self.assertIn(".accessibilityHidden(true)", mark)
+
     def test_l05_cell(self) -> None:
         self._assert_stacks(read(L05 / "Chrome.swift"), "struct L05Cell: View", "if let action {")
 
