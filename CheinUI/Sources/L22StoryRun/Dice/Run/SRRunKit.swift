@@ -28,6 +28,7 @@ import SwiftUI
                                   verdict: verdict, feel: feel, origin: origin, known: scene.known)
         self.feel = feel; self.dice = dice; self.pet = pet; self.win = win; self.verdict = verdict
 
+        verdict.bottom = { [weak director] in director?.bottomInset ?? 0 }
         director.drive(dice, pet: pet)
         // 光冲过去、刚好够到的那一下，地上跟着荡一圈。
         win.onRipple = { [weak director] in director?.ripple($0, $1) }

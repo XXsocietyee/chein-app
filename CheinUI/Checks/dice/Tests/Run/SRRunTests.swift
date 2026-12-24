@@ -164,7 +164,7 @@ final class SRRunTests: XCTestCase {
             let all = SRRunLedger.untilVerdict(receipt: receipt, bonuses: bonuses, need: server.need, kind: kind, reduced: false), late = line.handoffAt * 1000 - before
             XCTAssertLessThanOrEqual(late, kind == .first && n == 20 ? 80 : 0, "\(kind) \(n) 慢了")
             XCTAssertGreaterThanOrEqual(late, -100, "\(kind) \(n) 快了")
-            XCTAssertEqual((all - line.handoffAt) * 1000, play, accuracy: 50, "\(kind) \(n)")
+            XCTAssertEqual((all - line.handoffAt) * 1000, max(play, SRWinWord.least * 1000), accuracy: 50, "\(kind) \(n)")
         }
         XCTAssertEqual(DGRollKind.allCases.map { SRRunLedger.untilReady($0, fromStory: true) }.map { ($0 * 100).rounded() }, [138, 69, 116])
         XCTAssertEqual(SRRunLedger.untilReady(.first, fromStory: false), 0.78)

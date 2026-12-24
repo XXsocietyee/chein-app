@@ -47,11 +47,15 @@ struct SRDuelVerdictInput: Equatable, Sendable {
 }
 /// 输赢那一层的口子：从 play 到它返回，宠物和两颗骰子的光都归它。
 @MainActor protocol SRDuelVerdict: AnyObject {
+    /// 结果到了，先把输赢说出来；play 随后就到。
+    func call(_ input: SRDuelVerdictInput)
     func play(_ input: SRDuelVerdictInput) async
     func hurry()
     /// 开局后面还有两屏：灯收掉，宠物和骰子还回来。
     func leave()
 }
+
+extension SRDuelVerdict { func call(_ input: SRDuelVerdictInput) {} }
 
 /// 地面、输赢、宠物、骰子四层要一起用的镜头和光。每一帧会变，单独放，第 5 层不跟着重算。
 /// entry：刚进来时镜头还差多少收好，1…0。

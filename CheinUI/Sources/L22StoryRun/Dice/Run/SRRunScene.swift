@@ -85,6 +85,8 @@ struct SRRunScene: View {
                 SRWinFront(stage: kit.win).id(scene.camera.height)
             }
             .winLens(kit.win).enters(entrance, scene.camera)
+            // 字不套镜头：推近的时候它不动。
+            SRWinWordView(model: kit.verdict.word, look: look, palette: palette, width: scene.camera.width)
         }
     }
 

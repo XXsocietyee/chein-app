@@ -81,6 +81,9 @@ import SwiftUI
     private var isHandedOver = false
     /// 松手那一刻的光。
     private var carriedHeat: Double?
+    /// 点了「认了」，它正说着最后那一句；从什么时候开始说的，至少留多久。
+    private var hasAccepted = false, saidAt = 0.0
+    private static let readable = 1.2
     /// 宠物该站的地方。人还没走到就又往前挪一点时，从这儿接着算。
     var post: DGGround
     /// 手指按在离把手中心多远的地方。
@@ -354,7 +357,16 @@ import SwiftUI
         guard canHurry else { return }
         if phase == .clue || phase == .dealing { if clock.isBusy || grains.value?.isPouring == true { clock.hurry() } } else { send(.tap) }
     }
-    func acceptTapped() { buzz(.tap); send(.accept) }
+    func acceptTapped() {
+        guard !isBusy else { return }
+        buzz(.tap)
+        send(.accept)
+        // 问完了，它才说「归我了」。
+        guard phase == .asking, !input.lines.lost.isEmpty else { return }
+        hasAccepted = true; saidAt = clock.now
+        speak(input.lines.lost, nil)
+        petPlay(.talk)
+    }
     func rerollTapped() { guard !isBusy else { return }; send(.reroll) }
 
     // MARK: 往下走
@@ -395,7 +407,9 @@ import SwiftUI
                 clock.hurry()
             case .addBonuses(let receipt): addBonuses(receipt)
             case .judge(let receipt): judge(receipt)
-            case .ask(let luck): askAgain(luck)
+            case .ask(let luck):
+                hasAccepted = false
+                askAgain(luck)
             case .burnLuck(let luck): burn(luck)
 
             case .showClue(let text): showClue(text)
@@ -681,16 +695,28 @@ import SwiftUI
         later(SRDuelRowPlan.breath) { me in me.heatGoal = 1; me.merge(receipt, plan) }
     }
 
-    private func judge(_ receipt: DGReceipt) {
+    private func judge(_ receipt: DGReceipt, isFirst: Bool = true) {
         push = 0
+        let ask = SRDuelVerdictInput(receipt: receipt, need: input.need, kind: input.kind, elapsed: clock.now - landedAt, leaped: leaped, reduced: clock.reduced)
+        // 大字不等镜头；再叫一遍也只出一次。
+        verdict?.call(ask)
+        if isFirst {
+            clock.calm()
+            speak(nil)
+            // 输了马上接一句。还能再掷就先不说「归我了」，等问完再说。
+            if !receipt.passed, !receipt.canReroll || receipt.rerolled, !input.lines.lost.isEmpty {
+                clock.after(SRWinWord.talk, exact: true) { [weak self] in
+                    guard let self, !isOver, !isRetreating, phase == .judging else { return }
+                    speak(input.lines.lost, nil)
+                }
+            }
+        }
         // 镜头还在把骰子带回中间：等它停，光才从对的地方出来。
-        guard abs(camera.pan - pan) < 0.02 else { return later(0.03) { $0.judge(receipt) } }
+        guard abs(camera.pan - pan) < 0.02 else { return later(0.03) { $0.judge(receipt, isFirst: false) } }
         stretch = 0; leaning = 0
         unwatch()
-        speak(nil)
         isHandedOver = true
         clock.calm()
-        let ask = SRDuelVerdictInput(receipt: receipt, need: input.need, kind: input.kind, elapsed: clock.now - landedAt, leaped: leaped, reduced: clock.reduced)
         act { me in
             if let verdict = me.verdict { await verdict.play(ask) } else { me.die.light(receipt.lucky ? .lucky : receipt.critical ? .critical : receipt.passed ? .passed : .failed) }
             guard !me.isOver, !Task.isCancelled else { return }
@@ -702,7 +728,7 @@ import SwiftUI
     // MARK: 认了、再掷
 
     private func askAgain(_ luck: Int) {
-        guard askLuck == nil else { return }   // 「认了」没送到：按钮本来就还在
+        guard askLuck == nil else { return speak(input.lines.ask, nil) }   // 「认了」没送到：按钮本来就还在，它接着问
         isHandedOver = false   // 骰子里还留着的那点光不收
         push = 0
         starFrames = [:]
@@ -798,6 +824,8 @@ import SwiftUI
 
     private func finish(_ receipt: DGReceipt) {
         askLuck = nil
+        // 认了以后那一句让人读完。
+        if hasAccepted, clock.now < saidAt + Self.readable { return clock.after(saidAt + Self.readable - clock.now, exact: true) { [weak self] in if let self, !isOver, !isRetreating { finish(receipt) } } }
         if input.kind == .first {
             // 按下去那一刻它已经跳过了，这里只把剩下的等完。
             later(SRDuelLayout.farewell(since: setOffAt, now: clock.now)) { $0.close(receipt) }
@@ -815,7 +843,7 @@ import SwiftUI
     }
 
     private func close(_ receipt: DGReceipt) {
-        speak(nil)
+        if !hasAccepted { speak(nil) }   // 那一句跟着这一屏一起淡
         isOut = true
         onFinish(receipt)
         clock.after(0.46, exact: true) { [weak self] in
