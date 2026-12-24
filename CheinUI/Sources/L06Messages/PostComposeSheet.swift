@@ -75,6 +75,8 @@ struct PostComposeView: View {
     /// 0 = the sample pages, which have no account; nil = nobody is signed in, so nothing is saved.
     private var account: Int? { liveRegistered ? liveData?.accountID : 0 }
     private var dirty: Bool { L06PostComposeRules.isDirty(text: text, photoCount: photos.count) }
+    /// The body of the post being edited as it was read; nil until it is (and for a new post).
+    @State private var editOriginal: String?
     private var canPublish: Bool { L06PostComposeRules.canSubmit(text: text, photoCount: photos.count, editing: editing) }
     private var busy: Bool { phase == "submitting" }
     /// The prototype's kit states seed the form with its sample copy, only in the preview presentation.
@@ -739,6 +741,7 @@ struct PostComposeView: View {
             switch await data.editablePost(id: id) {
             case .loaded(let body):
                 if text.isEmpty { text = body }
+                editOriginal = body
             case .loading:
                 break
             case .empty, .failed:
@@ -778,7 +781,7 @@ struct PostComposeView: View {
             return
         }
         guard !busy else { return }
-        switch L06PostComposeRules.cancelDecision(dirty: dirty, editing: editing) {
+        switch L06PostComposeRules.cancelDecision(dirty: dirty, editing: editing, changed: L06PostComposeRules.editChanged(text: text, original: editOriginal)) {
         case .close:
             closeComposer()
         case .confirmDiscard:

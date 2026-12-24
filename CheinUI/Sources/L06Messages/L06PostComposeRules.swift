@@ -52,10 +52,17 @@ enum L06PostComposeRules {
         case confirmDiscard
     }
 
-    /// post.js `cmpCancel` (post.js:221-224): editing a post, or nothing written, closes at once; new text or pictures
-    /// ask 要保存为草稿吗？.
-    static func cancelDecision(dirty: Bool, editing: Bool = false) -> CancelDecision {
-        dirty && !editing ? .confirmDiscard : .close
+    /// 取消: nothing written closes at once; new text or pictures ask 要保存为草稿吗？ (post.js `cmpCancel`). Editing a
+    /// post asks 放弃这篇帖文？ only when the body was changed: post.js closes at once, but changes are never lost silently.
+    static func cancelDecision(dirty: Bool, editing: Bool = false, changed: Bool = false) -> CancelDecision {
+        if editing { return changed ? .confirmDiscard : .close }
+        return dirty ? .confirmDiscard : .close
+    }
+
+    /// The edited body differs from the one read. Before the read answered, any text counts as a change.
+    static func editChanged(text: String, original: String?) -> Bool {
+        guard let original else { return !trimmed(text).isEmpty }
+        return trimmed(text) != trimmed(original)
     }
 
     /// O8: the done page after 发布 (proto channel/post.js `success` / `review`). A post is published first and

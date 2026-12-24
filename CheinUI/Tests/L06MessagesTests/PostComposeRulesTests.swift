@@ -15,9 +15,13 @@ import Testing
 @Test func dirtyCancelAsksBeforeClosing() {
     #expect(L06PostComposeRules.cancelDecision(dirty: false) == .close)
     #expect(L06PostComposeRules.cancelDecision(dirty: true) == .confirmDiscard)
-    // post.js cmpCancel: editing closes at once, changed or not.
-    #expect(L06PostComposeRules.cancelDecision(dirty: true, editing: true) == .close)
+    // Editing: an unchanged post closes at once, a changed one asks first.
+    #expect(L06PostComposeRules.cancelDecision(dirty: true, editing: true, changed: false) == .close)
+    #expect(L06PostComposeRules.cancelDecision(dirty: true, editing: true, changed: true) == .confirmDiscard)
     #expect(L06PostComposeRules.cancelDecision(dirty: false, editing: true) == .close)
+    #expect(L06PostComposeRules.editChanged(text: "灯谜解开了", original: "灯谜解开了 ") == false)
+    #expect(L06PostComposeRules.editChanged(text: "灯谜解开了！", original: "灯谜解开了") == true)
+    #expect(L06PostComposeRules.editChanged(text: "", original: nil) == false)
     #expect(L06PostComposeRules.cancelDecision(dirty: true, editing: false) == .confirmDiscard)
     #expect(L06PostComposeRules.isDirty(text: "  ", photoCount: 0) == false)
     #expect(L06PostComposeRules.isDirty(text: "夜跑", photoCount: 0) == true)
