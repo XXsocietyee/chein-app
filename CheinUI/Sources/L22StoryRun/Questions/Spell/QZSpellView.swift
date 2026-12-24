@@ -16,7 +16,6 @@ public struct QZSpellView: View {
     @State private var model = QZSpellModel()
     @GestureState private var pressing = false
     @Environment(\.qzQuestionReady) private var ready
-    @Environment(\.feelIsDice) private var isDice
 
     public init(question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: @escaping (QZEvent) -> Void) {
         self.question = question; self.phase = phase; given = context; self.onEvent = onEvent

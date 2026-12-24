@@ -191,7 +191,7 @@ private struct L19RunWire: RunTransport {
         for station in play.stations {
             // 没写章的站跟着上一站。
             at = chapters.firstIndex { $0.id == station.chapterID.map { String($0) } } ?? at
-            chapters[at].blocks += blocks(station, number: numbers[station.id] ?? 0, chapter: chapters[at].id, run: run)
+            chapters[at].blocks += blocks(station, number: numbers[station.id] ?? 0, chapter: chapters[at].id, run: run, shown: body.first { String($0.id) == chapters[at].id }?.pictureURL)
         }
         let echoes = run?.echo ?? []
         let said = { (echo: RunState.Echo) in StorySaid(text: echo.text, after: echo.after.joined(separator: "\n")) }
@@ -230,12 +230,15 @@ private struct L19RunWire: RunTransport {
         return picture + chapter.paragraphs.enumerated().map { StoryBlock(id: StoryWeave.blockID(chapter: id, key: "p\($0.offset)"), kind: .text($0.element)) }
     }
 
-    private func blocks(_ station: L19PlayStation, number: Int, chapter: String, run: RunState?) -> [StoryBlock] {
+    /// 做完的站放一张配图，和这一章顶上那张相同就不再放。没开掷骰的主题照旧不放。
+    static func picture(_ station: L19PlayStation, dice: Bool, shown: URL?) -> URL? { dice && station.pictureURL != shown ? station.pictureURL : nil }
+
+    private func blocks(_ station: L19PlayStation, number: Int, chapter: String, run: RunState?, shown: URL?) -> [StoryBlock] {
         func block(_ key: String, _ kind: StoryBlock.Kind) -> StoryBlock { StoryBlock(id: StoryWeave.blockID(chapter: chapter, key: "\(station.id).\(key)"), kind: kind) }
         let stop = block("stop", .stop(StoryStop(id: number, name: station.name, state: state(station, number: number, run: run))))
         // 做完以前，这一站自己的话由 `stopExtra` 在到了以后说。
         guard station.done else { return [stop] }
-        return [stop] + [("story", station.story), ("passed", station.passed)].compactMap { key, text in L19StoryToolsPlan.clean(text).map { block(key, .text($0)) } }
+        return [stop] + (Self.picture(station, dice: run != nil, shown: shown).map { [block("picture", .image($0, alt: station.name, aspect: 4.0 / 3))] } ?? []) + [("story", station.story), ("passed", station.passed)].compactMap { key, text in L19StoryToolsPlan.clean(text).map { block(key, .text($0)) } }
     }
 
     private func state(_ station: L19PlayStation, number: Int, run: RunState?) -> StoryStop.State {

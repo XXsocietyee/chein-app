@@ -32,7 +32,6 @@ public struct QZChoiceDotView: View {
     @Environment(\.qzChoiceDotStory) private var story
     @Environment(\.qzQuestionReady) private var ready
     @Environment(\.qzStoryScope) private var scope
-    @Environment(\.feelIsDice) private var isDice
 
     public init(question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: @escaping (QZEvent) -> Void) {
         self.question = question; self.phase = phase; given = context; self.onEvent = onEvent

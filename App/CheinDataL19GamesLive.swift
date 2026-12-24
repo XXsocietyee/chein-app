@@ -462,7 +462,8 @@ import QuestifyCore
                 closedReason: Self.closedReason(node) ?? "",
                 fork: result.mode == 1 && Self.hasBranchKit(node),
                 chapterID: node.chapterID,
-                questionKit: result.mode == 1 ? PlayQuestionKit.name(config: node.advancedConfig) : nil
+                questionKit: result.mode == 1 ? PlayQuestionKit.name(config: node.advancedConfig) : nil,
+                picture: Self.picture(node)
             )
         }
         let mode: L19PlayMode
@@ -531,6 +532,11 @@ import QuestifyCore
                 open: ChapterArrivalLock.opens(arrivedAtStop: reached, chapterLocked: chapter.chapterLocked)
             )
         }
+    }
+
+    /// 这一站的配图，来自同一份站点数据，不另发请求。服务器说藏（`imgHidden`）就不给；到没到过由 `L19PlayStation` 再把一道。
+    static func picture(_ node: PlayNode) -> String? {
+        node.imgHidden == true ? nil : PlayStationImageResolver.first(node.imageURL).map(PlayStationImageResolver.secured)
     }
 
     /// ui-1 play-story: the station's `advancedConfigJson` has an enabled `branch` section (MP advanced-game branch).

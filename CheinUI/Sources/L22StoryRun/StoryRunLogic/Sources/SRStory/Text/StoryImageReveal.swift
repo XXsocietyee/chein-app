@@ -52,8 +52,8 @@ public enum StoryImageReveal {
     /// 图的下沿渐隐从 72% 处开始（从上往下量）。
     public static let bottomFade = 0.72
     public static let slats = 9
-    /// 页面停多久算停住了：翻到一半的图这时自己翻完。
-    public static let rest = 0.3
+    /// 页面停多久算停住了：翻到一半的图这时自己翻完。追满要 0.36 秒，合起来不到 0.6 秒，和小程序同一组数。
+    public static let rest = 0.2
     static let meltPoints = 61
 
     static func unit(_ v: Double) -> Double { v.isNaN ? 0 : min(1, max(0, v)) }
