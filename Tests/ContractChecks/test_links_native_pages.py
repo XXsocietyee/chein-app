@@ -31,7 +31,8 @@ FILTERED = {
     'L20Play': {'play-merchant': {'id'}, 'poi-challenge': {'poiId'}},
 }
 # links-next-1224: every page closed in 1.0 and its parent (review's rule). A new closed page must be listed here.
-CLOSED = {'city-stamp': 'roam', 'citynode-code': 'roam', 'market-pass': 'market', 'video-bounty': 'home', 'play-circle': 'roam'}
+CLOSED = {'city-stamp': 'roam', 'citynode-code': 'roam', 'market-pass': 'market', 'video-bounty': 'home', 'play-circle': 'roam',
+          'club-settlement': 'club-detail', 'club-payout': 'club-detail'}
 # Pages of the app itself that every lane may open (no lane catalogue), with the params they read.
 APP_PAGES = {'member-profile': {'id'}}
 L09_KEYS = {'clubId', 'activityId', 'sessionId', 'memberId', 'registrationId', 'topicId', 'eventId', 'settleClub'}
@@ -259,12 +260,22 @@ class LinksOpenNativePagesTests(unittest.TestCase):
         rows = block(body, 'static let rows: [String: Row] = [', '\n    ]\n')
         # One column of the one table: every `closed:` names its gate and its parent.
         self.assertEqual(body.count('closed: Closed('), rows.count('closed: Closed('))
-        found = re.findall(r'Row\(page: "([a-z0-9-]+)"[^\n]*?(?:\n[^\n]*?)??closed: Closed\(gate: \.([A-Za-z]+), parent: (home|roam|"[a-z0-9-]+")\)\)', rows)
+        found = re.findall(r'Row\(page: "([a-z0-9-]+)"[^\n]*?(?:\n(?![^\n]*": Row\()[^\n]*?){0,2}?closed: Closed\(gate: \.([A-Za-z]+), parent: (home|roam|"[a-z0-9-]+")'
+                           r'(?:, parentParams: \[([^\]]*)\], fallback: "([a-z0-9-]+)")?\)\)', rows)
         self.assertEqual(len(found), rows.count('closed: Closed('), 'a closed page without a gate and a parent')
-        closed = {page: parent.strip('"') for page, _, parent in found}
+        closed = {page: parent.strip('"') for page, _, parent, _, _ in found}
+        owner = owners()
+        for page, _, parent, params, fallback in found:
+            # A parent that takes an id gets it through its lane (club-detail: L08 hands every param), and names a fallback.
+            if params:
+                self.assertIn(owner[parent.strip('"')], ALL_PARAMS, page)
+                self.assertTrue(fallback, page)
+            if fallback:
+                self.assertIn(fallback, owner, page)
+                self.assertNotIn(fallback, CLOSED, page)
         self.assertEqual(closed, CLOSED, 'a closed page is not listed with its parent')
         open_pages = {'home', 'roam'} | set(re.findall(r'"([a-z]+)"', block(body, 'static func tabPage(_ tab: RootTab) -> String {', '\n    }\n')))
-        open_pages |= {page for page, _ in table_pages()} - set(CLOSED)
+        open_pages |= ({page for page, _ in table_pages()} | set(owners())) - set(CLOSED)
         for page, parent in CLOSED.items():
             self.assertNotIn(parent, CLOSED, '%s opens a closed parent' % page)
             self.assertIn(parent, open_pages, '%s: parent %s is no open page' % (page, parent))
@@ -285,7 +296,8 @@ class LinksOpenNativePagesTests(unittest.TestCase):
         self.assertIn('static let passesSoldOnIOS = false', read('App/MPParityKit.swift'))
         # Every way in asks it: links and scans, taps and islands.
         self.assertIn('guard let closed = closedInV1[request.page], !gates.isOpen(closed.gate) else { return request }', body)
-        self.assertIn('return CheinOpenRequest(page: closed.parent)', body)
+        self.assertIn('guard let id = digits(request.params[key]) else { return CheinOpenRequest(page: closed.fallback ?? home) }', body)
+        self.assertIn('return CheinOpenRequest(page: closed.parent, params: params)', body)
         self.assertIn('.map { NotificationTapPage.gated($0, gates: .current) }', read(INTAKE))
         self.assertNotIn('citynode-code', block(read(INTAKE), 'static func request(_ link: MiniProgramPageLink) -> CheinOpenRequest? {', 'default:'))
         self.assertIn('let request = NotificationTapPage.gated(asked, gates: .current)\n        QuestAppIntentInbox.shared.post(request)', read(ENTRY))

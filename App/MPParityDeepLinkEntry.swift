@@ -292,6 +292,10 @@ enum NotificationTapPage {
         let gate: Gate
         /// The nearest open page above it (漫游, a tab, or a row page that is not closed); 首页 when none is open.
         let parent: String
+        /// The ids the parent reads: parent param name → the closed page's param (already digits by its row).
+        var parentParams: [String: String] = [:]
+        /// Opened instead of `parent` when one of those ids is missing.
+        var fallback: String? = nil
     }
 
     enum Gate: Equatable, CaseIterable {
@@ -373,7 +377,9 @@ enum NotificationTapPage {
         "pages/searchmap/index": Row(page: "search-map"),
         "pages/shezhi/about/index": Row(page: "about"),
         "pages/shezhi/marketing/index": Row(page: "marketing"),
-        "pages/square/list/index": Row(page: "square"),
+        // QA-392: the approved feed, not the old post page `square`. The link takes no key (Core's `openPages`), so
+        // no post id: a post opens by `pages/square/detail/index?id=` (a content link → post-detail).
+        "pages/square/list/index": Row(page: "post-feed"),
         // `entry=code` (the only accepted form): 加入码 opens as a sheet over 我的队伍 (L10 team-join).
         "pages/team/join/index": Row(page: "team-join"),
         "subpackageA/pages/assetcenter/analysis/index": Row(page: "earnings-analysis"),
@@ -447,6 +453,15 @@ enum NotificationTapPage {
         // Circle themes were merged into free exploration (`PlayCircleLegacyLink`): with a topic the play opens
         // (`circle(_:)`, asked before this row); without one the circle page is only 探索链接不完整, so 漫游.
         "pages/play/circle/index": Row(page: "play-circle", closed: Closed(gate: .never, parent: roam)),
+        // Club money pages are closed in 1.0 (review): a settlement or payout notice opens that club (L08 club-detail
+        // reads `id`) by its `clubId` (or the older `id`), digits only; without a club (`mine=1`), 我的俱乐部.
+        // Before, a tap opened 首页; these paths are no reviewed link (Core does not accept them).
+        "pages/club/settlement/index": Row(page: "club-settlement", details: [Detail(key: "clubId", page: "club-settlement", param: "clubId"),
+                                                                             Detail(key: "id", page: "club-settlement", param: "clubId")],
+                                           closed: Closed(gate: .never, parent: "club-detail", parentParams: ["id": "clubId"], fallback: "club-mine")),
+        "pages/club/payout-receiver/index": Row(page: "club-payout", details: [Detail(key: "clubId", page: "club-payout", param: "clubId"),
+                                                                              Detail(key: "id", page: "club-payout", param: "clubId")],
+                                                closed: Closed(gate: .never, parent: "club-detail", parentParams: ["id": "clubId"], fallback: "club-mine")),
     ]
 
     /// links-next-1224: the `closed` column of `rows`, by page id (read from the table, not a second table).
@@ -456,11 +471,17 @@ enum NotificationTapPage {
         return pages
     }()
 
-    /// links-next-1224: a page closed in 1.0 (gate shut) opens its parent, with no params; any other page as asked.
+    /// links-next-1224: a page closed in 1.0 (gate shut) opens its parent, with only the ids the parent reads (else
+    /// the closed row's fallback); any other page as asked.
     /// Links and scans ask it in `NativeSessionLinkPage.request(_:)`, taps in `MPNotificationTapRouter.deliver`.
     static func gated(_ request: CheinOpenRequest, gates: Gates) -> CheinOpenRequest {
         guard let closed = closedInV1[request.page], !gates.isOpen(closed.gate) else { return request }
-        return CheinOpenRequest(page: closed.parent)
+        var params: [String: String] = [:]
+        for (name, key) in closed.parentParams {
+            guard let id = digits(request.params[key]) else { return CheinOpenRequest(page: closed.fallback ?? home) }
+            params[name] = id
+        }
+        return CheinOpenRequest(page: closed.parent, params: params)
     }
 
     /// links-native-1224: the one lookup. Tab pages switch the tab, play links open the play, a row opens its page

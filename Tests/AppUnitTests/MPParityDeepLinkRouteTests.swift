@@ -352,7 +352,7 @@ import XCTest
         "pages/privacy/index": "privacy", "pages/publish/activity/index": "publish-activity",
         "pages/publish/template-intro/index": "publish-template", "pages/publish/topicadd/topicadd": "publish-topic",
         "pages/search2/index": "search", "pages/searchmap/index": "search-map", "pages/shezhi/about/index": "about",
-        "pages/shezhi/marketing/index": "marketing", "pages/shezhi/shezhi": "settings", "pages/square/list/index": "square",
+        "pages/shezhi/marketing/index": "marketing", "pages/shezhi/shezhi": "settings", "pages/square/list/index": "post-feed",
         "subpackageA/pages/assetcenter/analysis/index": "earnings-analysis", "subpackageA/pages/assetcenter/earnings/index": "earnings",
         "subpackageA/pages/assetcenter/income-detail/income-detail": "income-detail", "subpackageA/pages/myproject/index": "my-projects",
         "subpackageB/pages/im/list/index": "im-list", "subpackageJourney/pages/promo/index": "journey-promo",
@@ -439,6 +439,12 @@ import XCTest
             ("subpackageA/pages/video-bounty/index?topicId=7&campaignKey=x", ("home", [:]), ("home", [:])),
             ("pages/play/circle/index", ("roam", [:]), ("roam", [:])),
             ("pages/play/circle/index?inviteCode=AB12cd", ("roam", [:]), ("roam", [:])),
+            // Club money pages (closed in 1.0): that club by its id, else 我的俱乐部.
+            ("pages/club/settlement/index?clubId=41", ("club-detail", ["id": "41"]), ("club-detail", ["id": "41"])),
+            ("pages/club/settlement/index?id=41&personal=1", ("club-detail", ["id": "41"]), ("club-detail", ["id": "41"])),
+            ("pages/club/settlement/index?mine=1", ("club-mine", [:]), ("club-mine", [:])),
+            ("pages/club/payout-receiver/index?clubId=41", ("club-detail", ["id": "41"]), ("club-detail", ["id": "41"])),
+            ("pages/club/payout-receiver/index?mine=1", ("club-mine", [:]), ("club-mine", [:])),
         ]
         for (path, closed, opened) in cases {
             XCTAssertTrue(tap(path, shut) == closed, "shut: " + path)
@@ -446,6 +452,8 @@ import XCTest
         }
         for bad in Self.badIDs {
             XCTAssertTrue(tap("subpackageRoam/citynode-code/index?poiId=\(bad)", open) == ("roam", [:]), bad)
+            XCTAssertTrue(tap("pages/club/settlement/index?clubId=\(bad)", open) == ("club-mine", [:]), bad)
+            XCTAssertTrue(tap("pages/club/payout-receiver/index?clubId=\(bad)", open) == ("club-mine", [:]), bad)
         }
         // One switch shut leaves the other pages alone.
         var stampOnly = open
@@ -463,10 +471,12 @@ import XCTest
         }
         XCTAssertFalse(NotificationTapPage.Gates.current.passShop)
         // Every closed page has a parent, and that parent is not itself closed.
-        XCTAssertEqual(Set(NotificationTapPage.closedInV1.keys), ["city-stamp", "citynode-code", "market-pass", "video-bounty", "play-circle"])
+        XCTAssertEqual(Set(NotificationTapPage.closedInV1.keys), ["city-stamp", "citynode-code", "market-pass", "video-bounty", "play-circle",
+                                                                     "club-settlement", "club-payout"])
         for (page, closed) in NotificationTapPage.closedInV1 {
             XCTAssertFalse(closed.parent.isEmpty, page)
             XCTAssertNil(NotificationTapPage.closedInV1[closed.parent], page)
+            if let fallback = closed.fallback { XCTAssertNil(NotificationTapPage.closedInV1[fallback], page) }
         }
         // An open page passes unchanged, params and all.
         let other = NotificationTapPage.gated(CheinOpenRequest(page: "roam-nearby", params: ["x": "1"]), gates: shut)
@@ -529,6 +539,12 @@ import XCTest
         XCTAssertTrue(link("pages/userinfo/userinfo?userId=41&tab=posts").map { $0 == ("member-profile", ["id": "41"]) } ?? false)
         XCTAssertTrue(link("pages/userinfo/userinfo?id=41&topicId=7&chapterId=8").map { $0 == ("member-profile", ["id": "41"]) } ?? false)
         XCTAssertTrue(tap("subpackageMember/orderinfo/orderinfo?outTradeNo=QA900001") == ("order-list", [:]))
+        // QA-392: the post list opens the approved feed. Core accepts no key for it, so a link with an id is refused
+        // and a tap ignores it; a post opens by its detail link.
+        XCTAssertTrue(link("pages/square/list/index").map { $0 == ("post-feed", [:]) } ?? false)
+        XCTAssertNil(link("pages/square/list/index?id=41"))
+        XCTAssertTrue(tap("pages/square/list/index?id=41") == ("post-feed", [:]))
+        XCTAssertTrue(tap("pages/square/detail/index?id=41") == ("post-detail", ["id": "41"]))
     }
 
     func testFreeTextNeverBecomesAParam() {
