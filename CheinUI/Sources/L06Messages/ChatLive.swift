@@ -47,9 +47,9 @@ extension L06ChatView {
 
     /// Older messages go in front; the first one on screen stays where it was (`keepTop`).
     func loadLiveEarlier() {
-        let top = model.messages.first?.id
+        guard !live.loadingOlder, !live.catchingUp, model.keepTop == nil else { return }
+        model.keepTop = model.messages.first?.id
         Task { @MainActor in
-            model.keepTop = top
             await live.loadOlder()
             model.keepTop = nil
         }

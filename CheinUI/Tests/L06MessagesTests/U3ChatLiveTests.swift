@@ -26,6 +26,10 @@ private final class FakeChatData: U3ChatLiveData {
     private(set) var markedRead = 0
     private(set) var muteCalls = 0
     private(set) var latestCalls: [Bool] = []
+    var memory: U3ChatLiveMemory?
+    func remembered(conversationID: Int) -> U3ChatLiveMemory? { memory }
+    /// Runs when the newest page is asked for, before the answer.
+    var beforeLatest: (() async -> Void)?
 
     private(set) var conversationReads = 0
     func conversation(id: Int) async -> U3ChatLiveConversation? {
@@ -35,6 +39,7 @@ private final class FakeChatData: U3ChatLiveData {
 
     func latest(conversationID: Int, fresh: Bool) async -> U3ChatLiveRead {
         latestCalls.append(fresh)
+        await beforeLatest?()
         return latestPages.isEmpty ? .failed(.network) : latestPages.removeFirst()
     }
 
@@ -224,6 +229,83 @@ private func openStore(_ data: FakeChatData, kind: U3ChatLiveKind? = nil) async 
     #expect(data.latestCalls == [true])
     #expect(data.markedRead == 1)
     #expect(store.title == CheinCopy(zh: "阿柚", en: "阿柚"))
+}
+
+private func memory(_ messages: [U3ChatLiveMessage], more: Bool = false) -> U3ChatLiveMemory {
+    U3ChatLiveMemory(conversation: U3ChatLiveConversation(id: 7, kind: .direct, title: "阿柚", peerID: 42, muted: false),
+                     page: U3ChatLivePage(messages: messages, hasMore: more, blocked: nil, blockedByMe: nil))
+}
+
+/// Telegram study, gap 1: a chat read earlier in this app run shows at once, and the server's page then replaces it.
+@MainActor
+@Test func aChatReadBeforeShowsAtOnceThenTheServerPage() async {
+    let data = FakeChatData()
+    data.memory = memory([text(1, "a"), text(2, "b")])
+    data.latestPages = [page([text(2, "b2"), text(3, "c")], more: true)]
+    let store = U3ChatLiveStore(conversationID: 7, data: data)
+    let box = L06ChatBox(kind: .direct, state: "normal")
+    store.attach(box)
+    var shown: [String] = []
+    data.beforeLatest = {
+        shown = box.messages.map(\.id)
+        #expect(box.phase == "normal")
+        #expect(store.catchingUp)
+        #expect(data.markedRead == 0)
+        // Neither a re-read nor older pages start before the server answered.
+        #expect(await store.refreshLatest() == false)
+        await store.loadOlder()
+    }
+    await store.open()
+    #expect(shown == ["live-1", "live-2"])
+    #expect(box.messages.map(\.id) == ["live-2", "live-3"])
+    #expect(store.messages.first?.body == .text("b2"))
+    #expect(store.catchingUp == false && store.stale == false && store.hasMore)
+    #expect(data.latestCalls == [true])
+    #expect(data.markedRead == 1)
+}
+
+@MainActor
+@Test func withoutAConnectionTheMessagesStayAndTheNextReadStartsOver() async {
+    let data = FakeChatData()
+    data.memory = memory([text(1, "a")], more: true)
+    let (store, box) = await openStore(data)
+    #expect(box.phase == "normal" && store.stale)
+    #expect(box.messages.map(\.id) == ["live-1"])
+    #expect(data.markedRead == 0)
+    data.latestPages = [page([text(8, "h"), text(9, "i")], more: true)]
+    #expect(await store.refreshLatest())
+    #expect(store.stale == false)
+    #expect(box.messages.map(\.id) == ["live-8", "live-9"])
+    #expect(data.latestCalls == [true, true])
+}
+
+@MainActor
+@Test func aRefusalTakesTheRememberedMessagesAway() async {
+    let data = FakeChatData()
+    data.memory = memory([text(1, "a")])
+    data.latestPages = [.failed(.denied)]
+    let (store, box) = await openStore(data)
+    #expect(box.phase == "no-permission")
+    #expect(box.messages.isEmpty && store.stale == false)
+}
+
+/// A message sent while the newest page is being read is not in that answer: it stays.
+@MainActor
+@Test func aMessageSentWhileCatchingUpStays() async {
+    let data = FakeChatData()
+    data.memory = memory([text(1, "a")])
+    data.sendAnswers = [U3ChatLiveSend(clientID: "c1", result: .sent(text(5, "hi", from: me)))]
+    data.latestPages = [page([text(1, "a"), text(2, "b")])]
+    let store = U3ChatLiveStore(conversationID: 7, data: data)
+    data.beforeLatest = { _ = await store.send("hi") }
+    await store.open()
+    #expect(store.messages.map(\.id) == [1, 2, 5])
+}
+
+@Test func onlyTheNewestRememberedMessagesShow() {
+    let page = memory((1...40).map { text($0, "\($0)") }).newest(30)
+    #expect(page.messages.map(\.id) == Array(11...40))
+    #expect(page.hasMore)
 }
 
 @MainActor

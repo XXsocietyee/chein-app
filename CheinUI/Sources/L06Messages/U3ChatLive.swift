@@ -140,6 +140,23 @@ public enum U3ChatLiveFailure: Sendable, Equatable {
     case signedOut, missing, closed, denied, network
 }
 
+/// A conversation as it was last read in this app run.
+public struct U3ChatLiveMemory: Sendable, Equatable {
+    public let conversation: U3ChatLiveConversation?
+    public let page: U3ChatLivePage
+
+    public init(conversation: U3ChatLiveConversation?, page: U3ChatLivePage) {
+        self.conversation = conversation
+        self.page = page
+    }
+
+    /// The newest `limit` messages: what the server's next answer replaces.
+    func newest(_ limit: Int) -> U3ChatLivePage {
+        U3ChatLivePage(messages: Array(page.messages.suffix(limit)), hasMore: page.hasMore || page.messages.count > limit,
+                       blocked: page.blocked, blockedByMe: page.blockedByMe)
+    }
+}
+
 public enum U3ChatLiveRead: Sendable, Equatable {
     case loaded(U3ChatLivePage)
     case failed(U3ChatLiveFailure)
@@ -413,6 +430,9 @@ public protocol U3ChatLiveData: AnyObject {
 
     /// The conversation row, or nil when the list does not have it (the chat still opens as one to one).
     func conversation(id: Int) async -> U3ChatLiveConversation?
+    /// What this app run already read of a conversation for the signed-in account, without asking the server; nil when
+    /// nothing is held. Memory only: nothing is written to the phone.
+    func remembered(conversationID: Int) -> U3ChatLiveMemory?
     /// The newest page. `fresh`: start over (first open, retry); otherwise a quiet re-read for new messages.
     func latest(conversationID: Int, fresh: Bool) async -> U3ChatLiveRead
     /// The page before the oldest one loaded.
@@ -471,6 +491,7 @@ public extension U3ChatLiveData {
     var viewerName: String? { nil }
     func pendingPoll(conversationID: Int) -> U3ChatLivePendingPoll? { nil }
     func resendPoll(conversationID: Int) async -> U3ChatLiveOutcome { .unavailable }
+    func remembered(conversationID: Int) -> U3ChatLiveMemory? { nil }
     func pollRefusal(conversationID: Int) -> String? { nil }
 }
 
@@ -699,6 +720,13 @@ final class U3ChatLiveStore: ObservableObject {
     @Published private(set) var blockedByMe: Bool?
     @Published private(set) var muted = false
     @Published private(set) var ended = false
+    /// The messages on screen are the ones held from before; the server has not answered for this visit yet.
+    @Published private(set) var catchingUp = false
+    /// The server could not be asked: the messages from before stay, and the page says so.
+    @Published private(set) var stale = false
+    /// Ids that came from memory; the server's answer decides about them.
+    private var rememberedIDs: Set<Int> = []
+    static let rememberedLimit = 30
     /// A write (mute, block, vote…) is waiting for the server.
     @Published private(set) var busy = false
 
@@ -798,11 +826,31 @@ final class U3ChatLiveStore: ObservableObject {
         accountKey = data.accountKey
         phase = .loading
         olderFailed = false
+        stale = false
+        showRemembered(data)
         push()
         // Read on every open: unread and muted are the list's current values, not the ones from an earlier visit.
         let row = await data.conversation(id: conversationID)
         guard current() else { return }
         if let row { conversation = row }
+        takeOffers(data)
+        await readFresh(data)
+    }
+
+    /// What was read earlier in this app run shows at once; the read that follows replaces it.
+    private func showRemembered(_ data: any U3ChatLiveData) {
+        guard let memory = data.remembered(conversationID: conversationID), !memory.page.messages.isEmpty else { return }
+        if let row = memory.conversation { conversation = row }
+        takeOffers(data)
+        let page = memory.newest(Self.rememberedLimit)
+        rememberedIDs = Set(page.messages.map(\.id))
+        apply(page, mode: .replace)
+        catchingUp = true
+        phase = .ready
+        restoreHeld()
+    }
+
+    private func takeOffers(_ data: any U3ChatLiveData) {
         if let value = conversation?.muted { muted = value }
         allowed = data.allowed(conversationID: conversationID, kind: kind)
         pendingPoll = data.pendingPoll(conversationID: conversationID)
@@ -810,23 +858,54 @@ final class U3ChatLiveStore: ObservableObject {
         // A team's chat sits beside the game: nothing about places or routes goes out from here.
         if kind == .team { offers.route = false }
         attach = offers
+    }
+
+    /// The newest page, starting over. With messages from memory on screen a lost connection keeps them (`stale`);
+    /// every other refusal (left, closed, signed out) takes them away as before.
+    @discardableResult
+    private func readFresh(_ data: any U3ChatLiveData) async -> Bool {
         let read = await data.latest(conversationID: conversationID, fresh: true)
-        guard current() else { return }
+        let remembering = catchingUp
+        catchingUp = false
+        guard current() else { return false }
         switch read {
         case .loaded(let page):
             lastRead = now()
+            // Sent from here while the read ran: not in the answer yet, so it stays below it.
+            let known = Set(page.messages.map(\.id))
+            let sentMeanwhile = remembering ? messages.filter { !rememberedIDs.contains($0.id) && !known.contains($0.id) } : []
             apply(page, mode: .replace)
+            messages += sentMeanwhile
+            rememberedIDs = []
+            stale = false
             phase = .ready
             restoreHeld()
             push()
             offerPollAgainIfWaiting()
             readPolls()
             await markRead(afterNewMessages: false)
+            return true
+        case .failed(.network) where remembering:
+            stale = true
+            push()
+            return false
         case .failed(let failure):
             messages = []
+            rememberedIDs = []
+            stale = false
             phase = failure == .signedOut ? .signedOut : .failed(failure)
             push()
+            return false
         }
+    }
+
+    /// Messages from memory are on screen and the server could not be asked: ask again, starting over, so nothing is
+    /// missing between them and the newest page.
+    @discardableResult
+    func catchUp() async -> Bool {
+        guard let data, stale, !catchingUp, phase == .ready, current() else { return false }
+        catchingUp = true
+        return await readFresh(data)
     }
 
     /// Requests the engines still hold become rows again (once per client id), so they can be checked or deleted.
@@ -861,7 +940,7 @@ final class U3ChatLiveStore: ObservableObject {
         while !Task.isCancelled {
             if readFirst { readFirst = false } else { try? await Task.sleep(for: interval) }
             guard !Task.isCancelled, current(), visible else { return }
-            guard phase == .ready, !loadingOlder, !pending.contains(where: { $0.state == .sending }) else { continue }
+            guard phase == .ready, !catchingUp, !loadingOlder, !pending.contains(where: { $0.state == .sending }) else { continue }
             if skip > 0 { skip -= 1; continue }
             if await refreshLatest() {
                 failures = 0
@@ -875,7 +954,8 @@ final class U3ChatLiveStore: ObservableObject {
     /// One quiet re-read. A failure keeps what is on screen.
     @discardableResult
     func refreshLatest() async -> Bool {
-        guard let data, current() else { return false }
+        guard let data, !catchingUp, current() else { return false }
+        if stale { return await catchUp() }
         let read = await data.latest(conversationID: conversationID, fresh: false)
         guard current() else { return false }
         switch read {
@@ -919,7 +999,11 @@ final class U3ChatLiveStore: ObservableObject {
     }
 
     func loadOlder() async {
-        guard let data, phase == .ready, hasMore, !loadingOlder, current() else { return }
+        guard let data, phase == .ready, hasMore, !catchingUp, !loadingOlder, current() else { return }
+        // The older pages hang on the newest one read from the server.
+        if stale {
+            guard await catchUp(), phase == .ready, hasMore, !loadingOlder else { return }
+        }
         loadingOlder = true
         olderFailed = false
         push()
@@ -1019,6 +1103,9 @@ final class U3ChatLiveStore: ObservableObject {
     /// Signed out or another account: drop everything this page holds.
     func stop() {
         phase = .signedOut
+        catchingUp = false
+        stale = false
+        rememberedIDs = []
         messages = []
         pending = []
         polls = [:]

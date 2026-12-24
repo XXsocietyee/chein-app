@@ -372,6 +372,8 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     private weak var session: AppSession?
     /// The engine's history reducer per conversation (validates pages and keeps the cursor).
     private var histories: [Int: MessagingHistory] = [:]
+    /// Who blocked whom, as last said by the server for a conversation (`MessagingPage`).
+    private var blocks: [Int: (either: Bool?, mine: Bool?)] = [:]
     private var rows: [Int: MessagingConversation] = [:]
     /// When `rows` was read. One list read serves `U3ChatLiveEntry` and the store's `open()` together, no longer.
     private var rowsReadAt: Date?
@@ -402,6 +404,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         guard key != now else { return }
         key = now
         histories = [:]
+        blocks = [:]
         rows = [:]
         rowsReadAt = nil
         heldAttachment = [:]
@@ -443,6 +446,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             var history = (fresh ? nil : histories[id]) ?? MessagingHistory(conversationID: id)
             if fresh || histories[id] == nil { try history.replace(with: page) } else { try history.mergeLatest(page) }
             histories[id] = history
+            blocks[id] = (page.blocked, page.blockedByMe)
             settleSentPicture(conversationID: id, page: page)
             // The newest messages were read: a create without an answer past its closing time, or a day old, is let go
             // when none of this person's polls among them has its key (nil while one of them is not read yet).
@@ -462,6 +466,14 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         } catch {
             return .failed(readFailure(error, account: captured))
         }
+    }
+
+    func remembered(conversationID id: Int) -> U3ChatLiveMemory? {
+        sync()
+        guard id > 0, let session, session.account != nil, let history = histories[id] else { return nil }
+        let page = U3ChatLivePage(messages: history.messages.map { Self.message($0, accountID: accountID) },
+                                  hasMore: history.hasMore, blocked: blocks[id]?.either, blockedByMe: blocks[id]?.mine)
+        return U3ChatLiveMemory(conversation: rows[id].map(Self.conversation), page: page)
     }
 
     func older(conversationID id: Int) async -> U3ChatLiveRead {

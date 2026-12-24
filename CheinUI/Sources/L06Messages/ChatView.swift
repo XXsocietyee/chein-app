@@ -68,6 +68,8 @@ struct L06ChatView: View {
     @State var viewerStart: Int?
     @State var plusTurn = false
     @State var atBottom = true
+    /// Message rows on screen (live only); a plain box, so scrolling redraws nothing.
+    @State var rowsOnScreen = L06ChatRowsOnScreen()
     /// The message scroll's visible height: a short conversation fills it from the top.
     @State var viewportHeight: CGFloat = 0
     @State var retrying = false
@@ -330,6 +332,8 @@ struct L06ChatView: View {
                         messageRow(bubble)
                             .id(bubble.id)
                             .transition(insertion(bubble))
+                            .onAppear { if live.isOn { rowsOnScreen.ids.insert(bubble.id) } }
+                            .onDisappear { rowsOnScreen.ids.remove(bubble.id) }
                     }
                     streamFoot
                     // Keep trailing space inside scrollTo: channel row margin + message list inset.
@@ -361,7 +365,10 @@ struct L06ChatView: View {
             .onChange(of: model.messages.count) { old, new in
                 if let anchor = model.keepTop {
                     model.keepTop = nil
-                    proxy.scrollTo(anchor, anchor: .top)
+                    // Scrolled on while the older page loaded: hold the row being read, not the old first one.
+                    let reading = live.isOn && !rowsOnScreen.ids.contains(anchor)
+                        ? model.messages.first { rowsOnScreen.ids.contains($0.id) }?.id : nil
+                    proxy.scrollTo(reading ?? anchor, anchor: .top)
                     return
                 }
                 if model.holdScroll {
@@ -421,6 +428,11 @@ struct L06ChatView: View {
 
     @ViewBuilder
     var streamFoot: some View {
+        if live.stale {
+            inlineBanner(icon: "exclamationmark.triangle.fill", text: CheinCopy(zh: "消息刷新失败", en: "Couldn't refresh messages"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
+                Task { @MainActor in await live.catchUp() }
+            }
+        }
         if model.typing {
             if kind == .room { dcTyping } else { imTyping }
         }
@@ -461,6 +473,9 @@ struct L06ChatView: View {
             }
             .buttonStyle(.plain)
             .disabled(model.loadingEarlier)
+            // Reading back reaches the top: the older page loads by itself. Opening a chat never does (it opens at the
+            // bottom); a short chat and a failed load keep the button.
+            .onAppear { if live.isOn, !atBottom { loadEarlier() } }
         }
     }
 
@@ -2322,6 +2337,11 @@ enum L06ChatSheet: String, Identifiable {
         case .review: CheinCopy(zh: "生成时记录", en: "Record from when it was generated")
         }
     }
+}
+
+/// The ids of the message rows the list has on screen.
+final class L06ChatRowsOnScreen {
+    var ids: Set<String> = []
 }
 
 @MainActor
