@@ -1434,8 +1434,9 @@ struct AccountTabs: View {
                         .frame(maxWidth: .infinity, minHeight: AccountMetrics.segButton)
                         .background {
                             if selection == index {
+                                // One thumb colour with `L16PillTabs` (pictures 27): `CheinColor.strong`.
                                 RoundedRectangle(cornerRadius: AccountMetrics.segThumbRadius, style: .continuous)
-                                    .fill(CheinPaper.segThumb)
+                                    .fill(CheinColor.strong)
                                     .shadow(color: Color.black.opacity(0.25), radius: AccountMetrics.segInset * 3, y: AccountMetrics.segInset)
                                     .matchedGeometryEffect(id: "thumb", in: mark)
                             }
