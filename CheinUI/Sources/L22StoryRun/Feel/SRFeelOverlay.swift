@@ -145,7 +145,7 @@ struct SRFeelOverlay: View {
 
     private func row(_ meter: SRFeelMeter, _ now: Double, _ place: (rise: Double, alpha: Double), _ k: CGFloat) -> some View {
         // 题面换了字色：背后是它的反面；没换就是这一套的底色。
-        let own = tint.flatMap { $0 == ink ? nil : $0 }, back = own?.feelOpposite ?? (skin.ground, skin.isLight)
+        let own = tint.flatMap { $0 == ink ? nil : $0 }, back = own?.feelOpposite ?? (color: skin.ground, isLight: skin.isLight)
         let name = SRFeelStage.name(meter.stat, hp: stage.hpName), at = SRFeelMeterSize.origin(name, most: meter.most)
         return SRFeelMeterView(meter: meter, now: now, name: name, look: stage.look, isLight: back.isLight, ink: own ?? ink, back: back.color, reduced: reduced)
             .background { if !hasStrip { Capsule().fill(skin.ground.opacity(0.94)).padding(.horizontal, -8) } }
