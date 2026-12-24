@@ -240,10 +240,34 @@ struct L13OrderDetailPage: View {
 
     /// Live: a fresh read of this order (`info`) in every state (QA-384: `done`, `refunding` and the other picture
     /// states read it too), so deep links and post-write states are the server's.
+    /// Coming back to an order that is already shown keeps it while the read runs (no skeleton); a failed read
+    /// over it keeps it too and says 刷新失败 once.
     private func reloadLive() async {
         guard let data = session.data else { return }
-        live = "loading"
-        live = await session.l13LoadOrder(data, id: order.id)
+        let shown: Bool = !L13OrderDetailStates.covers(live)
+        if !shown { live = "loading" }
+        let next: String = await session.l13LoadOrder(data, id: order.id)
+        // Leaving the page during the read says nothing and changes nothing.
+        guard !Task.isCancelled else { return }
+        if next == "error" && shown {
+            session.toast(L13Copy.refreshFailedRetry, haptic: .error)
+            return
+        }
+        live = next
+    }
+
+    /// Live pull-to-refresh: the same read as coming back, without the skeleton; a failed pull keeps the order and
+    /// says 刷新失败 once.
+    private func pullRefresh() async {
+        guard let data = session.data else { return }
+        let next: String = await session.l13LoadOrder(data, id: order.id)
+        // Leaving the page during the read says nothing and changes nothing.
+        guard !Task.isCancelled else { return }
+        if next == "error" {
+            session.toast(L13Copy.refreshFailedRetry, haptic: .error)
+        } else {
+            live = next
+        }
     }
 
     private func recover() {
@@ -376,6 +400,7 @@ struct L13OrderDetailPage: View {
             }
         }
         .coordinateSpace(name: "l13scroll")
+        .refreshable { await pullRefresh() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // QA-150: inside a stack a state without a footer takes no height.
             VStack(spacing: 0) { footer }
