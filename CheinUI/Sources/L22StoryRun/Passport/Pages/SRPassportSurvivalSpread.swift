@@ -4,18 +4,20 @@ import Foundation
 private typealias Kit = SRPassportSurvivalKit
 private typealias Fig = SRPassportSurvivalFigures
 
-/// 两套外观一样的那部分：一共几面、每面放什么、排在哪、字怎么写。网页 book.js、tally.js、peel.js 的排法。
-/// 单数的面是上页（y 是负的，中缝在下边），双数的面是下页。
+/// 两套外观一样的那部分：每面放什么、排在哪、字怎么写。网页 book.js、tally.js、peel.js 的排法。
+/// 双数的面是上页（y 是负的，中缝在下边），单数的面是下页。照片、贴纸、站牌、东西会自己落上去，由翻页那边放，不画在纸里。
 struct SRPassportSurvivalSpread {
-    enum Face { case visas(Int, upper: Bool), photos, stamped, stops, things, blank, ending }
+    enum Face { case visas(Int), journey, blank, ending, tally }
     struct Visa { var spread: Int, upper: Bool, name: String, side: CGFloat, at: CGPoint, turn: Double, alpha: Double, seed: UInt32 }
-    /// 平放在清点那两页上的一样东西。at 是左上角，turn 是度。
+    /// 清点那一面上半的纸条和点数。at 是左上角，turn 是度。
     struct Thing {
-        enum Kind { case stop(Int, isBig: Bool), item(Int), echo([String], CGFloat), die(Int) }
-        var kind: Kind, upper: Bool, at: CGPoint, size: CGSize, turn: Double
+        enum Kind { case echo([String], CGFloat), die(Int) }
+        var kind: Kind, at: CGPoint, size: CGSize, turn: Double
     }
+    /// 前面六个跨页盖着走过的站，然后是照片和印、两张翻过去的、清点。和时间表里连翻几张是同一个数。
+    static let before = 6, count = 20
 
-    let content: SRPassportContent, page: CGSize, scale: CGFloat, seed: UInt32, faces: [Face], visas: [Visa], things: [Thing]
+    let content: SRPassportContent, page: CGSize, scale: CGFloat, seed: UInt32, visas: [Visa], things: [Thing]
     var unit: CGFloat { page.width / 359 }
     /// 路线上圈出来的骰子只有三颗。
     var rolls: [Int] { Array(content.dice.prefix(3)) }
@@ -23,24 +25,22 @@ struct SRPassportSurvivalSpread {
     init(_ content: SRPassportContent, _ page: CGSize, _ scale: CGFloat) {
         self.content = content; self.page = page; self.scale = scale
         seed = Kit.seed(content.title)
-        // 网页固定翻六张，站不够就重复盖；这里有几站翻几张，不重复。
-        let before = content.stops.dropLast().map(\.name), n = min(6, max(1, before.count))
-        var all: [Face] = [.visas(0, upper: false)]
-        for i in 1..<n { all += [.visas(i, upper: true), .visas(i, upper: false)] }
-        all += [.photos, .stamped, .stops, .things]
-        if !content.ending.isEmpty { all += [.blank, .ending] }
-        faces = all
-        visas = Self.visas(before, n, page, seed)
+        visas = Self.visas(content.stops.dropLast().map(\.name), page, seed)
         things = Self.things(content, page, seed)
     }
 
+    func face(at index: Int) -> (kind: Face, upper: Bool) {
+        let i = index / 2 - Self.before, kind: Face
+        if i < 0 { kind = .visas(index / 2) } else if i == 0 { kind = .journey } else if i == 2, !content.ending.isEmpty { kind = .ending } else { kind = i > 2 ? .tally : .blank }
+        return (kind, index % 2 == 0)
+    }
     /// 一面的画布：中缝是 y = 0，和网页一个坐标。
     func face(_ upper: Bool, _ draw: (CGContext) -> Void) -> CGImage {
         Kit.picture(page, scale) { x in x.translateBy(x: 0, y: upper ? page.height : 0); draw(x) }
     }
     func rect(_ upper: Bool) -> CGRect { CGRect(x: 0, y: upper ? -page.height : 0, width: page.width, height: page.height) }
 
-    private static func visas(_ names: [String], _ n: Int, _ page: CGSize, _ seed: UInt32) -> [Visa] {
+    private static func visas(_ names: [String], _ page: CGSize, _ seed: UInt32) -> [Visa] {
         var r = SRGroundDice(seed &+ 63), all: [Visa] = []
         func one(_ i: Int, _ name: String, _ upper: Bool, _ a: Double) {
             let side = 0.45 * page.width * (0.92 + 0.2 * r.roll()), x = (upper ? 0.70 - 0.36 * a : 0.30 + 0.38 * a) + (r.roll() - 0.5) * 0.08, y = 0.5 + (r.roll() - 0.5) * 0.16
@@ -48,37 +48,18 @@ struct SRPassportSurvivalSpread {
             let half = side / 2 + page.width * 0.012, middle = min(page.height - half, max(half, y * page.height))
             all.append(Visa(spread: i, upper: upper, name: name, side: side, at: CGPoint(x: x * page.width, y: upper ? middle - page.height : middle), turn: (r.roll() - 0.5) * 0.62, alpha: 0.62 + 0.3 * r.roll(), seed: seed &+ UInt32(i * 7 + (upper ? 1 : 0))))
         }
-        for i in 0..<n where i < names.count {
-            one(i, names[i], i % 2 == 1, i % 3 == 0 ? 0 : 1)
-            // 第一张的背面是封皮里子，不算一面，多出来的那一枚并排盖在下页。
-            if n + i < names.count { one(i, names[n + i], i > 0 && i % 2 == 0, i == 0 ? 1 : Double(i % 2)) }
+        for i in 0..<before where !names.isEmpty {
+            one(i, names[i % names.count], i % 2 == 1, i % 3 == 0 ? 0 : 1)
+            if before + i < names.count { one(i, names[before + i], i % 2 == 0, Double(i % 2)) }
         }
         return all
     }
 
     private static func things(_ c: SRPassportContent, _ page: CGSize, _ seed: UInt32) -> [Thing] {
         var r = SRGroundDice(seed &+ 41), all: [Thing] = []
-        let w = page.width, u = w / 359, pad = w * 0.055, wide = w - pad * 2, high = page.height - pad * 2, gap = 9 * u, n = c.stops.count
-        // 上页：最后一站放大压住右边，其余排成一格格，跟它同一条底边。
-        if n > 0 {
-            let hasBig = n > 2, rest = hasBig ? n - 1 : n, big = hasBig ? min(high / 1.2, wide * (n > 6 ? 0.36 : 0.44)) : 0, room = wide - (hasBig ? big + gap * 1.8 : 0)
-            var best = (a: CGFloat(0), columns: 1, rows: 1)
-            for k in 1...rest {
-                let rows = (rest + k - 1) / k, a = min((room - gap * CGFloat(k - 1)) / CGFloat(k), (high - gap * CGFloat(rows - 1)) / CGFloat(rows) / 1.2, wide * 0.3)
-                if a > best.a { best = (a, k, rows) }
-            }
-            let a = best.a, tall = CGFloat(best.rows) * a * 1.2 + CGFloat(best.rows - 1) * gap, bottom = pad + high - max(0, (high - max(big * 1.2, tall)) / 2) - page.height
-            let gx = best.columns > 1 ? min(gap * 1.6, (room - CGFloat(best.columns) * a) / CGFloat(best.columns - 1)) : 0, across = CGFloat(best.columns) * a + CGFloat(best.columns - 1) * gx
-            let from = pad + max(0, wide - across - (hasBig ? big + gap * 1.8 : 0)) / 2
-            for i in 0..<rest {
-                let up = CGFloat(best.rows - 1 - i / best.columns)
-                all.append(Thing(kind: .stop(i, isBig: false), upper: true, at: CGPoint(x: from + CGFloat(i % best.columns) * (a + gx), y: bottom - (up + 1) * a * 1.2 - up * gap), size: CGSize(width: a, height: a * 1.2), turn: (r.roll() - 0.5) * 3.4))
-            }
-            if hasBig { all.append(Thing(kind: .stop(n - 1, isBig: true), upper: true, at: CGPoint(x: from + across + gap * 1.8, y: bottom - big * 1.2), size: CGSize(width: big, height: big * 1.2), turn: 1.4)) }
-        }
-        // 下页：一条底边，最大的那件是主角，纸条和点数在它上面。
-        let hasTop = !c.echo.isEmpty || !c.dice.isEmpty, items = Array(c.items.prefix(6)), low = hasTop ? high * 0.64 : high
-        let above = items.isEmpty ? high : high * 0.36
+        let w = page.width, u = w / 359, pad = w * 0.055, wide = w - pad * 2, high = page.height - pad * 2
+        // 有东西的时候，东西占下面六成多。
+        let above = c.items.isEmpty ? high : high * 0.36
         if !c.echo.isEmpty {
             let cw = c.dice.isEmpty ? wide * 0.8 : wide * 0.62
             var lh = min(23 * u, high * 0.1), rows: [String] = []
@@ -88,20 +69,12 @@ struct SRPassportSurvivalSpread {
                 if CGFloat(rows.count) * lh + 24 * lh / 23 <= above || lh < 4 * u { break }
                 lh *= 0.94
             }
-            all.append(Thing(kind: .echo(rows, lh), upper: false, at: CGPoint(x: pad, y: pad), size: CGSize(width: cw, height: CGFloat(rows.count) * lh + 24 * lh / 23), turn: -1.5))
-        }
-        let ratio = [1, 0.78, 0.68, 0.6, 0.56, 0.52].prefix(items.count), total = ratio.reduce(0, +), tight = -4 * u
-        let z = min(low, (wide - tight * CGFloat(items.count - 1)) / CGFloat(max(0.5, total)))
-        var x = pad + max(0, wide - z * CGFloat(total) - tight * CGFloat(items.count - 1)) / 2
-        for (i, k) in ratio.enumerated() {
-            let s = z * CGFloat(k)
-            all.append(Thing(kind: .item(i), upper: false, at: CGPoint(x: x, y: page.height - pad - s * 0.95), size: CGSize(width: s, height: s), turn: (i % 2 == 1 ? 1 : -1) * (1 + r.roll() * 2)))
-            x += s + tight
+            all.append(Thing(kind: .echo(rows, lh), at: CGPoint(x: pad, y: pad), size: CGSize(width: cw, height: CGFloat(rows.count) * lh + 24 * lh / 23), turn: -1.5))
         }
         if !c.dice.isEmpty {
             let count = CGFloat(c.dice.count), s = min(54 * u, wide * 0.34 / (c.dice.count > 1 ? 1.7 : 1), above * (c.echo.isEmpty ? 1 : 1.25) / (1 + 0.44 * (count - 1)))
             let left = c.echo.isEmpty ? pad + wide / 2 - s * (count > 1 ? 0.91 : 0.5) : pad + wide * 0.66
-            for (i, _) in c.dice.enumerated() { all.append(Thing(kind: .die(i), upper: false, at: CGPoint(x: left + (i % 2 == 1 ? s * 0.82 : 0), y: pad - 2 * u + CGFloat(i) * s * 0.44), size: CGSize(width: s, height: s), turn: (r.roll() - 0.5) * 26)) }
+            for (i, _) in c.dice.enumerated() { all.append(Thing(kind: .die(i), at: CGPoint(x: left + (i % 2 == 1 ? s * 0.82 : 0), y: pad - 2 * u + CGFloat(i) * s * 0.44), size: CGSize(width: s, height: s), turn: (r.roll() - 0.5) * 26)) }
         }
         return all
     }
@@ -144,7 +117,7 @@ struct SRPassportSurvivalSpread {
 
     // MARK: 照片和路线
 
-    /// 挑两张最有东西的：颜色多、反差大。先后照走的顺序，后走到的在左。
+    /// 挑两张最有东西的：颜色多、反差大。后走到的在左。
     func shots() -> [CGImage] {
         let all = content.stops.enumerated().compactMap { i, stop in stop.photo.map { (i: i, image: $0, score: Self.score($0)) } }
         return all.sorted { ($0.score, $1.i) > ($1.score, $0.i) }.prefix(2).sorted { $0.i > $1.i }.map(\.image)

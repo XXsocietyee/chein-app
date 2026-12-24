@@ -26,19 +26,18 @@ struct SRPassportSurvival: SRPassportArt {
         paper = SRPassportSurvivalPaper(page: page, scale: scale, seed: spread.seed)
     }
 
-    var count: Int { spread.faces.count }
+    var count: Int { SRPassportSurvivalSpread.count }
 
     func sheet(_ index: Int) -> SRPassportSheet {
-        switch spread.faces[index] {
-        case let .visas(i, upper): return only(upper) { x in visas(i, upper, in: x) }
-        case .stops: return only(true) { things(true, in: $0) }
-        case .things: return only(false) { things(false, in: $0) }
-        case .blank: return only(true) { _ in }
-        case .ending: return only(false) { spread.ending(SRPassportSurvivalInk.ink, in: $0) }
-        case .photos: return SRPassportSheet(ink: journey(true, isStamped: false, on: ground(true)), stamped: nil, glow: nil, shine: nil)
-        case .stamped:
-            let base = ground(false)
-            return SRPassportSheet(ink: journey(false, isStamped: false, on: base), stamped: journey(false, isStamped: true, on: base), glow: nil, shine: nil)
+        let face = spread.face(at: index), upper = face.upper
+        switch face.kind {
+        case let .visas(i): return only(upper) { visas(i, upper, in: $0) }
+        case .journey:
+            let base = ground(upper)
+            return SRPassportSheet(ink: journey(upper, isStamped: false, on: base), stamped: upper ? nil : journey(upper, isStamped: true, on: base), glow: nil, shine: nil)
+        case .ending where !upper: return only(upper) { spread.ending(SRPassportSurvivalInk.ink, in: $0) }
+        case .tally where !upper: return only(upper) { found(in: $0) }
+        default: return only(upper) { _ in }
         }
     }
 
@@ -71,50 +70,47 @@ struct SRPassportSurvival: SRPassportArt {
         let print = spread.face(upper) { x in ink.plates(in: x); ink.marks(in: x); if let road { ink.land(road, upper: upper, in: x) }; ink.hush(in: x) }
         return spread.face(upper) { x in Kit.put(sheet, spread.rect(upper), in: x); x.setBlendMode(.multiply); Kit.put(print, spread.rect(upper), in: x) }
     }
-    /// 照片、路线、印那两页。
+    /// 路线和印那两页。
     private func journey(_ upper: Bool, isStamped: Bool, on base: CGImage) -> CGImage {
         spread.face(upper) { x in
             Kit.put(base, spread.rect(upper), in: x)
             if let road = ink.road { ink.route(road, upper: upper, isStamped: isStamped, in: x) }
-            guard !upper else { return ink.cards(in: x) }
+            guard !upper else { return }
             if isStamped { ink.stamp(in: x) }
             ink.pinch(in: x); spread.words(SRPassportSurvivalInk.ink, in: x); spread.code(Kit.rgb(27, 24, 19, 0.84), in: x); burn(false, in: x)
         }
     }
 
-    /// 清点：站牌、纸条、东西、点数，用胶带和回形针固定在纸上。
-    private func things(_ upper: Bool, in x: CGContext) {
-        let w = spread.page.width, plate = SRPassportSurvivalSpread.Ticket(isPlate: true, paper: Kit.rgb(201, 204, 189), tint: Kit.rgb(96, 104, 84, 0.3), ink: Kit.rgb(42, 47, 38), grounds: [Kit.rgb(57, 68, 58), Kit.rgb(74, 67, 52), Kit.rgb(47, 61, 71)], letters: Kit.rgb(233, 228, 211))
-        for (i, thing) in spread.things.enumerated() where thing.upper == upper {
-            var r = SRGroundDice(spread.seed &+ 77 &+ UInt32(i)), image: CGImage, z: CGFloat = 0
+    /// 清点：纸条用胶带固定，点数直接印在纸上。
+    private func found(in x: CGContext) {
+        for thing in spread.things {
             switch thing.kind {
-            case let .stop(k, isBig): image = spread.ticket(k, isBig: isBig, thing.size, plate); z = isBig ? 5 : 1.6
-            case let .echo(rows, step): image = spread.slip(rows, step, thing.size, paper: Kit.rgb(204, 207, 193), rag: 1, ink: SRPassportSurvivalInk.ink); z = 2.2
-            case let .item(k): image = ink.print(spread.content.items[k], side: thing.size.width); z = k == 0 ? 4 : 2
+            case let .echo(rows, step):
+                let slip = spread.slip(rows, step, thing.size, paper: Kit.rgb(204, 207, 193), rag: 1, ink: SRPassportSurvivalInk.ink)
+                spread.lay(slip, thing, 2.2, in: x)
+                var r = SRGroundDice(spread.seed &+ 77)
+                ink.tape(CGPoint(x: thing.at.x + thing.size.width / 2, y: thing.at.y + spread.page.width * 0.006), CGSize(width: spread.page.width * 0.13, height: spread.page.width * 0.034), 2, &r, in: x)
             case let .die(k):
-                // 印在纸上的点数，不用贴。
                 spread.lay(SRPassportSurvivalSpread.dieInk(spread.content.dice[k], side: thing.size.width, color: SRPassportSurvivalInk.ink, seed: spread.seed &+ UInt32(k), scale: spread.scale), thing, 0, in: x)
-                continue
             }
-            spread.lay(aged(image, thing.size), thing, z, in: x)
-            let wide = thing.size.width > w * 0.2, high = thing.size.height
-            x.saveGState(); x.translateBy(x: thing.at.x + thing.size.width / 2, y: thing.at.y + high / 2); x.rotate(by: thing.turn * .pi / 180)
-            if upper && wide || !upper && i % 3 == 1 { ink.clip(CGPoint(x: thing.size.width * (wide ? 0.24 : -0.16), y: -high / 2 + w * (wide ? 0.036 : 0.03)), w * (wide ? 0.82 : 0.62), 3, in: x) }
-            else { ink.tape(CGPoint(x: CGFloat(r.roll() - 0.5) * thing.size.width * 0.12, y: -high / 2 + w * 0.006), CGSize(width: min(thing.size.width * 0.52, w * 0.13), height: w * 0.034), (r.roll() - 0.5) * 9, &r, in: x) }
-            x.restoreGState()
         }
     }
-    /// 贴久了，跟着纸一起黄。
-    private func aged(_ image: CGImage, _ size: CGSize) -> CGImage {
-        Kit.picture(size, spread.scale) { x in
-            let r = CGRect(origin: .zero, size: size)
-            Kit.put(image, r, in: x); x.setBlendMode(.sourceAtop); x.setFillColor(Kit.rgb(176, 128, 62, 0.15)); x.fill(r)
-        }
+
+    // MARK: 会落下来的单件，影子和位置归翻页那边
+
+    /// 贴在上页的照片，0 和 1；没有就是 nil。
+    func photo(_ index: Int, _ size: CGSize) -> CGImage? { ink.photo(index, size) }
+    /// 走过的一站：磨旧的铁皮站牌；没有照片就排站名。最后那块大的写站名和第几站。
+    func stop(_ index: Int, _ size: CGSize) -> CGImage {
+        let isBig = size.width > spread.page.width * 0.25
+        let plate = SRPassportSurvivalSpread.Ticket(isPlate: true, paper: Kit.rgb(201, 204, 189), tint: Kit.rgb(96, 104, 84, 0.3), ink: Kit.rgb(42, 47, 38), grounds: [Kit.rgb(57, 68, 58), Kit.rgb(74, 67, 52), Kit.rgb(47, 61, 71)], letters: Kit.rgb(233, 228, 211))
+        return ink.fixed(spread.ticket(index, isBig: isBig, size, plate), size, index, isClip: isBig)
     }
+    func item(_ index: Int, _ size: CGSize) -> CGImage { ink.fixed(ink.print(spread.content.items[index], side: size.width), size, index + 1, isClip: index == 1) }
 
     // MARK: 封面、封底、桌面、章
 
-    /// 封皮比纸宽出一圈：左右和下边各多出页宽的 1.3%。
+    /// 封皮左右和下边各比纸多出页宽的 1.3%，顶边是中缝。
     private var shell: CGSize { CGSize(width: spread.page.width * 1.026, height: spread.page.height + spread.page.width * 0.013) }
 
     /// 漏印的白漆：六角、爪印，两边是年份的两半；笔画里留着连版的筋。

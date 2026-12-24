@@ -212,30 +212,32 @@ struct SRPassportSurvivalInk {
 
     // MARK: 贴上去的
 
-    /// 两张旧照片、胶带、回形针、贴纸。网页的照片从上边探出去一截；这里一面就是一张图，缩到九成、往下挪，正好在纸里。
-    func cards(in x: CGContext) {
-        var r = SRGroundDice(spread.seed &+ 9)
-        let k: CGFloat = 0.9, size = CGSize(width: 0.40 * w * k, height: 0.51 * w * k), y = -h + 0.29 * w, shots = spread.shots()
-        let spots = [(CGPoint(x: 0.207 * w, y: y), -3.0), (CGPoint(x: 0.772 * w, y: y), 4.0)]
-        for (image, spot) in zip(shots, spots) {
-            x.saveGState(); x.translateBy(x: spot.0.x, y: spot.0.y); x.rotate(by: spot.1 * .pi / 180)
-            old(image, CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height), &r, in: x); x.restoreGState()
+    /// 一张旧照片。左边那张用两条胶带，右边那张用回形针；照片缩到九成，给它们留地方。
+    func photo(_ index: Int, _ size: CGSize) -> CGImage? {
+        let shots = spread.shots(), k: CGFloat = 0.9
+        guard shots.indices.contains(index) else { return nil }
+        return Kit.picture(size, spread.scale) { x in
+            var r = SRGroundDice(spread.seed &+ 9 &+ UInt32(index))
+            x.translateBy(x: size.width / 2, y: size.height / 2)
+            old(shots[index], CGRect(x: -size.width * k / 2, y: -size.height * k / 2, width: size.width * k, height: size.height * k), &r, in: x)
+            guard index == 0 else { return clip(CGPoint(x: -size.width * 0.25, y: -size.height * 0.36), w * k, 2, in: x) }
+            tape(CGPoint(x: -size.width * 0.34, y: -size.height * 0.375), CGSize(width: w * 0.135, height: w * 0.0414), -44, &r, in: x)
+            tape(CGPoint(x: size.width * 0.345, y: size.height * 0.38), CGSize(width: w * 0.126, height: w * 0.0414), -40, &r, in: x)
         }
-        if shots.count > 0 {
-            tape(CGPoint(x: spots[0].0.x - 0.150 * w * k, y: y - 0.217 * w * k), CGSize(width: w * 0.150 * k, height: w * 0.046 * k), -44, &r, in: x)
-            tape(CGPoint(x: spots[0].0.x + 0.178 * w * k, y: y + 0.233 * w * k), CGSize(width: w * 0.140 * k, height: w * 0.046 * k), -40, &r, in: x)
+    }
+    /// 贴久了跟着纸一起黄，再用胶带或回形针固定。i 决定用哪样。
+    func fixed(_ image: CGImage, _ size: CGSize, _ i: Int, isClip: Bool) -> CGImage {
+        let box = CGRect(origin: .zero, size: size), wide = size.width > w * 0.2
+        return Kit.picture(size, spread.scale) { x in
+            Kit.put(image, box, in: x); x.setBlendMode(.sourceAtop); x.setFillColor(Kit.rgb(176, 128, 62, 0.15)); x.fill(box); x.setBlendMode(.normal)
+            var r = SRGroundDice(spread.seed &+ 77 &+ UInt32(i))
+            if isClip { let base = w * (wide ? 0.82 : 0.62); clip(CGPoint(x: size.width * (wide ? 0.74 : 0.34), y: base * 0.078), base, 3, in: x) }
+            else { tape(CGPoint(x: size.width * CGFloat(0.5 + (r.roll() - 0.5) * 0.12), y: w * 0.02), CGSize(width: min(size.width * 0.52, w * 0.13), height: w * 0.034), (r.roll() - 0.5) * 9, &r, in: x) }
         }
-        if shots.count > 1 { clip(CGPoint(x: spots[1].0.x - 0.110 * w * k, y: y - 0.205 * w * k), w * k, 2, in: x) }
-        guard let pet = spread.content.sticker else { return }
-        let ratio = CGFloat(pet.height) / CGFloat(pet.width), wide = min(w * 0.27, w * 0.4 / ratio), high = wide * ratio
-        x.saveGState(); x.translateBy(x: min(0.85 * w, w - wide * 0.56), y: min(-0.19 * w, -high * 0.56)); x.rotate(by: -6 * .pi / 180)
-        Kit.shadow(1.5, 2.5, 5, Kit.rgb(24, 14, 10, 0.45), spread.scale, in: x)
-        Kit.put(pet, CGRect(x: -wide / 2, y: -high / 2, width: wide, height: high), in: x); x.restoreGState()
     }
     /// 米白边的一张，晒黄了，右下角折过，药膜从折角往里裂。
     private func old(_ image: CGImage, _ r: CGRect, _ dice: inout SRGroundDice, in x: CGContext) {
-        x.saveGState(); Kit.shadow(w * 0.012, w * 0.02, w * 0.03, Kit.rgb(30, 18, 6, 0.5), spread.scale, in: x)
-        x.setFillColor(Kit.rgb(240, 235, 229)); x.fill(r); x.restoreGState()
+        x.setFillColor(Kit.rgb(240, 235, 229)); x.fill(r)
         let inner = r.insetBy(dx: w * 0.0225, dy: w * 0.0225)
         Kit.fill(image, inner, in: x); x.setLineWidth(0.5); x.setStrokeColor(Kit.rgb(40, 30, 50, 0.18)); x.stroke(inner)
         x.saveGState(); x.clip(to: r); x.setBlendMode(.multiply); x.setFillColor(Kit.rgb(240, 214, 164, 0.42)); x.fill(r)

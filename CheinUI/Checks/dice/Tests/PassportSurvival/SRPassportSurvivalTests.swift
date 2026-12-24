@@ -32,7 +32,7 @@ final class SRPassportSurvivalTests: XCTestCase {
             let s = SRPassportSurvivalSpread(c, page, 1)
             for t in s.things {
                 let a = abs(t.turn) * .pi / 180, w = t.size.width / 2, h = t.size.height / 2, x = w * cos(a) + h * sin(a), y = w * sin(a) + h * cos(a), box = CGRect(x: t.at.x + w - x, y: t.at.y + h - y, width: x * 2, height: y * 2)
-                XCTAssertTrue(s.rect(t.upper).insetBy(dx: -0.5, dy: -0.5).contains(box), "\(c.stops.count) 站：\(t.kind) \(box)")
+                XCTAssertTrue(s.rect(false).insetBy(dx: -0.5, dy: -0.5).contains(box), "\(c.stops.count) 站：\(t.kind) \(box)")
                 if case let .echo(rows, _) = t.kind { XCTAssertEqual(rows.joined(), c.echo) }
             }
             for v in s.visas { XCTAssertTrue(s.rect(v.upper).contains(CGRect(x: v.at.x - v.side * 0.49, y: v.at.y - v.side * 0.49, width: v.side * 0.98, height: v.side * 0.98)), v.name) }
@@ -42,6 +42,14 @@ final class SRPassportSurvivalTests: XCTestCase {
         }
         let set = SRPassportSurvivalKit.fit(long, 13, SRPassportSurvivalKit.bold, width: 67, height: 20, least: 6)
         XCTAssertEqual(set.rows.joined(), long)
+    }
+
+    /// 单件给多大就画多大；没有照片给 nil，没有图的东西和没有照片的站照样画得出来。
+    func testPieces() {
+        let art = SRPassportSurvival(content: content(stops: 12), page: page, scale: 2), size = CGSize(width: 40, height: 48)
+        XCTAssertNil(art.photo(0, size))
+        for i in 0..<12 { let image = art.stop(i, size); XCTAssertEqual([image.width, image.height], [80, 96]) }
+        XCTAssertEqual(art.item(0, CGSize(width: 50, height: 50)).width, 100)
     }
 
     /// 393 宽、三倍屏：一面最多两层，不超过 6 MB。
