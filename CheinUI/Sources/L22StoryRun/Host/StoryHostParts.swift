@@ -127,8 +127,15 @@ struct StoryHostHeal: View {
         stage.feel = haptics
         haptics.prepare()
     }
+    /// 题还绷着没亮对错：服务器的数早到了也等到那一刻再动。
+    var quietUntil = Date.distantPast
     func changed(from old: RunStats?, to new: RunStats?) {
         guard let old, let new else { return }
+        let rest = quietUntil.timeIntervalSinceNow
+        guard rest <= 0 else {
+            Task { try? await Task.sleep(for: .seconds(rest + 0.02)); changed(from: old, to: new) }
+            return
+        }
         if new.hp < old.hp { stage.lose(from: old.hp, to: new.hp) } else if new.hp > old.hp { stage.gain(.hp, from: old.hp, to: new.hp) }
         if new.luck > old.luck { stage.gain(.luck, from: old.luck, to: new.luck) }
     }

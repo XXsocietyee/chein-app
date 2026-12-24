@@ -175,7 +175,7 @@ final class QZQuestionModel {
     func landed() { run(shell.landed()) }
     func leave() { run(shell.left()) }
 
-    private func run(_ effects: [QZShell.Effect]) {
+    private func run(_ effects: [QZShell.Effect], rest: Double = 0) {
         for effect in effects {
             switch effect {
             case let .save(value): outbox.save(value)
@@ -185,6 +185,8 @@ final class QZQuestionModel {
             case let .feel(cue): host.feel(cue)
             case let .lockBack(on): host.lockBack(on)
             case let .announce(text): AccessibilityNotification.Announcement(text).post()
+            case let .missed(misses) where rest > 0: after(rest) { $0.feelNow = .missed(misses: misses); $0.flinch() }
+            case let .petWrong(misses) where rest > 0: after(rest) { $0.petWrong(misses) }
             case let .missed(misses): feelNow = .missed(misses: misses); flinch()
             case let .petWrong(misses): petWrong(misses)
             case let .petRight(first): petRight(first)
@@ -201,9 +203,11 @@ final class QZQuestionModel {
     /// 任务握着自己：画面被收走，回执照样收得到、照样删掉本机那份。
     private func send(_ request: QZSession.Request) {
         Task {
-            let result = await host.submit(request)
+            let sent = Self.clock(), result = await host.submit(request)
             now = Self.clock()
-            run(shell.receive(result, for: request.id, now: now))
+            // 连线碰上以后还绷着一会儿：回执早到了也等它亮出对错，心、话、宠物才跟上
+            let rest = shell.question.body.kind == .match ? max(0, sent + QZMatchBoard.hold(context.look, reduced: context.reduced) - now) : 0
+            run(shell.receive(result, for: request.id, now: now + rest), rest: rest)
             wake(at: shell.message?.showAt)
             wake(at: shell.session.readyAt)
         }

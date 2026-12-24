@@ -161,7 +161,9 @@ public struct QZMatchBoard: Equatable, Sendable {
     // MARK: 每一帧
 
     /// 碰上以后至少绷多久才揭晓。
-    private var hold: Double { if reduced { 0.02 } else { switch look { case .paper: 0.40; case .survival: 0.14; case .stardust: 0.44; case .cyber: 0.30 } } }
+    private var hold: Double { Self.hold(look, reduced: reduced) }
+    /// 碰上以后绷多久才亮对错。掉心、那句话、宠物都等它，不抢在前面。
+    public static func hold(_ look: Look, reduced: Bool) -> Double { if reduced { 0.02 } else { switch look { case .paper: 0.40; case .survival: 0.14; case .stardust: 0.44; case .cyber: 0.30 } } }
     private var drawn: (k: Double, c: Double) { switch look { case .paper: (120, 20); case .survival: (330, 36); case .stardust: (46, 9); case .cyber: (460, 27) } }
     private var gripped: (k: Double, c: Double) { switch look { case .stardust: (260, 25); case .paper: (440, 35); case .survival: (300, 32); case .cyber: (900, 56) } }
 
