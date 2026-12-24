@@ -31,11 +31,4 @@ import CoreMotion
         if let v = heard.toss { director.throwToward(vx: v.x, vy: v.y) }
     }
 }
-
-/// 晃手机要用到的骰子那两样。假骰子没有也行。
-@MainActor protocol SRDuelShakenDie: AnyObject {
-    var canBeThrown: Bool { get }
-    func slosh(x: Double, y: Double)
-}
-extension SRDieController: SRDuelShakenDie {}
 #endif

@@ -16,6 +16,13 @@ import SwiftUI
 }
 extension SRDieController: SRDuelDie {}
 
+/// 晃手机要用到的骰子那两样。假骰子没有也行。
+@MainActor protocol SRDuelShakenDie: AnyObject {
+    var canBeThrown: Bool { get }
+    func slosh(x: Double, y: Double)
+}
+extension SRDieController: SRDuelShakenDie {}
+
 /// 能说好几秒走到的宠物。不会的就按差不多的速度走。
 @MainActor protocol SRDuelPetWalker: DGPetHandle { func walk(to spot: DGGround, seconds: Double); func slide(to spot: DGGround, quick: Double) }
 extension SRPetController: SRDuelPetWalker {}
