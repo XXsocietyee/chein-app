@@ -1104,7 +1104,7 @@ private struct L02SNNoticeRow: View {
             pressed = down
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("\(item.unread ? CheinCopy(zh: "未读，", en: "Unread, ").text(lang) : "")\(item.title.text(lang))，\(item.body.text(lang))，\(item.when.text(lang))"))
+        .accessibilityLabel(Text(verbatim: (item.unread ? CheinCopy(zh: "未读，", en: "Unread, ").text(lang) : "") + [item.title.text(lang), item.body.text(lang), item.when.text(lang)].filter { !$0.isEmpty }.joined(separator: "，")))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(named: Text(L02SNCopy.more.text(lang)), onMore)
     }
@@ -1133,12 +1133,17 @@ private struct L02SNNoticeRow: View {
 
     private var bodyLine: some View {
         HStack(alignment: .top, spacing: CheinRadius.xs) {
-            Text(item.body.text(lang))
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinPaper.ink2)
-                .lineSpacing(CheinRadius.xs / 2)
-                .l02Wrap()
-                .frame(maxWidth: .infinity, alignment: .leading)
+            // An empty body (a chat row without a line) draws no Text; the ⋯ button keeps its place.
+            if item.body.text(lang).isEmpty {
+                Spacer(minLength: 0)
+            } else {
+                Text(item.body.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .lineSpacing(CheinRadius.xs / 2)
+                    .l02Wrap()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             Button(action: onMore) {
                 Image(systemName: "ellipsis")
                     .font(.chein(.footnote, weight: .semibold))
