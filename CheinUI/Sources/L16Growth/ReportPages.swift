@@ -35,6 +35,7 @@ struct L16HeadedSheet<Content: View>: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             // UI-STANDARD §7: the sheet's Close leading, as in `L16Sheet` and `L16RepSheet`.
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+                // native-ok: barless L16 sheet (no toolbar to hold it); the kit's round Close, as L16Sheet / L16RepSheet.
                 CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { dismiss() }
                 Text(title.text(lang))
                     .font(.chein(.title3, weight: .bold))
