@@ -701,7 +701,7 @@ struct GoalsPage: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .l04Wrap()
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
-                Text("\(goal.progress)")
+                Text(goal.progressKnown ? "\(goal.progress)" : "—")
                     .font(L04Font(.largeTitle, weight: .heavy, italic: true))
                 Text("/ \(goal.target)")
                     .font(.chein(.title3))
@@ -825,7 +825,8 @@ struct GoalsPage: View {
     private func goalTitle(_ goal: L04Goal) -> CheinCopy {
         if goal.id == "g1" { return L04Copy.c("2 / 5 条路线", "2 / 5 routes") }
         if goal.id == "g2" { return L04Copy.c("3 / 3 个探索日", "3 / 3 exploration days") }
-        return L04Copy.c("\(goal.progress) / \(goal.target) \(goal.unit.zh)", "\(goal.progress) / \(goal.target) \(goal.unit.en)")
+        let done = goal.progressKnown ? "\(goal.progress)" : "—"
+        return L04Copy.c("\(done) / \(goal.target) \(goal.unit.zh)", "\(done) / \(goal.target) \(goal.unit.en)")
     }
 
     private func goalMeta(_ goal: L04Goal) -> CheinCopy {
@@ -1018,7 +1019,8 @@ enum L04GoalsLive {
             status: status,
             tone: tone,
             start: value.start,
-            end: value.endExclusive
+            end: value.endExclusive,
+            progressKnown: value.progress != nil
         )
     }
 }
@@ -1536,6 +1538,8 @@ struct ExportPage: View {
                     initial: field == .start ? startDate : endDate
                 ) { value in
                     if field == .start { startDate = value } else { endDate = value }
+                    // A date picked by hand is no longer the preset: no chip is on, the file is titled by its dates.
+                    range = -1
                 }
             }
         }
@@ -1706,7 +1710,7 @@ struct ExportPage: View {
         case 0: return L04Copy.c("探索记录 · 近 30 天", "Exploration log · Last 30 days")
         case 1: return L04Copy.c("探索记录 · 今年", "Exploration log · This year")
         case 2: return L04Copy.c("探索记录 · 近一年", "Exploration log · Last year")
-        default: return L04Copy.c("探索记录 · 近 30 天", "Exploration log · Last 30 days")
+        default: return L04Copy.c("探索记录 · \(startDate) – \(endDate)", "Exploration log · \(startDate) – \(endDate)")
         }
     }
 
