@@ -82,7 +82,7 @@ struct AddressListScreen: View {
         case .loading:
             phase = "loading"
         case .failed:
-            if !liveLoaded { phase = "error" } else { hub.say(C("加载失败", "Couldn't load"), haptic: .warning) }
+            if !liveLoaded { phase = "error" } else { hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again."), haptic: .warning) }
         }
     }
 
