@@ -1317,7 +1317,7 @@ struct L02FilterSheet: View {
     private let categoryEnglish = ["咖啡": "Coffee", "餐饮": "Dining", "书店": "Bookstores", "文创": "Creative goods", "酒吧": "Bars", "展览": "Exhibitions"]
 
     var body: some View {
-        CheinSheetHost(kind: .tall, onClose: onClose) {
+        CheinSheetHost(kind: .tall, isDirty: changed, onClose: onClose) {
             CheinSheetRoot {
                 CheinTallSheet(title: L02Copy.filter.l02(lang)) { form }
                     #if os(iOS)
@@ -1338,6 +1338,14 @@ struct L02FilterSheet: View {
             minText = "\(draft.minPrice)"
             maxText = "\(draft.maxPrice)"
         }
+    }
+
+    /// A swipe down asks 放弃修改 / 继续编辑 only while the draft differs from the filter in use.
+    private var changed: Binding<Bool> {
+        Binding(
+            get: { draft != session.filter },
+            set: { if !$0 { draft = session.filter } }
+        )
     }
 
     private var form: some View {

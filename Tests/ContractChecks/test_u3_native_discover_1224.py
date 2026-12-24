@@ -37,5 +37,21 @@ class FilterChoicesArePushed(unittest.TestCase):
         self.assertIn('page = nil', sheet)
 
 
+class GuardOnlyWhenChanged(unittest.TestCase):
+    """4: a swipe down asks before it loses a changed filter or a typed code, and only then."""
+
+    def test_filter_sheet_passes_its_draft(self):
+        sheet = block(strip_comments(read(L02 / 'Search.swift')), 'struct L02FilterSheet: View {')
+        self.assertIn('CheinSheetHost(kind: .tall, isDirty: changed, onClose: onClose)', sheet)
+        self.assertIn('get: { draft != session.filter }', sheet)
+
+    def test_code_sheet_passes_the_typed_code(self):
+        scan = strip_comments(read(L02 / 'Scan.swift'))
+        self.assertIn('L02SCSheet(isDirty: codeTyped, onClose: { askCode = false })', scan)
+        self.assertIn("get: { !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }", scan)
+        host = block(scan, 'fileprivate struct L02SCSheet<Content: View>: View {')
+        self.assertIn('CheinSheetHost(isDirty: isDirty, onClose: onClose)', host)
+
+
 if __name__ == '__main__':
     unittest.main()
