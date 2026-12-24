@@ -212,7 +212,7 @@ final class SRPetCanvas: UIView {
         layer.addSublayer(water)
         for l in [shadow, ghost] + sheets { layer.addSublayer(l) }
         for l in [shadow, ghost, water] + sheets { Self.silence(l) }
-        for l in sheets { l.contentsGravity = .resize; l.minificationFilter = .trilinear; l.anchorPoint = CGPoint(x: 0.5, y: 1 - SRPetPlace.foot) }
+        for l in sheets { l.contentsGravity = .resize; l.minificationFilter = .trilinear }
         NotificationCenter.default.addObserver(self, selector: #selector(pause), name: UIApplication.didEnterBackgroundNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(resume), name: UIApplication.willEnterForegroundNotification, object: nil)
     }
@@ -264,7 +264,8 @@ final class SRPetCanvas: UIView {
         for (i, l) in sheets.enumerated() {
             guard i < layers.count else { l.isHidden = true; l.contents = nil; continue }
             l.isHidden = isBent
-            l.bounds = CGRect(x: 0, y: 0, width: p.cell.width, height: p.cell.height)
+            let cell = layers[i].cell
+            l.anchorPoint = CGPoint(x: 0.5, y: 1 - cell.foot); l.bounds = CGRect(x: 0, y: 0, width: p.cell.width * cell.across, height: p.cell.height * cell.up)
             l.position = CGPoint(x: p.cell.x + p.cell.width / 2, y: p.cell.y + p.cell.height * (1 - SRPetPlace.foot))
             l.contents = layers[i].image; l.contentsRect = layers[i].unit; l.opacity = Float(layers[i].alpha); l.setAffineTransform(shape)
         }
@@ -309,14 +310,14 @@ private final class SRPetSoftView: SKView {
         // 刚叫醒时画布上还留着上一回的样子，画好新的再露出来。全透明系统会跳过不画，所以留一点点。
         let now: CGFloat = isReady ? 1 : 0.01
         if alpha != now { alpha = now }
-        let mesh = SKWarpGeometryGrid(columns: SRPetMesh.count, rows: SRPetMesh.count, sourcePositions: SRPetMesh.rest, destinationPositions: SRPetMesh.points(body, flipped: flipped))
         for (i, s) in sprites.enumerated() {
             guard i < layers.count else { s.isHidden = true; continue }
             let l = layers[i]
             s.texture = texture(l)
-            s.size = CGSize(width: cell.width, height: cell.height)
+            s.size = CGSize(width: cell.width * l.cell.across, height: cell.height * l.cell.up)
             s.position = CGPoint(x: cell.x + cell.width / 2 - x, y: y + side - (cell.y + cell.height / 2))
-            s.xScale = flipped ? -1 : 1; s.zPosition = CGFloat(i); s.alpha = l.alpha; s.warpGeometry = mesh; s.isHidden = false
+            s.xScale = flipped ? -1 : 1; s.zPosition = CGFloat(i); s.alpha = l.alpha; s.isHidden = false
+            s.warpGeometry = SKWarpGeometryGrid(columns: SRPetMesh.count, rows: SRPetMesh.count, sourcePositions: SRPetMesh.rest, destinationPositions: SRPetMesh.points(body, flipped: flipped, cell: l.cell))
         }
         guard textures.count > layers.count else { return }
         let used = Set(layers.map { ObjectIdentifier($0.image) })
@@ -381,12 +382,12 @@ private extension SRPetCanvas {
             if strips[k].isEmpty {
                 strips[k] = bands.map { _ in let l = CALayer(); l.contentsGravity = .resize; Self.silence(l); water.addSublayer(l); return l }
             }
-            let picture = layers[k], unit = picture.unit
+            let picture = layers[k], unit = picture.unit, inner = picture.cell.inner
             for (band, l) in zip(bands, strips[k]) {
                 let middleUp = (band.low + band.high) / 2 * tall
                 l.isHidden = false; l.contents = picture.image; l.opacity = Float(band.alpha * picture.alpha)
-                l.contentsRect = CGRect(x: unit.minX, y: unit.minY + (1 - SRPetPlace.foot - band.high) * unit.height, width: unit.width, height: (band.high - band.low) * unit.height)
-                l.bounds = CGRect(x: 0, y: 0, width: p.cell.width, height: (band.high - band.low) * tall * SRPetReflection.squeeze)
+                l.contentsRect = CGRect(x: unit.minX, y: unit.minY + (inner.y + (1 - SRPetPlace.foot - band.high) * inner.height) * unit.height, width: unit.width, height: (band.high - band.low) * inner.height * unit.height)
+                l.bounds = CGRect(x: 0, y: 0, width: p.cell.width * picture.cell.across, height: (band.high - band.low) * tall * SRPetReflection.squeeze)
                 l.position = CGPoint(x: middle + band.shift * p.cell.width + p.shear * middleUp, y: foot + middleUp * SRPetReflection.squeeze)
                 l.setAffineTransform(CGAffineTransform(scaleX: p.scaleX * flip, y: -1))
             }

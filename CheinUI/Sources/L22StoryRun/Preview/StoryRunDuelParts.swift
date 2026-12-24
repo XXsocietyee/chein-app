@@ -123,12 +123,18 @@ enum StoryRunStop {
     private(set) var isReady = false, isStopped = false
     fileprivate weak var probe: UIView?
     private var link: CADisplayLink?, beats = 0, redraw: () -> Void = {}
+    #if os(macOS)
+    private var since = Date(), isFull = false, full = 0
+    #endif
 
     /// settle：停下来以后让宠物照现在的样子再摆一次。redraw：画出来以前再画一次。
     func stop(settle: () -> Void = {}, redraw: @escaping () -> Void = {}) {
         guard !isStopped else { return }
         isStopped = true
         self.redraw = redraw
+        #if os(macOS)
+        since = Date()
+        #endif
         still()
         settle()
         still()
@@ -146,7 +152,14 @@ enum StoryRunStop {
         beats += 1
         // 显卡忙的时候那一层会跳过不画，所以补两次；最后画的那一下过一帧才真的在屏幕上。
         if beats <= 2 { redraw() }
+        #if os(macOS)
+        // 标题走墙上的钟，城市那张底图在后台解码，都要真的等到；等到了再补画一次
+        let waited = Date().timeIntervalSince(since)
+        if waited > 2.6, !isFull { isFull = true; full = beats; redraw() }
+        if isFull, beats >= full + 3 { isReady = true }
+        #else
         if beats == 4 { isReady = true }
+        #endif
     }
 
     private func still() { if let root = probe?.window { still(root) } }

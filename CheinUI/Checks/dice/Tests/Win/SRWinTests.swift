@@ -119,9 +119,9 @@ final class SRWinTests: XCTestCase {
         let camera = DGCamera(width: 390, height: 844), spot = DGGround(distance: 28, x: -2.5)
         for pet in DGPet.allCases {
             let shape = SRPetShape.of(pet), place = SRPetPlace.make(camera: camera, spot: spot, tall: 11, body: SRPetBody(), shape: shape), pose = SRWinPetPose.make(place: place, tall: 11, scale: camera.scale(at: 28), flipped: false)
-            XCTAssertEqual(pose.height, 11 * 508 / 330, accuracy: 1e-6); XCTAssertEqual(pose.width, 11 * 480 / 330, accuracy: 1e-6); XCTAssertEqual(pose.lift, 0, accuracy: 1e-6)
+            XCTAssertEqual(pose.height, 11 * 560 / 330, accuracy: 1e-6); XCTAssertEqual(pose.width, 11 * 560 / 330, accuracy: 1e-6); XCTAssertEqual(pose.lift, 0, accuracy: 1e-6)
             let foot = pose.at(dx: 0, up: 0)
-            XCTAssertEqual(foot.u, 0.5, accuracy: 1e-6); XCTAssertEqual(foot.v, 38.0 / 508, accuracy: 1e-6)
+            XCTAssertEqual(foot.u, 0.5, accuracy: 1e-6); XCTAssertEqual(foot.v, 64.0 / 560, accuracy: 1e-6)
             // 图没到时顶上去的那个：在格子里，宽窄高矮各不相同。
             let stand = SRWinPetPose.stand(shape)
             XCTAssertTrue(stand.allSatisfy { $0.u - $0.ru > 0 && $0.u + $0.ru < 1 && $0.v - $0.rv > 0 && $0.v + $0.rv < 1 }, "\(pet)")
@@ -130,7 +130,7 @@ final class SRWinTests: XCTestCase {
         var pose = SRWinPetPose(width: 16, height: 17, tall: 11)
         let right = pose.at(dx: 4, up: 3).u
         pose.flipped = true; XCTAssertEqual(pose.at(dx: 4, up: 3).u, 1 - right, accuracy: 1e-9)
-        pose.flipped = false; pose.lift = 2; XCTAssertEqual(pose.at(dx: 0, up: 2).v, 38.0 / 508, accuracy: 1e-9, "跳起来，影子也离开脚下")
+        pose.flipped = false; pose.lift = 2; XCTAssertEqual(pose.at(dx: 0, up: 2).v, 64.0 / 560, accuracy: 1e-9, "跳起来，影子也离开脚下")
         pose.lift = 0; pose.scaleY = 0.5; XCTAssertEqual(pose.at(dx: 0, up: 3).v, SRWinPetPose(width: 16, height: 17, tall: 11).at(dx: 0, up: 6).v, accuracy: 1e-9)
         pose.scaleY = 1; pose.tilt = 0.3; XCTAssertLessThan(pose.at(dx: 0, up: 10).u, 0.5, "头往右歪，正中间对着的就是图的左边")
     }

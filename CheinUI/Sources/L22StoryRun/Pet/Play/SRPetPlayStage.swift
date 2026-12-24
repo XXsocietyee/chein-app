@@ -196,8 +196,8 @@ import UIKit
     /// 宠物现在这一格，剪下来当照片和影子。
     private func picture() -> Image? {
         guard let l = pet.player.layers.last else { return nil }
-        let w = Double(l.image.width), h = Double(l.image.height)
-        return l.image.cropping(to: CGRect(x: l.unit.minX * w, y: l.unit.minY * h, width: l.unit.width * w, height: l.unit.height * h)).map { Image(decorative: $0, scale: 1) }
+        let w = Double(l.image.width) * l.unit.width, h = Double(l.image.height) * l.unit.height, x = Double(l.image.width) * l.unit.minX, y = Double(l.image.height) * l.unit.minY, inner = l.cell.inner
+        return l.image.cropping(to: CGRect(x: x + inner.x * w, y: y + inner.y * h, width: inner.width * w, height: inner.height * h)).map { Image(decorative: $0, scale: 1) }
     }
 
     // MARK: 问

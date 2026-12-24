@@ -32,7 +32,9 @@ import UIKit
         for l in layers {
             let w = CGFloat(l.image.width), h = CGFloat(l.image.height)
             guard let one = l.image.cropping(to: CGRect(x: l.unit.minX * w, y: l.unit.minY * h, width: l.unit.width * w, height: l.unit.height * h).integral) else { continue }
-            context.setAlpha(CGFloat(l.alpha)); context.draw(one, in: all)
+            // 这张贴图一律是放宽的那种格子，旧格子的图画在正中间
+            let inner = l.cell == .wide ? all : { let q = SRPetCell.wide.inner; return CGRect(x: q.x * side, y: q.y * side, width: q.width * side, height: q.height * side) }()
+            context.setAlpha(CGFloat(l.alpha)); context.draw(one, in: inner)
         }
         if layers.isEmpty {
             context.setFillColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 1)
