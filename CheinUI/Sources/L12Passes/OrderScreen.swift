@@ -60,11 +60,11 @@ struct MarketPassOrderScreen: View {
     }
 
     /// Pull to refresh (native rule): awaits the real read; what is shown stays while it reads and after a failed
-    /// read, which says 加载失败 once in the page's toast. No success message.
+    /// read, which says 刷新失败，请重试 once in the page's toast. No success message.
     private func pull() async {
         guard L12Live.data != nil else { return }
         let read = await loadLive(quiet: true)
-        if !read, live != "error" { session.report(L12Copy.loadFailed, lang: lang, haptic: .error) }
+        if !read, live != "error" { session.report(L12Copy.refreshFailed, lang: lang, haptic: .error) }
     }
 
     var body: some View {

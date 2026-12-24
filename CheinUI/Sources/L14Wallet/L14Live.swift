@@ -194,27 +194,15 @@ extension L14Session {
         await liveLoad(pulled: true)
     }
 
-    /// A failed read. On a pull, rows already shown stay and the page says 加载失败 once (no state change);
+    /// A failed read. On a pull, rows already shown stay and the page says 刷新失败，请重试 once (no state change);
     /// otherwise (first read, retry, or signed out) the page settles into its failure state.
     private func l14Failed(_ message: String, pulled: Bool) {
         let state = l14FailureState(message)
         if pulled, state != "signed-out", Self.l14ShownStates.contains(route.state) {
-            say(l14NotLoaded, .error)
+            say(L14Copy.refreshFailed, .error)
             return
         }
         l14Settle(state)
-    }
-
-    /// The page's own 加载失败 / Couldn't load line.
-    private var l14NotLoaded: CheinCopy {
-        switch route.pageID {
-        case "invoice-apply": L14Copy.applyNotLoaded
-        case "invoice-detail": L14Copy.detailNotLoaded
-        case "invoice-titles": L14Copy.titlesNotLoaded
-        case "points-history": L14Copy.pointsNotLoaded
-        case "withdraw-history": L14Copy.withdrawalsNotLoaded
-        default: L14Copy.invoicesNotLoaded
-        }
     }
 
     /// Re-reads the invoice overview without changing the page state (after a refused write).

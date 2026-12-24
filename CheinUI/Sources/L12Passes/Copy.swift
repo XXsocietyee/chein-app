@@ -7,6 +7,8 @@ enum L12Copy {
     static let signInTitle = CheinCopy(zh: "登录后查看", en: "Sign in to view")
     static let networkBlip = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
     static let loadFailed = CheinCopy(zh: "加载失败", en: "Couldn't load")
+    /// A failed pull to refresh (the page stays). The same words on every page of the app.
+    static let refreshFailed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
     static let nextPage = CheinCopy(zh: "此页面暂不可用", en: "This page isn't available")
     static let processing = CheinCopy(zh: "处理中…", en: "Processing…")
     static let cancel = CheinCopy(zh: "取消", en: "Cancel")

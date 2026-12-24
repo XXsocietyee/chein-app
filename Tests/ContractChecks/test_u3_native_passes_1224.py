@@ -59,7 +59,7 @@ class Row27PassPagesPullToRefresh(unittest.TestCase):
             self.assertIn(".refreshable { await pull() }", text, name)
             pull = between(text, "private func pull() async {", "\n    }\n")
             self.assertIn("let read = await " + call, pull, name)
-            self.assertIn("if !read, live != \"error\" { session.report(L12Copy.loadFailed, lang: lang, haptic: .error) }", pull, name)
+            self.assertIn("if !read, live != \"error\" { session.report(L12Copy.refreshFailed, lang: lang, haptic: .error) }", pull, name)
 
     def test_a_failed_quiet_read_keeps_the_page(self):
         for name in ("MarketScreen.swift", "MembershipScreen.swift", "LibraryScreen.swift"):
@@ -107,7 +107,7 @@ class Row31WalletPullToRefresh(unittest.TestCase):
         self.assertEqual(load.count("l14Failed(message, pulled: pulled)"), 4)
         failed = between(self.live, "private func l14Failed(_ message: String, pulled: Bool) {", "\n    }\n")
         self.assertIn('if pulled, state != "signed-out", Self.l14ShownStates.contains(route.state) {', failed)
-        self.assertLess(failed.index("say(l14NotLoaded, .error)"), failed.index("l14Settle(state)"))
+        self.assertLess(failed.index("say(L14Copy.refreshFailed, .error)"), failed.index("l14Settle(state)"))
         self.assertIn('Self.l14ShownStates', failed)
 
 
@@ -251,6 +251,18 @@ class Row17WalletRowsStack(unittest.TestCase):
         inner = between(block, "orderText {", ".opacity(group.blocked ? 0.45 : 1)")
         self.assertIn("Text(session.t(row.name))", inner)
         self.assertIn("Text(L14Money.trim(row.amount))", inner)
+
+
+class RefreshFailedWording(unittest.TestCase):
+    """Owner rule (PR #1085): a failed refresh says 刷新失败，请重试 / Couldn't refresh. Try again, on every page."""
+
+    WORDS = 'CheinCopy(zh: "刷新失败，请重试", en: "Couldn\'t refresh. Try again")'
+
+    def test_both_lanes_use_the_one_line(self):
+        self.assertIn("static let refreshFailed = " + self.WORDS, read(L12 + "Copy.swift"))
+        self.assertIn("static let refreshFailed = " + self.WORDS, read(L14 + "L14Copy.swift"))
+        self.assertNotIn("显示的是上次结果", read(L14 + "L14Copy.swift"))
+        self.assertNotIn("l14NotLoaded", read(L14 + "L14Live.swift"))
 
 
 if __name__ == "__main__":
