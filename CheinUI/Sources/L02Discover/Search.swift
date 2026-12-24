@@ -1287,12 +1287,11 @@ struct L02FilterSheet: View {
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
     @State private var draft = L02Filter()
-    @State private var picking: String?
+    /// 选择日期 / 全部品类: pushed inside the sheet's own stack (system back), never a second sheet.
+    @State private var page: L02FilterPage?
     @State private var year = 2026
     @State private var month = 12
     @State private var day = 12
-    @State private var showCategories = false
-    @State private var categoryClose = 0
     @State private var minText = "0"
     @State private var maxText = "500"
     @State private var picks = 0
@@ -1318,38 +1317,19 @@ struct L02FilterSheet: View {
     private let categoryEnglish = ["咖啡": "Coffee", "餐饮": "Dining", "书店": "Bookstores", "文创": "Creative goods", "酒吧": "Bars", "展览": "Exhibitions"]
 
     var body: some View {
-        L02Cover(title: L02Copy.filter.l02(lang), onClose: onClose) {
-            VStack(alignment: .leading, spacing: 0) {
-                if map { merchantBlock }
-                heading(CheinCopy(zh: "日期", en: "Date"))
-                group {
-                    dateRow("1", L02Copy.today.l02(lang), last: false)
-                    dateRow("2", L02Copy.tomorrow.l02(lang), last: false)
-                    dateRow("3", L02Copy.pickDate.l02(lang), last: true)
-                }
-                if draft.date == "3" {
-                    dateRange
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                }
-                heading(L02Copy.price)
-                priceBlock
-                // Live: the search request carries no sort (L02Live.query), so 最近 would only flip the server order.
-                if !isLive {
-                    heading(CheinCopy(zh: "排序", en: "Sort"))
-                    group {
-                        option(L02Copy.recent.l02(lang), on: draft.recent, last: true) {
-                            draft.recent.toggle()
+        CheinSheetHost(kind: .tall, onClose: onClose) {
+            CheinSheetRoot {
+                CheinTallSheet(title: L02Copy.filter.l02(lang)) { form }
+                    #if os(iOS)
+                    // native-ok: the root keeps the approved sheet header; the pushed choice pages show the system bar and back.
+                    .toolbar(.hidden, for: .navigationBar)
+                    #endif
+                    .navigationDestination(item: $page) { shown in
+                        switch shown {
+                        case .date(let key): datePage(key)
+                        case .category: categoryPage
                         }
                     }
-                }
-                actions
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinSpace.side)
-            .animation(CheinMotion.push, value: draft.date)
-            .overlay {
-                if picking != nil { datePicker }
-                if showCategories { categoryPicker }
             }
         }
         .cheinHaptic(.selection, trigger: picks)
@@ -1360,6 +1340,37 @@ struct L02FilterSheet: View {
         }
     }
 
+    private var form: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if map { merchantBlock }
+            heading(CheinCopy(zh: "日期", en: "Date"))
+            group {
+                dateRow("1", L02Copy.today.l02(lang), last: false)
+                dateRow("2", L02Copy.tomorrow.l02(lang), last: false)
+                dateRow("3", L02Copy.pickDate.l02(lang), last: true)
+            }
+            if draft.date == "3" {
+                dateRange
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+            heading(L02Copy.price)
+            priceBlock
+            // Live: the search request carries no sort (L02Live.query), so 最近 would only flip the server order.
+            if !isLive {
+                heading(CheinCopy(zh: "排序", en: "Sort"))
+                group {
+                    option(L02Copy.recent.l02(lang), on: draft.recent, last: true) {
+                        draft.recent.toggle()
+                    }
+                }
+            }
+            actions
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.side)
+        .animation(CheinMotion.push, value: draft.date)
+    }
+
     // MARK: sections
 
     private var merchantBlock: some View {
@@ -1367,7 +1378,7 @@ struct L02FilterSheet: View {
             heading(CheinCopy(zh: "商家发现", en: "Discover merchants"))
             group {
                 option(draft.category.isEmpty ? CheinCopy(zh: "全部品类", en: "All categories").l02(lang) : categoryName(draft.category), on: false, chevron: true, last: false) {
-                    showCategories = true
+                    page = .category
                 }
                 inputRow(CheinCopy(zh: "探索标签", en: "Exploration tags"), text: $draft.tag, last: false)
                 inputRow(CheinCopy(zh: "城市角色", en: "City characters"), text: $draft.role, last: true)
@@ -1437,49 +1448,48 @@ struct L02FilterSheet: View {
         .padding(.top, CheinSpace.titleToContent)
     }
 
-    // MARK: layered sheets
+    // MARK: pushed choice pages
 
-    /// `hs-date` (a plain sheet, not a cover): 取消 · 开始日期 / 结束日期 · 确定 over three wheels
-    /// (年 this year and the next · 月 · 日); 确定 writes the field, both return to the filter underneath.
-    private var datePicker: some View {
-        L02SRSheet(
-            title: picking == "start" ? CheinCopy(zh: "开始日期", en: "Start date").l02(lang) : CheinCopy(zh: "结束日期", en: "End date").l02(lang),
-            cancel: L02Copy.cancel.l02(lang),
-            confirm: L02Copy.confirm.l02(lang),
-            onCancel: { picking = nil },
-            onConfirm: { commitDate() },
-            content: {
-                HStack(spacing: 0) {
-                    wheel(CheinCopy(zh: "年", en: "Year"), value: $year, range: yearRange) { CheinCopy(zh: "\($0)年", en: "\($0)") }
-                    wheel(CheinCopy(zh: "月", en: "Month"), value: $month, range: 1...12) { CheinCopy(zh: "\($0)月", en: Self.monthsEN[$0 - 1]) }
-                    wheel(CheinCopy(zh: "日", en: "Day"), value: $day, range: 1...31) { CheinCopy(zh: "\($0)日", en: "\($0)") }
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, CheinSpace.titleToContent)
-            }
-        )
+    /// `hs-date`, pushed inside the filter sheet: 开始日期 / 结束日期 over three wheels (年 this year and the next ·
+    /// 月 · 日). Back (system) returns to 筛选 and takes the wheels' date into the field.
+    private func datePage(_ key: String) -> some View {
+        HStack(spacing: 0) {
+            wheel(CheinCopy(zh: "年", en: "Year"), value: $year, range: yearRange) { CheinCopy(zh: "\($0)年", en: "\($0)") }
+            wheel(CheinCopy(zh: "月", en: "Month"), value: $month, range: 1...12) { CheinCopy(zh: "\($0)月", en: Self.monthsEN[$0 - 1]) }
+            wheel(CheinCopy(zh: "日", en: "Day"), value: $day, range: 1...31) { CheinCopy(zh: "\($0)日", en: "\($0)") }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.titleToContent)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(CheinColor.sheet.ignoresSafeArea())
+        .navigationTitle(key == "start" ? CheinCopy(zh: "开始日期", en: "Start date").l02(lang) : CheinCopy(zh: "结束日期", en: "End date").l02(lang))
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .onDisappear { commitDate(key) }
     }
 
-    /// `hs-mcat` (plain sheet, `<h4>选择品类</h4>`): 全部品类 + six categories, the current one ticked;
-    /// a pick closes it and returns to the map filter.
-    private var categoryPicker: some View {
-        L02SRSheet(
-            title: CheinCopy(zh: "选择品类", en: "Choose a category").l02(lang),
-            closeToken: categoryClose,
-            onCancel: { showCategories = false },
-            content: {
-                group {
-                    ForEach(Array(([""] + categories).enumerated()), id: \.offset) { index, name in
-                        cell(name.isEmpty ? CheinCopy(zh: "全部品类", en: "All categories").l02(lang) : categoryName(name), on: draft.category == name, last: index == categories.count) {
-                            draft.category = name
-                            categoryClose += 1
-                        }
+    /// `hs-mcat`, pushed inside the map filter sheet: 全部品类 + six categories, the current one ticked; a pick goes
+    /// back to 筛选 with it.
+    private var categoryPage: some View {
+        ScrollView {
+            group {
+                ForEach(Array(([""] + categories).enumerated()), id: \.offset) { index, name in
+                    cell(name.isEmpty ? CheinCopy(zh: "全部品类", en: "All categories").l02(lang) : categoryName(name), on: draft.category == name, last: index == categories.count) {
+                        draft.category = name
+                        page = nil
                     }
                 }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, CheinSpace.side)
             }
-        )
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinSpace.side)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(CheinColor.sheet.ignoresSafeArea())
+        .navigationTitle(CheinCopy(zh: "选择品类", en: "Choose a category").l02(lang))
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
     }
 
     /// `.cell` in a `.group`: 17 pt medium title, blue ✓ on the current row.
@@ -1591,7 +1601,7 @@ struct L02FilterSheet: View {
         Button {
             picks += 1
             apply(value.isEmpty ? seedDate(key) : value)
-            picking = key
+            page = .date(key)
         } label: {
             Text(value.isEmpty ? placeholder.l02(lang) : value)
                 .font(.chein(.subhead, weight: .medium))
@@ -1650,10 +1660,9 @@ struct L02FilterSheet: View {
         lang == .en ? (categoryEnglish[name] ?? name) : name
     }
 
-    private func commitDate() {
+    private func commitDate(_ key: String) {
         let value = String(format: "%04d-%02d-%02d", year, month, day)
-        if picking == "start" { draft.start = value } else { draft.end = value }
-        picking = nil
+        if key == "start" { draft.start = value } else { draft.end = value }
     }
 
     private func apply(_ value: String) {
@@ -1664,6 +1673,12 @@ struct L02FilterSheet: View {
             day = parts[2]
         }
     }
+}
+
+/// A choice page pushed inside the filter sheet's own stack.
+enum L02FilterPage: Hashable {
+    case date(String)
+    case category
 }
 
 struct L02SearchFlow: Layout {
