@@ -113,3 +113,15 @@ class ImpactMonthFirstFrameTests(unittest.TestCase):
         self.assertIn('if let shown {\n                    liveBody(shown)', draw)
         self.assertIn('enabled: shown == nil && (state == "normal" || state == "first-month")', draw)
         self.assertIsNone(re.search(r'\blive == nil\b|if let live \{', draw))
+
+
+class PostViewerForwardTests(unittest.TestCase):
+    def test_the_viewer_draws_forward_only_with_something_to_share(self):
+        kit = read(L06 + 'PostKit.swift')
+        self.assertIn('let forward: (() -> Void)?', kit)
+        pill = kit.index('pill("square.and.arrow.up"')
+        self.assertGreater(pill, kit.rfind('if let forward {', 0, pill))
+        self.assertIn('if CheinData.samplesAllowed || forward != nil {', kit)
+        views = re.findall(r'L06PostViewer\([^\n]*', read(L06 + 'PostViews.swift'))
+        self.assertEqual(len(views), 1)
+        self.assertIn('forward: canShare ? { stageShare() } : nil,', views[0])

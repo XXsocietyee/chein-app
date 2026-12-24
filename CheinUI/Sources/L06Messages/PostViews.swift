@@ -97,7 +97,7 @@ struct PostDetailView: View {
             L06DragSheet(isPresented: replyPresented) { replySheet }
             L06DragSheet(isPresented: $showShare) { L06ShareSurface { showShare = false } }
             if showViewer {
-                L06PostViewer(count: viewerCount, index: $viewerIndex, close: { showViewer = false }, forward: { stageShare() }, more: { viewerMore() }, paths: viewerPaths)
+                L06PostViewer(count: viewerCount, index: $viewerIndex, close: { showViewer = false }, forward: canShare ? { stageShare() } : nil, more: { viewerMore() }, paths: viewerPaths)
                     .transition(.opacity)
             }
             L06MotionChrome(menu: $motionMenu, dialog: $motionDialog)
