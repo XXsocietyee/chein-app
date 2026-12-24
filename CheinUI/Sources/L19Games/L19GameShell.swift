@@ -245,7 +245,7 @@ struct L19GameShell: View {
                 L19AuditOverlay()
             }
             if let islandLive {
-                L19NavIsland(live: islandLive, onPause: pauseNav, onHint: hintNav, onOpen: openNav)
+                L19NavIsland(live: islandLive, onPause: pauseNav, onHint: hintNav)
                     .frame(maxWidth: .infinity)
                     .padding(.top, rowInset)
             }
@@ -295,14 +295,13 @@ struct L19GameShell: View {
         }
     }
 
+    /// The game's own hint. In English the island offers 提示 only when the game sent an English hint.
     private func hintNav() {
-        let hint = islandLive?.hint ?? "沿路线继续"
-        model.report(CheinCopy(zh: hint, en: hint))
-    }
-
-    private func openNav() {
-        if reviewPhase != nil { return }
-        model.report(CheinCopy(zh: "导航", en: "Directions"))
+        let zh = islandLive?.hint ?? ""
+        let en = islandLive?.hintEn ?? ""
+        let text = CheinCopy(zh: zh.isEmpty ? "沿路线继续" : zh, en: en)
+        guard !text.text(lang).isEmpty else { return }
+        model.report(text)
     }
 
     /// Without the bundled game file, show the play platform's card art for that mode
