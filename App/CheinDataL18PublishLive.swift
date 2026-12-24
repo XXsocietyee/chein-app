@@ -37,6 +37,9 @@ final class L18PublishLive: L18PublishData {
         send: { [weak self] write in await self?.l18SendTemplate(write) ?? .notSent }
     )
 
+    /// 应用 / 复制为新模板: the journaled adoption into a draft of this account, then that draft in the editor visit.
+    lazy var l18TemplateAdopter = L18TemplateAdopter()
+
     init(session: AppSession) {
         self.session = session
     }
