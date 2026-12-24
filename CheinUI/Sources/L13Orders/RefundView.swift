@@ -467,15 +467,17 @@ struct L13RefundPage: View {
                 L13Banner(copy: L13Copy.deadlineBanner)
                 summary
                 L13StatusBlock(title: L13Copy.cannotSelf, detail: L13Copy.cannotSelfDetail, symbol: "lock", actionTitle: L13Copy.requestManual) {
+                    // Live: no after-sale write exists; the step opens Support and says so, with no line that claims a
+                    // request was sent.
+                    let live = session.data != nil
                     session.ask(L13Dialog(
                         title: L13Copy.manualTitle,
-                        message: L13Copy.manualDetail,
-                        confirm: L13Copy.submitRequest,
+                        message: live ? CheinCopy(zh: "", en: "") : L13Copy.manualDetail,
+                        confirm: live ? L13Copy.contact : L13Copy.submitRequest,
                         cancel: L13Copy.cancel,
                         destructive: false,
                         onConfirm: {
-                            // Live: no manual after-sale write is wired here; the request goes through Support.
-                            if session.data != nil { session.sheet = .customerService } else { session.toast(L13Copy.manualSent, haptic: .success) }
+                            if live { session.sheet = .customerService } else { session.toast(L13Copy.manualSent, haptic: .success) }
                         }
                     ))
                 }
