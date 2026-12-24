@@ -285,7 +285,8 @@ public struct StoryRunView: View {
 
     private func duel(_ spot: RollSpot) -> some View {
         StoryHostDuel(spot: spot, store: store, look: look, palette: palette, pet: pet, haptics: { haptics }, origin: host.stage == .story ? reach.dieFrame() : nil,
-                      title: page.title, home: { reach.dieFrame() }, isHolding: $isDragging, onFinish: { isStanding = true }, onGone: gone, onBack: retreat)
+                      title: page.title, home: { reach.dieFrame() }, isHolding: $isDragging, onFinish: { isStanding = true }, onGone: gone, onBack: retreat,
+                      split: placeScope.flatMap { StorySplitDefaults().load($0) }, onSplit: { if let placeScope { StorySplitDefaults().save($0, placeScope) } })
     }
 
     private func gone() {
@@ -293,6 +294,7 @@ public struct StoryRunView: View {
         isStanding = false; isRetreating = false
         guard host.stage == .opening else { return hasLeft ? host.back(run) : host.closed(run) }
         host.opened(run)
+        if host.stage != .opening, let placeScope { StorySplitDefaults().remove(placeScope) }
         // 没分完点就收了：不往下走，这一局留着
         if host.stage == .opening, !hasLeft { actions.leave() }
     }

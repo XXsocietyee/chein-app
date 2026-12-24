@@ -2,6 +2,8 @@ import Foundation
 
 struct SRDuelInput: Equatable, Sendable {
     var pet: DGPet, kind: DGRollKind, need: Int, bonuses: [DGBonus], stats: DGStats, clue: String, lines: SRDuelLines, reduced: Bool
+    /// 上次分到一半留下的分法；和这一掷的点数对不上就不用。
+    var split: DGStats? = nil
 }
 
 enum SRDuelPhase: String, CaseIterable, Sendable { case enter, waiting, rolling, summing, judging, asking, spent, dealing, clue, done }
@@ -222,6 +224,7 @@ struct SRDuelMachine: Sendable {
 
     private mutating func openDeal(_ receipt: DGReceipt) -> [SRDuelEffect] {
         phase = .dealing
-        return [.openDeal(points: points(receipt), SRDeal.initial(points: points(receipt)))]
+        let points = points(receipt), kept = input.split.flatMap { SRDeal.isValid($0, points: points) ? $0 : nil }
+        return [.openDeal(points: points, kept ?? SRDeal.initial(points: points))]
     }
 }
