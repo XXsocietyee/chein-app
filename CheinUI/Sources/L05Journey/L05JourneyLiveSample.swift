@@ -1,6 +1,7 @@
 #if DEBUG
 import Foundation
 import CheinRoute
+import CheinDesign
 import Observation
 
 /// `<page>@live` picture states (PAGE-STANDARD "Pictures for 27"): the REAL live view of journey-report, journey-xmas,
@@ -8,16 +9,31 @@ import Observation
 /// in CheinHost and previews only. No real player, address or place of a player: public places and generic names.
 /// The app never shows it (DEBUG only; `L05JourneyFlow` installs it only for the state `live`).
 @MainActor enum L05LiveSample {
-    static let pages: Set<String> = ["journey-report", "journey-xmas", "p3-badge-wall", "p3-stamp-album", "p3-object-cards", "journey-landing"]
+    static let pages: Set<String> = ["journey-report", "journey-xmas", "p3-badge-wall", "p3-stamp-album", "p3-object-cards", "journey-landing", "journey-seats"]
+
+    /// batch 28: journey-seats has one picture state per outcome the live page draws (`live`, `live-unknown`, …).
+    static let seatStates: Set<String> = ["live", "live-unknown", "live-refused", "live-signed-out", "live-denied", "live-error", "live-missing"]
+
+    /// Whether `state` asks for the live view of `pageID`.
+    static func isLive(pageID: String, state: String) -> Bool {
+        state == "live" || (pageID == "journey-seats" && seatStates.contains(state))
+    }
+
+    /// The link params a live lobby arrives with (none for `live-missing`).
+    static func seatsParams(state: String) -> [String: String] {
+        state == "live-missing" ? [:] : ["registrationId": "31"]
+    }
 
     /// For `state == "live"` on one of `pages`: registers the scripted providers and answers the state the page
     /// opens in (`normal`), else returns `state` unchanged.
     static func start(pageID: String, state: String) -> String {
-        guard state == "live", pages.contains(pageID) else { return state }
+        guard isLive(pageID: pageID, state: state), pages.contains(pageID) else { return state }
         CheinData.register(L05JourneyData.self, L05JourneyLiveSampleData())
         CheinData.register(JourneyReportData.self, JourneyReportLiveSampleData())
         // batch 28: a seat invitation handed over by a link, answered late; the claim answers after the tap.
         if pageID == "journey-landing" { CheinData.register(L05JourneyInviteData.self, L05InviteLiveSampleData()) }
+        // batch 28: one buyer's lobby, read late; invitation, withdrawal and hand-over answer after the same wait.
+        if pageID == "journey-seats" { CheinData.register(L05JourneySeatsData.self, L05SeatsLiveSampleData(scenario: state)) }
         return "normal"
     }
 
@@ -201,6 +217,132 @@ import Observation
             content.primary = .enterRun
             l05Live = .ready(content)
         }
+    }
+
+    func l05SignIn() {}
+}
+/// `journey-seats@live…`: a buyer's lobby of four seats (generic names, no real person): the buyer, a claimed seat,
+/// a waiting invitation and an open seat that can be handed over. The scenario picks the outcome the page shows first.
+@MainActor private final class L05SeatsLiveSampleData: L05JourneySeatsData {
+    let scenario: String
+    let l05SeatsAccount: String? = "sample"
+
+    init(scenario: String) { self.scenario = scenario }
+
+    func l05Lobby(registrationID: String) -> (any L05SeatsLobby)? {
+        L05SeatsLiveSampleLobby(scenario: scenario)
+    }
+}
+
+@MainActor @Observable private final class L05SeatsLiveSampleLobby: L05SeatsLobby {
+    private(set) var l05Live: L05SeatsLive = .loading
+    let l05SignInShown = false
+    private(set) var l05InviteLink: String?
+    let l05PlayPage: String? = "play-session?activityId=9&topicId=4"
+    private let scenario: String
+    private var transfers = 0
+    private var content = L05SeatsContent(
+        title: "外滩夜行", meName: "小周", showsParty: true, occupied: 2, seatCount: 4,
+        circles: [
+            L05SeatCircle(no: 1, kind: .me, initial: "小"),
+            L05SeatCircle(no: 2, kind: .claimed),
+            L05SeatCircle(no: 3, kind: .invited),
+            L05SeatCircle(no: 4, kind: .open, tappable: true)
+        ],
+        canInvite: true, openCount: 1,
+        invited: [
+            L05SeatInvited(id: "3002", no: 2, kind: .claimed),
+            L05SeatInvited(id: "3003", no: 3, kind: .invited, expires: "12月25日 21:00", canCancel: true)
+        ],
+        modes: [
+            L05LandingMode(key: "SHARED_TEAM", name: .together, note: .teamScore, reason: nil, available: true, rules: []),
+            L05LandingMode(key: "SOLO", name: .solo, note: nil, reason: nil, available: true, rules: [])
+        ],
+        transferable: [4], canGoToStart: true
+    )
+
+    init(scenario: String) {
+        self.scenario = scenario
+        if scenario == "live-unknown" { content.unconfirmed = true }
+        if scenario == "live-refused" { content.actionError = "邀请失败" }
+    }
+
+    private var answer: L05SeatsLive {
+        switch scenario {
+        case "live-signed-out": return .signedOut
+        case "live-denied": return .denied(nil)
+        case "live-error": return .failed
+        default: return .ready(content)
+        }
+    }
+
+    func l05Load() {
+        if case .ready = l05Live {} else { l05Live = .loading }
+        Task { @MainActor in
+            await L05LiveSample.late()
+            l05Live = answer
+            l05Reads += 1
+        }
+    }
+
+    func l05ReloadOnShow() { l05Load() }
+
+    private(set) var l05Reads = 0
+
+    func l05Refresh() async {
+        await L05LiveSample.late()
+        l05Live = answer
+        l05Reads += 1
+    }
+
+    func l05Invite() {
+        guard !content.writing else { return }
+        content.writing = true
+        content.actionError = nil
+        l05Live = .ready(content)
+        Task { @MainActor in
+            await L05LiveSample.late()
+            content.writing = false
+            content.unconfirmed = false
+            content.hasInviteLink = true
+            // The app's own link stands in for a seat link: the sample carries no code.
+            l05InviteLink = CheinShareLink.link()
+            l05Live = .ready(content)
+        }
+    }
+
+    func l05InviteShared() {
+        content.hasInviteLink = false
+        l05InviteLink = nil
+        l05Live = .ready(content)
+    }
+
+    func l05Cancel(_ invitationID: String) {
+        guard !content.writing else { return }
+        content.writing = true
+        l05Live = .ready(content)
+        Task { @MainActor in
+            await L05LiveSample.late()
+            content.writing = false
+            content.invited.removeAll { $0.id == invitationID }
+            content.circles = content.circles.map { $0.no == 3 ? L05SeatCircle(no: 3, kind: .open, tappable: true) : $0 }
+            content.openCount = 2
+            content.transferable = [3, 4]
+            l05Live = .ready(content)
+        }
+    }
+
+    /// The first hand-over gets no clear answer, the second (the same form) is accepted.
+    func l05Transfer(seat: Int, name: String, phone: String) async -> L05SeatTransferResult {
+        await L05LiveSample.late()
+        transfers += 1
+        guard transfers > 1 else { return .unconfirmed }
+        content.transferable.removeAll { $0 == seat }
+        content.circles = content.circles.map { $0.no == seat ? L05SeatCircle(no: seat, kind: .invited) : $0 }
+        content.invited.append(L05SeatInvited(id: "300\(seat)", no: seat, kind: .invited, expires: "12月25日 21:00", canCancel: true))
+        content.openCount = max(content.openCount - 1, 0)
+        l05Live = .ready(content)
+        return .sent
     }
 
     func l05SignIn() {}

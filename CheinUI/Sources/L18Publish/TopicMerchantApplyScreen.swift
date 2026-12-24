@@ -26,8 +26,12 @@ struct TopicMerchantApplyScreen: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l18PopAction) private var popAction
+    @Environment(\.l18HasSystemBack) private var hasSystemBack
     @State private var live: String
     @State private var signInResume: String?
+    /// The form as it opened (empty, or the registration being edited): leaving asks 放弃修改？ once it differs.
+    @State private var baseline: String?
+    @State private var askLeave = false
     @State private var place: Int?
     @State private var rule = ""
     @State private var photos: [L18TpmPhoto] = []
@@ -158,6 +162,20 @@ struct TopicMerchantApplyScreen: View {
     private var busy: Bool { live == "submitting" }
     private var isForm: Bool { live == "normal" || live == "submitting" }
 
+    /// Place, note, photos, dates, slot and limit as one value.
+    private var signature: String {
+        let photoPaths: String = photos.map { (photo: L18TpmPhoto) -> String in photo.path }.joined(separator: ",")
+        let parts: [String] = [String(place ?? -1), rule, photoPaths, String(startDay ?? -1), String(endDay ?? -1),
+                               String(slot ?? -1), limit]
+        return parts.joined(separator: "\u{1F}")
+    }
+
+    /// Something was entered and not sent: the back asks first and the edge swipe is off.
+    private var dirty: Bool {
+        guard isForm, let baseline else { return false }
+        return signature != baseline
+    }
+
     private var navTitle: CheinCopy {
         switch live {
         case "success": CheinCopy(zh: "提交成功", en: "Submitted")
@@ -176,9 +194,25 @@ struct TopicMerchantApplyScreen: View {
             content
         }
         .l18TpmNav(navTitle, large: true, onBack: goBack)
+        // Typed work is never lost without a question: while the form differs from how it opened, the system back
+        // gives way to one that asks 放弃修改？; an untouched form keeps the system back and the swipe.
+        .navigationBarBackButtonHidden(dirty)
+        .toolbar {
+            if dirty && hasSystemBack {
+                ToolbarItem(placement: .l18Lead) { CheinBackButton(action: goBack) }
+            }
+        }
+        .cheinAlert(
+            CheinCopy(zh: "放弃修改？", en: "Discard changes?").text(lang),
+            isPresented: $askLeave,
+            actions: [CheinPopupAction(CheinCopy(zh: "放弃", en: "Discard").text(lang), role: .destructive) { leave() }],
+            cancel: CheinCopy(zh: "继续编辑", en: "Keep editing").text(lang)
+        )
+        .onAppear { if isForm && baseline == nil { baseline = signature } }
+        .onChange(of: isForm) { _, now in if now && baseline == nil { baseline = signature } }
         .l18Stage(item: $sheet, kind: { _ in .fitted }) { sheetBody($0) }
         .l18TpmToast($toast, bottom: isForm ? CheinSpace.cta + CheinSpace.sectionTop : CheinSpace.sectionTop, onUndo: undoDelete)
-        .l18SwipeGuard(sheet == nil && pushed == nil)
+        .l18SwipeGuard(sheet == nil && pushed == nil && !dirty)
         .onChange(of: state) { _, next in
             withAnimation(CheinMotion.pop) { live = next }
             if L18TpmApplyEdit.requested {
@@ -1168,6 +1202,14 @@ struct TopicMerchantApplyScreen: View {
     }
 
     private func goBack() {
+        if dirty {
+            askLeave = true
+            return
+        }
+        leave()
+    }
+
+    private func leave() {
         opened = "back"
         l18Leave(popAction, dismiss)
     }

@@ -42,6 +42,9 @@ enum L05Entry: Equatable {
         // batch 28: with the invite provider journey-landing is the live page. It takes the link's values from the
         // app's one-time hand-over when it opens; without one (no link, another account) it shows 链接已失效 itself.
         if id == "journey-landing" && CheinData.resolve(L05JourneyInviteData.self) != nil { return .local }
+        // batch 28: with the seats provider journey-seats is the live lobby. It reads `registrationId` (digits) from its
+        // own params; without one it shows 链接已失效 itself.
+        if id == "journey-seats" && CheinData.resolve(L05JourneySeatsData.self) != nil { return .local }
         switch id {
         case "journey-landing", "journey-report", "journey-seats", "journey-settle", "p3-badge-3d":
             return .missing("missing-param")
@@ -66,20 +69,31 @@ public struct L05JourneyFlow: View {
     @State private var badgeIndex: Int
     @State private var toast: CheinCopy?
 
-    /// `params`: the root page's link params. Only `journey-report` reads them (`JourneyReportAsk.paramKeys`).
+    /// `params`: the root page's link params. Only `journey-report` (`JourneyReportAsk.paramKeys`) and `journey-seats`
+    /// (`L05SeatsAsk.paramKeys`) read them.
     public init(pageID: String, state: String = "normal", cityID: String = "sh", badgeIndex: Int = 0, params: [String: String] = [:]) {
         var start = state
         var link = params
         #if DEBUG
         // `<page>@live` (CheinHost / previews): the real live view with scripted answers (`L05LiveSample`).
-        if state == "live" {
+        if MainActor.assumeIsolated({ L05LiveSample.isLive(pageID: pageID, state: state) }) {
             start = MainActor.assumeIsolated { L05LiveSample.start(pageID: pageID, state: state) }
             if pageID == "journey-report" && start != state { link = L05LiveSample.reportParams }
+            if pageID == "journey-seats" && start != state { link = L05LiveSample.seatsParams(state: state) }
         }
         #endif
-        _stack = State(initialValue: [L05Frame(pageID: pageID, state: start, params: pageID == "journey-report" ? JourneyReportAsk.params(link) : [:])])
+        _stack = State(initialValue: [L05Frame(pageID: pageID, state: start, params: Self.rootParams(pageID, link))])
         _cityID = State(initialValue: cityID)
         _badgeIndex = State(initialValue: badgeIndex)
+    }
+
+    /// The root page's link params: only the keys its page reads (journey-report's run, journey-seats' registration).
+    static func rootParams(_ pageID: String, _ link: [String: String]) -> [String: String] {
+        switch pageID {
+        case "journey-report": JourneyReportAsk.params(link)
+        case "journey-seats": L05SeatsAsk.params(link)
+        default: [:]
+        }
     }
 
     public var body: some View {
@@ -185,7 +199,12 @@ public struct L05JourneyFlow: View {
             } else {
                 JourneyLandingPage(state: state)
             }
-        case "journey-seats": JourneySeatsPage(state: state)
+        case "journey-seats":
+            if let seats = CheinData.resolve(L05JourneySeatsData.self) {
+                JourneySeatsLivePage(provider: seats, registrationID: L05SeatsAsk.registration(params))
+            } else {
+                JourneySeatsPage(state: state)
+            }
         case "journey-promo": JourneyPromoPage(state: state)
         case "journey-settle": JourneySettlePage(state: state)
         case "journey-xmas": JourneyXmasPage(state: state)

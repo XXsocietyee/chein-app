@@ -13,14 +13,17 @@ struct L08RsPage<Trailing: View, Content: View>: View {
     let title: CheinCopy
     var subtitle: CheinCopy?
     var forceBack: Bool = true
+    /// Pull to refresh on this page's own scroll view (live pages), so the page's sheets do not inherit it.
+    var refresh: (() async -> Void)?
     private let trailing: Trailing
     private let content: Content
     @Environment(\.cheinLang) private var lang
 
-    init(title: CheinCopy, subtitle: CheinCopy? = nil, forceBack: Bool = true, @ViewBuilder trailing: () -> Trailing, @ViewBuilder content: () -> Content) {
+    init(title: CheinCopy, subtitle: CheinCopy? = nil, forceBack: Bool = true, refresh: (() async -> Void)? = nil, @ViewBuilder trailing: () -> Trailing, @ViewBuilder content: () -> Content) {
         self.title = title
         self.subtitle = subtitle
         self.forceBack = forceBack
+        self.refresh = refresh
         self.trailing = trailing()
         self.content = content()
     }
@@ -39,6 +42,7 @@ struct L08RsPage<Trailing: View, Content: View>: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .scrollDismissesKeyboard(.interactively)
+        .l08Refreshable(refresh)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinPaper.ground)
         .navigationTitle(title.text(lang))
@@ -48,8 +52,8 @@ struct L08RsPage<Trailing: View, Content: View>: View {
 }
 
 extension L08RsPage where Trailing == EmptyView {
-    init(title: CheinCopy, subtitle: CheinCopy? = nil, forceBack: Bool = true, @ViewBuilder content: () -> Content) {
-        self.init(title: title, subtitle: subtitle, forceBack: forceBack, trailing: { EmptyView() }, content: content)
+    init(title: CheinCopy, subtitle: CheinCopy? = nil, forceBack: Bool = true, refresh: (() async -> Void)? = nil, @ViewBuilder content: () -> Content) {
+        self.init(title: title, subtitle: subtitle, forceBack: forceBack, refresh: refresh, trailing: { EmptyView() }, content: content)
     }
 }
 
