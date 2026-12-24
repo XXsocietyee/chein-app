@@ -372,15 +372,15 @@ struct SRDuelPress: ButtonStyle {
 
 /// 给故事那一页用：开掷时绕着底边倒下去成了地面，掷完再立起来。
 struct SRDuelPage: ViewModifier {
-    let isRolling: Bool, look: DGLook, camera: DGCamera
+    let isRolling: Bool, look: DGLook, camera: DGCamera, insets: EdgeInsets?
     @State private var progress: Double
 
-    init(isRolling: Bool, look: DGLook, camera: DGCamera) {
-        self.isRolling = isRolling; self.look = look; self.camera = camera
+    init(isRolling: Bool, look: DGLook, camera: DGCamera, insets: EdgeInsets? = nil) {
+        self.isRolling = isRolling; self.look = look; self.camera = camera; self.insets = insets
         _progress = State(initialValue: isRolling ? 1 : 0)
     }
     func body(content: Content) -> some View {
-        content.groundFold(progress, look: look, camera: camera)
+        content.groundFold(progress, look: look, camera: camera, insets: insets)
             .onChange(of: isRolling) { _, on in
                 withAnimation(.linear(duration: on ? SRGroundFold.fallDuration : SRGroundFold.riseDuration)) { progress = on ? 1 : 0 }
             }
@@ -388,7 +388,7 @@ struct SRDuelPage: ViewModifier {
 }
 extension View {
     /// isRolling：这一场开着；导演叫 onFinish 的时候就可以换成 false。
-    func duelPage(isRolling: Bool, look: DGLook, camera: DGCamera) -> some View { modifier(SRDuelPage(isRolling: isRolling, look: look, camera: camera)) }
+    func duelPage(isRolling: Bool, look: DGLook, camera: DGCamera, insets: EdgeInsets? = nil) -> some View { modifier(SRDuelPage(isRolling: isRolling, look: look, camera: camera, insets: insets)) }
 }
 
 extension SRDuelDirector {

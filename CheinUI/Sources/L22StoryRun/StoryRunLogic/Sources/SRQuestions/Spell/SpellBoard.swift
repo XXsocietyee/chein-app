@@ -109,6 +109,8 @@ public struct QZSpellBoard: Equatable, Sendable {
     public private(set) var filled: [Int: Int] = [:], drag: Drag?
     /// 示范那只手在哪，nil 就不显示。
     public private(set) var hint: QZPoint?
+    /// 城市：每一格缺口里的灯管亮了几成。没有灯管时看手擦过的面积。
+    var lit: [Double]?
     /// 那只手多实，0 到 1。
     public private(set) var hintShown = 0.0
     private var hintOff: Double?
@@ -252,11 +254,13 @@ public struct QZSpellBoard: Equatable, Sendable {
 
     // MARK: 每一帧
 
-    /// 全部填上、每个缺口都摸出一半以上（灯管碰到一截就整段亮，少一些就算）、手抬着、停了一会，就交。同一份错的不交第二次。
+    /// 全部填上、每个缺口都摸出一半以上（城市数亮着的灯管，碰到一截就整段亮）、手抬着、停了一会，就交。同一份错的不交第二次。
     private mutating func ask() {
         guard stage == .play, asked == nil, dirty, hold == nil, idle >= (look == .cyber ? 0.8 : 0.3), !gaps.isEmpty, gaps.allSatisfy({ filled[$0] != nil }) else { return }
         let a = answer; guard a != refusedAnswer else { return }
-        for i in gaps where rubbedOut(i) <= (look == .cyber ? 0.3 : 0.55) { return }
+        for i in gaps {
+            if let lit { if lit[i] <= 0.55 { return } } else if rubbedOut(i) <= (look == .cyber ? 0.3 : 0.55) { return }
+        }
         asked = a; dirty = false; cues.append(.submit(a))
     }
 
