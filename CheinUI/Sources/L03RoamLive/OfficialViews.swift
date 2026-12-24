@@ -318,7 +318,8 @@ struct OfficialRoutePage: View {
         .toolbar {
             // R4: the share button sits top-right (nav `right: share`).
             // F10: the share sheet has no real target for a live route (needs a route share link); live hides it.
-            if (shown == "normal" || shown == "no-nodes" || keepsHead) && L03Wire.data == nil {
+            // Pictures 27: no share while the route is still loading or failed (the kept head is only its name).
+            if isDetail && L03Wire.data == nil {
                 ToolbarItem(placement: .l03Trail) {
                     Button { present(.share) } label: {
                         Image(systemName: "square.and.arrow.up")
