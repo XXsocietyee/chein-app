@@ -235,6 +235,11 @@ class ShareInOneStep(unittest.TestCase):
         self.assertIn('.contains(phase), CheinData.samplesAllowed || shareLink != nil {', info)
         self.assertIn('share: CheinData.samplesAllowed ? nil : L17Share(text: shareText, link: shareLink)', info)
 
+    def test_shelf_card_menu_has_no_app_link_share_in_release(self):
+        card = block(code('L17Topics/TemplatesFidKit.swift'), 'struct L17TplCardMenu: ViewModifier {')
+        self.assertIn('if CheinData.samplesAllowed {\n                    Button(action: { present(.share(shareLine)) })', card)
+        self.assertIn('if CheinData.samplesAllowed, let link = CheinShareLink.link() {', card)
+
     def test_the_routes_behind_those_links(self):
         intake = (ROOT / 'App/NativeSessionLinkIntake.swift').read_text(encoding='utf-8')
         self.assertIn('case "subpackageA/pages/infomationdetail/infomationdetail":', intake)

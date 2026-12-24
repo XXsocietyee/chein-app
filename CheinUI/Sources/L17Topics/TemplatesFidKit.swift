@@ -152,8 +152,12 @@ struct L17TplCardMenu: ViewModifier {
     func body(content: Content) -> some View {
         content
             .contextMenu {
-                Button(action: { present(.share(shareLine)) }) {
-                    Label(L17Copy("分享", "Share").text(lang), systemImage: "square.and.arrow.up")
+                // Release: a shelf card has only the app's own link (no page link), so no 分享 and no 复制链接 there;
+                // previews keep the approved menu.
+                if CheinData.samplesAllowed {
+                    Button(action: { present(.share(shareLine)) }) {
+                        Label(L17Copy("分享", "Share").text(lang), systemImage: "square.and.arrow.up")
+                    }
                 }
                 // Live: no favourite or feedback write in the contract, so 收藏 and 不感兴趣 (banner-only) are hidden.
                 if !L17Live.isLive {
@@ -161,7 +165,7 @@ struct L17TplCardMenu: ViewModifier {
                         Label(L17Copy("收藏", "Save").text(lang), systemImage: "star")
                     }
                 }
-                if let link = CheinShareLink.link() {
+                if CheinData.samplesAllowed, let link = CheinShareLink.link() {
                     Button(action: { copy(link) }) {
                         Label(L17Copy("复制链接", "Copy link").text(lang), systemImage: "link")
                     }
