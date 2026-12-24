@@ -28,22 +28,25 @@ struct L13CouponWalletView: View {
 
     /// Live: read the owner's coupons and show the page's loading / empty / error / signed-out state from them.
     /// Live data reads them in every state (the picture states seed samples only). Coming back to a list that is
-    /// already shown keeps it while the read runs (no skeleton); a failed read over it keeps it.
+    /// already shown keeps it while the read runs (no skeleton); a failed read over it keeps it and says 刷新失败.
     private func reloadLive() async {
         guard let data = session.data else { return }
         let shown: Bool = live == "normal" && session.liveCoupons != nil
         if !shown { live = "loading" }
         let next: String = await session.l13LoadCoupons(data)
-        if shown && next == "error" { return }
+        if shown && next == "error" {
+            session.toast(L13Copy.refreshRetry, haptic: .error)
+            return
+        }
         live = next
     }
 
-    /// Live pull-to-refresh: the same read without the skeleton; a failed pull keeps the list and says 加载失败 once.
+    /// Live pull-to-refresh: the same read without the skeleton; a failed pull keeps the list and says 刷新失败 once.
     private func pullRefresh() async {
         guard let data = session.data else { return }
         let next: String = await session.l13LoadCoupons(data)
         guard next != "error" else {
-            session.toast(L13StateCopy.couponsError, haptic: .error)
+            session.toast(L13Copy.refreshRetry, haptic: .error)
             return
         }
         live = next
@@ -219,12 +222,12 @@ struct L13CouponDetailView: View {
 
     /// Live pull-to-refresh: reads the coupon again without the loading reset. A running code session gets a fresh
     /// code as 刷新 does (no toast); without one the code starts as on the first read. A failed pull keeps the page
-    /// and says 加载失败 once.
+    /// and says 刷新失败 once.
     private func pullRefresh() async {
         guard let data = session.data, let id = ref, !id.isEmpty else { return }
         let next: String = await session.l13LoadCoupon(data, id: id)
         guard next != "error" else {
-            session.toast(L13StateCopy.couponsError, haptic: .error)
+            session.toast(L13Copy.refreshRetry, haptic: .error)
             return
         }
         if next == "normal", let running = codeSession {

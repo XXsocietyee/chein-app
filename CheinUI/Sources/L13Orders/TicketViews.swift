@@ -520,7 +520,10 @@ struct L13TicketWalletView: View {
             live = focus == nil ? "loading" : "focus-loading"
         }
         let next: String = await session.l13LoadTickets(data)
-        if shown && next == "error" { return }
+        if shown && next == "error" {
+            session.toast(L13Copy.refreshRetry, haptic: .error)
+            return
+        }
         live = next
         if live == "normal", focus != nil, !focusSettled {
             settleFocus()
@@ -530,12 +533,12 @@ struct L13TicketWalletView: View {
     }
 
     /// Live pull-to-refresh: the same read as coming back, without the skeleton; a failed pull keeps the deck and
-    /// says 加载失败 once.
+    /// says 刷新失败 once.
     private func pullRefresh() async {
         guard let data = session.data else { return }
         let next: String = await session.l13LoadTickets(data)
         guard next != "error" else {
-            session.toast(L13StateCopy.walletError, haptic: .error)
+            session.toast(L13Copy.refreshRetry, haptic: .error)
             return
         }
         live = next
@@ -1580,14 +1583,14 @@ struct L13TicketDetailView: View {
     }
 
     /// Live pull-to-refresh: a new code the way 刷新 gets one (no success toast on a pull), then this ticket's order
-    /// facts read again. A failed order read keeps the facts shown and says 加载失败 once.
+    /// facts read again. A failed read keeps the facts shown and says 刷新失败 once.
     private func pullRefresh() async {
         guard let data = session.data else { return }
-        await issueLive()
+        await issueLive(failure: L13Copy.refreshRetry)
         guard !ticket.orderID.isEmpty else { return }
         let facts: String = await session.l13LoadOrder(data, id: ticket.orderID)
         if facts == "error", live != "error" {
-            session.toast(L13StateCopy.orderError, haptic: .error)
+            session.toast(L13Copy.refreshRetry, haptic: .error)
         }
     }
 
@@ -2005,7 +2008,8 @@ struct L13TicketDetailView: View {
     }
 
     /// Live: issue this ticket's entry code (`api/verify/dyncode/issue`); the countdown is the server's lifetime.
-    private func issueLive(announce: Bool = false) async {
+    /// `failure`: the line a failed issue says instead of the server's (a pull says 刷新失败).
+    private func issueLive(announce: Bool = false, failure: CheinCopy? = nil) async {
         guard let data = session.data, !issuing else { return }
         issuing = true
         defer { issuing = false }
@@ -2030,7 +2034,7 @@ struct L13TicketDetailView: View {
             session.pulse(.warning)
         case .failed(let message):
             live = "error"
-            session.toast(CheinCopy(zh: message, en: message), haptic: .error)
+            session.toast(failure ?? CheinCopy(zh: message, en: message), haptic: .error)
         }
     }
 

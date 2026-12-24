@@ -50,20 +50,22 @@ class ComingBackKeepsTheShownListTests(unittest.TestCase):
             self.assertNotRegex(reload, r'\n        live = "loading"\n', name)
 
     def test_a_failed_read_keeps_what_is_shown(self):
+        # order-list keeps its own pull behaviour (`partial`, 订单刷新失败); it had pull to refresh before this branch.
         self.assertIn('live = (next == "error" && shown) ? "partial" : next', read('OrderListView.swift'))
-        self.assertIn('live = (next == "error" && shown) ? "stale" : next', read('OrderDetailView.swift'))
-        for name in ('TicketViews.swift', 'CouponViews.swift'):
+        for name in ('OrderDetailView.swift', 'TicketViews.swift', 'CouponViews.swift'):
             reload = body(read(name), 'private func reloadLive() async {', '\n    }\n')
-            self.assertIn('if shown && next == "error" { return }', reload, name)
+            self.assertIn('if next == "error" && shown {' if name == 'OrderDetailView.swift' else 'if shown && next == "error" {', reload, name)
+            self.assertIn('session.toast(L13Copy.refreshRetry, haptic: .error)\n            return', reload, name)
+            self.assertNotIn('"stale"', reload, name)
 
 
 class PullToRefreshServerPagesTests(unittest.TestCase):
     """No. 28: order-detail, ticket-wallet and coupon-wallet pull to refresh; the pull awaits the real read."""
 
     PAGES = (
-        ('OrderDetailView.swift', 'session.l13LoadOrder(data, id: order.id)', 'L13StateCopy.orderError', 1),
-        ('TicketViews.swift', 'session.l13LoadTickets(data)', 'L13StateCopy.walletError', 2),
-        ('CouponViews.swift', 'session.l13LoadCoupons(data)', 'L13StateCopy.couponsError', 1),
+        ('OrderDetailView.swift', 'session.l13LoadOrder(data, id: order.id)', 'L13Copy.refreshRetry', 1),
+        ('TicketViews.swift', 'session.l13LoadTickets(data)', 'L13Copy.refreshRetry', 2),
+        ('CouponViews.swift', 'session.l13LoadCoupons(data)', 'L13Copy.refreshRetry', 1),
     )
 
     def test_each_page_awaits_its_read_and_keeps_what_is_shown(self):
@@ -88,8 +90,8 @@ class PullToRefreshDetailPagesTests(unittest.TestCase):
         present = body(read('TicketViews.swift'), '    private var present: some View {', '\n    }\n')
         self.assertIn('.refreshable { await pullRefresh() }', present)
         pull = body(page, 'private func pullRefresh() async {', '\n    }\n')
-        self.assertLess(pull.index('await issueLive()'), pull.index('await session.l13LoadOrder(data, id: ticket.orderID)'))
-        self.assertIn('session.toast(L13StateCopy.orderError', pull)
+        self.assertLess(pull.index('await issueLive(failure: L13Copy.refreshRetry)'), pull.index('await session.l13LoadOrder(data, id: ticket.orderID)'))
+        self.assertIn('session.toast(L13Copy.refreshRetry', pull)
         self.assertNotIn('"loading"', pull)
 
     def test_coupon_detail_reads_the_coupon_and_keeps_the_page(self):
@@ -100,7 +102,7 @@ class PullToRefreshDetailPagesTests(unittest.TestCase):
         pull = body(detail, 'private func pullRefresh() async {', '\n    }\n')
         self.assertIn('let next: String = await session.l13LoadCoupon(data, id: id)', pull)
         self.assertNotIn('"loading"', pull)
-        self.assertLess(pull.index('session.toast(L13StateCopy.couponsError'), pull.index('live = next'))
+        self.assertLess(pull.index('session.toast(L13Copy.refreshRetry'), pull.index('live = next'))
         self.assertIn('await running.retry()', pull)
 
 
@@ -210,6 +212,28 @@ class CouponFactsStackAtLargestTextTests(unittest.TestCase):
         self.assertIn('.lineLimit(typeSize.isAccessibilitySize ? nil : 1)', fact)
         self.assertIn('.minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.8)', fact)
         self.assertNotIn('.lineLimit(1)', fact)
+
+
+class FailedRefreshWordingTests(unittest.TestCase):
+    """PR #1088 review: every failed refresh on these pages says 刷新失败，请重试, nothing else; no text on success."""
+
+    def test_the_one_line(self):
+        self.assertIn('static let refreshRetry = CheinCopy(zh: "刷新失败，请重试", en: "Couldn\'t refresh. Try again")', read('Copy.swift'))
+
+    def test_no_other_wording_in_a_refresh(self):
+        for name in ('OrderDetailView.swift', 'TicketViews.swift', 'CouponViews.swift'):
+            source = read(name)
+            at = 0
+            while True:
+                at = source.find('private func pullRefresh() async {', at)
+                if at < 0:
+                    break
+                pull = source[at:source.index('\n    }\n', at)]
+                toasts = re.findall(r'session\.toast\(([^,)]+)', pull)
+                self.assertTrue(toasts, name)
+                self.assertEqual(set(toasts), {'L13Copy.refreshRetry'}, name)
+                at += 1
+        self.assertIn('session.toast(failure ?? CheinCopy(zh: message, en: message), haptic: .error)', read('TicketViews.swift'))
 
 
 if __name__ == '__main__':

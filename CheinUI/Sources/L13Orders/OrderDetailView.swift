@@ -241,22 +241,26 @@ struct L13OrderDetailPage: View {
     /// Live: a fresh read of this order (`info`) in every state (QA-384: `done`, `refunding` and the other picture
     /// states read it too), so deep links and post-write states are the server's.
     /// Coming back to an order that is already shown keeps it while the read runs (no skeleton); a failed read
-    /// over it keeps it too, under the page's own 没刷新成功 banner (`stale`).
+    /// over it keeps it too and says 刷新失败 once.
     private func reloadLive() async {
         guard let data = session.data else { return }
         let shown: Bool = !L13OrderDetailStates.covers(live)
         if !shown { live = "loading" }
         let next: String = await session.l13LoadOrder(data, id: order.id)
-        live = (next == "error" && shown) ? "stale" : next
+        if next == "error" && shown {
+            session.toast(L13Copy.refreshRetry, haptic: .error)
+            return
+        }
+        live = next
     }
 
     /// Live pull-to-refresh: the same read as coming back, without the skeleton; a failed pull keeps the order and
-    /// says 加载失败 once.
+    /// says 刷新失败 once.
     private func pullRefresh() async {
         guard let data = session.data else { return }
         let next: String = await session.l13LoadOrder(data, id: order.id)
         if next == "error" {
-            session.toast(L13StateCopy.orderError, haptic: .error)
+            session.toast(L13Copy.refreshRetry, haptic: .error)
         } else {
             live = next
         }
