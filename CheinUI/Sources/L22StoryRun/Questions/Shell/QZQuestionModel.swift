@@ -211,7 +211,7 @@ final class QZQuestionModel {
             let place = QZQuestionPet.wrongSpot(question, me.context, height: me.layout.height)
             let spot = me.placed(place.spot)
             var visit = QZShellPet.wrong(cue, spot: spot, pet: me.context.pet, hearts: me.hearts, misses: misses, canHint: me.shell.canHint, turn: me.turn,
-                                         canLookUp: question.body.kind == .order && !place.isTight)
+                                         canLookUp: question.body.kind == .order && !place.isTight, tugs: question.body.kind == .sorting && !me.context.reduced)
             // 带提示的那句不能省，点它才有线索
             if place.isTight, visit?.offersHint == false { visit?.line = "" }
             me.turn += 1
@@ -236,7 +236,8 @@ final class QZQuestionModel {
         come(after: QZShellPet.rightDelay(kind, replyLines: lines, reduced: context.reduced)) { me in
             guard me.shell.stage == .reading else { return nil }
             if kind == .story { return QZShellPet.story(cue, lines: me.storyLines, layout: me.layout, reduced: me.context.reduced) }
-            let visit = QZShellPet.right(kind, cue, pet: me.context.pet, first: first, replyBottom: me.replyBottom, layout: me.layout, turn: me.turn, reduced: me.context.reduced)
+            let visit = QZShellPet.right(kind, cue, pet: me.context.pet, first: first, replyBottom: me.replyBottom, layout: me.layout, turn: me.turn,
+                                         clockwise: QZImageLoops.isClockwise(me.shell.question.id), reduced: me.context.reduced)
             me.turn += 1
             return visit
         }

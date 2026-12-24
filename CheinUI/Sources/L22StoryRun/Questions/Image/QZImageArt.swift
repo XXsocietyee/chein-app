@@ -202,6 +202,8 @@ struct QZImageCanvas: View {
         while order.count > limit { saved[order.removeFirst()] = nil }
         UserDefaults.standard.set(saved, forKey: key); UserDefaults.standard.set(order, forKey: key + ".order")
     }
+    /// 这道题刚画的那一圈是不是顺时针；没画过按顺时针。
+    static func isClockwise(_ question: String) -> Bool { recent[question]?.isClockwise ?? true }
     /// 选的不是那一张就不用。
     static func find(_ question: String, option: String) -> QZImageLoop? {
         if let loop = recent[question] { return loop.optionID == option ? loop : nil }

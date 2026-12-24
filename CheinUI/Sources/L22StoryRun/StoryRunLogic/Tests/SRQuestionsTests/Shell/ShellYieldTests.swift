@@ -36,6 +36,24 @@ final class QuestionShellYieldTests: XCTestCase {
         XCTAssertFalse(other.lookUp()); XCTAssertEqual(other.act, .sad)
     }
 
+    /// 站定以后各题自己的那一下（kinds/image、choice、sorting 的 pet.js，buddy.js 的连跳两下）。
+    func testPetMovesLikeTheWeb() throws {
+        func right(_ kind: QZKind, _ first: Bool = true, reduced: Bool = false) -> QZPetVisit {
+            QZShellPet.right(kind, QZImagePet.cue, pet: .peng, first: first, replyBottom: nil, layout: .init(), turn: 0, clockwise: false, reduced: reduced)
+        }
+        XCTAssertEqual(right(.image).move, .spin(clockwise: false)); XCTAssertEqual(right(.choice).move, .press)
+        XCTAssertEqual(right(.match).move, .hops); XCTAssertEqual(right(.spell).move, .hops)
+        XCTAssertEqual(right(.image, false).move, .none, "试过才对的只点点头"); XCTAssertEqual(right(.image, reduced: true).move, .none)
+        let turns = right(.image).beats.drop { $0.act != .walkf }
+        XCTAssertEqual(turns.map(\.act), [.walkf, .walk, .walks, .walkq, .walkb, .walkq, .walks, .walk, .walkf, .idle])
+        XCTAssertEqual(try XCTUnwrap(turns.first).at, QZImagePet.cue.waitRight + 1.25, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(turns.last).at, QZImagePet.cue.waitRight + 1.25 + 0.945, accuracy: 1e-9)
+        func wrong(_ hearts: Int, _ misses: Int) -> QZPetVisit? {
+            QZShellPet.wrong(QZSortingPet.cue, spot: QZPetSpot(), pet: .peng, hearts: hearts, misses: misses, canHint: true, turn: 0, tugs: true)
+        }
+        XCTAssertEqual(wrong(3, 1)?.move, .tug); XCTAssertEqual(wrong(1, 1)?.move, QZPetVisit.Move.none, "只剩一颗心不闹"); XCTAssertEqual(wrong(3, 2)?.move, QZPetVisit.Move.none, "给提示时不闹")
+    }
+
     /// 2. 连线合好以后欢呼完，转过身看 1.3 秒再转回来。
     func testPetTurnsToLookAtTheFinishedSheet() throws {
         let want = try web()
