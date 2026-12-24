@@ -180,6 +180,8 @@ struct JourneyReportPage: View {
     /// registered; then `route` / `extras` above are ignored and every value comes from the provider.
     var params: [String: String] = [:]
     @State private var live = JourneyReportLiveState()
+    /// Scrolled past the hero map: the bar shows the run's title (reference: the title comes into the bar).
+    @State private var pastHero = false
     /// One refresh at a time; the shown report stays while it runs.
     @State private var refreshing = false
     @Environment(\.l05) private var l05
@@ -268,9 +270,9 @@ struct JourneyReportPage: View {
     var body: some View {
         let hero = builtPath
         L05Screen(
-            title: pageTitle,
+            title: hero != nil && pastHero && !blocked ? titleCopy : pageTitle,
             showsLargeTitle: blocked,
-            overImage: hero != nil,
+            overImage: hero != nil && !pastHero,
             // Live: the bottom 分享 is a system share of the server's link; the sample share sheet is not used.
             trailing: blocked || isLive ? nil : L05BarAction(symbol: "square.and.arrow.up", label: CheinCopy(zh: "分享", en: "Share"), action: presentShare)
         ) {
@@ -288,6 +290,17 @@ struct JourneyReportPage: View {
                     }
                 }
                 .padding(.bottom, CheinSpace.side)
+                .background(alignment: .top) {
+                    GeometryReader { proxy in
+                        Color.clear.preference(key: JourneyReportScrollKey.self,
+                                               value: proxy.frame(in: .named(JourneyReportScrollKey.space)).minY)
+                    }
+                }
+            }
+            .coordinateSpace(name: JourneyReportScrollKey.space)
+            .onPreferenceChange(JourneyReportScrollKey.self) { top in
+                let past = hero != nil && top < -(JourneyReportHero.mapHeight - CheinSpace.hit * 2)
+                if past != pastHero { pastHero = past }
             }
             // `play-modules` (CheinHost): the sample report scrolled to its end, C1 你走过的路 and C2 附近还有一条.
             .defaultScrollAnchor(state == "play-modules" ? .bottom : nil)
@@ -1016,4 +1029,11 @@ private struct JourneyReportTopFade: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+}
+
+/// The top of the report's scrolling content, in the scroll view's space (negative once scrolled).
+private struct JourneyReportScrollKey: PreferenceKey {
+    static let space = "journey-report-scroll"
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
