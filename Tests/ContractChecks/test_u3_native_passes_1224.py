@@ -134,5 +134,20 @@ class Row26TitleEditKeyboard(unittest.TestCase):
         self.assertIn("@FocusState private var taxFocus: Bool", self.page)
 
 
+class Row05SegmentWholeLabels(unittest.TestCase):
+    """5: at accessibility sizes the pass segments show whole labels, in a sideways scroller when needed."""
+
+    def test_accessibility_sizes_use_whole_labels(self):
+        seg = between(read(L12 + "Chrome.swift"), "struct L12Segment: View {", "struct L12Cell: View {")
+        body = between(seg, "var body: some View {", "private func track(whole: Bool)")
+        self.assertIn("if typeSize.isAccessibilitySize {", body)
+        self.assertIn("ViewThatFits(in: .horizontal) {", body)
+        self.assertIn("ScrollView(.horizontal, showsIndicators: false) { track(whole: true) }", body)
+        self.assertIn("track(whole: false)", body)
+        track = seg[seg.index("private func track(whole: Bool)"):]
+        self.assertIn(".minimumScaleFactor(whole ? 1 : 0.75)", track)
+        self.assertIn(".fixedSize(horizontal: whole, vertical: false)", track)
+
+
 if __name__ == "__main__":
     unittest.main()
