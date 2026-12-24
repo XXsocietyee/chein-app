@@ -6,7 +6,7 @@ import CheinDesign
 /// Fixture-world provider for lane L04 (`handoff/fixtures/fixture-passport-1224.json`). Debug only: reads come from the
 /// fixture document, writes succeed in memory and never reach a server, Core or the disk.
 @MainActor
-public final class L04PassportFixtureData: L04PassportData {
+public final class L04PassportFixtureData: L04PassportData, CheinCityStampGateData {
     private let signedIn: Bool
     private let summary: L04LiveSummary
     private let history: L04LiveHistory
@@ -195,6 +195,7 @@ public final class L04PassportFixtureData: L04PassportData {
     }
 
     public var l04CityStampEnabled: Bool { stampEnabled }
+    public var cityStampOpen: Bool { stampEnabled }
 
     public func l04CityStampCreate(jpeg: Data, caption: String) async -> L04LiveStampCreate {
         nextStampID += 1

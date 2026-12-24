@@ -652,7 +652,9 @@ struct RoamSessionPage: View {
                             dimDot = false
                         }
                     }
-                    L03GlassButton(symbol: "camera", label: L03Text.shoot.text(lang)) { chrome.go(CheinLink.to("city-stamp"), state: "cam") }
+                    if CheinCityStampGate.isOpen {
+                        L03GlassButton(symbol: "camera", label: L03Text.shoot.text(lang)) { chrome.go(CheinLink.to("city-stamp"), state: "cam") }
+                    }
                     Button {
                         speedTaps += 1
                         live.speed = live.speed >= 4 ? 1 : live.speed * 2

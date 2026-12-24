@@ -315,3 +315,29 @@ enum L04RecordCopy {
     static let signInAction = CheinCopy(zh: "登录", en: "Log in")
     static let routeMap = CheinCopy(zh: "路线地图", en: "Route map")
 }
+
+/// city-stamp opened by a link while `CheinCityStampGate.isOpen` is false: say so at once, before any writing or shooting.
+/// A signed-out player is asked to log in; a signed-in one reads the server's answer (the stamp write is not approved).
+struct CityStampClosedPage: View {
+    @EnvironmentObject private var session: L04Session
+
+    private var signedOut: Bool { CheinData.resolve(L04PassportData.self).map { $0.l04SignedIn == false } ?? false }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
+                L04Header(title: L04Copy.cityStamp)
+                if signedOut {
+                    L04StateBox(symbol: "person", title: L04RecordCopy.signIn, actionTitle: L04RecordCopy.signInAction, style: .halo) {
+                        session.open(CheinLink.to("login"))
+                    }
+                } else {
+                    L04StateBox(symbol: "info.circle", title: L04Copy.stampOff, actionTitle: L04Copy.back, style: .halo) {
+                        session.pop()
+                    }
+                }
+            }
+        }
+        .l04Fill(CheinColor.ground)
+    }
+}

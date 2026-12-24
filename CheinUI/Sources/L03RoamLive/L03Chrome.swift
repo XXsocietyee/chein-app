@@ -1157,9 +1157,11 @@ struct L03SpotSheet: View {
                         chrome.maps(for: poi.name.text(lang), lang: lang)
                     }
                 }
-                L03IconButton(title: L03Text.cast.text(lang), symbol: "camera", kind: .secondary) {
-                    leave()
-                    chrome.go(CheinLink.to("city-stamp"))
+                if CheinCityStampGate.isOpen {
+                    L03IconButton(title: L03Text.cast.text(lang), symbol: "camera", kind: .secondary) {
+                        leave()
+                        chrome.go(CheinLink.to("city-stamp"))
+                    }
                 }
             }
         }

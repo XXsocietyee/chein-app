@@ -498,7 +498,9 @@ struct L04Router: View {
                 } else {
                     RecordMissingPage()
                 }
-            case "city-stamp": CityStampPage(state: state, params: params)
+            case "city-stamp":
+                // Every way in asks the gate; a link that still lands here while it is closed says so at once.
+                if CheinCityStampGate.isOpen { CityStampPage(state: state, params: params) } else { CityStampClosedPage() }
             case "citynode-code":
                 CityCodePage(state: state, params: params, hosted: sessionPage != nil)
                     .id(sessionPage != nil)

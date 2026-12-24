@@ -12,7 +12,7 @@ import L04Passport
 /// city-stamp (今日城市签 / 城市贴纸) uses the old citystamp route's pipeline: `RoamStampCaptureCoordinator`
 /// (4:5 crop, upload, `api/roam/stamp/create`), `AppSession.exchangeStamp` (`api/roam/stamp/exchange`),
 /// `RoamStampSlip` for the ticket and `RoamSharePhotoLibraryWriter` (add-only) for 保存到相册.
-@MainActor final class L04PassportLive: L04PassportData {
+@MainActor final class L04PassportLive: L04PassportData, CheinCityStampGateData {
     private weak var session: AppSession?
 
     private var goalsCoordinator: RoamGoalsCoordinator?
@@ -424,6 +424,7 @@ import L04Passport
     // MARK: 今日城市签 (city-stamp)
 
     var l04CityStampEnabled: Bool { session?.stampCameraEnabled ?? false }
+    var cityStampOpen: Bool { l04CityStampEnabled }
 
     func l04CityStampCreate(jpeg: Data, caption: String) async -> L04LiveStampCreate {
         guard let session else { return .unavailable }
@@ -526,7 +527,10 @@ import L04Passport
 
 @MainActor enum L04PassportLiveRegistration {
     static func register(_ session: AppSession) {
-        CheinData.register(L04PassportData.self, L04PassportLive(session: session) as L04PassportData)
+        let passport = L04PassportLive(session: session)
+        CheinData.register(L04PassportData.self, passport as L04PassportData)
+        // city-stamp: every way in asks CheinCityStampGate.isOpen (the same answer as l04CityStampEnabled).
+        CheinData.register((any CheinCityStampGateData).self, passport as any CheinCityStampGateData)
         CheinData.register(RecordShareData.self, RecordShareLive(session: session) as RecordShareData)
         // roam-record (std-roam-1223): the native record page reads the same facts as RoamPassportRecordView /
         // RoamHistoryDetailView did.

@@ -577,7 +577,7 @@ struct RecordPage: View {
                 }
                 CheinButton(L04Copy.directions.text(lang)) { showDirections = true }
             }
-            castButton
+            if CheinCityStampGate.isOpen { castButton }
         }
         .padding(CheinSpace.side)
         .cheinSheetBody()

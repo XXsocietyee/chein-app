@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 /// Badge detail sheet (`P.pages.badges.sheets.badge`, also reused by growth): the medal pops in, then name,
 /// rarity chip, description, earned date / condition rows and the actions.
@@ -157,7 +158,7 @@ struct BadgesPage: View {
                 ) { bus.push(CheinLink.to("login"), lang: lang) }
             } else if tab == 0 {
                 medals
-            } else if tab == 1 {
+            } else if tab == 1, CheinCityStampGate.isOpen {
                 // Live mode has no stamp count read here: the sample counts stay out, the album page shows the real ones.
                 paneCard(
                     L16Live.data != nil ? CheinCopy(zh: "城市邮票", en: "City stamps") : CheinCopy(zh: "城市邮票 · 6 枚", en: "City stamps · 6"),
