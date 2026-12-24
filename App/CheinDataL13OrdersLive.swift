@@ -120,19 +120,57 @@ final class L13OrdersLive: L13OrdersData {
 
     // MARK: Tickets
 
+    /// Both parts in one answer (the page reads them apart, `L13Session.l13LoadTickets`).
     func tickets() async -> CheinLoad<[L13Ticket]> {
-        guard let session else { return .failed(message: L13LiveText.unavailable) }
+        let own = await walletOwn()
+        guard !Task.isCancelled else { return .loading }
+        let seats = await walletSeats()
+        guard !Task.isCancelled else { return .loading }
+        return L13WalletMerge.merge(usable: own.usable, upcoming: own.upcoming, ownFailure: own.failure, seats: seats).load
+    }
+
+    /// 票夹's own tickets (`ticketWalletReader`), MP F13: usable tickets, plus refunding ones (shown locked);
+    /// upcoming ones apart, so the seats go between them.
+    func walletOwn() async -> L13WalletOwn {
+        guard let session else { return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.unavailable) }
         do {
-            let snapshot = try await session.ticketWalletReader.ticketWallet()
-            // MP 票夹 F13: usable tickets, plus refunding ones (shown locked); upcoming ones last.
-            let held = snapshot.tickets.filter { $0.isWalletUsable || $0.isRefunding }
-            let ordered = held.filter { !$0.isUpcoming } + held.filter { $0.isUpcoming }
-            if ordered.isEmpty { return .empty }
-            let mapped: [L13Ticket] = ordered.map { L13LiveMap.ticket($0) }
-            return .loaded(mapped)
+            let rows = try await session.ticketWalletReader.ticketWallet().tickets
+            guard !Task.isCancelled else { return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.unavailable) }
+            let held = rows.filter { $0.isWalletUsable || $0.isRefunding }
+            let usable: [L13Ticket] = held.filter { !$0.isUpcoming }.map { L13LiveMap.ticket($0) }
+            let upcoming: [L13Ticket] = held.filter { $0.isUpcoming }.map { L13LiveMap.ticket($0) }
+            return L13WalletOwn(usable: usable, upcoming: upcoming)
         } catch {
-            return .failed(message: L13LiveText.message(error))
+            return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.message(error))
         }
+    }
+
+    /// The claimed companion seats (`WalletSeatInvitationSource`: the old wallet's two requests with the same
+    /// token); expired ones leave. A failed read is no seats.
+    func walletSeats() async -> [L13Ticket] {
+        guard let session, let source = seatSource(session) else { return [] }
+        let rows = await Self.readSeats(source)
+        guard !Task.isCancelled else { return [] }
+        let now = Date()
+        return rows.compactMap { L13LiveMap.seat($0, now: now) }
+    }
+
+    /// A failed or missing seat read is no seats (the source never throws).
+    private nonisolated static func readSeats(_ read: L13SeatRead?) async -> [WalletSeatInvitation] {
+        guard let read else { return [] }
+        return await read.load()
+    }
+
+    /// The old wallet's gate (`TicketWalletView.loadCompanions`): signed in, a valid token, a configured base.
+    /// Nil reads no seats.
+    private func seatSource(_ session: AppSession) -> L13SeatRead? {
+        guard session.ticketWalletReader.isAuthenticated,
+              let token = session.token, AuthRequestBuilder.isValidToken(token),
+              let base = session.currentRuntimeDependencyContext?.baseURL,
+              let configuration = try? APIConfiguration(baseURL: base) else { return nil }
+        return L13SeatRead(
+            source: WalletSeatInvitationSource(configuration: configuration, transport: session.runtimeHTTPTransport),
+            token: token)
     }
 
     func entryCode(ticketID: String) async -> L13EntryCode {
@@ -201,6 +239,16 @@ final class L13OrdersLive: L13OrdersData {
         let reader = session.accountCollectionReader
         guard reader.isAuthenticated, reader.isConfigured else { return nil }
         return L13CouponCodeLive(model: session.makeCouponCodeCoordinator(historyID: number))
+    }
+}
+
+/// One claimed-seat read: the source and the token it was built with.
+struct L13SeatRead {
+    let source: WalletSeatInvitationSource
+    let token: String
+
+    func load() async -> [WalletSeatInvitation] {
+        await source.load(token: token)
     }
 }
 
@@ -403,8 +451,10 @@ enum L13LiveMap {
 
     /// QA-385: the play 查看记录 opens, by the same rule as the old order detail (`ProfileOrderRecordSection.scope(for:)`,
     /// MP scene-member-order-detail `startPlay`): registered, paid, `purchaseKind` 3, completed, with an owner. Else none.
+    /// Batch 29: with the registration (`registrationId`, plain digits) so the finish page can show 同行席位.
     static func playParams(_ row: ProfileOrder) -> [String: String] {
-        ProfileOrderRecordSection.scope(for: row)?.fields ?? [:]
+        guard let scope = ProfileOrderRecordSection.scope(for: row) else { return [:] }
+        return L13PlayRegistration.adding(row.id, to: scope.fields)
     }
 
     @MainActor static func ticket(_ row: TicketWalletTicket) -> L13Ticket {
@@ -442,9 +492,18 @@ enum L13LiveMap {
             play: playParams(row))
     }
 
+    /// A claimed companion seat (MP 同伴席位 card, `L13CompanionSeat`); nil once it has expired.
+    static func seat(_ row: WalletSeatInvitation, now: Date) -> L13Ticket? {
+        L13CompanionSeat.ticket(invitationID: row.invitationID, ownerID: row.ownerID, ownerType: row.ownerType,
+                                title: row.title, coverURL: row.coverURL, usableUntil: row.usableUntil, now: now)
+    }
+
     /// The same vetted registration facts as `TicketWalletPlayEntry.entry`; anything else opens no real play.
+    /// Batch 29: the vetted entry's own registration goes along as `registrationId`.
     @MainActor private static func playParams(_ row: TicketWalletTicket) -> [String: String] {
-        TicketWalletPlayEntry.entry(ticket: row, requestedID: row.id)?.scope.fields ?? [:]
+        // The entry exists only for this very registration (`requestedID == row.id`), so that is the one passed.
+        let fields = TicketWalletPlayEntry.entry(ticket: row, requestedID: row.id)?.scope.fields ?? [:]
+        return L13PlayRegistration.adding(row.id, to: fields)
     }
 
     static func coupon(_ row: AccountCollectionCoupon, now: Date) -> L13Coupon {
