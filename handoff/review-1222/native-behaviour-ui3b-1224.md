@@ -8,7 +8,7 @@ Release view judged: `CheinData.samplesAllowed` false, live providers registered
 
 - Pages: **34** (L12 9, L13 8, L14 8, L17 9).
 - Faults: **33** rows. Per check: back **1**, sheets **3**, largest text **19**, VoiceOver **2**, haptics **0**, keyboard **1**, pull to refresh **7**.
-- Pages with at least one FAIL per check: back 9, sheets 5, largest text 22, VoiceOver 3, haptics 0, keyboard 1, pull to refresh 26.
+- Pages with at least one FAIL per check: back 9, sheets 5, largest text 23, VoiceOver 3, haptics 0, keyboard 1, pull to refresh 26.
 - Haptics: no raw `.sensoryFeedback` or feedback generator in the four lanes or the App views they embed; every haptic goes through `cheinHaptic` / kit styles.
 
 ## Pages
