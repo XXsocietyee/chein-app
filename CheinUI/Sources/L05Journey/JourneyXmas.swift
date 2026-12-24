@@ -239,6 +239,9 @@ struct JourneyXmasCityPage: View {
 
     private var city: L05City { L05Xmas.city(l05.cityID) ?? L05Xmas.cities[0] }
     /// The hunt opens on this city (`xmas-hunt` reads `city`; without it the hunt fell back to 上海).
+    /// Outside samples `xmas-hunt` hands back to journey-xmas (`L19Games/Catalog.swift` ~78), so the page offers no way
+    /// into it there: no 选择这条路线, no flip card, no resume row. The routes stay as information.
+    private var huntOpen: Bool { CheinData.samplesAllowed }
     private var huntLink: String { CheinLink.to("xmas-hunt") + "?city=\(city.id)" }
     private var picked: Bool { state == "picked" || state == "chosen" }
     private var route: L05Route { city.routes[min(max(routeIndex, 0), max(city.routes.count - 1, 0))] }
@@ -323,7 +326,7 @@ struct JourneyXmasCityPage: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 L05XmsNav(title: navCopy, past: false, showsTitle: false, top: top) { l05.back() }
                     .ignoresSafeArea(edges: .top)
-                if state == "chosen" {
+                if state == "chosen" && huntOpen {
                     flip
                         .ignoresSafeArea()
                 }
@@ -375,7 +378,7 @@ struct JourneyXmasCityPage: View {
 
     @ViewBuilder
     private var overview: some View {
-        if state == "resume" {
+        if state == "resume" && huntOpen {
             resumeRow
                 .padding(.bottom, CheinRadius.s)
         }
@@ -403,7 +406,6 @@ struct JourneyXmasCityPage: View {
             .accessibilityLabel(Text(lang == .en
                 ? "Collection, \(l05XmasSampleLit) of \(city.trees.count) lit"
                 : "图鉴，已点亮 \(l05XmasSampleLit) / \(city.trees.count)"))
-            L05Text(copy: CheinCopy(zh: "点地图上的路线，或下面的一条", en: "Tap a route on the map, or one below"), style: .caption, color: CheinColor.textSecondary)
             Spacer(minLength: 0)
         }
         .padding(.top, L05XmsGap.six)
@@ -524,12 +526,20 @@ struct JourneyXmasCityPage: View {
                 }
             }
             .padding(.top, CheinRadius.s - L05XmsGap.six)
-            L05XmsRatioRow(ratios: [1, 1.6], spacing: L05XmsGap.ten) {
-                CheinButton(CheinCopy(zh: "返回", en: "Back").text(lang), kind: .secondary, haptic: .selection) {
-                    state = "normal"
-                }
-                CheinButton(CheinCopy(zh: "选择这条路线", en: "Choose this route").text(lang)) {
-                    state = "chosen"
+            Group {
+                if huntOpen {
+                    L05XmsRatioRow(ratios: [1, 1.6], spacing: L05XmsGap.ten) {
+                        CheinButton(CheinCopy(zh: "返回", en: "Back").text(lang), kind: .secondary, haptic: .selection) {
+                            state = "normal"
+                        }
+                        CheinButton(CheinCopy(zh: "选择这条路线", en: "Choose this route").text(lang)) {
+                            state = "chosen"
+                        }
+                    }
+                } else {
+                    CheinButton(CheinCopy(zh: "返回", en: "Back").text(lang), kind: .secondary, haptic: .selection) {
+                        state = "normal"
+                    }
                 }
             }
             .padding(.top, CheinRadius.xs)
