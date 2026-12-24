@@ -46,7 +46,7 @@ final class SRPetDyeSurface: MTKView {
         isOpaque = false; backgroundColor = .clear; layer.isOpaque = false
         isUserInteractionEnabled = false; isAccessibilityElement = false
         framebufferOnly = true; isPaused = true; enableSetNeedsDisplay = true   // 一帧里叫几次都只画一次
-        picture = SRWinPetPicture(device: kit.device, shape: pet.shape, side: 512)
+        picture = SRWinPetPicture(device: kit.device, shape: pet.shape, side: 512, levels: false)
         pet.onDraw = { [weak self] in self?.setNeedsDisplay() }
         dice.onDraw = { [weak self] in self?.setNeedsDisplay() }
     }
@@ -66,7 +66,7 @@ final class SRPetDyeSurface: MTKView {
         guard window != nil, bounds.width > 1, bounds.height > 1, let dice, let pet, let picture, gate.wait(timeout: .now()) == .success else { return }
         guard let pass = currentRenderPassDescriptor, let drawable = currentDrawable, let buffer = kit.queue.makeCommandBuffer() else { gate.signal(); return }
         let layers = pet.picture
-        picture.update(layers); picture.prepare(buffer)
+        picture.update(layers)
         guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { gate.signal(); return }
         if !layers.isEmpty, !pet.isHandedOver {
             var pose = pet.pose

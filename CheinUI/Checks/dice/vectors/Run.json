@@ -12,6 +12,6 @@
 {"kind": "end", "n": 12, "luck": 0, "tier": "far", "before": 747, "play": 2797},
 {"kind": "end", "n": 20, "luck": 0, "tier": "crit", "before": 353, "play": 3125},
 {"kind": "first", "n": 15, "luck": 0, "tier": "win", "before": 182, "play": 2086},
-{"kind": "first", "n": 3, "luck": 0, "tier": "far", "before": 188, "play": 1861},
+{"kind": "first", "n": 3, "luck": 0, "tier": "far", "before": 188, "play": 2161},
 {"kind": "first", "n": 20, "luck": 0, "tier": "crit", "before": 189, "play": 2741}
 ]}

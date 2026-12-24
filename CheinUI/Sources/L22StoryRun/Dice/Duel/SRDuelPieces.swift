@@ -269,18 +269,28 @@ struct SRDuelChipLayer: View {
 
 /// 骰子头上往上飘的箭头：拎起来，扔出去。
 struct SRDuelArrow: View {
-    let die: SRDuelDie, pet: DGPetHandle, isPaper: Bool, camera: DGCamera
+    let die: SRDuelDie, pet: DGPetHandle, isPaper: Bool, camera: DGCamera, isOn: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 上一次出来或收起是什么时候、那一刻淡到几成。
+    @State private var fade = (isOn: false, from: 0.0, at: Date.distantPast)
+    /// 收干净了，钟也停。
+    @State private var isResting = true
+
+    private func shown(_ now: Date) -> Double {
+        if reduceMotion { return isOn ? 1 : 0 }
+        let t = max(0, now.timeIntervalSince(fade.at))
+        return fade.isOn ? min(1, fade.from + t / SRDuelLayout.arrowIn) : max(0, fade.from - t / SRDuelLayout.arrowOut)
+    }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion)) { time in
-            let u = reduceMotion ? 0.5 : (time.date.timeIntervalSinceReferenceDate * 0.9).truncatingRemainder(dividingBy: 1)
+        TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion || isResting)) { time in
+            let shown = shown(time.date), u = reduceMotion ? 0.5 : (time.date.timeIntervalSinceReferenceDate * 0.9).truncatingRemainder(dividingBy: 1)
             Canvas { c, _ in
                 let p = die.onScreen
-                guard p.radius > 0, let at = SRDuelLayout.arrow(u, die: p, foot: camera.project(pet.spot).y, camera: camera) else { return }
+                guard shown > 0, p.radius > 0, let at = SRDuelLayout.arrow(u, die: p, foot: camera.project(pet.spot).y, camera: camera) else { return }
                 let k = at.size / 128
                 var g = c
-                g.opacity = 0.95 * sin(u * .pi)
+                g.opacity = 0.95 * sin(u * .pi) * shown
                 g.translateBy(x: at.x - 64 * k, y: at.y - 64 * k)
                 g.scaleBy(x: k, y: k)
                 // 先叠好再一起变淡；分开淡的话，底下那道白会从橙色里透出来。
@@ -292,6 +302,16 @@ struct SRDuelArrow: View {
                 g.stroke(path, with: .color(Color(duel: isPaper ? "#ae3826" : "#e8590c")), style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
                 }
             }
+        }
+        .onChange(of: isOn, initial: true) { _, on in
+            let now = Date()
+            fade = (on, shown(now), now)
+            if on { isResting = false }
+        }
+        .task(id: isOn) {
+            guard !isOn else { return }
+            try? await Task.sleep(for: .seconds(SRDuelLayout.arrowOut + 0.05))
+            if !Task.isCancelled { isResting = true }
         }
     }
 }

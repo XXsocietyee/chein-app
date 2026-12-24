@@ -11,8 +11,9 @@ import UIKit
     private var index = 0, keys: [Key]?, needsLevels = false
     var texture: MTLTexture { textures[index] }
 
-    init?(device: MTLDevice, shape: SRPetShape, side: Int = 256) {
-        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: side, height: side, mipmapped: true)
+    /// levels：要不要一层层缩小的图。影子要，身上的光只看原大的那张。
+    init?(device: MTLDevice, shape: SRPetShape, side: Int = 256, levels: Bool = true) {
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: side, height: side, mipmapped: levels)
         d.usage = .shaderRead; d.storageMode = .shared
         let made = (0..<3).compactMap { _ in device.makeTexture(descriptor: d) }
         guard made.count == 3, let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
@@ -42,7 +43,7 @@ import UIKit
         guard let data = context.data else { return }
         index = (index + 1) % textures.count   // 上一张显卡可能还在读
         texture.replace(region: MTLRegionMake2D(0, 0, self.side, self.side), mipmapLevel: 0, withBytes: data, bytesPerRow: context.bytesPerRow)
-        needsLevels = true
+        needsLevels = texture.mipmapLevelCount > 1
     }
 
     /// 离光越远影子越糊，靠一层层缩小的图。要在画之前叫。
