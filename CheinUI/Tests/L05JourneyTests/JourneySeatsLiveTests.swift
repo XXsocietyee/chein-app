@@ -102,27 +102,34 @@ private func lobby(_ edit: (inout L05SeatsContent) -> Void = { _ in }) -> L05Sea
 @MainActor @Test func aQuickSecondTapSendsNothing() {
     let scripted = ScriptedLobby(lobby())
     var gate = L05SeatWriteGate()
-    #expect(L05SeatsTap.write(&gate, scripted) { $0.l05Invite() })
-    #expect(!L05SeatsTap.write(&gate, scripted) { $0.l05Invite() })
+    let sent1 = L05SeatsTap.write(&gate, scripted) { $0.l05Invite() }
+    #expect(sent1)
+    let sent2 = L05SeatsTap.write(&gate, scripted) { $0.l05Invite() }
+    #expect(!sent2)
     #expect(scripted.invites == 1)
     // On its way: no tap passes, whatever it is.
     scripted.l05Live = lobby { $0.writing = true }
     gate.observe(scripted.l05Live)
-    #expect(!L05SeatsTap.write(&gate, scripted) { $0.l05Cancel("3003") })
+    let sent3 = L05SeatsTap.write(&gate, scripted) { $0.l05Cancel("3003") }
+    #expect(!sent3)
     #expect(scripted.cancels.isEmpty)
     // The answer came (unclear): 查询结果 may ask again, once.
     scripted.l05Live = lobby { $0.unconfirmed = true }
     gate.observe(scripted.l05Live)
-    #expect(L05SeatsTap.write(&gate, scripted) { $0.l05Invite() })
-    #expect(!L05SeatsTap.write(&gate, scripted) { $0.l05Invite() })
+    let sent4 = L05SeatsTap.write(&gate, scripted) { $0.l05Invite() }
+    #expect(sent4)
+    let sent5 = L05SeatsTap.write(&gate, scripted) { $0.l05Invite() }
+    #expect(!sent5)
     #expect(scripted.invites == 2)
 }
 
 @MainActor @Test func noWriteWithoutALobby() {
     var gate = L05SeatWriteGate()
-    #expect(!L05SeatsTap.write(&gate, nil) { $0.l05Invite() })
+    let sent6 = L05SeatsTap.write(&gate, nil) { $0.l05Invite() }
+    #expect(!sent6)
     let failed = ScriptedLobby(.failed)
-    #expect(!L05SeatsTap.write(&gate, failed) { $0.l05Invite() })
+    let sent7 = L05SeatsTap.write(&gate, failed) { $0.l05Invite() }
+    #expect(!sent7)
     #expect(failed.invites == 0)
 }
 
