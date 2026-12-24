@@ -1,0 +1,111 @@
+import Foundation
+import Testing
+import CheinDesign
+import CheinRoute
+@testable import L05Journey
+
+// batch 28: journey-settle on live data. The page's own rules (which run a link may open, which approved state a
+// live answer draws, what a rating needs before it is sent, the podium) are pinned here without a view.
+
+@Suite("journey-settle live")
+struct JourneySettleLiveTests {
+    @Test func askTakesOnlyPlainIds() {
+        let ask = JourneySettleAsk.from(["activityId": "9", "runId": "55", "topicName": "外滩夜行", "ref": "abc"])
+        #expect(ask == JourneySettleAsk(activityID: "9", runID: "55"))
+        #expect(JourneySettleAsk.from(["topicId": "4", "teamId": "12"]) == JourneySettleAsk(topicID: "4", teamID: "12"))
+        // Neither an activity nor a topic: missing-param.
+        #expect(JourneySettleAsk.from(["runId": "55"]) == nil)
+        #expect(JourneySettleAsk.from([:]) == nil)
+        // A bad id drops the whole ask instead of reading another run.
+        #expect(JourneySettleAsk.from(["activityId": "9", "runId": "5x"]) == nil)
+        #expect(JourneySettleAsk.from(["activityId": "09"]) == nil)
+        #expect(JourneySettleAsk.from(["activityId": "-9"]) == nil)
+    }
+
+    @Test func rootParamsKeepOnlyTheRunIds() {
+        let raw = ["activityId": "9", "topicId": "abc", "runId": "55", "teamId": "3", "token": "secret", "registrationId": "8"]
+        #expect(JourneySettleAsk.params(raw) == ["activityId": "9", "runId": "55", "teamId": "3"])
+        #expect(L05Frame.rootParams("journey-settle", raw) == ["activityId": "9", "runId": "55", "teamId": "3"])
+        #expect(L05Frame.rootParams("journey-seats", raw).isEmpty)
+    }
+
+    @Test func linkCarriesIdsOnly() {
+        #expect(JourneySettleAsk(activityID: "9", runID: "55").link == "journey-settle?activityId=9&runId=55")
+        #expect(JourneySettleAsk(topicID: "4").link == "journey-settle?topicId=4")
+        let parsed = L05Frame.parse(JourneySettleAsk(activityID: "9", topicID: "4", runID: "55", teamID: "3").link)
+        #expect(parsed.id == "journey-settle")
+        #expect(JourneySettleAsk.from(parsed.params) == JourneySettleAsk(activityID: "9", topicID: "4", runID: "55", teamID: "3"))
+    }
+
+    @Test func liveAnswersDrawTheApprovedStates() {
+        let ready = L05SettleLive.ready(L05SettleContent(title: "外滩夜行"))
+        typealias Page = JourneySettleLivePage
+        #expect(Page.htmlState(.loading, step: .normal, rate: .idle) == "loading")
+        #expect(Page.htmlState(.missing, step: .normal, rate: .idle) == "missing-param")
+        #expect(Page.htmlState(.signedOut, step: .normal, rate: .idle) == "signed-out")
+        #expect(Page.htmlState(.notFinished, step: .normal, rate: .idle) == "not-ended")
+        #expect(Page.htmlState(.failed, step: .normal, rate: .idle) == "error")
+        #expect(Page.htmlState(ready, step: .normal, rate: .idle) == "normal")
+        #expect(Page.htmlState(ready, step: .rank, rate: .idle) == "rank")
+        #expect(Page.htmlState(ready, step: .share, rate: .thanks) == "share")
+        #expect(Page.htmlState(ready, step: .rate, rate: .busy) == "rate")
+        #expect(Page.htmlState(ready, step: .rate, rate: .thanks) == "rated")
+        #expect(Page.htmlState(ready, step: .rate, rate: .failed(.kept)) == "rate-failed")
+        #expect(Page.htmlState(ready, step: .rate, rate: .failed(.blocked)) == "rate-blocked")
+        #expect(Page.htmlState(ready, step: .rate, rate: .failed(.denied)) == "rate-denied")
+        #expect(Page.htmlState(ready, step: .rate, rate: .failed(.server("内容不合规"))) == "rate-denied")
+        // Every state the live page can draw is an approved state.
+        let approved = Set(L05Journey.pages.first { $0.id == "journey-settle" }?.states ?? [])
+        for state in ["loading", "missing-param", "signed-out", "not-ended", "error", "normal", "rank", "share", "rate", "rated",
+                      "rate-failed", "rate-blocked", "rate-denied"] {
+            #expect(approved.contains(state), "\(state)")
+        }
+    }
+
+    @Test func picturesOpenTheirStep() {
+        #expect(JourneySettleLivePage.Step.start("live-rank") == .rank)
+        #expect(JourneySettleLivePage.Step.start("live-share") == .share)
+        #expect(JourneySettleLivePage.Step.start("live-rate-failed") == .rate)
+        #expect(JourneySettleLivePage.Step.start("live") == .normal)
+        #expect(JourneySettleLivePage.Step.start("normal") == .normal)
+        #expect(JourneySettleLivePage.Step.start("missing-param") == .normal)
+    }
+
+    @Test func nothingIsFilledIn() {
+        let bare = L05SettleContent()
+        #expect(JourneySettleLivePage.title(bare) == CheinCopy(zh: "本局", en: "This run"))
+        #expect(JourneySettleLivePage.kicker(bare).zh.isEmpty)
+        let full = L05SettleContent(title: " 外滩夜行 ", result: .cleared, dateText: "12月10日")
+        #expect(JourneySettleLivePage.title(full).zh == "外滩夜行")
+        #expect(JourneySettleLivePage.kicker(full).zh == "已通关 · 12月10日")
+        #expect(JourneySettleLivePage.kicker(L05SettleContent(dateText: "12月10日")).zh == "12月10日")
+    }
+
+    @Test func ratingNeedsStarsThenALine() {
+        #expect(L05SettleReview(stars: 0, dims: [0, 0, 0], spoiler: false, tags: [], text: "好").missing == .stars)
+        #expect(L05SettleReview(stars: 6, dims: [0, 0, 0], spoiler: false, tags: [], text: "好").missing == .stars)
+        #expect(L05SettleReview(stars: 4, dims: [4, 4, 4], spoiler: false, tags: [], text: "  \n").missing == .line)
+        #expect(L05SettleReview(stars: 4, dims: [4, 4, 4], spoiler: false, tags: ["故事好"], text: "").missing == nil)
+        #expect(L05SettleReview(stars: 4, dims: [4, 4, 4], spoiler: false, tags: [], text: "钟楼那站最好").missing == nil)
+        #expect(L05SettleReview.textLimit == 500)
+    }
+
+    @Test func podiumNeedsTheFirstThreePlaces() {
+        func row(_ id: String, _ place: Int?, mine: Bool = false) -> L05SettleRankEntry {
+            L05SettleRankEntry(id: id, place: place, name: id, avatarURL: nil, score: "1", mine: mine)
+        }
+        let full = [row("a", 1), row("b", 2), row("c", 3), row("d", 4, mine: true)]
+        let top = L05SettleRankBoard.podium(full)
+        #expect(top?.0.id == "a")
+        #expect(top?.1.id == "b")
+        #expect(top?.2.id == "c")
+        #expect(L05SettleRankBoard.podium([row("a", 1), row("b", 2)]) == nil)
+        #expect(L05SettleRankBoard.podium([row("a", 1), row("b", nil), row("c", 3)]) == nil)
+    }
+
+    @Test func periodOnlyForEveryone() {
+        #expect(L05SettleRank(tabs: [.everyone, .team], scope: .everyone).hasPeriod)
+        #expect(!L05SettleRank(tabs: [.everyone, .team], scope: .team).hasPeriod)
+        #expect(!L05SettleRank().hasPeriod)
+    }
+}
