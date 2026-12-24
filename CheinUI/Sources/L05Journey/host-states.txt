@@ -1,6 +1,11 @@
 journey-report@play-modules
 journey-landing@directions
 journey-landing@live
+journey-settle@live
+journey-settle@live-rank
+journey-settle@live-share
+journey-settle@live-rate-failed
+journey-settle@live-signed-out
 journey-seats@live
 journey-seats@live-unknown
 journey-seats@live-refused

@@ -74,7 +74,7 @@ struct JourneySettlePage: View {
     private var column: CGFloat { CheinSpace.titleToContent }
 
     var body: some View {
-        L05Screen(title: CheinCopy(zh: "结算", en: "Checkout")) {
+        L05Screen(title: CheinCopy(zh: "结算", en: "Results")) {
             if blocked {
                 ScrollView { blockedBody }
             } else {
@@ -120,11 +120,11 @@ struct JourneySettlePage: View {
         case "missing-param":
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) { l05.back() }
         case "signed-out":
-            L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看结算", en: "Log in to view settlements"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { l05.open(CheinLink.to("login")) }
+            L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看结算", en: "Log in to see your results"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { l05.open(CheinLink.to("login")) }
         case "not-ended":
             L05Status(symbol: "clock", title: CheinCopy(zh: "这一局还没结束", en: "This game isn't over yet"), boxed: true)
         default:
-            L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "结算暂未加载", en: "Settlement hasn’t loaded yet"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), boxed: true, busy: true) { state = "normal" }
+            L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "结算暂未加载", en: "Couldn't load your results"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), boxed: true, busy: true) { state = "normal" }
         }
     }
 
@@ -155,7 +155,7 @@ struct JourneySettlePage: View {
             L05RptBigStats(items: [
                 L05RptStatItem(value: "\(Int(shownScore.rounded()))", label: CheinCopy(zh: "分数", en: "Score")),
                 L05RptStatItem(value: "6/6", label: CheinCopy(zh: "节点", en: "Stops")),
-                L05RptStatItem(value: "3", unit: CheinCopy(zh: "名", en: "th"), label: CheinCopy(zh: "本关", en: "This level")) { state = "rank" }
+                L05RptStatItem(value: "3", unit: CheinCopy(zh: "名", en: L05Ordinal.suffix(3)), label: CheinCopy(zh: "本关", en: "This level")) { state = "rank" }
             ])
             .padding(.top, 22)
             CheinPaperGroupHeader(CheinCopy(zh: "本局", en: "This run").text(lang))
@@ -546,6 +546,9 @@ struct JourneySettlePage: View {
                     busyTitle: CheinCopy(zh: "正在提交", en: "Submitting"),
                     busy: submitting
                 ) { submit() }
+                // 这一局暂时不能评价: the whole button at 38 % and no tap; 跳过 stays.
+                .disabled(state == "rate-blocked")
+                .opacity(state == "rate-blocked" ? 0.38 : 1)
                 L05LinkButton(title: CheinCopy(zh: "跳过", en: "Skip")) { state = "share" }
             }
         case "share":

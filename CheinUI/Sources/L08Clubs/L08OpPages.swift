@@ -563,13 +563,15 @@ struct ClubGroupCodePage: View {
     /// Live, opened without a theme (管理 tab › 出示二维码): the club's running themes to choose from.
     @State private var liveThemes: [L08LiveEvent] = []
 
-    init(state: String, live: L08GroupCodeLive? = nil) {
+    /// `handOver`: false on the lane's root page (opened by a link), which reads no session name of the lane.
+    init(state: String, live: L08GroupCodeLive? = nil, handOver: Bool = true) {
         self.state = state
         self.live = live
         // `params.name` (活动 card › 出示团码 / 选择场次) names the session; otherwise SESSIONS[0].
         // Live: no sample session name — the card says just 团核销码 until a real session is picked.
         let blankName: CheinCopy = CheinCopy(zh: "", en: "")
-        _name = State(initialValue: L08OpLaunch.codeName ?? (live == nil ? L08GroupSession.name : blankName))
+        let handed: CheinCopy? = handOver ? L08OpLaunch.codeName : nil
+        _name = State(initialValue: handed ?? (live == nil ? L08GroupSession.name : blankName))
         if let live {
             _liveTopic = State(initialValue: live.topicID)
             _liveActivity = State(initialValue: live.activityID)
@@ -1027,7 +1029,9 @@ struct ClubNotifyPage: View {
         (CheinCopy(zh: "近 90 天未活跃", en: "Inactive for 90 days"), false, 9)
     ]
 
-    init(state: String, clubID: String? = nil) {
+    /// `root`: the lane's root page, opened by a link; its `activityId` param (a positive whole number) scopes the
+    /// notice, and it reads no hand-over of the lane. Pushed pages: the route's param wins, then the hand-over.
+    init(state: String, clubID: String? = nil, root: Bool = false, params: [String: String] = [:]) {
         self.state = state
         self.clubID = clubID
         let live = CheinData.resolve(L08ClubsData.self) != nil
@@ -1037,9 +1041,10 @@ struct ClubNotifyPage: View {
         _bodyText = State(initialValue: filled ? ClubNotifyPage.sampleBody : "")
         _previewed = State(initialValue: filled)
         _phase = State(initialValue: live ? "loading" : state)
-        let activity: String? = L08OpLaunch.activityID
+        let activity: String? = L08Launch.pick("activityId", params: params, root: root, handOver: L08OpLaunch.activityID)
+        let sampleEvent: Bool = params["activityId"] != nil ? activity != nil : (!root && L08OpLaunch.activity)
         _liveActivity = State(initialValue: activity)
-        _eventMode = State(initialValue: live ? activity != nil : L08OpLaunch.activity)
+        _eventMode = State(initialValue: live ? activity != nil : sampleEvent)
     }
 
     private var count: Int {

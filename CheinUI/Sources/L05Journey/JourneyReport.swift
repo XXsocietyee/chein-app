@@ -730,6 +730,14 @@ struct JourneyReportPage: View {
         return items
     }
 
+    /// The live settle of the shown run: only with the settle provider, a finished run and plain ids.
+    private var settleLink: String? {
+        guard isLive, CheinData.resolve(L05JourneySettleData.self) != nil, let report, report.finished, !report.inProgress,
+              let ask = JourneySettleAsk.from(L05Frame.parse(JourneySettleAsk(activityID: report.activityID, topicID: report.topicID,
+                                                                               runID: report.runID).link).params) else { return nil }
+        return ask.link
+    }
+
     private var cta: some View {
         L05RptCTA(vertical: typeSize.isAccessibilitySize || inProgress) {
             if inProgress {
@@ -737,7 +745,13 @@ struct JourneyReportPage: View {
                     if isLive { refreshLive() } else { toast = CheinCopy(zh: "已是最新结果", en: "Results are up to date") }
                 }
             } else if isLive {
-                // 结算 stays out until `journey-settle` has a live page (it would open 链接已失效 today).
+                // batch 28: 结算 opens the live journey-settle of this run (its ids only), once the run has ended.
+                if let settle = settleLink {
+                    Button(CheinCopy(zh: "结算", en: "Results").text(lang)) {
+                        l05.open(CheinLink.to(settle))
+                    }
+                    .buttonStyle(JourneyReportCapsuleStyle(prominent: false))
+                }
                 if let url = report?.shareURL {
                     ShareLink(item: url) {
                         Text(CheinCopy(zh: "分享", en: "Share").text(lang))
@@ -745,7 +759,7 @@ struct JourneyReportPage: View {
                     .buttonStyle(JourneyReportCapsuleStyle(prominent: true))
                 }
             } else {
-                Button(CheinCopy(zh: "结算", en: "Settle").text(lang)) {
+                Button(CheinCopy(zh: "结算", en: "Results").text(lang)) {
                     l05.open(CheinLink.to("journey-settle"))
                 }
                 .buttonStyle(JourneyReportCapsuleStyle(prominent: false))

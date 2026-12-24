@@ -271,3 +271,21 @@ private func gift(_ edit: (inout L05LandingContent) -> Void = { _ in }) -> L05La
     CheinData.reset()
 }
 #endif
+
+// MARK: journey-ways-in-1224: after a seat claim
+
+// The claimed guest holds a companion seat; the lobby (journey-seats) is the buyer's (席位管理仅购票人可看) and the
+// claim answer names only the seat number. So the main button after the claim keeps the old screen's way: 进入本局
+// opens the play of the link's activity or topic, never the lobby, and carries no code.
+@Test func claimedSeatLeadsToThePlayNotTheLobby() {
+    let claimed = L05LandingContent(kind: .seat, primary: .enterRun, claimed: true, seatNo: "2", activityID: "9", topicID: nil)
+    let page = JourneyLandingLivePage.destination(.enterRun, claimed)
+    #expect(page == "play-session?activityId=9")
+    #expect(page?.contains("journey-seats") == false)
+    #expect(page?.contains("registrationId") == false)
+    #expect(page?.contains("inviteCode") == false)
+    #expect(JourneyLandingLivePage.primaryTitle(.enterRun, kind: .seat).zh == "进入本局")
+    // Letters in an id: no page.
+    let lettered = L05LandingContent(kind: .seat, primary: .enterRun, claimed: true, activityID: "9a", topicID: "x4")
+    #expect(JourneyLandingLivePage.destination(.enterRun, lettered) == nil)
+}

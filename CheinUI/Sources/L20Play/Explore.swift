@@ -1378,14 +1378,25 @@ struct FEToolsSheet: View {
 
 /// 旅程手记 → `journey-report` with the play's own `activityId` or `topicId` (the ids this page was opened with).
 /// Live without an id → nil (no row): the report would only show 链接已失效. Samples keep the plain link.
+/// journey-ways-in-1224: a `registrationId` the caller knows (plain digits only) comes along for the report's
+/// 同行席位 row (journey-seats); the report never picks a run by it (`JourneyReportAsk.from`).
 enum L20JourneyReportLink {
     static func params(_ params: [String: String], live: Bool) -> [String: String]? {
         for key in ["activityId", "topicId"] {
             if let raw = params[key]?.trimmingCharacters(in: .whitespacesAndNewlines), let id = Int(raw), id > 0 {
-                return [key: String(id)]
+                var link = [key: String(id)]
+                if let registration = params["registrationId"], plain(registration) { link["registrationId"] = registration }
+                return link
             }
         }
         return live ? nil : [:]
+    }
+
+    /// Canonical positive digits (no sign, no space, no leading zero), as the lobby's `L05SeatsAsk` reads them.
+    static func plain(_ raw: String) -> Bool {
+        guard raw.utf8.count <= 18, !raw.isEmpty, raw.utf8.allSatisfy({ (48...57).contains($0) }),
+              let value = Int(raw), value > 0, String(value) == raw else { return false }
+        return true
     }
 }
 
