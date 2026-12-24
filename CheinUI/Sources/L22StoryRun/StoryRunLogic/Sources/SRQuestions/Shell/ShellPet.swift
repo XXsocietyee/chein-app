@@ -149,7 +149,7 @@ public enum QZShellPet {
     }
 
     /// 答对：走进来站在「继续」上面；回复太长就缩小，站到按钮右边。`replyBottom` 是回应最后一行的底边，没有就是 nil。
-    public static func right(_ kind: QZKind, _ cue: QZPetCue, pet: Pet, first: Bool, replyBottom: Double?, layout: QZShellLayout, turn: Int, clockwise: Bool = true, reduced: Bool = false, textScale: Double = 1) -> QZPetVisit {
+    public static func right(_ kind: QZKind, _ cue: QZPetCue, pet: Pet, first: Bool, replyBottom: Double?, layout: QZShellLayout, turn: Int, clockwise: Bool = true, reduced: Bool = false, textScale: Double = 1, hasTable: Bool = false) -> QZPetVisit {
         let drop = layout.buttonTop - 748
         let y = replyBottom.map { min(732, $0 - drop) } ?? 560
         let size = max(0.5, min(0.92, (740 - y) / 150)), room = size > 0.7
@@ -165,6 +165,8 @@ public enum QZShellPet {
                           sayAt: wait, saySeconds: first ? 2.6 : 2.2, leaveAt: nil, offersHint: false, asideButton: !room,
                           beats: reduced ? [] : beats(kind, first: first, sayAt: wait))
         if !reduced { visit.move = move(kind, first: first, clockwise: clockwise) }
+        // 证据表没有被压扁的句子，照别的题跳两下
+        if hasTable, visit.move == .press { visit.move = .hops }
         if !room {
             visit.bubbleBottom = QZPetBubble.above(visit.line, base: base, replyBottom: replyBottom, layout: layout, scale: textScale)
             visit.bubbleWidth = QZPetBubble.lowWidth(layout)

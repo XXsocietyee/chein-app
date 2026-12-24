@@ -9,6 +9,7 @@ import SwiftUI
     /// iOS 17 没有这个办法：第一次画的时候才编，正好盖在字变成题的那一秒里。
     public static func ready(_ question: QZQuestion, look: Look) async {
         let kind = question.body.kind
+        if question.table != nil { _ = await QZTableGrain.load(look); return }
         await stock(question.body, look)
         #if canImport(UIKit)
         guard #available(iOS 18.0, *) else { return }
@@ -36,6 +37,7 @@ import SwiftUI
     /// 字正变成题的那一会儿，把这道题要的图画好：字一落下去题就在，不先空一段。
     static func draw(_ question: QZQuestion, _ context: QZContext, scope: String) async {
         let look = context.look
+        if question.table != nil { _ = await QZTableGrain.load(look); return }
         switch question.body {
         case .match:
             guard let layout = QZMatchModel.layout(question, context) else { return }

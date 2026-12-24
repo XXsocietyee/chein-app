@@ -111,8 +111,8 @@ public struct QZEnter: Equatable, Sendable {
     }
 
     /// 圆形句号那版自己有开场（play.js 的 entry:true），外壳不再演一遍。
-    public static func plays(_ kind: QZKind, _ look: Look, glyphs: [QZGlyph], reduced: Bool) -> Bool {
-        !reduced && !glyphs.isEmpty && !(kind == .choice && look.choiceStyle == .dot)
+    public static func plays(_ kind: QZKind, _ look: Look, glyphs: [QZGlyph], reduced: Bool, hasTable: Bool = false) -> Bool {
+        !reduced && !glyphs.isEmpty && !(kind == .choice && !hasTable && look.choiceStyle == .dot)
     }
 
     /// 没有字的位置：从句尾展开，返回圆的半径。

@@ -52,7 +52,7 @@ public struct QZShellTint: Equatable, Sendable {
 
 public extension QZShell {
     /// 整屏归题的画面管：题面、回应、提示的字都由它画，外壳不再画一遍。
-    static func isCovered(_ question: QZQuestion, _ look: Look) -> Bool { question.body.kind == .choice && look.choiceStyle == .dot }
+    static func isCovered(_ question: QZQuestion, _ look: Look) -> Bool { question.body.kind == .choice && question.table == nil && look.choiceStyle == .dot }
     /// 找回来的那一份，题的画面自己摆得回去，外壳不用拿成品顶着。
     static func putsBack(_ kind: QZKind) -> Bool { kind == .choice }
 
@@ -65,6 +65,7 @@ public extension QZShell {
             count.contains(items.count) && !items.contains { $0.id.isEmpty } && Set(items.map(\.id)).count == items.count
         }
         switch question.body {
+        case let .choice(items) where question.table != nil: return sound(items, 2...Int.max)
         case let .choice(items):
             // 竹简六句是材料画得下的上限，圆围成一圈也最多六个
             return sound(items, 1...QZKit.most.choice) && items.allSatisfy { !$0.text.isEmpty }

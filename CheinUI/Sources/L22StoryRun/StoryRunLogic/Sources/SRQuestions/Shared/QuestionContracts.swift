@@ -71,6 +71,27 @@ public enum QZBody: Equatable, Sendable {
     }
 }
 
+/// 选择题带的证据表。行和选项同一个次序、同一个 id，交卷仍是选了第几个。字段照小程序 contract.js 的 `tableOf()`。
+public struct QZTable: Equatable, Codable, Sendable {
+    public struct Row: Equatable, Codable, Sendable {
+        public var id: String, cells: [String]
+        public init(id: String, cells: [String]) { self.id = id; self.cells = cells }
+    }
+    /// 一条规则：编号和正文。
+    public struct Rule: Equatable, Codable, Sendable {
+        public var k: String, t: String
+        public init(k: String, t: String) { self.k = k; self.t = t }
+    }
+    public var columns: [String], rows: [Row], rules: [Rule]
+    /// 划掉的行按它记着；哪个账号的哪一局由外壳另给。
+    public var memo: String
+    /// 以前选错的是哪一行、违反了第几条规则（从 1 数，0 是没说）。服务器给的，重进时照它标出来。
+    public var wrongID: String?, wrongRule: Int
+    public init(columns: [String], rows: [Row], rules: [Rule] = [], memo: String = "", wrongID: String? = nil, wrongRule: Int = 0) {
+        self.columns = columns; self.rows = rows; self.rules = rules; self.memo = memo; self.wrongID = wrongID; self.wrongRule = wrongRule
+    }
+}
+
 public struct QZQuestion: Identifiable, Equatable, Sendable {
     public var id: String, title: String, body: QZBody, canHint: Bool
     /// 连线、分类逐项判：服务器已经认下的那部分。杀掉重进也靠它摆回原样。
@@ -83,6 +104,8 @@ public struct QZQuestion: Identifiable, Equatable, Sendable {
     public var hasWord = true
     /// 限时：拿到题那一刻还剩几秒，能动手了才开始走。不限就是 nil。
     public var limit: Double?
+    /// 选择题带证据表。没有就是普通的选择题。
+    public var table: QZTable?
     public init(id: String, title: String, body: QZBody, canHint: Bool = false, confirmed: QZPayload? = nil, rounds: Int = 0, peek: QZPeek? = nil) {
         self.id = id; self.title = title; self.body = body; self.canHint = canHint; self.confirmed = confirmed; self.rounds = rounds; self.peek = peek
     }
@@ -159,6 +182,8 @@ public struct QZVerdict: Equatable, Sendable {
     public var confirmed: QZPayload?, rounds: Int?
     /// 排序：答错以后露的字；答对以后的大词。都是服务器给了才有。
     public var peek: QZPeek?, word: String?
+    /// 证据表：选错的那一行违反了第几条规则，从 1 数。0 是服务器没说。
+    public var rule = 0
     public init(_ outcome: Outcome, reply: String = "", wrongIDs: [String]? = nil, cooldown: Double = 0, seq: Int? = nil, confirmed: QZPayload? = nil, rounds: Int? = nil,
                 peek: QZPeek? = nil, word: String? = nil) {
         self.outcome = outcome; self.reply = reply; self.wrongIDs = wrongIDs; self.cooldown = cooldown; self.seq = seq; self.confirmed = confirmed; self.rounds = rounds
