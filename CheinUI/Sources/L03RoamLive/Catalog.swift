@@ -32,8 +32,9 @@ public enum L03RoamLive {
         CheinPageSpec(id: "official-routes", title: "官方线路", states: ["normal", "loading", "error", "empty"]),
         CheinPageSpec(id: "official-route", title: "线路详情", states: ["normal", "loading", "error", "notfound", "no-nodes"]),
         // ui-1 place-card (proto ui1-place-card/place-card.js + zz-visitors.js): the 地点卡 sheet. Without a place in the
-        // params only a Debug build in CheinHost / previews shows the sample (PlaceCardSamples).
-        CheinPageSpec(id: "place-card", title: "地点卡", states: ["normal", "loading", "no-location", "offline", "error", "no-amap", "minimal", "favourited", "signed-out", "no-visitors", "live"])
+        // params only a Debug build in CheinHost / previews shows the sample (PlaceCardSamples). `missing`: no place came
+        // with the link, the sheet the live app shows then (native behaviour 2).
+        CheinPageSpec(id: "place-card", title: "地点卡", states: ["normal", "loading", "no-location", "offline", "error", "no-amap", "minimal", "favourited", "signed-out", "no-visitors", "live", "missing"])
     ]
 
     @MainActor
