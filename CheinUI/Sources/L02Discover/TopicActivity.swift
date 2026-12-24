@@ -528,7 +528,7 @@ struct L02ActivityList: View {
                             withAnimation(CheinMotion.push) { tab = index }
                         }
                     ))
-                    .padding(.horizontal, L02TALayout.paperSide)
+                    .padding(.horizontal, L02TALayout.activitySide)
                     Color.clear
                         .frame(height: CheinSpace.titleToContent)
                         .accessibilityHidden(true)
@@ -572,7 +572,7 @@ struct L02ActivityList: View {
         .padding(.horizontal, 12)
         .frame(minHeight: 40)
         .background(CheinPaper.segTrack, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .padding(.horizontal, L02TALayout.paperSide)
+        .padding(.horizontal, L02TALayout.activitySide)
     }
 
     /// Toolbar ⋯ (`data-asheet` 我发布的 / 邀约). Those pages have no live read yet, so a live list shows no menu.
@@ -698,7 +698,7 @@ struct L02ActivityList: View {
                             .l02TAFly(index: index, step: L02TAStagger.event)
                     }
                 }
-                .padding(.horizontal, L02TALayout.paperSide)
+                .padding(.horizontal, L02TALayout.activitySide)
                 .padding(.bottom, CheinSpace.titleToContent)
             }
         }
@@ -864,6 +864,9 @@ fileprivate enum L02TATone {
 fileprivate enum L02TALayout {
     /// Direction A page margin (`.a1-trow` / `.subtitle` / `.chips`: 20 pt).
     static let paperSide: CGFloat = 20
+    /// activity-list: search field, segments and cards start on the large title's line (system bar, 16 pt), as the
+    /// HTML puts `.a1-searchf`, the segments and `.a1-ev` on the title's margin (zzz-a1-1219f.js:73, :83).
+    static let activitySide: CGFloat = CheinSpace.side
     /// `.subtitle { margin: -6px 16px 18px }` after the 24 pt `.lt` margin.
     static let subtitleGap: CGFloat = CheinSpace.titleToContent - CheinRadius.xs * 0.75
     /// `.chips { gap: 10px; padding: 6px 16px }`.
