@@ -15,6 +15,10 @@ public struct StoryHud {
         var number: Int?
         /// 小雷达要的坐标。只在罗盘里问，和朝向一样。
         var radar: () -> StoryRadarSpot? = { nil }
+        /// 点雷达出导航卡，带上雷达那个圆在屏幕哪里。没有这张卡是 nil，走 `onMap`。
+        var onSheet: ((CGRect) -> Void)?
+        /// 卡关掉一次加一，旁白的焦点回到雷达。
+        var returns = 0
     }
     var nav: Nav?
     var progress: StoryHudProgress?
@@ -152,6 +156,9 @@ private struct StoryHudCompass: View {
     let onEvent: (StoryEvent) -> Void
     @State private var angle = StoryCompass.rest
     @State private var isAimed = false
+    /// 罗盘或雷达那个圆，整个屏幕的坐标。
+    @State private var circle = CGRect.zero
+    @AccessibilityFocusState private var isFocused: Bool
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var still
@@ -163,8 +170,9 @@ private struct StoryHudCompass: View {
         let hint = StoryRadarRule.tap(isOpen: isOpen, spot: spot) == .grow ? CheinCopy(zh: "展开小地图", en: "Show the small map").text(lang) : map
         Button {
             onEvent(.feel("tap"))
-            switch StoryRadarRule.tap(isOpen: isOpen, spot: nav.radar()) {
+            switch StoryRadarRule.tap(isOpen: isOpen, spot: nav.radar(), hasSheet: nav.onSheet != nil) {
             case .grow: isOpen = true
+            case .sheet: nav.onSheet?(circle)
             case .map: nav.onMap()
             }
         } label: {
@@ -197,6 +205,17 @@ private struct StoryHudCompass: View {
         .accessibilityShowsLargeContentViewer { Text(nav.label?.text(english: lang == .en) ?? hint) }
         #endif
         .accessibilityIdentifier(isRadar ? "story.bar.radar" : "story.bar.compass")
+        .accessibilityFocused($isFocused)
+        // 在按钮外面量：按下去缩的那一点不算进去
+        .background(alignment: .topLeading) {
+            Color.clear.frame(width: side, height: side)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { circle = $0 }
+        }
+        .task(id: nav.returns) {
+            // 等这一排重新让旁白念得到
+            guard nav.returns > 0, (try? await Task.sleep(for: .milliseconds(120))) != nil else { return }
+            isFocused = true
+        }
         .overlay(alignment: .topLeading) {
             if isRadar {
                 StoryRadarFold {

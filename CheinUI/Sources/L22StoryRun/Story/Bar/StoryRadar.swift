@@ -28,7 +28,8 @@ struct StoryRadarView: View {
         let rim = StoryRadarRim.of(skin)
         ZStack {
             ground.rotationEffect(.degrees(angle))
-            player
+            // 前进的方向朝上，所以扇形也朝上
+            StoryRadarPlayer(facing: scene.facing == nil ? nil : 0, paint: paint)
         }
         .frame(width: StoryRadarLayout.size, height: StoryRadarLayout.size)
         .overlay { shade }
@@ -52,15 +53,14 @@ struct StoryRadarView: View {
     private var ground: some View {
         ZStack {
             #if canImport(UIKit)
-            StoryRadarMap(centre: scene.player, isLight: skin.isLight, isPaused: isPaused) { isMapReady = true }
+            StoryRadarMap(place: StoryRadarPlace(centre: scene.player, scale: StoryRadarLayout.pointsPerMetre, width: StoryRadarLayout.ground, height: StoryRadarLayout.ground),
+                          isLight: skin.isLight, isPaused: isPaused) { isMapReady = true }
             #endif
             // 图没下来以前是网页的底色
             Color(paint.ground)
                 .opacity(isMapReady ? 0 : 1)
                 .animation(still ? nil : .easeOut(duration: 0.25), value: isMapReady)
-            StoryRadarLine(points: scene.line).stroke(Color(paint.casing), style: stroke(StoryRadarLayout.casing))
-            StoryRadarLine(points: scene.line).stroke(Color(paint.line), style: stroke(StoryRadarLayout.line))
-            StoryRadarLine(points: scene.line).stroke(StoryPaint.light.opacity(0.85), style: stroke(StoryRadarLayout.dot, dash: StoryRadarLayout.dash))
+            StoryRadarRoad(points: scene.line, pen: StoryRadarLayout.pen, paint: paint)
             if scene.isStopNear {
                 StoryRadarPin(number: number, color: Color(paint.pin), isStill: still, isPaused: isPaused)
                     .rotationEffect(.degrees(-angle))
@@ -68,23 +68,6 @@ struct StoryRadarView: View {
             }
         }
         .frame(width: StoryRadarLayout.ground, height: StoryRadarLayout.ground)
-    }
-
-    private func stroke(_ width: Double, dash: [Double] = []) -> StrokeStyle {
-        StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round, dash: dash.map { CGFloat($0) })
-    }
-
-    private var player: some View {
-        ZStack {
-            Circle().fill(Color(StoryRadarPaint.halo).opacity(0.14)).frame(width: 52, height: 52)
-            if scene.facing != nil {
-                StoryRadarCone()
-                    .fill(RadialGradient(colors: [Color(StoryRadarPaint.halo).opacity(0.45), Color(StoryRadarPaint.halo).opacity(0)], center: .center, startRadius: 0, endRadius: 46))
-                    .frame(width: 92, height: 92)
-            }
-            Circle().fill(StoryPaint.light).frame(width: 20, height: 20).shadow(color: StoryPaint.dark.opacity(0.3), radius: 3)
-            Circle().fill(Color(paint.me)).frame(width: 14, height: 14)
-        }
     }
 
     /// 网页的内影 0 0 18 黑 .5，换成一层现成的渐变，不用每帧模糊。
@@ -135,8 +118,44 @@ struct StoryRadarFold: View {
     }
 }
 
+/// 这一段路：外边、里面、白点。点从这一格的正中算。雷达和导航卡都用它。
+struct StoryRadarRoad: View {
+    let points: [StoryRadarPoint], pen: StoryRadarPen, paint: StoryRadarPaint
+
+    var body: some View {
+        ZStack {
+            StoryRadarLine(points: points).stroke(Color(paint.casing), style: stroke(pen.casing))
+            StoryRadarLine(points: points).stroke(Color(paint.line), style: stroke(pen.line))
+            StoryRadarLine(points: points).stroke(StoryPaint.light.opacity(0.85), style: stroke(pen.dot, dash: pen.dash))
+        }
+    }
+
+    private func stroke(_ width: Double, dash: [Double] = []) -> StrokeStyle {
+        StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round, dash: dash.map { CGFloat($0) })
+    }
+}
+
+/// 玩家：光圈、朝着哪边的扇形（不知道就不画）、白圈里的蓝点。
+struct StoryRadarPlayer: View {
+    let facing: Double?, paint: StoryRadarPaint
+
+    var body: some View {
+        ZStack {
+            Circle().fill(Color(StoryRadarPaint.halo).opacity(0.14)).frame(width: 52, height: 52)
+            if let facing {
+                StoryRadarCone()
+                    .fill(RadialGradient(colors: [Color(StoryRadarPaint.halo).opacity(0.45), Color(StoryRadarPaint.halo).opacity(0)], center: .center, startRadius: 0, endRadius: 46))
+                    .frame(width: 92, height: 92)
+                    .rotationEffect(.degrees(facing))
+            }
+            Circle().fill(StoryPaint.light).frame(width: 20, height: 20).shadow(color: StoryPaint.dark.opacity(0.3), radius: 3)
+            Circle().fill(Color(paint.me)).frame(width: 14, height: 14)
+        }
+    }
+}
+
 /// 图上的颜色，网页的 `MAPKIND`，跟主题的亮暗走。
-private struct StoryRadarPaint {
+struct StoryRadarPaint {
     let ground: RGBA, line: RGBA, casing: RGBA, pin: RGBA, me: RGBA
     static let halo = RGBA(0x1D7BF5), north = RGBA(0x111111)
     static func of(isLight: Bool) -> StoryRadarPaint {
@@ -158,7 +177,7 @@ private struct StoryRadarRim {
 }
 
 /// 带站号的针，针尖在这一格的正中；外面一圈往外散。
-private struct StoryRadarPin: View {
+struct StoryRadarPin: View {
     let number: Int?, color: Color
     let isStill: Bool, isPaused: Bool
 
@@ -233,16 +252,21 @@ private struct StoryRadarFoldMark: Shape {
     }
 }
 
+/// 图摆在哪：正中是哪里，一米几个点，哪边朝上，多大。`insetX`、`insetY` 是苹果的标志离图边多远，两边一样，正中才不偏。
+struct StoryRadarPlace: Equatable {
+    var centre: StoryGeo, scale: Double, heading = 0.0, width: Double, height: Double, insetX = 0.0, insetY = 0.0
+}
+
 #if canImport(UIKit)
-/// 底下的图：正北朝上，不接手指，不定位。坐标原样交给 MapKit。
-private struct StoryRadarMap: UIViewRepresentable {
-    let centre: StoryGeo, isLight: Bool, isPaused: Bool
+/// 底下的图：不接手指，不定位。坐标原样交给 MapKit。朝前进方向时转的是地图自己的镜头，标志和「法律信息」不跟着转。
+struct StoryRadarMap: UIViewRepresentable {
+    let place: StoryRadarPlace, isLight: Bool, isPaused: Bool
     let onReady: () -> Void
 
     func makeCoordinator() -> Watcher { Watcher() }
 
     func makeUIView(context: Context) -> MKMapView {
-        let map = MKMapView(frame: CGRect(x: 0, y: 0, width: StoryRadarLayout.ground, height: StoryRadarLayout.ground))
+        let map = MKMapView(frame: CGRect(x: 0, y: 0, width: place.width, height: place.height))
         let look = MKStandardMapConfiguration(elevationStyle: .flat)
         look.pointOfInterestFilter = .excludingAll
         map.preferredConfiguration = look
@@ -250,7 +274,7 @@ private struct StoryRadarMap: UIViewRepresentable {
         map.isScrollEnabled = false; map.isZoomEnabled = false; map.isRotateEnabled = false; map.isPitchEnabled = false
         map.showsCompass = false; map.showsScale = false; map.showsUserLocation = false
         map.insetsLayoutMarginsFromSafeArea = false
-        map.layoutMargins = .zero
+        map.layoutMargins = UIEdgeInsets(top: place.insetY, left: place.insetX, bottom: place.insetY, right: place.insetX)
         map.accessibilityElementsHidden = true
         map.delegate = context.coordinator
         return map
@@ -261,11 +285,27 @@ private struct StoryRadarMap: UIViewRepresentable {
         watcher.onReady = onReady
         let style: UIUserInterfaceStyle = isLight ? .light : .dark
         if map.overrideUserInterfaceStyle != style { map.overrideUserInterfaceStyle = style }
-        guard !isPaused || watcher.centre == nil, watcher.centre != centre else { return }
-        watcher.centre = centre
-        let middle = MKMapPoint(CLLocationCoordinate2D(latitude: centre.latitude, longitude: centre.longitude))
-        let side = StoryRadarLayout.ground / StoryRadarLayout.pointsPerMetre * MKMapPointsPerMeterAtLatitude(centre.latitude)
-        map.setVisibleMapRect(MKMapRect(x: middle.x - side / 2, y: middle.y - side / 2, width: side, height: side), animated: false)
+        guard !isPaused || watcher.place == nil, watcher.place != place else { return }
+        let old = watcher.place
+        watcher.place = place
+        let size = CGSize(width: place.width, height: place.height)
+        if map.bounds.size != size { map.frame.size = size }
+        let middle = CLLocationCoordinate2D(latitude: place.centre.latitude, longitude: place.centre.longitude)
+        // 镜头多高要靠正北那一下量；只是走动、转向时不用重量
+        let isSameZoom = old.map { $0.scale == place.scale && $0.width == place.width && $0.height == place.height } ?? false
+        if place.heading == 0 || !isSameZoom || watcher.distance == nil {
+            if map.camera.heading != 0 {
+                map.setCamera(MKMapCamera(lookingAtCenter: middle, fromDistance: map.camera.centerCoordinateDistance, pitch: 0, heading: 0), animated: false)
+            }
+            let point = MKMapPoint(middle), unit = MKMapPointsPerMeterAtLatitude(middle.latitude) / place.scale
+            // 四边的留白 MapKit 自己会加回来
+            let width = (place.width - place.insetX * 2) * unit, height = (place.height - place.insetY * 2) * unit
+            map.setVisibleMapRect(MKMapRect(x: point.x - width / 2, y: point.y - height / 2, width: width, height: height), animated: false)
+            watcher.distance = map.camera.centerCoordinateDistance
+        }
+        if place.heading != 0, let distance = watcher.distance {
+            map.setCamera(MKMapCamera(lookingAtCenter: middle, fromDistance: distance, pitch: 0, heading: place.heading), animated: false)
+        }
     }
 
     static func dismantleUIView(_ map: MKMapView, coordinator: Watcher) {
@@ -274,7 +314,7 @@ private struct StoryRadarMap: UIViewRepresentable {
     }
 
     @MainActor final class Watcher: NSObject, MKMapViewDelegate {
-        var centre: StoryGeo?, onReady: (() -> Void)?
+        var place: StoryRadarPlace?, distance: CLLocationDistance?, onReady: (() -> Void)?
 
         func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool) { if fullyRendered { ready() } }
         func mapViewDidFinishLoadingMap(_ mapView: MKMapView) { ready() }

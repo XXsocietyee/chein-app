@@ -31,6 +31,8 @@ import SRStory
     func bearing(_ stop: Int) -> Double?
     /// 小雷达要的：玩家和这一站的坐标、这一段路、手机朝向。只给手上已经有的，不为它要权限、定位、请求路线；坐标用现有地图直接能画的那一套，雷达不再换。
     func radar(_ stop: Int) -> StoryRadarSpot?
+    /// 点小雷达那张导航卡要的：下一个转弯、剩余米数、分钟、站名。只给手上已经有的，不为它定位、请求路线；没有的那几样给 nil，不编。
+    func guide(_ stop: Int) -> StoryNavGuide?
 }
 
 public extension StoryRunSource {
@@ -40,6 +42,7 @@ public extension StoryRunSource {
     func metersLeft(_ stop: Int) -> Int? { nil }
     func bearing(_ stop: Int) -> Double? { nil }
     func radar(_ stop: Int) -> StoryRadarSpot? { nil }
+    func guide(_ stop: Int) -> StoryNavGuide? { nil }
 }
 
 public struct StoryRunQuestion {
