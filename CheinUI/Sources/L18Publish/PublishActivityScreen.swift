@@ -1919,6 +1919,12 @@ struct PublishActivityScreen: View {
             denyReason = reason
             live = "no-permission"
         case .failed(let message):
+            // This send never left the phone or gave no reason: what became of the one before is still open.
+            if answer == .lost, message == nil {
+                warnTick += 1
+                live = "failed"
+                break
+            }
             // Why it was refused, when the answer says so; else 发布失败，请重试.
             failNote = L18Reason.words(message, else: L18ActivityAnswer.refused.note)
             answer = .refused
