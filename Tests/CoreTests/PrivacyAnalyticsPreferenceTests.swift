@@ -70,33 +70,36 @@ import XCTest
         XCTAssertFalse(gate.mayTrack(accountID: 7, baseURL: fixture)); XCTAssertFalse(gate.mayFlush(accountID: 7, baseURL: fixture))
     }
 
-    /// Release has no server for the switch yet: not offered, so it is hidden for members and for signed-out people.
-    func testTheSwitchIsOfferedOnTheTestHostOnly() throws {
+    /// chengyin #469 is on master (12-24): Release offers the switch, for members and for signed-out people, without the
+    /// TEST host. Nothing is offered without an API host.
+    func testTheSwitchIsOfferedInRelease() throws {
         let base = try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL))
         TestHostOnlyRouteAdmission.testHostActive = false
         defer { TestHostOnlyRouteAdmission.testHostActive = false }
-        XCTAssertFalse(PlayerGapService.offersPrivacyAnalytics(baseURL: base))
-        TestHostOnlyRouteAdmission.testHostActive = true
         XCTAssertTrue(PlayerGapService.offersPrivacyAnalytics(baseURL: base))
-        XCTAssertEqual(Set(TestHostOnlyRouteAdmission.signedInRawRoutes),
-                       Set(PlayerGapService.privacyAnalyticsPaths.map { "POST /" + $0 }))
+        XCTAssertFalse(PlayerGapService.offersPrivacyAnalytics(baseURL: nil))
+        XCTAssertTrue(TestHostOnlyRouteAdmission.signedInRawRoutes.isEmpty)
+        XCTAssertTrue(Set(PlayerGapService.privacyAnalyticsPaths.map { "POST /" + $0 })
+            .isSubset(of: Set(ReleaseReviewedRouteAdmission.signedInRawRoutes)))
     }
 
-    /// Turned on in a TEST build, then the store version on the same phone: no switch there, so the "on" does not count.
-    func testAStoredOnDoesNotCountWhereTheSwitchIsNotOffered() throws {
+    /// Offered in Release, the switch is still off until the person's own "on": a server `DEFAULT` with `enabled: true`
+    /// never turns it on there, and without an API host a stored "on" does not count.
+    func testReleaseStaysOffUntilThePersonSaysYes() throws {
         let store = try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL))
         TestHostOnlyRouteAdmission.testHostActive = false
         defer { TestHostOnlyRouteAdmission.testHostActive = false }
         let gate = PrivacyAnalyticsGate(defaults: defaults())
-        gate.recordServer(.init(enabled: true, changedAt: 1, source: .member), accountID: 7)
-        XCTAssertEqual(gate.memberChoice(7), true)
         XCTAssertFalse(gate.mayTrack(accountID: 7, baseURL: store)); XCTAssertFalse(gate.mayFlush(accountID: 7, baseURL: store))
-        XCTAssertFalse(gate.mayTrack(accountID: 7, baseURL: nil)); XCTAssertFalse(gate.mayFlush(accountID: 7, baseURL: nil))
-        gate.recordSignedOut(true)
-        XCTAssertFalse(gate.mayTrack(accountID: 7, baseURL: store))
-        gate.forgetDevice()
-        TestHostOnlyRouteAdmission.testHostActive = true
+        gate.recordServer(.init(enabled: true, changedAt: nil, source: .default), accountID: 7)
+        XCTAssertNil(gate.memberChoice(7))
+        XCTAssertFalse(gate.mayTrack(accountID: 7, baseURL: store)); XCTAssertFalse(gate.mayFlush(accountID: 7, baseURL: store))
+        gate.recordServer(.init(enabled: true, changedAt: 1, source: .member), accountID: 7)
         XCTAssertTrue(gate.mayTrack(accountID: 7, baseURL: store)); XCTAssertTrue(gate.mayFlush(accountID: 7, baseURL: store))
+        XCTAssertFalse(gate.mayTrack(accountID: 7, baseURL: nil)); XCTAssertFalse(gate.mayFlush(accountID: 7, baseURL: nil))
+        // A signed-out "on" is queued only, never sent, until /set is confirmed for the member.
+        gate.recordSignedOut(true)
+        XCTAssertFalse(gate.mayFlush(accountID: 7, baseURL: store))
     }
 
     func testSignedOutChoiceGoesOutBeforeAnyWaitingEvent() {

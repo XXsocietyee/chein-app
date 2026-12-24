@@ -239,6 +239,11 @@ enum ClubDatesSessions {
     }
 
     private static func webURL(_ text: String) -> String? {
-        text.hasPrefix("https://") || text.hasPrefix("http://") ? text : nil
+        if text.hasPrefix("https://") || text.hasPrefix("http://") { return text }
+        #if DEBUG
+        // The scripted calendar of the `@live` host states sends a bundled picture name (never the app's provider).
+        if L08LiveSamplePictures.bundled.contains(text) { return text }
+        #endif
+        return nil
     }
 }

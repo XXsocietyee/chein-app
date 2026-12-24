@@ -130,7 +130,7 @@ struct HomePage: View {
                 }
             }
             .buttonStyle(CheinPaperGlassStyle(.capsule))
-            .accessibilityShowsLargeContentViewer { Label(cityName ?? L01HomeCity.choose.text(lang), systemImage: "mappin") }
+            .accessibilityShowsLargeContentViewer { Label { Text(cityName ?? L01HomeCity.choose.text(lang)) } icon: { L01APin(style: .body) } }
             .accessibilityIdentifier("home.city")
             .accessibilityLabel(Text(cityKey.map { CheinCopy(zh: "切换城市：\(L01HomeCity.short($0, .zh))", en: "Switch city: \(L01HomeCity.short($0, .en))") }?.text(lang) ?? L01HomeCity.choose.text(lang)))
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -188,7 +188,7 @@ struct HomePage: View {
     /// The city on one line; with large text the pin goes first, then the name gets a little smaller.
     private func cityLabel(pin: Bool) -> some View {
         HStack(spacing: 6) {
-            if pin { Image(systemName: "mappin").font(.chein(.footnote, weight: .semibold)) }
+            if pin { L01APin(style: .footnote) } // the HTML's filled drop pin, as on onb-hero
             Text(cityName ?? L01HomeCity.choose.text(lang))
                 .font(.chein(.body, weight: .semibold))
                 .lineLimit(1)

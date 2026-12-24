@@ -99,7 +99,6 @@ struct L18TopicAuditResult: View {
             L18TopicEdResult(tone: spec.tone, title: spec.title, message: spec.message, why: spec.why) {
                 L18TopicEdPill(title: CheinCopy(zh: "我的项目", en: "My projects"), kind: .secondary, small: true, action: openProjects)
             }
-            .padding(.horizontal, CheinSpace.side)
         }
     }
 

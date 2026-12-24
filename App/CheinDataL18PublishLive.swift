@@ -1095,7 +1095,10 @@ enum L18TemplateWire {
         if finish {
             if let section = sections[form.game] {
                 game(form, section: section, into: &d.advanced, lost: lost)
-                d.advanced.setPresentation(form.present == "fullscreen" ? "fullscreen" : "inline")
+                // The form offers 内嵌故事流 (its default) for every game, but most games only play full screen
+                // (`presentationRequiresFullscreen`); the core refuses those inline, so they go as 整屏.
+                let fullscreen = form.present == "fullscreen" || d.advanced.presentationRequiresFullscreen
+                d.advanced.setPresentation(fullscreen ? "fullscreen" : "inline")
                 if form.tries != 0 {
                     if triesSections.contains(section) { d.advanced.set(section, "maxTries", .number(Double(form.tries))) } else { lost("tries") }
                 }
@@ -1176,6 +1179,14 @@ enum L18TemplateWire {
         // What the core's own check refuses after the mapping (a section the form cannot fill) is not sent either.
         if missing.isEmpty, finish, !d.advanced.issues.isEmpty { lost(form.game) }
         return Mapped(draft: d, unsupported: missing)
+    }
+
+    /// The core's own rule for one game of the form (`presentationRequiresFullscreen`), so the page and the save agree.
+    static func needsFullscreen(_ game: String) -> Bool {
+        guard let section = sections[game] else { return false }
+        var advanced = TemplateAdvancedDraft()
+        advanced.set(section, "enabled", .bool(true))
+        return advanced.presentationRequiresFullscreen
     }
 
     private static func game(_ form: L18TemplateDraft, section: String, into a: inout TemplateAdvancedDraft, lost: (String) -> Void) {
@@ -1440,6 +1451,8 @@ final class L18TemplateSaver {
 }
 
 extension L18PublishLive {
+    func l18GameNeedsFullscreen(_ game: String) -> Bool { L18TemplateWire.needsFullscreen(game) }
+
     func l18SaveTemplate(_ draft: L18TemplateDraft, as mode: L18TemplateSaveMode, visit: UUID) async -> L18TemplateSaveResult {
         guard let session = l18Session, session.isSignedIn else { return .signedOut }
         return await l18TemplateSaver.save(draft, as: mode, visit: visit)

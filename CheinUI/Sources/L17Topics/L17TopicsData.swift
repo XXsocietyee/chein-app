@@ -212,8 +212,11 @@ public struct L17LiveProject: Sendable, Identifiable {
     public let views: Int
     /// Join card with a pending chapter invite (`projectTypeText` 受邀).
     public let invite: Bool
+    /// The row's cover (`L17LiveCover.address` of the server's `cover`); nil draws the symbol tile.
+    public let cover: String?
 
-    public init(id: Int, kind: String, title: String, state: String?, stateText: String, when: String, address: String?, signups: Int, views: Int, invite: Bool) {
+    public init(id: Int, kind: String, title: String, state: String?, stateText: String, when: String, address: String?, signups: Int, views: Int, invite: Bool,
+                cover: String? = nil) {
         self.id = id
         self.kind = kind
         self.title = title
@@ -224,6 +227,21 @@ public struct L17LiveProject: Sendable, Identifiable {
         self.signups = signups
         self.views = views
         self.invite = invite
+        self.cover = cover
+    }
+}
+
+/// A picture address as the topic reads take theirs: the first `https://` picture of a `,` / `;` list, trimmed.
+/// Blank text, a relative path or anything else that is not a usable address: nil.
+public enum L17LiveCover {
+    public static func address(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let parts: [String] = raw.split(whereSeparator: { (c: Character) -> Bool in c == "," || c == ";" })
+            .map { (part: Substring) -> String in part.trimmingCharacters(in: .whitespacesAndNewlines) }
+        return parts.first { (part: String) -> Bool in
+            guard part.lowercased().hasPrefix("https://"), let url = URL(string: part), let host = url.host else { return false }
+            return !host.isEmpty
+        }
     }
 }
 
@@ -619,7 +637,9 @@ enum L17LiveCache {
             shortStatus: copy(status),
             price: 0,
             sold: live.signups,
-            symbol: symbol
+            symbol: symbol,
+            // A server address, or (scripted host rows) a bundled picture; anything else keeps the symbol tile.
+            liveCover: L17LiveCover.address(live.cover) ?? L17Pic.usable(live.cover)
         )
     }
 

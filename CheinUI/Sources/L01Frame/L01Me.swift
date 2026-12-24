@@ -45,10 +45,10 @@ struct MeRoot: View {
                     }
                 }
                 if source.profileState(state) == "signed-out" {
-                    CheinPaperUnavailable(
-                        symbol: "person",
-                        title: t("登录后查看主页", "Sign in to see your profile"),
-                        actionTitle: t("登录", "Sign in")
+                    L01TabState(
+                        symbol: "person.fill",
+                        title: CheinCopy(zh: "登录后查看主页", en: "Sign in to see your profile"),
+                        actionTitle: CheinCopy(zh: "登录", en: "Sign in")
                     ) { session.open("login") }
                     .padding(.top, 40)
                 } else if state == "error" {

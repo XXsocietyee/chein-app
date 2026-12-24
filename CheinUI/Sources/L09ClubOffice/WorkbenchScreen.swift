@@ -18,6 +18,8 @@ struct WorkbenchScreen: View {
     @State private var liveSingle: Int?
     @State private var liveRun = 0
     @State private var signingIn = false
+    /// The club-creation check, read while the no-club box shows (nil until it answers).
+    @State private var creation: L09ClubCreation?
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
 
@@ -210,16 +212,23 @@ struct WorkbenchScreen: View {
         return CheinCopy(zh: "主理人 · \(count) 名成员", en: "Host · \(count) members")
     }
 
-    /// No owned club: one forward action, 创建俱乐部.
-    private var noClubBody: some View {
-        OfficeStatus(
+    /// No owned club: one forward action, 创建俱乐部, only where creating a club is open (`L09CreateEntry`).
+    @MainActor private var noClubBody: some View {
+        let creates: Bool = L09CreateEntry.shows(creation, live: live != nil)
+        var create: (() -> Void)? = nil
+        if creates { create = { office.open(CheinLink.to("club-create")) } }
+        return OfficeStatus(
             symbol: "person.3",
             title: CheinCopy(zh: "还没有可管理的俱乐部", en: "No club to manage yet"),
             detail: CheinCopy(zh: "成为俱乐部主理人后，可在这里管理俱乐部", en: "Once you host a club, you can manage it here"),
-            actionTitle: CheinCopy(zh: "创建俱乐部", en: "Create a club"),
+            actionTitle: creates ? CheinCopy(zh: "创建俱乐部", en: "Create a club") : nil,
             hugAction: true,
-            action: { office.open(CheinLink.to("club-create")) }
+            action: create
         )
+        .task {
+            guard let live, creation == nil else { return }
+            creation = await live.l09ClubCreation()
+        }
     }
 
     private var errorBody: some View {

@@ -35,6 +35,8 @@ struct L17SheetRouter: View {
             L17BroadcastSheet(session: $session)
         case .qr:
             L17QRSheet(session: $session)
+        case .qrLink(let link):
+            L17QRBody(session: $session, link: link)
         case .receiver:
             L17ReceiverSheet(session: $session)
         case .preview(let id):

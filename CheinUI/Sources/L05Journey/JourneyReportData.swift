@@ -305,6 +305,23 @@ enum JourneyReportLiveMapping {
         return value
     }
 
+    /// A stop photo the page can show: https only. DEBUG builds also take `samplePhotoPrefix` + a CheinAssets name,
+    /// which only the `journey-report@live` picture sample sends; a Release build has no such path.
+    static func photo(_ raw: String?) -> String? {
+        #if DEBUG
+        if let value = text(raw), value.hasPrefix(samplePhotoPrefix) {
+            let name = String(value.dropFirst(samplePhotoPrefix.count))
+            return name.isEmpty ? nil : name
+        }
+        #endif
+        return https(raw)
+    }
+
+    #if DEBUG
+    /// `journey-report@live` only: marks a bundled CheinAssets picture in place of a stop's https photo.
+    static let samplePhotoPrefix = "chein-asset:"
+    #endif
+
     /// The date line: the real finish time formatted in both languages ("12月10日" / "Dec 10"), else the server's
     /// `dateText` as it is (never parsed), else nil.
     static func date(_ report: JourneyReportLive, timeZone: TimeZone = .current) -> CheinCopy? {
@@ -346,7 +363,7 @@ enum JourneyReportLiveMapping {
             let name = copy(node.name) ?? copy(play?.name) ?? CheinCopy(zh: "第 \(index + 1) 站", en: "Stop \(index + 1)")
             return JourneyReportStop(
                 id: node.id, name: name, kind: kind(node.assist), score: node.score,
-                point: point(play?.latitude, play?.longitude), time: nil, photo: https(node.photoURL)
+                point: point(play?.latitude, play?.longitude), time: nil, photo: photo(node.photoURL)
             )
         }
         let track = (play?.track ?? []).compactMap { point($0.latitude, $0.longitude) }

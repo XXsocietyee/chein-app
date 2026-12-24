@@ -1366,7 +1366,7 @@ struct L01SignedOut: View {
     /// Reference privacy-nearby@signed-out: the centred proto.js halo box with an auto-width 登录.
     var body: some View {
         L01ClubsStateBox(
-            symbol: "person",
+            symbol: "person.fill",
             title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
             detail: detail,
             actionTitle: CheinCopy(zh: "登录", en: "Sign in"),

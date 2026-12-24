@@ -629,6 +629,8 @@ struct L13SheetHost: View {
                 switch item {
                 case .chat:
                     service(L13Copy.liveSupport, L13Copy.liveSupportHours, "bubble.left") {
+                        // Close the sheet first, so the pushed page is not left under it.
+                        session.sheet = nil
                         session.go("channel-chat", params: ["name": L13Copy.cheinSupport.zh])
                     }
                 case .phone:
@@ -643,6 +645,7 @@ struct L13SheetHost: View {
                     }
                 case .complaint:
                     service(L13Copy.complaint, L13Copy.complaintDetail, "square.and.pencil") {
+                        session.sheet = nil
                         session.go("complaint")
                     }
                 }

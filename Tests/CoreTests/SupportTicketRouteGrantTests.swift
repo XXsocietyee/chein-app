@@ -46,7 +46,7 @@ final class SupportTicketRouteGrantTests: XCTestCase {
     }
 
     func testCatalogCountsDoNotMove() {
-        XCTAssertEqual(ChinaReviewedRouteCapability.callSiteCount, 996)
+        XCTAssertEqual(ChinaReviewedRouteCapability.callSiteCount, 998)  // 12-24: + privacy/analytics state and set (server #469)
         XCTAssertEqual(ChinaReviewedRouteCapability.wiredPatternCount, 680)
     }
 

@@ -96,7 +96,7 @@ struct ClubRolesPage: View {
                           joined: CheinCopy(zh: "成员", en: "Member"), avatar: "")
             }
             assigned = board.assignments.map { (row: L08LiveRoleAssignment) -> L08OpAssigned in
-                L08OpAssigned(name: L08LiveMap.copy(row.memberName ?? "—"), role: liveRoleTitle(row), liveID: row.id)
+                L08OpAssigned(name: L08LiveText.person(row.memberName), role: liveRoleTitle(row), liveID: row.id)
             }
             if !preName.isEmpty, let match = liveRoster.first(where: { (person: L08Person) -> Bool in person.name.zh == preName }) {
                 memberID = match.id
@@ -130,9 +130,9 @@ struct ClubRolesPage: View {
             zh += " · 可见客户手机号"
             en += " · Customer phones visible"
         }
-        if let until = row.until {
-            zh += " · 至 \(until)"
-            en += " · until \(until)"
+        if let until = row.until.flatMap({ (raw: String) -> CheinCopy? in L08LiveText.monthDay(raw) }) {
+            zh += " · 至 \(until.zh)"
+            en += " · until \(until.en)"
         }
         return CheinCopy(zh: zh, en: en)
     }
@@ -575,8 +575,8 @@ struct ClubGroupCodePage: View {
         if let live {
             _liveTopic = State(initialValue: live.topicID)
             _liveActivity = State(initialValue: live.activityID)
-            // No theme: read the club's themes first (`liveStart`); none → 缺少路线或场次信息 (the old missing-link state).
-            _phase = State(initialValue: live.topicID == nil && live.clubID == nil ? "invalid" : "loading")
+            // No session, theme or club → 缺少路线或场次信息 (the old missing-link state).
+            _phase = State(initialValue: live.start == .invalid ? "invalid" : "loading")
         } else {
             _phase = State(initialValue: state)
         }
@@ -599,7 +599,7 @@ struct ClubGroupCodePage: View {
                         VStack(alignment: .leading, spacing: 0) {
                             if live != nil {
                                 ForEach(Array(liveSessions.enumerated()), id: \.offset) { index, item in
-                                    L08OpPickRow(title: item.label) { livePick(item) }
+                                    L08OpPickRow(title: L08LiveText.codeSession(item).text(lang)) { livePick(item) }
                                         .l08OpRise(index)
                                 }
                             } else {
@@ -691,21 +691,17 @@ struct ClubGroupCodePage: View {
 
     // MARK: live (L08ClubAdminData)
 
-    /// First appearance: the opener's session is issued straight away; otherwise the theme's sessions are listed
-    /// (one session is issued directly, like the old screen's single-session link).
+    /// First appearance: the opener's session is issued straight away, with or without its theme (a session link has
+    /// none); otherwise the theme's sessions are listed (one session is issued directly), else the club's themes.
     private func liveStart() async {
-        guard live != nil, !liveStarted else { return }
-        if liveTopic == nil {
-            liveStarted = true
-            await liveLoadThemes()
-            return
-        }
+        guard let live, !liveStarted else { return }
         liveStarted = true
-        if liveActivity != nil {
-            await liveIssue()
-            return
+        switch live.start {
+        case .issue: await liveIssue()
+        case .sessions: await liveLoadSessions()
+        case .themes: await liveLoadThemes()
+        case .invalid: break
         }
-        await liveLoadSessions()
     }
 
     /// The theme's sessions (first load, and 重试 after the list itself failed — there is no session to issue for yet).
@@ -785,7 +781,7 @@ struct ClubGroupCodePage: View {
 
     private func livePick(_ item: L08CodeSession) {
         liveActivity = item.id
-        name = CheinCopy(zh: item.label, en: item.label)
+        name = L08LiveText.codeSession(item)
         Task { @MainActor in await liveIssue() }
     }
 
@@ -793,10 +789,10 @@ struct ClubGroupCodePage: View {
     /// `pulled` (pull to refresh): a connection or server failure keeps a code that still has seconds left (a leader in
     /// front of a queue keeps it until its own time is over) and says so; a refusal still changes the page.
     private func liveIssue(pulled: Bool = false) async {
-        guard let live, let topic = liveTopic, let activity = liveActivity, !issuing else { return }
+        guard let live, let activity = liveActivity, !issuing else { return }
         issuing = true
         if liveTicket == nil { withAnimation(CheinMotion.glass) { phase = "loading" } } else { fading = true }
-        let result: L08GroupCodeResult = await live.data.issueGroupCode(clubID: live.clubID, topicID: topic, activityID: activity)
+        let result: L08GroupCodeResult = await live.data.issueGroupCode(clubID: live.clubID, topicID: liveTopic, activityID: activity)
         issuing = false
         fading = false
         switch result {
@@ -1145,20 +1141,26 @@ struct ClubNotifyPage: View {
             successes += 1
         case .signedOut:
             sending = false
+            if !retry { clearDelivery() }
             session.say(L08MembersCopy.writeFailed(.signedOut))
         case .rejected(let message):
             sending = false
-            if !retry { phase = "normal" }
+            if !retry {
+                phase = "normal"
+                clearDelivery()
+            }
             session.say(message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Not sent") }
                 ?? L08MembersCopy.writeFailed(.rejected(message: nil)))
         case .notSent(let message):
             sending = false
             if !retry {
                 phase = "normal"
+                clearDelivery()
                 invalidatePreview()
             }
-            session.say(message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
-                ?? CheinCopy(zh: "没有发送，请重新预览受众后再发", en: "Not sent. Preview the audience again, then send."))
+            // Our own words, never the server's sentence.
+            _ = message
+            session.say(CheinCopy(zh: "没有发送，请重新预览受众后再发", en: "Not sent. Preview the audience again, then send."))
         case .unknown:
             // Never offer a blind resend: the coordinator keeps this notice locked until its outcome is known.
             sending = false
@@ -1175,7 +1177,9 @@ struct ClubNotifyPage: View {
             session.say(L08MembersCopy.writeFailed(.unknown(message: nil)))
         }
     }
-    private var canSend: Bool { previewed && count > 0 && !sending && !sent }
+    /// Live: the preview answered without a count (`recipientCount` not sent): unknown, never 0 people.
+    private var countUnknown: Bool { data != nil && previewed && liveRecipients == nil }
+    private var canSend: Bool { previewed && (countUnknown || count > 0) && !sending && !sent }
     private var showsForm: Bool { ["normal", "previewed", "sending", "delivered", "partial-failed"].contains(phase) }
 
     var body: some View {
@@ -1366,9 +1370,11 @@ struct ClubNotifyPage: View {
     private var previewCard: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             HStack(alignment: .firstTextBaseline) {
-                L08Text(copy: count == 0 ? CheinCopy(zh: "0 人", en: "0 people") : audiences[audience].0, color: CheinPaper.ink2)
+                L08Text(copy: count == 0 && !countUnknown ? CheinCopy(zh: "0 人", en: "0 people") : audiences[audience].0, color: CheinPaper.ink2)
                 Spacer(minLength: CheinSpace.side)
-                L08Text(copy: count == 0 ? CheinCopy(zh: "该分群暂无成员", en: "This segment has no members yet") : CheinCopy(zh: "\(count) 人", en: "\(count) people"), weight: .bold)
+                if !countUnknown {
+                    L08Text(copy: count == 0 ? CheinCopy(zh: "该分群暂无成员", en: "This segment has no members yet") : CheinCopy(zh: "\(count) 人", en: "\(count) people"), weight: .bold)
+                }
             }
             if count > 0 && data == nil {
                 HStack(spacing: -CheinRadius.xs + 2) {
@@ -1393,7 +1399,10 @@ struct ClubNotifyPage: View {
             L08OpGroupTitle(copy: CheinCopy(zh: "投递状态", en: "Delivery status"), top: CheinRadius.s)
             VStack(spacing: 0) {
                 metric(CheinCopy(zh: "状态", en: "Status"), deliveryStatus ?? CheinCopy(zh: "投递中", en: "Delivering"))
-                metric(CheinCopy(zh: "总人数", en: "Total people"), CheinCopy(zh: "\(total) 人", en: "\(total) people"))
+                // Not known yet (the preview sent no count): left out until the server's campaign says it.
+                if total > 0 || data == nil {
+                    metric(CheinCopy(zh: "总人数", en: "Total people"), CheinCopy(zh: "\(total) 人", en: "\(total) people"))
+                }
             }
             .padding(.vertical, CheinRadius.xs)
             .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
@@ -1527,8 +1536,9 @@ struct ClubNotifyPage: View {
                 case .signedOut:
                     session.say(L08MembersCopy.writeFailed(.signedOut))
                 case .failed(let message):
-                    previewNote = message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
-                        ?? CheinCopy(zh: "受众预览不可用", en: "Audience preview unavailable")
+                    // Our own words, never the server's sentence.
+                    _ = message
+                    previewNote = CheinCopy(zh: "受众预览不可用", en: "Audience preview unavailable")
                 case .unconfirmed:
                     checkNote = nil
                     sendUnconfirmed = true
@@ -1581,7 +1591,7 @@ struct ClubNotifyPage: View {
             }
             if !valid() {
                 session.say(titleBad ? CheinCopy(zh: "标题需为 1–80 字", en: "Title must be 1–80 characters") : CheinCopy(zh: "内容需为 1–1000 字", en: "Content must be 1–1000 characters"))
-            } else if previewed && count == 0 {
+            } else if previewed && count == 0 && !countUnknown {
                 session.say(CheinCopy(zh: "该分群暂无成员", en: "This segment has no members yet"))
             } else {
                 session.say(CheinCopy(zh: "先预览受众，确认发给多少人", en: "Preview the audience first and confirm how many it will reach"))
@@ -1590,7 +1600,8 @@ struct ClubNotifyPage: View {
         }
         let total = count
         pop = L08Dialog(
-            title: CheinCopy(zh: "发送给 \(total) 人？", en: "Send to \(total) people?"),
+            title: countUnknown ? CheinCopy(zh: "发送通知？", en: "Send this notice?")
+                : CheinCopy(zh: "发送给 \(total) 人？", en: "Send to \(total) people?"),
             message: CheinCopy(zh: "发出后不能撤回", en: "Can't be recalled once sent"),
             confirmTitle: CheinCopy(zh: "发送", en: "Send"),
             cancelTitle: L08Strings.cancel,
@@ -1605,13 +1616,19 @@ struct ClubNotifyPage: View {
         )
     }
 
+    /// A refused first send: no 投递状态 card, nothing went out.
+    private func clearDelivery() {
+        deliveryStatus = nil
+        deliveryTotal = 0
+    }
+
     /// Live send: confirms exactly the previewed notice (`api/club/event-notification/send`).
     private func liveSend() {
         guard let data, let board = liveBoard, !sending else { return }
         sending = true
         delivered = 0
         failedCount = 0
-        deliveryTotal = count
+        deliveryTotal = countUnknown ? 0 : count
         deliveryStatus = CheinCopy(zh: "投递中", en: "Delivering")
         phase = "sending"
         let audienceID = ClubNotifyPage.audienceIDs[audience]

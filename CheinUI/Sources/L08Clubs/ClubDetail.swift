@@ -1517,7 +1517,7 @@ struct ClubDetailPage: View {
                     HStack(spacing: CheinRadius.xs / 2) {
                         Image(systemName: "mappin")
                             .font(.chein(.caption))
-                        Text(CheinCopy(zh: "\(event.address.zh) · \(event.category.zh)", en: "\(event.address.en) · \(event.category.en)").text(lang))
+                        Text(L08LiveText.joined([event.address, event.category]).text(lang))
                             .font(.chein(.footnote))
                             .fixedSize(horizontal: false, vertical: true)
                     }

@@ -8,6 +8,9 @@ struct PlayLeadPage: View {
     @EnvironmentObject private var session: L20Session
     @State private var arrivedTick = 0
 
+    /// The squad map (and 核销门票's list) starts right under the bar; only 集体结算 keeps the gap above its title.
+    static func underBar(_ state: String) -> Bool { state != "settle" && state != "settled" }
+
     private var inlineLeadActions: Bool {
         session.state == "verify" || session.state == "settled"
     }
@@ -38,6 +41,7 @@ struct PlayLeadPage: View {
         } bottom: {
             if !inlineLeadActions { bar }
         }
+        .l20UnderBar(Self.underBar(session.state))
         .onAppear { _ = CheinLink.to("channel-chat") }
         .onChange(of: session.state) { _, next in
             if next == "settled" { arrivedTick += 1 }
@@ -191,7 +195,6 @@ struct PlayLeadPage: View {
             }
             .padding(.horizontal, CheinSpace.side)
         }
-        .padding(.top, -CheinSpace.cardGap)
     }
 
     private var settle: some View {

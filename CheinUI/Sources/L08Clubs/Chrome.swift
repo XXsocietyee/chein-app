@@ -632,7 +632,7 @@ struct L08PageBody: View {
             }
         case "club-members": ClubMembersPage(state: state, clubID: clubID)
         case "club-mine": ClubMinePage(state: state)
-        case "club-badges": ClubBadgesPage(state: state, clubID: clubID)
+        case "club-badges": ClubBadgesPage(state: state, clubID: clubID, handOver: !root)
         case "club-apply": ClubApplyPage(state: state)
         case "club-create": ClubCreatePage(state: state)
         case "club-edit":

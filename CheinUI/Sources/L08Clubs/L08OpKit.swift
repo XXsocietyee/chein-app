@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinRoute
 import CheinDesign
 import CheinAssets
 
@@ -50,11 +51,13 @@ struct L08OpAvatar: View {
     @Environment(\.cheinLang) private var lang
     let name: CheinCopy
     var size: CGFloat = CheinSpace.titleToContent + CheinRadius.xs
-    /// Prototype avatar; when empty, the member fixture's own avatar (`A.members[].avatar`) is used.
+    /// Prototype avatar; when empty, the member fixture's own avatar (`A.members[].avatar`) is used — samples only:
+    /// a real member who shares a sample's name never gets its picture.
     var path: String = ""
 
     private var resolved: String {
         if !path.isEmpty { return path }
+        guard CheinData.resolve(L08ClubsData.self) == nil else { return "" }
         return L08Data.people.first { $0.name.zh == name.zh }?.avatar ?? ""
     }
 

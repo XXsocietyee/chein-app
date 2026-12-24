@@ -382,6 +382,30 @@ struct L18TopicEdStateBox: View {
 /// `.topic-template-fabu-result`: tinted icon circle, title, message, optional red "why" box, actions.
 enum L18TopicEdTone { case ok, wait, bad }
 
+/// The box under a result card's message: red only for an error, otherwise a neutral grey box.
+enum L18TopicEdWhyLook: Equatable {
+    case alarm
+    case neutral
+
+    static func of(_ tone: L18TopicEdTone) -> L18TopicEdWhyLook {
+        tone == .bad ? .alarm : .neutral
+    }
+
+    var ink: Color {
+        switch self {
+        case .alarm: CheinColor.destructive
+        case .neutral: CheinColor.textSecondary
+        }
+    }
+
+    var fill: Color {
+        switch self {
+        case .alarm: CheinColor.destructive.opacity(0.12)
+        case .neutral: CheinColor.secondaryFill
+        }
+    }
+}
+
 struct L18TopicEdResult<Actions: View>: View {
     var tone: L18TopicEdTone
     var title: CheinCopy
@@ -417,11 +441,12 @@ struct L18TopicEdResult<Actions: View>: View {
                 L18Label(copy: title, style: .body, weight: .bold)
                 L18Label(copy: message, style: .footnote, color: CheinColor.textSecondary)
                 if let why {
-                    L18Label(copy: why, style: .footnote, color: CheinColor.destructive)
+                    let look: L18TopicEdWhyLook = L18TopicEdWhyLook.of(tone)
+                    L18Label(copy: why, style: .footnote, color: look.ink)
                         .padding(.horizontal, CheinRadius.s)
                         .padding(.vertical, CheinRadius.xs + 2)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(CheinColor.destructive.opacity(0.12), in: CheinRadius.continuous(CheinRadius.s))
+                        .background(look.fill, in: CheinRadius.continuous(CheinRadius.s))
                         .padding(.top, 4)
                 }
                 L18Flow(spacing: CheinRadius.xs) {

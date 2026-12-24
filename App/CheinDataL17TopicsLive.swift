@@ -606,7 +606,9 @@ enum L17TopicsLiveFormat {
                               address: row.addressName,
                               signups: max(row.signupCount, 0),
                               views: max(row.viewCount, 0),
-                              invite: invite)
+                              invite: invite,
+                              // As the topic reads take theirs: the first https picture; blank or relative: none.
+                              cover: L17LiveCover.address(row.cover))
     }
 
     /// Yuan rounded up; 0 when absent or not finite.

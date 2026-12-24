@@ -313,9 +313,11 @@ struct L13Banner: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: CheinSpace.side) {
+            // The message says it; VoiceOver does not stop on the symbol first.
             Image(systemName: symbol)
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(ink)
+                .accessibilityHidden(true)
             L13Text(copy: copy, style: .subhead, color: ink)
             Spacer(minLength: CheinSpace.side)
             if let actionTitle, let action {

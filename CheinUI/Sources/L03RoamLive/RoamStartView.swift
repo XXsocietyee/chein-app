@@ -366,7 +366,7 @@ enum L03StartLive {
 
     static func choice(_ route: L03LiveRoute, lang: CheinLang) -> L03StartChoice {
         let official = L03Wire.official(route)
-        let zhLine = L03Wire.routeLine(official, lang: .zh)
+        let zhLine = L03Wire.routeLine(official, lang: .zh, zhUnit: "km") // roam-start HTML: 官方线路 · 4 km
         let enLine = L03Wire.routeLine(official, lang: .en)
         return L03StartChoice(
             id: route.id,
