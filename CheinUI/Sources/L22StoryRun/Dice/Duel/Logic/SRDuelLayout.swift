@@ -274,20 +274,19 @@ struct SRDuelRowPlan: Equatable, Sendable {
     static let pop = 0.17, merge = 0.23, face = 0.26, shown = 0.3
 
     init(receipt: DGReceipt, count: Int, need: Int, kind: DGRollKind) {
+        // 先都算成局部的：东西没齐之前，&& 右边不许碰 self。
         let gap = receipt.total - need, tense = SRDuelTimeline.tense(receipt: receipt, need: need), isFirst = kind == .first
-        isSure = receipt.natural >= need
-        let near = !isSure && abs(gap) < 3
-        course = count == 0 ? .bare : receipt.critical ? .twenty : .fly
-        self.count = count
-        crosses = course == .fly && !isSure && gap >= 0
+        let sure = receipt.natural >= need, near = !sure && abs(gap) < 3, way: Course = count == 0 ? .bare : receipt.critical ? .twenty : .fly
+        let over = way == .fly && !sure && gap >= 0
+        course = way; self.count = count; isSure = sure; crosses = over
         step = count > 3 ? 0.14 : 0.16
-        flight = (isSure ? 0.22 : near || gap >= 0 ? 0.25 : 0.23) + 0.06
-        gather = isSure ? 0.2 : crosses ? 0.06 : 0.26
-        ending = !isSure && gap < 0 && near && !isFirst ? 0.16 : isFirst ? 0 : 0.09
-        hold = switch course {
+        flight = (sure ? 0.22 : near || gap >= 0 ? 0.25 : 0.23) + 0.06
+        gather = sure ? 0.2 : over ? 0.06 : 0.26
+        ending = !sure && gap < 0 && near && !isFirst ? 0.16 : isFirst ? 0 : 0.09
+        hold = switch way {
         case .bare: 0.18 + 0.12 * (isFirst ? 0 : tense)
         case .twenty: 0.26
-        case .fly: 0.18 + 0.12 * (isSure ? 0.2 : tense)
+        case .fly: 0.18 + 0.12 * (sure ? 0.2 : tense)
         }
     }
 
