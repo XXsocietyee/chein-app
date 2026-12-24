@@ -1075,12 +1075,14 @@ struct PlayScreen<Content: View, Bottom: View>: View {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     content
                 }
-                .padding(.bottom, CheinSpace.sectionTop)
+                .padding(.bottom, scrollEnd)
             }
-            bottom
-                .padding(.horizontal, titleSide)
-                .padding(.bottom, CheinSpace.side)
-                .background(paper ? CheinPaper.ground : CheinColor.ground)
+            if hasBottom {
+                bottom
+                    .padding(.horizontal, titleSide)
+                    .padding(.bottom, CheinSpace.side)
+                    .cheinBottomFade(overlaysContent: true)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background {
