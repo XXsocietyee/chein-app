@@ -47,9 +47,12 @@ extension L06ChatView {
 
     /// Older messages go in front; the first one on screen stays where it was (`keepTop`).
     func loadLiveEarlier() {
-        let top = model.messages.first?.id
+        guard !live.loadingOlder, !live.catchingUp, model.keepTop == nil else { return }
         Task { @MainActor in
-            model.keepTop = top
+            // The newest page first: it changes the list too, and would use up the held row.
+            if live.stale { guard await live.catchUp() else { return } }
+            guard !live.loadingOlder, model.keepTop == nil else { return }
+            model.keepTop = model.messages.first?.id
             await live.loadOlder()
             model.keepTop = nil
         }
