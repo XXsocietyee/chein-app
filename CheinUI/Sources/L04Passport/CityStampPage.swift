@@ -163,10 +163,15 @@ struct CityStampPage: View {
 
     private var finder: some View {
         ZStack {
-            // `.§cam` paints RJ.covers[2] (flavor-tour.jpg) centre/cover behind the viewfinder.
-            CheinPicture("flavor-tour.jpg")
-            // .live: the viewfinder drifts like a hand-held camera while it waits for the shutter.
-            .modifier(L04Sway(active: mode == "cam"))
+            // `.§cam` paints RJ.covers[2] (flavor-tour.jpg) centre/cover behind the viewfinder. Live: a plain dark
+            // finder in the same frame, never a stock photo that looks like the player's own.
+            if live == nil {
+                CheinPicture("flavor-tour.jpg")
+                // .live: the viewfinder drifts like a hand-held camera while it waits for the shutter.
+                .modifier(L04Sway(active: mode == "cam"))
+            } else {
+                CheinColor.ground
+            }
             if mode == "cam" {
                 VStack {
                     Text(L04Copy.aim.text(lang))
@@ -229,11 +234,14 @@ struct CityStampPage: View {
     private var cameraControls: some View {
         VStack {
             HStack {
-                // `.fs`: + enlarges the finder to full screen (`cam-full`), ↓ brings it back.
-                pad(mode == "cam-full" ? "chevron.down" : "plus",
-                    mode == "cam-full" ? L04CityCamCopy.exitFull : L04CityCamCopy.enterFull) {
-                    withAnimation(CheinMotion.glass) {
-                        mode = mode == "cam-full" ? "cam" : "cam-full"
+                // `.fs`: + enlarges the finder to full screen (`cam-full`), ↓ brings it back. Live: the finder is a still
+                // frame and the camera opens only with the shutter, so 全屏放大 is not offered.
+                if live == nil {
+                    pad(mode == "cam-full" ? "chevron.down" : "plus",
+                        mode == "cam-full" ? L04CityCamCopy.exitFull : L04CityCamCopy.enterFull) {
+                        withAnimation(CheinMotion.glass) {
+                            mode = mode == "cam-full" ? "cam" : "cam-full"
+                        }
                     }
                 }
                 Spacer()
@@ -656,8 +664,11 @@ struct CityStampPage: View {
     @ViewBuilder private var shotPhoto: some View {
         if let shot {
             shot.image.resizable().scaledToFill()
-        } else {
+        } else if live == nil {
             CheinPicture("flavor-tour.jpg")
+        } else {
+            // Live, before the first shot: an empty dark thumbnail, not a stock photo.
+            CheinColor.ground
         }
     }
 

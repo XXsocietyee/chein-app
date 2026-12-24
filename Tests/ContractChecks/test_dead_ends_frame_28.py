@@ -51,6 +51,15 @@ class DeadEndsFrame28(unittest.TestCase):
         controls = between(page, 'private var cameraControls: some View {', 'private func pad(')
         self.assertIn('if live == nil {\n                    L04Hit(haptic: .light) { session.say(L04Copy.flipped) }', controls)
 
+    def test_city_stamp_live_shows_no_stock_photo_and_no_dead_full_screen(self):
+        page = read('CheinUI/Sources/L04Passport/CityStampPage.swift')
+        finder = between(page, 'private var finder: some View {', 'private var cameraPermission: some View {')
+        self.assertIn('if live == nil {\n                CheinPicture("flavor-tour.jpg")', finder)
+        shot = between(page, '@ViewBuilder private var shotPhoto: some View {', '// MARK: Live text')
+        self.assertIn('} else if live == nil {\n            CheinPicture("flavor-tour.jpg")', shot)
+        controls = between(page, 'private var cameraControls: some View {', 'private func pad(')
+        self.assertIn('if live == nil {\n                    pad(mode == "cam-full"', controls)
+
 
 if __name__ == '__main__':
     unittest.main()
