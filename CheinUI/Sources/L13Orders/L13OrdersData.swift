@@ -319,7 +319,7 @@ struct L13TicketDetailLoading: View {
                     session.go(CheinLink.to("login"))
                 }
             } else if failed {
-                L13StatusBlock(title: L13Copy.walletError, detail: L13Copy.walletErrorDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
+                L13StatusBlock(title: L13Copy.walletError, detail: L13StateCopy.errorDetail, symbol: "wifi.slash", actionTitle: L13StateCopy.tryAgain) {
                     failed = false
                     Task { await load() }
                 }

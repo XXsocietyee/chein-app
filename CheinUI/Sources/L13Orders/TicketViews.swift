@@ -1309,15 +1309,15 @@ private struct L13TicketFace: View {
         if let path = L13Pictures.ticket(ticket.id) ?? (coverURL == nil ? nil : "home-bg.jpg") {
             Color.clear
                 .overlay { L13CoverPicture(path: path, url: coverURL) }
-                .background(CheinPaper.raised)
+                .background(CheinPaper.card)
                 .clipped()
                 .accessibilityHidden(true)
         } else {
-            CheinPaper.raised
+            CheinPaper.card
                 .overlay {
                     Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
                         .font(.chein(.largeTitle, weight: .regular))
-                        .foregroundStyle(CheinPaper.ink3)
+                        .foregroundStyle(CheinPaper.ink2)
                 }
                 .accessibilityHidden(true)
         }
