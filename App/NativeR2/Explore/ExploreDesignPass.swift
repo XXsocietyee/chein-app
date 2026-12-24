@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 // Design pass explore + events (11-27). Principles: origin/design/handoff-r2:docs/briefs/design-principles.md.
@@ -5,11 +6,11 @@ import SwiftUI
 // (P5): the "starts in" clock is the kit `CYCountdown` the Live Activity also uses, the going stack uses
 // `CYLiveCounter`. Nothing here loads data or adds actions; callers pass what the MP payload already has.
 
-/// Parses the activity source dates the same way `E1ActivityState.of` does (local first, then UTC).
+/// Parses the activity source dates the same way `E1ActivityState.of` does (a text without a zone is China time, as the
+/// server writes it: CheinZone rule 4).
 enum ExploreEventClock {
     static func date(_ raw: String?) -> Date? {
-        let utc = TimeZone(secondsFromGMT: 0)!
-        return HomeFeedDate.parse(raw, sourceTimeZone: nil) ?? HomeFeedDate.parse(raw, sourceTimeZone: utc)
+        return HomeFeedDate.parse(raw, sourceTimeZone: CheinZone.beijing)
     }
 
     /// Only the next 24 hours tick; further out the date line on the card already says when (P1 without noise).
