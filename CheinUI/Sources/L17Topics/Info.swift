@@ -362,7 +362,7 @@ struct L17InfoDetail: View {
         // proto `ifd.nav`: share stays on the loading skeleton and the load error (12-21 pairs).
         if ["normal", "loading", "error"].contains(phase) {
             ToolbarItem(placement: .l17Trail) {
-                L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share")) {
+                L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share"), share: shareText) {
                     session.show(.share(shareText))
                 }
             }

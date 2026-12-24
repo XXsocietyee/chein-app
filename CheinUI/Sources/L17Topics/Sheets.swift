@@ -671,14 +671,30 @@ struct L17StageMenu: View {
     }
 }
 
+/// 分享 with a single choice: a share with no 发给朋友 (no `friend`) held only 分享到… and 复制链接, so the system share
+/// sheet opens at once, with the same name, text and link `L17StageShare` gives that sheet.
+struct L17ShareNow<Face: View>: View {
+    let text: String
+    @ViewBuilder let face: () -> Face
+
+    var body: some View {
+        CheinShareNow(title: L17StageShare.name(text), text: text, link: CheinShareLink.link(), label: face)
+    }
+}
+
 struct L17StageShare: View {
     let text: String
     var friend: CheinSendToChatRequest?
     @Binding var session: L17Session
 
+    /// The share's name: the first line of its text.
+    static func name(_ text: String) -> String {
+        text.components(separatedBy: "\n").first ?? text
+    }
+
     var body: some View {
         CheinShareSheet(
-            name: text.components(separatedBy: "\n").first ?? text,
+            name: Self.name(text),
             text: text,
             link: friend == nil ? CheinShareLink.link() : friend?.link,
             friend: friend,

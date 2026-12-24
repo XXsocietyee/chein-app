@@ -68,23 +68,36 @@ struct L17IconButton: View {
     let name: String
     let label: CheinCopy
     var haptic: CheinHaptic = .light
+    /// 分享 with a single choice: the system share sheet opens at once with this text (`L17ShareNow`); `action` is not called.
+    var share: String? = nil
     let action: () -> Void
 
     @Environment(\.cheinLang) private var lang
     @State private var taps = 0
 
     var body: some View {
-        Button(action: {
-            taps += 1
-            action()
-        }) {
-            L17Icon(name: name)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .contentShape(Rectangle())
+        Group {
+            if let share {
+                L17ShareNow(text: share) { face }
+                    .simultaneousGesture(TapGesture().onEnded { taps += 1 })
+            } else {
+                Button(action: {
+                    taps += 1
+                    action()
+                }) {
+                    face
+                }
+            }
         }
         .buttonStyle(L17PressStyle())
         .accessibilityLabel(Text(label.text(lang)))
         .cheinHaptic(haptic, trigger: taps)
+    }
+
+    private var face: some View {
+        L17Icon(name: name)
+            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            .contentShape(Rectangle())
     }
 }
 

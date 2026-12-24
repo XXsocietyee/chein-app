@@ -764,17 +764,27 @@ struct L17TplDock<Lead: View>: View {
 /// The dock's glass share circle.
 struct L17TplDockShare: View {
     let label: CheinCopy
+    /// 分享 with a single choice: the system share sheet opens at once with this text (`L17ShareNow`); `action` is not called.
+    var share: String? = nil
     let action: () -> Void
 
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "square.and.arrow.up")
-                .font(.chein(.body, weight: .semibold))
+        Group {
+            if let share {
+                L17ShareNow(text: share) { face }
+            } else {
+                Button(action: action) { face }
+            }
         }
         .buttonStyle(CheinDockButtonStyle(.glass))
         .accessibilityLabel(Text(label.text(lang)))
+    }
+
+    private var face: some View {
+        Image(systemName: "square.and.arrow.up")
+            .font(.chein(.body, weight: .semibold))
     }
 }
 

@@ -276,7 +276,7 @@ struct L17TemplateDetail: View {
             Color.clear.frame(height: CheinSpace.titleToContent)
         } dock: {
             L17TplDock(mine ? L17Copy("继续编辑", "Keep editing") : L17Copy("应用", "Use"), action: apply) {
-                L17TplDockShare(label: L17Copy("分享玩法", "Share game")) {
+                L17TplDockShare(label: L17Copy("分享玩法", "Share game"), share: shareLine(game.title)) {
                     session.present(.share(shareLine(game.title)))
                 }
             }
@@ -1198,7 +1198,7 @@ struct L17TopicTemplateDetail: View {
                 L17TplHandoff.themeID = theme.id
                 session.go("publish-topic", params: ["fromTemplate": theme.id])
             }) {
-                L17TplDockShare(label: L17Copy("分享主题模板", "Share theme template")) {
+                L17TplDockShare(label: L17Copy("分享主题模板", "Share theme template"), share: shareLine) {
                     session.present(.share(shareLine))
                 }
             }
