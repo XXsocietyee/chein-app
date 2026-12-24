@@ -23,7 +23,7 @@ enum L13StateCopy {
     static let ordersEmptyDetail = CheinCopy(zh: "报名的路线和活动会出现在这里", en: "Routes and events you join show up here")
 
     // ticket-wallet.
-    static let walletError = CheinCopy(zh: "票夹没有打开", en: "Couldn’t open tickets")
+    static let walletError = CheinCopy(zh: "加载失败", en: "Couldn't load")
     static let ticketsEmpty = CheinCopy(zh: "还没有票", en: "No tickets yet")
     static let ticketsEmptyDetail = CheinCopy(zh: "报名后显示门票", en: "Tickets appear after sign-up")
 

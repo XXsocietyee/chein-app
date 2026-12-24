@@ -315,8 +315,8 @@ enum L13Copy {
 
     static let walletLogin = CheinCopy(zh: "登录后查看票夹", en: "Log in to view your Tickets wallet")
     static let walletLoginDetail = CheinCopy(zh: "登录城瘾，票会自动放进票夹", en: "Log in to Chein and tickets go into your wallet automatically")
-    static let walletError = CheinCopy(zh: "票夹没能打开", en: "Couldn’t open the Tickets wallet")
-    static let walletErrorDetail = CheinCopy(zh: "网络异常，请重试。", en: "Network error. Please try again.")
+    static let walletError = CheinCopy(zh: "加载失败", en: "Couldn't load")
+    static let walletErrorDetail = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
     static let focusMissing = CheinCopy(zh: "未定位到原报名凭证", en: "Couldn't find the original sign-up receipt")
     static let focusMissingDetail = CheinCopy(zh: "这张票可能已退款，或已转给同伴", en: "This ticket may have been refunded or transferred to a companion")
     /// ticket-wallet · focus-missing (zzz-r2-1219f.js:355): `R.empty({ icon: 'ticket', title, sub, action: 重试 })`.
@@ -422,7 +422,7 @@ enum L13Copy {
     static let couponLoginDetail = CheinCopy(zh: "领取的商家优惠券都会收进这里", en: "Merchant coupons you claim are collected here")
     static let couponNoPerm = CheinCopy(zh: "当前身份不能查看这些优惠券", en: "Your current role can't view these coupons")
     static let switchPlayer = CheinCopy(zh: "切换到玩家身份后再试", en: "Switch to a player identity and try again")
-    static let couponError = CheinCopy(zh: "优惠券暂时没能打开", en: "Couldn't open the coupon for now")
+    static let couponError = CheinCopy(zh: "加载失败", en: "Couldn't load")
     static let noCoupons = CheinCopy(zh: "这里还没有优惠券", en: "No coupons here yet")
     static let noCouponsDetail = CheinCopy(zh: "完成城市路线、参加俱乐部活动都可能获得商家优惠券", en: "Completing city routes and joining club events may earn merchant coupons")
     static let seeEvents = CheinCopy(zh: "去看看活动", en: "See events")
@@ -459,7 +459,7 @@ enum L13Copy {
     static let qrCode = CheinCopy(zh: "动态二维码", en: "Dynamic QR code")
 
     static let couponLoadFailed = CheinCopy(zh: "优惠券加载失败", en: "Couldn't load coupons")
-    static let couponNetwork = CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again")
+    static let couponNetwork = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
     static let couponBadResponse = CheinCopy(zh: "服务返回异常，请稍后再试", en: "The service returned an error. Try again later")
     static let logInFirst = CheinCopy(zh: "请先登录", en: "Log in first")
     static let wechatSignIn = CheinCopy(zh: "微信登录", en: "Sign in with WeChat")

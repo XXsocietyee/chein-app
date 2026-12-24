@@ -90,3 +90,12 @@ import Testing
     #expect(L13TicketDetailView.showsOffline("offline", hasData: false))
     #expect(!L13TicketDetailView.showsOffline("normal", hasData: false))
 }
+
+/// Error wording of the whole app (#943): 加载失败 / Couldn't load, 网络异常，请稍后重试.
+@Test func walletAndCouponErrorsUseTheAppWording() {
+    #expect(L13StateCopy.walletError.zh == "加载失败")
+    #expect(L13Copy.walletError.zh == "加载失败")
+    #expect(L13Copy.couponError.zh == "加载失败")
+    #expect(L13Copy.walletErrorDetail.zh == "网络异常，请稍后重试")
+    #expect(L13Copy.couponNetwork.en == "Network error. Please try again later.")
+}

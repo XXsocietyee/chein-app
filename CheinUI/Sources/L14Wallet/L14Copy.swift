@@ -138,7 +138,7 @@ enum L14Copy {
     static let dontSaveAgain = CheinCopy(zh: "确认前请勿重复保存", en: "Don’t save again before confirming")
     static let titleSignIn = CheinCopy(zh: "登录后再保存", en: "Sign in, then save again")
     static let titleNotSaved = CheinCopy(zh: "发票抬头未保存", en: "Invoice title wasn't saved")
-    static let networkRetry = CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again")
+    static let networkRetry = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
     static let needTax = CheinCopy(zh: "请填写正确的税号", en: "Enter a valid tax ID")
     static let needName = CheinCopy(zh: "请填写抬头名称", en: "Enter a title for the invoice")
     static let saved = CheinCopy(zh: "已保存", en: "Saved")
