@@ -4,8 +4,8 @@ import SwiftUI
 
 // u3 · 12-22: the top right of a loaded live event, as approved (proto ticketing-a/zzz-r2-1219f.js `ad.nav`).
 // `official-detail` has the share button; `activity-detail` has ⋯ with 举报活动 (destructive, on top as the system and
-// the approved picture show it), 分享活动, 复制活动链接 and 查看主题路线. The menu and the report reasons stand at ⋯;
-// the share sheet and the toasts stay on the page.
+// the approved picture show it), 分享活动, 复制活动链接 and 查看主题路线. The menu stands at ⋯; the report reasons, the share
+// sheet and the toasts belong to the page.
 
 enum L11SendToChat {
     /// The event's own public link, the form the app and the mini-program open; nil without a share base.
@@ -58,8 +58,6 @@ enum L11LiveMenu {
 struct L11LiveMenuContext {
     let tool: Binding<L11LiveTool?>
     let menu: [CheinPopupAction]
-    let reportTitle: String
-    let reasons: [CheinPopupAction]
 }
 
 private enum L11LiveMenuKey: EnvironmentKey {
@@ -73,7 +71,8 @@ extension EnvironmentValues {
     }
 }
 
-/// Put on the ⋯ button: the menu and the report reasons open from it.
+/// Put on the ⋯ button: the menu opens from it. Only the menu: a second system menu on the same button is dropped while
+/// this one is still closing (QA-390), so the report reasons have their own host on the page (`L11LiveTools.reasonsHost`).
 struct L11LiveMenuAnchor: ViewModifier {
     @Environment(\.l11LiveMenu) private var context
 
@@ -81,7 +80,6 @@ struct L11LiveMenuAnchor: ViewModifier {
         if let context {
             content
                 .cheinActions(isPresented: L11LiveMenu.shown(.menu, in: context.tool), actions: context.menu)
-                .cheinActions(context.reportTitle, isPresented: L11LiveMenu.shown(.report, in: context.tool), actions: context.reasons)
         } else {
             content
         }
@@ -114,7 +112,8 @@ struct L11LiveTools: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .environment(\.l11LiveMenu, L11LiveMenuContext(tool: $tool, menu: menu, reportTitle: t("举报活动", "Report event"), reasons: reasons))
+            .environment(\.l11LiveMenu, L11LiveMenuContext(tool: $tool, menu: menu))
+            .overlay(alignment: .bottom) { reasonsHost }
             .cheinShareSheet(isPresented: shown(.share)) { sheet }
             .overlay(alignment: .top) { CheinToastStack(toasts: $toasts) }
     }
@@ -122,6 +121,19 @@ struct L11LiveTools: ViewModifier {
     /// Closing one step never closes the step its own button just opened.
     private func shown(_ step: L11LiveTool) -> Binding<Bool> {
         L11LiveMenu.shown(step, in: $tool)
+    }
+
+    /// QA-390: 举报活动 is chosen while the ⋯ menu is still closing, and the system drops a menu that is presented in that
+    /// moment. The kit host mounts here and opens the reasons once the first menu has left the screen, at the bottom of
+    /// the page. Closing it without a reason clears the step; a chosen reason clears it itself.
+    @ViewBuilder private var reasonsHost: some View {
+        if tool == .report {
+            CheinActionsHost(t("举报活动", "Report event"), actions: reasons, placement: .bottomEdge, onClose: closeReasons)
+        }
+    }
+
+    private func closeReasons() {
+        if tool == .report { tool = nil }
     }
 
     @ViewBuilder private var sheet: some View {
@@ -214,7 +226,7 @@ struct L11ShareSample: ViewModifier {
             .cheinOpensForPicture { tool = Self.tool(state) }
     }
 
-    /// `menu` opens ⋯, `report` its report reasons (both at the sample page's ⋯), anything else the share sheet.
+    /// `menu` opens ⋯ at the sample page's button, `report` the report reasons, anything else the share sheet.
     static func tool(_ state: String) -> L11LiveTool {
         switch state {
         case "menu": return .menu
