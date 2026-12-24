@@ -684,12 +684,14 @@ import SwiftUI
         )
     }
 
-    /// A refused read: sign-in asked, no such player, or a failure to retry.
+    /// A refused read: sign-in asked, no such player, or a failure to retry. Only an explicit 404 (status, envelope code
+    /// or `SocialAccountFailure`) or `memberUnavailable` means no such player. An answer that cannot be read
+    /// (`malformedResponse`) is a failure: no backend contract says an unknown id comes back as success with empty data.
     static func load(_ error: Error) -> L15AMemberLoad {
         if let api = error as? APIError {
             switch api {
             case .unauthorized: return .signedOut
-            case .malformedResponse, .httpStatus(404), .businessCode(404): return .notFound
+            case .httpStatus(404), .businessCode(404): return .notFound
             default: return .failed
             }
         }

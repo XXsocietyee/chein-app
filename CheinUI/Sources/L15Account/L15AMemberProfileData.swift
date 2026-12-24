@@ -2,8 +2,9 @@ import CheinRoute
 import Foundation
 
 // L15Account: another player's 个人主页 (`user-profile` with a server member id; the app's `member-profile/<id>`).
-// The app registers `L15AccountMemberLive` (App/CheinDataL15AccountMemberLive.swift). Follow goes through
-// `L15AccountProfileData.setFollow`, report and block through `CheinSafety`, so each write has one owner.
+// The app registers `L15AccountMemberLive`, which lives in App/CheinDataL15AccountProfileLive.swift next to
+// `L15AccountProfileLive`. Follow goes through `L15AccountProfileData.setFollow`, report and block through
+// `CheinSafety`, so each write has one owner.
 
 /// Role mark on the head. A player or a merchant shows none.
 public enum L15AMemberBadge: String, Sendable, Equatable {
@@ -157,3 +158,56 @@ enum L15AMember {
         var value: Int
     }
 }
+
+/// CheinHost `user-profile@live-member`: the real live view of another player with scripted answers (DEBUG only).
+enum L15AMemberHostSource {
+    static let pictureState = "live-member"
+
+    @MainActor static func source(state: String) -> (any L15AccountMemberData)? {
+        #if DEBUG
+        if CheinData.samplesAllowed, state == pictureState { return L15AMemberLateSample.shared }
+        #endif
+        return nil
+    }
+}
+
+#if DEBUG
+/// Scripted answers that arrive after the page is on screen (no real person or place): a made-up player with the
+/// prototype's pictures, so the picture shows the live view as it loads by itself.
+@MainActor final class L15AMemberLateSample: L15AccountMemberData {
+    static let shared = L15AMemberLateSample()
+    static let memberID = 81
+    private let delay: Duration = .seconds(1.2)
+
+    var isSignedIn: Bool { true }
+    var viewerID: Int? { 7 }
+
+    func memberProfile(id: Int) async -> L15AMemberLoad {
+        try? await Task.sleep(for: delay)
+        guard id == Self.memberID else { return .notFound }
+        return .loaded(L15AMemberProfile(
+            id: id, name: "阿柚", avatarURL: "member/memoji-1.webp", intro: "喜欢胶片和老街的人。",
+            badge: nil, city: "上海", following: 86, followers: 212, likes: 1024, published: 2,
+            interests: ["摄影", "夜游"], workPictureURLs: ["fe-night.jpg", "shanghai-slice.jpg"], isFollowed: false))
+    }
+
+    func memberPosts(id: Int, more: Bool) async -> CheinLoad<L15AMemberPosts> {
+        try? await Task.sleep(for: delay)
+        let rows = [
+            L15APost(id: "p1", whereWhen: "外滩夜行俱乐部 · 2 小时前", text: "昨晚的外滩夜行路线太好玩了，第三个线索在老码头。", pictureURL: "fe-night.jpg"),
+            L15APost(id: "p2", whereWhen: "苏州河摄影社 · 昨天", text: "胶片计划第二站，光线刚刚好。", pictureURL: "shanghai-slice.jpg")
+        ]
+        return .loaded(L15AMemberPosts(rows: rows, hasMore: false))
+    }
+
+    func messageOffered(id: Int) -> Bool { true }
+
+    func startChat(id: Int) async -> L15AChatStart {
+        try? await Task.sleep(for: .seconds(0.4))
+        return .failed
+    }
+
+    /// No public link in the review host (no server address on a branch): the share button stays hidden.
+    func shareURL(id: Int) -> URL? { nil }
+}
+#endif

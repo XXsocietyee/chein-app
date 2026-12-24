@@ -26,14 +26,22 @@ struct UserProfileScreen: View {
     @State private var memberPostsFailed = false
     @State private var memberPostsSignedOut = false
     @State private var memberPostsLoadingMore = false
+    /// The next page of 帖文 failed: the list keeps its rows and ends in a 重试 row.
+    @State private var memberPostsMoreFailed = false
     @State private var chatBusy = false
     @State private var showsWorks = false
 
-    init(state: String, params: [String: String]) {
+    /// The source for another player: the registered one, or (CheinHost `user-profile@live-member`, DEBUG) scripted.
+    private let memberSource: (any L15AccountMemberData)?
+
+    init(state: String, params: [String: String], memberSource: (any L15AccountMemberData)? = nil) {
         self.state = state
         self.params = params
+        self.memberSource = memberSource
         _phase = State(initialValue: state)
     }
+
+    @MainActor private var memberData: (any L15AccountMemberData)? { L15AMember.data ?? memberSource }
 
     /// The signed-in account's own lists (QA-173 closed this while the server had no route).
     private var canSelectMember: Bool {
@@ -129,7 +137,7 @@ struct UserProfileScreen: View {
 
     /// Live: the server member id of the other player this page shows (digits only); nil for the own profile and samples.
     private var liveMemberID: Int? {
-        guard !isSelf, L15AMember.data != nil, let raw = params["id"] else { return nil }
+        guard !isSelf, memberData != nil, let raw = params["id"] else { return nil }
         return L15AMember.canonicalID(raw)
     }
 
@@ -139,7 +147,7 @@ struct UserProfileScreen: View {
     private var isLive: Bool { isSelf && L15ALive.data != nil }
 
     @MainActor private func liveLoad() async {
-        if let id = liveMemberID, let member = L15AMember.data {
+        if let id = liveMemberID, let member = memberData {
             await memberLoad(id: id, data: member)
             return
         }
@@ -183,6 +191,11 @@ struct UserProfileScreen: View {
         if liveMember == nil { phase = "loading" }
         let result = await data.memberProfile(id: id)
         guard !Task.isCancelled else { return }
+        // A failed refresh keeps the profile on screen; no such player or a sign-in still change the page.
+        if result == .failed, liveMember != nil, phase == "normal" || phase == "blocked" {
+            hub.say(C("没能刷新，请重试", "Couldn't refresh. Try again."), haptic: .warning)
+            return
+        }
         if case .loaded(let profile) = result {
             liveMember = profile
             memberFollowed = profile.isFollowed == true
@@ -200,18 +213,26 @@ struct UserProfileScreen: View {
         case .loaded(let page):
             memberPosts = page.rows
             memberPostsHasMore = page.hasMore
+            memberPostsMoreFailed = false
             memberPostsFailed = false
             memberPostsSignedOut = false
         case .empty:
-            memberPosts = []
-            memberPostsHasMore = false
-            memberPostsFailed = false
-            memberPostsSignedOut = false
+            if more {
+                memberPostsHasMore = false
+                memberPostsMoreFailed = false
+            } else {
+                memberPosts = []
+                memberPostsHasMore = false
+                memberPostsMoreFailed = false
+                memberPostsFailed = false
+                memberPostsSignedOut = false
+            }
         case .failed(let message):
             if more {
-                // The rows already read stay; a pull to refresh reads again.
-                memberPostsHasMore = false
+                // The rows already read stay, and so does the next page: a 重试 row reads it again.
+                memberPostsMoreFailed = true
             } else {
+                memberPostsMoreFailed = false
                 memberPosts = nil
                 memberPostsSignedOut = message == "signed-out"
                 memberPostsFailed = !memberPostsSignedOut
@@ -221,8 +242,11 @@ struct UserProfileScreen: View {
         }
     }
 
-    private func loadMoreMemberPosts() {
-        guard let id = liveMemberID, let data = L15AMember.data, memberPostsHasMore, !memberPostsLoadingMore else { return }
+    /// The next page when the last card appears; after a failure only the 重试 row (`retry`) reads it again.
+    private func loadMoreMemberPosts(retry: Bool = false) {
+        guard let id = liveMemberID, let data = memberData, memberPostsHasMore, !memberPostsLoadingMore else { return }
+        guard retry || !memberPostsMoreFailed else { return }
+        memberPostsMoreFailed = false
         memberPostsLoadingMore = true
         Task { @MainActor in
             await loadMemberPosts(id: id, data: data, more: true)
@@ -234,7 +258,7 @@ struct UserProfileScreen: View {
         HStack(spacing: AccountMetrics.hair) {
             if isLiveMember {
                 // The player's public link through the system share sheet (old 分享主页: 「<昵称> 的城市主页」).
-                if let id = liveMemberID, let url = L15AMember.data?.shareURL(id: id) {
+                if let id = liveMemberID, let url = memberData?.shareURL(id: id) {
                     MemberShareButton(url: url, title: shareTitle, label: hub.text(C("分享", "Share")))
                 }
             } else {
@@ -506,7 +530,7 @@ struct UserProfileScreen: View {
 
     /// A guest sees 发消息 and is asked to sign in; a signed-in viewer sees it where the server can open a chat.
     private var showsMemberMessage: Bool {
-        guard let id = liveMemberID, let data = L15AMember.data else { return false }
+        guard let id = liveMemberID, let data = memberData else { return false }
         return !data.isSignedIn || data.messageOffered(id: id)
     }
 
@@ -535,14 +559,14 @@ struct UserProfileScreen: View {
 
     /// The counts after a confirmed follow change, read from the server as the old page did.
     @MainActor private func rereadMember(id: Int, followed: Bool) async {
-        guard let member = L15AMember.data, case .loaded(let profile) = await member.memberProfile(id: id) else { return }
+        guard let member = memberData, case .loaded(let profile) = await member.memberProfile(id: id) else { return }
         liveMember = profile
         memberFollowed = profile.isFollowed ?? followed
     }
 
     /// 发消息: the server opens (or finds) the conversation, then the chat opens on it.
     private func memberMessage() {
-        guard !chatBusy, let id = liveMemberID, let data = L15AMember.data else { return }
+        guard !chatBusy, let id = liveMemberID, let data = memberData else { return }
         guard data.isSignedIn else { return hub.go("login") }
         chatBusy = true
         Task { @MainActor in
@@ -658,6 +682,18 @@ struct UserProfileScreen: View {
                         if memberPostsLoadingMore {
                             AccountSpinner(color: CheinColor.textSecondary, size: CheinRadius.m)
                                 .frame(minHeight: CheinHit.minimum)
+                        } else if memberPostsMoreFailed {
+                            Button { loadMoreMemberPosts(retry: true) } label: {
+                                Text(hub.text(C("重试", "Retry")))
+                                    .font(.chein(.subhead, weight: .semibold))
+                                    .foregroundStyle(CheinColor.textPrimary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .padding(.horizontal, CheinSpace.side)
+                                    .frame(minHeight: CheinHit.minimum)
+                                    .background(CheinColor.secondaryFill, in: Capsule())
+                            }
+                            .buttonStyle(AccountPressStyle())
+                            .accessibilityHint(Text(hub.text(C("再次读取更多帖文", "Loads more posts again"))))
                         }
                     }
                     .padding(.horizontal, CheinSpace.side)
@@ -840,7 +876,7 @@ struct UserProfileScreen: View {
                 withAnimation(CheinMotion.pop) { phase = "normal" }
                 hub.say(C("已解除拉黑", "Unblocked"))
                 // The posts were not read while the player was blocked.
-                if let id = liveMemberID, let data = L15AMember.data, memberPosts == nil {
+                if let id = liveMemberID, let data = memberData, memberPosts == nil {
                     Task { @MainActor in await loadMemberPosts(id: id, data: data, more: false) }
                 }
             }
