@@ -304,6 +304,25 @@ class ServerListsRefresh(unittest.TestCase):
             with self.subTest(name):
                 self.assertIn(".refreshable {", read(L15 / name))
 
+    def test_l05_pages_refresh(self) -> None:
+        for name in ("JourneyReport.swift", "JourneyPromo.swift", "JourneyXmas.swift", "AlbumBadges.swift",
+                     "AlbumStamps.swift", "AlbumObjects.swift"):
+            with self.subTest(name):
+                self.assertIn(".refreshable {", read(L05 / name))
+
+    def test_l05_failed_refresh_keeps_what_is_shown(self) -> None:
+        self.assertIn("if liveCities == nil { unavailable = true } else {", read(L05 / "JourneyXmas.swift"))
+        for name, kept in (("AlbumBadges.swift", "live != nil"), ("AlbumStamps.swift", "liveStamps != nil"),
+                           ("AlbumObjects.swift", "liveObjects != nil")):
+            with self.subTest(name):
+                text = read(L05 / name)
+                self.assertIn(f"if refreshing, {kept}, failed != \"signed-out\" {{", text)
+                self.assertIn('if !refreshing { state = "loading" }', text)
+        promo = read(L05 / "JourneyPromo.swift")
+        refresh = promo[promo.index("private func refresh() async"):promo.index("private func load() async")]
+        self.assertNotIn('state = "loading"', refresh)
+        self.assertIn('CheinCopy(zh: "加载失败", en: "Couldn\'t load")', refresh)
+
     def test_l15_failed_refresh_keeps_the_rows(self) -> None:
         for name in ("UserProfileScreen.swift", "FollowListScreen.swift", "AddressScreens.swift", "ConsentRecordScreen.swift"):
             with self.subTest(name):
