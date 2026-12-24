@@ -1029,7 +1029,7 @@ struct FEHero: View {
             sealTitle = "\(name) · 已体验"
             sealTitleEn = "\(L20Copy.s(name).en) · Tried"
             sealSub = "\(count)/\(total) 枚印章"
-            sealSubEn = "\(count)/\(total) seals"
+            sealSubEn = "\(count)/\(total) stamps"
             showSeal = true
             if count == total {
                 Task {
