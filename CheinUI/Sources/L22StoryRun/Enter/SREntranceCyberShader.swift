@@ -45,7 +45,7 @@ enum SREntranceCyberShader {
         float2 c = v[7].xy * 0.5, q = (at / v[5].z - c - float2(0.0, v[6].y)) / v[6].x + c; float m = 0.0;
         for (int i = 19; i < 22; i++) m = max(m, S(1.3, 0.75, length((q - v[i].xy) / v[i].zw)));
         // 那一屏缩着的时候边是软的，看不出是一张方的
-        float2 e = min(q, v[7].xy - q); float all = S(0.0, 0.3 * (1.0 - v[6].x) + 0.001, min(e.x, e.y) / v[7].x);
+        float2 e = min(q, v[7].xy - q); float all = S(0.0, 0.3 * sqrt(min(1.0, (1.0 - v[6].x) * 10.0)) + 0.001, min(e.x, e.y) / v[7].x);
         return float2(m, max(m, all * v[2].w)) * v[6].z;
     }
     static float4 opened(float3 c, float a, float h, Slots v) { return float4(c * (1.0 - h * (1.0 - v[6].w)), a * (1.0 - h)); }
