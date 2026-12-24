@@ -183,5 +183,17 @@ class WidgetHowtoFigureFits(unittest.TestCase):
         self.assertIn('.minimumScaleFactor(0.5)', block)
 
 
+class ReportListShortDue(unittest.TestCase):
+    """Point 14: report-list rows show the short due date; the detail keeps the long form."""
+
+    def test_list_row(self):
+        pages = read('CheinUI/Sources/L16Growth/ReportPages.swift')
+        self.assertIn('rest: [L16ReportDate.short(report.created), report.due?.text(lang) ?? ""]', pages)
+        self.assertIn('CheinCopy(zh: "\\(month)月\\(date)日 前出结论", en: "Due \\(names[month - 1]) \\(date)")', pages)
+        live = read('CheinUI/Sources/L16Growth/L16LiveMap.swift')
+        self.assertIn('due: live.decided ? nil : live.eta.flatMap(L16ReportDate.due)', live)
+        self.assertIn('前给出结论', live)  # the detail page keeps the long form
+
+
 if __name__ == '__main__':
     unittest.main()
