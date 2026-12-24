@@ -162,6 +162,7 @@ struct L13ErrBanner: View {
         HStack(alignment: .center, spacing: CheinRadius.xs) {
             Image(systemName: "wifi.slash")
                 .font(.chein(passive ? .footnote : .body, weight: .semibold))
+                .accessibilityHidden(true)
             Text(copy.text(lang))
                 .font(.chein(.footnote))
                 .fixedSize(horizontal: false, vertical: true)

@@ -120,5 +120,16 @@ class RefundOrderCardIsAButtonTests(unittest.TestCase):
         self.assertEqual(menu.count('if session.data == nil && CheinData.samplesAllowed {'), 2)
 
 
+class BannerSymbolHiddenTests(unittest.TestCase):
+    """No. 25: VoiceOver reads the banner's message, never its symbol on its own."""
+
+    def test_both_banner_symbols_are_hidden(self):
+        for name, start in (('Components.swift', 'struct L13Banner: View {'), ('TicketViews.swift', 'struct L13ErrBanner: View {')):
+            banner = body(read(name), start, '\n}\n')
+            image = banner.index('Image(systemName:')
+            text = min(i for i in (banner.find('L13Text(copy:', image), banner.find('Text(copy.text', image)) if i > 0)
+            self.assertIn('.accessibilityHidden(true)', banner[image:text], name)
+
+
 if __name__ == '__main__':
     unittest.main()
