@@ -1079,7 +1079,9 @@ struct MyTeamsView: View {
     /// The member line and the room for 进入队伍 under it at accessibility sizes, so the button never covers the line.
     private var memberLine: AnyLayout { memberLineLayout(spacing: CheinRadius.s) }
 
-    /// `spacing` nil: the system spacing of a plain `HStack` (the nearby row).
+    /// The nearby row: the system spacing of a plain `HStack`.
+    private var nearbyLine: AnyLayout { memberLineLayout(spacing: nil) }
+
     private func memberLineLayout(spacing: CGFloat?) -> AnyLayout {
         typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
@@ -1123,7 +1125,7 @@ struct MyTeamsView: View {
                         style: .subhead
                     )
                 }
-                memberLineLayout(spacing: nil) {
+                nearbyLine {
                     L10Text(copy: team.members, style: .footnote, color: CheinPaper.ink2)
                     if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     // The room 在地图上看 (the overlay) takes: beside the line, or its own row at accessibility sizes.

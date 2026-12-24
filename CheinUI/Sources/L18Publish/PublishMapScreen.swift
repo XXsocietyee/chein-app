@@ -278,10 +278,10 @@ struct PublishMapScreen: View {
                     Text(livePinName(point.stop).text(lang))
                         .accessibilityHidden(true)
                 }
+                // The system draws each stop's name under its seal and hides the names that would cover each other.
+                .annotationTitles(.automatic)
             }
         }
-        // The system draws each stop's name under its seal and hides the names that would cover each other.
-        .annotationTitles(.automatic)
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
         .saturation(0) // the author look is black, white and grey only
         .environment(\.colorScheme, .dark)
