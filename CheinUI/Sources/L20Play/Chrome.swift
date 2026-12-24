@@ -1025,7 +1025,7 @@ struct PlayScreen<Content: View, Bottom: View>: View {
                     .frame(height: 0)
                     content
                 }
-                .padding(.bottom, CheinSpace.sectionTop)
+                .padding(.bottom, scrollEnd)
             }
             .coordinateSpace(name: "play-scroll")
             .ignoresSafeArea(edges: .top)
@@ -1047,22 +1047,27 @@ struct PlayScreen<Content: View, Bottom: View>: View {
                         .allowsHitTesting(false)
                     }
             }
-            bottom
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, CheinSpace.side)
-                .background(
-                    LinearGradient(
-                        stops: [.init(color: CheinColor.ground.opacity(0), location: 0), .init(color: CheinColor.ground, location: 0.4)],
-                        startPoint: .top, endPoint: .bottom
-                    )
-                    .ignoresSafeArea(edges: .bottom)
-                )
+            if hasBottom {
+                bottom
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinSpace.side)
+                    .cheinBottomFade(overlaysContent: true)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinColor.ground.ignoresSafeArea())
     }
 
     private var titleSide: CGFloat { paper ? 20 : CheinSpace.side }
+
+    /// The one bottom bar of every play page: the kit's soft edge (`cheinBottomFade`) over the scroll view's last
+    /// points, solid page ground behind the buttons (a dimmed button never shows text through it).
+    private var hasBottom: Bool { Bottom.self != EmptyView.self }
+
+    /// The scroll content ends at least one fade band deep, so its last line can scroll clear of the bar.
+    private var scrollEnd: CGFloat {
+        hasBottom ? max(CheinSpace.sectionTop, CheinBottomFade.band(overlapping: 0)) : CheinSpace.sectionTop
+    }
 
     private func heading(_ title: String) -> some View {
         Text(L20Copy.s(title).text(lang))
@@ -1104,7 +1109,7 @@ struct PlayScreen<Content: View, Bottom: View>: View {
                     }
                     content
                 }
-                .padding(.bottom, CheinSpace.sectionTop)
+                .padding(.bottom, scrollEnd)
                 .onGeometryChange(for: CGFloat.self) { proxy in
                     proxy.frame(in: .scrollView).minY
                 } action: { y in
@@ -1129,10 +1134,12 @@ struct PlayScreen<Content: View, Bottom: View>: View {
                     .allowsHitTesting(false)
                 }
             }
-            bottom
-                .padding(.horizontal, titleSide)
-                .padding(.bottom, CheinSpace.side)
-                .background(paper ? CheinPaper.ground : CheinColor.ground)
+            if hasBottom {
+                bottom
+                    .padding(.horizontal, titleSide)
+                    .padding(.bottom, CheinSpace.side)
+                    .cheinBottomFade(overlaysContent: true)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background {
