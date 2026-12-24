@@ -89,3 +89,47 @@ private let newYork = TimeZone(identifier: "America/New_York")!
                                            liked: false, pinned: false, edited: false, notice: false))
     #expect(post.when.zh.isEmpty)
 }
+
+@MainActor @Test func groupCodeSessionLabelsAreFormattedInThePage() {
+    // The server's fields: name and start, Chinese and English each in their own form.
+    let named = L08CodeSession(id: "4812", label: "外滩夜行 · 12月13日 19:30", name: "外滩夜行", startDate: "2026-12-13",
+                               startTime: "19:30")
+    #expect(L08LiveText.codeSession(named).zh == "外滩夜行 · 12月13日 19:30")
+    #expect(L08LiveText.codeSession(named).en == "外滩夜行 · Dec 13, 19:30")
+    // No name: the start alone, never 场次 4812.
+    let unnamed = L08CodeSession(id: "4812", label: "场次 4812 · 12月13日 19:30", name: nil, startDate: "2026-12-13 19:30:00",
+                                 startTime: nil)
+    #expect(L08LiveText.codeSession(unnamed).zh == "12月13日 19:30")
+    // Nothing readable: 场次 / Session.
+    let bare = L08CodeSession(id: "4812", label: "场次 4812", name: " ", startDate: "soon", startTime: nil)
+    #expect(L08LiveText.codeSession(bare).zh == "场次")
+    #expect(L08LiveText.codeSession(bare).en == "Session")
+    // A sample with only its label keeps it.
+    #expect(L08LiveText.codeSession(L08CodeSession(id: "s1", label: "08-09 外滩夜行 · 19:00 场")).zh == "08-09 外滩夜行 · 19:00 场")
+}
+
+@MainActor @Test func dateOnlyEventsShowNoMidnight() throws {
+    let newYork = try #require(TimeZone(identifier: "America/New_York"))
+    let row = L08LiveEvent(id: "61", name: "外滩夜行", address: "外白渡桥", coverURL: "", start: "2026-12-13", status: "recruiting",
+                           orienteering: false, signups: nil, stations: nil, kilometres: nil, timeZone: "America/New_York",
+                           dateOnly: true)
+    let event = L08MeetLive.event(row, phone: newYork)
+    #expect(event.dateOnly)
+    #expect(event.timeLine.zh.isEmpty)
+    // The day the server wrote, not shifted into the event's zone.
+    #expect(event.day == "13")
+    #expect(event.dateLine.zh == "12月13日 周日")
+    let item = ClubDatesItem(event: event, timeZone: event.zone)
+    #expect(ClubDatesRules.when(item).zh == "周日")
+    #expect(!ClubDatesRules.canAdd(item))
+    #expect(!L08MeetDate.ics(name: "外滩夜行俱乐部", events: [event], lang: .zh).contains("BEGIN:VEVENT"))
+    // Without the flag a date alone is read the same way; a time keeps its time.
+    let plain = L08MeetLive.event(L08LiveEvent(id: "62", name: "x", address: "", coverURL: "", start: "2026-12-13", status: "recruiting",
+                                               orienteering: false, signups: nil, stations: nil, kilometres: nil), phone: newYork)
+    #expect(plain.dateOnly)
+    let timed = L08MeetLive.event(L08LiveEvent(id: "63", name: "x", address: "", coverURL: "", start: "2026-12-13 19:30",
+                                               status: "recruiting", orienteering: false, signups: nil, stations: nil,
+                                               kilometres: nil, timeZone: "Asia/Shanghai"), phone: newYork)
+    #expect(!timed.dateOnly)
+    #expect(timed.timeLine.zh == "19:30")
+}

@@ -599,7 +599,7 @@ struct ClubGroupCodePage: View {
                         VStack(alignment: .leading, spacing: 0) {
                             if live != nil {
                                 ForEach(Array(liveSessions.enumerated()), id: \.offset) { index, item in
-                                    L08OpPickRow(title: item.label) { livePick(item) }
+                                    L08OpPickRow(title: L08LiveText.codeSession(item).text(lang)) { livePick(item) }
                                         .l08OpRise(index)
                                 }
                             } else {
@@ -781,7 +781,7 @@ struct ClubGroupCodePage: View {
 
     private func livePick(_ item: L08CodeSession) {
         liveActivity = item.id
-        name = CheinCopy(zh: item.label, en: item.label)
+        name = L08LiveText.codeSession(item)
         Task { @MainActor in await liveIssue() }
     }
 

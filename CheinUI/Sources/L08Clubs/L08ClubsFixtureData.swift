@@ -242,7 +242,10 @@ final class L08FXWorld {
         aiPlans = doc.list("aiPlans").map {
             L08AIPlanCard(title: $0.str("title"), meta: $0.strings("meta"), steps: $0.strings("steps"))
         }
-        codeSessions = doc.list("codeSessions").map { L08CodeSession(id: $0.str("id"), label: $0.str("label")) }
+        codeSessions = doc.list("codeSessions").map {
+            L08CodeSession(id: $0.str("id"), label: $0.str("label"), name: $0.optStr("name"),
+                           startDate: $0.optStr("startDate"), startTime: $0.optStr("startTime"))
+        }
     }
 
     private static func byClub(_ doc: CheinFixtureNode, _ key: String) -> [String: [CheinFixtureNode]] {

@@ -49,6 +49,29 @@ enum L08LiveText {
         return L08MeetDate.copy(date, zh: "M月d日 HH:mm", en: "MMM d, HH:mm", zone: phone)
     }
 
+    /// club-group-code: `外滩夜行 · 12月13日 19:30` / `外滩夜行 · Dec 13, 19:30`. No name: the start alone; neither:
+    /// 场次 / Session (never a server id). A session with only its Chinese label (samples) keeps the label.
+    static func codeSession(_ session: L08CodeSession) -> CheinCopy {
+        guard session.hasFields else { return CheinCopy(zh: session.label, en: session.label) }
+        let name: CheinCopy? = clean(session.name).flatMap { (text: String) -> CheinCopy? in
+            isFiller(text) ? nil : CheinCopy(zh: text, en: text)
+        }
+        let start: CheinCopy? = codeStart(date: session.startDate, time: session.startTime)
+        let line: CheinCopy = joined([name, start])
+        return line.zh.isEmpty ? CheinCopy(zh: "场次", en: "Session") : line
+    }
+
+    /// The start of a session from `startDate` and `startTime` (or a time inside `startDate`), China time read and
+    /// shown in China time as the old screen did. Nil unless both a day and a time can be read.
+    static func codeStart(date: String?, time: String?) -> CheinCopy? {
+        guard let dateText = clean(date) else { return nil }
+        let day: String = String(dateText.prefix(10))
+        guard isDateOnly(day) else { return nil }
+        let timeText: String? = clean(time) ?? (dateText.count > 11 ? String(dateText.dropFirst(11).prefix(5)) : nil)
+        guard let clock = timeText, let moment = L08MeetDate.parse("\(day) \(clock.prefix(5))") else { return nil }
+        return L08MeetDate.copy(moment, zh: "M月d日 HH:mm", en: "MMM d, HH:mm", zone: serverZone)
+    }
+
     /// A month and day without a year ("12-31", "08-09 18:00"): 12月31日 / Dec 31, with the time when there is one.
     static func monthDay(_ raw: String?) -> CheinCopy? {
         guard let text = clean(raw) else { return nil }

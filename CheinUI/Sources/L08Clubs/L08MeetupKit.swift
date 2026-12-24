@@ -70,6 +70,8 @@ struct L08MeetEvent: Identifiable, Equatable {
     var topicState: String
     /// The zone the event is shown in: the server's zone for the event when it sends one. Nil: the phone's zone.
     var zone: TimeZone? = nil
+    /// A day without a time (the server sent no time): no time is shown and it cannot go to the system calendar.
+    var dateOnly: Bool = false
 }
 
 // MARK: Fixtures (review host and #Preview only)
@@ -198,8 +200,12 @@ enum L08MeetLive {
     /// `phone`: the phone's zone (tests pass one).
     static func event(_ row: L08LiveEvent, phone: TimeZone = CheinZone.player) -> L08MeetEvent {
         // The UTC moment when sent, else the text read as China time; shown in the event's zone, else the phone's.
-        let start = ClubDatesSessions.moment(utc: row.startAt, china: nil) ?? L08MeetDate.parse(row.start)
-        let zone = L08MeetDate.shownZone(named: row.timeZone, phone: phone)
+        let utc: Date? = ClubDatesSessions.moment(utc: row.startAt, china: nil)
+        let start = utc ?? L08MeetDate.parse(row.start)
+        // A day without a time is the day the server wrote (China time), never shifted into another zone, and gets no
+        // invented 00:00.
+        let dateOnly: Bool = utc == nil && start != nil && L08LiveEvent.isDay(row)
+        let zone = dateOnly ? CheinZone.beijing : L08MeetDate.shownZone(named: row.timeZone, phone: phone)
         let place = L08LiveMap.copy(row.address)
         let month: String
         let day: String
@@ -211,8 +217,9 @@ enum L08MeetLive {
             day = ""
         }
         let dateLine = start.map { L08MeetDate.copy($0, zh: "M月d日 EEE", en: "EEE, MMM d", zone: zone) } ?? CheinCopy(zh: "", en: "")
-        let timeLine = start.map { L08MeetDate.copy($0, zh: "HH:mm", en: "HH:mm", zone: zone) } ?? CheinCopy(zh: "", en: "")
-        let when = start.map { L08MeetDate.copy($0, zh: "EEE HH:mm", en: "EEE HH:mm", zone: zone) }
+        let timeLine = dateOnly ? CheinCopy(zh: "", en: "")
+            : (start.map { L08MeetDate.copy($0, zh: "HH:mm", en: "HH:mm", zone: zone) } ?? CheinCopy(zh: "", en: ""))
+        let when = start.map { L08MeetDate.copy($0, zh: dateOnly ? "EEE" : "EEE HH:mm", en: dateOnly ? "EEE" : "EEE HH:mm", zone: zone) }
         let rowLine: CheinCopy
         if let when, !row.address.isEmpty {
             rowLine = CheinCopy(zh: "\(when.zh) · \(row.address)", en: "\(when.en) · \(row.address)")
@@ -239,7 +246,8 @@ enum L08MeetLive {
             start: start,
             end: start.map { $0.addingTimeInterval(2 * 3600) },
             topicState: row.status == "ended" ? "club-ended" : "club-session",
-            zone: zone
+            zone: zone,
+            dateOnly: dateOnly
         )
     }
 }
@@ -296,7 +304,7 @@ enum L08MeetDate {
         var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Chein//Club calendar//ZH", "X-WR-CALNAME:\(clean(name))"]
         let now = stamp.string(from: Date())
         for event in events {
-            guard let start = event.start else { continue }
+            guard let start = event.start, !event.dateOnly else { continue }
             let end = event.end ?? start.addingTimeInterval(3600)
             lines += [
                 "BEGIN:VEVENT",
@@ -615,5 +623,14 @@ struct L08ScanCover: View {
             #endif
             .toolbar { L08MeetClose(lang: lang, action: onClose) }
         }
+    }
+}
+
+extension L08LiveEvent {
+    /// The server sent a day without a time: its flag, or a `start` that is a date alone ("2026-12-13").
+    static func isDay(_ row: L08LiveEvent) -> Bool {
+        if row.dateOnly { return true }
+        let text: String = row.start.trimmingCharacters(in: .whitespaces)
+        return text.count == 10 && text.split(separator: "-").count == 3
     }
 }
