@@ -6,19 +6,23 @@ import SRStory
 import SwiftUI
 
 /// 章节封面（chapterGate）：星尘转三角锥，纸本写章号盖印，末世在雾上写字，城市用点拼数字。
-/// 演的时候点一下就直接到最后。点「开始阅读」立刻回调 `onOpen`，自己再用 `StoryGateTimeline.leave` 秒淡出，主机等它淡完再拿掉。
+/// 演的时候点一下就直接到最后。`advances` 是第一章：没有按钮，停一会儿自己接着走，点一下提前；旁白、切换控制、特大字还是留着按钮。
+/// 点「开始阅读」立刻回调 `onOpen`，自己再用 `StoryGateTimeline.leave` 秒淡出，主机等它淡完再拿掉。
 public struct StoryChapterGate: View {
     private let chapter: StoryChapter
     private let stopCount: Int
     private let images: [URL]
     private let topicTitle: String, summary: String
-    private let onEvent: ((StoryEvent) -> Void)?
+    private let advances: Bool, isTitleAway: Bool, isHeld: Bool
+    private let onEvent: ((StoryEvent) -> Void)?, onTitle: ((CGRect) -> Void)?
     private let onOpen: () -> Void
 
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
     @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 27
     @ScaledMetric(relativeTo: .footnote) private var typeScale: CGFloat = 1
     @State private var start = Date.now
@@ -30,13 +34,16 @@ public struct StoryChapterGate: View {
     @State private var faces: [Int: CGImage] = [:]
     @State private var dust = StoryGateDustBox()
 
+    /// `onTitle` 报章名在屏幕哪里；`isTitleAway` 是主机已经接过去带着走了，这里就不再画；`isHeld` 是主机还没排好底下那一页，先别淡。
     /// `images` 按章的顺序放，第一张同时当封面兜底。`topicTitle` 刻在纸本的印上，不给就刻章名。
-    public init(chapter: StoryChapter, stopCount: Int, images: [URL], topicTitle: String = "", summary: String = "",
-                onEvent: ((StoryEvent) -> Void)? = nil, onOpen: @escaping () -> Void) {
+    public init(chapter: StoryChapter, stopCount: Int, images: [URL], topicTitle: String = "", summary: String = "", advances: Bool = false, isTitleAway: Bool = false, isHeld: Bool = false,
+                onEvent: ((StoryEvent) -> Void)? = nil, onTitle: ((CGRect) -> Void)? = nil, onOpen: @escaping () -> Void) {
         self.chapter = chapter; self.stopCount = stopCount; self.images = images
         self.topicTitle = topicTitle; self.summary = summary; self.onEvent = onEvent; self.onOpen = onOpen
+        self.advances = advances; self.isTitleAway = isTitleAway; self.isHeld = isHeld; self.onTitle = onTitle
     }
 
+    private var goesOn: Bool { advances && !voiceOver && !switchControl && !typeSize.isAccessibilitySize }
     private var index: Int { max(0, chapter.number - 1) }
     private var glyphs: [String] { StoryGateBrush.glyphs(chapter.number, english: lang == .en) }
     private var timeline: StoryGateTimeline {
@@ -64,12 +71,19 @@ public struct StoryChapterGate: View {
         }
         .background { SkinBackdrop(skin: skin.base, reducedMotion: reduceMotion, place: BackdropPlace(chapter: index)) }
         .contentShape(Rectangle())
-        .onTapGesture { if !captioned { skip() } }  // 验收放行 S16：点一下跳过过场，过场自己会走完
-        .opacity(leaving ? 0 : entered ? 1 : 0)
+        .onTapGesture { if !captioned { skip() } else if goesOn { open() } }  // 验收放行 S16：点一下跳过过场，过场自己会走完
+        .opacity(leaving && !isHeld ? 0 : entered ? 1 : 0)
+        .animation(leaving ? StoryGateTimeline.ease.animation(reduceMotion ? 0.2 : StoryGateTimeline.leave) : nil, value: leaving && !isHeld)
         .allowsHitTesting(!leaving)
         .onAppear(perform: begin)
         .task { await play() }
         .task(id: images) { await load() }
+        .task(id: goesOn && captioned) {
+            guard goesOn, captioned else { return }
+            let line = timeline, rest = skippedAt == nil && !reduceMotion ? line.openAt - line.caption : StoryGateTimeline.stay
+            guard (try? await Task.sleep(for: .seconds(rest))) != nil else { return }
+            open()
+        }
         .accessibilityIdentifier("story.gate")
     }
 
@@ -112,7 +126,7 @@ public struct StoryChapterGate: View {
 
     private func open() {
         guard !leaving else { return }
-        withAnimation(StoryGateTimeline.ease.animation(reduceMotion ? 0.2 : StoryGateTimeline.leave)) { leaving = true }
+        leaving = true
         onOpen()
     }
 
@@ -166,6 +180,8 @@ public struct StoryChapterGate: View {
                                     .tracking(skin.look == .cyber ? 0.27 : 0)
                                     .foregroundStyle(skin.look == .survival ? StoryPaint.light : skin.ink)
                                     .accessibilityAddTraits(.isHeader)
+                                    .opacity(isTitleAway ? 0 : 1)
+                                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onTitle?($0) }
                                     .padding(.top, 14)
                             }
                         }
@@ -191,12 +207,15 @@ public struct StoryChapterGate: View {
                 StoryFrontButton(label: CheinCopy(zh: "开始阅读", en: "Start reading").text(lang), primary: true, face: .gate, ready: captioned, action: open)
                     .accessibilityIdentifier("story.gate.open")
             }
+            // 不放按钮时位置照样留着，字不往下掉
+            .opacity(goesOn ? 0 : 1)
+            .accessibilityHidden(goesOn)
         }
         .padding(.horizontal, StoryGateLayout.side)
         .padding(.bottom, StoryGateLayout.bottom)
         .frame(height: layout.captionHeight + StoryGateLayout.bottom)
         // 还没轮到字的时候，点哪里都是跳过。
-        .allowsHitTesting(captioned)
+        .allowsHitTesting(captioned && !goesOn)
     }
 
     /// 末世的字在暗的雾上，一律白字；其余用主题的次要色。

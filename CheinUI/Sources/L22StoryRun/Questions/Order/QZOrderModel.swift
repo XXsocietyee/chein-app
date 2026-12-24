@@ -36,8 +36,8 @@ final class QZOrderModel {
     /// 手按下去的地方是哪一条。
     @ObservationIgnored private var under: Int?
 
-    init(items: [QZItem], word given: String?, peek: QZPeek?, confirmed: [String]?, phase: QZSession.Phase, context: QZContext) {
-        let layout = QZOrderFace.layout(items.map(\.text), context)
+    init(items: [QZItem], word given: String?, peek: QZPeek?, confirmed: [String]?, hasWord: Bool, phase: QZSession.Phase, context: QZContext) {
+        let layout = QZOrderFace.layout(items.map(\.text), context, hasWord: hasWord)
         let board = QZOrderBoard(items: items, confirmed: confirmed, peek: peek, word: given, layout: layout, look: context.look, reduced: context.reduced)
         let letters = QZOrderWord(board.word)
         self.items = items; self.given = given; self.board = board; self.letters = letters; self.layout = layout; self.context = context; self.phase = phase
@@ -115,7 +115,7 @@ final class QZOrderModel {
         let settled = board.stage == .settled, order = board.order, fresh = board.time < 0.4
         let sorted = order.compactMap { id in items.first { $0.id == id } }
         items = sorted; context = next
-        layout = QZOrderFace.layout(sorted.map(\.text), next)
+        layout = QZOrderFace.layout(sorted.map(\.text), next, hasWord: layout.hasWord)
         word = QZOrderFace.word(letters, layout, next.look)
         board = QZOrderBoard(items: sorted, confirmed: settled ? order : nil, peek: board.peek, word: settled ? board.word : given, layout: layout, look: next.look, reduced: next.reduced)
         trace = QZOrderTrace(strips: sorted.count, row: layout.row)

@@ -8,23 +8,27 @@ public struct QZOrderLayout: Equatable, Sendable {
     public var lines: [[String]]
     /// 字从哪起；大词那一栏多宽、中线在哪（都从整张左沿算）。
     public var textX: Double, column: Double, columnX: Double
+    /// 作者填了大词。没填就不留那一栏，只留工具自己的宽，右边让给字。
+    public let hasWord: Bool
+    static let toolColumn = 56.0
     public var height: Double { row * Double(lines.count) }
     public typealias Measure = (String, Double) -> Double
 
-    public init(texts: [String], word: String?, context: QZContext, measure: Measure) {
-        left = 16; width = context.width - 32
+    public init(texts: [String], word: String?, hasWord: Bool = true, context: QZContext, measure: Measure) {
+        self.hasWord = hasWord; left = 16; width = context.width - 32
         let n = Double(max(1, texts.count)), start = context.top + 10 + 52, room = context.bottom - start
         let most: Double = switch texts.count { case 2: 128; case 3: 112; case 4: 92; case 5: 84; case 6: 76; default: 72 }
         row = (max(24, min(most, room / n)) * 2).rounded(.down) / 2
         let framed = context.look == .cyber || context.look == .stardust, margin: Double = context.look == .cyber ? 18 : context.look == .stardust ? 15 : 10
         let letters = Double(max(1, min(4, word?.count ?? 2))), widest = min(150, (row * n / letters * 1.12).rounded())
         textX = framed ? 18 : 12
+        let least = hasWord ? 88 : Self.toolColumn
         var pick: (size: Double, column: Double, lines: [[String]])?
         // 字号从大到小，大词那一栏从宽到窄；16.5 以上只要一行的。
         var size = 21.0
         while size >= 12.5, pick == nil {
-            var column = max(88, widest)
-            while column >= 88, pick == nil {
+            var column = hasWord ? max(88, widest) : least
+            while column >= least, pick == nil {
                 let space = width - column - margin - textX - 14, l = texts.map { t in Self.wrap(t, space) { measure($0, size) } }, m = l.map(\.count).max() ?? 1
                 let orphan = l.contains { $0.count > 1 && $0.last!.count < 2 }
                 if !(size > 16.5 && m > 1), !(size > 14.6 && orphan), Double(m) * size * 1.42 + 18 <= row, m <= 3 || size < 14.6 { pick = (size, column, l) }
@@ -35,8 +39,8 @@ public struct QZOrderLayout: Equatable, Sendable {
         // 还放不下就接着缩，一个字也不切。
         var small = 12.5
         while pick == nil {
-            let space = width - 88 - margin - textX - 14, l = texts.map { t in Self.wrap(t, space) { measure($0, small) } }
-            if Double(l.map(\.count).max() ?? 1) * small * 1.42 + 6 <= row || small <= 7 { pick = (small, 88, l) }
+            let space = width - least - margin - textX - 14, l = texts.map { t in Self.wrap(t, space) { measure($0, small) } }
+            if Double(l.map(\.count).max() ?? 1) * small * 1.42 + 6 <= row || small <= 7 { pick = (small, least, l) }
             small -= 0.5
         }
         fontSize = pick!.size; lineHeight = pick!.size * 1.42; column = pick!.column; lines = pick!.lines; columnX = width - margin - column / 2

@@ -1,3 +1,4 @@
+import CheinDesign
 import MapKit  // 验收放行 S02：底图只能用系统地图，任务书 A2-V 第三节写明
 import SRCore
 import SRSkins

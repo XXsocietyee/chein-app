@@ -84,6 +84,8 @@ public struct StoryPageContext {
     public var bag: Int?, onBag: () -> Void
     /// 这一局陪着的那只，头像用；没有就不画。点它去宠物那一面。
     public var petFace: Pet?, onPet: () -> Void
+    /// 封面上的章名正走过来：标题先让出来，把自己的位置报给它。走到以后换回 nil。
+    public var arriving: ((CGRect) -> Void)?
 
     public init(next: Next = .ending, theme: String = "", firstStop: Int = 1, minutes: Int? = nil, stopsDone: Int? = nil, stops: [StoryStop] = [], onListen: (() -> Void)? = nil, pet: AnyView? = nil, petBubble: Double = 0, scope: StoryPlaceScope? = nil, store: any StoryPlaceStore = StoryPlaceDefaults(),
                 reach: StoryPageReach? = nil, busy: Bool = false, stop: @escaping (StoryStop) -> StoryStopExtra = { _ in StoryStopExtra() }, onMap: @escaping (Int) -> Void = { _ in },
@@ -92,8 +94,8 @@ public struct StoryPageContext {
                 onSeen: @escaping (String) -> Void = { _ in }, onNotice: @escaping (CheinCopy) -> Void = { _ in },
                 stopsTotal: Int? = nil, nextStop: Int? = nil, meters: @escaping (Int) -> Int? = { _ in nil }, bearing: @escaping (Int) -> Double? = { _ in nil },
                 bag: Int? = nil, onBag: @escaping () -> Void = {}, petFace: Pet? = nil, onPet: @escaping () -> Void = {},
-                radar: @escaping (Int) -> StoryRadarSpot? = { _ in nil }, guide: @escaping (Int) -> StoryNavGuide? = { _ in nil }) {
-        self.radar = radar; self.guide = guide
+                radar: @escaping (Int) -> StoryRadarSpot? = { _ in nil }, guide: @escaping (Int) -> StoryNavGuide? = { _ in nil }, arriving: ((CGRect) -> Void)? = nil) {
+        self.radar = radar; self.guide = guide; self.arriving = arriving
         self.stopsTotal = stopsTotal; self.nextStop = nextStop; self.meters = meters; self.bearing = bearing; self.bag = bag; self.onBag = onBag; self.petFace = petFace; self.onPet = onPet
         self.next = next; self.theme = theme; self.firstStop = firstStop; self.minutes = minutes; self.stopsDone = stopsDone; self.stops = stops; self.onListen = onListen; self.pet = pet; self.petBubble = petBubble; self.scope = scope; self.store = store; self.reach = reach; self.busy = busy; self.stop = stop; self.onMap = onMap
         self.dragging = dragging; self.paused = paused; self.overlay = overlay; self.cover = cover; self.isCovered = isCovered; self.barSkin = barSkin; self.isTextHidden = isTextHidden; self.isToldHidden = isToldHidden; self.onBack = onBack; self.onSeen = onSeen; self.onNotice = onNotice

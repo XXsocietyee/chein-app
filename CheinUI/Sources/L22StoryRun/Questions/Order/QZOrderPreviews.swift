@@ -15,8 +15,8 @@ private struct QZOrderDemo: View {
 
     private var question: QZQuestion {
         var q = long ? QZSamples.longest(.order) : QZSamples.short(.order)
-        if !hasWord, case let .order(items, _) = q.body { q.body = .order(items, word: nil) }
-        if way == .peek || way == .late || way == .reopened, case let .order(items, _) = q.body { q.body = .order(items, word: nil) }
+        if !hasWord, case let .order(items, _) = q.body { q.body = .order(items, word: nil); q.hasWord = false }
+        if way == .peek || way == .late || way == .reopened, case let .order(items, _) = q.body { q.body = .order(items, word: nil); q.hasWord = false }
         if way == .reopened { q.peek = Self.peek }
         if way == .solved { q.confirmed = QZSamples.answer(q.body) }
         return q

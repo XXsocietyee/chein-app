@@ -116,6 +116,8 @@ final class SpellStubTests: XCTestCase {
             let row = try XCTUnwrap(plate.handRow), b = d.layout.board
             XCTAssertGreaterThanOrEqual(row, b.y + 23); XCTAssertLessThanOrEqual(row, b.y + b.height - 23)
             XCTAssertLessThan(row, b.y + b.height / 2 - 20, "\(look) 残字露在上半截")
+            var still = try desk(look, reduced: true); still.rewire([:], plate: plate)
+            XCTAssertEqual(try XCTUnwrap(still.hand).y, row, accuracy: 12.5, "\(look) 减弱动态也走这一行")
             run(&d, 1.32)
             let hand = try XCTUnwrap(d.board.hint)
             XCTAssertEqual(hand.y, row, accuracy: 12.5, "\(look) 手绕着这一行摆")

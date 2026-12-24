@@ -96,6 +96,10 @@ final class StoryFrontTests: XCTestCase {
         XCTAssertEqual(StoryGateTimeline(look: .paper, chapterIndex: 1, glyphs: 3).caption, 2.76, accuracy: 1e-9)
         XCTAssertEqual(StoryGateTimeline(look: .cyber, chapterIndex: 1, glyphs: 2).caption, 1.73, accuracy: 1e-9)
         XCTAssertEqual(StoryGateTimeline(look: .stardust, chapterIndex: 1, glyphs: 1).caption, 0.64, accuracy: 1e-9)
+        for look in Look.allCases {
+            let line = StoryGateTimeline(look: look, chapterIndex: 0, glyphs: 1)
+            XCTAssertGreaterThanOrEqual(line.openAt, line.end, "画没演完不走"); XCTAssertGreaterThanOrEqual(line.openAt - line.caption, 1.6)
+        }
     }
 
     // 375 到 440 宽、最大字号：画不出界

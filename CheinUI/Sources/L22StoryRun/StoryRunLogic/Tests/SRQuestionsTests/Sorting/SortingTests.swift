@@ -27,7 +27,7 @@ final class SortingTests: XCTestCase {
     func testLayoutFitsAndNothingIsCut() {
         for q in [QZSamples.short(.sorting), QZSamples.longest(.sorting)] { for w in [375.0, 390, 430] { for bottom in [560.0, 680, 800] {
             let (b, i) = parts(q), l = QZSortingLayout(heads: [b[0].text, b.dropFirst().map(\.text).joined(separator: "\n")], items: i, context: QZContext(look: .paper, width: w, bottom: bottom), measure: measure)
-            XCTAssertEqual(l.rows.map { $0.lines.joined() }, i.map(\.text)); XCTAssertLessThanOrEqual(l.rows.last!.bottom, bottom, "\(w) \(bottom) \(l.fontSize)")
+            XCTAssertEqual(l.rows.map { $0.lines.joined() }, i.map(\.text)); XCTAssertLessThanOrEqual(l.seated.rows.last!.bottom, bottom, "\(w) \(bottom) \(l.fontSize)")
             for (a, c) in zip(l.rows, l.rows.dropFirst()) { XCTAssertLessThan(a.bottom, c.top) }
             for r in l.rows { XCTAssertLessThan(r.width, l.right - l.left - 60) }
         } } }

@@ -437,6 +437,12 @@ public protocol L19GamesData: AnyObject {
     func l19StoryTools(scope: L19PlayScope) async -> CheinLoad<StoryToolsRead>
     /// 卡上按了什么。`.reload` 不会来这里，界面自己重读。
     func l19StoryToolsAct(scope: L19PlayScope, act: StoryToolsAct) async -> L19StoryToolsReply
+    /// 读掷骰状态：请求原样发出去，交回原文，HTTP 不是 200 也交。没送到是 nil。活动局页面不知道 `topicId`，空着的由主机补。
+    func l19RunState(scope: L19PlayScope, request: L19RunRequest) async -> Data?
+    /// 发掷骰动作，同上。只发一次；没登记的路径会被拦下，也是 nil。
+    func l19RunSend(scope: L19PlayScope, request: L19RunRequest) async -> Data?
+    /// 离某一站几米、在手机正前方哪边。不为它要权限。
+    func l19StopFinder(scope: L19PlayScope) -> L19StopFinder?
 }
 
 extension L19GamesData {
@@ -453,4 +459,7 @@ extension L19GamesData {
     public func l19QuestionHint(scope: L19PlayScope, stationID: Int) async -> String? { nil }
     public func l19StoryTools(scope: L19PlayScope) async -> CheinLoad<StoryToolsRead> { .empty }
     public func l19StoryToolsAct(scope: L19PlayScope, act: StoryToolsAct) async -> L19StoryToolsReply { .unavailable }
+    public func l19RunState(scope: L19PlayScope, request: L19RunRequest) async -> Data? { nil }
+    public func l19RunSend(scope: L19PlayScope, request: L19RunRequest) async -> Data? { nil }
+    public func l19StopFinder(scope: L19PlayScope) -> L19StopFinder? { nil }
 }

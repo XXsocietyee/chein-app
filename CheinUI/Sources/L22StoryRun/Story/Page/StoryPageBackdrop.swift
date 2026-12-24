@@ -10,8 +10,8 @@ struct StoryPageBackdrop: View {
     @Environment(\.storySkin) private var skin
 
     var body: some View {
-        SkinBackdrop(skin: skin.base, reducedMotion: still || paused,
-                     place: BackdropPlace(chapter: max(0, chapter - 1), scrolled: still ? 0 : model.shownOffset, credited: false))
+        SkinBackdrop(skin: skin.base, reducedMotion: still,
+                     place: BackdropPlace(chapter: max(0, chapter - 1), scrolled: still ? 0 : model.shownOffset, credited: false), isPaused: paused)
             .ignoresSafeArea()
             .accessibilityHidden(true)
     }

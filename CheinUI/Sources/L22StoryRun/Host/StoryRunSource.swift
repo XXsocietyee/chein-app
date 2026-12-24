@@ -75,6 +75,9 @@ public struct StoryRunPage {
     public var card: StoryCardExtras
     /// 背包、线索、提示这些现有接口读到的东西：拿到东西的提示、盖印飞进背包都看它。游玩菜单里的七张卡用 `StoryToolsSheet`。
     public var tools: StoryToolsRead?
+    /// 整条路线的真地图，掷完骰子、章节封面以前放。点亮最多 4 秒，点一下跳过；玩家点「进入第一章」时叫给它的那个闭包。
+    /// 没有真路线就是 nil，直接到封面。换地图只换这一处。
+    public var route: (@MainActor (@escaping () -> Void) -> AnyView)?
 
     public init(title: String, subtitle: String = "", kicker: String = "", facts: [StoryFact] = [], firstStop: StoryFirstStop? = nil, greeting: CheinCopy? = nil,
                 chapterImages: [URL] = [], summary: String = "", chapters: [StoryChapter], ending: StoryEnding? = nil, said: StorySaid? = nil, sideSaid: StorySaid? = nil,

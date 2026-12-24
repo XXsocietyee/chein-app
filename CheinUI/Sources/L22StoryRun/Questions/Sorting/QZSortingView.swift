@@ -79,9 +79,12 @@ private struct QZSortingBench: View {
 
 private struct QZSortingScene: View {
     let model: QZSortingModel, isUnsent: Bool
+    /// 旁白停在第几句；-1 是最上面那块。
+    @AccessibilityFocusState private var focused: Int?
 
     private var context: QZContext { model.context }
-    private var layout: QZSortingLayout { model.board.layout }
+    /// 整张纸，位置是纸上的；屏幕上还要减去 `roll.y`。
+    private var layout: QZSortingLayout { model.board.sheet }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -94,25 +97,45 @@ private struct QZSortingScene: View {
                     .accessibilityHidden(true)
             } else {
                 let picture = model.picture
-                QZSortingSheet(picture: picture, context: context)
+                paper(picture)
                     // 没送到：颜色褪掉、变淡，两半绷着不动
                     .saturation(isUnsent ? 0 : 1)
                     .opacity(isUnsent ? 0.5 : 1)
-                    .offset(y: picture.canvasTop)
                     .accessibilityHidden(true)
                 if context.reduced { guide }
                 voices
+                    .onChange(of: focused) { _, i in if let i { model.reveal(i) } }
             }
             if let leaving = model.leaving { depart(leaving) }
+        }
+    }
+
+    /// 一张纸摆在屏幕上。放不下的长纸往上挪 `rolled`，从题面底下淡出去，下面那截伸到屏幕外面；垫在一层空的上面，不把外面撑大。
+    @ViewBuilder private func paper(_ picture: QZSortingPicture) -> some View {
+        if picture.isLong {
+            Color.clear
+                .overlay(alignment: .topLeading) { QZSortingSheet(picture: picture, context: context).offset(y: picture.canvasTop - picture.rolled) }
+                .mask(alignment: .top) { window(picture) }
+        } else {
+            QZSortingSheet(picture: picture, context: context).offset(y: picture.canvasTop)
+        }
+    }
+    /// 纸往上走以后，上沿那 16 点慢慢淡掉；没走时一点不淡。
+    private func window(_ picture: QZSortingPicture) -> some View {
+        VStack(spacing: 0) {
+            Color.black.opacity(picture.rolled > 0 ? 0 : 1).frame(height: max(0, picture.canvasTop))
+            LinearGradient(colors: [Color.black.opacity(1 - min(1, picture.rolled / QZSortingPicture.above)), Color.black], startPoint: .top, endPoint: .bottom)
+                .frame(height: QZSortingPicture.above)
+            Color.black
         }
     }
 
     /// 划走的那一张往左退、淡掉（kind.css 的 .cut.off）。
     private func depart(_ picture: QZSortingPicture) -> some View {
         let t = max(0, model.time - model.leftAt), slide = min(1, t / QZSortingModel.leaveTime), fade = min(1, t / 0.34)
-        return QZSortingSheet(picture: picture, context: context)
+        return paper(picture)
             .opacity(1 - fade)
-            .offset(x: -46 * slide * slide * slide, y: picture.canvasTop)
+            .offset(x: -46 * slide * slide * slide)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
@@ -120,8 +143,11 @@ private struct QZSortingScene: View {
     // MARK: 减弱动态时的示范：还没动手时，两股由粗到细的路；划完以后，顶上往两边的两个尖
 
     private var guide: some View {
-        Canvas { c, _ in
-            let color = Color(QZSortingInk(context.skin).text)
+        Canvas { canvas, _ in
+            var c = canvas
+            let color = Color(QZSortingInk(context.skin).text), roll = model.board.roll
+            // 走上去的那截不画到题面上
+            if roll.isOn { c.clip(to: Path(CGRect(x: 0, y: roll.shown.from, width: context.width, height: roll.tall + 40))) }
             let blank = model.board.stage == .draw && model.board.rows.allSatisfy { $0.side == 0 }
             if blank {
                 for branch in QZSortingGuide.branches(layout) {
@@ -140,6 +166,7 @@ private struct QZSortingScene: View {
                 }
             }
         }
+        .offset(y: -model.board.roll.y)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -147,7 +174,7 @@ private struct QZSortingScene: View {
     // MARK: 旁白：每句一个，最上面一个「分开」
 
     private var voices: some View {
-        let board = model.board, bins = model.allBins, k = board.round, rows = board.rows
+        let board = model.board, bins = model.allBins, k = board.round, rows = board.rows, roll = board.roll
         return ZStack(alignment: .topLeading) {
             Color.clear
                 .frame(width: layout.right - layout.left, height: max(44, layout.headHeight))
@@ -156,6 +183,8 @@ private struct QZSortingScene: View {
                 .accessibilityValue(isUnsent ? QZSortingVoice.unsent : model.isWaiting ? QZSortingVoice.waiting : QZSortingVoice.progress(k, bins.count))
                 .accessibilityAddTraits(model.isPullable ? .isButton : [])
                 .accessibilityAction { model.pullApart() }
+                .accessibilityFocused($focused, equals: -1)
+                .accessibilitySortPriority(roll.isOn ? Double(rows.count + 1) : 0)
                 .offset(x: layout.left, y: layout.top)
             ForEach(rows.indices, id: \.self) { i in
                 let row = rows[i], pitch = i + 1 < rows.count ? rows[i + 1].top - row.top : 60, tall = max(row.bottom - row.top, min(44, pitch))
@@ -170,10 +199,20 @@ private struct QZSortingScene: View {
                         if row.side <= 0 { Button("归到 \(bins[min(k, bins.count - 1)].text)") { model.put(i, side: 1) } }
                         if row.side >= 0, k + 1 < bins.count { Button("归到 \(QZSortingVoice.others(bins, k))") { model.put(i, side: -1) } }
                     }
-                    .offset(x: layout.left, y: (row.top + row.bottom - tall) / 2)
+                    .accessibilityFocused($focused, equals: i)
+                    // 长纸：藏着的那几句贴着看得见的边上，次序照纸上的排，旁白划得到；一聚焦纸就走过去
+                    .accessibilitySortPriority(roll.isOn ? Double(rows.count - i) : 0)
+                    .offset(x: layout.left, y: place((row.top + row.bottom - tall) / 2, tall))
             }
         }
         .allowsHitTesting(false)
+    }
+
+    /// 纸上的一块在屏幕哪儿；整块藏着的，收到看得见的边上，至少露 44。
+    private func place(_ y: Double, _ tall: Double) -> Double {
+        let roll = model.board.roll
+        guard roll.isOn else { return y }
+        return min(roll.top + roll.tall - 44, max(roll.top + 44 - tall, y - roll.y))
     }
 
     private func value(_ side: Int, _ bins: [QZItem], _ k: Int) -> String {

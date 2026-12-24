@@ -25,6 +25,7 @@ extension SRDuelDirector {
         let endY = camera.height - footPadding - 72 - size.height / 2
         let start = pet.spot
         let path = SRDuelCluePath(camera: camera, home: home, from: start, die: dieSpot ?? DGGround(distance: 14.1, x: 0), dieRadius: SRDieGeometry.radius, paper: size, endY: endY)
+        cluePan = path.pan
         aim(back: path.back, pan: path.pan)
         guard !clock.reduced else { return paperArrived(endY) }
 
@@ -173,8 +174,8 @@ extension SRDuelDirector {
 
     private func pour() {
         guard phase == .dealing, let now = deal else { return }
-        let top = dealFrame.height > 0 ? Double(dealFrame.minY) : camera.height - footPadding - 64 - 160
-        aim(back: SRDuelLayout.pullBack(camera: camera, dieDistance: dieSpot?.distance ?? 14.1, dieRadius: SRDieGeometry.radius, top: top), pan: 0)
+        let top = dealFrame.height > 0 ? Double(dealFrame.minY) : camera.height - footPadding - 64 - 156
+        aim(back: SRDuelLayout.pullBack(camera: camera, dieDistance: dieSpot?.distance ?? 14.1, dieRadius: SRDieGeometry.radius, top: top), pan: cluePan)
         guard now.poured != nil else { return showLuck(now.stats.luck, 0.01) }
         // 骰子里的光一点一点漏下来，光漏完，骰子就暗了。
         let total = now.bar.pourTime, points = now.bar.points

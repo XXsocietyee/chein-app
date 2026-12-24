@@ -35,18 +35,19 @@ public struct QZSpellDesk: Equatable, Sendable {
     private let given: [String?]
 
     /// 照匾的示范走的那条路摸一遍，水和药都等它显完。
-    private static func guide(_ l: QZSpellLayout, _ look: Look) -> QZRubField {
+    private static func guide(_ l: QZSpellLayout, _ look: Look, row: Double? = nil) -> QZRubField {
         var f = QZRubField(width: l.canvas.width, height: l.canvas.height, look: look)
-        for _ in 0..<(look == .survival ? 4 : 1) { for (a, b) in zip(guidePath(l), guidePath(l).dropFirst()) { f.line(QZPoint(a.x - l.canvas.x, a.y - l.canvas.y), QZPoint(b.x - l.canvas.x, b.y - l.canvas.y)) } }
+        let path = guidePath(l, row)
+        for _ in 0..<(look == .survival ? 4 : 1) { for (a, b) in zip(path, path.dropFirst()) { f.line(QZPoint(a.x - l.canvas.x, a.y - l.canvas.y), QZPoint(b.x - l.canvas.x, b.y - l.canvas.y)) } }
         for _ in 0..<60 { f.step(0.064) }
         return f
     }
-    static func guidePath(_ l: QZSpellLayout) -> [QZPoint] {
-        let b = l.board, first = l.cells.first?.frame ?? b
-        return (0...24).map { let e = Double($0) / 24; return QZPoint(b.x + b.width * (0.24 + 0.56 * e), first.y + first.height / 2 + sin(e * 13) * 12) }
+    static func guidePath(_ l: QZSpellLayout, _ row: Double? = nil) -> [QZPoint] {
+        let b = l.board, first = l.cells.first?.frame ?? b, row = row ?? first.y + first.height / 2
+        return (0...24).map { let e = Double($0) / 24; return QZPoint(b.x + b.width * (0.24 + 0.56 * e), row + sin(e * 13) * 12) }
     }
     /// 示范那只手在哪；减弱动态时停在那条痕迹的头上。
-    public var hand: QZPoint? { board.hint ?? (guide == nil ? nil : Self.guidePath(layout).last) }
+    public var hand: QZPoint? { board.hint ?? (guide == nil ? nil : Self.guidePath(layout, board.handRow).last) }
     /// 那只手多实：淡入淡出 0.16 秒，照 kind.css 的 .sp-p。
     public var handShown: Double { board.hint == nil ? 1 : board.hintShown }
     /// 示范完了，字块挨个跳一下：接下来是把它们放进缺口。填满了就不跳。返回往上多少点。
@@ -89,6 +90,8 @@ public struct QZSpellDesk: Equatable, Sendable {
     /// 字换了：灯管跟着换。`fresh` 是 `QZSpellPlate.write` 给的那几格。
     public mutating func rewire(_ fresh: [Int: [Float]], plate: QZSpellPlate) {
         if board.stage == .show { board.handRow = plate.handRow }
+        // 残字写好了才知道走哪一行
+        if guide != nil, board.handRow == nil, let row = plate.handRow { board.handRow = row; guide = Self.guide(layout, look, row: row) }
         guard look == .cyber else { return }
         if tubes == nil { tubes = QZSpellTubes(plate: plate) }
         for (i, tube) in fresh { tubes?.set(i, tube: tube, plate: plate, now: board.time) }
@@ -96,7 +99,7 @@ public struct QZSpellDesk: Equatable, Sendable {
         // 判对那一下整格换成完整的字：没亮的接着由近到远亮
         if board.stage == .right { tubes?.strikeAll(x: (board.healFrom.x - layout.canvas.x) * 2, y: (board.healFrom.y - layout.canvas.y) * 2, now: board.time) }
         if guide != nil {
-            for p in Self.guidePath(layout) { tubes?.strike(x: (p.x - layout.canvas.x) * 2, y: (p.y - layout.canvas.y) * 2, now: board.time - 9) }
+            for p in Self.guidePath(layout, board.handRow) { tubes?.strike(x: (p.x - layout.canvas.x) * 2, y: (p.y - layout.canvas.y) * 2, now: board.time - 9) }
             tubes?.hold()
         }
     }

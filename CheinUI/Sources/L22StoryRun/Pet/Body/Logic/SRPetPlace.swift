@@ -9,8 +9,10 @@ struct SRPetPlace: Equatable, Sendable {
     var ground: (x: Double, y: Double)
     var cell: Box, shadow: Box, shadowAlpha: Double
     var scaleX: Double, scaleY: Double, shear: Double
-    /// 头顶。气泡跟着它。
+    /// 头顶，跟着身子歪、压扁。
     var head: (x: Double, y: Double)
+    /// 气泡指着的点：和网页一样，永远是整一个身高，只跟着跳，不跟着晃。
+    var speech: (x: Double, y: Double)
     /// 手指点得到的一块，再小也有 44。
     var touch: Box
 
@@ -24,7 +26,7 @@ struct SRPetPlace: Equatable, Sendable {
         let top = body.place(x: 0, y: shape.tall), headX = at.x + top.x * h, headY = at.y - up - top.y * h
         let w = max(44, h * min(0.56, shape.half * 1.1) * 2), t = max(44, h * shape.tall)   // 网页点得到的是中间左右各一半多身高
         return SRPetPlace(ground: (at.x, at.y), cell: cell, shadow: Box(x: at.x - half, y: far.y, width: half * 2, height: max(2, near.y - far.y)), shadowAlpha: hover > 0 ? 0 : 0.55,
-                          scaleX: body.scaleX, scaleY: body.scaleY, shear: body.tilt, head: (headX, headY), touch: Box(x: at.x - w / 2, y: at.y - up - t, width: w, height: t))
+                          scaleX: body.scaleX, scaleY: body.scaleY, shear: body.tilt, head: (headX, headY), speech: (at.x, at.y - up - h), touch: Box(x: at.x - w / 2, y: at.y - up - t, width: w, height: t))
     }
     /// 四套主题地上影子的颜色，照网页；星尘里浮着，没有影子。
     static func shade(_ look: DGLook) -> String {
@@ -34,12 +36,12 @@ struct SRPetPlace: Equatable, Sendable {
     static func paperHeight(shape: SRPetShape, body: SRPetBody) -> Double { shape.tall + 0.985 - SRPetShape.of(.peng).tall + body.fur.v * 0.3 }
     /// 纸慢慢晃，身子荡过去它反着歪一点。顺时针为正。
     static func paperTilt(body: SRPetBody, time: Double) -> Double { body.swing * 0.3 - sin(time / 0.7) * 0.04 }
-    static func == (a: Self, b: Self) -> Bool { a.cell == b.cell && a.shadow == b.shadow && a.scaleX == b.scaleX && a.scaleY == b.scaleY && a.shear == b.shear && a.head == b.head }
+    static func == (a: Self, b: Self) -> Bool { a.cell == b.cell && a.shadow == b.shadow && a.scaleX == b.scaleX && a.scaleY == b.scaleY && a.shear == b.shear && a.head == b.head && a.speech == b.speech }
 
     /// 气泡中间放在哪：跟着头，但不出屏；尾巴再往回挪，始终指着头。
-    static func bubble(head: (x: Double, y: Double), width: Double, height: Double, screen: Double, top: Double) -> (x: Double, y: Double, tail: Double) {
-        let margin = 14.0, x = min(max(head.x + 18, width / 2 + margin), max(width / 2 + margin, screen - width / 2 - margin))
-        let reach = max(0, width / 2 - 24)
-        return (x, max(top + height / 2, head.y - 10 - height / 2), min(reach, max(-reach, head.x - x)))
+    static func bubble(head: (x: Double, y: Double), width: Double, height: Double, screen: Double, top: Double, shift: Double = 18, gap: Double = 12) -> (x: Double, y: Double, tail: Double) {
+        let margin = 14.0, x = min(max(head.x + shift, width / 2 + margin), max(width / 2 + margin, screen - width / 2 - margin))
+        let reach = max(0, width / 2 - 22)
+        return (x, max(top + height / 2, head.y - gap - height / 2), min(reach, max(-reach, head.x - x)))
     }
 }
