@@ -113,3 +113,19 @@ import Testing
     #expect(U3PostAudience.followers.title.en == "Followers only")
     #expect(U3PostAudience.followers.live == .followers)
 }
+
+@Test func draftTimesReadAsInTheHTML() {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+    let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 10, minute: 5))!
+    func at(_ month: Int, _ day: Int, _ hour: Int, _ minute: Int, year: Int = 2026) -> Date {
+        calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
+    }
+    #expect(U3PostDraftEntry.savedTime(now.addingTimeInterval(-20), now: now, lang: .zh, calendar: calendar) == "刚刚")
+    #expect(U3PostDraftEntry.savedTime(at(12, 23, 8, 30), now: now, lang: .zh, calendar: calendar) == "08:30")
+    #expect(U3PostDraftEntry.savedTime(at(12, 22, 22, 14), now: now, lang: .zh, calendar: calendar) == "昨天 22:14")
+    #expect(U3PostDraftEntry.savedTime(at(12, 22, 22, 14), now: now, lang: .en, calendar: calendar) == "Yesterday 22:14")
+    #expect(U3PostDraftEntry.savedTime(at(12, 8, 9, 0), now: now, lang: .zh, calendar: calendar) == "12月8日")
+    #expect(U3PostDraftEntry.savedTime(at(12, 8, 9, 0), now: now, lang: .en, calendar: calendar) == "Dec 8")
+    #expect(U3PostDraftEntry.savedTime(at(12, 8, 9, 0, year: 2025), now: now, lang: .zh, calendar: calendar) == "2025年12月8日")
+}

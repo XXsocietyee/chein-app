@@ -127,16 +127,34 @@ struct U3PostDraftEntry: Equatable, Identifiable, Sendable {
         self.init(id: entry.id, text: entry.text, pictures: entry.pictures, savedAt: entry.savedAt)
     }
 
+    /// post.js draft times: 刚刚, 22:14 today, 昨天 22:14, 12月8日 this year, 2025年12月8日 before.
+    static func savedTime(_ date: Date, now: Date = Date(), lang: CheinLang, calendar: Calendar = .current) -> String {
+        let en = lang == .en
+        if now.timeIntervalSince(date) < 60, now >= date { return en ? "Just now" : "刚刚" }
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = Locale(identifier: en ? "en_US_POSIX" : "zh_CN")
+        if calendar.isDate(date, inSameDayAs: now) {
+            formatter.dateFormat = "HH:mm"
+            return formatter.string(from: date)
+        }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) {
+            formatter.dateFormat = "HH:mm"
+            return (en ? "Yesterday " : "昨天 ") + formatter.string(from: date)
+        }
+        let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
+        formatter.dateFormat = en ? (sameYear ? "MMM d" : "MMM d, yyyy") : (sameYear ? "M月d日" : "yyyy年M月d日")
+        return formatter.string(from: date)
+    }
+
     /// `昨天 22:14 · 1 张图片`
     func detail(_ lang: CheinLang, now: Date = Date()) -> String {
         var parts: [String] = []
         if let when {
             parts.append(when.text(lang))
         } else if let savedAt {
-            let formatter = RelativeDateTimeFormatter()
-            formatter.locale = Locale(identifier: lang == .en ? "en" : "zh-Hans")
-            formatter.unitsStyle = .short
-            parts.append(formatter.localizedString(for: savedAt, relativeTo: now))
+            parts.append(Self.savedTime(savedAt, now: now, lang: lang))
         }
         if pictures > 0 {
             parts.append(CheinCopy(zh: "\(pictures) 张图片", en: pictures == 1 ? "1 photo" : "\(pictures) photos").text(lang))
