@@ -181,13 +181,26 @@ struct L17TemplateDetail: View {
         mine ? publisher : L17Copy("\(publisher.zh) · 官方", "\(publisher.en) · Official")
     }
 
+    /// The template 应用 / 复制为新模板 copies: the server id in the live app (the editor has the server copy it into a
+    /// draft of mine), the shelf id in previews. Live without a server id there is nothing to copy.
+    private var sourceParam: String? { Self.sourceParam(live: L17Live.isLive, serverID: serverID, gameID: game.id) }
+
+    nonisolated static func sourceParam(live: Bool, serverID: Int?, gameID: String) -> String? {
+        guard live else { return gameID.isEmpty ? nil : gameID }
+        guard let serverID, serverID > 0 else { return nil }
+        return String(serverID)
+    }
+
     private func apply() {
         if signedOut {
             session.go("login")
-        } else {
+        } else if mine {
             L17TplHandoff.gameID = game.id
             // template.js: 继续编辑 → { id, scope: 'my' }; 应用 → { from: id }.
-            session.go("template-editor", params: mine ? ["id": game.id, "scope": "my"] : ["from": game.id])
+            session.go("template-editor", params: ["id": game.id, "scope": "my"])
+        } else if let from = sourceParam {
+            L17TplHandoff.gameID = game.id
+            session.go("template-editor", params: ["from": from])
         }
     }
 
@@ -595,8 +608,9 @@ struct L17TemplateDetail: View {
             withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "off-shelf" }
             session.report(L17Copy("已下架，可随时重新上架", "Unlisted; you can relist anytime"))
         case "tpl-copy-go":
+            guard let from = sourceParam else { break }
             L17TplHandoff.gameID = game.id
-            session.go("template-editor", params: ["from": game.id, "copy": "1"])
+            session.go("template-editor", params: ["from": from, "copy": "1"])
         case "tpl-delete-go":
             // template.js: 删除 confirms, then leaves the page (`then: { back: '' }`).
             session.report(L17Copy("已删除", "Deleted"))
