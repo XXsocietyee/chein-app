@@ -216,7 +216,8 @@ struct JourneySeatsLivePage: View {
         let note = after.unconfirmed ? "unconfirmed" : after.actionError
         guard let note else { return false }
         if case .ready(let before) = was {
-            return (before.unconfirmed ? "unconfirmed" : before.actionError) != note || before.writing
+            let earlier: String? = before.unconfirmed ? "unconfirmed" : before.actionError
+            return earlier != note || before.writing
         }
         return false
     }

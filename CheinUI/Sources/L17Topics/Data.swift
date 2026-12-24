@@ -44,6 +44,9 @@ struct L17Project: Identifiable {
     var symbol: String
     /// A live row's own cover (server address or bundled path); nil for the samples, whose art is `L17Pic.project`.
     var liveCover: String? = nil
+    /// False when the live row has no sign-up / view count (the figure is left out).
+    var signupsKnown: Bool = true
+    var viewsKnown: Bool = true
 }
 
 struct L17Doc: Identifiable {

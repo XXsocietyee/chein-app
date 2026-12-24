@@ -117,7 +117,7 @@ struct L18TopicAuditResult: View {
         case "publish-unknown":
             let why: CheinCopy = mode == .edit
                 ? CheinCopy(zh: "发布结果暂时无法确认，请到项目列表确认原主题。采用已保存版本前不会再次发布，本地草稿已保留。",
-                            en: "The result can't be confirmed yet. Check the original topic in your project list. Nothing is published again before you use the saved version; the local draft is kept.")
+                            en: "The result can't be confirmed yet. Check the original theme in your project list. Nothing is published again before you use the saved version; the local draft is kept.")
                 : CheinCopy(zh: "发布结果暂时无法确认，请到项目列表确认。为避免重复创建，当前草稿不会再次发布，内容仍在本机。",
                             en: "The result can't be confirmed yet. Check your project list. To avoid a duplicate, this draft won't be published again; it stays on this device.")
             return (.bad, CheinCopy(zh: "发布结果待确认", en: "Publish result isn't confirmed yet"), CheinCopy(zh: "请先确认项目列表", en: "Check your project list first"), why)
@@ -135,7 +135,7 @@ struct L18TopicAuditResult: View {
         case "saved-cloud":
             return (.ok, CheinCopy(zh: "草稿已保存到云端", en: "Draft saved to the cloud"), inProjects, nil)
         case "edit-published":
-            return (.ok, CheinCopy(zh: "已发布", en: "Published"), CheinCopy(zh: "这份主题的改动已经发布。", en: "The changes to this topic are published."), nil)
+            return (.ok, CheinCopy(zh: "已发布", en: "Published"), CheinCopy(zh: "这份主题的改动已经发布。", en: "The changes to this theme are published."), nil)
         case "edit-local":
             return (.ok, CheinCopy(zh: "已发布", en: "Published"), CheinCopy(zh: "已发布提交时的版本；后续修改仍在本机，请继续编辑后另行保存。", en: "The submitted version is published. Later edits are still on this device; keep editing and save them separately."), nil)
         default:

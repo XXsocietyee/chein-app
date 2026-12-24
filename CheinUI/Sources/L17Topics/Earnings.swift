@@ -400,10 +400,10 @@ enum L17EarnLedger {
         }
     }
 
-    /// `${EV_T} · ${date}`.
+    /// `${EV_T} · ${date}`; a row without a readable date shows the kind alone.
     static func sub(_ row: L17Income) -> CheinCopy {
         let type = Self.kind(row.event)
-        return L17Copy("\(type.zh) · \(row.date.zh)", "\(type.en) · \(row.date.en)")
+        return L17Copy(L17LiveJoin.line([type.zh, row.date.zh]), L17LiveJoin.line([type.en, row.date.en]))
     }
 }
 
@@ -566,7 +566,7 @@ struct L17IncomeDetail: View {
 
     private var filters: [CheinCopy] {
         let base: [CheinCopy] = [L17Copy("全部", "All"), L17Copy("创作", "Creator"), L17Copy("品牌", "Brand")]
-        return shares ? base + [L17Copy("主办分润", "Host share")] : base
+        return shares ? base + [L17Copy("主办分润", "Organizer share")] : base
     }
 
     var body: some View {
@@ -578,9 +578,9 @@ struct L17IncomeDetail: View {
                 } else if session.pageState == "no-permission" {
                     L17Cuv.noPermission(L17Copy("当前身份不能查看收益明细", "You can’t see earnings")) { session.go("me") }
                 } else if session.pageState == "profit-denied" {
-                    L17Cuv.noPermission(L17Copy("当前身份不能查看分润", "You can’t see host shares")) { session.go("me") }
+                    L17Cuv.noPermission(L17Copy("当前身份不能查看分润", "You can’t see organizer shares")) { session.go("me") }
                 } else if session.pageState == "profit-error" {
-                    L17ErrorState(title: L17Copy("分润没能加载", "Couldn’t load host shares")) { session.pageState = "profit-empty" }
+                    L17ErrorState(title: L17Copy("分润没能加载", "Couldn’t load organizer shares")) { session.pageState = "profit-empty" }
                 } else if session.pageState == "profit-login" {
                     L17SignedOut { session.go("login") }
                 } else {
@@ -635,7 +635,7 @@ struct L17IncomeDetail: View {
         switch filter {
         case 1: return L17Copy("还没有创作收益", "No creator earnings yet")
         case 2: return L17Copy("还没有品牌收益", "No brand earnings yet")
-        case 3: return L17Copy("还没有合作结算", "No host shares yet")
+        case 3: return L17Copy("还没有合作结算", "No organizer shares yet")
         default: return L17Copy("还没有收益记录", "No earnings records yet")
         }
     }
@@ -749,10 +749,10 @@ struct L17IncomeDetail: View {
             separator: separator
         ) {
             // The figure with its sign (`+¥23.40`, `+$23.40`); only the date when the server sent no amount.
-            let figure: String = row.amount.isEmpty ? "" : " · \(row.income ? "+" : "−")\(L17Currency.sign(row.currency))\(row.amount)"
+            let figure: String = row.amount.isEmpty ? "" : "\(row.income ? "+" : "−")\(L17Currency.sign(row.currency))\(row.amount)"
             session.ask(L17Dialog(
                 title: row.title,
-                message: L17Copy("\(row.date.zh)\(figure)", "\(row.date.en)\(figure)"),
+                message: L17Copy(L17LiveJoin.line([row.date.zh, figure]), L17LiveJoin.line([row.date.en, figure])),
                 confirmTitle: L17Copy("好", "OK"),
                 cancelTitle: nil,
                 confirmID: "income-ok"
@@ -808,7 +808,7 @@ struct L17IncomeDetail: View {
         VStack(alignment: .leading, spacing: 0) {
             Button(action: { session.report(L17Copy("入账口径以平台到账记录为准，已结算不等于已入账", "Credited amounts follow the platform's receipt records; settled does not mean credited")) }) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs * 3 / 4) {
-                    L17Text(L17Copy("已入账分润", "Host share received"), style: .subhead, weight: .medium, color: CheinColor.textSecondary)
+                    L17Text(L17Copy("已入账分润", "Organizer share received"), style: .subhead, weight: .medium, color: CheinColor.textSecondary)
                     L17EarnCountUp(target: 231.6, animated: false, prefix: "¥")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -827,7 +827,7 @@ struct L17IncomeDetail: View {
                 .padding(.horizontal, L17Metric.inset)
                 .padding(.top, L17Metric.inset)
             }
-            L17EarnSection(title: L17Copy("各主题结算", "By topic"))
+            L17EarnSection(title: L17Copy("各主题结算", "By theme"))
             L17EarnList {
                 L17EarnLedgerRow(
                     symbol: L17EarnLedger.icon(1),
