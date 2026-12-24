@@ -143,7 +143,10 @@ class LivePullToRefreshTests(unittest.TestCase):
         self.assertIn('.modifier(L06LiveRefresh(on: CheinSafety.data != nil) { await loadLive(pulled: true) })', views)
         load = body(views, 'private func loadLive(pulled: Bool = false) async {', 'private static func row(')
         self.assertIn('if !pulled { liveFailed = nil }', load)
-        self.assertIn('if pulled, liveRows != nil, liveFailed == nil {\n                session.toast(CheinCopy(zh: "刷新失败，请重试", en: "Couldn\'t refresh. Try again"), haptic: .warning)', load)
+        self.assertIn('let answer = await safety.blockedMembers()\n', load)
+        self.assertIn('guard !Task.isCancelled else { return }\n        switch answer {', load)
+        # A refusal is not a failed connection: signed out shows 登录 as on the first read.
+        self.assertIn('if pulled, message != "signed-out", liveRows != nil, liveFailed == nil {\n                session.toast(CheinCopy(zh: "刷新失败，请重试", en: "Couldn\'t refresh. Try again"), haptic: .warning)', load)
 
 
 class DirectComposerGlyphClampTests(unittest.TestCase):

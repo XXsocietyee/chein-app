@@ -890,7 +890,10 @@ struct BlockedUsersView: View {
     private func loadLive(pulled: Bool = false) async {
         guard let safety = CheinSafety.data else { return }
         if !pulled { liveFailed = nil }
-        switch await safety.blockedMembers() {
+        let answer = await safety.blockedMembers()
+        // A pull the player left (the page went away) changes nothing.
+        guard !Task.isCancelled else { return }
+        switch answer {
         case .loaded(let list):
             deviceOnly = list.deviceOnly
             liveRows = list.members.map(Self.row)
@@ -899,7 +902,8 @@ struct BlockedUsersView: View {
             liveRows = []
             liveFailed = nil
         case .failed(let message):
-            if pulled, liveRows != nil, liveFailed == nil {
+            // Only a failed connection keeps the rows; a refusal (signed out) changes the page as on the first read.
+            if pulled, message != "signed-out", liveRows != nil, liveFailed == nil {
                 session.toast(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"), haptic: .warning)
             } else {
                 liveFailed = message == "signed-out" ? "signed-out" : "error"
