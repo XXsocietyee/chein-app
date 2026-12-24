@@ -317,7 +317,7 @@ struct L17TemplateShelf: View {
                 Text(title.text(lang))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink)
-                    .lineLimit(1)
+                    .l17OneLine()
                 Text(line.text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinPaper.ink2)
@@ -450,7 +450,7 @@ struct L17TemplateShelf: View {
                                     .clipShape(CheinRadius.continuous(CheinRadius.m))
                                     .padding(.bottom, L17Metric.tight - 2)
                                 L17Text(theme.title, style: .subhead, weight: .semibold)
-                                    .lineLimit(1)
+                                    .l17OneLine()
                                 L17Text(topicMeta(theme), style: .caption, color: CheinColor.textTertiary)
                                     .lineLimit(1)
                             }
@@ -520,7 +520,7 @@ struct L17TemplateShelf: View {
                                 .clipShape(CheinRadius.continuous(CheinRadius.m))
                                 .padding(.bottom, L17Metric.tight - 2)
                             L17Text(game.title, style: .subhead, weight: .semibold)
-                                .lineLimit(1)
+                                .l17OneLine()
                             L17Text(game.short, style: .footnote, color: CheinColor.textSecondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -552,7 +552,7 @@ struct L17TemplateShelf: View {
                                             .overlay(Circle().stroke(CheinColor.secondaryFill, lineWidth: 4))
                                         VStack(alignment: .leading, spacing: 2) {
                                             L17Text(game.title, style: .subhead, weight: .medium)
-                                                .lineLimit(1)
+                                                .l17OneLine()
                                             L17Text(game.short, style: .footnote, color: CheinColor.textSecondary)
                                                 .lineLimit(1)
                                         }

@@ -160,5 +160,40 @@ class SegmentLabelsWrap(unittest.TestCase):
                 self.assertNotIn(".lineLimit(1)", body)
 
 
+class TitlesWrapAtLargestText(unittest.TestCase):
+    """22: shelf card titles, my-template titles and 沿途印章 stop names wrap at accessibility sizes."""
+
+    def assertWraps(self, text, anchor):
+        """Every text at `anchor` has its modifiers up to the next view free of `.lineLimit(1)`, and one uses `.l17OneLine()`."""
+        starts = [m.start() for m in re.finditer(re.escape(anchor), text)]
+        self.assertTrue(starts, anchor)
+        wraps = False
+        for i in starts:
+            lines = text[i + len(anchor):].split("\n")[1:6]
+            mods = []
+            for line in lines:
+                if not line.strip().startswith("."):
+                    break
+                mods.append(line.strip())
+            self.assertNotIn(".lineLimit(1)", mods, anchor)
+            wraps = wraps or ".l17OneLine()" in mods
+        self.assertTrue(wraps, anchor)
+
+    def test_shelf_titles(self):
+        shelf = read(L17 + "TemplatesFidShelf.swift")
+        self.assertWraps(shelf, "Text(title.text(lang))\n                    .font(.chein(.body, weight: .semibold))")
+        self.assertWraps(shelf, "L17Text(theme.title, style: .subhead, weight: .semibold)")
+        self.assertWraps(shelf, "L17Text(game.title, style: .subhead, weight: .semibold)")
+        self.assertWraps(shelf, "L17Text(game.title, style: .subhead, weight: .medium)")
+
+    def test_my_template_title(self):
+        self.assertWraps(read(L17 + "MyTemplates.swift"), "Text(row.title.text(lang))")
+
+    def test_stamp_stop_names(self):
+        topics = read(L17 + "Topics.swift")
+        self.assertWraps(topics, "Text(node.name.text(lang))\n                                .font(.chein(.caption))")
+        self.assertWraps(topics, "Text(L17Copy(\"第\\(index + 1)站\", \"Stop \\(index + 1)\").text(lang))\n")
+
+
 if __name__ == "__main__":
     unittest.main()

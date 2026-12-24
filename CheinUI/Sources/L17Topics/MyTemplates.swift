@@ -427,7 +427,7 @@ struct L17MyTemplates: View {
                         Text(row.title.text(lang))
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
-                            .lineLimit(1)
+                            .l17OneLine()
                             .truncationMode(.tail)
                         // `.mt-st` dot + word, `·`, then the note on one line (kobra Item subtitle).
                         HStack(spacing: CheinRadius.xs * 0.75) {

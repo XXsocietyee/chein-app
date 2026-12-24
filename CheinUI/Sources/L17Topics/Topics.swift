@@ -1195,7 +1195,8 @@ struct L17TopicDetail: View {
                             Text(node.name.text(lang))
                                 .font(.chein(.caption))
                                 .foregroundStyle(CheinPaper.ink2)
-                                .lineLimit(1)
+                                .multilineTextAlignment(.center)
+                                .l17OneLine()
                                 .truncationMode(.tail)
                         }
                         .frame(maxWidth: .infinity)
@@ -1237,7 +1238,8 @@ struct L17TopicDetail: View {
                         Text(L17Copy("第\(index + 1)站", "Stop \(index + 1)").text(lang))
                             .font(.chein(.caption))
                             .foregroundStyle(CheinPaper.ink2)
-                            .lineLimit(1)
+                            .multilineTextAlignment(.center)
+                            .l17OneLine()
                     }
                     .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
