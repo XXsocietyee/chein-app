@@ -23,3 +23,20 @@ import CheinRoute
         XCTAssertEqual(delete, .failed(message: nil))
     }
 }
+
+/// U10 lane (12-24): a safety write whose answer was lost after it went out is unconfirmed, never a failure; a refused
+/// write stays a failure. Kept in this file because the test target lists its files in the project.
+@MainActor final class CheinSafetyLiveResultTests: XCTestCase {
+    func testLostAnswerIsUnconfirmed() {
+        XCTAssertEqual(CheinSafetyLive.result(URLError(.timedOut)), .unconfirmed)
+        XCTAssertEqual(CheinSafetyLive.result(URLError(.networkConnectionLost)), .unconfirmed)
+    }
+
+    func testNotSentOrRefusedStaysAFailure() {
+        XCTAssertEqual(CheinSafetyLive.result(URLError(.notConnectedToInternet)), .failed(message: nil))
+        XCTAssertEqual(CheinSafetyLive.result(URLError(.cannotConnectToHost)), .failed(message: nil))
+        XCTAssertEqual(CheinSafetyLive.result(UGCContentSafetyError.serverRejected("已举报过")), .failed(message: "已举报过"))
+        XCTAssertEqual(CheinSafetyLive.result(UGCContentSafetyError.invalidResponse), .failed(message: nil))
+        XCTAssertEqual(CheinSafetyLive.result(UGCContentSafetyError.signedOut), .signedOut)
+    }
+}
