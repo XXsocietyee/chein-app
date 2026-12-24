@@ -37,5 +37,25 @@ class PostEditorSheetTests(unittest.TestCase):
         self.assertIn('await loadLive(liveID)', reread)
 
 
+class PostDraftsPushTests(unittest.TestCase):
+    """5: 草稿箱 is pushed inside the editor's own stack, never a sheet on the editor sheet."""
+
+    def test_drafts_are_a_push_in_the_editor_stack(self):
+        compose = read(L06 + 'PostComposeSheet.swift')
+        root = body(compose, 'CheinNavigationRoot {', '.toolbar {')
+        self.assertIn('.navigationDestination(isPresented: $draftsShown) {', root)
+        self.assertIn('L06PostDraftsPage(entries: draftEntries, pick: pickDraft, remove: removeDraft)', root)
+        self.assertIn('draftsShown = true', body(compose, 'private func openDrafts()', 'private func reloadDrafts()'))
+        self.assertNotIn('sheet = .drafts', compose)
+        self.assertNotIn('U3PostDraftsSheet(', compose)
+
+    def test_the_drafts_page_has_no_close_of_its_own(self):
+        page = body(read(L06 + 'PostComposeSheet.swift'), 'struct L06PostDraftsPage: View {', 'struct L06ComposeRemoveButton')
+        self.assertNotIn('cheinSheetBar', page)
+        self.assertNotIn('CheinSheetRoot', page)
+        self.assertNotIn('cancellationAction', page)
+        self.assertIn('.navigationTitle(CheinCopy(zh: "草稿箱", en: "Drafts").text(lang))', page)
+
+
 if __name__ == '__main__':
     unittest.main()
