@@ -530,6 +530,15 @@
       "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
     },
     {
+      "file": "App/CheinDataL18PublishLive.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Passes UserDefaults to the template adoption journal of App/TemplateAdoptionViews.swift (same record, same author:template-adoption:v1:... key per owner/scope/source template) when a template is adopted in the native editor; no own key",
+      "retention": "As App/TemplateAdoptionViews.swift: 待隐私评审确定 / pending privacy review",
+      "deletion": "The record goes when the adoption has a known answer; 退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
+    },
+    {
       "file": "App/TemplateAdoptionViews.swift",
       "kinds": [
         "userDefaults"
