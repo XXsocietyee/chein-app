@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 // Shared pieces for the four template pages (template-detail, topic-preview,
 // topic-template-detail, template-shelf). Everything here is prefixed L17Tpl.
