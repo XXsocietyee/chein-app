@@ -107,7 +107,7 @@ public struct StoryRunView: View {
             if let walk, let to = walk.to, let first = chapters.first { StoryTitleWalk(name: first.name, from: walk.from, to: to) { self.walk = nil } }
             if let spot = rolling { duel(spot).id(spot) }
             // 掷骰那一场自己画输赢和加减
-            if host.stage == .story, !isRolling { SRFeelOverlay(stage: feel.stage, ink: Color(skin.ink), hasStrip: isAsking).ignoresSafeArea() }
+            if host.stage == .story, !isRolling { SRFeelOverlay(stage: feel.stage, ink: Color(skin.ink), tint: dotTint, hasStrip: isAsking).ignoresSafeArea() }
         }
         .background { GeometryReader { g in Color.clear.onAppear { screen = g.size }.onChange(of: g.size) { _, new in screen = new } }.ignoresSafeArea() }
         .environment(\.storySkin, StorySkin(look, palette))
@@ -314,6 +314,11 @@ public struct StoryRunView: View {
     }
     private var barSkin: StorySkin? { bar.map { StorySkin(look, palette).on(ground: $0.ground, ink: $0.ink, isLight: isPale) } }
     /// 状态栏要深字还是浅字。
+    /// 圆形句号那种题，心和星跟「提示」两个字一个颜色；做完以后底色收回去，用正文的。
+    private var dotTint: Color? {
+        guard isAsking, look.choiceStyle == .dot, opened?.ask.question.body.kind == .choice else { return nil }
+        return Color(bar?.ink ?? skin.ink)
+    }
     private var isPale: Bool { bar?.flipsStatusBar(skin) == true ? !skin.isLight : skin.isLight }
     private var isCovered: Bool { switch host.cover { case .stop, .side, .heal: true; default: false } }
 
