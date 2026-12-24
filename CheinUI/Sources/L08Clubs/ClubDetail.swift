@@ -1404,9 +1404,7 @@ struct ClubDetailPage: View {
             HStack(spacing: 0) {
                 Spacer()
                 eventsHeadButton(CheinCopy(zh: "发布主题", en: "Publish theme")) { sheet = .publish }
-                if CheinSessionPage.activityPublishShown {
-                    eventsHeadButton(CheinCopy(zh: "发布活动", en: "Publish event")) { publishActivity() }
-                }
+                eventsHeadButton(CheinCopy(zh: "发布活动", en: "Publish event")) { publishActivity() }
             }
             .listRowInsets(EdgeInsets())
             .listRowBackground(CheinPaper.ground)
@@ -2248,9 +2246,7 @@ struct ClubDetailPage: View {
                 }
                 if perms.publish {
                     CheinRow(CheinCopy(zh: "发布主题", en: "Publish theme").text(lang)) { sheet = .publish }
-                    if CheinSessionPage.activityPublishShown {
-                        CheinRow(CheinCopy(zh: "发布活动", en: "Publish event").text(lang)) { publishActivity() }
-                    }
+                    CheinRow(CheinCopy(zh: "发布活动", en: "Publish event").text(lang)) { publishActivity() }
                 }
             }
             .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
@@ -3555,9 +3551,7 @@ struct ClubDetailPage: View {
             L08Group {
                 if p.publish {
                     CheinRow(CheinCopy(zh: "发布主题", en: "Publish theme").text(lang)) { sheet = .publish }
-                    if CheinSessionPage.activityPublishShown {
-                        CheinRow(CheinCopy(zh: "发布活动", en: "Publish event").text(lang)) { publishActivity() }
-                    }
+                    CheinRow(CheinCopy(zh: "发布活动", en: "Publish event").text(lang)) { publishActivity() }
                 }
                 if role.owner {
                     CheinRow(CheinCopy(zh: "开一场", en: "Host one").text(lang)) {
