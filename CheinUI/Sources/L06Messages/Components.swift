@@ -189,6 +189,22 @@ struct L06Hold<Content: View>: View {
     }
 }
 
+/// Pull to refresh on a page that reads from the server: `action` is the page's own live read, awaited, and the page
+/// keeps what it shows while it reads. A sample page has nothing to read and no pull.
+struct L06LiveRefresh: ViewModifier {
+    let on: Bool
+    let action: () async -> Void
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if on {
+            content.refreshable { await action() }
+        } else {
+            content
+        }
+    }
+}
+
 private struct L06PanelHeight: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
