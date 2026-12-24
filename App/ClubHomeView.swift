@@ -245,7 +245,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                     .accessibilityIdentifier("club.im.inbox")
                 }
             }
-            if !discoveryScope.isMerchantViewer && (topTab == .club || community == nil) {
+            if PlayerLaunch.aiFeaturesEnabled && !discoveryScope.isMerchantViewer && (topTab == .club || community == nil) {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         CYHaptics.selection.play()

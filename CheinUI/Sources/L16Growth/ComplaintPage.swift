@@ -142,7 +142,7 @@ struct ComplaintPage: View {
     }
 
     var body: some View {
-        L16Page(title: CheinCopy(zh: "投诉与建议", en: "Complaints & suggestions")) {
+        L16Page(title: CheinCopy(zh: "投诉建议", en: "Feedback")) {
             switch phase {
             case "signed-out":
                 L16ComplStateBox(symbol: "person", title: CheinCopy(zh: "登录后发起投诉与查看进展", en: "Sign in to file complaints and track progress"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {

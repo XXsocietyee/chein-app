@@ -779,13 +779,13 @@ struct OfficialOrganizerView: View {
             case "blocked":
                 return ("xmark", CheinPaper.danger, CheinCopy(zh: "发布检查未通过", en: "Publish check failed"), CheinCopy(zh: "需先处理：缺少任务", en: "Fix first: tasks missing"))
             case "unknown":
-                return ("questionmark", CheinPaper.ink2, CheinCopy(zh: "发布检查结果没读到", en: "Couldn't read the publish check"), CheinCopy(zh: "下拉刷新后再试", en: "Pull to refresh and try again"))
+                return ("questionmark", CheinPaper.ink2, CheinCopy(zh: "发布检查结果加载失败", en: "Couldn't load the publish check"), CheinCopy(zh: "下拉刷新后再试", en: "Pull to refresh and try again"))
             default:
                 return ("checkmark", CheinPaper.jade, CheinCopy(zh: "发布检查已通过", en: "Publish check passed"), CheinCopy(zh: "发布后对报名可见", en: "Visible for sign-up once published"))
             }
         }()
         let enabled = !(current == "blocked" || current == "unknown" || published)
-        let hint: CheinCopy? = current == "unknown" ? CheinCopy(zh: "活动状态没读到，刷新后再操作", en: "Status unknown; refresh before acting")
+        let hint: CheinCopy? = current == "unknown" ? CheinCopy(zh: "活动状态加载失败，请刷新后再操作", en: "Couldn't load the status. Refresh before acting.")
             : (published ? CheinCopy(zh: "活动已发布，只有草稿需要发布", en: "Already published; only drafts need publishing") : nil)
         return L11OpsCard {
             HStack(spacing: CheinRadius.s) {

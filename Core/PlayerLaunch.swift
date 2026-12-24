@@ -13,8 +13,23 @@ public enum PlayerLaunch {
     public static let merchantCenterEnabled = false
     #endif
 
-    /// v1 ships no AI creation (AIGC filing). Every 用 AI 创作 entry reads this flag.
-    public static let aiCreationEnabled = false
+    /// Version 1.0 has no AI features. Every AI entry point, link and address (`AIFeatureRoutes`) reads this one flag,
+    /// in every market and every build.
+    public static let aiFeaturesEnabled = false
+
+    /// Every 用 AI 创作 entry reads this flag. It can only be on together with `aiFeaturesEnabled`.
+    public static let aiCreationEnabled = aiFeaturesEnabled && false
+
+    /// Mini-program pages that are an AI feature.
+    public static let aiPages: Set<String> = [
+        "pages/merchant/marketing/ai-insight/index",
+        "pages/merchant/decor/ai-npc/index",
+    ]
+
+    /// True when a link to `page` shows the "not available" state because AI is off.
+    public static func isClosedAIPage(_ page: String, enabled: Bool = PlayerLaunch.aiFeaturesEnabled) -> Bool {
+        !enabled && aiPages.contains(page)
+    }
 
     /// The player home page. A hidden link lands here instead of failing.
     public static let playerHomePage = "pages/index/index"

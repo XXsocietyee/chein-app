@@ -119,7 +119,7 @@ struct ClubsPage: View {
                     } else {
                         L01ClubsStateBox(
                             symbol: "wifi.slash",
-                            title: CheinCopy(zh: "俱乐部没有加载出来", en: "Clubs didn't load"),
+                            title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
                             detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
                             actionTitle: CheinCopy(zh: "重试", en: "Retry")
                         ) {

@@ -253,7 +253,7 @@ struct PublishActivityScreen: View {
         case "load-error":
             ScrollView {
                 L18Cuv.error(
-                    CheinCopy(zh: "活动没加载出来", en: "Couldn’t load this event"),
+                    CheinCopy(zh: "加载失败", en: "Couldn't load"),
                     button: CheinCopy(zh: "重新加载", en: "Reload")
                 ) { apply("normal") }
             }

@@ -84,11 +84,8 @@ REVIEWED = {
     # Not this pass: other agents own these files (listed in the PR).
     'L06Messages/ChatView.swift': (2, 'Owned by another agent in this batch; the save rows are reported in the PR, not changed here.'),
     # L19Games: see L19.
-    'L19Games/L19Copy.swift': (5, L19),
     'L19Games/L19GamePicture.swift': (4, L19),
-    'L19Games/L19Sheets.swift': (1, L19),
     'L19Games/L19CityLobbyCopy.swift': (1, L19),
-    'L19Games/L19Chrome.swift': (2, L19),
 }
 
 

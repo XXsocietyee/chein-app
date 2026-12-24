@@ -50,7 +50,7 @@ extension EnvironmentValues {
         // Figma's Icon/chart · Icon/store · Icon/route · Icon/cal.
         Section {
             HStack(alignment: .top, spacing: CYSpacing.sm) {
-                if access.canReadMarketing {
+                if PlayerLaunch.aiFeaturesEnabled, access.canReadMarketing {
                     QuestifyRoundAction(title: tool("merchantOps.marketing.tool.insight"), systemImage: "chart.bar.xaxis", action: onInsight)
                         .accessibilityIdentifier("merchantOps.marketing.tool.insight")
                 }
