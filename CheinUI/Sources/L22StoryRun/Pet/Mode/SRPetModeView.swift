@@ -154,7 +154,10 @@ struct SRPetModeView<Ground: View, Pet: View>: View {
                     }.buttonStyle(SRPetModePress())
                 }
             }
-        }.scrollBounceBehavior(.basedOnSize, axes: .horizontal).disabled(scene.speech == .dots)
+        }
+        // 不限住就会撑满整屏的高，把球、饼干、零件一起顶到半空
+        .fixedSize(horizontal: false, vertical: true)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal).disabled(scene.speech == .dots)
     }
 
     /// 动手模块做成以后的奖励和按钮，和小游戏的一样。

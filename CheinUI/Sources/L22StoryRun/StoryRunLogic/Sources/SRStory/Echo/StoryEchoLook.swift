@@ -21,6 +21,21 @@ public enum StoryEchoMetrics {
     public static func pictureRadius(_ look: Look) -> Double { switch look { case .survival: 8; case .cyber: 0; case .stardust, .paper: 3 } }
 }
 
+/// 这一路留在记号上的样子，照 dot.js 的 `marks()`：外面一圈画到哪，边上磕掉几个口。剧情选择没有对错，不算在里面。
+public struct StoryEchoMarks: Equatable, Sendable {
+    /// 一次就答对的占全部题的几成。
+    public var ring: Double
+    /// 答错过几次，最多 9 个口。
+    public var nicks: Int
+    public static let none = StoryEchoMarks(ring: 0, nicks: 0)
+
+    init(ring: Double, nicks: Int) { self.ring = ring; self.nicks = nicks }
+    public init(first: Int, wrong: Int, questions: Int) {
+        ring = questions > 0 ? min(1, max(0, Double(first) / Double(questions))) : 0
+        nicks = min(9, max(0, wrong))
+    }
+}
+
 /// 手写用的几种颜色。照 echo.js 的 `INK.color` 和 kind.js 的 `NEON`：不是主题的强调色。
 public struct StoryInkPaint: Equatable, Sendable {
     /// 墨：深底往白里兑四分之一，浅底往黑里兑一半多。
