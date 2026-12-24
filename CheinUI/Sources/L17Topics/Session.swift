@@ -115,7 +115,8 @@ enum L17Presented: Identifiable, Equatable {
 
     var isFull: Bool {
         switch self {
-        case .menu, .share, .qr, .loginHint, .photo, .viewer:
+        // .audit: two or three timeline rows, so it opens at half height and drags to large.
+        case .menu, .share, .qr, .loginHint, .photo, .viewer, .audit:
             return false
         default:
             return true

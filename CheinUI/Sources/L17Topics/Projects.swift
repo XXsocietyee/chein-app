@@ -748,6 +748,7 @@ struct L17ProjectCard: View {
     var onSwipeDelete: (() -> Void)? = nil
 
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var actions: [L17ProjAction] {
         project.invite ? [] : L17ProjOps.actions(for: project, session: $session)
@@ -809,7 +810,7 @@ struct L17ProjectCard: View {
                 .l17OneLine()
                 if project.status == "未通过", let reason = project.reason {
                     L17Text(L17Copy("审核意见：\(reason.zh)", "Review comments: \(reason.en)"), style: .footnote, color: CheinColor.destructive)
-                        .lineLimit(2)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1152,6 +1153,25 @@ struct L17ProjectDetail: View {
         livePhase = "normal"
     }
 
+    /// Pull to refresh: the project's tab is read again while the page stays; a failed read keeps what is shown.
+    private func refresh() async {
+        guard liveMode, let ref = liveRef, let provider = L17Live.provider, provider.l17SignedIn else { return }
+        let result: CheinLoad<[L17LiveProject]> = await provider.l17MyProjects(kind: ref.kind)
+        switch result {
+        case .loaded(let rows):
+            L17LiveCache.projects[ref.kind] = rows.map { L17Live.project($0) }
+            for row in rows { L17LiveCache.projectRefs["live-\(row.kind)-\(row.id)"] = (row.kind, row.id) }
+        case .empty:
+            L17LiveCache.projects[ref.kind] = []
+        case .failed:
+            session.report(L17Copy("加载失败，请重试", "Couldn't load. Try again"))
+            return
+        case .loading:
+            return
+        }
+        await load()
+    }
+
     private var status: String {
         switch session.pageState {
         case "review": return "审核中"
@@ -1290,6 +1310,7 @@ struct L17ProjectDetail: View {
             }
         }
         .coordinateSpace(.named(L17ProjScrollKey.space))
+        .refreshable { await refresh() }
         .l17BottomBar(overlapping: 10) {
             if hasPrimary {
                 primary
@@ -1404,8 +1425,12 @@ struct L17ProjectDetail: View {
     }
 
     private func bannerRow(_ symbol: String, tone: Color, title: CheinCopy, detail: CheinCopy?, action: CheinCopy, run: @escaping () -> Void) -> some View {
-        L17ProjGroup {
-            HStack(spacing: L17ProjRowMetric.gap) {
+        // At accessibility sizes the action goes under the text instead of squeezing it.
+        let layout: AnyLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: L17ProjRowMetric.gap))
+            : AnyLayout(HStackLayout(spacing: L17ProjRowMetric.gap))
+        return L17ProjGroup {
+            layout {
                 L17ProjTile(symbol: symbol, tint: tone)
                 VStack(alignment: .leading, spacing: 3) {
                     L17Text(title, style: .body, weight: .semibold)

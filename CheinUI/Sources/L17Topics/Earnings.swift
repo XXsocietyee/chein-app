@@ -12,6 +12,7 @@ struct L17Earnings: View {
     /// 近 6 个月 bars from the analysis read; nil until it loads (the chart stays hidden while live data is missing).
     @State private var liveChart: L17LiveAnalysis?
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// The live provider, only for the normal prototype state (other states stay previews).
     private var provider: L17TopicsData? {
@@ -64,6 +65,21 @@ struct L17Earnings: View {
             }
         }
         .task { await reload() }
+        .refreshable { await refresh() }
+    }
+
+    /// Pull to refresh: reads the server again while the page stays as it is; a failed read keeps what is shown.
+    private func refresh() async {
+        guard let provider, provider.l17SignedIn else { return }
+        let result: CheinLoad<L17LiveEarnings> = await provider.l17Earnings()
+        if case .failed = result, liveValue != nil {
+            session.report(L17Copy("加载失败，请重试", "Couldn't load. Try again"))
+        } else {
+            live = result
+        }
+        if case .loaded(let value) = await provider.l17Analysis(), value.income.count == 6, value.months.count == 6 {
+            liveChart = value
+        }
     }
 
     private func reload() async {
@@ -148,7 +164,11 @@ struct L17Earnings: View {
                 }
             }
             .padding(.top, CheinRadius.xs * 3 / 4)
-            HStack(alignment: .top, spacing: L17Metric.tight) {
+            // At accessibility sizes the round actions stack instead of wrapping their labels letter by letter.
+            let actionLayout: AnyLayout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: L17Metric.stack))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: L17Metric.tight))
+            actionLayout {
                 // QA-163 (OWNER-DECISIONS-1219 #5/#23/#41): 提现 opens the withdrawal page (amounts + the counterpart's
                 // WeChat, no money moves), not the platform support alert. Live has no counterpart read, so no entry.
                 if !L17Live.isLive {
@@ -312,6 +332,8 @@ struct L17Earnings: View {
                         chevron: false
                     ) {}
                     .allowsHitTesting(false)
+                    // Shown, not tappable: VoiceOver reads a value, not a button.
+                    .accessibilityRemoveTraits(.isButton)
                 } else {
                     L17EarnLedgerRow(
                         symbol: "dollarsign.circle",
@@ -483,6 +505,19 @@ struct L17IncomeDetail: View {
         apply(result, page: 1)
     }
 
+    /// Pull to refresh: page 1 again with the rows still on screen; a failed read keeps them.
+    private func refresh() async {
+        guard let provider, provider.l17SignedIn, filter != 3 else { return }
+        let requested = filter
+        let result: CheinLoad<L17LiveIncomePage> = await provider.l17Income(filter: liveFilter(requested), page: 1)
+        guard requested == filter else { return }
+        if case .failed = result, !liveRows.isEmpty {
+            session.report(L17Copy("加载失败，请重试", "Couldn't load. Try again"))
+            return
+        }
+        apply(result, page: 1)
+    }
+
     private func apply(_ result: CheinLoad<L17LiveIncomePage>, page: Int) {
         switch result {
         case .loaded(let value):
@@ -568,6 +603,7 @@ struct L17IncomeDetail: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .task(id: filter) { await reload() }
+        .refreshable { await refresh() }
         .onChange(of: session.dialogTick) { _, _ in
             if session.dialogPick == "income-ok" {
                 session.report(L17Copy("好", "OK"))
@@ -812,6 +848,7 @@ struct L17Analysis: View {
     /// Live analysis (`L17TopicsData.l17Analysis`); nil until the first load or when no provider is registered.
     @State private var live: CheinLoad<L17LiveAnalysis>?
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// The live provider, only for the normal prototype state (other states stay previews).
     private var provider: L17TopicsData? {
@@ -840,6 +877,17 @@ struct L17Analysis: View {
         guard let provider, provider.l17SignedIn else { return }
         live = .loading
         live = await provider.l17Analysis()
+    }
+
+    /// Pull to refresh: the chart stays while the server is read again; a failed read keeps it.
+    private func refresh() async {
+        guard let provider, provider.l17SignedIn else { return }
+        let result: CheinLoad<L17LiveAnalysis> = await provider.l17Analysis()
+        if case .failed = result, liveValue != nil {
+            session.report(L17Copy("加载失败，请重试", "Couldn't load. Try again"))
+        } else {
+            live = result
+        }
     }
 
     private var months: [CheinCopy] {
@@ -902,6 +950,7 @@ struct L17Analysis: View {
             .padding(.bottom, L17Metric.block)
         }
         .task { await reload() }
+        .refreshable { await refresh() }
     }
 
     /// The six bars; nil (no chart) when the live read has not six months: never the sample series in a live app.
@@ -931,9 +980,12 @@ struct L17Analysis: View {
                         session.go("income-detail", params: [:], state: source.2 == "brand" ? "brand" : "normal")
                     }) {
                         VStack(alignment: .leading, spacing: CheinRadius.xs + CheinRadius.xs / 4) {
-                            HStack(alignment: .firstTextBaseline) {
+                            let sourceLayout: AnyLayout = typeSize.isAccessibilitySize
+                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+                                : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+                            sourceLayout {
                                 L17Text(source.0, style: .body)
-                                Spacer(minLength: L17Metric.tight)
+                                if !typeSize.isAccessibilitySize { Spacer(minLength: L17Metric.tight) }
                                 Text(verbatim: "\(L17Currency.sign(liveValue?.currency))\(L17Data.money(source.1))")
                                     .font(.chein(.body, weight: .semibold))
                                     .monospacedDigit()
