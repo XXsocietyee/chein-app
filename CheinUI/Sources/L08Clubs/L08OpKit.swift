@@ -313,6 +313,8 @@ struct L08OpBottomBar<Content: View>: View {
 /// The prototype's push params for the owner tools. A caller sets these right before `session.open(...)`;
 /// the page reads them once when it is created and clears them on appear.
 enum L08OpLaunch {
+    /// club-badges: the club's name from the club page that opens it (the badge board carries none).
+    static var clubName: CheinCopy?
     /// club-roles `params.member` (club-members › 权限): the zh name preselected under 选择成员.
     static var member: String = ""
     /// club-notify `params.activityId` (场次工具 › 通知本场成员): session notice mode.

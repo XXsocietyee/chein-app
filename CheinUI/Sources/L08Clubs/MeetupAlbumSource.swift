@@ -67,11 +67,18 @@ protocol MeetupAlbumSource: AnyObject {
     func createShare(activityID: String, expiresInHours: Int) async -> MeetupAlbumShareLink?
     /// `/share/revoke`.
     func revokeShare(shareID: String) async -> MeetupAlbumWrite
+    /// False while the write routes are off: the page shows no 加照片, 撤下 / 删除 or 申诉 (a closed feature has no way in).
+    var writesOpen: Bool { get }
+}
+
+extension MeetupAlbumSource {
+    var writesOpen: Bool { true }
 }
 
 /// Live implementation while the routes are switched off: everything is "not open yet".
 @MainActor
 final class MeetupAlbumNotOpen: MeetupAlbumSource {
+    var writesOpen: Bool { false }
     func load(activityID: String?) async -> MeetupAlbumLoad { .notOpen }
     func more(activityID: String, pageNum: Int) async -> MeetupAlbumPageLoad { .notOpen }
     func remove(photoID: String, kind: MeetupAlbumRemoval) async -> MeetupAlbumWrite { .notOpen }
