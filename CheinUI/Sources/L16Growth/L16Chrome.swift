@@ -1278,7 +1278,17 @@ public struct L16Screen: View {
     @State private var stack: [L16Dest]
 
     public init(pageID: String, state: String = "normal", param: String? = nil, memberID: Int? = nil) {
-        _stack = State(initialValue: [L16Dest(pageID: pageID, state: state, param: param, memberID: memberID)])
+        var shown = state
+        var member = memberID
+        #if DEBUG
+        // `<page>@live` (CheinHost, previews): the page's live view with scripted answers (L16LiveSample.swift).
+        if state == "live", CheinData.samplesAllowed {
+            L16LiveSample.install()
+            shown = "normal"
+            if pageID == "report" { member = member ?? L16LiveSample.reportedMember }
+        }
+        #endif
+        _stack = State(initialValue: [L16Dest(pageID: pageID, state: shown, param: param, memberID: member)])
     }
 
     public var body: some View {
@@ -1410,7 +1420,7 @@ public struct L16Screen: View {
     @ViewBuilder
     private func reportPage(_ dest: L16Dest) -> some View {
         let history = CheinSessionPage.path(for: "report-list")
-        switch L16ReportRoute(dest, hosted: sessionPage != nil, live: L16Live.data != nil, safety: CheinSafety.data != nil) {
+        switch L16ReportRoute(dest, hosted: sessionPage != nil, live: L16Live.data != nil, safety: L16Live.safety != nil) {
         case .member(let memberID):
             ReportPage(state: "normal", target: "用户", memberID: memberID)
         case .missingTarget:

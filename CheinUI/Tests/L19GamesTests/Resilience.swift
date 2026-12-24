@@ -239,7 +239,7 @@ struct L19ResilienceTests {
             .appendingPathComponent("Resources/DebugFixtures/gameplay-fixture-1220.json")
         try L19FixtureWorld.install(json: Data(contentsOf: url))
         defer { L19FixtureWorld.reset() }
-        for page in ["monopoly", "city-fog", "orienteering", "play-session"] {
+        for page in ["monopoly", "city-fog", "orienteering", "orient-world", "play-session"] {
             let model = L19Session(pageID: page, state: "normal")
             model.webGameFailed()
             #expect(model.state == L19Recovery.web.rawValue, "\(page)")
@@ -248,6 +248,15 @@ struct L19ResilienceTests {
             #expect(model.webReloadTick == tick + 1)
             #expect(model.state == "normal")
         }
+    }
+
+    @Test func aGameWithoutAScopeLeavesWithoutClaimingASave() async {
+        CheinData.reset()
+        let model = L19Session(pageID: "orienteering", state: "normal")
+        model.webGameFailed()
+        await model.saveAndExit()
+        #expect(model.outcome == nil, "nothing is known about progress without a play scope")
+        #expect(L19RecoveryCopy.detail(.web).zh.isEmpty)
     }
 
     // MARK: (4) closed / unsafe place

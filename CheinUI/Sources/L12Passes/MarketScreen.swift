@@ -111,12 +111,24 @@ struct MarketScreen: View {
                 session.open(CheinLink.to("points-history"))
             }))
         }
-        items.append(CheinPaperStat(
-            L12Copy.memberName.text(lang),
-            value: (memberActive ? L12Copy.activated : L12Copy.notEnabled).text(lang),
-            action: { session.open(CheinLink.to("market-membership")) }
-        ))
+        if showsPassTile {
+            items.append(CheinPaperStat(
+                L12Copy.memberName.text(lang),
+                value: (memberActive ? L12Copy.activated : L12Copy.notEnabled).text(lang),
+                action: { session.open(CheinLink.to("market-membership")) }
+            ))
+        }
         return items
+    }
+
+    /// Review 12-24: live, the 城瘾通行证 tile leads somewhere real only for an owned pass or while the Apple pass is on
+    /// sale (`L12PassShop`: not closed, with plans); otherwise 未开通 would open a page that can only fail. Previews
+    /// keep the tile.
+    private var showsPassTile: Bool {
+        guard let data = L12Live.data else { return true }
+        if memberActive { return true }
+        guard let shop = data.passShop else { return false }
+        return shop.phase != .closed && !shop.plans.isEmpty
     }
 
     private var products: [L12Product] {

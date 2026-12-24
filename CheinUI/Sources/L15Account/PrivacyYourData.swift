@@ -84,19 +84,10 @@ public struct ConsentRecordOriginal: Sendable, Equatable {
     var showsUsage: Bool { if let usage, usage != .hidden { return true }; return false }
     var showsGroup: Bool { showsUsage || copyOffered || consentOffered }
 
-    /// The registered source; in CheinHost `privacy@live` the scripted one that answers late (DEBUG only).
-    static func source(state: String) -> PrivacyYourDataSource? {
-        if let live = PrivacyYourDataResolver.source { return live }
-        #if DEBUG
-        if CheinData.samplesAllowed, state == "live" { return PrivacyYourDataLateSample.shared }
-        #endif
-        return nil
-    }
-
     /// `state` is the page's review state (proto usage-on, usage-failed, copy-off, consent-off, data-server-off, signed-out).
     func load(state: String) async {
         failed = false
-        guard let source = Self.source(state: state) else {
+        guard let source = PrivacyYourDataResolver.source else {
             // Samples: Debug previews / CheinHost only.
             guard CheinData.showsSample("privacy"), state != "data-server-off" else { usage = .hidden; return }
             usageOn = state == "usage-on"
@@ -193,7 +184,7 @@ struct PrivacyYourDataGroup: View {
         }
         withAnimation(reduceMotion ? nil : CheinMotion.pop) { model.usageOn = next }
         hub.pulse(.selection)
-        guard let source = PrivacyYourDataModel.source(state: state) else {
+        guard let source = PrivacyYourDataResolver.source else {
             if state == "usage-failed" { revert(to: before) }
             return
         }
@@ -235,36 +226,3 @@ enum PrivacyYourDataStyle {
     /// The approved page's own tile for a row without a colour, as on 漫游定位.
     static var well: Color { CheinPaper.leadWell }
 }
-
-#if DEBUG
-/// CheinHost `privacy@live`: the live 你的数据 with scripted answers that arrive after the page is on screen, so the
-/// picture proves the group loads by itself (it stayed empty while its own `.task` hung on the empty group).
-@MainActor final class PrivacyYourDataLateSample: PrivacyYourDataSource {
-    static let shared = PrivacyYourDataLateSample()
-    private var on = false
-    private let delay: Duration = .seconds(1.2)
-
-    func privacyUsage() async -> PrivacyUsageRead {
-        try? await Task.sleep(for: delay)
-        return .ready(on: on)
-    }
-
-    func privacyUsageSet(_ on: Bool) async -> PrivacyUsageWrite {
-        try? await Task.sleep(for: .seconds(0.4))
-        self.on = on
-        return .saved(on: on)
-    }
-
-    func privacyDataCopyOffered() async -> Bool {
-        try? await Task.sleep(for: delay)
-        return true
-    }
-
-    func consentRecords(before cursor: String?) async -> ConsentRecordRead {
-        try? await Task.sleep(for: delay)
-        return .page([], next: nil)
-    }
-
-    func consentRecordOriginal(_ id: String) async -> ConsentRecordOriginal? { nil }
-}
-#endif

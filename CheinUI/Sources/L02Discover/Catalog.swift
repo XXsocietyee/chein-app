@@ -14,12 +14,12 @@ public enum L02Discover {
         CheinPageSpec(
             id: "topic-list",
             title: "推荐主题",
-            states: ["normal", "loading", "empty", "error", "refreshing", "offline"]
+            states: ["normal", "loading", "empty", "error", "refreshing", "offline", "live", "live-empty"]
         ),
         CheinPageSpec(
             id: "activity-list",
             title: "官方活动",
-            states: ["normal", "loading", "empty", "error", "signed-out", "refreshing", "denied"]
+            states: ["normal", "loading", "empty", "error", "signed-out", "refreshing", "denied", "live"]
         ),
         CheinPageSpec(
             id: "merchant-intro",
@@ -29,12 +29,12 @@ public enum L02Discover {
         CheinPageSpec(
             id: "search",
             title: "搜索",
-            states: ["normal", "no-history", "no-category", "loading", "error"]
+            states: ["normal", "no-history", "no-category", "loading", "error", "live"]
         ),
         CheinPageSpec(
             id: "search-results",
             title: "搜索结果",
-            states: ["normal", "loading", "empty", "error", "load-more-error", "club-denied"]
+            states: ["normal", "loading", "empty", "error", "load-more-error", "club-denied", "live"]
         ),
         CheinPageSpec(
             id: "search-map",
@@ -54,17 +54,17 @@ public enum L02Discover {
         CheinPageSpec(
             id: "my-likes",
             title: "我的收藏",
-            states: ["normal", "loading", "refreshing", "partial", "empty", "error", "signed-out"]
+            states: ["normal", "loading", "refreshing", "partial", "empty", "error", "signed-out", "live", "live-empty"]
         ),
         CheinPageSpec(
             id: "notifications",
             title: "通知",
-            states: ["normal", "loading", "empty", "error", "signed-out", "offline", "invite"]
+            states: ["normal", "loading", "empty", "error", "signed-out", "offline", "invite", "live", "live-empty"]
         ),
         CheinPageSpec(
             id: "notify-settings",
             title: "通知设置",
-            states: ["normal", "denied", "quiet", "loading", "error", "signed-out"]
+            states: ["normal", "denied", "quiet", "loading", "error", "signed-out", "live"]
         ),
         CheinPageSpec(
             id: "scan-entry",
@@ -80,7 +80,15 @@ public struct L02DiscoverScreen: View {
     private let lang: CheinLang
 
     public init(pageID: String, state: String = "normal", lang: CheinLang = .zh) {
-        _session = StateObject(wrappedValue: L02Session(pageID: pageID, state: state))
+        #if DEBUG
+        // The declared `live*` states (`states` in U3DiscoverLiveSample.swift): the live page with scripted answers
+        // (CheinHost launches fresh for every shot). Other pages' `live*` states (search-map's own script) pass through
+        // unchanged. The providers are in before the session is built, so it starts as a live session does.
+        let opened = U3DiscoverLive.open(pageID, state)
+        #else
+        let opened = state
+        #endif
+        _session = StateObject(wrappedValue: L02Session(pageID: pageID, state: opened))
         self.lang = lang
     }
 

@@ -90,7 +90,7 @@ struct PrivacyScreen: View {
     private var showsManage: Bool {
         switch phase {
         case "normal", "error", "media-empty", "home-city-error", "presence-error", "roam-error", "media-error", "media-denied",
-             "usage-on", "usage-failed", "copy-off", "consent-off", "data-server-off", "live":
+             "usage-on", "usage-failed", "copy-off", "consent-off", "data-server-off":
             return true
         default:
             return false

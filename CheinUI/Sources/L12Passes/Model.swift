@@ -119,7 +119,8 @@ enum L12Data {
             kind: L12Copy.cityPack,
             city: L12Copy.shanghai,
             name: L12Copy.riverside,
-            validity: L12Copy.cityExplore,
+            // A period, never a category (HTML market.js:12 writes 城市探索 here; ui-3 12-24: the real period).
+            validity: L12Copy.monthValidity,
             cover: 3,
             seats: L12Copy.cityExplore,
             seatsArePeople: false,

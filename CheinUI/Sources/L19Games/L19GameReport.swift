@@ -428,7 +428,7 @@ struct L19GameReportSheet: View {
             .padding(.bottom, CheinSpace.cardGap)
         }
         .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             HStack(spacing: CheinRadius.xs) {
                 if sending { ProgressView().tint(CheinPaper.ink) }
                 CheinButton(t(buttonTitle), kind: canSend ? .primary : .secondary, enabled: canSend, haptic: .light,
@@ -436,7 +436,8 @@ struct L19GameReportSheet: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.vertical, CheinRadius.xs)
-            .background(CheinPaper.ground)
+            // The bar's own top padding is CheinRadius.xs: the fade covers it first, then adds the rest of its band.
+            .cheinBottomFade(overlapping: CheinRadius.xs)
         }
     }
 

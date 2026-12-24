@@ -200,12 +200,9 @@ struct Studio2TestReportView: View {
         PButton(Studio2TestCopy.playAgain.zh, en: Studio2TestCopy.playAgain.en, kind: .secondary, haptic: .light) {
             withAnimation(CheinMotion.push) { engine.restart() }
         }
-        if engine.report.problems.isEmpty {
-            // Every chapter works: on to 发布主题.
-            PButton(Studio2TestCopy.publish.zh, en: Studio2TestCopy.publish.en) { session.open("publish-topic") }
-        } else {
-            PButton(Studio2TestCopy.backToEdit.zh, en: Studio2TestCopy.backToEdit.en) { session.back() }
-        }
+        // The story editor has no publish step for a draft yet (its 完成 returns to 发布主题), so a clean run also
+        // goes back to the editor that opened the test; 发布 here opened the old 发布主题 form without the draft.
+        PButton(Studio2TestCopy.backToEdit.zh, en: Studio2TestCopy.backToEdit.en) { session.back() }
     }
 
     @ViewBuilder private func stats(_ report: Studio2TestReport, spread: Bool) -> some View {
@@ -267,7 +264,9 @@ struct Studio2TestReportView: View {
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
             Tap(action: {
-                session.open("studio2-editor", params: ["draftID": engine.draft.id, "chapterID": problem.chapterID])
+                // Back to the editor that opened the test, at this chapter (`Studio2TestReturn`); never a second editor.
+                Studio2TestReturn.set(draftID: engine.draft.id, chapterID: problem.chapterID)
+                session.back()
             }, haptic: .selection) {
                 Text(Studio2TestCopy.fix.text(lang))
                     .font(.chein(.subhead, weight: .semibold))

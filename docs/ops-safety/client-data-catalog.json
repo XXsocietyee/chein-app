@@ -770,7 +770,7 @@
       "kinds": [
         "userDefaults"
       ],
-      "purpose": "Reads the in-app haptics preference via SettingsSoundPreferences.storageKey (non-sensitive); writes nothing",
+      "purpose": "Reads the in-app haptics preference: chein.haptics.enabled once the player has set it, else SettingsSoundPreferences.storageKey (non-sensitive); writes nothing",
       "retention": "Until changed (read-only mirror of SettingsSoundPreferences)",
       "deletion": "Removed with app"
     },

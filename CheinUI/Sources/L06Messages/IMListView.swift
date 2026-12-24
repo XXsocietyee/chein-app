@@ -154,7 +154,11 @@ struct IMListView: View {
         if conversation.kind == .system {
             face = .symbol("bell", CheinColor.secondaryFill)
         } else {
-            face = .letter(String(title.zh.prefix(1)), L06Lists.groupColors[Int(conversation.id.magnitude % UInt(L06Lists.groupColors.count))])
+            // A direct chat takes the other person's colour (as in the chat); other chats their conversation's.
+            let color = conversation.kind == .direct && (conversation.peerID ?? 0) > 0
+                ? L06Lists.personColor(memberID: conversation.peerID ?? 0)
+                : L06Lists.groupColors[Int(conversation.id.magnitude % UInt(L06Lists.groupColors.count))]
+            face = .letter(String(title.zh.prefix(1)), color)
         }
         let peer: String = conversation.peerID.map { "u\($0)" } ?? ""
         var context: [String: String] = ["peer": peer, "conversation": String(conversation.id)]
@@ -441,10 +445,11 @@ struct IMListView: View {
             let mute = L06IMListSwipe(id: "mute", title: item.muted ? CheinCopy(zh: "恢复提醒", en: "Restore reminders") : CheinCopy(zh: "免打扰", en: "Do not disturb"), symbol: item.muted ? "bell" : "bell.slash", tint: CheinColor.secondaryFill) {
                 toggleMute(key)
             }
-            // No read / mute write for live conversations: those only flipped the local row, so a live inbox leaves them out.
-            return live ? [delete] : [read, mute, delete]
+            // No read / mute / delete write for live conversations: those only changed the local row, so a live inbox
+            // leaves them out (删除 hid the row until the next read and said the history was cleared).
+            return Self.offersLocalEdits(live: live) ? [read, mute, delete] : []
         case .note:
-            return live ? [delete] : [read, delete]
+            return Self.offersLocalEdits(live: live) ? [read, delete] : []
         case .invite:
             if item.invite?.tone == .wait {
                 let decline = L06IMListSwipe(id: "decline", title: CheinCopy(zh: "拒绝", en: "Decline"), symbol: "xmark", tint: CheinColor.secondaryFill) {
@@ -536,7 +541,9 @@ struct IMListView: View {
                 list.append(L06MenuItem("标为已读", "Mark as read") { markRead(key) })
                 list.append(L06MenuItem(item.muted ? "恢复提醒" : "免打扰", item.muted ? "Restore reminders" : "Do not disturb") { toggleMute(key) })
             }
-            list.append(L06MenuItem("删除会话", "Delete conversation", destructive: true) { remove(key, confirm: true) })
+            if Self.offersLocalEdits(live: live) {
+                list.append(L06MenuItem("删除会话", "Delete conversation", destructive: true) { remove(key, confirm: true) })
+            }
         case .note:
             list = [L06MenuItem("查看", "View") { open(key) }]
             if !live { list.append(L06MenuItem("标为已读", "Mark as read") { markRead(key) }) }
@@ -546,7 +553,9 @@ struct IMListView: View {
                     session.go(CheinLink.to("friend-profile"), context: ["person": person])
                 })
             }
-            list.append(L06MenuItem("删除", "Delete", destructive: true) { remove(key, confirm: true) })
+            if Self.offersLocalEdits(live: live) {
+                list.append(L06MenuItem("删除", "Delete", destructive: true) { remove(key, confirm: true) })
+            }
         case .invite:
             if item.invite?.tone == .wait {
                 list = [
@@ -670,16 +679,26 @@ struct IMListView: View {
     /// The ⋯ menu. 黑名单 opens the blocked list (unblock from there). 全部标为已读 only changes the sample list, so a
     /// live inbox leaves it out rather than claim the server's unread counts were cleared.
     private var moreItems: [L06MenuItem] {
-        var items: [L06MenuItem] = []
-        if !live { items.append(L06MenuItem("全部标为已读", "Mark all as read") { readAll() }) }
-        items += [
-            L06MenuItem("消息通知设置", "Message notification settings") { session.go(CheinLink.to("notify-settings")) },
-            L06MenuItem("私信与帖文隐私", "DM and post privacy") { session.go(CheinLink.to("social-privacy")) },
-            L06MenuItem("黑名单", "Blocked") { session.go(CheinLink.to("blocked-users")) },
-            L06MenuItem("我的举报", "My reports") { session.go(CheinLink.to("report-list")) }
-        ]
-        return items
+        Self.morePages(live: live).map { entry in
+            switch entry {
+            case "read-all": L06MenuItem("全部标为已读", "Mark all as read") { readAll() }
+            case "notify-settings": L06MenuItem("消息通知设置", "Message notification settings") { session.go(CheinLink.to("notify-settings")) }
+            case "social-privacy": L06MenuItem("私信与帖文隐私", "DM and post privacy") { session.go(CheinLink.to("social-privacy")) }
+            case "blocked-users": L06MenuItem("黑名单", "Blocked") { session.go(CheinLink.to("blocked-users")) }
+            default: L06MenuItem("我的举报", "My reports") { session.go(CheinLink.to("report-list")) }
+            }
+        }
     }
+
+    /// The ⋯ entries in order. A live inbox leaves out 全部标为已读 (no server write) and 私信与帖文隐私: that page has no
+    /// live data in 1.0 and would only say 暂时无法查看或修改隐私设置.
+    static func morePages(live: Bool) -> [String] {
+        live ? ["notify-settings", "blocked-users", "report-list"]
+             : ["read-all", "notify-settings", "social-privacy", "blocked-users", "report-list"]
+    }
+
+    /// Mark read, mute and delete change only the local rows: the sample list has them, a live inbox does not.
+    static func offersLocalEdits(live: Bool) -> Bool { !live }
 
     private func pullRefresh() async {
         if live {

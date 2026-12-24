@@ -250,7 +250,8 @@ final class L11CheckoutLive: L11CheckoutData {
             },
             notice: notice,
             action: officialAction(event, signedIn: signedIn, merchant: merchant, canSignUp: canSignUp),
-            signedUp: event.signed == true)
+            signedUp: event.signed == true,
+            category: nonempty(event.category))
     }
 
     // MARK: Text
@@ -290,19 +291,42 @@ final class L11CheckoutLive: L11CheckoutData {
 
     /// Server text, read as Beijing wall-clock time and shown in the viewer's locale in the zone of `kind`; a value
     /// that does not parse is hidden. `phone`: the phone's zone (tests pass one).
+    /// The form of HTML proto/pages/ticketing-a/a-common.js:50 (`12月12日 周六 19:30 – 22:00`) and its English rule
+    /// (zzz-r2-1219f.js:37, `Sat, Dec 12, 19:30`): the day once when start and end fall on the same shown day, both
+    /// days when they differ; a server day without a time of day shows no time.
     static func dateRange(_ start: String?, _ end: String?, _ kind: DateKind, locale: Locale,
                           phone: TimeZone = CheinZone.player) -> String? {
         let from = HomeFeedDate.parse(start, sourceTimeZone: CheinZone.beijing)
         let to = HomeFeedDate.parse(end, sourceTimeZone: CheinZone.beijing)
-        func text(_ date: Date, _ raw: String?) -> String {
-            var style = Date.FormatStyle.dateTime.month(.abbreviated).day().hour().minute().locale(locale)
-            style.timeZone = shownZone(kind, raw: raw, phone: phone)
-            return date.formatted(style)
+        let english = locale.language.languageCode?.identifier == "en"
+        func day(_ date: Date, _ raw: String?) -> String {
+            let zone = shownZone(kind, raw: raw, phone: phone)
+            var monthDay = Date.FormatStyle.dateTime.month(.abbreviated).day().locale(locale)
+            monthDay.timeZone = zone
+            var weekday = Date.FormatStyle.dateTime.weekday(.abbreviated).locale(locale)
+            weekday.timeZone = zone
+            return english ? "\(date.formatted(weekday)), \(date.formatted(monthDay))"
+                : "\(date.formatted(monthDay)) \(date.formatted(weekday))"
+        }
+        func time(_ date: Date, _ raw: String?) -> String? {
+            guard !isDay(raw) else { return nil }
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = shownZone(kind, raw: raw, phone: phone)
+            let parts = calendar.dateComponents([.hour, .minute], from: date)
+            return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+        }
+        func full(_ date: Date, _ raw: String?) -> String {
+            guard let clock = time(date, raw) else { return day(date, raw) }
+            return day(date, raw) + (english ? ", " : " ") + clock
         }
         switch (from, to) {
-        case let (from?, to?) where to > from: return text(from, start) + " – " + text(to, end)
-        case let (from?, _): return text(from, start)
-        case let (nil, to?): return text(to, end)
+        case let (from?, to?) where to > from:
+            if day(from, start) == day(to, end), let clock = time(to, end), time(from, start) != nil {
+                return full(from, start) + " – " + clock
+            }
+            return full(from, start) + " – " + full(to, end)
+        case let (from?, _): return full(from, start)
+        case let (nil, to?): return full(to, end)
         default: return nil
         }
     }
@@ -728,7 +752,7 @@ private struct L11OfficialSignupButton: View {
             }
             .buttonStyle(CheinDockButtonStyle(.primary))
             .disabled(step == .busy || step == .signedUp)
-            .opacity(step == .signedUp ? 0.4 : 1)
+            .opacity(step == .signedUp ? CheinButton.disabledOpacity : 1)
             .cheinHaptic(.medium, trigger: taps)
             .accessibilityIdentifier(identifier(step))
         }
@@ -754,7 +778,7 @@ private struct L11OfficialSignupButton: View {
     private func title(_ step: L11OfficialSignup.Step) -> String {
         switch step {
         case .signIn: return words("登录后报名", "Sign in to sign up")
-        case .ready: return words("立即报名", "Sign up")
+        case .ready: return words("报名", "Sign up")
         case .busy: return Self.busyText(model, locale: locale)
         case .recovery: return appLocalized("playerGap.signup.queryOriginal", locale: locale)
         case .result: return appLocalized("playerGap.signup.acknowledge", locale: locale)

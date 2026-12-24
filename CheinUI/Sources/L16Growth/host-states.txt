@@ -1,3 +1,11 @@
 video-bounty@appeal
 report-detail@appeal-fail
 report-detail@appeal-unknown
+report@unconfirmed
+growth@live
+badges@live
+leaderboard@live
+report@live
+report-list@live
+complaint@live
+invite@live

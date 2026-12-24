@@ -148,6 +148,10 @@ enum L08ManageLive {
     /// 场次工具 · 通知本场成员 sends the sample session `a1`; a live 项目 row is a theme with no session id.
     static func sessionNotifyShown(live: Bool) -> Bool { !live }
 
+    /// 场次工具 · 分配领队与核销员 has no session id in live (the 项目 row is a theme), so it would open the club-wide
+    /// roles under a session label: samples only.
+    static func sessionRolesShown(live: Bool) -> Bool { !live }
+
     /// Where a 活动 card (and, with live data, a 管理 · 项目 row) goes. A live row is a club theme (QA-372): the theme
     /// page. Samples open the prototype's activity page.
     static func themeRoute(id: String, clubID: String, live: Bool) -> L08ManageRoute {
