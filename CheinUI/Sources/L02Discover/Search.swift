@@ -1025,11 +1025,19 @@ struct L02SearchResults: View {
     }
 
     /// `.home-search-rcard` for a merchant: row + an inline small 到店权益 (pushes poi-detail on its own).
-    /// Live: `poi-detail` resolves to 找不到这个节点 when hosted and the search row carries no coordinates for
-    /// the live place card, so the row is plain (only its 商家 label; open-now is never read) and has no way in.
+    /// Live: a row with a usable shop id (`api/merchant/list` → `GlobalSearchRow.sourceID` → `L02LiveResult.id` →
+    /// `item`) opens `poi-detail` with only `merchantId` (`L02ShopWay`), which reads the shop's place itself; it looks
+    /// and acts like the other rows that open something (chevron, press, one VoiceOver button). A row without one stays
+    /// plain (only its 商家 label; open-now is never read): no chevron, no button.
     @ViewBuilder
     private func merchantCard(_ item: L02Result) -> some View {
-        if isLive {
+        if isLive, L02ShopWay.params(item.item) != nil {
+            tapCard(item, label: CheinCopy(zh: "查看商家：\(item.title.zh)", en: "View merchant: \(item.title.en)")) {
+                rowBody(item, note: item.label.l02(lang), chevron: true)
+                    .padding(12)
+                    .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinPaperMetric.a1Radius, style: .continuous))
+            }
+        } else if isLive {
             rowBody(item, note: item.label.l02(lang), chevron: false)
                 .padding(12)
                 .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinPaperMetric.a1Radius, style: .continuous))
@@ -1313,10 +1321,16 @@ struct L02SearchResults: View {
         focused = false
         flashed = item.id
         let token = searchToken, frame = session.stack.last?.token
+        // A live shop row opens by its shop id alone: `id` / `poiId` never go with `merchantId`.
+        let shop: [String: String]? = isLive && item.type == "merchant" ? L02ShopWay.params(item.item) : nil
         Task {
             try? await Task.sleep(nanoseconds: L02SRTime.tap)
             guard token == searchToken, frame == session.stack.last?.token else { return }
             flashed = ""
+            if let shop {
+                session.open(CheinLink.to("poi-detail"), params: shop)
+                return
+            }
             session.open(destination(item), item: item.item ?? item.id)
         }
     }

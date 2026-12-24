@@ -67,5 +67,45 @@ class SavedPageWithNoVisibleRow(unittest.TestCase):
         self.assertIn('topicPaging?.tapMore()', tab)
 
 
+class ShopRowOpensItsPage(unittest.TestCase):
+    """Part 2: a live shop row with a usable shop id opens poi-detail with only merchantId."""
+
+    def setUp(self):
+        self.search = strip_comments(read(L02 / 'Search.swift'))
+
+    def test_the_parameter_is_only_merchant_id(self):
+        way = block(strip_comments(read(L02 / 'L02DiscoverData.swift')), 'enum L02ShopWay {', '\n}\n')
+        self.assertIn('return ["merchantId": String(id)]', way)
+        self.assertIn('let id = Int(raw), id > 0 else { return nil }', way)
+        self.assertNotIn('"id"', way)
+        self.assertNotIn('"poiId"', way)
+        opener = block(self.search, 'private func open(_ item: L02Result) {')
+        self.assertIn('let shop: [String: String]? = isLive && item.type == "merchant" ? L02ShopWay.params(item.item) : nil', opener)
+        self.assertIn('session.open(CheinLink.to("poi-detail"), params: shop)\n                return', opener)
+        # It goes before the push that sends `id`.
+        self.assertLess(opener.index('params: shop)'), opener.index('session.open(destination(item), item: item.item ?? item.id)'))
+
+    def test_the_row_looks_like_the_other_rows_that_open(self):
+        card = block(self.search, 'private func merchantCard(_ item: L02Result) -> some View {', 'private func sampleMerchantCard(')
+        way = card.split('if isLive, L02ShopWay.params(item.item) != nil {', 1)[1].split('} else if isLive {', 1)[0]
+        self.assertIn('tapCard(item, label: CheinCopy(zh: "查看商家：', way)
+        self.assertIn('rowBody(item, note: item.label.l02(lang), chevron: true)', way)
+        plain = card.split('} else if isLive {', 1)[1].split('} else {', 1)[0]
+        self.assertIn('rowBody(item, note: item.label.l02(lang), chevron: false)', plain)
+        self.assertNotIn('tapCard', plain)
+        self.assertNotIn('Button', plain)
+        # The comment that said there is no way in is gone.
+        self.assertNotIn('has no way in', read(L02 / 'Search.swift'))
+
+    def test_the_map_opens_a_shop_without_a_place_the_same_way(self):
+        live = strip_comments(read(L02 / 'L02SearchMapLive.swift'))
+        dest = block(live, 'static func destination(_ place: L02SMPlace')
+        self.assertIn('if place.kind == .shop, let shop = L02ShopWay.params(place.shopID) { return .shop(shop) }', dest)
+        self.assertIn('return .placeCard(params)', dest)
+        self.assertIn('case .shop(let params):', live)
+        self.assertIn('session.open(CheinLink.to("poi-detail"), params: params)', live)
+        self.assertIn('shopID: point.merchantID.trimmingCharacters(in: .whitespacesAndNewlines)', live)
+
+
 if __name__ == '__main__':
     unittest.main()
