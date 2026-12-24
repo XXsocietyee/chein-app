@@ -99,5 +99,27 @@ class PostDetailVoiceOverTests(unittest.TestCase):
         self.assertIn('.accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) { replyMenu(reply) }', row)
 
 
+class ChannelSystemMenuTests(unittest.TestCase):
+    """8: on the live channel page the club ⋯ and the 消息 ⋯ are system menus; the room hold is a context menu."""
+
+    def test_live_menus_are_system_menus(self):
+        page = read(L01 + 'U3ChannelLivePage.swift')
+        self.assertIn('menu: nil, items: clubMenu(club)', page)
+        self.assertIn('L01ChanMessagesHead(write: { place.open("im-new", [:]) }, items: messagesMenu(all))', page)
+        self.assertNotIn('items: clubMenu(club)))', page)
+        self.assertNotIn('items: messagesMenu(all)))', page)
+        row = body(page, 'private func roomRow(', 'private func open(')
+        self.assertIn('.contextMenu { L01ChanMenuItems(items: menu) }', row)
+        self.assertNotIn('L01ChanRoomButton', row)
+        self.assertNotIn('present(', row)
+
+    def test_the_glass_menu_is_a_system_menu(self):
+        kit = body(read(L01 + 'L01Channel.swift'), 'struct L01ChanGlassMenu: View {', 'struct L01ChanTile: View {')
+        self.assertIn('Menu {', kit)
+        self.assertIn('Button(role: item.destructive ? .destructive : nil) { item.run() }', kit)
+        parts = read(L01 + 'L01ChannelParts.swift')
+        self.assertEqual(parts.count('L01ChanGlassMenu(symbol: "ellipsis"'), 2)
+
+
 if __name__ == '__main__':
     unittest.main()

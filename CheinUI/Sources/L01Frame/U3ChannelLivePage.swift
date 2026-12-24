@@ -245,7 +245,7 @@ struct U3ChannelLivePage: View {
                 L01ChanServerBanner(
                     name: copy(club), line: Rules.members(club.members), online: false, muted: isMuted(all.compactMap(\.chat)),
                     tint: tint(club.id), tap: { place.open("club-detail", ["id": club.id]) },
-                    menu: { present(L01ChanLift(frame: $0, preview: nil, title: nil, items: clubMenu(club))) }
+                    menu: nil, items: clubMenu(club)
                 ) {
                     CheinRemotePicture(url: club.cover ?? club.logo) { _ in Color.clear }
                 }
@@ -299,20 +299,19 @@ struct U3ChannelLivePage: View {
             busy: room.chat == nil && entering == club.id
         )
         let menu = room.chat.map(roomMenu) ?? []
-        return L01ChanAnchor { frame in
-            L01ChanRoomButton(onTap: { if entering == nil { open(room, club: club) } }, onHold: {
-                guard !menu.isEmpty else { return }
-                present(L01ChanLift(frame: frame(), preview: AnyView(label.padding(.horizontal, CheinRadius.xs)), title: nil, items: menu))
-            }) { label }
-        }
-        .padding(.horizontal, CheinRadius.xs)
-        .allowsHitTesting(entering == nil)
-        .accessibilityElement(children: .combine)
-        .accessibilityActions {
-            ForEach(menu) { item in
-                Button(item.title.text(lang)) { item.run() }
+        // The hold is the system context menu with the room's live actions (audit 8).
+        return Button { if entering == nil { open(room, club: club) } } label: { label }
+            .buttonStyle(L01ChanRoomPress())
+            .contentShape(.contextMenuPreview, CheinRadius.continuous(CheinRadius.xs))
+            .contextMenu { L01ChanMenuItems(items: menu) }
+            .padding(.horizontal, CheinRadius.xs)
+            .allowsHitTesting(entering == nil)
+            .accessibilityElement(children: .combine)
+            .accessibilityActions {
+                ForEach(menu) { item in
+                    Button(item.title.text(lang)) { item.run() }
+                }
             }
-        }
     }
 
     /// A club's room is a channel: the approved `channel-chat` with its conversation. A club whose group chat is not in
@@ -377,9 +376,7 @@ struct U3ChannelLivePage: View {
         let rows = all.filter { Rules.matches($0, chatQuery) }
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
-                L01ChanMessagesHead(write: { place.open("im-new", [:]) }) {
-                    present(L01ChanLift(frame: $0, preview: nil, title: nil, items: messagesMenu(all)))
-                }
+                L01ChanMessagesHead(write: { place.open("im-new", [:]) }, items: messagesMenu(all))
                 if !store.signedIn {
                     L01ChanStateBox(symbol: "lock", title: CheinCopy(zh: "登录后查看消息", en: "Sign in to view messages"),
                                     actionTitle: CheinCopy(zh: "登录", en: "Sign in"), action: place.signIn)

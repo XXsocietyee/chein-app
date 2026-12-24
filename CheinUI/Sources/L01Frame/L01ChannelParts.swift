@@ -159,6 +159,8 @@ struct L01ChanServerBanner<Picture: View>: View {
     let tap: (() -> Void)?
     /// Gets the button's frame; nil: no menu button.
     let menu: ((CGRect) -> Void)?
+    /// The live page's ⋯: a system `Menu` with these items, in place of `menu` (audit 8).
+    var items: [L01ChanLiftItem]? = nil
     @ViewBuilder let picture: () -> Picture
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -179,7 +181,9 @@ struct L01ChanServerBanner<Picture: View>: View {
                 } else {
                     title.accessibilityElement(children: .combine)
                 }
-                if let menu {
+                if let items, !items.isEmpty {
+                    L01ChanGlassMenu(symbol: "ellipsis", label: CheinCopy(zh: "服务器菜单", en: "Server menu"), items: items)
+                } else if let menu {
                     L01ChanAnchor { frame in
                         L01ChanGlassButton(symbol: "ellipsis", label: CheinCopy(zh: "服务器菜单", en: "Server menu")) { menu(frame()) }
                     }
@@ -335,8 +339,10 @@ struct L01ChanRoomLabel: View {
 
 struct L01ChanMessagesHead: View {
     let write: () -> Void
-    /// Gets the button's frame.
-    let more: (CGRect) -> Void
+    /// Gets the button's frame (the sample page's lift menu).
+    var more: ((CGRect) -> Void)? = nil
+    /// The live page's ⋯: a system `Menu` with these items (audit 8). Empty: the button does nothing, as before.
+    var items: [L01ChanLiftItem]? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -351,8 +357,12 @@ struct L01ChanMessagesHead: View {
             if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.xs) }
             HStack(spacing: CheinRadius.xs) {
                 L01ChanGlassButton(symbol: "pencil", label: CheinCopy(zh: "新消息", en: "New messages"), action: write)
-                L01ChanAnchor { frame in
-                    L01ChanGlassButton(symbol: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { more(frame()) }
+                if let items, !items.isEmpty {
+                    L01ChanGlassMenu(symbol: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), items: items)
+                } else {
+                    L01ChanAnchor { frame in
+                        L01ChanGlassButton(symbol: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { more?(frame()) }
+                    }
                 }
             }
             .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
