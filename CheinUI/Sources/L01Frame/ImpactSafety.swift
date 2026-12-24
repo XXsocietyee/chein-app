@@ -565,8 +565,14 @@ struct ImpactMonthPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 if pushed {
                     // FRAME-STACK-29: a system push; title and share go into the system bar.
-                    Color.clear.frame(height: 0).accessibilityHidden(true)
-                        .l01SystemTitle(CheinCopy(zh: "本月足迹", en: "This month")) { if shown == nil { shareCardButton } }
+                    // The live page has no share: then no bar item at all (an item without content is an empty circle).
+                    if shown == nil {
+                        Color.clear.frame(height: 0).accessibilityHidden(true)
+                            .l01SystemTitle(CheinCopy(zh: "本月足迹", en: "This month")) { shareCardButton }
+                    } else {
+                        Color.clear.frame(height: 0).accessibilityHidden(true)
+                            .l01SystemTitle(CheinCopy(zh: "本月足迹", en: "This month")) { EmptyView() }
+                    }
                 } else {
                     HStack {
                         CheinBackButton { session.back() }

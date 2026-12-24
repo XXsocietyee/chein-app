@@ -35,8 +35,10 @@ class FrameStackTests(unittest.TestCase):
     def test_tab_bar_belongs_to_the_root_layer(self):
         shell = read('CheinUI/Sources/L01Frame/Shell.swift')
         root = shell.split('private var rootLayer: some View {', 1)[1].split('\n    }\n', 1)[0]
-        self.assertIn('if !rootHidesDock { dock }', root)
-        self.assertIn('plusButton', root)
+        self.assertIn('if isTab { rootBar }', root)
+        bar = shell.split('private var rootBar: some View {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('if !rootHidesDock { dock }', bar)
+        self.assertIn('plusButton', bar)
         self.assertIn('showsInlineTitle', root)
         self.assertIn('.cheinHidesSystemBar(!session.hosted)', root)
         body = shell.split('var body: some View {', 1)[1].split('\n    }\n', 1)[0]
@@ -64,6 +66,33 @@ class FrameStackTests(unittest.TestCase):
         session = read('CheinUI/Sources/L01Frame/Session.swift')
         header = session.split('struct L01PushedHeader<Trailing: View>: View {', 1)[1].split('\n}\n', 1)[0]
         self.assertIn('.l01SystemTitle(title, trailing: trailing)', header)
+
+    def test_card_openings_are_plain_system_pushes(self):
+        # Point 7 and review 6: nothing draws a card origin any more, so neither the flag nor the parameter exists.
+        import glob
+        for path in glob.glob(str(ROOT / 'CheinUI/Sources/**/*.swift'), recursive=True):
+            text = pathlib.Path(path).read_text(encoding='utf-8')
+            self.assertNotIn('cardOrigin', text, path)
+            self.assertNotIn('fromCard:', text, path)
+
+    def test_a_pushed_page_never_hides_the_tab_bar(self):
+        dock = read('CheinUI/Sources/CheinRoute/CheinDockVisibility.swift')
+        self.assertIn('if CheinDockHiders.hides(pushed: pushed) { hiders?.insert(token) }', dock)
+        self.assertIn('nonisolated public static func hides(pushed: Bool) -> Bool { !pushed }', dock)
+
+    def test_the_bar_carries_its_own_motion_in_the_root(self):
+        shell = read('CheinUI/Sources/L01Frame/Shell.swift')
+        bar = shell.split('private var rootBar: some View {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('.modifier(L01RootBarMotion(session: session))', bar)
+        motion = shell.split('private struct L01RootBarMotion: ViewModifier {', 1)[1].split('\n}\n', 1)[0]
+        for kept in ('accessibilityReduceMotion', 'value: session.dockCollapsed', 'value: session.menuExpanded',
+                     'value: session.statusOpen', 'transaction.disablesAnimations = true'):
+            self.assertIn(kept, motion, kept)
+
+    def test_no_empty_bar_item_on_the_live_month(self):
+        month = read('CheinUI/Sources/L01Frame/ImpactSafety.swift')
+        self.assertNotIn('{ if shown == nil { shareCardButton } }', month)
+        self.assertIn('.l01SystemTitle(CheinCopy(zh: "本月足迹", en: "This month")) { EmptyView() }', month)
 
 
 if __name__ == '__main__':

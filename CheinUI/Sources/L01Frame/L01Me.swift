@@ -176,7 +176,7 @@ struct MeRoot: View {
                             lead: .picture(AnyView(CheinPicture(L01Pictures.bOrderCover))),
                             title: t("外滩夜行路线", "Bund Night Walk route"),
                             sub: t("12月12日 · ¥68", "Dec 12 · ¥68"),
-                            action: { session.consumeTap { session.open("order-detail", params: ["id": "o1"], fromCard: true) } }
+                            action: { session.consumeTap { session.open("order-detail", params: ["id": "o1"]) } }
                         ) { CheinStatusDot(t("已完成", "Completed"), tone: .off) }
                     }
                 }

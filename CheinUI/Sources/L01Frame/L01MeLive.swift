@@ -291,7 +291,7 @@ struct L01MeLive: View {
             title: order.title.isEmpty ? "—" : order.title,
             sub: L01MeFormat.orderLine(order, lang: lang),
             divider: divider,
-            action: { session.open("order-detail", params: ["id": order.id], fromCard: true) }
+            action: { session.open("order-detail", params: ["id": order.id]) }
         ) {
             if let status = order.status {
                 CheinStatusDot(status.text(lang), tone: L01MeFormat.tone(order.tone))

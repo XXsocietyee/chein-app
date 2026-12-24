@@ -262,7 +262,7 @@ struct TemplateRoot: View {
     private func featuredCard(_ topic: L01Fixtures.Topic) -> some View {
         let page = L01TemplateCard.detailPage(theme: true)
         return L01Hold(make: { session.cardHoldMenu(page: page, params: ["id": topic.id]) }) {
-            Button { session.consumeTap { session.open(page, params: ["id": topic.id], fromCard: true) } } label: {
+            Button { session.consumeTap { session.open(page, params: ["id": topic.id]) } } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     CheinStamp(width: L01TplMetric.stampWidth, height: L01TplMetric.stampHeight) {
                         L01TplCover(tint: L01TplTint.of(id: topic.id), picture: topic.picture, cover: topic.cover)
@@ -407,7 +407,7 @@ struct TemplateRoot: View {
             subtitle: AnyView(Text(tagMeta(topic))),
             value: price(topic)
         ) {
-            session.open(page, params: ["id": topic.id], fromCard: true)
+            session.open(page, params: ["id": topic.id])
         }
     }
 

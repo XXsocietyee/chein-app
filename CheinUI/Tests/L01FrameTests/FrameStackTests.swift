@@ -56,7 +56,6 @@ import Testing
     session.open("checkout")
     session.systemPath(Array(session.stackPath.prefix(1)))
     #expect(session.stack == ["settings"])
-    #expect(!session.cardOrigin)
     session.systemPath([])
     #expect(session.stack.isEmpty && session.rootID == "me" && !session.hidesDock)
 }
