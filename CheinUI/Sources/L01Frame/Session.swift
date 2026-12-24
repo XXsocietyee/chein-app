@@ -491,6 +491,8 @@ final class L01Session: ObservableObject {
     /// The root of the frame's system stack and its pushed path (`L01FrameStack`).
     var stackRoot: String { L01FrameStack.root(stack: stack, rootID: rootID, hosted: hosted, hostsRoot: hostsRoot) }
     var stackPath: [L01FrameRoute] { L01FrameStack.path(stack: stack, hosted: hosted, hostsRoot: hostsRoot) }
+    /// The stack's root is the tab page (`rootID`), not a hosted frame's first page.
+    var rootIsTab: Bool { L01FrameStack.firstPushed(stack: stack, hosted: hosted, hostsRoot: hostsRoot) == 0 }
 
     /// The system wrote `next` into the stack's path.
     func systemPath(_ next: [L01FrameRoute]) {
@@ -1438,8 +1440,22 @@ struct L01PushedHeader<Trailing: View>: View {
     let title: CheinCopy
     @ViewBuilder var trailing: () -> Trailing
     @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinPushedPage) private var pushed
 
     var body: some View {
+        if pushed {
+            // FRAME-STACK-29: a system push. The bar carries the back, the title (large, where the HTML has it under
+            // the back row) and the trailing control: one bar, one back, one title, and no drawn row under the bar.
+            Color.clear
+                .frame(height: 0)
+                .accessibilityHidden(true)
+                .l01SystemTitle(title, trailing: trailing)
+        } else {
+            drawn
+        }
+    }
+
+    private var drawn: some View {
         VStack(alignment: .leading, spacing: CheinSpace.titleToContent) {
             HStack {
                 CheinBackButton { session.back() }
@@ -1451,6 +1467,34 @@ struct L01PushedHeader<Trailing: View>: View {
                 .foregroundStyle(CheinColor.textPrimary)
         }
         .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+extension View {
+    /// FRAME-STACK-29: the page's title in the system bar as a large title, and its top control in the bar's trailing place.
+    func l01SystemTitle<Trailing: View>(_ title: CheinCopy, @ViewBuilder trailing: () -> Trailing) -> some View {
+        modifier(L01SystemTitle(title: title, trailing: trailing()))
+    }
+}
+
+private struct L01SystemTitle<Trailing: View>: ViewModifier {
+    let title: CheinCopy
+    let trailing: Trailing
+    @Environment(\.cheinLang) private var lang
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content
+            .navigationTitle(title.text(lang))
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                if Trailing.self != EmptyView.self {
+                    ToolbarItem(placement: .topBarTrailing) { trailing }
+                }
+            }
+        #else
+        content.navigationTitle(title.text(lang))
+        #endif
     }
 }
 

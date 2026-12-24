@@ -407,16 +407,20 @@ fileprivate struct L01OnbPill: View {
 fileprivate struct L01OnbTopBar: View {
     let step: Int
     @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinSystemBack) private var systemBack
 
     var body: some View {
-        HStack {
-            CheinBackButton { session.back() }
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.16), lineWidth: 0.5))
-            Spacer()
+        // FRAME-STACK-29: on a system push the system back sits in this row's place, over a clear bar.
+        if !systemBack {
+            HStack {
+                CheinBackButton { session.back() }
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.16), lineWidth: 0.5))
+                Spacer()
+            }
+            .frame(minHeight: CheinHit.minimum)
+            .padding(.horizontal, CheinSpace.side)
         }
-        .frame(minHeight: CheinHit.minimum)
-        .padding(.horizontal, CheinSpace.side)
     }
 }
 

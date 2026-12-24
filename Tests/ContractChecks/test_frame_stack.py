@@ -22,5 +22,49 @@ class OrdersSheetTests(unittest.TestCase):
         self.assertNotIn('CheinBackButton', sheet)
 
 
+class FrameStackTests(unittest.TestCase):
+    def test_pages_are_system_pushes(self):
+        shell = read('CheinUI/Sources/L01Frame/Shell.swift')
+        self.assertIn('CheinLaneStack(path: framePath, startsOnPath: true)', shell)
+        self.assertIn('set: { next in session.systemPath(next) }', shell)
+        # The own slide, the under page and the own edge drag are gone (point 8).
+        for gone in ('L01BackSwipe', 'backX', 'swipeFinishing', 'edgeSwipe', 'edgeDragging', 'underID',
+                     'showsUnderPage', 'voiceOverBack', '.transition(session.cardOrigin', 'scaleEffect(session.cardOrigin'):
+            self.assertNotIn(gone, shell, gone)
+
+    def test_tab_bar_belongs_to_the_root_layer(self):
+        shell = read('CheinUI/Sources/L01Frame/Shell.swift')
+        root = shell.split('private var rootLayer: some View {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('if !rootHidesDock { dock }', root)
+        self.assertIn('plusButton', root)
+        self.assertIn('showsInlineTitle', root)
+        self.assertIn('.cheinHidesSystemBar(!session.hosted)', root)
+        body = shell.split('var body: some View {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertNotIn('{ dock }', body)
+        # Over everything, outside the stack.
+        for kept in ('L01PostLauncher', 'L01SheetStack', 'undoBar', 'L01ChanLiftLayer', 'session.outcome'):
+            self.assertIn(kept, body, kept)
+
+    def test_every_page_keeps_its_frame_environment(self):
+        shell = read('CheinUI/Sources/L01Frame/Shell.swift')
+        page = shell.split('private func framePage(_ id: String) -> some View {', 1)[1].split('\n    }\n', 1)[0]
+        for kept in ('cheinDockHiders', 'cheinPosts', 'cheinRootTab', 'ownRootTab(origin: id)'):
+            self.assertIn(kept, page, kept)
+        self.assertIn('.id(id + session.state(for: id))', shell)
+        self.assertIn('ground(route.id)', shell)
+
+    def test_lane_stack_can_start_on_its_path(self):
+        lane = read('CheinUI/Sources/CheinRoute/CheinLaneStack.swift')
+        self.assertIn('startsOnPath ? NavigationPath(path.map { CheinLaneEntry(owner: owner, route: $0) }) : NavigationPath()', lane)
+        self.assertIn('seededBy: startsOnPath ? owner : nil', lane)
+
+    def test_frame_pages_draw_no_chevron_on_a_push(self):
+        catalog = read('CheinUI/Sources/L01Frame/Catalog.swift')
+        self.assertIn('.environment(\\.cheinSystemBack, inheritedSystemBack || Self.systemBack(id: id, pushed: pushed))', catalog)
+        session = read('CheinUI/Sources/L01Frame/Session.swift')
+        header = session.split('struct L01PushedHeader<Trailing: View>: View {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('.l01SystemTitle(title, trailing: trailing)', header)
+
+
 if __name__ == '__main__':
     unittest.main()

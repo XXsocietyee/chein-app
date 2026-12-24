@@ -362,8 +362,9 @@ public struct CheinAppRoot: View {
 }
 
 /// QA-257: where an App session page's lane-root back goes. The App host wraps its page in `CheinNavigationRoot`, so
-/// with no stack above (a page the frame pushed itself, e.g. a member 主页 from the feed) the page brings its own
-/// system bar. A hand-made back row above that bar stacked two bars, and the row stayed on screen over a chat the
+/// with no stack above the page brings its own system bar. FRAME-STACK-29: a page the frame opens (a member 主页 from
+/// the feed) is a system push of the frame's stack now, so it has a stack above it and the system back is its one
+/// back; this branch is left for a session page shown where no stack is around it. A hand-made back row above that bar stacked two bars, and the row stayed on screen over a chat the
 /// profile pushed (发消息). These pages put the lane back in their own system bar instead: one bar, and a pushed
 /// chat shows only the system back.
 enum CheinSessionChrome {

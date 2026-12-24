@@ -151,6 +151,18 @@ enum L01HostedLeave {
     }
 }
 
+private struct L01ClearSystemBar: ViewModifier {
+    let clear: Bool
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if clear { content.toolbarBackground(.hidden, for: .navigationBar) } else { content }
+        #else
+        content
+        #endif
+    }
+}
+
 private struct L01HidesOuterBack: ViewModifier {
     let hidden: Bool
 
@@ -163,8 +175,22 @@ private struct L01HidesOuterBack: ViewModifier {
 struct L01Screen: View {
     @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLoginHost) private var loginHost
+    @Environment(\.cheinPushedPage) private var pushed
+    @Environment(\.cheinSystemBack) private var inheritedSystemBack
     let id: String
     let state: String
+
+    /// FRAME-STACK-29: on a system push the bar already shows the system back, so the frame's own pages draw no chevron
+    /// (`CheinBackButton` reads `cheinSystemBack`). Other lanes' pages (`L01LinkedPage`) keep their own rule, as when a
+    /// lane opens them.
+    static func systemBack(id: String, pushed: Bool) -> Bool {
+        pushed && L01Frame.pages.contains { $0.id == id }
+    }
+
+    /// Picture pages keep their look on a push: the system back over a clear bar, no bar ground.
+    static func picturePage(_ id: String) -> Bool {
+        id == "login" || id.hasPrefix("onb-")
+    }
 
     var body: some View {
         // Wave 2: pages whose native page reads live data (roam, clubs, post-feed, template, impact-month) skip
@@ -174,7 +200,10 @@ struct L01Screen: View {
         if let sessionPage, L01Frame.pages.contains(where: { $0.id == id }), let path = CheinSessionPage.pathUnlessNative(for: id) {
             sessionPage(path).id(path).cheinPageMarker(id)
         } else {
-            localPage.cheinPageMarker(id)
+            localPage
+                .environment(\.cheinSystemBack, inheritedSystemBack || Self.systemBack(id: id, pushed: pushed))
+                .modifier(L01ClearSystemBar(clear: pushed && Self.picturePage(id)))
+                .cheinPageMarker(id)
         }
     }
 
