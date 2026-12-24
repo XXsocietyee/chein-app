@@ -132,5 +132,21 @@ class OnboardingHeadlines(unittest.TestCase):
         self.assertAlmostEqual(40 * 1.45 + 40 * (1.12 - 1.45), 44.8, places=1)
 
 
+class OfficialRoutesKilometres(unittest.TestCase):
+    """Point 10: official-routes says 公里 in Chinese and km in English; roam-start and roam-map keep km."""
+
+    def test_units(self):
+        model = read('CheinUI/Sources/L03RoamLive/L03Model.swift')
+        self.assertIn('lang: CheinLang, zhUnit: String = "公里") -> String {', model)
+        self.assertIn('\\(lang == .en ? "km" : zhUnit) · \\(dur)"', model)
+        wire = read('CheinUI/Sources/L03RoamLive/L03RoamLiveData.swift')
+        self.assertIn('static func routeLine(_ route: L03Official, lang: CheinLang, zhUnit: String = "公里") -> String {', wire)
+        self.assertIn('lang: lang, zhUnit: zhUnit)', wire)
+        self.assertNotIn('parts.append("\\(kmText) km")', wire)
+        self.assertIn('L03Wire.routeLine(route, lang: lang),', read('CheinUI/Sources/L03RoamLive/OfficialViews.swift'))
+        self.assertIn('routeLine(official, lang: .zh, zhUnit: "km")', read('CheinUI/Sources/L03RoamLive/RoamStartView.swift'))
+        self.assertIn('routeLine(route, lang: lang, zhUnit: "km")', read('CheinUI/Sources/L03RoamLive/RoamMapView.swift'))
+
+
 if __name__ == '__main__':
     unittest.main()
