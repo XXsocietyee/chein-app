@@ -1149,7 +1149,7 @@ struct ClubBadgesPage: View {
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
         } else {
             L08RsErrorNote(
-                title: CheinCopy(zh: "成员列表没加载成功", en: "Couldn't load members"),
+                title: CheinCopy(zh: "成员列表加载失败", en: "Couldn't load members"),
                 detail: L08RsCopy.hiccup,
                 action: L08Strings.retry
             ) { loadMembers(id) }

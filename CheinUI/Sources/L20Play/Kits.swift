@@ -935,7 +935,7 @@ struct EstimateKit: View {
                     PButton("确认猜测", en: "Confirm guess") { locked = Int(value) }
                 }
             } else {
-                Txt("明天 10:00 揭晓", style: .footnote, role: .secondary)
+                Txt("答案与容差都不下发 · 明天 10:00 揭晓", style: .footnote, role: .secondary)
                 PButton("押这个数", enabled: locked == nil, reason: locked == nil ? nil : "已押注，揭晓后通知你") { locked = Int(value) }
                 if let locked {
                     KitVerdict(ok: true, title: "已押 \(locked) 户", titleEn: "Staked \(locked) households", bodyText: "竞猜不当场出结果，揭晓后通知你。", reward: false, showMark: false, nextTitle: "好", onContinue: onContinue)
@@ -1880,7 +1880,7 @@ struct WalkKit: View {
                 .shadow(color: CheinColor.warning.opacity(0.8), radius: CheinSpace.cardGap * 0.75)
                 .background(KitPaint.stepsGround, in: CheinRadius.continuous(CheinRadius.m))
                 .accessibilityLabel(Text(lang == .en ? "\(left) steps to go" : "还差 \(left) 步"))
-            Txt("目标由商家设定 · 低碳 +12 g", style: .footnote, role: .secondary, align: .center)
+            Txt("目标是商家配的，玩家改不得 · 低碳 +12 g", style: .footnote, role: .secondary, align: .center)
                 .frame(maxWidth: .infinity)
             if done {
                 KitVerdict(ok: true, title: "走够了", bodyText: "一共走了 1200 步", onContinue: onContinue)

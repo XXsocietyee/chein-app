@@ -118,8 +118,8 @@ struct Studio2SiteVisitCover: View {
                     }
                 }
             }
-            .sensoryFeedback(.selection, trigger: visit.step)
-            .sensoryFeedback(.success, trigger: kept)
+            .cheinHaptic(.selection, trigger: visit.step)
+            .cheinHaptic(.success, trigger: kept)
         }
     }
 

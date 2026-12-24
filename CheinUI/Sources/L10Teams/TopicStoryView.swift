@@ -55,18 +55,18 @@ struct TopicStoryView: View {
         .overlay {
             if let play = menuPlay { playMenu(play) }
             if let item = place {
+                // 复制地址 only with a real address, written before the message says it was copied.
+                let copied = CheinMapApp.usable(item.address.text(lang))
                 StoryActionCard(
                     title: placeTitle(item),
-                    rows: [
-                        CheinCopy(zh: "在地图中查看", en: "View on map"),
-                        CheinCopy(zh: "复制地址", en: "Copy address")
-                    ],
+                    rows: [CheinCopy(zh: "在地图中查看", en: "View on map")]
+                        + (copied == nil ? [] : [CheinCopy(zh: "复制地址", en: "Copy address")]),
                     onRow: { index in
                         place = nil
                         if index == 0 {
                             router.to(CheinLink.to("roam-map"))
-                        } else {
-                            L10Pasteboard.copy(item.address.text(lang))
+                        } else if let copied {
+                            CheinShareTargets.copy(copied)
                             session.feel(.success)
                             session.say(CheinCopy(zh: "地址已复制", en: "Address copied"), lang)
                         }

@@ -340,7 +340,7 @@ struct ClubDatesAddSheet: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(CheinPaper.ground)
-        .sensoryFeedback(.selection, trigger: picks)
+        .cheinHaptic(.selection, trigger: picks)
     }
 
     @ViewBuilder private func row(_ item: ClubDatesItem) -> some View {
