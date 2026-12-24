@@ -1,5 +1,7 @@
 topic-detail@live
-topic-detail@live-empty
+topic-detail@live-self-play
+topic-detail@live-no-sessions
+topic-detail@live-route
 topic-detail@live-error
 topic-tickets@live
 topic-tickets@live-empty

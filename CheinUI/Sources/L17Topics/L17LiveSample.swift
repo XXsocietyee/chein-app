@@ -11,10 +11,16 @@ enum L17LiveSampleScenario: String {
     case filled = "live"
     case empty = "live-empty"
     case failed = "live-error"
+    /// topic-detail: a free topic whose self-play opens (免费开玩).
+    case selfPlay = "live-self-play"
+    /// topic-detail: a topic without sessions (暂无场次, off; no 场次 section).
+    case noSessions = "live-no-sessions"
+    /// topic-detail: the 路线 tab of the live topic (no map card).
+    case route = "live-route"
 
     /// The host states, by page, that have a live view of their own.
     static let pages: [String: [String]] = [
-        "topic-detail": ["live", "live-empty", "live-error"],
+        "topic-detail": ["live", "live-self-play", "live-no-sessions", "live-route", "live-error"],
         "topic-tickets": ["live", "live-empty", "live-error"],
         "template-detail": ["live"],
         "topic-template-detail": ["live"],
@@ -26,10 +32,18 @@ enum L17LiveSampleScenario: String {
 
     static func states(for page: String) -> [String] { pages[page] ?? [] }
 
+    /// The page state the live view opens in.
+    var pageState: String { self == .route ? "route" : "normal" }
+
     /// The pushed id a live page reads (`params["id"]`), for the pages that need one.
     static func pushID(_ page: String, _ scenario: L17LiveSampleScenario) -> String? {
         switch page {
-        case "topic-detail": return scenario == .empty ? "904" : "901"
+        case "topic-detail":
+            switch scenario {
+            case .selfPlay: return "903"
+            case .noSessions, .empty: return "904"
+            default: return "901"
+            }
         case "template-detail": return "501"
         case "topic-template-detail": return "301"
         case "info-detail": return "41"
@@ -51,7 +65,7 @@ final class L17LiveSample: L17TopicsData {
 
     private func answer<T: Sendable>(_ filled: T) -> CheinLoad<T> {
         switch scenario {
-        case .filled: return .loaded(filled)
+        case .filled, .selfPlay, .noSessions, .route: return .loaded(filled)
         case .empty: return .empty
         case .failed: return .failed(message: "")
         }
@@ -100,9 +114,9 @@ final class L17LiveSample: L17TopicsData {
                      minutes: 180, stops: 6, sold: 342, rating: 4.8, author: "城瘾官方", place: "上海 · 静安", chapters: [],
                      soldOut: false, ended: false, signedUp: false, coverURL: L17Pic.cover("topic-flavor-tour"), km: 2.6),
         L17LiveTopic(id: 903, title: "苏州河晨光漫步", subtitle: "从四行仓库到外白渡桥，看河岸的早晨一点点亮起来", productType: 1, price: 0,
-                     minutes: 90, stops: 4, sold: 86, rating: 4.6, author: "苏州河摄影社", place: "上海 · 虹口", chapters: [],
-                     soldOut: false, ended: false, signedUp: false, coverURL: L17Pic.cover("topic-shanghai-slice"), km: 4.1),
-        // `live-empty`: a topic whose sessions are not open yet (暂无场次, the button is off).
+                     minutes: 90, stops: 4, sold: 86, rating: 4.6, author: "苏州河摄影社", place: "上海 · 虹口", chapters: chapters,
+                     soldOut: false, ended: false, signedUp: false, coverURL: L17Pic.cover("topic-shanghai-slice"), selfPlayPrice: 0, km: 4.1),
+        // `live-no-sessions`: a topic whose sessions are not open yet (暂无场次, the button is off).
         L17LiveTopic(id: 904, title: "武康路梧桐日记", subtitle: "跟着落叶走一段武康路，把每一栋老房子记进日记", productType: 1, price: 0,
                      minutes: 120, stops: 5, sold: 0, rating: 0, author: "城瘾官方", place: "上海 · 徐汇", chapters: chapters,
                      soldOut: false, ended: false, signedUp: false, coverURL: L17Pic.cover("topic-midlife-day"), km: 2.2)
@@ -118,6 +132,8 @@ final class L17LiveSample: L17TopicsData {
 
     func l17Runs(topicID: Int, before: Int?) async -> CheinLoad<L17LiveRunPage> { .empty }
     func l17StartOffer(topicID: Int) -> L17StartOffer { .unchanged }
+    /// `live-self-play`: the flow opens for this account (the page itself is the app's; the host draws no sheet).
+    func l17SelfPlayOpens(topicID: Int) -> Bool { scenario == .selfPlay }
     func l17PassIncluded(topicID: Int) -> Bool { false }
     func l17Start(topicID: Int) async -> L17StartOutcome { .ignored }
     func l17StartedPage(topicID: Int) -> AnyView? { nil }
@@ -185,7 +201,9 @@ extension L17Live {
 }
 
 #Preview("topic-detail · live") { L17TopicsScreen(pageID: "topic-detail", state: "live") }
-#Preview("topic-detail · live-empty") { L17TopicsScreen(pageID: "topic-detail", state: "live-empty") }
+#Preview("topic-detail · live-self-play") { L17TopicsScreen(pageID: "topic-detail", state: "live-self-play") }
+#Preview("topic-detail · live-no-sessions") { L17TopicsScreen(pageID: "topic-detail", state: "live-no-sessions") }
+#Preview("topic-detail · live-route") { L17TopicsScreen(pageID: "topic-detail", state: "live-route") }
 #Preview("topic-tickets · live") { L17TopicsScreen(pageID: "topic-tickets", state: "live") }
 #Preview("template-detail · live") { L17TopicsScreen(pageID: "template-detail", state: "live") }
 #Preview("info-guide · live") { L17TopicsScreen(pageID: "info-guide", state: "live") }

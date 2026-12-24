@@ -2003,7 +2003,8 @@ struct L17TopicDetail: View {
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink2)
                     .padding(.horizontal, CheinPaperMetric.side)
-                    .padding(.top, 22)
+                    // Live has no map card above the first chapter: 12 pt more there (ui-3, 12-24).
+                    .padding(.top, liveMode && chapter.id == L17Data.chapters.first?.id ? 34 : 22)
                     .padding(.bottom, 10)
                     .accessibilityAddTraits(.isHeader)
                 VStack(spacing: 0) {

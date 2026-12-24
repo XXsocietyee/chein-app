@@ -76,7 +76,7 @@ public struct L17TopicsScreen: View {
             L17Live.sampleScenario = scenario
             var pushed = params
             if pushed["id"] == nil, let id = L17LiveSampleScenario.pushID(pageID, scenario) { pushed["id"] = id }
-            _session = State(initialValue: L17Session(pageState: "normal", params: pushed))
+            _session = State(initialValue: L17Session(pageState: scenario.pageState, params: pushed))
             return
         }
         L17Live.sampleScenario = nil
