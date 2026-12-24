@@ -85,7 +85,7 @@ struct L19CityChannelButton: View {
             returnAfterSignIn = nil
             open = true
         } label: {
-            // The size of the game's round button under it; the kit's style keeps at least 44 pt.
+            // The size and place of the game's round button, which the app hides; the kit's style keeps at least 44 pt.
             Image(systemName: "bubble.left.and.bubble.right").frame(width: L19GameColumn.size, height: L19GameColumn.size)
         }
             .buttonStyle(CheinPaperGlassStyle())

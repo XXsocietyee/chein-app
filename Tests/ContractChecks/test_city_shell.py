@@ -172,9 +172,32 @@ class CityShell(unittest.TestCase):
         self.assertEqual(shell.count('L19GameBackRelay.detach('), 2)
         self.assertEqual(shell.count('L19GameBackRelay.continued('), 2)
 
-    def test_the_channel_button_stands_over_the_games_own(self):
+    def test_the_games_own_round_button_is_hidden_from_the_app_side(self):
+        # owner, 12-24: ◐ is hidden in the app; the file itself is pinned by test_owner_games_untouched.py
+        tidy = code('CheinUI/Sources/L19Games/L19GameTidy.swift')
+        self.assertIn('static let hidden = ".sidebtn"', tidy)
+        self.assertIn("s.textContent='\\(hidden){display:none!important}'", tidy)
+        # one rule for one button, nothing else: no other selector, no text, no listener
+        self.assertEqual(tidy.count('display:none'), 1)
+        for word in ['innerHTML', 'addEventListener', '.remove(', 'querySelector', 'classList']:
+            self.assertNotIn(word, tidy)
+        game = (ROOT / 'proto/games/world/index.html').read_text()
+        # the only button with this class is ◐, and its panel is hidden inside the app anyway
+        self.assertEqual(game.count("{class: 'sidebtn'"), 1)
+        self.assertRegex(game, r"class: 'sidebtn', 'aria-label': '外观与章节', text: '◐', onclick: e => \{ e\.stopPropagation\(\); side\.classList\.toggle\('open'\)")
+        self.assertRegex(game, r'html\.embedded \.side,[^{]*\{display:none!important\}')
+        # added next to the back script, so on orienteering, orient-world and the world game of a play, never on the other games
+        attach = body(code('CheinUI/Sources/L19Games/L19GameBack.swift'), 'static func attach(')
+        self.assertLess(attach.index('guard L19GameBack.applies(pageID: pageID)'), attach.index('source: L19GameTidy.shim, injectionTime: .atDocumentStart, forMainFrameOnly: true'))
+        applies = body(code('CheinUI/Sources/L19Games/L19GameBack.swift'), 'static func applies(')
+        for page in ['"play-session"', '"orienteering"', '"orient-world"']:
+            self.assertIn(page, applies)
+        self.assertNotIn('monopoly', applies)
+        self.assertNotIn('city-fog', applies)
+
+    def test_the_channel_button_takes_the_place_of_the_games_own(self):
         column = body(code('CheinUI/Sources/L19Games/L19GameBack.swift'), 'enum L19GameColumn')
-        for word in ['size: CGFloat = 46', 'trailing: CGFloat = 12', 'bottom: CGFloat = 96 + 46 + 10']:
+        for word in ['size: CGFloat = 46', 'trailing: CGFloat = 12', 'bottom: CGFloat = 96\n']:
             self.assertIn(word, column)
         # the 队伍 button stands in the same place in the same style: only one of the two is on screen
         team = body(code('CheinUI/Sources/L19Games/L19TeamPanel.swift'), 'struct L19TeamPanelOverlay: View')

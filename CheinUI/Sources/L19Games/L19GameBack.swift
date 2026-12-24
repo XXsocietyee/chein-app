@@ -10,7 +10,7 @@ import WebKit
 // the app's leaves the game. The page also says when one of its sheets is up (navigation, photo stop, players, share card) or its
 // 外观与章节 panel can be seen: the app's round button would lie on their texts and buttons (QA-348). So does a chapter cover
 // (`section.gate`, full screen, 开始阅读 at the bottom), from `on` until the game takes it away (QA-418).
-// Inside the app the game keeps that panel hidden (`html.embedded .side`), also after a tap on its ◐ button.
+// Inside the app the game keeps that panel hidden (`html.embedded .side`), and the app hides the button that opens it (L19GameTidy).
 // The owner's file is read, never changed: Tests/ContractChecks/test_city_shell.py checks that the names used here exist in it.
 
 /// What the game shows where the app's buttons are.
@@ -21,12 +21,12 @@ struct L19GameChrome: Equatable {
     var panel = false
 }
 
-/// Where the app's one round button stands over City Orienteering: in one column with the game's own round button (`.sidebtn`:
-/// 46 pt, 12 from the right, 96 from the bottom), 10 pt above it. Bottom left lies on the pet's text field.
+/// Where the app's one round button stands over City Orienteering: in the place of the game's own round button (`.sidebtn`:
+/// 46 pt, 12 from the right, 96 from the bottom), which the app hides (L19GameTidy). Bottom left lies on the pet's text field.
 enum L19GameColumn {
     static let size: CGFloat = 46
     static let trailing: CGFloat = 12
-    static let bottom: CGFloat = 96 + 46 + 10
+    static let bottom: CGFloat = 96
 }
 
 enum L19GameBack {
@@ -85,6 +85,7 @@ final class L19GameBackRelay: NSObject, WKScriptMessageHandler {
     static func attach(to controller: WKUserContentController, pageID: String) {
         guard L19GameBack.applies(pageID: pageID) else { return }
         controller.addUserScript(WKUserScript(source: L19GameBack.shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        controller.addUserScript(WKUserScript(source: L19GameTidy.shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         controller.add(L19GameBackRelay(), name: L19GameBack.channel)
         // The next turn of the main queue: a SwiftUI update must not publish. The page itself answers later.
         DispatchQueue.main.async { MainActor.assumeIsolated { L19GameBackState.shared.show(L19GameChrome()) } }

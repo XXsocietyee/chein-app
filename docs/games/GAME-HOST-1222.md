@@ -130,10 +130,13 @@ Waits for #614 (usage records only with consent). Do not add any counting before
 
 - Owner, 12-22: the game fills the screen. The app adds one button, for the channel. The pet has its own button inside the game.
   No switcher, no swipe screens, no messages screen (they were built first and taken out again).
-- The button (`L19CityChannelButton`, 46 pt, the kit's `.glass-btn`) stands in one column with the game's own round button at the
-  right, 10 pt above it, and goes while one of the game's own sheets (navigation, photo stop, players, share card), its 外观与章节 panel or a chapter cover (`section.gate`, until 开始阅读 has taken it away, QA-418) is open (QA-348). Bottom left would lie on the pet's text field. The
+- The button (`L19CityChannelButton`, 46 pt, the kit's `.glass-btn`) stands at the right in the place of the game's own
+  round ◐ button, and goes while one of the game's own sheets (navigation, photo stop, players, share card), its 外观与章节 panel or a chapter cover (`section.gate`, until 开始阅读 has taken it away, QA-418) is open (QA-348). Bottom left would lie on the pet's text field. The
   队伍 button has the same place, size and style (`L19GameColumn`), so nothing moves. The channel button replaces it once `L19CityPlay.shared.available` is true, so only while `playTogether` is on. Its number is `L19CityPlayRules.badge`: open invites, else how many others are in
   this game now. A real play (`play-session`) keeps its 队伍 button. Monopoly and Mist have no channel.
+- The game's ◐ button (`.sidebtn`) is hidden in the app (owner, 12-24): the panel it opens is hidden inside the app by the game
+  itself, so it did nothing and lay on the text of the photo stop and the chapter cover. `L19GameTidy` adds one display rule to
+  the page; the game's file stays byte-identical.
 - It opens a system full page (`fullScreenCover`) with its own close button. The page gets `CheinCityShell.Visit`: the page id, the
   language, `close` and `signIn`. A page from another module is set in `CheinApp.install`: `CheinCityShell.shared.channelPage`.
   Not `CheinRoute.view("channel")`: for a page of the frame that builds a second app frame with its tab bar, and drops the params.
