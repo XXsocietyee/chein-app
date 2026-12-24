@@ -37,7 +37,6 @@ extension L19LiveCopy {
     static let solved = CheinCopy(zh: "解开", en: "Solved")
     static let assisted = CheinCopy(zh: "提示完成", en: "With a hint")
     static let medal = CheinCopy(zh: "勋章", en: "Medal")
-    static let continueOn = CheinCopy(zh: "继续", en: "Continue")
 
     static func chapterStops(_ count: Int, lang: CheinLang) -> String {
         lang == .en ? (count == 1 ? "1 stop in this chapter" : "\(count) stops in this chapter") : "本章 \(count) 站"
