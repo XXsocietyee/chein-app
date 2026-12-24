@@ -108,14 +108,20 @@ extension PlatformMapApp {
         guard let rawURL, let url = URL(string: rawURL.trimmingCharacters(in: .whitespacesAndNewlines)) else { return nil }
         return PlatformMediaSource(url: url, scope: scope)
     }
+    /// games-1223 #5: a stop without sound draws nothing and makes no player.
+    private var hasSound: Bool { rawURL?.isEmpty == false }
     var body: some View {
-        Group {
-            if let model { PlatformAudioConsumerView(model: model, source: source) }
-            else if rawURL?.isEmpty == false { Label("platform.audio.gated", systemImage: "speaker.slash") }
+        // The lifecycle sits on one VStack that stays while the label is swapped for the player: on a Group the
+        // label's onDisappear disposed the player just made. Each player gets its own view, so a fresh one selects.
+        if hasSound {
+            VStack(alignment: .leading, spacing: 0) {
+                if let model { PlatformAudioConsumerView(model: model, source: source).id(ObjectIdentifier(model)) }
+                else { Label("platform.audio.gated", systemImage: "speaker.slash") }
+            }
+            .onAppear { if model == nil { model = makeModel?() } }
+            .onChange(of: scope) { _, _ in model?.dispose(); model = makeModel?() }
+            .onDisappear { model?.dispose(); model = nil }
         }
-        .onAppear { if model == nil { model = makeModel?() } }
-        .onChange(of: scope) { _, _ in model?.dispose(); model = makeModel?() }
-        .onDisappear { model?.dispose(); model = nil }
     }
 }
 @MainActor struct PlatformExternalMapHost: View {
@@ -124,8 +130,9 @@ extension PlatformMapApp {
     var makeModel: (@MainActor () -> PlatformExternalMaps)? = nil
     @State private var model: PlatformExternalMaps?
     var body: some View {
-        Group {
-            if let model { PlatformExternalMapButton(model: model, destination: destination, scope: scope) }
+        // games-1223 #5: on a Group the label's onDisappear invalidated the map model just made; one VStack stays.
+        VStack(alignment: .leading, spacing: 0) {
+            if let model { PlatformExternalMapButton(model: model, destination: destination, scope: scope).id(ObjectIdentifier(model)) }
             else { Label("platform.map.gated", systemImage: "map") }
         }
         .onAppear { if model == nil { model = makeModel?() } }
