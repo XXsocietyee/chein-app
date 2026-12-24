@@ -642,7 +642,7 @@ struct PostDetailView: View {
                 session.toast("已复制", "Copied")
             }
         ]
-        if livePost == nil { items.insert(L06MenuItem("回复", "Reply") { target(reply) }, at: 0) }
+        if offersCommentReply(reply) { items.insert(L06MenuItem("回复", "Reply") { target(reply) }, at: 0) }
         if reply.authorID == "me" {
             items.append(L06MenuItem("删除", "Delete", destructive: true) { deleteReply(reply) })
         } else {
@@ -1358,6 +1358,32 @@ struct PostDetailView: View {
         }
     }
 
+    /// An answer to a live comment, with the comment as `parentId`. The text stays in the field until the server has
+    /// answered and after a failure; after `.done` the post and its comments are read again, so the counts are the server's.
+    private func replyLive(_ id: Int, to reply: ThreadReply, text: String) {
+        if asksSignIn() { return }
+        guard let commentID = reply.commentID, offersCommentReply(reply) else { return }
+        guard let community, !sending else {
+            if !sending { session.toast("暂时无法评论", "Commenting isn't available right now", haptic: .warning) }
+            return
+        }
+        sending = true
+        Task { @MainActor in
+            let result = await community.reply(postID: id, commentID: commentID, text: text)
+            sending = false
+            guard !Task.isCancelled, liveID == id else { return }
+            guard result == .done else {
+                let failure = CheinSafety.failureText(result)
+                session.toast(failure.zh, failure.en, haptic: .warning)
+                return
+            }
+            draft = ""
+            withAnimation(CheinMotion.glass) { replyTarget = nil }
+            session.toast("回复已发送", "Reply sent")
+            await loadLive(id, keepShown: true)
+        }
+    }
+
     /// A live comment's heart: the new state at once, taken back with the page's failure line if the server says no.
     /// While one is on its way, a second tap on the same heart does nothing.
     private func likeLiveComment(_ reply: ThreadReply) {
@@ -1473,6 +1499,10 @@ struct PostDetailView: View {
     }
 
     private func target(_ reply: ThreadReply) {
+        if livePost != nil {
+            if asksSignIn() { return }
+            guard offersCommentReply(reply) else { return }
+        }
         withAnimation(CheinMotion.glass) { replyTarget = reply.id }
         writing = true
         session.bump(.selection)
@@ -1506,6 +1536,10 @@ struct PostDetailView: View {
         guard !text.isEmpty else { return }
         if let liveID, livePost != nil, replyTarget == nil {
             commentLive(liveID, text: text)
+            return
+        }
+        if let liveID, livePost != nil, let id = replyTarget, let reply = replies.first(where: { $0.id == id }) {
+            replyLive(liveID, to: reply, text: text)
             return
         }
         if liveInteractionBlocked() { return }
