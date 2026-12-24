@@ -20,11 +20,12 @@ EXCEPTIONS = {
 
 # CheinLane.screen: lanes that hand every param to their page, and lanes that hand none.
 ALL_PARAMS = {'L06Messages', 'L08Clubs', 'L11Checkout', 'L12Passes', 'L15Account', 'L17Topics'}
-NO_PARAMS = {'L01Frame', 'L02Discover', 'L07Discord', 'L10Teams', 'L14Wallet'}
+NO_PARAMS = {'L01Frame', 'L02Discover', 'L07Discord', 'L14Wallet'}
 # Filtered lanes: page id -> the keys its root filter lets through (checked against the source below).
 FILTERED = {
     'L03RoamLive': {'poi-detail': {'id', 'poiId'}, 'roam-start': {'id'}, 'official-route': {'id'}},
     'L04Passport': {'citynode-code': {'poiId'}, 'roam-record': {'ts'}},
+    'L10Teams': {'club-topic-detail': {'topicId'}, 'club-topic-story': {'topicId'}},
     'L13Orders': {'ticket-detail': {'id'}, 'order-detail': {'id'}, 'refund': {'id'}, 'ticket-wallet': {'focusId'}},
     'L19Games': {'play-session': {'activityId', 'topicId'}},
     'L20Play': {'play-merchant': {'id'}, 'poi-challenge': {'poiId'}},
@@ -150,7 +151,7 @@ class LinksOpenNativePagesTests(unittest.TestCase):
                            ('L12Passes', 'L12PassesRoot(pageID: id, state: state, params: params, lang: lang)'),
                            ('L15Account', 'L15AccountScreen(pageID: id, state: state, params: params, lang: lang)'),
                            ('L02Discover', 'L02DiscoverScreen(pageID: id, state: state, lang: lang)'),
-                           ('L10Teams', 'L10TeamsRoot(pageID: id, state: state)'),
+                           ('L10Teams', 'L10TeamsRoot(pageID: id, state: state, params: ["club-topic-detail", "club-topic-story"].contains(id) ? params.filter { $0.key == "topicId" } : [:])'),
                            ('L14Wallet', 'L14Screen(pageID: id, state: state, lang: lang)')]:
             self.assertIn(call, root, lane)
         office = read('CheinUI/Sources/L09ClubOffice/L09RouteParams.swift')
