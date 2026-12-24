@@ -522,6 +522,8 @@ struct L13TicketWalletView: View {
             live = focus == nil ? "loading" : "focus-loading"
         }
         let next: String = await session.l13LoadTickets(data)
+        // Leaving the page during the read says nothing and changes nothing.
+        guard !Task.isCancelled else { return }
         if shown && next == "error" {
             session.toast(L13Copy.refreshFailedRetry, haptic: .error)
             return
@@ -556,6 +558,8 @@ struct L13TicketWalletView: View {
         guard let data = session.data else { return }
         let keep: String? = live == "normal" ? current?.id : nil
         let next: String = await session.l13LoadTickets(data)
+        // Leaving the page during the read says nothing and changes nothing.
+        guard !Task.isCancelled else { return }
         guard next != "error" else {
             session.toast(L13Copy.refreshFailedRetry, haptic: .error)
             return
@@ -1149,6 +1153,10 @@ struct L13TicketWalletView: View {
             qr = "idle"
             flipped = false
             session.toast(L13ReadOnlyRules.alreadyCheckedIn, haptic: .warning)
+        case .unreachable:
+            liveCode = nil
+            qr = "error"
+            session.toast(L13Copy.codeFailed, haptic: .error)
         case .failed(let message):
             liveCode = nil
             qr = "error"
@@ -1601,14 +1609,17 @@ struct L13TicketDetailView: View {
         .task { await readOrder() }
     }
 
-    /// Live pull-to-refresh: a new code the way 刷新 gets one (no success toast on a pull), then this ticket's order
-    /// facts read again. A failed read keeps the facts shown and says 刷新失败 once.
+    /// Live pull-to-refresh: a new code (no success toast on a pull), then this ticket's order
+    /// facts read again. The shown code stays until the new one arrives (`pullCode`); a failed facts read keeps
+    /// the facts shown and says 刷新失败 once.
     private func pullRefresh() async {
         guard let data = session.data else { return }
-        await issueLive(failure: L13Copy.refreshFailedRetry)
+        let told: Bool = await pullCode(data)
+        guard !Task.isCancelled else { return }
         guard !ticket.orderID.isEmpty else { return }
         let facts: String = await session.l13LoadOrder(data, id: ticket.orderID)
-        if facts == "error", live != "error" {
+        guard !Task.isCancelled else { return }
+        if facts == "error", !told {
             session.toast(L13Copy.refreshFailedRetry, haptic: .error)
         }
     }
@@ -2027,8 +2038,7 @@ struct L13TicketDetailView: View {
     }
 
     /// Live: issue this ticket's entry code (`api/verify/dyncode/issue`); the countdown is the server's lifetime.
-    /// `failure`: the line a failed issue says instead of the server's (a pull says 刷新失败).
-    private func issueLive(announce: Bool = false, failure: CheinCopy? = nil) async {
+    private func issueLive(announce: Bool = false) async {
         guard let data = session.data, !issuing else { return }
         issuing = true
         defer { issuing = false }
@@ -2051,9 +2061,62 @@ struct L13TicketDetailView: View {
         case .alreadyUsed:
             live = "used"
             session.pulse(.warning)
+        case .unreachable:
+            live = "error"
+            session.toast(L13Copy.codeFailed, haptic: .error)
         case .failed(let message):
             live = "error"
-            session.toast(failure ?? CheinCopy(zh: message, en: message), haptic: .error)
+            session.toast(CheinCopy(zh: message, en: message), haptic: .error)
+        }
+    }
+
+    /// Pull to refresh: asks for a new code while the shown one stays, with its countdown, until the new one has
+    /// arrived. Without an answer (connection) the shown code stays while time is left on it, and the page says
+    /// 刷新失败，请重试. The code goes only when its time has run out or the server refuses the ticket (used,
+    /// signed out, or a reason it states, which is shown as it is). Returns whether the player was told something.
+    private func pullCode(_ data: L13OrdersData) async -> Bool {
+        guard !issuing else { return false }
+        issuing = true
+        defer { issuing = false }
+        // When the shown code runs out (the countdown can be reset while this read waits).
+        let validUntil = Date().addingTimeInterval(TimeInterval(max(left, 0)))
+        let result = await data.entryCode(ticketID: ticket.id)
+        // Leaving the page during the read says nothing and changes nothing.
+        guard !Task.isCancelled else { return true }
+        switch result {
+        case .code(let value, let seconds):
+            liveCode = value
+            left = max(seconds, 1)
+            total = left
+            if live == "error" { live = "normal" }
+            return false
+        case .unreachable:
+            if liveCode == nil || Date() >= validUntil {
+                liveCode = nil
+                live = "error"
+            }
+            session.toast(L13Copy.refreshFailedRetry, haptic: .error)
+            return true
+        case .chooseSeat:
+            liveCode = nil
+            live = "error"
+            session.toast(L13LiveCopy.chooseSeat, haptic: .warning)
+            return true
+        case .needsSignIn:
+            liveCode = nil
+            live = "signed-out"
+            session.pulse(.warning)
+            return true
+        case .alreadyUsed:
+            liveCode = nil
+            live = "used"
+            session.pulse(.warning)
+            return true
+        case .failed(let message):
+            liveCode = nil
+            live = "error"
+            session.toast(CheinCopy(zh: message, en: message), haptic: .error)
+            return true
         }
     }
 

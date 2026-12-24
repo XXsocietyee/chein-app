@@ -247,6 +247,8 @@ struct L13OrderDetailPage: View {
         let shown: Bool = !L13OrderDetailStates.covers(live)
         if !shown { live = "loading" }
         let next: String = await session.l13LoadOrder(data, id: order.id)
+        // Leaving the page during the read says nothing and changes nothing.
+        guard !Task.isCancelled else { return }
         if next == "error" && shown {
             session.toast(L13Copy.refreshFailedRetry, haptic: .error)
             return
@@ -259,6 +261,8 @@ struct L13OrderDetailPage: View {
     private func pullRefresh() async {
         guard let data = session.data else { return }
         let next: String = await session.l13LoadOrder(data, id: order.id)
+        // Leaving the page during the read says nothing and changes nothing.
+        guard !Task.isCancelled else { return }
         if next == "error" {
             session.toast(L13Copy.refreshFailedRetry, haptic: .error)
         } else {

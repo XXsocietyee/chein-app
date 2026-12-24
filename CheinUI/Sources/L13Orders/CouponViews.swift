@@ -34,6 +34,8 @@ struct L13CouponWalletView: View {
         let shown: Bool = live == "normal" && session.liveCoupons != nil
         if !shown { live = "loading" }
         let next: String = await session.l13LoadCoupons(data)
+        // Leaving the page during the read says nothing and changes nothing.
+        guard !Task.isCancelled else { return }
         if shown && next == "error" {
             session.toast(L13Copy.refreshFailedRetry, haptic: .error)
             return
@@ -45,6 +47,8 @@ struct L13CouponWalletView: View {
     private func pullRefresh() async {
         guard let data = session.data else { return }
         let next: String = await session.l13LoadCoupons(data)
+        // Leaving the page during the read says nothing and changes nothing.
+        guard !Task.isCancelled else { return }
         guard next != "error" else {
             session.toast(L13Copy.refreshFailedRetry, haptic: .error)
             return
@@ -207,7 +211,10 @@ struct L13CouponDetailView: View {
         }
         // A coupon the wallet opened as used / expired / … keeps that page while the read runs, then the server's.
         if state == "normal" || coupon == nil { live = "loading" }
-        live = await session.l13LoadCoupon(data, id: id)
+        let next: String = await session.l13LoadCoupon(data, id: id)
+        // Leaving the page during the read says nothing and changes nothing.
+        guard !Task.isCancelled else { return }
+        live = next
         // Only a usable coupon of the owner asks for a code (used / expired / void / not-mine stay results).
         guard live == "normal" else { return }
         guard let made = data.couponCode(id: id) else {
@@ -217,6 +224,7 @@ struct L13CouponDetailView: View {
         codeSession = made
         code = .loading
         await made.start()
+        guard !Task.isCancelled else { return }
         apply(made.snapshot)
     }
 
@@ -226,12 +234,15 @@ struct L13CouponDetailView: View {
     private func pullRefresh() async {
         guard let data = session.data, let id = ref, !id.isEmpty else { return }
         let next: String = await session.l13LoadCoupon(data, id: id)
+        // Leaving the page during the read says nothing and changes nothing.
+        guard !Task.isCancelled else { return }
         guard next != "error" else {
             session.toast(L13Copy.refreshFailedRetry, haptic: .error)
             return
         }
         if next == "normal", let running = codeSession {
             await running.retry()
+            guard !Task.isCancelled else { return }
             apply(running.snapshot)
             return
         }
@@ -246,6 +257,7 @@ struct L13CouponDetailView: View {
         codeSession = made
         code = .loading
         await made.start()
+        guard !Task.isCancelled else { return }
         apply(made.snapshot)
     }
 

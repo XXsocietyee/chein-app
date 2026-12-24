@@ -90,7 +90,7 @@ class PullToRefreshDetailPagesTests(unittest.TestCase):
         present = body(read('TicketViews.swift'), '    private var present: some View {', '\n    }\n')
         self.assertIn('.refreshable { await pullRefresh() }', present)
         pull = body(page, 'private func pullRefresh() async {', '\n    }\n')
-        self.assertLess(pull.index('await issueLive(failure: L13Copy.refreshFailedRetry)'), pull.index('await session.l13LoadOrder(data, id: ticket.orderID)'))
+        self.assertLess(pull.index('await pullCode(data)'), pull.index('await session.l13LoadOrder(data, id: ticket.orderID)'))
         self.assertIn('session.toast(L13Copy.refreshFailedRetry', pull)
         self.assertNotIn('"loading"', pull)
 
@@ -233,7 +233,7 @@ class FailedRefreshWordingTests(unittest.TestCase):
                 self.assertTrue(toasts, name)
                 self.assertEqual(set(toasts), {'L13Copy.refreshFailedRetry'}, name)
                 at += 1
-        self.assertIn('session.toast(failure ?? CheinCopy(zh: message, en: message), haptic: .error)', read('TicketViews.swift'))
+        self.assertNotIn('failure ??', read('TicketViews.swift'))
 
 
 class RefreshKeepsTheChoiceByIdTests(unittest.TestCase):
@@ -275,6 +275,95 @@ class OrderListTitleHeightTests(unittest.TestCase):
 
     def test_no_negative_top_padding(self):
         self.assertNotIn('.padding(.top, -16)', read('OrderListView.swift'))
+
+
+class TicketPullKeepsAValidCodeTests(unittest.TestCase):
+    """PR #1088 review 1: a pull keeps the shown entry code until the new one arrives, and after a connection
+    failure while time is left; the code goes only when it ran out or the server refuses the ticket."""
+
+    def pull_code(self):
+        return body(read('TicketViews.swift'), 'private func pullCode(_ data: L13OrdersData) async -> Bool {', '\n    }\n')
+
+    def test_the_code_is_not_cleared_before_the_answer(self):
+        pull = self.pull_code()
+        self.assertNotIn('liveCode = nil', pull[:pull.index('await data.entryCode(ticketID: ticket.id)')])
+        self.assertIn('let validUntil = Date().addingTimeInterval(TimeInterval(max(left, 0)))', pull)
+
+    def test_a_connection_failure_keeps_a_code_with_time_left(self):
+        pull = self.pull_code()
+        unreachable = body(pull, 'case .unreachable:', 'case .chooseSeat:')
+        self.assertIn('if liveCode == nil || Date() >= validUntil {', unreachable)
+        self.assertLess(unreachable.index('if liveCode == nil'), unreachable.index('live = "error"'))
+        self.assertIn('session.toast(L13Copy.refreshFailedRetry, haptic: .error)', unreachable)
+        for refusal in ('case .alreadyUsed:', 'case .needsSignIn:', 'case .failed(let message):'):
+            case = pull[pull.index(refusal):]
+            self.assertIn('liveCode = nil', case.split('return true', 1)[0], refusal)
+
+    def test_the_refresh_button_keeps_its_path(self):
+        source = read('TicketViews.swift')
+        self.assertIn('private func issueLive(announce: Bool = false) async {', source)
+        page = body(source, 'struct L13TicketDetailView: View', 'private func readOrder() async')
+        self.assertIn('.refreshable { await pullRefresh() }', source)
+        self.assertNotIn('issueLive(', body(source, '    private func pullRefresh() async {\n        guard let data = session.data else { return }\n        let told', '\n    }\n'))
+
+
+class ServerSentenceIsShownTests(unittest.TestCase):
+    """PR #1088 review 2: a reason the server states is shown as it is; 刷新失败，请重试 only without an answer."""
+
+    def test_failed_shows_the_message_everywhere(self):
+        tickets = read('TicketViews.swift')
+        self.assertNotIn('failure ??', tickets)
+        self.assertEqual(tickets.count('session.toast(CheinCopy(zh: message, en: message), haptic: .error)'), 3)
+
+    def test_no_answer_is_its_own_case(self):
+        data = read('L13OrdersData.swift')
+        entry = body(data, 'public enum L13EntryCode: Sendable {', '\n}\n')
+        self.assertIn('case unreachable', entry)
+        self.assertIn('case failed(message: String)', entry)
+        self.assertEqual(read('TicketViews.swift').count('case .unreachable:'), 3)
+
+
+class LeavingDuringAReadChangesNothingTests(unittest.TestCase):
+    """PR #1088 review 3: after each await in the pulls and re-reads, a cancelled task returns without a word."""
+
+    READS = (
+        ('OrderDetailView.swift', 'private func reloadLive() async {', 'await session.l13LoadOrder(data, id: order.id)'),
+        ('OrderDetailView.swift', 'private func pullRefresh() async {', 'await session.l13LoadOrder(data, id: order.id)'),
+        ('TicketViews.swift', 'private func reloadLive() async {', 'await session.l13LoadTickets(data)'),
+        ('TicketViews.swift', 'private func pullCode(_ data: L13OrdersData) async -> Bool {', 'await data.entryCode(ticketID: ticket.id)'),
+        ('CouponViews.swift', 'private func reloadLive() async {', 'await session.l13LoadCoupons(data)'),
+    )
+
+    def after(self, block, call):
+        rest = block[block.index(call) + len(call):]
+        nxt = [line.strip() for line in rest.splitlines()[1:] if line.strip() and not line.strip().startswith('//')][0]
+        return nxt
+
+    def test_each_read_checks_for_cancel_first(self):
+        for name, start, call in self.READS:
+            block = body(read(name), start, '\n    }\n')
+            self.assertTrue(self.after(block, call).startswith('guard !Task.isCancelled else { return'), (name, start))
+
+    def test_every_pull_checks_after_every_await(self):
+        for name in ('OrderDetailView.swift', 'TicketViews.swift', 'CouponViews.swift'):
+            source = read(name)
+            at = 0
+            while True:
+                at = source.find('private func pullRefresh() async {', at)
+                if at < 0:
+                    break
+                pull = source[at:source.index('\n    }\n', at)]
+                for line in pull.splitlines():
+                    if 'await ' in line and 'func ' not in line:
+                        self.assertTrue(self.after(pull, line.strip()).startswith('guard !Task.isCancelled'), (name, line))
+                at += 1
+
+    def test_coupon_detail_reads_check_too(self):
+        detail = read('CouponViews.swift')
+        detail = detail[detail.index('struct L13CouponDetailView: View'):]
+        reload = body(detail, 'private func reloadLive() async {', '\n    }\n')
+        self.assertTrue(self.after(reload, 'await session.l13LoadCoupon(data, id: id)').startswith('guard !Task.isCancelled'))
+        self.assertTrue(self.after(reload, 'await made.start()').startswith('guard !Task.isCancelled'))
 
 
 if __name__ == '__main__':
