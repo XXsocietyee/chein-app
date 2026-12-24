@@ -78,12 +78,22 @@ struct StoryEntrancePlan {
 
 /// 底下那一屏此刻的镜头。只有用它的那一层每帧重算。
 @MainActor final class StoryEntranceLens: ObservableObject { @Published var pose = SREntrancePose() }
+/// 只在画的时候变，排版不理它：直接用 scaleEffect，里面铺满全屏的底会缩成安全区那么高，停稳时跳一下。
 struct StoryEntrancePose: ViewModifier {
     @ObservedObject var lens: StoryEntranceLens
+    /// 整屏的正中，从安全区的左上角量。
+    let middle: CGPoint
     func body(content: Content) -> some View {
         let p = lens.pose
-        content.overlay { if p.light < 1 { Color.black.opacity(1 - p.light).allowsHitTesting(false) } }
-            .scaleEffect(p.scale).rotationEffect(.degrees(p.turn)).offset(x: p.x, y: p.y)
+        content.overlay { if p.light < 1 { Color.black.opacity(1 - p.light).ignoresSafeArea().allowsHitTesting(false) } }
+            .modifier(Turn(pose: p, middle: middle).ignoredByLayout())
+    }
+
+    private struct Turn: GeometryEffect {
+        let pose: SREntrancePose, middle: CGPoint
+        func effectValue(size: CGSize) -> ProjectionTransform {
+            ProjectionTransform(CGAffineTransform(translationX: middle.x + pose.x, y: middle.y + pose.y).rotated(by: pose.turn * .pi / 180).scaledBy(x: pose.scale, y: pose.scale).translatedBy(x: -middle.x, y: -middle.y))
+        }
     }
 }
 

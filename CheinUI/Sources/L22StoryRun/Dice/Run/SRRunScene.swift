@@ -22,6 +22,7 @@ struct SRRunScene: View {
     @State private var kit: SRRunKit?
     @State private var isFinished = false
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.srHushed) private var hushed
 
     /// - clue：开局赢了给看的线索，没有就空着。lines：发布者写的话，nil 用草稿。
     /// - origin：从故事里哪儿飞起来（整屏坐标，SRDieMarkButton 给的那个；结尾用 SRRunSetup.endOrigin）；nil 是从上面掉下来。
@@ -55,6 +56,7 @@ struct SRRunScene: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onAppear { build(g) }
                 .onChange(of: g.size) { _, _ in build(g) }
+                .onChange(of: hushed) { _, now in kit?.director.isCovered = now }
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("掷骰，\(pet.name)掷了 \(need)")
                 .onDisappear { kit?.close(); isFinished = isFinished || kit?.isFinished == true; kit = nil }
@@ -97,6 +99,7 @@ struct SRRunScene: View {
         let screen = CGSize(width: g.size.width + edge.leading + edge.trailing, height: g.size.height + edge.top + edge.bottom)
         let from = origin.map { (x: Double($0.midX - at.minX + edge.leading), y: Double($0.midY - at.minY + edge.top), width: Double($0.width)) }
         kit = SRRunKit(self, screen: screen, corner: CGPoint(x: at.minX - edge.leading, y: at.minY - edge.top), origin: from, reduced: reduced)
+        kit?.director.isCovered = hushed
     }
 }
 

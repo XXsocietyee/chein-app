@@ -140,8 +140,19 @@ import SwiftUI
         } else { foeGoal = 0.8 }
         if let origin { later(SRDuelLayout.enterLag + (input.kind == .end ? 0.42 : 0)) { $0.arrive(from: origin) } } else {
             die.appear(falling: true)
-            later(SRDuelLayout.enterLag + readyDelay) { $0.send(.ready) }
+            later(SRDuelLayout.enterLag + readyDelay) { $0.greet() }
         }
+    }
+
+    /// 上面还盖着进场：它张着手等，露出来才开口。
+    var isCovered = false {
+        didSet { if !isCovered, isGreeting { isGreeting = false; send(.ready) } }
+    }
+    private var isGreeting = false
+    private func greet() {
+        guard isCovered else { return send(.ready) }
+        isGreeting = true
+        petHold(.talk, 0)
     }
 
     /// 转屏、分屏。
