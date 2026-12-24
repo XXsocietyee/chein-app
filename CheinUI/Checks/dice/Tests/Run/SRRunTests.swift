@@ -228,7 +228,7 @@ final class SRRunTests: XCTestCase {
             XCTAssertEqual(input.pet, pet)
             XCTAssertTrue(input.lines.say.hasPrefix(pet.name))
             let draft = SRRunSetup.input(pet: pet, kind: kind, need: 11, bonuses: [], stats: input.stats, clue: "", lines: nil, reduced: false).lines
-            let all = input.lines.lead + [input.lines.say, draft.say, draft.edge, draft.wait, draft.ask, draft.again, draft.give, draft.keep, draft.none]
+            let all = input.lines.lead + [input.lines.say, input.lines.lost, input.lines.deal, draft.say, draft.lost, draft.deal, draft.edge, draft.wait, draft.ask, draft.again, draft.give, draft.keep, draft.none]
             for other in DGPet.allCases where other != pet { XCTAssertFalse(all.contains { $0.contains(other.name) }, "\(pet) 说成了 \(other)") }
         } }
     }

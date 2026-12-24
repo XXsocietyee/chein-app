@@ -271,14 +271,43 @@ final class SRDuelTests: XCTestCase {
     func testLinesCarryTheRightPet() {
         for pet in DGPet.allCases { for kind in DGRollKind.allCases {
             let l = SRDuelLines.make(kind: kind, pet: pet, need: 13, lead: kind == .first ? "跟{pet}摇骰子\n决定你的点数" : nil, say: kind == .mid ? "{pet}好像发现了什么" : nil)
-            let all = l.lead + [l.say, l.edge, l.wait, l.ask, l.again, l.give, l.keep, l.none, l.fooled(3), l.share(2)]
+            let all = l.lead + [l.say, l.lost, l.deal, l.edge, l.wait, l.ask, l.again, l.give, l.keep, l.none, l.fooled(3), l.share(2)]
             XCTAssertFalse(all.contains { $0.contains("{pet}") })
             for other in DGPet.allCases where other != pet { XCTAssertFalse(all.contains { $0.contains(other.name) }) }
             if kind == .mid { XCTAssertTrue(l.say.hasPrefix(pet.name)) }
         } }
-        XCTAssertEqual(SRDuelLines.make(kind: .first, pet: .peng, need: 13, say: "掷到 11，我给你看样东西。").say, "掷到 13，我给你看样东西。")
+        XCTAssertEqual(SRDuelLines.make(kind: .first, pet: .peng, need: 13, say: "掷到 11 点，带你去看灯。").say, "掷到 13 点，带你去看灯。", "发布者自己写过的照旧，门槛以服务器为准")
         XCTAssertEqual(SRDuelLines.make(kind: .first, pet: .peng, need: 11).lead, ["跟我摇骰子", "决定你的点数"])
         XCTAssertEqual(SRDuelLines.spoken(card(9, plus: 7)), "掷出 9，加成 7，共 16，过了")
-        XCTAssertEqual(SRDuelLines.spoken(DGStats(hp: 3, stamina: 7, luck: 2)), "生命 3，体力 7，幸运 2")
+        XCTAssertEqual(SRDuelLines.spoken(DGStats(hp: 3, stamina: 7, luck: 2)), "HP 3，体力 7，幸运 2")
+    }
+
+    /// 五只宠物的每一句，和小程序 core/pet-words.js 逐字一样；node/Words.mjs 拿那边的原文再对一遍。
+    func testEveryPetHasItsOwnWords() {
+        let want: [(SRDuelWords, [String])] = [   // 顺序：阿蓬、豆芽、咕嘟、麻薯、绵绵
+            (.startPrize, ["掷到 12 就算你赢，赢了有大奖励！", "掷到 12 就算你赢，大奖励我三只眼睛都盯着！", "掷到 12 就算你赢，大奖励我给你照着！", "掷到 12 就算你赢，赢了有大奖励，我不偷吃！", "掷到 12 就算你赢，大奖励我捂得热乎乎的！"]),
+            (.startPlain, Array(repeating: "掷到 12 就算你赢！", count: 5)),
+            (.midAgain, ["再赢我一次，多给你一段路！", "再赢我一次，我指一段新路给你！", "再赢我一次，我亮着灯多带你走一段！", "再赢我一次，多分你一段路！", "再赢我一次，多陪你走一段路！"]),
+            (.midFirst, ["这次赢了我，多给你一段路！", "这次赢了我，我指一段新路给你！", "这次赢了我，我亮着灯多带你走一段！", "这次赢了我，多分你一段路！", "这次赢了我，多陪你走一段路！"]),
+            (.startLost, ["没关系，点数照样给你。", "没关系，点数照样给你，我数过了。", "没关系，点数照样给你，拿好。", "没关系，点数照样给你，我没偷吃。", "没关系，点数照样给你，抱一个！"]),
+            (.midLost, ["这段路先归我了。", "这段路先归我了，我替你看着。", "这段路先归我了，我去照一照。", "这段路先归我了，我揣好了。", "这段路先归我了，我去滚一圈。"]),
+            (.deal, ["挑你的开局点数吧！", "挑你的开局点数吧，我帮你看着！", "挑你的开局点数吧，我给你打灯！", "挑你的开局点数吧，随你分！", "挑你的开局点数吧，慢慢挑！"])]
+        XCTAssertEqual(want.map { $0.0 }, SRDuelWords.allCases)
+        for (key, lines) in want { XCTAssertEqual(DGPet.allCases.map { key.line($0, need: 12) }, lines, key.rawValue) }
+    }
+
+    /// 作者没写时服务器给的那句，一字不差才换成它自己的话；没说赢了有东西就不许诺。
+    func testWhichLineOpens() {
+        func say(_ kind: DGRollKind, _ given: String?, prize: Bool = false, won: Bool = false) -> String { SRDuelLines.make(kind: kind, pet: .gudu, need: 12, say: given, prize: prize, won: won).say }
+        for kind in DGRollKind.allCases { XCTAssertEqual(say(kind, "我自己写的，{pet}在等你"), "我自己写的，咕嘟在等你") }
+        for given in [nil, "", " \n", "掷到 12，我给你看样东西。"] {
+            XCTAssertEqual(say(.first, given), "掷到 12 就算你赢！")
+            XCTAssertEqual(say(.first, given, prize: true), "掷到 12 就算你赢，大奖励我给你照着！")
+        }
+        XCTAssertEqual(say(.mid, "那边好像有东西，要不要看看？"), "那边好像有东西，要不要看看？")
+        XCTAssertEqual(say(.mid, "那边好像有东西，要不要看看？", prize: true), "这次赢了我，我亮着灯多带你走一段！")
+        XCTAssertEqual(say(.mid, nil, prize: true, won: true), "再赢我一次，我亮着灯多带你走一段！")
+        XCTAssertEqual(say(.end, "最后一次，我陪你掷。"), "这回，我可不让你。")
+        XCTAssertEqual(SRDuelLines.make(kind: .end, pet: .peng, need: 22).lost, "", "结尾输了它不说这一句")
     }
 }
