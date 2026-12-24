@@ -970,7 +970,16 @@ private struct PostCard: View {
         .modifier(AccountCardZoom(id: zoom == nil ? nil : "post-\(post.id)", namespace: zoom))
         .contextMenu {
             if sharesPost {
-                Button { sharePost() } label: { Label(hub.text(C("分享", "Share")), systemImage: "square.and.arrow.up") }
+                if isLive {
+                    // The post's share sheet would hold only 分享到… and 复制链接: the system share sheet at once.
+                    let body: String = postBody
+                    let name: String = body.isEmpty ? hub.text(C("城瘾", "Chein")) : String(body.prefix(30))
+                    CheinShareNow(title: name, text: String(body.prefix(80)), link: postLink) {
+                        Label(hub.text(C("分享", "Share")), systemImage: "square.and.arrow.up")
+                    }
+                } else {
+                    Button { sharePost() } label: { Label(hub.text(C("分享", "Share")), systemImage: "square.and.arrow.up") }
+                }
             }
             // 收藏 and 复制链接 save and copy nothing here (a post has no public link yet): previews only, never live.
             if !isLive, CheinData.samplesAllowed {

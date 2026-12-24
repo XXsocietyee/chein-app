@@ -177,7 +177,10 @@ class SharesHaveTheirOwnTarget(unittest.TestCase):
     def test_a_post_with_nothing_to_share_has_no_share(self) -> None:
         card = type_body(read(L15 / "UserProfileScreen.swift"), "private struct PostCard")
         self.assertIn("private var sharesPost: Bool { !isLive || !postBody.isEmpty || postLink != nil }", card)
-        self.assertRegex(card, r"if sharesPost \{\s*Button \{ sharePost\(\) \}")
+        # Batch 29: live, the gated 分享 opens the system share sheet at once with the post's own link.
+        self.assertRegex(card, r"if sharesPost \{\s*if isLive \{")
+        self.assertRegex(card, r"CheinShareNow\(title: name, text: String\(body\.prefix\(80\)\), link: postLink\)")
+        self.assertRegex(card, r"\} else \{\s*Button \{ sharePost\(\) \}")
 
     def test_the_share_sheet_takes_the_item_target(self) -> None:
         support = read(L15 / "AccountSupport.swift")
