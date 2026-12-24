@@ -80,10 +80,11 @@ struct L02TopicList: View {
             case .empty:
                 if reset { liveTopics = []; liveState = "empty" }
                 liveMore = false
-            case .failed:
-                // A failed pull-to-refresh keeps the rows on screen under the offline banner (topic-list `offline`).
+            case .failed(let message):
+                // A failed pull-to-refresh keeps the rows on screen. Only a real lost connection (the adapter's
+                // "offline") shows the offline banner (topic-list `offline`); any other failure keeps the list as it was.
                 if reset, let rows = liveTopics, !rows.isEmpty {
-                    liveState = "offline"
+                    liveState = message == "offline" ? "offline" : "normal"
                 } else if reset || liveTopics == nil {
                     liveState = "error"
                 }
@@ -146,7 +147,12 @@ struct L02TopicList: View {
     }
 
     /// `.subtitle`: 城市 · N 个主题 (the count once every page is in).
+    /// Live: the feed is read without a city (`l02FeedPage` takes none), so the line names no city: `N 个主题` only.
     private var subtitle: String {
+        if L02Live.data != nil {
+            guard let rows = liveTopics, current != "loading", !liveMore else { return "" }
+            return lang == .en ? "\(rows.count) themes" : "\(rows.count) 个主题"
+        }
         let city = session.city.short(lang)
         guard current != "loading", !liveMore else { return city }
         return lang == .en ? "\(city) · \(source.count) themes" : "\(city) · \(source.count) 个主题"
@@ -154,12 +160,14 @@ struct L02TopicList: View {
 
     private var head: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(subtitle)
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinPaper.ink2)
-                .l02Wrap()
-                .padding(.horizontal, L02TALayout.paperSide)
-                .padding(.bottom, 18)
+            if !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .l02Wrap()
+                    .padding(.horizontal, L02TALayout.paperSide)
+                    .padding(.bottom, 18)
+            }
             if current == "offline" {
                 L02TAOfflineBanner()
                     .padding(.bottom, CheinRadius.s)
@@ -231,12 +239,20 @@ struct L02TopicList: View {
                 }
             }
         } else if current == "empty" {
-            L02TAStateBox(
-                symbol: L02TASymbol.route,
-                title: CheinCopy(zh: "\(session.city.short(.zh))还没有推荐主题", en: "No featured themes in \(session.city.short(.en)) yet").text(lang),
-                actionTitle: L02Copy.switchCity.text(lang),
-                action: { citySheet = true }
-            )
+            if L02Live.data != nil {
+                // Live: the feed takes no city, so neither the city nor 切换城市 (it would change nothing here).
+                L02TAStateBox(
+                    symbol: L02TASymbol.route,
+                    title: CheinCopy(zh: "还没有推荐主题", en: "No featured themes yet").text(lang)
+                )
+            } else {
+                L02TAStateBox(
+                    symbol: L02TASymbol.route,
+                    title: CheinCopy(zh: "\(session.city.short(.zh))还没有推荐主题", en: "No featured themes in \(session.city.short(.en)) yet").text(lang),
+                    actionTitle: L02Copy.switchCity.text(lang),
+                    action: { citySheet = true }
+                )
+            }
         } else if showsList {
             listBody
         }
@@ -515,6 +531,12 @@ struct L02ActivityList: View {
         .l02PaperScreen()
         .onAppear { if (state == "signed-out" || state == "denied") && L02Live.data == nil { tab = 3 } }
         .task { await loadLive() }
+        // Back from 登录 (or after logging out elsewhere): `.task` does not run again, so read the list again
+        // when the page shows and the sign-in state is no longer the one the list was read with.
+        .onAppear {
+            guard let data = L02Live.data, liveEvents != nil, data.l02SignedIn != liveSignedIn else { return }
+            Task { @MainActor in await loadLive() }
+        }
         .refreshable { await refreshLive() }
         .onChange(of: state) { _, next in
             tab = (next == "signed-out" || next == "denied") ? 3 : 0

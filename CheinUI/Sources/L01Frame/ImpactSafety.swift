@@ -465,11 +465,14 @@ struct ImpactMonthPage: View {
         live = result
     }
 
-    private var dateLine: CheinCopy {
-        if case .loaded(let value)? = live {
+    /// The kicker: the prototype month in previews; live only the month the loaded recap gives
+    /// (nothing while loading, after a failure or signed out: never an invented month or city).
+    private var dateLine: CheinCopy? {
+        guard let live else { return CheinCopy(zh: "2026 年 12 月 · 上海", en: "December 2026 · Shanghai") }
+        if case .loaded(let value) = live, liveSignedIn {
             return CheinCopy(zh: "\(value.year) 年 \(value.month) 月", en: "\(L01ImpactMonthLiveBody.monthName(value.month)) \(value.year)")
         }
-        return CheinCopy(zh: "2026 年 12 月 · 上海", en: "December 2026 · Shanghai")
+        return nil
     }
 
     /// Live body: signed-out, loading, failed, empty (the prototype's empty body) or the recap.
@@ -535,7 +538,9 @@ struct ImpactMonthPage: View {
                     .padding(.bottom, CheinRadius.s)
                     .accessibilityAddTraits(.isHeader)
                 // `.r5-kick`: the month in accent
-                G1BKicker(text: dateLine)
+                if let dateLine {
+                    G1BKicker(text: dateLine)
+                }
                 if let live {
                     liveBody(live)
                 } else if state == "loading" {
