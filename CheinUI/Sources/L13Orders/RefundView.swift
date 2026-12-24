@@ -210,6 +210,36 @@ struct L13RefundPage: View {
         if live == "normal", order.canRefund == false { live = "closed" }
     }
 
+    private func openOrder() {
+        session.orderID = order.id
+        session.go("order-detail", zoom: true)
+    }
+
+    /// The long-press menu of the order card. Live: share, favourite and 不感兴趣 have no write behind them, so only
+    /// the real preview stays.
+    @ViewBuilder
+    private var summaryMenu: some View {
+        if session.data == nil && CheinData.samplesAllowed {
+            Button { session.openShare() } label: {
+                Label(L13Copy.share.text(lang), systemImage: "square.and.arrow.up")
+            }
+            Button { session.toast(L13Copy.savedLong, haptic: .success) } label: {
+                Label(L13Copy.favorite.text(lang), systemImage: "star")
+            }
+            Button { session.copyOutcome(order.number, L13Copy.linkCopied) } label: {
+                Label(L13Copy.copyLink.text(lang), systemImage: "link")
+            }
+        }
+        Button { openOrder() } label: {
+            Label(L13Copy.preview.text(lang), systemImage: "eye")
+        }
+        if session.data == nil && CheinData.samplesAllowed {
+            Button { session.toast(L13Copy.lessLikeThis, haptic: .selection) } label: {
+                Label(L13Copy.notInterested.text(lang), systemImage: "xmark")
+            }
+        }
+    }
+
     private func prime() {
         guard !primed else { return }
         primed = true
@@ -217,27 +247,10 @@ struct L13RefundPage: View {
     }
 
     private var summary: some View {
-        L13Hold(onTap: {
-            session.orderID = order.id
-            session.go("order-detail", zoom: true)
-        }, onHold: {
-            let preview = L13HoldAction(title: L13Copy.preview, symbol: "eye") {
-                session.orderID = order.id
-                session.go("order-detail", zoom: true)
-            }
-            // Live: share, favourite and 不感兴趣 have no write behind them, so only the real preview stays.
-            if session.data != nil || !CheinData.samplesAllowed {
-                session.openHold([preview])
-                return
-            }
-            session.openHold([
-                L13HoldAction(title: L13Copy.share, symbol: "square.and.arrow.up") { session.openShare() },
-                L13HoldAction(title: L13Copy.favorite, symbol: "star") { session.toast(L13Copy.savedLong, haptic: .success) },
-                L13HoldAction(title: L13Copy.copyLink, symbol: "link") { session.copyOutcome(order.number, L13Copy.linkCopied) },
-                preview,
-                L13HoldAction(title: L13Copy.notInterested, symbol: "xmark") { session.toast(L13Copy.lessLikeThis, haptic: .selection) }
-            ])
-        }) {
+        // A real button (button trait, double-tap) with the system menu on a long press, as the order rows.
+        Button {
+            openOrder()
+        } label: {
             // `.lrow` (+ late override `padding:14px 16px; gap:16px; img radius 16`): 112 × 70 thumb,
             // 17 pt title, 13 pt ticket line, 12 pt paid line, hairline under the text.
             HStack(alignment: .center, spacing: CheinSpace.side) {
@@ -271,6 +284,8 @@ struct L13RefundPage: View {
             .padding(.vertical, CheinSpace.side - 2)
             .contentShape(Rectangle())
         }
+        .buttonStyle(L13RowPressStyle())
+        .contextMenu { summaryMenu }
         .scaleEffect(settle)
         .l13Rise()
         .onChange(of: session.settleTick) { _, _ in

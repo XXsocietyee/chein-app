@@ -104,5 +104,21 @@ class PullToRefreshDetailPagesTests(unittest.TestCase):
         self.assertIn('await running.retry()', pull)
 
 
+class RefundOrderCardIsAButtonTests(unittest.TestCase):
+    """No. 24: refund's order card is a Button (trait, double-tap) with a system context menu, no drag gesture."""
+
+    def test_the_card_is_a_button_with_a_context_menu(self):
+        refund = read('RefundView.swift')
+        card = body(refund, '    private var summary: some View {', '.scaleEffect(settle)')
+        self.assertNotIn('L13Hold', card)
+        self.assertNotIn('DragGesture', card)
+        self.assertTrue(card.lstrip().split('\n', 1)[1].lstrip().startswith(('// ', 'Button {')))
+        self.assertIn('.buttonStyle(L13RowPressStyle())', card)
+        self.assertIn('.contextMenu { summaryMenu }', card)
+        menu = body(refund, 'private var summaryMenu: some View {', '\n    }\n')
+        self.assertIn('Label(L13Copy.preview.text(lang), systemImage: "eye")', menu)
+        self.assertEqual(menu.count('if session.data == nil && CheinData.samplesAllowed {'), 2)
+
+
 if __name__ == '__main__':
     unittest.main()
