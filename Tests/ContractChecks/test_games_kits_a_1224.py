@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 GAMES = ROOT / "App/NativeR2/Games"
 KIT_FILES = ["NativeGameShell", "NativeGameHUD", "NativeGameLimitBar", "NativeGameAnswerKits", "NativeGameSortKits",
-             "NativeGameTimedKit", "NativeGameKitsB", "NativeGameKitsC", "ChoiceKits"]
+             "NativeGameTimedKit", "NativeGameKitsB", "NativeGameKitsC", "ChoiceKits", "NativeGameBarterMixerKits"]
 DIRECT = re.compile(r"\.sensoryFeedback\s*\(|\bUI(?:Impact|Notification|Selection)FeedbackGenerator\b")
 
 
@@ -130,6 +130,35 @@ class GamesKitsA(unittest.TestCase):
         self.assertIn("skin?.ok.swiftUIColor ?? Color.primary", timed)
         self.assertNotIn('Text("playkit.type.exact").font(.headline).foregroundStyle(CYColor.successText)', timed)
         self.assertNotIn(".foregroundStyle(done ? Color.green : Color.primary)\n                    .accessibilityAddTraits", src("NativeGameKitsB"))
+
+    def test_barter_and_mixer(self):
+        kit = src("NativeGameBarterMixerKits")
+        self.assertNotIn(".lineLimit(1)", kit)
+        self.assertNotIn(".frame(width: 28, height: 28)", kit)
+        self.assertIn("AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))", kit)
+        self.assertNotIn("CYColor.successSoft", kit)
+        self.assertNotIn('locale.pick("，开着", ", on")', kit)
+        self.assertIn(".accessibilityLabel(Text(verbatim: track.label))", kit)
+        self.assertNotIn("foregroundStyle(.tint)", kit)
+        self.assertEqual(kit.count("AccessibilityNotification.Announcement(line).post()"), 2)
+
+    def test_time_window(self):
+        view = (ROOT / "App/NativeMotionReminderViews.swift").read_text(encoding="utf-8")
+        window = view[view.index("struct NativeTimeWindowHostView"):]
+        self.assertNotIn('Text("nativePlatform.reminder.boundary")', window)
+        self.assertNotIn("role: .destructive", window)
+        self.assertNotIn(".cy(.destructive)", window)
+        self.assertNotIn(".foregroundStyle(.tint)", window)
+        self.assertIn("Text(LocalizedStringKey(Self.issueKey(issue)))", window)
+        self.assertIn('case .network: return "playkit.error.network"', window)
+        import json
+        strings = json.loads((ROOT / "Resources/Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
+
+        def value(key, lang):
+            return strings[key]["localizations"][lang]["stringUnit"]["value"]
+        self.assertEqual(value("playkit.error.network", "zh-Hans"), "网络异常，请稍后重试")
+        self.assertEqual(value("playkit.window.refresh", "zh-Hans"), "刷新")
+        self.assertEqual(value("nativePlatform.reminder.cancel", "zh-Hans"), "取消提醒")
 
 
 if __name__ == "__main__":

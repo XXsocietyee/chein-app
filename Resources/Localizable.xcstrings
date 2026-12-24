@@ -211061,13 +211061,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancel this local reminder"
+            "value": "Cancel reminder"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "取消本机提醒"
+            "value": "取消提醒"
           }
         }
       }
@@ -275704,6 +275704,23 @@
         }
       }
     },
+    "playkit.error.network": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network error. Try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网络异常，请稍后重试"
+          }
+        }
+      }
+    },
     "playkit.window.eyebrow": {
       "extractionState": "manual",
       "localizations": {
@@ -275717,6 +275734,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "时段限定"
+          }
+        }
+      }
+    },
+    "playkit.window.refresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新"
           }
         }
       }

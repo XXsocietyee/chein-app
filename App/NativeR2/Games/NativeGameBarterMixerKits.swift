@@ -20,6 +20,7 @@ import SwiftUI
     /// MP `onPick` toast on a card that cannot be used: 这一步已经换过了 / 背包里还没有「X」.
     @State private var hint: Text?
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var plan: PlayKitBarterPlan { PlayKitBarterPlan(segment) }
     private var locked: Bool { segment["passed"].bool == true || segment["finished"].bool == true || !enabled }
@@ -31,17 +32,19 @@ import SwiftUI
         Group {
             // MP `bt__title` is the stage heading: the shell header already draws the server title, so it is not repeated here.
             Section {
-                // MP `bt__goals`: ✓ green once met, ✗ grey while open, red only after the server judged this very plan.
+                // MP `bt__goals`: ✓ once met, ✗ grey while open, red only after the server judged this very plan.
+                // Page standard: a met goal is ink text with a green check (no green text or row).
                 ForEach(current.goals) { goal in
                     Label {
                         Text(verbatim: goal.label).fontWeight(.bold)
                     } icon: {
                         Image(systemName: goal.met ? "checkmark" : "xmark")
+                            .foregroundStyle(goal.met ? AnyShapeStyle(CYColor.successText) : AnyShapeStyle(.secondary))
                     }
                     .font(.subheadline)
-                    .foregroundStyle(goal.met ? AnyShapeStyle(CYColor.successText)
+                    .foregroundStyle(goal.met ? AnyShapeStyle(.primary)
                                      : goal.state == .failed ? AnyShapeStyle(CYColor.dangerText) : AnyShapeStyle(.secondary))
-                    .listRowBackground(goal.met ? CYColor.successSoft : goal.state == .failed ? CYColor.dangerSoft : nil)
+                    .listRowBackground(goal.state == .failed && !goal.met ? CYColor.dangerSoft : nil)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text("playkit.barter.goalState \(goal.label) \(appLocalized(goal.met ? "playkit.barter.met" : "playkit.barter.notMet", locale: .current))"))
                 }
@@ -52,7 +55,8 @@ import SwiftUI
                     ForEach(current.bag) { thing in
                         VStack(spacing: 4) {
                             NativeBarterIcon(icon: thing.icon, glyph: thing.glyph)
-                            Text(verbatim: thing.name).font(.caption).lineLimit(1)
+                            Text(verbatim: thing.name).font(.caption).multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text(verbatim: thing.name))
@@ -108,7 +112,7 @@ import SwiftUI
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: order)
+        .cyHaptic(.selection, trigger: order)
         .onAppear {
             // MP: re-entering shows the plan the server last judged (the winning one, or the one to fix).
             guard !restored else { return }
@@ -117,23 +121,38 @@ import SwiftUI
             if (segment["attempts"].integer ?? 0) > 0, !last.isEmpty { order = last }
         }
         .onChange(of: publishKey, initial: true) { _, _ in publish(primaryAction) }
+        // VoiceOver hears the server's verdict on a wrong plan (barter has no shell wrong-reply line).
+        .onChange(of: segment["attempts"].integer ?? 0) { old, next in
+            guard next > old, segment["passed"].bool != true else { return }
+            let line = view.wrongFeedback.isEmpty
+                ? (view.wrongGoal.isEmpty ? "" : appLocalized("playkit.barter.notYet \(view.wrongGoal)", locale: locale))
+                : view.wrongFeedback
+            if !line.isEmpty { AccessibilityNotification.Announcement(line).post() }
+        }
     }
 
     /// MP `bt__offer`: key in an ink ring (dashed with the step number once used), give → get with the small icons;
     /// a card you cannot use yet is dimmed to .38.
     private func offerRow(_ offer: PlayKitBarterPlan.OfferRow) -> some View {
-        HStack(spacing: CYSpacing.md) {
+        // Large text: key, give and get stack instead of squeezing one line.
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs)) : AnyLayout(HStackLayout(spacing: CYSpacing.md))
+        return layout {
             Text(verbatim: offer.used ? "\(offer.step)" : offer.key)
                 .font(.subheadline.weight(.heavy).monospacedDigit())
                 .foregroundStyle(offer.used ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
-                .frame(width: 28, height: 28)
+                .frame(minWidth: 28, minHeight: 28)
                 .overlay(Circle().strokeBorder(offer.used ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary),
                                                style: StrokeStyle(lineWidth: 1.5, dash: offer.used ? [3, 2] : [])))
-            if let symbol = NativeBarterIcon.symbol(offer.giveIcon) { Image(systemName: symbol).accessibilityHidden(true) }
-            Text(verbatim: offer.giveName)
-            Image(systemName: "arrow.right").foregroundStyle(.secondary).accessibilityHidden(true)
-            if let symbol = NativeBarterIcon.symbol(offer.getIcon) { Image(systemName: symbol).accessibilityHidden(true) }
-            Text(verbatim: offer.getName)
+            HStack(spacing: CYSpacing.xs) {
+                if let symbol = NativeBarterIcon.symbol(offer.giveIcon) { Image(systemName: symbol).accessibilityHidden(true) }
+                Text(verbatim: offer.giveName).fixedSize(horizontal: false, vertical: true)
+            }
+            Image(systemName: stacked ? "arrow.down" : "arrow.right").foregroundStyle(.secondary).accessibilityHidden(true)
+            HStack(spacing: CYSpacing.xs) {
+                if let symbol = NativeBarterIcon.symbol(offer.getIcon) { Image(systemName: symbol).accessibilityHidden(true) }
+                Text(verbatim: offer.getName).fixedSize(horizontal: false, vertical: true)
+            }
             Spacer(minLength: 0)
         }
         .fontWeight(.semibold)
@@ -224,7 +243,11 @@ import SwiftUI
         .onChange(of: segment["tracks"]) { _, _ in load() }
         .onChange(of: segment["attempts"].integer) { _, _ in edited = false; if !passed { wrongPulse += 1; flashEdge() } }
         .onChange(of: publishKey, initial: true) { _, _ in publish(primaryAction) }
-        .sensoryFeedback(.error, trigger: wrongPulse)
+        .cyHaptic(.error, trigger: wrongPulse)
+        // VoiceOver hears the server's reply to a wrong track (mixer has no shell wrong-reply line).
+        .onChange(of: wrongPulse) { _, _ in
+            if let line = segment["lastFeedback"].text, !line.isEmpty { AccessibilityNotification.Announcement(line).post() }
+        }
     }
 
     private func load() {
@@ -252,7 +275,8 @@ import SwiftUI
                                 .background(selected == track.id ? RoundedRectangle(cornerRadius: 2, style: .continuous).fill(.primary) : nil)
                                 .frame(width: 8, height: 8)
                                 .accessibilityHidden(true)
-                            Text(verbatim: track.label).fontWeight(selected == track.id ? .bold : .medium).lineLimit(1)
+                            Text(verbatim: track.label).fontWeight(selected == track.id ? .bold : .medium)
+                                .fixedSize(horizontal: false, vertical: true)
                             NativeMixerWave(bars: track.bars, muted: !track.on)
                         }
                         .foregroundStyle(selected == track.id ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
@@ -273,8 +297,8 @@ import SwiftUI
                     }
                     .labelsHidden()
                     .disabled(locked)
-                    // MP switch aria: the track name plus ，开着 or ，静音.
-                    .accessibilityLabel(Text(verbatim: track.label + (track.on ? locale.pick("，开着", ", on") : locale.pick("，静音", ", muted"))))
+                    // The switch speaks its own on / off state; the label is the track name only.
+                    .accessibilityLabel(Text(verbatim: track.label))
                 }
                 .listRowBackground(edgeOn ? CYColor.dangerSoft : (selected == track.id ? Color.primary.opacity(0.08) : nil))
                 .accessibilityIdentifier("playkit.mixer.track." + track.id)
@@ -282,8 +306,8 @@ import SwiftUI
         }
         if let feedback {
             Section {
-                // MP `mx__fb`: the server's reply in the stage accent (`--accent`), not the danger red.
-                Text(verbatim: feedback).fontWeight(.semibold).foregroundStyle(.tint)
+                // MP `mx__fb`: the server's reply, not the danger red. Page standard: ink, not the accent colour.
+                Text(verbatim: feedback).fontWeight(.semibold).foregroundStyle(.primary)
                     .accessibilityIdentifier("playkit.mixer.feedback")
             }
         }
