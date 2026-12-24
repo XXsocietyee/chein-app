@@ -219,5 +219,16 @@ class ReviewCopy(unittest.TestCase):
         self.assertIn('title: CheinCopy(zh: "回复没能加载", en: "Couldn\'t load replies"), detail: ' + StatesOneLook.CHECK, text)
 
 
+class FriendProfileHeroFade(unittest.TestCase):
+    """Review 12-24 #7: the hero fade reaches the page ground before the cut picture ends (no edge under the tabs)."""
+
+    def test_fade_ends_inside_the_picture(self):
+        part = body(read("L06Messages/PeopleViews.swift"), "private var hero: some View {", 2200)
+        self.assertIn(".frame(height: L06PeopleProfileMetrics.hero - L06PeopleProfileMetrics.fade)", part)
+        self.assertIn(".init(color: CheinColor.ground, location: L06PeopleProfileMetrics.fadeSolid)", part)
+        self.assertNotIn(".frame(height: L06PeopleProfileMetrics.fadeHeight)", part)
+        self.assertIn("static let fadeSolid: CGFloat = 0.85", read("L06Messages/PeopleViews.swift"))
+
+
 if __name__ == "__main__":
     unittest.main()

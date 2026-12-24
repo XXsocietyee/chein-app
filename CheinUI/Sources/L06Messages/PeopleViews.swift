@@ -12,10 +12,13 @@ fileprivate enum L06PeopleProfileMetrics {
     static let space = "l06-people-profile"
     /// `.channel-pf-hero` height.
     static let hero: CGFloat = CheinSpace.sectionTop * 14
-    /// `.channel-pf-fade{top:230px;height:240px}`: the fade to the page ground starts at 230 pt and runs 240 pt,
-    /// past the bottom of the 420 pt picture.
+    /// `.channel-pf-fade{top:230px;height:240px}`: the fade to the page ground starts at 230 pt. In the approved page
+    /// the scaled, blurred picture melts into it; here the picture is cut at 420 pt, so the fade reaches the page
+    /// ground (`fadeSolid` of its height) before the picture ends and no edge shows under the tabs.
     static let fade: CGFloat = CheinSpace.sectionTop * 7 + CheinRadius.card - 2
     static let fadeHeight: CGFloat = CheinSpace.sectionTop * 8
+    /// Where in the fade the ground is solid: 0.85 of `hero - fade` (192 pt), about 29 pt above the picture's end.
+    static let fadeSolid: CGFloat = 0.85
     /// `bindHeroTitle`: the nav title fades in after 200 pt of scroll.
     static let heroPast: CGFloat = CheinSpace.rowHeight * 3 + CheinRadius.s + 2
     /// `.channel-pf .ring` (84 pt, r3-pf-1219f).
@@ -157,9 +160,14 @@ struct FriendProfileView: View {
                 .overlay(CheinColor.settingsGround.opacity(0.45))
                 .scaleEffect(1.1)
                 .clipped()
-            LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground], startPoint: .top, endPoint: .bottom)
+            // Ends in the page's own ground (`CheinColor.ground`, the ZStack behind) before the picture ends.
+            LinearGradient(stops: [
+                .init(color: CheinColor.ground.opacity(0), location: 0),
+                .init(color: CheinColor.ground, location: L06PeopleProfileMetrics.fadeSolid),
+                .init(color: CheinColor.ground, location: 1),
+            ], startPoint: .top, endPoint: .bottom)
                 .frame(maxWidth: .infinity)
-                .frame(height: L06PeopleProfileMetrics.fadeHeight)
+                .frame(height: L06PeopleProfileMetrics.hero - L06PeopleProfileMetrics.fade)
                 .padding(.top, L06PeopleProfileMetrics.fade + pull)
         }
         .frame(maxWidth: .infinity)
