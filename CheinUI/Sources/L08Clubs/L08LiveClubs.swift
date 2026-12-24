@@ -128,9 +128,6 @@ struct L08DetailLive {
     let clubID: String
     var people: [L08Person]
     var events: [L08Event]
-    /// Club-loop facts for this club (RSVP per event, calendar subscription), read only while their server switches
-    /// are on. Nothing on the page renders them yet: the 新增 · Bet 3 blocks wait for the owner's HTML review.
-    var loop: L08ClubLoopFacts = .off
     /// The club's events read failed: 活动 shows 加载失败 + 重试, not the empty state.
     var eventsFailed = false
     /// The members read failed (joined viewer): 加载失败 + 重试 instead of an empty strip.
@@ -260,10 +257,8 @@ struct L08LiveClubDetail: View {
             live = next
             revision += 1
             phase = "ready"
-            // Club-loop facts are not shown yet; read them after the page is ready so they never delay it.
-            let loop = await L08ClubLoopFacts.load(clubID: value.id, events: events,
-                                                   data: CheinData.resolve(L08ClubLoopData.self))
-            if loop != .off, live?.clubID == value.id { live?.loop = loop }
+            // No club-loop facts here: nothing showed them, and the club's event rows are themes, so an RSVP read by
+            // their id asked for the wrong record (up to six reads per visit for nothing).
         case .failed(let message):
             switch message {
             case _ where !data.isSignedIn, L08LiveFail.signedOut: phase = "signed-out"

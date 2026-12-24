@@ -529,10 +529,12 @@ public struct L08Screen: View {
                 .overlay(alignment: .bottom) {
                     L08Banners()
                 }
-                .cheinShareSheet(isPresented: $session.sharePresented) {
-                    L08ShareSheet()
-                        .environmentObject(session)
-                }
+                .environmentObject(session)
+        }
+        // Once, outside the stack: `chrome` is applied to every pushed page when the lane is hosted, and copies of the
+        // sheet bound to the same flag would compete to present it.
+        .cheinShareSheet(isPresented: $session.sharePresented) {
+            L08ShareSheet()
                 .environmentObject(session)
         }
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !session.path.isEmpty) }
