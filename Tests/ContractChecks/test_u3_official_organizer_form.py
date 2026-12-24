@@ -17,7 +17,8 @@ class OfficialOrganizerFormTests(unittest.TestCase):
     def test_note_is_filled(self):
         note = self.src.split('private struct L11OpsNote: View {', 1)[1]
         self.assertIn('.background(CheinPaper.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))', note)
-        self.assertIn('minHeight: CheinHit.minimum', note)
+        # Moved for look-events 1224 #6: two rows (rows=2 textarea), 64 pt; test_l11_look_events_1224.py pins it.
+        self.assertIn('minHeight: L11OpsNote.minHeight', note)
         self.assertIn('var limit = 200', note)
         self.assertIn('L11OpsNote(placeholder: CheinCopy(zh: "补充说明", en: "Add a note").text(lang)', self.src)
         self.assertNotIn('没有合适选项时必填', self.src)

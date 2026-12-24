@@ -419,6 +419,7 @@ enum L03Entry: Equatable {
 struct L03Root: View {
     @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLocalBack) private var localBack
+    @Environment(\.cheinPushedPage) private var pushedPage
     let pageID: String
     let state: String
     var params: [String: String] = [:]
@@ -496,7 +497,8 @@ struct L03Root: View {
             .navigationTitle((isRoute ? L03Text.routeDetail : L03Text.spot).text(lang))
             .l03LargeNav()
             .toolbar {
-                if root {
+                // lane-back-1224: a lane root that another lane pushed has the system back already.
+                if L03Back.drawsOwnBack(isRoot: root, pushed: pushedPage, enabled: true, canExit: true) {
                     ToolbarItem(placement: .l03Lead) {
                         CheinBackButton { close(root) }
                     }
@@ -1024,18 +1026,45 @@ struct L03BackToolbar: ViewModifier {
     var isRoot: Bool
     var enabled: Bool
     @EnvironmentObject private var chrome: L03Chrome
+    /// The lane root itself was pushed by another lane (the frame): the system back is already in the bar.
+    @Environment(\.cheinPushedPage) private var pushed
 
     func body(content: Content) -> some View {
         content
-            // A pushed page keeps the system back; the lane root draws one only when it can exit.
-            .l03HideSystemBack(isRoot || !enabled)
+            // A pushed page keeps the system back (lane-back-1224: the lane's first page too, when another lane pushed
+            // it); a lane root at the bottom of its stack draws one only when it can exit.
+            .l03HideSystemBack(L03Back.hidesSystemBack(isRoot: isRoot, pushed: pushed, enabled: enabled))
             .toolbar {
-                if enabled && isRoot && chrome.canExit {
+                if L03Back.drawsOwnBack(isRoot: isRoot, pushed: pushed, enabled: enabled, canExit: chrome.canExit) {
                     ToolbarItem(placement: .l03Lead) {
                         CheinBackButton { chrome.pop() }
                     }
                 }
             }
+    }
+}
+
+/// One back on a lane page: the system back on every pushed page, the lane's own only on a root nothing pushed.
+enum L03Back {
+    static func hidesSystemBack(isRoot: Bool, pushed: Bool, enabled: Bool) -> Bool {
+        (isRoot && !pushed) || !enabled
+    }
+
+    static func drawsOwnBack(isRoot: Bool, pushed: Bool, enabled: Bool, canExit: Bool) -> Bool {
+        enabled && isRoot && !pushed && canExit
+    }
+
+    /// The edge swipe of a page that hides the bar (full-screen maps, the walk): on whenever a system back would pop
+    /// the page (pushed by this lane, or the lane's first page pushed by another lane), held where the page's own back
+    /// asks first (`asks`), UIKit's rule (nil) at the bottom of a stack.
+    static func swipe(isRoot: Bool, pushed: Bool, asks: Bool = false) -> Bool? {
+        if asks { return false }
+        return !isRoot || pushed ? true : nil
+    }
+
+    /// roam-session: the back asks (离开) on the live walk; signed out and on the recap it pops at once.
+    static func sessionAsks(_ shown: String) -> Bool {
+        shown != "signed-out" && shown != "recap"
     }
 }
 

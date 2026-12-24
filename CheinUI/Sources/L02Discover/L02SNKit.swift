@@ -126,6 +126,9 @@ struct L02SNBar<Trailing: View>: ViewModifier {
     let title: String
     var large = true
     let onBack: () -> Void
+    /// The trailing buttons bring their own glass disc (`L02SNGlassButton`, `L02TAGlassButton`): iOS 26 must not put
+    /// them in one more capsule (`l02OwnGlass`, as home-feed). A plain button (activity-list ⋯) keeps the bar's glass.
+    var ownGlass = false
     @ViewBuilder var trailing: () -> Trailing
     @Environment(\.l02Pushed) private var pushed
     @Environment(\.cheinPushedPage) private var hostPushed
@@ -139,7 +142,13 @@ struct L02SNBar<Trailing: View>: ViewModifier {
                 if !pushed && !hostPushed {
                     ToolbarItem(placement: .l02Lead) { CheinBackButton(action: onBack) }
                 }
-                if Trailing.self != EmptyView.self {
+                if Trailing.self != EmptyView.self && ownGlass {
+                    ToolbarItem(placement: .l02Trail) {
+                        HStack(spacing: CheinSpace.cardGap / 2) { trailing() }
+                    }
+                    .l02OwnGlass()
+                }
+                if Trailing.self != EmptyView.self && !ownGlass {
                     ToolbarItem(placement: .l02Trail) {
                         HStack(spacing: CheinSpace.cardGap / 2) { trailing() }
                     }
@@ -149,8 +158,8 @@ struct L02SNBar<Trailing: View>: ViewModifier {
 }
 
 extension View {
-    func l02SNBar<Trailing: View>(_ title: String, large: Bool = true, onBack: @escaping () -> Void, @ViewBuilder trailing: @escaping () -> Trailing) -> some View {
-        modifier(L02SNBar(title: title, large: large, onBack: onBack, trailing: trailing))
+    func l02SNBar<Trailing: View>(_ title: String, large: Bool = true, ownGlass: Bool = false, onBack: @escaping () -> Void, @ViewBuilder trailing: @escaping () -> Trailing) -> some View {
+        modifier(L02SNBar(title: title, large: large, onBack: onBack, ownGlass: ownGlass, trailing: trailing))
     }
 
     func l02SNBar(_ title: String, large: Bool = true, onBack: @escaping () -> Void) -> some View {

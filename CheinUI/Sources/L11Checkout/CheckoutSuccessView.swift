@@ -81,7 +81,7 @@ struct CheckoutSuccessView: View {
                 .foregroundStyle(CheinPaper.ink2)
                 .padding(.bottom, 6)
             Text(free ? t("报名成功", "You’re in") : t("支付成功", "Paid"))
-                .font(.cheinSerif(32, relativeTo: .largeTitle))
+                .font(.cheinSerif(40, relativeTo: .largeTitle))
                 .tracking(0.5)
                 .foregroundStyle(CheinPaper.ink)
                 .fixedSize(horizontal: false, vertical: true)

@@ -1,6 +1,12 @@
 import SwiftUI
 import CheinDesign
 
+/// The second line of a failed state on the channel, chat, post and people pages (ui-3 with review, 12-24 11:07):
+/// one sentence, used by every L06 error state. The discover pages keep their own line (`A1.error`).
+enum L06StateCopy {
+    static let network = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
+}
+
 /// The lane's one state box (proto.js `ui.empty / ui.error / ui.signedOut / ui.noPermission`, STATE-SPEC):
 /// no card, a 64 pt icon tile with two ring halos, a bold 20 pt title, an optional grey detail and at most ONE
 /// auto-width primary capsule. Every L06 state box (chat, channel, people, post) renders through this view.

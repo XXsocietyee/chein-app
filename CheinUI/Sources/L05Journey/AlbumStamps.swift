@@ -46,6 +46,8 @@ struct StampAlbumPage: View {
         }
         .accessibilityHidden(openStamp != nil)
         .overlay { veil }
+        // The open stamp covers the page: the edge swipe must not pop the album under it (lane-back-1224).
+        .cheinSystemSwipeBack(openStamp != nil ? false : nil)
         .task { await loadFirst() }
     }
 

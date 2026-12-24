@@ -528,7 +528,7 @@ struct L06ChatLiveRoutes: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L06Search(prompt: CheinCopy(zh: "搜索路线", en: "Search routes"), text: $query)
             if failed {
-                L06ChatStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "路线加载失败", en: "Couldn't load routes"), detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
+                L06ChatStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "路线加载失败", en: "Couldn't load routes"), detail: L06StateCopy.network,
                                 actionTitle: CheinCopy(zh: "重试", en: "Retry")) { Task { await read(reset: true) } }
             } else if rows.isEmpty, loading {
                 ProgressView().tint(CheinColor.textSecondary)
@@ -553,7 +553,7 @@ struct L06ChatLiveRoutes: View {
             ForEach(rows) { row in
                 Button { choose(row) } label: {
                     HStack(spacing: CheinRadius.s) {
-                        CheinRemotePicture(url: row.cover) { _ in CheinColor.raised }
+                        CheinRemotePicture(url: row.cover, fill: CheinPaper.card, ink: CheinPaper.ink2)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         .accessibilityHidden(true)

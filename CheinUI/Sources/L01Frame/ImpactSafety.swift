@@ -437,6 +437,7 @@ struct L01ImpactDivider: View {
 struct ImpactMonthPage: View {
     let state: String
     @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinPushedPage) private var pushed
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     @StateObject private var deck = L01Deck()
@@ -548,6 +549,12 @@ struct ImpactMonthPage: View {
         }
     }
 
+    private var shareCardButton: some View {
+        L01IconButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享本月足迹卡", en: "Share this month's card")) {
+            openCard()
+        }
+    }
+
     private var month: L01Fixtures.Month { state == "first-month" ? L01Fixtures.monthFirst : L01Fixtures.monthNormal }
     private var mine: [L01Fixtures.Building] { state == "first-month" ? Array(L01Fixtures.buildings.prefix(2)) : L01Fixtures.buildings }
     private var whole: Int { Int(month.km) }
@@ -556,25 +563,35 @@ struct ImpactMonthPage: View {
     var body: some View {
         L01Scroll {
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    CheinBackButton { session.back() }
-                    Spacer(minLength: CheinSpace.side)
-                    // The share card draws prototype numbers only, so a live page leaves it out.
+                if pushed {
+                    // FRAME-STACK-29: a system push; title and share go into the system bar.
+                    // The live page has no share: then no bar item at all (an item without content is an empty circle).
                     if shown == nil {
-                        L01IconButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享本月足迹卡", en: "Share this month's card")) {
-                            openCard()
-                        }
-                        .background(CheinColor.textPrimary.opacity(0.06), in: Circle())
-                        .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
+                        Color.clear.frame(height: 0).accessibilityHidden(true)
+                            .l01SystemTitle(CheinCopy(zh: "本月足迹", en: "This month")) { shareCardButton }
+                    } else {
+                        Color.clear.frame(height: 0).accessibilityHidden(true)
+                            .l01SystemTitle(CheinCopy(zh: "本月足迹", en: "This month")) { EmptyView() }
                     }
-                }
-                .padding(.horizontal, CheinSpace.side)
-                L01Text(CheinCopy(zh: "本月足迹", en: "This month"))
-                    .font(.chein(.largeTitle, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                } else {
+                    HStack {
+                        CheinBackButton { session.back() }
+                        Spacer(minLength: CheinSpace.side)
+                        // The share card draws prototype numbers only, so a live page leaves it out.
+                        if shown == nil {
+                            shareCardButton
+                                .background(CheinColor.textPrimary.opacity(0.06), in: Circle())
+                                .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
+                        }
+                    }
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinRadius.s)
-                    .accessibilityAddTraits(.isHeader)
+                    L01Text(CheinCopy(zh: "本月足迹", en: "This month"))
+                        .font(.chein(.largeTitle, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.bottom, CheinRadius.s)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 // `.r5-kick`: the month in accent
                 if let dateLine {
                     G1BKicker(text: dateLine)
@@ -1651,6 +1668,7 @@ private struct L01SafetyAvatar: View {
 struct SafetySharePage: View {
     let state: String
     @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinPushedPage) private var pushed
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     @ScaledMetric(relativeTo: .largeTitle) private var countdownSize: CGFloat = 56
@@ -1666,13 +1684,19 @@ struct SafetySharePage: View {
     var body: some View {
         L01Scroll {
             VStack(alignment: .leading, spacing: 0) {
-                CheinBackButton { session.back() }
-                    .padding(.leading, CheinRadius.xs)
-                L01Text(CheinCopy(zh: "夜行安全", en: "Night Walk Safety"))
-                    .font(.chein(.largeTitle, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, CheinSpace.side)
-                    .accessibilityAddTraits(.isHeader)
+                if pushed {
+                    // FRAME-STACK-29: a system push; the title goes into the system bar.
+                    Color.clear.frame(height: 0).accessibilityHidden(true)
+                        .l01SystemTitle(CheinCopy(zh: "夜行安全", en: "Night Walk Safety")) { EmptyView() }
+                } else {
+                    CheinBackButton { session.back() }
+                        .padding(.leading, CheinRadius.xs)
+                    L01Text(CheinCopy(zh: "夜行安全", en: "Night Walk Safety"))
+                        .font(.chein(.largeTitle, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .padding(.horizontal, CheinSpace.side)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 ZStack(alignment: .top) {
                     if session.sharing {
                         manage
