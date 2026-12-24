@@ -208,6 +208,7 @@ import SwiftUI
                     .autocorrectionDisabled()
                     .submitLabel(.done)
                     .focused($typingFocused)
+                    .onSubmit { typingFocused = false }
                     .disabled(timing.phase != .running || !enabled)
                     .onChange(of: input) { _, value in if value.count > 4096 { input = String(value.prefix(4096)) }; onDirty() }
                     // G8: MP `ti__input` aria 照着上面那行打一遍; MP typein has no 怎么填 entry and no case line.
@@ -250,7 +251,7 @@ import SwiftUI
                 }
                 if kind == .typeIn, segment["passed"].bool == true {
                     // MP `ti__done` 一字不差.
-                    Text("playkit.type.exact").font(.headline).foregroundStyle(CYColor.successText)
+                    Text("playkit.type.exact").font(.headline)
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("nativeGames.type.exact")
                 }
@@ -287,15 +288,15 @@ import SwiftUI
             // Live aria-label is 点屏幕任意处停 while it runs, and 再来一局 once a miss still has chances.
             // There is no separate 停止 button.
             .contentShape(Rectangle())
-            .onTapGesture { stopwatchStop() }
+            // Only the stopwatch stage stops on a tap; countdown and type-in offer no action that would do nothing.
             .accessibilityElement(children: .ignore)
-            .accessibilityAction { stopwatchStop() }
+            .modifier(NativeTimedStageTap(active: kind == .stopwatch, action: stopwatchStop))
             .accessibilityValue(stopwatchStageSpoken == nil ? clockAccessibilityValue : Text(verbatim: ""))
             .accessibilityLabel(stopwatchStageSpoken ?? Text(kind == .stopwatch && running && elapsed >= 1000 ? "playkit.stopwatch.hidden" : "playkit.challenge.clock"))
             .cyHaptic(.impactMedium, trigger: timing.phase == .running, where: CYHapticTransition.isOn)
             .onChange(of: timing.phase == .measured) { old, now in measuredHaptic(old, now)?.play() }
             if !validConfiguration {
-                CYEmptyState(systemImage: "exclamationmark.triangle", "playkit.configurationInvalid")
+                CYEmptyState(systemImage: "exclamationmark.triangle", "mp.common.loadFailed")
             }
         }
         if kind == .stopwatch, stopwatchReadoutMs != nil { stopwatchResultSection }
@@ -362,7 +363,7 @@ import SwiftUI
                 // Reaction says 刚才中断了，点一下重来 on the stage itself (MP), so only the timed kits add this row.
                 // G8: MP stopwatch / countdown reset silently (`_abort`), so these lines stay with type-in only.
                 if timing.phase == .interrupted, kind == .typeIn {
-                    Label("playkit.challenge.interrupted", systemImage: "pause.circle").foregroundStyle(CYColor.warningText)
+                    Label("playkit.challenge.interrupted", systemImage: "pause.circle").foregroundStyle(.secondary)
                 }
                 if expired, kind == .typeIn { Label("playkit.challenge.expired", systemImage: "timer").foregroundStyle(CYColor.dangerText) }
                 if kind == .stopwatch, timing.phase == .running {
@@ -401,7 +402,7 @@ import SwiftUI
             } icon: {
                 Image(systemName: outcome == true ? "checkmark.circle.fill" : outcome == false ? "xmark.circle.fill" : "stopwatch.fill")
             }
-            .foregroundStyle(outcome == true ? (skin?.ok.swiftUIColor ?? Color.green) : outcome == false ? CYStopwatchPalette.miss : Color.secondary)
+            .foregroundStyle(outcome == true ? (skin?.ok.swiftUIColor ?? Color.primary) : outcome == false ? CYStopwatchPalette.miss : Color.secondary)
             Text(verbatim: PlayTimedDisplayLocalization.seconds(Double(stopped) / 1000, locale: locale))
                 .cyText(.pageTitle, weight: .semibold, monospacedDigit: true)
             if outcome == false { Text(verbatim: stopwatchDeviation).font(.subheadline) }
@@ -476,6 +477,11 @@ import SwiftUI
         case .signal: return Text("playkit.reaction.a11y.go")
         default:
             let figure = reactionFigure
+            // VoiceOver hears the measured milliseconds too, not only the phase line.
+            if figure.unit {
+                let number = Text(verbatim: figure.big + " ") + Text("playkit.reaction.unit")
+                return figure.sub.map { number + Text(verbatim: ", ") + Text($0) } ?? number
+            }
             return figure.sub.map { Text($0) } ?? Text(verbatim: figure.big)
         }
     }
@@ -509,6 +515,7 @@ import SwiftUI
                     .autocorrectionDisabled()
                     .submitLabel(.done)
                     .focused($typingFocused)
+                    .onSubmit { typingFocused = false }
                     .foregroundStyle(mistyped ? CYColor.dangerText : CYColor.successText)
                     .disabled(!enabled || passed || (timing.phase != .running && timing.phase != .idle && timing.phase != .interrupted))
                     .onChange(of: input) { _, value in
@@ -860,6 +867,19 @@ private extension NativeGameTimedKit {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: appJoinedList([kicker, clock, finished ? doneText : nil].compactMap { $0 }, locale: locale)))
             .accessibilityIdentifier("nativeGames.countdown.clock")
+        }
+    }
+}
+
+/// The stopwatch stage is one big stop target (MP `sw__mid bindtap="onStop"`); other timed kits attach nothing.
+private struct NativeTimedStageTap: ViewModifier {
+    let active: Bool
+    let action: () -> Void
+    @ViewBuilder func body(content: Content) -> some View {
+        if active {
+            content.onTapGesture(perform: action).accessibilityAction { action() }
+        } else {
+            content
         }
     }
 }

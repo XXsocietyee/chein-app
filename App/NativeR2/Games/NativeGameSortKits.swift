@@ -104,24 +104,25 @@ extension PlayKitScreen {
             return (LocalizedStringKey(key), false)
         case .match:
             if passed { return ("playkit.match.fb.ok", true) }
-            // MP `ma__fb` is-no: 还有没连对的，点一下解开重连.
+            // MP `ma__fb` is-no: 还有没连对的.
             return ("playkit.match.fb.retryUnpair", false)
         default:
             return nil
         }
     }
 
-    /// MP `so__fb` / `ma__fb`: one bold line on a soft tint — success green when passed, danger red otherwise.
+    /// MP `so__fb` / `ma__fb`: one bold line on a soft tint — the stage ink on grey when passed, danger red otherwise
+    /// (page standard: red only for errors, no green text).
     @ViewBuilder var nativeReasoningFeedbackLine: some View {
         if let feedback = nativeReasoningFeedback {
             Text(feedback.key)
                 .font(.body.weight(.bold))
-                .foregroundStyle(feedback.ok ? CYColor.successText : CYColor.dangerText)
+                .foregroundStyle(feedback.ok ? Color.primary : CYColor.dangerText)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, CYSpacing.sm)
                 .padding(.horizontal, CYSpacing.md)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(feedback.ok ? CYColor.successSoft : CYColor.dangerSoft,
+                .background(feedback.ok ? CYDS.Tone.raised : CYColor.dangerSoft,
                             in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
                 .accessibilityIdentifier("playkit.reasoning.feedback")
         }
@@ -283,7 +284,6 @@ extension PlayKitScreen {
                 }
                 .pickerStyle(.menu)
                 .disabled(!enabled || nativeReasoningPassed)
-                .tint(nativeReasoningPassed ? CYColor.successText : nil)
                 .accessibilityIdentifier("playkit.match.row." + item.id)
             }
         } footer: {
@@ -376,10 +376,15 @@ extension PlayKitScreen {
                 }
                 if judged {
                     let ok = passed || raw["lastCorrect"].bool == true
-                    Label(ok ? LocalizedStringKey("playkit.classify.allRight") : LocalizedStringKey("playkit.classify.someWrong"),
-                          systemImage: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
+                    // Page standard: a pass is ink text with a green icon; red only for the wrong line.
+                    Label {
+                        Text(ok ? LocalizedStringKey("playkit.classify.allRight") : LocalizedStringKey("playkit.classify.someWrong"))
+                            .foregroundStyle(ok ? Color.primary : CYColor.dangerText)
+                    } icon: {
+                        Image(systemName: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
+                            .foregroundStyle(ok ? CYColor.successText : CYColor.dangerText)
+                    }
                         .font(.headline)
-                        .foregroundStyle(ok ? CYColor.successText : CYColor.dangerText)
                         .accessibilityIdentifier("playkit.classify.verdict")
                 }
             }

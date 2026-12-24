@@ -263041,13 +263041,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Some are in the wrong place. Tap a label to take it back and try again."
+            "value": "Some are in the wrong place."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还有分错的，点小标签拿回来重新放"
+            "value": "还有分错的"
           }
         }
       }
@@ -263296,13 +263296,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This changed while you were editing. Reload before you continue."
+            "value": "Content updated"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "编辑期间内容有变化，请重新加载后继续。"
+            "value": "内容已更新"
           }
         }
       }
@@ -263432,13 +263432,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Replace selection with latest receipt"
+            "value": "Load last submission"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "载入上次提交的标记"
+            "value": "载入上次提交"
           }
         }
       }
@@ -267246,13 +267246,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Some pairs are wrong. Tap one to undo it and link again"
+            "value": "Some pairs are wrong"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还有没连对的，点一下解开重连"
+            "value": "还有没连对的"
           }
         }
       }
@@ -272015,13 +272015,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No tries left. This one costs you no life"
+            "value": "No tries left"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "次数用完了，这次不扣生命"
+            "value": "次数用完了"
           }
         }
       }

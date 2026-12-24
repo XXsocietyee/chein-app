@@ -87,7 +87,7 @@ extension PlayKitScreen {
             }
             // G8: MP F04 — after a judged wrong single pick nothing stays picked (the wrong one stays red) and
             // 确认选择 waits for a new pick; the player may still pick the same one again on purpose.
-            .cyHaptic(.selection, trigger: selected)
+            // The pick haptic is `nativeChoiceRow`'s own (one per tap, none when a wrong pick is cleared).
             .onChange(of: raw["attempts"].integer ?? 0) { old, next in
                 if !multi, next > old, raw["passed"].bool != true { selected = [] }
             }
@@ -300,6 +300,7 @@ extension PlayKitScreen {
                         Text(verbatim: option.label)
                     }
                     .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(option.id == mine ? .isSelected : [])
                 }
             }
         } header: {
@@ -310,7 +311,6 @@ extension PlayKitScreen {
                 Text(verbatim: question)
             }
         }
-        .cyHaptic(.selection, trigger: selected)
         if let reveal = nativePredictReveal(mine: mine) {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
@@ -432,7 +432,7 @@ extension PlayKitScreen {
                 }
                 .cyHaptic(.selection, trigger: nativeIndex)
             } else {
-                Section { Text("playkit.configurationInvalid") }
+                Section { Text("mp.common.loadFailed") }
             }
         }
         // MP `retryLine` (2026-11-24, guess again): not closed yet, a miss came back ⇒ one red line, reel and 就这个数 stay.
@@ -446,14 +446,17 @@ extension PlayKitScreen {
                     .accessibilityIdentifier("playkit.estimate.retry")
             }
             .cyHaptic(.error, trigger: raw["attempts"].integer ?? 0, where: CYHapticTransition.increased)
+            // VoiceOver hears the miss line (estimate has no shell wrong-reply line and no verdict yet).
+            .onAppear { nativeAnnounceEstimateMiss(tier) }
+            .onChange(of: raw["attempts"].integer ?? 0) { old, next in if next > old { nativeAnnounceEstimateMiss(tier) } }
         }
         // Read only the current accepted node projection, with no cached tier.
         if model.isCurrent, !["stale", "disabled"].contains(model.phase), let resultKey = projection.estimateResultKey {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
-                    // G8: MP `es__res--hit` green head for 猜中了, `es__res--miss` red for 差一点 / 差得有点远.
+                    // Page standard: 猜中了 in the stage ink; red only for 差一点 / 差得有点远.
                     Text(LocalizedStringKey(resultKey)).font(.headline)
-                        .foregroundStyle(resultKey == "playkit.estimate.result.hit" ? CYColor.successText : CYColor.dangerText)
+                        .foregroundStyle(resultKey == "playkit.estimate.result.hit" ? Color.primary : CYColor.dangerText)
                         .accessibilityIdentifier("playkit.estimate.result")
                     if let detail = nativeEstimateDetail {
                         detail.font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
@@ -465,6 +468,11 @@ extension PlayKitScreen {
                 .accessibilityElement(children: .combine)
             }
         }
+    }
+
+    func nativeAnnounceEstimateMiss(_ tier: String) {
+        let key: String.LocalizationValue = tier == "CLOSE" ? "playkit.estimate.result.close" : "playkit.estimate.result.miss"
+        AccessibilityNotification.Announcement(appLocalized(key, locale: .current)).post()
     }
 
     /// MP `resultLine` detail: 正好 {answer} on an exact hit, else 你猜 {guess} · 实际 {answer} · 差 {diff}.
@@ -620,6 +628,7 @@ extension PlayKitScreen {
                     }
                     .disabled(!enabled)
                     .accessibilityLabel(Text("playkit.diy.useSuggestion \(suggestion)"))
+                    .accessibilityAddTraits(text == suggestion ? .isSelected : [])
                 }
             } header: {
                 Text("playkitLegacy.name.suggestions")
@@ -675,6 +684,7 @@ extension PlayKitScreen {
                     }
                     .disabled(!enabled)
                     .accessibilityLabel(Text("playkit.note.usePreset \(preset)"))
+                    .accessibilityAddTraits(text == preset ? .isSelected : [])
                 }
             }
             .accessibilityIdentifier("nativeGames.note.presets")
@@ -933,11 +943,8 @@ extension PlayKitScreen {
                 }
                 .accessibilityIdentifier("playkit.qa.table")
                 if !finished {
-                    // MP `qa__tb-bar`: the cue 点行划掉 · 点右侧圆圈选中 (hidden from VoiceOver, like the MP), then 全部恢复.
+                    // MP `qa__tb-bar` 全部恢复. Page standard: no helper cue line (rows carry their own actions).
                     HStack {
-                        Text("playkit.qa.tableCue").font(.footnote).foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
-                            .accessibilityIdentifier("playkit.qa.tableCue")
                         Spacer(minLength: CYSpacing.sm)
                         if !struck.isEmpty {
                             Button("playkit.qa.restoreAll") { struck = []; save(); onDirty() }
@@ -978,6 +985,8 @@ extension PlayKitScreen {
                     // G8: MP `qa__tr.is-on` dot in the stage ink (skin), not the brand colour.
                     .foregroundStyle(wrong ? CYColor.dangerText : on ? (skin?.ink.swiftUIColor ?? Color.primary) : Color.secondary)
                     .imageScale(.large)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             // The row's radio dot: a plain control in the stage ink, not a button shape.
             .buttonStyle(.plain)
@@ -1112,7 +1121,7 @@ extension PlayKitScreen {
                     .foregroundStyle(CYDS.Tone.text2)
             }
         }
-        .frame(width: 32, height: 32)
+        .frame(minWidth: 32, minHeight: 32)
         .accessibilityHidden(true)
     }
 
