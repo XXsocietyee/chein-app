@@ -295,7 +295,7 @@ private func topicSendDraft(price: String = "39") -> L18TopicDraft {
 
 @MainActor @Test func refusedAndProblemsKeepTheRoute() async {
     let fake = TopicSendFake()
-    fake.sendAnswers = [.problems(["节点缺少坐标"], topicID: 501), .refused(reason: "封面需要更换", topicID: 501)]
+    fake.sendAnswers = [.problems([L18TopicProblem(code: nil, message: "节点缺少坐标")], topicID: 501), .refused(reason: "封面需要更换", topicID: 501)]
     let visit = L18TopicLive(data: fake, topicID: nil)
     _ = await visit.send(topicSendDraft(), form: topicSendForm())
     #expect(visit.topicID == 501)
