@@ -616,19 +616,27 @@ struct L17TplKV: View {
     let rows: [(CheinCopy, CheinCopy)]
 
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Label and value side by side; the value goes under the label at accessibility sizes.
+    private var layout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 16))
+    }
 
     var body: some View {
         L17TplList {
             ForEach(rows.indices, id: \.self) { index in
-                HStack(alignment: .firstTextBaseline, spacing: 16) {
+                layout {
                     Text(rows[index].0.text(lang))
                         .font(.chein(.body))
                         .foregroundStyle(CheinPaper.ink2)
-                    Spacer(minLength: 12)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 12) }
                     Text(rows[index].1.text(lang))
                         .font(.chein(.body, weight: .medium))
                         .foregroundStyle(CheinPaper.ink)
-                        .multilineTextAlignment(.trailing)
+                        .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 16)

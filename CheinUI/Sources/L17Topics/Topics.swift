@@ -2320,6 +2320,7 @@ struct L17SessionSheet: View {
     @State private var ticket: String?
     @State private var qty = 1
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var soldOut: Bool { session.pageState == "sold-out" }
@@ -2344,16 +2345,23 @@ struct L17SessionSheet: View {
     /// Read-only: v1 sells no session in the app.
     private var liveTickets: [L17LiveTicket] { L17LiveCache.tickets[session.cart.topic.id] ?? [] }
 
+    /// Session name and price side by side; the price goes under the name at accessibility sizes.
+    private var ticketRowLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(spacing: CheinRadius.s - 2))
+    }
+
     private func liveTicketRow(_ item: L17LiveTicket) -> some View {
-        HStack(spacing: CheinRadius.s - 2) {
+        ticketRowLayout {
             VStack(alignment: .leading, spacing: 2) {
                 L17Text(L17Copy(item.name, item.name), style: .subhead, weight: .semibold)
                 if !item.time.isEmpty {
                     L17Text(L17Copy(item.time, item.time), style: .caption, color: CheinColor.textTertiary)
                 }
             }
-            Spacer(minLength: L17Metric.tight)
-            VStack(alignment: .trailing, spacing: 2) {
+            if !typeSize.isAccessibilitySize { Spacer(minLength: L17Metric.tight) }
+            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
                 if CheinRoutePrice.shows(item.price) {
                     L17Text(item.price == 0 ? L17Copy("免费", "Free") : L17Copy("¥\(item.price)", "¥\(item.price)"), style: .subhead, weight: .semibold)
                 }

@@ -128,5 +128,26 @@ class TicketPlaceTagWraps(unittest.TestCase):
         self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : 1)", place)
 
 
+class KeyValueRowsStack(unittest.TestCase):
+    """20: key/value rows and live session rows put the value under the label at accessibility sizes."""
+
+    def test_template_kv_stacks(self):
+        kv = between(read(L17 + "TemplatesFidKit.swift"), "struct L17TplKV: View {", "\n}\n")
+        self.assertIn("AnyLayout(VStackLayout(alignment: .leading", kv)
+        self.assertIn("typeSize.isAccessibilitySize", kv)
+        self.assertIn("layout {", kv)
+        self.assertNotIn("HStack(alignment: .firstTextBaseline, spacing: 16) {", kv)
+        self.assertIn("if !typeSize.isAccessibilitySize { Spacer(minLength: 12) }", kv)
+        self.assertNotIn("lineLimit", kv)
+
+    def test_live_session_row_stacks(self):
+        sheet = between(read(L17 + "Topics.swift"), "struct L17SessionSheet: View {", "    var body: some View {")
+        self.assertIn("@Environment(\\.dynamicTypeSize) private var typeSize", sheet)
+        row = between(sheet, "private func liveTicketRow(", ".accessibilityElement(children: .combine)")
+        self.assertTrue(row.lstrip().split("\n")[1].strip().startswith("ticketRowLayout {"), row[:200])
+        self.assertIn("AnyLayout(VStackLayout(alignment: .leading", sheet)
+        self.assertNotIn("lineLimit", row)
+
+
 if __name__ == "__main__":
     unittest.main()
