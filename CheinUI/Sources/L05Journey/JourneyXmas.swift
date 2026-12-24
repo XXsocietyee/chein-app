@@ -238,6 +238,8 @@ struct JourneyXmasCityPage: View {
     @State private var paneHeight: CGFloat = 0
 
     private var city: L05City { L05Xmas.city(l05.cityID) ?? L05Xmas.cities[0] }
+    /// The hunt opens on this city (`xmas-hunt` reads `city`; without it the hunt fell back to 上海).
+    private var huntLink: String { CheinLink.to("xmas-hunt") + "?city=\(city.id)" }
     private var picked: Bool { state == "picked" || state == "chosen" }
     private var route: L05Route { city.routes[min(max(routeIndex, 0), max(city.routes.count - 1, 0))] }
 
@@ -442,7 +444,7 @@ struct JourneyXmasCityPage: View {
                 ) { state = "normal" }
             }
             L05XmsSmallButton(title: CheinCopy(zh: "继续", en: "Continue"), primary: true, haptic: .medium) {
-                l05.open(CheinLink.to("xmas-hunt"))
+                l05.open(huntLink)
             }
         }
     }
@@ -611,7 +613,7 @@ struct JourneyXmasCityPage: View {
 
     /// `.§flip`: 40 % black scrim (instant) + unfolding sweater card; any tap pushes xmas-hunt.
     private var flip: some View {
-        L05XmsTap(scale: 1, haptic: .medium) { l05.open(CheinLink.to("xmas-hunt")) } label: {
+        L05XmsTap(scale: 1, haptic: .medium) { l05.open(huntLink) } label: {
             ZStack {
                 CheinColor.primaryText.opacity(0.4)
                 L05XmsFlipCard(
