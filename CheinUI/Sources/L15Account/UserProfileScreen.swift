@@ -517,7 +517,7 @@ private struct PostCard: View {
         .contextMenu {
             Button { hub.share() } label: { Label(hub.text(C("分享", "Share")), systemImage: "square.and.arrow.up") }
             // 收藏 and 复制链接 save and copy nothing here (a post has no public link yet): previews only.
-            if CheinData.samplesAllowed {
+            if !isLive, CheinData.samplesAllowed {
                 Button {
                     hub.say(C("已收藏，可在 我的 → 收藏 查看", "Saved. Find it under Me → Saved"))
                 } label: { Label(hub.text(C("收藏", "Save")), systemImage: "star") }

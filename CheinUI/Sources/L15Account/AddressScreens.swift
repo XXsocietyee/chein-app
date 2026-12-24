@@ -101,7 +101,7 @@ struct AddressListScreen: View {
         } else if phase == "retrying" {
             AccountStatus(
                 systemImage: "exclamationmark.triangle",
-                title: C("参与人信息加载失败", "Couldn't load attendee info"),
+                title: C("参与人信息加载失败", "Couldn't load participant info"),
                 detail: C("网络异常，请稍后重试", "Network error. Please try again later.")
             )
             AccountSpinner()
@@ -109,7 +109,7 @@ struct AddressListScreen: View {
         } else if phase == "error" {
             AccountStatus(
                 systemImage: "exclamationmark.triangle",
-                title: C("参与人信息加载失败", "Couldn't load attendee info"),
+                title: C("参与人信息加载失败", "Couldn't load participant info"),
                 detail: C("网络异常，请稍后重试", "Network error. Please try again later."),
                 actionTitle: C("重试", "Retry")
             ) {
@@ -332,7 +332,7 @@ struct AddressEditScreen: View {
                 AccountLargeTitle(title: heading)
                 AccountStatus(
                     systemImage: "exclamationmark.triangle",
-                    title: C("参与人信息读取失败", "Couldn't read attendee info"),
+                    title: C("参与人信息读取失败", "Couldn't read participant info"),
                     detail: C("网络异常，请稍后重试", "Network error. Please try again later.")
                 )
                 AccountSpinner()
