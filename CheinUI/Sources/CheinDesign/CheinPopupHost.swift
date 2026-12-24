@@ -307,15 +307,16 @@ private struct CheinSystemPopupHost: View {
 }
 
 /// Whether a system alert or action sheet is still on screen, closing included. UIKit drops, without a word, a pop-up
-/// that is presented while another one is closing.
-@MainActor enum CheinSystemPopupGate {
+/// that is presented while another one is closing. A page whose menu hangs on a bar button waits for `closed()` before
+/// it opens a sheet from a menu row (QA-390).
+@MainActor public enum CheinSystemPopupGate {
     /// The system's own closing animation; the shortest wait before the next pop-up.
     static let shortest: UInt64 = 350_000_000
     static let step: UInt64 = 50_000_000
     /// After about two more seconds the next pop-up opens anyway, so a menu is never lost for good.
     static let steps = 40
 
-    static var isBusy: Bool {
+    public static var isBusy: Bool {
         #if canImport(UIKit) && !os(watchOS)
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         return scenes.flatMap(\.windows).contains { window in
@@ -331,7 +332,7 @@ private struct CheinSystemPopupHost: View {
         #endif
     }
 
-    static func closed() async {
+    public static func closed() async {
         try? await Task.sleep(nanoseconds: shortest)
         for _ in 0..<steps {
             guard isBusy else { return }
