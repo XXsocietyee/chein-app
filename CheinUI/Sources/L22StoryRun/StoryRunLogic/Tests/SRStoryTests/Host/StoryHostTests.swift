@@ -11,8 +11,7 @@ final class StoryHostTests: XCTestCase {
         return StoryWeave.chapters(base, run: run)
     }
     private func begin(_ host: inout StoryHost, _ local: LocalRun) {
-        host.loaded(.on(local.run)); XCTAssertEqual(host.stage, .front)
-        host.begin(.on(local.run), chapters: chapters(local.run), finished: false)
+        host.landed(.on(local.run), chapters: chapters(local.run), finished: false, hasOpened: true)
     }
     private func opened(_ dice: Int, _ stats: RunStats) throws -> LocalRun {
         var local = LocalRun()
@@ -21,25 +20,44 @@ final class StoryHostTests: XCTestCase {
         return local
     }
 
-    /// 开局、分点按返回：回到故事开头那几行，骰子摆在第一站前面，第一站以后先不出；点了接着掷。
-    func testBackFromOpeningReadsTheFirstLines() throws {
+    /// 业主 12-23 定的先后：飞行 → 开局、分点 → 第一章的开场 → 故事。开场没放完，哪条路都到不了故事页。
+    func testStoryComesAfterTheOpening() throws {
         var local = LocalRun(), host = StoryHost()
-        begin(&host, local); XCTAssertEqual(host.stage, .opening)
-        for step in 0...1 {
-            // 第一次：故事先在底下站起来，骰子缩完再关
-            if step == 0 { host.peek(); XCTAssertEqual(host.cover, .roll(.start)) }
-            host.back(local.run); XCTAssertEqual(host.stage, .story); XCTAssertNil(host.cover)
-            let all = chapters(local.run)
-            XCTAssertEqual(all.count, 1); XCTAssertEqual(all[0].blocks.last?.id, StoryWeave.startID); XCTAssertFalse(all[0].blocks.contains { $0.stop != nil })
-            host.changed(local.run); XCTAssertEqual(host.stage, .story, "回来以后不自己再开")
-            if step == 0 { host.openRoll(local.run) } else { XCTAssertTrue(host.next(local.run, chapters: all, finished: false)) }
-            XCTAssertEqual(host.stage, .story, "盖在故事上掷，不换屏"); XCTAssertEqual(host.cover, .roll(.start))
-            if step == 0 { try local.step(.start(pet: .peng)) { 14 } }
+        func enter(_ hasOpened: Bool = false) -> StoryHost.Stage {
+            host = StoryHost()
+            host.landed(nil, chapters: chapters(local.run), finished: false, hasOpened: hasOpened); XCTAssertEqual(host.stage, .flight, "没读到就接着飞")
+            host.landed(.on(local.run), chapters: [], finished: false, hasOpened: hasOpened); XCTAssertEqual(host.stage, .flight, "正文没到也接着飞")
+            host.landed(.on(local.run), chapters: chapters(local.run), finished: false, hasOpened: hasOpened)
+            return host.stage
         }
-        host.back(local.run); host.openRoll(local.run)
+        /// 不该动的都按一遍。
+        func pokes(_ stage: StoryHost.Stage) {
+            for poke in [{ host.back(local.run) }, { host.changed(local.run) }, { host.closed(local.run) }, { host.openStop(1, local.run) }, { host.openRoll(local.run) },
+                         { _ = host.next(local.run, chapters: self.chapters(local.run), finished: false) }] as [() -> Void] {
+                poke(); XCTAssertEqual(host.stage, stage); XCTAssertNil(host.cover)
+            }
+        }
+        XCTAssertEqual(enter(), .opening); pokes(.opening)
+        host.gateOpened(); host.opened(local.run); XCTAssertEqual(host.stage, .opening, "还没掷")
+        try local.step(.start(pet: .peng)) { 14 }
+        host.opened(local.run); XCTAssertEqual(host.stage, .opening, "还没分点"); pokes(.opening)
+        XCTAssertEqual(enter(), .opening, "掷完就退出，再进接着分点")
         try local.step(.points(local.run.suggest!)) { 0 }
-        host.closed(local.run); XCTAssertNil(host.cover); XCTAssertEqual(host.stage, .story, "那几行读过了，直接接着读")
-        XCTAssertTrue(chapters(local.run)[0].blocks.contains { $0.stop?.id == 1 })
+        host.opened(local.run); XCTAssertEqual(host.stage, .gate); pokes(.gate)
+        XCTAssertEqual(enter(), .gate, "开场一半退出，再进还是开场"); pokes(.gate)
+        host.gateOpened(); XCTAssertEqual(host.stage, .story)
+        XCTAssertEqual(enter(true), .story, "看完过的不重放")
+        // 没开掷骰的主题
+        host = StoryHost()
+        host.landed(.off, chapters: StorySample.chapters(), finished: false, hasOpened: false); XCTAssertEqual(host.stage, .gate); pokes(.gate)
+        host.gateOpened(); XCTAssertEqual(host.stage, .story)
+    }
+
+    /// 在另一台手机上重新开了一局：回到前台先掷，不留在故事页。
+    func testANewRunElsewhereGoesBackToTheRoll() throws {
+        let local = try opened(14, RunStats(hp: 4, sta: 6, luck: 4)); var host = StoryHost()
+        begin(&host, local); XCTAssertEqual(host.stage, .story)
+        host.changed(LocalRun().run); XCTAssertEqual(host.stage, .opening); XCTAssertNil(host.cover)
     }
 
     /// 恢复球按返回：回到故事，不自己再出来；点那一站才接着补。补满以后点站就开题。
@@ -58,13 +76,13 @@ final class StoryHostTests: XCTestCase {
         host.back(local.run); XCTAssertNil(host.cover); XCTAssertEqual(host.stage, .story)
     }
 
-    /// 从出发一直走到纪念卡，每一步都只靠服务器的状态。
-    func testWalksFromFrontToCard() throws {
+    /// 从飞行一直走到纪念卡，每一步都只靠服务器的状态。
+    func testWalksFromFlightToCard() throws {
         for won in [true, false] {
             var local = LocalRun(), host = StoryHost(), turned = 0
             begin(&host, local); XCTAssertEqual(host.stage, .opening)
             try local.step(.start(pet: .peng)) { won ? 14 : 3 }
-            var left = host; left.opened(local.run); XCTAssertEqual(left.stage, .front, "没分点就走，回出发页")
+            var left = host; left.opened(local.run); XCTAssertEqual(left.stage, .opening, "没分点，不往下走")
             try local.step(.points(local.run.suggest!)) { 0 }
             host.opened(local.run); XCTAssertEqual(host.stage, .gate)
             host.gateOpened()
@@ -108,7 +126,7 @@ final class StoryHostTests: XCTestCase {
         ]
         for (name, want) in expected {
             let run = Samples.run(name); var host = StoryHost()
-            host.loaded(.on(run)); host.begin(.on(run), chapters: chapters(run), finished: false)
+            host.landed(.on(run), chapters: chapters(run), finished: false, hasOpened: true)
             XCTAssertEqual(host.stage, want.0, name); XCTAssertEqual(host.cover, want.1, name)
         }
     }
@@ -116,7 +134,7 @@ final class StoryHostTests: XCTestCase {
     func testBallWaitsWhereTheAuthorSaysSo() {
         var run = Samples.run("没心了"), host = StoryHost()
         run.place.noBall = [run.road.now]
-        host.loaded(.on(run)); host.begin(.on(run), chapters: chapters(run), finished: false)
+        host.landed(.on(run), chapters: chapters(run), finished: false, hasOpened: true)
         XCTAssertNil(host.cover)
         run.road.now += 1; host.changed(run); XCTAssertEqual(host.cover, .heal)
         host.openStop(4); XCTAssertEqual(host.cover, .heal, "一次只盖一层")
@@ -139,7 +157,7 @@ final class StoryHostTests: XCTestCase {
     func testWithoutDice() {
         var host = StoryHost()
         let fresh = StorySample.chapters()
-        host.loaded(.off); host.begin(.off, chapters: fresh, finished: false); XCTAssertEqual(host.stage, .gate)
+        host.landed(.off, chapters: fresh, finished: false, hasOpened: false); XCTAssertEqual(host.stage, .gate)
         host.gateOpened(); host.changed(nil)
         host.next(nil, chapters: fresh, finished: false); host.next(nil, chapters: fresh, finished: false)
         XCTAssertFalse(host.next(nil, chapters: fresh, finished: false)); XCTAssertEqual(host.stage, .story)
@@ -147,7 +165,7 @@ final class StoryHostTests: XCTestCase {
         XCTAssertEqual(StoryWeave.chapters(fresh, run: nil), fresh)
         var again = StoryHost()
         let half = StorySample.chapters(pet: .peng, road: .hidden) { $0 < 5 ? .done(.none) : $0 == 5 ? .open : .locked("") }
-        again.loaded(.off); again.begin(.off, chapters: half, finished: false)
+        again.landed(.off, chapters: half, finished: false, hasOpened: false)
         XCTAssertEqual(again.stage, .story); XCTAssertEqual(again.chapter, 1)
     }
 
@@ -163,7 +181,7 @@ final class StoryHostTests: XCTestCase {
             XCTAssertEqual(StoryCue.current(chapter: first, snapshot: snapshot, busy: false), .roll(blockID: StoryWeave.startID))
         }
         let ask = Samples.run("路上没过，问要不要重掷"); var host = StoryHost()
-        host.loaded(.on(ask)); host.begin(.on(ask), chapters: chapters(ask), finished: false); XCTAssertEqual(host.cover, .roll(.mid))
+        host.landed(.on(ask), chapters: chapters(ask), finished: false, hasOpened: false); XCTAssertEqual(host.cover, .roll(.mid))
         host.back(ask); host.changed(ask); XCTAssertNil(host.cover)
         XCTAssertTrue(StoryRunSnapshot(.on(ask), picked: nil, finished: false).canOpenDie)
         host.openRoll(ask); XCTAssertEqual(host.cover, .roll(.mid))
@@ -172,8 +190,7 @@ final class StoryHostTests: XCTestCase {
 
     func testOfflineStaysPut() {
         var host = StoryHost()
-        host.loaded(nil); XCTAssertEqual(host.stage, .loading)
-        host.begin(nil, chapters: [], finished: false); XCTAssertEqual(host.stage, .loading)
+        host.landed(nil, chapters: [], finished: false, hasOpened: false); XCTAssertEqual(host.stage, .flight)
     }
 
     // MARK: 骰子长在哪

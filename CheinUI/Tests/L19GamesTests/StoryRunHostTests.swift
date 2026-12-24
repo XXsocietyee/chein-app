@@ -13,9 +13,14 @@ final class StoryRunHostTests: XCTestCase {
     override func setUp() async throws {
         let box = QZMemoryOutbox()
         L19QuestionDesk.makeOutbox = { box }
+        forget()
     }
 
+    /// 记着的「开没开过」不带到下一条测试。
+    private func forget() { for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("l19.dice.") { UserDefaults.standard.removeObject(forKey: key) } }
+
     override func tearDown() async throws {
+        forget()
         L19QuestionDesk.makeOutbox = { QZFileOutbox.standard() }
         CheinData.reset()
     }
@@ -46,6 +51,37 @@ final class StoryRunHostTests: XCTestCase {
         }
     }
 
+    // MARK: 骰子来得慢，不先露正文
+
+    func testTheOldStoryWaitsForTheAnswer() {
+        typealias Fork = L19StoryRunFork
+        let table: [(String, L19StoryRunHost.Answer?, Bool?, Fork.Shows)] = [
+            ("第一次进，还没答复", nil, nil, .waiting), ("上次开过，不等答复", nil, true, .dice), ("上次没开，不等答复", nil, false, .plain),
+            ("第一次进，一直没问到", .unknown, nil, .failed), ("上次开过，断网", .unknown, true, .dice), ("上次没开，断网", .unknown, false, .plain),
+            ("开了", .dice, nil, .dice), ("没开", .plain, nil, .plain), ("上次开过，这次关了", .plain, true, .plain),
+        ]
+        for (name, answer, remembered, want) in table { XCTAssertEqual(Fork.shows(answer, remembered: remembered, liveRun: true), want, name) }
+        XCTAssertEqual(Fork.shows(nil, remembered: nil, liveRun: false), .plain, "老页面自己在读取，不拦")
+        XCTAssertEqual(Fork.shows(.unknown, remembered: nil, liveRun: false), .plain)
+    }
+
+    func testOnlyAClearAnswerCounts() async {
+        let on = Game.reply(Samples.run("还没掷开局")), off = Data(#"{"code":200,"msg":"ok","data":{"v":1,"enabled":false}}"#.utf8), broken = Data(#"{"code":502,"msg":""}"#.utf8)
+        let game = Game(read([station(9001)])), model = session(game)
+        func ask(_ replies: [Data?]) async -> (L19StoryRunHost.Answer, Int) {
+            var left = replies; game.states = 0
+            game.state = { left.isEmpty ? nil : left.removeFirst() }
+            let host = L19StoryRunHost(scope: .topic(7), account: "a", model: model)
+            return (await host.ask(pauses: [0, 0]), game.states)
+        }
+        var got = await ask([nil, broken, on]); XCTAssertEqual(got.0, .dice, "慢了、坏了接着问"); XCTAssertEqual(got.1, 3)
+        got = await ask([broken, broken, broken]); XCTAssertEqual(got.0, .unknown, "坏了不等于没开")
+        got = await ask([Data("<html>".utf8)]); XCTAssertEqual(got.0, .unknown, "上次开过，回来的看不懂也不算没开")
+        XCTAssertEqual(L19StoryRunHost.Memory.read("a|topic|7"), true)
+        got = await ask([off]); XCTAssertEqual(got.0, .plain); XCTAssertEqual(L19StoryRunHost.Memory.read("a|topic|7"), false)
+        got = await ask([Data(#"{"code":404,"msg":""}"#.utf8)]); XCTAssertEqual(got.0, .plain); XCTAssertEqual(got.1, 1)
+    }
+
     func testDefaultsAreNothing() async {
         let bare = Bare(), request = RunRequest.state(RunScope(topicId: "7"))
         let state = await bare.l19RunState(scope: .topic(7), request: request), sent = await bare.l19RunSend(scope: .topic(7), request: request)
@@ -59,7 +95,7 @@ final class StoryRunHostTests: XCTestCase {
         let model = session(game)
         let entered = await enter(model)
         let host = try XCTUnwrap(entered)
-        XCTAssertFalse(host.shows(model), "走站还没读到")
+        XCTAssertTrue(host.shows(model), "走站还没读到，先飞着，不露老页面")
         await model.loadLivePlay()
         XCTAssertTrue(host.shows(model))
         await host.refresh()
@@ -287,7 +323,10 @@ final class StoryRunHostTests: XCTestCase {
         return L19Session(pageID: "play-session", state: "normal", params: ["topicId": "7"])
     }
 
-    private func enter(_ model: L19Session) async -> L19StoryRunHost? { await L19StoryRunHost.enter(scope: .topic(7), account: "a", model: model) }
+    private func enter(_ model: L19Session) async -> L19StoryRunHost? {
+        let host = L19StoryRunHost(scope: .topic(7), account: "a", model: model)
+        return await host.ask(pauses: []) == .dice ? host : nil
+    }
 
     /// 进了掷骰的一局，走站和掷骰都读过一次。
     private func started(_ game: Game, _ given: L19Session? = nil, state name: String = "还没掷开局") async throws -> L19StoryRunHost {

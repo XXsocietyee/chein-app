@@ -9,7 +9,7 @@ import SRStory
 import SwiftUI
 
 // 掷骰的一局在真的游玩里怎么摆：骰子问 `RunStore`，走站、到站、答题还是现有的那一套（`L19Session`、`L19QuestionDesk`）。
-// 没开掷骰、读不出来，这里什么都不画，照旧是 `L19LivePlay`。
+// 没开掷骰，这里什么都不画，照旧是 `L19LivePlay`。还不知道开没开时也不先露正文。
 
 /// 主机只引 `L19Games` 就能写那三个方法，不用再引 `SRCore`。
 public typealias L19RunRequest = RunRequest
@@ -84,17 +84,42 @@ private struct L19RunWire: RunTransport {
         finder = CheinData.resolve(L19GamesData.self)?.l19StopFinder(scope: scope)
     }
 
-    /// 进一局先问一次。没开、404、读不出来都是 nil。
-    static func enter(scope: L19PlayScope, account: String?, model: L19Session) async -> L19StoryRunHost? {
-        let host = L19StoryRunHost(scope: scope, account: account, model: model)
-        await host.store.reload()
-        return host.store.run == nil ? nil : host
+    enum Answer: Equatable { case dice, plain, unknown }
+
+    /// 这一局开没开掷骰。接口不在（404）、说没开，都是没开；没送到、服务器出错是不知道，不能当没开。
+    var answer: Answer {
+        switch (store.snapshot, store.failure) {
+        case (.on?, _): .dice
+        case (.off?, _): .plain
+        // 回来的不是我们的格式：接口还没上。开过掷骰的局不会没有接口，是中间那一段坏了。
+        case (nil, .unreadable?): Memory.read(key) == true ? .unknown : .plain
+        case (nil, .refused(let code, _)?): code.hasPrefix("HTTP_5") || code == "HTTP_429" || code == "HTTP_408" ? .unknown : .plain
+        case (nil, _): .unknown
+        }
+    }
+
+    /// 上一次问到的。没开过的主题下次不用等；开过的断网也不会先露正文。
+    enum Memory {
+        private static func name(_ key: String) -> String { "l19.dice." + key }
+        static func read(_ key: String, in defaults: UserDefaults = .standard) -> Bool? { defaults.object(forKey: name(key)) as? Bool }
+        static func save(_ key: String, _ hasDice: Bool, in defaults: UserDefaults = .standard) { defaults.set(hasDice, forKey: name(key)) }
+    }
+
+    /// 进一局先问，没问到再问两次。
+    func ask(pauses: [Double] = [1, 2]) async -> Answer {
+        await store.reload()
+        for pause in pauses where answer == .unknown {
+            guard (try? await Task.sleep(for: .seconds(pause))) != nil else { return .unknown }
+            await store.reload()
+        }
+        if store.snapshot != nil { Memory.save(key, answer == .dice) }
+        return answer
     }
 
     /// 走完最后一站以后还有结尾那一掷和结局，`completed` 也归这里；重读和断网时留在原地。没报名、换账号、打烊那几页照旧。
     func shows(_ model: L19Session) -> Bool {
         if let read = model.livePlay { return L19Recovery.of(model.state) == nil && [.active, .completed].contains(read.availability) }
-        return play != nil && ["loading", "error"].contains(model.state)
+        return ["normal", "loading", "error"].contains(model.state)
     }
 
     // MARK: 站号
@@ -405,26 +430,52 @@ private struct L19RunWire: RunTransport {
 
 // MARK: - 界面
 
-/// 游玩页上唯一的分叉：开了掷骰换成 `StoryRunView`，别的情形原样放行。
+/// 游玩页上唯一的分叉：开了掷骰换成 `StoryRunView`，没开原样放行。
+/// 老页面一出来就是站点和正文，所以答复没到以前先不放它。
 struct L19StoryRunFork: ViewModifier {
+    enum Shows: Equatable { case dice, plain, waiting, failed }
+
     @EnvironmentObject private var model: L19Session
     @State private var host: L19StoryRunHost?
+    @State private var said: L19StoryRunHost.Answer?
+    @State private var round = 0
 
-    private struct Ask: Equatable { var account: String?, scope: L19PlayScope, isReady: Bool }
+    private struct Ask: Equatable {
+        var account: String?, scope: L19PlayScope, isReady: Bool, round: Int
+        var key: String { L19StoryToolsPlan.key(account: account, scope: scope) }
+    }
 
     private var ask: Ask? {
         guard let data = CheinData.resolve(L19GamesData.self), data.l19SignedIn, let scope = L19PlayScope.from(params: model.routeParams) else { return nil }
         // 主题局和走站一起读；活动局要等走站读到是哪个主题。
-        if case .topic = scope { return Ask(account: data.l19AccountKey, scope: scope, isReady: true) }
-        return Ask(account: data.l19AccountKey, scope: scope, isReady: model.livePlay != nil)
+        if case .topic = scope { return Ask(account: data.l19AccountKey, scope: scope, isReady: true, round: round) }
+        return Ask(account: data.l19AccountKey, scope: scope, isReady: model.livePlay != nil, round: round)
+    }
+
+    /// 只有老页面要露正文（`liveRun`）时才拦。读取中、没报名、打烊那几页照旧。
+    /// - remembered: 上次问到的。开过的不等答复，直接进飞行；没开过的不等，直接放老页面。
+    static func shows(_ answer: L19StoryRunHost.Answer?, remembered: Bool?, liveRun: Bool) -> Shows {
+        switch answer {
+        case .dice: .dice
+        case .plain: .plain
+        case .unknown: remembered == false || !liveRun ? .plain : remembered == true ? .dice : .failed
+        case nil: remembered == true ? .dice : remembered == false || !liveRun ? .plain : .waiting
+        }
     }
 
     func body(content: Content) -> some View {
         let ask = ask
         Group {
             #if canImport(UIKit)
-            if let host, host.key == ask.map({ L19StoryToolsPlan.key(account: $0.account, scope: $0.scope) }), host.shows(model) {
-                L19StoryRunScreen(host: host).id(host.key)
+            if let ask {
+                let isMine = host?.key == ask.key
+                switch Self.shows(isMine ? said : nil, remembered: L19StoryRunHost.Memory.read(ask.key), liveRun: model.liveRun) {
+                case .dice:
+                    if isMine, let host, host.shows(model) { L19StoryRunScreen(host: host).id(host.key) } else { content }
+                case .plain: content
+                case .waiting: L19StoryRunWait(retry: nil)
+                case .failed: L19StoryRunWait { round += 1 }
+                }
             } else {
                 content
             }
@@ -433,17 +484,46 @@ struct L19StoryRunFork: ViewModifier {
             #endif
         }
         .task(id: ask) {
-            guard let ask, ask.isReady, host?.key != L19StoryToolsPlan.key(account: ask.account, scope: ask.scope) else { return }
-            guard let found = await L19StoryRunHost.enter(scope: ask.scope, account: ask.account, model: model), !Task.isCancelled else { return }
-            // 等的这一下里点开了老页面的站，收掉。
-            model.leaveQuestion()
-            model.liveStop = nil
-            host = found
+            guard let ask, ask.isReady, host?.key != ask.key || said == .unknown else { return }
+            let new = L19StoryRunHost(scope: ask.scope, account: ask.account, model: model)
+            let known = L19StoryRunHost.Memory.read(ask.key)
+            said = nil; host = new
+            let answer = await new.ask()
+            guard !Task.isCancelled, host === new else { return }
+            // 上次没开，老页面已经放出来了：刚开的掷骰下次进来再用，不把读着的正文盖掉。
+            said = known == false && answer == .dice ? .plain : answer
         }
     }
 }
 
 #if canImport(UIKit)
+/// 等掷骰的答复。和老页面读取中一个样子；一直没问到给一个重来。
+private struct L19StoryRunWait: View {
+    let retry: (() -> Void)?
+    @EnvironmentObject private var model: L19Session
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            if let retry {
+                L19Empty(title: L19Copy.gameFailed.text(lang), detail: L19Copy.gameFailedDetail.text(lang), actionTitle: L19Copy.reload.text(lang), action: retry)
+                    .padding(.top, CheinSpace.rowHeight)
+            } else {
+                VStack(spacing: CheinSpace.cardGap) {
+                    L19BlockSkeleton(height: CheinSpace.rowHeight * 4)
+                    L19BlockSkeleton(height: CheinSpace.rowHeight * 2)
+                }
+                .padding(CheinSpace.side)
+                .padding(.top, CheinSpace.rowHeight)
+            }
+            CheinBackButton { model.back() }
+                .padding(CheinSpace.side)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .cheinGround(.content)
+    }
+}
+
 private struct L19StoryRunScreen: View {
     let host: L19StoryRunHost
     @EnvironmentObject private var model: L19Session
