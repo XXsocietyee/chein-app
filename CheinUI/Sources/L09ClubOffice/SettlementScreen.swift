@@ -613,8 +613,7 @@ struct SettlementScreen: View {
                     .padding(.top, CheinRadius.xs / 2)
                 if unverified > 0 {
                     OfficeText(
-                        copy: CheinCopy(zh: "\(unverified) 笔已结算记录缺少入账证据，合计待核验",
-                                        en: "\(unverified) settled records lack credit evidence; the total is pending verification"),
+                        copy: CheinCopy(zh: "\(unverified) 笔金额待核验", en: "\(unverified) amounts pending verification"),
                         style: .caption,
                         color: CheinColor.textTertiary
                     )
