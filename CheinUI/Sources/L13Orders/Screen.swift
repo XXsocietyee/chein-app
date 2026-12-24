@@ -487,11 +487,8 @@ struct L13SheetHost: View {
         case .map:
             [
                 row(L13Copy.appleMaps) { session.openInMaps(session.text(session.mapAddress ?? L13Copy.meeting), amap: false) },
-                row(L13Copy.amap) { session.openInMaps(session.text(session.mapAddress ?? L13Copy.meeting), amap: true) },
-                row(L13Copy.copyAddress) {
-                    session.copyOutcome(session.text(session.mapAddress ?? L13Copy.meeting), L13Copy.addressCopied)
-                }
-            ]
+                row(L13Copy.amap) { session.openInMaps(session.text(session.mapAddress ?? L13Copy.meeting), amap: true) }
+            ] + copyAddressRows(session.mapAddress.map { session.text($0) })
         default:
             []
         }
@@ -588,6 +585,15 @@ struct L13SheetHost: View {
         default:
             EmptyView()
         }
+    }
+
+    /// 复制地址 only with a real address (none for no address or "—"), copied before 地址已复制 says so.
+    private func copyAddressRows(_ address: String?) -> [L13SheetRow] {
+        guard let address = address.flatMap(CheinMapApp.usable) else { return [] }
+        return [row(L13Copy.copyAddress) {
+            CheinShareTargets.copy(address)
+            session.toast(L13Copy.addressCopied, haptic: .light)
+        }]
     }
 
     private func row(_ title: CheinCopy, _ run: @escaping () -> Void) -> L13SheetRow {

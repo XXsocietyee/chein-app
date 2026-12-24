@@ -86,7 +86,7 @@ struct MeetupAlbumShareSheet: View {
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
         .modifier(MeetupAlbumSheetLook())
-        .sensoryFeedback(trigger: failed) { _, new in new ? .error : nil }
+        .cheinHaptic(trigger: failed) { _, new in new ? .error : nil }
         .onAppear {
             guard !didSeed else { return }
             didSeed = true
@@ -245,7 +245,7 @@ struct MeetupAlbumAppealForm: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .interactiveDismissDisabled(busy)
-        .sensoryFeedback(trigger: failure) { _, new in new == nil ? nil : .error }
+        .cheinHaptic(trigger: failure) { _, new in new == nil ? nil : .error }
         .onAppear { focused = true }
     }
 

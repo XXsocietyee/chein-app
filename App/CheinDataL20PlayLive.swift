@@ -1,6 +1,7 @@
 import Foundation
 import CheinRoute
 import L19Games
+import L04Passport
 import L20Play
 import SwiftUI
 #if canImport(QuestifyCore)
@@ -22,6 +23,9 @@ import QuestifyCore
     }
 
     var l20SignedIn: Bool { session?.isSignedIn ?? false }
+
+    /// citynode-code is open for this player (the same answer as the place detail's `codeOpen`).
+    var l20CodeOpen: Bool { CheinData.resolve(L04CityCodeData.self)?.isOpen ?? false }
 
     // MARK: Place
 

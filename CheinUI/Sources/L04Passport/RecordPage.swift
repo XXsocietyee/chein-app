@@ -232,7 +232,7 @@ struct RecordPage: View {
                 .contentShape(Capsule())
             }
             .buttonStyle(CheinSealPressStyle())
-            .sensoryFeedback(.impact(weight: .light), trigger: playing)
+            .cheinHaptic(.light, trigger: playing)
             .accessibilityValue(Text(progressLabel.text(lang)))
             .padding(10)
         }

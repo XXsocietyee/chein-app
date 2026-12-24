@@ -34,6 +34,8 @@ enum L20PoiLiveSample {
 
     var l20SignedIn: Bool { true }
 
+    var l20CodeOpen: Bool { false }
+
     func l20PoiNode(id: Int) async -> CheinLoad<L20PoiNode> {
         try? await Task.sleep(nanoseconds: 900_000_000)
         return .loaded(L20PoiNode(

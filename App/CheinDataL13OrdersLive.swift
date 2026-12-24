@@ -511,7 +511,7 @@ enum L13LiveText {
         case .dispatchDisabled, .notConfigured:
             return .refused(message: pick("此版本暂不支持该操作，请联系客服", "Not available in this version. Contact Support"))
         case .network:
-            return .refused(message: pick("网络不可用，请稍后重试", "No connection. Try again later"))
+            return .refused(message: pick("网络异常，请稍后重试", "Network error. Please try again later."))
         default:
             return .refused(message: server ?? unavailable)
         }
