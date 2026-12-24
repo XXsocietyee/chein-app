@@ -114,6 +114,7 @@ struct AppealPage: View {
                     Image(systemName: "chevron.right")
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textTertiary)
+                        .accessibilityHidden(true)
                 }
                 .frame(minHeight: L16Metric.rowHeight)
                 .padding(.horizontal, L16Metric.rowInset)
