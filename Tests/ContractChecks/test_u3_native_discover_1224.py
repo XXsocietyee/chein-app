@@ -134,5 +134,21 @@ class PullToRefresh(unittest.TestCase):
         self.assertIn('static let failed = CheinCopy(zh: "加载失败", en: "Couldn\'t load")', self.src)
 
 
+class SavedShareIsTheFeedShare(unittest.TestCase):
+    """7: 分享 in 我的收藏 opens the feed's one share sheet; nothing to share, no button. The rule itself is tested
+    in CheinUI/Tests/L02DiscoverTests/L02SavedShareTests.swift."""
+
+    def test_live_share_is_one_sheet(self):
+        likes = block(strip_comments(read(L02 / 'SavedNotify.swift')), 'struct L02MyLikes: View {')
+        self.assertIn('.cheinShareSheet(item: $sharing)', likes)
+        self.assertIn('CheinShareSheet(name: item.name, text: item.text, link: item.link', likes)
+        # The prototype panel (a sheet whose tile opens the system sheet on top) is left for samples only.
+        self.assertEqual(likes.count('share = true'), 1)
+        start = block(likes, 'private func startShare(', '\n    }\n')
+        self.assertIn('if isLive {\n            sharing = item\n        } else {\n            share = true', start)
+        self.assertEqual(likes.count('if canShare('), 4)
+        self.assertIn('private func canShare(_ item: L02SavedShare?) -> Bool { !isLive || item != nil }', likes)
+
+
 if __name__ == '__main__':
     unittest.main()

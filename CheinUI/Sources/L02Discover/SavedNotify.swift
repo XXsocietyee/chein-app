@@ -17,6 +17,8 @@ struct L02MyLikes: View {
     @State private var phase = ""
     @State private var busy = false
     @State private var share = false
+    /// Live: the saved item the share sheet is open for (the same `CheinShareSheet` as a post in the feed).
+    @State private var sharing: L02SavedShare?
     @State private var postMenu: String?
     @State private var recommend = false
     @State private var liked: Set<String> = []
@@ -53,6 +55,12 @@ struct L02MyLikes: View {
         .cheinHaptic(.light, trigger: likeTaps)
         .cheinHaptic(.success, trigger: successTaps)
         .task { await loadLive(first: true) }
+        .cheinShareSheet(item: $sharing) { item in
+            CheinShareSheet(name: item.name, text: item.text, link: item.link, onCopied: {
+                sharing = nil
+                session.say(CheinShareTargets.copied, lang)
+            }, close: { sharing = nil })
+        }
         .task(id: live) {
             guard live == "refreshing", L02SocialLive.data == nil else { return }
             try? await Task.sleep(nanoseconds: L02Timing.toast / 2)
@@ -275,6 +283,7 @@ struct L02MyLikes: View {
 
     private func postCard(_ post: L02PostCard) -> some View {
         let on = liked.contains(post.id)
+        let item = shareItem(post)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 if isLive {
@@ -337,11 +346,14 @@ struct L02MyLikes: View {
                 .buttonStyle(L02PressStyle(scale: 0.9))
                 .accessibilityLabel(Text(CheinCopy(zh: "评论", en: "Comments").text(lang)))
                 Spacer(minLength: CheinSpace.side)
-                Button { share = true } label: {
-                    lineLabel("square.and.arrow.up", nil, CheinPaper.ink2)
+                // Nothing to share (no text, no link): no 分享.
+                if canShare(item) {
+                    Button { startShare(item) } label: {
+                        lineLabel("square.and.arrow.up", nil, CheinPaper.ink2)
+                    }
+                    .buttonStyle(L02PressStyle(scale: 0.9))
+                    .accessibilityLabel(Text(L02Copy.share.text(lang)))
                 }
-                .buttonStyle(L02PressStyle(scale: 0.9))
-                .accessibilityLabel(Text(L02Copy.share.text(lang)))
             }
         }
         .padding(.horizontal, 14)
@@ -350,7 +362,9 @@ struct L02MyLikes: View {
         .contentShape(CheinRadius.continuous(CheinRadius.m))
         .onTapGesture { openPost(post) }
         .contextMenu {
-            Button { share = true } label: { Label(L02Copy.share.text(lang), systemImage: "square.and.arrow.up") }
+            if canShare(item) {
+                Button { startShare(item) } label: { Label(L02Copy.share.text(lang), systemImage: "square.and.arrow.up") }
+            }
             Button(role: .destructive) { unsave(Self.favKey("post", post.id)) } label: { Label(L02SNCopy.unsave.text(lang), systemImage: "heart.slash") }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -375,6 +389,7 @@ struct L02MyLikes: View {
 
     private func favCard(_ item: L02Fav) -> some View {
         let noun = item.kind == "node" ? CheinCopy(zh: "据点", en: "stronghold") : CheinCopy(zh: "主题", en: "theme")
+        let shared = shareItem(item)
         return ZStack(alignment: .bottomLeading) {
             L02LivePicture(url: item.imageURL, fallback: item.kind == "node" ? L02Pic.node(item.id) : L02Pic.topic(item.id))
                 .onTapGesture { openFav(item) }
@@ -397,7 +412,9 @@ struct L02MyLikes: View {
             .padding(.trailing, CheinSpace.rowHeight * 2 - CheinRadius.s)
             .allowsHitTesting(false)
             HStack(spacing: CheinRadius.xs) {
-                L02SNGlassButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享\(noun.zh)", en: "Share \(noun.en)"), size: L02SNMetric.favAction) { share = true }
+                if canShare(shared) {
+                    L02SNGlassButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享\(noun.zh)", en: "Share \(noun.en)"), size: L02SNMetric.favAction) { startShare(shared) }
+                }
                 L02SNGlassButton(system: "heart.fill", label: L02SNCopy.unsave, tint: CheinPaper.hot, haptic: .light, size: L02SNMetric.favAction) { unsave(Self.favKey(item.kind, item.id)) }
             }
             .padding(CheinRadius.s)
@@ -407,10 +424,36 @@ struct L02MyLikes: View {
         .clipShape(CheinRadius.continuous(CheinRadius.m))
         .contextMenu {
             Button { openFav(item) } label: { Label(L02Copy.view.text(lang), systemImage: "arrow.up.right") }
-            Button { share = true } label: { Label(L02Copy.share.text(lang), systemImage: "square.and.arrow.up") }
+            if canShare(shared) {
+                Button { startShare(shared) } label: { Label(L02Copy.share.text(lang), systemImage: "square.and.arrow.up") }
+            }
             Button(role: .destructive) { unsave(Self.favKey(item.kind, item.id)) } label: { Label(L02SNCopy.unsave.text(lang), systemImage: "heart.slash") }
         }
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    // MARK: share
+
+    /// Live: what the post shares, as the feed builds it; samples keep the prototype panel.
+    private func shareItem(_ post: L02PostCard) -> L02SavedShare? {
+        guard isLive else { return nil }
+        return L02SavedShare.post(id: post.id, text: post.text.text(lang), author: post.who.text(lang))
+    }
+
+    private func shareItem(_ item: L02Fav) -> L02SavedShare? {
+        guard isLive, item.kind == "topic" else { return nil }
+        return L02SavedShare.topic(id: item.id, name: item.name.text(lang))
+    }
+
+    /// Samples always draw 分享 (the prototype panel); live draws it only when there is something to share.
+    private func canShare(_ item: L02SavedShare?) -> Bool { !isLive || item != nil }
+
+    private func startShare(_ item: L02SavedShare?) {
+        if isLive {
+            sharing = item
+        } else {
+            share = true
+        }
     }
 
     // MARK: data
@@ -1615,5 +1658,33 @@ struct L02NotifySettings: View {
                 if denied { phase = "normal" }
             }
         }
+    }
+}
+
+/// What a saved item shares (我的收藏 › 分享): its own text and, only while a share base is set, its own link, as the
+/// 帖文 feed builds them. nil when there is neither text nor a link: then no 分享 is drawn.
+struct L02SavedShare: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let text: String
+    let link: String?
+
+    static func post(id: String, text: String, author: String, link: (String) -> String? = { CheinShareLink.link($0) }) -> L02SavedShare? {
+        let key = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return nil }
+        let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let address = link("pages/square/detail/index?id=\(key)")
+        guard !body.isEmpty || address != nil else { return nil }
+        let who = author.trimmingCharacters(in: .whitespacesAndNewlines)
+        return L02SavedShare(id: "post:\(key)", name: body.isEmpty ? who : String(body.prefix(30)), text: String(body.prefix(80)), link: address)
+    }
+
+    static func topic(id: String, name: String, link: (String) -> String? = { CheinShareLink.link($0) }) -> L02SavedShare? {
+        let key = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return nil }
+        let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let address = link("pages/topic/index/index?id=\(key)")
+        guard !title.isEmpty || address != nil else { return nil }
+        return L02SavedShare(id: "topic:\(key)", name: title, text: title, link: address)
     }
 }
