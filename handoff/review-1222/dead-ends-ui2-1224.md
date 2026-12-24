@@ -5,7 +5,7 @@ Reading-only audit against the owner's rule E. No app code was changed.
 ## 1. Head and counts
 
 - Batch branch `ui/batch-1222-b27`, head 684858dda (2026-12-23).
-- Lanes done so far: L10, L09, L21, my-projects, project-detail, earnings, quest-cert.
+- Lanes done so far: L10, L09, L08, L21, my-projects, project-detail, earnings, quest-cert.
 - Counts: see the end of the run.
 
 How Release draws the lanes (applies to every row):
@@ -20,6 +20,7 @@ How Release draws the lanes (applies to every row):
 | L09-1 | club-checkin | 报名名册: a registrant row, or its 待核销 / 已核销 tag | The push carries only `registrationId`, no `clubId`. The page falls back to the viewer's owned clubs. An owner of 2 or more clubs gets 链接已失效. An admin or verifier who owns no club gets 当前身份不能查看核销记录. The registration exists. Kind 4. | `CheinUI/Sources/L08Clubs/ClubRest.swift:1457`; fallback `L09ClubOffice/L09OfficeParams.swift:41-53`; states `L09ClubOffice/CheckinScreen.swift:323-333` | 俱乐部 tab > club detail > 管理 > 设置 sheet > 报名名册 (`L08Clubs/ClubDetail.swift:2776`) > `ClubEnrollPage(clubID:)` (`L08Clubs/Chrome.swift:598`) > tap a row (`ClubRest.swift:1646`) or the tag (`:1657`) > `checkin()` (`:1455-1457`) > `CheckinScreen` live read (`CheckinScreen.swift:318-333`) | signed in (owner of several clubs, or admin / verifier) | Add `"clubId": clubID` to the push params at `ClubRest.swift:1457`. `ClubEnrollPage` already holds `clubID` (`ClubRest.swift:1337`), and the page reads it first (`L09OfficeParams.swift:41`). |
 | L09-2 | club-event-ops | 现场名册与核销 (场次工具 sheet), and the roster button of the stage card | Opens with `clubId` only, no `activityId`. A manager gets the club hub: no roster, no 标记到场. A check-in-only role gets 当前身份不能运营活动. The hub offers no way to pick a session. Kind 4. | `CheinUI/Sources/L08Clubs/ClubDetail.swift:3641` and `:2185`; target `L09ClubOffice/EventOpsScreen.swift:1457`, `:1550-1563` | 俱乐部 tab > own club detail > 管理 > 项目 card > 场次工具 (`ClubDetail.swift:2263-2265`) > 现场名册与核销 (`:3639-3641`) > `EventOpsScreen` live read (`EventOpsScreen.swift:1457-1468`). Or the stage card's roster button (`ClubDetail.swift:2181`, `:2185`). | signed in (club owner, admin, check-in role) | L08 has no live session id to pass. Hide 现场名册与核销 and the stage card's roster button when `live != nil`. 场次管理 (`onSession`, `:2184`) stays. |
 | P-1 | publish-activity (result) > my-projects | 我的项目 on the 活动已发布 page, and the result card above it | Opens my-projects on the 主题 tab, not 活动. The `tab` param is never read; L17 picks the tab from the page state only. A host with no themes sees 还没有主题 and not the event just published. Kind 4. | `CheinUI/Sources/L18Publish/PublishActivityScreen.swift:907` and `:879`; tab choice `L17Topics/Projects.swift:77` | Me tab > 我的项目 (`L01Frame/L01MeLive.swift:194`) > 活动 tab > 发布单场活动 (`L17Topics/Projects.swift:259`) > `publish-activity` (native when live, `CheinRoute.swift:178`; `L18Publish/Catalog.swift:178-179`) > submit (`PublishActivityScreen.swift:1704-1708` > `App/CheinDataL18PublishLive.swift:120`; route admitted, `Core/ChinaReviewedRouteCapability.swift:1086`) > result page > 我的项目 (`:907`) > `L18Routing.swift:146-159` > my-projects, tab 0 | signed in | Pass the state, as `L17Topics/Templates.swift:252` does for 模板: `L18Route("my-projects", state: "activities")` at `:879` and `:907`. |
+| L08-1 | club-detail | 主理人 card (概览 tab) | A Button that does nothing for a non-member. The live branch looks the leader's name up in the roster, but the roster is read only for members, so no page opens and nothing is said. Empty action. Kind 2. | `CheinUI/Sources/L08Clubs/ClubDetail.swift:1584` > `profile()` `:233-240`; roster read only `if value.joined` (`L08Clubs/L08LiveClubs.swift:222`) | 俱乐部 tab > a 推荐 / 附近 row (`L01Frame/L01Clubs.swift:226` `session.open("club-detail")`) > `L08LiveClubDetail` (`L08Clubs/Chrome.swift:583`) > 概览 tab, the default for a non-member (`ClubDetail.swift:918`) > tap 主理人 | guest and signed-in non-member | Draw the fact without an action (the existing `action: nil` branch, `ClubDetail.swift:1899-1906`) when `live != nil` and the roster has no member with a numeric id for the leader. The live club carries no owner id, so there is no page to open. |
 
 ### Club director page (L09ClubOffice/DirectorScreen.swift and its parts), being changed in other PRs
 
@@ -57,6 +58,19 @@ The page is not reachable in Release. `club-director` is not in `livePageIDs` (`
 - Earnings: 提现 hidden live (`L17Topics/Earnings.swift:154`); club payouts (`:114-115`, `:162`); 可提现 row not tappable live (`:304-313`); sample chart only without provider (`:220`, `:913`); 分佣 / 主办分润 hidden live (`:516`, `:773`). Old assetcenter screens are not opened live (ids in `nativeWhenLive`).
 - quest-cert (closed): the only opener is inside quest-cert itself (`L05Journey/QuestCertView.swift:394`). No link or notification row.
 - topic-pricing from L08 (`L08Clubs/ClubDetail.swift:2389`): guarded `live == nil`.
+- L08 topic-pricing (`ClubDetail.swift:2389`): `guard live == nil` (`:2388`); a live owner's `.price` stage maps to `.run` (`L08DtKit.swift:133-139`).
+- L08 club-ai-plan (`ClubDetail.swift:3621`): needs `L08Clubs.offersAIPlan` (`:3618`), false because `PlayerLaunch.aiFeaturesEnabled = false` (`Core/PlayerLaunch.swift:18`). Opened anyway, `Chrome.swift:611-614` shows the unavailable page.
+- meetup-album: 看相册 needs a `MeetupAlbumSource` registration (none in App/) or `samplesAllowed` (`L08MeetupPages.swift:332`).
+- meetup-checkin: no L08 route opens it; the in-page form needs `event.activityID` (`L08MeetupPages.swift:285-286`), which live rows never carry (`L08MeetupKit.swift:219-222`). The L17 到场签到 row (`L17Topics/Topics.swift:1123`) sits in `clubBlock`, drawn only when `L17Data.showsSamples` (`:1059`, `L17Topics/Data.swift:126-132`).
+- L08 开一场 sheet (已开场：…, `ClubDetail.swift:3286-3299`): `.openSession` is never assigned.
+- L08 扫码核销 模拟识别成功 (`ClubDetail.swift:3275`): `scanShown` is `!live` (`L08DtKit.swift:143`).
+- L08 owner folds 我的合作 / 申请带队 / 可对接商家: `ownerFolds(live:)` is empty live (`L08DtKit.swift:121-123`).
+- L08ShareSheet sample targets (`Chrome.swift:376-382`): with a provider the real `CheinShareSheet` is used (`:386`).
+- L08 post 收藏 / 复制链接 / 置顶 / 编辑 / 删除, edit history, 欢迎语, 开放设置: `live == nil` (`ClubDetail.swift:1104`, `:1211`, `:2705-2711`, `:2728-2733`, `:3098-3117`, `:957-960`, `:2823`).
+- L08 photo save 暂时不能保存 (`ClubDetail.swift:3555-3558`): live posts pass a remote picture (`L08LiveClubs.swift:89-90`).
+- L08 group-code 保存到相册 (`L08OpPages.swift:807`): `live == nil && samplesAllowed`.
+- L08 club-apply sample upload (`ClubForms.swift:1514-1516`, `:1834-1849`): `data == nil` only.
+- L08 roles, notify, join-requests, members, badges, edit: every sample success sits after an `if let live { …; return }` (e.g. `L08OpPages.swift:331-334`, `ClubRest.swift:424`).
 
 ## 4. Not settled
 
@@ -67,3 +81,5 @@ The page is not reachable in Release. `club-director` is not in `livePageIDs` (`
 - L09 `EventOpsScreen.swift:611-619`: 当前时区暂不能新建或修改排期 with no form, while the server's time-zone switch is off. Is a phone outside China time an accepted stated reason?
 - project-detail opened with no live id (`L17Topics/Projects.swift:1098`, `:1174`, 这个项目不属于你): its ⋯ menu (`:1215-1218`) is drawn in every phase with sample actions, including 定价 (topic-pricing) and 下架 > 已下架，可随时重新上架 (`:1870-1871`). We found no live caller that opens project-detail without a live id (the L10 承接审核 row is preview only). Is there one? If yes, draw the share and ⋯ items only when `showsContent`.
 - project-detail 分享 (`Projects.swift:1209-1211` > `Sheets.swift:682`): the link is `CheinShareLink.link()` with no path, so it opens the app's start page, not the project. Is a bare share link a page without its target?
+- L08 club-create 暂不能创建俱乐部 (`ClubForms.swift:2027-2035`) when `createEligibility` is `.closed` (`App/CheinDataL08ClubsLive.swift:137`, `:147`; approval needs the China market, `App/AppSession.swift:5906`). club-mine hides its entry then, but other lanes open club-create without checking (`L01Frame/L01Clubs.swift:186`, `:351`; `L09ClubOffice/WorkbenchScreen.swift:183`). Is club creation closed in any Release market?
+- L08 club-edit cover / logo: only 当前账号暂不能上传图片 when `canUpload` is false (`ClubForms.swift:3489`; `App/CheinDataL08ClubAdminLive.swift:85-88`). Is album upload approved in every market where club-edit opens?
