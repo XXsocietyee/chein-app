@@ -300,11 +300,14 @@ final class L10TeamsLive: L10TeamsData {
             }
             let picked: [L10TeamRegistrationData] = rows.compactMap { row in
                 guard row.teamOpen, let activityID = row.ownerID, activityID > 0 else { return nil }
+                // `startDate` is China time without a zone: the page writes it in the phone's zone (`startsAt`).
+                let startsAt: Date? = L10ServerTime.date(row.startDate)
                 let start: String = NearbyTeamPresentation.startText(row.startDate) ?? ""
                 let ticket: String = row.ticketName ?? ""
                 let subtitle: String = [start, ticket].filter { !$0.isEmpty }.joined(separator: " · ")
                 return L10TeamRegistrationData(id: row.id, activityID: activityID, title: row.title ?? "",
-                                               subtitle: subtitle, started: row.teamStartedNow, start: start)
+                                               subtitle: subtitle, started: row.teamStartedNow, start: start,
+                                               startsAt: startsAt)
             }
             return picked.isEmpty ? .empty : .loaded(picked)
         } catch {

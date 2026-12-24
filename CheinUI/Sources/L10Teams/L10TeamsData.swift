@@ -257,14 +257,19 @@ public struct L10TeamRegistrationData: Sendable, Equatable, Identifiable {
     public let started: Bool
     /// Start time alone, shown at the trailing edge of 场次. Empty when the server sent none.
     public let start: String
+    /// The session's start (China time without a zone); the page writes it as `12月13日 19:30` in the phone's zone.
+    /// When present it is shown instead of `start`.
+    public let startsAt: Date?
 
-    public init(id: Int, activityID: Int, title: String, subtitle: String, started: Bool, start: String = "") {
+    public init(id: Int, activityID: Int, title: String, subtitle: String, started: Bool, start: String = "",
+                startsAt: Date? = nil) {
         self.id = id
         self.activityID = activityID
         self.title = title
         self.subtitle = subtitle
         self.started = started
         self.start = start
+        self.startsAt = startsAt
     }
 }
 

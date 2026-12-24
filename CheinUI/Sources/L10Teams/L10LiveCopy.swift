@@ -52,6 +52,23 @@ enum L10LiveCopy {
         }
     }
 
+    /// team-create 场次 (the sample's `12月13日 19:30` / `Dec 13 19:30`) in `zone`.
+    static func sessionStart(_ start: Date, lang: CheinLang, zone: TimeZone = CheinZone.player) -> String {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.calendar = Calendar(identifier: .gregorian)
+        format.timeZone = CheinZone.fixed(zone)
+        format.dateFormat = lang == .en ? "MMM d HH:mm" : "M月d日 HH:mm"
+        return format.string(from: start)
+    }
+
+    /// The start shown for a registration: its time when read, else the text it carries; nil when there is none.
+    static func registrationStart(_ row: L10TeamRegistrationData, lang: CheinLang, zone: TimeZone = CheinZone.player) -> String? {
+        if let start = row.startsAt { return sessionStart(start, lang: lang, zone: zone) }
+        let text: String = row.start.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
+    }
+
     /// my-teams 附近招募 (team.js `已组 2/4 · 1.2 km`): the count and the distance in m / km in both languages.
     static func teamedNear(joined: Int?, max: Int?, meters: Double?) -> CheinCopy {
         let count: CheinCopy = teamed(joined: joined, max: max)

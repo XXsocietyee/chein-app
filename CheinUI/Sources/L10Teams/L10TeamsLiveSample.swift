@@ -121,10 +121,11 @@ private final class L10TeamsLiveScript: L10TeamsData {
     func teamRegistrations() async -> CheinLoad<[L10TeamRegistrationData]> {
         await pause()
         return .loaded([
-            L10TeamRegistrationData(id: 88_412, activityID: 1207, title: "外滩夜行 · 霓虹拾光", subtitle: "12月26日 周六 19:30 · 标准单人票",
-                                    started: false, start: "12月26日 19:30"),
-            L10TeamRegistrationData(id: 88_377, activityID: 1188, title: "苏州河摄影漫步", subtitle: "12月27日 周日 14:00 · 双人票",
-                                    started: false, start: "12月27日 14:00")
+            // As the adapter maps an order: the MP text and the start read as China time.
+            L10TeamRegistrationData(id: 88_412, activityID: 1207, title: "外滩夜行 · 霓虹拾光", subtitle: "12/26 19:30 · 标准单人票",
+                                    started: false, start: "12/26 19:30", startsAt: Self.shanghai(days: 2, hour: 19, minute: 30)),
+            L10TeamRegistrationData(id: 88_377, activityID: 1188, title: "苏州河摄影漫步", subtitle: "12/27 14:00 · 双人票",
+                                    started: false, start: "12/27 14:00", startsAt: Self.shanghai(days: 3, hour: 14, minute: 0))
         ])
     }
 

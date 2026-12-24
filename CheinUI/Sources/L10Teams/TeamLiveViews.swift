@@ -77,7 +77,8 @@ struct TeamCreateLiveView: View {
             CheinSearchSheet(
                 title: L10TeamCreateFields.sessionSheetTitle.text(lang),
                 options: registrations.map { row in
-                    L10TeamCreateFields.sessionOption(id: String(row.id), title: row.title, start: row.start)
+                    L10TeamCreateFields.sessionOption(id: String(row.id), title: row.title,
+                                                      start: L10LiveCopy.registrationStart(row, lang: lang))
                 },
                 selectedID: picked.map { String($0.id) },
                 searchable: false
@@ -123,8 +124,8 @@ struct TeamCreateLiveView: View {
 
     /// The start time of the picked session; nil when the server sent none.
     private var pickedStart: String? {
-        guard let start = picked?.start, !start.isEmpty else { return nil }
-        return start
+        guard let picked else { return nil }
+        return L10LiveCopy.registrationStart(picked, lang: lang)
     }
 
     /// The form (and its docked primary) shows once the server has sizes for the picked registration.
@@ -257,9 +258,10 @@ struct TeamCreateLiveView: View {
                 phase = .created(teamID: teamID, inviteCode: code, title: title, size: size, inviteOnly: sentInviteOnly)
             }
             session.feel(.success)
-        case .rejected(let text):
+        case .rejected:
+            // team.js `error`: our own words, never the server's sentence.
             phase = .ready(sizes: sizes)
-            message = text ?? CheinCopy(zh: "创建队伍失败，请稍后重试", en: "Couldn't create the team. Try again later.").text(lang)
+            message = CheinCopy(zh: "创建队伍失败，请稍后重试", en: "Couldn't create the team. Try again later.").text(lang)
             session.feel(.error)
         case .notSent:
             phase = .ready(sizes: sizes)

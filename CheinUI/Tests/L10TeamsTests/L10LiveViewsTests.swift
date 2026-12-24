@@ -115,3 +115,20 @@ import Testing
         #expect(L10TeamChat.forwarded(pageID: "user-profile", params: ["name": "林夏"]).isEmpty)
     }
 }
+
+@Suite struct L10LiveTeamCreateTests {
+    private let shanghai: TimeZone = TimeZone(identifier: "Asia/Shanghai")!
+
+    @Test func aSessionStartsAsTheSampleInThePhonesZone() {
+        let start: Date? = L10ServerTime.date("2026-12-13 19:30:00")
+        let row = L10TeamRegistrationData(id: 1, activityID: 2, title: "夜行", subtitle: "", started: false,
+                                          start: "12/13 19:30", startsAt: start)
+        #expect(L10LiveCopy.registrationStart(row, lang: .zh, zone: shanghai) == "12月13日 19:30")
+        #expect(L10LiveCopy.registrationStart(row, lang: .en, zone: shanghai) == "Dec 13 19:30")
+        let newYork: TimeZone = TimeZone(identifier: "America/New_York")!
+        #expect(L10LiveCopy.registrationStart(row, lang: .zh, zone: newYork) == "12月13日 06:30")
+        // Nothing read: no start, never a dash.
+        let none = L10TeamRegistrationData(id: 1, activityID: 2, title: "夜行", subtitle: "", started: false)
+        #expect(L10LiveCopy.registrationStart(none, lang: .zh) == nil)
+    }
+}
