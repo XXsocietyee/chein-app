@@ -26,15 +26,30 @@ struct SRPetSheet: Equatable, Sendable {
     }
 }
 
+/// 一格图的两种格子。伸手、甩手那几张出了旧格子，换成放宽的：同一个中心，左右各多 40、上下各多 26（原图像素），身子大小和脚的位置不变。
+/// 是哪种看图自己的长宽比，不用另外记。摆放一律照 narrow（SRPetPlace.cell），画的时候按这里放大。
+enum SRPetCell: Equatable, Sendable {
+    case narrow, wide
+    static func of(width: Double, height: Double) -> SRPetCell { width > height * 0.97 ? .wide : .narrow }
+    /// 比 narrow 宽几倍、高几倍；脚离底边占一格高的多少。
+    var across: Double { self == .wide ? 560.0 / 480 : 1 }
+    var up: Double { self == .wide ? 560.0 / 508 : 1 }
+    var foot: Double { self == .wide ? 64.0 / 560 : SRPetPlace.foot }
+    /// narrow 那一块在这一格里占哪儿。
+    var inner: (x: Double, y: Double, width: Double, height: Double) { ((1 - 1 / across) / 2, (1 - 1 / up) / 2, 1 / across, 1 / up) }
+}
+
 /// 图放在哪。换图用新的前缀，不覆盖旧的；地址只在这里写一次。
 enum SRPetSource {
-    /// stage 一格 360 × 381，small 一格 240 × 254。
+    /// stage 一格 360 × 381，small 一格 240 × 254；放宽的是 420 × 420 和 280 × 280。
     enum Size: String, Sendable { case stage, small }
-    static let base = "https://chengyin-oss.oss-cn-shanghai.aliyuncs.com/upload/xfer-20261223/pets5-1/"
+    static let base = "https://chengyin-oss.oss-cn-shanghai.aliyuncs.com/upload/xfer-20261223/"
+    /// 阿蓬这六张重新出过，手不再碰到格子边。
+    static func isWide(_ pet: DGPet, _ clip: DGPetClip) -> Bool { pet == .peng && [.cheer, .sniff, .talk, .walk, .walkr, .walks].contains(clip) }
 
-    static func url(_ pet: DGPet, _ clip: DGPetClip, _ size: Size) -> URL { URL(string: "\(base)\(pet.rawValue)/\(clip.rawValue)@\(size.rawValue).webp")! }
+    static func url(_ pet: DGPet, _ clip: DGPetClip, _ size: Size) -> URL { URL(string: "\(base)\(isWide(pet, clip) ? "pets5-2" : "pets5-1")/\(pet.rawValue)/\(clip.rawValue)@\(size.rawValue).webp")! }
     /// 一张不动的，动作图没到时先放它。
-    static func still(_ pet: DGPet, _ size: Size) -> URL { URL(string: "\(base)\(pet.rawValue)/still@\(size.rawValue).webp")! }
+    static func still(_ pet: DGPet, _ size: Size) -> URL { URL(string: "\(base)pets5-1/\(pet.rawValue)/still@\(size.rawValue).webp")! }
 }
 
 /// 走到第几格了。动作一直循环，由外面到时间换回 idle；减弱动态停在一格上。

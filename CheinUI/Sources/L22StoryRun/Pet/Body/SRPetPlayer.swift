@@ -41,7 +41,7 @@ enum SRPetLoader {
 
 /// 放动作：现在哪张图、第几格、换动作时两张各多浓。走路和站着的宠物都用它。
 @MainActor final class SRPetPlayer {
-    struct Layer { var image: CGImage, unit: CGRect, alpha: Double }
+    struct Layer { var image: CGImage, unit: CGRect, alpha: Double, cell = SRPetCell.narrow }
 
     let pet: DGPet, size: SRPetSource.Size
     var reduced = false
@@ -106,7 +106,7 @@ enum SRPetLoader {
 
     private func layer(_ image: CGImage, _ clip: DGPetClip, _ elapsed: Double, _ fixed: Int?, _ alpha: Double) -> Layer {
         let r = SRPetSheet.info(clip).rect(frame: fixed ?? clock.frame(clip, elapsed: elapsed, reduced: reduced), imageWidth: image.width, imageHeight: image.height), w = Double(image.width), h = Double(image.height)
-        return Layer(image: image, unit: CGRect(x: Double(r.x) / w, y: Double(r.y) / h, width: Double(r.width) / w, height: Double(r.height) / h), alpha: alpha)
+        return Layer(image: image, unit: CGRect(x: Double(r.x) / w, y: Double(r.y) / h, width: Double(r.width) / w, height: Double(r.height) / h), alpha: alpha, cell: .of(width: Double(r.width), height: Double(r.height)))
     }
     private func load(_ clip: DGPetClip) {
         let next = cache.want(clip)

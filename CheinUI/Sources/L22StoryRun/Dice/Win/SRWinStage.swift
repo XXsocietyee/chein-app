@@ -442,14 +442,14 @@ extension SRPetController: SRWinPetSpot {
         let middle = foot.y - pose.tall * 0.5 * pose.scaleY * foot.scale, dx = mine.x - foot.x, dy = middle - mine.y, far = max(1, hypot(dx, dy)), other = rival?.onScreen ?? (x: his.x, y: his.y, radius: his.radius)
         slots[19] = f(pose.width, pose.height, pose.tall, pose.lift); slots[20] = f(pose.scaleX, pose.scaleY, pose.tilt, pose.flipped != isTurned ? -1 : 1)
         slots[21] = f(foot.x, foot.y, foot.scale, l.petDim); slots[22] = f(dx / far, dy / far, l.petLight, l.petWarm)
-        slots[23] = f(other.x, other.y, other.radius, SRPetPlace.foot)
+        slots[23] = f(other.x, other.y, other.radius, SRPetCell.wide.foot)
         slots[18] = look == .survival && !l.isGold ? SIMD4(1, 1, 1, 0) : slots[8]
     }
 
     /// 不是真宠物（替身）：照身材立一个。
     private static func plain(_ pet: (any DGPetHandle)?, tall: Double) -> SRWinPetPose {
         let whole = tall / max(0.1, SRPetShape.of(pet?.pet ?? .peng).tall), height = whole * SRPetPlace.cellHeight
-        return SRWinPetPose(width: height * SRPetPlace.cellAspect, height: height, tall: whole)
+        return SRWinPetPose(width: height * SRPetPlace.cellAspect * SRPetCell.wide.across, height: height * SRPetCell.wide.up, tall: whole)
     }
 
     private func startClock() {

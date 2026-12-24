@@ -146,7 +146,7 @@ struct SRPetPicture: UIViewRepresentable {
             self.player = player
             super.init(frame: .zero)
             isUserInteractionEnabled = false
-            for l in sheets { l.contentsGravity = .resizeAspect; l.minificationFilter = .trilinear; layer.addSublayer(l) }
+            for l in sheets { l.contentsGravity = .resize; l.minificationFilter = .trilinear; layer.addSublayer(l) }
         }
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError("只从代码里建") }
         override func didMoveToWindow() { super.didMoveToWindow(); if window == nil { stop() } else { player.onImage = { [weak self] in self?.draw() }; wake() } }
@@ -161,10 +161,11 @@ struct SRPetPicture: UIViewRepresentable {
         func stop() { link?.invalidate(); link = nil }
         fileprivate func tick(_ l: CADisplayLink) { player.step(last == 0 ? 0 : min(0.25, l.timestamp - last)); last = l.timestamp; draw() }
         private func draw() {
-            let layers = player.layers
+            let layers = player.layers, tall = min(bounds.height, bounds.width / SRPetPlace.cellAspect)
             CATransaction.begin(); CATransaction.setDisableActions(true)
             for (i, l) in sheets.enumerated() {
-                l.frame = bounds; l.isHidden = i >= layers.count
+                let cell = i < layers.count ? layers[i].cell : .narrow, w = tall * SRPetPlace.cellAspect * cell.across, h = tall * cell.up
+                l.frame = CGRect(x: bounds.midX - w / 2, y: bounds.midY - h / 2, width: w, height: h); l.isHidden = i >= layers.count
                 if i < layers.count { l.contents = layers[i].image; l.contentsRect = layers[i].unit; l.opacity = Float(layers[i].alpha) } else { l.contents = nil }
             }
             CATransaction.commit()

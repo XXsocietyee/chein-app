@@ -72,6 +72,19 @@ final class SRPetBodyTests: XCTestCase {
         XCTAssertLessThanOrEqual(changes, 12, "0.17 秒里最多换一次")
     }
 
+    /// 放宽的格子：同一只宠物，身上每一点落在屏幕上的位置不变。
+    func testWideCellKeepsThePetInPlace() {
+        XCTAssertEqual(SRPetCell.of(width: 360, height: 381), .narrow); XCTAssertEqual(SRPetCell.of(width: 420, height: 420), .wide)
+        let w = SRPetCell.wide, high = 508.0, across = 480.0
+        XCTAssertEqual(across * w.across, 560, accuracy: 1e-9); XCTAssertEqual(high * w.up, 560, accuracy: 1e-9)
+        XCTAssertEqual(high * w.up * w.foot - (560 - 508) / 2, high * SRPetPlace.foot, accuracy: 1e-9, "脚在同一条线上")
+        XCTAssertEqual(w.inner.x * 560, 40, accuracy: 1e-9); XCTAssertEqual(w.inner.y * 560, 26, accuracy: 1e-9)
+        for (a, b) in zip(SRPetMesh.points(SRPetBody(), cell: .wide), SRPetMesh.rest) { XCTAssertEqual(a.x, b.x, accuracy: 1e-5); XCTAssertEqual(a.y, b.y, accuracy: 1e-5) }
+        XCTAssertTrue(SRPetSource.url(.peng, .talk, .stage).absoluteString.hasSuffix("pets5-2/peng/talk@stage.webp"))
+        XCTAssertTrue(SRPetSource.url(.peng, .idle, .stage).absoluteString.hasSuffix("pets5-1/peng/idle@stage.webp"))
+        XCTAssertTrue(SRPetSource.url(.mian, .talk, .small).absoluteString.hasSuffix("pets5-1/mian/talk@small.webp"))
+    }
+
     func testCacheStaysSmall() {
         var c = SRPetCache(pet: .peng), r = DGRandom(seed: 2), live: Set<DGPetClip> = []
         for _ in 0..<300 {

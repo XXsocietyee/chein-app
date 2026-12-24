@@ -202,10 +202,10 @@ enum SRWinShader {
     }
     static float4 petLight(float2 px, constant float4 *v, texture2d<float> pet) {
         float2 u = petAt((px.x - v[21].x) / v[21].z, (v[21].y - px.y) / v[21].z, v), dir = float2(v[22].x * v[20].w, v[22].y);
-        float4 c = pet.sample(petSampler, float2(u.x, 1.0 - u.y), level(0.0)); float2 e2 = u + dir * 0.022; float next = pet.sample(petSampler, float2(e2.x, 1.0 - e2.y), level(0.0)).a;
+        float4 c = pet.sample(petSampler, float2(u.x, 1.0 - u.y), level(0.0)); float2 e2 = u + dir * float2(0.01886, 0.01996), q = (u * 560.0 - float2(40.0, 26.0)) / float2(480.0, 508.0); float next = pet.sample(petSampler, float2(e2.x, 1.0 - e2.y), level(0.0)).a;
         if (c.a < 0.12 || u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) return float4(0.0);
         float3 own = c.rgb / c.a, cA = v[7].rgb, cB = v[9].rgb; float on = v[22].z, hers = v[22].w;
-        float g = clamp(0.55 + dot(u - 0.5, dir) * 0.9, 0.0, 1.25), h = clamp(1.1 - length(u - float2(0.5 + dir.x * 0.42, 0.08)) * 1.5, 0.0, 1.0), k = clamp(on * g + hers * h, 0.0, 1.0);
+        float g = clamp(0.55 + dot(q - 0.5, dir) * 0.9, 0.0, 1.25), h = clamp(1.1 - length(q - float2(0.5 + dir.x * 0.42, 0.08)) * 1.5, 0.0, 1.0), k = clamp(on * g + hers * h, 0.0, 1.0);
         float want = 1.0 - v[0].x * (1.0 - k), now = max(0.02, 1.0 - v[21].w);
         float3 add = own * (cA * on * g * 0.5 + cB * hers * h * 0.5 + max(0.0, want - now)) + mix(cA, v[8].rgb, 0.4) * max(c.a - next, 0.0) * on * 0.75;
         float open = S(v[4].w * 0.92, v[4].w, distance(px, v[10].xy)) * S(v[23].z * 0.92, v[23].z, distance(px, v[23].xy));

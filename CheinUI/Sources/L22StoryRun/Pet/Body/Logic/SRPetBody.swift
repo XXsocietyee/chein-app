@@ -145,8 +145,8 @@ struct SRPetBody: Equatable, Sendable {
 /// 一格图铺成 14×14 的网，网上每一点跟着身子挪。从左下往右上数，和 SpriteKit 的顺序一样；数是一格图里的比例。
 enum SRPetMesh {
     static let count = 14
-    static func points(_ body: SRPetBody, flipped: Bool = false) -> [SIMD2<Float>] {
-        let high = SRPetPlace.cellHeight, wide = high * SRPetPlace.cellAspect, foot = high * SRPetPlace.foot, turn = flipped ? -1.0 : 1.0
+    static func points(_ body: SRPetBody, flipped: Bool = false, cell: SRPetCell = .narrow) -> [SIMD2<Float>] {
+        let high = SRPetPlace.cellHeight * cell.up, wide = SRPetPlace.cellHeight * SRPetPlace.cellAspect * cell.across, foot = high * cell.foot, turn = flipped ? -1.0 : 1.0
         var out: [SIMD2<Float>] = []
         out.reserveCapacity((count + 1) * (count + 1))
         for j in 0...count {
@@ -273,7 +273,7 @@ struct SRPetCache: Equatable, Sendable {
     init(pet: DGPet, cellWidth: Int = 360, cellHeight: Int = 381) { self.pet = pet; cellBytes = cellWidth * cellHeight * 4 }
 
     var bytes: Int { held.reduce(0) { $0 + size($1) } }
-    func size(_ clip: DGPetClip) -> Int { let s = SRPetSheet.info(clip); return s.rows * SRPetSheet.columns * cellBytes }
+    func size(_ clip: DGPetClip) -> Int { let s = SRPetSheet.info(clip), all = s.rows * SRPetSheet.columns * cellBytes; return SRPetSource.isWide(pet, clip) ? all * 9 / 7 : all }
 
     mutating func want(_ clip: DGPetClip) -> (load: DGPetClip?, evict: [DGPetClip]) {
         if let i = held.firstIndex(of: clip) { held.append(held.remove(at: i)); return (nil, []) }

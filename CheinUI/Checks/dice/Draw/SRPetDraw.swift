@@ -48,7 +48,7 @@ struct SRPetDrawView: View {
                     guard let image = SRPetDrawSheets.cell(pose.pet, l.clip, frame: l.frame) else { missing(c); continue }
                     var layer = c
                     layer.opacity *= l.alpha
-                    layer.drawLayer { warp(Image(decorative: image, scale: 1), $0) }
+                    layer.drawLayer { warp(Image(decorative: image, scale: 1), .of(width: Double(image.width), height: Double(image.height)), $0) }
                 }
                 puffs(c)
             }
@@ -88,13 +88,14 @@ struct SRPetDrawView: View {
     }
 
     /// 一格图拆成 14×14 块，每块两个三角，各自拉到网上那三点去。
-    private func warp(_ image: Image, _ c: GraphicsContext) {
-        let cell = pose.place.cell, n = SRPetMesh.count, from = SRPetMesh.rest, to = SRPetMesh.points(pose.body, flipped: pose.isFlipped)
+    private func warp(_ image: Image, _ kind: SRPetCell, _ c: GraphicsContext) {
+        let p = pose.place.cell, w = p.width * kind.across, h = p.height * kind.up, cell = CGRect(x: p.x + (p.width - w) / 2, y: p.y + (p.height - h) / 2, width: w, height: h)
+        let n = SRPetMesh.count, from = SRPetMesh.rest, to = SRPetMesh.points(pose.body, flipped: pose.isFlipped, cell: kind)
         // 源图上的点，和它该去的屏幕上的点。网是从左下往上数的。
         func source(_ i: Int) -> CGPoint { CGPoint(x: Double(from[i].x) * cell.width, y: (1 - Double(from[i].y)) * cell.height) }
         func target(_ i: Int) -> CGPoint {
             let x = Double(to[i].x)
-            return CGPoint(x: cell.x + (pose.isFlipped ? 1 - x : x) * cell.width, y: cell.y + (1 - Double(to[i].y)) * cell.height)
+            return CGPoint(x: cell.minX + (pose.isFlipped ? 1 - x : x) * cell.width, y: cell.minY + (1 - Double(to[i].y)) * cell.height)
         }
         for j in 0..<n {
             for i in 0..<n {
@@ -130,14 +131,15 @@ struct SRPetDrawView: View {
         let p = pose.place, foot = p.ground.y + (p.ground.y - (p.cell.y + p.cell.height * (1 - SRPetPlace.foot))), tall = p.cell.height * p.scaleY, half = tall * SRPetReflection.squeeze
         for l in pose.layers {
             guard let cell = SRPetDrawSheets.cell(pose.pet, l.clip, frame: l.frame) else { continue }
+            let kind = SRPetCell.of(width: Double(cell.width), height: Double(cell.height)), wide = p.cell.width * kind.across
             for band in SRPetReflection.strips(time: pose.time, wet: pose.wet) {
                 let up = (band.low + band.high) / 2 * tall, h = (band.high - band.low) * half
                 var d = c
                 d.opacity *= band.alpha * l.alpha
                 d.translateBy(x: p.cell.x + p.cell.width / 2 + band.shift * p.cell.width + p.shear * up, y: foot + up * SRPetReflection.squeeze)
                 d.scaleBy(x: p.scaleX * (pose.isFlipped ? -1 : 1), y: -1)
-                d.clip(to: Path(CGRect(x: -p.cell.width / 2, y: -h / 2, width: p.cell.width, height: h)))
-                d.draw(Image(decorative: cell, scale: 1), in: CGRect(x: -p.cell.width / 2, y: -h / 2 - (1 - SRPetPlace.foot - band.high) * half, width: p.cell.width, height: half))
+                d.clip(to: Path(CGRect(x: -wide / 2, y: -h / 2, width: wide, height: h)))
+                d.draw(Image(decorative: cell, scale: 1), in: CGRect(x: -wide / 2, y: -h / 2 - (1 - SRPetPlace.foot - band.high + kind.inner.y * kind.up) * half, width: wide, height: half * kind.up))
             }
         }
     }
