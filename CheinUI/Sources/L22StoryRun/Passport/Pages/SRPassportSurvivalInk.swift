@@ -212,7 +212,7 @@ struct SRPassportSurvivalInk {
 
     // MARK: 走过的站
 
-    /// 红铅笔把站名一个个连起来，线头落在最后一站那张老照片上。
+    /// 红铅笔把站名一个个连起来，线头落在最后一站那张图上。
     func walk(_ g: SRPassportLine, upper: Bool, in x: CGContext) {
         let names = spread.content.walkedNames, last = spread.content.stops.count - 1, W = Double(w)
         spread.local(upper, in: x) {
@@ -228,13 +228,20 @@ struct SRPassportSurvivalInk {
             x.saveGState(); x.setBlendMode(.multiply); Kit.put(layer, CGRect(origin: .zero, size: spread.page), in: x); x.restoreGState()
             for (i, d) in g.dots.enumerated() { Kit.lines(names[i], d.name, g.most, Kit.bold, Self.ink, align: 0.5, in: x) }
             if let b = g.caption { Kit.lines(names[names.count - 1], b, W * 0.045, Kit.bold, Self.ink, align: 0.5, in: x) }
-            if let b = g.picture { Kit.put(mounted(last, CGSize(width: b.width, height: b.height)), Kit.rect(b), in: x) }
+            if let b = g.picture { pressed(last, b, in: x) }
         }
     }
-    /// 一站的老照片：单数的用两条胶带，双数的用回形针。没有图就把站名漆满一张。
-    func mounted(_ stop: Int, _ size: CGSize) -> CGImage {
+    /// 一站的图。有图印成两块版的网点，没有图贴一张漆着站名的。
+    func pressed(_ stop: Int, _ b: SRPassportBox, in x: CGContext) {
+        let size = CGSize(width: b.width, height: b.height)
+        guard let image = spread.content.visited(stop).image else { return Kit.put(mounted(stop, size), Kit.rect(b), in: x) }
+        x.saveGState(); x.setBlendMode(.multiply)
+        Kit.put(SRPassportPrints.halftone(image, size, Double(w), Double(spread.scale), spread.salt(stop)), Kit.rect(b), in: x); x.restoreGState()
+    }
+    /// 没有图的那一站：单数的用两条胶带，双数的用回形针。把站名漆满一张。
+    private func mounted(_ stop: Int, _ size: CGSize) -> CGImage {
         let i = max(0, stop), grounds = [Kit.rgb(57, 68, 58), Kit.rgb(74, 67, 52), Kit.rgb(47, 61, 71)], k: CGFloat = 0.95, inner = CGSize(width: size.width * k, height: size.height * k)
-        let image = spread.content.visited(stop).image ?? Kit.picture(inner, spread.scale) { x in
+        let image = Kit.picture(inner, spread.scale) { x in
             spread.poster(spread.content.name(stop), CGRect(origin: .zero, size: inner), ground: grounds[i % 3], ink: Kit.rgb(233, 228, 211), in: x)
         }
         return Kit.picture(size, spread.scale) { x in

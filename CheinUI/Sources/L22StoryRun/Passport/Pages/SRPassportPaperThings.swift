@@ -35,12 +35,11 @@ enum SRPassportPaperThings {
         return c.makeImage()!
     }
 
-    /// 一站一枚的大邮票，画面照旧票那样上一层暖色，四边打孔。没有图就把站名印满。
-    static func postage(_ image: CGImage?, _ name: String, _ size: CGSize, _ W: Double, _ scale: Double, _ seed: Int, _ index: Int) -> CGImage {
+    /// 没有图的那一站：一枚把站名印满的大邮票，四边打孔。
+    static func postage(_ name: String, _ size: CGSize, _ W: Double, _ scale: Double, _ seed: Int, _ index: Int) -> CGImage {
         let w = Double(size.width), h = Double(size.height), c = Kit.canvas(w, h, scale), e = W * 0.026, r = CGRect(x: e, y: e, width: w - e * 2, height: h - e * 2), dice = Kit.rng(seed)
         c.setFillColor(Kit.rgb(243, 234, 212)); c.fill(CGRect(x: 0, y: 0, width: w, height: h))
-        if let image { Kit.photo(c, image, r) } else { Kit.nameCard(c, name, r, index, paper: true) }
-        c.setFillColor(Kit.rgb(196, 150, 84, 0.16)); c.fill(r)
+        Kit.nameCard(c, name, r, index, paper: true)
         Kit.stroke(c, CGPath(rect: r, transform: nil), Kit.rgb(74, 42, 32, 0.45), 0.6)
         grain(c, dice)
         // 孔最后打，上面的颗粒才不会把孔填回去；四个角各是一个整孔

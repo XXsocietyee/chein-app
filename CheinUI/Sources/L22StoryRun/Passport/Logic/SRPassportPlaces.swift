@@ -60,6 +60,13 @@ enum SRPassportPlaces {
         return out
     }
 
+    /// 印进纸里的图往外一直印到纸边：靠字的那一边不动，别的几边放到头。
+    static func bleed(_ b: SRPassportBox, _ side: SRPassportSide, width W: Double, height H: Double) -> SRPassportBox {
+        if side.isWide { return SRPassportBox(x: 0, y: 0, width: W, height: H) }
+        let isLeft = b.midX < W / 2, x = isLeft ? 0 : b.x, right = isLeft ? b.x + b.width : W
+        return SRPassportBox(x: x, y: 0, width: right - x, height: side.stops.count == 1 ? H : b.y + b.height)
+    }
+
     // MARK: 走过的那条线
 
     /// n 站，longest 是最长的名字几个字宽。hasPicture：线头那张图在不在（一站都没有时没有）。最后一行总是从左往右，走到图上停。

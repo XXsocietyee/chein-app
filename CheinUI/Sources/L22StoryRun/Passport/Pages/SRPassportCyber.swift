@@ -51,13 +51,13 @@ struct SRPassportCyber: SRPassportArt {
         Side(plate: .init(lines: etch(upper) { x in lines.mesh(in: x); draw(x) }, town: nil, print: nil, halo: nil))
     }
 
-    /// 走过的站：图插在刻出来的口袋里，站名和那一站的章磨白刻在面上。
+    /// 走过的站：图嵌在卡里，靠字的那头散成斜的刻线，边上一道荧光；没有图就在口袋里插一张印着站名的。站名和那一站的章磨白刻在面上。
     private func visit(_ index: Int, _ upper: Bool) -> Side {
-        let places = spread.places(index), w = Double(spread.page.width)
+        let places = spread.places(index), front = spread.book.front[index], isSlanted = !front.isWide && front.stops.count == 1, w = Double(spread.page.width)
         var side = plain(upper) { x in
             spread.local(upper, in: x) {
                 for p in places {
-                    if let b = p.picture { Lines.pocket(Kit.rect(b).insetBy(dx: -3, dy: -3), { Kit.rgb(0, 0, 255, $0) }, hair: 1 / spread.scale, in: x) }
+                    if let b = p.picture, spread.content.visited(p.stop).image == nil { Lines.pocket(Kit.rect(b).insetBy(dx: -3, dy: -3), { Kit.rgb(0, 0, 255, $0) }, hair: 1 / spread.scale, in: x) }
                     if let b = p.name { etched(spread.content.name(p.stop), b, p.most, in: x) }
                     if let b = p.time { etched(spread.content.visited(p.stop).day, b, w * 0.036, in: x) }
                     if let b = p.stamp { spread.visa(p, b, Lines.blue, alpha: 0.78, in: x) }
@@ -65,7 +65,7 @@ struct SRPassportCyber: SRPassportArt {
             }
         }
         side.over = spread.face(upper) { x in
-            spread.local(upper, in: x) { for p in places { if let b = p.picture { pushed(p.stop, b, in: x) } } }
+            spread.local(upper, in: x) { for p in places { if let b = p.picture { pushed(p.stop, b, slant: isSlanted ? (upper ? 1 : -1) : 0, in: x) } } }
         }
         return side
     }
@@ -83,12 +83,12 @@ struct SRPassportCyber: SRPassportArt {
             spread.local(true, in: x) {
                 for (i, d) in g.dots.enumerated() { etched(names[i], d.name, g.most, align: 0.5, in: x) }
                 if let b = g.caption { etched(names[names.count - 1], b, w * 0.045, align: 0.5, in: x) }
-                if let b = g.picture { Lines.pocket(Kit.rect(b).insetBy(dx: -3, dy: -3), { Kit.rgb(0, 0, 255, $0) }, hair: 1 / spread.scale, in: x) }
+                if let b = g.picture, spread.content.visited(last).image == nil { Lines.pocket(Kit.rect(b).insetBy(dx: -3, dy: -3), { Kit.rgb(0, 0, 255, $0) }, hair: 1 / spread.scale, in: x) }
             }
         }
         side.plate.route = etch(true) { light($0) }
         side.plate.gleam = halo(0, [(1, 0.95), (4, 1.5)]) { light($0) }
-        if let b = g.picture { side.over = spread.face(true) { x in spread.local(true, in: x) { pushed(last, b, in: x) } } }
+        if let b = g.picture { side.over = spread.face(true) { x in spread.local(true, in: x) { pushed(last, b, slant: 0, in: x) } } }
         return side
     }
     /// 磨白刻上去的字，底下的斜网先压暗。
@@ -96,13 +96,36 @@ struct SRPassportCyber: SRPassportArt {
         x.saveGState(); x.setBlendMode(.normal); x.setFillColor(Kit.rgb(0, 0, 0, 0.7)); x.fill(Kit.rect(b)); x.restoreGState()
         Kit.lines(text, b, most, Kit.bold, Lines.blue, align: align, lead: lead, in: x)
     }
-    /// 插进口袋的一张：有图是照片，没有图就把站名排满。
-    private func pushed(_ stop: Int, _ b: SRPassportBox, in x: CGContext) {
+    /// 一站的图：有图嵌进卡里，没有图插一张把站名排满的。slant 是散开的那一边：1 右、-1 左、0 不散。
+    private func pushed(_ stop: Int, _ b: SRPassportBox, slant: CGFloat, in x: CGContext) {
         let grounds = [Kit.rgb(18, 22, 28), Kit.rgb(15, 42, 46), Kit.rgb(37, 24, 46)], size = CGSize(width: b.width, height: b.height)
-        let image = spread.content.visited(stop).image ?? Kit.picture(size, spread.scale) { y in
+        if let image = spread.content.visited(stop).image { return Kit.put(inlaid(image, size, slant), Kit.rect(b), in: x) }
+        let image = Kit.picture(size, spread.scale) { y in
             spread.poster(spread.content.name(stop), CGRect(origin: .zero, size: size), ground: grounds[max(0, stop) % 3], ink: Kit.rgb(243, 230, 0), in: y)
         }
         Kit.put(sleeve(image, size), Kit.rect(b), in: x)
+    }
+
+    /// 嵌进卡里的图。越往外刻线之间的空越宽，最后只剩细线，收在一道荧光上。
+    private func inlaid(_ image: CGImage, _ size: CGSize, _ slant: CGFloat) -> CGImage {
+        let w = spread.page.width, r = w * 0.02, gap = w * 0.0105, lean = size.height * 0.3, wide = size.width, high = size.height, end = wide - gap * 0.55
+        return Kit.picture(size, spread.scale) { x in
+            x.saveGState(); x.addPath(CGPath(roundedRect: CGRect(origin: .zero, size: size), cornerWidth: r, cornerHeight: r, transform: nil)); x.clip()
+            Kit.fill(image, CGRect(origin: .zero, size: size), in: x); x.restoreGState()
+            x.setStrokeColor(Kit.rgb(168, 242, 250, 0.85)); x.setLineWidth(1)
+            guard slant != 0 else {
+                x.addPath(CGPath(roundedRect: CGRect(origin: .zero, size: size).insetBy(dx: 0.5, dy: 0.5), cornerWidth: r, cornerHeight: r, transform: nil)); x.strokePath()
+                return
+            }
+            if slant < 0 { x.translateBy(x: wide, y: 0); x.scaleBy(x: -1, y: 1) }
+            x.saveGState(); x.setBlendMode(.destinationOut); x.setFillColor(Kit.rgb(0, 0, 0))
+            for i in 0...13 {
+                let z = gap * (0.12 + 0.74 * CGFloat(i + 1) / 14), from = end - CGFloat(13 - i) * gap - z, to = i < 13 ? from + z : wide + lean + 1
+                Kit.trace([CGPoint(x: from, y: 0), CGPoint(x: to, y: 0), CGPoint(x: to - (i < 13 ? lean : 0), y: high), CGPoint(x: from - lean, y: high)], close: true, in: x)
+            }
+            x.fillPath(); x.restoreGState()
+            x.setStrokeColor(Kit.rgb(237, 255, 107)); x.setLineWidth(w * 0.0048); Kit.trace([CGPoint(x: end, y: 0), CGPoint(x: end - lean, y: high)], in: x); x.strokePath()
+        }
     }
 
     /// 光晕用的小图：整本一张，三个点一个像素就够。

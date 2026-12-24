@@ -57,11 +57,11 @@ struct SRPassportSurvival: SRPassportArt {
         Kit.put(hole, CGRect(x: w - q, y: h - q, width: q, height: q), in: x); x.restoreGState()
     }
 
-    /// 走过的站：晒黄的老照片用胶带、回形针固定，站名是黑墨印的，旁边盖着红橡皮章。
+    /// 走过的站：图是两块没对准的版印在再生纸上的，站名是黑墨，旁边盖着红橡皮章。没有图就用胶带、回形针固定一张漆着站名的。
     private func visit(_ index: Int, _ upper: Bool, in x: CGContext) {
         spread.local(upper, in: x) {
             for p in spread.places(index) {
-                if let b = p.picture { Kit.put(ink.mounted(p.stop, CGSize(width: b.width, height: b.height)), Kit.rect(b), in: x) }
+                if let b = p.picture { ink.pressed(p.stop, b, in: x) }
                 if let b = p.name { Kit.lines(spread.content.name(p.stop), b, p.most, Kit.bold, SRPassportSurvivalInk.ink, in: x) }
                 if let b = p.time { Kit.lines(spread.content.visited(p.stop).day, b, Double(spread.page.width) * 0.036, Kit.medium, SRPassportSurvivalInk.ink, in: x) }
                 if let b = p.stamp { x.saveGState(); x.setBlendMode(.multiply); spread.visa(p, b, SRPassportSurvivalInk.red, alpha: 0.9, in: x); x.restoreGState() }

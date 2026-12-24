@@ -31,15 +31,17 @@ struct SRPassportPaper: SRPassportArt {
 
     // MARK: 每一页
 
-    /// 走过的站：一枚大邮票贴在左边或右边，站名是墨印的，旁边盖着那一站的木章。
+    /// 走过的站：图照钞票的雕线印进纸里，一直印到纸边，靠字的那头化开；站名是墨印的，旁边盖着那一站的木章。没有图就贴一枚印着站名的大邮票。
     private func visit(_ index: Int, _ up: Bool) -> SRPassportSheet {
-        let places = t.places(index, W, H)
+        let places = t.places(index, W, H), side = book.front[index]
         return finish(printed(up, over: places.flatMap { [$0.picture, $0.name, $0.time, $0.stamp].compactMap { $0 } }) { c in
             for p in places {
                 let salt = seed + (p.stop + 1) * 7
-                if let b = p.picture {
+                if let b = p.picture, let image = t.visited(p.stop).image {
+                    engrave(c, image, SRPassportPlaces.bleed(b, side, width: W, height: H), side, salt)
+                } else if let b = p.picture {
                     let turn = p.name == nil ? 0 : p.turn * 0.12
-                    stick(c, Things.postage(t.visited(p.stop).image, t.name(p.stop), CGSize(width: b.width, height: b.height), W, scale, salt, max(0, p.stop)), b, turn)
+                    stick(c, Things.postage(t.name(p.stop), CGSize(width: b.width, height: b.height), W, scale, salt, max(0, p.stop)), b, turn)
                 }
                 if let b = p.name { Kit.lines(c, t.name(p.stop), b, p.most, .black, ink) }
                 if let b = p.time { Kit.lines(c, t.visited(p.stop).day, b, W * 0.036, .medium, ink) }
@@ -50,7 +52,7 @@ struct SRPassportPaper: SRPassportArt {
             }
         }, up)
     }
-    /// 走过的那条线：钢笔画的，起点空心，线头落在最后一站那枚邮票上。
+    /// 走过的那条线：钢笔画的，起点空心，线头落在最后一站那张雕线的图上。
     private func walk(_ up: Bool) -> CGContext {
         let g = t.walk(W, H), names = t.walkedNames
         return printed(up, over: g.dots.map(\.name) + [g.picture, g.caption].compactMap { $0 }) { c in
@@ -61,8 +63,20 @@ struct SRPassportPaper: SRPassportArt {
                 Kit.lines(c, names[i], d.name, g.most, .black, ink, align: 0.5)
             }
             if let b = g.caption { Kit.lines(c, names[names.count - 1], b, W * 0.045, .black, ink, align: 0.5) }
-            if let b = g.picture { stick(c, Things.postage(t.visited(t.stops.count - 1).image, names[names.count - 1], CGSize(width: b.width, height: b.height), W, scale, seed + 3, t.stops.count - 1), b, 0.012) }
+            if let b = g.picture, let image = t.visited(t.stops.count - 1).image {
+                Kit.picture(c, SRPassportPrints.engraved(image, CGSize(width: b.width, height: b.height), W, scale, seed + 3, Self.ink) { _, _ in 1 }, Kit.rect(b))
+                Kit.stroke(c, CGPath(rect: Kit.rect(b), transform: nil), ink, W * 0.0042)
+            } else if let b = g.picture { stick(c, Things.postage(names[names.count - 1], CGSize(width: b.width, height: b.height), W, scale, seed + 3, t.stops.count - 1), b, 0.012) }
         }
+    }
+    private func engrave(_ c: CGContext, _ image: CGImage, _ b: SRPassportBox, _ side: SRPassportSide, _ salt: Int) {
+        let isLeft = b.x <= 0, isWide = side.isWide, isPair = side.stops.count > 1
+        let print = SRPassportPrints.engraved(image, CGSize(width: b.width, height: b.height), W, scale, salt, Self.ink) { u, v in
+            if isWide { return 1 - 0.9 * Kit.smooth(0.86, 1, v) }
+            let edge = Kit.smooth(0, isPair ? 0.08 : 0.2, isLeft ? 1 - u : u)
+            return isPair ? edge * Kit.smooth(0, 0.14, 1 - v) : edge
+        }
+        Kit.picture(c, print, Kit.rect(b))
     }
     /// 印好底纹的一面，坐标从这一面的左上角起。over 那几块底下不印小图标。
     private func printed(_ up: Bool, over boxes: [SRPassportBox], _ draw: (CGContext) -> Void) -> CGContext {
