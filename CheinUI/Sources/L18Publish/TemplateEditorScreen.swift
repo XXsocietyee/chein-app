@@ -2838,6 +2838,7 @@ private struct EditorGameSettings: View {
                         }
                         .buttonStyle(L18PressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "设为正确答案 \(["A", "B", "C", "D"][min(index, 3)])", en: "Mark as correct answer \(["A", "B", "C", "D"][min(index, 3)])").text(lang)))
+                        .accessibilityAddTraits(option.ok ? .isSelected : [])
                         EditorLine(text: optionText(index), placeholder: CheinCopy(zh: "选项 \(["A", "B", "C", "D"][min(index, 3)])", en: "Option \(["A", "B", "C", "D"][min(index, 3)])"), label: CheinCopy(zh: "选项", en: "Options"))
                         if draft.opts.count > 2 {
                             Button {
@@ -3118,6 +3119,8 @@ private struct EditorPreview: View {
             .padding(CheinSpace.side)
             .id("pv-top")
         }
+        // The answer and the decimal-pad guess close their keyboard when the preview is scrolled.
+        .scrollDismissesKeyboard(.interactively)
         .onChange(of: play.index) { _, _ in
             // Prototype pvnext: each new step starts at the top of the sheet.
             proxy.scrollTo("pv-top", anchor: .top)

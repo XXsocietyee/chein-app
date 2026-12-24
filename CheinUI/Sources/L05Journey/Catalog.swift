@@ -16,7 +16,7 @@ public enum L05Journey {
         CheinPageSpec(
             id: "journey-seats",
             title: "开局大厅",
-            states: ["normal", "solo", "loading", "missing-param", "no-permission", "error", "signed-out", "invite-unknown", "invite-fail", "revoke-fail", "transfer-pending"]
+            states: ["normal", "solo", "loading", "missing-param", "no-permission", "error", "signed-out", "invite-unknown", "invite-fail", "revoke-fail", "transfer-pending", "live", "live-unknown", "live-refused", "live-signed-out", "live-denied", "live-error", "live-missing"]
         ),
         CheinPageSpec(
             id: "journey-promo",

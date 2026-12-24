@@ -74,7 +74,8 @@ struct ClubRolesPage: View {
     private var roster: [L08Person] { data == nil ? L08Data.people.filter { $0.role != "owner" } : liveRoster }
 
     /// Live roles: `api/club/roles/list` + member names, mapped onto the prototype's states.
-    private func loadLive() async {
+    /// `quiet` (pull to refresh): a failed read keeps the roles on screen.
+    private func loadLive(quiet: Bool = false) async {
         guard let data else { return }
         guard data.isSignedIn else {
             phase = "no-permission"
@@ -83,6 +84,10 @@ struct ClubRolesPage: View {
         reloading = true
         let result: CheinLoad<L08LiveRoleBoard> = await data.clubRoles(clubID: clubID, activityID: liveActivity)
         reloading = false
+        if quiet, case .failed(let message) = result, L08Refresh.keeps(message), liveBoard != nil {
+            session.say(L08Refresh.failed)
+            return
+        }
         switch result {
         case .loaded(let board):
             liveBoard = board
@@ -136,7 +141,8 @@ struct ClubRolesPage: View {
 
     var body: some View {
         let title = CheinCopy(zh: "角色与权限", en: "Roles and permissions")
-        L08Scaffold(title: title, forceBack: true) {
+        // Pull to refresh on the page's own scroll view: the 选择成员 / 选择角色 sheet does not inherit it.
+        L08Scaffold(title: title, forceBack: true, refresh: data == nil ? nil : { await loadLive(quiet: true) }) {
             if eventScope && data == nil {
                 L08Text(copy: CheinCopy(zh: "外滩夜行档案 · 12月12日 19:30 场", en: "Bund Night Walk archive · Dec 12 19:30 session"), style: .subhead, color: CheinPaper.ink2)
                     .padding(.horizontal, CheinSpace.side)
@@ -440,6 +446,7 @@ struct ClubRolesPage: View {
                         Image(systemName: "magnifyingglass")
                             .font(.chein(.subhead))
                             .foregroundStyle(CheinPaper.ink2)
+                            .accessibilityHidden(true)
                         TextField(CheinCopy(zh: "搜索成员", en: "Search members").text(lang), text: $memberQuery)
                             .font(.chein(.body))
                             .foregroundStyle(CheinPaper.ink)
@@ -475,6 +482,7 @@ struct ClubRolesPage: View {
                             }
                             .buttonStyle(L08PressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "选择成员 \(person.name.zh)", en: "Choose member \(person.name.en)").text(lang)))
+                            .accessibilityAddTraits(memberID == person.id ? .isSelected : [])
                         }
                         if filteredRoster.isEmpty {
                             L08Text(copy: CheinCopy(zh: "没有匹配的成员", en: "No matching members"), style: .subhead, color: CheinPaper.ink2)
@@ -513,6 +521,7 @@ struct ClubRolesPage: View {
                             }
                             .buttonStyle(L08PressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "选择角色 \(item.1.zh)", en: "Choose role \(item.1.en)").text(lang)))
+                            .accessibilityAddTraits(role == item.0 ? .isSelected : [])
                         }
                     }
                     .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
@@ -582,7 +591,8 @@ struct ClubGroupCodePage: View {
         Group {
             switch phase {
             case "normal":
-                L08Scaffold(title: CheinCopy(zh: "选择场次", en: "Choose a session"), forceBack: true) {
+                L08Scaffold(title: CheinCopy(zh: "选择场次", en: "Choose a session"), forceBack: true,
+                            refresh: live == nil ? nil : { await liveRefresh() }) {
                     L08Group {
                         VStack(alignment: .leading, spacing: 0) {
                             if live != nil {
@@ -718,6 +728,24 @@ struct ClubGroupCodePage: View {
         }
     }
 
+    /// Pull to refresh: a new code while the old one stays shown (a failed read keeps it while it has time left), or
+    /// 选择场次 read again.
+    private func liveRefresh() async {
+        guard live != nil else { return }
+        if phase == "ready" {
+            await liveIssue(pulled: true)
+        } else if phase == "normal" {
+            await liveRefreshSessions()
+        }
+    }
+
+    /// Pull to refresh on 选择场次: the list is read again and stays when the read fails; one session is not opened.
+    private func liveRefreshSessions() async {
+        guard let live, let topic = liveTopic else { return }
+        let load: CheinLoad<[L08CodeSession]> = await live.data.codeSessions(clubID: live.clubID, topicID: topic)
+        if case .loaded(let rows) = load { liveSessions = rows }
+    }
+
     /// No theme from the opener: the club's themes that are not over (`L08ClubsData.clubEvents`). One theme goes
     /// straight to its sessions; several show 选择主题; none shows the empty state, a failed read 加载失败 with 重试.
     private func liveLoadThemes() async {
@@ -760,7 +788,9 @@ struct ClubGroupCodePage: View {
     }
 
     /// `api/verify/groupcode/issue`; a refresh or an expired code issues a fresh one (never replays the old receipt).
-    private func liveIssue() async {
+    /// `pulled` (pull to refresh): a connection or server failure keeps a code that still has seconds left (a leader in
+    /// front of a queue keeps it until its own time is over) and says so; a refusal still changes the page.
+    private func liveIssue(pulled: Bool = false) async {
         guard let live, let topic = liveTopic, let activity = liveActivity, !issuing else { return }
         issuing = true
         if liveTicket == nil { withAnimation(CheinMotion.glass) { phase = "loading" } } else { fading = true }
@@ -778,6 +808,8 @@ struct ClubGroupCodePage: View {
         case .noPermission:
             liveTicket = nil
             withAnimation(CheinMotion.glass) { phase = "no-permission" }
+        case .failed where pulled && liveTicket != nil && left > 0:
+            session.say(L08Refresh.failed)
         case .signedOut, .failed:
             liveTicket = nil
             withAnimation(CheinMotion.glass) { phase = "error" }
@@ -798,7 +830,8 @@ struct ClubGroupCodePage: View {
 
     /// ready / loading / error: the large title 团核销码 on the system bar, system back (no hand-drawn ✕ in the content).
     private var ready: some View {
-        L08Scaffold(title: CheinCopy(zh: "团核销码", en: "Group redemption code"), forceBack: true) {
+        L08Scaffold(title: CheinCopy(zh: "团核销码", en: "Group redemption code"), forceBack: true,
+                    refresh: live == nil ? nil : { await liveRefresh() }) {
                 card
                     .l08OpRise(0)
                 if phase == "ready" {

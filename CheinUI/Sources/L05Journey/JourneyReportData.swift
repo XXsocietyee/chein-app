@@ -25,8 +25,9 @@ public struct JourneyReportAsk: Hashable, Sendable {
         self.runID = runID
     }
 
-    /// The link params this page reads (`journey-report?activityId=…&topicId=…&runId=…`).
-    public static let paramKeys = ["activityId", "topicId", "runId"]
+    /// The link params this page reads (`journey-report?activityId=…&topicId=…&runId=…`). batch 28: `registrationId`
+    /// only opens 同行席位 (journey-seats); it never selects the run.
+    public static let paramKeys = ["activityId", "topicId", "runId", "registrationId"]
 
     /// Only the keys this page reads; the hosted root passes these through.
     public static func params(_ raw: [String: String]) -> [String: String] {
@@ -37,7 +38,7 @@ public struct JourneyReportAsk: Hashable, Sendable {
     /// An id that is not a plain decimal id drops the whole ask rather than reading another run.
     public static func from(_ params: [String: String]) -> JourneyReportAsk? {
         var ask = JourneyReportAsk()
-        for (key, value) in params {
+        for (key, value) in params where key != "registrationId" {
             let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { continue }
             guard isID(trimmed) else { return nil }

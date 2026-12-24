@@ -347,17 +347,24 @@ struct ClubDetailPage: View {
     private let live: L08DetailLive?
     /// Live `error`: reads the club again (加载失败 + 重试). Nil in the review host, which keeps its 返回.
     private var onRetry: (() -> Void)?
+    /// Live: the open tab goes back to `L08LiveClubDetail`, which hands it in again when a pull rebuilds the page.
+    private var onTab: ((Int) -> Void)?
+    /// Live: pull to refresh on the page's own list (not on the page's frame, so no sheet inherits it).
+    private var onRefresh: (() async -> Void)?
     private var liveData: L08ClubsData? { live == nil ? nil : CheinData.resolve(L08ClubsData.self) }
     @ObservedObject private var blocked = CheinBlocked.shared
 
     /// Live club: `state` is the viewer's role state from the server; posts are the club's real posts.
-    init(state: String, club: L08Club, posts: [L08Post], postsFailed: Bool, live: L08DetailLive) {
+    init(state: String, club: L08Club, posts: [L08Post], postsFailed: Bool, live: L08DetailLive,
+         initialTab: Int? = nil, onTab: ((Int) -> Void)? = nil, onRefresh: (() async -> Void)? = nil) {
         self.state = state
         self.club = club
         self.live = live
+        self.onTab = onTab
+        self.onRefresh = onRefresh
         let role = L08Role(state: state)
         _roleState = State(initialValue: state)
-        _tab = State(initialValue: role.defaultTab)
+        _tab = State(initialValue: initialTab ?? role.defaultTab)
         _posts = State(initialValue: posts)
         _postsFailed = State(initialValue: postsFailed)
         _eventsHidden = State(initialValue: live.events.isEmpty)
@@ -488,7 +495,7 @@ struct ClubDetailPage: View {
             let next = afterSheet
             afterSheet = nil
             next?()
-        }) { AnyView(sheetBody($0)) })
+        }, isDirty: { holdsDraft($0) }) { AnyView(sheetBody($0)) })
         .l08ReportReason($reporting, lang: lang) { person, reason in reportMember(person, reason: reason) }
         .l08ReportReason($reportingTarget, title: \.title, lang: lang) { ask, reason in liveReport(ask.target, note: reason) }
     }
@@ -601,6 +608,8 @@ struct ClubDetailPage: View {
         .scrollContentBackground(.hidden)
         .listRowSeparator(.hidden)
         .background(CheinPaper.ground)
+        .l08Refreshable(onRefresh)
+        .onChange(of: tab) { _, next in onTab?(next) }
         .coordinateSpace(name: "club-detail")
         .safeAreaInset(edge: .bottom, spacing: 0) {
             ZStack {
@@ -1475,7 +1484,8 @@ struct ClubDetailPage: View {
     private func eventCard(_ event: L08Event) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .bottomLeading) {
-                L08Photo(path: event.picture)
+                // The picture fills the card without setting its height, so large text can make the card taller.
+                Color.clear.overlay { L08Photo(path: event.picture) }
                 LinearGradient(
                     stops: [
                         .init(color: CheinPaper.ground.opacity(0), location: 0.45),
@@ -1515,7 +1525,7 @@ struct ClubDetailPage: View {
                 .padding(.bottom, CheinRadius.s)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: CheinSpace.rowHeight * 3 + CheinSpace.titleToContent)
+            .frame(minHeight: CheinSpace.rowHeight * 3 + CheinSpace.titleToContent)
             .clipped()
             .overlay(alignment: .topLeading) {
                 HStack(spacing: CheinRadius.xs - 2) {
@@ -2997,6 +3007,20 @@ struct ClubDetailPage: View {
         }
     }
 
+    /// The sheets with typed text that a swipe-down would lose.
+    private func holdsDraft(_ item: L08DetailSheet) -> Bool {
+        switch item {
+        case .welcomeNote:
+            return welcomeDraft != welcomeText
+        case .applyJoin:
+            return !applyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .editPost(let id):
+            return editBuffer != (posts.first(where: { $0.id == id })?.body(lang) ?? "")
+        default:
+            return false
+        }
+    }
+
     private var welcomeNoteSheet: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             L08Text(copy: CheinCopy(zh: "入会欢迎语", en: "Welcome message for new members"), style: .title3, weight: .bold)
@@ -4413,6 +4437,8 @@ private struct L08DetailSheetStack: ViewModifier {
     let depth: Int
     /// Runs when the bottom sheet of the pile has finished dismissing (QA-185).
     var onDismiss: (() -> Void)? = nil
+    /// A sheet holding typed text: swipe-down asks 放弃修改 / 继续编辑 first (kit `cheinDirtyGuard`).
+    var isDirty: (L08DetailSheet) -> Bool = { _ in false }
     let content: (L08DetailSheet) -> AnyView
     @EnvironmentObject private var session: L08Session
     @Environment(\.cheinLang) private var lang
@@ -4423,8 +4449,11 @@ private struct L08DetailSheetStack: ViewModifier {
             set: { if $0 == nil, pile.count > depth { pile.removeLast(pile.count - depth) } }
         ), onDismiss: onDismiss) { item in
             content(item)
+                // A field in the sheet closes its keyboard when the sheet is scrolled.
+                .scrollDismissesKeyboard(.interactively)
+                .cheinDirtyGuard(Binding<Bool>(get: { isDirty(item) }, set: { _ in }))
                 .cheinPresentation(item.kind)
-                .modifier(L08DetailSheetStack(pile: $pile, depth: depth + 1, content: content))
+                .modifier(L08DetailSheetStack(pile: $pile, depth: depth + 1, isDirty: isDirty, content: content))
                 .environmentObject(session)
                 .environment(\.cheinLang, lang)
         }
@@ -4474,6 +4503,7 @@ struct L08ChannelAdminSheet: View {
         }
         .cheinOwnsNavigation()
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 
     @ViewBuilder private var close: some View {

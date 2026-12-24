@@ -26,6 +26,7 @@ fileprivate struct L18TpmQuick: Identifiable {
 struct TopicMerchantInfoScreen: View {
     var state: String
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l18PopAction) private var popAction
     @State private var live: String
@@ -265,6 +266,8 @@ struct TopicMerchantInfoScreen: View {
             .padding(.bottom, CheinSpace.titleToContent)
             .animation(CheinMotion.pop, value: live)
         }
+        // Pull to refresh (live only): the topic is read again while the page stays.
+        .refreshable { await refreshLive() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             bottomActions
         }
@@ -402,7 +405,11 @@ struct TopicMerchantInfoScreen: View {
     }
 
     private var quickActions: some View {
-        HStack(alignment: .top, spacing: CheinRadius.xs) {
+        // At accessibility sizes the round actions stack instead of squeezing their labels.
+        let layout: AnyLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: CheinRadius.s))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CheinRadius.xs))
+        return layout {
             ForEach(quick) { item in
                 Button {
                     runQuick(item.id)
@@ -914,11 +921,15 @@ struct TopicMerchantInfoScreen: View {
         VStack(alignment: .leading, spacing: 0) {
             L18TpmSheetHeader(title: title, onClose: { sheet = nil })
                 .padding(.bottom, CheinRadius.s + 2)
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                inner()
+            // The rules and chapter text scroll when large text makes them taller than the sheet.
+            ScrollView {
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    inner()
+                }
+                .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+                .padding(.bottom, CheinSpace.titleToContent)
             }
-            .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-            .padding(.bottom, CheinSpace.titleToContent)
+            .scrollBounceBehavior(.basedOnSize)
         }
         .l18Sheet(full: false)
         .l18TpmSheetGround()
@@ -1157,9 +1168,17 @@ struct TopicMerchantInfoScreen: View {
     }
 
     /// Live: the page's own gate, then `l18MerchantTopic`. Without a topic id the page shows missing-param.
-    private func loadLive() async {
+    /// Pull to refresh: only the live page (state normal, like the first read) reads again.
+    private func refreshLive() async {
+        guard state == "normal" else { return }
+        await loadLive(quiet: true)
+    }
+
+    /// `quiet` (pull to refresh): the topic stays on screen while it is read again; a failed read keeps it.
+    private func loadLive(quiet: Bool = false) async {
         guard let data = CheinData.resolve(L18PublishData.self) else { return }
-        live = "loading"
+        let shown: Bool = quiet && liveInfo != nil
+        if !shown { live = "loading" }
         guard let gate = await L18MerchantGate.liveState(page: "topic-merchant-info", initial: state, params: params) else { return }
         guard gate == "load" else {
             live = gate
@@ -1167,6 +1186,12 @@ struct TopicMerchantInfoScreen: View {
         }
         let topicID: Int = L18MerchantGate.l18ID(params, "topicId", "topic", "id")
         let result: CheinLoad<L18MerchantTopicInfo> = await data.l18MerchantTopic(topicID: topicID)
+        // A connection or server failure keeps the topic and says so; the gate above and .empty (no permission) still
+        // change the page.
+        if shown, case .failed = result {
+            report(L18Refresh.failed)
+            return
+        }
         switch result {
         case .loaded(let info):
             liveInfo = info

@@ -43,6 +43,8 @@ import SwiftUI
             }
             // batch 28: a sign-out or another account drops whatever an invitation link left for journey-landing.
             .onChange(of: session.account?.id) { old, new in L05JourneyInviteLive.accountChanged(from: old, to: new) }
+            // batch 28: journey-seats closes its hand-over form and reads again for the new account.
+            .onChange(of: session.account?.id) { _, _ in L05JourneySeatsLive.accountChanged(session) }
             .modifier(DebugOpenURLLaunchArgument(session: session, then: takeEntry, openPage: { open = $0 }))
             .modifier(DebugOpenPageLaunchArgument(session: session, openPage: { open = $0 }))
             .cySheet(item: Binding<NativeEntryPresentation?>(
@@ -111,6 +113,12 @@ import SwiftUI
             // landing page link) opens the native journey-landing. Its values go to the page through the invite
             // adapter's one-time slot, never through the page's params; the old sheet stays only where the native page
             // cannot serve the link (see `L05JourneyInviteLive.request`).
+            session.dismissNativeEntry()
+            landing = nil
+            open = request
+        } else if case .miniProgramPage(let link) = entry.intent, let request = L05JourneySeatsLive.request(for: link) {
+            // batch 28: `subpackageJourney/pages/seats/index?registrationId=` opens the native lobby with the
+            // registration as digits; the old screen stays only where the native page cannot serve the link.
             session.dismissNativeEntry()
             landing = nil
             open = request

@@ -170,6 +170,7 @@ struct L08ClubLoopFacts: Equatable {
 struct L08LiveClubDetail: View {
     let clubID: String?
     let data: L08ClubsData
+    @EnvironmentObject private var session: L08Session
 
     @State private var phase: String = "loading"
     @State private var club: L08LiveClub?
@@ -178,16 +179,23 @@ struct L08LiveClubDetail: View {
     @State private var live: L08DetailLive?
     @State private var revision = 0
     @State private var attempt = 0
+    /// The open tab and the role state it was chosen in: a pull rebuilds the page and hands it back in.
+    @State private var keptTab: (state: String, tab: Int)?
 
     var body: some View {
         Group {
             if let club, let live, phase == "ready" {
+                let state: String = liveState(club, live: live)
                 ClubDetailPage(
-                    state: liveState(club, live: live),
+                    state: state,
                     club: L08LiveMap.club(club, topics: live.events.count),
                     posts: posts,
                     postsFailed: postsFailed,
-                    live: live
+                    live: live,
+                    // The same role keeps its tab; a changed role starts on its own first tab.
+                    initialTab: keptTab?.state == state ? keptTab?.tab : nil,
+                    onTab: { (next: Int) in keptTab = (state, next) },
+                    onRefresh: { await load(quiet: true) }
                 )
                 .id("\(club.id)-\(revision)")
             } else {
@@ -207,15 +215,25 @@ struct L08LiveClubDetail: View {
         return role
     }
 
-    private func load() async {
+    private func load(quiet: Bool = false) async {
         // QA-231: a guest reads the club like chein://mp/pages/club/detail (加入 then asks to sign in);
         // only a refused read falls back to the sign-in card.
         guard let clubID, !clubID.isEmpty else {
             phase = "gone"
             return
         }
-        phase = "loading"
-        switch await data.clubDetail(clubID: clubID) {
+        let shown: Bool = quiet && club != nil && phase == "ready"
+        if !shown { phase = "loading" }
+        let detail: CheinLoad<L08LiveClub> = await data.clubDetail(clubID: clubID)
+        if shown {
+            // A connection or server failure keeps the club and says so; a refusal changes the page below.
+            if case .failed(let message) = detail, L08Refresh.keeps(message) {
+                session.say(L08Refresh.failed)
+                return
+            }
+            if case .loading = detail { return }
+        }
+        switch detail {
         case .loaded(let value):
             var people: [L08Person] = []
             var membersFailed = false

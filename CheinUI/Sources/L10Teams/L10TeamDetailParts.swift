@@ -333,18 +333,23 @@ struct L10TeamLeaveBar: View {
     let onLeave: () -> Void
     var onDisband: (() -> Void)?
     var onOrders: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        VStack(spacing: 14) {
-            HStack(spacing: 10) {
+        // At accessibility sizes the two buttons stack, and their words wrap instead of being cut.
+        let layout: AnyLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 10))
+            : AnyLayout(HStackLayout(spacing: 10))
+        return VStack(spacing: 14) {
+            layout {
                 Button(action: onLeave) {
                     ZStack {
                         if leaving { ProgressView().tint(CheinPaper.ink) } else { Text(leaveTitle.text(lang)) }
                     }
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .minimumScaleFactor(0.8)
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .background(CheinPaper.ink.opacity(0.08), in: Capsule())

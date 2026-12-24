@@ -1,6 +1,7 @@
 import Foundation
 import CheinDesign
 import CheinRoute
+import L05Journey
 import L13Orders
 import L19Games
 
@@ -68,7 +69,12 @@ final class L13OrdersLive: L13OrdersData {
         do {
             let row = try await session.ownedOrderReader.profileOrder(id: number)
             guard row.id == number else { return .failed(message: L13LiveText.unavailable) }
-            return .loaded(L13LiveMap.order(row, now: Date()))
+            var order = L13LiveMap.order(row, now: Date())
+            // batch 28: 管理席位 opens the native lobby by the old order detail's rule (`seatsOpen`), only where it can open.
+            if row.seatsOpen, let seats = CheinData.resolve(L05JourneySeatsData.self) as? L05JourneySeatsLive, seats.opens {
+                order.seatsRegistration = String(row.id)
+            }
+            return .loaded(order)
         } catch {
             return .failed(message: L13LiveText.message(error))
         }

@@ -269,11 +269,12 @@ struct JourneySeatsPage: View {
                     }
                     .frame(width: L05InvSize.seatCircle, height: L05InvSize.seatCircle)
                     if let tag {
-                        L05Text(copy: tag, style: .caption, weight: .semibold, color: CheinColor.primaryText, align: .center)
+                        L05Text(copy: tag, style: .caption, weight: .semibold, color: CheinColor.textPrimary, align: .center)
                             .fixedSize()
                             .padding(.horizontal, CheinRadius.xs / 2 + 1)
                             .padding(.vertical, 1)
-                            .background(CheinColor.warning, in: CheinRadius.continuous(CheinRadius.xs / 2 + 1))
+                            // 房主 chip: black, white and grey only (colour rule).
+                            .background(CheinColor.settingsGround, in: CheinRadius.continuous(CheinRadius.xs / 2 + 1))
                             .offset(y: CheinRadius.xs / 2)
                     }
                 }
