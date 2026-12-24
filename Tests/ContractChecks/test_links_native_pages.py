@@ -103,7 +103,7 @@ def table_pages():
         found.append((page, set(re.findall(r'"([A-Za-z]+)":', params))))
     for page in re.findall(r'fallback: "([a-z0-9-]+)"', body):
         found.append((page, set()))
-    for key, page, param in re.findall(r'Detail\(key: "([A-Za-z]+)", page: "([a-z0-9-]+)"(?:, param: "([A-Za-z]+)")?\)', body):
+    for key, page, param in re.findall(r'Detail\(key: "([A-Za-z]+)", page: "([a-z0-9-]+)"(?:, param: "([A-Za-z]+)")?(?:, check: \.[A-Za-z]+)?\)', body):
         found.append((page, {param} if param else set()))
     for page, params in re.findall(r'CheinOpenRequest\(page: "([a-z0-9-]+)"(?:, params: \[([^\]]*)\])?', body):
         found.append((page, set(re.findall(r'"([A-Za-z]+)":', params))))
@@ -162,8 +162,11 @@ class LinksOpenNativePagesTests(unittest.TestCase):
         intake = read(INTAKE)
         self.assertIn('return NotificationTapPage.page(path: link.page, query: link.query, content: false)', intake)
         body = table()
-        # Ids only as digits; a token or free text never becomes a param.
-        self.assertIn('guard let id = digits(raw) else { break }', body)
+        # Ids only as digits, a pass order number only by Core's rule; a token or free text never becomes a param.
+        self.assertIn('guard let id = checked(raw, detail.check) else { break }', body)
+        self.assertIn('case .digits: return digits(raw)', body)
+        self.assertIn('case .passOrder: return PlatformPassSubscriptionOrder.orderNoAllowed(raw) ? raw : nil', body)
+        self.assertEqual(body.count('check: .passOrder'), 1)
         self.assertIn('"subpackageMember/market/gift/index": Row(page: "market-gift", reviewedOnly: ["token"])', body)
         for word in ['token":', 'keyword":', 'topicName":', 'inviteCode":', 'shareToken":']:
             self.assertNotIn(word, body)
