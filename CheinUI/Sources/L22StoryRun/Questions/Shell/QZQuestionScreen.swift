@@ -558,6 +558,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         .onPreferenceChange(QZReplyHeight.self) { height in
             replyHeight = height
             model.replyBottom = replies.isEmpty ? nil : top + min(room, height)
+            model.textScale = textScale
         }
     }
 

@@ -49,6 +49,8 @@ public struct QZPetVisit: Equatable, Sendable {
     public var moveAt: Double { if case .tug = move { 0 } else { sayAt } }
     /// 从进来那一刻算：几秒后说、说多久、几秒后走（nil 不走，一直陪到点「继续」）。
     public var sayAt: Double, saySeconds: Double, leaveAt: Double?
+    /// 站在「继续」右边时，气泡的下沿离屏幕底边多远。
+    public var bubbleBottom: Double?
     /// 点它就给提示。
     public var offersHint: Bool
     /// 「继续」要让开右边。
@@ -145,7 +147,7 @@ public enum QZShellPet {
     }
 
     /// 答对：走进来站在「继续」上面；回复太长就缩小，站到按钮右边。`replyBottom` 是回应最后一行的底边，没有就是 nil。
-    public static func right(_ kind: QZKind, _ cue: QZPetCue, pet: Pet, first: Bool, replyBottom: Double?, layout: QZShellLayout, turn: Int, clockwise: Bool = true, reduced: Bool = false) -> QZPetVisit {
+    public static func right(_ kind: QZKind, _ cue: QZPetCue, pet: Pet, first: Bool, replyBottom: Double?, layout: QZShellLayout, turn: Int, clockwise: Bool = true, reduced: Bool = false, textScale: Double = 1) -> QZPetVisit {
         let drop = layout.buttonTop - 748
         let y = replyBottom.map { min(732, $0 - drop) } ?? 560
         let size = max(0.5, min(0.92, (740 - y) / 150)), room = size > 0.7
@@ -161,6 +163,10 @@ public enum QZShellPet {
                           sayAt: wait, saySeconds: first ? 2.6 : 2.2, leaveAt: nil, offersHint: false, asideButton: !room,
                           beats: reduced ? [] : beats(kind, first: first, sayAt: wait))
         if !reduced { visit.move = move(kind, first: first, clockwise: clockwise) }
+        if !room {
+            visit.bubbleBottom = QZPetBubble.above(visit.line, base: base, replyBottom: replyBottom, layout: layout, scale: textScale)
+            if visit.bubbleBottom == nil { visit.line = "" }
+        }
         return visit
     }
 

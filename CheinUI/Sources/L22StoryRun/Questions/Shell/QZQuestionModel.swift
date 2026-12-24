@@ -69,6 +69,8 @@ final class QZQuestionModel {
     @ObservationIgnored var layout = QZShellLayout()
     /// 回应最后一行的底边，宠物据此决定站哪。
     @ObservationIgnored var replyBottom: Double?
+    /// 字放大了几倍，宠物的话要按它算放不放得下。
+    @ObservationIgnored var textScale = 1.0
     /// 剧情选择停好以后，屏幕上要读的每一行字在哪。
     @ObservationIgnored var storyLines: [QZRect] = []
     /// 题面底下那句话要题让到哪，宠物跟着躲。
@@ -271,7 +273,7 @@ final class QZQuestionModel {
             guard me.shell.stage == .reading else { return nil }
             if kind == .story { return QZShellPet.story(cue, lines: me.storyLines, layout: me.layout, reduced: me.context.reduced) }
             let visit = QZShellPet.right(kind, cue, pet: me.context.pet, first: first, replyBottom: me.replyBottom, layout: me.layout, turn: me.turn,
-                                         clockwise: QZImageLoops.isClockwise(me.shell.question.id), reduced: me.context.reduced)
+                                         clockwise: QZImageLoops.isClockwise(me.shell.question.id), reduced: me.context.reduced, textScale: me.textScale)
             me.turn += 1
             return visit
         }
