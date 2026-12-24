@@ -27,18 +27,23 @@ struct L16HitButton<Label: View>: View {
 
 struct L16HeadedSheet<Content: View>: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dismiss) private var dismiss
     let title: CheinCopy
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            Text(title.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, CheinSpace.side)
+            // UI-STANDARD §7: the sheet's Close leading, as in `L16Sheet` and `L16RepSheet`.
+            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+                CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { dismiss() }
+                Text(title.text(lang))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .padding(.top, CheinSpace.side)
             L16SheetScroll(fits: true) {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     content()
