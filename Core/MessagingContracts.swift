@@ -15,7 +15,7 @@ public enum MessagingConversationKind: Equatable, Sendable {
     }
 }
 
-public struct MessagingCounterparty: Decodable, Equatable {
+public struct MessagingCounterparty: Decodable, Equatable, Sendable {
     public let id: Int?
     public let nickname: String?
     public let avatar: String?
@@ -45,7 +45,7 @@ public struct MessagingCounterparty: Decodable, Equatable {
 }
 
 /// Channel and space already present together. A conversation id is not a channel id.
-public struct MessagingDirectoryContext: Equatable {
+public struct MessagingDirectoryContext: Equatable, Sendable {
     public let channelID: Int
     public let spaceID: Int64
     public let kind: Int
@@ -76,7 +76,7 @@ enum MessagingDirectoryFacts {
     }
 }
 
-public struct MessagingConversation: Decodable, Equatable, Identifiable {
+public struct MessagingConversation: Decodable, Equatable, Identifiable, Sendable {
     public let id: Int
     public let type: Int?
     public let counterparty: MessagingCounterparty?

@@ -61,7 +61,16 @@ final class L06MessagesLive: L06MessagesData {
         let peer: Int? = row.counterparty?.id.flatMap { $0 > 0 ? $0 : nil }
         return L06LiveConversation(id: row.id, kind: kind, title: title, peerID: peer,
                                    lastAt: L06MessagesLiveTime.date(row.lastMessageAt),
-                                   unread: max(0, row.unread ?? 0), muted: row.muted ?? false)
+                                   unread: max(0, row.unread ?? 0), muted: row.muted ?? false,
+                                   line: Self.line(row))
+    }
+
+    /// The row's last message through Core's one rule, against the block list the page passes in (`CheinBlocked`,
+    /// the device store of the signed-in account). The text never leaves this closure for a log.
+    static func line(_ row: MessagingConversation) -> L06LiveLine {
+        L06LiveLine { blocked, zh in
+            MessagingConversationLine.line(for: row, blockedMemberIDs: blocked, language: zh ? .zh : .en)
+        }
     }
 
     // MARK: post-detail
@@ -598,7 +607,17 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         // The target is read from a fresh conversation list, as the source does.
         await owner.reviewBlock(unblock: !blocked)
         guard case .reviewing = owner.visibleState else { return .unavailable }
-        return await run(owner)
+        let outcome = await run(owner)
+        // The device block list the chat and 消息 read (`CheinBlocked` follows it): the list row loses its line now.
+        if outcome == .done, case .acknowledged(let action) = owner.visibleState {
+            let store = session.makeUGCSafetyContext().blockedStore
+            switch action {
+            case .block(_, let target): store.recordLocalBlock(memberID: target)
+            case .unblock(_, let target): store.recordLocalUnblock(memberID: target)
+            default: break
+            }
+        }
+        return outcome
     }
 
     func hide(conversationID id: Int) async -> U3ChatLiveOutcome {
