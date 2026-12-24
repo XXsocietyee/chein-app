@@ -564,6 +564,7 @@ struct StoryRunDuelView: View {
                 SRWinFront(stage: kit.win).id(scene.camera.height)
             }
             .winLens(kit.win)
+            SRWinWordView(model: kit.verdict.word, look: look, palette: palette, width: scene.camera.width)
         })
     }
 }

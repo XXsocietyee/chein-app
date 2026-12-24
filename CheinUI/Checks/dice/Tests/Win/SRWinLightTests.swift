@@ -28,8 +28,8 @@ final class SRWinLightTests: XCTestCase {
     }
 
     private func numbers(_ l: SRWinLight) -> [Double] {
-        [l.dim, l.mineFloor, l.petFloor, l.since, l.reach, l.lit, l.spread, l.core, l.rim, l.veil, l.fan, l.fanTime, l.fanSpin, l.gold, l.goldReach, l.goldWave,
-         l.head, l.back, l.missingFrom, l.ember, l.bright, l.steps, l.dust, l.rivalPuff, l.petPuff, l.dieHeat, l.rivalHeat, l.petLight, l.petWarm, l.petDim, l.petSlide, l.zoom, l.focus]
+        [l.dim, l.mineFloor, l.petFloor, l.since, l.reach, l.lit, l.spread, l.core, l.rim, l.veil, l.ring.reach, l.ring.bright, l.second.reach, l.second.bright, l.afterglow, l.gold, l.goldReach, l.goldWave,
+         l.head, l.back, l.missingFrom, l.ember, l.bright, l.steps, l.dieHeat, l.rivalHeat, l.petLight, l.petWarm, l.petDim, l.petSlide, l.zoom, l.focus]
     }
 
     /// 没有 NaN；除了放开和冲出去那两下，一帧之内不突跳。
@@ -37,7 +37,7 @@ final class SRWinLightTests: XCTestCase {
         let limits: [(String, KeyPath<SRWinLight, Double>, Double)] = [
             ("dim", \.dim, 0.09), ("mineFloor", \.mineFloor, 0.12), ("petFloor", \.petFloor, 0.12), ("core", \.core, 0.2), ("lit", \.lit, 0.1), ("petLight", \.petLight, 0.3),
             ("petWarm", \.petWarm, 0.12), ("steps", \.steps, 0.14), ("dieHeat", \.dieHeat, 0.12), ("rivalHeat", \.rivalHeat, 0.13), ("gold", \.gold, 0.1), ("ember", \.ember, 0.12),
-            ("fan", \.fan, 0.4), ("dust", \.dust, 0.05), ("petSlide", \.petSlide, 0.25), ("zoom", \.zoom, 0.3)]
+            ("ring", \.ring.bright, 0.35), ("second", \.second.bright, 0.35), ("afterglow", \.afterglow, 0.05), ("petSlide", \.petSlide, 0.25), ("zoom", \.zoom, 0.3)]
         each { s in
             var before: SRWinLight?, bad: String?
             for i in 0...231 {   // 0～3.85 秒，一秒六十帧
@@ -57,7 +57,7 @@ final class SRWinLightTests: XCTestCase {
             let end = SRWinLight.at(s.plan.duration, plan: s.plan, kind: s.kind, full: s.full, distance: 14, look: s.look)
             if s.tier.passed {
                 XCTAssertGreaterThanOrEqual(end.reach, SRWinLight.far, "赢的铺满 \(s.name)")
-                XCTAssertEqual(max(end.head, end.back), Double(s.need + s.plan.past), accuracy: 1e-6, "冲过去几格 \(s.name)")
+                XCTAssertEqual(max(end.head, end.back), Double(s.need), accuracy: 1e-6, "正好亮满，不往上冲 \(s.name)")
                 XCTAssertEqual(end.isRivalOut, s.tier != .edge, s.name); XCTAssertEqual(end.isRivalLit, s.tier == .edge, s.name); XCTAssertEqual(end.ember, 0, s.name)
             } else {
                 XCTAssertEqual(end.reach, 0, s.name); XCTAssertEqual(end.lit, 0, s.name)
@@ -68,14 +68,14 @@ final class SRWinLightTests: XCTestCase {
         }
     }
 
-    /// 金色只在落在幸运面、光倒流回来以后出现。掷出 20 是二十片光，不是金的。
+    /// 整片光换成金色只在落在幸运面、光倒流回来以后。掷出 20 是漫开两圈金的。
     func testGoldOnlyWhenLucky() {
         each { s in
             for i in 0...77 {
                 let t = Double(i) / 20, l = SRWinLight.at(t, plan: s.plan, kind: s.kind, full: s.full, distance: 14, look: s.look)
                 XCTAssertEqual(l.isGold, s.tier == .lucky && t >= s.plan.touch + s.plan.lose, "\(s.name) \(t)")
                 if s.tier != .lucky { XCTAssertEqual(l.gold, 0); XCTAssertFalse(l.isFull) }
-                if s.tier != .crit { XCTAssertEqual(l.fan, 0) }
+                if s.tier != .crit { XCTAssertEqual(l.second.bright, 0) }; if !s.tier.passed { XCTAssertEqual(l.ring.bright, 0); XCTAssertEqual(l.afterglow, 0) }
             }
         }
     }
@@ -102,12 +102,21 @@ final class SRWinLightTests: XCTestCase {
         let back = at(0.515, .survival, .mid, 16, .lucky, 1, full: true, pale: 1), gold = at(1.762, .survival, .mid, 16, .lucky, 1, full: true, pale: 1)
         XCTAssertEqual(back.back, 4.9687, accuracy: 0.06); XCTAssertEqual(back.mineFloor, 0.1925, accuracy: 0.004)
         XCTAssertEqual(gold.gold, 1.4261, accuracy: 0.004); XCTAssertEqual(gold.goldReach, 103.9581, accuracy: 0.2); XCTAssertEqual(gold.goldWave, 53.7894, accuracy: 0.3)
-        XCTAssertEqual(gold.dust, 0.2408, accuracy: 0.002)
 
         let crit = at(1.726, .stardust, .first, 11, .crit, 20)
-        XCTAssertEqual(crit.head, 22); XCTAssertTrue(crit.isTwenty)
-        XCTAssertEqual(crit.fan, 0.6827, accuracy: 0.001); XCTAssertEqual(crit.fanTime, 1.0005, accuracy: 0.001); XCTAssertEqual(crit.fanSpin, 0.4601, accuracy: 0.001)
+        XCTAssertEqual(crit.head, 11); XCTAssertTrue(crit.isTwenty)
         XCTAssertEqual(crit.lit, 0.2714, accuracy: 0.002)
+    }
+
+    /// 赢了一圈光贴地漫开，和小程序 timeline.js 的 ringAt 一样；掷出 20 走两圈，后一圈晚 0.42 秒。
+    func testRingSpreadsAlongTheGround() {
+        XCTAssertEqual(SRWinLight.ring(0, 1), SRWinLight.Ring()); XCTAssertEqual(SRWinLight.ring(0.9, 1).reach, 62, accuracy: 1e-9)
+        XCTAssertEqual(SRWinLight.ring(0.3, 1).bright, 1, accuracy: 1e-9); XCTAssertEqual(SRWinLight.ring(0.3, 2).bright, 1.3, accuracy: 1e-9); XCTAssertEqual(SRWinLight.ring(1.08, 1).bright, 0, accuracy: 1e-9)
+        let plan = SRWinPlan.make(tier: .crit, kind: .mid, total: 20, need: 16, elapsed: 0.3, canReroll: false, reduced: false), go = plan.release + plan.stop
+        func light(_ e: Double) -> SRWinLight { .at(go + e, plan: plan, kind: .mid, full: false, distance: 14) }
+        XCTAssertEqual(light(0.4).second.bright, 0); XCTAssertGreaterThan(light(0.6).second.bright, 0.5)
+        XCTAssertGreaterThan(light(0.8).ring.reach, light(0.8).second.reach)
+        for look in DGLook.allCases { XCTAssertNotEqual(SRWinInk.ring(look), SRWinInk.gold.base) }
     }
 
     func testGiftFollowsThePetCue() {
@@ -132,7 +141,7 @@ final class SRWinLightTests: XCTestCase {
     func testFadingOutLeavesNothing() {
         let plan = SRWinPlan.make(tier: .crit, kind: .end, total: 20, need: 22, elapsed: 0.3, canReroll: false, reduced: false)
         let l = SRWinLight.at(1.4, plan: plan, kind: .end, full: false, distance: 14).faded(0)
-        for v in [l.dim, l.mineFloor, l.petFloor, l.lit, l.core, l.veil, l.fan, l.gold, l.steps, l.dust, l.petLight, l.petWarm, l.petDim] { XCTAssertEqual(v, 0) }
+        for v in [l.dim, l.mineFloor, l.petFloor, l.lit, l.core, l.veil, l.ring.bright, l.second.bright, l.afterglow, l.gold, l.steps, l.petLight, l.petWarm, l.petDim] { XCTAssertEqual(v, 0) }
     }
 
     /// 镜头凑近、弹开、停回原处；拿不同的步子走，停在同一处。

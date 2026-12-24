@@ -45,13 +45,16 @@ struct SRDuelStage<Ground: View, Win: View, Pet: View, Die: View>: View {
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .coordinateSpace(.named(SRDuelSpace.name))
             .offset(x: -edge.leading, y: -edge.top)
-            .onAppear { begin(size, edge.bottom); isIn = true }
+            .onAppear {
+                director.hasSensor = shaker.isAvailable; director.canShake = shaker.isAvailable
+                begin(size, edge.bottom); isIn = true
+            }
             .onChange(of: size) { _, now in begin(now, edge.bottom) }
         }
         .onChange(of: reduceMotion) { _, on in director.setReduced(on) }
         .onChange(of: shake) { _, _ in director.shakenOutside() }
-        // 切后台、按返回、不会再掷了，传感器都立刻停。
-        .onChange(of: scenePhase == .active && director.mayStillThrow, initial: true) { _, on in
+        // 掷出去、切后台、按返回，传感器都立刻停。
+        .onChange(of: scenePhase == .active && director.wantsShake, initial: true) { _, on in
             if on { shaker.start(for: director) } else { shaker.stop() }
         }
         .onDisappear { shaker.stop(); director.leave() }
@@ -111,10 +114,8 @@ private struct SRDuelFront: View {
             SRDuelGrainLayer(grains: director.grains, isLight: director.ink.isLight).allowsHitTesting(false).accessibilityHidden(true)
             if director.deal == nil, !director.pieces.isEmpty { SRDuelRow(flights: director.flights, director: director, size: size, picture: picture) }
             foot
-            let pointing = director.phase == .waiting && !director.isHeld && !director.isAsking
-            SRDuelArrow(die: director.die, pet: director.pet, isPaper: director.look == .paper, camera: director.camera, isOn: pointing)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            SRDuelPointing(director: director, guide: director.guideShown)
+            SRDuelGuideView(guide: director.guideShown, ink: director.ink, size: size, bottom: director.bottomInset)
             if let paper = director.paper { SRDuelPaper(paper: paper, ink: director.ink, director: director, size: size) }
             SRDuelFlightLayer(flights: director.flights, ink: director.ink)
             spokenDie
@@ -156,6 +157,18 @@ private struct SRDuelFront: View {
         case .rolling: "正在滚"
         default: director.shownReceipt.map { SRDuelLines.spoken($0) } ?? ""
         }
+    }
+}
+
+/// 骰子头上那支箭头。能摇手机时不画，免得两样一起说。
+private struct SRDuelPointing: View {
+    @ObservedObject var director: SRDuelDirector
+    @ObservedObject var guide: SRDuelGuideModel
+    var body: some View {
+        SRDuelArrow(die: director.die, pet: director.pet, isPaper: director.look == .paper, camera: director.camera,
+                    isOn: director.phase == .waiting && !director.isHeld && !director.isAsking && !guide.shown.hasPhone)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

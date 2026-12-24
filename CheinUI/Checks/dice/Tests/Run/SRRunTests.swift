@@ -164,7 +164,7 @@ final class SRRunTests: XCTestCase {
             let all = SRRunLedger.untilVerdict(receipt: receipt, bonuses: bonuses, need: server.need, kind: kind, reduced: false), late = line.handoffAt * 1000 - before
             XCTAssertLessThanOrEqual(late, kind == .first && n == 20 ? 80 : 0, "\(kind) \(n) 慢了")
             XCTAssertGreaterThanOrEqual(late, -100, "\(kind) \(n) 快了")
-            XCTAssertEqual((all - line.handoffAt) * 1000, play, accuracy: 50, "\(kind) \(n)")
+            XCTAssertEqual((all - line.handoffAt) * 1000, max(play, SRWinWord.least * 1000), accuracy: 50, "\(kind) \(n)")
         }
         XCTAssertEqual(DGRollKind.allCases.map { SRRunLedger.untilReady($0, fromStory: true) }.map { ($0 * 100).rounded() }, [138, 69, 116])
         XCTAssertEqual(SRRunLedger.untilReady(.first, fromStory: false), 0.78)
@@ -228,7 +228,7 @@ final class SRRunTests: XCTestCase {
             XCTAssertEqual(input.pet, pet)
             XCTAssertTrue(input.lines.say.hasPrefix(pet.name))
             let draft = SRRunSetup.input(pet: pet, kind: kind, need: 11, bonuses: [], stats: input.stats, clue: "", lines: nil, reduced: false).lines
-            let all = input.lines.lead + [input.lines.say, draft.say, draft.edge, draft.wait, draft.ask, draft.again, draft.give, draft.keep, draft.none]
+            let all = input.lines.lead + [input.lines.say, input.lines.lost, input.lines.deal, draft.say, draft.lost, draft.deal, draft.edge, draft.wait, draft.ask, draft.again, draft.give, draft.keep, draft.none]
             for other in DGPet.allCases where other != pet { XCTAssertFalse(all.contains { $0.contains(other.name) }, "\(pet) 说成了 \(other)") }
         } }
     }

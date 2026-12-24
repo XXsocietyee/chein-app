@@ -65,7 +65,7 @@ enum SRRunLedger {
         // 最后那颗加成刚刚越过门槛，输赢那一层会走快一点，算法和它一样。
         let leaped = receipt.passed && tier != .lucky && tier != .crit && receipt.natural < need && receipt.total > receipt.natural
         let plan = SRWinPlan.make(tier: tier, kind: kind, total: receipt.total, need: need, elapsed: line.handoffAt, canReroll: receipt.canReroll && !receipt.rerolled, reduced: reduced, leaped: leaped)
-        return line.handoffAt + plan.duration
+        return line.handoffAt + max(plan.duration, SRWinWord.least)   // 大字退干净了才往下走
     }
     /// 从结果交出去到这一场全收干净。故事那页同时立起来，要 SRGroundFold.riseDuration。
     static func untilGone(_ kind: DGRollKind) -> Double { kind == .first ? farewell + fade : fade }

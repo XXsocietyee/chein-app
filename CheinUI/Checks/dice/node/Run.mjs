@@ -18,7 +18,7 @@ class Machine {
       case 'waiting': if (e === 'grab') return [['hold']]; if (e === 'release') { this.phase = 'rolling'; if (this.banked) { const k = this.banked; this.banked = null; this.receipt = k; return [['toss'], ['settle', k]]; } this.receipt = null; this.waitingServer = true; this.refetching = false; return [['toss'], [this.isReroll ? 'requestReroll' : 'requestRoll']]; }
         if ((e === 'receipt' || e === 'stateFetched' && v) && this.answers(v) && !this.banked) this.banked = v; return [];
       case 'rolling': if (e === 'tap') return [['hurry']]; if (e === 'receipt') return this.take(v); if (e === 'stateFetched') { if (!this.waitingServer) return []; return v && this.answers(v) ? this.take(v) : this.back(); }
-        if (e === 'rollTimedOut' || e === 'networkFailed') { if (!this.waitingServer) return []; if (this.refetching) return e === 'networkFailed' ? this.back() : []; this.refetching = true; return [['refetchState']]; }
+        if (e === 'rollTimedOut' || e === 'networkFailed') { if (!this.waitingServer) return []; if (e === 'rollTimedOut') { const ask = this.refetching ? [] : [['refetchState']]; return [...ask, ...this.back()]; } if (this.refetching) return this.back(); this.refetching = true; return [['refetchState']]; }
         if (e === 'landed' && r && !this.waitingServer) { this.phase = 'summing'; return [['addBonuses', r]]; } return [];
       case 'summing': if (e === 'tap') return [['hurry']]; if (e !== 'bonusesDone' || !r) return []; this.phase = 'judging'; return [['judge', r]];
       case 'judging': if (e === 'tap') return [['hurry']]; return e === 'verdictDone' && r ? this.judged(r) : [];
@@ -64,7 +64,9 @@ function duration(tier, kind, total, need, elapsed, again, reduced, leaped) { if
 /* ---- SRRunRules ---- */
 const untilReady = (kind, story) => { const settle = {first: .78, mid: .09, end: .14}[kind]; return story ? (kind === 'end' ? .42 : 0) + .6 + settle : settle; };
 const parts = (r, bonuses, need, kind, reduced) => { const at = handoff(r, bonuses, need, kind, reduced), tier = tierOf(r, need), leaped = r.passed && tier !== 'lucky' && tier !== 'crit' && r.natural < need && r.total > r.natural; return [at, duration(tier, kind, r.total, need, at, r.canReroll && !r.rerolled, reduced, leaped), tier]; };
-const untilVerdict = (...a) => { const [x, y] = parts(...a); return x + y; }, untilGone = kind => kind === 'first' ? .72 : .46;
+/* 大字退干净了才往下走 */
+const WORD = fs.readFileSync(fileURLToPath(new URL('../../../Sources/L22StoryRun/Dice/Win/Logic/SRWinWord.swift', import.meta.url)), 'utf8'), LEAST = ['enter', 'rest', 'leave'].reduce((s, k) => s + +WORD.match(new RegExp('\\b' + k + ' = ([\\d.]+)'))[1], 0);
+const untilVerdict = (...a) => { const [x, y] = parts(...a); return x + max(y, LEAST); }, untilGone = kind => kind === 'first' ? .72 : .46;
 const luckOf = (kind, luck) => kind === 'first' ? 0 : min(5, max(0, luck)), drop = u => { u = min(1, max(0, u)); return 7 * (1 - u * u); };
 const petTall = (kind, w, h) => { const f = 603 * max(.72, h / 844), hz = 200 + (h - 350) * .1, y = 200 + (h - 350) * .4, d = 9.6 * f / max(8, y - hz); return (kind === 'end' ? 204 : 186) * Math.min(1.05, max(.62, h / 844)) / (f / d); };
 const endOrigin = (x, y, w, h, H) => [x + w / 2, min(max(200, y + h / 2), max(200, H - 64)), 46], mark = r => [r.lucky ? 'lucky' : r.passed ? 'passed' : 'failed', r.total];

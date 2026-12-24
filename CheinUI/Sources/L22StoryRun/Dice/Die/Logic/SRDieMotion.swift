@@ -161,6 +161,13 @@ struct SRDieMotion: Sendable {
         return true
     }
 
+    /// 原地左右晃一点做示范，x 是离原位几个场景单位。不是轮到你动手的时候不动，返回 false。
+    @discardableResult mutating func nod(_ x: Double) -> Bool {
+        guard mode == .idle, turning == nil, !reduced, x.isFinite else { return false }
+        position.x = home.x + x
+        return true
+    }
+
     /// 灯被晃了一下：骰子不动，只有肚子里那盏灯荡开。x、y 是灯一下子多出来的速度。
     /// 灯只看骰子挪没挪：先假装挪一小步，再像摆位置那样远远地走一趟回来，摆位置不算甩，骰子哪儿也没去。
     mutating func slosh(x: Double, y: Double) {

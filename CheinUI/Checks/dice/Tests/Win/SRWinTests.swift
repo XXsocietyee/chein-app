@@ -95,7 +95,8 @@ final class SRWinTests: XCTestCase {
             for cue in cues { if let f = cue.frame { XCTAssertLessThan(f, 32) } }
             if tier.passed { XCTAssertEqual(cues.last?.clip, .sad, name); XCTAssertFalse(cues.contains { $0.at >= plan.release && $0.clip == .cheer }, name) }
             else if reroll { XCTAssertFalse(cues.contains { $0.clip == .cheer }, "还能重掷，先别得意") }
-            else { XCTAssertTrue(cues.contains { $0.clip == .cheer }, name) }
+            else if kind == .end { XCTAssertTrue(cues.contains { $0.clip == .cheer }, name) }
+            else { XCTAssertEqual(cues.first { $0.clip == .talk }?.at, SRWinWord.talk, "张嘴和那一句同时 \(name)"); XCTAssertFalse(cues.contains { $0.clip == .cheer }, name) }
         }
     }
 
@@ -110,7 +111,7 @@ final class SRWinTests: XCTestCase {
             let plan = SRWinPlan.make(tier: tier, kind: .mid, total: total, need: 16, elapsed: 0.4, canReroll: false, reduced: true)
             XCTAssertEqual(plan.release, 0); XCTAssertGreaterThanOrEqual(plan.duration, 1.7)
             XCTAssertEqual(plan.lit(at: 0), tier.passed ? 16 : 12)
-            XCTAssertEqual(SRWinPetCue.make(plan: plan, kind: .mid, distance: 14).map(\.clip), [tier.passed ? .sad : .cheer])
+            XCTAssertEqual(SRWinPetCue.make(plan: plan, kind: .mid, distance: 14).map(\.clip), [tier.passed ? .sad : .talk])
         }
     }
 

@@ -24,8 +24,7 @@ struct SRWinPlan: Equatable, Sendable {
     /// 结果至少留这么久，够看清差几格。
     static let shortestTail = 0.5
 
-    /// past：冲过去几格，从它那颗头顶穿出来。
-    var tier: SRWinTier, cells: Int, reached: Int, past = 0
+    var tier: SRWinTier, cells: Int, reached: Int
     var run: Double, last: Double, lose = 0.0, pull = 0.0, still = 0.0, reach = 0.0, release: Double, stop = 0.0, ebb = 0.0, tail: Double
     var duration: Double, continueAt: Double
     /// 还能重掷：光退回来留一点，不灭。
@@ -39,7 +38,6 @@ struct SRWinPlan: Equatable, Sendable {
         let cells = max(1, need), // 掷出 20 一定赢，哪怕门槛比 20 高：赢了光就要走到头，不能停在半路。
             reached = tier == .crit ? cells : min(cells, max(0, total)), elapsed = max(0, elapsed)
         var plan = SRWinPlan(tier: tier, cells: cells, reached: reached, run: 0, last: 0, release: 0, tail: still, duration: still, continueAt: 0, keepsGlow: canReroll, reduced: reduced)
-        plan.past = switch tier { case .win, .big: min(11, max(2, total - need)); case .crit: 11; default: 0 }
         if !reduced {
             let t = times[tier]!, pace = [DGRollKind.first: 1, .mid: 0.74, .end: 0.86][kind]! * (leaped ? 0.66 : 1)
             let tail = canReroll && !tier.passed ? 0.95 : tails[kind]![tier]!

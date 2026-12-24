@@ -6,8 +6,8 @@ import UIKit
 /// 编译好的着色器，整个 App 只编一次。编不出来就是 nil，界面退到二维画法，流程照走。
 final class SRWinKit: @unchecked Sendable {
     let device: MTLDevice, queue: MTLCommandQueue
-    let scene: MTLRenderPipelineState, fan: MTLRenderPipelineState, air: MTLRenderPipelineState
-    let steps: MTLRenderPipelineState, dust: MTLRenderPipelineState, puff: MTLRenderPipelineState, pet: MTLRenderPipelineState, dye: MTLRenderPipelineState
+    let scene: MTLRenderPipelineState, air: MTLRenderPipelineState
+    let steps: MTLRenderPipelineState, pet: MTLRenderPipelineState, dye: MTLRenderPipelineState
     static let format = MTLPixelFormat.bgra8Unorm
     static let shared: SRWinKit? = SRWinKit()
 
@@ -25,26 +25,10 @@ final class SRWinKit: @unchecked Sendable {
             color.destinationRGBBlendFactor = .oneMinusSourceAlpha; color.destinationAlphaBlendFactor = .oneMinusSourceAlpha
             return try? device.makeRenderPipelineState(descriptor: d)
         }
-        guard let scene = pipeline("srWinFull", "srWinScene"), let fan = pipeline("srWinFull", "srWinFan"), let air = pipeline("srWinFull", "srWinAir"),
-              let steps = pipeline("srWinStep", "srWinStepLight"), let dust = pipeline("srWinDust", "srWinDustLight"), let puff = pipeline("srWinPuff", "srWinPuffLight"), let pet = pipeline("srWinPet", "srWinPetLight"), let dye = pipeline("srWinPet", "srWinDye") else { return nil }
+        guard let scene = pipeline("srWinFull", "srWinScene"), let air = pipeline("srWinFull", "srWinAir"),
+              let steps = pipeline("srWinStep", "srWinStepLight"), let pet = pipeline("srWinPet", "srWinPetLight"), let dye = pipeline("srWinPet", "srWinDye") else { return nil }
         self.device = device; self.queue = queue
-        self.scene = scene; self.fan = fan; self.air = air; self.steps = steps; self.dust = dust; self.puff = puff; self.pet = pet; self.dye = dye
-    }
-
-    /// 尘 900 粒往四面八方，雪 620 粒贴着地往外掀；纸和城市没有。
-    func grains(_ look: DGLook) -> (buffer: MTLBuffer, count: Int)? {
-        guard look == .stardust || look == .survival else { return nil }
-        let snow = look == .survival, count = snow ? 620 : 900
-        var random = DGRandom(seed: 20), data: [SIMD4<Float>] = []
-        func u() -> Double { Double.random(in: 0..<1, using: &random) }
-        data.reserveCapacity(count * 2)
-        for _ in 0..<count {
-            let a = u() * 2 * .pi, y = snow ? 0 : u() * 2 - 1, c = (1 - y * y).squareRoot()
-            data.append(SIMD4(Float(cos(a) * c), Float(y), Float(sin(a) * c), 0))
-            data.append(SIMD4(Float(snow ? pow(u(), 1.5) : 0.25 + 0.75 * u().squareRoot()), Float(u()), Float(u()), Float(u())))
-        }
-        guard let buffer = device.makeBuffer(bytes: data, length: data.count * MemoryLayout<SIMD4<Float>>.stride, options: .storageModeShared) else { return nil }
-        return (buffer, count)
+        self.scene = scene; self.air = air; self.steps = steps; self.pet = pet; self.dye = dye
     }
 }
 
@@ -55,7 +39,6 @@ final class SRWinSurface: MTKView {
     static let bleed = 28.0
 
     private let kit: SRWinKit, part: Part, gate = DispatchSemaphore(value: 2)
-    private var grains: (buffer: MTLBuffer, count: Int)?
     private weak var stage: SRWinStage?
 
     init(kit: SRWinKit, part: Part, stage: SRWinStage) {
@@ -66,7 +49,6 @@ final class SRWinSurface: MTKView {
         isOpaque = false; backgroundColor = .clear; layer.isOpaque = false
         isUserInteractionEnabled = false; isAccessibilityElement = false; accessibilityElementsHidden = true
         framebufferOnly = true; isPaused = true; enableSetNeedsDisplay = false; isHidden = true
-        if part == .front { grains = kit.grains(stage.look) }
     }
     @available(*, unavailable) required init(coder: NSCoder) { fatalError("只从代码里建") }
 
@@ -78,7 +60,7 @@ final class SRWinSurface: MTKView {
     }
     override func layoutSubviews() { super.layoutSubviews(); stage?.redraw() }
 
-    func stop() { stage?.remove(self); stage = nil; grains = nil; releaseDrawables() }
+    func stop() { stage?.remove(self); stage = nil; releaseDrawables() }
 
     /// 画一帧；stage 没东西可画就擦干净、藏起来。
     func show(_ isOn: Bool) {
@@ -119,10 +101,6 @@ final class SRWinSurface: MTKView {
             stage.stones.withUnsafeBytes { bytes in if let base = bytes.baseAddress { encoder.setVertexBytes(base, length: bytes.count, index: 1) } }
             encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: stage.stones.count)
         }
-        if light.fan > 0.01 {
-            encoder.setRenderPipelineState(kit.fan)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-        }
         // 掷出 20：光从骰子后面往外散，不盖数字。
         if light.isTwenty { air(encoder, light) }
     }
@@ -131,15 +109,6 @@ final class SRWinSurface: MTKView {
         if stage.paintsPet(light) {
             encoder.setRenderPipelineState(kit.pet)
             encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
-        }
-        if (0...0.6).contains(light.rivalPuff) || (0...0.6).contains(light.petPuff) {
-            encoder.setRenderPipelineState(kit.puff)
-            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: 4)
-        }
-        if light.dust > 0.004, light.since > 0, let grains {
-            encoder.setRenderPipelineState(kit.dust)
-            encoder.setVertexBuffer(grains.buffer, offset: 0, index: 1)
-            encoder.drawPrimitives(type: .point, vertexStart: 0, vertexCount: grains.count)
         }
         if !light.isTwenty { air(encoder, light) }
     }

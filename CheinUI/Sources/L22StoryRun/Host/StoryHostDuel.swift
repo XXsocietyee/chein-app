@@ -45,7 +45,7 @@ struct StoryHostDuel: View {
         // 有没有线索掷完才知道；没过时照有线索演（它把纸条收起来）
         return SRRunScene(pet: who, look: DGLook(look), palette: DGPalette(rawValue: palette.rawValue)!, kind: kind, need: need,
                           bonuses: (known?.bonus ?? RunRules.bonus(spot, in: run)).pieces(run.made ?? []), stats: run.stat.map { DGStats($0) } ?? DGStats(hp: 0, stamina: 0, luck: 0), clue: run.clue ?? "?",
-                          lines: .make(kind: kind, pet: who, need: need, lead: run.say.lead.isEmpty ? nil : run.say.lead, say: say), server: at.server, origin: origin, known: at.known,
+                          lines: .make(kind: kind, pet: who, need: need, lead: run.say.lead.isEmpty ? nil : run.say.lead, say: say, won: run.die(.start)?.ok == true), server: at.server, origin: origin, known: at.known,
                           isHolding: $isHolding, shake: shake, hapticsEnabled: haptics, picture: StoryHostKeepsake.image, title: title, home: home, onFinish: { _ in onFinish() }, onBack: onBack, onPet: onPet,
                           split: split.map { DGStats($0) }, onSplit: { onSplit(RunStats(hp: $0.hp, sta: $0.stamina, luck: $0.luck)) }, onGone: onGone)
     }
