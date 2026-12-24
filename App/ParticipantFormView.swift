@@ -267,6 +267,14 @@ struct ParticipantFormView: View {
         return draft != baseline
     }
 
+    /// ui-3 review 12-24 (#5 follow-up): the root disappears while the +86 list is pushed; that is not a close.
+    static func cleansUpOnDisappear(listOpen: Bool) -> Bool { !listOpen }
+
+    /// Only hosts that push the list skip a reload, and only for a form already loaded for the current account.
+    static func keepsLoadedForm(pushesCountryList: Bool, loaded: Bool, current: Bool) -> Bool {
+        pushesCountryList && loaded && current
+    }
+
     private func reportDirty() {
         guard let isDirty else { return }
         let value = Self.hasUnsavedInput(draft: model.draft, baseline: baseline, saved: savedTick > 0)
@@ -517,7 +525,16 @@ struct ParticipantFormView: View {
         .interactiveDismissDisabled(model.busy)
         // #5: on the body, which is always drawn (not inside the form's conditions).
         .navigationDestination(isPresented: countryPushShown) {
-            if let countryRequest { PhoneCountryPickPage(request: countryRequest) }
+            if let countryRequest {
+                PhoneCountryPickPage(request: countryRequest)
+                    // Back, edge swipe and a picked row clear `countryRequest` before the list leaves. If it leaves
+                    // while still set, the whole sheet closed under it: clean up as the form's own close would.
+                    .onDisappear {
+                        guard self.countryRequest != nil else { return }
+                        self.countryRequest = nil
+                        model.disappear()
+                    }
+            }
         }
         // Native audit 1224 #20: through HapticsService, so 设置 › 触感反馈 off is obeyed.
         .cyHaptic(.success, trigger: savedTick)
@@ -530,6 +547,10 @@ struct ParticipantFormView: View {
             Text("participant.form.confirmSaveHint") + Text(verbatim: "\n\(model.confirmationSummary)")
         }
         .task(id: model.reader.identity) {
+            // ui-3 review 12-24: coming back from the pushed +86 list re-runs this task; a form already loaded for
+            // this account keeps its draft, validation, bound phone and dirty flag. An account change reloads.
+            if Self.keepsLoadedForm(pushesCountryList: pushesCountryList, loaded: model.loaded,
+                                    current: model.hasCurrentProjection) { return }
             baseline = nil; reportDirty()
             await model.load(); await loadBoundPhone()
             baseline = model.loaded ? model.draft : nil; reportDirty()
@@ -540,7 +561,9 @@ struct ParticipantFormView: View {
             if phase == .active { model.resumeOriginalCreateRetry() }
             else { model.suspendOriginalCreateRetry() }
         }
-        .onDisappear { model.disappear() }
+        // ui-3 review 12-24: pushing the +86 list hides this root without closing the form; clean up only on a
+        // real close (×, swipe down, saved, sign-in from the sheet).
+        .onDisappear { if Self.cleansUpOnDisappear(listOpen: countryRequest != nil) { model.disappear() } }
     }
 }
 

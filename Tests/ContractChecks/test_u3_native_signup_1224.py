@@ -223,5 +223,32 @@ class HeroKickerNotCutAtAXTests(unittest.TestCase):
         self.assertEqual(live.count('stacksAtAccessibilitySize: true)'), 2)
 
 
+class CountryListKeepsTheFormTests(unittest.TestCase):
+    """ui-3 review 12-24 on #5: opening the pushed +86 list and coming back keeps the typed form."""
+
+    def setUp(self):
+        self.src = read(APP / 'ParticipantFormView.swift')
+        self.body = self.src.split('    var body: some View {', 1)[1]
+
+    def test_root_disappearing_under_the_list_is_not_a_close(self):
+        self.assertIn('static func cleansUpOnDisappear(listOpen: Bool) -> Bool { !listOpen }', self.src)
+        self.assertIn('.onDisappear { if Self.cleansUpOnDisappear(listOpen: countryRequest != nil) { model.disappear() } }', self.body)
+        self.assertNotIn('.onDisappear { model.disappear() }', self.body)
+
+    def test_sheet_closing_under_the_list_still_cleans_up(self):
+        dest = self.body.split('.navigationDestination(isPresented: countryPushShown) {', 1)[1].split('// Native audit 1224 #20', 1)[0]
+        self.assertIn('guard self.countryRequest != nil else { return }', dest)
+        self.assertIn('model.disappear()', dest)
+
+    def test_coming_back_does_not_reload_unless_the_account_changed(self):
+        rule = self.src.split('static func keepsLoadedForm(', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('pushesCountryList && loaded && current', rule)
+        task = self.body.split('.task(id: model.reader.identity) {', 1)[1].split('await model.load()', 1)[0]
+        self.assertIn('if Self.keepsLoadedForm(pushesCountryList: pushesCountryList, loaded: model.loaded,', task)
+        self.assertIn('current: model.hasCurrentProjection) { return }', task)
+        model = self.src.split('final class ParticipantFormModel', 1)[1]
+        self.assertIn('var hasCurrentProjection: Bool { loadedIdentity != nil && reader.identity == loadedIdentity && coordinator.identity == loadedIdentity }', model)
+
+
 if __name__ == '__main__':
     unittest.main()
