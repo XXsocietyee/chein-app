@@ -46,6 +46,19 @@ import Observation
     /// The link params a live report arrives with.
     static let reportParams: [String: String] = ["activityId": "9", "runId": "55"]
 
+    /// journey-report@live: the saved track through the four public stops along the Bund, so the page draws its
+    /// route line without walking directions (the picture host has no network).
+    static let reportTrack: [JourneyReportLiveTrackPoint] = {
+        let points: [(Double, Double)] = [
+            (31.2433, 121.4880), (31.2428, 121.4879), (31.2421, 121.4879), (31.2430, 121.4889),
+            (31.2440, 121.4898), (31.2449, 121.4905), (31.2453, 121.4888), (31.2456, 121.4870)
+        ]
+        return points.map { JourneyReportLiveTrackPoint(latitude: $0.0, longitude: $0.1) }
+    }()
+
+    /// journey-report@live: the photo of stop 2, a CheinAssets picture.
+    static let reportPhoto = JourneyReportLiveMapping.samplePhotoPrefix + "shanghai-slice.jpg"
+
     static let settleStates: Set<String> = ["live", "live-rank", "live-share", "live-rate-failed", "live-signed-out"]
     /// The link params a live settle arrives with.
     static let settleParams: [String: String] = ["activityId": "9", "runId": "55"]
@@ -141,7 +154,9 @@ import Observation
             account: "sample", legacy: false, result: .cleared, finished: true, inProgress: false,
             dateText: "12月18日", nodesText: "4/4", elapsedText: "1:14", score: 575, rank: 2,
             penaltyText: "-20", backpackItems: 3, runID: ask.runID, activityID: ask.activityID, topicID: ask.topicID,
-            nodes: names.indices.map { JourneyReportLiveNode(id: "\($0 + 1)", name: names[$0], assist: nil, score: scores[$0], photoURL: nil) },
+            // One stop with the player's photo (a bundled picture: no network in the picture host).
+            nodes: names.indices.map { JourneyReportLiveNode(id: "\($0 + 1)", name: names[$0], assist: nil, score: scores[$0],
+                                                             photoURL: $0 == 1 ? L05LiveSample.reportPhoto : nil) },
             shareURL: nil
         ))
     }
@@ -164,7 +179,7 @@ import Observation
             JourneyReportLiveChoice(fromNodeID: 1, toNodeID: 2, at: "2026-12-18 19:02:10"),
             JourneyReportLiveChoice(fromNodeID: 2, toNodeID: 3, at: "2026-12-18 19:31:40")
         ]
-        return .loaded(JourneyReportLivePlay(topicName: "外滩夜行", stops: stops, choices: choices))
+        return .loaded(JourneyReportLivePlay(topicName: "外滩夜行", stops: stops, choices: choices, track: L05LiveSample.reportTrack))
     }
 
     func journeyReportNearby(_ ask: JourneyReportAsk, report: JourneyReportLive, play: JourneyReportLivePlay?) async -> JourneyReportLiveNearby? {

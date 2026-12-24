@@ -1,3 +1,4 @@
+import L19Games
 import SwiftUI
 import XCTest
 @testable import Questify
@@ -211,5 +212,18 @@ import XCTest
         XCTAssertTrue(L19GamesLive.landed(open.result.nodes.first, in: open, evidence: .scan("A1")))
         XCTAssertTrue(L19GamesLive.landed(done.result.nodes.first, in: done, evidence: .answer("x")))
         XCTAssertFalse(L19GamesLive.landed(nil, in: done, evidence: .scan("A1")))
+    }
+
+    /// A command that never left the phone is never 已提交，等待确认: the page names the network, the sign-in or the
+    /// server's own words, and the player can send again.
+    func testAnUnsentCommandNeverWaitsForConfirmation() {
+        XCTAssertEqual(L19GamesLive.unsent(.unknownResult), .unavailable(.network))
+        XCTAssertEqual(L19GamesLive.unsent(.malformed), .unavailable(.network))
+        XCTAssertEqual(L19GamesLive.unsent(.unauthorized), .unavailable(.signedOut))
+        XCTAssertEqual(L19GamesLive.unsent(.invalidAction), .unavailable(.accuracyLow))
+        XCTAssertEqual(L19GamesLive.unsent(.rejected(500, " 活动已结束 ")), .unavailable(.server("活动已结束")))
+        for other in [PlayExperienceError.disabled, .staleSession, .busy, .unsupported, .persistenceUnavailable, .rejected(500, nil)] {
+            XCTAssertEqual(L19GamesLive.unsent(other), .unavailable(.server("")))
+        }
     }
 }

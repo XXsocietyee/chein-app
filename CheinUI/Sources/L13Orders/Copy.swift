@@ -46,6 +46,8 @@ enum L13Copy {
     static let filterAfterLoad = CheinCopy(zh: "加载完成后可筛选", en: "Filter after loading")
     static let filterAfterLogin = CheinCopy(zh: "登录后可筛选订单", en: "Log in to filter orders")
     static let refreshFailed = CheinCopy(zh: "订单刷新失败", en: "Couldn't refresh order")
+    /// The app's one line for a failed refresh (pull or re-read on coming back); a refresh that works says nothing.
+    static let refreshFailedRetry = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
     static let noMoreOrders = CheinCopy(zh: "没有更多订单了", en: "No more orders")
     static let filterEmptyTitle = CheinCopy(zh: "当前筛选暂无订单", en: "No orders match the current filter")
     static let viewAllOrders = CheinCopy(zh: "查看全部订单", en: "View all orders")

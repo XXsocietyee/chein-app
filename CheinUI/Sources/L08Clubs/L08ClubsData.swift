@@ -409,12 +409,15 @@ public struct L08LiveEvent: Sendable, Equatable, Identifiable {
     public let timeZone: String?
     /// The UTC start ("2026-12-20T11:30:00Z"), when sent; it wins over `start` (China time).
     public let startAt: String?
+    /// The server sent a day without a time (`ClubActivityRow.dateOnly`): no time is shown, nothing goes to the calendar.
+    public let dateOnly: Bool
 
     public init(id: String, name: String, address: String, coverURL: String, start: String, status: String,
                 orienteering: Bool, signups: Int?, stations: Int?, kilometres: Double?,
-                timeZone: String? = nil, startAt: String? = nil) {
+                timeZone: String? = nil, startAt: String? = nil, dateOnly: Bool = false) {
         self.timeZone = timeZone
         self.startAt = startAt
+        self.dateOnly = dateOnly
         self.id = id
         self.name = name
         self.address = address

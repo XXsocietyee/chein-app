@@ -402,7 +402,8 @@ final class L08ClubAdminLive: L08ClubAdminData {
                 guard let id = row["id"].int, id > 0 else { continue }
                 let label: String = ClubGroupCodePort.sessionLabel(id: id, name: row["name"].string,
                                                                    startDate: row["startDate"].string, startTime: row["startTime"].string)
-                sessions.append(L08CodeSession(id: String(id), label: label))
+                sessions.append(L08CodeSession(id: String(id), label: label, name: row["name"].string,
+                                               startDate: row["startDate"].string, startTime: row["startTime"].string))
             }
             return sessions.isEmpty ? .empty : .loaded(sessions)
         } catch let failure as ClubGovernanceFailure {

@@ -39,7 +39,9 @@ import SwiftUI
             gate.recordServer(state, accountID: account)
             return .ready(on: gate.mayTrack(accountID: account, baseURL: host)) // `DEFAULT` shows off: this person never chose
         case .notOffered, .loginRequired, .tryAgain:
-            // A read that did not work never shows a guessed value or an error: the row is left out.
+            // A read that did not work never shows a guessed value or an error: the row is left out. With the row gone
+            // nobody could turn it off, so an earlier "on" stops too (the next good read brings the member's own choice back).
+            if accountID == account, !gate.deviceUnsent { stopUntilRead(account) }
             return .hidden
         }
     }
@@ -98,10 +100,22 @@ import SwiftUI
         if gate.memberChoice(account) != true { Self.dropQueue(account) }
         if gate.deviceUnsent { await sendSignedOutChoice(); return }
         let before = gate.memberChoice(account)
-        guard let service = session.playerGapService, case .state(let state) = await service.privacyAnalyticsState(),
-              accountID == account, gate.memberChoice(account) == before, !gate.deviceUnsent else { return }
+        guard let service = session.playerGapService else { stopUntilRead(account); return }
+        let reply = await service.privacyAnalyticsState()
+        // Changed or signed out while this was on its way: the newer state stands.
+        guard accountID == account, gate.memberChoice(account) == before, !gate.deviceUnsent else { return }
+        guard case .state(let state) = reply else {
+            // An older server (no switch), no sign-in or no answer: nothing is sent until a read works.
+            stopUntilRead(account); return
+        }
         gate.recordServer(state, accountID: account)
         if !gate.mayTrack(accountID: account, baseURL: host) { Self.dropQueue(account) }
+    }
+
+    /// No readable switch for this member right now: no stored "on" counts and nothing waiting goes out.
+    private func stopUntilRead(_ account: Int) {
+        gate.forgetMember(account)
+        Self.dropQueue(account)
     }
 
     /// Right after sign-in: the signed-out choice goes out with `/set` before any waiting event (flush waits on the gate).
