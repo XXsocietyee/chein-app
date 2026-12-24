@@ -1,7 +1,7 @@
 #if canImport(UIKit)
 import SwiftUI
 
-// 开局后面那两屏：宠物交出线索（或者收着、或者分你几点），骰子碎成光点，分成三份。
+// 开局后面那两屏：宠物交出线索（或者收着、或者分你几点），骰子碎成光，飞成三颗图形，分成三份。
 extension SRDuelDirector {
     /// 屏幕底下留给按钮的那一条，和 SRDuelStage 里排的一样。
     var footPadding: Double { max(34, bottomInset) }
@@ -138,7 +138,8 @@ extension SRDuelDirector {
                 pet.squash(-8)
                 dust(at: pet.spot, 4)
                 buzz(web: .clueBack)
-                petPlay(.idle)
+                // 已经在分点、正高兴着，就别打断它。
+                if deal == nil { petPlay(.idle) }
             })
         })
     }
@@ -170,66 +171,87 @@ extension SRDuelDirector {
         }
     }
 
-    // MARK: 骰子碎成光点，落下来排成一条，两个把手拨开三份
+    // MARK: 骰子碎成光，飞成心、闪电、星，两根把手拨开三份
 
     /// 你那颗碎掉，它那颗收走，台上只剩它和这一条。
     func openDeal(points: Int, stats: DGStats) {
-        let bar = SRDuelBar(points: points, available: camera.width - 48), at = die.onScreen, spot = dieSpot
+        let bar = SRDuelBar(points: points, available: camera.width - 48), at = die.onScreen, spot = dieSpot, isStill = clock.reduced
         speak(nil)
-        aim(back: 1.2, pan: 0)
+        aim(back: -SRDuelBar.push, pan: 0)   // 小程序这一屏是往前推，不是往后退
         centrePet()
         setGlow(die: 1)
-        grains.value = SRDuelGrains(bar: bar, stats: stats, isLight: ink.isLight, shapes: SRDuelGrainModel.shapes(bar.grains), seed: .random(in: .min ... .max))
-        deal = Deal(stats: stats, bar: bar, counted: clock.reduced ? nil : DGStats(hp: 0, stamina: 0, luck: 0), canGo: clock.reduced)
+        var g = SRDuelGrains(bar: bar, stats: stats, look: look, isLight: ink.isLight, seed: .random(in: .min ... .max))
+        g.isStill = isStill
+        if isStill { g.settle() }
+        grains.value = g
+        deal = Deal(stats: stats, bar: bar, counted: isStill ? nil : DGStats(hp: 0, stamina: 0, luck: 0), canGo: isStill)
+        // 输赢都一样高兴：张手拍一下、跳一下，手放下来再看着你说话（在 stepGrains 里接）。
+        petPlay(.cheer, isStill ? SRDuelDealTime.clap + SRDuelDealTime.chat : SRDuelDealTime.clap)
         UIAccessibility.post(notification: .announcement, argument: "一共 \(points) 点。\(SRDuelLines.spoken(stats))")
-        guard !clock.reduced else {
-            die.hide(); rival?.shrink(0)
-            grains.value?.settle()
-            return whenMeasured({ $0.barFrame.height > 0 }) { me in me.placeGrains(); me.grains.value?.place() }
-        }
+        guard !isStill else { die.hide(); rival?.shrink(0); return }
         clock.tween(0.35) { [weak self] u in self?.rival?.shrink(1 - SRDuelLayout.ease(SRDuelLayout.clamp((u * 0.35 - 0.05) / 0.3, 0, 1))) }
-        later(0.13) { me in
-            me.whenMeasured({ $0.barFrame.height > 0 }) { me in
-                me.placeGrains()
-                me.die.hide()
-                me.grains.value?.burst(x: at.x, y: at.y, radius: at.radius)
-                me.buzz(web: .dieBreak)
-                if let spot { me.dust(at: spot, 4) }
-                me.pet.squash(-3)
-            }
+        let smash: (SRDuelDirector) -> Void = { me in
+            me.die.hide()
+            me.grains.value?.origin = (x: Double(me.barFrame.minX), y: Double(me.barFrame.minY))
+            me.grains.value?.burst(x: at.x, y: at.y, radius: at.radius)
+            me.buzz(web: .dieBreak)
+            if let spot { me.dust(at: spot, 4) }
+            me.pet.hop(1)
+        }
+        // 这时候界面早量好了；没量好才多等一两帧。
+        later(SRDuelDealTime.crack) { me in
+            if me.barFrame.height > 0 { smash(me) } else { me.whenMeasured({ $0.barFrame.height > 0 }, smash) }
         }
     }
 
     private func centrePet() {
-        let spot = DGGround(distance: home.distance - 0.4, x: 0)
+        let spot = SRDuelBar.stand(home: home, camera: camera, foot: footPadding)
         post = spot
         if let walker = pet as? any SRDuelPetWalker { walker.slide(to: spot, quick: 5) } else { pet.walk(to: spot, speed: 9) }
     }
 
-    private func placeGrains() { grains.value?.origin = (x: Double(barFrame.minX), y: Double(barFrame.minY)) }
-
-    /// 每一帧推光点。一帧太长就切成几小步，掉帧时也落在同一个地方。
+    /// 每一帧往下走。一帧太长就切成几小步，掉帧时也落在同一个地方。
     func stepGrains(_ dt: Double) {
-        guard var g = grains.value, g.isBroken, deal != nil else { return }
-        g.origin = (x: Double(barFrame.minX), y: Double(barFrame.minY))
+        guard var g = grains.value, deal != nil else { return }
+        var isChanged = g.isStill != clock.reduced
+        g.isStill = clock.reduced
+        if g.opened < SRDuelDealTime.clap {
+            isChanged = true
+            if g.pass(dt, mark: SRDuelDealTime.clap), phase == .dealing, !isBusy, !isOut {
+                if !clock.reduced { petPlay(.talk, SRDuelDealTime.chat) }
+                speak(SRDuelDealWords.line(input.pet), SRDuelDealTime.said)
+            }
+        }
+        if g.isSent, canDeal {   // 没交成：把手、点数都还在原处
+            isChanged = true
+            g.fail()
+            UIAccessibility.post(notification: .announcement, argument: "没交成，\(SRDuelDealWords.retry)")
+        }
+        if phase == .done, !g.isLeaving { isChanged = true; g.leave() }
         if clock.reduced {   // 半路上才开的减弱动态也直接摆好
-            if g.isLeaving, canDeal { g.comeBack() } else if g.isLive, let old = grains.value, old.origin == g.origin { return }
-            if g.isLive { g.place() } else { g.settle(); deal?.counted = nil; deal?.canGo = true }
-            grains.value = g
+            if !g.isLive {
+                isChanged = true
+                g.settle()
+                die.hide(); rival?.shrink(0)
+                deal?.counted = nil; deal?.canGo = true
+            }
+            if isChanged { grains.value = g }
             return
         }
-        if g.isLeaving, canDeal { g.comeBack() }   // 没交成，把手和光点还回来
-        let wasLive = g.isLive
-        var left = min(0.25, dt * (clock.rushing ? 5 : 1)), formed = 0
-        while left > 1e-6 { let h = min(left, 1.0 / 120); formed += g.step(h); left -= h }
-        grains.now = clock.now
+        guard g.isBroken else { grains.value = g; return }
+        g.origin = (x: Double(barFrame.minX), y: Double(barFrame.minY))
+        let wasLive = g.isLive, before = g.counted
+        var left = min(0.25, dt * (clock.rushing && !g.isLive ? 4 : 1)), popped = 0
+        while left > 1e-6 { let h = min(left, 1.0 / 120); popped += g.step(h); left -= h }
         grains.value = g
         guard !wasLive else { return }
-        if formed > 0 { buzz(web: .barDrip); deal?.counted = g.counted }
+        if popped > 0 { buzz(web: .barDrip) }
+        if g.counted != before { deal?.counted = g.counted }
         guard g.isLive else { return }
+        // 全停稳了：能拨，把手晃一下；再过一会儿按钮才浮上来，在那以前那块地方是空的。
         deal?.counted = nil
-        // 光点全落定、数字停住了，按钮才出来；在那以前那块地方是空的。
-        clock.after(0.32) { [weak self] in
+        clock.calm()
+        clock.after(SRDuelDealTime.soon) { [weak self] in
             guard let self, !isOver else { return }
             clock.calm()
             deal?.canGo = true
@@ -240,29 +262,27 @@ extension SRDuelDirector {
 
     /// 按下去：近的那个把手归你。按在把手边上就从原地拨，按得远它跳到手指底下。
     func grabHandle(at x: Double) -> Int? {
-        guard canDeal, let now = deal, let g = grains.value else { return nil }
-        let j = now.bar.nearest(to: x, stats: now.stats), at = g.handleX(j)
+        guard canDeal, let now = deal, grains.value != nil else { return nil }
+        let j = now.bar.nearest(to: x, stats: now.stats), h = now.bar.handles(now.stats), at = j == 0 ? h.first : h.second
         grip = abs(x - at) < 26 ? x - at : 0
         grains.value?.hold(j, at: at)
         deal?.held = j
+        buzz(web: .barStep)
         return j
     }
 
+    /// 把手跟着手指走，过了线才换一格；到头了只让出一点。
     func pullHandle(_ j: Int, to x: Double) {
         guard canDeal, let now = deal else { return }
-        let bar = now.bar, want = SRDuelLayout.clamp(x - grip, bar.left, bar.width - bar.left)
-        moveHandle(j, to: bar.value(at: want, handle: j))
-        guard let after = deal else { return }
-        let h = bar.handles(after.stats), at = j == 0 ? h.first : h.second
-        grains.value?.hold(j, at: SRDuelLayout.clamp(want, at - bar.unit * 0.62, at + bar.unit * 0.62))
-        if clock.reduced { grains.value?.place() }
+        let want = SRDuelLayout.clamp(x - grip, 0, now.bar.width)
+        moveHandle(j, to: now.bar.value(at: want, handle: j))
+        grains.value?.hold(j, at: want)
     }
 
     func releaseHandle() {
         guard deal?.held != nil else { return }
         deal?.held = nil
         grains.value?.letGo()
-        if clock.reduced { grains.value?.place() }
     }
 
     func moveHandle(_ handle: Int, to value: Int) {
@@ -271,7 +291,7 @@ extension SRDuelDirector {
         guard next != now.stats else { return }
         deal?.stats = next
         onSplit(next)
-        grains.value?.deal(next, isStill: clock.reduced)
+        grains.value?.deal(next)
         buzz(web: .barStep)
     }
 
@@ -282,15 +302,21 @@ extension SRDuelDirector {
         moveHandle(handle, to: (handle == 0 ? now.stats.hp : now.stats.hp + now.stats.stamina) + step)
     }
 
+    /// 按钮上写什么：没交成就是「再试一次」。
+    var goTitle: String { grains.value?.hasFailed == true ? SRDuelDealWords.retry : SRDuelDealWords.go }
+
     func setOff() {
+        // 等的时候再点：不重发，轻轻应一下。
+        if phase == .dealing, isBusy { return buzz(web: .barStep) }
         guard canDeal, let now = deal, now.canGo else { return }
         buzz(.tap)
-        // 不等服务器，按下去它就跳。
+        // 不等服务器，按下去它就收了话、跳一下。
+        speak(nil)
         petPlay(.poke, 0.9)
         pet.hop(1)
         setOffAt = clock.now
         releaseHandle()
-        grains.value?.leave(isStill: clock.reduced)
+        grains.value?.send()
         send(.dealt(now.stats))
     }
 }
