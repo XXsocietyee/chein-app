@@ -101,5 +101,12 @@ class ActivityListSignedOutTests(unittest.TestCase):
         self.assertNotIn('detail:', body)
         self.assertNotIn('你参与过的官方活动会出现在这里', read())
 
+class ActivityListMetaTests(unittest.TestCase):
+    def test_missing_count_shows_only_the_time(self):
+        body = between(activity_list(), 'private func meta(_ event: L02Event) -> String {', '\n    }\n')
+        self.assertIn('guard let count = event.people else { return event.time.text(lang) }', body)
+        self.assertNotIn('—参与', read())
+        self.assertNotIn('— joined', read())
+
 if __name__ == '__main__':
     unittest.main()

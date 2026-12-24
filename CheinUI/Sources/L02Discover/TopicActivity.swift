@@ -821,15 +821,12 @@ struct L02ActivityList: View {
             : "共 \(n) 场\(word.zh)活动"
     }
 
+    /// `.a1-ev .s`: dates · 人参与 (the city is in the search, not on the card); without a count only the dates
+    /// (zzz-a1-1219f.js `e.n != null ? … : ''`).
     private func meta(_ event: L02Event) -> String {
-        let people: String
-        if let count = event.people {
-            let grouped = L02Format.count(count)
-            people = lang == .en ? "\(grouped) joined" : "\(grouped) 人参与"
-        } else {
-            people = lang == .en ? "— joined" : "—参与"
-        }
-        // `.a1-ev .s`: dates · 人参与 (the city is in the search, not on the card).
+        guard let count = event.people else { return event.time.text(lang) }
+        let grouped = L02Format.count(count)
+        let people = lang == .en ? "\(grouped) joined" : "\(grouped) 人参与"
         return "\(event.time.text(lang)) · \(people)"
     }
 }
