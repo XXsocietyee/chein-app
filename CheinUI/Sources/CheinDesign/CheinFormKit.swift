@@ -1092,6 +1092,7 @@ public struct CheinCapsuleButton: View {
     public enum Kind: Sendable { case primary, secondary, destructive }
 
     @Environment(\.cheinPalette) private var palette
+    @Environment(\.cheinLang) private var lang
     @Environment(\.isEnabled) private var isEnabled
     private let title: String
     private let kind: Kind
@@ -1157,7 +1158,7 @@ public struct CheinCapsuleButton: View {
         .allowsHitTesting(!isLoading)
         .cheinHaptic(haptic, trigger: taps)
         .accessibilityLabel(Text(title))
-        .accessibilityValue(isLoading ? Text(CheinCopy(zh: "正在处理", en: "In progress").text(.zh)) : Text(""))
+        .accessibilityValue(isLoading ? Text(CheinCopy(zh: "正在处理", en: "In progress").text(lang)) : Text(""))
         .animation(CheinMotion.glass, value: isLoading)
         .animation(CheinMotion.glass, value: isEnabled)
         // QA-315: a primary capsule is the dock's main button (the one that stays pinned at accessibility sizes).

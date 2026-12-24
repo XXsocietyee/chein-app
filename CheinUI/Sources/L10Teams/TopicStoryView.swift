@@ -486,7 +486,7 @@ struct TopicStoryView: View {
                     .modifier(L10TopicStoryLift())
                     .allowsHitTesting(false)
                 VStack(spacing: 0) {
-                    ForEach(Array(L10TopicStoryMenuItem.all.enumerated()), id: \.element.id) { offset, item in
+                    ForEach(Array(L10TopicStoryMenuItem.shown.enumerated()), id: \.element.id) { offset, item in
                         if offset > 0 {
                             Rectangle()
                                 .fill(CheinPaper.ink3.opacity(0.4))

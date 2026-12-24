@@ -1,6 +1,7 @@
 import CheinAssets
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 // MARK: - my-projects
 
@@ -1255,7 +1256,10 @@ struct L17ProjectDetail: View {
             qa("person.2.fill", L17Copy("俱乐部", "Clubs")) { session.show(.clubs) }
             qa("storefront.fill", L17Copy("商家", "Merchants")) { session.show(.merchants) }
             qa("person.fill", L17Copy("客户", "Customers")) { session.show(.customers) }
-            qa("qrcode", L17Copy("二维码", "QR code")) { session.show(.qr) }
+            // The QR sheet shows a placeholder and saves nothing (已保存到相册 is a toast only): previews only.
+            if CheinData.samplesAllowed {
+                qa("qrcode", L17Copy("二维码", "QR code")) { session.show(.qr) }
+            }
             L17ProjQuickMenu(title: L17Copy("更多", "More"), actions: editActions)
                 .frame(maxWidth: .infinity)
         }

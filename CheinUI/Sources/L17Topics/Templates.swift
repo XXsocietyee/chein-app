@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 struct L17TemplateDetail: View {
     @Binding var session: L17Session
@@ -473,7 +474,7 @@ struct L17TemplateDetail: View {
                 .accessibilityAddTraits(saved ? .isSelected : [])
             }
             L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) {
-                session.present(.menu(L17Menu(id: "tpl-more", title: nil, items: L17Live.isLive ? [
+                session.present(.menu(L17Menu(id: "tpl-more", title: nil, items: L17Live.isLive || !CheinData.samplesAllowed ? [
                     L17MenuItem(id: "tpl-share", title: L17Copy("分享玩法", "Share game"))
                 ] : [
                     L17MenuItem(id: "tpl-share", title: L17Copy("分享玩法", "Share game")),
@@ -551,7 +552,8 @@ struct L17TemplateDetail: View {
         case "tpl-share":
             session.present(.share(shareLine(game.title)))
         case "tpl-link":
-            session.report(L17Copy("链接已复制", "Link copied"))
+            // Previews only: the row is not in the Release / live menu (nothing is copied).
+            if CheinData.samplesAllowed { session.report(L17Copy("链接已复制", "Link copied")) }
         case "tpl-report":
             report()
         case "tpl-login":
@@ -793,8 +795,8 @@ struct L17ViewerSheet: View {
                 .zIndex(1)
             L17Text(copy, style: .footnote, color: CheinColor.textSecondary, alignment: .center)
                 .frame(maxWidth: .infinity)
-            // The prototype save only shows a banner; live hides it rather than claim a save.
-            if !L17Live.isLive {
+            // The prototype save only shows a banner; Release and live sessions hide it rather than claim a save.
+            if CheinData.samplesAllowed {
                 CheinButton(L17Copy("保存图片", "Save image").text(lang), kind: .secondary, haptic: .success) {
                     session.report(L17Copy("已保存到相册", "Saved to Photos"))
                 }
@@ -946,7 +948,8 @@ struct L17TopicTemplateDetail: View {
             case "td-share":
                 session.present(.share(shareLine))
             case "td-link":
-                session.report(L17Copy("链接已复制", "Link copied"))
+                // Previews only: the row is not in the Release / live menu (nothing is copied).
+                if CheinData.samplesAllowed { session.report(L17Copy("链接已复制", "Link copied")) }
             case "td-report":
                 session.ask(L17Dialog(
                     title: L17Copy("举报内容", "Report this"),
@@ -977,7 +980,7 @@ struct L17TopicTemplateDetail: View {
         L17TplPage(title: theme.title, trailing: {
             L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) {
                 // Live: no theme-template link or report target in the contract; only the real share remains.
-                session.present(.menu(L17Menu(id: "td-more", title: nil, items: L17Live.isLive ? [
+                session.present(.menu(L17Menu(id: "td-more", title: nil, items: L17Live.isLive || !CheinData.samplesAllowed ? [
                     L17MenuItem(id: "td-share", title: L17Copy("分享主题模板", "Share theme template"))
                 ] : [
                     L17MenuItem(id: "td-share", title: L17Copy("分享主题模板", "Share theme template")),
