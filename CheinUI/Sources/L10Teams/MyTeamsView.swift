@@ -143,7 +143,9 @@ struct MyTeamsView: View {
                 joining: joiningInvite,
                 onDecline: { decline(invite) },
                 onJoin: { join(invite) },
-                onProfile: invite.inviterName == nil ? nil : {
+                // Live: the invitation read (/api/team/info by code) names no inviter, so there is no member id to open
+                // (user-profile without an id is the viewer's own page): no profile button. Samples keep it.
+                onProfile: live != nil || invite.inviterName == nil ? nil : {
                     openInvite = nil
                     router.to(CheinLink.to("user-profile"))
                 },
