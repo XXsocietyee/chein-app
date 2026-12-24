@@ -135,6 +135,6 @@ enum SREntranceStardustPath {
         guard ms < touch else { return SREntrancePose() }
         let now = drop(at: ms, in: size), end = drop(at: touch, in: size).foot, middle = CGPoint(x: size.width / 2, y: size.height / 2)
         return SREntrancePose(scale: now.scale, x: Double(now.foot.x - middle.x) - Double(end.x - middle.x) * now.scale,
-                              y: Double(now.foot.y - middle.y) - Double(end.y - middle.y) * now.scale, light: ms < hand ? 0 : now.known)
+                              y: Double(now.foot.y - middle.y) - Double(end.y - middle.y) * now.scale, light: ms < hand ? 0 : now.known, eye: ms < hand ? nil : now.eye)
     }
 }

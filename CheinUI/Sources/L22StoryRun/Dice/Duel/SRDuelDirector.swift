@@ -950,7 +950,7 @@ import SwiftUI
     /// 骰子现在在地上哪里；没摆出来就是 nil。
     var dieSpot: DGGround? {
         let p = die.onScreen
-        guard phase != .enter, p.radius > 0 else { return nil }
+        guard phase != .enter || isGreeting, p.radius > 0 else { return nil }
         return SRDuelLayout.ground(x: p.x, y: p.y, height: SRDieGeometry.inner * SRDieGeometry.radius, camera: camera)
     }
 

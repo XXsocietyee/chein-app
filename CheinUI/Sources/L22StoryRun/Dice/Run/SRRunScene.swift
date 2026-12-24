@@ -23,6 +23,7 @@ struct SRRunScene: View {
     @State private var isFinished = false
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.srHushed) private var hushed
+    @Environment(\.srEntrance) private var entrance
 
     /// - clue：开局赢了给看的线索，没有就空着。lines：发布者写的话，nil 用草稿。
     /// - origin：从故事里哪儿飞起来（整屏坐标，SRDieMarkButton 给的那个；结尾用 SRRunSetup.endOrigin）；nil 是从上面掉下来。
@@ -100,6 +101,9 @@ struct SRRunScene: View {
         let from = origin.map { (x: Double($0.midX - at.minX + edge.leading), y: Double($0.midY - at.minY + edge.top), width: Double($0.width)) }
         kit = SRRunKit(self, screen: screen, corner: CGPoint(x: at.minX - edge.leading, y: at.minY - edge.top), origin: from, reduced: reduced)
         kit?.director.isCovered = hushed
+        guard let entrance, let dice = kit?.dice else { return }
+        dice.entrance = entrance.pose
+        entrance.onMove = { [weak dice] in dice?.entrance = $0 }
     }
 }
 

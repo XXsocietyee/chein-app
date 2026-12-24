@@ -113,7 +113,7 @@ enum SREntrancePaperPath {
         let screen = DGCamera(width: Double(size.width), height: Double(size.height)), pet = SRDuelLayout.home(screen), home = screen.project(pet)
         let c = camera(at: t, in: size, ticket: usual(size)), far = pet.distance + back(c), k = pet.distance / far, w = screen.width / 2, h = screen.height / 2
         let foot = (x: w + pet.x * screen.focal / far, y: horizon(c, in: size) + eye(c) * screen.focal / far)
-        return SREntrancePose(scale: k, x: foot.x - w - k * (home.x - w), y: foot.y - h - k * (home.y - h), light: mix(0.72, 1, day(at: t, isLight: false)))
+        return SREntrancePose(scale: k, x: foot.x - w - k * (home.x - w), y: foot.y - h - k * (home.y - h), light: mix(0.72, 1, day(at: t, isLight: false)), eye: eye(c))
     }
 
     // MARK: 票夹那一页

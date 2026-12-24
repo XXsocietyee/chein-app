@@ -318,6 +318,9 @@ import UIKit
     let skin: SRDieSkin
     /// 和宠物、地面用同一个镜头。前后推拉时每一帧改它。
     var camera: DGCamera { didSet { if camera != oldValue { apply() } } }
+    /// 进场的镜头还没到：只改看过去的样子，骰子在场上的位置不动。
+    var entrance = SREntrancePose() { didSet { if entrance.eye != nil || oldValue.eye != nil { wake() } } }
+    var seen: DGCamera { entrance.camera(camera) }
     var reduced = false { didSet { if reduced != oldValue { apply() } } }
     /// 没有 Metal 或者出了错：换静态画法，流程照走。
     @Published private(set) var still = false

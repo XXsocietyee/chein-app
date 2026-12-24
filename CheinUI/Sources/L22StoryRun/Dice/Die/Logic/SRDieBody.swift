@@ -229,7 +229,7 @@ struct SRDieBody: Sendable {
         typealias M = SRDieMath
         func f4(_ a: Double, _ b: Double, _ c: Double, _ d: Double) -> SIMD4<Float> { SIMD4(Float(a), Float(b), Float(c), Float(d)) }
         func f4(_ v: SIMD3<Double>, _ d: Double) -> SIMD4<Float> { f4(v.x, v.y, v.z, d) }
-        let eye = DGVec3(camera.pan, DGCamera.eye, -camera.push), k = max(0.01, s)
+        let eye = DGVec3(camera.pan, DGCamera.eye + camera.lift, -camera.push), k = max(0.01, s)
         let look = M.scale(q.inverse.rotate(M.sub(eye, p)), 1 / k), n = SRDieGeometry.byNumber[face].normal
         // 颜色一颗比一颗暖，刻线一颗比一颗长，第五颗才变金。
         let i = min(5, Int(warmth)), u = warmth - Double(i), a = warms[min(4, max(0, i - 1))], b = warms[min(4, i)]

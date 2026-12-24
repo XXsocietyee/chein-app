@@ -133,9 +133,10 @@ final class SREntranceStardustSurface: MTKView {
             encoder.setVertexBuffer(dashes[turn], offset: 0, index: 1)
             encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: stars.count)
         }
-        if let half {
+        // 第一帧就是票夹那张图，一个点都不动。
+        if let still = half ?? (ms <= 0 ? page : nil) {
             encoder.setRenderPipelineState(kit.copy)
-            encoder.setFragmentTexture(half, index: 0)
+            encoder.setFragmentTexture(still, index: 0)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         } else if isFalling { paintHole(encoder) }
         if slots[11].w > 0 {

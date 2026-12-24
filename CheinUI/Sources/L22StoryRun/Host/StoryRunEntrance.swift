@@ -77,7 +77,13 @@ struct StoryEntrancePlan {
 }
 
 /// 底下那一屏此刻的镜头。只有用它的那一层每帧重算。
-@MainActor final class StoryEntranceLens: ObservableObject { @Published var pose = SREntrancePose() }
+@MainActor final class StoryEntranceLens: ObservableObject {
+    @Published var pose = SREntrancePose() { didSet { onMove?(pose) } }
+    /// 骰子那一层自己照着画，不等整屏重算。
+    var onMove: ((SREntrancePose) -> Void)?
+}
+private struct SREntranceLensKey: EnvironmentKey { static let defaultValue: StoryEntranceLens? = nil }
+extension EnvironmentValues { var srEntrance: StoryEntranceLens? { get { self[SREntranceLensKey.self] } set { self[SREntranceLensKey.self] = newValue } } }
 /// 只在画的时候变，排版不理它：直接用 scaleEffect，里面铺满全屏的底会缩成安全区那么高，停稳时跳一下。
 struct StoryEntrancePose: ViewModifier {
     @ObservedObject var lens: StoryEntranceLens

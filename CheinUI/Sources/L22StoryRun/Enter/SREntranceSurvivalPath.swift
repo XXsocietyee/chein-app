@@ -95,7 +95,7 @@ enum SREntranceSurvivalPath {
         guard ms < land else { return SREntrancePose() }
         let s = shot(at: ms, in: size), home = s.camera.project(s.pet), foot = s.look(SIMD3(s.pet.x * unit, 0, s.end + s.pet.distance * unit))
         let k = unit * s.pet.distance / foot.z, w = Double(size.width) / 2, h = Double(size.height) / 2
-        return SREntrancePose(scale: k, x: foot.x - w - k * (home.x - w), y: foot.y - h - k * (home.y - h))
+        return SREntrancePose(scale: k, x: foot.x - w - k * (home.x - w), y: foot.y - h - k * (home.y - h), eye: s.eye.y / unit)
     }
 
     // MARK: 路上那张票

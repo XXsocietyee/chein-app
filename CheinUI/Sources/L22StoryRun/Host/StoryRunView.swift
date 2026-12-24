@@ -111,7 +111,7 @@ public struct StoryRunView: View {
     /// 进场盖在最上面，底下那一屏早早备着。
     private var stacked: some View {
         ZStack {
-            screens.environment(\.srHushed, isEntering).accessibilityHidden(isEntering)
+            screens.environment(\.srHushed, isEntering).environment(\.srEntrance, lens).accessibilityHidden(isEntering)
                 .modifier(StoryEntrancePose(lens: lens, middle: CGPoint(x: screen.width / 2 - insets.leading, y: screen.height / 2 - insets.top)))
             if isEntering, let launch {
                 StoryEntranceView(input: launch.input, plan: StoryEntrancePlan(look, palette, pet: pet, reduced: reduced || voiceOver), lens: lens, skin: skin, canReveal: host.stage != .flight && isSettled,
