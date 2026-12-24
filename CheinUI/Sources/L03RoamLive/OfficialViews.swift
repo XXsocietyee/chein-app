@@ -385,9 +385,10 @@ struct OfficialRoutePage: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, 6)
                 // `.r4-map.sm`: 180 high, 22 corner; route drawn but not walked.
+                // Live: the sample lit districts and the sample route line are not this route's; the map stays plain.
                 L03Map(
-                    lit: L03Data.litLive,
-                    showRoute: true,
+                    lit: isLive ? [] : L03Data.litLive,
+                    showRoute: !isLive,
                     routeProgress: 0,
                     pins: isLive ? [] : ["p1", "p2", "p3"].map(L03Data.poi),
                     viewport: L03Viewport(

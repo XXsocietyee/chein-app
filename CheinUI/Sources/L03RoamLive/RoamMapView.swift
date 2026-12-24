@@ -97,7 +97,7 @@ struct RoamMapPage: View {
                     pins: mapPins,
                     showPins: pinsOn,
                     pinLabels: shown != "zoomed-out",
-                    dot: shown == "no-permission" ? nil : L03Data.cityDot,
+                    dot: shown == "no-permission" || isLive ? nil : L03Data.cityDot,
                     dimDot: dimDot,
                     clusters: shown == "zoomed-out" && !isLive ? L03Data.clusters : [],
                     mist: shown != "no-permission",
@@ -235,7 +235,8 @@ struct RoamMapPage: View {
     private var zoomList: some View {
         HStack {
             Spacer()
-            zoomButton
+            // Live: no clusters or pins to zoom (sample-only), so 缩小 / 放大 is not offered.
+            if !isLive { zoomButton }
             listButton
         }
         .padding(.horizontal, CheinSpace.side)
@@ -299,7 +300,7 @@ struct RoamMapPage: View {
 
     private var mapPills: some View {
         HStack(spacing: L03Measure.tight) {
-            zoomButton
+            if !isLive { zoomButton }
             listButton
         }
     }
@@ -340,7 +341,10 @@ struct RoamMapPage: View {
             Spacer()
             VStack(spacing: CheinSpace.cardGap) {
                 L03LiveGlass(symbol: "map", label: CheinCopy(zh: "图层", en: "Layers").text(lang)) { present(.layers) }
-                L03LiveGlass(symbol: "safari", label: L03Text.locate.text(lang)) { locate() }
+                // Live: the city map has no position of the player, so 定位 would claim a move that never happens.
+                if !isLive {
+                    L03LiveGlass(symbol: "safari", label: L03Text.locate.text(lang)) { locate() }
+                }
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -514,7 +518,9 @@ struct RoamMapPage: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(L03L03MapPressStyle())
-        .frame(minHeight: 28)
+        // The thumb stays 28 pt; the target is 44 pt.
+        .frame(minHeight: CheinHit.minimum)
+        .contentShape(Rectangle())
         .accessibilityAddTraits(segment == index ? .isSelected : [])
     }
 
@@ -728,9 +734,14 @@ struct RoamMapPage: View {
     private var layersSheet: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             layer(L03Text.fog.text(lang), on: fog) { fog.toggle(); toast(L03Text.fog.text(lang), fog) }
-            layer(L03Text.pins.text(lang), on: pinsOn) { pinsOn.toggle(); toast(L03Text.pins.text(lang), pinsOn) }
+            // Live: the map draws no pins and no route line, so only the layers it really draws are listed.
+            if !isLive {
+                layer(L03Text.pins.text(lang), on: pinsOn) { pinsOn.toggle(); toast(L03Text.pins.text(lang), pinsOn) }
+            }
             layer(L03Text.names.text(lang), on: labels) { labels.toggle(); toast(L03Text.names.text(lang), labels) }
-            layer(L03Text.route.text(lang), on: routeOn) { routeOn.toggle(); toast(L03Text.route.text(lang), routeOn) }
+            if !isLive {
+                layer(L03Text.route.text(lang), on: routeOn) { routeOn.toggle(); toast(L03Text.route.text(lang), routeOn) }
+            }
             Text(L03Text.fogFoot.text(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)

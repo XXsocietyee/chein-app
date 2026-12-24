@@ -19,8 +19,8 @@ enum L03WalkText {
     static let finishing = CheinCopy(zh: "正在结算…", en: "Settling…")
     static let paused = CheinCopy(zh: "已暂停", en: "Paused")
     static let recoverMsg = CheinCopy(
-        zh: "本机有一次未结束的漫游，核对后可继续或结束。奖励不会重复发放。",
-        en: "An unfinished roam is on this device. Check it to continue or end it. Rewards are never given twice."
+        zh: "本机有一次未结束的漫游，核对后可继续或结束。",
+        en: "An unfinished roam is on this device. Check it to continue or end it."
     )
     static let check = CheinCopy(zh: "核对", en: "Check")
     static let keepLocal = CheinCopy(zh: "保留并继续", en: "Keep and continue")
@@ -146,7 +146,7 @@ struct L03WalkLivePage: View {
                     ScrollView {
                         L03StateBox(symbol: "location.slash", title: L03WalkText.unavailableTitle.text(lang),
                                     detail: L03WalkText.unavailableMsg.text(lang),
-                                    actionTitle: L03Text.backMap.text(lang)) { leave() }
+                                    actionTitle: L03Text.back.text(lang)) { leave() }
                     }
                 }
                 .background(CheinAmbientGround())
@@ -496,7 +496,7 @@ struct L03WalkLivePage: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(CheinColor.sheet.ignoresSafeArea())
-            .navigationTitle(L03WalkText.places.text(lang))
+            .l03SheetBar(L03WalkText.places.text(lang)) { placesShown = false }
         }
         .cheinPresentation(.tall)
     }
