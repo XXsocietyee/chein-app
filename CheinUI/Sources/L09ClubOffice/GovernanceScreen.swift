@@ -468,30 +468,25 @@ struct GovernanceScreen: View {
         }
     }
 
+    /// A plain row: the ticket's type, text and status are all there is to show.
     private func caseRow(_ item: Ticket) -> some View {
-        Button {
-            pickTick += 1
-            office.report(caseToast(item), .selection)
-        } label: {
-            HStack(alignment: .top, spacing: CheinRadius.s) {
-                VStack(alignment: .leading, spacing: CheinSpace.xsSpace / 4) {
-                    OfficeText(copy: item.type, style: .body, weight: .medium)
-                    OfficeText(copy: caseLine(item), style: .footnote, color: CheinColor.textTertiary)
-                }
-                .padding(.vertical, CheinRadius.s)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Text(statusCopy(item.status).text(lang))
-                    .font(.chein(.body))
-                    .foregroundStyle(statusTint(item.status))
-                    .multilineTextAlignment(.trailing)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, CheinRadius.s)
+        HStack(alignment: .top, spacing: CheinRadius.s) {
+            VStack(alignment: .leading, spacing: CheinSpace.xsSpace / 4) {
+                OfficeText(copy: item.type, style: .body, weight: .medium)
+                OfficeText(copy: caseLine(item), style: .footnote, color: CheinColor.textTertiary)
             }
-            .padding(.horizontal, CheinSpace.side)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-            .contentShape(Rectangle())
+            .padding(.vertical, CheinRadius.s)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(statusCopy(item.status).text(lang))
+                .font(.chein(.body))
+                .foregroundStyle(statusTint(item.status))
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, CheinRadius.s)
         }
-        .buttonStyle(L09GovernanceRowPress())
+        .padding(.horizontal, CheinSpace.side)
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
@@ -933,11 +928,6 @@ struct GovernanceScreen: View {
             return CheinCopy(zh: "解封说明：已当面道歉，同意解封", en: "Unban note: Apologized in person; agreed to unban")
         }
         return CheinCopy(zh: "解封说明：\(note.zh)", en: "Unban note: \(note.en)")
-    }
-
-    private func caseToast(_ item: Ticket) -> CheinCopy {
-        let status = statusCopy(item.status)
-        return CheinCopy(zh: "\(item.type.zh) · \(status.zh)", en: "\(item.type.en) · \(status.en)")
     }
 
     /// `at · (decision || reason)`, as the prototype's ticket row.
