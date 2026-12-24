@@ -193,15 +193,7 @@ struct L03NearbyPlaceCard: View {
             .padding(.bottom, CheinSpace.side)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button(action: onClose) {
-                    Text(CheinCopy(zh: "关闭", en: "Close").text(lang))
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textPrimary)
-                }
-            }
-        }
+        .cheinSheetClose(CheinCopy(zh: "关闭", en: "Close").text(lang), action: onClose)
     }
 
     // MARK: Front (`poi`)

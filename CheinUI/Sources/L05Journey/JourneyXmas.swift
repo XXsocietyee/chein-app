@@ -310,7 +310,6 @@ struct JourneyXmasCityPage: View {
                 L05DragSheet(
                     full: true,
                     title: CheinCopy(zh: "\(city.name.zh) · 圣诞树图鉴", en: "\(city.name.en) · Christmas tree collection"),
-                    controls: .closeAndDone,
                     onDismiss: { book = false }
                 ) {
                     L05XmsBookSheet(city: city, lit: litCount, perTree: L05JourneyLive.data == nil, say: say)

@@ -613,23 +613,12 @@ struct L05SeatsModes: View {
     }
 
     private func tile(_ mode: L05LandingMode) -> some View {
-        let detail = L05LiveModePicker.detail(mode)
-        return VStack(alignment: .leading, spacing: CheinRadius.xs - CheinRadius.xs / 4) {
-            Image(systemName: L05LiveModePicker.symbol(mode.name))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(minHeight: CheinSpace.titleToContent, alignment: .leading)
-                .accessibilityHidden(true)
-            L05Text(copy: L05LiveModePicker.title(mode.name), style: .subhead, weight: .bold)
-            if let detail {
-                L05Text(copy: detail, style: .caption, color: CheinColor.textTertiary)
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .topLeading)
-        .padding(CheinRadius.s + CheinRadius.xs / 4)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-        .opacity(mode.available ? 1 : 0.45)
-        .accessibilityElement(children: .combine)
+        L05LiveModeLabel(mode: mode, modes: modes)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .topLeading)
+            .padding(CheinRadius.s + CheinRadius.xs / 4)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .opacity(mode.available ? 1 : 0.45)
+            .accessibilityElement(children: .combine)
     }
 }
 

@@ -12,16 +12,20 @@ public struct CheinButton: View {
     private let title: String
     private let kind: Kind
     private let isEnabled: Bool
+    private let isFitted: Bool
     private let disabledReason: String?
     private let haptic: CheinHaptic
     private let identifier: String?
     private let action: () -> Void
     @State private var taps = 0
 
+    /// `fitted`: a capsule as wide as its title plus its sides (`.state-box .btn{width:auto}`), for one action in the
+    /// middle of a card. Never `.fixedSize()` on the full-width button: its title has no sides of its own.
     public init(
         _ title: String,
         kind: Kind = .primary,
         enabled: Bool = true,
+        fitted: Bool = false,
         disabledReason: String? = nil,
         haptic: CheinHaptic = .medium,
         identifier: String? = nil,
@@ -30,6 +34,7 @@ public struct CheinButton: View {
         self.title = title
         self.kind = kind
         self.isEnabled = enabled
+        self.isFitted = fitted
         self.disabledReason = disabledReason
         self.haptic = haptic
         self.identifier = identifier
@@ -44,7 +49,8 @@ public struct CheinButton: View {
             }) {
                 Text(title)
                     .font(.chein(.body, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .padding(.horizontal, isFitted ? CheinSpace.side + 6 : 0)
+                    .frame(maxWidth: isFitted ? nil : .infinity, minHeight: CheinSpace.cta)
             }
             .buttonStyle(CheinButtonPressStyle(kind: kind))
             .disabled(!isEnabled)

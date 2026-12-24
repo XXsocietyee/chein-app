@@ -500,7 +500,7 @@ struct RenameSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L05SheetHeader(title: CheinCopy(zh: "改名", en: "Rename"), onDone: save)
+            L05SheetHeader(title: CheinCopy(zh: "改名", en: "Rename"))
             VStack(alignment: .leading, spacing: 0) {
                 TextField(CheinCopy(zh: "给这张卡起个名字", en: "Name this card").text(lang), text: $name)
                     .font(.chein(.body))
