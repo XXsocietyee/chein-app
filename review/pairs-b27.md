@@ -391,6 +391,30 @@ Selection: every @live* picture, with the normal picture of each @live page as l
 | club-notify@live | live | pass | No left half. Same as the normal page. |
 | club-roles | live ref | pass | 当前委派 with three members and 撤销, 分配固定角色 rows and 分配 match; 撤销 red (destructive, allowed). |
 | club-roles@live | live | pass | No left half. Same layout with five assignments; letter circles (allowed); 苏苏's role wraps to two lines without cutting. |
+| participation-detail | live ref | FAIL | The 定向成绩 row is half under the 开始游戏 button (HTML shows the whole 角色与成绩 group above it). Stamp hero, 已完成 · 城市定向, title, address, three stats match; seal grey (allowed). |
+| participation-detail@live | live | FAIL | No left half. design: 现场与自助 lacks 扫场地码 and 修改报名信息 (source zzz-r2-1219f.js); 取消报名 has the sub line 在订单里办理 (not in proto or handoff) and fades under 开始游戏. script: stamp picture is a grey box; send a cover. |
+| participation-detail@live-completed | live | FAIL | No left half. design: no bottom 开始游戏 button (source keeps it for completed). script: no 用时 / 全场名次 / 印章 stats and no 角色与成绩 group, grey stamp; send results, role and cover. |
+| participation-list | live ref | pass | Title, 全部 / 未开始 / 进行中 / 已完成, three rows with cover, type · date and status match; status dots white instead of green (allowed). |
+| participation-list@live | live | retake | No left half. Layout matches normal, with 未开始 / 进行中 / 已退款 rows. script: covers are grey boxes; send covers. |
+| participation-list@live-empty | live | pass | No left half. Tabs, 参 seal, 暂无参与记录 and 看看活动 match the source. |
+| participation-list@live-error | live | pass | No left half. Tabs, 参与记录没能打开 (in source) / 检查网络后重试 and 重试. |
+| poi-challenge | live ref | pass | Address, 拍照打卡, 步高里牌楼, task line, dashed photo box with hint, 拍照上传 / disabled 提交 match. |
+| poi-challenge@live | live | pass | No left half. Same layout; the task text sits under the title and the box has no hint (the script sends one text). |
+| search-map | live ref | pass | Search bar, filter, 全部 / 活动 / 店铺, pins, locate button and 查看全部 4 个结果 · 1 个活动只在列表显示 match; system map and grey pins (allowed). |
+| search-map@live | live | FAIL | No left half. design: a flag pin at the right edge sits under the 全部 / 活动 / 店铺 control (overlap). No own-location dot. 查看全部 5 个结果 fine. |
+| search-map@live-empty | live | pass | No left half. System map with 这一带还没有活动 (in source) in the bottom pill. |
+| club-detail@gone | doubtful page | FAIL | No left half. 分享链接已失效 / 俱乐部已解散或分享已过期 / 看看其他俱乐部 match the source, but the page has no back button (source nav keeps the bar with back; only the right buttons are dropped). |
+| club-detail@guest | doubtful page | FAIL | No left half. The three rows above the tabs are missing as in club-detail (the source adds them for guests too). 概览 tab with intro, 阿柚 / 兴趣社群 / 上海, 成员 · 26 and 加入后可看成员名单 plausible; floating 加入 pill. |
+| club-detail@owner | doubtful page | FAIL | No left half. In the 现在要做 card the 开一场 button is a small disc and its text runs past it, next to 邀请商家 (cut text). Same three rows missing. 管理 tab, 入会申请 3 / 频道管理 / 转让, 扫码 / 出示二维码 / 分享 / 结算 / 设置 fine. |
+| club-detail@share | sample | FAIL | Share sheet has 发给朋友 / 分享到... / 复制链接; HTML has 微信好友 / 朋友圈 / 复制链接 / 生成海报 / 保存… in a scrolling row. 发给朋友 is not a share target in the source. Page behind matches. |
+| activity-list | no live | pass | Title, more, search, 进行中 / 即将上线 / 已结束 / 我的, cards with picture, status, dates, count and 全城点亮 bar match; bar white instead of red (allowed). |
+| activity-list@empty | no live | pass | Same header and tabs, 没有进行中的活动. |
+| ar-reveal | no live | pass | ✕, 显形 · AR pill, scan frame and 外滩信号塔 / 对准这一站的码 card match (the orange 新 tag on the HTML is a review label). |
+| city-picker | no live | FAIL | Header: HTML closes with ✕, app has a back chevron. Search, 当前定位 with 使用 / 重新定位, 最近访问, 热门城市, letter index and B / C groups match; index letters white instead of red (allowed). |
+| club-ai-plan | no live | pass | AI is closed in 1.0: the app shows 此页面暂不可用 with 返回 instead of the AI 策划 form. Not a fault. |
+| club-calendar@empty | sample | FAIL | Title reads 暂无排期; HTML and source say 还没有排期 (source also has the line 新活动发布后会出现在这里, not on the HTML picture: reference old). Header and dashed box match. |
+| club-mine@mine-empty | doubtful page | FAIL | No left half. Same missing back button as club-mine. 还没有俱乐部 / 创建俱乐部 under 我的 and the 附近 list are plausible. |
+| club-transfer | no live | pass | 选择新主理人 with three members, 收入与结算账户一并转交 and the 转让 button match; the app starts with nobody selected (button disabled), the HTML with 阿柚 selected. |
 
 ## Shared faults
 
