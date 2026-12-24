@@ -80,7 +80,7 @@ class PrivacySwitchesWaitForTheRead(unittest.TestCase):
         self.assertIn("homeCityReady: Bool { switchesReady && livePrivacy?.homeCityReadFailed != true }", self.text)
         self.assertIn("nearbyReady: Bool { switchesReady && livePrivacy?.nearbyReadFailed != true }", self.text)
         for title, ready in (('C("首页城市自动定位"', "homeCityReady"),
-                             ('C("附近的人位置分享", "Nearby people location sharing"), subtitle', "nearbyReady")):
+                             ('C("附近的人位置分享", "Location sharing with people nearby"), subtitle', "nearbyReady")):
             start = self.text.index("AccountToggleRow(title: " + title)
             closing = self.text.index("\n                }", start)
             self.assertIn(f".disabled(!{ready})", self.text[start:closing], title)

@@ -6,7 +6,7 @@ import Testing
 @Test func loginPasswordWords() {
     #expect(LoginPasswordCopy.title == CheinCopy(zh: "登录密码", en: "Password"))
     #expect(LoginPasswordCopy.set == CheinCopy(zh: "已设置", en: "Set"))
-    #expect(LoginPasswordCopy.notSet == CheinCopy(zh: "未设置", en: "Not Set"))
+    #expect(LoginPasswordCopy.notSet == CheinCopy(zh: "未设置", en: "Not set"))
     #expect(LoginPasswordCopy.save == CheinCopy(zh: "保存", en: "Save"))
     #expect(LoginPasswordCopy.helper == CheinCopy(zh: "至少 8 位", en: "At least 8 characters"))
     #expect(LoginPasswordCopy.saved == CheinCopy(zh: "密码已保存，其他设备已退出登录", en: "Password saved. Other devices signed out."))

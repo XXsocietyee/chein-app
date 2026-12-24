@@ -216,7 +216,7 @@ struct AboutScreen: View {
     private static func gameTitle(_ page: String) -> CheinCopy {
         switch page {
         case "monopoly": C("城市大富翁", "City Monopoly")
-        case "city-fog": C("城市迷雾", "City Mist")
+        case "city-fog": C("城市迷雾", "City Fog")
         default: C("城市定向", "City Orienteering")
         }
     }

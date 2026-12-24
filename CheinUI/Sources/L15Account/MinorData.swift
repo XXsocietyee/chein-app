@@ -145,9 +145,9 @@ enum L15MinorRules {
     static let rows: [(CheinCopy, CheinCopy?)] = [
         (C("按出生日期算年龄", "Age comes from the date of birth"), C("没有出生日期不按成年人处理", "No date of birth = not treated as adult")),
         (C("未满 14 周岁暂不能报名", "Under 14: sign-up isn’t available"), nil),
-        (C("14–17 周岁报名需授权一次", "14–17: authorise once to sign up"), C("姓名 + 手机号，仅用于报名", "Name + phone, for sign-up only")),
-        (C("下单付款不需要授权", "Checkout needs no authorisation"), nil),
+        (C("14–17 周岁报名需授权一次", "14–17: authorize once to sign up"), C("姓名 + 手机号，仅用于报名", "Name + phone, for sign-up only")),
+        (C("下单付款不需要授权", "Checkout needs no authorization"), nil),
         (C("满 18 周岁当天自动结束", "Ends on the 18th birthday"), nil),
-        (C("夜间等规则由服务端检查", "Night-time rules are checked by the server"), C("不符合时只提示一句", "One-line notice when they apply"))
+        (C("夜间等规则由服务端检查", "Nighttime and other rules are checked for you"), C("不符合时只提示一句", "One-line notice when they apply"))
     ]
 }
