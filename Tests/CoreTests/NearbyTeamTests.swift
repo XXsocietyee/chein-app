@@ -17,7 +17,7 @@ import XCTest
         let full = try decode(#"{"id":3,"status":1,"leaderMemberId":9}"#, as: OwnedTeam.self)
         XCTAssertFalse(NearbyLeaderApplicantFact.asks(team: full, viewerAccountID: 9))
         XCTAssertEqual(NearbyLeaderApplicantFact.interpret(nil), .unread)
-        XCTAssertEqual(NearbyLeaderApplicantFact.unread.suffix, " · 申请数没读到")
+        XCTAssertEqual(NearbyLeaderApplicantFact.unread.suffix, " · 申请数加载失败")
         XCTAssertEqual(NearbyLeaderApplicantFact.count(0).suffix, "")
         XCTAssertEqual(NearbyLeaderApplicantFact.count(2).suffix, " · 2 条入队申请")
         let request = try NearbyTeamRequest.applications(.init(3))

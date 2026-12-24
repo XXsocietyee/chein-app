@@ -41,7 +41,9 @@ TEST_ONLY = 'Core/TestHostOnlyRouteAdmission.swift'
 REVIEWED = 'Core/ReleaseReviewedRouteAdmission.swift'
 RELEASE_DIRS = ('App', 'Core', 'CheinUI/Sources')
 # Route tables: they list routes (including `.missing` rows), they do not call them.
-ROUTE_TABLES = {TEST_ONLY, REVIEWED, 'Core/ChinaReviewedRouteCapability.swift', 'Core/RePoint10Routes.swift'}
+# AgeSessionGate lists writes a closed session does not send; it opens and calls none.
+ROUTE_TABLES = {TEST_ONLY, REVIEWED, 'Core/ChinaReviewedRouteCapability.swift', 'Core/RePoint10Routes.swift',
+                'Core/AgeSessionGate.swift'}
 METHODS = ('GET', 'POST', 'PUT', 'DELETE', 'PATCH')
 
 

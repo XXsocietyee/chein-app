@@ -76,15 +76,16 @@ import SwiftUI
         XCTAssertFalse(session.publicMerchantHomeContext.shopNpcChat)
         XCTAssertTrue(wire.requests.isEmpty)
     }
-    func testExistingApprovedChatRemainsSeparateAndWrapperRequiresBothReadPaths() async throws {
+    func testApprovedChatIsNotOfferedWhileAIIsOff() async throws {
         for readEnabled in [false, true] {
             let wire = Wire(), composition = try root(wire,
                 grantPaths: readEnabled ? MerchantGamePlayerReadGrant.playerPaths : nil, chatApproved: true)
             let session = composition.makeSession(); await login(session); wire.requests = []
             let context = session.publicMerchantHomeContext
             XCTAssertNotNil(context.gameFactsDestination); XCTAssertNotNil(context.npcDestination)
-            XCTAssertTrue(context.shopNpcChat)
-            XCTAssertEqual(context.gamePlayerDestination != nil, readEnabled)
+            XCTAssertFalse(PlayerLaunch.aiFeaturesEnabled)
+            XCTAssertFalse(context.shopNpcChat)
+            XCTAssertNil(context.gamePlayerDestination)
             XCTAssertTrue(wire.requests.isEmpty)
         }
     }

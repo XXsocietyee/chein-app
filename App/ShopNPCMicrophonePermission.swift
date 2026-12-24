@@ -16,7 +16,7 @@ import AVFoundation
     convenience init() { self.init(inner: ShopNPCAVCapture()) }
 
     func startAfterExplicitMicrophoneIntent(grants: ShopNPCGrants, onEnded: @escaping () -> Void) throws {
-        guard grants.voiceAllowed, grants.microphone, !waiting else { throw ShopNPCFailure.disabled }
+        guard PlayerLaunch.aiFeaturesEnabled, grants.voiceAllowed, grants.microphone, !waiting else { throw ShopNPCFailure.disabled }
         switch AVAudioApplication.shared.recordPermission {
         case .granted:
             try inner.startAfterExplicitMicrophoneIntent(grants: grants, onEnded: onEnded)
@@ -56,7 +56,7 @@ import AVFoundation
 enum ShopNPCVoiceCaptureFactory {
     /// A capture only when the composition granted voice; otherwise the mic button stays disabled.
     @MainActor static func make(for grants: ShopNPCGrants) -> (any ShopNPCVoiceCapturing)? {
-        guard grants.voiceAllowed, grants.microphone else { return nil }
+        guard PlayerLaunch.aiFeaturesEnabled, grants.voiceAllowed, grants.microphone else { return nil }
         return ShopNPCPermissionedCapture()
     }
 }

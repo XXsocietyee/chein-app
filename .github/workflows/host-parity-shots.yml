@@ -140,6 +140,7 @@ jobs:
         id: sim
         env:
           INPUT_APPEARANCE: ${{ github.event.inputs.appearance }}
+          INPUT_LANG: ${{ github.event.inputs.lang }}
         run: |
           udid=$(python3 - <<'EOF'
           import json, subprocess
@@ -154,6 +155,15 @@ jobs:
           )
           xcrun simctl boot "$udid" || true
           xcrun simctl bootstatus "$udid" -b
+          # The system language follows the language of the pictures (map labels, date pickers and system sheets use it).
+          # It counts only after a restart of the simulator.
+          if [ "$INPUT_LANG" = en ]; then lang=en-US loc=en_US; else lang=zh-Hans-CN loc=zh_CN; fi
+          xcrun simctl spawn "$udid" defaults write -g AppleLanguages -array "$lang"
+          xcrun simctl spawn "$udid" defaults write -g AppleLocale -string "$loc"
+          xcrun simctl shutdown "$udid"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          echo "system language: $(xcrun simctl spawn "$udid" defaults read -g AppleLanguages | tr -d '\n ')"
           case "$INPUT_APPEARANCE" in light) look=light ;; *) look=dark ;; esac
           xcrun simctl ui "$udid" appearance "$look"
           echo "system appearance: $(xcrun simctl ui "$udid" appearance)"

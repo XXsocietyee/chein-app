@@ -117,6 +117,11 @@ public enum PublishingWriteOutcome: Equatable { case acknowledged, rejected(Stri
     public func submit(_ review: PublishingReview) async -> PublishingWriteOutcome {
         guard !busy, reviews[review.id] == review, let credential = credentials(), credential.session == review.session,
               activityRequestStore != nil, let journal, let approval, approval.allows(configuration: configuration, namespace: review.session.namespace, accountID: review.session.accountID, path: review.request.path) else { return .notSent }
+        // A toggle of something offline puts it online. The request itself is wrapped (`ProjectStateRequestContract`), so
+        // only this place can tell.
+        if review.request.path == "api/activity/publish" || (review.action == .toggle && review.baseline?.online == false) {
+            guard AgeSessionGate.shared.enter(.studioPublishing) else { return .notSent }
+        }
         busy = true; defer { busy = false }
         let record = OperationPendingRecord(operationID: review.id, ownerKey: review.session.storageKey, targetKey: review.targetKey)
         let request: URLRequest

@@ -440,7 +440,7 @@ struct TeamDetailView: View {
             ))
             if phase == "applicants-error" {
                 L10InlineError(
-                    title: CheinCopy(zh: "入队申请没读到", en: "Couldn't read join requests"),
+                    title: CheinCopy(zh: "入队申请加载失败", en: "Couldn't load join requests"),
                     action: L10Word.retry
                 ) { phase = "normal" }
             } else if team.applicants.isEmpty {
