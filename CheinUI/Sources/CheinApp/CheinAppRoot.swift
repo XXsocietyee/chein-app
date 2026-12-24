@@ -68,7 +68,8 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .frame: AnyView(L01FrameShell(page: id, state: state, hosted: true))
         case .discover: AnyView(L02DiscoverScreen(pageID: id, state: state, lang: lang))
         case .roamLive: AnyView(L03RoamLive.screen(id: id, state: state, params: L03RootParams.filter(id, params)))
-        case .journey where id == "journey-report": AnyView(L05JourneyFlow(pageID: id, state: state, params: params))
+        // journey-report and journey-settle read their run's ids (digits only, `L05Frame.rootParams`).
+        case .journey where id == "journey-report" || id == "journey-settle": AnyView(L05JourneyFlow(pageID: id, state: state, params: params))
         case .passport:
             AnyView(L04PassportScreen(
                 pageID: id,

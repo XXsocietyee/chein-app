@@ -51,6 +51,9 @@ enum L05Entry: Equatable {
         // batch 28: with the invite provider journey-landing is the live page. It takes the link's values from the
         // app's one-time hand-over when it opens; without one (no link, another account) it shows 链接已失效 itself.
         if id == "journey-landing" && CheinData.resolve(L05JourneyInviteData.self) != nil { return .local }
+        // batch 28: with the settle provider journey-settle is the live page. It reads the run of its own link ids;
+        // a link without them shows 链接已失效 itself, a signed-out account 登录后查看结算.
+        if id == "journey-settle" && CheinData.resolve(L05JourneySettleData.self) != nil { return .local }
         switch id {
         case "journey-landing", "journey-report", "journey-seats", "journey-settle", "p3-badge-3d":
             return .missing("missing-param")

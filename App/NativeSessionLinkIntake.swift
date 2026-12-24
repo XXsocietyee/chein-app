@@ -111,6 +111,12 @@ import SwiftUI
             session.dismissNativeEntry()
             landing = nil
             open = request
+        } else if case .miniProgramPage(let link) = entry.intent, let request = L05JourneySettleLive.request(for: link) {
+            // batch 28: a settle link (`subpackageJourney/pages/settle/index`, not `pub=1`) opens the native
+            // journey-settle with the run's ids only; `pub=1` keeps opening the public activity or topic page.
+            session.dismissNativeEntry()
+            landing = nil
+            open = request
         } else if case .miniProgramPage(let link) = entry.intent, link.page == "subpackageJourney/pages/xmas/index" {
             // QA-233: chein://mp/subpackageJourney/pages/xmas/index opens the same page as the home entry.
             session.dismissNativeEntry()

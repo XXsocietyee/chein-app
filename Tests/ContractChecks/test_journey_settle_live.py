@@ -80,6 +80,18 @@ class JourneySettleLiveTests(unittest.TestCase):
         self.assertIn('JourneySettleLivePage(provider: settle, ask: JourneySettleAsk.from(params)', flow)
         self.assertIn('L05JourneySettleLive.accountChanged()', code(INTAKE))
 
+    def test_the_ways_in_are_switched(self):
+        flow = code(FLOW)
+        self.assertIn('if id == "journey-settle" && CheinData.resolve(L05JourneySettleData.self) != nil { return .local }', flow)
+        intake = code(INTAKE)
+        branch = intake.split('let request = L05JourneySettleLive.request(for: link)', 1)[1].split('} else if', 1)[0]
+        self.assertIn('open = request', branch)
+        report = code('CheinUI/Sources/L05Journey/JourneyReport.swift')
+        self.assertIn('l05.open(CheinLink.to(settle))', report)
+        self.assertIn('report.finished, !report.inProgress', report)
+        root = code('CheinUI/Sources/CheinApp/CheinAppRoot.swift')
+        self.assertIn('case .journey where id == "journey-report" || id == "journey-settle"', root)
+
     def test_pull_to_refresh_only_on_the_board(self):
         page = code(PAGE)
         self.assertEqual(page.count('.refreshable'), 1)

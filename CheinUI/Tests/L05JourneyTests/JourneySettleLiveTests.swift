@@ -7,7 +7,24 @@ import CheinRoute
 // batch 28: journey-settle on live data. The page's own rules (which run a link may open, which approved state a
 // live answer draws, what a rating needs before it is sent, the podium) are pinned here without a view.
 
-@Suite("journey-settle live")
+@MainActor private final class StubSettle: L05JourneySettleData {
+    let l05SettleAccountEpoch = 0
+    func l05OpenSettle(_ ask: JourneySettleAsk) -> (any L05SettleRun)? { nil }
+}
+
+/// With the settle provider a hosted journey-settle is the live page (it reads its own link ids); without it the
+/// page stays on missing-param as before. The other journey pages are unchanged by it.
+@MainActor @Test func settleIsTheLivePageOnlyWithTheSettleProvider() {
+    CheinData.reset()
+    #expect(L05Entry.resolve("journey-settle", hosted: true) == .missing("missing-param"))
+    CheinData.register(L05JourneySettleData.self, StubSettle())
+    #expect(L05Entry.resolve("journey-settle", hosted: true) == .local)
+    #expect(L05Entry.resolve("journey-seats", hosted: true) == .missing("missing-param"))
+    #expect(L05Entry.resolve("journey-landing", hosted: true) == .missing("missing-param"))
+    CheinData.reset()
+}
+
+@MainActor @Suite("journey-settle live")
 struct JourneySettleLiveTests {
     @Test func askTakesOnlyPlainIds() {
         let ask = JourneySettleAsk.from(["activityId": "9", "runId": "55", "topicName": "外滩夜行", "ref": "abc"])
