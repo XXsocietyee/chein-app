@@ -242,7 +242,7 @@ struct L13Overlay: View {
             if let dialog = session.dialog {
                 CheinAlertHost(
                     dialog.title.text(lang),
-                    message: dialog.message.text(lang).isEmpty ? nil : dialog.message.text(lang),
+                    message: dialog.message.text(lang),
                     actions: [
                         CheinPopupAction(dialog.confirm.text(lang), role: dialog.destructive ? .destructive : .standard, action: session.confirmDialog)
                     ],

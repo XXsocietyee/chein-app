@@ -78,11 +78,9 @@ class CouponNotStartedFetchAgainTests(unittest.TestCase):
 class RefundClosedManualTests(unittest.TestCase):
     def test_live_names_the_step_contact_support_and_claims_nothing(self):
         closed = body(read(L13 + 'RefundView.swift'), 'private var closed: some View', 'private var half: some View')
-        self.assertIn('message: live ? CheinCopy(zh: "", en: "") : L13Copy.manualDetail,', closed)
-        self.assertIn('confirm: live ? L13Copy.contact : L13Copy.submitRequest,', closed)
-        self.assertIn('if live { session.sheet = .customerService } else { session.toast(L13Copy.manualSent', closed)
-        self.assertIn('message: dialog.message.text(lang).isEmpty ? nil : dialog.message.text(lang),',
-                      read(L13 + 'Screen.swift'))
+        live = closed.index('if session.data != nil {\n                        session.sheet = .customerService\n                        return')
+        self.assertLess(live, closed.index('session.ask(L13Dialog('))
+        self.assertIn('onConfirm: { session.toast(L13Copy.manualSent, haptic: .success) }', closed)
 
 
 class TicketWalletStartGameTests(unittest.TestCase):
