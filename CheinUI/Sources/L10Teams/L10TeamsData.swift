@@ -66,6 +66,10 @@ public struct L10NearbyTeamData: Sendable, Equatable, Identifiable {
     public let canApply: Bool
     /// The viewer holds no ticket for the team's session (the reason `canApply` is false, when it is).
     public let needsTicket: Bool
+    /// The session the team plays (`activityId`, `activityName`, `startDate` of /api/team/nearby); nil when not sent.
+    public let activityID: Int?
+    public let activityName: String?
+    public let start: Date?
 
     public init(
         id: Int,
@@ -76,7 +80,10 @@ public struct L10NearbyTeamData: Sendable, Equatable, Identifiable {
         distanceMeters: Double?,
         applied: Bool,
         canApply: Bool,
-        needsTicket: Bool = false
+        needsTicket: Bool = false,
+        activityID: Int? = nil,
+        activityName: String? = nil,
+        start: Date? = nil
     ) {
         self.id = id
         self.title = title
@@ -87,6 +94,9 @@ public struct L10NearbyTeamData: Sendable, Equatable, Identifiable {
         self.applied = applied
         self.canApply = canApply
         self.needsTicket = needsTicket
+        self.activityID = activityID
+        self.activityName = activityName
+        self.start = start
     }
 }
 

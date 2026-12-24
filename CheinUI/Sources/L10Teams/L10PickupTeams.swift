@@ -34,6 +34,9 @@ struct L10PickupTeam: Identifiable, Equatable {
     var canApply = true
     var needsTicket = false
     var distance: String?
+    /// The team's session (nil when the server sent no `activityId`) and its line.
+    var activityID: Int?
+    var sessionLine: String?
 
     var full: Bool { have >= size }
 }
@@ -179,7 +182,9 @@ struct PickupTeamsView: View {
             applied: row.applied,
             canApply: row.canApply,
             needsTicket: row.needsTicket,
-            distance: L10LiveCopy.distance(row.distanceMeters, lang: lang)
+            distance: L10LiveCopy.distance(row.distanceMeters, lang: lang),
+            activityID: row.activityID,
+            sessionLine: row.activityID == nil ? nil : L10LiveCopy.sessionLine(name: row.activityName, start: row.start, lang: lang)
         )
     }
 
@@ -241,10 +246,18 @@ struct PickupTeamsView: View {
     /// refused, joined).
     private var tables: some View {
         L10TablesFloor(teams: tableTeams,
-                       subtitle: sample ? CheinCopy(zh: "外滩夜行 · 周五 19:30", en: "Bund Night Walk · Fri 19:30") : nil,
+                       subtitle: sample ? CheinCopy(zh: "外滩夜行 · 周五 19:30", en: "Bund Night Walk · Fri 19:30") : liveGameLine,
                        live: live, sample: sample, state: current, verified: current != "unverified",
                        loading: current == "loading", onStart: { createTeam() }, onLeading: { leading = $0 },
                        onReload: { await load() }, onAccountChange: { restart() })
+    }
+
+    /// The head's game line (live): the one session every listed team with an `activityId` plays; none when the
+    /// teams play different sessions or none sent one.
+    private var liveGameLine: CheinCopy? {
+        let sessions: Set<Int> = Set(liveTeams.compactMap(\.activityID))
+        guard sessions.count == 1, let line = liveTeams.first(where: { $0.activityID != nil })?.sessionLine else { return nil }
+        return CheinCopy(zh: line, en: line)
     }
 
     private var tableTeams: [L10TablesTeam] {

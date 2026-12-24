@@ -33,6 +33,14 @@ private final class L10TeamsLiveScript: L10TeamsData {
     let isSignedIn = true
     let opensTeamChat = false
 
+    /// The session the nearby teams play: 外滩夜行, the day after tomorrow at 19:30.
+    static let session = "外滩夜行"
+    static let start: Date? = {
+        let calendar = Calendar(identifier: .gregorian)
+        guard let day = calendar.date(byAdding: .day, value: 2, to: Date()) else { return nil }
+        return calendar.date(bySettingHour: 19, minute: 30, second: 0, of: day)
+    }()
+
     func myTeams() async -> CheinLoad<[L10TeamRowData]> {
         await pause()
         return .loaded([
@@ -49,15 +57,15 @@ private final class L10TeamsLiveScript: L10TeamsData {
         await pause()
         return .loaded([
             L10NearbyTeamData(id: 3120, title: "慢慢走拍照队", leaderName: "小鹿", joinedCount: 2, maxMembers: 4,
-                              distanceMeters: 320, applied: false, canApply: true),
+                              distanceMeters: 320, applied: false, canApply: true, activityID: 1207, activityName: Self.session, start: Self.start),
             L10NearbyTeamData(id: 3121, title: "冲榜小分队", leaderName: "Leo", joinedCount: 3, maxMembers: 4,
-                              distanceMeters: 450, applied: true, canApply: false),
+                              distanceMeters: 450, applied: true, canApply: false, activityID: 1207, activityName: Self.session, start: Self.start),
             L10NearbyTeamData(id: 3122, title: "下班顺路组", leaderName: "豆豆", joinedCount: 2, maxMembers: 3,
-                              distanceMeters: 600, applied: false, canApply: false, needsTicket: true),
+                              distanceMeters: 600, applied: false, canApply: false, needsTicket: true, activityID: 1207, activityName: Self.session, start: Self.start),
             L10NearbyTeamData(id: 3123, title: "就两个人", leaderName: "阿哲", joinedCount: 1, maxMembers: 2,
-                              distanceMeters: 780, applied: false, canApply: true),
+                              distanceMeters: 780, applied: false, canApply: true, activityID: 1207, activityName: Self.session, start: Self.start),
             L10NearbyTeamData(id: 3124, title: "外滩集合", leaderName: "Momo", joinedCount: 4, maxMembers: 4,
-                              distanceMeters: 1240, applied: false, canApply: false)
+                              distanceMeters: 1240, applied: false, canApply: false, activityID: 1207, activityName: Self.session, start: Self.start)
         ])
     }
 

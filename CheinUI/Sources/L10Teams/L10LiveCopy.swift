@@ -13,6 +13,18 @@ enum L10LiveCopy {
         return CheinCopy(zh: "人数加载失败", en: "Member count unavailable")
     }
 
+    /// zzz-pickup-teams.js head `GAME.t · GAME.when`: 外滩夜行 · 周五 19:30 within the week, 12月27日 19:30 further out.
+    /// Nil without a name (a team without `activityId` has no line).
+    static func sessionLine(name: String?, start: Date?, lang: CheinLang, now: Date = Date()) -> String? {
+        guard let name, !name.isEmpty else { return nil }
+        guard let start else { return name }
+        let format = DateFormatter()
+        format.locale = Locale(identifier: lang == .en ? "en_US" : "zh_CN")
+        let soon: Bool = start > now.addingTimeInterval(-12 * 3600) && start < now.addingTimeInterval(6 * 24 * 3600)
+        format.setLocalizedDateFormatFromTemplate(soon ? "EEEHHmm" : "MMMdHHmm")
+        return "\(name) · \(format.string(from: start))"
+    }
+
     /// 320 米 / 1.2 公里 in Chinese (zzz-pickup-teams.js), 320 m / 1.2 km in English.
     static func distance(_ meters: Double?, lang: CheinLang = .en) -> String? {
         guard let meters, meters.isFinite, meters >= 0 else { return nil }

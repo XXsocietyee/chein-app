@@ -121,7 +121,10 @@ final class L10TeamsLive: L10TeamsData {
                 distanceMeters: team.distance,
                 applied: team.viewerStatus == .pending,
                 canApply: team.viewerStatus == NearbyViewerStatus.none && team.viewerHasTicket,
-                needsTicket: !team.viewerHasTicket
+                needsTicket: !team.viewerHasTicket,
+                activityID: team.activityID.flatMap { (id: Int) -> Int? in id > 0 ? id : nil },
+                activityName: team.activityName.isEmpty ? nil : team.activityName,
+                start: team.startDate?.date()
             )
         }
         return rows.isEmpty ? .empty : .loaded(rows)
