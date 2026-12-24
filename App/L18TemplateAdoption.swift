@@ -31,10 +31,11 @@ final class L18TemplateAdopter {
         if let current = running[key] {
             task = current
         } else {
-            let defaults: UserDefaults = defaults
+            let store: UserDefaults = self.defaults
+            let scope: String = L18TemplateAdopter.scope
             task = Task { @MainActor in
-                let journal = TemplateAdoptionJournal(owner: owner, scope: Self.scope, sourceID: sourceID, defaults: defaults)
-                return await TemplateAdoptionService(client: client).adopt(sourceID: sourceID, owner: owner, scope: Self.scope,
+                let journal = TemplateAdoptionJournal(owner: owner, scope: scope, sourceID: sourceID, defaults: store)
+                return await TemplateAdoptionService(client: client).adopt(sourceID: sourceID, owner: owner, scope: scope,
                     load: { try journal.load() }, save: { try journal.save($0) }, clear: { journal.clear() })
             }
             running[key] = task

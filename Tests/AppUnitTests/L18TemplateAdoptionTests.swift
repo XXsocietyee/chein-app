@@ -28,13 +28,13 @@ import XCTest
 
         func send(_ request: URLRequest) async throws -> (Data, Int) {
             requests.append(request)
-            let path = path(request)
-            if path == TemplateAdoptionService.adoptPath, let body = request.httpBody,
+            let route: String = self.path(request)
+            if route == TemplateAdoptionService.adoptPath, let body = request.httpBody,
                let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any] {
                 sentRequestID = object["requestId"] as? String
             }
-            if silent.contains(path) { throw URLError(.networkConnectionLost) }
-            var text = replies[path] ?? #"{"code":200,"msg":"ok","data":null}"#
+            if silent.contains(route) { throw URLError(.networkConnectionLost) }
+            var text = replies[route] ?? #"{"code":200,"msg":"ok","data":null}"#
             if let sentRequestID { text = text.replacingOccurrences(of: "@REQUEST@", with: sentRequestID) }
             return (Data(text.utf8), 200)
         }
@@ -195,8 +195,8 @@ import XCTest
         let result = await adopter.adopt(sourceID: 12, owner: 36, client: client(router), saver: saver, visit: visit)
         guard case .loaded(let form, let id) = result else { return XCTFail("\(result)") }
         XCTAssertEqual(id, 640)
-        let source = router.requests.first { router.path($0) == TemplateAdoptionService.sourcePath }
-        XCTAssertEqual(source.flatMap { router.query($0, "originalTemplateId") }, "12")
+        let sourceRead = router.requests.first { router.path($0) == TemplateAdoptionService.sourcePath }
+        XCTAssertEqual(sourceRead.flatMap { router.query($0, "originalTemplateId") }, "12")
         _ = await saver.save(form, as: .draft, visit: visit)
         XCTAssertEqual(wire.writes.last?.body["id"], .number(640))
     }
