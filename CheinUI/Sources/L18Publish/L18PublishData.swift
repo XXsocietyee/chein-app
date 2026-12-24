@@ -103,6 +103,8 @@ public protocol L18PublishData: AnyObject {
     func l18TopicEditSeed(topicID: Int) async -> CheinLoad<L18TopicEditSeed>
     /// 归属俱乐部: the clubs the signed-in author owns (`api/club/my`, owned ones only, not joined ones).
     func l18OwnedClubs() async -> CheinLoad<[L18PublishOption]>
+    /// May this account create a club here (club-mine's `createEligibility()`)? Creating is China only.
+    func l18ClubCreation() async -> L18ClubCreation
 
     /// 创建玩法 / 保存草稿 / 发布 (`template-editor`): `POST api/template/draft` / `api/template/publish` with a
     /// `requestId`. One `visit` is one template: a new `requestId` per save, the same one when the same body is sent
@@ -347,6 +349,7 @@ public enum L18TemplateSaveResult: Sendable, Equatable {
 }
 
 extension L18PublishData {
+    public func l18ClubCreation() async -> L18ClubCreation { .unknown }
     public var l18StorefrontCountry: String? { nil }
     public func l18UploadAudio(_ audio: Data, fileName: String) async -> L18CoverUploadResult { .unavailable }
     /// 创建玩法 save (`template-editor`). Conformers without a template write keep the form and send nothing.
@@ -837,6 +840,29 @@ public enum L18PublishWriteResult: Sendable, Equatable {
     case failed(message: String?)
     /// Sent but the outcome is unknown (the old screen's 刷新发布结果 path).
     case unknown
+}
+
+/// The answer of the club-creation check. `unknown`: the check failed or there is none; that is not `closed`.
+public enum L18ClubCreation: Sendable, Equatable {
+    case allowed
+    case closed
+    case unknown
+}
+
+/// 归属俱乐部 in the topic editor with live data, where creating a club may be closed (outside China).
+enum L18ClubEntry {
+    /// 去创建俱乐部 (in the sheet, and the row's direct opening): only once the check answered, never for `closed`.
+    static func offersCreate(_ answer: L18ClubCreation?) -> Bool {
+        guard let answer else { return false }
+        return answer != .closed
+    }
+
+    /// The row goes only when it would offer nothing: no owned club, creating closed, and a route that publishes
+    /// without a club. A pass route (any country other than CN, so every US route) needs one (`SALE_CLUB_REQUIRED`):
+    /// its row stays.
+    static func showsRow(_ answer: L18ClubCreation?, owned: [L18PublishOption]?, pass: Bool) -> Bool {
+        !(answer == .closed && owned?.isEmpty == true && !pass)
+    }
 }
 
 /// Live entry gate for the merchant topic pages. Returns the page state a live viewer sees before any content

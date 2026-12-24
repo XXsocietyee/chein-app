@@ -56,7 +56,7 @@ struct CustomerDetailScreen: View {
     @State private var person: ClubCustomer
     @State private var records: [Record] = [
         Record(id: "1", day: "31", month: CheinCopy(zh: "8月", en: "Aug"), title: CheinCopy(zh: "外滩夜行 · 霓虹拾光", en: "Bund Night Walk · Neon Glow"), status: CheinCopy(zh: "已核销", en: "Redeemed"), tone: CheinColor.success, openLabel: CheinCopy(zh: "查看活动 外滩夜行 · 霓虹拾光", en: "View event Bund Night Walk · Neon Glow")),
-        Record(id: "2", day: "12", month: CheinCopy(zh: "8月", en: "Aug"), title: CheinCopy(zh: "苏州河夜航", en: "Suzhou Creek night cruise"), status: CheinCopy(zh: "已退款", en: "Refunded"), tone: CheinColor.destructive, openLabel: CheinCopy(zh: "查看活动 苏州河夜航", en: "View event Suzhou Creek night cruise")),
+        Record(id: "2", day: "12", month: CheinCopy(zh: "8月", en: "Aug"), title: CheinCopy(zh: "苏州河夜航", en: "Suzhou Creek night cruise"), status: CheinCopy(zh: "已退款", en: "Refunded"), tone: CheinColor.textTertiary, openLabel: CheinCopy(zh: "查看活动 苏州河夜航", en: "View event Suzhou Creek night cruise")),
         Record(id: "3", day: "28", month: CheinCopy(zh: "7月", en: "Jul"), title: CheinCopy(zh: "外滩建筑线索", en: "Bund building clues"), status: CheinCopy(zh: "待核销", en: "Awaiting redemption"), tone: CheinColor.warning, openLabel: CheinCopy(zh: "查看活动 外滩建筑线索", en: "View event Bund building clues"))
     ]
 

@@ -19,6 +19,8 @@ struct PayoutScreen: View {
     @State private var signingIn = false
     @State private var liveNotice: String?
     @State private var askUnbindFailed = false
+    /// The club-creation check, read while the no-club box shows (nil until it answers).
+    @State private var creation: L09ClubCreation?
     @Environment(\.office) private var office
     @Environment(\.officeParams) private var params
     @Environment(\.cheinLang) private var lang
@@ -29,6 +31,28 @@ struct PayoutScreen: View {
 
     @MainActor private var live: L09PayoutData? { L09PayoutLive.data }
     @MainActor private var office09: L09ClubOfficeData? { L09Live.data }
+
+    /// No club of one's own: 创建俱乐部 only where creating a club is open (`L09CreateEntry`, as the workbench).
+    @MainActor private var noClubBody: some View {
+        let creates: Bool = L09CreateEntry.shows(creation, live: live != nil)
+        var create: (() -> Void)? = nil
+        if creates { create = { office.open(CheinLink.to("club-create")) } }
+        return OfficeStatus(
+            symbol: "person.2",
+            title: CheinCopy(zh: "还没有自己的俱乐部", en: "You don't have a club of your own yet"),
+            actionTitle: creates ? CheinCopy(zh: "创建俱乐部", en: "Create club") : nil,
+            hugAction: true,
+            action: create
+        )
+        .task {
+            guard live != nil, creation == nil else { return }
+            if let office09 {
+                creation = await office09.l09ClubCreation()
+            } else {
+                creation = .unknown
+            }
+        }
+    }
 
     var body: some View {
         OfficePage(title: CheinCopy(zh: "个人收款", en: "Personal payments")) {
@@ -63,13 +87,7 @@ struct PayoutScreen: View {
                     action: { office.back() }
                 )
             case "no-club":
-                OfficeStatus(
-                    symbol: "person.2",
-                    title: CheinCopy(zh: "还没有自己的俱乐部", en: "You don't have a club of your own yet"),
-                    actionTitle: CheinCopy(zh: "创建俱乐部", en: "Create club"),
-                    hugAction: true,
-                    action: { office.open(CheinLink.to("club-create")) }
-                )
+                noClubBody
             default:
                 statusBody
             }

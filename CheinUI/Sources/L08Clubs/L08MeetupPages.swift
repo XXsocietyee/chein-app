@@ -18,6 +18,8 @@ struct ClubEventPage: View {
     let state: String
     var clubID: String?
     var params: [String: String] = [:]
+    /// The lane's root page, opened from outside: only positive whole numbers count as ids (`L08Launch`).
+    var strictIDs: Bool = false
     /// Leaves the card (the presenter dismisses it). Nil: the lane root, which pops the session.
     var onClose: (() -> Void)?
     /// Opens another page from the card. Nil: push it on the lane session.
@@ -174,8 +176,8 @@ struct ClubEventPage: View {
 
     /// The asked event: a session from the calendar's month reads, a topic among the club-events rows.
     private func find(in board: L08MeetLive.Board) async {
-        let ask = ClubEventLookup.Ask(params: params)
-        guard let activityID = ask.activityID else {
+        let ask = ClubEventLookup.Ask(params: params, strict: strictIDs)
+        guard !ask.broken, let activityID = ask.activityID else {
             found = ClubEventLookup.find(ask, sessionRows: nil, events: board.upcoming + board.past, now: Date())
             shown = found == nil ? "gone" : ""
             return
@@ -210,7 +212,7 @@ struct ClubEventPage: View {
     /// An event opened with its session's `activityId` (from the calendar, `find(in:)`): the player's own answer from
     /// `api/club/event/rsvp/summary` while `clubRsvp` is on. A topic row has no activity id and keeps the page's state.
     private func readOwnAnswer(_ loop: L08ClubLoopData?) async {
-        guard rsvpOn, let loop, let raw = found?.event.activityID ?? ClubEventLookup.Ask(params: params).activityID,
+        guard rsvpOn, let loop, let raw = found?.event.activityID ?? ClubEventLookup.Ask(params: params, strict: strictIDs).activityID,
               let activityID = Int(raw), activityID > 0 else { return }
         if case .loaded(let summary) = await loop.rsvp(activityID: activityID) {
             rsvp = ClubArrivalRSVP(going: summary.going, mine: summary.mine == .going)

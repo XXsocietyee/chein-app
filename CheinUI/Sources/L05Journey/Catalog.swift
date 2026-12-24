@@ -26,7 +26,7 @@ public enum L05Journey {
         CheinPageSpec(
             id: "journey-settle",
             title: "结算",
-            states: ["normal", "rank", "rate", "rated", "share", "loading", "missing-param", "signed-out", "not-ended", "error", "rate-failed", "rate-blocked", "rate-denied", "poster-fail", "poster-wait"]
+            states: ["normal", "rank", "rate", "rated", "share", "loading", "missing-param", "signed-out", "not-ended", "error", "rate-failed", "rate-blocked", "rate-denied", "poster-fail", "poster-wait", "live", "live-rank", "live-share", "live-rate-failed", "live-signed-out"]
         ),
         CheinPageSpec(
             id: "journey-xmas",

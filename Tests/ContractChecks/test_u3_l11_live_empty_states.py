@@ -61,7 +61,8 @@ class L11DisabledButtonTests(unittest.TestCase):
 class L11OfficialKickerTests(unittest.TestCase):
     def test_kicker_is_official_and_category_city_in_meta(self):
         src = LIVE.read_text(encoding='utf-8')
-        self.assertIn('words: [t("城瘾官方", "Chein official")] + [event.category].compactMap { $0 })', src)
+        # Moved for native audit 1224 #15: the kicker call now also passes stacksAtAccessibilitySize; the words are the same.
+        self.assertIn('words: [t("城瘾官方", "Chein official")] + [event.category].compactMap { $0 },\n                          stacksAtAccessibilitySize: true)', src)
         self.assertNotIn('[event.city].compactMap', src)
         self.assertIn('Image(systemName: "mappin")', src)
         app = (ROOT / 'App/CheinDataL11CheckoutLive.swift').read_text(encoding='utf-8')

@@ -83,6 +83,62 @@ enum L08DirectorEntry {
         return failed ? .failed(message: "") : .empty
     }
 
+    /// Some theme's read failed while another one has a session to show: the picker shows them with
+    /// 部分场次加载失败 and 重试.
+    static func partlyFailed(_ loads: [CheinLoad<[L08DirectorSession]>]) -> Bool {
+        guard case .loaded = merged(loads) else { return false }
+        return loads.contains { (load: CheinLoad<[L08DirectorSession]>) -> Bool in
+            switch load {
+            case .failed, .loading: return true
+            case .loaded, .empty: return false
+            }
+        }
+    }
+
+    /// 现场名册与核销: what the sessions of several themes do. A single session opens at once only when every theme
+    /// was read; with a failed theme the picker is shown, so the failure is never hidden.
+    static func rosterNext(_ loads: [CheinLoad<[L08DirectorSession]>]) -> Next {
+        let all: CheinLoad<[L08DirectorSession]> = merged(loads)
+        if partlyFailed(loads), case .loaded(let rows) = all { return .pick(rows) }
+        return next(all)
+    }
+
+    /// At most this many theme reads at the same time.
+    static let readLimit = 4
+
+    /// The themes, each once, in the order given.
+    static func uniqueTopics(_ topics: [String]) -> [String] {
+        var seen: Set<String> = []
+        return topics.filter { (topic: String) -> Bool in !topic.isEmpty && seen.insert(topic).inserted }
+    }
+
+    /// Reads every theme at the same time, never more than `limit` at once; the answers stay in the themes' order.
+    @MainActor static func readAll(_ topics: [String], limit: Int = readLimit,
+                                   read: @escaping @MainActor (String) async -> CheinLoad<[L08DirectorSession]>) async
+        -> [CheinLoad<[L08DirectorSession]>] {
+        let width: Int = max(1, limit)
+        var out: [CheinLoad<[L08DirectorSession]>] = Array(repeating: .loading, count: topics.count)
+        await withTaskGroup(of: (Int, CheinLoad<[L08DirectorSession]>).self) { group in
+            var nextIndex = 0
+            while nextIndex < min(width, topics.count) {
+                let index: Int = nextIndex
+                let topic: String = topics[index]
+                group.addTask { @MainActor in (index, await read(topic)) }
+                nextIndex += 1
+            }
+            while let (index, load) = await group.next() {
+                out[index] = load
+                if nextIndex < topics.count {
+                    let more: Int = nextIndex
+                    let topic: String = topics[more]
+                    group.addTask { @MainActor in (more, await read(topic)) }
+                    nextIndex += 1
+                }
+            }
+        }
+        return out
+    }
+
     /// The link of a session's 本场名册: the club, the session and its date line when the server sent one.
     static func rosterParams(clubID: String, activityID: Int, rows: [L08DirectorSession]) -> [String: String] {
         var params: [String: String] = ["clubId": clubID, "activityId": String(activityID)]

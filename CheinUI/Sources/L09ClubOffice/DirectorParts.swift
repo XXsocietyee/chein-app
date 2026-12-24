@@ -13,7 +13,7 @@ enum L09DirTone {
     case warn
     /// `tone: 'hi'` — an action value (编辑): primary ink.
     case hi
-    /// `tone: 'bad'` — 本场已取消.
+    /// `tone: 'bad'` — something went wrong (任务驳回). 本场已取消 is `.plain`: red stays for errors.
     case bad
 
     var color: Color {
@@ -144,7 +144,7 @@ extension L09DirFixture {
         line(0, "8月29日 周四 18:30", "Thu Aug 29 18:30", sub: ("12 人已报名 · 不可编辑", "12 signed up · locked"), "已锁定", "Locked"),
         line(1, "8月31日 周六 14:00", "Sat Aug 31 14:00", sub: ("3 人已报名", "3 signed up"), "编辑", "Edit", .hi),
         line(2, "9月5日 周四 18:30", "Thu Sep 5 18:30", sub: ("未开售", "Not on sale"), "编辑", "Edit", .hi),
-        line(3, "9月7日 周六 14:00", "Sat Sep 7 14:00", sub: ("已退款 4 单", "4 orders refunded"), "本场已取消", "Session cancelled", .bad),
+        line(3, "9月7日 周六 14:00", "Sat Sep 7 14:00", sub: ("已退款 4 单", "4 orders refunded"), "本场已取消", "Session cancelled"),
         line(4, "添加日期", "Add a date", "+", "+", .hi)
     ]
     static let seriesRepeat: [L09DirLine] = [

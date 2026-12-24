@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinAssets
 import CheinDesign
 
 // Shared fidelity helpers for my-projects, project-detail, info-guide and info-detail.
@@ -648,9 +649,19 @@ struct L17ProjThumb: View {
     var picture: String?
 
     var body: some View {
-        L17Mark(symbol: symbol, picture: picture)
-            .frame(width: L17ProjRowMetric.lead, height: L17ProjRowMetric.lead)
-            .clipShape(CheinRadius.continuous(CheinRadius.s - 2))
+        Group {
+            // A live row's server cover loads from its address; a bundled path (samples) draws as before.
+            if let picture, picture.hasPrefix("https://"), let url = URL(string: picture) {
+                CheinRemotePicture(url: url) { (_: CheinPictureState) in
+                    L17Mark(symbol: symbol)
+                }
+                .accessibilityHidden(true)
+            } else {
+                L17Mark(symbol: symbol, picture: picture)
+            }
+        }
+        .frame(width: L17ProjRowMetric.lead, height: L17ProjRowMetric.lead)
+        .clipShape(CheinRadius.continuous(CheinRadius.s - 2))
     }
 }
 

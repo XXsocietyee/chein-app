@@ -115,6 +115,8 @@ struct L08DirectorPick: View {
     /// 重试 is reading: shows it and takes no second tap.
     var busy = false
     var roster = false
+    /// Some theme could not be read: its sessions are missing from the list (部分场次加载失败 with 重试).
+    var partlyFailed = false
     let onPick: (_ activityID: String, _ state: String) -> Void
     @Environment(\.cheinLang) private var lang
 
@@ -147,6 +149,15 @@ struct L08DirectorPick: View {
                         CheinRow(row.title, subtitle: line.map { lang == .en ? $0.en : $0.zh }) {
                             onPick(String(row.id), "normal")
                         }
+                    }
+                }
+                if partlyFailed, let onRetry {
+                    HStack(spacing: CheinRadius.xs) {
+                        L08Text(copy: CheinCopy(zh: "部分场次加载失败", en: "Some sessions couldn't load"), style: .footnote,
+                                color: CheinPaper.ink2)
+                        Spacer(minLength: CheinRadius.xs)
+                        if busy { ProgressView() }
+                        CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang), kind: .secondary, enabled: !busy, haptic: .light) { onRetry() }
                     }
                 }
             case .empty?:

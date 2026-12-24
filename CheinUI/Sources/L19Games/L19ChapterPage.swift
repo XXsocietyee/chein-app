@@ -26,8 +26,8 @@ struct L19ChapterPage: View {
     private let overlap: CGFloat = 34
     /// About 36 Chinese characters of the reading style; grows with Dynamic Type so the count stays the same.
     @ScaledMetric(relativeTo: .title3) private var measure: CGFloat = 36 * 20
-    /// Phone A2 `.ctx p`: line height 1.72 at 18.5 px.
-    @ScaledMetric(relativeTo: .title3) private var leading: CGFloat = 13
+    /// Phone A2 `.ctx p`: line height 1.72 at 18.5 px = 32 pt; the reading style brings 24 pt of its own.
+    @ScaledMetric(relativeTo: .title3) private var leading: CGFloat = 8
     /// Phone A2 `.ctx`: 20 pt sides.
     private let sides: CGFloat = 20
     /// Phone A2 `.ctx p` margin 18.5 px plus the line box's leading above and below: the clear gap between two
