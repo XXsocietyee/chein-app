@@ -35,14 +35,20 @@ class ActivityParityW206P2Checks(unittest.TestCase):
         self.assertIn("flow.uncertainOutcomeEvidence(orders: reader)", sheet)
         check = sheet.split("private struct RegistrationUncertainOrdersCheck", 1)[1]
         for forbidden in ["confirm(", "retry", "create(", "unlock"]:
-            self.assertNotIn(forbidden, check.split("var body", 1)[1].split("Text(\"registration.w206.matchNotProof\")", 1)[0])
+            # ui-3: the explaining paragraph after the matches is gone; the guard now covers the whole read-only body.
+            self.assertNotIn(forbidden, check.split("var body", 1)[1].split("private struct RegistrationOrderAndLifecycleModifier", 1)[0])
 
     def test_keys_exist_in_both_languages(self):
         catalog = json.loads(read("Resources/Localizable.xcstrings"))["strings"]
         sources = "".join(read(p) for p in ["App/OfficialEventDetailView.swift", "App/OfficialPrivateViews.swift", "App/RegistrationSheetView.swift"])
         keys = set(re.findall(r'"((?:official|registration)\.w206\.[A-Za-z.]+)"', sources))
         keys |= {"official.w206.detail.boundTopic %@", "registration.w206.matchingOrders %lld"}
-        self.assertGreaterEqual(len(keys), 12)
+        # ui-3 (PR #1024): the sign-up shows no explaining paragraph and errors in the #943 wording, so the sheet no
+        # longer uses registration.w206.matchNotProof and registration.w206.checkOrdersFailed (12 -> 10 keys in use).
+        self.assertGreaterEqual(len(keys), 10)
+        sheet = read("App/RegistrationSheetView.swift")
+        self.assertNotIn('"registration.w206.matchNotProof"', sheet)
+        self.assertIn('PlayCloseCopy.text("订单加载失败", "Couldn’t load orders", locale)', sheet)
         for key in sorted(keys):
             self.assertIn(key, catalog, key)
             for language in ("en", "zh-Hans"):

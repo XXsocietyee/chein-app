@@ -1,5 +1,6 @@
 import PassKit
 import SwiftUI
+import CheinDesign
 
 /// US launch r1 (lane app-pay); fix 11-28 (audit P0-3 / P1-3, P32). The USD branch of the registration pay step, shown by
 /// `RegistrationPaySection` in place of its China "Pay now" button when `StripePayEligibility.applies` is true for the
@@ -179,7 +180,7 @@ import SwiftUI
         case .notice(let text):
             Text(verbatim: text)
                 .cyText(.body)
-                .foregroundStyle(CYColor.warningText)
+                .foregroundStyle(CheinPaper.ink2)
                 .accessibilityIdentifier("registration.pay.stripe.notice")
         case .signedOut:
             signedOutRows
@@ -190,7 +191,7 @@ import SwiftUI
     @ViewBuilder private var signedOutRows: some View {
         Text(verbatim: localized("registration.pay.r3.sessionExpired"))
             .cyText(.body)
-            .foregroundStyle(CYColor.warningText)
+            .foregroundStyle(CheinPaper.ink2)
             .accessibilityIdentifier("registration.pay.stripe.signedOut")
         if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
             Button("mp.common.signIn", action: signIn)

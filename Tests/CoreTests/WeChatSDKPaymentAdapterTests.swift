@@ -29,6 +29,23 @@ import XCTest
         let outcome = await adapter.pay(registrationID: 701, parameters: parameters)
         XCTAssertEqual(outcome, .unknown); XCTAssertEqual(driver.registrations, 0); XCTAssertTrue(driver.requests.isEmpty)
     }
+    func testMissingWeChatIsNotStartedAndSendsNothing() async throws {
+        let driver = Driver(), scope = try context(); driver.isInstalledAndSupported = false
+        let adapter = WeChatSDKPaymentAdapter(driver: driver, configuration: try configuration(), allowed: { true }, context: { scope })
+        XCTAssertTrue(adapter.isConfigured); XCTAssertFalse(adapter.canOpenWeChat)
+        let outcome = await adapter.payIfWeChatOpens(registrationID: 701, parameters: parameters)
+        XCTAssertNil(outcome); XCTAssertTrue(driver.requests.isEmpty); XCTAssertNil(adapter.pendingRegistrationID)
+    }
+    func testInstalledWeChatKeepsProviderAnswersIncludingUnknown() async throws {
+        let driver = Driver(), scope = try context(); driver.immediate = 0
+        let adapter = WeChatSDKPaymentAdapter(driver: driver, configuration: try configuration(), allowed: { true }, context: { scope })
+        XCTAssertTrue(adapter.canOpenWeChat)
+        let returned = await adapter.payIfWeChatOpens(registrationID: 701, parameters: parameters)
+        XCTAssertEqual(returned, .returned); XCTAssertEqual(driver.requests.count, 1)
+        let timed = WeChatSDKPaymentAdapter(driver: Driver(), configuration: try configuration(), allowed: { true }, context: { scope }, timeoutNanoseconds: 1_000_000)
+        let unknown = await timed.payIfWeChatOpens(registrationID: 702, parameters: parameters)
+        XCTAssertEqual(unknown, .unknown)
+    }
     func testProviderZeroOnlyReturnsToServerVerification() async throws {
         let driver = Driver(), scope = try context(); driver.immediate = 0
         let adapter = WeChatSDKPaymentAdapter(driver: driver, configuration: try configuration(), allowed: { true }, context: { scope })
