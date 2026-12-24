@@ -320,15 +320,23 @@ struct L19GameShell: View {
                 endPoint: .bottom
             )
             .ignoresSafeArea()
-            L19Empty(
-                title: L19GameFile.title(for: model.pageID).text(lang),
-                detail: (gaveUp ? L19Copy.gameFailed : L19Copy.gameMissing).text(lang),
-                actionTitle: (gaveUp ? L19Copy.retry : L19Copy.back).text(lang),
-                action: { if gaveUp { gaveUp = false } else { model.leaveGame() } }
-            )
-            .frame(maxHeight: CheinSpace.rowHeight * 5)
-            .padding(.bottom, CheinSpace.sectionTop)
+            // No height cap: at AX5 the card scrolls instead of being cut.
+            ViewThatFits(in: .vertical) {
+                missingCard
+                ScrollView { missingCard }
+            }
         }
+    }
+
+    private var missingCard: some View {
+        L19Empty(
+            title: L19GameFile.title(for: model.pageID).text(lang),
+            detail: (gaveUp ? L19Copy.gameFailed : L19Copy.gameMissing).text(lang),
+            actionTitle: (gaveUp ? L19Copy.retry : L19Copy.back).text(lang),
+            // The game never ran: 返回 leaves quietly.
+            action: { if gaveUp { gaveUp = false } else { model.back(quietly: true) } }
+        )
+        .padding(.bottom, CheinSpace.sectionTop)
     }
 }
 
