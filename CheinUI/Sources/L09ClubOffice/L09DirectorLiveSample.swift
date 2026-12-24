@@ -69,6 +69,10 @@ final class L09DirectorLiveSample: L09DirectorData {
         L09DirLiveState(desk: desk, failure: nil, write: .idle)
     }
 
+    func l09DirectorHero(activityID: Int) async -> L09DirHero? {
+        L09DirHero(coverURL: "topic-template/covers/topic-fe-night.jpg", dates: "12月26日 – 12月27日", datesEn: "Dec 26 – Dec 27")
+    }
+
     func l09DirectorRecapExport(activityID: Int) async -> String? {
         "外滩夜行 · 霓虹拾光 · 活动复盘\n付费 24 · 到场 18 · 提交 16\n完成队伍 3 / 4"
     }

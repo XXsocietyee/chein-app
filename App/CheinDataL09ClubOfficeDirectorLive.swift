@@ -19,9 +19,8 @@ import SwiftUI
     /// The retained coordinator for an activity (`AppSession.playDirector`); tests pass one on a fake transport.
     private let director: (Int) -> PlayDirectorCoordinator?
     private let isSignedIn: () -> Bool
-    /// The session's cover and dates from the app's activity read (`AppSession.activityDetail`), once per session.
-    private let heroRead: ((Int) async -> L09DirectorHero?)?
-    private var hero: [Int: L09DirectorHero] = [:]
+    /// The event's cover and dates from the event page's own read (`AppSession.activityDetail`, `api/activity/info`).
+    private let heroRead: ((Int) async -> L09DirHero?)?
     /// Tests only: a fixed list in place of what the coordinator's service may send.
     private let admittedOverride: Set<PlayDirectorAction>?
     /// This build may read the CLUB view (`PlayDirectorGate.admitsClubView`).
@@ -36,9 +35,9 @@ import SwiftUI
             guard let session else { return false }
             return session.token != nil && session.clubIdentity.isSignedIn
         }
-        heroRead = { [weak session] (activityID: Int) -> L09DirectorHero? in
+        heroRead = { [weak session] (activityID: Int) -> L09DirHero? in
             guard let session, case .allowed(let detail)? = try? await session.activityDetail(id: activityID) else { return nil }
-            return L09DirectorHero(detail.summary)
+            return L09DirectorHero.hero(detail.summary)
         }
     }
 
@@ -79,9 +78,6 @@ import SwiftUI
             return L09DirLiveState(desk: nil, failure: .error, write: .idle)
         }
         await model.load()
-        if hero[activityID] == nil, model.projection != nil, let heroRead, let read = await heroRead(activityID) {
-            hero[activityID] = read
-        }
         return state(model, activityID: activityID, write: nil)
     }
 
@@ -123,6 +119,11 @@ import SwiftUI
             resend[activityID] = true
         }
         return await settled(model, activityID: activityID)
+    }
+
+    func l09DirectorHero(activityID: Int) async -> L09DirHero? {
+        guard activityID > 0, isSignedIn(), let heroRead else { return nil }
+        return await heroRead(activityID)
     }
 
     func l09DirectorRecapExport(activityID: Int) async -> String? {
@@ -174,81 +175,72 @@ import SwiftUI
         }
         let readFailed = model.pending == nil && ["failed", "rejected", "disabled"].contains(model.phase)
         if readFailed {
-            let failure = Self.readFailure(model.issue, offline: path?.offline ?? false)
-            if [.noPermission, .signedOut, .notPrepared].contains(failure.0) {
+            let failure = Self.readFailure(model.issue, reason: model.refusalReason, offline: path?.offline ?? false)
+            if [.noPermission, .signedOut].contains(failure.0) {
                 return L09DirLiveState(desk: nil, failure: failure.0, write: .idle, detail: failure.1)
             }
             let desk = model.projection.map { (projection: PlayDirectorProjection) -> L09DirDesk in
-                var kept = L09DirectorMap.desk(projection, admitted: admitted(model), recapReady: false)
-                kept.coverURL = hero[activityID]?.cover
-                kept.datesText = hero[activityID]?.dates
-                kept.datesTextEn = hero[activityID]?.datesEn
-                return kept
+                L09DirectorMap.desk(projection, admitted: admitted(model), recapReady: false)
             }
             return L09DirLiveState(desk: desk, failure: failure.0, write: shown, detail: failure.1)
         }
         guard let projection = model.projection else {
             if model.phase == "loading" || model.phase == "idle" { return .loading }
-            let failure = Self.readFailure(model.issue, offline: path?.offline ?? false)
+            let failure = Self.readFailure(model.issue, reason: model.refusalReason, offline: path?.offline ?? false)
             return L09DirLiveState(desk: nil, failure: failure.0, write: .idle, detail: failure.1)
         }
-        var desk = L09DirectorMap.desk(projection, admitted: admitted(model), recapReady: model.phase == "ready")
-        desk.coverURL = hero[activityID]?.cover
-        desk.datesText = hero[activityID]?.dates
-        desk.datesTextEn = hero[activityID]?.datesEn
+        let desk = L09DirectorMap.desk(projection, admitted: admitted(model), recapReady: model.phase == "ready")
         return L09DirLiveState(desk: desk, failure: nil, write: shown)
     }
 
-    /// A failed read in the page's words, with the server's sentence as the detail of an ordinary refusal.
-    static func readFailure(_ issue: PlayExperienceError?, offline: Bool) -> (L09DirFailure, String?) {
+    /// A failed read in the page's words, by the server's `reasonCode` (`PlayDirectorRefusal`, kept by the coordinator
+    /// as `refusalReason`), with the server's sentence as the detail of an ordinary refusal.
+    static func readFailure(_ issue: PlayExperienceError?, reason: String?, offline: Bool) -> (L09DirFailure, String?) {
         switch issue {
         case .unauthorized?: return (.signedOut, nil)
         case .rejected(let code, _)? where code == 401: return (.signedOut, nil)
-        case .rejected(let code, _)? where code == 403: return (.noPermission, nil)
         case .rejected(let code, let message)?:
-            let text = L09DirectorServerWords.clean(message)
-            if let text, L09DirectorServerWords.forbidden.contains(text) { return (.noPermission, nil) }
-            if code == L09DirectorServerWords.notPreparedCode || text == L09DirectorServerWords.notPrepared { return (.notPrepared, nil) }
-            return (.error, text)
+            if reason == forbiddenScope || code == 403 { return (.noPermission, nil) }
+            // 601 GAME_SESSION_NOT_PREPARED: the event isn't prepared and this person may not prepare it (a leader gets
+            // the NOT_PREPARED view with PREPARE instead): the same state as no permission, not a loading error.
+            if reason == notPrepared || code == 601 { return (.noPermission, nil) }
+            let text = message?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return (.error, (text?.isEmpty ?? true) ? nil : text)
         default: return (offline ? .offline : .error, nil)
         }
     }
 
-    static func failure(_ issue: PlayExperienceError?, offline: Bool) -> L09DirFailure { readFailure(issue, offline: offline).0 }
+    static func failure(_ issue: PlayExperienceError?, reason: String? = nil, offline: Bool) -> L09DirFailure {
+        readFailure(issue, reason: reason, offline: offline).0
+    }
+
+    /// `ApiGameSessionController.gameError`: `AjaxResult.error(msg, {reasonCode})` (HTTP 200, code 500); 601 for an
+    /// unprepared view (`AjaxResult.warn`). From chengyin `GameSessionRuntimeServiceImpl` (`fd13c067`).
+    static let forbiddenScope = "GAME_FORBIDDEN_SCOPE"
+    static let staleState = "GAME_STATE_CONFLICT"
+    static let notPrepared = "GAME_SESSION_NOT_PREPARED"
 
     enum Refusal: Equatable { case forbidden, conflict, other }
 
-    /// Why a command (or its receipt) was refused, by the server's own sentence: the refusal's `msg`, or the words of a
-    /// FAILED receipt (its `result`). The client error keeps only `code` and `msg`, so the sentences are the key.
-    static func refusal(_ model: PlayDirectorCoordinator) -> Refusal {
-        var words: [String] = []
-        if case .rejected(_, let message)? = model.issue, let text = L09DirectorServerWords.clean(message) { words.append(text) }
-        if let receipt = model.receipt, receipt.outcome == "FAILED" {
-            let result = receipt.result
-            let values: [PlayWireValue] = [result] + (result.object.map { Array($0.values) } ?? [])
-            words += values.compactMap { (value: PlayWireValue) -> String? in L09DirectorServerWords.clean(value.text) }
-        }
-        return refusal(words: words)
-    }
+    /// Why a command (or its receipt) was refused: the refusal's or the FAILED receipt's `reasonCode`.
+    static func refusal(_ model: PlayDirectorCoordinator) -> Refusal { refusal(reason: model.refusalReason) }
 
-    static func refusal(words: [String]) -> Refusal {
-        if words.contains(where: { L09DirectorServerWords.forbidden.contains($0) }) { return .forbidden }
-        if words.contains(where: { L09DirectorServerWords.stale.contains($0) }) { return .conflict }
-        return .other
+    static func refusal(reason: String?) -> Refusal {
+        switch reason {
+        case forbiddenScope?: return .forbidden
+        case staleState?: return .conflict
+        default: return .other
+        }
     }
 }
 
 /// The hero's cover and dates from the app's activity read (only values the read has).
-struct L09DirectorHero: Equatable {
-    let cover: String?
-    let dates: String?
-    let datesEn: String?
-
-    init(_ summary: ActivitySummary) {
+enum L09DirectorHero {
+    static func hero(_ summary: ActivitySummary) -> L09DirHero {
         let image = summary.imageURL?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        cover = image.hasPrefix("https://") ? image : nil
-        dates = Self.dates(start: summary.startDate, end: summary.endDate, english: false)
-        datesEn = Self.dates(start: summary.startDate, end: summary.endDate, english: true)
+        return L09DirHero(coverURL: image.hasPrefix("https://") ? image : nil,
+                          dates: dates(start: summary.startDate, end: summary.endDate, english: false),
+                          datesEn: dates(start: summary.startDate, end: summary.endDate, english: true))
     }
 
     /// 12月26日 – 12月27日 / Dec 26 – Dec 27 (one day: 12月26日); nil when the read has no start.
@@ -262,24 +254,6 @@ struct L09DirectorHero: Equatable {
         guard let first = day(start) else { return nil }
         guard let last = day(end), last != first else { return first }
         return "\(first) – \(last)"
-    }
-}
-
-/// The sentences the server sends (chengyin `GameSessionRuntimeServiceImpl`, `fd13c067`) with the reason codes the
-/// client error does not keep (`PlayExperienceError.rejected(code, msg)`), so the page decides by them.
-enum L09DirectorServerWords {
-    /// GAME_FORBIDDEN_SCOPE: `requireClubOwner` (CLUB view, recap, director commands), `preauthorize` (CLUB_ACTIONS from
-    /// another perspective), `requireRunStaff`, and `view` for a perspective it doesn't serve.
-    static let forbidden: Set<String> = ["仅该场俱乐部主理人可操作", "仅俱乐部主理人可执行该操作", "当前账号没有本场操作权限", "无权查看该游戏视图"]
-    /// GAME_SESSION_NOT_PREPARED: the view answers it with code 601 (`AjaxResult.warn`); a command with this sentence.
-    static let notPrepared = "本场游戏尚未准备"
-    static let notPreparedCode = 601
-    /// GAME_STATE_CONFLICT for a stale `expectedRevision` (`command`): 客户端版本已过期; a changed shared run: 本局已更新.
-    static let stale: Set<String> = ["客户端版本已过期，请刷新后重试", "本局已更新"]
-
-    static func clean(_ text: String?) -> String? {
-        guard let value = text?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
-        return value
     }
 }
 

@@ -210,10 +210,6 @@ public struct L09DirDesk: Sendable, Equatable {
     public let broadcasts: [L09DirBroadcastLive]
     public let leaderboardVisible: Bool?
     public let recap: L09DirRecapLive?
-    /// The session's cover (https) and 12月26日 – 12月27日, from the app's activity read; nil when it has none.
-    public var coverURL: String?
-    public var datesText: String?
-    public var datesTextEn: String?
 
     public init(stage: L09DirStage, title: String?, topicID: Int?, controls: Set<L09DirControl>, readyStations: Int?,
                 requiredStations: Int?, blockers: [String], stations: [L09DirStationLive], teams: [L09DirTeamLive],
@@ -236,6 +232,22 @@ public struct L09DirDesk: Sendable, Equatable {
         self.broadcasts = broadcasts
         self.leaderboardVisible = leaderboardVisible
         self.recap = recap
+    }
+}
+
+/// The hero's cover and dates from the event's own read (`api/activity/info`); a part is nil when the read has no value.
+public struct L09DirHero: Sendable, Equatable {
+    /// An https address.
+    public let coverURL: String?
+    /// 12月26日 – 12月27日
+    public let dates: String?
+    /// Dec 26 – Dec 27
+    public let datesEn: String?
+
+    public init(coverURL: String?, dates: String?, datesEn: String?) {
+        self.coverURL = coverURL
+        self.dates = dates
+        self.datesEn = datesEn
     }
 }
 
@@ -265,8 +277,6 @@ public enum L09DirIntent: Sendable, Equatable {
 /// Why the console could not be read.
 public enum L09DirFailure: String, Sendable, Equatable {
     case error, offline, signedOut, noPermission, missingParam
-    /// The event is not prepared and this person may not prepare it (the server's 本场游戏尚未准备).
-    case notPrepared
 }
 
 /// The state of the last write.
@@ -313,4 +323,6 @@ public struct L09DirLiveState: Sendable, Equatable {
     func l09DirectorSettle(activityID: Int) async -> L09DirLiveState
     /// The privacy-safe recap export as text, nil when it could not be made.
     func l09DirectorRecapExport(activityID: Int) async -> String?
+    /// The hero's cover and dates (the event read); nil when it fails. The console never waits for it.
+    func l09DirectorHero(activityID: Int) async -> L09DirHero?
 }

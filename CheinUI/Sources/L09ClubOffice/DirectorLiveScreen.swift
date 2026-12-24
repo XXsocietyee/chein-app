@@ -17,6 +17,8 @@ struct DirectorLiveScreen: View {
     var recapState: String = "recap"
 
     @State private var live: L09DirLiveState = .loading
+    /// The event's cover and dates, read beside the console (never waited for).
+    @State private var hero: L09DirHero?
     @State private var sequencer = L09BoardSequencer()
     @State private var sheet: L09DirPill?
     @State private var ask: L09DirAsk?
@@ -87,6 +89,10 @@ struct DirectorLiveScreen: View {
             L09Live.data?.l09SignInView()
         }
         .cheinHaptic(.medium, trigger: sentTick)
+        .task(id: activityID) {
+            guard let activityID else { return }
+            hero = await data.l09DirectorHero(activityID: activityID)
+        }
         .task(id: activityID) {
             await reload()
             // The loop lives as long as the page: it reads only while the event runs (so it starts after 开始活动 or a
@@ -188,8 +194,8 @@ struct DirectorLiveScreen: View {
             if !desk.teams.isEmpty { tags.append(CheinCopy(zh: "\(desk.teams.count) 队", en: "\(desk.teams.count) teams")) }
         }
         let empty = CheinCopy(zh: "", en: "")
-        let dates: CheinCopy = desk?.datesText.map { CheinCopy(zh: $0, en: desk?.datesTextEn ?? $0) } ?? empty
-        return L09DirActivity(cover: desk?.coverURL ?? "", title: titleCopy, dates: dates, redeem: empty, tags: tags, pending: "", verified: "",
+        let dates: CheinCopy = hero?.dates.map { CheinCopy(zh: $0, en: hero?.datesEn ?? $0) } ?? empty
+        return L09DirActivity(cover: hero?.coverURL ?? "", title: titleCopy, dates: dates, redeem: empty, tags: tags, pending: "", verified: "",
                               total: "", themeLine: empty, themePills: [], slots: [], tools: [])
     }
 
@@ -226,9 +232,6 @@ struct DirectorLiveScreen: View {
             L09SignedOutStatus(detail: CheinCopy(zh: "登录后使用活动导演台", en: "Sign in to use the director desk")) { signingIn = true }
         case .noPermission:
             OfficeStatus(symbol: "lock", title: CheinCopy(zh: "当前身份不能使用导演台", en: "Your role can't use the director desk"),
-                         actionTitle: CheinCopy(zh: "返回", en: "Back"), primary: false, action: { office.back() })
-        case .notPrepared:
-            OfficeStatus(symbol: "clock", title: CheinCopy(zh: "本场游戏尚未准备", en: "This session's game isn't prepared yet"),
                          actionTitle: CheinCopy(zh: "返回", en: "Back"), primary: false, action: { office.back() })
         case .missingParam:
             OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"),

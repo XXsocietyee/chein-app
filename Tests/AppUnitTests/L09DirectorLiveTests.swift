@@ -346,7 +346,7 @@ import L09ClubOffice
         script.viewReply = Self.notPrepared
         let (live, _) = live(script)
         let state = await live.l09Director(activityID: 41)
-        XCTAssertEqual(state.failure, .notPrepared)
+        XCTAssertEqual(state.failure, .noPermission, "601 is the same state as no permission, not a loading error")
         XCTAssertNil(state.desk)
     }
 
@@ -398,12 +398,24 @@ import L09ClubOffice
         XCTAssertNotNil(sent.desk)
     }
 
-    func testRefusalsAreReadByTheServersExactSentences() {
-        XCTAssertEqual(L09DirectorLive.refusal(words: ["仅该场俱乐部主理人可操作"]), .forbidden)
-        XCTAssertEqual(L09DirectorLive.refusal(words: ["仅俱乐部主理人可执行该操作"]), .forbidden)
-        XCTAssertEqual(L09DirectorLive.refusal(words: ["客户端版本已过期，请刷新后重试"]), .conflict)
-        XCTAssertEqual(L09DirectorLive.refusal(words: ["缺少实际活动"]), .other)
-        XCTAssertEqual(L09DirectorLive.refusal(words: []), .other)
+    func testRefusalsAreReadByTheReasonCode() {
+        XCTAssertEqual(L09DirectorLive.refusal(reason: "GAME_FORBIDDEN_SCOPE"), .forbidden)
+        XCTAssertEqual(L09DirectorLive.refusal(reason: "GAME_STATE_CONFLICT"), .conflict)
+        XCTAssertEqual(L09DirectorLive.refusal(reason: "GAME_BAD_REQUEST"), .other)
+        XCTAssertEqual(L09DirectorLive.refusal(reason: nil), .other)
+    }
+
+    func testTheCoordinatorKeepsTheReasonBesideTheUnchangedIssue() async {
+        let script = Script()
+        script.viewReply = Self.forbidden
+        let (_, model) = live(script)
+        await model.load()
+        XCTAssertEqual(model.issue, .rejected(500, "仅该场俱乐部主理人可操作"))
+        XCTAssertEqual(model.refusalReason, "GAME_FORBIDDEN_SCOPE")
+        XCTAssertEqual(model.phase, "rejected")
+        script.viewReply = nil
+        await model.load()
+        XCTAssertNil(model.refusalReason, "cleared at the start of every read")
     }
 
     func testAFailedReceiptNamingAStaleRevisionIsAConflict() async {
@@ -422,9 +434,11 @@ import L09ClubOffice
 
     func testFailuresBecomeTheirStates() {
         XCTAssertEqual(L09DirectorLive.failure(.unauthorized, offline: false), .signedOut)
-        XCTAssertEqual(L09DirectorLive.failure(.rejected(500, "仅该场俱乐部主理人可操作"), offline: false), .noPermission)
-        XCTAssertEqual(L09DirectorLive.failure(.rejected(601, "本场游戏尚未准备"), offline: false), .notPrepared)
-        XCTAssertEqual(L09DirectorLive.failure(.rejected(500, "缺少实际活动"), offline: false), .error)
+        XCTAssertEqual(L09DirectorLive.failure(.rejected(500, "仅该场俱乐部主理人可操作"), reason: "GAME_FORBIDDEN_SCOPE", offline: false), .noPermission)
+        XCTAssertEqual(L09DirectorLive.failure(.rejected(601, "本场游戏尚未准备"), reason: "GAME_SESSION_NOT_PREPARED", offline: false), .noPermission)
+        XCTAssertEqual(L09DirectorLive.failure(.rejected(500, "缺少实际活动"), reason: "GAME_BAD_REQUEST", offline: false), .error)
+        // The sentence alone decides nothing: no reason code, an ordinary failure.
+        XCTAssertEqual(L09DirectorLive.failure(.rejected(500, "仅该场俱乐部主理人可操作"), offline: false), .error)
         XCTAssertEqual(L09DirectorLive.failure(.unknownResult, offline: true), .offline)
         XCTAssertEqual(L09DirectorLive.failure(.unknownResult, offline: false), .error)
     }
