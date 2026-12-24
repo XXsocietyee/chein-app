@@ -333,8 +333,8 @@ import SwiftUI
             die.carry(to: at.x, at.y)
             wave = (at.x, at.y - SRDuelShakeRule.lift)
             held(true)
-            swing(x, y)
-        case .move(let x, let y): swing(x, y)
+            swayDie(x, y)
+        case .move(let x, let y): swayDie(x, y)
         case .end: shakeStopped()
         case .toss(let v):
             guard wave != nil else { return }
@@ -346,7 +346,7 @@ import SwiftUI
         }
     }
     /// 手里那颗跟着晃：手停了它就回到拎着的地方。减弱动态只拎着，不晃。
-    private func swing(_ x: Double, _ y: Double) {
+    private func swayDie(_ x: Double, _ y: Double) {
         guard let wave else { return }
         let to = clock.reduced ? wave : SRDuelShakeRule.swayed(x: x, y: y, from: wave)
         die.carry(to: to.x, to.y)
