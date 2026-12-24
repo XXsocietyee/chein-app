@@ -95,8 +95,8 @@ final class SREntranceCyberSurface: MTKView {
             let p = data.advanced(by: (page.height - 1) * context.bytesPerRow).assumingMemoryBound(to: UInt8.self)
             slots[42] = SIMD4(Float(p[2]), Float(p[1]), Float(p[0]), 255) / 255
         }
-        let mesh = Self.leaves(half, top, bottom)
-        leaves = kit.device.makeBuffer(bytes: mesh, length: mesh.count * MemoryLayout<Float>.stride, options: .storageModeShared)
+        let doors = Self.mesh(half, top, bottom)
+        leaves = kit.device.makeBuffer(bytes: doors, length: doors.count * MemoryLayout<Float>.stride, options: .storageModeShared)
         super.init(frame: .zero, device: kit.device)
         colorPixelFormat = SREntranceCyberKit.format; depthStencilPixelFormat = .depth32Float; sampleCount = SREntranceCyberKit.samples
         clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
@@ -266,7 +266,7 @@ final class SREntranceCyberSurface: MTKView {
     // MARK: 门
 
     /// 两扇门：正面一张、朝缝的一条厚边；再加门洞上下两条。
-    private static func leaves(_ half: Double, _ top: Double, _ bottom: Double) -> [Float] {
+    private static func mesh(_ half: Double, _ top: Double, _ bottom: Double) -> [Float] {
         typealias Corner = (x: Double, y: Double, z: Double, u: Double, v: Double)
         var out: [Float] = []
         func face(_ c: [Corner], _ kind: Double, _ side: Double) {

@@ -227,7 +227,7 @@ extension SREntranceCyberStreet {
             let x = a + Double(k) * 0.39, y = b + Double(k) * 0.49
             box(F, x, x + 0.39, y, y + 0.06, -o - 0.1, -o - 0.06, .flat, ti)
         } }
-        for (a, b, low, high) in [(0, 1.65, 7.7, 13.7), (1.65, 3.2, 5.8, 13.4), (3.2, 4.75, 9.7, 12.6), (4.75, F.w, 7.7, 12.6)] {
+        for (a, b, low, high) in [(0.0, 1.65, 7.7, 13.7), (1.65, 3.2, 5.8, 13.4), (3.2, 4.75, 9.7, 12.6), (4.75, F.w, 7.7, 12.6)] {
             var y = low
             while y < high - 0.5 { sheet(true, F, a, b, y, min(high, y + 2), -o - 0.07, .lace, .wire, Self.part(2), net); y += 2 }
         }
