@@ -281,5 +281,15 @@ extension L06MessagesData {
 
 @MainActor
 enum L06Live {
-    static var data: (any L06MessagesData)? { CheinData.resolve((any L06MessagesData).self) }
+    static var data: (any L06MessagesData)? {
+        #if DEBUG
+        if let sample { return sample }
+        #endif
+        return CheinData.resolve((any L06MessagesData).self)
+    }
+
+    #if DEBUG
+    /// The scripted answers of a CheinHost `@live` picture state (`L06LiveSample`); set by the screen that shows one.
+    nonisolated(unsafe) static var sample: (any L06MessagesData)?
+    #endif
 }

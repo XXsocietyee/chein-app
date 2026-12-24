@@ -18,3 +18,40 @@ struct IMListLiveMenuTests {
         #expect(IMListView.offersLocalEdits(live: false) == true)
     }
 }
+
+/// Batch-27 pictures: the `@live` host states draw the live view from scripted answers; other states never do.
+@MainActor
+struct L06LiveSampleStateTests {
+    @Test func onlyTheLivePictureStatesGetTheScriptedSource() {
+        #expect(L06LiveSample.make(pageID: "im-list", state: "live") != nil)
+        #expect(L06LiveSample.make(pageID: "im-new", state: "live-empty") != nil)
+        #expect(L06LiveSample.make(pageID: "post-detail", state: "live-error") != nil)
+        #expect(L06LiveSample.make(pageID: "post-compose", state: "live") != nil)
+        #expect(L06LiveSample.make(pageID: "post-compose", state: "live-error") == nil)
+        #expect(L06LiveSample.make(pageID: "im-list", state: "normal") == nil)
+        // The chats have their own scripted source (U3ChatLiveSample).
+        #expect(L06LiveSample.make(pageID: "im-chat", state: "live") == nil)
+        #expect(L06LiveSample.make(pageID: "channel-chat", state: "live") == nil)
+    }
+
+    @Test func thePostPageOpensARealLookingPost() async {
+        #expect(L06LiveSample.params(pageID: "post-detail") == ["post": String(L06LiveSample.postID)])
+        guard let data = L06LiveSample.make(pageID: "post-detail", state: "live"),
+              case .loaded(let detail) = await data.postDetail(id: L06LiveSample.postID, community: true) else {
+            Issue.record("no post")
+            return
+        }
+        #expect(detail.comments.count == 3)
+        #expect(Set(detail.comments.map(\.authorName)).count == 3)
+    }
+
+    @Test func theInboxHasNoRepeatedRows() async {
+        guard let data = L06LiveSample.make(pageID: "im-list", state: "live"),
+              case .loaded(let list) = await data.conversations() else {
+            Issue.record("no list")
+            return
+        }
+        #expect(Set(list.map(\.title)).count == list.count)
+        #expect(!list.contains { $0.title.lowercased().contains("test") })
+    }
+}
