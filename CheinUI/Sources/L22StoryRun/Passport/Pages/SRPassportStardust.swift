@@ -6,6 +6,7 @@ import Foundation
 struct SRPassportStardust: SRPassportArt {
     private typealias Kit = SRPassportPaperKit
     private typealias Ink = SRPassportStardustInk
+    private typealias Things = SRPassportStardustThings
 
     private let t: SRPassportContent, W: Double, H: Double, scale: Double, seed: Int
     private let visas: [SRPassportPaperKit.Visa], trail: [CGPoint]
@@ -15,16 +16,16 @@ struct SRPassportStardust: SRPassportArt {
         seed = Kit.seed(content.title); visas = Kit.visas(content, W, H); trail = Kit.trail(content, W, H)
     }
 
-    /// 纸面按翻的先后数：双数是下面那面，单数是翻过去以后的上面那面。六个跨页盖着走过的站，一页照片和章，一页清点，一页结局。
-    var count: Int { t.ending.isEmpty ? 15 : 17 }
+    /// 双数是上面那面，单数是下面那面。六个跨页盖着走过的站，然后是照片和章、空白、结局、清点。
+    let count = 20
 
     func sheet(_ index: Int) -> SRPassportSheet {
-        let up = index % 2 == 1, spread = (index + 1) / 2
-        switch spread {
+        let up = index % 2 == 0
+        switch index / 2 {
         case Kit.visaSpreads: return up ? above() : below()
-        case Kit.visaSpreads + 1: return bag(up)
-        case Kit.visaSpreads + 2: return last(up)
-        default: return visa(spread, up)
+        case Kit.visaSpreads + 2 where !t.ending.isEmpty: return last(up)
+        case Kit.visaSpreads + 3: return bag(up)
+        default: return visa(index / 2, up)
         }
     }
 
@@ -49,18 +50,7 @@ struct SRPassportStardust: SRPassportArt {
         ground(p)
         let shine = Ink.light(p)
         Ink.road(p, t, trail, W, H, scale, isStamped: false)
-        let c = Ink.develop(p, W, H, scale, true)
-        c.translateBy(x: 0, y: H)
-        for (i, photo) in Kit.photos(t).enumerated() {
-            let s = Kit.shots[i], size = CGSize(width: Kit.shotSize.w * W, height: Kit.shotSize.h * W)
-            Kit.keep(c) {
-                c.translateBy(x: s.x * W, y: s.y * W); c.rotate(by: s.turn * .pi / 180)
-                SRPassportStardustThings.plate(c, size, W, scale, seed + i, shadows: [(0.034, 0.066, 0.093, 0.34), (0.026, 0.030, 0.045, 0.30), (0.005, 0.007, 0.013, 0.28)]) { Kit.photo(c, photo, $0) }
-                SRPassportStardustThings.pin(c, 0, -size.height / 2 + W * 0.0214, W * 0.0205, scale)
-            }
-        }
-        if let sticker = t.sticker { Kit.sticker(c, sticker, W, scale) }
-        return SRPassportSheet(ink: c.makeImage()!, stamped: nil, glow: glow(true), shine: shine)
+        return SRPassportSheet(ink: Ink.develop(p, W, H, scale, true).makeImage()!, stamped: nil, glow: glow(true), shine: shine)
     }
 
     private func below() -> SRPassportSheet {
@@ -90,9 +80,8 @@ struct SRPassportStardust: SRPassportArt {
     private func bag(_ up: Bool) -> SRPassportSheet {
         let p = plates(up)
         Ink.ledger(p, W, H, scale)
-        let shine = Ink.light(p), c = Ink.develop(p, W, H, scale, up), dice = Kit.rng(seed + 41)
-        let turns = t.stops.map { _ in (dice() - 0.5) * 3.2 }
-        if up { SRPassportStardustThings.stops(c, t, W, H, scale, seed, turns) } else { SRPassportStardustThings.finds(c, t, W, H, scale, seed, dice) }
+        let shine = Ink.light(p), c = Ink.develop(p, W, H, scale, up)
+        if !up { Things.found(c, t, W, H, scale, seed) }
         return SRPassportSheet(ink: c.makeImage()!, stamped: nil, glow: nil, shine: shine)
     }
 
@@ -121,6 +110,25 @@ struct SRPassportStardust: SRPassportArt {
         let p = plates(up)
         Ink.road(p, t, trail, W, H, scale, isStamped: false)
         return Ink.light(p)
+    }
+
+    // MARK: 会落下来的单件，影子和位置归翻书的那边
+
+    /// 贴在上面那页的照片，0 和 1；没有就是 nil。
+    func photo(_ index: Int, _ size: CGSize) -> CGImage? {
+        let all = Kit.photos(t)
+        guard all.indices.contains(index) else { return nil }
+        return Things.plate(size, W, scale, seed + index) { Kit.photo($0, all[index], $1) }
+    }
+    /// 走过的一站；没有照片就排站名。
+    func stop(_ index: Int, _ size: CGSize) -> CGImage {
+        let stop = t.stops[index]
+        return Things.plate(size, W, scale, seed + index) { c, r in
+            if let photo = stop.photo { Kit.photo(c, photo, r) } else { Kit.nameCard(c, stop.name, r, index, paper: false) }
+        }
+    }
+    func item(_ index: Int, _ size: CGSize) -> CGImage {
+        Things.plate(size, W, scale, seed + 20 + index) { Things.etch($0, t.items[index], $1, scale) }
     }
 
     // MARK: 章、封皮、桌面

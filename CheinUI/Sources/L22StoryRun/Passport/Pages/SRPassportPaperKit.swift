@@ -333,16 +333,6 @@ enum SRPassportPaperKit {
 
     static let shots = [(x: 0.207, y: -0.405, turn: -3.0), (x: 0.772, y: -0.40, turn: 4.0)], shotSize = (w: 0.40, h: 0.51)
 
-    /// 贴纸：宽是页宽的 0.27，歪 6 度，靠着中缝。
-    static func sticker(_ c: CGContext, _ image: CGImage, _ W: Double, _ scale: Double) {
-        let k = W * 0.27 / Double(max(image.width, image.height)), w = Double(image.width) * k, h = Double(image.height) * k
-        keep(c) {
-            c.translateBy(x: min(W * 0.85, W - w * 0.56), y: min(W * -0.19, -h * 0.64)); c.rotate(by: -6 * .pi / 180)
-            lift(c, 3, scale)
-            picture(c, image, CGRect(x: -w / 2, y: -h / 2, width: w, height: h))
-        }
-    }
-
     // MARK: 前面几页的章
 
     struct Visa { var spread: Int, isUp: Bool, name: String, x: Double, y: Double, size: Double, turn: Double, alpha: Double, seed: Int }
