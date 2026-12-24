@@ -252,5 +252,18 @@ class DiscoverBarOwnGlass(unittest.TestCase):
         self.assertIn(".l02SNBar(L02SNCopy.notifications.text(lang), ownGlass: true, onBack: { session.pop() }) {", read("L02Discover/SavedNotify.swift"))
 
 
+class DiscoverMargins(unittest.TestCase):
+    """Review 12-24 10:55 #3/#4: topic-list head and the search 类别 heading start on the title's line (16 pt)."""
+
+    def test_topic_list_head(self):
+        text = read("L02Discover/TopicActivity.swift")
+        self.assertIn("static let headSide: CGFloat = CheinSpace.side", text)
+        head = body(text, "private var head: some View {", 700)
+        self.assertIn(".padding(.horizontal, L02TALayout.headSide)", head)
+        chips = body(text, "private var chipRow: some View {", 900)
+        self.assertIn(".padding(.horizontal, L02TALayout.headSide)", chips)
+        self.assertIn("static let paperSide: CGFloat = 20", text)
+
+
 if __name__ == "__main__":
     unittest.main()

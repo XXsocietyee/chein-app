@@ -167,7 +167,7 @@ struct L02TopicList: View {
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinPaper.ink2)
                     .l02Wrap()
-                    .padding(.horizontal, L02TALayout.paperSide)
+                    .padding(.horizontal, L02TALayout.headSide)
                     .padding(.bottom, 18)
             }
             if current == "offline" {
@@ -194,7 +194,7 @@ struct L02TopicList: View {
                         .id(index)
                     }
                 }
-                .padding(.horizontal, L02TALayout.paperSide)
+                .padding(.horizontal, L02TALayout.headSide)
                 .padding(.vertical, 2)
             }
             // The selected chip stays in view (a chip past the edge scrolls in when picked or when the row reloads).
@@ -866,6 +866,9 @@ fileprivate enum L02TATone {
 fileprivate enum L02TALayout {
     /// Direction A page margin (`.a1-trow` / `.subtitle` / `.chips`: 20 pt).
     static let paperSide: CGFloat = 20
+    /// topic-list's 城市 · N 个主题 line and chips start on the large title's line: the approved final layer sets 16
+    /// (`zzzzz-forms-1219g/00-kit.js` `--fk-m`); the rows keep their 20.
+    static let headSide: CGFloat = CheinSpace.side
     /// activity-list: search field, segments and cards start on the large title's line (system bar, 16 pt), as the
     /// HTML puts `.a1-searchf`, the segments and `.a1-ev` on the title's margin (zzz-a1-1219f.js:73, :83).
     static let activitySide: CGFloat = CheinSpace.side
