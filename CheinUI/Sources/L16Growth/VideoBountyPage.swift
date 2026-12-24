@@ -624,6 +624,8 @@ struct VideoBountyPage: View {
                 sendAppeal()
             }
         }
+        // No pull down while the appeal is being sent.
+        .interactiveDismissDisabled(appealBusy)
     }
 
     private func sendAppeal() {
