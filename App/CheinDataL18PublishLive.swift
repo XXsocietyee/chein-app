@@ -8,7 +8,8 @@ import UIKit
 /// - 发布活动 gate: `PlayerGapService.publishPrecheck` (old `ActivityPublishPrecheckGate`).
 /// - picker rows: `PublishingService.read` + `PublishingContracts.options` (old `ActivityPublishingView` pickers,
 ///   `ActivityTemplateSelectionView`, the topic editor's categories).
-/// - 发布活动 submit: `PublishingService.prepareActivity` + `submit` (old `ActivityPublishingSubmissionOwner`).
+/// - 发布活动 submit: `PublishingService.prepareActivity` + `publishActivity` (the mini-program's route, one request id
+///   until there is an event for it).
 /// - merchant topic pages: `PlayerLaunch.merchantCenterEnabled` and the account's effective role.
 /// - 发布主题 submit: `AppSession.projectEditor(product:)` → `ProjectEditCoordinator` load / prepare / confirm
 ///   (old topicadd → fabu path; validation, preflight, durable lock unchanged).
@@ -167,12 +168,18 @@ final class L18PublishLive: L18PublishData {
         } catch {
             return .failed(message: nil)
         }
-        let outcome: PublishingWriteOutcome = await service.submit(review)
+        let outcome: ActivityPublishOutcome = await service.publishActivity(review)
         switch outcome {
-        case .acknowledged:
+        case .published:
             return .published
+        case .review:
+            return .review
+        case .signedOut:
+            return .signedOut
         case .rejected(let message):
             return .failed(message: message)
+        case .earlierCreated:
+            return .earlierCreated
         case .notSent:
             return .failed(message: nil)
         case .unknown:

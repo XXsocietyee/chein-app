@@ -135,7 +135,8 @@ class OriginalPublishingRequestSourceChecks(unittest.TestCase):
         self.assertIn('OperationAdapterHTTP.envelope(data)', ordinary)
         self.assertNotIn('ApprovedTopicReleaseWire.envelope(data)', ordinary)
         self.assertEqual(text.count('OperationAdapterHTTP.envelope(data)'), 1)
-        self.assertEqual(text.count('ApprovedTopicReleaseWire.envelope(data)'), 4)
+        self.assertEqual(text.count('ApprovedTopicReleaseWire.envelope(data)'), 5)
+        self.assertIn('ApprovedTopicReleaseWire.envelope(data)', text.split('public func publishActivity(')[1])
         for start, end in [('public func prepareProject(', 'public func cancel('),
                            ('public func submit(', 'public var canReadActivityReceipt'),
                            ('private func activityOutcome(', 'public func stateRequests('),

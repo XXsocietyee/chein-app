@@ -38,8 +38,9 @@ private final class PublishingFakeTransport: HTTPTransport {
 }
 @MainActor private final class PublishingTestStorage: ProjectEditDataStorage {
     var data: [String: Data] = [:]
+    var failWrite = false
     func read(_ key: String) throws -> Data? { data[key] }
-    func write(_ value: Data, key: String) throws { data[key] = value }
+    func write(_ value: Data, key: String) throws { if failWrite { throw PublishModesError.storage }; data[key] = value }
     func remove(_ key: String) throws { data[key] = nil }
 }
 private let publishingClub = #"{"code":200,"data":{"role":"club"}}"#
@@ -53,10 +54,10 @@ private let publishingPlayer = #"{"code":200,"data":{"role":"player"}}"#
         d.start = "2030-05-01 10:00:00"; d.end = "2030-05-01 12:00:00"; d.playTemplateID = .init(rawValue: 8); d.categoryIDs = [2, 3]
         var t = ActivityPublishTicket(); t.name = "Synthetic ticket"; t.price = "0"; t.stock = "2"; t.start = d.start; t.end = d.end; d.tickets = [t]; return d
     }
-    private func service(_ transport: PublishingFakeTransport, session: PublishingSession, journal: PublishingTestJournal? = nil, approved: Bool = true) throws -> PublishingService {
+    private func service(_ transport: PublishingFakeTransport, session: PublishingSession, journal: PublishingTestJournal? = nil, approved: Bool = true, storage: PublishingTestStorage? = nil) throws -> PublishingService {
         let c = try PublishingCredentials(session: session, token: "synthetic-token")
         let a = try OperationEndpointApproval(baseURL: configuration().baseURL, namespace: session.namespace, accountID: session.accountID, paths: ["api/activity/publish", "api/topic/delete", "api/topic/update_user_status", ActivityCreateRequestContract.submitPath, ProjectStateRequestContract.submitPath, ProjectStateRequestContract.contextPath])
-        return try PublishingService(configuration: configuration(), transport: transport, approval: approved ? a : nil, journal: journal, activityReceiptApproval: a, activityRequestStore: PublishingDraftStore(storage: PublishingTestStorage()), credentials: { c })
+        return try PublishingService(configuration: configuration(), transport: transport, approval: approved ? a : nil, journal: journal, activityReceiptApproval: a, activityRequestStore: PublishingDraftStore(storage: storage ?? PublishingTestStorage()), credentials: { c })
     }
     func testActivityExactPayloadAndEmptyCollaborators() throws {
         let body = try draft().wire()
@@ -149,6 +150,78 @@ private let publishingPlayer = #"{"code":200,"data":{"role":"player"}}"#
         let freshTransport = PublishingFakeTransport([publishingClub]), restarted = try service(freshTransport, session: s, journal: journal)
         let fresh = try await restarted.prepareActivity(draft(), session: s); let retry = await restarted.submit(fresh)
         XCTAssertEqual(retry, .unknown); XCTAssertEqual(freshTransport.requests.count, 1)
+    }
+    // MARK: 发布活动: `api/activity/publish`, one request id until there is an event for it
+
+    private static let stored = #"{"code":200,"msg":"活动发布成功","data":42}"#
+    private static let otherContent = #"{"code":409,"msg":"原请求号对应的内容不一致"}"#
+    /// One visit of the page: a service of its own, `answer` nil = the connection was lost. Returns the outcome and the id sent.
+    private func publish(_ answer: String?, _ s: PublishingSession, _ storage: PublishingTestStorage, name: String = "Synthetic activity") async throws -> (ActivityPublishOutcome, String?) {
+        let t = PublishingFakeTransport([publishingClub, answer]), api = try service(t, session: s, storage: storage)
+        var d = draft(); d.name = name
+        let review = try await api.prepareActivity(d, session: s), outcome = await api.publishActivity(review)
+        let sent = t.requests.last { $0.url?.path == "/api/activity/publish" }
+        let body = try sent?.httpBody.map { try JSONDecoder().decode([String: ProjectEditJSON].self, from: $0) }
+        return (outcome, body?["requestId"]?.text)
+    }
+    func testPublishSendsTheFormToTheServersRouteWithARequestID() async throws {
+        let s = session(), t = PublishingFakeTransport([publishingClub, Self.stored]), api = try service(t, session: s)
+        let review = try await api.prepareActivity(draft(), session: s), outcome = await api.publishActivity(review)
+        XCTAssertEqual(outcome, .published)
+        XCTAssertEqual(t.requests.map { $0.url!.path }, ["/api/publish/home", "/api/activity/publish"])
+        var body = try JSONDecoder().decode([String: ProjectEditJSON].self, from: XCTUnwrap(t.requests.last?.httpBody))
+        let id = try XCTUnwrap(body.removeValue(forKey: "requestId")?.text)
+        XCTAssertNotNil(id.range(of: "^[A-Za-z0-9._:-]{8,64}$", options: .regularExpression))
+        XCTAssertEqual(body, try draft().wire())
+        let replay = await api.publishActivity(review); XCTAssertEqual(replay, .notSent); XCTAssertEqual(t.requests.count, 2)
+    }
+    func testAnEventHeldForReviewSaysSo() async throws {
+        let answer = try await publish(#"{"code":200,"msg":"活动发布成功，请等待审核","data":42}"#, session(), PublishingTestStorage())
+        XCTAssertEqual(answer.0, .review)
+    }
+    func testALostAnswerIsSentAgainWithTheSameIDAndTheNextEventGetsItsOwn() async throws {
+        let s = session(), storage = PublishingTestStorage()
+        let lost = try await publish(nil, s, storage), again = try await publish(Self.stored, s, storage), next = try await publish(Self.stored, s, storage, name: "Next")
+        XCTAssertEqual(lost.0, .unknown); XCTAssertEqual(again.0, .published); XCTAssertEqual(next.0, .published)
+        XCTAssertNotNil(lost.1); XCTAssertEqual(lost.1, again.1); XCTAssertNotEqual(again.1, next.1)
+    }
+    func testAnEarlierStoredEventIsToldAndThisFormCanBecomeANewOne() async throws {
+        let s = session(), storage = PublishingTestStorage()
+        let lost = try await publish(nil, s, storage), changed = try await publish(Self.otherContent, s, storage, name: "Changed")
+        let new = try await publish(Self.stored, s, storage, name: "Changed")
+        XCTAssertEqual(lost.0, .unknown); XCTAssertEqual(changed.0, .earlierCreated); XCTAssertEqual(lost.1, changed.1)
+        XCTAssertEqual(new.0, .published); XCTAssertNotEqual(new.1, changed.1)
+    }
+    func testARefusalKeepsItsReasonAndTheFormMayBeSentAgain() async throws {
+        let s = session(), storage = PublishingTestStorage()
+        let refused = try await publish(#"{"code":500,"msg":"同时进行的活动已达上限","writeReceipt":{"state":"REJECTED"}}"#, s, storage)
+        let again = try await publish(Self.stored, s, storage)
+        XCTAssertEqual(refused.0, .rejected("同时进行的活动已达上限")); XCTAssertEqual(again.0, .published); XCTAssertEqual(refused.1, again.1)
+    }
+    func testAnUndecidedAnswerStaysUnknownAndKeepsTheID() async throws {
+        let s = session(), storage = PublishingTestStorage()
+        var ids: Set<String?> = []
+        for answer in [#"{"code":409,"msg":"原请求结果待确认"}"#, "{}", "<html></html>"] {
+            let result = try await publish(answer, s, storage); XCTAssertEqual(result.0, .unknown, answer); ids.insert(result.1)
+        }
+        XCTAssertEqual(ids.count, 1)
+    }
+    func testASignedOutAnswerIsNoRefusal() async throws {
+        let answer = try await publish(#"{"code":401,"msg":"请先登录"}"#, session(), PublishingTestStorage())
+        XCTAssertEqual(answer.0, .signedOut)
+    }
+    func testARequestKeptByAnEarlierBuildDoesNotStopThePublish() async throws {
+        let s = session(), storage = PublishingTestStorage()
+        try PublishingDraftStore(storage: storage).saveActivityRequest(.init(ownerKey: s.storageKey,
+            submit: .init(id: UUID(), fields: draft().wire())), session: s, expected: nil)
+        let answer = try await publish(Self.stored, s, storage); XCTAssertEqual(answer.0, .published)
+    }
+    func testWithoutAGrantOrAKeptIDNothingIsSent() async throws {
+        let s = session(), t = PublishingFakeTransport([publishingClub]), closed = try service(t, session: s, approved: false)
+        let review = try await closed.prepareActivity(draft(), session: s), outcome = await closed.publishActivity(review)
+        XCTAssertEqual(outcome, .notSent); XCTAssertEqual(t.requests.count, 1)
+        let storage = PublishingTestStorage(); storage.failWrite = true
+        let answer = try await publish(Self.stored, s, storage); XCTAssertEqual(answer.0, .notSent); XCTAssertNil(answer.1)
     }
     func testRoleRevocationStopsBeforeWrite() async throws {
         let s = session(), t = PublishingFakeTransport([publishingClub, publishingPlayer]), api = try service(t, session: s, journal: PublishingTestJournal())

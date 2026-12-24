@@ -79,7 +79,7 @@ import MapKit
         let root = try release(), ctx = try context(root)
         let grant = try XCTUnwrap(root.playerWriteGrant(ctx))
         let baseURL = try XCTUnwrap(URL(string: Self.base))
-        for path in ["api/activity/info", "api/activity/update"] {
+        for path in ["api/activity/info", "api/activity/update", "api/activity/publish"] {
             XCTAssertTrue(ReviewedProductionFormMutationRoute.acceptsPlayerWrite(try post(path), baseURL: baseURL, token: Self.token, context: ctx, grant: grant), path)
             XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + path), path)
         }
