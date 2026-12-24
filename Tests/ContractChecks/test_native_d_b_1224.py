@@ -35,5 +35,14 @@ class ProfileShareCarriesTheProfile(unittest.TestCase):
         self.assertIn('reviewedPage("pages/userinfo/userinfo", items: [URLQueryItem(name: "userId"', text)
 
 
+class HiddenBarKeepsTheSwipeBack(unittest.TestCase):
+    """Check 1: a pushed page that hides the bar gets the kit's edge swipe back."""
+
+    def test_crop(self) -> None:
+        text = read(L15 / "CropScreen.swift")
+        self.assertIn(".accountBarHidden()\n                    // The bar is hidden", text)
+        self.assertIn('.cheinSystemSwipeBack(phase != "submitting")', text)
+
+
 if __name__ == "__main__":
     unittest.main()
