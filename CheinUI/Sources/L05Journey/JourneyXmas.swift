@@ -204,9 +204,15 @@ struct JourneyXmasPage: View {
         .opacity(shown ? 1 : 0)
         .offset(y: shown ? 0 : CheinSpace.side)
         .animation(reduce ? nil : CheinMotion.pop.delay(Double(index) * 0.05), value: risen)
-        .accessibilityLabel(Text(lang == .en
-            ? "\(city.name.en), \(countCopy(city).en)"
-            : "\(city.name.zh)，\(countCopy(city).zh)"))
+        .accessibilityLabel(Text(cityLabel(city, index: index)))
+    }
+
+    /// The card's spoken name: city, trees and routes, and the 已点亮 count the card shows.
+    private func cityLabel(_ city: L05City, index: Int) -> String {
+        let base = lang == .en ? "\(city.name.en), \(countCopy(city).en)" : "\(city.name.zh)，\(countCopy(city).zh)"
+        let lit = litCount(city, index: index)
+        guard lit > 0 else { return base }
+        return lang == .en ? "\(base), lit up \(lit)" : "\(base)，已点亮 \(lit)"
     }
 
     /// Prototype: 2 on the first card; live: cards collected on this device for the city.
@@ -523,9 +529,16 @@ struct JourneyXmasCityPage: View {
             .clipShape(CheinRadius.continuous(CheinRadius.m))
             .contentShape(CheinRadius.continuous(CheinRadius.m))
         }
-        .accessibilityLabel(Text(lang == .en
+        .accessibilityLabel(Text(routeLabel(item, index: index)))
+    }
+
+    /// The row's spoken name: letter and name, then the facts and the fit line it shows.
+    private func routeLabel(_ item: L05Route, index: Int) -> String {
+        let head = lang == .en
             ? "Route \(L05XmsLetter.of(index)): \(item.name.en)"
-            : "路线 \(L05XmsLetter.of(index))：\(item.name.zh)"))
+            : "路线 \(L05XmsLetter.of(index))：\(item.name.zh)"
+        let parts = [head, L05Format.routeLine(item, lang), item.fit.text(lang)].filter { !$0.isEmpty }
+        return parts.joined(separator: lang == .en ? ", " : "，")
     }
 
     private func letterDot(_ index: Int) -> some View {
