@@ -85,19 +85,24 @@ private struct L19RunWire: RunTransport {
     init(scope: L19PlayScope, account: String?, model: L19Session) {
         key = L19StoryToolsPlan.key(account: account, scope: scope)
         self.account = account; self.model = model
-        var run = RunScope(topicId: "", pet: model.livePlay?.pet.flatMap(Pet.init(rawValue:)) ?? .peng)
+        store = Self.store(scope, account, pet: model.livePlay?.pet)
+        finder = CheinData.resolve(L19GamesData.self)?.l19StopFinder(scope: scope)
+    }
+
+    static func store(_ scope: L19PlayScope, _ account: String?, pet: String? = nil) -> RunStore {
+        var run = RunScope(topicId: "", pet: pet.flatMap(Pet.init(rawValue:)) ?? .peng)
         switch scope {
         case .topic(let id): run.topicId = String(id)
         case .activity(let id): run.activityId = String(id)
         }
-        store = RunStore(service: RemoteRunService(scope: run, transport: L19RunWire(scope: scope, account: account)))
-        finder = CheinData.resolve(L19GamesData.self)?.l19StopFinder(scope: scope)
+        return RunStore(service: RemoteRunService(scope: run, transport: L19RunWire(scope: scope, account: account)))
     }
 
     enum Answer: Equatable { case dice, plain, unknown }
 
     /// 这一局开没开掷骰。接口不在（404）、说没开，都是没开；没送到、服务器出错是不知道，不能当没开。
-    var answer: Answer {
+    var answer: Answer { Self.answer(store, key) }
+    static func answer(_ store: RunStore, _ key: String) -> Answer {
         switch (store.snapshot, store.failure) {
         case (.on?, _): .dice
         case (.off?, _): .plain
@@ -113,6 +118,14 @@ private struct L19RunWire: RunTransport {
         private static func name(_ key: String) -> String { "l19.dice." + key }
         static func read(_ key: String, in defaults: UserDefaults = .standard) -> Bool? { defaults.object(forKey: name(key)) as? Bool }
         static func save(_ key: String, _ hasDice: Bool, in defaults: UserDefaults = .standard) { defaults.set(hasDice, forKey: name(key)) }
+
+        /// 开过掷骰的局是哪一套、什么配色：进场要在读到这一局以前就知道。
+        struct Look: Equatable { var family: String, palette: String? }
+        static func look(_ key: String, in defaults: UserDefaults = .standard) -> Look? {
+            guard let parts = defaults.stringArray(forKey: "l19.dice.look." + key), let family = parts.first else { return nil }
+            return Look(family: family, palette: parts.count > 1 ? parts[1] : nil)
+        }
+        static func save(_ key: String, _ look: Look, in defaults: UserDefaults = .standard) { defaults.set([look.family] + (look.palette.map { [$0] } ?? []), forKey: "l19.dice.look." + key) }
     }
 
     /// 进一局先问，没问到再问两次。
@@ -461,6 +474,65 @@ private struct L19RunWire: RunTransport {
     }
 }
 
+// MARK: - 从票夹进来
+
+/// 票停在屏上时就问这一局开没开掷骰、是哪一套，点「开始游戏」时多半已经知道。
+@MainActor public enum L19StoryRunEntry {
+    private static var asking: [String: Task<Bool?, Never>] = [:]
+
+    /// App 启动时装一次。
+    public static func install() {
+        let launch = CheinGameLaunch.shared
+        launch.account = { CheinData.resolve(L19GamesData.self)?.l19AccountKey }
+        launch.known = { play in one(play).map { known($0.key) } ?? false }
+        launch.ask = { play in await ask(play) }
+    }
+
+    /// 样例数据、没登录、票上没有局：没有进场，照旧。
+    private static func one(_ play: [String: String]) -> (data: any L19GamesData, scope: L19PlayScope, key: String)? {
+        guard let data = CheinData.resolve(L19GamesData.self), data.l19SignedIn, let scope = L19PlayScope.from(params: play) else { return nil }
+        return (data, scope, L19StoryToolsPlan.key(account: data.l19AccountKey, scope: scope))
+    }
+
+    /// 开着却还不知道是哪一套，也算不知道。
+    static func known(_ key: String, in defaults: UserDefaults = .standard) -> Bool? {
+        L19StoryRunHost.Memory.read(key, in: defaults).flatMap { $0 && L19StoryRunHost.Memory.look(key, in: defaults) == nil ? nil : $0 }
+    }
+
+    private static func ask(_ play: [String: String]) async -> Bool? {
+        guard let (data, scope, key) = one(play) else { return false }
+        if let going = asking[key] { return await going.value }
+        let task = Task { () -> Bool? in
+            let store = L19StoryRunHost.store(scope, data.l19AccountKey)
+            await store.reload()
+            let answer = L19StoryRunHost.answer(store, key)
+            guard answer != .unknown else { return known(key) }
+            guard answer == .dice else {
+                if store.snapshot != nil { L19StoryRunHost.Memory.save(key, false) }
+                return false
+            }
+            if case .loaded(let read) = await data.l19Play(scope: scope), let family = read.lookFamily {
+                L19StoryRunHost.Memory.save(key, .init(family: family, palette: read.lookPalette))
+            }
+            L19StoryRunHost.Memory.save(key, true)
+            guard let look = L19StoryRunHost.Memory.look(key) else { return nil }
+            #if canImport(UIKit)
+            StoryRunLaunch.warm(L19QuestionLook.look(look.family))
+            #endif
+            return true
+        }
+        asking[key] = task
+        defer { asking[key] = nil }
+        return await task.value
+    }
+}
+
+/// 这一页是不是从票夹点进来的：页面一出来就拿，只拿一次。
+@MainActor private final class L19Entrance: ObservableObject {
+    private let held = CheinGameLaunch.shared.take()
+    func shot(_ params: [String: String]) -> CheinGameLaunch.Shot? { held.flatMap { $0.fits(params) ? $0.shot : nil } }
+}
+
 // MARK: - 界面
 
 /// 游玩页上唯一的分叉：开了掷骰换成 `StoryRunView`，没开原样放行。
@@ -469,6 +541,7 @@ struct L19StoryRunFork: ViewModifier {
     enum Shows: Equatable { case dice, plain, waiting, failed }
 
     @EnvironmentObject private var model: L19Session
+    @StateObject private var entrance = L19Entrance()
     @State private var host: L19StoryRunHost?
     @State private var said: L19StoryRunHost.Answer?
     @State private var round = 0
@@ -482,7 +555,7 @@ struct L19StoryRunFork: ViewModifier {
         guard let data = CheinData.resolve(L19GamesData.self), data.l19SignedIn, let scope = L19PlayScope.from(params: model.routeParams) else { return nil }
         // 主题局和走站一起读；活动局要等走站读到是哪个主题。
         if case .topic = scope { return Ask(account: data.l19AccountKey, scope: scope, isReady: true, round: round) }
-        return Ask(account: data.l19AccountKey, scope: scope, isReady: model.livePlay != nil, round: round)
+        return Ask(account: data.l19AccountKey, scope: scope, isReady: model.livePlay != nil || entrance.shot(model.routeParams) != nil, round: round)
     }
 
     /// 只有老页面要露正文（`liveRun`）时才拦。读取中、没报名、打烊那几页照旧。
@@ -501,10 +574,10 @@ struct L19StoryRunFork: ViewModifier {
         Group {
             #if canImport(UIKit)
             if let ask {
-                let isMine = host?.key == ask.key
+                let isMine = host?.key == ask.key, shot = entrance.shot(model.routeParams)
                 switch Self.shows(isMine ? said : nil, remembered: L19StoryRunHost.Memory.read(ask.key), liveRun: model.liveRun) {
                 case .dice:
-                    if isMine, let host, host.shows(model) { L19StoryRunScreen(host: host).id(host.key) } else { content }
+                    if isMine, let host, host.shows(model) { L19StoryRunScreen(host: host, shot: shot).id(host.key) } else if !isMine, let shot { L19StoryRunStill(shot: shot) } else { content }
                 case .plain: content
                 case .waiting: L19StoryRunWait(retry: nil)
                 case .failed: L19StoryRunWait { round += 1 }
@@ -557,17 +630,31 @@ private struct L19StoryRunWait: View {
     }
 }
 
+/// 换过页来、主机还没建好的那一两帧：还是票夹那一屏。
+private struct L19StoryRunStill: View {
+    let shot: CheinGameLaunch.Shot
+    var body: some View {
+        Image(decorative: shot.page, scale: shot.scale).resizable().frame(width: shot.size.width, height: shot.size.height)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).ignoresSafeArea()
+            .cheinHidesSystemBar().cheinHidesSystemBack()
+    }
+}
+
 private struct L19StoryRunScreen: View {
     let host: L19StoryRunHost
+    var shot: CheinGameLaunch.Shot?
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.scenePhase) private var phase
     @State private var isBagOpen = false
 
     var body: some View {
-        let look = L19QuestionLook.look(model.livePlay?.lookFamily ?? model.look.family)
-        let palette = L19QuestionLook.palette(model.livePlay?.lookPalette ?? model.look.palette, look: look)
+        // 还没读到这一局时用上次记的，进场从头到尾是同一套
+        let known = L19StoryRunHost.Memory.look(host.key)
+        let look = L19QuestionLook.look(model.livePlay?.lookFamily ?? known?.family ?? model.look.family)
+        let palette = L19QuestionLook.palette(model.livePlay.map(\.lookPalette) ?? known?.palette ?? model.look.palette, look: look)
         StoryRunView(source: host, store: host.store, look: look, palette: palette, picked: model.livePlay?.pet, outbox: host.outbox,
+                     launch: shot.map { StoryRunLaunch(page: $0.page, cover: $0.cover, ticket: $0.ticket, size: $0.size, scale: $0.scale) },
                      actions: StoryRunActions(leave: { model.leaveGame() }, menu: { model.sheet = .tools }, map: openMap, notice: { model.report($0) }, bag: { isBagOpen = true }))
             .cheinHidesSystemBar()
             .cheinHidesSystemBack()

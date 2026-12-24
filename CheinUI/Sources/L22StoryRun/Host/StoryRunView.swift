@@ -11,9 +11,14 @@ import SwiftUI
 /// 自己不联网、不算输赢：骰子问 `store`，走站和答题问 `source`。
 public struct StoryRunView: View {
     private let source: any StoryRunSource, store: RunStore, look: Look, palette: Palette, picked: String?
-    private let actions: StoryRunActions, haptics: Bool, outbox: any QZOutbox
+    private let actions: StoryRunActions, haptics: Bool, outbox: any QZOutbox, launch: StoryRunLaunch?
 
     @State private var host = StoryHost()
+    /// 进场走完了；没走完时底下那一屏跟着它的镜头。
+    @State private var hasEntered = false
+    /// 底下那一屏自己的开场演完、站定了，进场才往下露。
+    @State private var isSettled = false
+    @State private var lens = StoryEntranceLens()
     @State private var reach = StoryPageReach()
     /// 结局上「收下」那行字走到纪念卡上面去。
     @Namespace private var titles
@@ -76,10 +81,11 @@ public struct StoryRunView: View {
 
     /// - picked: 玩家在「我的伙伴」里选的。这一局已经开始就用开始时那只。
     /// - haptics: 设置里的震动开关。
+    /// - launch: 从票夹点进来的带着票夹那一屏，先放这一套的进场；没有就是现在的飞行。
     public init(source: any StoryRunSource, store: RunStore, look: Look, palette: Palette, picked: String?, haptics: Bool = true,
-                outbox: any QZOutbox = QZFileOutbox.standard(), actions: StoryRunActions) {
+                outbox: any QZOutbox = QZFileOutbox.standard(), launch: StoryRunLaunch? = nil, actions: StoryRunActions) {
         self.source = source; self.store = store; self.look = look; self.palette = palette; self.picked = picked
-        self.haptics = haptics; self.outbox = outbox; self.actions = actions
+        self.haptics = haptics; self.outbox = outbox; self.actions = actions; self.launch = launch
         _feel = StateObject(wrappedValue: StoryHostFeel(look: look, isEnabled: haptics))
     }
 
@@ -94,6 +100,39 @@ public struct StoryRunView: View {
     private var rolls: [DieResult] { [run?.start, run?.mid, run?.end].compactMap { $0 } }
 
     public var body: some View {
+        ZStack {
+            screens.environment(\.srHushed, isEntering).accessibilityHidden(isEntering).modifier(StoryEntrancePose(lens: lens))
+            if isEntering, let launch {
+                StoryEntranceView(input: launch.input, plan: StoryEntrancePlan(look, reduced: reduced || voiceOver), lens: lens, skin: skin, canReveal: host.stage != .flight && isSettled,
+                                  failed: isFailed, retry: { Task { await enter() } }, leave: actions.leave) { hasEntered = true }
+            }
+        }
+        .background { GeometryReader { g in Color.clear.onAppear { screen = g.size }.onChange(of: g.size) { _, new in screen = new } }.ignoresSafeArea() }
+        .background { GeometryReader { g in Color.clear.onChange(of: g.safeAreaInsets, initial: true) { _, new in insets = new } } }
+        .environment(\.storySkin, StorySkin(look, palette))
+        .preferredColorScheme(isPale ? .light : .dark)
+        // 主机读过一次才进来的，不再读第二次
+        .task { await enter() }
+        .task(id: run == nil) { if run != nil, !isWarm { warm = await StoryHostWarm.dice(look, palette); isWarm = true } }
+        .task(id: ahead) { if let ahead { await QZQuestionWarm.ready(ahead, look: look) } }
+        .task(id: host.stage == .flight) {
+            guard host.stage != .flight, !isSettled else { return }
+            // 掷骰那一屏落地、站好要 0.9 秒左右；别的一出来就是好的
+            try? await Task.sleep(for: .seconds(host.stage == .opening ? 1.1 : 0.2))
+            if !Task.isCancelled { isSettled = true }
+        }
+        .onChange(of: phase) { _, now in if now == .active, host.stage != .flight { Task { await reload(); host.changed(run) } } }
+        .onChange(of: run?.stat) { old, new in if !isRolling, host.cover != .heal { feel.changed(from: old, to: new) } }
+        .onChange(of: host.stage, initial: true) { _, _ in accompany() }
+        .onChange(of: run?.stateVersion) { _, _ in accompany() }
+        .onChange(of: run.flatMap { source.metersLeft($0.road.now) }) { _, _ in accompany() }
+        .onDisappear { feel.stop(); buddy?.stage.shutdown() }
+    }
+
+    private var isEntering: Bool { launch != nil && !hasEntered }
+    private var isFailed: Bool { !isReading && (store.snapshot == nil || page.chapters.isEmpty) }
+
+    private var screens: some View {
         ZStack {
             stage
             if host.stage == .gate || isGateLeaving, let first = chapters.first {
@@ -110,20 +149,6 @@ public struct StoryRunView: View {
             // 掷骰那一场自己画输赢和加减
             if host.stage == .story, !isRolling { SRFeelOverlay(stage: feel.stage, ink: Color(skin.ink), tint: dotTint, hasStrip: isAsking).ignoresSafeArea() }
         }
-        .background { GeometryReader { g in Color.clear.onAppear { screen = g.size }.onChange(of: g.size) { _, new in screen = new } }.ignoresSafeArea() }
-        .background { GeometryReader { g in Color.clear.onChange(of: g.safeAreaInsets, initial: true) { _, new in insets = new } } }
-        .environment(\.storySkin, StorySkin(look, palette))
-        .preferredColorScheme(isPale ? .light : .dark)
-        // 主机读过一次才进来的，不再读第二次
-        .task { await enter() }
-        .task(id: run == nil) { if run != nil, !isWarm { warm = await StoryHostWarm.dice(look, palette); isWarm = true } }
-        .task(id: ahead) { if let ahead { await QZQuestionWarm.ready(ahead, look: look) } }
-        .onChange(of: phase) { _, now in if now == .active, host.stage != .flight { Task { await reload(); host.changed(run) } } }
-        .onChange(of: run?.stat) { old, new in if !isRolling, host.cover != .heal { feel.changed(from: old, to: new) } }
-        .onChange(of: host.stage, initial: true) { _, _ in accompany() }
-        .onChange(of: run?.stateVersion) { _, _ in accompany() }
-        .onChange(of: run.flatMap { source.metersLeft($0.road.now) }) { _, _ in accompany() }
-        .onDisappear { feel.stop(); buddy?.stage.shutdown() }
     }
 
     private var isAsking: Bool { switch host.cover { case .stop, .side: true; default: false } }
@@ -148,9 +173,9 @@ public struct StoryRunView: View {
 
     @ViewBuilder private var front: some View {
         if host.stage == .flight {
-            StoryHostFlight(isReady: isReady, failed: !isReading && (store.snapshot == nil || page.chapters.isEmpty), pets: pets, pet: pet, skin: skin, reduced: reduced,
+            StoryHostFlight(isBare: launch != nil, isReady: isReady, failed: isFailed, pets: pets, pet: pet, skin: skin, reduced: reduced,
                             retry: { Task { await enter() } }, onLanded: land)
-                .overlay(alignment: .topLeading) { StoryHostBack(skin: skin, act: actions.leave) }
+                .overlay(alignment: .topLeading) { if launch == nil { StoryHostBack(skin: skin, act: actions.leave) } }
         } else if host.stage == .route || isRouteUnder, let route = page.route {
             route(routeSeen)
         }
@@ -295,7 +320,7 @@ public struct StoryRunView: View {
     }
 
     private func duel(_ spot: RollSpot) -> some View {
-        StoryHostDuel(spot: spot, store: store, look: look, palette: palette, pet: pet, haptics: { haptics }, origin: host.stage == .story ? reach.dieFrame() : nil,
+        StoryHostDuel(spot: spot, store: store, look: look, palette: palette, pet: pet, haptics: { haptics && !isEntering }, origin: host.stage == .story ? reach.dieFrame() : nil,
                       title: page.title, home: { reach.dieFrame() }, isHolding: $isDragging, onFinish: { isStanding = true }, onGone: gone, onBack: retreat,
                       split: placeScope.flatMap { StorySplitDefaults().load($0) }, onSplit: { if let placeScope { StorySplitDefaults().save($0, placeScope) } },
                       onPet: { spot != .start && walkBack($0) })

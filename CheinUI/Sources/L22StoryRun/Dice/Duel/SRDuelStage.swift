@@ -33,7 +33,7 @@ struct SRDuelStage<Ground: View, Win: View, Pet: View, Die: View>: View {
                 ZStack(alignment: .topLeading) {
                     SRDuelBack(scene: director.scene, kind: director.input.kind, ground: ground, win: win, pet: pet, die: die)
                         .accessibilityHidden(true)
-                    SRDuelFront(director: director, size: size, picture: picture)
+                    SRDuelFront(director: director, size: size, picture: picture).hushedOnEntrance()
                 }
                 .opacity(director.isOut ? 0 : 1)
                 .animation(.linear(duration: reduceMotion ? 0 : 0.4), value: director.isOut)

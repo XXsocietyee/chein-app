@@ -49,14 +49,21 @@ public final class CheinGameLaunch {
 
     public func hold(_ shot: Shot, for play: [String: String], now: Date = Date()) { held = (shot, Self.scope(play), account(), now) }
 
-    /// 只给同一局、同一个账号。问过一次就没了。
-    public func take(_ play: [String: String], now: Date = Date()) -> Shot? {
-        defer { held = nil }
-        guard let held, held.play == Self.scope(play), held.account == account(), now.timeIntervalSince(held.at) < 5 else { return nil }
-        return held.shot
+    /// 拿走的那一份，只给同一局用。
+    public struct Taken {
+        public let shot: Shot
+        fileprivate let play: [String: String]
+        public func fits(_ params: [String: String]) -> Bool { play == CheinGameLaunch.scope(params) }
     }
 
-    private static func scope(_ play: [String: String]) -> [String: String] { play.filter { ["activityId", "topicId"].contains($0.key) } }
+    /// 只给同一个账号。问过一次就没了。
+    public func take(now: Date = Date()) -> Taken? {
+        defer { held = nil }
+        guard let held, held.account == account(), now.timeIntervalSince(held.at) < 5 else { return nil }
+        return Taken(shot: held.shot, play: held.play)
+    }
+
+    fileprivate nonisolated static func scope(_ play: [String: String]) -> [String: String] { play.filter { ["activityId", "topicId"].contains($0.key) } }
 
     #if canImport(UIKit)
     fileprivate weak var card: UIView?

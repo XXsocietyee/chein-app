@@ -433,6 +433,7 @@ struct SRPetView: View {
                     .fixedSize()
                     .background { GeometryReader { g in Color.clear.onChange(of: g.size, initial: true) { _, now in size = now } } }
                     .position(x: at.x, y: at.y)
+                    .hushedOnEntrance()
                     .transition(.opacity)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)   // 说的时候已经念过一遍

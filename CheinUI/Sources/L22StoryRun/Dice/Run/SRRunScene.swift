@@ -49,7 +49,7 @@ struct SRRunScene: View {
                 if let kit {
                     stage(kit).id(ObjectIdentifier(kit))
                     // 不套镜头：推近和震动的时候它不动。
-                    SRRunBar(look: look, palette: palette, title: title, director: kit.director, isHolding: isHolding) { back(g) }
+                    SRRunBar(look: look, palette: palette, title: title, director: kit.director, isHolding: isHolding) { back(g) }.hushedOnEntrance()
                 }
             }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

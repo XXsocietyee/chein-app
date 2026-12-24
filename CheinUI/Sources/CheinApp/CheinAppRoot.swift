@@ -187,6 +187,9 @@ public enum CheinApp {
         #endif
         CheinGameReportEntry.canSend = { L19GameReport.sender != nil }
         U3GameChannelEntry.install()
+        #if canImport(UIKit)
+        L19StoryRunEntry.install()
+        #endif
         CheinRoute.resolver = { id, state, params in
             // The frame owns the root tabs; a link to a root tab from inside a lane opens the tab page
             // itself, never a second shell.

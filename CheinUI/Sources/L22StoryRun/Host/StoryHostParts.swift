@@ -9,21 +9,30 @@ import SwiftUI
 /// 进游戏的飞行。网页那四套定下来以前先是落点：掷骰的那块地，宠物已经在那儿等。
 /// 没备好就一直飞，备好了才落地；读不到给一个重来。
 struct StoryHostFlight: View {
+    /// 从票夹进来的有进场盖着，这里什么都不画，只等备好。
+    var isBare = false
     let isReady: Bool, failed: Bool, pets: PetSheetStore, pet: Pet, skin: Skin, reduced: Bool, retry: () -> Void, onLanded: () -> Void
     var body: some View {
         VStack(spacing: 24) {
-            StoryHostPetFrame(pets: pets, sheet: PetSheet(pet, failed ? .sad : .idle, .stage), reduced: reduced).frame(width: 180)
-            if failed {
-                Button(action: retry) {
-                    Label("再试一次", systemImage: "arrow.clockwise").font(.body.weight(.semibold))
-                        .foregroundStyle(Color(skin.primary.ink)).padding(.horizontal, 24).frame(minHeight: 50)
-                        .background(Color(skin.primary.fill), in: Capsule())
-                }
-                .buttonStyle(.plain)
+            if !isBare {
+                StoryHostPetFrame(pets: pets, sheet: PetSheet(pet, failed ? .sad : .idle, .stage), reduced: reduced).frame(width: 180)
+                if failed { StoryHostRetry(skin: skin, act: retry) }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onChange(of: isReady, initial: true) { _, now in if now { onLanded() } }
+    }
+}
+
+struct StoryHostRetry: View {
+    let skin: Skin, act: () -> Void
+    var body: some View {
+        Button(action: act) {
+            Label("再试一次", systemImage: "arrow.clockwise").font(.body.weight(.semibold))
+                .foregroundStyle(Color(skin.primary.ink)).padding(.horizontal, 24).frame(minHeight: 50)
+                .background(Color(skin.primary.fill), in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }
 
