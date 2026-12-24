@@ -11,7 +11,7 @@ You are a cloud agent for the UI lead ui-1 (owner of CheinDesign, the frame and 
 
 ## How you work
 1. Base: the current head of `ui/batch-1222-b27`. Read the area's `Catalog.swift` (page ids and states), then for each page the live branch: `CheinData.resolve(L..Data.self)`, `CheinData.samplesAllowed` (true only in previews and the review host), the adapters `App/CheinData*Live.swift`. Follow every button, row, menu item and sheet of the LIVE page to its end: which page or request, does the page id exist, does the parameter it needs come along, is the route allowed in Release (`Core/TestHostOnlyRouteAdmission*`, `ReleaseReviewedRouteAdmission*`). Look also from the other side: who links to the page, can a player reach it at all.
-2. Pictures: branches `parity-pairs/ui/batch-1222-b25` (if it exists by then), otherwise `-b22`, then `-b20`: one picture per page and state, HTML left, app right (sample data). Fetch the branch and look at EVERY picture of your pages. Where a picture is missing or older than the last change of the page, render the HTML state at 402 x 874 @2x (Playwright, `proto/`), and compare it with the Swift code: order, spacing tokens, sizes, texts, states.
+2. Pictures: the newest are on `parity-pairs/ui/batch-1222-b25` (since 12-23), then `-b22`, then `-b20`: one picture per page and state, HTML left, app right (sample data). Fetch the branch and look at EVERY picture of your pages. Where a picture is missing or older than the last change of the page, render the HTML state at 402 x 874 @2x (Playwright, `proto/`), and compare it with the Swift code: order, spacing tokens, sizes, texts, states.
 3. Write the status table (below) before you repair anything, and push the branch with the draft PR early.
 4. Repair every fail that is clear and small enough to be sure without a compiler; the rest goes into the list "Open" with the exact place and what it needs. Order: E, then A, then C and D. No new features, no server changes, no new routes. If a fix belongs in the kit (`CheinDesign`, `CheinRoute`), make it only if every caller stays correct, and name it.
 
@@ -52,3 +52,7 @@ A to E: `ok`, `FAIL`, or `?` with the reason (for example "no picture"). `ok` on
 
 ## Play buttons need an id (review, 12-22 18:11 PST)
 The play page needs `activityId` or `topicId` in the push (`CheinAppRoot`, `L19RootParams`); without one a real play shows 链接已失效. `TicketViews.swift:1084` does it right. For each button that opens it: pass the id the page already has, or hide the button in Release when there is none. Known places: `L16Growth/CharacterPage.swift:100` (开始游戏并建卡), `L05Journey/JourneySeats.swift:59`, `L01Frame/Shell.swift:293`, and in L20Play `Hub.swift:337`, `Team.swift:657`, `Fid5Circle.swift:39,60`, `Arrive.swift:170-185,825` if a live player reaches them.
+
+## Save your work as you go (12-24)
+All agents were stopped by a usage limit on 12-23 at 02:20 UTC, and what was not pushed was lost. So: commit and push after EVERY page you finish, not at the end, and keep the status table in the PR text up to date with each push. First look whether your branch and your PR exist already; if so, read the PR text and continue from there, never start again.
+The owner's newest word (12-23): completing the UI comes first, everything else waits. No side work.
