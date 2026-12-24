@@ -48,7 +48,7 @@ struct POIDetailLivePage: View {
     }
 
     private var favourite: PlaceCardFavouriteData? {
-        guard let live = CheinData.resolve(PlaceCardFavouriteData.self), live.isAvailable else { return nil }
+        guard let live = l03Live(PlaceCardFavouriteData.self), live.isAvailable else { return nil }
         return live
     }
 

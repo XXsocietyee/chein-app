@@ -43,6 +43,8 @@ struct L03NearbyTeamSheet: View {
     var busy = false
     /// False hides the secondary (withdraw) button (live: no withdraw read yet).
     var canWithdraw = true
+    /// False when the team names no activity (the live nearby read has none): 去买这场的票 has nowhere to go and is left out.
+    var canBuyTicket = true
     var onPrimary: () -> Void
     var onWithdraw: () -> Void
     var onReport: () -> Void
@@ -67,7 +69,7 @@ struct L03NearbyTeamSheet: View {
             .padding(.top, CheinRadius.s)
             note
                 .padding(.top, CheinSpace.side)
-            if let primary = join.primary {
+            if let primary = join.primary, canBuyTicket || mode != "team" {
                 CheinButton(primary.text(lang), enabled: !busy, action: onPrimary)
                     .padding(.top, 18)
             }
@@ -131,6 +133,8 @@ struct L03NearbyTeamSheet: View {
 
 /// Prototype `fail` sheet: joining needs this session's ticket first.
 struct L03NearbyFailSheet: View {
+    /// False when there is no activity to buy for (live): 去买票 is left out, 暂不 stays.
+    var canBuy = true
     var onBuy: () -> Void
     var onClose: () -> Void
     @Environment(\.cheinLang) private var lang
@@ -143,7 +147,9 @@ struct L03NearbyFailSheet: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
             HStack(alignment: .top, spacing: 10) {
-                CheinButton(L03NearbyStateCopy.buyTicket.text(lang), action: onBuy)
+                if canBuy {
+                    CheinButton(L03NearbyStateCopy.buyTicket.text(lang), action: onBuy)
+                }
                 CheinButton(L03NearbyStateCopy.notNow.text(lang), kind: .secondary, action: onClose)
             }
         }

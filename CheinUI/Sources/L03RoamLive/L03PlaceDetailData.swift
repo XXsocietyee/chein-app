@@ -99,7 +99,7 @@ public final class L03PlaceDetailLive: L03PlaceDetailData {
 }
 
 enum L03PlaceDetailWire {
-    @MainActor static var data: L03PlaceDetailData? { CheinData.resolve(L03PlaceDetailData.self) }
+    @MainActor static var data: L03PlaceDetailData? { l03Live(L03PlaceDetailData.self) }
 
     /// A node id is a positive integer; anything else (`p1`, empty) is not a node.
     static func poiID(_ raw: String?) -> Int? {

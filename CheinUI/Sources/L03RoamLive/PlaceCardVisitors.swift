@@ -138,7 +138,7 @@ struct PlaceCardVisitorsRow: View {
     private func load() async {
         loaded = nil
         guard fixture == nil, let roamID, roamID > 0,
-              let data = CheinData.resolve(PlaceCardVisitorsData.self) else { return }
+              let data = l03Live(PlaceCardVisitorsData.self) else { return }
         let result = await data.visitors(roamID: roamID)
         if Task.isCancelled { return }
         loaded = result
