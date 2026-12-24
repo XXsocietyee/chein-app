@@ -133,12 +133,7 @@ enum SRPassportStardustCover {
             let gleam = 0.3 + 0.7 * pow(0.5 + 0.5 * sin(x * 0.009 + y * 0.013 + fx / slope * 1.6), 3)
             c = Ink.mix(c, Tone(0.74, 0.77, 0.86) * (gleam * 0.62), line * (isBig ? 0.37 : 0.17))
             c *= max(1.24 - 0.92 * hypot((sx - 0.2) * 0.62, (sy - 0.12) * 0.82), 0.3)
-            // 书底下那一层灯：比书亮、比书灰，书才浮得出来
-            let l = Kit.mix(0.13, c.x * 0.3 + c.y * 0.5 + c.z * 0.2, 0.62)
-            c = Ink.mix(Tone(repeating: l), Ink.mix(Tone(repeating: 0.13), c, 0.62), 0.40)
-            let pool = exp(-(pow((sx - 0.42) * 1.5, 2) + pow((sy - 0.42) * 1.05, 2)) * 2.6)
-            c *= 0.66 + 1.75 * pool
-            c += Tone(0.055, 0.061, 0.078) * pool
+            // 书底下那盏灯在着色器里打：先算银线的光再打灯，次序反了整片桌面都会发光
             c += Tone(repeating: (Ink.hash(Double(px), Double(py)) - 0.5) / 200)
             return SIMD4(c, 1)
         }

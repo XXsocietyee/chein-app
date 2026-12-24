@@ -167,6 +167,10 @@ enum SRPassportShader {
     fragment float4 srPassDesk(Out i [[stage_in]], constant float4 *K_ [[buffer(0)]], texture2d<float> T_ [[texture(0)]]) {
         float2 q = i.position.xy / uK.xy, P_ = i.p.xy; int look = int(uGo.z + 0.5);
         float3 c = look == 0 ? stardust::bg(PASS_, q) : look == 1 ? paper::bg(PASS_, q) : look == 2 ? survival::bg(PASS_, q) : cyber::bg(PASS_, q);
+        if (look == 0) {   // 书底下那盏灯：比书亮、比书灰，书才浮得出来
+            float l = mix(0.13, dot(c, float3(0.3, 0.5, 0.2)), 0.62); float2 o = (q - 0.42) * float2(1.5, 1.05); float pool = exp(-dot(o, o) * 2.6);
+            c = mix(float3(l), mix(float3(0.13), c, 0.62), 0.40) * (0.66 + 1.75 * pool) + float3(0.055, 0.061, 0.078) * pool;
+        }
         float W = uB.x * 2.0, h = uB.y + uB.z, d = 0.072 * W, s0 = look == 1 ? 0.026 : 0.030; float2 p = P_;
         float a = span(p.x - 0.022 * W, uB.x + uB.z, s0 * W) * span(p.y - h * 0.5 - d, h * 0.5, s0 * W), b = slab(p, d, s0 * W, K_), t = span(p.x - 0.006 * W, uB.x + uB.z, 0.012 * W) * span(p.y - h * 0.5 - 0.014 * W, h * 0.5, 0.012 * W);
         float k = look == 1 ? 1.0 - (1.0 - 0.50 * a) * (1.0 - 0.50 * b * (1.0 - a)) * (1.0 - 0.35 * t) : 1.0 - (1.0 - 0.62 * a) * (1.0 - 0.62 * b * (1.0 - a)) * (1.0 - 0.45 * t);
