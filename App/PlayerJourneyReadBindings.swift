@@ -427,6 +427,8 @@ struct PlayerJourneySignInSheet: ViewModifier {
     private(set) var facts: PlayerJourneyProjection.SeatsFacts?
     /// batch 28: an invitation or withdrawal is on its way (read by the native lobby, which takes no second tap).
     private(set) var writing = false
+    /// batch 28: counts finished seat reads (the native lobby tells a lost withdrawal from a landed one by the read after it).
+    private(set) var reads = 0
     /// JSEAT-5 extras: topic head, play-mode tiles and the buyer's own name / avatar. A failed read hides only its block.
     private var head: PlayerJourneyProjection.TopicHead?
     private var tiles: [JourneyModeTile] = []
@@ -506,7 +508,14 @@ struct PlayerJourneySignInSheet: ViewModifier {
         route = MPParityRoute(miniProgramPath: "pages/gerenziliao/gerenziliao", query: [:])
     }
 
+    /// batch 28: pull to refresh in the native lobby. The same read as `load()`, awaited, so the spinner ends with the
+    /// answer; the lobby stays on screen while it reads.
+    func refresh() async {
+        await reload()
+    }
+
     private func reload() async {
+        defer { reads += 1 }
         let session = token().flatMap { AuthRequestBuilder.isValidToken($0) ? $0 : nil }
         // JSEAT-6: no valid token is `.auth` (登录). 403 stays `.denied`. Every other non-OK is `.failed`.
         guard let session else {

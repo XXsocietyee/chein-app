@@ -148,6 +148,10 @@ public enum L05SeatTransferResult: Sendable, Equatable {
     var l05PlayPage: String? { get }
     /// First read.
     func l05Load()
+    /// Pull to refresh: the same read, ending with its answer. The lobby stays on screen meanwhile.
+    func l05Refresh() async
+    /// Finished reads so far (read in the page's body): the read after a withdrawal tells whether it landed.
+    var l05Reads: Int { get }
     /// Back on screen (from another page or the background): seats and own name are read again.
     func l05ReloadOnShow()
     /// Asks the server for a seat link (or asks again for an unclear one, with the same request id).

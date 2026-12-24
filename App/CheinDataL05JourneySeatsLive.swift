@@ -83,6 +83,10 @@ import L05Journey
 
     func l05Load() { model.load() }
 
+    func l05Refresh() async { await model.refresh() }
+
+    var l05Reads: Int { model.reads }
+
     func l05ReloadOnShow() { model.reloadOnShow() }
 
     /// Only while the buyer can invite, and never while a write is on its way (the model guards it too).

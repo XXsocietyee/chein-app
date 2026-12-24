@@ -20,10 +20,12 @@ struct JourneySeatsLivePage: View {
     @State private var covers: [L05Cover] = []
     @State private var ask: L05Ask?
     @State private var toast: CheinCopy?
-    /// The last lobby drawn: a refresh that fails keeps it on screen and says 加载失败 once.
+    /// The last lobby drawn: a read (or one that fails) keeps it on screen; a failure says 加载失败 once.
     @State private var kept: L05SeatsContent?
     /// The invitation the player confirmed withdrawing; 已撤回 only once its row is gone after the server's answer.
     @State private var withdrawing: String?
+    /// The withdrawal's write has started: only a read after it tells whether it landed.
+    @State private var withdrawWrote = false
     /// The seat the hand-over form is open for.
     @State private var transferSeat: Int?
     /// The account the page was opened for: another one closes the form and reads the lobby again.
@@ -44,6 +46,21 @@ struct JourneySeatsLivePage: View {
     }
 
     private var signInShown: Bool { lobby?.l05SignInShown ?? false }
+
+    private var reads: Int { lobby?.l05Reads ?? 0 }
+
+    /// The lobby the server answered last; nil while only a kept one is on screen.
+    private var current: L05SeatsContent? {
+        if case .ready(let content) = live { return content }
+        return nil
+    }
+
+    /// A tap on a kept lobby (its read failed or is still on its way): read again and say so, never act on old seats.
+    private func stale() {
+        lobby?.l05Load()
+        toast = CheinCopy(zh: "加载失败", en: "Couldn't load")
+        warnings += 1
+    }
 
     var body: some View {
         L05Screen(
@@ -99,6 +116,8 @@ struct JourneySeatsLivePage: View {
         }
         .onChange(of: provider.l05SeatsAccount) { _, now in accountChanged(now) }
         .onChange(of: live) { was, now in observe(was, now) }
+        // The read after a withdrawal: the row gone is 已撤回; the row still there is a write that got no answer.
+        .onChange(of: reads) { _, _ in withdrawalRead() }
         .cheinHaptic(.success, trigger: successes)
         .cheinHaptic(.warning, trigger: warnings)
     }
@@ -134,12 +153,20 @@ struct JourneySeatsLivePage: View {
 
     /// Pull to refresh: reads again, keeps the lobby while reading; a failed read keeps it too.
     @MainActor private func refresh() async {
-        guard let lobby else { return }
-        let before = lobby.l05Live
-        lobby.l05Load()
-        for _ in 0..<40 {
-            try? await Task.sleep(nanoseconds: 100_000_000)
-            if lobby.l05Live != before { break }
+        await lobby?.l05Refresh()
+    }
+
+    private func withdrawalRead() {
+        guard let id = withdrawing, withdrawWrote, let content = current, !content.writing else { return }
+        withdrawing = nil
+        withdrawWrote = false
+        if content.actionError != nil { return }
+        if content.invited.contains(where: { $0.id == id }) {
+            toast = CheinCopy(zh: "结果未确认，请重试", en: "Not confirmed. Try again.")
+            warnings += 1
+        } else {
+            toast = CheinCopy(zh: "已撤回", en: "Withdrawn")
+            successes += 1
         }
     }
 
@@ -148,6 +175,7 @@ struct JourneySeatsLivePage: View {
         if case .ready(let content) = now {
             kept = content
             if let id = withdrawing {
+                if content.writing { withdrawWrote = true }
                 if content.actionError != nil {
                     withdrawing = nil
                 } else if !content.writing, !content.invited.contains(where: { $0.id == id }) {
@@ -157,12 +185,12 @@ struct JourneySeatsLivePage: View {
                 }
             }
         } else if Self.keepsContent(now) {
-            // A failed read with a lobby on screen keeps it and says so once.
-            if kept != nil, !Self.keepsContent(was) {
+            // A read or a failed read with a lobby on screen keeps it; a failure says so once.
+            if kept != nil, now == .failed, was != .failed {
                 toast = CheinCopy(zh: "加载失败", en: "Couldn't load")
                 warnings += 1
             }
-        } else if now != .loading {
+        } else {
             // Missing, signed out, denied: nothing of the last lobby stays.
             kept = nil
         }
@@ -170,9 +198,10 @@ struct JourneySeatsLivePage: View {
         if Self.actionRefused(was, now) { warnings += 1 }
     }
 
-    /// A failed read after a lobby was drawn keeps the lobby (pull to refresh, back on screen).
+    /// A read on its way or a failed read after a lobby was drawn keeps the lobby (pull to refresh, back on screen).
+    /// After an account change nothing is kept, so another account's seats never show.
     static func keepsContent(_ live: L05SeatsLive) -> Bool {
-        live == .failed
+        live == .failed || live == .loading
     }
 
     static func inviteIssued(_ was: L05SeatsLive, _ now: L05SeatsLive) -> Bool {
@@ -209,7 +238,11 @@ struct JourneySeatsLivePage: View {
     // MARK: Writes
 
     private func presentInvite() {
-        guard case .ready(let content) = live, content.canInvite else { return }
+        guard let content = current else {
+            if shownContent != nil { stale() }
+            return
+        }
+        guard content.canInvite else { return }
         if !content.hasInviteLink && !content.unconfirmed && content.actionError == nil {
             _ = L05SeatsTap.write(&gate, lobby) { $0.l05Invite() }
         }
@@ -225,12 +258,20 @@ struct JourneySeatsLivePage: View {
             confirm: CheinCopy(zh: "撤回", en: "Withdraw"),
             destructive: true
         ) {
-            if L05SeatsTap.write(&gate, lobby, { $0.l05Cancel(row.id) }) { withdrawing = row.id }
+            guard current != nil else { return stale() }
+            if L05SeatsTap.write(&gate, lobby, { $0.l05Cancel(row.id) }) {
+                withdrawing = row.id
+                withdrawWrote = false
+            }
         }
     }
 
     private func presentTransfer(_ seat: Int) {
-        guard shownContent?.transferable.contains(seat) == true else { return }
+        guard let content = current else {
+            if shownContent != nil { stale() }
+            return
+        }
+        guard content.transferable.contains(seat) else { return }
         transferSeat = seat
         covers.append(L05Cover(kind: "transfer", full: true, title: CheinCopy(zh: "转赠第 \(seat) 席", en: "Transfer seat \(seat)")))
     }
@@ -323,6 +364,7 @@ struct JourneySeatsLivePage: View {
                     if content.unconfirmed {
                         // The same invitation asked again with the same request id: never a second one.
                         L05LinkButton(title: CheinCopy(zh: "查询结果", en: "Check the result")) {
+                            guard current != nil else { return stale() }
                             _ = L05SeatsTap.write(&gate, lobby) { $0.l05Invite() }
                         }
                         .disabled(content.writing)
@@ -381,7 +423,7 @@ struct JourneySeatsLivePage: View {
                 .accessibilityValue(Text([row.who, Self.kindLabel(row.kind).text(lang), row.expires].compactMap { $0 }.joined(separator: " · ")))
                 if row.canCancel {
                     L05LinkButton(title: CheinCopy(zh: "撤回", en: "Withdraw"), danger: true) { askWithdraw(row) }
-                        .disabled(withdrawing == row.id)
+                        .disabled(current?.writing == true && withdrawing == row.id)
                         .accessibilityLabel(Text(CheinCopy(zh: "撤回第 \(row.no) 席邀请", en: "Withdraw the invitation for seat \(row.no)").text(lang)))
                 }
             }
@@ -531,11 +573,12 @@ struct L05LiveSeat: View {
                 .frame(width: L05InvSize.seatCircle, height: L05InvSize.seatCircle)
                 .opacity(circle.kind == .expired ? 0.45 : 1)
                 if circle.kind == .me {
-                    L05Text(copy: CheinCopy(zh: "房主", en: "Host"), style: .caption, weight: .semibold, color: CheinColor.primaryText, align: .center)
+                    L05Text(copy: CheinCopy(zh: "房主", en: "Host"), style: .caption, weight: .semibold, color: CheinColor.textPrimary, align: .center)
                         .fixedSize()
                         .padding(.horizontal, CheinRadius.xs / 2 + 1)
                         .padding(.vertical, 1)
-                        .background(CheinColor.warning, in: CheinRadius.continuous(CheinRadius.xs / 2 + 1))
+                        // 房主 chip: black, white and grey only (colour rule).
+                            .background(CheinColor.settingsGround, in: CheinRadius.continuous(CheinRadius.xs / 2 + 1))
                         .offset(y: CheinRadius.xs / 2)
                 }
             }

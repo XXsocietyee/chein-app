@@ -281,10 +281,19 @@ import Observation
         Task { @MainActor in
             await L05LiveSample.late()
             l05Live = answer
+            l05Reads += 1
         }
     }
 
     func l05ReloadOnShow() { l05Load() }
+
+    private(set) var l05Reads = 0
+
+    func l05Refresh() async {
+        await L05LiveSample.late()
+        l05Live = answer
+        l05Reads += 1
+    }
 
     func l05Invite() {
         guard !content.writing else { return }

@@ -115,5 +115,25 @@ class JourneySeatsLiveTests(unittest.TestCase):
         self.assertNotIn('MPParityDeepLinkEntry', adapter)
 
 
+    def test_review_8885_withdraw_stale_lobby_and_refresh(self):
+        page = code(PAGE)
+        # 撤回 is disabled only while its write is on its way; the read after it decides the line.
+        self.assertIn('.disabled(current?.writing == true && withdrawing == row.id)', page)
+        self.assertIn('.onChange(of: reads) { _, _ in withdrawalRead() }', page)
+        self.assertIn('结果未确认，请重试', page)
+        # A kept lobby (read failed or on its way) reads again and says 加载失败 instead of acting.
+        self.assertIn('live == .failed || live == .loading', page)
+        self.assertEqual(page.count('stale()'), 5)
+        # Pull to refresh ends with the answer: the model's own read, awaited.
+        self.assertIn('await lobby?.l05Refresh()', page)
+        self.assertNotIn('Task.sleep', page.split('private func refresh() async {', 1)[1].split('\n    }', 1)[0])
+        self.assertIn('func l05Refresh() async { await model.refresh() }', code(ADAPTER))
+        model = code(MODEL)
+        self.assertIn('func refresh() async {\n        await reload()\n    }', model)
+        # The 房主 chip is black, white or grey.
+        for path in (PAGE, 'CheinUI/Sources/L05Journey/JourneySeats.swift'):
+            self.assertNotIn('CheinColor.warning', code(path), path)
+
+
 if __name__ == '__main__':
     unittest.main()

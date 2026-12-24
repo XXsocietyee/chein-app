@@ -73,6 +73,8 @@ private func lobby(_ edit: (inout L05SeatsContent) -> Void = { _ in }) -> L05Sea
 
 @MainActor @Test func aFailedRefreshKeepsTheLobby() {
     #expect(JourneySeatsLivePage.keepsContent(.failed))
+    // A read on its way keeps it too (the next pull after a failed one).
+    #expect(JourneySeatsLivePage.keepsContent(.loading))
     #expect(!JourneySeatsLivePage.keepsContent(.signedOut))
     #expect(!JourneySeatsLivePage.keepsContent(.missing))
     #expect(!JourneySeatsLivePage.keepsContent(.denied(nil)))
@@ -90,7 +92,9 @@ private func lobby(_ edit: (inout L05SeatsContent) -> Void = { _ in }) -> L05Sea
 
     init(_ live: L05SeatsLive) { l05Live = live }
 
+    var l05Reads = 0
     func l05Load() {}
+    func l05Refresh() async {}
     func l05ReloadOnShow() {}
     func l05Invite() { invites += 1 }
     func l05InviteShared() {}
