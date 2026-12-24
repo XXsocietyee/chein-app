@@ -112,5 +112,25 @@ class StateIcons(unittest.TestCase):
         self.assertIn('L01TabState(\n                        symbol: "person.fill"', me)
 
 
+class OnboardingHeadlines(unittest.TestCase):
+    """Point 6: onb-hero (40/1.12) and onb-stamp (34/1.18) lines stand at the HTML's distance at normal sizes."""
+
+    def test_headline_view(self):
+        text = read('CheinUI/Sources/L01Frame/Onboarding.swift')
+        view = text[text.index('struct L01OnbHeadline: View {'):text.index('// MARK: - 1 · onb-hero')]
+        self.assertIn('static let natural: CGFloat = 1.45', view)
+        self.assertIn('@ScaledMetric(relativeTo: .largeTitle) private var scale: CGFloat = 1', view)
+        self.assertIn('if typeSize.isAccessibilitySize || lines.count < 2 {', view)
+        self.assertIn('spacing: min(0, (lineHeight - Self.natural) * size * scale)', view)
+        self.assertIn('.accessibilityElement(children: .ignore)', view)
+        self.assertIn('.accessibilityAddTraits(.isHeader)', view)
+        self.assertNotIn('clipped', view)
+        self.assertNotIn('lineLimit', view)
+        self.assertIn('size: 40, lineHeight: 1.12)', text)
+        self.assertIn('size: 34, lineHeight: 1.18, tracking: 0.5)', text)
+        # 40 * (1.12 - 1.45) = -13.2 pt: 58 pt -> 45 pt between the two baselines.
+        self.assertAlmostEqual(40 * 1.45 + 40 * (1.12 - 1.45), 44.8, places=1)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -487,6 +487,49 @@ fileprivate struct L01OnbInk: View {
     }
 }
 
+/// `.onb-h1` / `.onb-h2`: a headline of `\n`-separated lines that stand `size * lineHeight` apart, as the HTML's CSS
+/// line height. The black serif's natural line height is about 1.45 em, so at normal text sizes each line is its own
+/// `Text` in a `VStack` with a scaled negative spacing (the glyphs only overlap the next line's empty leading; nothing
+/// is clipped). At accessibility sizes the lines wrap as one `Text` and keep the natural distance. VoiceOver reads
+/// one header.
+struct L01OnbHeadline: View {
+    let copy: CheinCopy
+    let size: CGFloat
+    /// The CSS `line-height` (a factor of the font size).
+    let lineHeight: CGFloat
+    var tracking: CGFloat = 0
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .largeTitle) private var scale: CGFloat = 1
+
+    /// The natural line height of the bundled black serif, in em.
+    static let natural: CGFloat = 1.45
+
+    var body: some View {
+        let text = copy.text(lang)
+        let lines = text.components(separatedBy: "\n")
+        Group {
+            if typeSize.isAccessibilitySize || lines.count < 2 {
+                line(text)
+            } else {
+                VStack(alignment: .leading, spacing: min(0, (lineHeight - Self.natural) * size * scale)) {
+                    ForEach(Array(lines.enumerated()), id: \.offset) { _, part in line(part) }
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(lines.joined(separator: lang == .en ? " " : "")))
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private func line(_ value: String) -> some View {
+        Text(value)
+            .font(.cheinSerif(size, relativeTo: .largeTitle))
+            .tracking(tracking)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 // MARK: - 1 · onb-hero
 
 struct OnbHeroPage: View {
@@ -508,10 +551,9 @@ struct OnbHeroPage: View {
                     .l01OnbRise(1)
                     .padding(.bottom, 14)
                 // `.onb-h1`: 800 40 px / 1.12 — larger than the 34 pt large-title token.
-                L01Text(CheinCopy(zh: "你的城市，\n还在雾里。", en: "Your city is\nstill in the fog."))
-                    .font(.cheinSerif(40, relativeTo: .largeTitle)) // `.onb-h1` 40 px serif 900
+                L01OnbHeadline(copy: CheinCopy(zh: "你的城市，\n还在雾里。", en: "Your city is\nstill in the fog."),
+                               size: 40, lineHeight: 1.12)
                     .foregroundStyle(CheinColor.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
                     .l01OnbRise(2)
                     .padding(.bottom, 12)
                 L01Text(CheinCopy(zh: "走到哪里，就在哪里盖一枚印。", en: "Wherever you walk, leave a seal."))
@@ -1359,13 +1401,12 @@ struct OnbStampPage: View {
                 L01OnbTopBar(step: 3)
                 VStack(alignment: .leading, spacing: 0) {
                     location.l01OnbRise(0)
-                    L01Text(manual
+                    // `.onb-h2`: 800 34 px / 1.18.
+                    L01OnbHeadline(copy: manual
                         ? CheinCopy(zh: "从这里开始，\n盖下第一枚印", en: "Start here:\nstamp your first seal.")
-                        : CheinCopy(zh: "在你站的地方，\n盖下第一枚印", en: "Where you stand,\nstamp your first seal."))
-                        .font(.cheinSerif(34, relativeTo: .largeTitle))
-                        .tracking(0.5)
+                        : CheinCopy(zh: "在你站的地方，\n盖下第一枚印", en: "Where you stand,\nstamp your first seal."),
+                                   size: 34, lineHeight: 1.18, tracking: 0.5)
                         .foregroundStyle(CheinColor.textPrimary)
-                        .accessibilityAddTraits(.isHeader)
                         .padding(.bottom, 10)
                         .l01OnbRise(1)
                     L01Text(sub)
