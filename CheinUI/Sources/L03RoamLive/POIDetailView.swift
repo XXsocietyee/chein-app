@@ -642,7 +642,7 @@ struct POIDetailPage: View {
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
                     .buttonStyle(L03L03MapPressStyle())
-                    .accessibilityLabel(lang == .en ? "\(index) Star" : "\(index)星")
+                    .accessibilityLabel(lang == .en ? "\(index) \(index == 1 ? "star" : "stars")" : "\(index)星")
                 }
             }
             TextField(L03Text.reviewHint.text(lang), text: $reviewText, axis: .vertical)
@@ -714,7 +714,7 @@ struct POIDetailPage: View {
     private func creditButton(_ source: String) -> some View {
         VStack(alignment: .leading, spacing: L03Measure.tight) {
             Button { credit.toggle() } label: {
-                Text(credit ? CheinCopy(zh: "资料来源 收起", en: "Source Collapse").text(lang) : L03Text.sourceMore.text(lang))
+                Text(credit ? CheinCopy(zh: "资料来源 收起", en: "Source (collapse)").text(lang) : L03Text.sourceMore.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l03Fit()
@@ -740,7 +740,7 @@ struct POIDetailPage: View {
     }
 
     private func photoLabel(_ index: Int) -> String {
-        lang == .en ? "Switch to # \(index + 1) photos" : "切换第\(index + 1)张照片"
+        lang == .en ? "Show photo \(index + 1)" : "切换第\(index + 1)张照片"
     }
 
     /// The HTML's map sheet with the kit's `CheinMapApp` rows (#1030): each row opens the app with the place; a refusal

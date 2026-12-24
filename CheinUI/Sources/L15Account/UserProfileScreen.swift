@@ -94,7 +94,7 @@ struct UserProfileScreen: View {
                     } else if phase == "error" {
                         AccountStatus(
                             systemImage: "exclamationmark.triangle",
-                            title: C("资料加载失败", "Couldn't load info"),
+                            title: C("资料加载失败", "Couldn't load profile"),
                             detail: C("网络异常，请稍后重试", "Network error. Please try again later."),
                             actionTitle: C("重试", "Retry")
                         ) {
@@ -648,14 +648,14 @@ struct UserProfileScreen: View {
         } else if tab == 1 {
             AccountGroup(rise: 0) {
                 AccountRow(title: C("徽章 6 枚", "6 badges"), subtitle: C("夜行者 · 初探 · 开始在场", "Night walker · First look · Start on site"), systemImage: "medal", action: { hub.go("badges") })
-                AccountRow(title: C("总积分榜 · 第 4 名", "#4 on the points leaderboard"), subtitle: C("本周 +320 EXP", "This week +320 XP"), systemImage: "trophy", action: { hub.go("leaderboard") })
+                AccountRow(title: C("总积分榜 · 第 4 名", "#4 on the points leaderboard"), subtitle: C("本周 +320 EXP", "+320 XP this week"), systemImage: "trophy", action: { hub.go("leaderboard") })
             }
             .padding(.top, CheinSpace.side)
         } else {
             AccountGroup {
                 AccountRow(
                     title: C("个人介绍", "Bio"),
-                    subtitle: isSelf ? (selfIntro.isEmpty ? C("未填写", "Not set") : C(selfIntro, selfIntro)) : C("喜欢胶片和老街的人。", "For people who love film and old streets."),
+                    subtitle: isSelf ? (selfIntro.isEmpty ? C("未填写", "Not set") : C(selfIntro, selfIntro)) : C("喜欢胶片和老街的人。", "Someone who loves film and old streets."),
                     action: aboutBio
                 )
                 .cheinMenuSource()
@@ -706,7 +706,7 @@ struct UserProfileScreen: View {
                                     .background(CheinColor.secondaryFill, in: Capsule())
                             }
                             .buttonStyle(AccountPressStyle())
-                            .accessibilityHint(Text(hub.text(C("再次读取更多帖文", "Loads more posts again"))))
+                            .accessibilityHint(Text(hub.text(C("再次读取更多帖文", "Tries again to load more posts"))))
                         }
                     }
                     .padding(.horizontal, CheinSpace.side)
@@ -739,13 +739,13 @@ struct UserProfileScreen: View {
         let interests = profile?.interests ?? []
         let works = profile?.workPictureURLs ?? []
         if intro == nil, interests.isEmpty, profile?.city == nil, works.isEmpty {
-            AccountStatus(systemImage: "person.text.rectangle", title: C("还没有个人介绍", "No introduction yet"))
+            AccountStatus(systemImage: "person.text.rectangle", title: C("还没有个人介绍", "No bio yet"))
         } else {
             AccountGroup {
                 if let intro {
                     AccountRow(title: C("个人介绍", "Bio"), subtitle: C(intro, intro), showsChevron: false) {
                         hub.choose(nil, [
-                            AccountAction(title: C("复制简介", "Copy description")) {
+                            AccountAction(title: C("复制简介", "Copy bio")) {
                                 CheinShareTargets.copy(intro)
                                 hub.say(C("已复制简介", "Bio copied"), haptic: .selection)
                             }
@@ -788,9 +788,9 @@ struct UserProfileScreen: View {
             hub.go("profile-edit")
         } else {
             hub.choose(nil, [
-                AccountAction(title: C("复制简介", "Copy description")) {
+                AccountAction(title: C("复制简介", "Copy bio")) {
                     // The bio shown on the row, written before the message says it was copied.
-                    CheinShareTargets.copy(hub.text(C("喜欢胶片和老街的人。", "For people who love film and old streets.")))
+                    CheinShareTargets.copy(hub.text(C("喜欢胶片和老街的人。", "Someone who loves film and old streets.")))
                     hub.say(C("已复制简介", "Bio copied"))
                 }
             ])

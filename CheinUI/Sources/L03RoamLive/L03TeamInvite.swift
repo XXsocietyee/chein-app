@@ -45,7 +45,7 @@ struct L03TeamInvite: Equatable {
     )
 
     /// `.ivA-pin .lb small`: where and when the team meets (SESSIONS[0]).
-    static let sampleMeet = CheinCopy(zh: "外白渡桥北 · 19:30", en: "Garden Bridge north · 19:30")
+    static let sampleMeet = CheinCopy(zh: "外白渡桥北 · 19:30", en: "Waibaidu Bridge north · 19:30")
 }
 
 private enum L03InviteMetric {

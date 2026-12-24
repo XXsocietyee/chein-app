@@ -777,7 +777,7 @@ struct L01ThreadCard: View {
                         .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 8) {
-                        L01Text(isTopic ? CheinCopy(zh: "主题", en: "Theme") : CheinCopy(zh: "玩法模板", en: "Gameplay template"))
+                        L01Text(isTopic ? CheinCopy(zh: "主题", en: "Theme") : CheinCopy(zh: "玩法模板", en: "Game template"))
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(CheinColor.accent)
                         L01Text(play.title)

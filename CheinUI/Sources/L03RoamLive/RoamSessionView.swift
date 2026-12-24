@@ -287,12 +287,12 @@ struct RoamSessionPage: View {
 
     private var peopleChip: String {
         if L03Data.runners.count == 3 { return L03Text.nearbyThree.text(lang) }
-        return lang == .en ? "Nearby \(L03Data.runners.count) people" : "附近 \(L03Data.runners.count) 人"
+        return lang == .en ? "\(L03Data.runners.count) \(L03Data.runners.count == 1 ? "person" : "people") nearby" : "附近 \(L03Data.runners.count) 人"
     }
 
     private var nearbyA11y: String {
         if L03Data.runners.count == 3 { return L03Text.nearbyThreeA11y.text(lang) }
-        return lang == .en ? "Nearby \(L03Data.runners.count) explorers" : "附近 \(L03Data.runners.count) 位探索者"
+        return lang == .en ? "\(L03Data.runners.count) \(L03Data.runners.count == 1 ? "explorer" : "explorers") nearby" : "附近 \(L03Data.runners.count) 位探索者"
     }
 
     private var challengeChip: String {

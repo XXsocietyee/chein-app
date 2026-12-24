@@ -530,7 +530,7 @@ struct RoamNearbyPage: View {
         if shown == "loading" { return L03NearbyCopy.nearby.text(lang) }
         let count = stripTeams.count
         if count == 0 { return L03NearbyCopy.zeroNodes.text(lang) }
-        return lang == .en ? "Nearby · \(count) teams" : "附近 · \(count) 支队伍"
+        return lang == .en ? "Nearby · \(count) \(count == 1 ? "team" : "teams")" : "附近 · \(count) 支队伍"
     }
 
     /// `.xcxn-strip`: team cards (350 × 139 photo cards) or the empty card.
@@ -1287,20 +1287,20 @@ enum L03NearbyLive {
     static let inTeam = CheinCopy(zh: "已在队伍中", en: "Already in this team")
     static let rejected = CheinCopy(zh: "申请未通过", en: "Request declined")
     static let unavailable = CheinCopy(zh: "暂不可申请", en: "Can't request right now")
-    static let leaderTitle = CheinCopy(zh: "我的队伍 · 外滩夜行 周五场", en: "My team · The Bund night walk, Friday")
+    static let leaderTitle = CheinCopy(zh: "我的队伍 · 外滩夜行 周五场", en: "My team · Bund Night Walk, Friday")
     static let noRequests = CheinCopy(zh: "暂无申请", en: "No requests")
     static let applicant = CheinCopy(zh: "小北", en: "Xiao Bei")
     static let applicantNote = CheinCopy(zh: "同场两个人，十九点半到外滩源", en: "Two of us in this session, at Rockbund by 7:30 PM")
     static let decline = CheinCopy(zh: "拒绝", en: "Decline")
-    static let agree = CheinCopy(zh: "同意", en: "Agree")
-    static let declineTitle = CheinCopy(zh: "拒绝这条申请？", en: "Decline this application?")
-    static let declineMsg = CheinCopy(zh: "拒绝后对方不能再申请加入这支队伍。此操作不可撤销。", en: "After you decline, they can't apply to this team again. This can't be undone.")
+    static let agree = CheinCopy(zh: "同意", en: "Approve")
+    static let declineTitle = CheinCopy(zh: "拒绝这条申请？", en: "Decline this request?")
+    static let declineMsg = CheinCopy(zh: "拒绝后对方不能再申请加入这支队伍。此操作不可撤销。", en: "After you decline, they can't request to join this team again. This can't be undone.")
     static let declineRequest = CheinCopy(zh: "拒绝申请", en: "Decline request")
     static let declined = CheinCopy(zh: "已拒绝申请", en: "Request declined")
-    static let agreed = CheinCopy(zh: "已同意", en: "Agreed")
-    static let applyTitle = CheinCopy(zh: "申请加入这支队伍", en: "Apply to join this team")
-    static let applyNoteName = CheinCopy(zh: "给队长的话", en: "Note for the leader")
-    static let applyHint = CheinCopy(zh: "想跟队长说一句（可选）：同场打算、几个人…", en: "A note for the leader (optional)")
+    static let agreed = CheinCopy(zh: "已同意", en: "Approved")
+    static let applyTitle = CheinCopy(zh: "申请加入这支队伍", en: "Request to join this team")
+    static let applyNoteName = CheinCopy(zh: "给队长的话", en: "Note for the captain")
+    static let applyHint = CheinCopy(zh: "想跟队长说一句（可选）：同场打算、几个人…", en: "A note for the captain (optional)")
     static let submitApply = CheinCopy(zh: "提交申请", en: "Submit request")
 
     static func team(_ team: L03LiveTeam, around area: L03LiveNearby) -> L03Team {

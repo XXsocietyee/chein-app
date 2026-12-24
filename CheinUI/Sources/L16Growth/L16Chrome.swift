@@ -53,9 +53,9 @@ enum L16Outside {
         case "roam":
             CheinCopy(zh: "已打开漫游", en: "Opened Roam")
         case "play-session":
-            CheinCopy(zh: "已打开对局", en: "Opened the session")
+            CheinCopy(zh: "已打开对局", en: "Opened the run")
         case "play-hub":
-            CheinCopy(zh: "已打开玩法", en: "Opened play")
+            CheinCopy(zh: "已打开玩法", en: "Opened games")
         case "city-stamp":
             CheinCopy(zh: "已打开邮票册", en: "Opened the stamp album")
         case "roam-passport":

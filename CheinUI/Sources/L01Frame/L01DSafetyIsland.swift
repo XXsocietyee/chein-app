@@ -27,7 +27,7 @@ struct L01DIslandBanner: View {
                     .frame(width: CheinSpace.hit - 4, height: CheinSpace.hit - 4)
                     .clipShape(Circle())
                     VStack(alignment: .leading, spacing: 2) {
-                        L01Text(CheinCopy(zh: "夜行安全", en: "Night Walk Safety"))
+                        L01Text(CheinCopy(zh: "夜行安全", en: "Night safety"))
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(CheinColor.textTertiary)
                         L01Text(title)

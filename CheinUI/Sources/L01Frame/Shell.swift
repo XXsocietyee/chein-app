@@ -778,7 +778,7 @@ struct L01ShellBody: View {
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             }
             .buttonStyle(L01PressStyle())
-            .accessibilityLabel(Text(CheinCopy(zh: "查看主题 外滩夜行", en: "View theme Bund Night Walk").text(lang)))
+            .accessibilityLabel(Text(CheinCopy(zh: "查看主题 外滩夜行", en: "View theme: Bund Night Walk").text(lang)))
             L01Text(CheinCopy(zh: "想邀请你作为第 3 站的 NPC，一起把这条线跑起来。", en: "I'd like you to be the NPC for stop 3 so we can get this route running together."))
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -788,7 +788,7 @@ struct L01ShellBody: View {
                     session.dismissSheet()
                 }
                 L01Button(title: CheinCopy(zh: "接受合作", en: "Accept collaboration")) {
-                    session.toast(CheinCopy(zh: "已接受合作，主办方会收到通知", en: "Collaboration accepted. The host will be notified"))
+                    session.toast(CheinCopy(zh: "已接受合作，主办方会收到通知", en: "Collaboration accepted. The organizer will be notified"))
                     session.dismissSheet()
                 }
             }
@@ -844,7 +844,7 @@ struct ServerInfoSheet: View {
                 Button {
                     session.dismissSheet()
                     session.askConfirm(L01Ask(
-                        title: server.id == "c1" ? CheinCopy(zh: "离开「外滩夜行俱乐部」？", en: "Leave “ Bund Night Walk Club”?") : CheinCopy(zh: "离开「\(server.name.zh)」？", en: "Leave “\(server.name.en)”?"),
+                        title: server.id == "c1" ? CheinCopy(zh: "离开「外滩夜行俱乐部」？", en: "Leave “Bund Night Walk Club”?") : CheinCopy(zh: "离开「\(server.name.zh)」？", en: "Leave “\(server.name.en)”?"),
                         message: CheinCopy(zh: "离开后不会再收到这个服务器的消息，可以随时通过邀请重新加入。", en: "You’ll stop receiving messages from this server and can rejoin anytime with an invite."),
                         confirm: CheinCopy(zh: "离开", en: "Leave"),
                         destructive: true,
@@ -927,7 +927,7 @@ struct ServerInfoSheet: View {
         .buttonStyle(L01PressStyle())
         .accessibilityValue(Text(session.showAllChannels
             ? CheinCopy(zh: "已显示所有频道", en: "Showing all channels").text(lang)
-            : CheinCopy(zh: "已关闭显示所有频道", en: "Off Show all channels").text(lang))))
+            : CheinCopy(zh: "已关闭显示所有频道", en: "Show all channels turned off").text(lang))))
     }
 
     private func toggleChannels() {
@@ -935,7 +935,7 @@ struct ServerInfoSheet: View {
         if session.showAllChannels {
             session.toast(CheinCopy(zh: "已显示所有频道", en: "Showing all channels"))
         } else {
-            session.toast(CheinCopy(zh: "已关闭显示所有频道", en: "Off Show all channels"))
+            session.toast(CheinCopy(zh: "已关闭显示所有频道", en: "Show all channels turned off"))
         }
     }
 

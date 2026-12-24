@@ -137,7 +137,7 @@ struct StampAlbumPage: View {
         switch state {
         case "signed-out":
             ScrollView {
-                L05AlbFill(title: CheinCopy(zh: "登录后查看自己的册子", en: "Log in to view your album"), actionTitle: CheinCopy(zh: "去登录", en: "Log in")) {
+                L05AlbFill(title: CheinCopy(zh: "登录后查看自己的册子", en: "Sign in to view your album"), actionTitle: CheinCopy(zh: "去登录", en: "Sign in")) {
                     l05.open(CheinLink.to("login"))
                 }
             }
@@ -169,7 +169,7 @@ struct StampAlbumPage: View {
             .refreshable { if state == "normal" { await loadFirst(refreshing: true) } }
         case "next-page":
             ScrollView {
-                L05Text(copy: CheinCopy(zh: "正在读取下一页", en: "Reading next page"), style: .caption, color: CheinColor.textTertiary, align: .center)
+                L05Text(copy: CheinCopy(zh: "正在读取下一页", en: "Loading next page"), style: .caption, color: CheinColor.textTertiary, align: .center)
                     .frame(maxWidth: .infinity)
                     .padding(.top, CheinSpace.titleToContent)
             }
@@ -315,7 +315,7 @@ private struct L05AlbCollage: View {
                     .font(.chein(.largeTitle, weight: .light))
                     .foregroundStyle(CheinColor.textPrimary)
                     .monospacedDigit()
-                L05Text(copy: CheinCopy(zh: "枚", en: "pcs"), style: .footnote, color: CheinColor.textSecondary)
+                L05Text(copy: CheinCopy(zh: "枚", en: stamps.count == 1 ? "stamp" : "stamps"), style: .footnote, color: CheinColor.textSecondary)
             }
             .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
             .padding(.vertical, 6)
@@ -335,7 +335,7 @@ private struct L05AlbCollage: View {
                         .opacity(hidden == stamp.id ? 0 : (shown ? 1 : 0))
                         .zIndex(Double(index))
                         .animation(reduce ? nil : CheinMotion.pop.delay(Double(index) * 0.06), value: landed)
-                        .accessibilityLabel(Text(CheinCopy(zh: "\(stamp.place.zh) 的邮票", en: "\(stamp.place.en)’s stamp").text(lang)))
+                        .accessibilityLabel(Text(CheinCopy(zh: "\(stamp.place.zh) 的邮票", en: "Stamp from \(stamp.place.en)").text(lang)))
                     }
                 }
             }
@@ -353,7 +353,7 @@ private struct L05AlbCollage: View {
                 .frame(maxWidth: .infinity, minHeight: 1)
                 .onAppear { more() }
         } else if state == "next-page" {
-            L05Text(copy: CheinCopy(zh: "正在读取下一页", en: "Reading next page"), style: .caption, color: CheinColor.textTertiary, align: .center)
+            L05Text(copy: CheinCopy(zh: "正在读取下一页", en: "Loading next page"), style: .caption, color: CheinColor.textTertiary, align: .center)
                 .frame(maxWidth: .infinity)
         } else if state == "page-failed" {
             L05HitButton(action: retry) {
@@ -512,7 +512,7 @@ struct StampCameraPage: View {
                 VStack(spacing: CheinRadius.s) {
                     L05Text(copy: blocked, style: .body, weight: .bold, align: .center)
                     if L05JourneyLive.data?.l05IsSignedIn == false {
-                        L05AlbPillButton(title: CheinCopy(zh: "去登录", en: "Log in"), compact: true) {
+                        L05AlbPillButton(title: CheinCopy(zh: "去登录", en: "Sign in"), compact: true) {
                             l05.open(CheinLink.to("login"))
                         }
                     }
@@ -548,7 +548,7 @@ struct StampCameraPage: View {
                 saveBanner(saveCopy.title, saveCopy.detail)
             }
             if state == "shutter-fail" {
-                L05NoteBanner(copy: CheinCopy(zh: "拍摄失败", en: "The photo didn't take"))
+                L05NoteBanner(copy: CheinCopy(zh: "拍摄失败", en: "Couldn't take photo"))
                     .padding(CheinRadius.s)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
@@ -593,7 +593,7 @@ struct StampCameraPage: View {
             ask = L05Ask(
                 title: CheinCopy(zh: "去设置里开启相机？", en: "Turn on camera in Settings?"),
                 message: nil,
-                confirm: CheinCopy(zh: "去设置", en: "Go to settings"),
+                confirm: CheinCopy(zh: "去设置", en: "Go to Settings"),
                 destructive: false
             ) {
                 if L05JourneyLive.data != nil { L05JourneyCameraAccess.openSettings() }
@@ -648,7 +648,7 @@ struct StampCameraPage: View {
     private func checkLive() {
         guard let data = L05JourneyLive.data else { return }
         if !data.l05IsSignedIn {
-            blocked = CheinCopy(zh: "登录后使用集邮相机", en: "Log in to use the stamp camera")
+            blocked = CheinCopy(zh: "登录后使用集邮相机", en: "Sign in to use the stamp camera")
         } else if !data.l05StampCameraEnabled {
             blocked = CheinCopy(zh: "集邮相机暂不可用", en: "Stamp camera isn't available right now")
         } else {

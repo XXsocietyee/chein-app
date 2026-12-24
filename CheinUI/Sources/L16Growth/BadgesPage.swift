@@ -97,7 +97,7 @@ enum L16BadgeWallTab: Equatable {
         switch self {
         case .medals: return CheinCopy(zh: "勋章", en: "Badges")
         case .stamps: return CheinCopy(zh: "邮票", en: "Stamps")
-        case .collection: return CheinCopy(zh: "藏品", en: "Collection")
+        case .collection: return CheinCopy(zh: "藏品", en: "Collectibles")
         }
     }
 
@@ -189,7 +189,7 @@ struct BadgesPage: View {
                 )
             } else {
                 paneCard(
-                    L16Live.data != nil ? CheinCopy(zh: "藏品", en: "Collection") : CheinCopy(zh: "藏品 · 3 件", en: "Collection · 3 items"),
+                    L16Live.data != nil ? CheinCopy(zh: "藏品", en: "Collection") : CheinCopy(zh: "藏品 · 3 件", en: "Collectibles · 3"),
                     L16Live.data != nil ? CheinCopy(zh: "", en: "") : CheinCopy(zh: "旧码头铜钥匙 · 胶片盒 · 夜行灯", en: "Old Dock brass key · Film canister · Night-walk lantern"),
                     CheinCopy(zh: "查看藏品", en: "View collectible"),
                     to: "roam-passport"

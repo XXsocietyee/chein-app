@@ -239,7 +239,7 @@ struct AddressListScreen: View {
     }
 
     private func delete(_ person: AccountAddress) {
-        let fail = phase == "delete-failed" ? C("网络错误，请重试", "Network error, please try again") : nil
+        let fail = phase == "delete-failed" ? C("网络错误，请重试", "Network error. Please try again") : nil
         deck.danger(.addressDelete(failOnce: fail) {
             await self.finishDelete(person)
         })
@@ -349,7 +349,7 @@ struct AddressEditScreen: View {
                 AccountStatus(
                     systemImage: "exclamationmark.triangle",
                     title: C("参与人信息暂时不可用", "Participant info is unavailable right now"),
-                    detail: C("返回内容不完整，请重新加载", "The response was incomplete, please reload"),
+                    detail: C("返回内容不完整，请重新加载", "Some info didn't load. Please reload"),
                     actionTitle: C("重新加载", "Reload")
                 ) {
                     if L15ALive.data != nil { reloadTick += 1 } else { phase = "reloading" }
@@ -384,7 +384,7 @@ struct AddressEditScreen: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         // proto forms-1219g address-edit: 参与人信息 / 报名时选用，仅主办方可见.
-                        AccountLargeTitle(title: C("参与人信息", "Participant info"), subtitle: C("报名时选用，仅主办方可见", "Picked at sign-up, only the organiser sees it"))
+                        AccountLargeTitle(title: C("参与人信息", "Participant info"), subtitle: C("报名时选用，仅主办方可见", "Picked at sign-up. Only the organizer sees it"))
                         VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
                             formFields
                         }
@@ -438,7 +438,7 @@ struct AddressEditScreen: View {
     static func helpMessage(live: Bool) -> CheinCopy {
         live
             ? C("姓名和手机号只用于活动当天联系和核验。", "Name and phone are only used to reach and verify you on event day.")
-            : C("姓名和手机号只用于活动当天联系和核验，主办方在活动结束 30 天后看不到。", "Name and phone are only used to reach and verify you on event day. Organisers can’t see them 30 days after the event.")
+            : C("姓名和手机号只用于活动当天联系和核验，主办方在活动结束 30 天后看不到。", "Name and phone are only used to reach and verify you on event day. Organizers can’t see them 30 days after the event.")
     }
 
     /// proto address-edit `.lt`: 编辑参与人 for an existing row, 新增参与人 otherwise.
@@ -522,7 +522,7 @@ struct AddressEditScreen: View {
                 AccountBanner(
                     tone: .failure,
                     text: C("参与人信息没有保存", "Participant info wasn't saved"),
-                    detail: liveFailure ?? C("网络没连上，请检查后重试", "No connection, check your network and retry"),
+                    detail: liveFailure ?? C("网络没连上，请检查后重试", "No connection. Check your network and try again"),
                     actionTitle: C("重试保存", "Retry saving")
                 ) {
                     save()
@@ -1090,7 +1090,7 @@ private struct LaneDangerPanel: View {
 
     private var failedCard: some View {
         VStack(spacing: CheinSpace.side) {
-            Text(hub.text(C("没能完成", "That didn't finish")))
+            Text(hub.text(C("没能完成", "Couldn't finish")))
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
@@ -1114,7 +1114,7 @@ private struct LaneDangerPanel: View {
                 Button {
                     dismiss()
                 } label: {
-                    Text(hub.text(C("先不弄了", "Leave it")))
+                    Text(hub.text(C("先不弄了", "Not now")))
                         .font(.chein(.body))
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)

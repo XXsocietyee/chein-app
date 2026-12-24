@@ -547,7 +547,7 @@ struct MerchantRateSheet: View {
                             .foregroundStyle(CheinColor.warning)
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
-                    .accessibilityLabel(Text(L20Copy.both("\(star) 星", "\(star) stars").text(lang)))
+                    .accessibilityLabel(Text(L20Copy.both("\(star) 星", "\(star) \(star == 1 ? "star" : "stars")").text(lang)))
                 }
             }
             .frame(maxWidth: .infinity)
@@ -561,7 +561,7 @@ struct MerchantRateSheet: View {
                 PButton("提交评价", enabled: false, reason: missing) {}
             }
         }
-        .accessibilityAction(named: Text(L20Copy.both("提交评价", "Submit the review").text(lang))) {
+        .accessibilityAction(named: Text(L20Copy.both("提交评价", "Submit review").text(lang))) {
             guard ready else { session.report(missing); return }
             laneClose(session, laneNav)
             session.report("评价已提交，审核通过后公开")

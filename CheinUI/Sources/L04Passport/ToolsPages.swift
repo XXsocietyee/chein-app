@@ -425,7 +425,7 @@ struct MonthlyPage: View {
 
     private func weeklyTitle(_ index: Int) -> CheinCopy {
         switch index {
-        case 1: return L04Copy.c("每周首次地点", "Weekly first location")
+        case 1: return L04Copy.c("每周首次地点", "Weekly new places")
         case 2: return L04Copy.c("每周城市签", "Weekly city fortune")
         default: return L04Copy.c("每周路线", "Weekly route")
         }
@@ -465,16 +465,16 @@ struct MonthlyPage: View {
             "12-06-0": L04Copy.c("12/06 · 路线", "12/06 · Route"),
             "12-03-0": L04Copy.c("12/03 · 路线", "12/03 · Route"),
             "12-01-0": L04Copy.c("12/01 · 路线", "12/01 · Route"),
-            "12-10-1": L04Copy.c("12/10 · 首次地点", "12/10 · First location"),
-            "12-01-1": L04Copy.c("12/01 · 首次地点", "12/01 · First location"),
+            "12-10-1": L04Copy.c("12/10 · 首次地点", "12/10 · New place"),
+            "12-01-1": L04Copy.c("12/01 · 首次地点", "12/01 · New place"),
             "12-10-2": L04Copy.c("12/10 · 城市签", "12/10 · City fortune"),
             "12-01-2": L04Copy.c("12/01 · 城市签", "12/01 · City fortune"),
             "11-10-0": L04Copy.c("11/10 · 路线", "11/10 · Route"),
             "11-06-0": L04Copy.c("11/06 · 路线", "11/06 · Route"),
             "11-03-0": L04Copy.c("11/03 · 路线", "11/03 · Route"),
             "11-01-0": L04Copy.c("11/01 · 路线", "11/01 · Route"),
-            "11-10-1": L04Copy.c("11/10 · 首次地点", "11/10 · First location"),
-            "11-01-1": L04Copy.c("11/01 · 首次地点", "11/01 · First location"),
+            "11-10-1": L04Copy.c("11/10 · 首次地点", "11/10 · New place"),
+            "11-01-1": L04Copy.c("11/01 · 首次地点", "11/01 · New place"),
             "11-10-2": L04Copy.c("11/10 · 城市签", "11/10 · City fortune"),
             "11-01-2": L04Copy.c("11/01 · 城市签", "11/01 · City fortune")
         ]
@@ -822,16 +822,16 @@ struct GoalsPage: View {
 
     private func span(_ start: String, _ end: String) -> CheinCopy {
         if start == "2026-10-15" && end == "2026-11-01" {
-            return L04Copy.c("2026-10-15 至 2026-11-01（不含）", "2026-10-15 to 2026-11-01 (exclusive)")
+            return L04Copy.c("2026-10-15 至 2026-11-01（不含）", "2026-10-15 to 2026-11-01 (end not included)")
         }
-        return L04Copy.c("\(start) 至 \(end)（不含）", "\(start) to \(end) (exclusive)")
+        return L04Copy.c("\(start) 至 \(end)（不含）", "\(start) to \(end) (end not included)")
     }
 
     private func goalTitle(_ goal: L04Goal) -> CheinCopy {
         if goal.id == "g1" { return L04Copy.c("2 / 5 条路线", "2 / 5 routes") }
         if goal.id == "g2" { return L04Copy.c("3 / 3 个探索日", "3 / 3 exploration days") }
         let done = goal.progressKnown ? "\(goal.progress)" : "—"
-        return L04Copy.c("\(done) / \(goal.target) \(goal.unit.zh)", "\(done) / \(goal.target) \(goal.unit.en)")
+        return L04Copy.c("\(done) / \(goal.target) \(goal.unit.zh)", "\(done) / \(goal.target) \(L04Copy.goalUnitEN(goal.unit, goal.target))")
     }
 
     private func goalMeta(_ goal: L04Goal) -> CheinCopy {
@@ -1328,10 +1328,10 @@ struct AnniversaryPage: View {
     private func finishedLine(_ years: Int, _ time: String) -> CheinCopy {
         let pair = monthDay
         if years == 1 && time == "14:00" && pair == (12, 11) {
-            return L04Copy.c("2025-12-11 14:00 完成", "2025-12-11 14:00 completed")
+            return L04Copy.c("2025-12-11 14:00 完成", "Completed 2025-12-11 14:00")
         }
         if years == 2 && time == "10:20" && pair == (12, 11) {
-            return L04Copy.c("2024-12-11 10:20 完成", "2024-12-11 10:20 completed")
+            return L04Copy.c("2024-12-11 10:20 完成", "Completed 2024-12-11 10:20")
         }
         let stamp = String(format: "%d-%02d-%02d", 2026 - years, pair.0, pair.1) + " " + time
         return L04Copy.c("\(stamp) \(L04Copy.completedWord.zh)", "\(stamp) \(L04Copy.completedWord.en)")

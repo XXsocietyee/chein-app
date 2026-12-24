@@ -963,7 +963,7 @@ struct FEHero: View {
             }
             perk("杯", "手冲一杯", "A pour-over", "主题卡包持有人限 1 杯 · 不与店内其他优惠同享", "Card holders get 1 cup · not combined with other offers")
             perk("猫", "店猫陪坐", "Sit with the shop cat", "坐满 20 分钟，店猫芋圆会过来", "Stay 20 minutes and the shop cat Yuyuan comes over")
-            perk("印", "集章 +1", "Seal +1", "体验后卡面盖一枚章", "The card is stamped after the visit")
+            perk("印", "集章 +1", "Stamp +1", "体验后卡面盖一枚章", "The card is stamped after the visit")
             Txt("有效期至 1 月 10 日 · 每家店限用一次", en: "Valid through January 10 · once per shop", style: .caption, role: .secondary)
         }
         .padding(CheinSpace.side)
@@ -1029,7 +1029,7 @@ struct FEHero: View {
             sealTitle = "\(name) · 已体验"
             sealTitleEn = "\(L20Copy.s(name).en) · Tried"
             sealSub = "\(count)/\(total) 枚印章"
-            sealSubEn = "\(count)/\(total) seals"
+            sealSubEn = "\(count)/\(total) stamps"
             showSeal = true
             if count == total {
                 Task {
@@ -1828,7 +1828,7 @@ struct ExploreReviewSheet: View {
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
         }
-        .accessibilityAction(named: Text(L20Copy.both("提交评价", "Submit the review").text(lang))) {
+        .accessibilityAction(named: Text(L20Copy.both("提交评价", "Submit review").text(lang))) {
             guard ready else { session.report("体验说明至少 2 个字"); return }
             laneClose(session, laneNav)
             session.report("评价已提交，审核通过后公开")

@@ -126,13 +126,13 @@ struct ClubsPage: View {
                 if shown == "signed-out" {
                     // Reference clubs@signed-out: the people glyph, the title and 登录 only.
                     L01ClubsSignedOut(
-                        title: CheinCopy(zh: "登录后查看俱乐部", en: "Log in to view clubs"),
+                        title: CheinCopy(zh: "登录后查看俱乐部", en: "Sign in to view clubs"),
                         symbol: "person.2.fill"
                     )
                 } else if shown == "denied" {
                     L01TabState(
                         symbol: "lock.fill",
-                        title: CheinCopy(zh: "当前身份不能查看俱乐部", en: "Your current role can't view the club"),
+                        title: CheinCopy(zh: "当前身份不能查看俱乐部", en: "Your current role can't view clubs"),
                         actionTitle: CheinCopy(zh: "重试", en: "Retry")
                     ) { session.setState("clubs", "normal") }
                 } else if shown == "error" {
@@ -143,7 +143,7 @@ struct ClubsPage: View {
                         L01TabState(
                             symbol: "wifi.slash",
                             title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
-                            detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
+                            detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
                             actionTitle: CheinCopy(zh: "重试", en: "Retry")
                         ) {
                             session.setState("clubs", "normal")
@@ -157,7 +157,7 @@ struct ClubsPage: View {
                             CheinSealRowModel(
                                 id: "merchant-city",
                                 lead: .icon("exclamationmark.triangle.fill", tint: L01ClubsTone.warnTile),
-                                title: CheinCopy(zh: "同城范围未确认", en: "City range not confirmed").text(lang),
+                                title: CheinCopy(zh: "同城范围未确认", en: "Couldn't confirm your city").text(lang),
                                 subtitle: AnyView(Text(CheinCopy(zh: "点按重试", en: "Tap to retry").text(lang))),
                                 dense: true
                             ) { session.setState("clubs", "merchant") }
@@ -194,7 +194,7 @@ struct ClubsPage: View {
     private var createMenu: L01Menu {
         let titles: [String: CheinCopy] = [
             "club-create": CheinCopy(zh: "创建俱乐部", en: "Create club"),
-            "club-apply": CheinCopy(zh: "成为主理人", en: "Become an organiser")
+            "club-apply": CheinCopy(zh: "成为主理人", en: "Become a host")
         ]
         return L01Menu(
             title: CheinCopy(zh: "俱乐部", en: "Clubs"),
@@ -256,8 +256,8 @@ struct ClubsPage: View {
             // QA-206: a guest browses 推荐 (the public directory); 我加入的 / 附近 ask to sign in.
             if live != nil && !liveSignedIn && tab != 0 {
                 L01ClubsSignedOut(
-                    title: CheinCopy(zh: "登录后查看俱乐部", en: "Log in to view clubs"),
-                    detail: CheinCopy(zh: "登录后可查看我的俱乐部", en: "Log in to view my clubs")
+                    title: CheinCopy(zh: "登录后查看俱乐部", en: "Sign in to view clubs"),
+                    detail: CheinCopy(zh: "登录后可查看我的俱乐部", en: "Sign in to see your clubs")
                 )
             } else if shown == "loading" {
                 L01ClubsSkeleton(kind: .clubCards)

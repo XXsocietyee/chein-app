@@ -1879,7 +1879,7 @@ struct WalkKit: View {
                 .animation(CheinMotion.push, value: left)
                 .shadow(color: CheinColor.warning.opacity(0.8), radius: CheinSpace.cardGap * 0.75)
                 .background(KitPaint.stepsGround, in: CheinRadius.continuous(CheinRadius.m))
-                .accessibilityLabel(Text(lang == .en ? "\(left) steps to go" : "还差 \(left) 步"))
+                .accessibilityLabel(Text(lang == .en ? "\(left) \(left == 1 ? "step" : "steps") to go" : "还差 \(left) 步"))
             Txt("目标是商家配的，玩家改不得 · 低碳 +12 g", style: .footnote, role: .secondary, align: .center)
                 .frame(maxWidth: .infinity)
             if done {
@@ -2046,7 +2046,7 @@ struct CompassKit: View {
         guard let facing else { return L20Copy.both("罗盘", "Compass").text(lang) }
         let face = Int((facing.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360).rounded())
         let off = Int(abs(needle).rounded())
-        if aligned { return lang == .en ? "Facing \(face)° · on the Bund" : "朝向 \(face)° · 对准外滩了" }
+        if aligned { return lang == .en ? "Facing \(face)° · aimed at the Bund" : "朝向 \(face)° · 对准外滩了" }
         return lang == .en ? "Facing \(face)° · \(off)° from the Bund" : "朝向 \(face)° · 离外滩还差 \(off)°"
     }
 
@@ -2517,7 +2517,7 @@ enum KitClassify {
         }
         let title = rows.count == 1
             ? L20Copy.s("有一条分错了")
-            : L20Copy.both("有 \(rows.count) 条分错了", "\(rows.count) are in the wrong group")
+            : L20Copy.both("有 \(rows.count) 条分错了", "\(rows.count) \(rows.count == 1 ? "is" : "are") in the wrong group")
         let zh = rows.map { "「\($0.zh)」" }.joined(separator: "和")
         let en = rows.map { "“\($0.en)”" }.joined(separator: " and ")
         return (title, L20Copy.both("再看看\(zh)该归谁。", "Look again at who \(en) \(rows.count == 1 ? "belongs" : "belong") to."))

@@ -536,8 +536,8 @@ enum L03OfficialAlong {
 /// official-routes copy and catalog fixtures (`ROUTES` in zzzz-r4-1219f.js); fixtures show only without live data.
 enum L03OfficialFixture {
     static let cityRoutes = CheinCopy(zh: "城市线路", en: "City routes")
-    static let moreTopics = CheinCopy(zh: "更多主题", en: "More topics")
-    static let topicSuffix = CheinCopy(zh: " · 主题", en: " · Topic")
+    static let moreTopics = CheinCopy(zh: "更多主题", en: "More themes")
+    static let topicSuffix = CheinCopy(zh: " · 主题", en: " · Theme")
     static let xmasLine = CheinCopy(zh: "10 座城 · 88 棵树", en: "10 cities · 88 trees")
     /// F10: live has no city/tree counts for the xmas hunt, so the stamp names the event instead.
     static let xmasLiveLine = CheinCopy(zh: "节日活动", en: "Holiday event")

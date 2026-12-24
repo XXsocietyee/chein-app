@@ -46,7 +46,7 @@ struct HomePage: View {
                     L01TabState(
                         symbol: "wifi.slash",
                         title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
-                        detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
+                        detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
                         actionTitle: CheinCopy(zh: "重试", en: "Retry")
                     ) { retry() }
                 } else if phase == "loading" {
@@ -294,7 +294,7 @@ struct HomePage: View {
             : content.pass.total != nil
                 ? CheinCopy(zh: "打开印章册", en: "Opens the stamp book")
                 : content.pass.hasStamps
-                    ? CheinCopy(zh: "打开漫游护照", en: "Opens the Roam Passport")
+                    ? CheinCopy(zh: "打开漫游护照", en: "Opens the roam passport")
                     : CheinCopy(zh: "打开漫游", en: "Opens Roam")).text(lang)))
     }
 
@@ -336,7 +336,7 @@ struct HomePage: View {
                 L01A1Row(
                     tile: "ticket.fill",
                     tint: CheinPaper.seal,
-                    title: CheinCopy(zh: "我的票夹", en: "My tickets").text(lang),
+                    title: CheinCopy(zh: "我的票夹", en: "My ticket wallet").text(lang),
                     value: content.tickets.map { CheinCopy(zh: "\($0) 张待使用", en: "\($0) to use").text(lang) },
                     titleWeight: .regular
                 ) {
@@ -504,7 +504,7 @@ struct HomePage: View {
             L01A1Group {
                 L01A1Row(tile: "map.fill", tint: CheinPaper.seal,
                          title: CheinCopy(zh: "发布城市主题", en: "Publish a city theme").text(lang),
-                         sub: CheinCopy(zh: "地点 + 玩法 + 故事", en: "Places + play + story").text(lang)) {
+                         sub: CheinCopy(zh: "地点 + 玩法 + 故事", en: "Places + games + story").text(lang)) {
                     session.switchRoot("template", nil, nil)
                 }
                 L01A1Divider(inset: 64)
@@ -960,7 +960,7 @@ enum L01A1 {
         if card.beta { return CheinCopy(zh: "Beta 试玩", en: "Beta").text(lang) }
         switch card.productType {
         case 1: return CheinCopy(zh: "城市定向", en: "City Orienteering").text(lang)
-        case 2: return CheinCopy(zh: "自由探索", en: "Free Explore").text(lang)
+        case 2: return CheinCopy(zh: "自由探索", en: "Free explore").text(lang)
         default:
             if !card.eyebrow.isEmpty { return card.eyebrow }
             return card.isActivity ? CheinCopy(zh: "活动", en: "Event").text(lang) : CheinCopy(zh: "主题", en: "Theme").text(lang)
