@@ -1443,6 +1443,7 @@ struct L13TicketDetailView: View {
     @EnvironmentObject private var session: L13Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var scenePhase
     @State private var live: String
     @State private var bright = true
     @State private var land: Bool
@@ -1530,6 +1531,9 @@ struct L13TicketDetailView: View {
             announceBright()
         }
         .onChange(of: bright) { _, _ in syncBrightness() }
+        // An app's brightness stays until the phone locks: give it back when the scene leaves `.active` (Home Screen,
+        // app switcher), raise it again on return while the code still shows.
+        .onChange(of: scenePhase) { _, _ in syncBrightness() }
         .onDisappear(perform: restoreBrightness)
         .task(id: live) { await tick() }
         .task { await issueLive() }
@@ -1997,12 +2001,12 @@ struct L13TicketDetailView: View {
 
     /// 已调至最高亮度，离开后恢复 is true: while 提亮 is on and a code is shown, the screen runs at full brightness;
     /// otherwise, and when the page leaves, the player's own brightness comes back.
-    static func raisesBrightness(bright: Bool, live: String) -> Bool {
-        bright && ["normal", "landscape", "offline"].contains(live)
+    static func raisesBrightness(bright: Bool, live: String, active: Bool = true) -> Bool {
+        active && bright && ["normal", "landscape", "offline"].contains(live)
     }
 
     private func syncBrightness() {
-        if Self.raisesBrightness(bright: bright, live: live) {
+        if Self.raisesBrightness(bright: bright, live: live, active: scenePhase == .active) {
             brighten()
         } else {
             restoreBrightness()
@@ -2017,6 +2021,8 @@ struct L13TicketDetailView: View {
     }
     #endif
 
+    /// Saves the player's own brightness once, before raising it; never the raised value (a second call while
+    /// raised keeps the first saved value).
     private func brighten() {
         #if canImport(UIKit)
         guard savedBrightness == nil, let screen else { return }

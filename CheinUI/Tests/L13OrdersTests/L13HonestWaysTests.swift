@@ -33,6 +33,9 @@ import Testing
     #expect(L13TicketDetailView.raisesBrightness(bright: true, live: "normal"))
     #expect(L13TicketDetailView.raisesBrightness(bright: true, live: "landscape"))
     #expect(!L13TicketDetailView.raisesBrightness(bright: false, live: "normal"))
+    // Home Screen or app switcher with the code open: the player's brightness comes back.
+    #expect(!L13TicketDetailView.raisesBrightness(bright: true, live: "normal", active: false))
+    #expect(L13TicketDetailView.raisesBrightness(bright: true, live: "normal", active: true))
     for state in ["loading", "error", "used", "expired", "void", "signed-out"] {
         #expect(!L13TicketDetailView.raisesBrightness(bright: true, live: state))
     }
