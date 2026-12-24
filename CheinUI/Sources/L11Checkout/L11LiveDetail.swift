@@ -195,20 +195,16 @@ struct L11LiveDetailPage: View {
 
     private var placeActions: [CheinPopupAction] {
         guard let place = placeText else { return [] }
-        var actions = [
+        return [
             CheinPopupAction(t("在地图中打开", "Open in Maps")) {
                 guard let url = L11PlaceLink.appleMaps(place) else { return }
                 openURL(url)
+            },
+            CheinPopupAction(t("复制地址", "Copy address")) {
+                CheinShareTargets.copy(place)
+                placeToasts.append(CheinToast(title: t("地址已复制", "Address copied"), kind: .info))
             }
         ]
-        // 复制地址 only with a real address (not "—").
-        if let copied = CheinMapApp.usable(place) {
-            actions.append(CheinPopupAction(t("复制地址", "Copy address")) {
-                CheinShareTargets.copy(copied)
-                placeToasts.append(CheinToast(title: t("地址已复制", "Address copied"), kind: .info))
-            })
-        }
-        return actions
     }
 
     private var browseTitle: String { t("看看其他活动", "Browse events") }

@@ -790,14 +790,12 @@ struct L11Prompt: View {
                     store.toast(t("正在打开高德地图", "Opening Amap"))
                 })
             }
-            if let copied = CheinMapApp.usable(store.activity.address.text(lang)) {
-                rows.append(L11PromptItem(title: t("复制地址", "Copy address"), role: .plain) {
-                    store.dialog = nil
-                    // The address on the page, written before the message says it was copied.
-                    CheinShareTargets.copy(copied)
-                    store.toast(t("地址已复制", "Address copied"))
-                })
-            }
+            rows.append(L11PromptItem(title: t("复制地址", "Copy address"), role: .plain) {
+                store.dialog = nil
+                // The address on the page, written before the message says it was copied.
+                CheinShareTargets.copy(store.activity.address.text(lang))
+                store.toast(t("地址已复制", "Address copied"))
+            })
             rows.append(L11PromptItem(title: t("取消", "Cancel"), role: .ghost) { close() })
             return rows
         case .more:
