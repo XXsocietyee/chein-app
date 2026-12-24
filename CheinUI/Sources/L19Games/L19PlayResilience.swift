@@ -192,7 +192,7 @@ enum L19RecoveryCopy {
         case .version:
             return CheinCopy(zh: "已完成的站点会保留。", en: "Finished stops are kept.")
         case .permission, .web:
-            return none
+            return noDetail
         case .model:
             return CheinCopy(zh: "可以手动作答。", en: "You can type the answer.")
         case .closed:
@@ -202,7 +202,7 @@ enum L19RecoveryCopy {
         }
     }
 
-    private static let none = CheinCopy(zh: "", en: "")
+    private static let noDetail = CheinCopy(zh: "", en: "")
 
     static func icon(_ recovery: L19Recovery) -> String {
         switch recovery {
