@@ -74,6 +74,10 @@ public struct StoryPageView: View {
         for case .stop(let stop) in chapter.blocks.map(\.kind) where stop.state == .arrived { return stop.id }
         return nil
     }
+    /// 刚做完的那一站后面，新长出来的那一段；全程最后一站是结尾那颗骰子。
+    private var following: String? {
+        landed.flatMap { StoryPageBack.ahead(after: $0, blocks: chapter.blocks, hold: hold, isLast: page.next == .ending, hasDice: snapshot.phase != nil && snapshot.end == nil, next: StoryPageModel.nextID) }
+    }
     private var revealScope: String { "\(page.scope?.key ?? "")|\(chapter.id)" }
     private var doneKey: String {
         chapter.blocks.map { if case .side(let side) = $0.kind, side.done { "s" } else if case .stop(let stop) = $0.kind, case .done = stop.state { "\(stop.id)" } else { "" } }.joined(separator: "|")
@@ -290,6 +294,7 @@ public struct StoryPageView: View {
                     if let id = doing, now.contains(id), !old.contains(id) { comeBack(to: id, proxy, layout) }
                 }
                 .onChange(of: rows.map(\.id)) { _, ids in known = Set(ids) }
+                .onChange(of: following, initial: true) { _, id in model.ahead = id }
                 // 做没做完变了，行还是那几行：记号在哪要照新的答
                 .onChange(of: doneKey) { connect(proxy, layout) }
                 .onChange(of: layout.seen) { connect(proxy, layout) }
@@ -402,20 +407,26 @@ public struct StoryPageView: View {
     private func comeBack(to id: Int, _ proxy: ScrollViewProxy, _ layout: StoryPageLayout) {
         doing = nil; away = nil; landed = id
         guard let block = chapter.blocks.first(where: { if case .stop(let stop) = $0.kind { stop.id == id } else { false } }) else { return }
-        let model = model
+        let model = model, leads = !voiceOver && !switchControl, glide: Animation? = reduced ? nil : .easeInOut(duration: 0.5)
         returning?.cancel()
-        let turns = voiceOver || switchControl ? 43 : 500
+        let turns = leads ? 500 : 43
         returning = Task { @MainActor in
-            var aligned: Double?
-            for _ in 0..<turns {
+            var aligned: Double?, mark: Double?, going: (y: Double, turn: Int)?
+            for turn in 0..<turns {
                 guard (try? await Task.sleep(for: .milliseconds(60))) != nil, model.hand.touch == .none else { return }
                 guard let f = model.frame(block.id) else { continue }
-                let y = model.reachable(f.top - StoryPageLayout.backTop, height: layout.height)
-                if abs(y - model.offset) <= 1 { aligned = y; continue }
+                let y = model.back(mark: f, leads: leads, layout: layout), isStill = mark.map { abs($0 - f.top) <= 1 } ?? false
+                mark = f.top
+                if abs(y - model.offset) <= 1 { aligned = y; going = nil; continue }
+                // 正慢慢往下带，让它走完
+                if let going, isStill, abs(going.y - y) <= 1, turn - going.turn < 12 { continue }
                 // 该停的地方没变，页面却走了：是别的办法滚的（点状态栏、旁白），不跟它抢
                 if let aligned, abs(aligned - y) <= 1 { return }
+                // 上面补了字、图才下来：当场对准；题收干净了往下带那一下才慢慢走
+                let glides = isStill && aligned != nil && y > model.offset
                 aligned = nil
-                slide(to: y, proxy, nil)
+                going = glides ? (y, turn) : nil
+                slide(to: y, proxy, glides ? glide : nil)
             }
         }
     }
