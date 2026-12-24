@@ -145,36 +145,24 @@ import L02Discover
 
     // MARK: 地图找活动
 
+    /// O9: one gate per launch, so a denied player is never sent round a prompt → Settings loop.
+    private static var promptGate = LocationPromptGate()
+
     func l02SearchMap(_ query: L02LiveSearchQuery) async -> CheinLoad<L02LiveMap> {
         guard let session else { return .failed(message: "notConfigured") }
         let reader = session.searchMapReader
         guard reader.isConfigured else { return .failed(message: "notConfigured") }
-        // QA-223: MP pages/searchmap/index.js opens centred on 上海 (31.230416, 121.473701) without asking for an area;
-        // a chosen area still wins. Only if that point cannot be built does the area prompt show.
-        guard let area = session.roamArea
-                ?? RoamCoordinate(latitude: 31.230416, longitude: 121.473701).map({ RoamSearchArea(coordinate: $0, label: "上海") })
-        else { return .loaded(L02LiveMap(points: [], needsArea: true)) }
-        let filter = Self.query(query)
+        // QA-313 / QA-223: the moved map or the player's fix when asked for, else the city chosen on city-picker,
+        // else the roam area, else 上海 (`SearchMapStartArea`, MP pages/searchmap/index.js). Only a centre is sent.
+        guard let area = Self.area(query, roamArea: session.roamArea) else { return .loaded(L02LiveMap(points: [], needsArea: true)) }
         do {
-            try filter.validate()
-            let result = try await reader.citySearch(CityNodeSearchQuery(filter: filter, area: area))
-            if result.activityFailure != nil && result.nodeFailure != nil { return .failed(message: "unavailable") }
-            var points: [L02LiveMapPoint] = []
-            for activity in result.activities where activity.hasValidCoordinates {
-                guard let latitude = activity.latitude, let longitude = activity.longitude else { continue }
-                points.append(L02LiveMapPoint(
-                    id: String(activity.id),
-                    merchant: false,
-                    name: activity.name,
-                    tags: Array(activity.categoryNames.prefix(2)),
-                    address: activity.addressName ?? activity.address ?? "",
-                    start: Self.day(activity.startDate),
-                    end: Self.day(activity.endDate),
-                    latitude: latitude,
-                    longitude: longitude,
-                    topicID: activity.topicID.map { String($0) } ?? ""
-                ))
+            guard let city = try await Self.cityQuery(query, area: area, reader: reader) else {
+                // No 品类 of that name on the server: no shop can be in it.
+                return .loaded(L02LiveMap(points: [], areaLabel: area.label, centre: Self.centre(area)))
             }
+            let result = try await reader.citySearch(city)
+            if result.activityFailure != nil && result.nodeFailure != nil { return .failed(message: "unavailable") }
+            var points = Self.points(result.activities)
             for node in result.nodes {
                 guard let coordinate = node.coordinate else { continue }
                 let tags = (node.tags ?? "").split(whereSeparator: { $0 == "," || $0 == ";" })
@@ -187,12 +175,105 @@ import L02Discover
                     tags: Array(tags.prefix(2)),
                     address: node.description ?? node.merchantName ?? "",
                     latitude: coordinate.latitude,
-                    longitude: coordinate.longitude
+                    longitude: coordinate.longitude,
+                    place: node.merchantID == nil,
+                    cover: node.imageURL
                 ))
             }
-            return .loaded(L02LiveMap(points: points, areaLabel: area.label))
+            let more = result.activityFailure == nil && (result.activityPage?.hasMore ?? false)
+            return .loaded(L02LiveMap(points: points, areaLabel: area.label, centre: Self.centre(area), hasMore: more))
         } catch {
             return .failed(message: Self.message(error))
+        }
+    }
+
+    func l02SearchMapMore(_ query: L02LiveSearchQuery, page: Int) async -> CheinLoad<L02LiveMap> {
+        guard let session else { return .failed(message: "notConfigured") }
+        let reader = session.searchMapReader
+        guard reader.isConfigured, page > 1 else { return .failed(message: "notConfigured") }
+        guard let area = Self.area(query, roamArea: session.roamArea) else { return .failed(message: "noArea") }
+        do {
+            guard let city = try await Self.cityQuery(query, area: area, reader: reader) else { return .empty }
+            let next = try await reader.cityActivityPage(city, page: page)
+            return .loaded(L02LiveMap(points: Self.points(next.rows), areaLabel: area.label, centre: Self.centre(area), hasMore: next.hasMore))
+        } catch {
+            return .failed(message: Self.message(error))
+        }
+    }
+
+    var l02LocationAllowed: Bool { RoamDeviceFixGCJ.isAuthorized }
+
+    /// The roam pages' flow (`L03RoamLiveLive.requestLocation`): the system prompt once, from this tap only; a
+    /// refused or switched-off location is `.denied` so the page shows its Settings line. The GCJ-02 fix becomes the
+    /// roam area (`locateRoamArea`), the centre the search sends; it is never logged or stored elsewhere.
+    func l02Locate() async -> L02LiveLocate {
+        guard let session else { return .failed }
+        let access = TeamTrailForegroundRecorder.access
+        if !access.isGranted {
+            switch Self.promptGate.decide(.nearby, access: access, userInitiated: true) {
+            case .systemPrompt: break
+            case .openSettings, .temporaryFullAccuracy, .useFallback: return .denied
+            }
+        }
+        do {
+            let area = try await session.locateRoamArea()
+            return .located(L02LiveArea(latitude: area.coordinate.latitude, longitude: area.coordinate.longitude))
+        } catch RoamActionFailure.locationDenied {
+            return .denied
+        } catch {
+            return TeamTrailForegroundRecorder.access.isGranted ? .failed : .denied
+        }
+    }
+
+    private static func area(_ query: L02LiveSearchQuery, roamArea: RoamSearchArea?) -> RoamSearchArea? {
+        if let moved = query.area, let point = RoamCoordinate(latitude: moved.latitude, longitude: moved.longitude) {
+            return RoamSearchArea(coordinate: point, label: "")
+        }
+        if query.nearMe, let roamArea { return roamArea }
+        let city = query.city.trimmingCharacters(in: .whitespacesAndNewlines)
+        return SearchMapStartArea.resolve(homeCity: city.isEmpty ? nil : city, roamArea: roamArea)
+    }
+
+    private static func centre(_ area: RoamSearchArea) -> L02LiveArea {
+        L02LiveArea(latitude: area.coordinate.latitude, longitude: area.coordinate.longitude)
+    }
+
+    /// The city search with the filter of 筛选: 探索标签, 城市角色 and the 品类, whose id is the server's
+    /// (`merchantCategories`, as SearchMapExplorerView reads it). Nil when the server has no 品类 of that name.
+    private static func cityQuery(_ query: L02LiveSearchQuery, area: RoamSearchArea, reader: any SearchMapReading) async throws -> CityNodeSearchQuery? {
+        var filter = Self.query(query)
+        let name = query.merchantCategory.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !name.isEmpty {
+            let categories = try await reader.merchantCategories()
+            guard let match = categories.first(where: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) == name }) else { return nil }
+            filter.categoryID = match.id
+        }
+        try filter.validate()
+        return CityNodeSearchQuery(
+            filter: filter,
+            area: area,
+            tag: query.tag.trimmingCharacters(in: .whitespacesAndNewlines),
+            cityRole: query.cityRole.trimmingCharacters(in: .whitespacesAndNewlines),
+            sortType: 1
+        )
+    }
+
+    private static func points(_ activities: [ActivitySummary]) -> [L02LiveMapPoint] {
+        activities.compactMap { activity in
+            guard activity.hasValidCoordinates, let latitude = activity.latitude, let longitude = activity.longitude else { return nil }
+            return L02LiveMapPoint(
+                id: String(activity.id),
+                merchant: false,
+                name: activity.name,
+                tags: Array(activity.categoryNames.prefix(2)),
+                address: activity.addressName ?? activity.address ?? "",
+                start: Self.day(activity.startDate),
+                end: Self.day(activity.endDate),
+                latitude: latitude,
+                longitude: longitude,
+                topicID: activity.topicID.map { String($0) } ?? "",
+                cover: activity.imageURL
+            )
         }
     }
 

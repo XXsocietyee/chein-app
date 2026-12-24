@@ -1270,3 +1270,23 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(await store.sendPicture() == nil)
     #expect(store.pickUnavailable == false)
 }
+
+/// QA-386 check: 举报对方 is offered only when there is a message of the other person on the server to report.
+@MainActor
+@Test func reportThemNeedsTheirMessage() {
+    let mine = L06Bubble(id: "live-30", author: "me", kind: .text, text: CheinCopy(zh: "周六见", en: "See you Saturday"))
+    let theirs = L06Bubble(id: "live-31", author: "live-42", kind: .text, text: CheinCopy(zh: "好的", en: "Sure"))
+    let unsent = L06Bubble(id: "live-local-1", author: "live-42", kind: .text, text: CheinCopy(zh: "好的", en: "Sure"))
+    #expect(L06ChatView.offersReportPeer(allowed: true, messages: [mine, theirs]))
+    #expect(!L06ChatView.offersReportPeer(allowed: true, messages: [mine]))
+    #expect(!L06ChatView.offersReportPeer(allowed: true, messages: [mine, unsent]))
+    #expect(!L06ChatView.offersReportPeer(allowed: false, messages: [mine, theirs]))
+}
+
+/// A live channel marks a message that mentions the signed-in person (bar and tinted row), as the sample page does.
+@MainActor
+@Test func aLiveMentionKnowsMyNameFromTheAccount() {
+    #expect(L06ChatView.mentionMarks(name: "探索者") == ["@所有人", "@Everyone", "@探索者"])
+    #expect(L06ChatView.mentionMarks(name: "  ") == ["@所有人", "@Everyone"])
+    #expect(L06ChatView.mentionMarks(name: nil) == ["@所有人", "@Everyone"])
+}

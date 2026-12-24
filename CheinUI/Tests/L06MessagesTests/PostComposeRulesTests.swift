@@ -15,6 +15,14 @@ import Testing
 @Test func dirtyCancelAsksBeforeClosing() {
     #expect(L06PostComposeRules.cancelDecision(dirty: false) == .close)
     #expect(L06PostComposeRules.cancelDecision(dirty: true) == .confirmDiscard)
+    // Editing: an unchanged post closes at once, a changed one asks first.
+    #expect(L06PostComposeRules.cancelDecision(dirty: true, editing: true, changed: false) == .close)
+    #expect(L06PostComposeRules.cancelDecision(dirty: true, editing: true, changed: true) == .confirmDiscard)
+    #expect(L06PostComposeRules.cancelDecision(dirty: false, editing: true) == .close)
+    #expect(L06PostComposeRules.editChanged(text: "灯谜解开了", original: "灯谜解开了 ") == false)
+    #expect(L06PostComposeRules.editChanged(text: "灯谜解开了！", original: "灯谜解开了") == true)
+    #expect(L06PostComposeRules.editChanged(text: "", original: nil) == false)
+    #expect(L06PostComposeRules.cancelDecision(dirty: true, editing: false) == .confirmDiscard)
     #expect(L06PostComposeRules.isDirty(text: "  ", photoCount: 0) == false)
     #expect(L06PostComposeRules.isDirty(text: "夜跑", photoCount: 0) == true)
     #expect(L06PostComposeRules.isDirty(text: "", photoCount: 1) == true)
@@ -90,4 +98,16 @@ private func draftRoot() throws -> URL {
     // A file stands where the folder would go.
     try Data().write(to: root.appendingPathComponent(L06PostComposeDraftStore.folder))
     #expect(L06PostComposeDraftStore.save(text: "夜跑", images: [], account: 7, root: root) == .failed)
+}
+
+@Test func theDonePageHasNoCancel() {
+    #expect(!L06PostComposeRules.showsCancel(phase: "success"))
+    #expect(!L06PostComposeRules.showsCancel(phase: "review"))
+    #expect(L06PostComposeRules.showsCancel(phase: "normal"))
+    #expect(L06PostComposeRules.showsCancel(phase: "submitting"))
+}
+
+@Test func onlyAPublishedPostArrivesAsPublished() {
+    #expect(L06PostComposeRules.feedArrival(phase: "success") == CheinCopy(zh: "已发布到 帖文", en: "Published to Posts"))
+    #expect(L06PostComposeRules.feedArrival(phase: "review") == nil)
 }
