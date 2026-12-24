@@ -83,6 +83,39 @@ class MenusOpenAtTheirControl(unittest.TestCase):
                 self.assertIsNone(chained.search(code(f'{lane}/{path.name}')), path.name)
 
 
+class EventShareOpensAfterTheMenu(unittest.TestCase):
+    """QA-390, second half: event page ⋯ › 分享活动 closed the menu and no share sheet came."""
+
+    def setUp(self):
+        self.share = code('L11Checkout/L11LiveShare.swift')
+        self.tools = block(self.share, 'struct L11LiveTools: ViewModifier {')
+
+    def test_no_plain_menu_on_the_more_button(self):
+        self.assertNotIn('.cheinActions(', self.share)
+        self.assertNotIn('.cheinActions(', code('L11Checkout/ActivityDetailView.swift'))
+        self.assertIn('.overlay(alignment: .topTrailing) { menuHost }', self.tools)
+        close = block(self.tools, 'private func closeMenu() {')
+        self.assertIn('if tool == .menu { tool = nil }', close)
+
+    def test_the_share_step_is_not_set_in_the_turn_of_the_menu_row(self):
+        self.assertIn('CheinPopupAction(t("分享活动", "Share event")) { shareAfterMenu() }', self.share)
+        self.assertNotIn('{ tool = .share }\n', block(self.tools, 'private var menu: [CheinPopupAction] {'))
+        wait = block(self.tools, 'private func shareAfterMenu() {')
+        self.assertIn('tool = nil\n        Task { @MainActor in', wait)
+        self.assertIn('try? await Task.sleep(nanoseconds: L11LiveMenu.closing)', wait)
+        self.assertIn('tool = L11LiveMenu.afterMenu(.share, current: tool, mounted: mounted)', wait)
+        rule = block(self.share, 'static func afterMenu(')
+        self.assertIn('mounted && current == nil ? step : current', rule)
+        self.assertIn('static let closing: UInt64 = 450_000_000', self.share)
+
+    def test_compose_rows_wait_like_add_place(self):
+        compose = code('L06Messages/PostComposeSheet.swift')
+        more = block(compose, 'private var moreActions: [CheinPopupAction] {')
+        self.assertEqual(more.count('try? await Task.sleep(for: .milliseconds(350))'), 3)
+        self.assertNotIn(') { sheet = .activity }', more)
+        self.assertNotIn(') { sheet = .club }', more)
+
+
 class SecondQuestionWaits(unittest.TestCase):
     def setUp(self):
         self.src = code('L17Topics/MyTemplates.swift')

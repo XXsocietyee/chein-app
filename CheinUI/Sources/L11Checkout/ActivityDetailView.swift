@@ -104,7 +104,6 @@ struct ActivityDetailView: View {
                         store.pulse(.light)
                     }
                 }
-                .modifier(L11LiveMenuAnchor())
                 .cheinMenuSource()
             }
         }
