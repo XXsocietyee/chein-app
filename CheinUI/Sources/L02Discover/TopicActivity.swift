@@ -284,8 +284,7 @@ struct L02TopicList: View {
         if shown.isEmpty {
             L02TAStateBox(
                 symbol: L02TASymbol.route,
-                title: CheinCopy(zh: "这个分类还没有主题", en: "No themes in this category yet").text(lang),
-                detail: lang == .en ? "No themes under “\(chipList[min(chip, chipList.count - 1)].en)” yet" : "「\(chipList[min(chip, chipList.count - 1)].zh)」下还没有主题"
+                title: CheinCopy(zh: "这个分类还没有主题", en: "No themes in this category yet").text(lang)
             )
         } else {
             LazyVStack(spacing: 0) {

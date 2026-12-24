@@ -78,5 +78,12 @@ class TopicActivityCopyTests(unittest.TestCase):
         self.assertIn('Text((liveMore ? L02Copy.loadingMore : L02TACopy.noMore).text(lang))', topic_list())
         self.assertNotIn('noMoreDot).text', src)
 
+class TopicListCategoryEmptyTests(unittest.TestCase):
+    def test_category_empty_box_is_title_only(self):
+        body = between(topic_list(), 'if shown.isEmpty {', '} else {')
+        self.assertIn('"这个分类还没有主题"', body)
+        self.assertNotIn('detail:', body)
+        self.assertNotIn('下还没有主题', topic_list())
+
 if __name__ == '__main__':
     unittest.main()
