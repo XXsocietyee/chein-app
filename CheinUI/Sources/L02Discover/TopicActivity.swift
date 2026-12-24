@@ -362,11 +362,13 @@ struct L02TopicList: View {
         return topic.price == 0 ? L02Copy.free.text(lang) : "¥\(topic.price)"
     }
 
-    /// `A1.dot(t.tag, 'red')`: the tag with its dot, drawn like the activity-list status dot (`CheinPaperDot`);
-    /// the approved colour rule turns the HTML's red into the paper accent (white).
+    /// The row's tag (自由探索 / 城市剧情): the approved picture shows the word with no dot in front, so it starts on
+    /// the title's line; the same font and ink as `CheinPaperDot`'s word.
     @ViewBuilder private func topicTag(_ title: String) -> some View {
         if !title.trimmingCharacters(in: .whitespaces).isEmpty {
-            CheinPaperDot(title, tint: CheinPaper.hot, font: .chein(.subhead))
+            Text(title)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinPaper.ink2)
                 .lineLimit(1)
         }
     }
