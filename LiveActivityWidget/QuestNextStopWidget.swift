@@ -5,6 +5,8 @@ import WidgetKit
 /// app's `QuestLiveActivityCenter` into the App Group store) it shows that stop and the stop progress; otherwise it is
 /// the city passport entry, with 开始漫游 beside it on the medium size. Taps use `QuestWidgetLinks` (P-017 / G-087).
 /// No network: the widget reads only what the app stored. System fonts, colours, `ProgressView` and `Gauge` only.
+/// Black, white and grey (ui-3 12-23): on the system background (light or dark) the heading glyph and the progress bar
+/// are in the primary colour; only the passport entry's book keeps the tint.
 struct QuestNextStopWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: QuestWidgetStore.nextStopKind, provider: QuestNextStopProvider()) { entry in
@@ -65,9 +67,6 @@ enum QuestNextStopStyle {
     static func symbol(_ snapshot: QuestNextStopSnapshot) -> String {
         QuestLiveActivityGlyph.symbol(.play, mode: snapshot.mode)
     }
-    static func tint(_ snapshot: QuestNextStopSnapshot) -> Color {
-        QuestLiveActivityGlyph.tint(.play, mode: snapshot.mode)
-    }
 }
 
 /// Activity name (or the flow's title) above the stop.
@@ -81,8 +80,10 @@ struct QuestNextStopHeading: View {
                 Text(QuestLiveActivityTitles.key(.play, mode: snapshot.mode))
             }
         } icon: {
+            // The Live Activity's white glyph (`QuestLiveActivityGlyph.tint`) is for its dark card; here the
+            // background follows the system, so the glyph takes the primary colour.
             Image(systemName: QuestNextStopStyle.symbol(snapshot))
-                .foregroundStyle(QuestNextStopStyle.tint(snapshot))
+                .foregroundStyle(Color.primary)
         }
         .font(.caption)
         .foregroundStyle(.secondary)
@@ -90,7 +91,8 @@ struct QuestNextStopHeading: View {
     }
 }
 
-/// `ProgressView` for the stop position, with the `2/5` value for VoiceOver.
+/// `ProgressView` for the stop position, with the `2/5` value for VoiceOver; the bar in the primary colour (the system
+/// draws its track lighter).
 struct QuestNextStopProgress: View {
     let snapshot: QuestNextStopSnapshot
     var body: some View {
@@ -102,7 +104,7 @@ struct QuestNextStopProgress: View {
                     .monospacedDigit()
             }
             .font(.caption)
-            .tint(QuestNextStopStyle.tint(snapshot))
+            .tint(Color.primary)
             .accessibilityLabel(Text("liveActivity.play.progress"))
         }
     }
@@ -153,6 +155,7 @@ struct QuestNextStopMedium: View {
                     }
                 }
                 .font(.subheadline)
+                .foregroundStyle(Color.primary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
