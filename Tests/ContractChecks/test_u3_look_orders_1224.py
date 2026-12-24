@@ -65,5 +65,27 @@ class CouponCodeRetryUsesStateViewTests(unittest.TestCase):
             self.assertNotIn(fault, prompt, fault)
 
 
+class MissingCoverIsTheDarkCardTests(unittest.TestCase):
+    """Point 3: a missing, loading or failed cover is CheinPaper.card with the symbol in CheinPaper.ink2."""
+
+    def test_live_cover_placeholder(self):
+        cover = body(read('Pictures.swift'), 'struct L13CoverPicture: View {', '\n}\n')
+        self.assertIn('fill: CheinPaper.card, ink: CheinPaper.ink2', cover)
+        thumb = body(read('Pictures.swift'), 'struct L13Thumb: View {', '\n}\n')
+        self.assertIn('.background(CheinPaper.card)', thumb)
+
+    def test_ticket_card_cover(self):
+        cover = body(read('TicketViews.swift'), 'private var cover: some View {', 'private var specular: some View')
+        self.assertNotIn('CheinPaper.raised', cover)
+        self.assertNotIn('CheinPaper.ink3', cover)
+        self.assertEqual(cover.count('CheinPaper.card'), 2)
+        self.assertIn('.foregroundStyle(CheinPaper.ink2)', cover)
+
+    def test_no_other_cover_placeholder_colour(self):
+        for name, source in sources().items():
+            for call in re.findall(r'CheinRemotePicture\([^\n]*', source):
+                self.assertIn('fill: CheinPaper.card, ink: CheinPaper.ink2', call, name)
+
+
 if __name__ == '__main__':
     unittest.main()
