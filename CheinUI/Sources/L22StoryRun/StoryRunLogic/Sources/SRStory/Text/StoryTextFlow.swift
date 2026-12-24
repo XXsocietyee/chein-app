@@ -35,6 +35,15 @@ public enum StoryTextFlow {
     static let notLast = Set("“‘「『（《【〈〔［｛([{")
     static let pairs = Set("—…")
 
+    private static let shuts = Set("，。、；：」』）》】〉〕］｝"), opens = Set("「『（《【〈〔［｛")
+    /// 第几个字后面要收回半个字：全角标点挨着时，中间那半个空挤掉，和浏览器一样。
+    public static func squeezes(_ text: [Character]) -> [Int] {
+        text.indices.dropLast().filter { i in
+            let next = text[i + 1]
+            return shuts.contains(text[i]) ? shuts.contains(next) || opens.contains(next) : opens.contains(text[i]) && opens.contains(next)
+        }
+    }
+
     /// 能不能在第 `index` 个字前面换行：标点不在行首，左引号左括号不在行尾，破折号和省略号不拆开。
     /// 一整行都是标点时放行，不然排不下。
     public static func mayBreak(before index: Int, in text: [Character]) -> Bool {
