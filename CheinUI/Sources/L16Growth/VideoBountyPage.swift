@@ -605,13 +605,8 @@ struct VideoBountyPage: View {
     /// 申诉 note sheet (app VideoBountyAppealSheet: required, at most 140 characters).
     private var appealSheet: some View {
         let trimmed = appealNote.trimmingCharacters(in: .whitespacesAndNewlines)
-        return L16Sheet(
-            title: CheinCopy(zh: "申诉", en: "Appeal"),
-            fits: true,
-            ready: !trimmed.isEmpty && !appealBusy,
-            missing: CheinCopy(zh: "请写下申诉理由", en: "Write the reason for your appeal").text(lang),
-            onConfirm: { sendAppeal() }
-        ) {
+        // The approved sheet (`vbAppeal`) has one action, the 提交 button under the field: no ✓ in the head.
+        return L16Sheet(title: CheinCopy(zh: "申诉", en: "Appeal"), fits: true) {
             Text(CheinCopy(zh: "平台会重新审核这条投稿，结果以站内消息通知", en: "The platform will re-review this submission and notify you of the result by in-app message").text(lang))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
