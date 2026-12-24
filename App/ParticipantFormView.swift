@@ -299,19 +299,26 @@ struct ParticipantFormView: View {
         return push
     }
 
-    private var countryPushShown: Binding<Bool> {
-        Binding(get: { countryRequest != nil }, set: { if !$0 { countryRequest = nil } })
-    }
-
     /// MP addressinfo.js:59-72 `loadBoundPhone` + :107 `ownPhone`: a valid bound phone fills the form and
     /// locks the row, unless the participant being edited already carries its own valid number.
-    private func loadBoundPhone() async {
-        guard model.loaded, boundPhone == nil, let boundPhoneLoader else { return }
+    /// Returns the number it put into the draft (nil when it put none), so the form's starting point takes it over.
+    @discardableResult
+    private func loadBoundPhone() async -> String? {
+        guard model.loaded, boundPhone == nil, let boundPhoneLoader else { return nil }
         let own = model.id != nil && ProfileParticipantPhone(source: model.draft.mobilePhone) != nil
-        guard let raw = await boundPhoneLoader(), let phone = ProfileParticipantPhone(source: raw) else { return }
+        guard let raw = await boundPhoneLoader(), let phone = ProfileParticipantPhone(source: raw) else { return nil }
         ownPhone = own
         boundPhone = phone
-        if !own { model.draft.mobilePhone = phone.text }
+        if !own { model.draft.mobilePhone = phone.text; return phone.text }
+        return nil
+    }
+
+    /// ui-3 review 12-24 (#4): the starting point is the loaded draft; the bound-phone read afterwards changes only the
+    /// phone in it, so a name typed while that read runs still counts as unsaved.
+    static func baselineAfterBoundPhone(_ baseline: ParticipantFormDraft?, boundPhone: String?) -> ParticipantFormDraft? {
+        guard var value = baseline, let boundPhone else { return baseline }
+        value.mobilePhone = boundPhone
+        return value
     }
 
     /// r9 A6-02: the alert stays only for a non-save (delete) confirmation.
@@ -535,17 +542,16 @@ struct ParticipantFormView: View {
         }
         .interactiveDismissDisabled(model.busy)
         // #5: on the body, which is always drawn (not inside the form's conditions).
-        .navigationDestination(isPresented: countryPushShown) {
-            if let countryRequest {
-                PhoneCountryPickPage(request: countryRequest)
-                    // ui-3 review 12-24: decided by whether the root came back, not by the flag. A pop (row, back,
-                    // edge swipe) shows the root first; a sheet closed over the open list never shows it again.
-                    .onDisappear {
-                        guard Self.listLeavingClosesForm(rootShown: model.rootShown, cleanedUp: model.hasLeft) else { return }
-                        self.countryRequest = nil
-                        model.disappear()
-                    }
-            }
+        // ui-3 review 12-24: `item:` gives the page its own request while it slides away.
+        .navigationDestination(item: $countryRequest) { request in
+            PhoneCountryPickPage(request: request)
+                // ui-3 review 12-24: decided by whether the root came back, not by the flag. A pop (row, back,
+                // edge swipe) shows the root first; a sheet closed over the open list never shows it again.
+                .onDisappear {
+                    guard Self.listLeavingClosesForm(rootShown: model.rootShown, cleanedUp: model.hasLeft) else { return }
+                    self.countryRequest = nil
+                    model.disappear()
+                }
         }
         // Native audit 1224 #20: through HapticsService, so 设置 › 触感反馈 off is obeyed.
         .cyHaptic(.success, trigger: savedTick)
@@ -563,8 +569,10 @@ struct ParticipantFormView: View {
             if Self.keepsLoadedForm(pushesCountryList: pushesCountryList, loaded: model.loaded,
                                     current: model.hasCurrentProjection) { return }
             baseline = nil; reportDirty()
-            await model.load(); await loadBoundPhone()
+            await model.load()
             baseline = model.loaded ? model.draft : nil; reportDirty()
+            let filled = await loadBoundPhone()
+            baseline = Self.baselineAfterBoundPhone(baseline, boundPhone: filled); reportDirty()
         }
         .onChange(of: model.draft) { _, _ in reportDirty() }
         .onChange(of: savedTick) { _, _ in reportDirty() }

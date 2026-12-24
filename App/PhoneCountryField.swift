@@ -14,9 +14,15 @@ extension PhoneCountryCode {
 
 /// Native audit 1224 #5: inside a sheet the country list is pushed in that sheet's own `NavigationStack`, never a
 /// second sheet. The field hands this to its host, which owns the always-drawn `navigationDestination`.
-struct PhoneCountryPushRequest {
+/// ui-3 review 12-24: Hashable by `id`, so `navigationDestination(item:)` hands the page its own value while it slides
+/// away, whatever the host's optional is by then.
+struct PhoneCountryPushRequest: Identifiable, Hashable {
+    let id = UUID()
     let selected: PhoneCountryCode
     let onPick: (PhoneCountryCode) -> Void
+
+    static func == (lhs: PhoneCountryPushRequest, rhs: PhoneCountryPushRequest) -> Bool { lhs.id == rhs.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
 /// The country list as a pushed page (system back, search in the bar): the same rows as `CYRevolutPickerSheet`.

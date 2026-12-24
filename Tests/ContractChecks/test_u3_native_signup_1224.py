@@ -32,6 +32,14 @@ class AddParticipantSheetTests(unittest.TestCase):
         self.assertIn('return draft != baseline', rule)
         self.assertIn('baseline = model.loaded ? model.draft : nil; reportDirty()', src)
         self.assertIn('.onChange(of: model.draft) { _, _ in reportDirty() }', src)
+        # ui-3 review 12-24: the starting point is taken right after load(); the bound-phone read only adds its number.
+        task = src.split('.task(id: model.reader.identity) {', 1)[1].split('\n        }\n', 1)[0]
+        self.assertLess(task.index('baseline = model.loaded ? model.draft : nil'), task.index('await loadBoundPhone()'))
+        self.assertIn('baseline = Self.baselineAfterBoundPhone(baseline, boundPhone: filled); reportDirty()', task)
+        rule = src.split('static func baselineAfterBoundPhone(', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('guard var value = baseline, let boundPhone else { return baseline }', rule)
+        self.assertIn('value.mobilePhone = boundPhone', rule)
+        self.assertNotIn('fullName', rule)
 
     def test_close_button_goes_through_the_guard(self):
         src = read(APP / 'ParticipantFormView.swift')
@@ -49,8 +57,15 @@ class CountryListInsideFormTests(unittest.TestCase):
         self.assertIn('pushCountry: countryPusher', form)
         self.assertIn('guard pushesCountryList else { return nil }', form)
         body = form.split('    var body: some View {', 1)[1]
-        self.assertIn('.navigationDestination(isPresented: countryPushShown) {', body)
-        self.assertIn('PhoneCountryPickPage(request: countryRequest)', body)
+        # ui-3 review 12-24: `item:` so the page keeps its own request while it slides away.
+        self.assertIn('.navigationDestination(item: $countryRequest) { request in', body)
+        self.assertIn('PhoneCountryPickPage(request: request)', body)
+        self.assertNotIn('navigationDestination(isPresented: countryPushShown)', form)
+        field = read(APP / 'PhoneCountryField.swift')
+        self.assertIn('struct PhoneCountryPushRequest: Identifiable, Hashable {', field)
+        self.assertIn('let id = UUID()', field)
+        self.assertIn('lhs.id == rhs.id', field)
+        self.assertIn('hasher.combine(id)', field)
 
     def test_field_keeps_its_own_sheet_elsewhere(self):
         src = read(APP / 'PhoneCountryField.swift')
@@ -64,32 +79,49 @@ class CountryListInsideFormTests(unittest.TestCase):
 
 
 class SignupConfirmsAreSystemAlertsTests(unittest.TestCase):
-    """#8: 本单不可退, 确认报名, 退出候补, 支付结果待确认 are the kit's hosted system alert, not floating cards."""
+    """#8: 本单不可退, 确认报名, 退出候补, 支付结果待确认 are the kit's hosted system alert, not floating cards.
+    ui-3 review 12-24: the stepping-back button is the alert's Cancel (left), its action in onClose."""
 
     def setUp(self):
         src = read(APP / 'RegistrationSheetView.swift')
         self.src = src
-        self.dialogs = src.split('    private var systemDialogs: some View {', 1)[1].split('    private var paymentPendingMessage', 1)[0]
+        self.dialogs = src.split('    private var systemDialogs: some View {', 1)[1].split('    private var resultOrderOpener', 1)[0]
+
+    def host(self, marker):
+        return self.dialogs.split(marker, 1)[1].split('CheinAlertHost(', 1)[0]
 
     def test_no_floating_card_in_signup(self):
         self.assertNotIn('cyRevolutConfirmModal', self.src)
         self.assertNotIn('cyFloatingDialog', self.src)
-        self.assertEqual(self.dialogs.count('CheinAlertHost('), 4)
-        self.assertEqual(self.dialogs.count('showsCancel: false'), 4)
+        self.assertEqual(self.dialogs.count('CheinAlertHost('), 5)
+        self.assertNotIn('showsCancel: false', self.dialogs)
 
-    def test_texts_and_order_kept(self):
-        d = self.dialogs
-        order = [
-            ('NonRefundable24hNotice.confirmButtonTitle', 'NonRefundable24hNotice.cancelButtonTitle'),
-            ('"registration.waitlist.confirmCreate"', '"action.cancel"'),
-            ('"退出候补", "Leave waitlist"', '"取消", "Cancel"'),
-            ('"pp1.baoming.payPending.viewOrders"', '"pp1.baoming.payPending.later"'),
-        ]
-        for first, second in order:
-            self.assertLess(d.index(first), d.index(second), first)
-        self.assertIn('Task { await flow.cancelWaitlist() }', d)
-        self.assertIn('confirmRegistration()', d)
-        self.assertIn('nonRefundableConfirmed = true', d)
+    def test_stepping_back_is_the_cancel(self):
+        nr = self.host('copy.tr(NonRefundable24hNotice.modalTitle)')
+        self.assertIn('cancel: copy.tr(NonRefundable24hNotice.cancelButtonTitle),', nr)
+        self.assertIn('onClose: {\n                        showingNonRefundable = false\n                        flow.cancelConfirmation()', nr)
+        self.assertIn('nonRefundableConfirmed = true', nr)
+        cf = self.host('confirmationTitle,')
+        self.assertIn('cancel: appLocalized("action.cancel", locale: locale),', cf)
+        self.assertIn('onClose: {\n                        showingConfirmation = false\n                        flow.cancelConfirmation()', cf)
+        self.assertIn('confirmRegistration()', cf)
+        wl = self.host('"退出候补队列?"')
+        self.assertIn('CheinPopupAction(PlayAreaPopupCopy.text("退出候补", "Leave waitlist", locale: locale), role: .destructive) {', wl)
+        self.assertIn('Task { await flow.cancelWaitlist() }', wl)
+        self.assertIn('cancel: PlayAreaPopupCopy.text("取消", "Cancel", locale: locale),', wl)
+        self.assertIn('flow.dismissWaitlistCancellation()', wl.split('onClose:', 1)[1])
+        pp = self.dialogs.split('if showingPaymentPending && paymentsOpen {', 1)[1]
+        self.assertIn('cancel: appLocalized("pp1.baoming.payPending.later", locale: locale),', pp)
+
+    def test_pay_pending_opens_the_order_or_says_got_it(self):
+        pp = self.dialogs.split('if showingPaymentPending && paymentsOpen {', 1)[1]
+        self.assertIn('if let opener = resultOrderOpener {', pp)
+        self.assertIn('opener()', pp)
+        self.assertNotIn('payPending.checkOrders', pp)
+        self.assertIn('actions: [],\n                        cancel: appLocalized("liquid.action.gotIt", locale: locale),', pp)
+        opener = self.src.split('private var resultOrderOpener: (() -> Void)? {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('resultOrderDestination = .init(destination: destination, readIdentity: readIdentity)', opener)
+        self.assertIn('flow.resultOrderDestination == destination', opener)
 
 
 class PhoneClearLabelTests(unittest.TestCase):
@@ -165,22 +197,44 @@ class PullToRefreshTests(unittest.TestCase):
         for forbidden in ('selectTicket', 'selectParticipant', 'setUsePoints', 'applyPromoCode', 'clearPromo',
                           'confirm(', 'cancelWaitlist', 'loadWaitlist', 'activityInfoAttempt'):
             self.assertNotIn(forbidden, pull, forbidden)
-        self.assertIsNone(re.search(r'activityInfoFailure\s*=[^=]', pull))
+        # Only a server refusal sets the page state (ui-3 review 12-24); nothing else replaces the page.
+        self.assertEqual(len(re.findall(r'activityInfoFailure\s*=[^=]', pull)), 1)
+        self.assertIn('case .refused(let subtitle): activityInfoFailure = subtitle; return', pull)
         self.assertIn(self.FAILED, src)
 
     def test_signup_pull_gate(self):
         src = read(APP / 'RegistrationSheetView.swift')
         rule = src.split('static func pullAllowed(', 1)[1].split('\n    }\n', 1)[0]
-        self.assertIn('canEdit && !isQuoting && !isApplyingPromoCode && !isReadingStatus', rule)
+        self.assertIn('canEdit && !isQuoting && !isApplyingPromoCode && !isReadingStatus && !confirmationOpen', rule)
+        self.assertIn('confirmationOpen: flow.confirmation != nil || showingConfirmation || showingNonRefundable)', src)
         flow = read(ROOT / 'Core/RegistrationUIFlow.swift')
         self.assertIn('public var canEdit: Bool { hasCurrentSession && !hasRetainedIntent && !isSubmitting && !isMutatingWaitlist && !isRecordingConsent && durableCreation == .none }', flow)
+
+    def test_signup_pull_answers(self):
+        # ui-3 review 12-24: a refusal shows the first read's page state, a fault toasts, a cancel says nothing.
+        src = read(APP / 'RegistrationSheetView.swift')
+        pull = src.split('    private func pullRefresh() async {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertEqual(pull.count('guard !Task.isCancelled else { return }'), 2)
+        self.assertIn('case .refused(let subtitle): activityInfoFailure = subtitle; return', pull)
+        self.assertIn('case .failed: toastMessage = Self.refreshFailed.text(copyLang); return', pull)
+        self.assertIn('case .cancelled: return', pull)
+        self.assertIn('Self.quoteSaysRefreshFailed(flow.coordinator.quoteState)', pull)
+        answer = src.split('static func from(_ subtitle: RegistrationActivityInfoSubtitle?) -> RegistrationPullAnswer {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('case nil: return .usable', answer)
+        self.assertIn('case .server(let message)?: return .refused(.server(message))', answer)
+        self.assertIn('case .retryLater?, .didNotReturn?: return .failed', answer)
+        quote = src.split('static func quoteSaysRefreshFailed(', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('case .transport, .http, .api, .other: return true', quote)
+        self.assertIn('case .business, .cancelled: return false', quote)
+        view = src.split('private struct RegistrationActivityInfoRefresh: View {', 1)[1]
+        self.assertIn('var answer = RegistrationPullAnswer.cancelled', view)
 
     def test_signup_pull_never_replaces_the_page(self):
         src = read(APP / 'RegistrationSheetView.swift')
         view = src.split('private struct RegistrationActivityInfoRefresh: View {', 1)[1].split('    static func failureSubtitle', 1)[0]
         pull = view.split('private func pullRead() async {', 1)[1].split('\n    }\n', 1)[0]
         self.assertNotIn('onChange(', pull)
-        self.assertIn('defer { onPulled(token, usable) }', pull)
+        self.assertIn('defer { onPulled(token, answer) }', pull)
         self.assertIn('.task(id: pull) { await pullRead() }', view)
 
     def test_participant_row_stays_while_rereading(self):
@@ -245,7 +299,7 @@ class CountryListKeepsTheFormTests(unittest.TestCase):
         self.assertFalse(closes(rootShown=True, cleanedUp=False))   # back / picked row, flag cleared
         self.assertTrue(closes(rootShown=False, cleanedUp=False))   # sheet closed over the open list
         self.assertFalse(closes(rootShown=False, cleanedUp=True))   # already cleaned up
-        dest = self.body.split('.navigationDestination(isPresented: countryPushShown) {', 1)[1].split('// Native audit 1224 #20', 1)[0]
+        dest = self.body.split('.navigationDestination(item: $countryRequest) { request in', 1)[1].split('// Native audit 1224 #20', 1)[0]
         self.assertIn('guard Self.listLeavingClosesForm(rootShown: model.rootShown, cleanedUp: model.hasLeft) else { return }', dest)
         self.assertNotIn('self.countryRequest != nil', dest)
 

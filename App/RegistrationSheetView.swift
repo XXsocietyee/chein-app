@@ -280,7 +280,7 @@ struct RegistrationSheetView: View {
             // Design fixtures have no session. Production inherits AppSession from SessionRegistrationSheet.
             if fixtureCover == nil, !flow.creationPolicy.isOfflineFixture {
                 RegistrationActivityInfoRefresh(activityID: flow.activity.summary.id, attempt: activityInfoAttempt,
-                                                pull: activityPull, onPulled: { pullWaiter.finish($0, usable: $1) }) { subtitle in
+                                                pull: activityPull, onPulled: { pullWaiter.finish($0, answer: $1) }) { subtitle in
                     activityInfoFailure = subtitle
                 }
             }
@@ -545,10 +545,10 @@ struct RegistrationSheetView: View {
         return RegistrationUIMoney.display(amount, locale: locale) ?? appLocalized("registration.sheet.priceTBC", locale: locale)
     }
     /// Confirm, 本单不可退 and 退出候补 use the Revolut confirm modal system.
-    /// Native audit 1224 #8: the four sign-up confirms are the app's system alert card, hosted the way the native
-    /// L11 pages host theirs (`CheinAlertHost`). Texts, button order (primary, then secondary) and each action are
-    /// those of the former floating cards; no Cancel is added, and closing without a choice does what the card's
-    /// backdrop did.
+    /// Native audit 1224 #8: the four sign-up confirms are the app's system alert, hosted the way the native L11 pages
+    /// host theirs (`CheinAlertHost`). ui-3 review 12-24: the stepping-back button is the alert's Cancel (iOS puts it
+    /// on the left, where players expect it), and its action is `onClose`, as the price alert in `CheckoutView` does.
+    /// A system alert has no backdrop tap, so `onClose` is only ever that Cancel.
     private var systemDialogs: some View {
         let copy = CoreLoopCopy(locale: locale)
         return ZStack {
@@ -561,14 +561,13 @@ struct RegistrationSheetView: View {
                             nonRefundableConfirmed = true
                             showingNonRefundable = false
                             showingConfirmation = true
-                        },
-                        CheinPopupAction(copy.tr(NonRefundable24hNotice.cancelButtonTitle)) {
-                            showingNonRefundable = false
-                            flow.cancelConfirmation()
                         }
                     ],
-                    showsCancel: false,
-                    onClose: { showingNonRefundable = false }
+                    cancel: copy.tr(NonRefundable24hNotice.cancelButtonTitle),
+                    onClose: {
+                        showingNonRefundable = false
+                        flow.cancelConfirmation()
+                    }
                 )
             }
             if showingConfirmation && !(showingNonRefundable && paymentsOpen) && flow.confirmation != nil {
@@ -578,14 +577,13 @@ struct RegistrationSheetView: View {
                     actions: [
                         CheinPopupAction(appLocalized(String.LocalizationValue(stringLiteral: "registration.waitlist.confirmCreate"), locale: locale)) {
                             confirmRegistration()
-                        },
-                        CheinPopupAction(appLocalized("action.cancel", locale: locale)) {
-                            showingConfirmation = false
-                            flow.cancelConfirmation()
                         }
                     ],
-                    showsCancel: false,
-                    onClose: { showingConfirmation = false }
+                    cancel: appLocalized("action.cancel", locale: locale),
+                    onClose: {
+                        showingConfirmation = false
+                        flow.cancelConfirmation()
+                    }
                 )
             }
             if showingWaitlistCancellation {
@@ -596,41 +594,60 @@ struct RegistrationSheetView: View {
                         "The place you were holding goes to the next person. You can join again later, and your place starts over.",
                         locale: locale),
                     actions: [
-                        CheinPopupAction(PlayAreaPopupCopy.text("退出候补", "Leave waitlist", locale: locale)) {
+                        // The approved page marks this action `danger: true`.
+                        CheinPopupAction(PlayAreaPopupCopy.text("退出候补", "Leave waitlist", locale: locale), role: .destructive) {
                             showingWaitlistCancellation = false
                             Task { await flow.cancelWaitlist() }
-                        },
-                        CheinPopupAction(PlayAreaPopupCopy.text("取消", "Cancel", locale: locale)) {
-                            showingWaitlistCancellation = false
-                            flow.dismissWaitlistCancellation()
                         }
                     ],
-                    showsCancel: false,
+                    cancel: PlayAreaPopupCopy.text("取消", "Cancel", locale: locale),
                     onClose: {
                         if showingWaitlistCancellation { showingWaitlistCancellation = false; flow.dismissWaitlistCancellation() }
                     }
                 )
             }
-            // MP `_paymentUnknownDialog` 支付结果待确认: the same system alert card.
+            // MP `_paymentUnknownDialog` 支付结果待确认. ui-3 review 12-24: 查看订单 opens the order, as the 订单详情 row
+            // beside it does; with no order to open there is one button, 知道了.
             if showingPaymentPending && paymentsOpen {
-                CheinAlertHost(
-                    appLocalized("pp1.baoming.payPending.title", locale: locale),
-                    message: paymentPendingMessage,
-                    actions: [
-                        CheinPopupAction(appLocalized("pp1.baoming.payPending.viewOrders", locale: locale)) {
-                            showingPaymentPending = false
-                            toastMessage = appLocalized("pp1.baoming.payPending.checkOrders", locale: locale)
-                        },
-                        CheinPopupAction(appLocalized("pp1.baoming.payPending.later", locale: locale)) {
-                            showingPaymentPending = false
-                        }
-                    ],
-                    showsCancel: false,
-                    onClose: { showingPaymentPending = false }
-                )
+                if let opener = resultOrderOpener {
+                    CheinAlertHost(
+                        appLocalized("pp1.baoming.payPending.title", locale: locale),
+                        message: paymentPendingMessage,
+                        actions: [
+                            CheinPopupAction(appLocalized("pp1.baoming.payPending.viewOrders", locale: locale)) {
+                                showingPaymentPending = false
+                                opener()
+                            }
+                        ],
+                        cancel: appLocalized("pp1.baoming.payPending.later", locale: locale),
+                        onClose: { showingPaymentPending = false }
+                    )
+                } else {
+                    CheinAlertHost(
+                        appLocalized("pp1.baoming.payPending.title", locale: locale),
+                        message: paymentPendingMessage,
+                        actions: [],
+                        cancel: appLocalized("liquid.action.gotIt", locale: locale),
+                        onClose: { showingPaymentPending = false }
+                    )
+                }
             }
         }
         .allowsHitTesting(false)
+    }
+    /// The 订单详情 row's own open (`resultOrderSection`), with its guards; nil when there is no order to open.
+    private var resultOrderOpener: (() -> Void)? {
+        guard let destination = flow.resultOrderDestination, let orderReader, orderReader.isConfigured,
+              orderReader.identity?.accountID == destination.identity.accountID,
+              orderReader.identity?.epoch == destination.identity.epoch else { return nil }
+        let readIdentity = orderReader.identity
+        let open: () -> Void = {
+            guard resultOrderDestination == nil, orderDestination == nil,
+                  scenePhase == .active, flow.resultOrderDestination == destination,
+                  orderReader.identity == readIdentity, orderReader.isConfigured else { return }
+            resultOrderDestination = .init(destination: destination, readIdentity: readIdentity)
+        }
+        return open
     }
     private var paymentPendingMessage: String {
         if flow.resultOrderDestination == nil {
@@ -932,12 +949,25 @@ struct RegistrationSheetView: View {
 
     /// #21: a pull reads nothing while a request is out (a retained sign-up, a payment, a waitlist or consent write,
     /// a quote or promo code being read) and never on a page that is not this account's. Pure for its contract check.
-    static func pullAllowed(canEdit: Bool, isQuoting: Bool, isApplyingPromoCode: Bool, isReadingStatus: Bool) -> Bool {
-        canEdit && !isQuoting && !isApplyingPromoCode && !isReadingStatus
+    /// ui-3 review 12-24: nor while a confirmation is up (`requestQuote()` clears `flow.confirmation`, so its alert
+    /// would vanish by itself).
+    static func pullAllowed(canEdit: Bool, isQuoting: Bool, isApplyingPromoCode: Bool, isReadingStatus: Bool,
+                            confirmationOpen: Bool) -> Bool {
+        canEdit && !isQuoting && !isApplyingPromoCode && !isReadingStatus && !confirmationOpen
     }
     private var pullAllowedNow: Bool {
         Self.pullAllowed(canEdit: flow.canEdit, isQuoting: flow.isQuoting,
-                         isApplyingPromoCode: flow.isApplyingPromoCode, isReadingStatus: flow.isReadingStatus)
+                         isApplyingPromoCode: flow.isApplyingPromoCode, isReadingStatus: flow.isReadingStatus,
+                         confirmationOpen: flow.confirmation != nil || showingConfirmation || showingNonRefundable)
+    }
+    /// ui-3 review 12-24: a refused price is an answer (the footer already says the server's sentence); only a lost
+    /// connection or a server fault says 刷新失败，请重试. A cancelled read says nothing.
+    static func quoteSaysRefreshFailed(_ state: RegistrationQuoteState) -> Bool {
+        guard case .unavailable(let issue) = state else { return false }
+        switch issue {
+        case .transport, .http, .api, .other: return true
+        case .business, .cancelled: return false
+        }
     }
     /// #21: the activity-info read, then participants and the quote as the page opens them (`flow.loadParticipants`,
     /// `flow.requestQuote`, the read 重新获取价格 sends). Ticket, participant, coupon, points, child age and promo code
@@ -945,19 +975,25 @@ struct RegistrationSheetView: View {
     /// what is shown and says 刷新失败，请重试 in the page's toast.
     private func pullRefresh() async {
         guard pullAllowedNow else { return }
-        var activityRead = true
         if fixtureCover == nil, !flow.creationPolicy.isOfflineFixture, activityInfoFailure == nil {
             let token = activityPull + 1
-            activityRead = await pullWaiter.wait(token: token) { activityPull = token }
+            let answer = await pullWaiter.wait(token: token) { activityPull = token }
+            guard !Task.isCancelled else { return }
+            switch answer {
+            case .usable: break
+            // ui-3 review 12-24: a refusal is an answer: the page state the first read shows, not 刷新失败.
+            case .refused(let subtitle): activityInfoFailure = subtitle; return
+            case .failed: toastMessage = Self.refreshFailed.text(copyLang); return
+            case .cancelled: return
+            }
         }
-        guard activityRead else { toastMessage = Self.refreshFailed.text(copyLang); return }
         guard pullAllowedNow, !flow.activity.tickets.isEmpty else { return }
         async let participants: Void = flow.loadParticipants()
         async let quote: Void = flow.requestQuote()
         _ = await (participants, quote)
-        let quoteFailed: Bool
-        if case .unavailable = flow.coordinator.quoteState { quoteFailed = true } else { quoteFailed = false }
-        if flow.participantsStale || flow.participantsState == .unavailable || quoteFailed {
+        guard !Task.isCancelled else { return }
+        if flow.participantsStale || flow.participantsState == .unavailable
+            || Self.quoteSaysRefreshFailed(flow.coordinator.quoteState) {
             toastMessage = Self.refreshFailed.text(copyLang)
         }
     }
@@ -1835,25 +1871,45 @@ private enum RegistrationActivityInfoSubtitle: Equatable {
     case didNotReturn
 }
 
+/// #21, ui-3 review 12-24: what a pull's activity-info read answered.
+private enum RegistrationPullAnswer: Equatable {
+    /// A usable activity or the club gate.
+    case usable
+    /// The server refused with its own sentence: the first read's page state.
+    case refused(RegistrationActivityInfoSubtitle)
+    /// A lost connection or a server fault: 刷新失败，请重试.
+    case failed
+    /// The read was cancelled: say nothing.
+    case cancelled
+
+    static func from(_ subtitle: RegistrationActivityInfoSubtitle?) -> RegistrationPullAnswer {
+        switch subtitle {
+        case nil: return .usable
+        case .server(let message)?: return .refused(.server(message))
+        case .retryLater?, .didNotReturn?: return .failed
+        }
+    }
+}
+
 /// #21: hands the pull's activity-info read back to the awaiting `.refreshable`. Every read ends in `finish`; only
 /// the answer for the pull being awaited (its token) resumes it.
-@MainActor final class RegistrationPullWaiter {
-    private var continuation: CheckedContinuation<Bool, Never>?
+@MainActor private final class RegistrationPullWaiter {
+    private var continuation: CheckedContinuation<RegistrationPullAnswer, Never>?
     private var token = 0
 
-    func wait(token: Int, start: () -> Void) async -> Bool {
-        finish(self.token, usable: false)
-        return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+    func wait(token: Int, start: () -> Void) async -> RegistrationPullAnswer {
+        finish(self.token, answer: .cancelled)
+        return await withCheckedContinuation { (continuation: CheckedContinuation<RegistrationPullAnswer, Never>) in
             self.continuation = continuation
             self.token = token
             start()
         }
     }
 
-    func finish(_ token: Int, usable: Bool) {
+    func finish(_ token: Int, answer: RegistrationPullAnswer) {
         guard token == self.token, let continuation else { return }
         self.continuation = nil
-        continuation.resume(returning: usable)
+        continuation.resume(returning: answer)
     }
 }
 
@@ -1864,7 +1920,7 @@ private struct RegistrationActivityInfoRefresh: View {
     let attempt: Int
     /// #21: a pull's read. It answers only `onPulled` (usable or not) and never replaces the page.
     var pull: Int = 0
-    var onPulled: (Int, Bool) -> Void = { _, _ in }
+    var onPulled: (Int, RegistrationPullAnswer) -> Void = { _, _ in }
     /// Nil when this response is a usable activity or the club gate. A failure always carries a subtitle.
     let onChange: (RegistrationActivityInfoSubtitle?) -> Void
     @EnvironmentObject private var session: AppSession
@@ -1888,10 +1944,10 @@ private struct RegistrationActivityInfoRefresh: View {
 
     private func pullRead() async {
         let token = pull
-        var usable = false
-        defer { onPulled(token, usable) }
+        var answer = RegistrationPullAnswer.cancelled
+        defer { onPulled(token, answer) }
         guard token > 0 else { return }
-        if case .answered(let subtitle) = await read() { usable = subtitle == nil }
+        if case .answered(let subtitle) = await read() { answer = .from(subtitle) }
     }
 
     private func read() async -> Outcome {
