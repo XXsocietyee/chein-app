@@ -17,6 +17,7 @@ struct OfficialRoutesPage: View {
     /// Live: the server lists a 圣诞寻树 topic (`L03OfficialHunt`). Samples always draw the stamp, as the HTML does.
     @State private var liveHunt = false
     @State private var liveSeq = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// F10: live starts on the skeleton so the sample catalog never flashes before the first read.
     private var shown: String { mode ?? (L03Wire.data != nil && liveRoutes == nil ? "loading" : state) }
@@ -81,7 +82,12 @@ struct OfficialRoutesPage: View {
             liveRoutes = []
             mode = "empty"
         case .failed:
-            mode = "error"
+            // Native behaviour 7: a failed pull keeps the routes on screen and says so once.
+            if refreshing && liveRoutes != nil && (mode == "normal" || mode == "empty") {
+                chrome.say(CheinCopy(zh: "加载失败", en: "Couldn't load"), lang)
+            } else {
+                mode = "error"
+            }
         }
     }
 
@@ -179,12 +185,12 @@ struct OfficialRoutesPage: View {
             Text(title)
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 .padding(.top, 10)
             Text(line)
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
         }
         .frame(width: 150, alignment: .leading)
         .contentShape(Rectangle())
