@@ -177,5 +177,36 @@ class EdgeSwipeHeldUnderAnOverlay(unittest.TestCase):
                 self.assertEqual(count, 1 if name == "Chrome.swift" else 0)
 
 
+class ScriptedAnswersHavePictures(unittest.TestCase):
+    """ui-3 3: the scripted (@live, DEBUG) answers show bundled covers; Release has no such map; one state keeps
+    the cover-missing look (template-detail@live-no-cover)."""
+
+    def test_map_is_debug_only_and_off_in_no_cover(self):
+        sample = read(L17 + "L17LiveSample.swift")
+        self.assertTrue(sample.startswith("#if DEBUG"))
+        self.assertTrue(sample.rstrip().endswith("#endif"))
+        fn = between(sample, "static func liveSampleCover(_ title: String) -> String? {", "}")
+        self.assertIn("scenario != .noCover", fn)
+        self.assertIn('case noCover = "live-no-cover"', sample)
+        self.assertIn('"template-detail": ["live", "live-mine", "live-no-cover"]', sample)
+        self.assertIn("template-detail@live-no-cover", read(L17 + "host-states.txt").split())
+        # Every scripted title has a cover.
+        for title in ("细节观察", "拍照时刻", "暗号接头", "门牌上的年份", "秘密问答", "街头拼图", "分支剧情",
+                      "老建筑年份线索", "街头寻味猎人", "末日广播：最后一座电台"):
+            with self.subTest(title=title):
+                self.assertIn('"%s":' % title, between(sample, "liveSampleCovers: [String: String] = [", "]\n"))
+
+    def test_readers_use_it_only_in_debug(self):
+        pictures = read(L17 + "Pictures.swift")
+        for start in ("extension L17Game {", "extension L17Theme {", "static func liveRowCover(_ title: String)"):
+            with self.subTest(reader=start):
+                body = between(pictures, start, "\n}\n")
+                i = body.index("liveSampleCover(")
+                self.assertLess(body.rindex("#if DEBUG", 0, i), i)
+                self.assertGreater(body.index("#endif", i), i)
+        self.assertIn("cover: L17Pic.liveRowCover(live.title)", read(L17 + "MyTemplates.swift"))
+        self.assertIn("cover: L17Pic.liveRowCover(project.title)", read(L17 + "U3MyProjectsTemplatesModel.swift"))
+
+
 if __name__ == "__main__":
     unittest.main()
