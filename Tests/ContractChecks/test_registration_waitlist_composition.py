@@ -76,7 +76,8 @@ class RegistrationWaitlistCompositionTests(unittest.TestCase):
         source = self.read('App/RegistrationSheetView.swift')
         section = source.split('private var waitlistSection: some View {')[1].split('private var quoteSection:')[0]
         self.assertNotIn('Section("registration.waitlist.title")', section)
-        self.assertIn('header: { Text("registration.waitlist.title") }', section)
+        # ui-3 (approved `waitlist`): the title is 候补; still an explicit header with the footer.
+        self.assertIn('header: { Text(verbatim: PlayCloseCopy.text("候补", "Waitlist", locale)) }', section)
         self.assertIn('footer: { Text("registration.waitlist.noAutoPayment") }', section)
 if __name__ == '__main__': unittest.main()
 

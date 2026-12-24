@@ -73,10 +73,15 @@ class L11WhenWhereTests(unittest.TestCase):
 
     def test_place_sheet_and_topic_row(self):
         src = LIVE.read_text(encoding='utf-8')
-        self.assertIn('.cheinActions(placeText, isPresented: $placeOpen, actions: placeActions)', src)
-        self.assertIn('t("在地图中打开", "Open in Maps")', src)
-        self.assertIn('t("复制地址", "Copy address")', src)
+        # ui-3 (PR #1024, #1030): the same sheet now carries the shared map rows (L11LiveAddressSheet / CheinMapApp),
+        # still only what is real: no usable address, no map row and no copy row.
+        self.assertIn('.cheinSheet(isPresented: $placeOpen, kind: .medium) {', src)
+        self.assertIn('L11LiveAddressSheet(name: place, address: place, onClose: { placeOpen = false })', src)
+        sheet = (ROOT / 'CheinUI/Sources/L11Checkout/LiveAddressSheet.swift').read_text(encoding='utf-8')
+        self.assertIn('CheinCopy(zh: "复制地址", en: "Copy address")', sheet)
+        self.assertIn('if let text = usableAddress {', sheet)
         self.assertNotIn('用 Apple 地图导航', src)
+        self.assertNotIn('maps.apple.com', src)
         self.assertIn('chevron: openPlace != nil', src)
         self.assertIn('L11LiveActivityBody(activity: value, openPlace: { placeOpen = true }, topic: topicOpener)', src)
         self.assertIn('CheinPaperRow(t("主题路线", "Topic route")', src)

@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 
 /// WP-05. Mini-program `baoming.checkPaymentReadiness`: a paid ticket checks `POST /api/registration/payment-readiness`
 /// and shows the server sentence, with 「重新检查支付服务」. Tickets are real-world event entry, not digital goods.
@@ -38,8 +39,10 @@ extension EnvironmentValues {
                         .accessibilityIdentifier("paymentReadiness.checking")
                 } else if let result {
                     LabeledContent {
-                        CYStatusChip(verbatim: result.message ?? payoutText(result.ready ? "paymentReadiness.ready" : "paymentReadiness.notReady", locale),
-                                     tone: result.ready ? .success : .warning)
+                        // ui-3 colour rule: paper text, no green or orange chip.
+                        Text(verbatim: payoutText(result.ready ? "paymentReadiness.ready" : "paymentReadiness.notReady", locale))
+                            .font(.chein(.subhead, weight: .semibold))
+                            .foregroundStyle(result.ready ? CheinPaper.ink : CheinPaper.ink2)
                     } label: { Text("paymentReadiness.row", tableName: "PayoutReceiver") }
                         .accessibilityIdentifier(result.ready ? "paymentReadiness.ready" : "paymentReadiness.notReady")
                     if !result.ready {
@@ -47,7 +50,7 @@ extension EnvironmentValues {
                             .accessibilityIdentifier("paymentReadiness.recheck")
                     }
                 } else if failed {
-                    Text("paymentReadiness.checkFailed", tableName: "PayoutReceiver").foregroundStyle(CYColor.warningText)
+                    Text("paymentReadiness.checkFailed", tableName: "PayoutReceiver").foregroundStyle(CheinPaper.ink2)
                     if let row = RequestReferenceRow(pathFragment: "/api/registration/payment-readiness") { row }
                     CYPillButton("paymentReadiness.recheck", style: .secondary, tableName: "PayoutReceiver") { Task { await check() } }
                 }
