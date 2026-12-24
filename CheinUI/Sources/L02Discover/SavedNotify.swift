@@ -13,6 +13,7 @@ struct L02MyLikes: View {
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinRootTab) private var rootTab
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var tab = 0
     @State private var phase = ""
     @State private var busy = false
@@ -414,12 +415,6 @@ struct L02MyLikes: View {
         let noun = item.kind == "node" ? CheinCopy(zh: "据点", en: "stronghold") : CheinCopy(zh: "主题", en: "theme")
         let shared = shareItem(item)
         return ZStack(alignment: .bottomLeading) {
-            L02LivePicture(url: item.imageURL, fallback: item.kind == "node" ? L02Pic.node(item.id) : L02Pic.topic(item.id))
-                .onTapGesture { openFav(item) }
-                // VoiceOver reads the whole card as its button (below).
-                .accessibilityHidden(true)
-            LinearGradient(colors: [.clear, CheinPaper.ground.opacity(0.78)], startPoint: .center, endPoint: .bottom)
-                .allowsHitTesting(false)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 Text(item.name.text(lang))
                     .font(.chein(.title3, weight: .bold))
@@ -443,7 +438,19 @@ struct L02MyLikes: View {
             .padding(CheinRadius.s)
             .frame(maxWidth: .infinity, alignment: .bottomTrailing)
         }
-        .frame(maxWidth: .infinity, minHeight: favHeight, maxHeight: favHeight)
+        // The approved height; only at accessibility sizes the card grows with its name instead of cutting it. The
+        // picture and its scrim are the clipped layer behind.
+        .frame(maxWidth: .infinity, minHeight: favHeight, maxHeight: typeSize.isAccessibilitySize ? nil : favHeight, alignment: .bottomLeading)
+        .background {
+            ZStack {
+                L02LivePicture(url: item.imageURL, fallback: item.kind == "node" ? L02Pic.node(item.id) : L02Pic.topic(item.id))
+                    .onTapGesture { openFav(item) }
+                    // VoiceOver reads the whole card as its button (below).
+                    .accessibilityHidden(true)
+                LinearGradient(colors: [.clear, CheinPaper.ground.opacity(0.78)], startPoint: .center, endPoint: .bottom)
+                    .allowsHitTesting(false)
+            }
+        }
         .clipShape(CheinRadius.continuous(CheinRadius.m))
         // VoiceOver: the card is one button that opens the theme; 分享 and 取消收藏 are its actions.
         .accessibilityElement(children: .ignore)

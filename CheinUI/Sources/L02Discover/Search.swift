@@ -967,9 +967,48 @@ struct L02SearchResults: View {
     /// `.pcard` 170 pt: the cover with the shared scrim + progressive blur, the 👥 俱乐部 chip top-right
     /// (`.pcard .tl`), and a caption — name (17 bold), detail (13), then 免费加入 chip · white 查看.
     private func clubCard(_ item: L02Result) -> some View {
-        ZStack(alignment: .bottomLeading) {
-            L02LivePicture(url: item.cover, fallback: L02Pic.result(type: item.type, id: item.id))
-            L02SRCardFade()
+        // The caption sets the height: at most 2.75 rows (the approved card), taller only at accessibility sizes so
+        // nothing is cut. The picture and the fade are the clipped layer behind it; the chip stays top-right.
+        VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+            Text(item.title.l02(lang))
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .l02Wrap()
+            Text(item.detail.l02(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+                .l02Wrap()
+            HStack(spacing: CheinSpace.side) {
+                if let tag = item.tags.first {
+                    Text(tag.l02(lang))
+                        .font(.chein(.caption, weight: .medium))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .padding(.horizontal, CheinRadius.s - 3)
+                        .padding(.vertical, CheinRadius.xs / 2 - 1)
+                        .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
+                }
+                Spacer(minLength: CheinSpace.side)
+                L02SRViewPill(title: L02Copy.view.l02(lang))
+            }
+            .padding(.top, CheinRadius.xs - 2)
+        }
+        .padding(.horizontal, CheinSpace.side - 2)
+        .padding(.bottom, CheinRadius.s)
+        // Clear of the 俱乐部 chip when the caption grows past the card.
+        .padding(.top, typeSize.isAccessibilitySize ? CheinHit.minimum + CheinRadius.s : 0)
+        .frame(
+            maxWidth: .infinity,
+            minHeight: CheinSpace.rowHeight * 2.75,
+            maxHeight: typeSize.isAccessibilitySize ? nil : CheinSpace.rowHeight * 2.75,
+            alignment: .bottomLeading
+        )
+        .background {
+            ZStack {
+                L02LivePicture(url: item.cover, fallback: L02Pic.result(type: item.type, id: item.id))
+                L02SRCardFade()
+            }
+        }
+        .overlay(alignment: .topTrailing) {
             HStack(spacing: CheinSpace.cardGap / 4) {
                 Image(systemName: "person.2.fill")
                     .font(.chein(.caption))
@@ -981,34 +1020,7 @@ struct L02SearchResults: View {
             .padding(.vertical, CheinRadius.xs / 2 - 1)
             .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
             .padding(CheinRadius.s)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                Text(item.title.l02(lang))
-                    .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l02Wrap()
-                Text(item.detail.l02(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l02Wrap()
-                HStack(spacing: CheinSpace.side) {
-                    if let tag = item.tags.first {
-                        Text(tag.l02(lang))
-                            .font(.chein(.caption, weight: .medium))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .padding(.horizontal, CheinRadius.s - 3)
-                            .padding(.vertical, CheinRadius.xs / 2 - 1)
-                            .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
-                    }
-                    Spacer(minLength: CheinSpace.side)
-                    L02SRViewPill(title: L02Copy.view.l02(lang))
-                }
-                .padding(.top, CheinRadius.xs - 2)
-            }
-            .padding(.horizontal, CheinSpace.side - 2)
-            .padding(.bottom, CheinRadius.s)
         }
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2.75, maxHeight: CheinSpace.rowHeight * 2.75)
         .clipShape(RoundedRectangle(cornerRadius: CheinPaperMetric.a1Radius, style: .continuous))
     }
 

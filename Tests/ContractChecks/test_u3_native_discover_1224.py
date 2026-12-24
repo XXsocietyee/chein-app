@@ -170,5 +170,26 @@ class SavedCardIsOneButton(unittest.TestCase):
             self.assertNotIn('.accessibilityElement(children: .contain)', card, name)
 
 
+class NoFixedHeightAroundText(unittest.TestCase):
+    """13: at accessibility sizes the club result card and the saved-theme card grow with their text; only the
+    picture layer is clipped."""
+
+    def check(self, card, height):
+        self.assertIn('minHeight: %s' % height, card)
+        self.assertIn('maxHeight: typeSize.isAccessibilitySize ? nil : %s' % height, card)
+        self.assertNotIn('maxHeight: %s)' % height, card)
+        self.assertIn('.background {', card)
+        self.assertIn('L02LivePicture(', card.split('.background {', 1)[1])
+
+    def test_club_card(self):
+        page = block(strip_comments(read(L02 / 'Search.swift')), 'struct L02SearchResults: View {')
+        self.check(block(page, 'private func clubCard(', '\n    }\n'), 'CheinSpace.rowHeight * 2.75')
+
+    def test_saved_theme_card(self):
+        likes = block(strip_comments(read(L02 / 'SavedNotify.swift')), 'struct L02MyLikes: View {')
+        self.assertIn('@Environment(\\.dynamicTypeSize) private var typeSize', likes)
+        self.check(block(likes, 'private func favCard(', '\n    }\n'), 'favHeight')
+
+
 if __name__ == '__main__':
     unittest.main()
