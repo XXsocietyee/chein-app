@@ -39,16 +39,18 @@ final class L06MessagesLive: L06MessagesData {
         guard session.account != nil else { return .failed(message: "") }
         let reader: MessagingSessionReader = session.messagingReader
         do {
+            // The account the list is read for: its own last message reads 你：….
+            let viewer: Int? = session.account?.id
             let rows: [MessagingConversation] = try await reader.messagingConversations()
             if rows.isEmpty { return .empty }
-            let mapped: [L06LiveConversation] = rows.map { Self.conversation($0) }
+            let mapped: [L06LiveConversation] = rows.map { Self.conversation($0, viewer: viewer) }
             return .loaded(mapped)
         } catch {
             return .failed(message: "")
         }
     }
 
-    private static func conversation(_ row: MessagingConversation) -> L06LiveConversation {
+    private static func conversation(_ row: MessagingConversation, viewer: Int?) -> L06LiveConversation {
         let kind: L06LiveConversationKind
         switch row.kind {
         case .direct: kind = .direct
@@ -61,7 +63,16 @@ final class L06MessagesLive: L06MessagesData {
         let peer: Int? = row.counterparty?.id.flatMap { $0 > 0 ? $0 : nil }
         return L06LiveConversation(id: row.id, kind: kind, title: title, peerID: peer,
                                    lastAt: L06MessagesLiveTime.date(row.lastMessageAt),
-                                   unread: max(0, row.unread ?? 0), muted: row.muted ?? false)
+                                   unread: max(0, row.unread ?? 0), muted: row.muted ?? false,
+                                   line: Self.line(row, viewer: viewer))
+    }
+
+    /// The row's last message through Core's one rule, against the block list the page passes in (`CheinBlocked`,
+    /// the device store of the signed-in account). The text never leaves this closure for a log.
+    static func line(_ row: MessagingConversation, viewer: Int?) -> L06LiveLine {
+        L06LiveLine { blocked, zh in
+            MessagingConversationLine.line(for: row, blockedMemberIDs: blocked, language: zh ? .zh : .en, viewerMemberID: viewer)
+        }
     }
 
     // MARK: post-detail
@@ -598,7 +609,21 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         // The target is read from a fresh conversation list, as the source does.
         await owner.reviewBlock(unblock: !blocked)
         guard case .reviewing = owner.visibleState else { return .unavailable }
-        return await run(owner)
+        let outcome = await run(owner)
+        // The device block list the chat and 消息 read (`CheinBlocked` follows it): the list row loses its line now.
+        if outcome == .done, case .acknowledged(let action) = owner.visibleState {
+            let safety = session.makeUGCSafetyContext()
+            // Scope the device list to the signed-in account first, as the other callers do, so a block after an
+            // account change never lands in the list of the account before.
+            _ = safety.isBlocked(memberID: nil)
+            let store = safety.blockedStore
+            switch action {
+            case .block(_, let target): store.recordLocalBlock(memberID: target)
+            case .unblock(_, let target): store.recordLocalUnblock(memberID: target)
+            default: break
+            }
+        }
+        return outcome
     }
 
     func hide(conversationID id: Int) async -> U3ChatLiveOutcome {
@@ -1161,7 +1186,9 @@ final class U3ChannelLiveAdapter: U3ChannelLiveData {
             guard still(captured) else { return .signedOut }
             owner = captured
             rows = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
-            return .loaded(rows.isEmpty ? [] : list.map(Self.chat))
+            // The account the list was read for: its own last message reads 你：….
+            let viewer = Int(captured)
+            return .loaded(rows.isEmpty ? [] : list.map { Self.chat($0, viewer: viewer) })
         } catch {
             return trouble(error)
         }
@@ -1187,7 +1214,7 @@ final class U3ChannelLiveAdapter: U3ChannelLiveData {
         }
     }
 
-    static func chat(_ row: MessagingConversation) -> U3ChannelLiveChat {
+    static func chat(_ row: MessagingConversation, viewer: Int?) -> U3ChannelLiveChat {
         let club = club(row)
         let kind: U3ChannelLiveChat.Kind
         switch row.kind {
@@ -1205,8 +1232,24 @@ final class U3ChannelLiveAdapter: U3ChannelLiveData {
             // A mute state the server did not send is unknown, not off (IMConversationRowAction.available).
             canMute: row.muted != nil && IMConversationReplyPolicy(conversationID: row.id, conversation: row)
                 .permits(.mute(conversationID: row.id, muted: true)),
-            canRemove: IMSafetyMenu(conversation: row, blockedByMe: nil).items.contains(.hide)
+            canRemove: IMSafetyMenu(conversation: row, blockedByMe: nil).items.contains(.hide),
+            line: line(row, viewer: viewer)
         )
+    }
+
+    /// The row's last message through Core's one rule (`MessagingConversationLine`), against the block list the page
+    /// passes in. The key is an in-memory hash of what the rule reads, so a changed row redraws; it is never logged.
+    static func line(_ row: MessagingConversation, viewer: Int?) -> U3ChannelLiveLine {
+        var hasher = Hasher()
+        hasher.combine(viewer)
+        hasher.combine(row.id)
+        hasher.combine(row.type)
+        hasher.combine(row.counterparty?.id)
+        hasher.combine(row.lastMessageText)
+        hasher.combine(String(describing: row.lastMessageSender))
+        return U3ChannelLiveLine(key: hasher.finalize()) { blocked, zh in
+            MessagingConversationLine.line(for: row, blockedMemberIDs: blocked, language: zh ? .zh : .en, viewerMemberID: viewer)
+        }
     }
 
     /// `club_<id>` is the club's own group chat; a channel names its club in the directory fields (kind 1 is a club).

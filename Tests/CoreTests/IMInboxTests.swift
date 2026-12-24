@@ -100,10 +100,10 @@ final class IMInboxTests: XCTestCase {
         ]).first)
         XCTAssertEqual(IMConversationPreviewPolicy.defaultPolicy, .redactedPlaceholder)
         XCTAssertEqual(IMConversationPreviewPolicy.resolve(for: conversation), "打开会话查看消息")
-        XCTAssertNil(conversation.lastMessageText)
+        XCTAssertEqual(conversation.lastMessageText, "周末集合点确认")
         XCTAssertEqual(
             IMConversationPreviewPolicy.resolve(for: conversation, policy: .serverPreviewWhenUnrecalled),
-            "打开会话查看消息"
+            "周末集合点确认"
         )
         XCTAssertEqual(
             IMConversationPreviewPolicy.serverPreviewWhenUnrecalled.previewText(serverPreview: "  周末集合点确认  "),

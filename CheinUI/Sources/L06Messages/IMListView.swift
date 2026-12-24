@@ -15,6 +15,8 @@ struct IMListView: View {
     @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The device block list: a block redraws the live rows' lines at once, without a new read.
+    @ObservedObject private var blocked = CheinBlocked.shared
     let state: String
     @State private var phase: String
     @State private var items: [L06IMListItem]
@@ -129,24 +131,14 @@ struct IMListView: View {
     }
 
     private static func liveItem(_ conversation: L06LiveConversation) -> L06IMListItem {
+        // The second line is the last message (`conversation.line`), never the kind of chat.
         let fallback: CheinCopy
-        let preview: CheinCopy
         switch conversation.kind {
-        case .system:
-            fallback = CheinCopy(zh: "城瘾小助手", en: "Chein Assistant")
-            preview = CheinCopy(zh: "系统通知", en: "System notice")
-        case .merchant:
-            fallback = CheinCopy(zh: "商家", en: "Merchant")
-            preview = CheinCopy(zh: "商家消息", en: "Merchant message")
-        case .group:
-            fallback = CheinCopy(zh: "群聊", en: "Group chat")
-            preview = CheinCopy(zh: "群聊", en: "Group chat")
-        case .direct:
-            fallback = CheinCopy(zh: "城瘾玩家", en: "Chein player")
-            preview = CheinCopy(zh: "私信", en: "Direct message")
-        case .other:
-            fallback = CheinCopy(zh: "会话", en: "Conversation")
-            preview = CheinCopy(zh: "会话", en: "Conversation")
+        case .system: fallback = CheinCopy(zh: "城瘾小助手", en: "Chein Assistant")
+        case .merchant: fallback = CheinCopy(zh: "商家", en: "Merchant")
+        case .group: fallback = CheinCopy(zh: "群聊", en: "Group chat")
+        case .direct: fallback = CheinCopy(zh: "城瘾玩家", en: "Chein player")
+        case .other: fallback = CheinCopy(zh: "会话", en: "Conversation")
         }
         let name: String = conversation.title.trimmingCharacters(in: .whitespacesAndNewlines)
         let title: CheinCopy = name.isEmpty ? fallback : CheinCopy(zh: name, en: name)
@@ -169,7 +161,8 @@ struct IMListView: View {
             context["name"] = title.zh
         }
         return L06IMListItem(id: "live:\(conversation.id)", kind: .conv, at: conversation.lastAt ?? Date.distantPast,
-                             title: title, preview: preview, face: face, unread: conversation.unread, muted: conversation.muted,
+                             title: title, preview: nil, line: conversation.line, face: face,
+                             unread: conversation.unread, muted: conversation.muted,
                              system: conversation.kind == .system, person: peer,
                              route: L06IMListRoute(page: "im-chat", context: context), request: conversation.isRequest)
     }
@@ -213,7 +206,9 @@ struct IMListView: View {
     private var visible: [L06IMListItem] {
         if phase == "empty" { return [] }
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let ids = blocked.ids
         return items
+            .map { $0.resolved(blocked: ids) }
             .filter { !gone.contains($0.id) && inBox($0) && $0.matches(needle) }
             .sorted { $0.at > $1.at }
     }
