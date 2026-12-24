@@ -348,6 +348,7 @@ struct L06PostViewer: View {
                             menu = L06Menu(title: nil, items: more())
                             session.bump(.medium)
                         }
+                        .cheinMenuSource()
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .opacity(fade)

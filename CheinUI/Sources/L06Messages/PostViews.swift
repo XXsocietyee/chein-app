@@ -211,6 +211,7 @@ struct PostDetailView: View {
                     }
                 }
                 L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) { navMore() }
+                    .cheinMenuSource()
             }
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .padding(.trailing, CheinSpace.side)
@@ -395,6 +396,7 @@ struct PostDetailView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(L06ChannelViewsPressStyle())
+            .cheinMenuSource()
             Spacer()
             // threads.js 查看动态 pushes `notifications`, which zz-messages.js redirects to the one 消息 list.
             Button { open("im-list") } label: {
@@ -737,6 +739,7 @@ struct PostDetailView: View {
             }
             .buttonStyle(L06ChannelViewsPressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "转发", en: "Repost").text(lang)))
+            .cheinMenuSource()
         }
     }
 
@@ -782,6 +785,7 @@ struct PostDetailView: View {
                         Button { legacyAvatar() } label: { L06PostFace(id: item.authorID, path: L06People.picture(item.authorID) ?? (L06PostFace.member(item.authorID) == nil ? "avatar.jpg" : nil), name: item.name) }
                             .buttonStyle(L06ChannelViewsPressStyle())
                             .accessibilityLabel(Text(item.name.text(lang)))
+                            .cheinMenuSource()
                         VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                             L06Label(item.name, weight: .semibold)
                             L06Label(item.when, style: .footnote, color: CheinPaper.ink2)

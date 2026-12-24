@@ -106,6 +106,7 @@ extension L06ChatView {
                     L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) {
                         session.showMenu(nil, items: [liveMuteItem])
                     }
+                    .cheinMenuSource()
                 }
             }
         }
