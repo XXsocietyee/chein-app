@@ -55,6 +55,10 @@ public enum LoginPasswordCopy {
     static let saveNote = C("保存后，其他设备将退出登录", "Saving signs out your other devices")
     static let saved = C("密码已保存，其他设备已退出登录", "Password saved. Other devices signed out.")
     static let unavailable = C("登录密码暂不可用", "Password is unavailable")
+    static let codeSent = C("验证码已发送", "Code sent")
+    static func resendIn(_ seconds: Int) -> CheinCopy {
+        C("\(seconds) 秒后重新获取", seconds == 1 ? "Resend in 1 second" : "Resend in \(seconds) seconds")
+    }
 
     public static let wrongCode = C("验证码错误或已过期", "Incorrect or expired code")
     public static let tooSimple = C("密码至少 8 位，不能过于简单", "Use at least 8 characters and avoid common passwords")
@@ -121,6 +125,7 @@ public struct L15LoginPasswordForm: View {
     private let saving: Bool
     private let send: () -> Void
     private let save: () -> Void
+    @FocusState private var codeFocus: Bool
 
     public init(maskedPhone: String?, code: Binding<String>, password: Binding<String>, codeError: CheinCopy?, passwordError: CheinCopy?,
                 codeSent: Bool, cooldown: Int, sending: Bool, saving: Bool, send: @escaping () -> Void, save: @escaping () -> Void) {
@@ -157,6 +162,12 @@ public struct L15LoginPasswordForm: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
+        // proto 10-login-password: after 获取验证码 the page toasts 验证码已发送 and puts the cursor in the code field.
+        .onChange(of: sending) { was, now in
+            guard was, !now, codeError == nil else { return }
+            hub.say(LoginPasswordCopy.codeSent)
+            codeFocus = true
+        }
         .cheinFormDock {
             CheinCapsuleButton(hub.text(LoginPasswordCopy.save), isLoading: saving, action: save)
                 .disabled(!canSave && !saving)
@@ -179,7 +190,7 @@ public struct L15LoginPasswordForm: View {
             CheinTextField(hub.text(LoginPasswordCopy.code), text: Binding(
                 get: { code.wrappedValue },
                 set: { code.wrappedValue = String($0.filter { $0.isASCII && $0.isNumber }.prefix(6)) }
-            ), error: codeError.map(hub.text), keyboard: .oneTimeCode)
+            ), error: codeError.map(hub.text), keyboard: .oneTimeCode, focus: $codeFocus)
                 .disabled(saving)
                 .accessibilityIdentifier("loginPassword.code")
             Button(action: send) {
@@ -201,12 +212,18 @@ public struct L15LoginPasswordForm: View {
             }
             .buttonStyle(LanePressStyle())
             .disabled(cooldown > 0 || sending || saving)
-            .accessibilityLabel(Text(sendTitle))
+            .accessibilityLabel(Text(spokenSendTitle))
             .accessibilityIdentifier("loginPassword.sendCode")
         }
     }
 
     private static let sendWidth: CGFloat = 116
+
+    /// VoiceOver: "45 秒后重新获取" / "Resend in 45 seconds", not "45s".
+    private var spokenSendTitle: String {
+        guard cooldown > 0 else { return sendTitle }
+        return hub.text(LoginPasswordCopy.resendIn(cooldown))
+    }
 
     private var sendTitle: String {
         if cooldown > 0 { return "\(cooldown)s" }

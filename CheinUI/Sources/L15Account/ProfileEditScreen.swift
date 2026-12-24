@@ -262,7 +262,7 @@ struct ProfileEditScreen: View {
                 if hub.profile.phoneJoining, shown.phone.isEmpty {
                     AccountPhoneJoiningRow()
                 } else {
-                    ProfileLine(title: C("手机号", "Phone number"), trailing: phoneValue, trailingEmpty: shown.phone.isEmpty, spokenTrailing: spokenPhone, action: phoneSheet)
+                    ProfileLine(title: C("手机号", "Phone number"), trailing: phoneValue, trailingEmpty: shown.phone.isEmpty, spokenTrailing: spokenPhone, action: phoneEditable ? phoneSheet : nil)
                 }
             }
             profileGroup(2) {
@@ -471,13 +471,13 @@ struct ProfileEditScreen: View {
         if L15ALive.data != nil {
             hub.choose(nil, [
                 AccountAction(title: C("预览我的公开主页", "Preview my public profile")) { hub.go("user-profile", params: ["self": "1"]) },
-                AccountAction(title: C("参与人信息", "Attendee info")) { hub.go("address-list") }
+                AccountAction(title: C("参与人信息", "Participant info")) { hub.go("address-list") }
             ])
             return
         }
         hub.choose(nil, [
             AccountAction(title: C("预览我的公开主页", "Preview my public profile")) { hub.go("user-profile", params: ["self": "1"]) },
-            AccountAction(title: C("参与人信息", "Attendee info")) { hub.go("address-list") },
+            AccountAction(title: C("参与人信息", "Participant info")) { hub.go("address-list") },
             AccountAction(title: C("复制我的城瘾号", "Copy my Chein ID")) {
                 hub.say(C("已复制城瘾号 CY208816", "Copied Chein ID CY208816"))
             }
@@ -519,6 +519,9 @@ struct ProfileEditScreen: View {
             }
         ])
     }
+
+    /// Live without phone linking offered (no change call): the row only shows the number.
+    private var phoneEditable: Bool { L15ALive.data == nil || linkOffered }
 
     private func phoneSheet() {
         if L15ALive.data != nil {
@@ -1171,10 +1174,20 @@ private struct ProfileLine: View {
     var trailingEmpty: Bool = false
     /// VoiceOver's version of `trailing` when the text is not speakable (a masked number).
     var spokenTrailing: String? = nil
-    let action: () -> Void
+    /// nil: the row only shows its value (no button trait, no chevron).
+    var action: (() -> Void)? = nil
 
     var body: some View {
-        Button(action: action) {
+        if let action {
+            Button(action: action) { content }
+                .buttonStyle(AccountPressStyle())
+        } else {
+            content
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var content: some View {
             HStack(alignment: .center, spacing: CheinSpace.side) {
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
                     Text(hub.text(title))
@@ -1210,16 +1223,17 @@ private struct ProfileLine: View {
                         .multilineTextAlignment(.trailing)
                         .accessibilityLabel(Text(spokenTrailing ?? hub.text(trailing)))
                 }
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
+                if action != nil {
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .accessibilityHidden(true)
+                }
             }
             .padding(.vertical, AccountMetrics.tight)
             .frame(minHeight: CheinSpace.rowHeight)
             .padding(.horizontal, 18)
             .contentShape(Rectangle())
-        }
-        .buttonStyle(AccountPressStyle())
     }
 
     private var chipWrap: some View {

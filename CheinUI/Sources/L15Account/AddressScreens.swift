@@ -24,7 +24,7 @@ struct AddressListScreen: View {
             ScrollView {
                 VStack(spacing: 0) {
                     AccountLargeTitle(
-                        title: C("参与人信息", "Attendee info"),
+                        title: C("参与人信息", "Participant info"),
                         subtitle: choosing ? C("选择本次报名的参与人", "Choose participants for this sign-up") : nil
                     )
                     if phase == "refreshing" {
@@ -101,7 +101,7 @@ struct AddressListScreen: View {
         } else if phase == "retrying" {
             AccountStatus(
                 systemImage: "exclamationmark.triangle",
-                title: C("参与人信息加载失败", "Couldn't load attendee info"),
+                title: C("参与人信息加载失败", "Couldn't load participant info"),
                 detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment.")
             )
             AccountSpinner()
@@ -109,7 +109,7 @@ struct AddressListScreen: View {
         } else if phase == "error" {
             AccountStatus(
                 systemImage: "exclamationmark.triangle",
-                title: C("参与人信息加载失败", "Couldn't load attendee info"),
+                title: C("参与人信息加载失败", "Couldn't load participant info"),
                 detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
                 actionTitle: C("重试", "Retry")
             ) {
@@ -332,7 +332,7 @@ struct AddressEditScreen: View {
                 AccountLargeTitle(title: heading)
                 AccountStatus(
                     systemImage: "exclamationmark.triangle",
-                    title: C("参与人信息读取失败", "Couldn't read attendee info"),
+                    title: C("参与人信息读取失败", "Couldn't read participant info"),
                     detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment.")
                 )
                 AccountSpinner()
@@ -426,6 +426,14 @@ struct AddressEditScreen: View {
         .accessibilityHint(Text(complete ? "" : hub.text(missing)))
     }
 
+    /// proto address-edit help. The HTML promises 主办方在活动结束 30 天后看不到; nothing in the app or its
+    /// server calls keeps that promise, so the live page leaves the sentence out (previews keep the HTML text).
+    static func helpMessage(live: Bool) -> CheinCopy {
+        live
+            ? C("姓名和手机号只用于活动当天联系和核验。", "Name and phone are only used to reach and verify you on event day.")
+            : C("姓名和手机号只用于活动当天联系和核验，主办方在活动结束 30 天后看不到。", "Name and phone are only used to reach and verify you on event day. Organisers can’t see them 30 days after the event.")
+    }
+
     /// proto address-edit `.lt`: 编辑参与人 for an existing row, 新增参与人 otherwise.
     private var heading: CheinCopy {
         editing ? C("编辑参与人", "Edit participant") : C("新增参与人", "Add participant")
@@ -433,10 +441,7 @@ struct AddressEditScreen: View {
 
     private var navTrailing: AnyView? {
         guard phase != "missing-param", phase != "signed-out" else { return nil }
-        let help = MinorHelpButton(
-            title: C("参与人信息", "Participant info"),
-            message: C("姓名和手机号只用于活动当天联系和核验，主办方在活动结束 30 天后看不到。", "Name and phone are only used to reach and verify you on event day. Organisers can’t see them 30 days after the event.")
-        )
+        let help = MinorHelpButton(title: C("参与人信息", "Participant info"), message: Self.helpMessage(live: L15ALive.data != nil))
         // proto: the ? help belongs to the form only (loading / error / offline show just the back).
         guard showsForm else { return editing ? AnyView(AccountIconButton(systemImage: "trash.fill", label: C("删除", "Delete"), action: remove)) : nil }
         guard editing else { return AnyView(help) }
@@ -500,11 +505,11 @@ struct AddressEditScreen: View {
             if phase == "submitting" {
                 AccountBanner(tone: .info, text: C("正在保存参与人信息 · 请勿离开本页", "Saving participant info · Don't leave this page"), busy: true)
             } else if phase == "success" {
-                AccountBanner(tone: .success, text: C("参与人信息已保存", "Attendee info saved"))
+                AccountBanner(tone: .success, text: C("参与人信息已保存", "Participant info saved"))
             } else if phase == "failed" {
                 AccountBanner(
                     tone: .failure,
-                    text: C("参与人信息没有保存", "Attendee info wasn't saved"),
+                    text: C("参与人信息没有保存", "Participant info wasn't saved"),
                     detail: liveFailure ?? C("网络没连上，请检查后重试", "No connection, check your network and retry"),
                     actionTitle: C("重试保存", "Retry saving")
                 ) {
@@ -630,7 +635,7 @@ struct AddressEditScreen: View {
                 hub.addresses[index].relation = relation
                 hub.addresses[index].isDefault = isDefault
             }
-            hub.say(C("参与人信息已保存", "Attendee info saved"))
+            hub.say(C("参与人信息已保存", "Participant info saved"))
             hub.back()
         } else {
             liveFailure = L15ALive.copy(result)
@@ -668,7 +673,7 @@ struct AddressEditScreen: View {
         } else {
             hub.addresses.append(AccountAddress(id: UUID().uuidString, name: trimmed, phone: digits, relation: relation, isDefault: isDefault))
         }
-        hub.say(C("参与人信息已保存", "Attendee info saved"))
+        hub.say(C("参与人信息已保存", "Participant info saved"))
         hub.back()
     }
 
@@ -676,7 +681,7 @@ struct AddressEditScreen: View {
         if let data = L15ALive.data {
             guard let id = params["id"], !id.isEmpty else { return }
             deck.dialog(
-                C("删除参与人信息？", "Delete attendee info?"),
+                C("删除参与人信息？", "Delete participant info?"),
                 confirm: C("删除", "Delete"),
                 destructive: true
             ) {
@@ -695,7 +700,7 @@ struct AddressEditScreen: View {
         }
         let id = existing?.id ?? "a1"
         deck.dialog(
-            C("删除参与人信息？", "Delete attendee info?"),
+            C("删除参与人信息？", "Delete participant info?"),
             confirm: C("删除", "Delete"),
             destructive: true
         ) {
@@ -749,14 +754,14 @@ struct LaneDanger {
 
     static func addressDelete(failOnce: CheinCopy? = nil, run: @escaping @MainActor () async -> CheinCopy?) -> LaneDanger {
         LaneDanger(
-            title: C("删除这条参与人信息？", "Delete this participant?"),
+            title: C("删除这条参与人信息？", "Delete this participant info?"),
             line: C("姓名和手机号只用于报名联系与到场核验，删除只影响之后报名时选用。", "Name and phone are only used for sign-up contact and check-in; deleting only affects future sign-ups."),
             consequences: [
-                C("此操作不可撤销，删除后需要重新填写参与人资料", "This can't be undone; you'll need to fill in the participant again"),
+                C("此操作不可撤销，删除后需要重新填写参与人资料", "This can't be undone; you'll need to fill in the participant info again"),
                 C("已经产生的报名不会因此取消，历史报名记录仍然有效", "Existing sign-ups are not canceled; past sign-up records stay valid")
             ],
-            confirm: C("删除参与人信息", "Delete participant"),
-            doneTitle: C("参与人信息已删除", "Participant deleted"),
+            confirm: C("删除参与人信息", "Delete participant info"),
+            doneTitle: C("参与人信息已删除", "Participant info deleted"),
             doneLine: C("历史报名记录不受影响。", "Past sign-ups are not affected."),
             failOnce: failOnce,
             run: run

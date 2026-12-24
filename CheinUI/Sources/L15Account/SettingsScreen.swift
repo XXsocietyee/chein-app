@@ -61,7 +61,7 @@ struct SettingsScreen: View {
                             AccountRow(title: C("城瘾玩法", "How to play"), systemImage: "safari", tint: .indigo, action: howto)
                             AccountRow(title: C("我的收藏", "Saved"), systemImage: "heart.fill", tint: CheinPaper.discPink, action: { hub.go(CheinLink.to("my-likes")) })
                             AccountRow(title: C("邀请与收益", "Invites & rewards"), systemImage: "gift.fill", tint: .orange, action: { hub.go(CheinLink.to("invite")) })
-                            AccountRow(title: C("参与人信息", "Participants"), systemImage: "person.2.fill", tint: CheinPaper.discBlue, action: { hub.go(CheinLink.to("address-list")) })
+                            AccountRow(title: C("参与人信息", "Participant info"), systemImage: "person.2.fill", tint: CheinPaper.discBlue, action: { hub.go(CheinLink.to("address-list")) })
                         }
                         AccountSectionTitle(title: C("隐私与消息", "Privacy & messages"), top: 28, bottom: 10)
                         AccountGroup(rise: 1) {

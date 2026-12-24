@@ -945,10 +945,20 @@ struct AccountRow: View {
     var destructive: Bool = false
     /// `ui.cell({ tint })`: the 30 pt rounded icon well colour (iOS Settings style); nil is the neutral well.
     var tint: Color? = nil
-    let action: () -> Void
+    /// nil: an information row (no button trait, no press look, no chevron needed).
+    var action: (() -> Void)? = nil
 
     var body: some View {
-        Button(action: action) {
+        if let action {
+            Button(action: action) { content }
+                .buttonStyle(AccountPressStyle())
+        } else {
+            content
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var content: some View {
             HStack(alignment: .center, spacing: 12) {
                 if let systemImage {
                     Image(systemName: systemImage)
@@ -993,8 +1003,6 @@ struct AccountRow: View {
             .frame(minHeight: 56)
             .padding(.horizontal, 18)
             .contentShape(Rectangle())
-        }
-        .buttonStyle(AccountPressStyle())
     }
 }
 
