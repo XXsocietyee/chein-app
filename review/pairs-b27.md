@@ -1,10 +1,10 @@
 # Batch 27 parity review (pictures of 12-22)
 
-Left half = approved HTML, right half = app in simulator (system appearance dark). Status: in progress.
+Left half = approved HTML, right half = app in simulator (system appearance dark). Status: done for parts 1 and 2.
 
 - Part 1: `parity-pairs/ui/batch-1222-b27` @ b359bb9feb2d1d02f59583b4135a56cb8a201c0c
 - Part 2: `parity-pairs/ui/batch-1222-b27-p2` @ 221f4d0fbe9ca9d9950c353a7bd3400668c62dfa
-- Parts 3 and 4: not yet published when this run started
+- Parts 3 and 4: not published at the start nor at the final check (still only b27 and b27-p2)
 - HTML source checked for texts: `proto/studio-1221` @ f90cb11e8777fe25e85361f6548d1ebf576372ed
 
 ## Part 1
@@ -104,6 +104,8 @@ Selection: every @live picture; all states of the 19 repaired pages; the normal 
 
 ## Part 2
 
+Selection: every @live picture with the normal picture of its page as layout reference (judged too, `live ref`); all states of the 36 pages without an @live state (`no live`); all other states of pages whose normal picture was doubtful at first sight (`doubtful page`: info-guide, journey-report, my-projects, place-card, publish-topic). Sample: the 13 pages with @live that still had unjudged states (info-detail, info-guide, journey-report, my-projects, my-templates, place-card, poi-detail, publish-topic, template-detail, template-shelf, topic-detail, topic-template-detail, topic-tickets), sorted by name, every fifth: my-templates, template-shelf (all their other states). Not opened in part 2 (not selected): info-detail@error, info-detail@missing-param, poi-detail@completed, poi-detail@error, template-detail@error, template-detail@mine, template-detail@signed-out, topic-detail@applied, @ended, @error, @runs, @share, @signed-out, @sold-out, topic-template-detail@error, topic-tickets@empty, topic-tickets@error. Part 1: the 51 states of the 37 unsampled pages without @live were not selected.
+
 | Page@state | Why chosen | Verdict | What is different |
 |---|---|---|---|
 | ar-import | no live | no reference | Plausible form. 类型 row is half hidden under the bottom fade, with the red hint 预览图、名称、类型必填 squeezed right above the button. Preview tile very tall and narrow. |
@@ -119,6 +121,8 @@ Selection: every @live picture; all states of the 19 repaired pages; the normal 
 | info-detail | live ref | pass | Title, date, body, both sections with bullets, 更多玩法说明 list match. |
 | info-detail@live | live | FAIL | Sections 开始之前 and 遇到问题 with their bullet list are gone; text is flattened into two plain paragraphs. |
 | info-guide | live ref | FAIL | First 现成玩法 subtitle reads 沿着老建筑的门牌年份，拼出城市年轮的线索; the newer source override has 沿着门牌年份拼出城市年轮. |
+| info-guide@empty | doubtful page | pass | Same empty rows 还没有上架的现成玩法 / 暂无玩法说明 as HTML. |
+| info-guide@error | doubtful page | FAIL | Rows read 现成玩法加载失败 / 玩法文档加载失败; HTML and the newer source override say 没能加载. Red warning icons (error, allowed). |
 | info-guide@live | live | FAIL | 现成玩法 cover thumbnails replaced by grey system icons (细节观察, 拍照时刻, 暗号接头). Rest of structure matches. |
 | info-guide@live-empty | live | pass | Real-looking empty rows 还没有上架的现成玩法 / 去发布广场 and 暂无玩法说明 (both in source). |
 | invoice-apply | no live | FAIL | Row 街头寻味猎人 · 单人通行证; HTML and source say 单人票. Footnote under 暂不可申请 overlapped by 提交申请 (also in HTML). |
@@ -131,17 +135,23 @@ Selection: every @live picture; all states of the 19 repaired pages; the normal 
 | journey-landing@directions | no live | no reference | 导航 popover with 苹果地图 / 高德地图 over the bottom button; readable, the button shows through as a white blur. |
 | journey-promo | no live | pass | Three earnings rows, 成交 and 我的邀请链接 groups match. |
 | journey-report | live ref | doubtful | System blue map replaces the dark drawn map. Extra rows 名次 / 提示扣减 (in source) run under the bottom buttons. Timeline labels are stop numbers, HTML times. |
+| journey-report@error | doubtful page | FAIL | Header share button missing. Error block and 重新加载 match. |
 | journey-report@live | live | FAIL | Map shows stop dots but no route line; stop photo is a grey square with 4; header share button and bottom 结算 / 分享 buttons missing. |
+| journey-report@play-modules | doubtful page | pass | Scrolled list, 你走过的路, 附近还有一条 card and 结算 / 分享 match; 离最后一站 600 米 is in source. |
 | journey-seats | no live | pass | Cover card, identity row, player seats with 房主 tag, mode cards and 去起点 match. |
 | journey-settle | no live | pass | Seal, status line, title, stats, 本局 list, 评价与分享 / 完成 match. Seal grey, status white (allowed). |
 | journey-xmas | live ref | pass | Theme background, title, hint, city grid with counts match; 已点亮 badge grey instead of yellow (doubtful for a theme). |
 | journey-xmas-city | no live | FAIL | Theme colours kept (fine). The hint 点地图上的路线，或下面的一条 beside 2 / 9 图鉴 is missing (in source). |
 | journey-xmas@live | live | pass | Same grid with live counts; nothing cut off besides normal scrolling. |
 | my-projects | live ref | FAIL | Rows carry ··· buttons where HTML has chevrons; first row shows a red 未通过 dot and red review note not in HTML. Fixture differs (5 rows vs 3). |
+| my-projects@empty | doubtful page | pass | Tabs, flag icon, 还没有主题, 发布主题 match; button grey instead of red (allowed). |
 | my-projects@live | live | FAIL | Cover thumbnails replaced by grey map icons; rows have ··· buttons instead of chevrons. |
 | my-templates | live ref | pass | Count tabs, list with thumbnails, statuses, ··· buttons and 发布玩法模板 match. |
+| my-templates@empty | sample | pass | Count tabs at 0, sparkle icon, text and button match; button grey instead of red (allowed). |
+| my-templates@error | sample | FAIL | Title 我的模板加载失败; HTML and the newer source override say 我的模板没能加载. Layout and retry button match. |
 | my-templates@live | live | FAIL | Template cover thumbnails replaced by grey sparkle icons; rest matches HTML. |
 | my-templates@live-empty | live | pass | Real-looking empty view 还没有发布过模板 with 发布玩法模板 button; tabs keep counts. |
+| my-templates@signed-out | sample | pass | Person icon, 登录后查看 and 登录 button match. |
 | official-route | no live | doubtful | Layout matches, but data differs: route 老城慢行 with first stop named 第一站 (looks like a placeholder name). 老门柱 row has no chevron. |
 | official-routes | no live | FAIL | Route meta uses 4 km · 1 小时 30 分; HTML and source write 公里 (上海 · 1.8 公里 · ...). Only 2 city routes vs 3. Stamp carousel matches. |
 | official-routes@empty | no live | FAIL | HTML illustration (person with speech bubble) replaced by a small grey inbox icon circle; text matches. |
@@ -155,15 +165,32 @@ Selection: every @live picture; all states of the 19 repaired pages; the normal 
 | p3-stamp-camera | no live | pass | Framed preview, close button, ratio hint and shutter match. Hint over the photo is hard to read in both. |
 | place-card | live ref | FAIL | Page behind the sheet is empty black: stamp hero, back and more buttons missing. Map lacks the dotted walking route and place photo pin. |
 | place-card@live | live | FAIL | Same empty black area above the sheet. Only 开放 stat and two actions (data). Map is a plain system map with a pin. |
+| place-card@normal | doubtful page | FAIL | No reference; same as place-card: the page behind the sheet is empty black (no stamp hero or header buttons). |
 | poi-detail | live ref | pass | Hero, name, seal, four actions, challenge card and two bottom buttons match. |
 | poi-detail@live | live | FAIL | No hero photo; 评价 action missing; 店铺相册 replaced by a 店铺 info list; bottom has only 导航, no 开始挑战. |
 | points-history | no live | pass | Total, tabs, month groups, rows with 余额 match; other fixture entries. Amounts white instead of green. |
+| project-detail | live ref | pass | Stamp hero, seal, meta, five action circles, 概览 stats and 编辑 match. Share and more joined in one capsule (HTML two circles). |
+| project-detail@live | live | FAIL | Hero stamp is a grey box with a map icon; the five action circles are missing; 收入 stat missing (2 of 3). |
+| project-edit | live ref | FAIL | Header differs: 取消 text button, icon capsule and 完成 button; HTML has a back chevron and three round icon buttons, no 完成. |
+| project-edit@live | live | FAIL | Same header. 角色 and 角色露面 rows absent while a 章节 section appears; red 还有 1 项未填 (validation, allowed). |
+| publish-activity | live ref | FAIL | 取消 text button where HTML has a back chevron; 下一步 pinned at the bottom, HTML right under the 活动类型 field. |
+| publish-activity@live | live | FAIL | Same as normal: 取消 header and bottom-pinned 下一步. Fields and texts match. |
+| publish-map | live ref | pass | Dark map, numbered stop seals with dotted path, labels, route card match; seals grey (allowed). |
+| publish-map@live | live | FAIL | Stops 1 and 2 overlap and their labels collide (周公馆 under the seals); marker 4 covers the 大世界 label. System map instead of drawn map. |
 | publish-template | no live | pass | Floating circles, 节点玩法 title block, 开始创建 and 导入已有游戏 match. |
+| publish-topic | live ref | FAIL | Header: 取消 text button, icon capsule and 完成, where HTML has a back chevron and three round buttons. Fields and rows match. |
+| publish-topic@draft | doubtful page | no reference | Plausible draft banner 草稿已保存到云端，不发布、不送审 with 我的项目; same 取消 / 完成 header as normal. |
+| publish-topic@f-filled | doubtful page | FAIL | Hint 填 0 为免费 under 票价 is half covered by the 下一步 button. Fields, counters and texts match. |
+| publish-topic@live | live | FAIL | Same header. 角色 and 角色露面 rows missing; 创建章节 button in the empty chapter card is cut by the bottom fade. |
+| publish-topic@merchant-ok | doubtful page | FAIL | No reference. Success card shows 2 个章节 on a red-tinted chip (red not an error); card is narrower than the cards below. |
+| publish-topic@onsale | doubtful page | no reference | Clear confirm dialog 发布开售 with 再看看 / 发布 over the dimmed form. |
 | quest-cert | no live | FAIL | Top left is a back chevron; HTML has a close ✕ (this is a modal card). Card, stats, 仅自己可见 and 长按收藏 match. |
 | roam-map | no live | pass | Fog map, chips, side buttons, POIs, route sheet and 开始漫游 match; markers grey. 苏州河书店 label hidden behind the top chips (also in HTML). |
 | roam-map@map-display | no live | FAIL | 地图图层 sheet has only 迷雾 and 已点亮的区域; HTML has 迷雾, 据点, 街区名, 路线, and source adds 已点亮的区域 as a fifth row. |
 | roam-nearby | no live | FAIL | 商家 filter chip is cut off under the map/list toggle at top right. System dark map replaces the light HTML map; 0 个节点 chip moved under the locate button. |
 | roam-nearby@team | no live | FAIL | Same 商家 chip cut off under the toggle. Team sheet: title centred with ✕ at left, HTML large title left with ✕ right. |
+| roam-session | live ref | pass | Stats tiles, chips, side buttons, fog map, arrival card, 漫游中 and controls match; red ✕ is destructive (allowed). |
+| roam-session@live | live | FAIL | Different screen: no ··· menu, chips, side buttons or arrival card; adds 附近据点, a 后台持续记录中 banner (a map dot draws over it), a visibility toggle and 暂停 / 结束漫游. |
 | roam-start | no live | pass | Weather line, route map, route list with check, settings group and 开始漫游 match. |
 | studio2-editor | no live | FAIL | No back button (title text instead). 谜题 card (question, answer, hint, 文字作答) replaced by a game card 钟声几下 · 1–4 人; quote box shows as plain indented text. |
 | studio2-invite | no live | FAIL | Share row has 2 actions (发送, 更多); HTML 4 (微信, 二维码, 拷贝链接, 更多). Texts 未上线 vs 没上线, 已加入 2 人 vs 乔乔 到了. Extra title 请人试玩. |
@@ -173,9 +200,65 @@ Selection: every @live picture; all states of the 19 repaired pages; the normal 
 | studio2-results | no live | FAIL | Back chevron replaced by a close ✕. Version tabs, funnel and rows match. |
 | studio2-site | no live | FAIL | Title 剩余 2 处 vs 还差 2 处; 已到访 vs 看过; 照片已过期 vs 照片过期了，再去一次; 未到访 vs 还没去过. 回到故事 button missing; ✕ instead of back. |
 | studio2-versions | no live | FAIL | Back replaced by ✕ and an extra title 版本. Version 4 note reads 1 处待修改; HTML 要改 1 处. Hero and timeline match. |
+| template-detail | live ref | pass | Stamp hero, seal, rating line, stats, underline tabs, body and share + 应用 match. Heart and more joined in one capsule. |
+| template-detail@live | live | FAIL | Hero stamp is a grey box with a sparkle icon; heart button missing; rating line lacks 142 条来自真实玩家. |
+| template-editor | live ref | pass | Sheet title, category chips, option list with radio circles and 完成 match; icon tiles grey. |
+| template-editor@live | live | doubtful | Shows a different screen (编辑玩法模板 form with 取消 / 发布) than the normal 选择玩法 sheet, so layout cannot be compared; looks filled and tidy. |
+| template-shelf | live ref | pass | Header, tabs, featured stamp, small stamps, category chips match. |
+| template-shelf@empty | sample | pass | Header, tabs, empty text and 发布一个 match. |
+| template-shelf@error | sample | pass | Same error view 加载失败 / 检查网络后重试 / 重试 as HTML. |
+| template-shelf@live | live | FAIL | Every stamp image is a grey placeholder with a map icon (featured and small cards). |
+| template-shelf@live-empty | live | pass | Real-looking empty view 还没有主题 / 发布一个 under the tabs. |
+| topic-detail | live ref | pass | Stamp hero, seal, meta, author with rating, stats, 沿途印章 and heart + 购买 match. |
+| topic-detail@live | live | doubtful | Layout matches, but the heart button is gone and the bottom shows 查看场次 instead of the price / 购买 button; club avatar is a generic person icon. |
+| topic-detail@live-error | live | pass | Clear error view 主题没能打开 with 重试. |
+| topic-detail@live-no-sessions | live | pass | Same layout with disabled 暂无场次; heart button missing as in @live. |
+| topic-detail@live-route | live | FAIL | Scrolled: the stamp row shows through the collapsed header behind the title; a large empty gap sits above 我的门票; stop markers are empty grey circles. |
+| topic-detail@live-self-play | live | pass | Same layout with 免费开玩; heart button missing as in @live. |
+| topic-merchant-apply | live ref | pass | Light page: node card, 承接内容 form, photo upload, 提交报名 match. |
+| topic-merchant-apply@live | live | FAIL | First node row has a generic flag icon instead of a photo; the merchant row lost its chevron. Form matches. |
+| topic-merchant-info | live ref | pass | Image, seal, status line, four actions, 我的章节供给 card and 婉拒 / 接受邀请 match. |
+| topic-merchant-info@live | live | FAIL | Only 2 actions (玩法规则, 更多): 联系主办 and 打卡码 missing. Dates as 2026-12-13 – 2027-01-31; HTML writes 12月13日 — 12月31日. |
 | topic-preview | no live | FAIL | 包含 list: third row 勋章「年轮收藏家」 fades out behind the bottom buttons; HTML shows it fully above them. |
 | topic-preview@error | no live | FAIL | Title 主题模板加载失败; HTML and the newer source override read 主题模板没能加载. Retry grey (allowed). |
 | topic-pricing | no live | FAIL | 成团人数 row of 带队成本 is hidden under the bottom fade and button; HTML shows it above. Segment, price, slider, fee card match. |
+| topic-pricing-partner | live ref | pass | Club card, 合作条款, split bar, fee rows and 档案 match; bar grey shades instead of colours. |
+| topic-pricing-partner@live | live | FAIL | 每卖出 1 份 section (split bar with 平台服务费 / club / 主办方 rows) is missing between 合作条款 and 档案. |
+| topic-template-detail | live ref | pass | Stamp hero, seal, meta, stats, tabs, 剧情 header and share + 用这个模板 match; first chapter card hidden by the bottom fade. |
+| topic-template-detail@live | live | FAIL | Hero stamp is a grey box with a map icon; 剧情 chapter card is empty under the fade. |
+| topic-tickets | live ref | pass | Count line, ticket cards with stamp image, meta, stats and 选择这张 match. First card uses another image than HTML (data). |
+| topic-tickets@live | live | pass | Same ticket card layout with live data (3 stats, no 外观). |
+| topic-tickets@live-empty | live | pass | Real-looking empty view 这座城市还没有主题 with 换个城市. |
+| topic-tickets@live-error | live | doubtful | Error view is only a small grey line 门票加载失败 and 重试, no icon or bold title like the other error views; text not found in source. |
 | withdraw-apply | no live | FAIL | Contact changed from 城瘾客服 to a club host (阿柚); steps and button read 主理人 (联系主理人提现) where HTML and source say 客服 (联系客服提现). |
 | withdraw-history | no live | pass | Totals, list rows, statuses (shape marks) match; other fixture amounts. |
 
+## Shared faults
+
+- **Empty grey image boxes in @live** (hero stamp or covers show a grey placeholder with an icon instead of the picture): activity-detail@live, activity-detail@live-ended, official-detail@live, official-detail@live-joined, project-detail@live, template-detail@live, topic-template-detail@live, template-shelf@live.
+- **Thumbnails replaced by grey system icons in @live**: info-guide@live, my-projects@live, my-templates@live, topic-merchant-apply@live (and journey-report@live stop photo).
+- **@live drops sections or controls that the HTML normal has**: activity-detail (heart, 评分), official-detail (剩余, carousel), team-create (队名 field), team-detail (session card), invite (积分余额), profile-edit (更换背景), roam-passport (城市护照 card), privacy (位置模糊 card), earnings (提现), income-detail (top tabs), info-detail (sections), journey-report (share, bottom buttons), poi-detail (评价, 开始挑战), topic-merchant-info (2 actions), topic-pricing-partner (每卖出 1 份), roam-session (whole layout), roam-record (回放, share).
+- **Header replaced by text buttons** (取消 / 完成 or ✕ instead of the back chevron and round icon buttons): club-event-ops, project-edit (+@live), publish-topic (+@live, @draft, @merchant-ok, @onsale), publish-activity (+@live), quest-cert, station-codes, studio2-public, studio2-results, studio2-site, studio2-versions. Back chevron also switches between round glass and plain across pages (about vs checkout, my-teams, team-create, invoice pages).
+- **Content hidden under the bottom fade / button** where HTML shows it: checkout (合计, 包含), journey-landing (分数合计), topic-preview (third 包含 row), topic-pricing (成团人数), publish-topic@f-filled (hint), publish-topic@live (创建章节), team-join (+@live, stamp card).
+- **Error texts 加载失败 where the newer HTML source says 没能加载**: topic-preview@error, info-guide@error, my-templates@error.
+- **Small stats run into each other** (number + unit touches the next column): roam-history (+@live), roam-passport (+@live).
+- **System map replaces the drawn map**: roam-record@live, roam-record@walk-share, roam-nearby (+@team), studio2-place, place-card (+@live, @normal), journey-report (+@live), publish-map@live.
+- **Share and more joined in one capsule** (HTML two round buttons): user-profile, project-detail, template-detail, template-shelf.
+
+## Counts
+
+| Part | Opened | pass | FAIL | doubtful | retake | no reference (no fault) |
+|---|---|---|---|---|---|---|
+| Part 1 | 88 | 44 | 29 | 9 | 0 | 6 |
+| Part 2 | 124 | 57 | 58 | 5 | 0 | 4 |
+| Total | 212 | 101 | 87 | 14 | 0 | 10 |
+
+Pictures that could not be opened: none. Parts 3 and 4 did not exist at the start or at the final check.
+
+## Five that matter most
+
+1. **@live pages show empty grey picture boxes**: the hero of activity, official, project, template and topic-template details and all template-shelf covers. This is the first thing a user sees on the most visited detail pages.
+2. **@live screens lose sections the design has**: roam-session@live is a different screen; roam-passport@live lacks the city passport card; team-create@live has no team name field; poi-detail@live has no 开始挑战; journey-report@live has no 结算 / 分享.
+3. **Broken artwork**: p3-stamp-album@live stamps render as starburst streaks; p3-badge-wall (+@live) shows plain letter discs instead of badge art; place-card (+@live) has an empty black page above the sheet.
+4. **Bottom buttons and fades cover content**: checkout hides 合计 and 包含, pickup-teams@live button runs edge to edge, team-join stamp is cut, topic-preview and topic-pricing lose rows.
+5. **Text drifts from the spec**: the studio2 pages (invite, invite-join, public, site, versions) reword most labels, withdraw-apply says 主理人 instead of 客服, report-list adds 预计 ... 前给出结论, error titles say 加载失败 instead of 没能加载.
