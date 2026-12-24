@@ -1050,7 +1050,7 @@ public struct CheinToggleField: View {
                 }
             }
         }
-        .tint(palette.switchOn)
+        .toggleStyle(.chein)
         .padding(.leading, CheinFormMetrics.fieldInset)
         .padding(.trailing, 12)
         .padding(.vertical, 8)
@@ -1152,6 +1152,7 @@ public struct CheinCapsuleButton: View {
             .background(fill, in: Capsule(style: .continuous))
             .contentShape(Capsule(style: .continuous))
             // U10: disabled keeps the enabled colours and draws the whole capsule at `CheinButton.disabledOpacity`.
+            .compositingGroup()
             .opacity(CheinButton.capsuleOpacity(isEnabled: isEnabled, isPressed: false))
         }
         .buttonStyle(CheinCapsulePressStyle())
@@ -1175,12 +1176,23 @@ private struct CheinCapsulePressStyle: ButtonStyle {
 }
 
 /// One legal line under the dock buttons (`.fk-legal`), links as `[用户协议](chein://legal/terms)` markdown.
+/// The links are underlined, as `.fk-legal a` in the prototype kit; a line without links is unchanged.
 public struct CheinLegalLine: View {
     @Environment(\.cheinPalette) private var palette
     private let text: AttributedString
 
     public init(_ markdown: String) {
-        self.text = (try? AttributedString(markdown: markdown)) ?? AttributedString(markdown)
+        self.text = CheinLegalLine.underliningLinks((try? AttributedString(markdown: markdown)) ?? AttributedString(markdown))
+    }
+
+    /// Every run that carries a link gets a solid underline (`.fk-legal a`, `.legal-pin .link`).
+    public static func underliningLinks(_ source: AttributedString) -> AttributedString {
+        var result = source
+        let linked = source.runs.filter { $0.link != nil }.map(\.range)
+        for range in linked {
+            result[range].underlineStyle = Text.LineStyle(pattern: .solid)
+        }
+        return result
     }
 
     public var body: some View {
@@ -1540,8 +1552,10 @@ public extension View {
     /// `overlaysContent`: for a bar that is a `VStack` sibling after its scroll view (not a safe-area inset), the band
     /// is drawn over the scroll view's last `band` points instead of taking room; that scroll content must end in at
     /// least `CheinBottomFade.band(overlapping:)` of padding so its last line can scroll clear of the fade.
-    func cheinBottomFade(overlapping barTop: CGFloat = 0, overlaysContent: Bool = false) -> some View {
-        modifier(CheinBottomFadeModifier(barTop: barTop, overlaysContent: overlaysContent))
+    /// `ground`: nil follows `cheinPalette.ground`; a sheet drawn on another ground (the kit sheets on
+    /// `CheinColor.surface`) passes that ground, so the fade does not show as a band of another colour.
+    func cheinBottomFade(overlapping barTop: CGFloat = 0, overlaysContent: Bool = false, ground: Color? = nil) -> some View {
+        modifier(CheinBottomFadeModifier(barTop: barTop, overlaysContent: overlaysContent, ground: ground))
     }
 }
 
@@ -1549,16 +1563,18 @@ private struct CheinBottomFadeModifier: ViewModifier {
     @Environment(\.cheinPalette) private var palette
     let barTop: CGFloat
     let overlaysContent: Bool
+    let ground: Color?
 
     func body(content: Content) -> some View {
         let band = CheinBottomFade.band(overlapping: barTop)
+        let fill = ground ?? palette.ground
         content
             .padding(.top, band)
             .background {
                 VStack(spacing: 0) {
-                    LinearGradient(colors: [palette.ground.opacity(0), palette.ground], startPoint: .top, endPoint: .bottom)
+                    LinearGradient(colors: [fill.opacity(0), fill], startPoint: .top, endPoint: .bottom)
                         .frame(height: CheinBottomFade.height)
-                    palette.ground
+                    fill
                 }
                 .ignoresSafeArea(edges: .bottom)
                 .allowsHitTesting(false)
@@ -2166,3 +2182,12 @@ private struct CheinFormKitPreview: View {
     .preferredColorScheme(.dark)
 }
 #endif
+
+extension Text {
+    /// A field prompt in the palette's placeholder colour (`--ph`, 4.5:1 or more on the field): pass it as `prompt:` to
+    /// a lane `TextField`, whose own placeholder is the system's fainter grey. Merchant pages pass `.merchant`.
+    /// A `TextEditor` has no prompt: draw this text over it while it is empty.
+    public static func cheinPrompt(_ text: String, palette: CheinPalette = .player) -> Text {
+        Text(verbatim: text).foregroundStyle(palette.placeholder)
+    }
+}

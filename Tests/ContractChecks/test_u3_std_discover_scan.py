@@ -22,7 +22,12 @@ class ScanRoutingTests(unittest.TestCase):
         self.scan = between(self.live, 'func scan(_ payload: String) -> L02LiveScan {', 'func scanner(')
 
     def test_genuine_codes_go_to_the_landing(self):
-        self.assertIn('case .teamInvitation, .publicMerchant, .badge, .door, .merchantInvitation, .miniProgramPage, .routeError:\n            return landing(intent)', self.scan)
+        self.assertIn('case .teamInvitation, .publicMerchant, .badge, .door, .merchantInvitation, .routeError:\n            return landing(intent)', self.scan)
+        # links-native-1224: a mini-program page code asks the one link table first (its native page); only a page
+        # without one opens the landing.
+        page = between(self.scan, 'case .miniProgramPage:', 'case .teamInvitation')
+        self.assertIn('if let request = NativeSessionLinkPage.request(intent) {\n                return .open(page: request.page, params: request.params)', page)
+        self.assertIn('return landing(intent)', page)
         self.assertNotIn('default:', self.scan)
         # Only an unrecognised payload is "not a 城瘾 code".
         self.assertEqual(self.scan.count('return .invalid'), 1)

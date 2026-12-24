@@ -212,7 +212,8 @@ struct TopicEditorScreen: View {
             // 创建玩法: template-editor hands back a template the server saved; it goes onto the stop being edited.
             .environment(\.l18TemplateCreated, { made in adoptCreatedTemplate(templateID: made.id, title: made.title) })
             .environment(\.l18MapDraft, pushed?.pageID == "publish-map"
-                ? L18MapDraft(chapters: $form.chapters, selection: $form.mapSelection, title: chTitle, copy: show) : nil)
+                ? L18MapDraft(chapters: $form.chapters, selection: $form.mapSelection, title: chTitle, copy: show,
+                              name: form.name.isEmpty ? c("未命名主题", "Untitled topic") : show(form.name)) : nil)
     }
 
     /// What the page shows in its present state.
@@ -638,7 +639,7 @@ struct TopicEditorScreen: View {
     private var titleField: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             groupLabel(c("主题名称", "Topic name"))
-            TextField(c("未命名主题", "Untitled topic").text(lang), text: nameBinding, axis: .vertical)
+            TextField(c("未命名主题", "Untitled topic").text(lang), text: nameBinding, prompt: Text.cheinPrompt(c("未命名主题", "Untitled topic").text(lang)), axis: .vertical)
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(1...4)
@@ -1111,7 +1112,7 @@ struct TopicEditorScreen: View {
                     .animation(CheinMotion.pop, value: form.teamOn)
                     .l18TopicRise(4)
                     }
-                    sectionHead(c("票务", "Tickets"), missing: form.tickets.isEmpty && !passRoute ? 4 : 0, target: "fabu-tickets")
+                    sectionHead(c("票务", "Tickets"), missing: form.tickets.isEmpty && !passRoute ? 1 : 0, target: "fabu-tickets")
                         .id("fabu-tickets")
                     if passRoute {
                         // Players outside mainland China enter with the pass Apple sells: no ticket, no amount, no switch.
@@ -1325,11 +1326,16 @@ struct TopicEditorScreen: View {
             .padding(.top, 4)
             .l18TopicRise(0)
         } else if liveReadOnly && (live == "normal" || live == "step3") {
-            L18TopicEdBanner(icon: "lock.fill", copy: c("此路线含本页无法编辑的内容，仅可查看", "This route has content this page can't edit. View only."), tint: CheinColor.warning) {
+            L18TopicEdBanner(icon: "lock.fill", copy: c("此路线部分内容无法在此编辑，仅可查看", "Parts of this route can’t be edited here. View only."), tint: CheinColor.warning) {
                 L18TopicEdPill(title: L18Copy.projects, kind: .secondary, small: true) { openPage("my-projects") }
             }
             .padding(.top, 4)
             .l18TopicRise(0)
+        } else if L18TopicAuditResult.shows(live) {
+            // Prototype PUB_RESULTS / staging / resave: in the page under the title, never over the bar.
+            L18TopicAuditResult(mode: mode, state: live, chapters: form.chapters.count, openProjects: { openPage("my-projects") })
+                .padding(.top, 4)
+                .l18TopicRise(0)
         } else if mode == .edit && !liveCloudDraft && (live == "normal" || live == "step3") {
             statusCard(CheinColor.textTertiary, c("编辑已发布的主题", "Editing a live topic"), c("保存后重新审核", "Saving sends it for review"))
                 .padding(.top, 4)
@@ -1574,13 +1580,13 @@ struct TopicEditorScreen: View {
             .padding(.horizontal, CheinSpace.side + 4)
             .padding(.bottom, CheinSpace.titleToContent - 2)
             .accessibilityLabel(c(chapter.cover == nil ? "添加封面" : "更换封面", chapter.cover == nil ? "Add cover" : "Change cover").text(lang))
-            TextField(c("章节名称", "Chapter name").text(lang), text: chapterTitleBinding(index))
+            TextField(c("章节名称", "Chapter name").text(lang), text: chapterTitleBinding(index), prompt: Text.cheinPrompt(c("章节名称", "Chapter name").text(lang)))
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .padding(.horizontal, CheinSpace.side + 4)
                 .padding(.bottom, CheinRadius.xs + 2)
                 .accessibilityLabel(c("章节名称", "Chapter name").text(lang))
-            TextField(c("开场白：玩家进入本章先看到的话", "Opening line: what players see first when entering this chapter").text(lang), text: chapterStoryBinding(index), axis: .vertical)
+            TextField(c("开场白：玩家进入本章先看到的话", "Opening line: what players see first when entering this chapter").text(lang), text: chapterStoryBinding(index), prompt: Text.cheinPrompt(c("开场白：玩家进入本章先看到的话", "Opening line: what players see first when entering this chapter").text(lang)), axis: .vertical)
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)
                 .lineLimit(1...)
@@ -1616,7 +1622,7 @@ struct TopicEditorScreen: View {
             if !livePublish {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 L18Label(copy: c("章节结束", "Chapter end"), style: .caption, weight: .semibold, color: CheinColor.textTertiary)
-                TextField(c("结语：本章完成时弹窗里的话", "Epilogue: the words in the popup when the chapter completes").text(lang), text: chapterOutroBinding(index), axis: .vertical)
+                TextField(c("结语：本章完成时弹窗里的话", "Epilogue: the words in the popup when the chapter completes").text(lang), text: chapterOutroBinding(index), prompt: Text.cheinPrompt(c("结语：本章完成时弹窗里的话", "Epilogue: the words in the popup when the chapter completes").text(lang)), axis: .vertical)
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
                     .lineLimit(1...)
@@ -1643,7 +1649,7 @@ struct TopicEditorScreen: View {
     @ViewBuilder
     private func blockView(_ ci: Int, _ bi: Int, _ block: Block) -> some View {
         if block.type == "text" {
-            TextField(bi == 0 ? c("开始撰写…", "Start writing…").text(lang) : c("继续写…", "Keep writing…").text(lang), text: blockTextBinding(ci, bi), axis: .vertical)
+            TextField(bi == 0 ? c("开始撰写…", "Start writing…").text(lang) : c("继续写…", "Keep writing…").text(lang), text: blockTextBinding(ci, bi), prompt: Text.cheinPrompt(bi == 0 ? c("开始撰写…", "Start writing…").text(lang) : c("继续写…", "Keep writing…").text(lang)), axis: .vertical)
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(1...)
@@ -1718,7 +1724,7 @@ struct TopicEditorScreen: View {
             }
             // The story contract carries no caption on a picture: a live build does not offer one.
             if !livePublish {
-            TextField(c("图片说明（选填）", "Caption (optional)").text(lang), text: blockTextBinding(ci, bi), axis: .vertical)
+            TextField(c("图片说明（选填）", "Caption (optional)").text(lang), text: blockTextBinding(ci, bi), prompt: Text.cheinPrompt(c("图片说明（选填）", "Caption (optional)").text(lang)), axis: .vertical)
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .lineLimit(1...)
@@ -1982,7 +1988,7 @@ struct TopicEditorScreen: View {
     }
 
     private func formField(_ placeholder: CheinCopy, text: Binding<String>) -> some View {
-        TextField(placeholder.text(lang), text: text)
+        TextField(placeholder.text(lang), text: text, prompt: Text.cheinPrompt(placeholder.text(lang)))
             .font(.chein(.body))
             .foregroundStyle(CheinColor.textPrimary)
             .padding(.horizontal, CheinSpace.side)
@@ -1992,7 +1998,7 @@ struct TopicEditorScreen: View {
     }
 
     private func areaField(_ placeholder: CheinCopy, text: Binding<String>, lines: Int = 3) -> some View {
-        TextField(placeholder.text(lang), text: text, axis: .vertical)
+        TextField(placeholder.text(lang), text: text, prompt: Text.cheinPrompt(placeholder.text(lang)), axis: .vertical)
             .font(.chein(.body))
             .foregroundStyle(CheinColor.textPrimary)
             .lineLimit(lines...)
@@ -2005,7 +2011,7 @@ struct TopicEditorScreen: View {
     private func searchField(_ placeholder: CheinCopy, text: Binding<String>) -> some View {
         HStack(spacing: CheinRadius.xs) {
             Image(systemName: "magnifyingglass").font(.chein(.subhead)).foregroundStyle(CheinColor.textTertiary)
-            TextField(placeholder.text(lang), text: text)
+            TextField(placeholder.text(lang), text: text, prompt: Text.cheinPrompt(placeholder.text(lang)))
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityLabel(placeholder.text(lang))
@@ -3057,7 +3063,7 @@ struct TopicEditorScreen: View {
                 }
             }
         } else if templatesFailed {
-            L18TopicEdStateBox(icon: "exclamationmark.triangle", title: c("未成功，请重试", "Not completed. Try again."), detail: nil, button: L18Copy.retry) {
+            L18TopicEdStateBox(icon: "exclamationmark.triangle", title: c("加载失败", "Couldn’t load"), detail: nil, button: L18Copy.retry) {
                 Task { @MainActor in await loadTemplates(force: true) }
             }
         } else {
@@ -4284,7 +4290,9 @@ struct TopicEditorScreen: View {
     }
 
     private var ticketGapTotal: Int {
-        dateGaps + (form.tickets.isEmpty ? 4 : 0) + identityGaps
+        // r2 publish-topic (zzz-r2-1219f-b.js `ticketMissing`): no ticket type is one open item, not four.
+        // A pass route sells no ticket types, as in `issues`.
+        dateGaps + (form.tickets.isEmpty && !passRoute ? 1 : 0) + identityGaps
     }
 
     private var issues: [Issue] {
@@ -5765,8 +5773,16 @@ extension TopicEditorScreen {
         (games.first { $0.title == title } ?? games[0]).cover
     }
 
-    static let face: [Color] = [CheinColor.warning, CheinColor.accent, CheinColor.success, CheinColor.destructive, CheinColor.sealInk, CheinColor.textSecondary]
-    static let paletteColor: [Color] = [CheinColor.sealInk, CheinColor.warning, CheinColor.accent, CheinColor.textSecondary, CheinColor.destructive]
+    /// Letter circles of the roles: the fixed letter-circle colours of #903 (L06Lists.groupColors).
+    static let face: [Color] = [
+        Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255),
+        Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255),
+        Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255),
+        Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255),
+        Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255),
+        Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
+    ]
+    static let paletteColor: [Color] = [CheinColor.swipePin, CheinColor.warning, CheinColor.accent, CheinColor.textSecondary, CheinPaper.seal]
     static let styleNames: [CheinCopy] = [
         CheinCopy(zh: "星尘", en: "Stardust"),
         CheinCopy(zh: "纸本", en: "Paper"),

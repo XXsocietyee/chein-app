@@ -6,6 +6,7 @@ import UIKit
 import CheinRoute
 import CheinDesign
 import L03RoamLive
+import L04Passport
 #if canImport(QuestifyCore)
 import QuestifyCore
 #endif
@@ -106,7 +107,9 @@ import QuestifyCore
             cover: route.previewImage,
             km: route.distanceKm,
             mins: route.totalMinutes,
-            isTopic: route.kind == .topic
+            isTopic: route.kind == .topic,
+            // 圣诞寻树: the hunt's topic ids from the bundled catalogue (MP xmas-entry.js), no dates, no new request.
+            isChristmasHunt: route.kind == .topic && (Int(route.id).map { XmasHuntCatalogSource.topicIDs.contains($0) } ?? false)
         )
     }
 
@@ -339,12 +342,87 @@ import QuestifyCore
                 return try await actions.toggleFavorite(poiID)
             }
         ))
+        // poi-detail (std-roam-1223): the node from `api/city/nodes/{id}`, the read RoamItemDetailView uses.
+        CheinData.register(L03PlaceDetailData.self, L03PlaceDetailLive { [weak session] poiID in
+            await L03PlaceDetailRead.read(session: session, poiID: poiID)
+        })
+        // poi-detail parts (std-poi-detail-1223): merchant, 我的进度, reviews, entries (CheinDataL03PlaceDetailPartsLive.swift).
+        CheinData.register(L03PlaceDetailParts.self, L03PlaceDetailPartsLive(session: session))
+        // citynode-code: the server's city-node code (CheinDataL04CityCodeLive.swift), read by poi-detail's 核销码 entry.
+        CheinData.register(L04CityCodeData.self, L04CityCodeLive(session: session))
         CheinData.register(PlaceCardVisitorsData.self, PlaceCardVisitorsLive { [weak session] roamID in
             guard let client = session?.playerCapabilityClient() else { return nil }
             let source = RoamPlayerExtrasService.VisitorSource(sourceType: 1, sourceID: roamID)
             guard let row = await RoamPlayerExtrasService(client: client).visitors(for: [source])[source] else { return nil }
             return PlaceCardVisitors(faces: row.faces, total: row.total)
         })
+    }
+}
+
+// MARK: poi-detail node read (std-roam-1223)
+
+/// Maps `RoamSessionReader.roamNodeDetail` into the lane's value. Errors map as RoamItemDetailView maps them:
+/// 410 → unavailable, an unknown node → not found, no account → signed out, anything else → failed (retry).
+@MainActor enum L03PlaceDetailRead {
+    static func read(session: AppSession?, poiID: Int) async -> L03PlaceRead {
+        guard let session else { return .failed }
+        guard session.account != nil else { return .signedOut }
+        let reader: RoamSessionReader = session.roamReader
+        guard reader.isConfigured else { return .failed }
+        do {
+            let node: RoamNodeDetail = try await reader.roamNodeDetail(id: poiID)
+            return .loaded(place(node))
+        } catch {
+            if error as? RoamReadFailure == .nodeUnavailable { return .unavailable }
+            if error as? RoamReadFailure == .nodeNotFound || error as? APIError == .httpStatus(404) { return .notFound }
+            if error as? APIError == .unauthorized { return .signedOut }
+            return .failed
+        }
+    }
+
+    static func place(_ node: RoamNodeDetail) -> L03LivePlaceDetail {
+        let tags: [String] = (node.tags ?? "")
+            .split(whereSeparator: { $0 == "," || $0 == ";" || $0 == "，" })
+            .map { String($0) }
+        return L03LivePlaceDetail(
+            id: node.poiId,
+            name: node.name,
+            merchantName: node.merchantName,
+            address: node.merchantAddress,
+            description: node.description,
+            tags: tags,
+            challengeTitle: node.templateTitle,
+            completed: node.completed,
+            pendingRedeem: node.needRedeem,
+            favourited: node.favorited,
+            rating: node.ratingText,
+            latitude: node.coordinate?.latitude,
+            longitude: node.coordinate?.longitude,
+            merchantID: node.merchantId,
+            published: node.isPublished,
+            checkIn: checkInRule(node)
+        )
+    }
+
+    /// `RoamPOIActionRows.startCheckIn`: 1 answer / 暗号, 2 photo, 3 A–D choice (only with options), 4 QR code, else
+    /// the location alone; `photoRequired` shoots first (std-poi-detail-1223).
+    static func checkInRule(_ node: RoamNodeDetail) -> L03CheckInRule {
+        let method: L03CheckInMethod
+        switch node.validationMethod {
+        case 1: method = .answer
+        case 2: method = .photo
+        case 3: method = node.quizOptions.isEmpty ? .plain : .choice
+        case 4: method = .code
+        default: method = .plain
+        }
+        return L03CheckInRule(
+            method: method,
+            photoFirst: node.photoRequired,
+            question: node.questionName,
+            options: node.quizOptions.map { L03CheckInOption(id: $0.id, text: $0.text) },
+            photoNote: node.photoRequireDesc,
+            radiusMeters: node.radiusM
+        )
     }
 }
 

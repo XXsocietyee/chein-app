@@ -66,7 +66,7 @@ private struct L02SQPic: Identifiable {
 private enum L02SQData {
     static let night = L02SQPic(id: "fe-night", symbol: "moon.stars", tint: CheinColor.accent)
     static let flavor = L02SQPic(id: "flavor-tour", symbol: "fork.knife", tint: CheinColor.warning)
-    static let slice = L02SQPic(id: "shanghai-slice", symbol: "building.2", tint: CheinColor.sealInk)
+    static let slice = L02SQPic(id: "shanghai-slice", symbol: "building.2", tint: CheinColor.textSecondary)
     static let camera = L02SQPic(id: "city-camera", symbol: "camera", tint: CheinColor.success)
     static let hubPics = [night, flavor]
     static let longPics = [slice, night, camera]
@@ -641,7 +641,7 @@ struct L02Square: View {
             L02SQAct(
                 system: liked ? "heart.fill" : "heart",
                 count: likeCount,
-                tint: liked ? CheinColor.destructive : CheinPaper.ink,
+                tint: CheinPaper.ink,
                 label: CheinCopy(zh: "点赞，当前 \(likeCount)", en: "Like, currently \(likeCount)").text(lang),
                 isOn: liked,
                 bursts: true,
@@ -840,7 +840,7 @@ struct L02Square: View {
             L02SQAct(
                 system: item.liked ? "heart.fill" : "heart",
                 count: likes,
-                tint: item.liked ? CheinColor.destructive : L02SQTone.ink3,
+                tint: item.liked ? CheinPaper.ink : L02SQTone.ink3,
                 label: CheinCopy(zh: "点赞评论，当前 \(likes)", en: "Like comment, currently \(likes)").text(lang),
                 small: true,
                 isOn: item.liked,

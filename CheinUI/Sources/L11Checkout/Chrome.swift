@@ -153,31 +153,53 @@ extension View {
 }
 
 extension View {
+    /// The lane's bar. Rule R1 (ui-1): back is always the system's. A pushed page (`cheinPushedPage`) keeps the system
+    /// back and the edge swipe; only the first page of a stack (or the picture host) draws our own chevron. A page
+    /// with `showsBack: false` (checkout-success) has no back at all.
     func l11Nav<Trailing: View>(title: String, showsBack: Bool = true, showsTitle: Bool = true, overImage: Bool = false, back: @escaping () -> Void, @ViewBuilder trailing: () -> Trailing) -> some View {
-        self.toolbar {
-            if showsBack {
-                ToolbarItem(placement: .topBarLeading) {
-                    CheinBackButton(action: back)
-                        .background {
-                            if overImage {
-                                Circle().fill(.ultraThinMaterial)
-                                    .l11Glass()
+        modifier(L11Nav(title: title, showsBack: showsBack, showsTitle: showsTitle, overImage: overImage, back: back, trailing: trailing()))
+    }
+}
+
+struct L11Nav<Trailing: View>: ViewModifier {
+    @Environment(\.cheinPushedPage) private var pushed
+    let title: String
+    let showsBack: Bool
+    let showsTitle: Bool
+    let overImage: Bool
+    let back: () -> Void
+    let trailing: Trailing
+
+    /// Our chevron only where the system has no back to show.
+    private var drawsOwnBack: Bool { showsBack && !pushed }
+
+    func body(content: Content) -> some View {
+        content
+            .toolbar {
+                if drawsOwnBack {
+                    ToolbarItem(placement: .topBarLeading) {
+                        CheinBackButton(action: back)
+                            .background {
+                                if overImage {
+                                    Circle().fill(.ultraThinMaterial)
+                                        .l11Glass()
+                                }
                             }
-                        }
+                    }
+                    .l11OwnGlass()
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    trailing
                 }
                 .l11OwnGlass()
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                trailing()
-            }
-            .l11OwnGlass()
-        }
-        // Prototype pushed pages: back chevron, then a 34 pt large title that glides to a centred
-        // 17 pt title on scroll (owner rule) — the system large title does exactly that.
-        .navigationTitle(showsTitle ? title : "")
-        .navigationBarTitleDisplayMode(showsTitle ? .large : .inline)
-        .navigationBarBackButtonHidden(true)
-        .toolbarBackground(.hidden, for: .navigationBar)
+            // Prototype pushed pages: back chevron, then a 34 pt large title that glides to a centred
+            // 17 pt title on scroll (owner rule) — the system large title does exactly that.
+            .navigationTitle(showsTitle ? title : "")
+            .navigationBarTitleDisplayMode(showsTitle ? .large : .inline)
+            // Hidden only where we draw our own back, or where the page has none (`showsBack: false`).
+            .navigationBarBackButtonHidden(!(showsBack && pushed))
+            .toolbarBackground(.hidden, for: .navigationBar)
     }
 }
 
@@ -415,9 +437,14 @@ struct L11Avatar: View {
     }
 
     static func tone(_ index: Int) -> Color {
+        // The fixed letter-circle colours of #903 (L06Lists.groupColors), so a host has the same circle everywhere.
         let tones = [
-            CheinColor.accent, CheinColor.warning, CheinColor.success,
-            CheinColor.destructive, CheinColor.sealInk, CheinColor.textSecondary
+            Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255),
+            Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255),
+            Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255),
+            Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255),
+            Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255),
+            Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
         ]
         return tones[index % tones.count]
     }
@@ -695,7 +722,7 @@ struct L11Prompt: View {
         case .ticketFull: t("本票种已满", "This ticket type is full")
         case .ownerConfirm: t("确认取消这场活动？", "Cancel this event?")
         case .ownerDone: t("活动已取消", "Event canceled")
-        case .deleteParticipant: t("删除这位参与人？", "Remove this attendee?")
+        case .deleteParticipant: t("删除这位参与人？", "Delete this participant?")
         case .reward(let index):
             index == 0
                 ? t("🥇 参与纪念徽章", "🥇 Participation badge")
@@ -819,7 +846,7 @@ enum L11Pages {
         case "official-detail": CheinCopy(zh: "官方活动", en: "Official event")
         case "checkout": CheinCopy(zh: "结算", en: "Checkout")
         case "checkout-success": CheinCopy(zh: "支付成功", en: "Payment successful")
-        case "participant-pick": CheinCopy(zh: "参与人信息", en: "Attendee info")
+        case "participant-pick": CheinCopy(zh: "参与人信息", en: "Participant info")
         case "friend-profile": CheinCopy(zh: "主页", en: "Profile")
         case "topic-detail": CheinCopy(zh: "主题详情", en: "Theme details")
         case "template-detail": CheinCopy(zh: "玩法", en: "Games")
@@ -1075,8 +1102,9 @@ struct L11SealSteps: View {
 }
 
 /// `R2.cta`: the bottom dock — 20 pt sides, 14 pt above, on a fade into the page ground.
-/// `solid`: for a stacked dock (checkout's consent line over 付款) the fade stays inside the 14 pt top padding and
-/// everything below it sits on the opaque ground, so scrolled content never shows through the upper row.
+/// The fade is the kit's `cheinBottomFade(overlapping: 14)`: clear over the first 36 pt, opaque ground below, so
+/// scrolled content never shows beside or under a row of the dock. `solid` (checkout's consent line over 付款) is
+/// kept for its callers and no longer draws differently.
 struct L11Dock<Content: View>: View {
     var solid: Bool
     @ViewBuilder var content: () -> Content
@@ -1091,34 +1119,13 @@ struct L11Dock<Content: View>: View {
             .padding(.horizontal, CheinPaperMetric.side)
             .padding(.top, 14)
             .padding(.bottom, 8)
-            .background {
-                if solid {
-                    VStack(spacing: 0) {
-                        LinearGradient(
-                            colors: [CheinPaper.ground.opacity(0), CheinPaper.ground],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        .frame(height: 14)
-                        CheinPaper.ground
-                    }
-                    .ignoresSafeArea(edges: .bottom)
-                } else {
-                    LinearGradient(
-                        stops: [
-                            .init(color: CheinPaper.ground.opacity(0), location: 0),
-                            .init(color: CheinPaper.ground, location: 0.36)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .ignoresSafeArea(edges: .bottom)
-                }
-            }
+            // K3: one bar for the app, the kit fade (clear over 36 pt, solid below) for both kinds, so no row can be
+            // read beside or under the buttons. `solid` no longer draws differently.
+            .cheinBottomFade(overlapping: 14)
     }
 }
 
-/// `.r2-btn.primary`: the 52 pt cream capsule (our white primary), disabled at 40 %, spinner while busy.
+/// `.r2-btn.primary`: the 52 pt cream capsule (our white primary), disabled at the kit's 46 %, spinner while busy.
 struct L11DockButton: View {
     let title: String
     var systemImage: String?
@@ -1150,7 +1157,10 @@ struct L11DockButton: View {
             }
         }
         .buttonStyle(CheinDockButtonStyle(.primary))
-        .opacity(enabled ? 1 : 0.4)
+        // The kit rule for a disabled button: the whole button at 46 % as one layer, and really disabled for touch and VoiceOver.
+        .disabled(!enabled)
+        .compositingGroup()
+        .opacity(enabled ? 1 : CheinButton.disabledOpacity)
         .accessibilityLabel(Text(title))
         .cheinHaptic(haptic, trigger: taps)
     }

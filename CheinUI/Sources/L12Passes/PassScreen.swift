@@ -240,9 +240,9 @@ struct MarketPassScreen: View {
 
     /// `inl`: the one-line state notice under the hero (unavailable / requote / checkout).
     private var notice: L12Notice? {
-        if live == "unavailable" { return L12Notice(symbol: "lock", tint: CheinPaper.ink3, text: unavailableLine) }
-        if live == "requote" { return L12Notice(symbol: "exclamationmark.triangle", tint: CheinPaper.warn, text: L12Copy.quoteDown) }
-        if live == "checkout" { return L12Notice(symbol: "ticket", tint: CheinPaper.accent, text: L12Copy.buyDuringSignup) }
+        if live == "unavailable" { return L12Notice(symbol: "lock", tint: CheinPaper.leadWell, text: unavailableLine) }
+        if live == "requote" { return L12Notice(symbol: "exclamationmark.triangle", tint: CheinPaper.leadWell, text: L12Copy.quoteDown) }
+        if live == "checkout" { return L12Notice(symbol: "ticket", tint: CheinPaper.leadWell, text: L12Copy.buyDuringSignup) }
         return nil
     }
 
@@ -252,7 +252,10 @@ struct MarketPassScreen: View {
             L12PaperList {
                 L12KVRow(label: L12Copy.kind.text(lang), value: product.kind.text(lang))
                 L12KVRow(label: L12Copy.city.text(lang), value: product.city.text(lang), divider: true)
-                L12KVRow(label: L12Copy.validity.text(lang), value: product.validity.text(lang), divider: true)
+                // No period from the server: no 有效期 row.
+                if !product.validity.text(lang).isEmpty {
+                    L12KVRow(label: L12Copy.validity.text(lang), value: product.validity.text(lang), divider: true)
+                }
                 if product.seatsArePeople, let seats = product.seats {
                     L12KVRow(label: L12Copy.headcount.text(lang), value: seats.text(lang), divider: true)
                 }

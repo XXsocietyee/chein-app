@@ -53,6 +53,8 @@ struct L04Goal: Identifiable {
     var tone: L04Badge
     var start: String
     var end: String
+    /// False when the server sent no progress: the figure shows 「—」, never an invented 0.
+    var progressKnown: Bool = true
 }
 
 struct L04District: Identifiable {

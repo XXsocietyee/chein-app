@@ -98,6 +98,9 @@ struct TemplateRoot: View {
     private func pullRefresh() async {
         if live != nil {
             await load()
+            // A failed read shows its own error state: 已刷新 is said only when the read came back.
+            if case .failed? = live { return }
+            if case .loading? = live { return }
         } else {
             try? await Task.sleep(nanoseconds: 600_000_000)
         }
@@ -426,7 +429,7 @@ private enum L01TplMetric {
 
 /// Cover tints standing in for the prototype photos.
 enum L01TplTint {
-    static let all: [Color] = [CheinColor.success, CheinColor.accent, CheinColor.warning, CheinColor.sealInk]
+    static let all: [Color] = [CheinColor.success, CheinColor.accent, CheinColor.warning, CheinColor.swipePin]
 
     static func of(_ index: Int) -> Color {
         let n = all.count
@@ -840,11 +843,11 @@ struct L01TplPullRefresh: View {
                 .stroke(CheinColor.textPrimary.opacity(0.18), lineWidth: 2.5)
             Circle()
                 .trim(from: 0, to: progress)
-                .stroke(CheinColor.sealInk, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .stroke(CheinColor.textPrimary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 .rotationEffect(.degrees(-90 + turn))
             Text("印")
                 .font(.chein(.footnote, weight: .heavy))
-                .foregroundStyle(CheinColor.sealInk)
+                .foregroundStyle(CheinColor.textPrimary)
                 .opacity(Double(progress))
         }
         .frame(width: Self.ring, height: Self.ring)

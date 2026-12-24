@@ -337,17 +337,8 @@ struct L05RptCTA<Content: View>: View {
         .padding(.top, CheinSpace.side + 2)
         .padding(.bottom, CheinRadius.s)
         .frame(maxWidth: .infinity)
-        .background {
-            LinearGradient(
-                stops: [
-                    .init(color: CheinColor.ground.opacity(0), location: 0),
-                    .init(color: CheinColor.ground, location: 0.4)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea(edges: .bottom)
-        }
+        // The kit fade behind a bottom bar (`.cta`); it first covers the bar's own top padding.
+        .cheinBottomFade(overlapping: CheinSpace.side + 2)
     }
 }
 

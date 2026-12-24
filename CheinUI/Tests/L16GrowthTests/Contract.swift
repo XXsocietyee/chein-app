@@ -1,4 +1,5 @@
 import Testing
+import CheinRoute
 @testable import L16Growth
 
 enum L16GrowthContract {
@@ -123,4 +124,55 @@ enum L16GrowthContract {
     #expect(L16BountyCampaignLink(param: "campaignKey=x&topicId=0") == nil)
     #expect(L16BountyCampaignLink(param: "campaignKey=a b&topicId=3") == nil)
     #expect(L16BountyCampaignLink(param: "campaignKey=sample") == nil)
+}
+
+@Test func liveInviteRowsCarryNoInventedDate() {
+    // 12-24: an unknown join time is no date and no month heading; the row words come from InvitePage (trust.js).
+    let pending = L16LiveMap.invitePerson(L16LiveInvitee(id: "7", name: nil, avatarURL: nil, joinedAt: nil, reward: .pendingFirstPurchase))
+    #expect(pending.when.zh.isEmpty)
+    #expect(pending.muted && !pending.syncing)
+    #expect(pending.key == "7")
+    let syncing = L16LiveMap.invitePerson(L16LiveInvitee(id: "8", name: "阿柚", avatarURL: "", joinedAt: "2026-12-09 20:14:00", reward: .notSynced))
+    #expect(syncing.syncing)
+    #expect(syncing.avatarURL == nil)
+    #expect(syncing.when.zh == "2026-12-09 20:14")
+    let paid = L16LiveMap.invitePerson(L16LiveInvitee(id: "9", name: "老周", avatarURL: nil, joinedAt: nil, reward: .earned(points: "120")))
+    #expect(paid.reward.zh == "+120")
+    #expect(!paid.muted)
+    let months = L16LiveMap.inviteMonths([
+        L16LiveInvitee(id: "1", name: "a", avatarURL: nil, joinedAt: "2026-12-09 20:14:00", reward: .earned(points: "120")),
+        L16LiveInvitee(id: "2", name: "b", avatarURL: nil, joinedAt: nil, reward: .pendingFirstPurchase),
+    ])
+    #expect(months.map(\.label.zh) == ["2026年12月", ""])
+}
+
+@Test func liveBoardRowsKeepTheServersMemberID() {
+    // 12-24: a board row opens a profile only with the member id the server sent.
+    let board = L16LiveBoard(rows: [
+        L16LiveBoardRow(rank: 1, name: "城", avatarURL: nil, points: 10, memberID: "42"),
+        L16LiveBoardRow(rank: 2, name: "街", avatarURL: nil, points: 8),
+    ], myRank: nil, myPoints: nil)
+    #expect(L16LiveMap.boardRows(board).map(\.memberID) == ["42", nil])
+}
+
+@Test func liveBadgesKeepTheirPicture() {
+    let badge = L16LiveMap.badge(L16LiveBadge(code: "b", name: "夜行者", nameEn: nil, iconURL: "https://example.invalid/b.png",
+                                              earnedAt: "2026.12.01", about: nil, condition: nil, group: ""), index: 0)
+    #expect(badge.iconURL == "https://example.invalid/b.png")
+    let bare = L16LiveMap.badge(L16LiveBadge(code: "c", name: "城", nameEn: nil, iconURL: "", earnedAt: nil, about: nil,
+                                             condition: nil, group: ""), index: 1)
+    #expect(bare.iconURL == nil)
+}
+
+@Test @MainActor func liveStatesUseTheScriptedProviderInTheReviewHostOnly() {
+    // `<page>@live`: CheinHost and previews (samples allowed) read the scripted provider; the app never installs it.
+    guard CheinData.samplesAllowed else { return }
+    L16LiveSample.install()
+    #expect(L16Live.data != nil)
+    #expect(L16Live.safety != nil)
+    #expect(L16Live.data?.isSignedIn == true)
+    L16Live.scripted = nil
+    L16Live.scriptedSafety = nil
+    #expect(L16Growth.pages.filter { $0.states.contains("live") }.map(\.id)
+        == ["badges", "growth", "leaderboard", "report", "report-list", "complaint", "invite"])
 }

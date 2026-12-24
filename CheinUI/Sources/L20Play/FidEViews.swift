@@ -146,7 +146,7 @@ struct FidESealLayer: View {
                         .shadow(color: CheinColor.ground.opacity(0.45), radius: CheinSpace.sectionTop, y: CheinSpace.side + 2)
                         .opacity(paper ? 1 : 0)
                     Circle()
-                        .fill(RadialGradient(colors: [CheinColor.sealInk.opacity(0.38), CheinColor.sealInk.opacity(0)], center: .center, startRadius: 0, endRadius: 94))
+                        .fill(RadialGradient(colors: [CheinColor.textPrimary.opacity(0.13), CheinColor.textPrimary.opacity(0)], center: .center, startRadius: 0, endRadius: 94))
                         .frame(width: 188, height: 188)
                         .scaleEffect(bleed ? 1.6 : 0.7)
                         .opacity(bleed ? 0 : (ink && dropped ? 0.9 : 0))
@@ -191,13 +191,13 @@ struct FidESealLayer: View {
     private var face: some View {
         ZStack {
             CheinRadius.continuous(CheinRadius.card)
-                .fill(CheinColor.sealInk)
+                .fill(CheinPaper.seal)
             CheinRadius.continuous(CheinRadius.card)
                 .inset(by: 2.5)
                 .stroke(CheinColor.primaryFill, lineWidth: 5)
             CheinRadius.continuous(CheinRadius.m)
                 .inset(by: 7)
-                .stroke(CheinColor.sealInk, lineWidth: 4)
+                .stroke(CheinPaper.seal, lineWidth: 4)
             VStack(spacing: 0) {
                 ForEach(Array(mark.enumerated()), id: \.offset) { _, char in
                     Text(String(char))
@@ -276,7 +276,7 @@ struct FidEPassportChip: View {
     @ViewBuilder var body: some View {
         HStack(spacing: 6) {
             CheinRadius.continuous(4)
-                .fill(CheinColor.sealInk)
+                .fill(CheinColor.textPrimary)
                 .frame(width: 16, height: 16)
             Text(L20Copy.both("漫游护照 \(count) 枚", "Roam Passport · \(count) seals").text(lang))
                 .font(.chein(.footnote, weight: .semibold))
@@ -300,12 +300,12 @@ struct FidETileStamp: View {
     @State private var landed = false
 
     @ViewBuilder var body: some View {
-        let violet = Color(red: 176 / 255, green: 124 / 255, blue: 1)
+        let violet = CheinColor.textPrimary
         Text(L20Copy.s("已体验").text(lang))
             .font(.chein(.caption, weight: .heavy))
-            .foregroundStyle(Color(red: 216 / 255, green: 194 / 255, blue: 1))
+            .foregroundStyle(CheinColor.textPrimary)
             .frame(width: diameter, height: diameter)
-            .background(violet.opacity(0.12), in: Circle())
+            .background(violet.opacity(0.04), in: Circle())
             .overlay { Circle().strokeBorder(violet, lineWidth: 2) }
             .rotationEffect(.degrees(-14))
             .scaleEffect(fresh && !landed ? 2.2 : 1)

@@ -75,3 +75,20 @@ struct L01Dock: View {
         .cheinHaptic(.selection, trigger: taps)
     }
 }
+
+/// Where the tab bar and the template + sit above the screen's bottom edge (kit owner's decision, 12-24).
+/// With a home indicator the HTML's distances count from the screen edge (`.tabbar{bottom:22px}`,
+/// `.dock-plus{bottom:30px}`), so the padding is negative on purpose and reaches into the safe area, as the system tab
+/// bar does. Without one (safe area 0) both keep the 16 pt margin.
+enum L01DockInset {
+    static let barFromEdge: CGFloat = 22
+    static let plusFromEdge: CGFloat = 30
+
+    static func barBottom(safeBottom: CGFloat) -> CGFloat {
+        safeBottom > 0 ? barFromEdge - safeBottom : CheinSpace.side
+    }
+
+    static func plusBottom(safeBottom: CGFloat) -> CGFloat {
+        safeBottom > 0 ? plusFromEdge - safeBottom : CheinSpace.side
+    }
+}

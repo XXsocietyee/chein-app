@@ -36,6 +36,16 @@ struct ParticipationDetailScreen: View {
     private var ticketID: String { feed?.id ?? "k1" }
     private var orderID: String { feed?.id ?? "o1" }
 
+    /// 开始游戏: the play reads only a vetted `activityId` / `topicId` (`L19RootParams`). Live, only an upcoming or
+    /// ongoing record with a source id offers it; previews keep the sample record.
+    private var playParams: [String: String]? {
+        guard let feed else { return ["id": record.id] }
+        return L12ParticipationPlay.params(feed)
+    }
+
+    /// The dock holds one real action; a live record that can no longer play has none, so no empty dock is drawn.
+    private var showsDock: Bool { live == "host" || live == "modify" || playParams != nil }
+
     /// Live: cancelling goes through the order's lifecycle page (the reviewed cancel / cancel-refund writes).
     private var cancelAllowed: Bool { feed?.canCancel ?? true }
 
@@ -250,10 +260,10 @@ struct ParticipationDetailScreen: View {
                     .multilineTextAlignment(.leading)
                 }
                 .buttonStyle(L12LibraryPressStyle(scale: 0.99))
-                .accessibilityHint(L12Copy.openSource.text(lang))
+                .accessibilityHint((feed?.isTopic == true ? L12Copy.openTopicSource : L12Copy.openSource).text(lang))
                 if live == "modify" {
                     L12PaperList {
-                        CheinPaperA1Row(lead: .icon("exclamationmark.triangle", tint: CheinPaper.coral), title: L12Copy.needsChanges.text(lang),
+                        CheinPaperA1Row(lead: .icon("exclamationmark.triangle", tint: CheinPaper.leadWell), title: L12Copy.needsChanges.text(lang),
                                         sub: L12Copy.hostSentBack.text(lang), chevron: false)
                     }
                     .padding(.top, 24)
@@ -267,20 +277,24 @@ struct ParticipationDetailScreen: View {
                         ])
                         .padding(.top, 24)
                     }
-                    L12PaperSection(title: L12Copy.roleScore.text(lang))
-                    L12PaperList {
-                        CheinPaperA1Row(lead: .seal("侦", angle: -4), title: L12Copy.nightDetective.text(lang), sub: L12Copy.yourRole.text(lang),
-                                        action: { session.open(CheinLink.to("character")) })
-                        CheinPaperA1Row(lead: .well("flag.fill"), title: L12Copy.orientScoreLink.text(lang), divider: true,
-                                        action: { session.open(CheinLink.to("orient-score")) })
-                        if live == "links" {
-                            CheinPaperA1Row(lead: .well("safari"), title: L12Copy.freeExploreAccess.text(lang), divider: true,
-                                            action: { session.open(CheinLink.to("free-explore")) })
+                    // Live has no read for the role or the score of a record: the sample role (夜行侦探) and the
+                    // id-less 定向成绩 stay in previews only.
+                    if feed == nil {
+                        L12PaperSection(title: L12Copy.roleScore.text(lang))
+                        L12PaperList {
+                            CheinPaperA1Row(lead: .seal("侦", angle: -4), title: L12Copy.nightDetective.text(lang), sub: L12Copy.yourRole.text(lang),
+                                            action: { session.open(CheinLink.to("character")) })
+                            CheinPaperA1Row(lead: .well("flag.fill"), title: L12Copy.orientScoreLink.text(lang), divider: true,
+                                            action: { session.open(CheinLink.to("orient-score")) })
+                            if live == "links" {
+                                CheinPaperA1Row(lead: .well("safari"), title: L12Copy.freeExploreAccess.text(lang), divider: true,
+                                                action: { session.open(CheinLink.to("free-explore")) })
+                            }
                         }
                     }
                     if live == "entry-error" {
                         L12PaperList {
-                            CheinPaperA1Row(lead: .icon("exclamationmark.triangle", tint: CheinPaper.coral), title: L12Copy.entryUnavailable.text(lang),
+                            CheinPaperA1Row(lead: .icon("exclamationmark.triangle", tint: CheinPaper.leadWell), title: L12Copy.entryUnavailable.text(lang),
                                             chevron: false)
                         }
                         .padding(.top, 10)
@@ -300,7 +314,10 @@ struct ParticipationDetailScreen: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .safeAreaInset(edge: .bottom, spacing: L12Metric.none) { bar }
+        .safeAreaInset(edge: .bottom, spacing: L12Metric.none) {
+            // QA-150: inside a stack the absent dock takes no height.
+            VStack(spacing: 0) { if showsDock { bar } }
+        }
     }
 
     /// proto `pd` 路线: the numbered stops (起点 / 终点), done count, then the gift line. Sample records only — the
@@ -323,7 +340,7 @@ struct ParticipationDetailScreen: View {
                 .padding(.vertical, 12)
             }
             L12PaperList {
-                CheinPaperA1Row(lead: .icon("gift.fill", tint: CheinPaper.gold), title: L12Copy.xmasGift.text(lang),
+                CheinPaperA1Row(lead: .icon("gift.fill", tint: CheinPaper.leadWell), title: L12Copy.xmasGift.text(lang),
                                 sub: L12Copy.xmasGiftSub.text(lang), chevron: false)
             }
             .padding(.top, 10)
@@ -336,7 +353,7 @@ struct ParticipationDetailScreen: View {
         VStack(alignment: .leading, spacing: L12Metric.none) {
             L12PaperSection(title: L12Copy.onSite.text(lang))
             L12PaperList {
-                if !finished {
+                if !finished && (feed.map(L12ParticipationPlay.isActive) ?? true) {
                     CheinPaperA1Row(lead: .well("qrcode"), title: L12Copy.showCode.text(lang), sub: L12Copy.staffScan.text(lang), action: {
                         if feed != nil {
                             session.open(CheinLink.to("ticket-detail"), params: ["id": ticketID])
@@ -359,7 +376,13 @@ struct ParticipationDetailScreen: View {
                                     destructive: true, chevron: false, divider: true,
                                     action: {
                                         dangerTaps += 1
-                                        confirmCancel = true
+                                        // Live: the cancel and the refund are the order's writes. The row opens the
+                                        // order; no confirm here claims a cancel that this page does not make.
+                                        if feed != nil {
+                                            session.open(CheinLink.to("order-detail"), params: ["id": orderID])
+                                        } else {
+                                            confirmCancel = true
+                                        }
                                     })
                     .cheinHaptic(.light, trigger: dangerTaps)
                 }
@@ -390,9 +413,9 @@ struct ParticipationDetailScreen: View {
                     session.open(CheinLink.to("topic-merchant-apply"), params: ["id": record.id, "mode": "1"])
                 }
                 .buttonStyle(CheinDockButtonStyle(.primary))
-            } else {
+            } else if let params = playParams {
                 Button {
-                    session.open(CheinLink.to("play-session"), params: ["id": record.id])
+                    session.open(CheinLink.to("play-session"), params: params)
                 } label: {
                     Label(L12Copy.startGame.text(lang), systemImage: "play.fill")
                 }
@@ -678,4 +701,17 @@ enum L12Support {
     }
     /// 工作时间 belongs to the phone: no phone, no hours.
     @MainActor static var hours: CheinCopy? { CheinSupportLine.contact.phone ? L12Copy.hours : nil }
+}
+
+/// What a live participation may still start: only 未开始 / 进行中 records play or show a code; a cancelled, refunded,
+/// expired or unpaid one does not.
+enum L12ParticipationPlay {
+    static func isActive(_ record: L12LiveRecord) -> Bool {
+        record.tab == 1 || record.tab == 2
+    }
+
+    static func params(_ record: L12LiveRecord) -> [String: String]? {
+        guard isActive(record), let id = Int(record.sourceID), id > 0 else { return nil }
+        return [record.isTopic ? "topicId" : "activityId": String(id)]
+    }
 }

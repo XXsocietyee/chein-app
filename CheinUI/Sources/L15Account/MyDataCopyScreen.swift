@@ -84,7 +84,7 @@ struct MyDataCopyScreen: View {
         }
         .task { await load() }
         .sheet(isPresented: $verifying) {
-            MyDataCopyVerifySheet(offered: offered) { result in
+            MyDataCopyVerifySheet(offered: offered, sampleState: state) { result in
                 verifying = false
                 apply(result)
             }
@@ -388,6 +388,21 @@ struct MyDataCopyScreen: View {
         #if !DEBUG
         return
         #endif
+        // proto too-large / download-limit / incomplete: the download ends with the server's line.
+        switch state {
+        case "too-large":
+            show(MyDataCopyFailure(errorCode: MyDataCopyErrorCode.tooLarge.rawValue))
+            return
+        case "download-limit":
+            show(MyDataCopyFailure(errorCode: MyDataCopyErrorCode.downloadLimit.rawValue))
+            return
+        case "incomplete":
+            line = Line(text: C("文件不完整，请重新下载。", "The file is incomplete. You can download it again."), isError: true)
+            hub.pulse(.warning)
+            return
+        default:
+            break
+        }
         let left = max(0, (status.downloadsLeft ?? 1) - 1)
         phase = .ready(MyDataCopyStatus(requestNo: status.requestNo, state: left > 0 ? .ready : .usedUp,
                                         requestedAt: status.requestedAt, expiresAt: status.expiresAt,
@@ -460,7 +475,7 @@ enum MyDataCopySample {
         case "signed-out": return .signedOut
         case "error": return .failed
         case "unavailable": return .unavailable
-        case "ready": return .ready(ready, offered: [.sms])
+        case "ready", "incomplete", "too-large", "download-limit": return .ready(ready, offered: [.sms])
         case "used-up": return .ready(MyDataCopyStatus(requestNo: "DC-SAMPLE", state: .usedUp, requestedAt: at, expiresAt: ready.expiresAt,
                                                         maxDownloads: 3, downloadCount: 3, downloadsLeft: 0), offered: [.sms])
         case "expired": return .ready(MyDataCopyStatus(requestNo: "DC-SAMPLE", state: .expired, requestedAt: at, expiresAt: ready.expiresAt,
@@ -485,6 +500,8 @@ struct MyDataCopyVerifySheet: View {
 
     @EnvironmentObject private var hub: AccountHub
     let offered: [AccountProofMethod]
+    /// The review state (samples only): proto `sms-failed` refuses the first code.
+    var sampleState: String = ""
     let finish: (Outcome) -> Void
 
     @State private var code = ""
@@ -497,6 +514,8 @@ struct MyDataCopyVerifySheet: View {
     /// One requestId per 申请副本; kept for a retry after a lost answer, replaced after a proof error.
     @State private var requestID = MyDataCopyRequestID.make()
     @FocusState private var focused: Bool
+    /// Samples only: the `sms-failed` state has refused its one code.
+    @State private var sampleRefused = false
 
     private var method: AccountProofMethod? { offered.first }
 
@@ -737,7 +756,18 @@ struct MyDataCopyVerifySheet: View {
     private func submitSample() async {
         #if DEBUG
         note = C("正在确认", "Confirming")
+        noteIsError = false
         try? await Task.sleep(for: .milliseconds(500))
+        if sampleState == "sms-failed", !sampleRefused {
+            // proto sms-failed: the code is refused once; the boxes empty and the line says why.
+            sampleRefused = true
+            code = ""
+            note = MyDataCopyCopy.line(.smsFailed)
+            noteIsError = true
+            hub.pulse(.error)
+            focused = true
+            return
+        }
         let at = Date()
         finish(.ready(MyDataCopyStatus(requestNo: "DC-SAMPLE", state: .ready, requestedAt: at, expiresAt: at.addingTimeInterval(7 * 86_400),
                                        maxDownloads: 3, downloadCount: 0, downloadsLeft: 3)))

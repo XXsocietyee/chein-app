@@ -193,7 +193,7 @@ struct L06TeamInviteCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(CheinCopy(zh: "组队邀请", en: "TEAM INVITE").text(lang))
                         .font(.chein(.caption, weight: .bold))
-                        .foregroundStyle(CheinPaper.seal)
+                        .foregroundStyle(CheinPaper.ink)
                     Text(invite.teamName)
                         .font(.chein(.title3, weight: .bold))
                         .foregroundStyle(CheinPaper.ink)
@@ -435,7 +435,7 @@ struct L06TeamInviteSheet: View {
         VStack(spacing: 0) {
             face
                 .padding(3)
-                .overlay(Circle().strokeBorder(CheinPaper.seal, lineWidth: 2))
+                .overlay(Circle().strokeBorder(CheinPaper.ink, lineWidth: 2))
                 .scaleEffect(shown ? 1 : 0.86)
                 .opacity(shown ? 1 : 0)
             if let name = invite.inviterName {
@@ -591,7 +591,7 @@ struct L06TeamInviteSheet: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, 8)
         .padding(.bottom, 8)
-        .background(CheinPaper.ground)
+        .cheinBottomFade(overlapping: 8)
     }
 
     @ViewBuilder private var actions: some View {

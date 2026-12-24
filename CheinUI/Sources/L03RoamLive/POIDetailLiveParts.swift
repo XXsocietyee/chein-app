@@ -1,0 +1,532 @@
+import SwiftUI
+import CheinDesign
+import CheinRoute
+
+// poi-detail live parts (std-poi-detail-1223): 我的进度 (check-in, its pending journal, the code entry) and 玩家评价 ·
+// 网上怎么说 · 资料来源. Each observes the app's model through the module's base class; the words are the old screen's.
+
+private enum L03CheckInSheet: Identifiable {
+    case answer, choice
+    var id: Self { self }
+}
+
+private enum L03CheckInCover: Identifiable {
+    case photo, scanner
+    var id: Self { self }
+}
+
+/// 我的进度: done / not done, the check-in radius, the check-in itself (by the node's method: answer, choice, photo,
+/// code or the location alone), its pending, failed and done lines, and 出示据点核销码.
+struct L03LiveProgressSection: View {
+    @ObservedObject var progress: L03PlaceProgress
+    let place: L03LivePlaceDetail
+    let codeOpen: Bool
+    let rereading: Bool
+    /// Bumped by 重新核验 under the challenge card: run the check-in again on the open attempt.
+    let reverifyTick: Int
+    let reread: () -> Void
+    @EnvironmentObject private var chrome: L03Chrome
+    @Environment(\.cheinLang) private var lang
+    @State private var sheet: L03CheckInSheet?
+    @State private var cover: L03CheckInCover?
+    @State private var coverAnswered = false
+    @State private var answer = ""
+    /// The uploaded photo of this check-in (`photoRequired` shoots first, then the method).
+    @State private var photo = ""
+    @State private var successTaps = 0
+    @State private var failTaps = 0
+
+    private var snap: L03ProgressSnapshot { progress.snapshot }
+    private var done: Bool { snap.completed ?? place.completed }
+    private var redeem: Bool { snap.needRedeem ?? place.pendingRedeem }
+    private var rule: L03CheckInRule { place.checkIn }
+    private var needsPhoto: Bool { rule.photoFirst || rule.method == .photo }
+
+    /// The check-in is offered only where every step it needs works here.
+    private var canCheckIn: Bool {
+        guard place.published, !done else { return false }
+        if needsPhoto, !progress.photoAvailable { return false }
+        if rule.method == .code, !progress.scannerAvailable { return false }
+        return true
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            L03R4Header(text: L03PartsCopy.progress.text(lang))
+            L03R4Group { rows }
+        }
+        .overlay {
+            L03SheetStack(items: sheet.map { [$0] } ?? [], tall: { _ in false }, onPop: {
+                sheet = nil
+                progress.disarmReverify()
+            }) { item in
+                sheetBody(item)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityAddTraits(.isModal)
+            }
+        }
+        .cheinCover(item: $cover, onDismiss: {
+            if !coverAnswered { progress.disarmReverify() }
+        }) { item in
+            coverBody(item)
+        }
+        .onChange(of: reverifyTick) { _, _ in
+            progress.armReverify()
+            start()
+        }
+        .onChange(of: snap.receipt) { _, next in
+            if next != nil { successTaps += 1 }
+        }
+        .onChange(of: snap.failure) { _, next in
+            if next != nil { failTaps += 1 }
+        }
+        .cheinHaptic(.success, trigger: successTaps)
+        .cheinHaptic(.warning, trigger: failTaps)
+    }
+
+    // MARK: Rows
+
+    @ViewBuilder private var rows: some View {
+        L03R4Row(
+            lead: .symbol(done ? "checkmark.circle" : "circle"),
+            title: (done ? L03PartsCopy.completed : L03PartsCopy.notCompleted).text(lang),
+            value: redeem ? L03PartsCopy.checkInRedeem.text(lang) : nil,
+            chevron: false
+        )
+        .accessibilityElement(children: .combine)
+        if let radius = rule.radiusMeters {
+            L03R4Row(title: L03PartsCopy.radius.text(lang), value: L03PartsCopy.meters(radius).text(lang), chevron: false, divider: true)
+                .accessibilityElement(children: .combine)
+        }
+        if snap.storageFailed && !done {
+            Button { reread() } label: {
+                L03R4Row(lead: .symbol("clock.badge.questionmark"), title: L03PartsCopy.storageTitle.text(lang),
+                         value: L03Text.checkStatus.text(lang), divider: true)
+            }
+            .buttonStyle(L03R4RowStyle())
+            .disabled(rereading)
+        } else if snap.pending && !done {
+            L03R4Row(lead: .symbol("clock.badge.questionmark"), title: L03PartsCopy.pendingTitle.text(lang),
+                     subtitle: snap.pendingNotShown.map { ($0 ? L03PartsCopy.notShown : L03PartsCopy.unresolved).text(lang) },
+                     chevron: false, divider: true)
+                .accessibilityElement(children: .combine)
+        } else if canCheckIn {
+            Button { start() } label: {
+                L03R4Row(lead: .symbol("mappin.and.ellipse"),
+                         title: (redeem ? L03PartsCopy.checkInRedeem : L03PartsCopy.checkIn).text(lang),
+                         chevron: !snap.working && !redeem, divider: true)
+                    .overlay(alignment: .trailing) {
+                        if snap.working {
+                            ProgressView()
+                                .tint(CheinColor.textSecondary)
+                                .padding(.trailing, 18)
+                        }
+                    }
+            }
+            .buttonStyle(L03R4RowStyle())
+            .disabled(snap.working || redeem)
+        }
+        if let recovered = snap.recovered {
+            L03R4Row(lead: .symbol("checkmark.seal.fill"),
+                     title: (recovered ? L03PartsCopy.recoveredRedeem : L03PartsCopy.recoveredDone).text(lang),
+                     chevron: false, divider: true)
+                .accessibilityElement(children: .combine)
+        }
+        if let failure = snap.failure {
+            failureRow(failure)
+        }
+        if let receipt = snap.receipt {
+            L03R4Row(lead: .symbol("checkmark.seal.fill"), title: receiptText(receipt).text(lang), chevron: false, divider: true)
+                .accessibilityElement(children: .combine)
+        }
+        if codeOpen {
+            Button { chrome.go(CheinLink.to("citynode-code"), params: ["poiId": String(place.id)]) } label: {
+                L03R4Row(lead: .symbol("qrcode"), title: L03PartsCopy.code.text(lang), divider: true)
+            }
+            .buttonStyle(L03R4RowStyle())
+        }
+    }
+
+    private func receiptText(_ receipt: L03CheckInReceipt) -> CheinCopy {
+        switch receipt {
+        case .done: L03PartsCopy.receiptDone
+        case .already: L03PartsCopy.receiptAlready
+        case .needRedeem: L03PartsCopy.receiptRedeem
+        }
+    }
+
+    /// One short line and one action, as the old screen's failure rows: 打开设置, 重试 or 登录.
+    @ViewBuilder private func failureRow(_ failure: L03CheckInFailure) -> some View {
+        switch failure {
+        case .locationDenied:
+            errorRow(L03PartsCopy.deniedTitle.text(lang), action: L03PartsCopy.openSettings.text(lang)) { progress.openSettings() }
+        case .locationUnavailable:
+            errorRow(L03PartsCopy.locationUnavailable.text(lang), action: L03Text.retry.text(lang)) { progress.retry() }
+        case .rejected(let message):
+            errorRow(message, action: L03Text.retry.text(lang)) { progress.retry() }
+        case .network:
+            errorRow(L03PartsCopy.actionFailed.text(lang), action: L03Text.retry.text(lang)) { progress.retry() }
+        case .signIn:
+            errorRow(L03PartsCopy.signInNeeded.text(lang), action: L03Text.signIn.text(lang)) { chrome.go(CheinLink.to("login")) }
+        }
+    }
+
+    private func errorRow(_ title: String, action: String, run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            L03R4Row(lead: .symbol("exclamationmark.triangle"), title: title, value: action, divider: true)
+        }
+        .buttonStyle(L03R4RowStyle())
+        .disabled(snap.working)
+    }
+
+    // MARK: Flow (`RoamPOIActionRows.startCheckIn`)
+
+    /// photoRequired shoots first; then 1 answer, 3 choice, 2 photo, 4 code, otherwise the location alone.
+    private func start() {
+        guard !snap.working else { return }
+        if rule.photoFirst && photo.isEmpty {
+            open(.photo)
+            return
+        }
+        switch rule.method {
+        case .answer:
+            answer = ""
+            sheet = .answer
+        case .choice:
+            sheet = .choice
+        case .photo:
+            if photo.isEmpty { open(.photo) } else { progress.checkIn(L03CheckInEvidence(photoURL: photo)) }
+        case .code:
+            open(.scanner)
+        case .plain:
+            progress.checkIn(L03CheckInEvidence(photoURL: photo))
+        }
+    }
+
+    private func open(_ next: L03CheckInCover) {
+        coverAnswered = false
+        cover = next
+    }
+
+    @ViewBuilder private func coverBody(_ item: L03CheckInCover) -> some View {
+        switch item {
+        case .photo:
+            if let capture = progress.photoCapture(note: rule.photoNote, done: { url in photoTaken(url) }, cancel: { cover = nil }) {
+                capture
+            }
+        case .scanner:
+            if let scanner = progress.scanner(done: { code in codeScanned(code) }, cancel: { cover = nil }) {
+                scanner
+            }
+        }
+    }
+
+    private func photoTaken(_ url: String) {
+        coverAnswered = true
+        photo = url
+        cover = nil
+        if rule.method == .photo {
+            progress.checkIn(L03CheckInEvidence(photoURL: url))
+        } else {
+            // The method's own step opens once the camera cover has gone.
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(450))
+                start()
+            }
+        }
+    }
+
+    private func codeScanned(_ code: String) {
+        coverAnswered = true
+        cover = nil
+        progress.checkIn(L03CheckInEvidence(photoURL: photo, code: code))
+    }
+
+    // MARK: Sheets
+
+    @ViewBuilder private func sheetBody(_ item: L03CheckInSheet) -> some View {
+        switch item {
+        case .answer:
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                TextField(L03PartsCopy.answerHint.text(lang), text: $answer)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .submitLabel(.done)
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinSpace.fieldHeight)
+                    .background(CheinColor.raised, in: CheinRadius.continuous(CheinRadius.m))
+                    .accessibilityLabel(L03PartsCopy.answerHint.text(lang))
+                CheinButton(L03Text.submit.text(lang), enabled: !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+                    let text = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+                    sheet = nil
+                    progress.checkIn(L03CheckInEvidence(answer: text, photoURL: photo))
+                }
+            }
+            .padding(CheinSpace.side)
+            .l03SheetBody(L03PartsCopy.answerTitle.text(lang)) {
+                sheet = nil
+                progress.disarmReverify()
+            }
+        case .choice:
+            VStack(alignment: .leading, spacing: L03Measure.tight) {
+                ForEach(rule.options) { option in
+                    Button {
+                        sheet = nil
+                        progress.checkIn(L03CheckInEvidence(answer: option.id, photoURL: photo))
+                    } label: {
+                        Text(option.id + ". " + option.text)
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .l03Fit()
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                            .padding(.horizontal, CheinSpace.side)
+                            .background(CheinColor.secondaryFill, in: Capsule())
+                    }
+                    .buttonStyle(L03L03MapPressStyle())
+                }
+            }
+            .padding(CheinSpace.side)
+            .l03SheetBody(rule.question ?? L03PartsCopy.answerTitle.text(lang)) {
+                sheet = nil
+                progress.disarmReverify()
+            }
+        }
+    }
+}
+
+private struct L03WriteSheet: Identifiable {
+    let id = 0
+}
+
+/// 玩家评价 (the review read, report and block through the app), 写评价 (opened by the 评价 tile), 网上怎么说 and
+/// 资料来源. Nothing shows before the first read answered.
+struct L03LiveExtrasSection: View {
+    @ObservedObject var extras: L03PlaceExtras
+    let place: L03LivePlaceDetail
+    @Binding var writing: Bool
+    @EnvironmentObject private var chrome: L03Chrome
+    @Environment(\.cheinLang) private var lang
+    @State private var stars = 0
+    @State private var text = ""
+    @State private var sourcesOpen = false
+    @State private var starTaps = 0
+
+    private var ready: Bool {
+        stars > 0 && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let snap = extras.snapshot {
+                reviews(snap)
+                if !snap.quotes.isEmpty { quotes(snap.quotes) }
+                if !snap.sources.isEmpty || snap.credit != nil { sources(snap) }
+            }
+        }
+        .overlay {
+            L03SheetStack(items: writing ? [L03WriteSheet()] : [], tall: { _ in false }, onPop: { writing = false }) { _ in
+                writeSheet
+                    .accessibilityElement(children: .contain)
+                    .accessibilityAddTraits(.isModal)
+            }
+        }
+        .onChange(of: extras.snapshot?.published ?? 0) { old, new in
+            guard new > old else { return }
+            writing = false
+            stars = 0
+            text = ""
+            chrome.say(L03PartsCopy.reviewPublished, lang)
+        }
+        .cheinHaptic(.selection, trigger: starTaps)
+    }
+
+    // MARK: 玩家评价
+
+    @ViewBuilder private func reviews(_ snap: L03ExtrasSnapshot) -> some View {
+        if !snap.reviews.isEmpty || snap.reviewsFailed || snap.reviewsLoaded {
+            L03R4Section(title: L03Text.reviews.text(lang))
+        }
+        if snap.reviews.isEmpty {
+            if snap.reviewsFailed {
+                L03Banner(text: L03PartsCopy.reviewsFailed.text(lang), symbol: "exclamationmark.triangle", tone: .error,
+                          actionTitle: L03Text.retry.text(lang)) { extras.load() }
+            } else if snap.reviewsLoaded {
+                Text(L03PartsCopy.reviewsEmpty.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l03Fit()
+                    .padding(.horizontal, CheinSpace.side)
+            }
+        } else {
+            L03R4Group {
+                ForEach(Array(snap.reviews.enumerated()), id: \.element.id) { index, review in
+                    extras.review(review, card: AnyView(reviewRow(review, divider: index > 0)))
+                }
+            }
+        }
+    }
+
+    private func reviewRow(_ review: L03LiveReview, divider: Bool) -> some View {
+        let name = review.name ?? L03PartsCopy.player.text(lang)
+        return HStack(alignment: .top, spacing: 14) {
+            Circle()
+                .fill(CheinColor.primaryFill)
+                .frame(width: 36, height: 36)
+                .overlay {
+                    Text(String(name.prefix(1)))
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
+                }
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(name)
+                        .font(.chein(.body, weight: .medium))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .l03Fit()
+                    Spacer(minLength: L03Measure.tight)
+                    if let time = review.time {
+                        Text(time)
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .l03Fit()
+                    }
+                }
+                if let count = review.stars {
+                    // `.r4-stars`: filled stars, the rest in the hairline colour.
+                    HStack(spacing: 1) {
+                        ForEach(0..<5, id: \.self) { star in
+                            Text(verbatim: "★")
+                                .font(.chein(.caption))
+                                .foregroundStyle(star < count ? CheinColor.warning : CheinColor.separator)
+                        }
+                    }
+                    .accessibilityHidden(true)
+                }
+                Text(review.text)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l03Fit()
+                    .padding(.top, 1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel([name, review.stars.map { L03PartsCopy.stars($0).text(lang) }, review.text].compactMap { $0 }.joined(separator: "，"))
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .top) {
+            if divider {
+                CheinColor.separator.frame(height: 0.5).padding(.leading, 68)
+            }
+        }
+    }
+
+    // MARK: 网上怎么说 · 资料来源
+
+    private func quotes(_ items: [L03LiveQuote]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            L03R4Header(text: L03PartsCopy.quotes.text(lang))
+            L03R4Group {
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, quote in
+                    Link(destination: quote.url) {
+                        L03R4Row(title: quote.text, subtitle: quote.source + " · " + L03PartsCopy.readSource.text(lang), divider: index > 0)
+                    }
+                    .buttonStyle(L03R4RowStyle())
+                }
+            }
+        }
+    }
+
+    private func sources(_ snap: L03ExtrasSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: L03Measure.tight) {
+            Button { sourcesOpen.toggle() } label: {
+                Text((sourcesOpen ? L03PartsCopy.sourcesHide : L03PartsCopy.sourcesShow).text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l03Fit()
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(L03L03MapPressStyle())
+            .accessibilityValue(sourcesOpen ? L03PartsCopy.sourcesHide.text(lang) : "")
+            if sourcesOpen {
+                ForEach(Array(snap.sources.enumerated()), id: \.offset) { index, url in
+                    Link(destination: url) {
+                        Text(L03PartsCopy.source(index + 1).text(lang))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .underline()
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(L03PressStyle())
+                }
+                if let credit = snap.credit {
+                    Text(credit)
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .l03Fit()
+                        .textSelection(.enabled)
+                }
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.sectionTop)
+    }
+
+    // MARK: 写评价
+
+    private var writeSheet: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            HStack {
+                ForEach(1...5, id: \.self) { index in
+                    Button {
+                        stars = index
+                        starTaps += 1
+                    } label: {
+                        Image(systemName: index <= stars ? "star.fill" : "star")
+                            .font(.chein(.title2))
+                            .foregroundStyle(index <= stars ? CheinColor.warning : CheinColor.textTertiary)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    }
+                    .buttonStyle(L03L03MapPressStyle())
+                    .accessibilityLabel(L03PartsCopy.stars(index).text(lang))
+                    .accessibilityAddTraits(index <= stars ? .isSelected : [])
+                }
+            }
+            TextField(L03Text.reviewHint.text(lang), text: $text, axis: .vertical)
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
+                .lineLimit(3...8)
+                .padding(CheinSpace.side)
+                .frame(minHeight: CheinSpace.fieldHeight, alignment: .topLeading)
+                .background(CheinColor.raised, in: CheinRadius.continuous(CheinRadius.m))
+                .accessibilityLabel(L03PartsCopy.writeReview.text(lang))
+                .onChange(of: text) { _, next in
+                    // The server takes at most 200 UTF-16 units (`api/comment/add`).
+                    if next.utf16.count > 200 {
+                        var trimmed = next
+                        while trimmed.utf16.count > 200 { trimmed.removeLast() }
+                        text = trimmed
+                    }
+                }
+            if let error = extras.snapshot?.error {
+                Text(error)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.destructive)
+                    .l03Fit()
+            }
+            CheinButton(L03Text.submitReview.text(lang), enabled: extras.snapshot?.busy != true) {
+                guard ready else {
+                    chrome.say(stars == 0 ? L03Text.needStars : L03Text.needWords, lang)
+                    return
+                }
+                extras.publish(stars: stars, text: text.trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+        }
+        .padding(CheinSpace.side)
+        .l03SheetBody(L03Text.rate.text(lang)) { writing = false }
+    }
+}

@@ -351,15 +351,8 @@ struct G1BDockCTA: ViewModifier {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinSpace.side)
                     .padding(.bottom, CheinRadius.xs)
-                    .background {
-                        LinearGradient(
-                            stops: [.init(color: CheinColor.ground.opacity(0), location: 0), .init(color: CheinColor.ground.opacity(0.92), location: 0.34)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        .ignoresSafeArea()
-                        .allowsHitTesting(false)
-                    }
+                    // The kit fade (`.cta`): no row stays readable beside or below the button.
+                    .cheinBottomFade(overlapping: CheinSpace.side)
             }
         }
     }

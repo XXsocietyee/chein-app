@@ -254,7 +254,7 @@ struct L11ParticipantForm: View {
                 }
                 CheinButton(t("保存", "Save")) { save() }
                 if store.editingID != nil {
-                    L11Pill(title: t("删除参与人", "Remove attendee"), kind: .destructive) {
+                    L11Pill(title: t("删除参与人", "Delete participant"), kind: .destructive) {
                         store.dialog = .deleteParticipant
                         store.pulse(.warning)
                     }

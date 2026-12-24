@@ -9,3 +9,10 @@ login-password@normal
 login-password@filled
 login-password@code-error
 login-password@too-simple
+settings@en-ax5
+privacy@live
+settings@live
+signed-in-devices@live
+profile-edit@live
+address-list@live
+user-profile@live-member

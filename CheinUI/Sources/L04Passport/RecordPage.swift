@@ -66,10 +66,7 @@ struct RecordPage: View {
                     .padding(.horizontal, CheinPaperMetric.side)
                     .padding(.top, 14)
                     .padding(.bottom, 10)
-                    .background(
-                        LinearGradient(colors: [CheinPaper.ground.opacity(0), CheinPaper.ground], startPoint: .top, endPoint: .init(x: 0.5, y: 0.3))
-                            .ignoresSafeArea(edges: .bottom)
-                    )
+                    .cheinBottomFade(overlapping: 14)
             }
         }
         .overlay { recordSheets }
@@ -186,7 +183,7 @@ struct RecordPage: View {
     /// Live data registered but this page is not hosted by the app's run detail: a `ts` that names none of the runs
     /// this page can draw is a record the read did not find, so the page shows `notfound` instead of a sample run.
     private func checkFound() {
-        guard mode == "normal", CheinData.resolve(L04PassportData.self) != nil else { return }
+        guard mode == "normal", l04Live(L04PassportData.self) != nil else { return }
         guard let ts = params["ts"], ts.isEmpty == false else { return }
         let known: Bool = L04Data.runs.contains { $0.id == ts } || L04Data.extraRun.id == ts
         if known == false { mode = "notfound" }
@@ -583,7 +580,7 @@ struct RecordPage: View {
                 }
                 CheinButton(L04Copy.directions.text(lang)) { showDirections = true }
             }
-            castButton
+            if CheinCityStampGate.isOpen { castButton }
         }
         .padding(CheinSpace.side)
         .cheinSheetBody()

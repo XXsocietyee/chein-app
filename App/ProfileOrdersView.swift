@@ -684,10 +684,9 @@ struct ProfileOrderDetailView: View {
                     orderDetailsCard(order, meetingPointEntry: meetingPointEntry)
                     orderPaymentCard(order)
                     orderSettlementCard(order)
-                    // mp-mine r3: team, merchant-message consent and invoice sit where the MP order detail puts them.
+                    // mp-mine r3: team and invoice sit where the MP order detail puts them (no merchant messages in 1.0).
                     ProfileOrderSourceDetailSections(order: order)
                         .mpSlots(beforeTimeline: AnyView(ProfileOrderTeamSeatClubSection(order: order)),
-                                 beforePaymentInfo: AnyView(ProfileOrderConsentSection(order: order)),
                                  beforeRegistrant: AnyView(ProfileOrderInvoiceSection(order: order)))
                         .padding(.horizontal, CYDS.Space.pageX)
                     ExploreCompletionEntry(order: order, requestedID: id, origin: reader)

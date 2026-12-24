@@ -83,6 +83,7 @@ enum RoamTabTokens {
     /// `.ec` 228 × 132, 14 corners.
     static let cardWidth: CGFloat = 228
     static let cardHeight: CGFloat = 132
+    /// `.xcxr .xcx-ac` border-radius (xcx-roam-root.js): the band card's clip and tap shape.
     static let cardRadius: CGFloat = 14
     /// `.let`, `.sea` 16 corners.
     static let panelRadius: CGFloat = 16

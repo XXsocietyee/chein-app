@@ -801,17 +801,16 @@ extension View {
         #endif
     }
 
-    /// The page's bottom action bar, pinned to the bottom safe area. On iOS 26 it is a `safeAreaBar`, so the system
-    /// scroll edge effect is its backdrop; before it a `safeAreaInset` over a fade into the page ground.
-    @ViewBuilder
-    func l17BottomBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
-        if #available(iOS 26.0, macOS 26.0, *) {
-            safeAreaBar(edge: .bottom, spacing: 0, content: bar)
-                .scrollEdgeEffectStyle(.soft, for: .bottom)
-        } else {
-            safeAreaInset(edge: .bottom, spacing: 0) {
+    /// The page's bottom action bar, pinned to the bottom safe area over the kit fade (`.cta`: clear into the page
+    /// ground over 36 pt, solid below), the same on every system. K3: the iOS 26 `safeAreaBar` with the soft scroll
+    /// edge only dimmed the rows, so they could still be read under the button. `barTop` is the bar's own top padding.
+    /// The fade sits on the bar itself, so an empty bar (`if shown { dock }`) leaves nothing behind; the stack keeps an
+    /// empty inset at zero height (QA-150).
+    func l17BottomBar<Bar: View>(overlapping barTop: CGFloat = 0, @ViewBuilder _ bar: () -> Bar) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
                 bar()
-                    .cheinBottomFade()
+                    .cheinBottomFade(overlapping: barTop)
             }
         }
     }

@@ -467,9 +467,10 @@ struct U3ChannelLivePage: View {
         return [
             L01ChanLiftItem(title: Self.markAllRead) { readAll(list) },
             L01ChanLiftItem(title: CheinCopy(zh: "消息通知设置", en: "Message notification settings")) { place.open("notify-settings", [:]) },
-            L01ChanLiftItem(title: CheinCopy(zh: "黑名单", en: "Blocked")) { place.open("blocked-users", [:]) },
-            L01ChanLiftItem(title: CheinCopy(zh: "我的举报", en: "My reports")) { place.open("report-list", [:]) }
-        ]
+            L01ChanLiftItem(title: CheinCopy(zh: "黑名单", en: "Blocked")) { place.open("blocked-users", [:]) }
+        ] + (L01Live.helpEntryOpen("report-list")
+            ? [L01ChanLiftItem(title: CheinCopy(zh: "我的举报", en: "My reports")) { place.open("report-list", [:]) }]
+            : [])
     }
 
     private func swipeActs(_ chat: U3ChannelLiveChat) -> [L01ChanAct] {
@@ -479,7 +480,7 @@ struct U3ChannelLivePage: View {
                                    fill: CheinColor.swipeMute) { mute(chat, !chat.muted) })
         }
         if chat.canRemove {
-            acts.append(L01ChanAct(title: CheinCopy(zh: "删除", en: "Delete"), symbol: "trash.fill", fill: CheinColor.destructive) { askRemove(chat) })
+            acts.append(L01ChanAct(title: CheinCopy(zh: "删除", en: "Delete"), symbol: "trash.fill", fill: CheinColor.swipeDelete) { askRemove(chat) })
         }
         return acts
     }

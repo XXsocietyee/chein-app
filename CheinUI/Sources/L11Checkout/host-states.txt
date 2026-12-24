@@ -1,0 +1,12 @@
+activity-detail@live
+activity-detail@live-ended
+activity-detail@live-empty
+activity-detail@live-error
+official-detail@live
+official-detail@live-joined
+official-detail@live-empty
+official-detail@live-error
+activity-detail@menu
+activity-detail@report
+activity-detail@share
+official-detail@share

@@ -74,3 +74,18 @@ enum L05JourneyContract {
     #expect(L05Entry.resolve("order-list", hosted: true) == .local)
     CheinData.reset()
 }
+
+#if DEBUG
+/// `<page>@live`: only the state `live` on a page with its own live view installs the scripted providers.
+@MainActor @Test func livePictureStateInstallsScriptedProviders() {
+    CheinData.reset()
+    #expect(L05LiveSample.start(pageID: "p3-badge-wall", state: "normal") == "normal")
+    #expect(CheinData.resolve(L05JourneyData.self) == nil)
+    #expect(L05LiveSample.start(pageID: "journey-settle", state: "live") == "live")
+    #expect(CheinData.resolve(L05JourneyData.self) == nil)
+    #expect(L05LiveSample.start(pageID: "p3-badge-wall", state: "live") == "normal")
+    #expect(CheinData.resolve(L05JourneyData.self) != nil)
+    #expect(CheinData.resolve(JourneyReportData.self) != nil)
+    CheinData.reset()
+}
+#endif

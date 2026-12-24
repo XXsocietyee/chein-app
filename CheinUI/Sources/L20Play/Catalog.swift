@@ -21,7 +21,9 @@ public enum L20Play {
         CheinPageSpec(id: "poi-challenge", title: "地点挑战", states: [
             "photo", "quiz", "done", "repeat", "too-far", "loading", "error", "missing-param", "offline", "signed-out",
             "too-far-block", "offline-poi", "node-offline", "no-location", "unconfigured", "pending", "wrong",
-            "photo-missing", "photo-addr", "photo-account", "photo-check"
+            "photo-missing", "photo-addr", "photo-account", "photo-check",
+            // `@live` (DEBUG): the live challenge on scripted answers that arrive late (L20PoiLiveSample.swift).
+            "live"
         ]),
         CheinPageSpec(id: "playkit-holder", title: "玩法", states: ["normal"]),
         CheinPageSpec(id: "studio2-test", title: "试玩", states: ["gate", "walking", "game", "playing", "completed", "skipped", "report", "report-clean", "empty", "loading", "error", "signed-out"]),
@@ -108,7 +110,13 @@ public struct L20PlayHost: View {
 
     public init(pageID: String = "play-hub", state: String = "normal", params: [String: String] = [:]) {
         rootID = pageID
+        #if DEBUG
+        // `poi-challenge@live`: the live page on scripted answers (L20PoiLiveSample.swift); never in Release.
+        let start = L20PoiLiveSample.prepare(pageID: pageID, state: state, params: params)
+        _session = StateObject(wrappedValue: L20Session(pageID: pageID, state: start.state, params: start.params))
+        #else
         _session = StateObject(wrappedValue: L20Session(pageID: pageID, state: state, params: params))
+        #endif
     }
 
     @ViewBuilder public var body: some View {

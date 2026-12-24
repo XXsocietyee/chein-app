@@ -27,7 +27,11 @@ struct TeamDetailView: View {
     private let previewInvite: L10InviteSendStart?
     @State private var openedPreviewInvite = false
 
-    init(state: String) {
+    /// The running session's vetted play scope (`activityId` or `topicId`); none here, so no 回到游戏.
+    private let playScope: [String: String]?
+
+    init(state: String, playScope: [String: String]? = nil) {
+        self.playScope = playScope
         // invite-send / invite-send-2 / invite-profile / invite-sent: the leader's open team with the send sheet up.
         let base = L10InviteSendStart.preview(state) == nil ? state : "normal"
         _phase = State(initialValue: base)
@@ -56,25 +60,19 @@ struct TeamDetailView: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            // Prototype team.js:133 — status 2 shows a sticky `.clubs-b-cta` 回到游戏.
-            if status == 2 {
-                CheinButton(CheinCopy(zh: "回到游戏", en: "Back to game").text(lang)) {
-                    router.to(CheinLink.to("play-session"))
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.s)
-                .padding(.bottom, CheinRadius.xs)
-                .frame(maxWidth: .infinity)
-                .background {
-                    LinearGradient(
-                        stops: [
-                            .init(color: CheinPaper.ground.opacity(0), location: 0),
-                            .init(color: CheinPaper.ground, location: 0.4)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .ignoresSafeArea(edges: .bottom)
+            // Prototype team.js:133 — status 2 shows a sticky `.clubs-b-cta` 回到游戏. play-session needs the vetted
+            // `activityId` or `topicId` (L19RootParams); this page has neither, so there is no button without one.
+            // QA-150: inside a stack the absent bar of the other states takes no height.
+            VStack(spacing: 0) {
+                if status == 2, let playScope, !playScope.isEmpty {
+                    CheinButton(CheinCopy(zh: "回到游戏", en: "Back to game").text(lang)) {
+                        router.to(CheinLink.to("play-session"), params: playScope)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinRadius.s)
+                    .padding(.bottom, CheinRadius.xs)
+                    .frame(maxWidth: .infinity)
+                    .cheinBottomFade(overlapping: CheinRadius.s)
                 }
             }
         }

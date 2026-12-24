@@ -42,7 +42,8 @@ struct MarketScreen: View {
                             actionTitle: L12Copy.r2SignIn.text(lang)
                         ) { session.signIn() }
                     } else {
-                        if live != "loading" && live != "error" {
+                        // No tile at all (no points read, no pass to show): no empty row and no gap.
+                        if live != "loading" && live != "error" && !statItems.isEmpty {
                             L12PaperStats(items: statItems)
                                 .padding(.bottom, 20)
                         }
@@ -111,12 +112,21 @@ struct MarketScreen: View {
                 session.open(CheinLink.to("points-history"))
             }))
         }
-        items.append(CheinPaperStat(
-            L12Copy.memberName.text(lang),
-            value: (memberActive ? L12Copy.activated : L12Copy.notEnabled).text(lang),
-            action: { session.open(CheinLink.to("market-membership")) }
-        ))
+        if showsPassTile {
+            items.append(CheinPaperStat(
+                L12Copy.memberName.text(lang),
+                value: (memberActive ? L12Copy.activated : L12Copy.notEnabled).text(lang),
+                action: { session.open(CheinLink.to("market-membership")) }
+            ))
+        }
         return items
+    }
+
+    /// Review 12-24: live, the 城瘾通行证 tile leads somewhere real only for an owned pass or while the Apple pass is on
+    /// sale (`L12PassShop`: not closed, with plans); otherwise 未开通 would open a page that can only fail. Previews
+    /// keep the tile.
+    private var showsPassTile: Bool {
+        L12PassTile.shows(live: L12Live.data != nil, owned: memberActive, shop: L12Live.data?.passShop)
     }
 
     private var products: [L12Product] {
@@ -376,4 +386,15 @@ struct MarketScreen: View {
 private enum MarketDialog: Identifiable {
     case revoke
     var id: String { "revoke" }
+}
+
+/// The 城瘾通行证 tile of the market (review 12-24): previews always; live only for an owned pass or while the Apple
+/// pass is on sale (not closed, with plans). The other tiles then share the row, each as wide as the kit's row gives.
+enum L12PassTile {
+    @MainActor static func shows(live: Bool, owned: Bool, shop: L12PassShop?) -> Bool {
+        guard live else { return true }
+        if owned { return true }
+        guard let shop else { return false }
+        return shop.phase != .closed && !shop.plans.isEmpty
+    }
 }

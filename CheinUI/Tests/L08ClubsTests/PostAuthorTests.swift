@@ -24,3 +24,16 @@ private func post(authorID: Int?, mine: Bool = false) -> L08Post {
     #expect(L08PostAuthor.showsFollowBadge(post(authorID: nil), live: false))
     #expect(!L08PostAuthor.showsFollowBadge(post(authorID: nil, mine: true), live: false))
 }
+
+/// Club detail's ⋯: every member who doesn't own the club, a signed-in non-member, never a signed-out guest.
+@Test func clubMoreMenuIsNotForSignedOutGuests() {
+    for state in ["guest", "guest-review", "pending", "rejected"] {
+        #expect(!L08Role(state: state).showsMore(signedIn: false))
+        #expect(L08Role(state: state).showsMore(signedIn: true))
+    }
+    for state in ["normal", "member-nopost", "admin"] {
+        #expect(L08Role(state: state).showsMore(signedIn: false))
+        #expect(L08Role(state: state).showsMore(signedIn: true))
+    }
+    #expect(!L08Role(state: "owner").showsMore(signedIn: true))
+}

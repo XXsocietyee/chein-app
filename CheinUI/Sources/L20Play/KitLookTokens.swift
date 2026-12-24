@@ -26,13 +26,13 @@ extension EnvironmentValues {
 /// Fixed game paint the kits draw as content (not controls): the 城市随机卡 face and backs from `K.random`.
 enum KitPaint {
     /// `.face` `#0A84FF`.
-    static let cardFace = Color(red: 10 / 255, green: 132 / 255, blue: 255 / 255)
+    static let cardFace = Color(red: 58 / 255, green: 58 / 255, blue: 60 / 255)
     /// `CARDS[i][2]`: `#FFD60A`, `#FF453A`, `#0A84FF`.
     static let cardBacks: [Color] = [
-        Color(red: 255 / 255, green: 214 / 255, blue: 10 / 255),
-        Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255),
-        Color(red: 10 / 255, green: 132 / 255, blue: 255 / 255)
+        Color(red: 229 / 255, green: 229 / 255, blue: 234 / 255),
+        Color(red: 209 / 255, green: 209 / 255, blue: 214 / 255),
+        Color(red: 199 / 255, green: 199 / 255, blue: 204 / 255)
     ]
     /// `.gameplay-steps`: `background:#1a1200`.
-    static let stepsGround = Color(red: 26 / 255, green: 18 / 255, blue: 0)
+    static let stepsGround = Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255)
 }

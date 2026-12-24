@@ -1,0 +1,209 @@
+"""links-native-1224: links, share links, QR codes and notification taps open the native pages from one table
+(`NotificationTapPage.rows` in App/MPParityDeepLinkEntry.swift, asked by `NativeSessionLinkPage.request`).
+Readable without a compiler: a new reviewed page whose page id has a live native page cannot fall back to the old
+entry sheet unnoticed, and every page id / param the table hands over reaches its page through the root filter."""
+import pathlib
+import re
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+ENTRY = 'App/MPParityDeepLinkEntry.swift'
+INTAKE = 'App/NativeSessionLinkIntake.swift'
+LINKS = 'Core/MiniProgramPageLink.swift'
+ROUTE = 'CheinUI/Sources/CheinRoute/CheinRoute.swift'
+APP_ROOT = 'CheinUI/Sources/CheinApp/CheinAppRoot.swift'
+
+# Reviewed paths whose page id has a live native page but that still open the reviewed sheet (or another rule).
+EXCEPTIONS = {
+    # The lane map of 我的项目 also names the editor, pricing and merchant pages; the link opens my-projects.
+}
+
+# CheinLane.screen: lanes that hand every param to their page, and lanes that hand none.
+ALL_PARAMS = {'L06Messages', 'L08Clubs', 'L11Checkout', 'L12Passes', 'L15Account', 'L17Topics'}
+NO_PARAMS = {'L01Frame', 'L02Discover', 'L07Discord', 'L14Wallet'}
+# Filtered lanes: page id -> the keys its root filter lets through (checked against the source below).
+FILTERED = {
+    'L03RoamLive': {'poi-detail': {'id', 'poiId'}, 'roam-start': {'id'}, 'official-route': {'id'}},
+    'L04Passport': {'citynode-code': {'poiId'}, 'roam-record': {'ts'}},
+    'L10Teams': {'club-topic-detail': {'topicId'}, 'club-topic-story': {'topicId'}},
+    'L13Orders': {'ticket-detail': {'id'}, 'order-detail': {'id'}, 'refund': {'id'}, 'ticket-wallet': {'focusId'}},
+    'L19Games': {'play-session': {'activityId', 'topicId'}},
+    'L20Play': {'play-merchant': {'id'}, 'poi-challenge': {'poiId'}},
+}
+L09_KEYS = {'clubId', 'activityId', 'sessionId', 'memberId', 'registrationId', 'topicId', 'eventId', 'settleClub'}
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding='utf-8')
+
+
+def block(source, start, end):
+    return source.split(start, 1)[1].split(end, 1)[0]
+
+
+def reviewed_pages():
+    source = block(read(LINKS), 'public static let reviewedPages', 'public init?(path: String, query: [String: String])')
+    pages = set(re.findall(r'"((?:pages|subpackage)[A-Za-z0-9_/-]+)"', source))
+    for club in re.search(r'for page in \[([^\]]*)\] \{ pages\["pages/club/\\\(page\)/index"\]', source).group(1).split(','):
+        pages.add('pages/club/%s/index' % club.strip().strip('"'))
+    pages.discard('subpackageMember/mytemplate/mytemplate')  # a redirect, not a page
+    return pages
+
+
+def lane_map():
+    """Page id -> old screen path, from `CheinSessionPage.path(for:)`."""
+    body = block(read(ROUTE), 'public static func path(for id: String) -> String? {', 'default: nil')
+    mapping = {}
+    for ids, target in re.findall(r'case ((?:"[^"]+",?\s*)+):\s*("[^"]+"|orders)', body):
+        path = 'subpackageMember/order/order' if target == 'orders' else target.strip('"')
+        for page in re.findall(r'"([^"]+)"', ids):
+            mapping[page] = path
+    return mapping
+
+
+def native_when_live():
+    body = block(read(ROUTE), 'public static let nativeWhenLive: Set<String> = [', ']')
+    return set(re.findall(r'"([^"]+)"', body))
+
+
+def owners():
+    owner = {}
+    for path in sorted((ROOT / 'CheinUI/Sources').glob('L*/Catalog.swift')):
+        for page in re.findall(r'id:\s*"([^"]+)"', path.read_text(encoding='utf-8')):
+            owner.setdefault(page, path.parent.name)
+    return owner
+
+
+def table():
+    return block(read(ENTRY), 'enum NotificationTapPage {', '\nprivate extension NativeContentTarget.Kind')
+
+
+def handled_paths():
+    body = table()
+    rows = block(body, 'static let rows: [String: Row] = [', '\n    ]\n')
+    paths = set(re.findall(r'^\s*"([^"]+)": Row\(', rows, re.M))
+    paths |= {'subpackageMember/order/order', 'pages/coop/invite-detail/index'}  # CheinSessionPage.orders, IslandRoutes
+    paths |= set(re.findall(r'"([^"]+)"', block(body, 'static let closedInV1: Set<String> = [', ']')))
+    paths |= set(re.findall(r'static let (?:playPage|circlePage) = "([^"]+)"', body))
+    entry = read(ENTRY)
+    paths |= set(re.findall(r'"([^"]+)": \.(?:home|roam|publish|club|mine)', block(entry, 'static let tabRoots: [String: RootTab] = [', ']')))
+    intake = read(INTAKE)
+    special = block(intake, 'static func request(_ link: MiniProgramPageLink) -> CheinOpenRequest? {', 'default:')
+    paths |= set(re.findall(r'case "([^"]+)":', special))
+    paths |= set(re.findall(r'case "([^"]+)": return "', block(intake, 'static func withdrawalPage', '}')))
+    paths |= {'subpackageJourney/pages/xmas/index', 'pages/club/detail/index'}  # takeEntry, ClubShareLink.page
+    return paths
+
+
+def table_pages():
+    """(page id, param names) for every page the table can open."""
+    body = table()
+    found = []
+    for page, params in re.findall(r'Row\(page: "([a-z0-9-]+)"(?:, params: \[([^\]]*)\])?', body):
+        found.append((page, set(re.findall(r'"([A-Za-z]+)":', params))))
+    for page in re.findall(r'fallback: "([a-z0-9-]+)"', body):
+        found.append((page, set()))
+    for key, page, param in re.findall(r'Detail\(key: "([A-Za-z]+)", page: "([a-z0-9-]+)"(?:, param: "([A-Za-z]+)")?(?:, check: \.[A-Za-z]+)?\)', body):
+        found.append((page, {param} if param else set()))
+    for page, params in re.findall(r'CheinOpenRequest\(page: "([a-z0-9-]+)"(?:, params: \[([^\]]*)\])?', body):
+        found.append((page, set(re.findall(r'"([A-Za-z]+)":', params))))
+    return found
+
+
+class LinksOpenNativePagesTests(unittest.TestCase):
+    def test_every_reviewed_path_with_a_live_native_page_has_a_row(self):
+        live = native_when_live()
+        mapping = lane_map()
+        reviewed = reviewed_pages()
+        handled = handled_paths()
+        candidates = {path for page, path in mapping.items() if page in live and path in reviewed}
+        self.assertGreaterEqual(len(candidates), 60, sorted(candidates))
+        missing = sorted(candidates - handled - set(EXCEPTIONS))
+        self.assertEqual(missing, [], 'a reviewed path with a live native page falls back to the old sheet')
+        for path in EXCEPTIONS:
+            self.assertIn(path, candidates, 'stale exception: ' + path)
+
+    def test_every_table_page_exists_and_its_params_pass_the_root_filter(self):
+        owner = owners()
+        for page, params in table_pages():
+            self.assertIn(page, owner, page)
+            lane = owner[page]
+            if lane in ALL_PARAMS or not params:
+                continue
+            self.assertNotIn(lane, NO_PARAMS, '%s (%s) gets no params from the root: %s' % (page, lane, params))
+            if lane == 'L09ClubOffice':
+                allowed = L09_KEYS
+            else:
+                allowed = FILTERED.get(lane, {}).get(page, set())
+            self.assertTrue(params <= allowed, '%s (%s): %s not let through' % (page, lane, params - allowed))
+
+    def test_the_filter_model_matches_the_source(self):
+        root = read(APP_ROOT)
+        self.assertIn('case "poi-detail": keys = ["id", "poiId"]', root)
+        self.assertIn('case "citynode-code": keys = ["poiId"]', root)
+        self.assertIn('case "poi-challenge": keys = ["poiId"]', root)
+        self.assertIn('if id == "ticket-wallet" {\n            return params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == "focusId" }', root)
+        self.assertIn('guard ["ticket-detail", "order-detail", "refund"].contains(id) else { return [:] }', root)
+        self.assertIn('guard id == "play-session" else { return [:] }', root)
+        for lane, call in [('L06Messages', 'L06MessagesScreen(pageID: id, state: state, params: params)'),
+                           ('L08Clubs', 'L08Screen(pageID: id, state: state, params: params)'),
+                           ('L11Checkout', 'L11CheckoutRoot(pageID: id, state: state, params: params)'),
+                           ('L12Passes', 'L12PassesRoot(pageID: id, state: state, params: params, lang: lang)'),
+                           ('L15Account', 'L15AccountScreen(pageID: id, state: state, params: params, lang: lang)'),
+                           ('L02Discover', 'L02DiscoverScreen(pageID: id, state: state, lang: lang)'),
+                           ('L10Teams', 'L10TeamsRoot(pageID: id, state: state, params: ["club-topic-detail", "club-topic-story"].contains(id) ? params.filter { $0.key == "topicId" } : [:])'),
+                           ('L14Wallet', 'L14Screen(pageID: id, state: state, lang: lang)')]:
+            self.assertIn(call, root, lane)
+        office = read('CheinUI/Sources/L09ClubOffice/L09RouteParams.swift')
+        for key in L09_KEYS:
+            self.assertIn('"%s"' % key, office)
+
+    def test_links_ask_the_table_and_grant_nothing(self):
+        intake = read(INTAKE)
+        self.assertIn('return NotificationTapPage.page(path: link.page, query: link.query, content: false)', intake)
+        body = table()
+        # Ids only as digits, a pass order number only by Core's rule; a token or free text never becomes a param.
+        self.assertIn('guard let id = checked(raw, detail.check) else { break }', body)
+        self.assertIn('case .digits: return digits(raw)', body)
+        self.assertIn('case .passOrder: return PlatformPassSubscriptionOrder.orderNoAllowed(raw) ? raw : nil', body)
+        self.assertEqual(body.count('check: .passOrder'), 1)
+        self.assertIn('"subpackageMember/market/gift/index": Row(page: "market-gift", reviewedOnly: ["token"])', body)
+        for word in ['token":', 'keyword":', 'topicName":', 'inviteCode":', 'shareToken":']:
+            self.assertNotIn(word, body)
+        for verb in ['receiveNativeIntent', 'signIn', 'join(', 'claim', 'pay(', 'openURL']:
+            self.assertNotIn(verb, body)
+        # The Core review is untouched by this table: it reads `MiniProgramPageLink`, never builds one.
+        self.assertNotIn('MiniProgramPageLink(', body)
+
+    def test_scan_callers_ask_the_table_first(self):
+        app = read('App/QuestifyApp.swift')
+        scan = block(app, 'private func openScannedPage() {', '\n    }\n')
+        self.assertLess(scan.index('NativeSessionLinkPage.request(intent)'), scan.index('session.receiveNativeIntent(intent)'))
+        self.assertIn('QuestAppIntentInbox.shared.post(request)', scan)
+        # The codes the scan page accepts are unchanged: nothing new is accepted.
+        self.assertIn('case .content, .teamInvitation, .publicMerchant, .badge: pending = intent', app)
+        social = block(read('App/CheinDataL02DiscoverSocialLive.swift'), 'func scan(_ payload: String) -> L02LiveScan {', '\n    }\n')
+        self.assertLess(social.index('NativeSessionLinkPage.request(intent)'), social.index('Self.page(target.kind)'))
+        self.assertIn('if target.kind != .poi, let request = NativeSessionLinkPage.request(intent) {', social)
+        page = block(social, 'case .miniProgramPage:', 'case .teamInvitation')
+        self.assertLess(page.index('NativeSessionLinkPage.request(intent)'), page.index('return landing(intent)'))
+
+    def test_closed_pages_open_home(self):
+        body = table()
+        self.assertIn('static let closedInV1: Set<String> = ["subpackageA/pages/video-bounty/index"]', body)
+        self.assertIn('if closedInV1.contains(path) { return CheinOpenRequest(page: home) }', body)
+        self.assertIn('if case .videoBounty = self { return true }', read(ENTRY))
+
+    def test_swift_tests_cover_the_table(self):
+        tests = read('Tests/AppUnitTests/MPParityDeepLinkRouteTests.swift')
+        self.assertIn('final class LinkPageTableTests: XCTestCase', tests)
+        for name in ['testEveryPlainPageOpensItsNativePage', 'testRowsWithAnIdOpenTheDetailAndOnlyDigits',
+                     'testPlayLinksOpenThePlayNotTheOldPage', 'testClosedPageOpensHome',
+                     'testReviewedOnlyKeysKeepTheSheetForALinkAndHomeForATap', 'testScanAsksTheTableFirst']:
+            self.assertIn('func %s()' % name, tests)
+        for bad in ['"07"', '"7.0"', '"abc"', 'String(repeating: "9", count: 40)']:
+            self.assertIn(bad, tests)
+
+
+if __name__ == '__main__':
+    unittest.main()

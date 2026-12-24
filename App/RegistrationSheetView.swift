@@ -37,8 +37,6 @@ struct RegistrationSheetView: View {
     /// Coordinator 07:45 (P32): a design fixture renders the Release sheet, where money is on, so the fee rows, the
     /// Pay with row and the method-labelled button ("Pay ¥12.50 with WeChat Pay") show; `.offlineFixture` keeps writes offline.
     private var paymentsOpen: Bool { PlayAreaPopupCopy.paymentsOpen || hidesFixtureNotice }
-    /// R11-PC-C-3: marketing-consent opt-in after a successful create (MP baoming.wxml:345-351).
-    @Environment(\.marketingConsentService) private var marketingConsentService
     /// fix-1128-alipay (P0-4 / P32): Alipay app pay; offered only when the quote lists `APP_ALIPAY`.
     @Environment(\.registrationAlipayPay) private var alipayPay
     @StateObject private var model: RegistrationSheetModel
@@ -405,10 +403,6 @@ struct RegistrationSheetView: View {
                     orderReader.identity?.accountID != destination.identity.accountID ||
                     orderReader.identity?.epoch != destination.identity.epoch)
                 .accessibilityIdentifier("registration.result.openOrder")
-                // R11-PC-C-3: MP baoming.js:1300-1368 loads the offer whose owner is the activity host, off by default.
-                if let marketingConsentService {
-                    MarketingConsentOfferRow(ownerMemberID: flow.activity.hostMemberID, makeService: marketingConsentService)
-                }
                 if paymentsOpen {
                     Button {
                         showingPaymentPending = true

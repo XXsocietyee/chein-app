@@ -15,7 +15,7 @@ struct PoiChallengePage: View {
     @State private var finished = 0
 
     /// Live data when the app registered it; nil keeps the prototype sample (previews, CheinHost, tests).
-    private var data: L20PlayData? { CheinData.resolve(L20PlayData.self) }
+    private var data: L20PlayData? { l20PoiData() }
 
     @ViewBuilder var body: some View {
         PlayScreen(navTitle: "") {
@@ -431,27 +431,27 @@ struct PoiChallengePage: View {
 
     private var medal: some View {
         let again = session.state == "repeat"
-        let amber = Color(red: 219 / 255, green: 140 / 255, blue: 26 / 255)
+        let amber = CheinColor.d20Gold
         let liveNode: L20PoiNode? = data == nil ? nil : live.node
         return VStack(spacing: 0) {
             ZStack {
                 Circle()
                     .fill(RadialGradient(
-                        colors: [Color(red: 1, green: 227 / 255, blue: 138 / 255), amber],
+                        colors: [CheinColor.d20Light, amber],
                         center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 191
                     ))
                     .shadow(color: amber.opacity(0.4), radius: 30, y: 20)
                 Canvas { context, size in
                     // proto.js medal glyph, 24 × 24 viewBox.
                     context.scaleBy(x: size.width / 24, y: size.height / 24)
-                    context.fill(Path(ellipseIn: CGRect(x: 6.5, y: 9.5, width: 11, height: 11)), with: .color(CheinColor.textPrimary))
+                    context.fill(Path(ellipseIn: CGRect(x: 6.5, y: 9.5, width: 11, height: 11)), with: .color(CheinColor.primaryText))
                     context.opacity = 0.6
                     var ribbon = Path()
                     ribbon.addLines([CGPoint(x: 7, y: 2), CGPoint(x: 11, y: 2), CGPoint(x: 13, y: 8), CGPoint(x: 9, y: 8)])
                     ribbon.closeSubpath()
                     ribbon.addLines([CGPoint(x: 17, y: 2), CGPoint(x: 13, y: 2), CGPoint(x: 11, y: 8), CGPoint(x: 15, y: 8)])
                     ribbon.closeSubpath()
-                    context.fill(ribbon, with: .color(CheinColor.textPrimary))
+                    context.fill(ribbon, with: .color(CheinColor.primaryText))
                 }
                 .frame(width: 90, height: 90)
             }
@@ -477,11 +477,13 @@ struct PoiChallengePage: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, CheinRadius.xs)
             Color.clear.frame(height: 58)
-            PButton("写一张城市签") {
-                if let liveNode {
-                    session.open(CheinLink.to("city-stamp"), params: ["kind": "sign", "place": liveNode.name])
-                } else {
-                    session.open(CheinLink.to("city-stamp"))
+            if CheinCityStampGate.isOpen {
+                PButton("写一张城市签") {
+                    if let liveNode {
+                        session.open(CheinLink.to("city-stamp"), params: ["kind": "sign", "place": liveNode.name])
+                    } else {
+                        session.open(CheinLink.to("city-stamp"))
+                    }
                 }
             }
             PButton("查看徽章墙", kind: .secondary) {

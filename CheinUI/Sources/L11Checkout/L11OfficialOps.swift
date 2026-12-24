@@ -817,9 +817,10 @@ struct OfficialOrganizerView: View {
         VStack(spacing: CheinRadius.s) {
             ForEach(Array(Self.pauseFields.enumerated()), id: \.offset) { _, field in
                 L11OpsCard {
-                    VStack(alignment: .leading, spacing: 8) {
+                    // HTML zzz-r2-1219f.js :807, :1091-1093, :1023: label, chips 8 apart, the filled note 10 below.
+                    VStack(alignment: .leading, spacing: 10) {
                         Text(field.label.text(lang)).font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinPaper.ink)
-                        L11OpsWrap {
+                        L11OpsWrap(rowSpacing: L11OpsWrap.chipRowSpacing) {
                             ForEach(Array(field.presets.enumerated()), id: \.offset) { _, preset in
                                 let on = picks[field.key] == preset.zh
                                 CheinPaperChip(preset.text(lang), isOn: on) {
@@ -828,10 +829,8 @@ struct OfficialOrganizerView: View {
                                 }
                             }
                         }
-                        CheinTextField(CheinCopy(zh: "补充说明", en: "Add a note").text(lang),
-                                       text: Binding(get: { extras[field.key] ?? "" }, set: { extras[field.key] = $0; formError = false }),
-                                       helper: CheinCopy(zh: "没有合适选项时必填", en: "Required when no option fits").text(lang),
-                                       limit: 200, multiline: true)
+                        L11OpsNote(placeholder: CheinCopy(zh: "补充说明", en: "Add a note").text(lang), label: field.label.text(lang),
+                                   text: Binding(get: { extras[field.key] ?? "" }, set: { extras[field.key] = $0; formError = false }))
                     }
                     .padding(CheinSpace.side)
                 }
@@ -988,7 +987,7 @@ struct OfficialOrganizerView: View {
     }
 }
 
-/// The destructive capsule (`btn danger`): our red fill, white label, system press.
+/// The destructive capsule (`btn danger`), the kit's look: red at 16 % under a red label, system press.
 private struct L11OpsDanger: View {
     @Environment(\.cheinLang) private var lang
     let title: CheinCopy
@@ -1002,9 +1001,9 @@ private struct L11OpsDanger: View {
         } label: {
             Text(title.text(lang))
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinPaper.ink)
+                .foregroundStyle(CheinPaper.danger)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(CheinPaper.danger, in: Capsule())
+                .background(CheinPaper.danger.opacity(0.16), in: Capsule())
         }
         .buttonStyle(CheinPressStyle(.pill))
         .cheinHaptic(.warning, trigger: taps)
@@ -1014,6 +1013,12 @@ private struct L11OpsDanger: View {
 /// Wrapping chip row (`.xm-oo-chip`), leading aligned. Kit request: a shared flow layout in CheinDesign.
 private struct L11OpsWrap: Layout {
     var spacing: CGFloat = 8
+    /// Between lines; nil is `spacing`.
+    var rowSpacing: CGFloat?
+
+    /// A kit chip draws a 34 pt face in its 44 pt target (5 pt above and below): lines of chips stand 8 pt apart
+    /// face to face, as the HTML's `gap:8px`, when their targets overlap by 2 pt.
+    static let chipRowSpacing: CGFloat = 8 - 2 * 5
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
@@ -1024,7 +1029,7 @@ private struct L11OpsWrap: Layout {
         for view in subviews {
             let size = view.sizeThatFits(.unspecified)
             if x > 0 && x + size.width > width {
-                y += line + spacing
+                y += line + (rowSpacing ?? spacing)
                 x = 0
                 line = 0
             }
@@ -1042,7 +1047,7 @@ private struct L11OpsWrap: Layout {
         for view in subviews {
             let size = view.sizeThatFits(.unspecified)
             if x > bounds.minX && x + size.width > bounds.maxX {
-                y += line + spacing
+                y += line + (rowSpacing ?? spacing)
                 x = bounds.minX
                 line = 0
             }
@@ -1086,3 +1091,27 @@ private struct L11OpsWrap: Layout {
 #Preview("official-organizer submitting") { L11CheckoutRoot(pageID: "official-organizer", state: "submitting").l11CheckoutPreview(true) }
 #Preview("official-organizer success") { L11CheckoutRoot(pageID: "official-organizer", state: "success").l11CheckoutPreview(true) }
 #Preview("official-organizer recovery") { L11CheckoutRoot(pageID: "official-organizer", state: "recovery").l11CheckoutPreview(true) }
+
+/// `.r2ta-ta.sm` (HTML zzz-r2-1219f.js :1023): a filled rounded note inside the card, 6 % ink, radius 12, at least
+/// 44 pt high, 15 pt text; at most 200 characters (`maxlength="200"`).
+private struct L11OpsNote: View {
+    let placeholder: String
+    let label: String
+    @Binding var text: String
+    var limit = 200
+
+    var body: some View {
+        TextField(placeholder, text: $text, axis: .vertical)
+            .font(.chein(.subhead))
+            .foregroundStyle(CheinPaper.ink)
+            .lineLimit(1...6)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            .background(CheinPaper.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .onChange(of: text) { _, value in
+                if value.count > limit { text = String(value.prefix(limit)) }
+            }
+            .accessibilityLabel(Text(label))
+    }
+}

@@ -45,6 +45,7 @@ public enum CheinPresentationStyle {
     public static let pillGap: CGFloat = 10
     public static let dockGap: CGFloat = 10
     public static let dockBottom: CGFloat = 4
+    /// No longer drawn (K3: the dock carries `cheinBottomFade`); kept so code outside the kit still builds.
     public static let dockFade: CGFloat = 22
 }
 
@@ -578,7 +579,10 @@ public struct CheinTallSheet<Lead: View, Content: View, Dock: View>: View {
         .coordinateSpace(.named(Self.space))
         .safeAreaInset(edge: .top, spacing: 0) { header }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if hasDock { dockBlock }
+            // QA-150: inside a stack an absent dock takes no height.
+            VStack(spacing: 0) {
+                if hasDock { dockBlock }
+            }
         }
     }
 
@@ -667,16 +671,9 @@ public struct CheinTallSheet<Lead: View, Content: View, Dock: View>: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinPresentationStyle.dockGap)
         .padding(.bottom, CheinPresentationStyle.dockBottom)
-        .background {
-            CheinColor.surface
-                .ignoresSafeArea(edges: .bottom)
-                .overlay(alignment: .top) {
-                    LinearGradient(colors: [CheinColor.surface.opacity(0), CheinColor.surface], startPoint: .top, endPoint: .bottom)
-                        .frame(height: CheinPresentationStyle.dockFade)
-                        .offset(y: -CheinPresentationStyle.dockFade)
-                        .allowsHitTesting(false)
-                }
-        }
+        // K3: the kit fade on the sheet's own ground. Its band is part of the inset, so the last row scrolls clear of
+        // it (the old 22 pt gradient hung above the bar and over the last row).
+        .cheinBottomFade(overlapping: CheinPresentationStyle.dockGap, ground: CheinColor.surface)
     }
 }
 

@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import SwiftUI
 @testable import L04Passport
 
 enum L04PassportContract {
@@ -50,6 +51,9 @@ enum L04PassportContract {
         #expect(L04Entry.resolve(id, hosted: true) == .local)
     }
     #expect(L04Entry.resolve("roam-record", hosted: true) == .missingRecord)
+    // std-roam-1223: with the record read registered, a 漫游记录 row opens the native record page of the HTML.
+    #expect(L04Entry.resolve("roam-record", hosted: true, record: true) == .local)
+    #expect(L04Entry.resolve("official-detail", hosted: true, record: true) == .officialEvent)
     // QA-259: the 官方活动 tile is the live official event, not the checkout lane's unavailable page.
     #expect(L04Entry.resolve("official-detail", hosted: true) == .officialEvent)
     #expect(L04Entry.recordPath("server:9001") == "roam-record/server:9001")
@@ -57,6 +61,49 @@ enum L04PassportContract {
     for id in L04PassportContract.ids {
         #expect(L04Entry.resolve(id, hosted: false) == .local)
     }
+}
+
+/// roam-record names a walk by `server:<sessionId>` or a device timestamp; anything else is never read.
+@Test func recordIDsAreServerSessionsOrTimestamps() {
+    #expect(L04RecordWire.isRecordID("server:9001"))
+    #expect(L04RecordWire.isRecordID("1700000000000"))
+    #expect(L04RecordWire.isRecordID("server:") == false)
+    #expect(L04RecordWire.isRecordID("server:9a") == false)
+    #expect(L04RecordWire.isRecordID("s1") == false)
+    #expect(L04RecordWire.isRecordID("0") == false)
+    #expect(L04RecordWire.isRecordID("-5") == false)
+}
+
+/// A figure the read did not send shows 「—」, never a made-up value.
+@Test func recordFiguresWithoutAValueShowADash() {
+    #expect(L04RecordWire.clock(nil) == "—")
+    #expect(L04RecordWire.clock(3_900) == "1:05")
+    #expect(L04RecordWire.kilometers(nil) == "—")
+    #expect(L04RecordWire.kilometers(3.24) == "3.2")
+    #expect(L04RecordWire.count(nil) == "—")
+    #expect(L04RecordWire.count(4) == "4")
+}
+
+@MainActor @Test func recordLiveReadsOnlyRealIDs() async {
+    var asked: [String] = []
+    let live = L04RecordLive(read: { id in
+        asked.append(id)
+        return .notFound
+    })
+    #expect(await live.l04Record(id: "s1") == .notFound)
+    #expect(asked.isEmpty)
+    _ = await live.l04Record(id: "server:12")
+    #expect(asked == ["server:12"])
+}
+
+/// 分享这次漫游 shows only when 存成图片 can save the real card: no picture sheet, or no device walk, no share.
+@MainActor @Test func recordShareNeedsTheRealPicture() {
+    let none = L04RecordLive(read: { _ in .notFound })
+    #expect(none.l04RecordPicture(runID: "1734567890000") == nil)
+    let app = L04RecordLive(read: { _ in .notFound }, picture: { _ in AnyView(EmptyView()) })
+    #expect(app.l04RecordPicture(runID: "1734567890000") != nil)
+    #expect(app.l04RecordPicture(runID: "") == nil)
+    #expect(app.l04RecordPicture(runID: "server:12") == nil)
 }
 
 // MARK: O3 · my runs after playing — dedupe and month boundaries (漫游记录, 月度回顾)
@@ -116,4 +163,13 @@ private func o3Run(_ id: String, _ ms: Int64, km: Double? = 1, syncing: Bool = f
     #expect(merged.nextBeforeID == nil)
     #expect(merged.counts == [3, 0, 0])
     #expect(merged.month == "2026-12")
+}
+
+/// std-poi-detail-1223: the live citynode-code issues a code only for a real node id; a sample id keeps the box.
+@Test func cityCodeNeedsARealNode() {
+    #expect(L04CityCodeWire.poiID("42") == 42)
+    #expect(L04CityCodeWire.poiID(" 42 ") == 42)
+    #expect(L04CityCodeWire.poiID("p1") == nil)
+    #expect(L04CityCodeWire.poiID("0") == nil)
+    #expect(L04CityCodeWire.poiID(nil) == nil)
 }

@@ -225,10 +225,10 @@ struct L02HomeFeed: View {
                         .font(.chein(.caption, weight: .bold))
                         .lineLimit(1)
                         .fixedSize()
-                        .foregroundStyle(CheinSealTone.onSeal)
+                        .foregroundStyle(CheinColor.primaryText)
                         .padding(.horizontal, 5)
                         .frame(minWidth: L02HFMetric.badge, minHeight: L02HFMetric.badge)
-                        .background(CheinColor.destructive, in: Capsule())
+                        .background(CheinColor.primaryFill, in: Capsule())
                         .offset(x: 4, y: -4)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -1162,7 +1162,7 @@ fileprivate struct L02HFErrBanner: View {
                         if busy {
                             ProgressView()
                                 .controlSize(.small)
-                                .tint(CheinColor.sealInk)
+                                .tint(CheinColor.textPrimary)
                         }
                     }
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
@@ -1174,7 +1174,7 @@ fileprivate struct L02HFErrBanner: View {
         .foregroundStyle(CheinColor.destructive)
         .padding(.horizontal, CheinSpace.cardGap * 0.875)
         .padding(.vertical, actionTitle == nil ? CheinSpace.cardGap * 0.75 : 0)
-        .background(CheinColor.sealInk.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+        .background(CheinColor.textPrimary.opacity(0.05), in: CheinRadius.continuous(CheinRadius.s))
         .padding(.horizontal, CheinSpace.side)
     }
 }

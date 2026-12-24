@@ -133,7 +133,10 @@ struct DiscordEventPage: View {
             if past != heroPast { heroPast = past }
         }
         .ignoresSafeArea(edges: .top)
-        .safeAreaInset(edge: .bottom) { bottom(event) }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // QA-150: inside a stack the bar of a missing event takes no height.
+            VStack(spacing: 0) { bottom(event) }
+        }
         .discordChrome(
             title: heroPast ? CheinCopy(zh: "活动详情", en: "Event details").text(lang) : "",
             large: false,
@@ -178,14 +181,7 @@ struct DiscordEventPage: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
-        .background {
-            LinearGradient(
-                colors: [CheinColor.ground.opacity(0), CheinColor.ground],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea(edges: .bottom)
-        }
+        .cheinBottomFade(overlapping: CheinSpace.side)
     }
 
     private func detail(_ event: DiscordEvent) -> some View {
@@ -779,8 +775,8 @@ struct DiscordEventCard: View {
                     let skipped = event.skipped.contains(day)
                     Text(DiscordCalendar.seriesChip(day).text(lang))
                         .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(skipped ? CheinColor.destructive : CheinColor.textSecondary)
-                        .strikethrough(skipped, color: CheinColor.destructive)
+                        .foregroundStyle(skipped ? CheinColor.textTertiary : CheinColor.textSecondary)
+                        .strikethrough(skipped, color: CheinColor.textTertiary)
                         .padding(.horizontal, CheinRadius.s)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         .background(CheinColor.textPrimary.opacity(0.07), in: CheinRadius.continuous(CheinRadius.s))
@@ -1089,7 +1085,7 @@ struct DiscordEventCreatePage: View {
                 Color.clear.frame(height: CheinSpace.sectionTop)
             }
         }
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             DiscordPrimaryBar(
                 title: CheinCopy(zh: "创建活动", en: "Create event"),
                 isComplete: nameReady,
@@ -1106,14 +1102,7 @@ struct DiscordEventCreatePage: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.side)
             .padding(.bottom, CheinRadius.s)
-            .background {
-                LinearGradient(
-                    colors: [CheinColor.ground.opacity(0), CheinColor.ground],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .ignoresSafeArea(edges: .bottom)
-            }
+            .cheinBottomFade(overlapping: CheinSpace.side)
         }
         .discordChrome(title: CheinCopy(zh: "创建活动", en: "Create event").text(lang), showsBack: showsBack)
         .onAppear {
@@ -1133,8 +1122,8 @@ private struct DiscordConfetti: View {
     @State private var fall = false
 
     private let colors: [Color] = [
-        CheinColor.destructive, CheinColor.warning, CheinColor.success,
-        CheinColor.accent, CheinColor.sealInk, CheinColor.warning
+        CheinColor.textSecondary, CheinColor.warning, CheinColor.success,
+        CheinColor.accent, CheinColor.textTertiary, CheinColor.warning
     ]
 
     private struct Slip {

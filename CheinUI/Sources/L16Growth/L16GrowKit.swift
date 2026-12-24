@@ -306,7 +306,7 @@ struct L16GrowConfetti: View {
 
     private let tones: [Color] = [
         CheinColor.warning, CheinColor.success, CheinColor.accent,
-        CheinColor.sealInk, CheinColor.destructive, CheinColor.textPrimary
+        CheinColor.textSecondary, CheinColor.textTertiary, CheinColor.textPrimary
     ]
 
     var body: some View {

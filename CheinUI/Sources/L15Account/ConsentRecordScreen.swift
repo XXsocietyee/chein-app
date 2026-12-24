@@ -262,20 +262,35 @@ private struct ConsentRecordOriginalSheet: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text(hub.text(original.version.allSatisfy(\.isNumber) ? C("第 \(original.version) 版", "Version \(original.version)") : C(original.version, original.version)))
+                // proto stpDoc: 原文 · 第 N 版.
+                Text(hub.text(ConsentRecordOriginal.versionLine(original.version)))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinPaper.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(original.content)
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
+                // proto stpDoc: the secondary 关闭 under the text.
+                CheinButton(hub.text(C("关闭", "Close")), kind: .secondary, haptic: .light, action: dismiss)
+                    .padding(.top, AccountMetrics.tight)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(CheinSpace.side)
         }
         // The document's own title heads the text, so the bar carries only Close.
         .cheinSheetBar("", close: dismiss)
+    }
+}
+
+extension ConsentRecordOriginal {
+    /// proto stpDoc `原文 · 第 N 版`; a version that is not a number is shown as the server wrote it.
+    static func versionLine(_ version: String) -> CheinCopy {
+        let trimmed = version.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return C("原文", "Original text") }
+        if trimmed.allSatisfy(\.isNumber) { return C("原文 · 第 \(trimmed) 版", "Original text · Version \(trimmed)") }
+        return C("原文 · \(trimmed)", "Original text · \(trimmed)")
     }
 }
 

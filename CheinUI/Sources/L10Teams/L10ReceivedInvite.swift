@@ -30,6 +30,9 @@ struct L10ReceivedInvite: Identifiable, Equatable {
     var sentText: String?
     var cover: String = "fe-night.jpg"
     var status: Status = .open
+    /// The session the invitation is for, so 去买这一场的票 can open it. The live invite preview does not send it yet
+    /// (`/api/team/invite` preview has no `activityId`): nil, no ticket button.
+    var activityID: Int?
 
     /// 林夏邀请你加入 (fixture) / 邀请你加入「队名」 (live, inviter unknown).
     var headline: CheinCopy {
@@ -161,6 +164,10 @@ struct L10ReceivedInviteSheet: View {
     let onJoin: () -> Void
     var onProfile: (() -> Void)?
     var onReport: (() -> Void)?
+    /// 查看队伍 for a player already on the team.
+    var onTeam: (() -> Void)?
+    /// 去买这一场的票: opens the invitation's session; nil when the session is not known.
+    var onTicket: (() -> Void)?
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
@@ -251,7 +258,7 @@ struct L10ReceivedInviteSheet: View {
                 }
             }
             .padding(3)
-            .overlay(Circle().strokeBorder(CheinPaper.seal, lineWidth: 2))
+            .overlay(Circle().strokeBorder(CheinPaper.ink, lineWidth: 2))
             .scaleEffect(shown ? 1 : 0.86)
             .opacity(shown ? 1 : 0)
             if let name = invite.inviterName {
@@ -396,7 +403,39 @@ struct L10ReceivedInviteSheet: View {
     private var dock: some View {
         VStack(spacing: 12) {
             switch invite.status {
-            case .open, .ticket:
+            case .member where onTeam != nil:
+                // zz-invite-1219d.js:129 — 查看队伍, caption 已加入 · 开局前可在队伍里退出.
+                Button { onTeam?() } label: {
+                    Text(CheinCopy(zh: "查看队伍", en: "View team").text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinPaper.onPrimary)
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .background(CheinPaper.primary, in: Capsule())
+                }
+                .buttonStyle(L10Press())
+            case .ticket:
+                // zz-invite-1219d.js:131 — 婉拒 + 去买这一场的票 (only when the session is known), never 加入.
+                HStack(spacing: 12) {
+                    Button(action: onDecline) {
+                        Text(CheinCopy(zh: "婉拒", en: "Decline").text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinPaper.ink)
+                            .frame(maxWidth: .infinity, minHeight: 54)
+                            .background(CheinPaper.ink.opacity(0.12), in: Capsule())
+                    }
+                    .buttonStyle(L10Press())
+                    if let onTicket {
+                        Button(action: onTicket) {
+                            Text(CheinCopy(zh: "去买这一场的票", en: "Get a ticket").text(lang))
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinPaper.onPrimary)
+                                .frame(maxWidth: .infinity, minHeight: 54)
+                                .background(CheinPaper.primary, in: Capsule())
+                        }
+                        .buttonStyle(L10Press())
+                    }
+                }
+            case .open:
                 HStack(spacing: 12) {
                     Button(action: onDecline) {
                         Text(CheinCopy(zh: "婉拒", en: "Decline").text(lang))
@@ -442,7 +481,7 @@ struct L10ReceivedInviteSheet: View {
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 8)
-        .background(CheinPaper.ground)
+        .cheinBottomFade(overlapping: 8)
     }
 
     private var disabledTitle: CheinCopy {
@@ -458,7 +497,8 @@ struct L10ReceivedInviteSheet: View {
         case .full: return CheinCopy(zh: "你可以在地图上找附近的队伍", en: "Find another team on the map").text(lang)
         case .expired:
             return invite.inviterName.map { CheinCopy(zh: "请让\($0)重新邀请", en: "Ask \($0) to invite you again").text(lang) }
-        case .ticket: return CheinCopy(zh: "需持本场票才能加入", en: "A ticket for this session is needed to join").text(lang)
+        case .ticket: return CheinCopy(zh: "加入前需要这一场的票", en: "You need a ticket for this session").text(lang)
+        case .member where onTeam != nil: return CheinCopy(zh: "已加入 · 开局前可在队伍里退出", en: "You’re in · you can leave before it starts").text(lang)
         default:
             let parts = [invite.expiresText, invite.sentText].compactMap { $0 }
             return parts.isEmpty ? nil : parts.joined(separator: " · ")
@@ -482,8 +522,11 @@ struct L10JoinCodeSheet: View {
 
     private var hasCode: Bool { !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         NavigationStack {
+            ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 CheinTextField(
                     CheinCopy(zh: "粘贴队长给的加入码", en: "Paste the leader’s code").text(lang),
@@ -508,11 +551,13 @@ struct L10JoinCodeSheet: View {
                     .disabled(!hasCode)
                 }
                 .padding(.top, 20)
-                Spacer(minLength: 0)
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, 8)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .frame(maxWidth: .infinity, alignment: .top)
+            }
+            // Large type: the field and both buttons scroll instead of being cut by the short detent.
+            .scrollBounceBehavior(.basedOnSize)
             .background(CheinPaper.ground)
             .navigationTitle(CheinCopy(zh: "输入加入码", en: "Enter join code").text(lang))
             .l10InlineTitle()
@@ -527,7 +572,7 @@ struct L10JoinCodeSheet: View {
             }
         }
         .cheinOwnsNavigation()
-        .presentationDetents([.height(300), .medium])
+        .presentationDetents(typeSize.isAccessibilitySize ? [.medium, .large] : [.height(300), .medium])
         .presentationDragIndicator(.visible)
         .presentationBackground(CheinPaper.ground)
     }

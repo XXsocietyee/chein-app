@@ -59,6 +59,22 @@ class LetterCircleContrastTests(unittest.TestCase):
                 with self.subTest(list=name, color=rgb):
                     self.assertGreaterEqual(contrast(WHITE, rgb), MINIMUM)
 
+    def test_other_letter_pools_take_the_fixed_colours(self):
+        # L11Avatar (hosts on the live event page) and the topic editor's role faces: six of the same colours.
+        fixed = set(colors(PEOPLE, "static let groupColors"))
+        lists = {
+            "L11Avatar.tone": colors(SOURCES / "L11Checkout/Chrome.swift", "        let tones = ["),
+            "L18 face": colors(SOURCES / "L18Publish/TopicEditorScreen.swift", "static let face: [Color]"),
+        }
+        for name, values in lists.items():
+            self.assertEqual(len(values), 6, name)
+            self.assertLessEqual(set(values), fixed, name)
+
+    def test_leaderboard_circles_take_all_fixed_colours(self):
+        # The leaderboard's podium and list circles are people: the seven fixed colours, in #903's order.
+        board = colors(SOURCES / "L16Growth/L16G6Kit.swift", "static let letters: [Color]")
+        self.assertEqual(board, colors(PEOPLE, "static let groupColors"))
+
     def test_l01_letters_match_the_live_chat_letter_colours(self):
         self.assertEqual(colors(CHANNEL, "static let letters"), colors(PEOPLE, "static let groupColors"))
 

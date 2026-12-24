@@ -1153,7 +1153,10 @@ struct ClubNotifyPage: View {
             content
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsForm && previewed { bottomBar }
+            // QA-150: inside a stack the bar takes no height before the preview.
+            VStack(spacing: 0) {
+                if showsForm && previewed { bottomBar }
+            }
         }
         .onAppear {
             L08OpLaunch.activity = false
@@ -1319,7 +1322,7 @@ struct ClubNotifyPage: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
         .padding(.bottom, CheinRadius.xs)
-        .background(CheinPaper.ground.ignoresSafeArea(edges: .bottom))
+        .cheinBottomFade(overlapping: CheinRadius.s)
     }
 
     private var previewCard: some View {
@@ -1936,7 +1939,7 @@ struct ClubAIPlanPage: View {
     ]
     private let swatches: [Color] = [
         CheinColor.success, CheinColor.accent, CheinPaper.ink2, CheinPaper.primary,
-        CheinColor.warning, CheinColor.destructive, CheinColor.sealInk, CheinColor.secondaryFill
+        CheinColor.warning, CheinColor.strong, CheinPaper.seal, CheinColor.secondaryFill
     ]
 
     private let plans: [L08OpPlan] = [
@@ -2285,7 +2288,7 @@ struct ClubAIPlanPage: View {
         .background {
             ZStack {
                 swatches[color]
-                CheinPaper.ground.opacity(0.35)
+                CheinPaper.ground.opacity(0.85)
             }
             .animation(CheinMotion.glass, value: color)
         }
