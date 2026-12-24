@@ -53,5 +53,23 @@ class GuardOnlyWhenChanged(unittest.TestCase):
         self.assertIn('CheinSheetHost(isDirty: isDirty, onClose: onClose)', host)
 
 
+class MapShowsOneSheet(unittest.TestCase):
+    """6: one sheet over the map; a pin or an address replaces the list; the map stays usable behind a place."""
+
+    def test_one_route_one_sheet(self):
+        page = block(strip_comments(read(L02 / 'L02SearchMapLive.swift')), 'struct L02SearchMapLive: View {')
+        self.assertEqual(page.count('.sheet(item:'), 1)
+        self.assertIn('@State private var route: L02SMSheet?', page)
+        for gone in ('showList', 'showFilter', 'pinLayer', 'filterLayer', 'addressLayer', 'L02MCSheet('):
+            self.assertNotIn(gone, page)
+        # Nested hosts stack; the route sheet builds bodies only.
+        self.assertIn('L02FilterSheet(map: true, hosted: false,', page)
+        self.assertIn('hosted: false,', page.split('L02MCAddressSheet(', 1)[1])
+        self.assertIn('route = .pin(place.id)', page)
+        self.assertIn('onAddress = { route = .address(place) }', page)
+        pin = page.split('case .pin(let id):', 1)[1].split('case .filter:', 1)[0]
+        self.assertIn('.presentationBackgroundInteraction(.enabled(upThrough: .medium))', pin)
+
+
 if __name__ == '__main__':
     unittest.main()

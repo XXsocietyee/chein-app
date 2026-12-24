@@ -1282,6 +1282,8 @@ enum L02SearchSample {
 
 struct L02FilterSheet: View {
     let map: Bool
+    /// false: the caller presents it (one sheet at a time over the map) and applies `cheinPresentation(.tall)`.
+    var hosted = true
     let onClose: () -> Void
     let onSearch: () -> Void
     @EnvironmentObject private var session: L02Session
@@ -1317,19 +1319,11 @@ struct L02FilterSheet: View {
     private let categoryEnglish = ["咖啡": "Coffee", "餐饮": "Dining", "书店": "Bookstores", "文创": "Creative goods", "酒吧": "Bars", "展览": "Exhibitions"]
 
     var body: some View {
-        CheinSheetHost(kind: .tall, isDirty: changed, onClose: onClose) {
-            CheinSheetRoot {
-                CheinTallSheet(title: L02Copy.filter.l02(lang)) { form }
-                    #if os(iOS)
-                    // native-ok: the root keeps the approved sheet header; the pushed choice pages show the system bar and back.
-                    .toolbar(.hidden, for: .navigationBar)
-                    #endif
-                    .navigationDestination(item: $page) { shown in
-                        switch shown {
-                        case .date(let key): datePage(key)
-                        case .category: categoryPage
-                        }
-                    }
+        Group {
+            if hosted {
+                CheinSheetHost(kind: .tall, isDirty: changed, onClose: onClose) { stack }
+            } else {
+                stack.cheinDirtyGuard(changed)
             }
         }
         .cheinHaptic(.selection, trigger: picks)
@@ -1337,6 +1331,22 @@ struct L02FilterSheet: View {
             draft = session.filter
             minText = "\(draft.minPrice)"
             maxText = "\(draft.maxPrice)"
+        }
+    }
+
+    private var stack: some View {
+        CheinSheetRoot {
+            CheinTallSheet(title: L02Copy.filter.l02(lang)) { form }
+                #if os(iOS)
+                // native-ok: the root keeps the approved sheet header; the pushed choice pages show the system bar and back.
+                .toolbar(.hidden, for: .navigationBar)
+                #endif
+                .navigationDestination(item: $page) { shown in
+                    switch shown {
+                    case .date(let key): datePage(key)
+                    case .category: categoryPage
+                    }
+                }
         }
     }
 
