@@ -24,3 +24,11 @@ private func ticket(_ price: Double?, closed: Bool = false, left: Int? = nil) ->
     #expect(L11LiveAddressSheet.usable(address: " 外滩源 1 号 ") == "外滩源 1 号")
     #expect(L11LiveAddressSheet.usable(address: "  ") == nil)
 }
+
+/// ui-3 review 12-24 point 2: the participant page keeps a choice only while that person is listed.
+@Test func participantPickKeepsOnlyListedPeople() {
+    let people = [L11LivePerson(id: 1, name: "林野", phone: nil), L11LivePerson(id: 2, name: "阿柚", phone: nil)]
+    #expect(L11LiveParticipantPick.kept(2, in: people) == 2)
+    #expect(L11LiveParticipantPick.kept(3, in: people) == nil)
+    #expect(L11LiveParticipantPick.kept(nil, in: people) == nil)
+}

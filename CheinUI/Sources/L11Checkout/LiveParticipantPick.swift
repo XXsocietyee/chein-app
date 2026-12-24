@@ -26,6 +26,8 @@ public struct L11LiveParticipantPick: View {
     @Environment(\.cheinLang) private var lang
     private let phase: L11LivePickPhase
     private let people: [L11LivePerson]
+    /// The flow's current choice; the page follows it (a person just added is selected by the flow).
+    private let selectedID: Int?
     private let stale: Bool
     private let onConfirm: (Int) -> Void
     private let onAdd: (() -> Void)?
@@ -38,12 +40,19 @@ public struct L11LiveParticipantPick: View {
                 onRetry: @escaping () -> Void) {
         self.phase = phase
         self.people = people
+        self.selectedID = selectedID
         self.stale = stale
         self.onConfirm = onConfirm
         self.onAdd = onAdd
         self.onManage = onManage
         self.onRetry = onRetry
-        _picked = State(initialValue: selectedID)
+        _picked = State(initialValue: Self.kept(selectedID, in: people))
+    }
+
+    /// The choice only while that person is still listed; a removed person leaves nothing picked (确认 is off).
+    static func kept(_ id: Int?, in people: [L11LivePerson]) -> Int? {
+        guard let id, people.contains(where: { $0.id == id }) else { return nil }
+        return id
     }
 
     public var body: some View {
@@ -52,6 +61,10 @@ public struct L11LiveParticipantPick: View {
                 content
             }
         }
+        // ui-3 review 12-24 point 2: follow the flow's new selection (新增参与人 selects the new person), and drop a
+        // person who is no longer listed (removed in 管理参与人) so 确认 cannot confirm someone who is gone.
+        .onChange(of: selectedID) { _, next in picked = Self.kept(next, in: people) }
+        .onChange(of: people) { _, next in picked = Self.kept(picked, in: next) }
         .navigationTitle(t("参与人", "Participant info"))
         .navigationBarTitleDisplayMode(.large)
         .toolbar {

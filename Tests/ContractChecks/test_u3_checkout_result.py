@@ -134,5 +134,16 @@ class RefusalTests(unittest.TestCase):
         self.assertIn("if let text = RegistrationPaySection.sentence(message) {", alipay)
 
 
+class ParticipantPickFollowsTests(unittest.TestCase):
+    def test_pick_follows_the_flow_and_drops_removed_people(self):
+        pick = read("CheinUI/Sources/L11Checkout/LiveParticipantPick.swift")
+        self.assertIn(".onChange(of: selectedID) { _, next in picked = Self.kept(next, in: people) }", pick)
+        self.assertIn(".onChange(of: people) { _, next in picked = Self.kept(picked, in: next) }", pick)
+        self.assertIn("_picked = State(initialValue: Self.kept(selectedID, in: people))", pick)
+        self.assertIn("enabled: picked != nil", pick)
+        tests = read("CheinUI/Tests/L11CheckoutTests/LiveSignUpTitle.swift")
+        self.assertIn("func participantPickKeepsOnlyListedPeople()", tests)
+
+
 if __name__ == "__main__":
     unittest.main()
