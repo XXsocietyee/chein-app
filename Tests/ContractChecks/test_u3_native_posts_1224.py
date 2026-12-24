@@ -34,7 +34,7 @@ class PostEditorSheetTests(unittest.TestCase):
     def test_after_saving_the_post_is_read_again(self):
         post = read(L06 + 'PostViews.swift')
         reread = body(post, 'private func rereadAfterEdit()', '// MARK: - Live data')
-        self.assertIn('await loadLive(liveID)', reread)
+        self.assertIn('await loadLive(liveID, keepShown: true)', reread)
 
 
 class PostDraftsPushTests(unittest.TestCase):
@@ -149,6 +149,29 @@ class AccessibilityStackTests(unittest.TestCase):
         chart = body(kit, 'struct G1BDailyChart: View {', 'private var grid: some View')
         self.assertIn('let dates = typeSize.isAccessibilitySize', chart)
         self.assertIn('dates {', chart)
+
+
+class PullToRefreshTests(unittest.TestCase):
+    """21: impact-month and post-detail read again on pull; what is shown stays after a failed read."""
+
+    def test_impact_month_pull_awaits_the_live_read(self):
+        page = body(read(L01 + 'ImpactSafety.swift'), 'struct ImpactMonthPage: View {', 'private func openCard()')
+        self.assertIn('.refreshable { await refresh() }', page)
+        refresh = body(page, 'private func refresh() async {', 'private var dateLine')
+        self.assertIn('await provider.l01Month()', refresh)
+        self.assertIn('case .some(.loaded), .some(.empty):', refresh)
+        self.assertIn('session.toast(CheinCopy(zh: "加载失败", en: "Couldn\'t load"))', refresh)
+        self.assertNotIn('live = .loading', refresh)
+
+    def test_post_detail_pull_keeps_the_post(self):
+        post = read(L06 + 'PostViews.swift')
+        threads = body(post, 'private var threads: some View', 'LinearGradient(')
+        self.assertIn('.refreshable {', threads)
+        self.assertIn('await loadLive(liveID, keepShown: true)', threads)
+        live = body(post, 'private func loadLive(_ id: Int, keepShown: Bool = false) async {', 'private static func makeLivePost')
+        failed = live[live.index('case .failed(let failure):'):live.index('let next: String')]
+        self.assertIn('if keepShown, livePost != nil, failure == .network {', failed)
+        self.assertIn('session.toast("加载失败", "Couldn\'t load", haptic: .warning)', failed)
 
 
 if __name__ == '__main__':

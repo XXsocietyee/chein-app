@@ -244,6 +244,10 @@ struct PostDetailView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+            // A live post reads again on pull (audit 21); the sample post has nothing to read.
+            .refreshable {
+                if let liveID { await loadLive(liveID, keepShown: true) }
+            }
             LinearGradient(colors: [CheinPaper.ground.opacity(0), CheinPaper.ground.opacity(0.6), CheinPaper.ground.opacity(0.92)], startPoint: .top, endPoint: .bottom)
                 .frame(height: CheinSpace.rowHeight + CheinSpace.titleToContent * 2)
                 .frame(maxWidth: .infinity)
@@ -1156,18 +1160,23 @@ struct PostDetailView: View {
     /// After 编辑 the page reads the post again, so it shows the saved text. The shown post stays while it reads.
     private func rereadAfterEdit() {
         guard let liveID else { return }
-        Task { @MainActor in await loadLive(liveID) }
+        Task { @MainActor in await loadLive(liveID, keepShown: true) }
     }
 
     // MARK: - Live data
 
-    private func loadLive(_ id: Int) async {
+    /// `keepShown` (pull to refresh): the post on screen stays after a failed read, with one line 加载失败.
+    private func loadLive(_ id: Int, keepShown: Bool = false) async {
         guard let data = L06Live.data else { return }
         let community = context["generation"] != "legacy"
         let result: L06LivePostRead = await data.postDetail(id: id, community: community)
         guard liveID == id else { return }
         switch result {
         case .failed(let failure):
+            if keepShown, livePost != nil, failure == .network {
+                session.toast("加载失败", "Couldn't load", haptic: .warning)
+                return
+            }
             let next: String
             switch failure {
             case .missing: next = "missing"
@@ -1188,7 +1197,8 @@ struct PostDetailView: View {
             liked = detail.post.liked
             reposted = false
             following = false
-            appeared = false
+            // A pull keeps the replies in place; a first read reveals them.
+            if !keepShown { appeared = false }
             replies = rows
             let next: String
             if detail.commentsFailed && rows.isEmpty {
