@@ -294,9 +294,9 @@ struct L11LiveCheckoutSample: View {
             } dock: {
                 EmptyView()
             }
-            .navigationBarBackButtonHidden(true)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { Button(t("完成", "Done")) {} }
+            // As CheckoutSuccessView: no back, 完成 on the right (l11Nav keeps rule R1 of the system back).
+            .l11Nav(title: "", showsBack: false, showsTitle: false, back: {}) {
+                Button(t("完成", "Done")) {}
             }
         }
     }

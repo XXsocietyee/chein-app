@@ -105,7 +105,7 @@ class PictureStateTests(unittest.TestCase):
             self.assertIn(word, sample.split("static let states")[1].split("\n\n")[0])
         success = sample.split("@ViewBuilder private var success: some View {")[1]
         self.assertEqual(success.count("L11LiveCheckoutPage("), 2)
-        self.assertIn(".navigationBarBackButtonHidden(true)", success)
+        self.assertIn('.l11Nav(title: "", showsBack: false, showsTitle: false, back: {}) {', success)
         self.assertIn("CheinData.samplesAllowed", sample)
 
 
