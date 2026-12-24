@@ -19,7 +19,7 @@ struct SRPetScene { var name: String, seconds: Double, view: @MainActor () -> An
         var out: [SRPetScene] = DGLook.allCases.map { touch("pet-stand", pet, $0) }
         out += hands.map { touch($0, pet) }
         out.append(touch("pet-light", pet, .stardust)); out.append(touch("pet-light", pet, .paper))
-        for id in ["pet-mode", "pet-arrive", "pet-talk"] { out += DGLook.allCases.map { mode(id, pet, $0) } }
+        for id in ["pet-mode", "pet-arrive", "pet-talk", "pet-ready", "pet-playing", "pet-back"] { out += DGLook.allCases.map { mode(id, pet, $0) } }
         return out
     }
 
@@ -38,7 +38,7 @@ struct SRPetScene { var name: String, seconds: Double, view: @MainActor () -> An
 extension A4gScenes {
     /// 宠物模式：真的 SRPetModeView 和按钮，只换宠物和地面这两层。
     static func mode(_ id: String, _ pet: DGPet, _ look: DGLook) -> SRPetScene {
-        SRPetScene(name: "\(id)-\(look.rawValue)-\(pet.rawValue)", seconds: StoryRunPetHand.settle(id)) { AnyView(SRPetDrawMode(id: id, pet: pet, look: look)) }
+        SRPetScene(name: "\(id)-\(look.rawValue)-\(pet.rawValue)", seconds: SRPetDrawMode.settle(id)) { AnyView(SRPetDrawMode(id: id, pet: pet, look: look)) }
     }
 }
 
@@ -47,8 +47,11 @@ private struct SRPetDrawMode: View {
     @StateObject private var stage: SRPetModeStage
     init(id: String, pet: DGPet, look: DGLook) {
         self.id = id
-        _stage = StateObject(wrappedValue: SRPetModeStage(stop: StoryRunPetHand.stop(id), pet: pet, tone: .make(look: look, palette: .standard)))
+        _stage = StateObject(wrappedValue: SRPetModeStage(stop: StoryRunPetHand.stop(Self.steps[id] == nil ? id : "pet-arrive"), pet: pet, tone: .make(look: look, palette: .standard)))
     }
+    /// 到站以后往下走几步，每一步隔几秒：收下零件、装上去开玩、不玩了回来。
+    static let steps: [String: [SRPetModeEvent]] = ["pet-ready": [.tapPet], "pet-playing": [.tapPet, .pick], "pet-back": [.tapPet, .pick, .leave]]
+    static func settle(_ id: String) -> Double { steps[id].map { 3.8 + 2.4 * Double($0.count) } ?? StoryRunPetHand.settle(id) }
     var body: some View {
         ZStack {
             stage.colors.ground.color.ignoresSafeArea()
@@ -58,6 +61,11 @@ private struct SRPetDrawMode: View {
         }
         .task {
             stage.send(.open)
+            if let steps = Self.steps[id] {
+                try? await Task.sleep(for: .seconds(3.8))
+                for step in steps { stage.send(step); try? await Task.sleep(for: .seconds(2.4)) }
+                return
+            }
             guard id == "pet-talk" else { return }
             try? await Task.sleep(for: .seconds(StoryRunPetHand.settle(id) - 0.6)); stage.scene?.hands.pokeForVoice()
         }
