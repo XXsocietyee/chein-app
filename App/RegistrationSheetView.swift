@@ -134,8 +134,13 @@ struct RegistrationSheetView: View {
             if !flow.hasCurrentSession {
                 // Signed out or another account: one page state, no writes (standard E).
                 Section {
-                    L11LiveStatus(symbol: "person.crop.circle.badge.exclamationmark",
-                                  title: appLocalized("registration.form.sessionChanged", locale: locale))
+                    // ui-3: one short title and the app's normal sign-in; the sheet reads again on the new identity
+                    // (`.task(id: flow.identity)` opens the flow anew).
+                    L11LiveStatus(symbol: "person.crop.circle",
+                                  title: PlayCloseCopy.text("登录后继续报名", "Sign in to continue", locale),
+                                  actionTitle: PlayCloseCopy.text("登录", "Sign in", locale),
+                                  action: { PlayerJourneySignInBridge.shared.request() })
+                        .accessibilityIdentifier("registration.form.signIn")
                         .registrationBareRow()
                 }
             } else {

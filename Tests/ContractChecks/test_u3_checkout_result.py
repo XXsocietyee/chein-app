@@ -61,5 +61,15 @@ class ColourRuleTests(unittest.TestCase):
                 self.assertNotIn(token, source, (path, token))
 
 
+class SignedOutTests(unittest.TestCase):
+    def test_signed_out_offers_the_normal_sign_in(self):
+        sheet = read(SHEET)
+        state = sheet.split("if !flow.hasCurrentSession {")[1].split("} else {")[0]
+        self.assertIn('PlayCloseCopy.text("登录后继续报名", "Sign in to continue", locale)', state)
+        self.assertIn("action: { PlayerJourneySignInBridge.shared.request() }", state)
+        self.assertNotIn("registration.form.sessionChanged", state)
+        self.assertIn(".task(id: flow.identity) {", sheet)
+
+
 if __name__ == "__main__":
     unittest.main()
