@@ -273,7 +273,7 @@ struct PostDetailView: View {
             HStack(alignment: .center, spacing: CheinRadius.xs / 2) {
                 ZStack(alignment: .bottomTrailing) {
                     Button { openProfile(item) } label: {
-                        L06PostFace(id: item.authorID, path: item.mine ? "avatar.jpg" : L06PostPhoto.face(post: item.id))
+                        L06PostFace(id: item.authorID, path: item.mine ? "avatar.jpg" : (L06PostFace.member(item.authorID) == nil ? L06PostPhoto.face(post: item.id) : nil), name: item.name)
                             .scaleEffect(faceRadius * 2 / CheinHit.minimum)
                             .contentShape(Rectangle())
                     }
@@ -444,7 +444,7 @@ struct PostDetailView: View {
 
     private func replyRow(_ reply: ThreadReply) -> some View {
         HStack(alignment: .top, spacing: CheinRadius.s) {
-            Button { openProfileID(reply.authorID) } label: { L06PostFace(id: reply.authorID, path: reply.face ?? L06People.picture(reply.authorID)) }
+            Button { openProfileID(reply.authorID) } label: { L06PostFace(id: reply.authorID, path: reply.face ?? L06People.picture(reply.authorID), name: reply.who) }
                 .buttonStyle(L06ChannelViewsPressStyle())
                 .accessibilityLabel(Text(reply.who.text(lang)))
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
@@ -778,7 +778,7 @@ struct PostDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 11) {
                     HStack(spacing: CheinRadius.s) {
-                        Button { legacyAvatar() } label: { L06PostFace(id: item.authorID, path: L06People.picture(item.authorID) ?? "avatar.jpg") }
+                        Button { legacyAvatar() } label: { L06PostFace(id: item.authorID, path: L06People.picture(item.authorID) ?? (L06PostFace.member(item.authorID) == nil ? "avatar.jpg" : nil), name: item.name) }
                             .buttonStyle(L06ChannelViewsPressStyle())
                             .accessibilityLabel(Text(item.name.text(lang)))
                         VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
