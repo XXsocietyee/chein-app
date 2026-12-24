@@ -269,3 +269,66 @@ struct L04CityCodeQR: View {
         #endif
     }
 }
+
+/// `citynode-code@live` (PAGE-STANDARD "Pictures for 27"): the live code page on a scripted code that arrives late and
+/// counts down. DEBUG only; in Release `shows` is always false.
+enum L04CityCodeLiveSample {
+    static let poiID = 3102
+
+    static func shows(_ state: String) -> Bool {
+        #if DEBUG
+        return state == "live"
+        #else
+        return false
+        #endif
+    }
+
+    #if DEBUG
+    @MainActor static let data: L04CityCodeData = L04CityCodeLiveSampleData()
+    #else
+    @MainActor static var data: L04CityCodeData { L04CityCodeLiveSampleClosed() }
+    #endif
+}
+
+/// Release stand-in that is never shown (`shows` is false there): it issues nothing.
+@MainActor final class L04CityCodeLiveSampleClosed: L04CityCodeData, L04CityCodeSource {
+    var isOpen: Bool { false }
+    func source(poiID: Int) -> L04CityCodeSource { self }
+    var phase: L04CityCodePhase { .closed }
+    func start() async {}
+    func tick() async {}
+    func stop() {}
+}
+
+#if DEBUG
+@MainActor final class L04CityCodeLiveSampleData: L04CityCodeData {
+    var isOpen: Bool { true }
+    func source(poiID: Int) -> L04CityCodeSource { L04CityCodeLiveSampleSource() }
+}
+
+/// A made-up code (not a server code) that answers after 0.9 s and renews every 30 s.
+@MainActor final class L04CityCodeLiveSampleSource: L04CityCodeSource {
+    private(set) var phase: L04CityCodePhase = .loading
+    private var round = 0
+
+    func start() async {
+        phase = .loading
+        try? await Task.sleep(nanoseconds: 900_000_000)
+        phase = .ready(code: Self.code(round), seconds: 30)
+    }
+
+    func tick() async {
+        guard case .ready(_, let seconds) = phase else { return }
+        if seconds > 1 {
+            phase = .ready(code: Self.code(round), seconds: seconds - 1)
+        } else {
+            round += 1
+            phase = .ready(code: Self.code(round), seconds: 30)
+        }
+    }
+
+    func stop() { phase = .loading }
+
+    private static func code(_ round: Int) -> String { "SAMPLE-3102-\(round)" }
+}
+#endif

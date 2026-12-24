@@ -503,8 +503,10 @@ struct L04Router: View {
                 if CheinCityStampGate.isOpen { CityStampPage(state: state, params: params) } else { CityStampClosedPage() }
             case "citynode-code":
                 // std-poi-detail-1223: hosted with the app's code source and a node id, the server's code; otherwise the
-                // missing-param box (hosted) or the sample card (previews).
-                if sessionPage != nil, let code = L04CityCodeWire.data, let poi = L04CityCodeWire.poiID(params["poiId"]) {
+                // missing-param box (hosted) or the sample card (previews). `@live` (DEBUG): the live page, scripted.
+                if L04CityCodeLiveSample.shows(state) {
+                    CityCodeLivePage(data: L04CityCodeLiveSample.data, poiID: L04CityCodeLiveSample.poiID)
+                } else if sessionPage != nil, let code = L04CityCodeWire.data, let poi = L04CityCodeWire.poiID(params["poiId"]) {
                     CityCodeLivePage(data: code, poiID: poi)
                         .id(poi)
                 } else {

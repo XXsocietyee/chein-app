@@ -242,13 +242,32 @@ final class L03Chrome: ObservableObject {
         undo = nil
     }
 
-    func maps(for name: String, lang: CheinLang) {
+    /// 导航 (std-poi-detail-1223, kit `CheinMapApp` of #1030): the map apps this phone has (all three of the HTML in
+    /// previews and the review host); with one app only it opens at once. Every row opens the app; a refusal says so.
+    /// `apple` may open the exact point instead of the text search.
+    @MainActor func maps(for name: String, address: String = "", lang: CheinLang, apple: (() -> Void)? = nil) {
+        let apps: [CheinMapApp] = CheinData.samplesAllowed ? CheinMapApp.allCases : CheinMapApp.installed()
+        if apps.count == 1, let only = apps.first {
+            openMap(only, name: name, address: address, lang: lang, apple: apple)
+            return
+        }
         let title = CheinCopy(zh: "导航到\(name)", en: "Navigate to \(name)")
-        showMenu(L03Menu(title: title, items: [
-            .init(title: L03Text.apple, destructive: false) { [weak self] in self?.say(L03Text.openApple, lang) },
-            .init(title: L03Text.amap, destructive: false) { [weak self] in self?.say(L03Text.openAmap, lang) },
-            .init(title: L03Text.tencent, destructive: false) { [weak self] in self?.say(L03Text.openTencent, lang) }
-        ]))
+        showMenu(L03Menu(title: title, items: apps.map { app in
+            L03MenuItem(title: app.title, destructive: false) { [weak self] in
+                self?.openMap(app, name: name, address: address, lang: lang, apple: apple)
+            }
+        }))
+    }
+
+    @MainActor private func openMap(_ app: CheinMapApp, name: String, address: String, lang: CheinLang, apple: (() -> Void)?) {
+        if app == .apple, let apple {
+            apple()
+            return
+        }
+        Task { @MainActor [weak self] in
+            guard await !app.open(name: name, address: address) else { return }
+            self?.say(app.failure, lang)
+        }
     }
 }
 
