@@ -59,7 +59,7 @@ final class SRPassportStopTests: XCTestCase {
 
     // MARK: 清点
 
-    /// 右边的数是网页真的 tally.js 算出来的，四舍五入到毫秒。
+    /// 右边的数是网页真的 tally.js 算出来的，四舍五入到毫秒。最后一条东西有六样：网页只摆四样，这里六样都摆，挤在那四样的同一会儿里落完。
     func testLandsWhenTheWebDoes() {
         func check(_ i: Int, _ stops: [Double], _ clue: Double?, _ items: [Double], _ dice: [Double], line: UInt = #line) {
             let c = Self.cases[i], t = SRPassportTally(stops: c.stops, clues: c.clues, items: c.items, dice: c.dice)
@@ -73,7 +73,7 @@ final class SRPassportStopTests: XCTestCase {
         check(4, [0], 240, [640], [1040])
         check(5, [0, 110, 220], nil, [], [])
         check(6, [], nil, [], [])
-        check(7, [0, 46, 91, 137, 183, 228, 274, 319, 365, 411, 456, 502], 662, [866, 936, 1007, 1078], [1069, 1139, 1210])
+        check(7, [0, 46, 91, 137, 183, 228, 274, 319, 365, 411, 456, 502], 662, [866, 908, 950, 993, 1035, 1078], [1069, 1139, 1210])
     }
     func testNothingLandsLateAndTheTitleOnlyCountsUp() {
         for c in Self.cases {
@@ -92,8 +92,9 @@ final class SRPassportStopTests: XCTestCase {
     func testThingsOnThePageUseTheSameTimes() {
         for c in Self.cases {
             let t = SRPassportTally(stops: c.stops, clues: c.clues, items: c.items, dice: c.dice)
-            let all = SRPassportLayout.tally(stops: c.stops, clues: c.clues, items: c.items, dice: c.dice, width: 359, height: 220)
-            XCTAssertEqual(all.map(\.at), t.stops + t.items, c.name)
+            func all(_ hasImages: Bool) -> [SRPassportThing] { SRPassportLayout.tally(stops: c.stops, hasImages: hasImages, clues: c.clues, items: c.items, dice: c.dice, width: 359, height: 220) }
+            XCTAssertEqual(all(true).map(\.at), c.items > 0 ? t.items : t.stops, c.name)
+            XCTAssertEqual(all(false).map(\.at), t.items, "\(c.name)：图也没有，那一页印的是走过的那条线")
         }
     }
 

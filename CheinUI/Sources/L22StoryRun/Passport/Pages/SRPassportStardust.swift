@@ -9,15 +9,15 @@ struct SRPassportStardust: SRPassportArt {
     private typealias Things = SRPassportStardustThings
 
     private let t: SRPassportContent, W: Double, H: Double, scale: Double, seed: Int
-    private let visas: [SRPassportPaperKit.Visa], trail: [CGPoint]
+    private let book: SRPassportBook, trail: [CGPoint]
 
     init(content: SRPassportContent, page: CGSize, scale: CGFloat) {
         t = content.downward; W = Double(page.width); H = Double(page.height); self.scale = Double(scale)
-        seed = Kit.seed(content.title); visas = Kit.visas(t, W, H); trail = Kit.trail(t, W, H)
+        seed = Kit.seed(content.title); book = content.book; trail = Kit.trail(t, W, H)
     }
 
-    /// 双数是上面那面，单数是下面那面。六个跨页盖着走过的站，然后是照片和章、空白、结局、清点。
-    let count = 20
+    /// 双数是上面那面，单数是下面那面。先是各站，再是照片和章，最后是清点。
+    var count: Int { book.count }
 
     /// 一面的三块版；stamped 是盖过章的，over 是贴在上面的东西。
     private struct Plates { var plain: CGContext, stamped: CGContext?, over: CGContext? }
@@ -33,27 +33,66 @@ struct SRPassportStardust: SRPassportArt {
     }
     private func make(_ index: Int) -> Plates {
         let up = index % 2 == 0
-        switch index / 2 {
-        case Kit.visaSpreads: return up ? above() : below()
-        case Kit.visaSpreads + 2 where !t.ending.isEmpty: return last(up)
-        case Kit.visaSpreads + 3: return bag(up)
-        default: return visa(index / 2, up)
-        }
+        if book.isTally(index) { return bag(up) }
+        if book.isSeal(index) { return !up ? below() : t.hasPhotos ? above() : walk() }
+        return visit(index, up)
     }
 
     // MARK: 每一页
 
-    private func visa(_ spread: Int, _ up: Bool) -> Plates {
-        let p = plates(up)
+    /// 走过的站：图夹在拉丝银板里，用磁扣吸在星盘上；站名和那一站的章是银墨印的。
+    private func visit(_ index: Int, _ up: Bool) -> Plates {
+        let p = plates(up), over = Kit.canvas(W, H, scale)
         Ink.ledger(p, W, H, scale)
-        for v in visas where v.spread == spread && v.isUp == up {
-            let image = SRPassportPaperStamp.image(stop: v.name, date: t.date, route: t.title, ink: SIMD3(1, 40.0 / 255, 0), seed: v.seed, side: v.size, scale: scale)
-            Kit.keep(p) {
-                p.translateBy(x: v.x, y: v.y); p.rotate(by: v.turn); p.setAlpha(v.alpha * 0.95)
-                Kit.picture(p, image, CGRect(x: -v.size / 2, y: -v.size / 2, width: v.size, height: v.size))
+        Kit.keep(p) {
+            p.translateBy(x: 0, y: up ? -H : 0)
+            for q in t.places(index, W, H) {
+                let salt = seed + (q.stop + 1) * 7, stop = t.visited(q.stop)
+                if let b = q.picture { mount(over, stop.image, t.name(q.stop), b, salt, max(0, q.stop)) }
+                if let b = q.name { write(p, t.name(q.stop), b, q.most, .black) }
+                if let b = q.time { write(p, stop.day, b, W * 0.036, .semibold) }
+                if let b = q.stamp {
+                    let words = t.engraving(q.stop, side: b.width, W), image = SRPassportPaperStamp.image(stop: words.stop, date: t.date, route: words.route, ink: SIMD3(1, 40.0 / 255, 0), seed: salt, side: b.width, scale: scale)
+                    Kit.keep(p) {
+                        p.translateBy(x: b.midX, y: b.midY); p.setBlendMode(.normal); Kit.fill(p, Kit.ring(0, 0, b.width * 0.48), Kit.rgb(0, 0, 0, 0.6)); p.setBlendMode(.plusLighter)
+                        p.rotate(by: q.turn); p.setAlpha(0.95); Kit.picture(p, image, CGRect(x: -b.width / 2, y: -b.height / 2, width: b.width, height: b.height))
+                    }
+                }
             }
         }
-        return Plates(plain: p)
+        return Plates(plain: p, over: over)
+    }
+    /// 走过的那条线是一串星，最后一颗落在最后一站的银板上。
+    private func walk() -> Plates {
+        let p = plates(true), over = Kit.canvas(W, H, scale), g = t.walk(W, H), names = t.walkedNames
+        Ink.orbits(p, W, H, scale); Ink.globe(p, W, H, scale)
+        Kit.keep(p) {
+            p.translateBy(x: 0, y: -H)
+            Kit.layer(p) {
+                Kit.keep(p) { p.setLineCap(.round); p.setLineJoin(.round); Kit.stroke(p, Kit.path(g), Kit.rgb(255, 0, 225), max(1.5 / scale, 1.15)) }
+                p.setBlendMode(.destinationOut)
+                for d in g.dots { Kit.fill(p, Kit.ring(d.x, d.y, W * 0.0145), Kit.rgb(0, 0, 0)) }
+            }
+            for (i, d) in g.dots.enumerated() {
+                Kit.fill(p, Ink.star(d.x, d.y, W * 0.0052, W * 0.0165), Kit.rgb(255, 0, 0))
+                write(p, names[i], d.name, g.most, .black, align: 0.5)
+            }
+            if let b = g.caption { write(p, names[names.count - 1], b, W * 0.045, .black, align: 0.5) }
+        }
+        if let b = g.picture { mount(over, t.visited(t.stops.count - 1).image, names[names.count - 1], b, seed + 3, t.stops.count - 1) }
+        return Plates(plain: p, over: over)
+    }
+    /// 细字在深纸上显瘦，压两遍银；蓝版一起印，字里就掺了夜光。底下的线先压暗，字才清楚。
+    private func write(_ p: CGContext, _ text: String, _ b: SRPassportBox, _ most: Double, _ face: Kit.Face, align: Double = 0) {
+        Kit.keep(p) { p.setBlendMode(.normal); Kit.fill(p, CGPath(rect: Kit.rect(b), transform: nil), Kit.rgb(0, 0, 0, 0.6)) }
+        for a in [1, 0.8] { Kit.lines(p, text, b, most, face, Kit.rgb(255, 0, 255, a), align: align) }
+    }
+    /// 一块夹着图的银板。没有图就把站名刻满。
+    private func mount(_ c: CGContext, _ image: CGImage?, _ name: String, _ b: SRPassportBox, _ salt: Int, _ index: Int) {
+        let plate = Things.plate(CGSize(width: b.width, height: b.height), W, scale, salt) { c, r in
+            if let image { Kit.photo(c, image, r) } else { Kit.nameCard(c, name, r, index, paper: false) }
+        }
+        Kit.keep(c) { Kit.lift(c, 3, scale); Kit.picture(c, plate, Kit.rect(b)) }
     }
 
     private func above() -> Plates {
@@ -84,21 +123,16 @@ struct SRPassportStardust: SRPassportArt {
         return Plates(plain: page(false), stamped: page(true))
     }
 
+    /// 上面那页的东西自己会落下来；没有东西也没有图，就是走过的那条线。
     private func bag(_ up: Bool) -> Plates {
+        if up, t.tallyIsLine { return walk() }
         let p = plates(up)
         Ink.ledger(p, W, H, scale)
         guard !up else { return Plates(plain: p) }
-        let over = Kit.canvas(W, H, scale)
-        Things.found(over, t, W, H, scale, seed)
+        let over = Kit.canvas(W, H, scale), g = t.notes(W, H)
+        if let b = g.said { write(p, t.closing, b, W * 0.05, .semibold) }
+        Things.found(over, t, g, W, scale, seed)
         return Plates(plain: p, over: over)
-    }
-
-    private func last(_ up: Bool) -> Plates {
-        let p = plates(up)
-        Ink.orbits(p, W, H, scale)
-        Ink.sphere(p, W * 0.5, -H * 0.5, H * 0.41, scale, 0.34)
-        if !up { for _ in 0..<2 { Kit.ending(p, t.ending, W, H, Kit.rgb(255, 0, 255), Kit.rgb(255, 0, 0)) } }
-        return Plates(plain: p)
     }
 
     /// 黑底，三块版往上加。上面那面把中缝挪到底边。
@@ -120,15 +154,17 @@ struct SRPassportStardust: SRPassportArt {
         guard all.indices.contains(index) else { return nil }
         return Things.plate(size, W, scale, seed + index) { Kit.photo($0, all[index], $1) }
     }
-    /// 走过的一站；没有照片就排站名。
+    /// 走过的一站；没有图就排站名。
     func stop(_ index: Int, _ size: CGSize) -> CGImage {
         let stop = t.stops[index]
         return Things.plate(size, W, scale, seed + index) { c, r in
-            if let photo = stop.photo { Kit.photo(c, photo, r) } else { Kit.nameCard(c, stop.name, r, index, paper: false) }
+            if let photo = stop.image { Kit.photo(c, photo, r) } else { Kit.nameCard(c, stop.name, r, index, paper: false) }
         }
     }
     func item(_ index: Int, _ size: CGSize) -> CGImage {
-        Things.plate(size, W, scale, seed + 20 + index) { Things.etch($0, t.items[index], $1, scale) }
+        let item = t.items[index], side = min(size.width, size.height)
+        if item.picture == nil { return Things.label(item.name, size, W, scale, seed + 20 + index) }
+        return Things.plate(CGSize(width: side, height: side), W, scale, seed + 20 + index) { Things.etch($0, item, $1, scale) }
     }
 
     // MARK: 章、封皮、桌面

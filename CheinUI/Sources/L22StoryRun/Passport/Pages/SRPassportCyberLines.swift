@@ -196,14 +196,6 @@ struct SRPassportCyberLines {
         let z = Fig.seal.r * 2 * w / 0.96
         Kit.put(image, CGRect(x: Fig.seal.x * w - z / 2, y: Fig.seal.y * h - z / 2, width: z, height: z), in: x)
     }
-    /// 前面几页的章是磨白刻上去的，不发光。
-    func visas(_ i: Int, _ upper: Bool, in x: CGContext) {
-        for v in spread.visas where v.spread == i && v.upper == upper {
-            let image = Fig.stamp(stop: v.name, date: spread.content.date, route: spread.content.title, ink: Self.blue, seed: v.seed, side: v.side, scale: spread.scale)
-            x.saveGState(); x.translateBy(x: v.at.x, y: v.at.y); x.rotate(by: v.turn); x.setAlpha(v.alpha * 0.55)
-            Kit.put(image, CGRect(x: -v.side / 2, y: -v.side / 2, width: v.side, height: v.side), in: x); x.restoreGState()
-        }
-    }
     /// 刻出来的口袋：三边一道细线，口子亮一点，正中一个拇指槽。r 是口袋的里口。
     static func pocket(_ r: CGRect, _ color: (Double) -> CGColor, hair: CGFloat, in x: CGContext) {
         let n = min(9, r.width * 0.16), m = r.midX, c = min(4, r.width * 0.08)

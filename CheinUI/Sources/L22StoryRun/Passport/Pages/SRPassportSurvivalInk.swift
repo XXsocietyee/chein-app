@@ -210,6 +210,55 @@ struct SRPassportSurvivalInk {
         x.restoreGState()
     }
 
+    // MARK: 走过的站
+
+    /// 红铅笔把站名一个个连起来，线头落在最后一站那张老照片上。
+    func walk(_ g: SRPassportLine, upper: Bool, in x: CGContext) {
+        let names = spread.content.walkedNames, last = spread.content.stops.count - 1, W = Double(w)
+        spread.local(upper, in: x) {
+            let layer = Kit.picture(spread.page, spread.scale) { y in
+                var r = SRGroundDice(spread.seed &+ 5)
+                pencil(g.bends.map { CGPoint(x: $0.x, y: $0.y) }, w * 0.0104, &r, in: y)
+                for d in g.dots {
+                    pencil((0...40).map { t in let u = Double(t) / 40, q = W * 0.0085 * (0.25 + 0.75 * u), a = u * 16.8; return CGPoint(x: d.x + cos(a) * q, y: d.y + sin(a) * q) }, w * 0.0075, &r, soft: 1, shake: 0.4, in: y)
+                }
+                y.setBlendMode(.destinationOut); y.setAlpha(0.62)
+                y.draw(Self.tooth, in: CGRect(x: 0, y: 0, width: 80.64, height: 80.64), byTiling: true)
+            }
+            x.saveGState(); x.setBlendMode(.multiply); Kit.put(layer, CGRect(origin: .zero, size: spread.page), in: x); x.restoreGState()
+            for (i, d) in g.dots.enumerated() { Kit.lines(names[i], d.name, g.most, Kit.bold, Self.ink, align: 0.5, in: x) }
+            if let b = g.caption { Kit.lines(names[names.count - 1], b, W * 0.045, Kit.bold, Self.ink, align: 0.5, in: x) }
+            if let b = g.picture { Kit.put(mounted(last, CGSize(width: b.width, height: b.height)), Kit.rect(b), in: x) }
+        }
+    }
+    /// 一站的老照片：单数的用两条胶带，双数的用回形针。没有图就把站名漆满一张。
+    func mounted(_ stop: Int, _ size: CGSize) -> CGImage {
+        let i = max(0, stop), grounds = [Kit.rgb(57, 68, 58), Kit.rgb(74, 67, 52), Kit.rgb(47, 61, 71)], k: CGFloat = 0.95, inner = CGSize(width: size.width * k, height: size.height * k)
+        let image = spread.content.visited(stop).image ?? Kit.picture(inner, spread.scale) { x in
+            spread.poster(spread.content.name(stop), CGRect(origin: .zero, size: inner), ground: grounds[i % 3], ink: Kit.rgb(233, 228, 211), in: x)
+        }
+        return Kit.picture(size, spread.scale) { x in
+            var r = SRGroundDice(spread.salt(stop) &+ 9)
+            x.translateBy(x: size.width / 2, y: size.height / 2)
+            old(image, CGRect(x: -inner.width / 2, y: -inner.height / 2, width: inner.width, height: inner.height), &r, in: x)
+            guard i % 2 == 0 else { return clip(CGPoint(x: -size.width * 0.3, y: -size.height / 2 + w * 0.06), w * 0.8, 2, in: x) }
+            tape(CGPoint(x: -size.width / 2 + w * 0.045, y: -size.height / 2 + w * 0.035), CGSize(width: w * 0.11, height: w * 0.036), -42, &r, in: x)
+            tape(CGPoint(x: size.width / 2 - w * 0.045, y: size.height / 2 - w * 0.035), CGSize(width: w * 0.11, height: w * 0.036), -40, &r, in: x)
+        }
+    }
+    /// 没有图的东西：一块漆过的铁皮牌，左边一个铆钉孔，名字漏印写全。
+    func plate(_ name: String, _ size: CGSize, _ i: Int) -> CGImage {
+        var r = SRGroundDice(Kit.seed(name) ^ spread.seed)
+        let wide = size.width, high = size.height, q = high * 0.12, paint = [Kit.rgb(57, 68, 58), Kit.rgb(74, 67, 52), Kit.rgb(47, 61, 71)][i % 3], white = Kit.rgb(233, 228, 211)
+        let corners = ([(q, 0), (wide - q, 0), (wide, q), (wide, high - q), (wide - q, high), (q, high), (0, high - q), (0, q)] as [(CGFloat, CGFloat)]).map { CGPoint(x: $0.0, y: $0.1) }
+        return Kit.picture(size, spread.scale, touch: { SRPassportSurvivalSpread.grain($0, $1, $2, &r) }) { x in
+            x.setFillColor(paint); Kit.trace(corners, close: true, in: x); x.fillPath()
+            x.setStrokeColor(white.copy(alpha: 0.5) ?? white); x.setLineWidth(max(0.7, high * 0.018)); x.stroke(CGRect(x: 0, y: 0, width: wide, height: high).insetBy(dx: high * 0.07, dy: high * 0.07))
+            Kit.lines(name, SRPassportPlaces.label(width: Double(wide), height: Double(high)), Double(high) * 0.28, Kit.bold, white, align: 0.5, in: x)
+            x.setBlendMode(.destinationOut); Kit.dot(CGPoint(x: wide * 0.08, y: high / 2), high * 0.05, in: x)
+        }
+    }
+
     // MARK: 贴上去的
 
     /// 一张旧照片。左边那张用两条胶带，右边那张用回形针；照片缩到九成，给它们留地方。

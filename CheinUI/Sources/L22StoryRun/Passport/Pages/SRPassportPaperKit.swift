@@ -333,65 +333,17 @@ enum SRPassportPaperKit {
 
     static let shots = [(x: 0.207, y: -0.405, turn: -3.0), (x: 0.772, y: -0.40, turn: 4.0)]
 
-    // MARK: 前面几页的章
+    // MARK: 摆好的字
 
-    struct Visa { var spread: Int, isUp: Bool, name: String, x: Double, y: Double, size: Double, turn: Double, alpha: Double, seed: Int }
-    /// 前面有几个跨页盖着走过的站；翻开连翻六张，和网页一样。
-    static let visaSpreads = 6
-
-    static func visas(_ t: SRPassportContent, _ W: Double, _ H: Double) -> [Visa] {
-        let stops = t.stops.dropLast(), dice = rng(seed(t.title) + 63), base = seed(t.title)
-        guard !stops.isEmpty else { return [] }
-        var out: [Visa] = []
-        func add(_ stop: Int, _ i: Int, _ up: Bool, _ a: Double) {
-            let size = sealAt.r * 2 * W * (0.92 + 0.2 * dice()), x = up ? 0.70 - 0.36 * a + (dice() - 0.5) * 0.08 : 0.30 + 0.38 * a + (dice() - 0.5) * 0.08
-            let y = H * ((up ? -0.5 : 0.5) + (dice() - 0.5) * 0.16)
-            out.append(Visa(spread: i, isUp: up, name: stops[stop].name, x: x * W, y: y, size: size, turn: (dice() - 0.5) * 0.62, alpha: 0.62 + 0.3 * dice(), seed: base + i * 7 + (up ? 1 : 0)))
-        }
-        for i in 0..<visaSpreads {
-            add(i % stops.count, i, i % 2 == 1, i % 3 == 0 ? 0 : 1)
-            if i < stops.count - visaSpreads { add(visaSpreads + i, i, i % 2 == 0, i % 2 == 1 ? 1 : 0) }
-        }
-        return out
+    static func rect(_ b: SRPassportBox) -> CGRect { CGRect(x: b.x, y: b.y, width: b.width, height: b.height) }
+    /// 排进一块地方的几行字，上下居中；放不下就换行、缩小，一个字不丢。
+    static func lines(_ c: CGContext, _ text: String, _ b: SRPassportBox, _ most: Double, _ face: Face, _ color: CGColor, align: Double = 0, lead: Double = 1.2) {
+        let set = SRPassportPlaces.rows(text, width: b.width, height: b.height, most: most, lead: lead)
+        for (i, row) in set.rows.enumerated() { write(c, row, b.x + b.width * align, b.midY + (Double(i) - Double(set.rows.count - 1) / 2) * set.size * lead, set.size, face, color, align: align) }
     }
+    static func path(_ line: SRPassportLine) -> CGPath { Self.line(line.bends.map { CGPoint(x: $0.x, y: $0.y) }) }
 
-    // MARK: 结局
-
-    /// 第一行是题目，后面是原文；只有一段就不当题目。
-    static func ending(_ c: CGContext, _ text: String, _ W: Double, _ H: Double, _ title: CGColor, _ ink: CGColor) {
-        let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        guard let first = lines.first else { return }
-        let head = first.count <= 14 ? first : nil, body = head == nil ? lines : Array(lines.dropFirst()), w = W * 0.86
-        var f = W * 0.0385
-        while true {
-            var rows: [(text: String, size: Double, isHead: Bool, up: Double, down: Double)] = []
-            if let head { let z = min(W * 0.074, w / Double(head.count)); rows.append((head, z, true, z, f * 0.95)) }
-            for (i, line) in body.enumerated() { for (j, row) in wrap(line, Int(w / f)).enumerated() { rows.append((row, f, false, f * (j > 0 ? 1.5 : i > 0 ? 1.72 : 1.3), 0)) } }
-            let tall = rows.reduce(0) { $0 + $1.up + $1.down }
-            if tall > H * 0.76 { f *= 0.95; continue }
-            var y = H * 0.5 - tall / 2 + W * 0.012
-            // write 按正中摆，这里算的是底线
-            for row in rows { y += row.up; write(c, row.text, W * 0.07, y - row.size * 0.36, row.size, row.isHead ? .black : .medium, row.isHead ? title : ink); y += row.down }
-            return
-        }
-    }
-
-    /// 折行：标点不站在行首，开引号不留在行尾，最后不剩一两个字。
-    private static func wrap(_ text: String, _ m: Int) -> [String] {
-        var a = Array(text), out: [String] = []
-        while a.count > m {
-            var n = a.count - m < 4 ? max(4, a.count - 6) : m, i = min(n, m)
-            while Double(i) > Double(m) * 0.55 {
-                if "，。！？；…".contains(a[i - 1]), !"」』）".contains(a[i]), a.count - i >= 4 { n = i; break }
-                i -= 1
-            }
-            while n > 1, "，。、！？…；：」』）》".contains(a[n]) || "「『（《".contains(a[n - 1]) { n -= 1 }
-            out.append(String(a[..<n])); a.removeFirst(n)
-        }
-        return a.isEmpty ? out : out + [String(a)]
-    }
-
-    /// 没有照片的站：站名排满一张，挑让字最大的排法。纸本竖排，从右往左。
+    /// 没有图的站：站名排满一张，挑让字最大的排法。纸本竖排，从右往左。
     static func nameCard(_ c: CGContext, _ name: String, _ r: CGRect, _ index: Int, paper: Bool) {
         let t = name.filter { !" ·，。、！？「」《》（）()".contains($0) }.map(String.init), w = Double(r.width), h = Double(r.height), u = w / 60
         guard !t.isEmpty else { return }

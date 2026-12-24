@@ -5,8 +5,8 @@ struct SRPassportTally: Equatable {
     enum Kind: Equatable { case stop, clue, item, die }
     /// 标题从 at 起数，每 step 毫秒加一，数到 count。
     struct Beat: Equatable { var kind: Kind, at: Double, count: Int, step: Double }
-    /// 数到这里标题换回地点和日期；最后一样最晚这时候落；东西最多摆几样。
-    static let shows = 1440.0, latest = 1210.0, most = 4
+    /// 数到这里标题换回地点和日期；最后一样最晚这时候落；东西最多摆几样。四样以上挤在原来四样的那一会儿里落完，整段不变长。
+    static let shows = 1440.0, latest = 1210.0, most = 12
 
     private(set) var beats: [Beat] = []
     /// 每一站、每样东西、每颗骰子几时落。线索只有一张条子，没有线索是 nil。
@@ -25,7 +25,7 @@ struct SRPassportTally: Equatable {
             return start
         }
         if clues > 0 { clue = beat(.clue, clues) }
-        if things > 0 { let start = beat(.item, things); items = (0..<things).map { start + Double($0) * 80 } }
+        if things > 0 { let start = beat(.item, things); items = (0..<things).map { start + Double($0) * min(80, 240 / Double(max(1, things - 1))) } }
         if rolls > 0 { let start = beat(.die, rolls); dice = (0..<rolls).map { start + Double($0) * 80 } }
         // 东西太多就整个压紧，最后一样落完还剩一口气。
         let last = (stops + items + dice + [clue ?? 0]).max() ?? 0

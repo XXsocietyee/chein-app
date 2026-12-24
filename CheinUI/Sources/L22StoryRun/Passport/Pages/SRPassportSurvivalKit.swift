@@ -127,20 +127,14 @@ enum SRPassportSurvivalKit {
             write(row, set.size, face, color, at: CGPoint(x: at, y: middle + (CGFloat(i) - CGFloat(set.rows.count - 1) / 2) * step + set.size * 0.355), align: align, gap: gap, in: x)
         }
     }
-    /// 折行：标点不站在行首，开引号不留在行尾，最后不剩一两个字。
-    static func wrap(_ text: String, _ limit: Int) -> [String] {
-        var a = Array(text), out: [String] = []
-        let m = max(4, limit), stop = Set("，。！？；…"), close = Set("」』）"), tail = Set("，。、！？…；：」』）》"), open = Set("「『（《")
-        while a.count > m {
-            var n = a.count - m < 4 ? max(4, a.count - 6) : m, i = min(n, m)
-            while Double(i) > Double(m) * 0.55 {
-                if stop.contains(a[i - 1]), !close.contains(a[i]), a.count - i >= 4 { n = i; break }
-                i -= 1
-            }
-            while n > 1, tail.contains(a[n]) || open.contains(a[n - 1]) { n -= 1 }
-            out.append(String(a[0..<n])); a.removeFirst(n)
+    static func rect(_ b: SRPassportBox) -> CGRect { CGRect(x: b.x, y: b.y, width: b.width, height: b.height) }
+    /// 排进一块地方的几行字，上下居中；放不下就换行、缩小，一个字不丢。
+    static func lines(_ text: String, _ b: SRPassportBox, _ most: Double, _ face: String, _ color: CGColor, align: CGFloat = 0, lead: Double = 1.2, in x: CGContext) {
+        let set = SRPassportPlaces.rows(text, width: b.width, height: b.height, most: most, lead: lead), left = CGFloat(b.x) + CGFloat(b.width) * align
+        for (i, row) in set.rows.enumerated() {
+            let middle = b.midY + (Double(i) - Double(set.rows.count - 1) / 2) * set.size * lead
+            write(row, CGFloat(set.size), face, color, at: CGPoint(x: left, y: CGFloat(middle + set.size * 0.355)), align: align, in: x)
         }
-        return a.isEmpty ? out : out + [String(a)]
     }
 
     // MARK: 数

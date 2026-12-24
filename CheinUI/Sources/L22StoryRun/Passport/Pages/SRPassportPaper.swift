@@ -10,7 +10,7 @@ struct SRPassportPaper: SRPassportArt {
     private typealias Things = SRPassportPaperThings
 
     private let t: SRPassportContent, W: Double, H: Double, scale: Double, seed: Int
-    private let visas: [SRPassportPaperKit.Visa], trail: [CGPoint]
+    private let book: SRPassportBook, trail: [CGPoint]
     private static let ink = SIMD3(0.122, 0.176, 0.667)
     private var ink: CGColor { Kit.rgb(Self.ink.x * 255, Self.ink.y * 255, Self.ink.z * 255) }
 
@@ -18,39 +18,71 @@ struct SRPassportPaper: SRPassportArt {
         // 线索条上的楷体要先登记
         _ = SkinFont.body(.paper)
         t = content.downward; W = Double(page.width); H = Double(page.height); self.scale = Double(scale)
-        seed = Kit.seed(content.title); visas = Kit.visas(t, W, H); trail = Kit.trail(t, W, H)
+        seed = Kit.seed(content.title); book = content.book; trail = Kit.trail(t, W, H)
     }
 
-    /// 双数是上面那面，单数是下面那面。六个跨页盖着走过的站，然后是照片和章、空白、结局、清点。
-    let count = 20
+    /// 双数是上面那面，单数是下面那面。先是各站，再是照片和章，最后是清点。
+    var count: Int { book.count }
 
     func sheet(_ index: Int) -> SRPassportSheet {
         let up = index % 2 == 0
-        switch index / 2 {
-        case Kit.visaSpreads: return main(up)
-        case Kit.visaSpreads + 2 where !t.ending.isEmpty: return last(up)
-        case Kit.visaSpreads + 3: return bag(up)
-        default: return visa(index / 2, up)
-        }
+        return book.isTally(index) ? bag(up) : book.isSeal(index) ? main(up) : visit(index, up)
     }
 
     // MARK: 每一页
 
-    private func visa(_ spread: Int, _ up: Bool) -> SRPassportSheet {
-        let c = paper(up)
-        Ink.marks(c, W, H) { _, _ in false }
-        c.setBlendMode(.normal)
-        for v in visas where v.spread == spread && v.isUp == up {
-            let image = SRPassportPaperStamp.image(stop: v.name, date: t.date, route: t.title, ink: Self.ink, seed: v.seed, side: v.size, scale: scale)
-            Kit.keep(c) {
-                c.translateBy(x: v.x, y: v.y); c.rotate(by: v.turn); c.setAlpha(v.alpha)
-                Kit.picture(c, image, CGRect(x: -v.size / 2, y: -v.size / 2, width: v.size, height: v.size))
+    /// 走过的站：一枚大邮票贴在左边或右边，站名是墨印的，旁边盖着那一站的木章。
+    private func visit(_ index: Int, _ up: Bool) -> SRPassportSheet {
+        let places = t.places(index, W, H)
+        return finish(printed(up, over: places.flatMap { [$0.picture, $0.name, $0.time, $0.stamp].compactMap { $0 } }) { c in
+            for p in places {
+                let salt = seed + (p.stop + 1) * 7
+                if let b = p.picture {
+                    let turn = p.name == nil ? 0 : p.turn * 0.12
+                    stick(c, Things.postage(t.visited(p.stop).image, t.name(p.stop), CGSize(width: b.width, height: b.height), W, scale, salt, max(0, p.stop)), b, turn)
+                }
+                if let b = p.name { Kit.lines(c, t.name(p.stop), b, p.most, .black, ink) }
+                if let b = p.time { Kit.lines(c, t.visited(p.stop).day, b, W * 0.036, .medium, ink) }
+                if let b = p.stamp {
+                    let words = t.engraving(p.stop, side: b.width, W), image = SRPassportPaperStamp.image(stop: words.stop, date: t.date, route: words.route, ink: Self.ink, seed: salt, side: b.width, scale: scale)
+                    Kit.keep(c) { c.translateBy(x: b.midX, y: b.midY); c.rotate(by: p.turn); c.setAlpha(0.9); Kit.picture(c, image, CGRect(x: -b.width / 2, y: -b.height / 2, width: b.width, height: b.height)) }
+                }
             }
+        }, up)
+    }
+    /// 走过的那条线：钢笔画的，起点空心，线头落在最后一站那枚邮票上。
+    private func walk(_ up: Bool) -> CGContext {
+        let g = t.walk(W, H), names = t.walkedNames
+        return printed(up, over: g.dots.map(\.name) + [g.picture, g.caption].compactMap { $0 }) { c in
+            Kit.keep(c) { c.setLineCap(.round); c.setLineJoin(.round); Kit.stroke(c, Kit.path(g), ink, W * 0.0042) }
+            for (i, d) in g.dots.enumerated() {
+                Kit.fill(c, Kit.ring(d.x, d.y, W * 0.0085), i == 0 ? Kit.rgb(238, 243, 253) : ink)
+                if i == 0 { Kit.stroke(c, Kit.ring(d.x, d.y, W * 0.0085), ink, W * 0.0042) }
+                Kit.lines(c, names[i], d.name, g.most, .black, ink, align: 0.5)
+            }
+            if let b = g.caption { Kit.lines(c, names[names.count - 1], b, W * 0.045, .black, ink, align: 0.5) }
+            if let b = g.picture { stick(c, Things.postage(t.visited(t.stops.count - 1).image, names[names.count - 1], CGSize(width: b.width, height: b.height), W, scale, seed + 3, t.stops.count - 1), b, 0.012) }
         }
-        return finish(c, up)
+    }
+    /// 印好底纹的一面，坐标从这一面的左上角起。over 那几块底下不印小图标。
+    private func printed(_ up: Bool, over boxes: [SRPassportBox], _ draw: (CGContext) -> Void) -> CGContext {
+        let c = paper(up), top = up ? -H : 0, z = W * 0.02
+        Ink.marks(c, W, H) { a, b in boxes.contains { $0.has(a, b - top, near: z) } }
+        c.setBlendMode(.normal)
+        Kit.keep(c) { c.translateBy(x: 0, y: top); draw(c) }
+        return c
+    }
+    /// 贴在纸上，带影子。
+    private func stick(_ c: CGContext, _ image: CGImage, _ b: SRPassportBox, _ turn: Double) {
+        Kit.keep(c) {
+            c.translateBy(x: b.midX, y: b.midY); c.rotate(by: turn); Kit.lift(c, 1.6, scale)
+            Kit.picture(c, image, CGRect(x: -b.width / 2, y: -b.height / 2, width: b.width, height: b.height))
+        }
     }
 
     private func main(_ up: Bool) -> SRPassportSheet {
+        // 一张都没拍：上面那页印走过的那条线
+        if up, !t.hasPhotos { return finish(walk(true), true) }
         let at = Kit.sealAt, x = at.x * W, y = at.y * H, r = at.r * W
         func page(_ isStamped: Bool) -> CGContext {
             let c = paper(up)
@@ -62,7 +94,7 @@ struct SRPassportPaper: SRPassportArt {
             }
             c.setBlendMode(.normal)
             if up { return c }
-            if isStamped { Kit.picture(c, printed(), CGRect(x: x - r / 0.96, y: y - r / 0.96, width: r / 0.48, height: r / 0.48)) } else { SRPassportPaperStamp.ghost(c, x, y, r, ink, scale) }
+            if isStamped { Kit.picture(c, pressed(), CGRect(x: x - r / 0.96, y: y - r / 0.96, width: r / 0.48, height: r / 0.48)) } else { SRPassportPaperStamp.ghost(c, x, y, r, ink, scale) }
             Ink.gem(c, t, W, H, scale)
             Kit.words(c, t, W, H, ink)
             // 网页是 0.6，在浅纸上只有 3.3 倍，小字要 4.5
@@ -74,22 +106,13 @@ struct SRPassportPaper: SRPassportArt {
         return sheet
     }
 
+    /// 上面那页的东西自己会落下来；没有东西也没有图，就是走过的那条线。
     private func bag(_ up: Bool) -> SRPassportSheet {
-        let c = paper(up)
-        Ink.marks(c, W, H) { _, _ in false }
-        c.setBlendMode(.normal)
-        if !up { Things.found(c, t, W, H, scale, seed, Self.ink) }
-        return finish(c, up)
-    }
-
-    /// 上面一朵花托着徽章，下面是结局原文。
-    private func last(_ up: Bool) -> SRPassportSheet {
-        let c = paper(up)
-        Ink.marks(c, W, H) { a, b in b > 0 && a < W * 0.97 && b > H * 0.08 && b < H * 0.94 }
-        Ink.rose(c, W * 0.5, -H * 0.5, W * 0.078, W * 0.30, scale)
-        c.setBlendMode(.normal)
-        if !up { Kit.ending(c, t.ending, W, H, ink, ink) }
-        return finish(c, up)
+        if up, t.tallyIsLine { return finish(walk(true), true) }
+        let g = t.notes(W, H)
+        return finish(printed(up, over: up ? [] : g.dice + [g.slip, g.said].compactMap { $0 }) { c in
+            if !up { Things.found(c, t, g, W, scale, seed, Self.ink) }
+        }, up)
     }
 
     /// 纸和满页的波浪，后面的线都一层层压深。
@@ -115,16 +138,19 @@ struct SRPassportPaper: SRPassportArt {
         guard all.indices.contains(index) else { return nil }
         return Things.print(all[index], size, W, scale)
     }
-    /// 走过的一站：带齿孔的小邮票；没有照片就排站名。最后那枚大的写站名和第几站。
+    /// 走过的一站：带齿孔的小邮票；没有图就排站名。最后那枚大的写站名和第几站。
     func stop(_ index: Int, _ size: CGSize) -> CGImage { Things.stub(t, index, size, scale, seed) }
-    func item(_ index: Int, _ size: CGSize) -> CGImage { Things.rubbing(t.items[index], Double(size.width), scale, seed + index) }
+    func item(_ index: Int, _ size: CGSize) -> CGImage { 
+        let item = t.items[index]
+        return item.picture == nil ? Things.label(item.name, size, scale, seed + index) : Things.rubbing(item, Double(min(size.width, size.height)), scale, seed + index)
+    }
 
     // MARK: 章、封皮、桌面
 
     /// 木柄邮戳：座、颈、柄三件排在一张里，翻页那边一件件放。
     func seal() -> CGImage { SRPassportPaperSeal.picture() }
     /// 木章印下去的那一枚，透明底；正中压在下面那面的 (0.683 W, 0.455 H)，边长是 0.46875 W。
-    private func printed() -> CGImage {
+    private func pressed() -> CGImage {
         SRPassportPaperStamp.image(stop: t.stops.last?.name ?? "", date: t.date, route: t.title, ink: Self.ink, seed: seed, side: Kit.sealAt.r * 2 * W / 0.96, scale: scale)
     }
     /// 封皮四边比纸多出 0.013 W，靠中缝那边不多；顶边是中缝。

@@ -4,10 +4,10 @@ import SwiftUI
 import UIKit
 
 /// 假画，只给预览用：四套真的画（a7-page1、a7-page2）合进来就不走它了。
-/// 纸面怎么排也写在这里：前六个跨页是走过的站，第七个是照片和印（第 12、13 面），中间两个空的，最后两面是清点。
+/// 先后照 SRPassportBook：各站，照片和印，清点。
 struct SRPassportPreviewArt: SRPassportArt {
     let content: SRPassportContent, page: CGSize, scale: CGFloat
-    let count = 20
+    var count: Int { content.book.count }
     init(content: SRPassportContent, page: CGSize, scale: CGFloat) { self.content = content; self.page = page; self.scale = scale }
 
     private let ink = UIColor(red: 0.122, green: 0.176, blue: 0.667, alpha: 1)
@@ -32,14 +32,16 @@ struct SRPassportPreviewArt: SRPassportArt {
         func paper(_ isStamped: Bool) -> CGImage {
             draw(page) { c in
                 UIColor(red: 0.90, green: 0.92, blue: 0.97, alpha: 1).setFill(); c.fill(CGRect(origin: .zero, size: page))
-                if index < 12, !content.stops.isEmpty { ring(c, CGPoint(x: page.width * (index % 2 == 0 ? 0.66 : 0.34), y: page.height / 2), sealSize * 0.9, content.stops[index % content.stops.count].name) }
-                if index == 13 {
+                let book = content.book, isLow = index % 2 == 1
+                if index < book.front.count { for p in content.places(index, page.width, page.height) { if let b = p.stamp { ring(c, CGPoint(x: b.midX, y: b.midY), b.width / 2, content.name(p.stop)) } else if let b = p.picture { write(content.name(p.stop), b.height * 0.2, CGPoint(x: b.x, y: b.midY), ink) } } }
+                if book.isTally(index), isLow { write(content.closing, page.width * 0.05, CGPoint(x: page.width * 0.05, y: page.height * 0.7), ink) }
+                if book.isSeal(index), isLow {
                     write(content.city, page.width * 0.07, CGPoint(x: page.width * 0.05, y: page.height * 0.3), ink)
                     ring(c, sealSpot, sealSize * 0.95, content.city, isDashed: !isStamped)
                 }
             }
         }
-        return SRPassportSheet(ink: paper(false), stamped: index == 13 ? paper(true) : nil, glow: nil, shine: draw(page) { c in
+        return SRPassportSheet(ink: paper(false), stamped: content.book.isSeal(index) && index % 2 == 1 ? paper(true) : nil, glow: nil, shine: draw(page) { c in
             UIColor(red: 0.5, green: 0.3, blue: 0.9, alpha: 0.5).setStroke()
             for y in stride(from: CGFloat(4), to: page.height, by: 8) { c.stroke(CGRect(x: 0, y: y, width: page.width, height: 0.01), width: 0.5) }
         })

@@ -78,6 +78,9 @@ final class SRPassportSurface: MTKView {
             let on = photos[i] == hidden ? 0 : d.opacity
             if i == 0 { slots[12].x = Float(d.z / 260); slots[12].y = Float(on) } else { slots[12].z = Float(d.z / 260); slots[12].w = Float(on) }
         }
+        // 盖章那一页不在上片上，上片就没有它们的影子
+        let shots = (slots[9], slots[10])
+        if o.top != 0 { slots[9] = .zero; slots[10] = .zero }
         let cast = lid + bend * 0.6, normal = P(view.x.z, view.y.z, view.z.z)
         set(13, cos(cast), sin(cast), Ease.smooth(0.62, 1, q), 1 - Ease.smooth(0.93, 1, q))
         set(14, o.sweep, o.shine, o.rain, o.flash); set(15, Double(drawableSize.width), Double(drawableSize.height), (normal * light).sum(), o.dim); set(16, 0, 1, 0, o.dark)
@@ -107,7 +110,7 @@ final class SRPassportSurface: MTKView {
 
         /// 一页。facing：1 只画正面，-1 只画背面，0 都画。
         func page(_ spread: Int, isLow: Bool, wet: Double = 0, bright: Double = 1, facing: Double = 0) {
-            guard let face = store.faces[SRPassportScript.face(spread, low: isLow, count: store.count)] ?? store.blank.map({ .init(ink: $0) }) else { return }
+            guard let face = store.faces[store.book.face(spread, low: isLow)] ?? store.blank.map({ .init(ink: $0) }) else { return }
             set(17, wet, bright, facing, facing < 0 ? 1 : 0)
             let isSeal = spread == 0 && isLow
             slots[20].z = Float(!isSeal ? 1e5 : o.isStamped ? o.ink * SRPassportCamera.seal.r * W : 0)
@@ -154,21 +157,24 @@ final class SRPassportSurface: MTKView {
         let middle = view(SRPassportCamera.fold(0, H / 2, 0, lid)) - away, wn = view(P(0, sin(lid), cos(lid))), at = middle * scale
         let isOpen = -wn.x * at.x - wn.y * at.y + wn.z * (SRPassportCamera.eye - at.z) > 0
         func cover() { set(18, shell.x, shell.y, shell.z); slots[20].z = o.isStamped ? 1 : 0; e.setFragmentTexture(store.cover, index: 0); draw(.front, M.front) }
-        func stuck() {
+        /// 照片和贴纸。facing 是 -1 时盖章那一页正跟着一张纸翻，它们贴在那张纸的背面。
+        func stuck(facing: Double = 1) {
             var n = 0
             for (i, thing) in store.things.enumerated() where thing.place.spread == 0 {
                 let isPhoto = thing.place.kind != .sticker, d = o.drops[isPhoto ? min(n, 1) : 2]
                 if isPhoto { n += 1 }
                 if i == hidden { continue }
-                card(thing.place, thing.texture, x: d.x * W, v: d.y * W, z: d.z + (isPhoto ? 0 : 4.8), turn: d.turn, scale: d.scale, opacity: d.opacity, shine: o.shine * (isPhoto ? 0.34 : 0.12), curl: isPhoto && look != .cyber ? 1 : 0)
+                card(thing.place, thing.texture, x: d.x * W, v: d.y * W, z: facing * (d.z + (isPhoto ? 0 : 4.8)) - (facing < 0 ? 2.4 : 0), turn: d.turn, scale: d.scale, opacity: d.opacity, shine: o.shine * (isPhoto ? 0.34 : 0.12), curl: isPhoto && look != .cyber && facing > 0 ? 1 : 0, facing: facing)
             }
         }
         high()
         if isOpen {
-            half(o.top, isLow: false); stuck()
+            // 上面压着一张翻平的纸时，底下那面没有备，拿压着的那一面垫，边上不露黑线
+            let under = store.faces[store.book.face(o.top, low: false)] == nil ? o.leaves.first(where: \.isResting)?.back ?? o.top : o.top
+            half(under, isLow: false); if o.top == 0 { stuck() }
             for leaf in o.leaves { sheet(leaf) }
         } else {
-            stuck(); side(M.block, edges, isPaper: true); side(M.shell, shell, isPaper: false); cover()
+            if o.top == 0 { stuck() }; side(M.block, edges, isPaper: true); side(M.shell, shell, isPaper: false); cover()
         }
 
         /// 每一张纸两面都印着东西，跟着纸一起弯。外沿走在前面时背面盖着正面，落在后面时反过来。
@@ -182,8 +188,11 @@ final class SRPassportSurface: MTKView {
                 e.setCullMode(.back); things(l.front, isLow: true, facing: 1); e.setCullMode(.none)
             }
             func back() {
-                set(6, -1, 1, 0, 0); set(8, l.root * radian, l.bend / H, 1); shade(l.isResting ? shadow.top : nil); page(l.back, isLow: false, facing: -1)
-                e.setCullMode(.back); things(l.back, isLow: false, facing: -1); e.setCullMode(.none); shade(nil)
+                set(6, -1, 1, 0, 0); set(8, l.root * radian, l.bend / H, 1); shade(l.isResting ? shadow.top : nil)
+                // 照片的影子落在它们贴着的那张纸上
+                if l.back == 0 { (slots[9], slots[10]) = shots }
+                page(l.back, isLow: false, facing: -1); slots[9] = .zero; slots[10] = .zero
+                e.setCullMode(.back); things(l.back, isLow: false, facing: -1); if l.back == 0 { stuck(facing: -1) }; e.setCullMode(.none); shade(nil)
             }
             if l.bend >= 0 { face(); back() } else { back(); face() }
             slots[4].z = 0; (slots[9], slots[10]) = photos; slots[13] = over

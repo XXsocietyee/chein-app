@@ -88,17 +88,6 @@ final class SRPassportTests: XCTestCase {
         }
     }
 
-    func testFacesCountFromTheFirstPageSeen() {
-        XCTAssertEqual(SRPassportScript.face(SRPassportScript.first, low: false, count: 20), 0)
-        XCTAssertEqual(SRPassportScript.face(0, low: false, count: 20), 12)
-        XCTAssertEqual(SRPassportScript.face(0, low: true, count: 20), 13)
-        XCTAssertEqual(SRPassportScript.face(SRPassportScript.last, low: true, count: 20), 19)
-        XCTAssertEqual(SRPassportScript.face(SRPassportScript.last, low: true, count: 16), 15)
-        for count in [2, 14, 16, 20, 24] { for spread in SRPassportScript.first...SRPassportScript.last { for low in [false, true] {
-            XCTAssertTrue((0..<count).contains(SRPassportScript.face(spread, low: low, count: count)))
-        } } }
-    }
-
     // MARK: 手
 
     func testHalfwayDecidesWhereItFalls() {
@@ -154,9 +143,10 @@ final class SRPassportTests: XCTestCase {
     // MARK: 东西
 
     func testThingsStayOnThePageAndLandInTime() {
-        for (w, h) in Self.screens { for stops in 0...12 { for items in 0...5 {
+        for (w, h) in Self.screens { for stops in 0...12 { for items in 0...14 {
             let camera = SRPassportCamera(width: w, height: h)
-            for thing in SRPassportLayout.tally(stops: stops, clues: 1, items: items, dice: 3, width: camera.width, height: camera.height) {
+            for thing in SRPassportLayout.tally(stops: stops, hasImages: true, clues: 1, items: items, named: [1, 4, 9], dice: 3, width: camera.width, height: camera.height) {
+                XCTAssertFalse(thing.isLow, "下页印着纸条和点数，不落东西")
                 XCTAssertGreaterThan(thing.width, 0)
                 XCTAssertLessThanOrEqual(abs(thing.x) + thing.width / 2, camera.width / 2 + 1, "\(w) \(stops) \(items) \(thing.kind)")
                 XCTAssertLessThanOrEqual(thing.at + SRPassportThing.fallLong, T.Tally.long - T.Tally.turn.to)

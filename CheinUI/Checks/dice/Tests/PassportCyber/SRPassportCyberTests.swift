@@ -32,7 +32,7 @@ final class SRPassportCyberTests: XCTestCase {
             for i in 0..<art.count {
                 let sheet = art.sheet(i)
                 for layer in [sheet.stamped, sheet.glow, sheet.shine].compactMap({ $0 }) { XCTAssertEqual([layer.width, layer.height], [sheet.ink.width, sheet.ink.height]) }
-                if i / 2 == SRPassportSurvivalSpread.before { XCTAssertEqual(sheet.glow != nil, hasRoad); XCTAssertEqual(sheet.stamped != nil, i % 2 == 1) }
+                if c.book.isSeal(i) { XCTAssertEqual(sheet.glow != nil, i % 2 == 0 || hasRoad, "没拍照的上页是走过的那条线，自己发光"); XCTAssertNotNil(sheet.stamped) }
             }
             XCTAssertNil(art.photo(0, CGSize(width: 40, height: 50)))
             XCTAssertEqual(art.stop(0, CGSize(width: 40, height: 48)).width, 40)

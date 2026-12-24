@@ -27,7 +27,7 @@ final class SRPassportPaperTests: XCTestCase {
         let long = "很久以前就关了门的那一家临街旧书店二楼靠窗的位置"
         for n in [1, 12] {
             let short = art(stops: n), wide = art(stops: n, name: long)
-            for i in 12..<short.count {
+            for i in 0..<short.count {
                 let a = short.sheet(i), b = wide.sheet(i)
                 for (p, q) in zip(layers(a), layers(b)) {
                     let x = try XCTUnwrap(bytes(p)), y = try XCTUnwrap(bytes(q)), strip = 4 * Int(page.width * 2 * 0.02)

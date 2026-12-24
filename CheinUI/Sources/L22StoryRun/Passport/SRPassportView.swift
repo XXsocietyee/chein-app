@@ -5,7 +5,7 @@ import SwiftUI
 
 /// 护照：飞进来、掀开、连翻，停下来等「盖章」；按了接着盖章、清点，再停下来归手翻，按「回到票夹」合上，书退到票的背后就叫 onDone。
 struct SRPassportView: View {
-    let look: Look
+    let look: Look, content: SRPassportContent
     weak var feel: DGFeelSink?
     let onDone: () -> Void
     @StateObject private var show: SRPassportShow
@@ -15,7 +15,7 @@ struct SRPassportView: View {
     @Environment(\.scenePhase) private var phase
 
     init(content: SRPassportContent, look: Look, feel: DGFeelSink? = nil, onDone: @escaping () -> Void) {
-        self.look = look; self.feel = feel; self.onDone = onDone
+        self.look = look; self.content = content; self.feel = feel; self.onDone = onDone
         _show = StateObject(wrappedValue: SRPassportShow(content: content, look: look))
     }
 
@@ -42,8 +42,9 @@ struct SRPassportView: View {
             .onAppear { show.isStill = reduced; show.feel = feel; show.onDone = onDone; show.start() }
             .onDisappear { show.pause() }
             .onChange(of: phase) { _, now in now == .active ? show.start() : show.pause() }
+            .onChange(of: content.late) { _, _ in show.renew(content) }
         } else {
-            SRPassportFlat(content: show.content, look: look, onDone: onDone)
+            SRPassportFlat(content: content, look: look, onDone: onDone)
         }
     }
 
@@ -58,7 +59,7 @@ struct SRPassportView: View {
             .gesture(DragGesture(minimumDistance: 0).updating($isTouching) { _, on, _ in on = true }.onChanged(show.touch).onEnded(show.release))
             .onChange(of: isTouching) { _, on in if !on { show.cancel() } }
             .accessibilityElement()
-            .accessibilityLabel("护照，第 \(show.page + 1) 页，共 \(SRPassportHand.spreads.count) 页")
+            .accessibilityLabel("护照，第 \(show.page + 1) 页，共 \(show.book.turns.count) 页")
             .accessibilityValue(show.content.spoken(page: show.page))
             .accessibilityAdjustableAction { show.turn($0 == .increment ? 1 : -1) }
             .accessibilityAction(named: "上一页") { show.turn(-1) }
@@ -138,11 +139,13 @@ private struct SRPassportLens: View {
     }
 }
 
-/// 拿不到显卡：平着的两页，点上半、下半翻。
+/// 拿不到显卡：平着的几页，点上半往前翻、下半往后翻。画好一跨页看一跨页，只留眼前的。
 private struct SRPassportFlat: View {
     let content: SRPassportContent, look: Look, onDone: () -> Void
-    @State private var page = 1
+    @State private var page: Int?
     @State private var faces: [CGImage] = []
+    private struct Wanted: Equatable { var page: Int, late: Int, width: Double }
+    private var here: Int { page ?? content.book.turns.count - 1 }
     @Environment(\.displayScale) private var scale
 
     var body: some View {
@@ -152,37 +155,68 @@ private struct SRPassportFlat: View {
                 Color.black
                 VStack(spacing: 0) {
                     ForEach([0, 1], id: \.self) { half in
-                        Group { if faces.count == 4 { Image(decorative: faces[page * 2 + half], scale: scale).resizable() } else { Color.clear } }
+                        Group { if faces.count == 2 { Image(decorative: faces[half], scale: scale).resizable() } else { Color.clear } }
                             .frame(width: camera.width, height: camera.height).contentShape(Rectangle())
-                            .onTapGesture { withAnimation(.linear(duration: 0.2)) { page = half } }
+                            .onTapGesture { turn(half == 0 ? -1 : 1) }
                     }
                 }
-                .accessibilityElement().accessibilityLabel("护照，第 \(page + 1) 页，共 2 页").accessibilityValue(content.spoken(page: page))
-                .accessibilityAdjustableAction { page = $0 == .increment ? 1 : 0 }
+                .accessibilityElement().accessibilityLabel("护照，第 \(here + 1) 页，共 \(content.book.turns.count) 页").accessibilityValue(content.spoken(page: here))
+                .accessibilityAdjustableAction { turn($0 == .increment ? 1 : -1) }
                 SRPassportButton(title: "回到票夹", isOn: true, action: onDone).position(x: box.size.width / 2, y: box.size.height - 57)
             }
-            .task {
-                let content = self.content, look = self.look, scale = self.scale
-                faces = await Task.detached {
-                    let art = SRPassportArtFor.make(look, content: content, page: CGSize(width: camera.width, height: camera.height), scale: scale)
-                    return SRPassportHand.spreads.flatMap { spread in [false, true].map { low -> CGImage in
-                        art.flat(SRPassportScript.face(spread, low: low, count: art.count))
-                    } }
+            .task(id: Wanted(page: here, late: content.late, width: camera.width)) {
+                let content = self.content, look = self.look, scale = self.scale, spread = content.book.turns[here]
+                let next = await Task.detached {
+                    let art = SRPassportArtFor.make(look, content: content, page: CGSize(width: camera.width, height: camera.height), scale: scale), tally = Self.tally(content, art, camera, spread)
+                    return [false, true].map { low -> CGImage in Self.lay(art.flat(content.book.face(spread, low: low)), low ? [] : tally, camera, scale) }
                 }.value
+                if !Task.isCancelled { faces = next }
             }
         }
         .ignoresSafeArea()
+    }
+    private func turn(_ way: Int) { withAnimation(.linear(duration: 0.2)) { page = min(content.book.turns.count - 1, max(0, here + way)) } }
+
+    /// 会落下来的那几样，这里直接放在页上。
+    private nonisolated static func tally(_ content: SRPassportContent, _ art: any SRPassportArt, _ camera: SRPassportCamera, _ spread: Int) -> [(thing: SRPassportThing, picture: CGImage)] {
+        let named = Set(content.items.indices.filter { content.items[$0].picture == nil }), photos = min(2, content.stops.filter { $0.photo != nil }.count)
+        let all = SRPassportLayout.front(photos: photos, stickerRatio: nil, width: camera.width)
+            + SRPassportLayout.tally(stops: content.stops.count, hasImages: content.hasImages, clues: content.clues, items: content.items.count, named: named, dice: content.dice.count, width: camera.width, height: camera.height)
+        return all.filter { $0.spread == spread }.compactMap { thing -> (thing: SRPassportThing, picture: CGImage)? in
+            let size = CGSize(width: thing.width, height: thing.height), picture: CGImage?
+            switch thing.kind {
+            case .photo(let i): picture = art.photo(i, size)
+            case .stop(let i): picture = art.stop(i, size)
+            case .item(let i): picture = art.item(i, size)
+            case .sticker: picture = nil
+            }
+            return picture.map { (thing: thing, picture: $0) }
+        }
+    }
+    private nonisolated static func lay(_ page: CGImage, _ things: [(thing: SRPassportThing, picture: CGImage)], _ camera: SRPassportCamera, _ scale: CGFloat) -> CGImage {
+        guard !things.isEmpty else { return page }
+        let W = camera.width, H = camera.height
+        return SRPassportSurvivalKit.picture(CGSize(width: W, height: H), scale) { x in
+            SRPassportSurvivalKit.put(page, CGRect(x: 0, y: 0, width: W, height: H), in: x)
+            for (thing, picture) in things {
+                x.saveGState(); x.translateBy(x: thing.x + W / 2, y: H - thing.v); x.rotate(by: thing.turn * .pi / 180)
+                SRPassportSurvivalKit.put(picture, CGRect(x: -thing.width / 2, y: -thing.height / 2, width: thing.width, height: thing.height), in: x); x.restoreGState()
+            }
+        }
     }
 }
 
 extension SRPassportContent {
     /// 这一页写了什么，读屏用。空的不念。
     func spoken(page: Int) -> String {
-        let all: [String]
-        if page == 0 {
+        let book = self.book, turns = book.turns, all: [String]
+        if page < book.sealPage, turns.indices.contains(page) {
+            let up = book.front[page * 2], low = book.front[page * 2 + 1]
+            all = (up.isWide ? up.stops : up.stops + low.stops).flatMap { [name($0), stops[$0].day] }
+        } else if page == book.sealPage {
             all = [title, city, date, number] + stops.map(\.name) + [kilometres.map { String(format: "走了 %.1f 公里", $0) } ?? ""]
         } else {
-            all = stops.map { [$0.name, $0.day].filter { !$0.isEmpty }.joined(separator: " ") } + items.map(\.name) + dice.map { "掷出 \($0)" } + [echo, ending]
+            all = (items.isEmpty ? stops.map(\.name) : items.map(\.name)) + [clue] + dice.map { "掷出 \($0)" } + [closing]
         }
         return all.filter { !$0.isEmpty }.joined(separator: "，")
     }
