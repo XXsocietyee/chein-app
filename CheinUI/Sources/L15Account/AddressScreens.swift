@@ -189,6 +189,8 @@ struct AddressListScreen: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(LanePressStyle())
+            // The picked row is more than its tint for VoiceOver.
+            .accessibilityAddTraits(picked == person.id ? .isSelected : [])
             Button {
                 hub.go(CheinLink.to("address-edit"), params: ["id": person.id])
             } label: {
