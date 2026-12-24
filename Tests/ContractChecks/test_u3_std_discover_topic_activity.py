@@ -114,5 +114,11 @@ class ActivityListMeterTests(unittest.TestCase):
         self.assertIn('if event.pct >= 0 && event.pct < 100 {', src)
         self.assertNotIn('if event.pct >= 0 {', src)
 
+class RetryHapticTests(unittest.TestCase):
+    def test_retry_box_fires_no_success_haptic(self):
+        box = between(read(), 'fileprivate struct L02TARetryBox: View {', '\n}\n')
+        self.assertNotIn('.cheinHaptic(.success', box)
+        self.assertNotIn('done += 1', box)
+
 if __name__ == '__main__':
     unittest.main()

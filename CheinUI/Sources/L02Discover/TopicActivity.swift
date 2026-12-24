@@ -1089,13 +1089,12 @@ fileprivate struct L02TAStateBox: View {
 }
 
 /// `P.ui.error`: warn glyph, 网络开小差了 detail, 重试 goes busy (spinner) for 900 ms, then the page reloads
-/// with a success haptic (proto.js `busy-then`).
+/// (proto.js `busy-then`). No success haptic: the box does not know whether the reload worked.
 fileprivate struct L02TARetryBox: View {
     let title: CheinCopy
     let reload: () -> Void
     @Environment(\.cheinLang) private var lang
     @State private var busy = false
-    @State private var done = 0
 
     var body: some View {
         L02TAStateBox(
@@ -1106,7 +1105,6 @@ fileprivate struct L02TARetryBox: View {
             busy: busy,
             action: retry
         )
-        .cheinHaptic(.success, trigger: done)
         .accessibilityValue(Text(busy ? CheinCopy(zh: "正在重试", en: "Retrying").text(lang) : ""))
     }
 
@@ -1116,7 +1114,6 @@ fileprivate struct L02TARetryBox: View {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 900_000_000)
             busy = false
-            done += 1
             withAnimation(CheinMotion.push) { reload() }
         }
     }
