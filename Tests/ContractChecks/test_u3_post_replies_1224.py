@@ -1,0 +1,159 @@
+"""ui-3 batch 29 (12-24): like and reply under a comment on the live post page.
+
+The approved page (proto/studio-1221, threads.js `post-detail`) has a heart with a number and a reply button under every
+comment. The native page sends both through the community writer the old screen uses (`.communityCommentLike`,
+`.communityComment` on `.comment(postID:commentID:)`), offers them under the old screen's conditions, draws an answer as
+the approved page does (`↳ 名字：…`), and keeps repost hidden.
+"""
+import pathlib
+import re
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+L06 = ROOT / 'CheinUI/Sources/L06Messages'
+
+
+def code(path):
+    return path.read_text(encoding='utf-8')
+
+
+def body(src, signature):
+    """The text of one Swift function, from its signature to its closing brace."""
+    start = src.index(signature)
+    depth = 0
+    for index in range(src.index('{', start), len(src)):
+        if src[index] == '{':
+            depth += 1
+        elif src[index] == '}':
+            depth -= 1
+            if depth == 0:
+                return src[start:index + 1]
+    raise AssertionError(signature)
+
+
+class PostRepliesDataTests(unittest.TestCase):
+    def test_protocol_has_both_writes_with_a_failed_default(self):
+        src = code(ROOT / 'CheinUI/Sources/CheinRoute/CheinCommunity.swift')
+        self.assertIn('func setCommentLike(postID: Int, commentID: Int, liked: Bool) async -> CheinSafetyResult\n', src)
+        self.assertIn('func reply(postID: Int, commentID: Int, text: String) async -> CheinSafetyResult\n', src)
+        defaults = src[src.index('public extension CheinCommunityData {'):]
+        self.assertIn('var sendsCommentActions: Bool { false }', defaults)
+        self.assertIn('func setCommentLike(postID: Int, commentID: Int, liked: Bool) async -> CheinSafetyResult { .failed(message: nil) }', defaults)
+        self.assertIn('func reply(postID: Int, commentID: Int, text: String) async -> CheinSafetyResult { .failed(message: nil) }', defaults)
+
+    def test_live_sends_the_old_screens_commands_through_the_coordinator(self):
+        src = code(ROOT / 'App/CheinDataCommunityLive.swift')
+        like = body(src, 'func setCommentLike(')
+        self.assertIn('.communityCommentLike(enabled: liked, requestID: UUID().uuidString)', like)
+        self.assertIn('target: .comment(postID: postID, commentID: commentID)', like)
+        reply = body(src, 'func reply(')
+        self.assertIn('.communityComment(text: body, requestID: UUID().uuidString)', reply)
+        self.assertIn('target: .comment(postID: postID, commentID: commentID)', reply)
+        self.assertIn('session.socialActionCoordinator.sendImmediately(command, target: target, ownerID: owner)', src)
+        # Nothing new is sent: no request built here, no path written here.
+        self.assertNotIn('URLRequest', src)
+        self.assertNotIn('api/v1/community/comments', re.sub(r'///.*', '', src))
+        offered = body(src, 'var sendsCommentActions: Bool {')
+        self.assertIn('availability(for: .communityCommentLike(enabled: true, requestID: ""), target: probe) == .approved', offered)
+        self.assertIn('availability(for: .communityComment(text: "", requestID: ""), target: probe) == .approved', offered)
+
+    def test_the_released_app_admits_all_three_paths(self):
+        src = code(ROOT / 'Core/ChinaReviewedRouteCapability.swift')
+        self.assertIn('"/api/v1/community/comments/{}/actions": .liveInProduction', src)
+        self.assertIn('"/api/v1/community/posts/{}/comments": .liveInProduction', src)
+        # The unlike has no mark of its own and is in the owner grant, as the post's own unlike.
+        grant = src[src.index('static let socialRoamOwnerGrant'):]
+        grant = grant[:grant.index(']')]
+        self.assertIn('"/api/v1/community/comments/{}/actions/LIKE"', grant)
+        self.assertIn('"/api/v1/community/posts/{}/actions/LIKE"', grant)
+        for path in ('/api/v1/community/comments/{}/actions', '/api/v1/community/comments/{}/actions/LIKE',
+                     '/api/v1/community/posts/{}/comments'):
+            self.assertNotIn('"%s": .missing' % path, src)
+            self.assertNotIn('"%s": .newBackendOnly' % path, src)
+
+    def test_live_passes_parent_and_visible_state(self):
+        src = code(ROOT / 'App/CheinDataL06MessagesLive.swift')
+        self.assertIn('parentID: comment.parentID, rootID: comment.rootID,', src)
+        self.assertIn('visible: comment.lifecycle == "PUBLISHED" && comment.approvalState == "VISIBLE"', src)
+        self.assertIn('commentsOpen: post.lifecycle == "PUBLISHED" && post.commentPolicy != "OFF"', src)
+
+
+class PostRepliesPageTests(unittest.TestCase):
+    def setUp(self):
+        self.src = code(L06 / 'PostViews.swift')
+
+    def test_the_row_follows_the_offer(self):
+        row = body(self.src, 'private func replyRow(')
+        self.assertIn('if offersCommentLike(reply) || offersCommentReply(reply) {', row)
+        self.assertIn('if offersCommentLike(reply) {', row)
+        self.assertIn('if offersCommentReply(reply) {', row)
+        self.assertNotIn('if livePost == nil {', row)
+        menu = body(self.src, 'private func replyMenu(')
+        self.assertIn('if offersCommentReply(reply) { items.insert(L06MenuItem("回复", "Reply") { target(reply) }, at: 0) }', menu)
+
+    def test_heart_in_the_text_colour_never_red(self):
+        row = body(self.src, 'private func replyRow(')
+        self.assertIn('.foregroundStyle(reply.liked ? CheinPaper.ink : threadSecondary)', row)
+        self.assertNotRegex(row, r'danger|\.red\b|FF3040|CheinColor\.error')
+        self.assertIn('.accessibilityLabel(Text(CheinCopy(zh: "赞", en: "Like").text(lang)))', row)
+        self.assertIn('.accessibilityValue(Text(countText(reply.likes)))', row)
+        self.assertIn('.accessibilityAddTraits(reply.liked ? .isSelected : [])', row)
+        self.assertIn('CheinCopy(zh: "回复 \\(reply.who.zh)", en: "Reply to \\(reply.who.en)")', row)
+        self.assertEqual(row.count('.frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)'), 2)
+
+    def test_like_shows_at_once_and_is_taken_back(self):
+        like = body(self.src, 'private func likeLiveComment(')
+        self.assertTrue(like.split('\n')[1].strip() == 'if asksSignIn() { return }')
+        self.assertIn('guard !commentWrites.isLiking(commentID) else { return }', like)
+        self.assertIn('show: { setCommentLike(rowID, liked: next', like)
+        self.assertIn('setCommentLike(rowID, liked: before.liked, likes: before.likes)', like)
+        self.assertIn('guard !Task.isCancelled, liveID == postID', like)
+        self.assertIn('CheinSafety.failureText(result)', like)
+
+    def test_reply_keeps_the_text_until_done(self):
+        reply = body(self.src, 'private func replyLive(')
+        self.assertTrue(reply.split('\n')[1].strip() == 'if asksSignIn() { return }')
+        self.assertIn('commentWrites.reply(community, postID: id, commentID: commentID, text: text)', reply)
+        self.assertIn('guard !Task.isCancelled, liveID == id', reply)
+        failure = reply[reply.index('guard result == .done else {'):]
+        failure = failure[:failure.index('return\n') + 7]
+        self.assertNotIn('draft', failure)
+        self.assertIn('draft = L06CommentWrites.draft(after: result, typed: draft)', reply)
+        self.assertIn('await loadLive(id, keepShown: true)', reply)
+        send = body(self.src, 'private func sendReply(')
+        self.assertIn('replyLive(liveID, to: reply, text: text)', send)
+        target = body(self.src, 'private func target(')
+        self.assertIn('if asksSignIn() { return }', target)
+        self.assertIn('guard offersCommentReply(reply) else { return }', target)
+
+    def test_answer_in_the_approved_form(self):
+        rows = body(self.src, 'static func liveReplies(')
+        self.assertIn('zh += "\\n↳ \\(name.zh)：\\(answer.body)"', rows)
+        self.assertIn('replies: own.count', rows)
+        proto = code(ROOT / 'proto/pages/channel/threads.js')
+        self.assertIn("'\\n↳ '", proto)
+
+    def test_repost_stays_hidden_on_a_live_post(self):
+        repost = body(self.src, 'private var repostAct: some View {')
+        self.assertIn('if livePost == nil {', repost)
+
+
+class PostRepliesSampleTests(unittest.TestCase):
+    def test_reply_state_is_debug_only_and_listed(self):
+        sample = code(L06 / 'L06LiveSample.swift').strip()
+        self.assertTrue(sample.startswith('#if DEBUG'))
+        self.assertTrue(sample.endswith('#endif'))
+        self.assertEqual(sample.count('#if DEBUG'), 1)
+        self.assertIn('case "live-reply": answer = .reply', sample)
+        self.assertIn('extension L06LiveSample: CheinCommunityData {', sample)
+        self.assertIn('parentID: 9001, rootID: 9001', sample)
+        states = code(L06 / 'host-states.txt').split()
+        for state in ('post-detail@live', 'post-detail@live-reply'):
+            self.assertIn(state, states)
+        page = code(L06 / 'PostViews.swift')
+        writer = body(page, 'private var community: (any CheinCommunityData)? {')
+        self.assertIn('#if DEBUG\n        if let sample = L06Live.sample as? any CheinCommunityData { return sample }\n        #endif', writer)
+
+
+if __name__ == '__main__':
+    unittest.main()

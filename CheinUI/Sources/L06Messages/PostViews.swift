@@ -53,8 +53,8 @@ struct PostDetailView: View {
     @State private var liveGuest = false
     /// The live post is published with comments not OFF (`L06LivePost.commentsOpen`) and the viewer may comment.
     @State private var liveCommentsOpen = false
-    /// Live comments whose like is on its way to the server: a second tap on the same heart does nothing.
-    @State private var commentLikesSending: Set<String> = []
+    /// A live comment's like and reply: what is on its way to the server (a second tap on the same heart does nothing).
+    @State private var commentWrites = L06CommentWrites()
     /// 编辑 / 引用 / 展开编辑: the editor as a system sheet over this page, as the frame presents a new post. Its own lane,
     /// so 取消 asks 保存草稿 / 不保存 and the swipe down keeps typed text; the page under it stays.
     @State private var editor: L06EditorRequest?
@@ -1394,15 +1394,15 @@ struct PostDetailView: View {
         }
         sending = true
         Task { @MainActor in
-            let result = await community.reply(postID: id, commentID: commentID, text: text)
+            let answer: CheinSafetyResult? = await commentWrites.reply(community, postID: id, commentID: commentID, text: text)
             sending = false
-            guard !Task.isCancelled, liveID == id else { return }
+            guard !Task.isCancelled, liveID == id, let result = answer else { return }
             guard result == .done else {
                 let failure = CheinSafety.failureText(result)
                 session.toast(failure.zh, failure.en, haptic: .warning)
                 return
             }
-            draft = ""
+            draft = L06CommentWrites.draft(after: result, typed: draft)
             withAnimation(CheinMotion.glass) { replyTarget = nil }
             session.toast("回复已发送", "Reply sent")
             await loadLive(id, keepShown: true)
@@ -1414,25 +1414,22 @@ struct PostDetailView: View {
     private func likeLiveComment(_ reply: ThreadReply) {
         if asksSignIn() { return }
         guard let postID = liveID, let commentID = reply.commentID, offersCommentLike(reply), let community else { return }
-        guard !commentLikesSending.contains(reply.id) else { return }
+        guard !commentWrites.isLiking(commentID) else { return }
         let next = !reply.liked
         let before = (liked: reply.liked, likes: reply.likes)
-        commentLikesSending.insert(reply.id)
-        setCommentLike(reply.id, liked: next, likes: max(0, reply.likes + (next ? 1 : -1)))
+        let rowID = reply.id
         session.bump(next ? .light : .selection)
         Task { @MainActor in
-            let result = await community.setCommentLike(postID: postID, commentID: commentID, liked: next)
-            commentLikesSending.remove(reply.id)
-            guard !Task.isCancelled, liveID == postID else { return }
-            guard result == .done else {
-                // Only the state this tap showed is taken back; a read in between already has the server's.
-                if let row = replies.first(where: { $0.id == reply.id }), row.liked == next {
-                    setCommentLike(reply.id, liked: before.liked, likes: before.likes)
-                }
-                let text = CheinSafety.failureText(result)
-                session.toast(text.zh, text.en, haptic: .warning)
-                return
-            }
+            let answer: CheinSafetyResult? = await commentWrites.like(community, postID: postID, commentID: commentID, liked: next,
+                show: { setCommentLike(rowID, liked: next, likes: max(0, before.likes + (next ? 1 : -1))) },
+                undo: {
+                    // Only the state this tap showed is taken back; a read in between already has the server's.
+                    guard liveID == postID, let row = replies.first(where: { $0.id == rowID }), row.liked == next else { return }
+                    setCommentLike(rowID, liked: before.liked, likes: before.likes)
+                })
+            guard !Task.isCancelled, liveID == postID, let result = answer, result != .done else { return }
+            let text = CheinSafety.failureText(result)
+            session.toast(text.zh, text.en, haptic: .warning)
         }
     }
 
@@ -1469,18 +1466,15 @@ struct PostDetailView: View {
 
     /// The old screen's conditions for a comment's heart and reply (`SquareDetailView` comment row): a community post,
     /// not legacy; a comment the server shows; the viewer's v1 writer approved. A guest sees both and gets sign-in.
-    private func offersCommentLike(_ reply: ThreadReply) -> Bool {
-        guard livePost != nil else { return true }
-        guard context["generation"] != "legacy", reply.commentID != nil, reply.visible else { return false }
-        if liveGuest { return true }
-        return community?.sendsCommentActions == true
-    }
+    private func offersCommentLike(_ reply: ThreadReply) -> Bool { commentOffer(reply).like }
 
     /// The heart's conditions plus the post's `viewerCanComment`, a comment policy that is not OFF and a published post.
-    private func offersCommentReply(_ reply: ThreadReply) -> Bool {
-        guard livePost != nil else { return true }
-        guard offersCommentLike(reply) else { return false }
-        return liveGuest || liveCommentsOpen
+    private func offersCommentReply(_ reply: ThreadReply) -> Bool { commentOffer(reply).reply }
+
+    private func commentOffer(_ reply: ThreadReply) -> L06CommentWrites.Offer {
+        L06CommentWrites.offer(live: livePost != nil, legacy: context["generation"] == "legacy", commentID: reply.commentID,
+                               visible: reply.visible, guest: liveGuest, writer: community?.sendsCommentActions == true,
+                               commentsOpen: liveCommentsOpen)
     }
 
     /// Reposts and follows on a live post are not wired to a write: their entries are hidden.
@@ -1851,3 +1845,56 @@ struct L06Draft: Identifiable {
     var place = ""
 }
 
+/// A live comment's like and reply, apart from the page so the tests drive them (`PostRepliesTests`). The heart shows its
+/// new state at once (`show`, before the request) and is taken back after a refusal (`undo`); a second like of the same
+/// comment while one is on its way sends nothing; a reply goes with the comment as parent. Nothing counts as done before
+/// the server's answer.
+@MainActor
+final class L06CommentWrites {
+    struct Offer: Equatable {
+        var like: Bool
+        var reply: Bool
+    }
+
+    /// The old screen's conditions (`SquareDetailView` comment row). A sample post (`live == false`) keeps both. A live one:
+    /// a community post (not legacy), a comment the server shows, and the viewer's v1 writer approved; a guest sees both
+    /// and gets sign-in. Reply also needs the post's `viewerCanComment`, comments not OFF and a published post.
+    static func offer(live: Bool, legacy: Bool, commentID: Int?, visible: Bool, guest: Bool, writer: Bool,
+                      commentsOpen: Bool) -> Offer {
+        guard live else { return Offer(like: true, reply: true) }
+        guard !legacy, let commentID, commentID > 0, visible, guest || writer else { return Offer(like: false, reply: false) }
+        return Offer(like: true, reply: guest || commentsOpen)
+    }
+
+    /// What stays in the reply field after an answer: it is cleared only after `.done`.
+    static func draft(after result: CheinSafetyResult, typed: String) -> String {
+        result == .done ? "" : typed
+    }
+
+    private var liking: Set<Int> = []
+    private var replying = false
+
+    func isLiking(_ commentID: Int) -> Bool { liking.contains(commentID) }
+    var isReplying: Bool { replying }
+
+    /// nil: a like of this comment is already on its way and nothing was sent. Otherwise the server's answer.
+    func like(_ community: any CheinCommunityData, postID: Int, commentID: Int, liked next: Bool,
+              show: () -> Void, undo: () -> Void) async -> CheinSafetyResult? {
+        guard !liking.contains(commentID) else { return nil }
+        liking.insert(commentID)
+        show()
+        let result: CheinSafetyResult = await community.setCommentLike(postID: postID, commentID: commentID, liked: next)
+        liking.remove(commentID)
+        if result != .done { undo() }
+        return result
+    }
+
+    /// nil: a reply is already on its way and nothing was sent. Otherwise the server's answer.
+    func reply(_ community: any CheinCommunityData, postID: Int, commentID: Int, text: String) async -> CheinSafetyResult? {
+        guard !replying else { return nil }
+        replying = true
+        let result: CheinSafetyResult = await community.reply(postID: postID, commentID: commentID, text: text)
+        replying = false
+        return result
+    }
+}

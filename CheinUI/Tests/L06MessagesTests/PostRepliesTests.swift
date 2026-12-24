@@ -1,0 +1,208 @@
+import Testing
+import CheinRoute
+@testable import L06Messages
+
+/// Batch 29: the heart and reply under a live comment (`L06CommentWrites`, `PostDetailView.liveReplies`).
+@MainActor
+struct PostRepliesTests {
+    @Test func likeIsSentToTheServer() async {
+        let fake = FakeCommunity()
+        let writes = L06CommentWrites()
+        let seen = Counter()
+        let result = await writes.like(fake, postID: 5, commentID: 9, liked: true, show: { seen.shown += 1 }, undo: { seen.undone += 1 })
+        #expect(result == .done)
+        #expect(fake.likes.count == 1)
+        #expect(fake.likes.first?.postID == 5)
+        #expect(fake.likes.first?.commentID == 9)
+        #expect(fake.likes.first?.liked == true)
+        #expect(seen.shown == 1)
+        #expect(seen.undone == 0)
+        #expect(!writes.isLiking(9))
+    }
+
+    @Test func likeIsTakenBackAfterARefusal() async {
+        let fake = FakeCommunity()
+        fake.answer = .failed(message: nil)
+        let writes = L06CommentWrites()
+        let seen = Counter()
+        let result = await writes.like(fake, postID: 5, commentID: 9, liked: false, show: { seen.shown += 1 }, undo: { seen.undone += 1 })
+        #expect(result == .failed(message: nil))
+        #expect(fake.likes.first?.liked == false)
+        #expect(seen.shown == 1)
+        #expect(seen.undone == 1)
+    }
+
+    @Test func aSecondTapWhileTheFirstIsSendingSendsNothing() async {
+        let fake = FakeCommunity()
+        fake.holds = true
+        let writes = L06CommentWrites()
+        let seen = Counter()
+        let first = Task { @MainActor in
+            await writes.like(fake, postID: 5, commentID: 9, liked: true, show: { seen.shown += 1 }, undo: {})
+        }
+        while !fake.isHeld { await Task.yield() }
+        #expect(writes.isLiking(9))
+        let second = await writes.like(fake, postID: 5, commentID: 9, liked: false, show: { seen.shown += 1 }, undo: {})
+        #expect(second == nil)
+        #expect(fake.likes.count == 1)
+        fake.release()
+        #expect(await first.value == .done)
+        #expect(seen.shown == 1)
+        #expect(!writes.isLiking(9))
+    }
+
+    @Test func aReplyGoesWithTheCommentAsParent() async {
+        let fake = FakeCommunity()
+        let writes = L06CommentWrites()
+        let result = await writes.reply(fake, postID: 5, commentID: 9, text: "第三站在哪")
+        #expect(result == .done)
+        #expect(fake.replies.count == 1)
+        #expect(fake.replies.first?.postID == 5)
+        #expect(fake.replies.first?.commentID == 9)
+        #expect(fake.replies.first?.text == "第三站在哪")
+        #expect(fake.comments.isEmpty)
+        #expect(!writes.isReplying)
+    }
+
+    @Test func theTypedTextStaysAfterAFailure() {
+        #expect(L06CommentWrites.draft(after: .failed(message: nil), typed: "第三站在哪") == "第三站在哪")
+        #expect(L06CommentWrites.draft(after: .failed(message: "评论已关闭"), typed: "第三站在哪") == "第三站在哪")
+        #expect(L06CommentWrites.draft(after: .signedOut, typed: "第三站在哪") == "第三站在哪")
+        #expect(L06CommentWrites.draft(after: .done, typed: "第三站在哪") == "")
+    }
+
+    @Test func hiddenWhenNotOffered() {
+        let none = L06CommentWrites.Offer(like: false, reply: false)
+        func offer(legacy: Bool = false, commentID: Int? = 9, visible: Bool = true, guest: Bool = false, writer: Bool = true,
+                   commentsOpen: Bool = true) -> L06CommentWrites.Offer {
+            L06CommentWrites.offer(live: true, legacy: legacy, commentID: commentID, visible: visible, guest: guest,
+                                   writer: writer, commentsOpen: commentsOpen)
+        }
+        #expect(offer() == L06CommentWrites.Offer(like: true, reply: true))
+        #expect(offer(legacy: true) == none)
+        #expect(offer(commentID: nil) == none)
+        #expect(offer(commentID: 0) == none)
+        #expect(offer(visible: false) == none)
+        #expect(offer(writer: false) == none)
+        // Comments OFF, a post not published or no viewerCanComment: the heart stays, the reply goes.
+        #expect(offer(commentsOpen: false) == L06CommentWrites.Offer(like: true, reply: false))
+        // The sample page keeps both.
+        #expect(L06CommentWrites.offer(live: false, legacy: false, commentID: nil, visible: true, guest: false, writer: false,
+                                       commentsOpen: false) == L06CommentWrites.Offer(like: true, reply: true))
+    }
+
+    @Test func aGuestSeesBothAndIsAskedToSignIn() {
+        // Sign-in itself is the page's `asksSignIn()`, as for the post's own heart.
+        #expect(L06CommentWrites.offer(live: true, legacy: false, commentID: 9, visible: true, guest: true, writer: false,
+                                       commentsOpen: false) == L06CommentWrites.Offer(like: true, reply: true))
+        #expect(L06CommentWrites.offer(live: true, legacy: false, commentID: 9, visible: false, guest: true, writer: false,
+                                       commentsOpen: true) == L06CommentWrites.Offer(like: false, reply: false))
+    }
+
+    @Test func anotherWriterAnswersFailedByDefault() async {
+        let other = PostOnlyCommunity()
+        #expect(other.sendsCommentActions == false)
+        #expect(await other.setCommentLike(postID: 5, commentID: 9, liked: true) == .failed(message: nil))
+        #expect(await other.reply(postID: 5, commentID: 9, text: "hi") == .failed(message: nil))
+    }
+
+    @Test func anAnswerIsALineUnderItsComment() {
+        let rows = PostDetailView.liveReplies([
+            L06LiveComment(id: 1, authorID: 31, authorName: "lemira_88", body: "越走越喜欢", when: "", likes: 12, liked: false),
+            L06LiveComment(id: 2, authorID: 32, authorName: "parkera16", body: "人有点多", when: "", likes: nil, liked: true),
+            L06LiveComment(id: 3, authorID: 21, authorName: "chein.official", body: "谢谢喜欢", when: "", likes: 3, liked: false,
+                           parentID: 1, rootID: 1),
+            L06LiveComment(id: 4, authorID: 33, authorName: " ", body: "同感", when: "", likes: 0, liked: false, parentID: 3, rootID: 1),
+            L06LiveComment(id: 5, authorID: 34, authorName: "matt.ong", body: "回复不在这一页的评论", when: "", likes: 0, liked: false,
+                           parentID: 99, rootID: 99)
+        ])
+        #expect(rows.map(\.id) == ["live-c1", "live-c2", "live-c5"])
+        #expect(rows[0].text.zh == "越走越喜欢\n↳ chein.official：谢谢喜欢\n↳ 城瘾玩家：同感")
+        #expect(rows[0].text.en == "越走越喜欢\n↳ chein.official: 谢谢喜欢\n↳ Chein player: 同感")
+        #expect(rows[0].replies == 2)
+        #expect(rows[0].commentID == 1)
+        #expect(rows[1].replies == 0)
+        #expect(rows[1].liked)
+        #expect(rows[2].text.zh == "回复不在这一页的评论")
+    }
+
+    @Test func aCommentInReviewOffersNothing() {
+        let rows = PostDetailView.liveReplies([
+            L06LiveComment(id: 7, authorID: 1, authorName: "探索者", body: "审核中", when: "", likes: 0, liked: false, visible: false)
+        ])
+        #expect(rows.first?.visible == false)
+    }
+
+    @Test func theReplyPictureHasOneAnswer() async {
+        #expect(L06LiveSample.make(pageID: "post-detail", state: "live-reply") != nil)
+        #expect(L06LiveSample.make(pageID: "im-list", state: "live-reply") == nil)
+        guard let data = L06LiveSample.make(pageID: "post-detail", state: "live-reply"),
+              case .loaded(let detail) = await data.postDetail(id: L06LiveSample.postID, community: true) else {
+            Issue.record("no post")
+            return
+        }
+        #expect(detail.comments.filter { $0.parentID != nil }.count == 1)
+        let rows = PostDetailView.liveReplies(detail.comments)
+        #expect(rows.count == 3)
+        #expect(rows.filter { $0.replies == 1 }.count == 1)
+        #expect(data.sendsCommentActions)
+    }
+}
+
+@MainActor
+private final class Counter {
+    var shown = 0
+    var undone = 0
+}
+
+/// Records what the page asks the community writer for; `holds` keeps a like or reply on its way until `release()`.
+@MainActor
+private final class FakeCommunity: CheinCommunityData {
+    var viewerID: Int? { 7 }
+    var sendsCommentActions: Bool { true }
+    var answer: CheinSafetyResult = .done
+    var holds = false
+    private(set) var likes: [(postID: Int, commentID: Int, liked: Bool)] = []
+    private(set) var replies: [(postID: Int, commentID: Int, text: String)] = []
+    private(set) var comments: [String] = []
+    private var gate: CheckedContinuation<Void, Never>?
+    var isHeld: Bool { gate != nil }
+
+    func setLike(postID: Int, liked: Bool) async -> CheinSafetyResult { .done }
+    func comment(postID: Int, text: String) async -> CheinSafetyResult {
+        comments.append(text)
+        return .done
+    }
+    func delete(postID: Int) async -> CheinSafetyResult { .done }
+
+    func setCommentLike(postID: Int, commentID: Int, liked: Bool) async -> CheinSafetyResult {
+        likes.append((postID: postID, commentID: commentID, liked: liked))
+        await hold()
+        return answer
+    }
+
+    func reply(postID: Int, commentID: Int, text: String) async -> CheinSafetyResult {
+        replies.append((postID: postID, commentID: commentID, text: text))
+        await hold()
+        return answer
+    }
+
+    func release() {
+        gate?.resume()
+        gate = nil
+    }
+
+    private func hold() async {
+        guard holds else { return }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in gate = continuation }
+    }
+}
+
+/// A writer that only knows the post's own writes: it still compiles and answers `.failed` for the comment's.
+@MainActor
+private final class PostOnlyCommunity: CheinCommunityData {
+    var viewerID: Int? { nil }
+    func setLike(postID: Int, liked: Bool) async -> CheinSafetyResult { .done }
+    func comment(postID: Int, text: String) async -> CheinSafetyResult { .done }
+    func delete(postID: Int) async -> CheinSafetyResult { .done }
+}
