@@ -278,7 +278,10 @@ struct PlayerJourneySignInSheet: ViewModifier {
     /// JSEAT-r7-1: `invitationId` + `token`, not only the URL. `afterRead` drops it once that seat is no longer INVITED.
     private var heldInvite: JourneyHeldSeatInvite?
     private var lastSeats: JourneyEnvelope?
-    private var facts: PlayerJourneyProjection.SeatsFacts?
+    /// Read by the native lobby's adapter (`L05SeatsLobbyLive`) for 去起点; written only here.
+    private(set) var facts: PlayerJourneyProjection.SeatsFacts?
+    /// batch 28: an invitation or withdrawal is on its way (read by the native lobby, which takes no second tap).
+    private(set) var writing = false
     /// JSEAT-5 extras: topic head, play-mode tiles and the buyer's own name / avatar. A failed read hides only its block.
     private var head: PlayerJourneyProjection.TopicHead?
     private var tiles: [JourneyModeTile] = []
@@ -439,7 +442,9 @@ struct PlayerJourneySignInSheet: ViewModifier {
     }
 
     private func invite() async {
-        guard let session = token(), AuthRequestBuilder.isValidToken(session) else { return }
+        guard !writing, let session = token(), AuthRequestBuilder.isValidToken(session) else { return }
+        writing = true
+        defer { writing = false }
         clearActionError()
         do {
             let envelope = try await source.seatInvite(registrationID: registrationID, token: session)
@@ -450,7 +455,9 @@ struct PlayerJourneySignInSheet: ViewModifier {
     }
 
     private func cancel(_ id: String) async {
-        guard let session = token(), AuthRequestBuilder.isValidToken(session) else { return }
+        guard !writing, let session = token(), AuthRequestBuilder.isValidToken(session) else { return }
+        writing = true
+        defer { writing = false }
         clearActionError()
         do {
             let envelope = try await source.seatCancel(invitationID: id, token: session)
