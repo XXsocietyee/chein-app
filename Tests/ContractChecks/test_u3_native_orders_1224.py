@@ -366,5 +366,26 @@ class LeavingDuringAReadChangesNothingTests(unittest.TestCase):
         self.assertTrue(self.after(reload, 'await made.start()').startswith('guard !Task.isCancelled'))
 
 
+class LiveAdapterReturnsUnreachableTests(unittest.TestCase):
+    """PR #1088 review: the live adapter answers `.unreachable` for a failure without a server sentence, before the
+    refusal is classified; a stated reason stays `.failed` with it. App tests cover no connection, HTTP 500 and a refusal."""
+
+    def test_the_live_adapter_maps_the_case(self):
+        live = (ROOT / 'App/CheinDataL13OrdersLive.swift').read_text(encoding='utf-8')
+        self.assertIn('return Self.entryCode(from: coordinator)', live)
+        mapping = body(live, 'static func entryCode(from coordinator: VerificationCodeCoordinator) -> L13EntryCode {', '\n    }\n')
+        unreachable = mapping.index('case .failed where coordinator.serverMessage == nil && !coordinator.seatVerified:\n            return .unreachable')
+        self.assertLess(unreachable, mapping.index('TicketEntryRefusal.classify('))
+        self.assertIn('case .retryable(let message): return .failed(message: message ?? L13LiveText.codeFailed)', mapping)
+
+    def test_app_tests_cover_the_three_answers(self):
+        tests = (ROOT / 'Tests/AppUnitTests/VerificationPresentationAppTests.swift').read_text(encoding='utf-8')
+        for name in ('func testTicketCodeWithoutConnectionIsUnreachable()', 'func testTicketCodeAfterHTTP500IsUnreachable()',
+                     'func testTicketCodeRefusedByTheServerKeepsItsSentence()'):
+            self.assertIn(name, tests)
+        self.assertIn('URLError(.notConnectedToInternet)', tests)
+        self.assertIn('issueStatus: 500', tests)
+
+
 if __name__ == '__main__':
     unittest.main()
