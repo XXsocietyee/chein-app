@@ -95,5 +95,7 @@ final class SpellTests: XCTestCase {
     func testWaterSpreadsAndDries() {
         var f = QZRubField(width: 100, height: 100, look: .paper); f.line(QZPoint(20, 50), QZPoint(80, 50)); let c = QZRect(x: 20, y: 40, width: 60, height: 20), before = f.cover(c); for _ in 0..<40 { f.step(1 / 60) }
         XCTAssertGreaterThan(f.cover(c), before); for _ in 0..<900 { f.step(1 / 60) }; XCTAssertFalse(f.isMoving); f.clear(c); XCTAssertEqual(f.cover(c), 0)
+        var edge = QZRubField(width: 100, height: 100, look: .paper); edge.line(QZPoint(0, 0), QZPoint(100, 100)); for _ in 0..<1000 { edge.step(1 / 60) }
+        XCTAssertFalse(edge.isMoving, "擦到边上也要干"); XCTAssertLessThan(edge.wet.max() ?? 1, 0.03)
     }
 }

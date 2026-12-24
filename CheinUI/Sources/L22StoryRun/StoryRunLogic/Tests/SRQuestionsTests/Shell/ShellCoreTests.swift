@@ -250,7 +250,7 @@ final class QuestionShellCoreTests: XCTestCase {
 
     /// 出错的样子演完才说话，每种题长短不一。
     func testWordsWaitForTheMistakeToShow() {
-        for (kind, look, wait) in [(QZKind.match, Look.survival, 0.6), (.sorting, .paper, 0.5), (.image, .stardust, 0.85), (.spell, .paper, 0.7), (.spell, .cyber, 1.1), (.order, .cyber, 0.7)] {
+        for (kind, look, wait) in [(QZKind.match, Look.survival, 0.6), (.sorting, .paper, 0.5), (.image, .stardust, 0.85), (.spell, .paper, 0.7), (.spell, .cyber, 1.1), (.order, .cyber, 0.55), (.order, .paper, 1.35)] {
             var s = live(kind); s.look = look
             _ = s.handle(.submit(QZSamples.answer(s.question.body)), now: 0, id: "a"); _ = s.receive(.verdict(.init(.wrong, reply: "不对")), for: "a", now: 1)
             XCTAssertEqual(s.message?.showAt ?? 0, 1 + wait, accuracy: 1e-9, "\(kind) \(look)")
