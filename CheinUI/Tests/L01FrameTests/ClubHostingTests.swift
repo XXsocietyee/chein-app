@@ -29,7 +29,8 @@ import Testing
         #expect(open != nil)
         open?()
         #expect(ran == 1)
-        #expect(U3ChannelLiveRoot.create(open: false) { ran += 1 } == nil)
+        let closed = U3ChannelLiveRoot.create(open: false) { ran += 1 }
+        #expect(closed == nil)
     }
 
     @Test func withoutAProviderEverythingStaysAsDrawn() {

@@ -9,7 +9,7 @@ import Testing
         #expect(SettingsScreen.clubHostingOffered(apply: true, create: false))
         #expect(SettingsScreen.clubHostingOffered(apply: false, create: true))
         // Closed: no row.
-        #expect(!SettingsScreen.clubHostingOffered(apply: false, create: false))
+        #expect(SettingsScreen.clubHostingOffered(apply: false, create: false) == false)
     }
 
     @Test func createRouteOpensCreateOnlyWhereItIsOpen() {
