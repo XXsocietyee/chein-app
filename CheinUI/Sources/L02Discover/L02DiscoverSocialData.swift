@@ -177,7 +177,7 @@ public enum L02LiveWrite: Sendable, Equatable {
 public enum L02LiveScan {
     /// A native page by id, with its server id in `params["id"]`.
     case open(page: String, params: [String: String])
-    /// An app landing (team invite, merchant home, badge) that has no native page yet.
+    /// An app landing for a 城瘾 code with no native page (team invite, shop, door, badge, city node, mini-program page, or a code that no longer opens).
     case landing(AnyView)
     case invalid
 }
