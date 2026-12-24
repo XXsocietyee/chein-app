@@ -225,21 +225,24 @@ public struct StoryRunView: View {
     @ViewBuilder private var story: some View {
         let all = chapters, at = min(host.chapter, all.count - 1)
         if at >= 0 {
+            // 头顶那张纸带给这一章的下一站
+            let next = nextStop(all), isCarrying = all[at].stops.contains { $0.id == next }
             StoryPageView(chapter: all[at], snapshot: snapshot, onEvent: handle)
                 .storyPage(StoryPageContext(
                     next: at + 1 < all.count ? .chapter(number: all[at + 1].number, name: all[at + 1].name) : .ending, theme: page.title,
                     firstStop: all[at].stops.first?.id ?? 1, stopsDone: all.reduce(0) { $0 + $1.stops.filter(\.isDone).count },
-                    stops: all[at].stops, pet: buddy.map { AnyView(StoryHostPetCorner(stage: $0.stage)) }, scope: placeScope, reach: reach, busy: store.busy != nil || isWorking,
+                    stops: all[at].stops, pet: buddy.map { AnyView(StoryHostPetCorner(stage: $0.stage, isCarrying: isCarrying)) }, scope: placeScope, reach: reach, busy: store.busy != nil || isWorking,
                     stop: extra, onMap: actions.map, dragging: isDragging, overlay: isRolling ? AnyView(Color.clear.contentShape(Rectangle())) : nil, cover: coverLayer, isCovered: isCovered, barSkin: barSkin,
                     isTextHidden: veil == .all || host.cover == .heal, isToldHidden: veil != .none, onBack: onBack, onNotice: actions.notice,
-                    stopsTotal: all.reduce(0) { $0 + $1.stops.count }, nextStop: nextStop(all), meters: { source.metersLeft($0) }, bearing: { source.bearing($0) },
+                    stopsTotal: all.reduce(0) { $0 + $1.stops.count }, nextStop: next, meters: { source.metersLeft($0) }, bearing: { source.bearing($0) },
                     bag: bagCount, onBag: { actions.bag?() }, petFace: petFace, onPet: visitPet, radar: { source.radar($0) }, guide: { source.guide($0) },
                     arriving: walk == nil ? nil : titlePlaced))
+                .environment(\.storyEchoMarks, marks(all))
                 .storyStampFlights(page.tools, paused: isCovered || isRolling)
                 .storyItemNotices(page.tools, paused: isCovered || isRolling)
                 // 掷骰时这一页往后倒，成了场地
                 .duelPage(isRolling: isRolling && !isStanding, look: DGLook(look), camera: SRRunScene.camera(screen), insets: insets)
-            if let buddy { StoryHostPetHand(stage: buddy.stage) }
+            if let buddy { StoryHostPetHand(stage: buddy.stage, isCarrying: isCarrying) }
             if let buddy { StoryHostPetFace(stage: buddy.stage, isOpen: $isWithPet) }
         }
     }
@@ -250,6 +253,11 @@ public struct StoryRunView: View {
     private func nextStop(_ all: [StoryChapter]) -> Int? {
         let from = run?.road.now ?? 0
         return all.flatMap(\.stops).first { !$0.isDone && $0.id >= from }?.id
+    }
+    /// 行首那颗记号外面的圈和口。
+    private func marks(_ all: [StoryChapter]) -> StoryEchoMarks {
+        guard let tally = run?.tally else { return .none }
+        return StoryEchoMarks(first: tally.first, wrong: tally.wrong, questions: all.flatMap(\.stops).filter { source.question($0.id)?.question.kind != .story }.count)
     }
     private var bagCount: Int? { actions.bag == nil ? nil : page.tools.flatMap { StoryHudBag.count($0) } }
     /// 右下角那只不出来的站，头像也不画。

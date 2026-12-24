@@ -78,11 +78,13 @@ struct SRPetModeCornerView: View {
     @ObservedObject var corner: SRPetModeCornerStage
     /// 刚翻开这一章：走进来打个招呼。
     var walksIn = false
+    /// 头顶那张纸是带给下一站的，这一章没有下一站就不带。
+    var isCarrying = true
     @Environment(\.accessibilityReduceMotion) private var reduced
     /// 刚横着划过：同一下松手别又当成点它。
     @State private var isSwiping = false
 
-    init(stage: SRPetModeStage, walksIn: Bool = false) { self.stage = stage; corner = stage.corner; self.walksIn = walksIn }
+    init(stage: SRPetModeStage, walksIn: Bool = false, isCarrying: Bool = true) { self.stage = stage; corner = stage.corner; self.walksIn = walksIn; self.isCarrying = isCarrying }
 
     var body: some View {
         // 服务器说这一站安静，它就不冒出来。
@@ -107,7 +109,7 @@ struct SRPetModeCornerView: View {
         let w = SRPetModeCorner.width, h = SRPetModeCorner.height
         return ZStack(alignment: .topLeading) {
             // 还在走过来的路上：由 SRPetModeHandView 画，这里不画第二只。
-            if corner.hand == nil { SRPetModeFigure(stage: stage, reduced: reduced) }
+            if corner.hand == nil { SRPetModeFigure(stage: stage, reduced: reduced, isCarrying: isCarrying) }
             Button { if !isSwiping { stage.send(corner.isTucked ? .unstow : .open) } } label: { Color.clear.contentShape(Rectangle()) }
                 .buttonStyle(.plain)
                 .frame(width: w - 46, height: h - 38).offset(x: 26, y: 38)
@@ -142,14 +144,16 @@ struct SRPetModeCornerView: View {
 /// 它自己：脚下的影子、身子、头顶带着的东西。
 private struct SRPetModeFigure: View {
     @ObservedObject var stage: SRPetModeStage
-    let reduced: Bool
+    let reduced: Bool, isCarrying: Bool
     var body: some View {
         let w = SRPetModeCorner.width, h = SRPetModeCorner.height
         ZStack(alignment: .topLeading) {
-            Ellipse().fill(RadialGradient(colors: [.black.opacity(0.34), .black.opacity(0)], center: .center, startRadius: 0, endRadius: 60)).frame(width: 96, height: 15).offset(x: 30, y: h - 14)
+            Ellipse().fill(EllipticalGradient(colors: [.black.opacity(0.34), .black.opacity(0)])).frame(width: w * 0.92, height: 15).offset(x: w * 0.04, y: h - 14)
             // 顶在头后面，露出上半截；大小和位置量自网页
-            SRPetArtIcon(code: SRPetArtSource.item(stage.stop.carry.rawValue), mark: stage.machine.isDone ? stage.stop.number : 0).rotationEffect(.degrees(-5))
-                .frame(width: 37, height: 37).position(x: 78, y: 54)
+            if isCarrying {
+                SRPetArtIcon(code: SRPetArtSource.item(stage.stop.carry.rawValue), mark: stage.machine.isDone ? stage.stop.number : 0).rotationEffect(.degrees(-5))
+                    .frame(width: 37, height: 37).position(x: 78, y: 54)
+            }
             SRPetPicture(player: stage.corner.player, reduced: reduced).frame(width: w, height: h)
         }
         .frame(width: w, height: h, alignment: .topLeading)
@@ -158,23 +162,23 @@ private struct SRPetModeFigure: View {
 
 /// 掷骰收场走回右下角的那一段。铺满整屏，放在故事页和掷骰的上面：故事那页还在立起来，它不跟着歪。
 struct SRPetModeHandView: View {
-    let stage: SRPetModeStage
+    let stage: SRPetModeStage, isCarrying: Bool
     @ObservedObject private var corner: SRPetModeCornerStage
-    init(stage: SRPetModeStage) { self.stage = stage; corner = stage.corner }
+    init(stage: SRPetModeStage, isCarrying: Bool = true) { self.stage = stage; self.isCarrying = isCarrying; corner = stage.corner }
 
     var body: some View {
-        ZStack { if let hand = corner.hand { SRPetModeHandWalk(stage: stage, hand: hand, isTucked: corner.isTucked).id(hand.from.x) } }
+        ZStack { if let hand = corner.hand { SRPetModeHandWalk(stage: stage, hand: hand, isTucked: corner.isTucked, isCarrying: isCarrying).id(hand.from.x) } }
             .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
 private struct SRPetModeHandWalk: View {
-    let stage: SRPetModeStage, hand: SRPetModeHand, isTucked: Bool
+    let stage: SRPetModeStage, hand: SRPetModeHand, isTucked: Bool, isCarrying: Bool
     @State private var isHome = false
 
     var body: some View {
         let from = hand.start, rest = hand.rest, leans = isTucked && isHome
-        SRPetModeFigure(stage: stage, reduced: false)
+        SRPetModeFigure(stage: stage, reduced: false, isCarrying: isCarrying)
             .scaleEffect(SRPetModeCorner.scale, anchor: .bottomTrailing)
             .rotationEffect(.degrees(leans ? -16 : 0), anchor: UnitPoint(x: 0.88, y: 1))
             .offset(x: leans ? 92 : 0)

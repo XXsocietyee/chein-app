@@ -41,13 +41,14 @@ import SwiftUI
 /// 站在右下角的那只，放进故事页。
 struct StoryHostPetCorner: View {
     @ObservedObject var stage: SRPetModeStage
-    var body: some View { SRPetModeCornerView(stage: stage, walksIn: true) }
+    let isCarrying: Bool
+    var body: some View { SRPetModeCornerView(stage: stage, walksIn: true, isCarrying: isCarrying) }
 }
 
 /// 掷骰收场，台上那只走回右下角的那一段。
 struct StoryHostPetHand: View {
-    let stage: SRPetModeStage
-    var body: some View { SRPetModeHandView(stage: stage).ignoresSafeArea() }
+    let stage: SRPetModeStage, isCarrying: Bool
+    var body: some View { SRPetModeHandView(stage: stage, isCarrying: isCarrying).ignoresSafeArea() }
 }
 
 /// 宠物那一面，盖满整个屏幕。
