@@ -121,6 +121,7 @@ struct PostDetailView: View {
     }
 
     private func stageMenu(_ title: CheinCopy? = nil, items: [L06MenuItem]) {
+        guard !items.isEmpty else { return }
         motionMenu = L06Menu(title: title, items: items)
         session.bump(.medium)
     }
@@ -638,7 +639,7 @@ struct PostDetailView: View {
             CheinData.samplesAllowed ? L06MenuItem("收藏", "Save", action: { session.toast("已收藏，可在「我的收藏」查看", "Saved. Find it in My Saved") }) : nil,
             session.copyLinkItem,
             CheinData.samplesAllowed ? L06MenuItem("不感兴趣", "Not interested", action: { session.toast("将减少此类内容", "You'll see less of this") }) : nil,
-            L06MenuItem("举报", "Report", destructive: true) { report(item.id == postID ? postTarget : nil) }
+            item.mine ? nil : L06MenuItem("举报", "Report", destructive: true) { report(item.id == postID ? postTarget : nil) }
         ].compactMap { $0 })
     }
 
@@ -1765,7 +1766,7 @@ struct PostDetailView: View {
         [
             CheinData.samplesAllowed ? L06MenuItem("保存图片", "Save image", action: { session.toast("已保存到相册", "Saved to Photos") }) : nil,
             CheinData.samplesAllowed ? L06MenuItem("识别图中二维码", "Scan QR code in image", action: { session.toast("未识别到二维码", "No QR code detected", haptic: .warning) }) : nil,
-            L06MenuItem("举报", "Report") {
+            post.mine ? nil : L06MenuItem("举报", "Report") {
                 afterViewer = { report(postTarget) }
                 closeViewer()
             }
