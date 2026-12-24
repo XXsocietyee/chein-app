@@ -350,14 +350,7 @@ struct PublishActivityScreen: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side - 2)
         .padding(.bottom, CheinRadius.xs)
-        .background {
-            LinearGradient(
-                stops: [.init(color: CheinColor.ground.opacity(0), location: 0), .init(color: CheinColor.ground, location: 0.36)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea(edges: .bottom)
-        }
+        .cheinBottomFade(overlapping: CheinSpace.side - 2)
         .animation(CheinMotion.glass, value: busy)
     }
 
