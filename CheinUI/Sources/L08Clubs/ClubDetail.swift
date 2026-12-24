@@ -816,8 +816,8 @@ struct ClubDetailPage: View {
                 sheet = .settings
             }
         }
-        // zz-club3: ⋯ replaces 退出, so only a joined non-owner has it (owner decision 12-23: not for guests).
-        if role.joined && !role.owner && !terminal {
+        // zz-club3: ⋯ replaces 退出 for a joined non-owner. Everyone else who doesn't own the club has 举报 alone in it.
+        if !role.owner && !terminal {
             headerIcon("ellipsis", CheinCopy(zh: "更多", en: "More"), large: large) {
                 sheet = .postMenu("club-more")
             }
@@ -3067,13 +3067,15 @@ struct ClubDetailPage: View {
 
     /// zz-club3 ⋯ next to share: 进入频道 / 生成俱乐部海报 / 举报 / 退出俱乐部 (destructive).
     private var clubMoreSheet: some View {
-        // zz-club3 order: 进入频道, 生成俱乐部海报, 举报, 退出俱乐部 (destructive, last).
+        // zz-club3 order: 进入频道, 生成俱乐部海报, 举报, 退出俱乐部 (destructive, last). A non-member has 举报 only.
         var items: [L08DtMenuItem] = []
-        items.append(L08DtMenuItem(title: CheinCopy(zh: "进入频道", en: "Open channel")) { openChannel() })
-        items.append(L08DtMenuItem(title: CheinCopy(zh: "生成俱乐部海报", en: "Create club poster"), closes: false) {
-            posterStyle = 0
-            sheet = .poster
-        })
+        if role.joined {
+            items.append(L08DtMenuItem(title: CheinCopy(zh: "进入频道", en: "Open channel")) { openChannel() })
+            items.append(L08DtMenuItem(title: CheinCopy(zh: "生成俱乐部海报", en: "Create club poster"), closes: false) {
+                posterStyle = 0
+                sheet = .poster
+            })
+        }
         items.append(L08DtMenuItem(title: CheinCopy(zh: "举报", en: "Report")) {
             if let live {
                 askReport(title: CheinCopy(zh: "举报俱乐部", en: "Report club"), target: Int(live.clubID).map { CheinReportTarget.club(id: $0) })
@@ -3081,7 +3083,9 @@ struct ClubDetailPage: View {
                 go("report", params: ["kind": "club", "id": club.id])
             }
         })
-        items.append(L08DtMenuItem(title: CheinCopy(zh: "退出俱乐部", en: "Leave club"), destructive: true) { askLeave() })
+        if role.joined {
+            items.append(L08DtMenuItem(title: CheinCopy(zh: "退出俱乐部", en: "Leave club"), destructive: true) { askLeave() })
+        }
         return L08DtMenuList(title: club.name, items: items, close: { sheet = nil })
     }
 
@@ -3133,7 +3137,12 @@ struct ClubDetailPage: View {
     }
 
     /// MP pages/club/governance promptAndSubmitCase: a club-page report carries a written reason (QA-048).
+    /// A signed-out visitor signs in first.
     private func askReport(title: CheinCopy, target: CheinReportTarget?) {
+        if live != nil, let safety = CheinSafety.data, !safety.isSignedIn {
+            session.open(CheinLink.to("login"))
+            return
+        }
         reportingTarget = L08ReportAsk(title: title, target: target)
     }
 
