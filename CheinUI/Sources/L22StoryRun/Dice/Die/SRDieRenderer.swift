@@ -1,10 +1,13 @@
 #if canImport(UIKit)
+import CheinAssets
 import MetalKit
 import UIKit
 
 /// 编译好的着色器和网格。编译一次就够，全程共用。
 @MainActor final class SRDieGPU {
     let device: MTLDevice, queue: MTLCommandQueue, die: MTLRenderPipelineState, ground: MTLRenderPipelineState, mesh: MTLBuffer, sampler: MTLSamplerState
+    /// 水里的倒影：照得清的、石砖上拉糊的。编不出来就没有倒影，骰子照画。
+    let twin: MTLRenderPipelineState?, smear: MTLRenderPipelineState?
     static let format = MTLPixelFormat.bgra8Unorm, samples = 4
 
     private static var loading: Task<SRDieGPU?, Never>?
@@ -43,14 +46,15 @@ import UIKit
                 return try await device.makeRenderPipelineState(descriptor: d)
             }
             let die = try await pipeline(SRDieShader.vertex, SRDieShader.fragment, blends: false), ground = try await pipeline(SRDieShader.groundVertex, SRDieShader.groundFragment, blends: true)
-            return SRDieGPU(device: device, queue: queue, die: die, ground: ground, mesh: mesh, sampler: sampler)
+            let twin = try? await pipeline(SRDieShader.twinVertex, SRDieShader.twinFragment, blends: true), smear = try? await pipeline(SRDieShader.twinVertex, SRDieShader.smearFragment, blends: true)
+            return SRDieGPU(device: device, queue: queue, die: die, ground: ground, twin: twin, smear: smear, mesh: mesh, sampler: sampler)
         } catch {
             return nil
         }
     }
 
-    private init(device: MTLDevice, queue: MTLCommandQueue, die: MTLRenderPipelineState, ground: MTLRenderPipelineState, mesh: MTLBuffer, sampler: MTLSamplerState) {
-        self.device = device; self.queue = queue; self.die = die; self.ground = ground; self.mesh = mesh; self.sampler = sampler
+    private init(device: MTLDevice, queue: MTLCommandQueue, die: MTLRenderPipelineState, ground: MTLRenderPipelineState, twin: MTLRenderPipelineState?, smear: MTLRenderPipelineState?, mesh: MTLBuffer, sampler: MTLSamplerState) {
+        self.device = device; self.queue = queue; self.die = die; self.ground = ground; self.twin = twin; self.smear = smear; self.mesh = mesh; self.sampler = sampler
     }
 }
 
@@ -58,11 +62,13 @@ import UIKit
 @MainActor final class SRDieRenderer: NSObject, MTKViewDelegate {
     private let stage: SRDieStage
     private weak var view: MTKView?
-    private var gpu: SRDieGPU?, glyphs: SRDieGlyphs?, uniforms: MTLBuffer?
+    private var gpu: SRDieGPU?, glyphs: SRDieGlyphs?, uniforms: MTLBuffer?, puddles: MTLTexture?
     private var pending: [String] = [], last: CFTimeInterval?, turn = 0, loading: Task<Void, Never>?
     private(set) var running = false
     private let gate = DispatchSemaphore(value: SRDieRenderer.frames)
     private static let frames = 3, slotSize = 512
+    /// 一帧最多几包：两颗，水里再各一颗。
+    private static let slots = 4
 
     init(stage: SRDieStage) { self.stage = stage }
 
@@ -73,7 +79,7 @@ import UIKit
         loading = Task { [weak self] in
             guard let kind = self?.stage.skin.kind else { return }
             guard let gpu = await SRDieGPU.load(), let glyphs = await SRDieGlyphs.load(kind: kind, device: gpu.device),
-                  let buffer = gpu.device.makeBuffer(length: Self.frames * 2 * Self.slotSize, options: .storageModeShared) else {
+                  let buffer = gpu.device.makeBuffer(length: Self.frames * Self.slots * Self.slotSize, options: .storageModeShared) else {
                 if !Task.isCancelled { self?.stage.rendererDidFail() }
                 return
             }
@@ -81,6 +87,7 @@ import UIKit
             self.gpu = gpu
             self.glyphs = glyphs
             self.uniforms = buffer
+            self.puddles = self.stage.scene?.puddles.flatMap { CheinAssets.uiImage($0)?.cgImage }.flatMap { SRGroundPuddles.texture(gpu.device, $0) }
             self.pending.forEach(glyphs.prepare)
             self.pending = []
             view.device = gpu.device
@@ -98,7 +105,7 @@ import UIKit
         view?.delegate = nil
         view?.releaseDrawables()
         view = nil
-        gpu = nil; glyphs = nil; uniforms = nil
+        gpu = nil; glyphs = nil; uniforms = nil; puddles = nil
         stage.rendererDidStop(self)
     }
 
@@ -124,7 +131,7 @@ import UIKit
         turn = (turn + 1) % Self.frames
         var count = 0
         func load(_ u: SRDieUniform) {
-            uniforms.contents().storeBytes(of: u, toByteOffset: (turn * 2 + count) * Self.slotSize, as: SRDieUniform.self)
+            uniforms.contents().storeBytes(of: u, toByteOffset: (turn * Self.slots + count) * Self.slotSize, as: SRDieUniform.self)
             count += 1
         }
         // 两颗都是实的，各画一次：远的先画，近的盖在上面。
@@ -133,11 +140,18 @@ import UIKit
         if isBehind { loadPlayer() }
         if let r = rival { load(r.motion.body.uniform(position: r.motion.position, rotation: r.motion.rotation, scale: r.motion.radius, camera: stage.seen, slot: glyphs.slot)) }
         if p.visible, !isBehind { loadPlayer() }
+        let dice = count
         e.setFrontFacing(.counterClockwise)
         e.setVertexBuffer(gpu.mesh, offset: 0, index: 0)
+        // 水里的先画，影子和骰子压在它上面。手里那颗换了镜头，水里的一律照场景那一套，才和地对得上。
+        if let scene = stage.scene, let puddles, let twin = scene.isSmeared ? gpu.smear : gpu.twin {
+            if let r = rival { load(r.motion.body.uniform(position: r.motion.position, rotation: r.motion.rotation, scale: r.motion.radius, camera: stage.seen, slot: glyphs.slot)) }
+            if p.visible { load(p.body.uniform(position: p.middle, rotation: p.rotation, scale: SRDieMotion.radius * p.size, camera: stage.seen, slot: glyphs.slot)) }
+            reflect(e, scene, puddles, twin, view, from: dice, to: count, time: stage.reduced ? 0 : now)
+        }
         e.setRenderPipelineState(gpu.ground)
-        for i in 0..<count {
-            let o = (turn * 2 + i) * Self.slotSize
+        for i in 0..<dice {
+            let o = (turn * Self.slots + i) * Self.slotSize
             e.setVertexBuffer(uniforms, offset: o, index: 1)
             e.setFragmentBuffer(uniforms, offset: o, index: 1)
             e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
@@ -147,8 +161,8 @@ import UIKit
         e.setCullMode(.back)
         e.setFragmentTexture(glyphs.texture, index: 0)
         e.setFragmentSamplerState(gpu.sampler, index: 0)
-        for i in 0..<count {
-            let o = (turn * 2 + i) * Self.slotSize
+        for i in 0..<dice {
+            let o = (turn * Self.slots + i) * Self.slotSize
             e.setVertexBuffer(uniforms, offset: o, index: 1)
             e.setFragmentBuffer(uniforms, offset: o, index: 1)
             e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: SRDieMesh.count)
@@ -158,6 +172,30 @@ import UIKit
         let gate = gate
         buffer.addCompletedHandler { @Sendable _ in gate.signal() }
         buffer.commit()
+    }
+
+    /// 绕水面翻过来，正面就成了背面，所以反着剔。
+    private func reflect(_ e: MTLRenderCommandEncoder, _ scene: SRScenePictures.Scene, _ puddles: MTLTexture, _ twin: MTLRenderPipelineState, _ view: MTKView, from: Int, to: Int, time: Double) {
+        guard let gpu, let glyphs, let uniforms, from < to else { return }
+        let box = SRScenePictures.place(scene.layers, camera: stage.seen, still: stage.reduced).whole
+        let wet = scene.wet * (1 - 0.6 * min(1, max(0, stage.dusk)))
+        let pack = [SIMD4<Float>(Float(box.x), Float(box.y), Float(box.width), Float(box.height)),
+                    SIMD4<Float>(Float(wet), Float(view.drawableSize.width / max(1, view.bounds.width)), Float(time.truncatingRemainder(dividingBy: 900)), scene.isSmeared ? 1.5 : 1)]
+        let length = pack.count * MemoryLayout<SIMD4<Float>>.stride
+        e.setRenderPipelineState(twin)
+        e.setCullMode(.front)
+        e.setVertexBytes(pack, length: length, index: 2)
+        e.setFragmentBytes(pack, length: length, index: 2)
+        e.setFragmentTexture(glyphs.texture, index: 0)
+        e.setFragmentTexture(puddles, index: 1)
+        e.setFragmentSamplerState(gpu.sampler, index: 0)
+        for i in from..<to {
+            let o = (turn * Self.slots + i) * Self.slotSize
+            e.setVertexBuffer(uniforms, offset: o, index: 1)
+            e.setFragmentBuffer(uniforms, offset: o, index: 1)
+            e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: SRDieMesh.count)
+        }
+        e.setCullMode(.none)
     }
 
     private func pace(_ view: MTKView, _ tempo: SRDieTempo) {

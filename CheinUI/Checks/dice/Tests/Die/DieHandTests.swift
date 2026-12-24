@@ -23,6 +23,29 @@ final class DieHandTests: XCTestCase {
         XCTAssertFalse(h.putsBack(x: 200, y: 450, at: 2), "拎远了松开还是掷")
     }
 
+    /// 落下来还在弹：从原处往上甩、抓在半空，都认；隔壁和很远的地方不认。
+    func testGrabCoversTheWholeHop() {
+        for (width, height) in [(320.0, 568.0), (375, 812), (390, 844), (430, 932)] {
+            var m = SRDieMotion(skin: .make(look: .stardust, palette: .standard), camera: DGCamera(width: width, height: height))
+            m.appear(falling: true)
+            func screen(_ p: DGVec3) -> (x: Double, y: Double, radius: Double) { let s = m.camera.project(DGGround(distance: -p.z, x: p.x), height: p.y); return (s.x, s.y, 40) }
+            var most = 0.0
+            for _ in 0..<240 {
+                let foot = screen(m.foot), now = screen(m.position)
+                most = max(most, foot.y - now.y)
+                for k in 0...10 {
+                    let y = foot.y + (now.y - foot.y) * Double(k) / 10
+                    XCTAssertTrue(SRDieHand.touches(x: foot.x, y: y, die: now, foot: foot), "\(width) 第 \(k) 段")
+                }
+                XCTAssertFalse(SRDieHand.touches(x: foot.x + SRDieHand.reach + 4, y: foot.y, die: now, foot: foot))
+                XCTAssertFalse(SRDieHand.touches(x: now.x, y: now.y - SRDieHand.reach - 4, die: now, foot: foot))
+                m.step(1 / 120.0)
+            }
+            XCTAssertGreaterThan(most, SRDieHand.reach, "\(width) 跳得比老的范围高，只看现在在哪就抓不到原处")
+            XCTAssertEqual(m.foot, m.position, "停稳以后和原来一样")
+        }
+    }
+
     func testSloshMovesTheLampNotTheDie() {
         var m = SRDieMotion(skin: .make(look: .stardust, palette: .standard), camera: DGCamera(width: 393, height: 852))
         m.appear(falling: false)

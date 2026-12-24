@@ -39,6 +39,10 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
     /// 停住了，不用再画。
     public private(set) var isStopped = false
     private var hintAt: Double?, hintBoth = true, hintSide = (true, true), idle = 0.0, demos = 0, isTouched = false
+    /// 刚点过哪一句、什么时候点的：只点没推，多半是不知道要把别的压掉。
+    private var tapped: (index: Int, at: Double)?
+    /// 开了掷骰才有上面这一次示范。
+    public var isDice = false
     let look: Look, reduced: Bool, layout: QZChoiceBambooLayout
 
     static let flat = QZChoiceBambooLayout.flat, idleSeconds = 5.0
@@ -72,7 +76,7 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
     public mutating func down(_ id: Int, y: Double) {
         guard canTouch, fingers.count < 2 else { return }
         if stage == .intro { finishIntro() }
-        isTouched = true; stopHint(); fingers[id] = Finger(start: y, upper: nil)
+        isTouched = true; tapped = nil; stopHint(); fingers[id] = Finger(start: y, upper: nil)
     }
 
     public mutating func move(_ id: Int, y: Double) {
@@ -104,7 +108,7 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
         if let side = f.upper {
             if side { above.target = cancelled ? 0 : above.target.rounded(); above.notch = Int(above.target) }
             else { below.target = cancelled ? 0 : below.target.rounded(); below.notch = Int(below.target) }
-        } else if f.travel < 6 { lean(at: f.start) }
+        } else if f.travel < 6 { lean(at: f.start); if cancelled { tapped = nil } }
         if fingers.isEmpty { settle() }
     }
 
@@ -112,7 +116,7 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
     public mutating func choose(_ index: Int) {
         guard canTouch, slats.indices.contains(index), !slats[index].isBroken else { return }
         if stage == .intro { finishIntro() }
-        stopHint(); fingers = [:]
+        stopHint(); tapped = nil; fingers = [:]
         above.target = Double(index); above.notch = index
         below.target = Double(slats.count - 1 - index); below.notch = slats.count - 1 - index
         settle()
@@ -197,7 +201,7 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
         }
     }
 
-    // MARK: 示范：上下各让一下再回来，五秒没动再来一次；一共两次，碰过就不来
+    // MARK: 示范：上下各让一下再回来，五秒没动再来一次；碰过就不来，只点了一句没推的，两秒后再来一次。一共两次
 
     private mutating func startHint(after delay: Double, both: Bool, side: (Bool, Bool) = (true, true)) {
         guard !reduced else { return }
@@ -208,6 +212,7 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
     private mutating func lean(at y: Double) {
         let i = slats.firstIndex { y < $0.top + $0.height } ?? slats.count - 1
         startHint(after: 0, both: false, side: (i > 0, i < slats.count - 1))
+        tapped = !isDice || slats[i].isBroken ? nil : (index: i, at: time)
     }
 
     private mutating func stepHint(_ dt: Double) {
@@ -215,6 +220,9 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
             let u = (time - at) / 0.55, w = u <= 0 || u >= 1 ? 0 : sin(.pi * u) * 0.26 * (hintBoth ? 0.8 : 1)
             above.nudge = hintSide.0 ? w : 0; below.nudge = hintSide.1 ? w : 0
             if u >= 1 { stopHint() }
+        } else if let tap = tapped, stage == .free, fingers.isEmpty, !reduced, demos < QZStill.demos {
+            // 点了一句停在那儿：把它上下的往它身上压一压，还是最多两次
+            if time - tap.at >= QZStill.puzzled { tapped = nil; demos += 1; startHint(after: 0, both: false, side: (tap.index > 0, tap.index < slats.count - 1)) }
         } else if stage == .free, fingers.isEmpty, !reduced, !isTouched, demos < QZStill.demos {
             idle += dt; if idle >= Self.idleSeconds { demos += 1; startHint(after: 0, both: true) }
         } else { idle = 0 }

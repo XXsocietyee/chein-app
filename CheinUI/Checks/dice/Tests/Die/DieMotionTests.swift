@@ -105,9 +105,7 @@ final class DieMotionTests: XCTestCase {
         var m = idle()
         m.inviting = false
         m.toss(velocityX: 1, velocityY: -2, seed: 2)
-        // 原来等 8 秒；现在 35 秒以内不放弃。
-        XCTAssertEqual(SRDieMotion.patience, 35)
-        _ = run(&m, SRDieMotion.patience)
+        _ = run(&m, 8)
         XCTAssertEqual(m.mode, .looping)
         m.comeBack()
         XCTAssertTrue(run(&m, 1).contains(.home))
@@ -115,8 +113,11 @@ final class DieMotionTests: XCTestCase {
         XCTAssertEqual(m.position, m.home)
         m.toss(velocityX: 0, velocityY: 0, seed: 3)     // 可以再扔
         XCTAssertEqual(m.mode, .looping)
-        // 外面忘了收，也不会永远滚下去。
-        XCTAssertTrue(run(&m, SRDieMotion.longest + 1).contains(.home))
+        // 结果没来就一直滚，自己不回手里；外面叫了才回。
+        XCTAssertFalse(run(&m, 40).contains(.home))
+        XCTAssertEqual(m.mode, .looping)
+        m.comeBack()
+        XCTAssertTrue(run(&m, 1).contains(.home))
     }
 
     func testReducedMotionKeepsEveryStep() {

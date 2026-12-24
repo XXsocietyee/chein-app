@@ -204,6 +204,8 @@ final class QuestionShellMotionTests: XCTestCase {
         XCTAssertEqual(QZShellPet.wrong(cue, spot: spot, pet: .peng, hearts: 1, misses: 1, canHint: true, turn: 0)?.line, QZShellPet.lastHeartLine)
         let again = try XCTUnwrap(QZShellPet.wrong(cue, spot: spot, pet: .peng, hearts: 1, misses: 2, canHint: true, turn: 0))
         XCTAssertTrue(again.offersHint); XCTAssertEqual(again.leaveAt, 7)
+        XCTAssertGreaterThanOrEqual(QZShellPet.reading("嗯"), 2.6)
+        XCTAssertEqual(QZShellPet.reading(String(repeating: "字", count: 20)), 3.5, accuracy: 1e-9, "长的多停一会儿")
         XCTAssertEqual(QZShellPet.wrong(cue, spot: spot, pet: .peng, hearts: nil, misses: 2, canHint: false, turn: 4)?.line, cue.wrong[1])
         let named = QZPetCue(right: [], rightAfterMiss: [], wrong: ["{pet}在这儿"])
         for pet in Pet.allCases {

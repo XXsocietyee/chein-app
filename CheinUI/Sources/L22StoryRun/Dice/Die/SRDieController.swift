@@ -210,8 +210,10 @@ import UIKit
     }
 
     /// 骰子画小了，能按的地方不跟着小：原来那一圈照旧，再加上现在画着的这一圈。
+    /// 还在弹的时候从原处往上甩也认：脚下到现在这一整段都抓得到。
     func canGrab(atX x: Double, y: Double) -> Bool {
-        canBeThrown && (SRDieHand.touches(x: x, y: y, die: onScreen) || SRDieHand.touches(x: x, y: y, die: Self.onScreen(motion.position, SRDieMotion.radius, motion.camera)))
+        let full = Self.onScreen(motion.position, SRDieMotion.radius, motion.camera), foot = Self.onScreen(motion.foot, SRDieMotion.radius, motion.camera)
+        return canBeThrown && (SRDieHand.touches(x: x, y: y, die: onScreen, foot: foot) || SRDieHand.touches(x: x, y: y, die: full, foot: foot))
     }
 
     static func onScreen(_ p: DGVec3, _ radius: Double, _ camera: DGCamera) -> (x: Double, y: Double, radius: Double) {
@@ -288,6 +290,8 @@ import UIKit
 
     var number: Int { motion.number }
     var spot: DGGround { motion.spot }
+    var size: Double { motion.radius }
+    var shine: Double { min(1, motion.body.floorLight.shine) }
     var onScreen: (x: Double, y: Double, radius: Double) { SRDieController.onScreen(motion.position, motion.radius, motion.camera) }
 
     func hop(_ height: Double = 9) { motion.hop(height); stage?.wake() }
@@ -332,6 +336,10 @@ import UIKit
     let player: SRDieController
     private(set) var rival: SRDieRivalController?
     let skin: SRDieSkin
+    /// 脚下铺着哪张场景图；湿的那几张，两颗都在水里照出来。
+    let scene: SRScenePictures.Scene?
+    /// 输赢那一下场上暗了多少，水里的跟着暗。骰子那时候本来就在画，收干净才叫它再画一帧。
+    var dusk = 0.0 { didSet { if dusk == 0, oldValue != 0 { wake() } } }
     /// 和宠物、地面用同一个镜头。前后推拉时每一帧改它。
     var camera: DGCamera { didSet { if camera != oldValue { apply() } } }
     /// 进场的镜头还没到：只改看过去的样子，骰子在场上的位置不动。
@@ -352,6 +360,7 @@ import UIKit
 
     init(look: DGLook, palette: DGPalette, camera: DGCamera, luck: Int = 0, rival number: Int? = nil) {
         skin = .make(look: look, palette: palette)
+        scene = SRScenePictures.scene(look, palette)
         self.camera = camera
         player = SRDieController(skin: skin, camera: camera, luck: luck)
         player.stage = self

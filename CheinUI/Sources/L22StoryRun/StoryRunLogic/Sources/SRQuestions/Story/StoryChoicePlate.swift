@@ -26,8 +26,8 @@ public struct QZStoryStroke: Equatable, Sendable {
 
 /// 着色器只收一张图，所以噪点、晕、印刷体、手写体拼在一起。这里定怎么拼。
 public struct QZStoryMap: Equatable, Sendable {
-    /// 印刷体按三倍画，手写体按两倍画，晕一格 2 点。
-    public static let printScale = 3, handScale = 2, bloomY = 516
+    /// 印刷体、手写体都按三倍画（手机屏的真倍数），晕一格 2 点。
+    public static let printScale = 3, handScale = 3, bloomY = 516
     /// 手写体往上下各多画这么多点。
     public static let bleed = 12.0
     /// 图从页面的哪个高度起；晕和那份小数据几列几行；没写的选项从哪个高度起（上面的都是故事的字）。
@@ -114,22 +114,26 @@ public enum QZStoryPlate {
     }
 
     /// 城市：四倍的字收成灯管（中间 1，边上 0，半径 6.4），再缩回两倍。照 kit/mat.js 的 tube。
-    public static func tube(_ bytes: [UInt8], width w: Int, height h: Int) -> [UInt8] {
-        let hw = w / 2, hh = h / 2, r = 6.4, reach = 7
-        guard hw > 8, hh > 8 else { return [UInt8](repeating: 0, count: hw * hh) }
-        var q = [Float](repeating: 0, count: hw * hh), o = [Float](repeating: 0, count: w * h)
+    /// `density`：缩回几倍。字的骨架一直按两倍找，管子按点算一样粗，只是边更细；2 就是原来那张。
+    public static func tube(_ bytes: [UInt8], width w: Int, height h: Int, density: Int = 2) -> [UInt8] {
+        // 找骨架的一张一点 2 格；画管子的一张比要的再大一倍，最后四格并一格
+        let hw = w / 2, hh = h / 2, k = Double(density) / 2, r = 6.4 * k, reach = Int(r.rounded(.up))
+        let bw = hw * density, bh = hh * density, ow = bw / 2, oh = bh / 2
+        guard hw > 8, hh > 8 else { return [UInt8](repeating: 0, count: ow * oh) }
+        var q = [Float](repeating: 0, count: hw * hh), o = [Float](repeating: 0, count: bw * bh)
         for y in 0..<hh { for x in 0..<hw { let i = y * 2 * w + x * 2; q[y * hw + x] = Float(Int(bytes[i]) + Int(bytes[i + 1]) + Int(bytes[i + w]) + Int(bytes[i + w + 1])) / 1020 } }
         let s = QZSpellTubes.skeleton(q, hw, hh)
         for y in 4..<hh - 4 { for x in 4..<hw - 4 where s[y * hw + x] {
             var sx = 0, sy = 0, n = 0
             for v in -4...4 { for u in -4...4 where s[(y + v) * hw + x + u] { sx += u; sy += v; n += 1 } }
-            let cx = (Double(x) + Double(sx) / Double(n)) * 2 + 1, cy = (Double(y) + Double(sy) / Double(n)) * 2 + 1
-            let v0 = max(0, Int(cy) - reach - 1), v1 = min(h - 1, Int(cy) + reach + 2), u0 = max(0, Int(cx) - reach - 1), u1 = min(w - 1, Int(cx) + reach + 2)
+            // 原来的圆心比格子中线偏半格（四倍的点），换了倍数也偏一样多，字不挪位
+            let cx = ((Double(x) + Double(sx) / Double(n)) * 2 + 1.5) * k - 0.5, cy = ((Double(y) + Double(sy) / Double(n)) * 2 + 1.5) * k - 0.5
+            let v0 = max(0, Int(cy) - reach - 1), v1 = min(bh - 1, Int(cy) + reach + 2), u0 = max(0, Int(cx) - reach - 1), u1 = min(bw - 1, Int(cx) + reach + 2)
             guard v0 <= v1, u0 <= u1 else { continue }
-            for v in v0...v1 { for u in u0...u1 { let d = Float(1 - hypot(Double(u) - cx, Double(v) - cy) / r); if d > o[v * w + u] { o[v * w + u] = d } } }
+            for v in v0...v1 { for u in u0...u1 { let d = Float(1 - hypot(Double(u) - cx, Double(v) - cy) / r); if d > o[v * bw + u] { o[v * bw + u] = d } } }
         } }
-        var out = [UInt8](repeating: 0, count: hw * hh)
-        for y in 0..<hh { for x in 0..<hw { let i = y * 2 * w + x * 2; out[y * hw + x] = UInt8(min(255, (o[i] + o[i + 1] + o[i + w] + o[i + w + 1]) / 4 * 255)) } }
+        var out = [UInt8](repeating: 0, count: ow * oh)
+        for y in 0..<oh { for x in 0..<ow { let i = y * 2 * bw + x * 2; out[y * ow + x] = UInt8(min(255, (o[i] + o[i + 1] + o[i + bw] + o[i + bw + 1]) / 4 * 255)) } }
         return out
     }
 

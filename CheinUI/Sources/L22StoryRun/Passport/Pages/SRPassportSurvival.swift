@@ -133,6 +133,6 @@ struct SRPassportSurvival: SRPassportArt {
     }
     func back() -> CGImage { paper.cloth(shell, mask: nil) }
     func desk(_ size: CGSize) -> CGImage { paper.tin(size) }
-    /// 边长是印的半径的 2.1 倍，翻页那边就按这么大放。
-    func seal() -> CGImage { SRPassportSurvivalSeal.picture(spread.page.width * Fig.seal.r * 2.1, spread.scale) }
+    /// 座、颈、柄三件排在一张里，翻页那边一件件放。
+    func seal() -> CGImage { SRPassportSurvivalSeal.picture() }
 }

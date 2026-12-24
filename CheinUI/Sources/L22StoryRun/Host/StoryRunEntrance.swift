@@ -7,8 +7,8 @@ import SwiftUI
 /// 点「开始游戏」那一刻票夹那一屏：整屏的图、票上那张图、票在哪。单位是点。有它才有进场。
 public struct StoryRunLaunch {
     let input: SREntranceInput
-    public init(page: CGImage, cover: CGImage, ticket: CGRect, size: CGSize, scale: CGFloat) {
-        input = SREntranceInput(page: page, cover: cover, ticket: ticket, size: size, scale: scale)
+    public init(page: CGImage, cover: CGImage, ticket: CGRect, size: CGSize, scale: CGFloat, route: String? = nil) {
+        input = SREntranceInput(page: page, cover: cover, ticket: ticket, size: size, scale: scale, route: route)
     }
     /// 票停在屏上时先备好着色器，点下去不卡。
     @MainActor public static func warm(_ look: Look, _ palette: Palette) { StoryEntrancePlan(look, palette, reduced: false).warm() }
@@ -61,6 +61,7 @@ struct StoryEntrancePlan {
     private func paper(_ input: SREntranceInput, _ ms: Double, _ layer: SREntranceLayer, _ share: SREntranceShare) -> some View {
         var s = SREntrancePaper(input: input, ms: ms, layer: layer, share: share)
         s.palette = ground
+        if let route = input.route { s.route = route }
         return s
     }
     private func fade(_ input: SREntranceInput, _ ms: Double) -> some View {
@@ -150,12 +151,16 @@ struct StoryEntranceView: View {
             StoryEntranceFront(input: input, plan: plan, ms: clock.time.ms, share: share)
             if failed, clock.time.isHeld { StoryHostRetry(skin: skin, act: retry) }
         }
-        .overlay(alignment: .topLeading) {
-            // 头一帧那张图上就有票夹自己的返回，在同一个地方
-            Button(action: leave) { Color.clear.frame(width: 60, height: 60).contentShape(Rectangle()) }
-                .buttonStyle(StoryClearPress(shape: Circle())).padding(.top, StoryBackFace.top - 8).accessibilityLabel("返回").accessibilityIdentifier("nav.back")
-        }
         .ignoresSafeArea()
+        // 盖在安全区里：铺满以后再叠，返回才不会跑到状态栏后面去
+        .overlay(alignment: .topLeading) {
+            // 没读出来，停在半路等：票夹那一屏已经看不见了，画一颗看得见的返回
+            if failed, clock.time.isHeld { StoryHostBack(skin: skin, act: leave) } else {
+                // 头一帧那张图上就有票夹自己的返回，在同一个地方
+                Button(action: leave) { Color.clear.frame(width: 60, height: 60).contentShape(Rectangle()) }
+                    .buttonStyle(StoryClearPress(shape: Circle())).padding(.top, StoryBackFace.top - 8).accessibilityLabel("返回").accessibilityIdentifier("nav.back")
+            }
+        }
         .onAppear { clock.canReveal = canReveal; clock.onDone = onDone; if phase == .active { clock.start() } }
         .onDisappear { clock.stop() }
         .onChange(of: canReveal) { _, now in clock.canReveal = now }

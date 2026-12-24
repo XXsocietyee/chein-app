@@ -166,8 +166,7 @@ private struct SRPassportFlat: View {
                 faces = await Task.detached {
                     let art = SRPassportArtFor.make(look, content: content, page: CGSize(width: camera.width, height: camera.height), scale: scale)
                     return SRPassportHand.spreads.flatMap { spread in [false, true].map { low -> CGImage in
-                        let sheet = art.sheet(SRPassportScript.face(spread, low: low, count: art.count))
-                        return sheet.stamped ?? sheet.ink
+                        art.flat(SRPassportScript.face(spread, low: low, count: art.count))
                     } }
                 }.value
             }

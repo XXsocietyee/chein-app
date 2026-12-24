@@ -31,13 +31,13 @@ private final class SRRunTestServer {
     func accept() { if saved?.canReroll == true { written += 1; saved?.canReroll = false; saved?.settled = true } }
     func submit(_ stats: DGStats) { if dealt == nil { written += 1; dealt = stats; saved?.after = stats } }
 
-    /// 问一次以后会发生的事，按先后。
-    func answer(late: SRDuelEvent, change: (SRRunTestServer) -> Void, reply: (SRRunTestServer) -> SRDuelEvent) -> [SRDuelEvent] {
+    /// 问一次以后会发生的事，按先后。late：太久没回时先来的那件；掷骰没有，等到底。
+    func answer(late: SRDuelEvent?, change: (SRRunTestServer) -> Void, reply: (SRRunTestServer) -> SRDuelEvent) -> [SRDuelEvent] {
         let trouble = troubles.isEmpty ? nil : troubles.removeFirst()
         if trouble == .offline || trouble == .conflict { return [.networkFailed] }
         change(self)
         if trouble == .lostReply { return [.networkFailed] }
-        return trouble == .slow ? [late, reply(self)] : [reply(self)]
+        return trouble == .slow ? [late, reply(self)].compactMap { $0 } : [reply(self)]
     }
 }
 
@@ -63,8 +63,8 @@ private struct SRRunWalk {
             for effect in m.send(todo.removeFirst()) {
                 seen.append(effect)
                 switch effect {
-                case .requestRoll: asks += 1; todo += server.answer(late: .rollTimedOut) { $0.roll() } reply: { .receipt($0.saved!) }
-                case .requestReroll: asks += 1; todo += server.answer(late: .rollTimedOut) { $0.reroll() } reply: { .receipt($0.saved!) }
+                case .requestRoll: asks += 1; todo += server.answer(late: nil) { $0.roll() } reply: { .receipt($0.saved!) }
+                case .requestReroll: asks += 1; todo += server.answer(late: nil) { $0.reroll() } reply: { .receipt($0.saved!) }
                 case .acceptResult: asks += 1; todo += server.answer(late: .networkFailed) { $0.accept() } reply: { .receipt($0.saved!) }
                 case .submitDeal(let stats): asks += 1; todo += server.answer(late: .networkFailed) { $0.submit(stats) } reply: { .dealAccepted($0.saved!.after) }
                 case .refetchState: asks += 1; todo += server.answer(late: .networkFailed) { _ in } reply: { .stateFetched($0.saved) }

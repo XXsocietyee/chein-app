@@ -84,8 +84,6 @@ struct SRDieMotion: Sendable {
     private var lens = SRDieLens(), stays = false
     private var away: Bool { flying || mode == .resting || mode == .idle && stays }
 
-    /// 等超过这么久，外面该叫 returnToHand 了；没人来收，再过两秒自己回手里。
-    static let patience = 35.0, longest = 37.0
     /// 旁白的「掷」按钮给的力，和 SRDuelDirector.throwByButton 一样。
     static let button = (x: 0.15, y: -1.3)
     /// 挑停在哪的时候用的镜头：不算这一刻推了多少、横着挪了多少，停稳时它早回正了。
@@ -115,6 +113,8 @@ struct SRDieMotion: Sendable {
     var size: Double { lens.size(camera, z: position.z) }
     /// 画在哪：画小了还贴着地，拎起来就回到手指那儿。
     var middle: DGVec3 { DGVec3(position.x, position.y - SRDieLens.sink(size: size, y: position.y), position.z) }
+    /// 正下方落到地上时在哪：跳着的时候它就是「原处」。
+    var foot: DGVec3 { DGVec3(position.x, Self.floor, position.z) }
     var flying: Bool { mode == .looping || mode == .rolling }
     /// 落地还在弹的时候也抓得到、转得动，不让人等它停稳。
     var canGrab: Bool { mode == .idle || mode == .resting || mode == .dropping }
@@ -449,7 +449,8 @@ struct SRDieMotion: Sendable {
             if p.face == 20 && flight > p.duration - 0.13 { body.turn(to: 20); body.want(.twenty, 1, 30) }
             body.early(left: p.duration - flight, number: p.face)
             if flight >= p.duration { land(p.face, p.pose(at: p.duration)) }
-        } else if aloft >= Self.longest { comeBack() }
+        }
+        // 结果没来就一轮一轮转、拨、再抛，自己不回手里；外面叫 returnToHand 才回。
     }
 
     private mutating func ring(_ hits: [SRDieTrack.Hit]) {

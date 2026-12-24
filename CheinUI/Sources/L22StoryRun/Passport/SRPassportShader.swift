@@ -1,18 +1,22 @@
 #if canImport(UIKit)
 import Foundation
 
-/// 护照的着色器。书照 book.js 的 VS、LIB、FS，桌面照 book-bg.js 四套逐句转过来。写成字符串，运行时编译，不加 .metal 文件。
+/// 护照的着色器。书照 book.js 的 VS、LIB，四套各自的纸、封面、章照各自那份 js，桌面照 book-bg.js，逐句转过来。写成字符串，运行时编译，不加 .metal 文件。
 /// 常量一律四个一组：
 ///  0–2 镜头三列，w 是整本挪开多少 ｜ 3 半屏宽高、眼睛多远、放大 ｜ 4 中心 x y、纸往哪边偏、软封皮外沿多转多少 ｜ 5 半页宽、页高、壳边、圆角
 ///  6 上片的 1 cos sin（下片 1 1 0）、是不是下页 ｜ 7 离该在的地方多远 x、离中缝、离纸，朝哪面 ｜ 8 翻过去的纸：角度、弯多少、是不是它
 ///  9 10 两张照片的中心和半宽高 ｜ 11 它们的 cos sin ｜ 12 它们离纸多高、在不在 ｜ 13 上片的 cos sin、翻开多少、影子落不落在下页
 /// 14 高光在哪、多亮、虹彩、扫过去的光走到哪 ｜ 15 画布像素、正对灯有多亮、压暗 ｜ 16 空中的纸的影子：多远、多软、多深，桌面暗多少
-/// 17 墨多湿、这页多亮、哪面朝人、法线翻不翻 ｜ 18 颜色、透明 ｜ 19 小东西的反光、边上的灯、哪一套 ｜ 20 印的中心、墨洇到哪、印的半径
+/// 17 墨多湿、这页多亮、哪面朝人、法线翻不翻 ｜ 18 颜色、透明 ｜ 19 小东西的反光、边上的灯、哪一套、墨洇开了几成 ｜ 20 印的中心、墨洇到哪（1e5 是没有印的页）、印的半径
 /// 21 落下几秒、合上几秒、钟、背景动不动 ｜ 22 屏宽、屏高、标题在哪一行、箔多亮 ｜ 23 半空的书 x y、转了多少、多高
-/// 24 小东西的中心 x、离中缝、歪多少、放大 ｜ 25 影子的颜色 ｜ 26 章：多高、影子多实、多大、多深 ｜ 27 小东西的宽、高、在下页还是上页（±1）、翘不翘
+/// 24 小东西的中心 x、离中缝、歪多少、放大 ｜ 25 影子的颜色、碰到纸那一下还剩多少 ｜ 26 章：多高、影子多实、多大、多深 ｜ 27 小东西的宽、高、在下页还是上页（±1）、翘不翘
 enum SRPassportShader {
     static let slots = 28
-    static let source = """
+    /// 拼起来编的那一份。次序不能换：共用的在最前，桌面和四套各自一段，最后是按哪一套叫哪一段的入口。
+    static let source = [common, desk, stardust, paper, survival, cyber, parts].joined(separator: "\n")
+
+    /// 共用的：镜头、弯页、灯、影子。
+    static let common = """
     #include <metal_stdlib>
     using namespace metal;
     #define uTr float3(K_[0].w, K_[1].w, K_[2].w)
@@ -121,9 +125,22 @@ enum SRPassportShader {
         return span(p.x - 0.40 * z, uB.x + uB.z, s) * span(y - h * 0.5, h * 0.5, s / abs(e));
     }
 
-    // ---- 桌面：book-bg.js ----
+    // 网页几套里叫 hs、h1、vn、n1 的是同一对噪点
     static float bh(float2 p){p=fract(p*float2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13+p.y);}
     static float bn(float2 p){float2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(bh(i),bh(i+float2(1.,0.)),f.x),mix(bh(i+float2(0.,1.)),bh(i+1.),f.x),f.y);}
+    static float vn(float2 p) { float2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(bh(i), bh(i + float2(1.0, 0.0)), f.x), mix(bh(i + float2(0.0, 1.0)), bh(i + 1.0), f.x), f.y); }
+    // 木柄章、铁章：画好的三件（座、颈、柄）横着排在一张图里，一次放一件。uTint：第几件、颈歪多少、从哪一行起歪
+    static float4 carved(Out i, constant float4 *K_, texture2d<float> T_) {
+        float2 p = (i.u - 0.5) * 176.0; p.x -= uTint.y * (p.y - uTint.z);
+        return at(T_, float2((uTint.x + clamp(p.x / 176.0 + 0.5, 0.0, 1.0)) / 3.0, i.u.y)) * step(abs(p.x), 87.0) * uTint.w;
+    }
+    // 章的影子，book.js 的 shadeAt：一片圆的，离纸越高越大，越往右下。r 是离中心多远（1 是边），四个数是正中、52%、80% 有多浓
+    static float shade(float r, float a, float b, float c) { return r < 0.52 ? mix(a, b, r / 0.52) : r < 0.80 ? mix(b, c, (r - 0.52) / 0.28) : mix(c, 0.0, clamp((r - 0.80) / 0.20, 0.0, 1.0)); }
+    static float shadeAt(float2 o, constant float4 *K_) { float h = uTool.x; return length(o - float2(5.0 + 34.0 * h, 7.0 + 52.0 * h) / uV.w) / (190.0 / 144.0 * uSeal.w / 3.0 * (1.0 + h * 0.9)); }
+    """
+
+    static let desk = """
+    // ---- 桌面：book-bg.js ----
     static float3 away(CTX_, float2 p){float r=uB.w+uB.z;float2 b=float2(uB.x+uB.z,(uB.y+uB.z)*.5)-r,c=p-float2(0.,(uB.y+uB.z)*.5),o=c-clamp(c,-b,b);float l=length(o);return float3(l-r,o/max(l,1e-3));}
     static float bgk(CTX_, float2 p,float k){if(uFa.w<=0.)return k;float z=uFa.w,h=uB.y+uB.z,c=cos(uFa.z),s=sin(uFa.z);float2 q=p-uFa.xy-float2(.723,.975)*z-float2(0.,h*.5);q=float2(c*q.x+s*q.y,-s*q.x+c*q.y);float r=9.+z*.13,m=.88/(1.+z*.0016)*span(q.x,uB.x+uB.z,r)*span(q.y,h*.5,r);return mix(m,max(k,m),sm(12.,0.,z));}
     static float specks(CTX_, float2 p,float t,float n,float reach,float up,float sz){float s=0.;float2 c=p-float2(0.,(uB.y+uB.z)*.5),b=float2(uB.x+uB.z,(uB.y+uB.z)*.5);for(int j=0;j<6;j++){float J=float(j),v=.45+.13*J,air=min(t,1.5*up*v),z=max(0.,150.*up*v*air-100.*air*air);float2 q=c+float2(0.,z*.42);float R=length(q),far=reach*v*(1.-exp(-t*3.4));float2 u=abs(q)/max(R,1e-3);if(R-min(b.x/max(u.x,1e-3),b.y/max(u.y,1e-3))>far+10.)continue;float a=atan2(q.y,q.x)/6.28318*n+J*.37;for(int i=-1;i<2;i++){float id=floor(a)+float(i),w=wrap(id,n),h=bh(float2(w,J*7.+3.)),g=bh(float2(w+31.,J*5.+1.)),th=(id+.2+.6*h-J*.37)/n*6.28318;float2 d=float2(cos(th),sin(th));float e=min(b.x/max(abs(d.x),1e-3),b.y/max(abs(d.y),1e-3)),D=e-3.+reach*(.18+.82*g*g)*v*(1.-exp(-t*3.4)),r=sz*(.55+.9*h*h);float l=length(q-d*D);s+=sm(r+.55,r-.35,l)*(.35+.65*g)*step(.18,h);}}return s*sm(0.,.05,t);}
@@ -184,77 +201,6 @@ enum SRPassportShader {
         return float4(mix(c, float3(0.02), uLs.w), 1.0);
     }
 
-    // ---- 书 ----
-    fragment float4 srPassPlate(Out i [[stage_in]], constant float4 *K_ [[buffer(0)]]) {
-        float2 l = i.l; float d = rr(l, uB.xy + uB.z, uB.w + uB.z), a = cover(d);
-        float e = sm(-2.4, -0.4, d), q = dot(normalize(l - clamp(l, -uB.xy + uB.w, uB.xy - uB.w) + 1e-4), normalize(L.xy));
-        float3 c = uTint.rgb * 0.78 + (uTint.rgb * 0.5 + 0.22) * e * max(q, 0.0);
-        if (uGo.z > 2.5) c += float3(0.66, 0.95, 0.98) * 0.4 * exp(min(d, 0.0)) * uGo.y;
-        c *= 1.0 - 0.55 * cards(l, K_);
-        return float4(c * a, a);
-    }
-    fragment float4 srPassSide(Out i [[stage_in]], constant float4 *K_ [[buffer(0)]]) {
-        float3 n = normalize(i.n); float l = 0.50 + 0.62 * max(dot(n, L), 0.0) + 0.22 * max(n.z, 0.0); float3 c = uTint.rgb * l;
-        if (uTint.w > 0.5) c *= 0.88 + 0.12 * step(0.5, fract(i.u.y * 5.0)); else c += (uTint.rgb + 0.12) * sm(0.72, 1.0, 1.0 - i.u.y);
-        if (uGo.z > 2.5) c += float3(0.43, 0.92, 0.97) * (0.5 * exp(-i.u.y / 0.30) + 0.08) * uGo.y * l;
-        return float4(c, 1.0);
-    }
-    fragment float4 srPassUnder(Out i [[stage_in]], constant float4 *K_ [[buffer(0)]]) {
-        float a = cover(rr(i.l, uB.xy - 0.6, uB.w)); return float4(uTint.rgb * 0.82 * a, a);
-    }
-    fragment float4 srPassFront(Out i [[stage_in]], constant float4 *K_ [[buffer(0)]], texture2d<float> T_ [[texture(0)]]) {
-        float2 l = i.l; float d = rr(l, uB.xy + uB.z, uB.w + uB.z), a = cover(d); float3 c = at(T_, i.u).rgb;
-        float s = band(float2(l.x, abs(l.y) - uB.y * 0.5), -i.n, K_), g = exp(-s * s / 0.028), lit = clamp(dot(normalize(-i.n), L) / 0.62, 0.45, 1.15);
-        if (uGo.z > 1.5 && uGo.z < 2.5) return float4(c * lit * a, a);   // 帆布不反光
-        float b = max(c.r, max(c.g, c.b)); c *= 1.0 + b * (0.35 + 2.1 * g); c += mix(uTint.rgb * 2.2, rain(s * 1.6) * 0.42, 0.5) * g * (0.20 + b * 0.7);
-        c *= lit; c += (uTint.rgb * 1.4 + 0.14) * sm(-2.0, -0.5, d) * 0.5 * (uGo.z > 2.5 ? uGo.y : 1.0);
-        return float4(c * a, a);
-    }
-    // 一页。贴图：0 平时的，1 盖过章的，2 自己发光的，3 光扫过才亮的
-    fragment float4 srPassPage(Out i [[stage_in]], bool isFront [[front_facing]], constant float4 *K_ [[buffer(0)]], texture2d<float> ink [[texture(0)]], texture2d<float> stamped [[texture(1)]], texture2d<float> glow [[texture(2)]], texture2d<float> shine [[texture(3)]]) {
-        if (uWt.z * (isFront ? 1.0 : -1.0) < 0.0) discard_fragment();
-        float2 l = i.l; float W = uB.x * 2.0, d = rr(l, uB.xy, uB.w), a = cover(d), y = abs(l.y) / W;
-        float2 u = float2(l.x / W + 0.5, l.y < 0.0 ? 1.0 + l.y / uB.y : l.y / uB.y); float3 n = normalize(i.n); if (uWt.w > 0.5) n = -n;
-        float3 c = at(ink, u).rgb; float2 o = l - uSeal.xy; float far = length(o), mark = 0.0;
-        if (uSeal.z > 0.0) {   // 墨从章底下往外洇，边上不齐
-            float4 s = at(stamped, u); float3 full = c * (1.0 - s.a) + s.rgb; float in_ = 1.0 - sm(uSeal.z - 5.0, uSeal.z, far + (bn(l * 0.32) - 0.5) * 5.0);
-            mark = sm(0.08, 0.35, length(full - c)) * in_; c = mix(c, full, in_);
-        }
-        float lam = clamp(dot(n, L), 0.0, 1.0) / uK.z; c *= mix(1.0, min(lam, 1.25), 0.62); c *= 1.0 - 0.30 * exp(-y / 0.007) - 0.10 * exp(-y / 0.034);
-        float s = band(l, n, K_), g = exp(-s * s / 0.050); c *= mix(float3(1.0), 0.86 + 0.28 * rain(s), uW.z); c *= 0.975;
-        float pa = sm(0.42, 0.84, dot(c, float3(0.3, 0.5, 0.2))); c += (float3(1.03, 1.02, 1.0) - c) * g * uW.y * (0.05 + 0.11 * uW.z + 1.05 * pa);   // 纸是亮的，墨是哑的
-        float f = flash(l, K_), w = exp(-f * f / 0.045);
-        if (uGo.z != 1.0) w = max(w, g * uW.y);   // 别的三套没有那道斜光，跟着灯走
-        c *= 1.0 - 0.13 * uK.w * (1.0 - w); c += (1.05 - c) * exp(-f * f / 0.016) * 0.72 * pa;
-        float4 line = at(shine, u) * clamp(1.25 * w, 0.0, 0.9); c = c * (1.0 - line.a) + line.rgb;
-        c += at(glow, u).rgb * (uGo.z > 2.5 ? 0.35 + 0.65 * min(uGo.y, 1.6) : 1.0);
-        if (uWt.x > 0.0 && mark > 0.0) {   // 湿墨：中间一片反光慢慢退
-            float bl = bn(l * 0.11 + 3.0), wt = uWt.x * mark * (1.0 - 0.8 * sm(uWt.x - 0.25, uWt.x + 0.12, bl * 0.7 + 0.15)), q = (l.x * 0.6 + l.y * 0.8) / W - 0.62;
-            c *= 1.0 - 0.34 * wt; c += float3(0.80, 0.86, 1.0) * wt * exp(-q * q * 26.0) * (0.10 + 0.62 * sm(0.35, 0.8, bl));
-        }
-        float k = cards(l, K_); if (uF.w > 0.5) k = 1.0 - (1.0 - k) * (1.0 - 0.56 * slab(i.p.xy, 0.0, 1.5, K_) * uO.w);
-        c *= mix(float3(1.0), uGo.z == 1.0 ? float3(0.34, 0.31, 0.52) : float3(0.20, 0.18, 0.26), k * 0.86);
-        if (uF.w > 0.5) {   // 碰到纸那一下光从印边上漏出来；章的影子越高越大越淡，越往右下
-            float r = far / uSeal.w; c += float3(0.46, 0.58, 1.0) * uBr.w * (exp(-pow((r - 1.02) / 0.13, 2.0)) * 0.75 + exp(-r * r * 0.8) * 0.16) + mark * uBr.w * 0.75;
-            float h = uTool.x, R = uSeal.w * uTool.z; c *= 1.0 - uTool.y * uTool.w / (1.0 + h * 0.8) * sm(1.10 + h * 0.5, 0.94 - h * 0.5, length(o - R * h * float2(0.55, 0.75)) / R);
-        }
-        c *= 1.0 - 0.06 * sm(-1.6, 0.0, d); c += 0.05 * sm(-1.8, -0.4, d) * step(l.x + l.y, 0.0); c *= uWt.y;
-        c *= mix(float3(0.62, 0.56, 0.72), float3(1.0), under(l.y, K_) * 1.6 - 0.6);
-        return float4(c * a, a);
-    }
-    fragment float4 srPassThing(Out i [[stage_in]], constant float4 *K_ [[buffer(0)]], texture2d<float> T_ [[texture(0)]]) {
-        float4 t = at(T_, i.u); float3 n = normalize(i.n); if (uD.w < 0.0) n = -n;
-        t.rgb *= under(i.l.y, K_); float s = band(i.l, n, K_), g = exp(-s * s / 0.050), lam = clamp(dot(n, L), 0.0, 1.0) / uK.z, f = flash(i.l, K_);
-        t.rgb *= mix(1.0, min(lam, 1.2), 0.45); t.rgb += (t.a - t.rgb) * g * uGo.x; t.rgb += (t.a - t.rgb) * exp(-f * f / 0.016) * 0.34;
-        return t * uTint.w;
-    }
-    // 印模：一片深色的圆钢，底下是印的图样（book-stardust.js 的 die）
-    fragment float4 srPassTool(Out i [[stage_in]], constant float4 *K_ [[buffer(0)]], texture2d<float> T_ [[texture(0)]]) {
-        float2 p = (i.u - 0.5) * 2.1; float r = length(p), w = max(fwidth(r), 1e-4), a = clamp(0.5 - (r - 1.03) / w, 0.0, 1.0), an = atan2(p.y, p.x), br = 0.5 + 0.5 * cos(an * 2.0 + 1.1), t = at(T_, (i.u - 0.5) * 1.05 + 0.5).a;
-        float3 c = mix(float3(0.075, 0.085, 0.17), float3(0.19, 0.22, 0.36), br * br) * (0.92 + 0.08 * sin(r * 210.0));
-        c += float3(0.62, 0.70, 0.92) * sm(0.985, 1.02, r) * (0.35 + 0.65 * max(dot(p / max(r, 1e-3), normalize(L.xy)), 0.0)); c = mix(c, float3(0.93, 0.95, 1.0) * 0.8, t);
-        return float4(c, 1.0) * a * uTint.w;
-    }
     """
 }
 #endif

@@ -6,6 +6,25 @@ import Foundation
 // `imgArr`, `audioUrl`. Whether a chapter is open is decided by the live side with the app's one rule
 // (`ChapterArrivalLock.opens`: a stop of that chapter reached and `chapterLocked != true`); this file never unlocks.
 
+/// 章节正文里的一块，服务器给的原样；怎么排由故事页定。
+public struct L19ChapterBlock: Sendable, Equatable {
+    public struct Picture: Sendable, Equatable {
+        public let url: URL, line: String
+    }
+    public let type: String, key: String, content: String, cap: String, stationID: Int?, pictures: [Picture], alt: String
+
+    /// 图只收 https，别的当没有。
+    public init(type: String, key: String?, content: String?, cap: String?, stationID: Int?, pictures: [(url: String?, line: String?)], alt: String?) {
+        self.type = type
+        self.key = key ?? ""
+        self.content = content ?? ""
+        self.cap = cap ?? ""
+        self.stationID = stationID
+        self.pictures = pictures.compactMap { one in L19PlayChapter.https(one.url).map { Picture(url: $0, line: one.line ?? "") } }
+        self.alt = L19PlayChapter.clean(alt) ?? ""
+    }
+}
+
 /// One chapter of the live run as the chapter page and the 章节 list need it.
 public struct L19PlayChapter: Sendable, Equatable, Identifiable {
     public let id: Int
@@ -20,10 +39,12 @@ public struct L19PlayChapter: Sendable, Equatable, Identifiable {
     /// The chapter's recording. Always nil for a locked chapter.
     public let narration: L19ChapterNarration?
     public let open: Bool
+    /// 作者排的正文。只有开了掷骰的故事页用；没走到的章是空的。
+    public let blocks: [L19ChapterBlock]
 
     /// A locked chapter keeps only its number and the title the server sent: no text, picture or recording.
     public init(id: Int, number: Int, title: String?, text: String?, pictureURL rawPicture: String?,
-                narration: L19ChapterNarration?, open: Bool) {
+                narration: L19ChapterNarration?, open: Bool, blocks: [L19ChapterBlock] = []) {
         self.id = id
         self.number = number
         self.title = Self.clean(title)
@@ -31,6 +52,7 @@ public struct L19PlayChapter: Sendable, Equatable, Identifiable {
         self.paragraphs = open ? Self.paragraphs(text) : []
         self.pictureURL = open ? Self.https(rawPicture) : nil
         self.narration = open ? narration : nil
+        self.blocks = open ? blocks : []
     }
 
     /// The chapter has something to read or hear besides its number.

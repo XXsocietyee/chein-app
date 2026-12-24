@@ -88,7 +88,7 @@ public struct StorySide: Identifiable, Equatable, Sendable {
 public struct StoryBlock: Identifiable, Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         case text(String)
-        case image(URL?, alt: String, aspect: Double)
+        case image(URL?, alt: String, aspect: Double) // aspect 写 0：按原图长宽放全，不裁
         case stop(StoryStop)
         case side(StorySide)
         case roll(DieResult)          // 掷过的骰子，跟在句尾

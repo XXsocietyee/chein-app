@@ -462,7 +462,8 @@ import QuestifyCore
                 closedReason: Self.closedReason(node) ?? "",
                 fork: result.mode == 1 && Self.hasBranchKit(node),
                 chapterID: node.chapterID,
-                questionKit: result.mode == 1 ? PlayQuestionKit.name(config: node.advancedConfig) : nil
+                questionKit: result.mode == 1 ? PlayQuestionKit.name(config: node.advancedConfig) : nil,
+                picture: Self.picture(node)
             )
         }
         let mode: L19PlayMode
@@ -528,9 +529,22 @@ import QuestifyCore
                 text: chapter.description,
                 pictureURL: chapter.images.first,
                 narration: L19ChapterNarration(id: chapter.id, title: title ?? "", rawURL: chapter.audioURL),
-                open: ChapterArrivalLock.opens(arrivedAtStop: reached, chapterLocked: chapter.chapterLocked)
+                open: ChapterArrivalLock.opens(arrivedAtStop: reached, chapterLocked: chapter.chapterLocked),
+                blocks: chapter.blocks.map(Self.block)
             )
         }
+    }
+
+    /// 正文里的一块，来自同一份章节数据，不另发请求。
+    static func block(_ block: PlayChapterBlock) -> L19ChapterBlock {
+        let own: [(url: String?, line: String?)] = block.type == "image" ? [(url: block.url, line: nil)] : block.pictures.map { (url: $0.url, line: $0.line) }
+        return L19ChapterBlock(type: block.type, key: block.key, content: block.content, cap: block.cap, stationID: block.nodeID,
+                               pictures: own.map { (url: $0.url.map(PlayStationImageResolver.secured), line: $0.line) }, alt: block.altText)
+    }
+
+    /// 这一站的配图，来自同一份站点数据，不另发请求。服务器说藏（`imgHidden`）就不给；到没到过由 `L19PlayStation` 再把一道。
+    static func picture(_ node: PlayNode) -> String? {
+        node.imgHidden == true ? nil : PlayStationImageResolver.first(node.imageURL).map(PlayStationImageResolver.secured)
     }
 
     /// ui-1 play-story: the station's `advancedConfigJson` has an enabled `branch` section (MP advanced-game branch).

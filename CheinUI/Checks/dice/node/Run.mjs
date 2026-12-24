@@ -18,7 +18,7 @@ class Machine {
       case 'waiting': if (e === 'grab') return [['hold']]; if (e === 'release') { this.phase = 'rolling'; if (this.banked) { const k = this.banked; this.banked = null; this.receipt = k; return [['toss'], ['settle', k]]; } this.receipt = null; this.waitingServer = true; this.refetching = false; return [['toss'], [this.isReroll ? 'requestReroll' : 'requestRoll']]; }
         if ((e === 'receipt' || e === 'stateFetched' && v) && this.answers(v) && !this.banked) this.banked = v; return [];
       case 'rolling': if (e === 'tap') return [['hurry']]; if (e === 'receipt') return this.take(v); if (e === 'stateFetched') { if (!this.waitingServer) return []; return v && this.answers(v) ? this.take(v) : this.back(); }
-        if (e === 'rollTimedOut' || e === 'networkFailed') { if (!this.waitingServer) return []; if (e === 'rollTimedOut') { const ask = this.refetching ? [] : [['refetchState']]; return [...ask, ...this.back()]; } if (this.refetching) return this.back(); this.refetching = true; return [['refetchState']]; }
+        if (e === 'networkFailed') { if (!this.waitingServer) return []; if (this.refetching) return this.back(); this.refetching = true; return [['refetchState']]; }
         if (e === 'landed' && r && !this.waitingServer) { this.phase = 'summing'; return [['addBonuses', r]]; } return [];
       case 'summing': if (e === 'tap') return [['hurry']]; if (e !== 'bonusesDone' || !r) return []; this.phase = 'judging'; return [['judge', r]];
       case 'judging': if (e === 'tap') return [['hurry']]; return e === 'verdictDone' && r ? this.judged(r) : [];
@@ -82,7 +82,7 @@ class Server {
     if (what === 'submitDeal' && !this.dealt) { this.written++; this.dealt = stats; this.saved = {...this.saved, after: stats}; } }
   /// 返回接下来会发生的事，按先后。
   answer(what, v) { const t = this.troubles.shift() || 'none', reply = () => what === 'refetchState' ? ['stateFetched', this.saved] : what === 'submitDeal' ? ['dealAccepted', this.saved.after] : ['receipt', this.saved];
-    if (t === 'offline' || t === 'conflict') return [['networkFailed']]; if (what !== 'refetchState') this.change(what, v); if (t === 'lostReply') return [['networkFailed']]; return t === 'slow' ? [[what === 'requestRoll' || what === 'requestReroll' ? 'rollTimedOut' : 'networkFailed'], reply()] : [reply()]; } }
+    if (t === 'offline' || t === 'conflict') return [['networkFailed']]; if (what !== 'refetchState') this.change(what, v); if (t === 'lostReply') return [['networkFailed']]; return t === 'slow' && what !== 'requestRoll' && what !== 'requestReroll' ? [['networkFailed'], reply()] : [reply()]; } }
 const ASKS = new Set(['requestRoll', 'requestReroll', 'acceptResult', 'submitDeal', 'refetchState']);
 /// 从头走到尾。again：问的时候要不要重掷；stopAt：走到第几步就离开；known：一进来就有的回执。
 function walk({kind, server, clue = '半张船票', again = false, stopAt = Infinity, known = null}) {

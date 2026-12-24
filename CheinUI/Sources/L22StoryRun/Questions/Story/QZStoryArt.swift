@@ -78,7 +78,8 @@ private final class QZStoryHands: @unchecked Sendable {
     private let lock = NSLock()
     private var made: [(key: Key, bytes: [UInt8])] = []
 
-    static func height(_ run: QZStoryRun) -> Int { Int(((run.height + QZStoryMap.bleed * 2) * Double(QZStoryMap.handScale)).rounded(.up)) }
+    static func height(_ run: QZStoryRun) -> Int { points(run) * QZStoryMap.handScale }
+    private static func points(_ run: QZStoryRun) -> Int { Int((run.height + QZStoryMap.bleed * 2).rounded(.up)) }
 
     func bytes(_ run: QZStoryRun, _ look: Look, width: Int) -> [UInt8]? {
         let key = Key(text: run.text, size: run.size, lines: run.lines.map(\.text), neon: look == .cyber, width: width)
@@ -95,8 +96,8 @@ private final class QZStoryHands: @unchecked Sendable {
     }
 
     private static func draw(_ run: QZStoryRun, neon: Bool, width: Int) -> [UInt8]? {
-        // 灯管先按四倍画，收成管子再缩回两倍
-        let more = neon ? 2 : 1, w = width * more, h = height(run) * more, scale = Double(QZStoryMap.handScale * more), tall = Double(h) / scale
+        // 灯管先按四倍画，收成管子再落到三倍，粗细不变
+        let own = QZStoryMap.handScale, times = neon ? 4 : own, w = width / own * times, h = points(run) * times, scale = Double(times), tall = Double(points(run))
         let pale = QZStoryArt.draw(width: w, height: h, scale: scale) { context in
             for s in QZStoryStroke.all(run) {
                 let line = QZStoryFace.line(s.char, QZStoryFace.hand(s.size)), wide = Double(CTLineGetTypographicBounds(line, nil, nil, nil))
@@ -110,7 +111,7 @@ private final class QZStoryHands: @unchecked Sendable {
         }
         guard let drawn = pale else { return nil }
         let flat = QZStoryInk.lift(drawn, QZStoryInk.hand)
-        return neon ? QZStoryPlate.tube(flat, width: w, height: h) : flat
+        return neon ? QZStoryPlate.tube(flat, width: w, height: h, density: own) : flat
     }
 }
 

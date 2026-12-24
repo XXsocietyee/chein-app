@@ -136,16 +136,19 @@ public enum QZShellPet {
         return s
     }
 
+    /// 一句话停多久：看得完，最短 2.6 秒。
+    static func reading(_ line: String) -> Double { max(2.6, 1.7 + Double(line.count) * 0.09) }
+
     /// 答错。`hearts` 是扣完还剩几颗：0 不来（恢复球那一场里见），nil 是没有生命这回事。
     /// `misses` 是这一次打开以后第几次错，`turn` 是这种台词轮到第几句。
     public static func wrong(_ cue: QZPetCue, spot: QZPetSpot, pet: Pet, hearts: Int?, misses: Int, canHint: Bool, turn: Int, canLookUp: Bool = false, tugs: Bool = false) -> QZPetVisit? {
         if let hearts, hearts < 1 { return nil }
         let hint = misses > 1 && canHint
         guard hint || !cue.wrong.isEmpty else { return nil }
-        let hold: Double = hint ? 7 : 2.7
         let line: String = hint ? hintLine : hearts == 1 ? lastHeartLine : cue.wrong[turn % cue.wrong.count]
-        var visit = QZPetVisit(entrance: .fromBelow, spot: spot, act: .sad, cue: .wrong(hpLeft: hearts ?? 5, times: misses), line: pet.fill(line),
-                               sayAt: 0, saySeconds: hint ? hold - 0.3 : hold - 0.5, leaveAt: hold, offersHint: hint, asideButton: false, canLookUp: canLookUp)
+        let said = pet.fill(line), say = hint ? 6.7 : reading(said)
+        var visit = QZPetVisit(entrance: .fromBelow, spot: spot, act: .sad, cue: .wrong(hpLeft: hearts ?? 5, times: misses), line: said,
+                               sayAt: 0, saySeconds: say, leaveAt: hint ? 7 : say + 0.5, offersHint: hint, asideButton: false, canLookUp: canLookUp)
         if tugs, !hint, hearts != 1 { visit.move = .tug }
         return visit
     }

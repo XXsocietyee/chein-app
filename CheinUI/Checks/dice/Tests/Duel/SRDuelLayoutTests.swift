@@ -45,6 +45,12 @@ final class SRDuelLayoutTests: XCTestCase {
             let home = SRDuelLayout.home(c), endY = c.height - 106 - paper.height / 2
             let path = SRDuelCluePath(camera: c, home: home, from: home, die: die(c, x: x), dieRadius: radius, paper: paper, endY: endY)
             var now = c; now.push = -path.back; now.pan = path.pan
+            for pet in DGPet.allCases {
+                let half = 11 * SRPetShape.of(pet).half, roomy = SRDuelCluePath(camera: c, home: home, from: home, die: die(c, x: x), dieRadius: radius, paper: paper, endY: endY, petHalf: half)
+                let foot = now.project(roomy.second)
+                XCTAssertGreaterThanOrEqual(foot.x - half * foot.scale, 7.9, "\(pet) \(c.width) x=\(x) 左边不出屏"); XCTAssertLessThanOrEqual(foot.x + half * foot.scale, c.width - 8, "\(pet) \(c.width) 右边不出屏")
+                XCTAssertEqual(roomy.pose(pet: roomy.second, push: 0, camera: now).x, path.pose(pet: path.second, push: 0, camera: now).x, accuracy: 1, "纸条的位置不跟着变")
+            }
             XCTAssertLessThanOrEqual(path.pan, 0)
             let laid = path.pose(pet: path.second, push: 0, camera: now), d = now.project(die(c, x: x))
             let dieLeft = d.x - radius * d.scale, paperRight = laid.x + laid.scale * paper.width / 2

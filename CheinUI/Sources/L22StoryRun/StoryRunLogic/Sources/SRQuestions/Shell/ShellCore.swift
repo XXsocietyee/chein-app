@@ -112,6 +112,8 @@ public struct QZShell: Equatable, Sendable {
     /// 到点以后等多久，和小程序一样。
     public static let lateHold = 7.0
     private let scope: String
+    /// 交着的那一刻网通了：这一份要是没送到，再替玩家交一次。
+    private var isOwed = false
 
     /// - endingWritten: 打开时就做完了的剧情选择，成品里已经带着最后一段的字。
     /// - passed: 进来之前服务器就说做完了（来晚的回执、换了手机），直接看回应。
@@ -288,7 +290,25 @@ public struct QZShell: Equatable, Sendable {
         return [.send(request), .announce("再交一次")]
     }
 
+    /// 正停在「没送到」，等人点「再交一次」。
+    public var isUnsent: Bool { finalState == .unsent || stage == .live && session.phase == .unsent }
+
+    /// 网从断到通了。停在「没送到」就用原来的编号和答案交一次；正交着就记下，那一份没送到再交。
+    /// 玩家同时点了「再交一次」：先来的那个已经交着，后来的不再交。
+    public mutating func netBack() -> [Effect] {
+        if isUnsent { return resend() }
+        isOwed = finalState == .sending || session.phase == .sending
+        return []
+    }
+
     public mutating func receive(_ result: QZSubmitResult, for id: String, now: Double) -> [Effect] {
+        let isCurrent = session.final?.id == id || session.pending?.id == id, owed = isOwed && isCurrent
+        if isCurrent { isOwed = false }
+        let effects = take(result, for: id, now: now)
+        return owed && result == .offline && isUnsent ? resend() : effects
+    }
+
+    private mutating func take(_ result: QZSubmitResult, for id: String, now: Double) -> [Effect] {
         if session.final?.id == id { return receiveFinal(result, id) }
         guard session.pending?.id == id else { return [] }
         switch result {

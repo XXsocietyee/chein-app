@@ -56,7 +56,8 @@ struct StoryHostDuel: View {
     let store: RunStore, spot: RollSpot, pet: Pet
     init(_ store: RunStore, _ spot: RollSpot, _ pet: Pet) { self.store = store; self.spot = spot; self.pet = pet }
 
-    func roll() async throws -> DGReceipt { try await ask(spot == .start ? .start(pet: pet) : .roll(spot)) }
+    /// 这一掷已经算数了（切后台回来重读过、上次离开时还在路上）：就是它，不再问。
+    func roll() async throws -> DGReceipt { if let receipt { return receipt }; return try await ask(spot == .start ? .start(pet: pet) : .roll(spot)) }
     /// 两边同时改过时，拿回来的还是上一次那张。当成没掷成，骰子才会回到手里，不会一直滚。
     func reroll() async throws -> DGReceipt {
         let now = try await ask(.reroll(spot))
@@ -65,13 +66,16 @@ struct StoryHostDuel: View {
     }
     func accept() async throws -> DGReceipt { try await ask(.accept(spot)) }
     func submit(_ s: DGStats) async throws -> DGStats {
+        // 上一次的回执丢了、其实已经分好了：再点就接着走，不会卡在分点
+        if let run = store.run, run.phase != .start, run.phase != .points, let now = run.stat { return DGStats(now) }
         try await send(.points(RunStats(hp: s.hp, sta: s.stamina, luck: s.luck)))
         guard let now = store.run?.stat else { throw RunFailure.unreadable }
         return DGStats(now)
     }
     func current() async throws -> DGReceipt? {
         await store.reload()
-        if let failure = store.failure { throw failure }
+        // 手上已经有这一掷了，这一问断了也不要紧
+        if let failure = store.failure, receipt == nil { throw failure }
         return receipt
     }
 
@@ -81,8 +85,11 @@ struct StoryHostDuel: View {
         return receipt
     }
     private func send(_ act: RunAct) async throws {
-        // 没发出去（上一件没回来、这会儿不能做）也是没做成
-        guard await store.send(act) else { throw RunFailure.offline }
+        // 同一件还在路上（掷出去就按了返回，又进来）：等的是那一份，不再发，骰子接着滚
+        let isOut = store.busy == act
+        await store.settled()
+        // 没发出去（这会儿不能做）也是没做成
+        if !isOut { guard await store.send(act) else { throw RunFailure.offline } }
         if let failure = store.failure { throw failure }
     }
 

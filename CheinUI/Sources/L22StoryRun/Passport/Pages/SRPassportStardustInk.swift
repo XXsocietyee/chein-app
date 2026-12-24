@@ -246,14 +246,4 @@ enum SRPassportStardustInk {
         let a = abs(x) - half + r, b = y - tall + r
         return a > 0 && b > 0 ? Kit.clamp(0.5 - (hypot(a, b) - r) * scale) : 1
     }
-
-    /// 蓝版单独拿出来：光扫过才亮的，或者自己发光的。
-    static func light(_ plates: CGContext) -> CGImage {
-        let out = Kit.canvas(Double(plates.width), Double(plates.height), 1), from = plates.data!.assumingMemoryBound(to: UInt8.self), row = plates.bytesPerRow
-        Kit.shade(out) { x, y in
-            let at = y * row + x * 4
-            return SIMD4(0.80, 0.88, 1, Double(max(from[at + 1], from[at + 2])) / 255)
-        }
-        return out.makeImage()!
-    }
 }

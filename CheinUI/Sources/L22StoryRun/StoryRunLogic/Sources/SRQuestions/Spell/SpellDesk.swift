@@ -17,8 +17,10 @@ public struct QZSpellDesk: Equatable, Sendable {
     /// 减弱动态的示范：不动，摆一条已经摸过的痕迹。手一碰就收掉。
     private var guide: QZRubField?
     private let pool: [String]
+    /// 城市：示范时亮起来的那一小截灯管，离得近的在前。
+    private var tipTube: [Int] = []
 
-    public init?(question: QZQuestion, context: QZContext, letters: [Int: String] = [:]) {
+    public init?(question: QZQuestion, context: QZContext, letters: [Int: String] = [:], isTipped: Bool = false, tips: Bool = true) {
         guard case let .spell(slots, pool) = question.body, let layout = Self.layout(question, context) else { return nil }
         var confirmed: [Int: String]?
         if case let .slots(map)? = question.confirmed { confirmed = map }
@@ -28,7 +30,8 @@ public struct QZSpellDesk: Equatable, Sendable {
             return QZSlot(index: s.index, kind: .filled, char: c)
         }
         self.layout = layout; self.pool = pool; look = context.look; reduced = context.reduced; refusals = context.refusals
-        board = QZSpellBoard(slots: kept, pool: pool, confirmed: confirmed, layout: layout, look: context.look, reduced: context.reduced)
+        board = QZSpellBoard(slots: kept, pool: pool, confirmed: confirmed, layout: layout, look: context.look, reduced: context.reduced, isTipped: isTipped)
+        board.tips = tips
         given = slots.filter { $0.kind != .separator }.map { $0.isFillable ? nil : $0.char }
         if reduced, isUntouched { guide = Self.guide(layout, context.look) }
     }
@@ -47,9 +50,11 @@ public struct QZSpellDesk: Equatable, Sendable {
         return (0...24).map { let e = Double($0) / 24; return QZPoint(b.x + b.width * (0.24 + 0.56 * e), row + sin(e * 13) * 12) }
     }
     /// 示范那只手在哪；减弱动态时停在那条痕迹的头上。
-    public var hand: QZPoint? { board.hint ?? (guide == nil ? nil : Self.guidePath(layout, board.handRow).last) }
+    public var hand: QZPoint? { board.hint ?? board.tipHand ?? (guide == nil ? nil : Self.guidePath(layout, board.handRow).last) }
     /// 那只手多实：淡入淡出 0.16 秒，照 kind.css 的 .sp-p。
-    public var handShown: Double { board.hint == nil ? 1 : board.hintShown }
+    public var handShown: Double { board.hint != nil ? board.hintShown : board.tipHand != nil ? board.tip?.open ?? 1 : 1 }
+    /// 减弱动态：要擦的那一格亮一下，在哪、多亮。
+    public var tipGlow: (frame: QZRect, shown: Double)? { reduced ? board.tip.map { (layout.cells[$0.cell].frame, $0.open) } : nil }
     /// 示范完了，字块挨个跳一下：接下来是把它们放进缺口。填满了就不跳。返回往上多少点。
     public func hop(_ tile: Int) -> Double {
         let u = (board.time - hopAt - Double(tile) * 0.06) / 0.34
@@ -90,6 +95,7 @@ public struct QZSpellDesk: Equatable, Sendable {
     /// 字换了：灯管跟着换。`fresh` 是 `QZSpellPlate.write` 给的那几格。
     public mutating func rewire(_ fresh: [Int: [Float]], plate: QZSpellPlate) {
         if board.stage == .show { board.handRow = plate.handRow }
+        for i in fresh.keys where layout.cells[i].isGap { board.corners[i] = plate.corner(i) }
         // 残字写好了才知道走哪一行
         if guide != nil, board.handRow == nil, let row = plate.handRow { board.handRow = row; guide = Self.guide(layout, look, row: row) }
         guard look == .cyber else { return }
@@ -216,13 +222,16 @@ public struct QZSpellDesk: Equatable, Sendable {
         if board.stage == .show, let p = board.hint { stroke(p, p) }
         if showing, board.stage == .play, !board.isDragging, placed.count < layout.cells.filter(\.isGap).count { hopAt = now }
         tubes?.step(now)
+        if look == .cyber, !reduced, let tip = board.tip {
+            if tipTube.isEmpty { tipTube = tubes?.near(tip.cell, x: (tip.x - layout.canvas.x) * 2, y: (tip.y - layout.canvas.y) * 2, reach: tip.radius * 2) ?? [] }
+        } else { tipTube = [] }
         ripples.removeAll { now - $0.at > 3 }
         // 相纸等回执：药水从缺口一圈一圈漾开。
         if look == .stardust, board.isWaiting, !isUnsent, now - throbAt > 1.1 {
             throbAt = now
             for c in layout.cells where c.isGap { ripple(QZPoint(c.frame.x + c.frame.width / 2, c.frame.y + c.frame.height / 2), 0.5) }
         }
-        let busy = board.isDragging || board.stage != .play || board.rub.isMoving || !ripples.isEmpty || board.isWaiting || now - healedAt < 0.4 || now - hopAt < 1.2 || (tubes?.isMoving(now) ?? false)
+        let busy = board.isDragging || board.stage != .play || board.tip != nil || board.rub.isMoving || !ripples.isEmpty || board.isWaiting || now - healedAt < 0.4 || now - hopAt < 1.2 || (tubes?.isMoving(now) ?? false)
         still = busy ? 0 : still + dt
         return drain()
     }
@@ -258,20 +267,25 @@ public struct QZSpellDesk: Equatable, Sendable {
 
     /// 给着色器的痕迹：显出来多少，再是多湿。收尾时长合扫过的地方跟着全显出来，水干得快一些。
     public func frame() -> [UInt8] {
-        if look == .cyber { return tubes?.frame(board.time) ?? [UInt8](repeating: 0, count: 1) }
+        if look == .cyber { return tubes?.frame(board.time, also: tipTube.prefix(Int((Double(tipTube.count) * (board.tip?.open ?? 0)).rounded()))) ?? [UInt8](repeating: 0, count: 1) }
         let f = board.rub, n = f.columns * f.rows
         var out = [UInt8](repeating: 0, count: n * 2)
         let heals = board.stage == .right && board.heal > 0
         let cx = (board.healFrom.x - layout.canvas.x) / QZRubField.grain, cy = (board.healFrom.y - layout.canvas.y) / QZRubField.grain
         let span = 1.6 * 0.95 * layout.canvas.width / QZRubField.grain, dry = heals && look == .paper ? Float(pow(0.955 / 0.9945, board.heal * 1.5 / 0.016)) : 1
+        let tip = reduced ? nil : board.tip
         for y in 0..<f.rows { for x in 0..<f.columns {
             let i = y * f.columns + x
-            var r = max(f.shown[i], guide?.shown[i] ?? 0)
+            var r = max(f.shown[i], guide?.shown[i] ?? 0), wet = f.wet[i]
+            if let tip, tip.open > 0 {
+                let g = QZRubField.grain, e = tip.radius * tip.open, d = hypot((Double(x) + 0.5) * g + layout.canvas.x - tip.x, (Double(y) + 0.5) * g + layout.canvas.y - tip.y)
+                if d < e * 1.25 { r = max(r, Float(1 - QZSpellBoard.smooth(e * 0.62, e, d))); wet = max(wet, Float((1 - QZSpellBoard.smooth(e * 0.8, e * 1.25, d)) * 0.5)) }
+            }
             if heals {
                 let after = board.heal - hypot(Double(x) - cx, Double(y) - cy) / span
                 if after > 0 { r = 1 - (1 - r) * Float(pow(0.86, after * 1.5 / 0.0166)) }
             }
-            out[i] = UInt8(min(1, max(0, r)) * 255); out[n + i] = UInt8(min(1, max(0, f.wet[i] * dry)) * 255)
+            out[i] = UInt8(min(1, max(0, r)) * 255); out[n + i] = UInt8(min(1, max(0, wet * dry)) * 255)
         } }
         return out
     }

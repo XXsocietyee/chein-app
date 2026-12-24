@@ -23,7 +23,10 @@ public extension EnvironmentValues {
 public struct QZChoiceDotView: View {
     public static let petCue: QZPetCue = QZChoiceDotPet.cue
 
-    private let question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: (QZEvent) -> Void
+    private let question: QZQuestion, phase: QZSession.Phase, given: QZContext, onEvent: (QZEvent) -> Void
+    @Environment(\.feelIsDice) private var isDice
+    /// 外壳给的，加上这一局开没开掷骰。
+    private var context: QZContext { var c = given; c.isDice = c.isDice || isDice; return c }
     @State private var model = QZChoiceDotModel()
     @GestureState private var pressing = false
     @Environment(\.qzChoiceDotStory) private var story
@@ -31,7 +34,7 @@ public struct QZChoiceDotView: View {
     @Environment(\.qzStoryScope) private var scope
 
     public init(question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: @escaping (QZEvent) -> Void) {
-        self.question = question; self.phase = phase; self.context = context; self.onEvent = onEvent
+        self.question = question; self.phase = phase; given = context; self.onEvent = onEvent
     }
 
     /// 答错时宠物站哪。
@@ -59,6 +62,7 @@ public struct QZChoiceDotView: View {
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         }
         .onAppear {
+            model.edge = isDice ? QZChoiceDotLayout.safeEdge : 0
             send(model.open(question, phase, context, scope: scope)); model.say(story.hint)
             if model.isOpen { ready?() }
         }
@@ -157,6 +161,8 @@ final class QZChoiceDotModel {
     private(set) var button = ""
     private(set) var wearImage: Image?
     @ObservationIgnored private(set) var isTouching = false
+    /// 停稳以后圆离屏边至少多远；没开掷骰的主题是 0，照旧。
+    @ObservationIgnored var edge = 0.0
     @ObservationIgnored private var options: [QZItem] = []
     @ObservationIgnored private var draft: (question: QZQuestion, scope: String)?
     /// 上一次记到本机的是哪几颗。
@@ -165,15 +171,15 @@ final class QZChoiceDotModel {
     @ObservationIgnored private var last: Date?
     @ObservationIgnored private var waiting: (question: QZQuestion, context: QZContext)?
 
-    nonisolated static func layout(_ question: QZQuestion, _ context: QZContext) -> QZChoiceDotLayout? {
+    nonisolated static func layout(_ question: QZQuestion, _ context: QZContext, edge: Double = 0) -> QZChoiceDotLayout? {
         guard case let .choice(items) = question.body, !items.isEmpty else { return nil }
-        return QZChoiceDotLayout(title: question.title, options: items.map(\.text), context: context, isMulti: question.isMulti, measure: QZChoiceDotFont.measure(context.look))
+        return QZChoiceDotLayout(title: question.title, options: items.map(\.text), context: context, isMulti: question.isMulti, edge: edge, measure: QZChoiceDotFont.measure(context.look))
     }
 
     func reset() { desk = nil; isOpen = false; isTouching = false; last = nil; waiting = nil; options = []; voices = []; button = ""; draft = nil; noted = nil }
 
     func open(_ question: QZQuestion, _ phase: QZSession.Phase, _ context: QZContext, scope: String) -> [QZEvent] {
-        guard desk == nil, case let .choice(items) = question.body, let layout = Self.layout(question, context) else { return [] }
+        guard desk == nil, case let .choice(items) = question.body, let layout = Self.layout(question, context, edge: edge) else { return [] }
         options = items; self.phase = phase
         var done: Int?
         if phase.isOver {
@@ -219,7 +225,7 @@ final class QZChoiceDotModel {
     private func refit() {
         guard let next = waiting, var now = desk, now.isCalm else { return }
         waiting = nil
-        guard let layout = Self.layout(next.question, next.context) else { return }
+        guard let layout = Self.layout(next.question, next.context, edge: edge) else { return }
         now.refit(layout, context: next.context)
         desk = now
         refresh()

@@ -4,8 +4,8 @@ import Foundation
 private typealias Kit = SRPassportSurvivalKit
 private typealias Fig = SRPassportSurvivalFigures
 
-/// 城市那套的颜色：网页 book-cyber.js 里 page、front、ROADFS 三段着色器停住那一刻的样子，逐个像素算。
-/// 会动的（亮带走到哪、层和层错开、墨干不干）归翻页那边，这里取它的静止值。
+/// 城市那套交给着色器的几层刻痕，和桌面。
+/// plate 是停住那一刻的颜色，只给拿不到显卡时平着看的那两页用；会动的都在 SRPassportShaderCyber。
 struct SRPassportCyberGlass {
     typealias Etching = SRPassportCyberLines.Etching
     let page: CGSize, scale: CGFloat, seed: UInt32
@@ -23,8 +23,8 @@ struct SRPassportCyberGlass {
     /// 迎光的那道切口亮，别的几乎看不见。
     private static func cut(_ nx: Float, _ ny: Float) -> Float { let f = max(nx * light.x + ny * light.y, 0); return 0.045 + 1.15 * f * f * f }
 
-    /// 一面板子上刻了什么。lines 是面上的网和字，town 是深层，print 是荧光印（盖了才有）。
-    struct Plate { var lines: Etching, town: Etching?, print: Etching?, halo: Halo?, isJourney = false }
+    /// 一面板子上刻了什么。lines 是面上的网和字，town 是深层，print 是荧光印（盖了才有），halo 是它的光晕；route 是路线，gleam 是它的光晕。
+    struct Plate { var lines: Etching, town: Etching?, print: Etching?, halo: Halo?, isJourney = false, route: Etching? = nil, gleam: Halo? = nil }
     /// 揉开的光，整本一张小图，跨过中缝也接得上。y 从中缝算。
     struct Halo {
         private let base: Etching, values: [Float], half: Float
@@ -87,22 +87,24 @@ struct SRPassportCyberGlass {
         }
     }
 
-    /// 自己发光的：路线和它的光晕。翻页那边是加在纸面上的，所以骰子上的数字留空，露出底下的深色。印里头那一截收暗，字才读得清。
-    func glow(_ route: Etching, _ halo: Halo, upper: Bool) -> CGImage {
-        let w = Float(page.width), top = upper ? Float(page.height) : 0, seal = (x: Float(Fig.seal.x) * w, y: Float(Fig.seal.y * page.height), r: Float(Fig.seal.r) * w)
-        let line = Kit.blend(Self.ink, SIMD3(1, 1, 0.86), 0.45)
-        return Kit.pixels(page, scale) { px, py in
-            let y = py - top, g = route.at(px, py), dim = 1 - 0.72 * (1 - Kit.step(0.90, 0.95, hypot(px - seal.x, y - seal.y) / seal.r))
-            let around = min(1, halo.at(px, y)) * 0.44 * dim, core = g.x * dim, alpha = (1 - (1 - around) * (1 - core)) * (1 - g.z)
-            guard alpha > 0 else { return SIMD4(repeating: 0) }
-            return SIMD4(Kit.blend(Self.ink, line, core), alpha)
-        }
+    /// 一层刻痕，三个通道。y 从这一面的上沿量，v 从中缝量。
+    func layer(_ value: @escaping (Float, Float) -> SIMD3<Float>) -> CGImage { Kit.pixels(page, scale) { SIMD4(value($0, $1), 1) } }
+    func layer(upper: Bool, _ value: @escaping (Float, Float, Float) -> SIMD3<Float>) -> CGImage {
+        let top = upper ? Float(page.height) : 0
+        return Kit.pixels(page, scale) { SIMD4(value($0, $1, $1 - top), 1) }
     }
-    /// 光扫过才亮的：斜网和骰子纹，横的青，竖的黄。
-    func shine(_ lines: Etching) -> CGImage {
-        Kit.pixels(page, scale) { x, y in
-            let t = lines.at(x, y), all = t.x + t.y
-            return all > 0.004 ? SIMD4(Kit.dim(Kit.dim(Self.cyan, t.x) + Kit.dim(Self.yellow, t.y), 1 / all), min(1, all * 0.93)) : SIMD4(repeating: 0)
+    /// 封面：线在上，里头那团光在下（只占五分之一高，本来就是糊的）。网页隔着磨砂取五次，这里先揉好。
+    func cover(_ size: CGSize, _ lines: Etching, _ route: Halo?, _ seal: Halo?) -> CGImage {
+        let w = Float(page.width), h = Float(page.height), wide = Float(size.width), high = Float(size.height)
+        return Kit.pixels(CGSize(width: size.width, height: size.height * 1.25), scale) { x, y in
+            guard y >= high else { return SIMD4(lines.at(x, y), 1) }
+            let px = x / wide * w, py = (y - high) / (high * 0.25) * h
+            var a: Float = 0, b: Float = 0
+            for i in 0..<5 {
+                let f = Float(i) * 1.2566, u = px + cos(f) * 0.018 * w, v = py + sin(f) * 0.013 * 2 * h
+                a += min(1, route?.at(u, v) ?? 0) * 0.2; b += min(1, seal?.at(u, v) ?? 0) * 0.2
+            }
+            return SIMD4(a, b, 0, 1)
         }
     }
 

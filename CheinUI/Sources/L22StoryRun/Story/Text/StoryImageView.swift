@@ -14,25 +14,28 @@ public struct StoryImageView: View {
     private let url: URL?
     private let alt: String
     private let revealKey: String
+    /// 正文里的图按原图长宽放全：不裁，在框里也不错动，只揭开。
+    private let isWhole: Bool
 
     @Environment(\.storySkin) private var skin
     @Environment(\.storyImageOpen) private var open
     @Environment(\.cheinLang) private var lang
     @State private var attempt = 0
 
-    /// `aspect` 现在用不上：网页的框一律 4:3，看大图时才露出原图的长宽。
+    /// `aspect` 写 0 就按原图长宽放全；别的一律 4:3，看大图时才露出原图的长宽。
     public init(url: URL?, alt: String, aspect: Double, revealKey: String) {
         self.url = url
         self.alt = alt
         self.revealKey = revealKey
+        isWhole = aspect == 0
     }
 
     public var body: some View {
         if let url {
             CheinAsyncImage(url: url) { phase in
                 if let image = phase.image {
-                    StoryImageReveals(revealKey: revealKey, label: spoken, onOpen: opener(url)) {
-                        StoryToned(image: image)
+                    StoryImageReveals(revealKey: revealKey, label: spoken, isWhole: isWhole, onOpen: opener(url)) {
+                        StoryToned(image: image, isWhole: isWhole)
                     }
                 } else if phase.error != nil {
                     failed
@@ -107,10 +110,14 @@ private struct StoryPlateFill: View {
 /// 纸本的图偏一点旧色（原型 sepia(.25) contrast(1.05)），其他三套原样。
 private struct StoryToned: View {
     let image: Image
+    var isWhole = false
     @Environment(\.storySkin) private var skin
 
     var body: some View {
-        if skin.look == .paper {
+        if isWhole {
+            // 图自己定多高；纸本的旧色盖在同样大小的上面
+            image.resizable().interpolation(.medium).scaledToFit().opacity(skin.look == .paper ? 0 : 1).overlay { if skin.look == .paper { StoryToned(image: image) } }
+        } else if skin.look == .paper {
             Canvas { context, size in
                 let picture = context.resolve(image), s = picture.size
                 guard s.width > 0, s.height > 0 else { return }
@@ -150,6 +157,7 @@ private struct StoryImageFollow: CustomAnimation {
 /// 框、揭开的边、慢半拍的图。
 struct StoryImageReveals<Picture: View>: View {
     let revealKey: String, label: String
+    var isWhole = false
     let onOpen: (@MainActor (CGRect) -> Void)?
     @ViewBuilder let picture: Picture
 
@@ -164,7 +172,8 @@ struct StoryImageReveals<Picture: View>: View {
     /// 框在屏幕哪里、图在框里挪了多少。
     private final class Spot {
         var frame = CGRect.zero, drift = 0.0
-        var picture: CGRect { StoryPhotoGeometry.picture(in: frame, drift: drift) }
+        var rest: Task<Void, Never>?
+        func picture(_ isWhole: Bool) -> CGRect { isWhole ? frame : StoryPhotoGeometry.picture(in: frame, drift: drift) }
     }
 
     private var still: Bool { reduceMotion || storyStill || voiceOver }
@@ -174,7 +183,7 @@ struct StoryImageReveals<Picture: View>: View {
     var body: some View {
         Group {
             if let onOpen {
-                Button { onOpen(spot.picture) } label: { frame }.buttonStyle(.storyCard)
+                Button { onOpen(spot.picture(isWhole)) } label: { frame }.buttonStyle(.storyCard)
             } else {
                 frame
             }
@@ -182,12 +191,48 @@ struct StoryImageReveals<Picture: View>: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: label))
         .accessibilityAddTraits(onOpen == nil ? .isImage : [.isImage, .isButton])
-        .accessibilityAction { onOpen?(spot.picture) }
+        .accessibilityAction { onOpen?(spot.picture(isWhole)) }
+    }
+
+    /// 每动一下重新数；停住了还只翻开一半，就翻满。
+    private func settle(_ sight: StoryImageSight, held: Double) {
+        spot.rest?.cancel()
+        spot.rest = nil
+        guard !still, sight.finishes(held: held) else { return }
+        let key = self.key
+        spot.rest = Task { @MainActor in
+            guard (try? await Task.sleep(for: .seconds(StoryImageReveal.rest))) != nil else { return }
+            let full = StoryRevealLedger.shared.images.hold(key, 1)
+            withAnimation(Animation(StoryImageFollow())) { live = full }
+        }
     }
 
     private var frame: some View {
         let p = progress, still = self.still
-        return Color.clear
+        return sized(p, still)
+            .clipShape(StoryImageFrame.shape)
+            .contentShape(Rectangle())
+            .onGeometryChange(for: StoryImageSight.self) { proxy in
+                let bounds = proxy.bounds(of: .scrollView)
+                return StoryImageSight(top: Double(-(bounds?.minY ?? 0)), height: Double(proxy.size.height), viewport: Double(bounds?.height ?? 0))
+            } action: { sight in
+                guard sight.height > 0 else { return }
+                spot.drift = still || isWhole ? 0 : sight.drift
+                let next = StoryRevealLedger.shared.images.hold(key, sight.progress, still: still)
+                settle(sight, held: next)
+                guard next != live else { return }
+                if still { live = next } else { withAnimation(Animation(StoryImageFollow())) { live = next } }
+            }
+            .onDisappear { spot.rest?.cancel() }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { spot.frame = $0 }
+    }
+
+    @ViewBuilder private func sized(_ p: Double, _ still: Bool) -> some View {
+        let mask = StoryRevealMask(edge: StoryRevealEdge(look: skin.look), progress: p, fades: !isWhole)
+        if isWhole {
+            picture.frame(maxWidth: .infinity).mask { mask }
+        } else {
+            Color.clear
             .aspectRatio(StoryImageReveal.frame, contentMode: .fit)
             .frame(maxWidth: .infinity)
             .overlay {
@@ -205,21 +250,9 @@ struct StoryImageReveals<Picture: View>: View {
                         .position(x: box.size.width / 2, y: box.size.height / 2)
                 }
                 .clipped()
-                .mask { StoryRevealMask(edge: StoryRevealEdge(look: skin.look), progress: p) }
+                .mask { mask }
             }
-            .clipShape(StoryImageFrame.shape)
-            .contentShape(Rectangle())
-            .onGeometryChange(for: StoryImageSight.self) { proxy in
-                let bounds = proxy.bounds(of: .scrollView)
-                return StoryImageSight(top: Double(-(bounds?.minY ?? 0)), height: Double(proxy.size.height), viewport: Double(bounds?.height ?? 0))
-            } action: { sight in
-                guard sight.height > 0 else { return }
-                spot.drift = still ? 0 : sight.drift
-                let next = StoryRevealLedger.shared.images.hold(key, sight.progress, still: still)
-                guard next != live else { return }
-                if still { live = next } else { withAnimation(Animation(StoryImageFollow())) { live = next } }
-            }
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { spot.frame = $0 }
+        }
     }
 }
 
@@ -227,6 +260,8 @@ struct StoryImageReveals<Picture: View>: View {
 private struct StoryRevealMask: View, Animatable {
     let edge: StoryRevealEdge
     var progress: Double
+    /// 下沿化进页面里。放全的图不化，底下可能有字。
+    var fades = true
 
     var animatableData: Double {
         get { progress }
@@ -246,7 +281,7 @@ private struct StoryRevealMask: View, Animatable {
                 }
             }
             context.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)), with: .linearGradient(
-                Gradient(colors: [.black, .black.opacity(0)]), startPoint: CGPoint(x: 0, y: h * StoryImageReveal.bottomFade), endPoint: CGPoint(x: 0, y: h)))  // 验收放行 S04：遮罩，黑色不会显示
+                Gradient(colors: [.black, .black.opacity(fades ? 0 : 1)]), startPoint: CGPoint(x: 0, y: h * StoryImageReveal.bottomFade), endPoint: CGPoint(x: 0, y: h)))  // 验收放行 S04：遮罩，黑色不会显示
         }
     }
 

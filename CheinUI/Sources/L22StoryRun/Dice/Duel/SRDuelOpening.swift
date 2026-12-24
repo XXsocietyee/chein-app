@@ -31,7 +31,7 @@ extension SRDuelDirector {
         let size = (width: wide, height: tall)
         let endY = camera.height - footPadding - 72 - size.height / 2
         let start = pet.spot
-        let path = SRDuelCluePath(camera: camera, home: home, from: start, die: dieSpot ?? DGGround(distance: 14.1, x: 0), dieRadius: SRDieGeometry.radius, paper: size, endY: endY)
+        let path = SRDuelCluePath(camera: camera, home: home, from: start, die: dieSpot ?? DGGround(distance: 14.1, x: 0), dieRadius: SRDieGeometry.radius, paper: size, endY: endY, petHalf: 11 * SRPetShape.of(pet.pet).half)
         aim(back: path.back, pan: path.pan)
         guard !clock.reduced else { return paperArrived(endY) }
 

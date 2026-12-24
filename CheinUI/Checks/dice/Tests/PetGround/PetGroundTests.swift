@@ -241,4 +241,21 @@ final class PetGroundTests: XCTestCase {
             XCTAssertEqual(t.marks.filter { $0.kind == .air }.count, r.dust); XCTAssertEqual(t.marks.filter { $0.kind == .star }.count, look == .stardust ? SRGroundRoad.stars : 0)
         }
     }
+
+    /// 远处那颗：轻轻呼吸不算变，真亮、真灭才换。
+    func testFarDieLightHoldsStill() {
+        var light = SRGroundLight()
+        let spot = DGGround(distance: 23, x: 3.6)
+        func give(_ shine: Double) { light.shine(rival: SRGroundLight.Lamp(spot: spot, size: 2.7, shine: shine)) }
+        XCTAssertNil(light.rival)
+        give(0.5); XCTAssertEqual(light.rival?.shine, 0.5)
+        let still = light
+        for i in 0..<60 { give(0.5 + 0.08 * sin(Double(i))) }
+        XCTAssertEqual(light, still)
+        give(0.8); XCTAssertEqual(light.rival?.shine, 0.8)
+        give(0.01); XCTAssertEqual(light.rival?.shine, 0)
+        give(3); XCTAssertEqual(light.rival?.shine, 1)
+        light.shine(rival: nil); XCTAssertNil(light.rival)
+        give(0.5); light.shine(rival: SRGroundLight.Lamp(spot: spot, size: 0, shine: 1)); XCTAssertNil(light.rival)
+    }
 }

@@ -121,7 +121,7 @@ export function image(ratios, c) {
 export function spell(all, pool, c) {
   const slots = all.filter(s => !s.sep), n = max(1, slots.length), W = c.width, p = max(1, pool.length), across = p <= 4 ? p : p <= 8 ? 4 : p <= 10 ? 5 : 6, down = Math.floor((p + across - 1) / across), tile = min(across === 4 ? 66 : across === 5 ? 58 : 48, (W - 24 - (across - 1) * 10) / across);
   const trayW = across * tile + (across - 1) * 10, trayH = down * tile + (down - 1) * 10, trayX = (W - trayW) / 2, trayY = c.bottom - trayH, tiles = pool.map((_, i) => rect(trayX + i % across * (tile + 10), trayY + Math.floor(i / across) * (tile + 10), tile, tile));
-  const top = c.top + 46, H = max(80, trayY - 12 - top), co = n <= 5 ? n : Math.floor((n + 1) / 2), ro = Math.floor((n + co - 1) / co), framed = c.look === 'paper' || c.look === 'stardust', wide = Math.floor(min(168, (W - 28 - (framed ? 58 : 36)) / co)), room = (H - 84) / ro;
+  const top = c.top + 46, H = max(80, trayY - 12 - top), co = n <= 5 ? n : Math.floor((n + 1) / 2), ro = Math.floor((n + co - 1) / co), framed = c.look === 'paper' || c.look === 'stardust', wide = Math.floor(min(168, (c.isDice && c.look === 'cyber' ? W - 88 : W - 28 - (framed ? 58 : 36)) / co)), room = (H - 84) / ro;
   // 整块匾都是英文数字：格子高 1.75 倍
   const said = slots.map(s => s.char ?? '').join('') + pool.join(''), latin = !!said && /^[\x21-\x7e]+$/.test(said), high = max(20, Math.floor(min(190, latin ? wide * 1.75 : 190, room))), cell = max(20, latin ? wide : min(wide, high)), line = latin ? high : cell;
   const bw = co * cell + 36, bh = ro * line + 26, bx = up((W - bw) / 2), by = up(top + (H - bh) / 2), roomY = by - top; let sheet = rect(bx, by, bw, bh);
