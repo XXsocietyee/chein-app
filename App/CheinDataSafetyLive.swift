@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import UIKit
 import CheinRoute
 
 /// Report and block for every CheinUI lane, over the same UGC safety context the old screens use
@@ -12,6 +13,8 @@ import CheinRoute
 /// approval, chengyin #385) the list is the server's own paged list and unblock goes through the versioned
 /// `api/native/blacklist/unblock` with receipt recovery. When the route is absent (not allowlisted, no approval, or a
 /// 404 from the host) it falls back to the blocks this device made, with the "this device only" footnote.
+///
+/// The list is also read once for each sign-in without the page, so people blocked on another phone are hidden here too.
 @MainActor
 final class CheinSafetyLive: CheinSafetyData {
     private weak var session: AppSession?
@@ -20,6 +23,9 @@ final class CheinSafetyLive: CheinSafetyData {
     /// The server list visit that backs the rows on screen, so a row's unblock uses its exact block version.
     private var blacklist: NativeBlacklistFlow?
     private var blacklistRouteAbsent = false
+    private var reads = CheinBlocklistReads()
+    private var readTriggers: AnyCancellable?
+    private var backgroundRead: Task<Void, Never>?
 
     init(session: AppSession) {
         self.session = session
@@ -28,6 +34,14 @@ final class CheinSafetyLive: CheinSafetyData {
         sink = context.blockedStore.$blockedMemberIDs.sink { ids in
             CheinBlocked.shared.replace(ids)
         }
+        // `account` publishes in willSet: the read starts on the next main turn, after the new account is set.
+        let accounts = session.$account.map { $0?.id }.removeDuplicates().map { _ in () }
+        let returns = NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification).map { _ in () }
+        readTriggers = accounts.merge(with: returns)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                MainActor.assumeIsolated { self?.readListInBackground() }
+            }
     }
 
     var isSignedIn: Bool { session?.account != nil && session?.token != nil }
@@ -69,6 +83,8 @@ final class CheinSafetyLive: CheinSafetyData {
 
     func unblock(memberID: Int) async -> CheinSafetyResult {
         guard isSignedIn else { return .signedOut }
+        // A list read before this unblock would put the person back.
+        await stopBackgroundRead()
         if let flow = blacklist, flow.isCurrent,
            let item = flow.items.first(where: { $0.peerID == Int64(memberID) }) {
             return await serverUnblock(item, flow: flow)
@@ -83,7 +99,9 @@ final class CheinSafetyLive: CheinSafetyData {
 
     func blockedMembers() async -> CheinLoad<CheinBlockedList> {
         guard isSignedIn else { return .failed(message: "signed-out") }
-        if let server = await serverBlockedMembers() { return server }
+        await stopBackgroundRead()
+        _ = reads.starts(for: viewerID) // this read is the running one
+        if let server = await readServerList() { return server }
         return deviceBlockedMembers()
     }
 
@@ -99,6 +117,43 @@ final class CheinSafetyLive: CheinSafetyData {
     }
 
     // MARK: - Server blocked list (chengyin #385)
+
+    /// Another account, or a return to the app: this account's blocks on this phone apply at once, then the server's.
+    private func readListInBackground() {
+        _ = context.isBlocked(memberID: nil)
+        let account = isSignedIn ? viewerID : nil
+        if account != reads.account { backgroundRead?.cancel() }
+        guard reads.starts(for: account) else { return }
+        let earlier = backgroundRead
+        backgroundRead = Task { [weak self] in
+            await earlier?.value
+            await ColdStartAfterFirstFrame.waitUntilOpen()
+            guard !Task.isCancelled else {
+                self?.reads.ended(for: account, read: false)
+                return
+            }
+            _ = await self?.readServerList()
+            // Only the page keeps a visit open for its rows.
+            self?.blacklist = nil
+        }
+    }
+
+    /// The page and an unblock never run beside the background read: they share `blacklist` and the device store.
+    private func stopBackgroundRead() async {
+        guard let running = backgroundRead else { return }
+        backgroundRead = nil
+        running.cancel()
+        await running.value
+    }
+
+    private func readServerList() async -> CheinLoad<CheinBlockedList>? {
+        let account = viewerID
+        let result = await serverBlockedMembers()
+        // Without the route on this host there is nothing to try again.
+        let read = blacklist.map { $0.issue == nil } ?? blacklistRouteAbsent
+        reads.ended(for: account, read: read && !Task.isCancelled)
+        return result
+    }
 
     /// nil when the route is absent here, so the caller falls back to the device list.
     private func serverBlockedMembers() async -> CheinLoad<CheinBlockedList>? {
@@ -209,6 +264,7 @@ final class CheinSafetyLive: CheinSafetyData {
         case .member(let id): return .member(memberID: id)
         case .club(let id): return .community(targetType: .club, targetID: id)
         case .activity(let id): return .activity(activityID: id)
+        case .review(let id): return .comment(id: id)
         }
     }
 
@@ -269,6 +325,34 @@ final class CheinSafetyLive: CheinSafetyData {
 enum CheinSafetyLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register((any CheinSafetyData).self, CheinSafetyLive(session: session))
+    }
+}
+
+/// When the list is read without its page: once for each sign-in, and again on the next return to the app while no read
+/// has worked.
+struct CheinBlocklistReads: Equatable {
+    private(set) var account: Int?
+    private var running = false
+    private var done = false
+
+    init() {}
+
+    /// The account signed in now; true when a read starts.
+    mutating func starts(for account: Int?) -> Bool {
+        if account != self.account {
+            self = Self()
+            self.account = account
+        }
+        guard account != nil, !running, !done else { return false }
+        running = true
+        return true
+    }
+
+    /// A read for `account` ended, from the page or in the background.
+    mutating func ended(for account: Int?, read: Bool) {
+        guard account == self.account else { return }
+        running = false
+        if read { done = true }
     }
 }
 

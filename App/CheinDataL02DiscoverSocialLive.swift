@@ -172,7 +172,7 @@ import L02Discover
         L02LiveSavedPost(id: String(row.id), author: Self.name(row.nickname), when: row.createTime,
                          text: row.contents ?? "", likes: row.likeCount ?? 0, comments: row.commentCount ?? 0,
                          imageURL: row.images.first, authorAvatar: Self.picture(row.avatar),
-                         legacy: row.generation == .legacySquare)
+                         legacy: row.generation == .legacySquare, authorID: row.memberID > 0 ? row.memberID : nil)
     }
 
     private static func savedTopic(_ row: TopicSummary) -> L02LiveSavedTopic {

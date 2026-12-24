@@ -229,12 +229,12 @@ struct OfficialRoutePage: View {
     @State private var mode: String?
     @State private var sheet: RouteSheet?
     @State private var cover: RouteSheet?
-    @State private var menu: L03Menu?
     @State private var route = L03Data.officials[0]
     /// Live stops by row index (for real map navigation); empty with sample data.
     @State private var liveStops: [Int: L03LiveStop] = [:]
     @State private var isLive = false
-    @Environment(\.openURL) private var openURL
+    /// Live: the route has two located stops or more, so the walk can draw its line (`L03WalkRoute.drawsLine`).
+    @State private var liveLine = false
 
     /// F10: live starts on the skeleton so the fixture route never shows for a frame before the read.
     private var shown: String { mode ?? (L03Wire.data != nil && !isLive ? "loading" : state) }
@@ -325,10 +325,6 @@ struct OfficialRoutePage: View {
         .overlay {
             L03SheetStack(items: routeStack, tall: { _ in false }, onPop: popTop) { item in
                 sheetBody(item)
-            } above: {
-                if let menu {
-                    L03PopMenuBox(menu: menu) { self.menu = nil }
-                }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -362,6 +358,7 @@ struct OfficialRoutePage: View {
             var stops: [Int: L03LiveStop] = [:]
             for (index, stop) in detail.stops.enumerated() { stops[index] = stop }
             liveStops = stops
+            liveLine = L03WalkRoute(detail: detail).drawsLine
             isLive = true
             mode = detail.stops.isEmpty ? "no-nodes" : "normal"
         case .empty:
@@ -373,9 +370,9 @@ struct OfficialRoutePage: View {
 
     private var alongButton: some View {
         L03R4Dock {
-            // The live walk takes no route yet: in the app the button only promises the walk (开始漫游); the sample keeps
-            // the HTML's 沿这条线路漫游. Back to the HTML's words once the walk follows a route.
-            CheinButton((L03Wire.data != nil ? L03Text.start : L03Text.along).text(lang)) {
+            // The HTML's 沿这条线路漫游 whenever the walk can draw this route (its line from the stops' coordinates); a live
+            // route without two located stops has no line, so the button only promises the walk (开始漫游).
+            CheinButton(L03OfficialAlong.title(isLive: L03Wire.data != nil, drawsLine: liveLine).text(lang)) {
                 chrome.routeID = route.id
                 chrome.go(CheinLink.to("roam-start"), params: ["id": route.id])
             }
@@ -456,7 +453,7 @@ struct OfficialRoutePage: View {
         return Group {
             if stop.located {
                 Button {
-                    maps(CheinCopy(zh: "导航到\(stop.name.zh)", en: "Directions to \(stop.name.en)"), live: liveStops[stop.id])
+                    maps(stop, live: liveStops[stop.id])
                 } label: { row }
                 .buttonStyle(L03R4RowStyle())
                 .accessibilityLabel(stopLabel(stop))
@@ -502,29 +499,25 @@ struct OfficialRoutePage: View {
         }
     }
 
-    private func maps(_ title: CheinCopy, live: L03LiveStop? = nil) {
-        if let live, let lat = live.latitude, let lng = live.longitude {
-            let apple: URL? = L03RouteMaps.apple(lat: lat, lng: lng, name: live.name)
-            let amap: URL? = L03RouteMaps.amap(lat: lat, lng: lng, name: live.name)
-            menu = L03Menu(title: title, items: [
-                .init(title: L03Text.apple, destructive: false) {
-                    if let apple { openURL(apple) }
-                },
-                .init(title: L03Text.amap, destructive: false) {
-                    if let amap { openURL(amap) }
-                }
-            ])
-            return
-        }
-        // F10: a live stop without coordinates can't be handed to a map app; say so instead of "opening".
-        if isLive {
-            chrome.say(CheinCopy(zh: "该站点暂无位置信息", en: "No location for this stop yet"), lang)
-            return
-        }
-        menu = L03Menu(title: title, items: [
-            .init(title: L03Text.apple, destructive: false) { chrome.say(L03Text.openApple, lang) },
-            .init(title: L03Text.amap, destructive: false) { chrome.say(L03Text.openAmap, lang) }
-        ])
+    /// 导航 (row tap): the kit's map-app rows through `L03Chrome.maps`, as poi-detail does. A live stop with a point
+    /// opens that point in every app (#1062); otherwise the apps search the stop's address (or its name).
+    private func maps(_ stop: L03Node, live: L03LiveStop? = nil) {
+        let name: String = live?.name ?? stop.name.text(lang)
+        chrome.maps(for: name, address: stop.address.text(lang), point: L03RouteStopPoint.of(live), lang: lang)
+    }
+}
+
+/// The map point of a live route stop, unchanged from the route read (GCJ-02); nil without a usable one.
+enum L03RouteStopPoint {
+    static func of(_ stop: L03LiveStop?) -> CheinMapPoint? {
+        CheinMapPoint(latitude: stop?.latitude, longitude: stop?.longitude)
+    }
+}
+
+/// The words of official-route's dock button.
+enum L03OfficialAlong {
+    static func title(isLive: Bool, drawsLine: Bool) -> CheinCopy {
+        !isLive || drawsLine ? L03Text.along : L03Text.start
     }
 }
 
@@ -568,20 +561,5 @@ fileprivate struct L03OfficialPressStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(CheinMotion.press, value: configuration.isPressed)
-    }
-}
-
-/// Map hand-offs for a live route stop (GCJ-02 coordinates, as the route read returns them).
-enum L03RouteMaps {
-    static func apple(lat: Double, lng: Double, name: String) -> URL? {
-        var parts = URLComponents(string: "https://maps.apple.com/")
-        parts?.queryItems = [URLQueryItem(name: "ll", value: "\(lat),\(lng)"), URLQueryItem(name: "q", value: name)]
-        return parts?.url
-    }
-
-    static func amap(lat: Double, lng: Double, name: String) -> URL? {
-        var parts = URLComponents(string: "https://uri.amap.com/marker")
-        parts?.queryItems = [URLQueryItem(name: "position", value: "\(lng),\(lat)"), URLQueryItem(name: "name", value: name), URLQueryItem(name: "coordinate", value: "gaode")]
-        return parts?.url
     }
 }
