@@ -31,7 +31,7 @@ public struct QZSortingBoard: Sendable {
     public let bins: [QZItem]
     public private(set) var placement: [String: String]
     private var remaining: [QZItem], raw: (x: Double, y: Double), torn = 0.0, jam: Int?, lock = 0, kept = 0.0, full = false, backTo = 0.0, wait = 0.0
-    private var asked = false, verdict: QZVerdict?, owed = 0.0, idle = 0.0, demoFrom: Double?, unsent = false, goesOn = false
+    private var asked = false, verdict: QZVerdict?, owed = 0.0, idle = 0.0, demoFrom: Double?, demos = 0, isTouched = false, yawn = 0.0, unsent = false, goesOn = false
     private struct Finger: Sendable { var last: (x: Double, y: Double), start: (x: Double, y: Double), far = 0.0, drawing: Bool, editing: Bool, near: Bool, left: Bool, looking: Bool?, moved = false }
     private var finger: Finger?
     /// 往回看、旁白聚焦时纸停在哪；nil 就跟着线头、裂口走。
@@ -68,7 +68,7 @@ public struct QZSortingBoard: Sendable {
     public mutating func down(x: Double, y screenY: Double) {
         guard finger == nil, stage == .draw || stage == .pull else { return }
         let y = screenY + roll.y
-        stopDemo(); idle = 0
+        stopDemo(); idle = 0; isTouched = true
         let nearTip = hypot(x - tip.x, y - min(tip.y, sheet.bottom))
         finger = Finger(last: (x, y), start: (x, y), drawing: stage == .draw, editing: stage == .pull && !asked && nearTip < 56, near: nearTip < 110, left: x < lineX(at: y), looking: roll.isOn && stage == .pull && !asked ? nil : false)
     }
@@ -121,7 +121,7 @@ public struct QZSortingBoard: Sendable {
     /// 点一句换边；旁白也用它。点到还没走到的，上面空着的先归这一类。
     public mutating func flip(_ i: Int) {
         guard stage == .draw || stage == .pull, !asked, i >= lock, rows.indices.contains(i) else { return }
-        stopDemo(); idle = 0
+        stopDemo(); idle = 0; isTouched = true
         for j in lock..<i where rows[j].side == 0 { rows[j].side = 1; rows[j].turnedAt = time }
         rows[i].side = rows[i].side > 0 ? -1 : 1; rows[i].turnedAt = time
         for j in rows.indices where rows[j].side != 0 { let e = edge(rows[j], rows[j].side); rows[j].goalX = rows[j].side < 0 ? (sheet.left + e) / 2 + 8 : (sheet.right + e) / 2 - 8 }
@@ -321,8 +321,8 @@ public struct QZSortingBoard: Sendable {
     private mutating func crack(_ dt: Double) {
         let marks = [sheet.top - 26] + rows.map { $0.top - 9 } + [sheet.bottom + 250], k = min(marks.count - 1, Int(torn)), part = torn - Double(k)
         var y = k >= marks.count - 1 ? marks[marks.count - 1] : marks[k] + (marks[k + 1] - marks[k]) * (reduced ? part : pow(part, 1.9))
-        // 画完还没拉：顶上自己一张一合，告诉他该拉了。没送到时停住。
-        if stage == .pull, torn < 0.3, finger == nil, !reduced, !unsent { y += 5 * (1 + sin(time * 3.2)) }
+        // 画完还没拉：顶上自己张合两次，告诉他该拉了。
+        if stage != .pull { yawn = 0 } else if torn < 0.3, finger == nil, !asked, !reduced, yawn < 4 * .pi { yawn += dt * 3.2; y += 5 * (1 - cos(min(4 * .pi, yawn))) }
         frontY += (y - frontY) * (reduced ? 1 : 1 - exp(-dt * 13))
         guard let last = path.last else { return }
         if torn <= 0, stage != .pull { front = 0 } else if stage == .parted { front = last.along * 1.02 } else {
@@ -357,11 +357,11 @@ public struct QZSortingBoard: Sendable {
         path = q
     }
 
-    // MARK: 示范：线自己从第一句右边绕一下、左边绕一下，再退回去。五秒没动再来。
+    // MARK: 示范：线自己从第一句右边绕一下、左边绕一下，再退回去。五秒没动再来一次，碰过就不来。
 
     private mutating func demonstrate(_ dt: Double) {
         guard !reduced, stage == .draw, finger == nil, lock == 0, let r = rows.first, isDemonstrating || rows.allSatisfy({ $0.side == 0 }) else { idle = 0; return }
-        if demoFrom == nil { idle += dt; if idle < (time < 5 && round == 0 ? 2.4 : 5) { return }; demoFrom = time; isDemonstrating = true }
+        if demoFrom == nil { guard !isTouched, demos < QZStill.demos else { return }; idle += dt; if idle < (time < 5 && round == 0 ? 2.4 : 5) { return }; demoFrom = time; demos += 1; isDemonstrating = true }
         let t = time - (demoFrom ?? time), side = t < 2.5 ? 1 : -1
         guard t < 5 else { stopDemo(); idle = 0; return }
         func ease(_ a: Double, _ b: Double, _ x: Double) -> Double { let u = min(1, max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u) }

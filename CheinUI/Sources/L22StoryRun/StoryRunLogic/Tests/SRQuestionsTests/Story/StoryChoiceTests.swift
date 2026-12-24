@@ -61,9 +61,9 @@ final class StoryChoiceTests: XCTestCase {
     }
     func testManyLongLinesStayInside() { var b = board(long: true, reduced: true); for n in 0..<8 { b.write(n % 4); run(&b, 3); XCTAssertTrue(b.isWaiting); b.receive(n == 7 ? QZVerdict(.ended) : QZVerdict(.next(QZStoryStep(id: "s\(n)", text: "嗯。", options: step(true).options)))); run(&b, 2) }; XCTAssertEqual(b.stage, .settled); XCTAssertEqual(b.said.count, 8); XCTAssertLessThanOrEqual(b.runs.last!.y + b.runs.last!.height, b.layout.bottom + 1) }
     func testNotAcceptedGivesTheLineBack() { var b = ready(); trace(&b, 0); b.release(); XCTAssertEqual(b.stage, .write); XCTAssertEqual(submits(trace(&b, 0)), [0]); b.release(); run(&b, 4); XCTAssertEqual(b.progress(0), 0); XCTAssertEqual(submits(trace(&b, 1)), [1]); XCTAssertEqual(b.said, []) }
-    func testLeadsByPeekingThenAgainAfterFiveSeconds() {
+    func testLeadsByPeekingAndNeverAgainOnceTouched() {
         var b = ready(); var seen = Set<Int>(); run(&b, 7) { q in for i in 0..<2 where q.progress(i) > 0.05 { seen.insert(i) } }; XCTAssertEqual(seen, [0, 1]); XCTAssertEqual(submits(b.takeCues()), [])
-        trace(&b, 0, share: 0.4); var first = 99.0, t = 0.0; run(&b, 8) { t += 1 / 60; if $0.progress(1) > 0.02 || (t > 4 && $0.progress(0) > 0.02) { first = min(first, t) } }; XCTAssertEqual(first, 5.1, accuracy: 0.6)
+        trace(&b, 0, share: 0.4); var t = 0.0; run(&b, 12) { t += 1 / 60; XCTAssertLessThanOrEqual($0.progress(1), 0.02); if t > 4 { XCTAssertLessThanOrEqual($0.progress(0), 0.02) } }
         var r = board(reduced: true); run(&r, 8) { XCTAssertEqual($0.progress(0), 0) }
     }
     func testHintGoesBetweenAndLeavesWhenWriting() { var b = ready(); b.say("看看墨点"); XCTAssertEqual(b.runs.map(\.kind), [.body, .hint, .option(0), .option(1)]); XCTAssertEqual(b.progress(0), 0); XCTAssertEqual(b.option(0)!.written, b.option(0)!.head); XCTAssertEqual(submits(trace(&b, 1)), [1]); XCTAssertFalse(b.runs.contains { $0.kind == .hint }) }

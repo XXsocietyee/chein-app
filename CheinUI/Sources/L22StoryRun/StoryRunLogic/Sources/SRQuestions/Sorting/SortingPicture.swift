@@ -33,11 +33,11 @@ public struct QZSortingPicture: Sendable {
     public var keepsakeTop: Double { top - Self.margin }
     public var keepsakeHeight: Double { bottom - top + Self.margin * 2 + 4 }
 
-    public init(_ b: QZSortingBoard, dot: Double, wait: Double = 0) {
+    public init(_ b: QZSortingBoard, dot: Double) {
         let l = b.sheet, long = max(1, b.path.last?.along ?? 1), look = b.context.look
         self.look = look; width = b.context.width; left = l.left; right = l.right; top = l.top; bottom = l.bottom
         rolled = b.roll.y; isLong = b.roll.isOn
-        time = b.time; intro = b.intro; frontY = b.frontY + wait; lit = b.front <= 0 ? 0 : max(0, b.front + wait) / long
+        time = b.time; intro = b.intro; frontY = b.frontY; lit = b.front <= 0 ? 0 : b.front / long
         win = b.finish; gold = b.gold; half = b.half; tip = (b.tip.x, min(b.tip.y, l.bottom)); self.dot = dot
         bands = b.rows.map { Band(top: $0.top, bottom: $0.bottom, shift: $0.shift, heat: $0.heat) }
         lines = [b.path]

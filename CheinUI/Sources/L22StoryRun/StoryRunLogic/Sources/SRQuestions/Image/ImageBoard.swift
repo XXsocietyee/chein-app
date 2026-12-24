@@ -26,7 +26,7 @@ public struct QZImageBoard: Equatable, Sendable {
     private enum Mode: Equatable, Sendable { case undecided, look, pen }
     private struct Hand: Equatable, Sendable { var mode: Mode, start: QZPoint, at: Double, length = 0.0, spoiled = false, points: [QZLoop.Dot] }
     private enum Demo: Equatable, Sendable { case none, lens(Double), pen(Double) }
-    private var hand: Hand?, demo: Demo, fading = false, idle = 0.0, since = 0.0, turn = 0, end = Camera()
+    private var hand: Hand?, demo: Demo, fading = false, idle = 0.0, since = 0.0, turn = 0, isTouched = false, end = Camera()
     let layout: QZImageLayout, look: Look, reduced: Bool, optionIDs: [String]
     private(set) var replyHeight: Double
 
@@ -50,7 +50,7 @@ public struct QZImageBoard: Equatable, Sendable {
         // 错的那一下还没演完，手已经画下一笔：让手先走。
         if stage == .wrong, !isEnded, time - since > 0.8 { rest() }
         guard stage == .play, hand == nil else { return }
-        stopDemo(); idle = 0; let p = QZPoint(x, y), i = layout.hit(p); tip = p
+        stopDemo(); idle = 0; isTouched = true; let p = QZPoint(x, y), i = layout.hit(p); tip = p
         hand = Hand(mode: i.map { layout.photos[$0].reach(p) < 0.8 } == true ? .look : .undecided, start: p, at: time, points: [.init(x, y, QZLoop.width(look, speed: 0, at: 0))])
         if hand!.mode == .look { open(p) }
     }
@@ -153,7 +153,7 @@ public struct QZImageBoard: Equatable, Sendable {
         if var h = hand { if h.mode == .undecided, time - h.at > 0.17, layout.hit(h.start) != nil { h.mode = .look; hand = h; open(tip) }; return }
         switch demo {
         case .none:
-            idle += dt; if idle > 5, !fading, lens.to == 0, !layout.photos.isEmpty { demo = reduced ? .lens(0) : .pen(0) }
+            idle += dt; if idle > 5, reduced || !isTouched && turn < QZStill.demos, !fading, lens.to == 0, !layout.photos.isEmpty { demo = reduced ? .lens(0) : .pen(0) }
         case let .lens(t0):
             let t = t0 + dt; demo = .lens(t)
             // 减弱动态：大半圈直接摆着，手碰上才退掉；手放开五秒没动，再摆下一张。

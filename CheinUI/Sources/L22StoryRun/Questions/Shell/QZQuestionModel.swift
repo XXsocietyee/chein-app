@@ -51,8 +51,6 @@ final class QZQuestionModel {
     private(set) var petIsIn = false
     private(set) var petSpeaks = false
     private(set) var feelNow: QZShellFeel?
-    /// 答错几次，整道题就抖几次；心碎的那一会儿题面退到两成。
-    private(set) var shakes = 0
     private(set) var isHushed = false
     /// 句号的「提示」等几个圆排好了才出来，别的题一开始就在。
     private(set) var isHintOpen = true
@@ -222,7 +220,6 @@ final class QZQuestionModel {
     }
 
     private func flinch() {
-        shakes += 1
         guard hearts != nil, !context.reduced else { return }
         let from = SRFeelScene.wait + SRFeelScene.fly
         after(from) { $0.isHushed = true }

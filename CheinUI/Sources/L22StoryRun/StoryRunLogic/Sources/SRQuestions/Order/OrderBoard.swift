@@ -34,7 +34,7 @@ public struct QZOrderBoard: Equatable, Sendable {
     private let given: String?
     private enum Hold: Equatable, Sendable { case tool(Double), strip(Int, Double, Double) }
     private var hold: Hold?, finger = (x: 0.0, y: 0.0), toolV = 0.0, toolGoal: Double, since = 0.0, auto = false, clearing = 0.0
-    private var asked = false, verdict: QZVerdict?, judgedAt = 0.0, unsent = false, idle = 0.0, isClosed = false
+    private var asked = false, verdict: QZVerdict?, judgedAt = 0.0, unsent = false, idle = 0.0, demos = 1, isTouched = false, isClosed = false
     let layout: QZOrderLayout, look: Look, reduced: Bool
     static let pad = 10.0
 
@@ -83,7 +83,7 @@ public struct QZOrderBoard: Equatable, Sendable {
 
     public mutating func down(x: Double, y: Double) {
         guard stage == .play || stage == .fallen, hold == nil else { return }
-        idle = 0; finger = (x, y)
+        idle = 0; isTouched = true; finger = (x, y)
         if abs(x - toolX) < layout.column / 2 + 10, y > toolY - 70, y < toolY + 24 {
             // 掉下去的工具，一碰就回到上面。
             if stage == .fallen { wipeOff(); return }
@@ -100,7 +100,7 @@ public struct QZOrderBoard: Equatable, Sendable {
     /// 旁白：把一条挪到第几位；从头捋到尾。
     public mutating func place(_ i: Int, at slot: Int) {
         guard !isLocked, stage == .play || stage == .fallen, strips.indices.contains(i), strips.indices.contains(slot) else { return }
-        idle = 0; wipeOff(); shift(i, to: slot)
+        idle = 0; isTouched = true; wipeOff(); shift(i, to: slot)
     }
     public mutating func wipeAll() { guard stage == .fallen || (stage == .play && !asked) else { return }; wipeOff(); idle = 0; auto = true }
 
@@ -151,13 +151,13 @@ public struct QZOrderBoard: Equatable, Sendable {
 
     // MARK: 每一帧
 
-    private struct Feel { var k, c, turn, gap, speed, wait, fuse: Double }
+    private struct Feel { var k, turn, gap, speed, wait, fuse: Double }
     private var feel: Feel {
         switch look {
-        case .paper: Feel(k: 150, c: 17, turn: 0.00075, gap: 7, speed: 620, wait: 1.35, fuse: 1.7)
-        case .survival: Feel(k: 520, c: 46, turn: 0, gap: 5, speed: 900, wait: 0.3, fuse: 1.45)
-        case .cyber: Feel(k: 760, c: 40, turn: 0.0002, gap: 3, speed: 1100, wait: 0.55, fuse: 1.2)
-        case .stardust: Feel(k: 58, c: 9.5, turn: 0.0003, gap: 6, speed: 640, wait: 1.3, fuse: 1.9)
+        case .paper: Feel(k: 150, turn: 0.00075, gap: 7, speed: 620, wait: 1.35, fuse: 1.7)
+        case .survival: Feel(k: 520, turn: 0, gap: 5, speed: 900, wait: 0.3, fuse: 1.45)
+        case .cyber: Feel(k: 760, turn: 0.0002, gap: 3, speed: 1100, wait: 0.55, fuse: 1.2)
+        case .stardust: Feel(k: 150, turn: 0.0003, gap: 6, speed: 640, wait: 1.3, fuse: 1.9)
         }
     }
 
@@ -202,9 +202,9 @@ public struct QZOrderBoard: Equatable, Sendable {
         } else if auto { toolY = min(bottom, toolY + dt * 330) }
         else if front > layout.top, toolY > bottom - layout.row * 0.35 { toolY = bottom }
         else if !(front > layout.top + 2 && clearing == 0) {
-            if reduced { toolY = rest; toolV = 0 } else { toolV += ((rest - toolY) * (look == .stardust ? 70 : 150) - toolV * (look == .survival ? 26 : 17)) * dt; toolY += toolV * dt }
+            if reduced { toolY = rest; toolV = 0 } else { toolV += ((rest - toolY) * 150 - toolV * QZStill.damping(150)) * dt; toolY += toolV * dt }
             toolGoal = layout.left + layout.columnX
-            idle += dt; if idle > 5, !reduced, hold == nil, clearing == 0 { idle = 0; stage = .show; since = time }
+            idle += dt; if idle > 5, !reduced, !isTouched, demos < QZStill.demos, hold == nil, clearing == 0 { idle = 0; demos += 1; stage = .show; since = time }
         }
         toolX += (toolGoal - toolX) * (1 - exp(-dt * 14))
     }
@@ -240,7 +240,7 @@ public struct QZOrderBoard: Equatable, Sendable {
             var s = strips[i], mine = false, goal = layout.top + Double(s.slot) * layout.row, slide = 0.0
             if case let .strip(j, d, x0) = hold, j == i { mine = true; goal = max(layout.top - 14, min(layout.top + layout.height - layout.row + 14, finger.y + d)); slide = max(-22, min(22, (finger.x - x0) * 0.35)) }
             if reduced { s.y = goal; s.vy = 0 } else {
-                let n = max(2, Int((dt / 0.008).rounded(.up))), h = dt / Double(n), k = f.k * (mine ? 2.4 : 1), c = f.c * (mine ? 1.6 : 1)
+                let n = max(2, Int((dt / 0.008).rounded(.up))), h = dt / Double(n), k = f.k * (mine ? 2.4 : 1), c = QZStill.damping(k)
                 for _ in 0..<n { s.vy += ((goal - s.y) * k - s.vy * c) * h; s.y += s.vy * h }
             }
             if reduced { s.lift = mine ? 1 : 0; s.x = slide; s.turn = 0; strips[i] = s; continue }

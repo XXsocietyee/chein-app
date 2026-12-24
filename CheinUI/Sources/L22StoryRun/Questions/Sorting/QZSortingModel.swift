@@ -54,15 +54,9 @@ final class QZSortingModel {
     var isMoving: Bool { board.isDragging }
     var allBins: [QZItem] { bins }
 
-    /// 这一帧。等回执时两半绷着，一紧一松；没送到就停住。
+    /// 这一帧。等回执时两半停着不动。
     var picture: QZSortingPicture {
-        let tense = board.isWaiting && !isUnsent && !context.reduced
-        var p = QZSortingPicture(board, dot: dot, wait: tense ? 6 * sin(time * 5) : 0)
-        if tense {
-            let pull = 1.5 + 1.5 * sin(time * 5)
-            if context.look == .paper || context.look == .survival { p.half = (p.half.left - pull, p.half.right + pull) }
-        }
-        return p
+        QZSortingPicture(board, dot: dot)
     }
 
     // MARK: 外壳

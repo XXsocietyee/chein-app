@@ -17,8 +17,6 @@ public struct QZChoiceDotDesk: Equatable, Sendable {
     public private(set) var isUnsent = false
     /// 每个圆里的字。坏掉的那个不在新的一圈里了，字还要跟着它瘪下去，所以留着。
     public private(set) var labels: [Int: QZChoiceDotLayout.Block]
-    /// 整屏震多大（点）。
-    public private(set) var shake = 0.0
     /// 什么都没在动：可以少画几帧。
     public private(set) var isQuiet = false
     public private(set) var context: QZContext
@@ -108,7 +106,7 @@ public struct QZChoiceDotDesk: Equatable, Sendable {
     private mutating func startOver() {
         ring = QZChoiceDotRing(options: ids.count, many: ring.many.map { _ in QZChoiceDotMany(options: ids.count) }, layout: layout, look: context.look, reduced: context.reduced)
         labels = ring.ring.labels; misses = []; pending = nil; isUnsent = false; poster = nil; seal = nil
-        shake = 0; still = 0; isQuiet = false; wasDragging = false; sawSending = false; hint = ""; hintAsked = false; verdictReply = ""
+        still = 0; isQuiet = false; wasDragging = false; sawSending = false; hint = ""; hintAsked = false; verdictReply = ""
     }
     private static func isWrong(_ phase: QZSession.Phase?) -> Bool { if case .wrong? = phase { return true }; return false }
     private mutating func answer(_ v: QZVerdict) {
@@ -128,12 +126,11 @@ public struct QZChoiceDotDesk: Equatable, Sendable {
     public mutating func tick(_ dt: Double) -> [QZEvent] {
         if hintAsked, ring.stage == .play, ring.many == nil || isCalm { hintAsked = false; ring.say(hint); if ring.many != nil { labels = ring.ring.labels } }
         let turn = ring.turn, scale = ring.headScale
-        guard ring.step(dt) else { isQuiet = true; shake = 0; return drain() }
-        shake = shake < 0.3 ? 0 : shake * exp(-dt * 9)
+        guard ring.step(dt) else { isQuiet = true; return drain() }
         // 外壳没接这一份（没变成等回执）：半秒后放开，不让它一直胀着。
         if pending != nil, ring.isWaiting, !sawSending, ring.time - sentAt > 0.5 { letGo() }
         let events = drain()
-        var busy = ring.stage != .play || ring.isDragging || ring.demo != nil || shake > 0
+        var busy = ring.stage != .play || ring.isDragging || ring.demo != nil
         // 减弱动态、没送到：胀着，但不动。
         if ring.stage == .swell, pending != nil, context.reduced || isUnsent, ring.stageTime > 1.5 { busy = false }
         if abs(ring.turn - turn) > 0.0002 || abs(ring.headScale - scale) > 0.0002 || ring.time - ring.headAt < 1 { busy = true }
@@ -168,10 +165,8 @@ public struct QZChoiceDotDesk: Equatable, Sendable {
                 if let i = pending, ring.many == nil { misses.append(Miss(index: i, reply: verdictReply)) }
                 pending = nil
                 for (i, block) in ring.ring.labels { labels[i] = block }
-                shake = context.reduced ? 0 : context.look == .survival ? 9 : 4
                 events.append(.feel(.wrong))
             case .right:
-                shake = context.reduced || context.look != .survival ? 0 : 5
                 events.append(.feel(.drop))
             case .settled: events.append(.settled)
             }

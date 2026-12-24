@@ -125,7 +125,7 @@ public struct QZSpellBoard: Equatable, Sendable {
     /// 错在哪几格；没说就是全部缺口。
     public private(set) var wrongCells: [Int] = []
     private enum Hold: Equatable, Sendable { case rub, tile(Int, Double, Double) }
-    private var hold: Hold?, last = QZPoint(0, 0), moved = 0.0, idle = 0.0, since = 0.0, target: Int?, dirty = true, demoAt: QZPoint?
+    private var hold: Hold?, last = QZPoint(0, 0), moved = 0.0, idle = 0.0, demos = 1, isTouched = false, since = 0.0, target: Int?, dirty = true, demoAt: QZPoint?
     /// 示范的手走哪一行（页面里的 y）；没有残字就从格子正中过。
     var handRow: Double?
     private var overTold = false
@@ -229,7 +229,7 @@ public struct QZSpellBoard: Equatable, Sendable {
         for _ in 0..<(look == .survival ? 5 : 2) { for i in 0...Int(b.height / 8) { let y = b.y + Double(i) * 8; rub.line(QZPoint(b.x, y), QZPoint(b.x + b.width, y)) } }
     }
     /// 手一动：示范停，错的样子收掉。
-    private mutating func wake() { hint = nil; hintOff = nil; demoAt = nil; idle = 0; if stage == .show || stage == .refused { stage = .play; wrongCells = []; dirty = true } }
+    private mutating func wake() { isTouched = true; hint = nil; hintOff = nil; demoAt = nil; idle = 0; if stage == .show || stage == .refused { stage = .play; wrongCells = []; dirty = true } }
 
     // MARK: 问服务器
 
@@ -276,8 +276,8 @@ public struct QZSpellBoard: Equatable, Sendable {
             if hold == nil { idle += dt }
             if hint != nil { fadeHint() }
             ask()
-            // 五秒没动，再示范一次。
-            if !reduced, hold == nil, asked == nil, idle > 5 { idle = 0; stage = .show; since = time - 0.75 }
+            // 五秒没动，再示范一次；碰过就不来。
+            if !reduced, !isTouched, demos < QZStill.demos, hold == nil, asked == nil, idle > 5 { idle = 0; demos += 1; stage = .show; since = time - 0.75 }
         case .refused:
             // 错的样子演多久照 kind.js 的 judge：灯管 1.1 秒，别的 0.7 秒
             if isEnded, t > (reduced ? 0.05 : look == .cyber ? 1.1 : 0.7) { overTold = true; cues.append(.over) }

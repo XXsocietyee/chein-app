@@ -35,7 +35,7 @@ public struct QZTableBoard: Equatable, Sendable {
     public private(set) var scroll = 0.0
     /// 亮着的规则（从 1 数），展开着的规则。
     public private(set) var hot = 0, open: Int?
-    public private(set) var shown: Double, win = 0.0, wait = 0.0, shake = 0.0, shaking: Int?, time = 0.0
+    public private(set) var shown: Double, win = 0.0, wait = 0.0, time = 0.0
     public private(set) var demo: Demo?
     public let isReduced: Bool
 
@@ -145,7 +145,7 @@ public struct QZTableBoard: Equatable, Sendable {
     private mutating func pick(_ i: Int, x: Double?) {
         guard !isBusy else { return }
         cues.append(.feel(.grab))
-        if rows[i].isBad { shake = 0.5; shaking = i; return }
+        if rows[i].isBad { return }
         rows[i].isStruck = false
         if selected != i { selected = i; rows[i].on = 0; rows[i].startX = x ?? layout.x + 30; isLost = false }
     }
@@ -256,12 +256,11 @@ public struct QZTableBoard: Equatable, Sendable {
                 cues.append(.feel(.right))
             case let .wrong(rule, _):
                 stage = .bad
-                if let i = selected { rows[i].isBad = true; shaking = i }
+                if let i = selected { rows[i].isBad = true }
                 selected = nil
                 hot = rules.indices.contains(rule - 1) ? rule : 0
                 // 违反的那条自己展开
                 if hot > 0, layout.isFolded { open = hot - 1 }
-                shake = 1
                 cues.append(.feel(.wrong))
             }
         case .bad:
@@ -314,7 +313,6 @@ public struct QZTableBoard: Equatable, Sendable {
             rules[i].hot = go(rules[i].hot, hot == i + 1 ? 1 : 0, 6)
             rules[i].open = go(rules[i].open, open == i ? 1 : 0, 14)
         }
-        if shake > 0.01 { shake = still ? 0 : shake * exp(-dt * 5); isMoving = true } else { shake = 0 }
         if let to = goal {
             scroll = go(scroll, to, 10)
             if scroll == to { goal = nil }
@@ -327,7 +325,7 @@ public struct QZTableBoard: Equatable, Sendable {
         return isMoving || hand != nil
     }
 
-    /// 示范：停手一会儿，划一下、点一下轮着来。减弱动态时半道划痕一直摆着，碰过就没了。
+    /// 示范：停手一会儿，划一下、点一下各一次；碰过就不来。减弱动态时半道划痕一直摆着，碰过就没了。
     private mutating func demonstrate(_ dt: Double) {
         guard stage == .play, hand == nil, shown >= 1 else { showing = nil; demo = nil; return }
         if isReduced {
@@ -336,6 +334,7 @@ public struct QZTableBoard: Equatable, Sendable {
             return
         }
         if showing == nil {
+            guard !hasTouched, turn < QZStill.demos else { demo = nil; return }
             idle += dt
             if idle >= Self.idleTime {
                 idle = 0

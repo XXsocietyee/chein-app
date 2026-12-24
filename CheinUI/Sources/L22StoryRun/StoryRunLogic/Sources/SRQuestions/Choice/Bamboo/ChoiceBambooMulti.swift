@@ -17,8 +17,8 @@ public struct QZChoiceBambooMulti: Equatable, Sendable {
         public internal(set) var top: Double, height: Double
         public internal(set) var squash = 0.0, fail = 0.0, win = 0.0
         public internal(set) var isOn = false
-        /// 抽出来几成；等结果时轻轻颤多少。
-        public internal(set) var pull = 0.0, shake = 0.0
+        /// 抽出来几成。
+        public internal(set) var pull = 0.0
         var speed = 0.0, scale = 1.0
     }
     private struct Hold: Equatable, Sendable { var index: Int, x: Double, y: Double, from: Double, to = 0.0, isDragging = false, isOff = false }
@@ -35,11 +35,11 @@ public struct QZChoiceBambooMulti: Equatable, Sendable {
     public private(set) var time = 0.0, shown: Double, glow = 0.0, dust = 0.0
     /// 上一次没交上：按钮写「重试」。
     public private(set) var isLost = false
-    /// 没送到，等外壳重交：不颤，也不能改。
+    /// 没送到，等外壳重交：不能改。
     public private(set) var isUnsent = false
     /// 停住了，不用再画。
     public private(set) var isStopped = false
-    private var unroll: Double, stageTime = 0.0, verdict: QZVerdict?, hit: [Int] = [], hold: Hold?, demo: Demo?, turn = 0, demoAt: Double?
+    private var unroll: Double, stageTime = 0.0, verdict: QZVerdict?, hit: [Int] = [], hold: Hold?, demo: Demo?, turn = 0, demoAt: Double?, isTouched = false
     let look: Look, reduced: Bool, centre: Double
     public var isReduced: Bool { reduced }
 
@@ -112,7 +112,7 @@ public struct QZChoiceBambooMulti: Equatable, Sendable {
         cues += [.snap, .changed]
     }
     private mutating func wake() {
-        demo = nil; demoAt = time + Self.demoRest
+        isTouched = true; demo = nil; demoAt = time + Self.demoRest
         if unroll < 1 { unroll = 1; shown = 1 }
         place()
     }
@@ -130,12 +130,12 @@ public struct QZChoiceBambooMulti: Equatable, Sendable {
         guard stage == .hold else { return }
         verdict = v; isUnsent = false
     }
-    /// 没送到：抽着的原样留着，不颤。重交时从头绷起。
+    /// 没送到：抽着的原样留着。重交时从头绷起。
     public mutating func setUnsent(_ on: Bool) {
         guard on != isUnsent else { return }
         if on {
             guard stage == .hold, verdict == nil else { return }
-            isUnsent = true; isLost = true; calm()
+            isUnsent = true; isLost = true
         } else {
             isUnsent = false; isLost = false; enter(.hold)
         }
@@ -143,7 +143,7 @@ public struct QZChoiceBambooMulti: Equatable, Sendable {
     /// 服务器没收：还能改，也能再交。
     public mutating func release() {
         guard stage == .hold, verdict == nil else { return }
-        isUnsent = false; isLost = true; calm(); enter(.open); demoAt = time + Self.demoRest
+        isUnsent = false; isLost = true; enter(.open); demoAt = time + Self.demoRest
     }
     /// 杀掉重进：找回来的那几根已经抽着，直接绷着等。
     public mutating func putBack() {
@@ -156,7 +156,6 @@ public struct QZChoiceBambooMulti: Equatable, Sendable {
         guard old.unroll >= 1 else { return }
         unroll = 1; shown = 1; place()
     }
-    private mutating func calm() { for i in slats.indices { slats[i].shake = 0 } }
     private mutating func enter(_ next: Stage) { stage = next; stageTime = 0 }
 
     // MARK: 每一帧
@@ -184,7 +183,7 @@ public struct QZChoiceBambooMulti: Equatable, Sendable {
 
     /// 隔一阵没动，没抽的里轮着一根自己往外探一下。
     private mutating func nudge() {
-        guard !reduced, canTouch, hold == nil, demo == nil, unroll >= 1 else { return }
+        guard !reduced, !isTouched, turn < QZStill.demos, canTouch, hold == nil, demo == nil, unroll >= 1 else { return }
         guard let at = demoAt else { demoAt = time + Self.demoRest; return }
         let off = slats.indices.filter { !slats[$0].isOn }
         guard time >= at else { return }
@@ -201,7 +200,7 @@ public struct QZChoiceBambooMulti: Equatable, Sendable {
             moving = true
         }
         if reduced { slats[i].pull = to; slats[i].speed = 0; return moving }
-        let k: Double = look == .cyber ? 420 : 210, c: Double = look == .cyber ? 30 : 19, n = max(1, Int((dt / 0.008).rounded(.up))), h = dt / Double(n)
+        let k: Double = look == .cyber ? 420 : 210, c = QZStill.damping(k), n = max(1, Int((dt / 0.008).rounded(.up))), h = dt / Double(n)
         var x = slats[i].pull, v = slats[i].speed
         for _ in 0..<n { v += ((to - x) * k - v * c) * h; x += v * h }
         if abs(to - x) < 0.002, abs(v) < 0.02 { x = to; v = 0 } else { moving = true }
@@ -214,10 +213,9 @@ public struct QZChoiceBambooMulti: Equatable, Sendable {
         switch stage {
         case .hold:
             guard !isUnsent else { return }
-            // 抽出来的几根绷着轻轻颤，对和错一个样
-            for i in picks { slats[i].shake = reduced ? 0 : sin(t * 90 + Double(i)) * 0.03 * smooth(0.15, 0.6, t) }
+            // 抽出来的几根停着，等久了一明一暗，对和错一个样
+            if !reduced { dust = max(dust, 0.5 * QZStill.breath(t)) }
             guard let v = verdict, t >= (reduced ? 0.15 : Self.holdTime) else { return }
-            calm()
             if v.outcome == .wrong || v.outcome == .ended {
                 hit = picks; dust = 1.6
                 for i in hit { slats[i].isOn = false; slats[i].speed = -9 }
@@ -232,7 +230,7 @@ public struct QZChoiceBambooMulti: Equatable, Sendable {
             enter(isLast ? .over : .open)
             if isLast { stop() }
         case .win:
-            let end = reduced ? 0.02 : look == .cyber ? 1.0 : 1.35, e = reduced ? 1 : 1 - exp(-t * 6.5) * cos(t * 13)
+            let end = reduced ? 0.02 : look == .cyber ? 1.0 : 1.35, e = reduced ? 1 : QZStill.land(t)
             for i in slats.indices {
                 if slats[i].isOn { slats[i].scale = 1 + 0.1 * e; slats[i].win = smooth(0, 0.8, t / end) } else { slats[i].squash = smooth(0, 0.3, t) }
             }
@@ -243,7 +241,7 @@ public struct QZChoiceBambooMulti: Equatable, Sendable {
     }
     private mutating func finish() {
         for i in slats.indices {
-            slats[i].shake = 0; slats[i].pull = 0; slats[i].speed = 0; slats[i].fail = 0
+            slats[i].pull = 0; slats[i].speed = 0; slats[i].fail = 0
             if slats[i].isOn { slats[i].scale = 1.1; slats[i].win = 1; slats[i].squash = 0 } else { slats[i].squash = 1 }
         }
         glow = 1; shown = 1; unroll = 1; dust = 0
@@ -293,7 +291,7 @@ public struct QZChoiceBambooMulti: Equatable, Sendable {
             let a = 24 + i * 4, b = 56 + i * 4
             u[a] = y(s.top); u[a + 1] = y(s.top + s.height); u[a + 2] = y(s.home); u[a + 3] = s.extent * d
             u[b] = min(1, s.squash); u[b + 1] = s.fail; u[b + 2] = s.win
-            u[88 + i] = (s.pull + s.shake) * Self.out * d
+            u[88 + i] = s.pull * Self.out * d
         }
         let first = slats[0], last = slats[n - 1], end = last.top + last.height
         for (k, edge) in [(first.top - cap, first.top), (end, end + cap)].enumerated() {

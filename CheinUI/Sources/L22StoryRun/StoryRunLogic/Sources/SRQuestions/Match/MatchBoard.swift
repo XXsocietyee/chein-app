@@ -33,7 +33,7 @@ public struct QZMatchBoard: Equatable, Sendable {
     /// 没做对就结束了：最后那对弹开以后停住，不再问，也碰不动。
     public private(set) var isEnded = false
     private var dragging: Int?, start = (x: 0.0, y: 0.0), origin = (x: 0.0, y: 0.0), sheetV = 0.0, pushingSheet = false, touching = false, tapRow: Int?
-    private var queue: [Int] = [], asking: Int?, unsent = false, idle = 0.0, shown = false, isTaught = false, nudge: (strip: Int, until: Double)?
+    private var queue: [Int] = [], asking: Int?, unsent = false, idle = 0.0, demos = 0, isTaught = false, nudge: (strip: Int, until: Double)?
     private var split = false, finaleAt = 0.0, rang = false, autoRow: (strip: Int, row: Int, at: Double)?
     let look: Look, reduced: Bool, layout: QZMatchLayout
 
@@ -77,7 +77,7 @@ public struct QZMatchBoard: Equatable, Sendable {
 
     public mutating func down(x: Double, y: Double) {
         guard finaleRow == nil, !isEnded, !touching else { return }
-        touching = true; pushingSheet = false; tapRow = nil; start = (x, y); idle = 0; nudge = nil
+        touching = true; pushingSheet = false; tapRow = nil; start = (x, y); idle = 0; nudge = nil; isTaught = true
         let k = Int((y / layout.row).rounded(.down)), i = at(k)
         if x < layout.seam + 4, !(i.map { x > layout.seam + strips[$0].x - 12 } ?? false) { tapRow = k; return }
         guard let i, !strips[i].done, !locked(k) else { return }
@@ -116,7 +116,7 @@ public struct QZMatchBoard: Equatable, Sendable {
     /// 点一下拿起，再点左边一行放过去。旁白也走这两步。
     public mutating func choose(strip i: Int) {
         guard finaleRow == nil, !isEnded, strips.indices.contains(i), !strips[i].done, !locked(strips[i].slot) else { return }
-        selected = selected == i ? nil : i; idle = 0; nudge = nil; cues.append(.grab)
+        selected = selected == i ? nil : i; idle = 0; nudge = nil; isTaught = true; cues.append(.grab)
     }
     public mutating func choose(row k: Int) {
         guard finaleRow == nil, !isEnded, let i = selected, rows.indices.contains(k), !locked(k) else { return }
@@ -164,8 +164,8 @@ public struct QZMatchBoard: Equatable, Sendable {
     private var hold: Double { Self.hold(look, reduced: reduced) }
     /// 碰上以后绷多久才亮对错。掉心、那句话、宠物都等它，不抢在前面。
     public static func hold(_ look: Look, reduced: Bool) -> Double { if reduced { 0.02 } else { switch look { case .paper: 0.40; case .survival: 0.14; case .stardust: 0.44; case .cyber: 0.30 } } }
-    private var drawn: (k: Double, c: Double) { switch look { case .paper: (120, 20); case .survival: (330, 36); case .stardust: (46, 9); case .cyber: (460, 27) } }
-    private var gripped: (k: Double, c: Double) { switch look { case .stardust: (260, 25); case .paper: (440, 35); case .survival: (300, 32); case .cyber: (900, 56) } }
+    private var drawn: (k: Double, c: Double) { switch look { case .paper: (150, 23.3); case .survival: (330, 36); case .stardust: (150, 23.3); case .cyber: (460, 40.8) } }
+    private var gripped: (k: Double, c: Double) { switch look { case .stardust: (260, 30.6); case .paper: (440, 39.9); case .survival: (300, 32.9); case .cyber: (900, 57) } }
 
     @discardableResult public mutating func step(_ dt: Double) -> Bool {
         guard !isSettled else { return false }
@@ -176,7 +176,7 @@ public struct QZMatchBoard: Equatable, Sendable {
         for k in rows.indices where rows[k].bond == .open { rows[k].near = 0; rows[k].strip = nil }
         feelOut(dt)
         for i in strips.indices { move(i, dt) }
-        sheetV += (-sheetX * 420 - sheetV * 30) * dt; sheetX += sheetV * dt
+        sheetV += (-sheetX * 420 - sheetV * QZStill.damping(420)) * dt; sheetX += sheetV * dt
         judge(); finish()
         return true
     }
@@ -200,15 +200,13 @@ public struct QZMatchBoard: Equatable, Sendable {
         if let k, bond == .waiting || bond == .right || bond == .wrong {
             tx = 0; ty = Double(k) * layout.row; tr = 0; q = (640, 48)
             if bond == .wrong, held {
-                let beat: Double = switch look { case .paper: 31; case .survival: 74; case .stardust: 14; case .cyber: 90 }
-                tx = max(0.6, s.goalX * 0.25) + (reduced ? 0 : (look == .paper ? 0.8 : 1.6) * (sin(time * beat) * 0.5 + 0.5))
-                ty += reduced ? 0 : sin(time * 43) * 0.5
+                tx = max(0.6, s.goalX * 0.25)
             }
         } else if held {
             tx = s.slot < rows.count ? max(0, s.goalX) : max(-60, s.goalX); ty = s.goalY; q = gripped
             tr = look == .cyber ? 0 : clamp(abs(s.vy) / 1300) * (s.vy > 0 ? 0.035 : -0.035)
         } else if let n = nudge, n.strip == i, time < n.until { tx = 5 }
-        if look == .stardust, !reduced, loose, !held, bond == .open { ty += sin(time * 0.9 + Double(i) * 2) * 1.2; tr += sin(time * 0.7 + Double(i)) * 0.005 }
+        if look == .stardust, !reduced, !isTaught, loose, bond == .open { ty += sin(time * 0.9 + Double(i) * 2) * 1.2; tr += sin(time * 0.7 + Double(i)) * 0.005 }
         if reduced, !held { s.x = tx; s.y = ty; s.turn = tr; s.vx = 0; s.vy = 0; s.vr = 0 } else {
             let n = max(3, Int((dt / 0.006).rounded(.up))), h = dt / Double(n)
             for _ in 0..<n {
@@ -269,13 +267,13 @@ public struct QZMatchBoard: Equatable, Sendable {
         if t > (reduced ? 0.1 : look == .stardust ? 1.7 : 1.35) { sweep = 4000; shift = 9; isSettled = true; cues.append(.settled) }
     }
 
-    /// 最上面还没贴上的那条自己往撕口挪一下。开场一次，之后五秒没动再来；咬上过一条（对错都算）就会了，不再教。
+    /// 最上面还没贴上的那条自己往撕口挪一下。开场一次，五秒没动再来一次；碰过就会了，不再教。
     private mutating func demonstrate(_ dt: Double) {
         if let n = nudge, time > n.until { nudge = nil }
         if rows.contains(where: { $0.bond != .open }) { isTaught = true }
-        guard !reduced, !isTaught, finaleRow == nil, !isEnded, !touching, selected == nil, asking == nil, autoRow == nil else { idle = 0; return }
+        guard !reduced, !isTaught, demos < QZStill.demos, finaleRow == nil, !isEnded, !touching, selected == nil, asking == nil, autoRow == nil else { idle = 0; return }
         idle += dt
-        if idle > (shown ? 5 : 2.2), let i = strips.indices.filter({ !strips[$0].done }).min(by: { strips[$0].slot < strips[$1].slot }) { nudge = (i, time + 0.38); idle = 0; shown = true }
+        if idle > (demos > 0 ? 5 : 2.2), let i = strips.indices.filter({ !strips[$0].done }).min(by: { strips[$0].slot < strips[$1].slot }) { nudge = (i, time + 0.38); idle = 0; demos += 1 }
     }
 
     // MARK: 给画面

@@ -160,7 +160,7 @@ public struct QZMatchPiece: Identifiable, Equatable, Sendable {
             if alpha < 0.01 { continue }
             let k = b.rows.firstIndex { $0.strip == i }
             var m = QZMatchBoard.Mark(), contact = l.row / 2, gap = s.x
-            if let k { m = marks[k]; contact = b.rows[k].contactY; gap += desk.strain(k) }
+            if let k { m = marks[k]; contact = b.rows[k].contactY }
             let reach: Double = m.near > 0 ? 132 : 60, lift = hint == i ? max(s.lift, 0.6) : s.lift, place = Double(s.slot)
             let ox = shift + gap * 2, oy = (s.y - place * l.row) * 2, fx = seam + ox - reach, fy = s.y * 2 - 60, open = max(0, gap) * 2, own = Double(i)
             var v = base

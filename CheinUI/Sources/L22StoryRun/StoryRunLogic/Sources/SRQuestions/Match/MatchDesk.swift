@@ -143,12 +143,6 @@ public struct QZMatchDesk: Equatable, Sendable {
     /// 没有哪一对正贴着、正弹开，也没在收尾：这时候重新排版不会丢东西。
     public var isCalm: Bool { pending == nil && board.finaleRow == nil && board.rows.allSatisfy { $0.bond == .open || $0.bond == .right } }
 
-    /// 等得比揭晓那一下还久：绷着劲轻轻抖，看不出对错。没送到就不抖了。
-    public func strain(_ k: Int) -> Double {
-        guard board.rows[k].bond == .waiting, !board.reduced, !isUnsent, let t = bitAt[k], board.time - t > 0.5 else { return 0 }
-        let beat: Double = switch board.look { case .paper: 31; case .survival: 74; case .stardust: 14; case .cyber: 90 }
-        return min(1, (board.time - t - 0.5) * 2) * 0.35 * (sin(board.time * beat) + 1)
-    }
     /// 减弱动态的示范：不动，只让该拿的那条最亮、浮起一点，别的暗下去。
     public var hintStrip: Int? {
         guard board.reduced, board.finaleRow == nil, !board.isDragging, board.selected == nil, pending == nil else { return nil }

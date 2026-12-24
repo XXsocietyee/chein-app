@@ -251,7 +251,7 @@ public struct QZSpellDesk: Equatable, Sendable {
         if board.stage == .refused {
             if reduced { return 1 }
             let t = board.time - wrongAt
-            return 1 - exp(-t * 11) * cos(t * 26)
+            return QZStill.land(t)
         }
         return reduced ? 0 : max(0, 1 - (board.time - healedAt) / 0.2)
     }

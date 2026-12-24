@@ -90,7 +90,7 @@ final class TableTests: XCTestCase {
                 XCTAssertEqual(b.hot, w.hot, at); XCTAssertEqual(b.open ?? -1, w.open, at); XCTAssertEqual(b.button ?? "", w.button, at)
                 same(b.rows.map(\.cut) + b.rows.map(\.on) + b.rows.map(\.wrong), w.cut + w.on + w.wrong, at)
                 same(b.rules.map(\.hot) + b.rules.map(\.open), w.ruleHot + w.ruleOpen, at)
-                same([b.scroll, b.shown, b.win, b.wait, b.shake], [w.scroll, w.shown, w.win, w.wait, w.shake], at)
+                same([b.scroll, b.shown, b.win, b.wait], [w.scroll, w.shown, w.win, w.wait], at)
                 XCTAssertEqual(b.takeCues().map(said), w.cues, at)
             }
         }

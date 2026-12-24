@@ -192,13 +192,9 @@ private struct QZOrderScene: View {
         case .right: context.reduced ? 0 : min(1, max(0, 1 - t / 0.3))
         case .fuse, .settled: 0
         }
-        var x = board.toolX, y = model.toolY
+        let x = board.toolX
+        var y = model.toolY
         if look == .survival, !context.reduced { y -= 7 * (1 - min(1, model.hit)) * (works && board.stage != .show ? 1 : 0.4) }
-        // 等回执：停在最底下，手没闲着
-        if waits, !context.reduced {
-            x += look == .cyber ? 0 : sin(time * 5) * 5
-            if look == .survival { y -= abs(sin(time * 6)) * 5 }
-        }
         if isUnsent { y -= 10 }
         let art = QZOrderToolArt(look: look, palette: context.palette, column: layout.column)
         let bright: Double = context.reduced ? 1 : isUnsent ? 0.25 : works ? 0.85 + 0.15 * sin(time * 61) : 0.72 + 0.28 * sin(time * 2.4)
@@ -282,11 +278,10 @@ private struct QZOrderStripView: View {
         return 0.012 * min(1, max(0, (board.time - since) / 0.08))
     }
 
-    /// 拎起来往上抬；末世还会震。示范时第二条自己抬一下：条也能动。
+    /// 拎起来往上抬；示范时第二条自己抬一下：条也能动。
     private func rise(_ look: Look, _ board: QZOrderBoard, _ reduced: Bool) -> Double {
         var y = -strip.lift * (look == .survival ? 2 : 5)
         guard !reduced else { return y }
-        if look == .survival { y += sin(board.time * 90 + Double(strip.index)) * model.jolt * 1.1 }
         if look == .stardust { y += sin(board.time * 1.5 + Double(strip.slot) * 1.1) * strip.lift * 1.6 }
         return y - board.hop(strip)
     }

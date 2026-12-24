@@ -24,9 +24,20 @@ final class ChoiceMultiTests: XCTestCase {
 
     // MARK: 和小程序逐帧比
 
-    func testBambooWalksLikeTheMiniProgram() throws {
+    /// 小程序那边前后各两格都没动，才算停稳。
+    private func rests(_ wanted: [JSONValue], _ k: Int) -> Bool {
+        guard k >= 2, k + 1 < wanted.count else { return false }
+        let n = wanted[k]["num"].list.map(number)
+        return [k - 2, k - 1, k + 1].allSatisfy { i in
+            let m = wanted[i]["num"].list.map(number)
+            return m.count == n.count && zip(m, n).allSatisfy { abs($0 - $1) < 0.002 } && wanted[i]["stage"].text == wanted[k]["stage"].text && wanted[i]["state"].text == wanted[k]["state"].text
+        }
+    }
+
+    func testBambooRestsLikeTheMiniProgram() throws {
         let cases = try root()["bamboo"].list
         XCTAssertGreaterThan(cases.count, 20)
+        var rested = 0
         for c in cases {
             let look = try XCTUnwrap(Look(rawValue: c["look"].text ?? "")), name = "竹简 \(look) \(c["name"].text ?? "")", made = bamboo(c["texts"].texts, look)
             var s = made.stack
@@ -78,16 +89,21 @@ final class ChoiceMultiTests: XCTestCase {
             }
             if skips { continue }
             XCTAssertEqual(said, c["cues"].list.map { $0.text ?? "" }, name)
-            for (k, want) in c["want"].list.enumerated() where k * 12 + 11 < frames.count {
+            let wanted = c["want"].list
+            for (k, want) in wanted.enumerated() where k * 12 + 11 < frames.count {
                 let f = frames[k * 12 + 11], n = want["num"].list.map(number), tag = "\(name) 第 \(k * 12 + 11) 帧"
                 XCTAssertEqual("\(f.stage)", want["stage"].text, tag)
                 XCTAssertEqual(f.button, want["button"].text ?? "", tag)
                 var mine = [f.shown, f.glow, f.dust, f.jaws.upper, f.jaws.lower]
-                for s in f.slats { mine += [s.top, s.height, s.pull, s.shake, s.fail, s.win, s.squash] }
+                for s in f.slats { mine += [s.top, s.height, s.pull, 0, s.fail, s.win, s.squash] }
                 XCTAssertEqual(mine.count, n.count, tag)
-                for (a, b) in zip(mine, n) { XCTAssertEqual(a, b, accuracy: 0.0001, tag) }
+                // 弹簧换成不过头的（业主 12-24），走着的时候不再和旧的一样；停稳以后落在同一处
+                guard rests(wanted, k), f.stage != .hold else { continue }
+                rested += 1
+                for (a, b) in zip(mine, n) { XCTAssertEqual(a, b, accuracy: 0.05, tag) }
             }
         }
+        XCTAssertGreaterThanOrEqual(rested, 19, "小程序那份里停稳的有 19 格，都要比到")
     }
 
     // MARK: 竹简
@@ -100,7 +116,6 @@ final class ChoiceMultiTests: XCTestCase {
         for _ in 0..<64 { s.step(dt) }
         s.setUnsent(true); s.toggle(1); XCTAssertEqual(s.picks, [0, 2], "没送到时锁着，等外壳重交同一份")
         for _ in 0..<64 { s.step(dt) }
-        XCTAssertTrue(s.slats.allSatisfy { $0.shake == 0 }, "没送到不颤")
         s.setUnsent(false); s.receive(QZVerdict(.right)); _ = s.takeCues(); s.step(dt)
         XCTAssertEqual(s.stage, .hold, "重交以后从头绷起")
         for _ in 0..<64 * 3 { s.step(dt) }
@@ -165,9 +180,10 @@ final class ChoiceMultiTests: XCTestCase {
         return d.down(x: o.x, y: o.y, phase: .playing) + d.up()
     }
 
-    func testDotsWalkLikeTheMiniProgram() throws {
+    func testDotsRestLikeTheMiniProgram() throws {
         let cases = try root()["dots"].list
         XCTAssertGreaterThan(cases.count, 20)
+        var rested = 0
         for c in cases {
             let look = try XCTUnwrap(Look(rawValue: c["look"].text ?? "")), name = "句号 \(look) \(c["name"].text ?? "")"
             // 起手时两边都已经能玩、弹簧停稳
@@ -199,18 +215,20 @@ final class ChoiceMultiTests: XCTestCase {
                 if skips { break }
             }
             if skips { continue }
-            for (k, want) in c["want"].list.enumerated() where k * 12 + 11 < frames.count {
+            let wanted = c["want"].list
+            for (k, want) in wanted.enumerated() where k * 12 + 11 < frames.count {
                 let (ring, button) = frames[k * 12 + 11], n = want["num"].list.map(number), many = try XCTUnwrap(ring.many), tag = "\(name) 第 \(k * 12 + 11) 帧"
                 XCTAssertEqual("\(many.state)", want["state"].text, tag); XCTAssertEqual(button, want["button"].text ?? "", tag)
-                guard many.state != .gone else { continue }
+                guard many.state != .gone, many.state != .hold, rests(wanted, k) else { continue }
+                rested += 1
                 for i in many.lit.indices {
                     XCTAssertEqual(many.lit[i], n[2 + i * 4], accuracy: 0.0001, tag)
-                    // 等结果时的颤跟着各自的钟走，只看在不在范围里
-                    let o = ring.place(i), room = many.state == .hold ? n[5 + i * 4] * 0.025 + 0.3 : 0.3
-                    XCTAssertEqual(o.x, n[3 + i * 4], accuracy: 0.3, tag); XCTAssertEqual(o.y, n[4 + i * 4], accuracy: 0.3, tag); XCTAssertEqual(o.r, n[5 + i * 4], accuracy: room, tag)
+                    let o = ring.place(i)
+                    XCTAssertEqual(o.x, n[3 + i * 4], accuracy: 0.3, tag); XCTAssertEqual(o.y, n[4 + i * 4], accuracy: 0.3, tag); XCTAssertEqual(o.r, n[5 + i * 4], accuracy: 0.3, tag)
                 }
             }
         }
+        XCTAssertGreaterThanOrEqual(rested, 6, "小程序那份里停稳的有 6 格，都要比到")
     }
 
     func testDotsSendIdsInOrderAndMergeIntoOne() {

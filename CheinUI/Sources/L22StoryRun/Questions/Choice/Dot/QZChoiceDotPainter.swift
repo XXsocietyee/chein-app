@@ -166,7 +166,6 @@ struct QZChoiceDotPainter {
 
     func draw(_ canvas: GraphicsContext) {
         var c = canvas
-        if desk.shake > 0.3 { c.translateBy(x: CGFloat(Double.random(in: -0.5...0.5) * desk.shake * 1.6), y: CGFloat(Double.random(in: -0.5...0.5) * desk.shake)) }
         let t = ring.stageTime
         switch ring.stage {
         case .enter: opening(c, ring.time)
@@ -232,7 +231,10 @@ struct QZChoiceDotPainter {
     }
 
     private func circle(_ c: GraphicsContext, _ i: Int, _ p: QZChoiceDotPage) {
+        var c = c
         let q = ring.circles[i], o = desk.spot(i), scale = ring.labelScale(i)
+        // 等久了：选中的那一颗只变明暗，不挪、不缩放
+        if ring.breath > 0, ring.many?.isOn[i] ?? (ring.picked == i) { c.opacity *= 1 - 0.28 * ring.breath }
         ink.disc(c, o, off: skin.look == .survival && q.swell > 0 ? 6 + q.swell * 16 : 0, p.ground)
         var color = p.ink, alpha = 1.0
         if let many = ring.many {

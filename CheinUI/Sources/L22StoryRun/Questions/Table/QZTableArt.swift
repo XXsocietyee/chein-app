@@ -183,7 +183,6 @@ struct QZTablePainter {
         let isKept = i == board.selected, come = QZEase.clamp(board.shown * 2.4 - 0.5 - Double(i) * 0.09)
         var c = canvas
         if !isKept { c.opacity *= 1 - QZTableShape.smooth(0, 0.6, board.win) }
-        if board.shaking == i, board.shake > 0 { c.translateBy(x: CGFloat(sin(board.time * 60) * 7 * board.shake), y: 0) }
         chosen(c, QZRect(x: l.x + 3, y: b.y + 1, width: l.width - 6, height: b.height - 1), r, ink)
         let dim = 1 - 0.58 * max(r.cut * (r.isStruck ? 1 : 0.4), r.wrong * 0.8)
         cells(c, l.rows[i].cells, y: b.y, height: b.height, bold: false, r.on > 0.55 && look != .paper ? ink.onMark : ink.text, come * dim, ink)

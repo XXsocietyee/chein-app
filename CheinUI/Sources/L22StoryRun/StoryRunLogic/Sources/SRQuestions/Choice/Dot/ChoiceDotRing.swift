@@ -29,7 +29,7 @@ public struct QZChoiceDotRing: Equatable, Sendable {
     /// 多选才有：点一下就亮着，再点一下灭掉，圆不拨。单选是 nil。
     public private(set) var many: QZChoiceDotMany?
     private struct Hold: Equatable, Sendable { var index: Int, angle: Double, wound: Double, goal: Double }
-    private var hold: Hold?, turnV = 0.0, scaleV = 0.0, tiltV = 0.0, since = 0.0, idle = 0.0, tick = 0, from = 0.0, turning = 0.0, verdict: QZVerdict?, regroup = -9.0, sag = 0.0, sagV = 0.0, burst: QZChoiceDotLayout.Disc?, note = "", isLast = false
+    private var hold: Hold?, turnV = 0.0, scaleV = 0.0, tiltV = 0.0, since = 0.0, idle = 0.0, isTouched = false, tick = 0, from = 0.0, turning = 0.0, verdict: QZVerdict?, regroup = -9.0, sag = 0.0, sagV = 0.0, burst: QZChoiceDotLayout.Disc?, note = "", isLast = false
     /// 停住了，不用再画。
     public private(set) var isStopped = false
     let layout: QZChoiceDotLayout, look: Look, reduced: Bool
@@ -43,7 +43,7 @@ public struct QZChoiceDotRing: Equatable, Sendable {
         return u > demoAfter ? (u - demoAfter) / (demoEvery - demoAfter) : nil
     }
     /// 弹簧快慢：星尘松一点，末世硬一点。
-    private var feel: (k: Double, c: Double) { switch look { case .stardust: (1, 0.72); case .survival: (1.5, 1.15); case .paper: (1.1, 1.25); case .cyber: (2, 0.9) } }
+    private var pace: Double { switch look { case .stardust: 1; case .survival: 1.5; case .paper: 1.1; case .cyber: 2 } }
 
     /// `many`：多选，里面带着上次亮着的那几颗。
     public init(options: Int, confirmed: Int? = nil, many: QZChoiceDotMany? = nil, layout: QZChoiceDotLayout, look: Look, reduced: Bool) {
@@ -55,6 +55,8 @@ public struct QZChoiceDotRing: Equatable, Sendable {
     public static func == (a: Self, b: Self) -> Bool { a.stage == b.stage && a.circles == b.circles && a.turn == b.turn && a.time == b.time && a.head == b.head && a.headScale == b.headScale && a.demo == b.demo && a.many == b.many }
     public mutating func takeCues() -> [Cue] { defer { cues = [] }; return cues }
     public var alive: [Int] { circles.filter { !$0.isDead }.map(\.index) }
+    /// 等结果等久了，选中的那几颗暗下去几成。
+    public var breath: Double { reduced || isUnsent || !isWaiting ? 0 : QZStill.breath(many == nil ? stageTime - turning : many?.time ?? 0) }
     public var isWaiting: Bool { (many.map { $0.state == .hold } ?? (stage == .swell)) && verdict == nil }
     public var isDragging: Bool { hold != nil }
     /// 这一步过了多久，画收尾、胀破、海报用。
@@ -100,7 +102,7 @@ public struct QZChoiceDotRing: Equatable, Sendable {
     public mutating func down(x: Double, y: Double) {
         if many != nil { press(x: x, y: y); return }
         guard stage == .play, hold == nil, let i = alive.first(where: { let o = place($0); return hypot(o.x - x, o.y - y) < o.r + 4 }) else { return }
-        demo = nil; idle = 0; tick = 0; isAtBottom = false
+        demo = nil; idle = 0; isTouched = true; tick = 0; isAtBottom = false
         hold = Hold(index: i, angle: atan2(y - ring.centerY, x - layout.width / 2), wound: turn, goal: turn); circles[i].v = -3; cues.append(.press)
     }
     /// 从哪一边绕下来都行。
@@ -144,16 +146,16 @@ public struct QZChoiceDotRing: Equatable, Sendable {
 
     @discardableResult public mutating func step(_ dt: Double) -> Bool {
         guard !isStopped else { return false }
-        time += dt; let t = stageTime, f = feel
-        for i in circles.indices { var q = circles[i]; Self.spring(&q.squash, &q.v, hold?.index == i ? (isAtBottom ? 1.1 : 1.05) : 1, 300 * f.k, 15 * f.c, dt); circles[i] = q }
-        Self.spring(&headScale, &scaleV, 1, 210, 11, dt); Self.spring(&headTilt, &tiltV, 0, 170, 9, dt)
+        time += dt; let t = stageTime, k = pace
+        for i in circles.indices { var q = circles[i]; Self.spring(&q.squash, &q.v, hold?.index == i ? (isAtBottom ? 1.1 : 1.05) : 1, 300 * k, QZStill.damping(300 * k), dt); circles[i] = q }
+        Self.spring(&headScale, &scaleV, 1, 210, QZStill.damping(210), dt); Self.spring(&headTilt, &tiltV, 0, 170, QZStill.damping(170), dt)
         if reduced { headScale = 1; headTilt = 0 }
         switch stage {
         case .enter: if t >= Self.enterTime { stage = .play; since = time; idle = 0 }
-        case .play: if many != nil { together(dt) } else { play(dt, f) }
+        case .play: if many != nil { together(dt) } else { play(dt) }
         case .swell: swell(t)
         case .bad:
-            Self.spring(&sag, &sagV, 0, 230, 8, dt); if let i = picked { circles[i].swell = reduced ? 0 : sag * (1 - seg(t, 0.4, 0.6)) }
+            Self.spring(&sag, &sagV, 0, 230, QZStill.damping(230), dt); if let i = picked { circles[i].swell = reduced ? 0 : sag * (1 - seg(t, 0.4, 0.6)) }
             if t > (reduced ? 0.6 : 1.2) { if let i = picked { circles[i].swell = 0 }; picked = nil; stage = isLast ? .over : .play; since = time; idle = 0 }
         case .hit: if t > (reduced ? 0.1 : 1.75) { stage = .seal; since = time; cues.append(.right) }
         case .seal: if t > (reduced ? 0.05 : 1.4) { stage = .settled; isStopped = true; cues.append(.settled) }
@@ -162,27 +164,27 @@ public struct QZChoiceDotRing: Equatable, Sendable {
         }
         return true
     }
-    private mutating func play(_ dt: Double, _ f: (k: Double, c: Double)) {
+    private mutating func play(_ dt: Double) {
         if let h = hold { turn += (h.goal - turn) * (reduced ? 1 : 1 - exp(-dt * 26)); turnV = 0; return }
         idle += dt
-        // 示范：先整整齐齐停着，过一会儿整圈往下带一带再弹回来，没动手就一直隔一阵来一次。
-        demo = reduced || alive.isEmpty ? nil : Self.demo(idle: idle)
+        // 示范：先整整齐齐停着，过一会儿整圈往下带一带再回来，一共两次；碰过就不来。
+        demo = reduced || alive.isEmpty || isTouched || idle >= Self.demoEvery * Double(QZStill.demos) ? nil : Self.demo(idle: idle)
         let z = demo.map { sin(min(1, $0 * 1.1) * .pi) * 0.42 } ?? 0, side = alive.first.map { need($0) < 0 ? -1.0 : 1.0 } ?? 1
-        if reduced { turn = 0 } else { Self.spring(&turn, &turnV, z * side, 70 * f.k, 13 * f.c, dt) }
+        if reduced { turn = 0 } else { Self.spring(&turn, &turnV, z * side, 150 * pace, QZStill.damping(150 * pace), dt) }
     }
     private mutating func swell(_ t: Double) {
         guard let i = picked else { return }
         var u = turning > 0 ? min(1, t / turning) : 1; if look == .survival { u = min(1, (u * 7 + 0.3).rounded(.down) / 7) }
         turn = from * (1 - u); turnV = 0; let k = Int(abs(from) * u / 0.26); if k != tick { tick = k; cues.append(.tick) }
         let w = reduced ? 1 : min(1, max(0, (t - turning) / 0.62)), o = 1 - pow(1 - w, 3)
-        // 胀满了还没回来：绷着轻轻抖。
-        circles[i].swell = w <= 0 ? 0 : reduced ? 0.6 : o * (0.8 + 0.2 * w) + sin(time * 70) * 0.012 * w
+        // 胀满了还没回来：稳稳停着。
+        circles[i].swell = w <= 0 ? 0 : reduced ? 0.6 : o * (0.8 + 0.2 * w)
         guard w >= 1, let v = verdict else { return }
         turn = 0; since = time
         if v.outcome != .wrong, v.outcome != .ended { burst = place(i); stage = .hit; cues.append(.burst); return }
         let full = circles[i].swell; circles[i].swell = 0
         for j in circles.indices where !circles[j].isDead { let p = place(j); circles[j].fromSize = ring.labels[j]?.size ?? 0; circles[j].from = p }
-        isLast = v.outcome == .ended; circles[i].swell = full; circles[i].isDead = true; sag = full; sagV = -7; scaleV = -5; tiltV = 2.2
+        isLast = v.outcome == .ended; circles[i].swell = full; circles[i].isDead = true; sag = full; sagV = 0; scaleV = -5
         regroup = time + (reduced ? -1 : 0.46); ring = layout.ring(alive); swap(v.reply, stop: true, at: regroup); stage = .bad; cues.append(.refused)
     }
     private static func spring(_ x: inout Double, _ v: inout Double, _ to: Double, _ k: Double, _ c: Double, _ dt: Double) { let n = max(1, Int((dt / 0.009).rounded(.up))), h = dt / Double(n); for _ in 0..<n { v += ((to - x) * k - v * c) * h; x += v * h } }
@@ -229,7 +231,7 @@ extension QZChoiceDotRing {
     }
     /// 开场还没演完就动手：直接到能玩的样子。
     private mutating func open() {
-        many?.demo = nil; idle = 0
+        many?.demo = nil; idle = 0; isTouched = true
         if stage == .enter { stage = .play; since = time }
     }
     private mutating func toggle(_ i: Int) {
@@ -272,7 +274,7 @@ extension QZChoiceDotRing {
         if m.state == .idle, hold == nil, !reduced {
             idle += dt
             let off = m.isOn.indices.filter { !m.isOn[$0] }
-            if idle >= QZChoiceDotMany.demoFirst {
+            if idle >= QZChoiceDotMany.demoFirst, !isTouched, m.turn < QZStill.demos {
                 idle -= QZChoiceDotMany.demoEvery
                 if !off.isEmpty { m.demo = off[m.turn % off.count]; m.demoTime = 0; m.turn += 1 }
             }
@@ -285,7 +287,7 @@ extension QZChoiceDotRing {
             guard v.outcome == .wrong || v.outcome == .ended else { enter(.win); break }
             isLast = v.outcome == .ended
             for i in m.picks { many?.isOn[i] = false; circles[i].v = -7 }
-            scaleV = -5; tiltV = 2.2; enter(.bad)
+            scaleV = -5; enter(.bad)
             rearrange(v.reply, at: time + (reduced ? -1 : 0.3)); cues.append(.refused)
         case .bad:
             guard m.time > (reduced ? 0.05 : QZChoiceDotMany.badTime) else { break }
@@ -310,7 +312,7 @@ extension QZChoiceDotRing {
         many = now
     }
 
-    /// 等结果时亮着的轻轻颤；对了，亮着的往正中并，没亮的缩没。
+    /// 对了，亮着的往正中并，没亮的缩没。
     private func gathered(_ i: Int, _ o: QZChoiceDotLayout.Disc) -> QZChoiceDotLayout.Disc {
         guard let m = many else { return o }
         var o = o
@@ -319,7 +321,6 @@ extension QZChoiceDotRing {
             let u = inOut(m.time / QZChoiceDotMany.mergeTime)
             o.x += (layout.width / 2 - o.x) * u; o.y += (ring.centerY - o.y) * u; o.r += (min(ring.r * 1.5, 150) - o.r) * u
         } else if m.state == .win { o.r *= 1 - inOut(m.time / 0.4) }
-        if m.state == .hold, m.isOn[i], !reduced, !isUnsent { o.r *= 1 + sin(time * 70 + Double(i)) * 0.012 * min(1, m.time * 3) }
         return o
     }
 }

@@ -172,7 +172,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         ZStack(alignment: .topLeading) {
             veil
             ZStack(alignment: .topLeading) {
-                if !isReading { live.feelShake(model.shakes).transition(.opacity) }
+                if !isReading { live.transition(.opacity) }
             }
             .frame(width: layout.width, height: layout.height, alignment: .topLeading)
             .clipShape(QZUnfoldShape(center: unfoldFrom, radius: unfold))

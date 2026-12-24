@@ -106,7 +106,7 @@ final class MatchDeskTests: XCTestCase {
     func testWaitingNeverTellsWhichPairItIs() {
         for look in Look.allCases {
             var a = table(look), b = table(look); a.push(2, to: 0); b.push(0, to: 0); a.run(2); b.run(2)
-            XCTAssertEqual(a.desk.strain(0), b.desk.strain(0), accuracy: 1e-9); XCTAssertEqual(a.desk.board.mark(0).near, b.desk.board.mark(0).near)
+            XCTAssertEqual(a.desk.board.mark(0).near, b.desk.board.mark(0).near)
         }
     }
 

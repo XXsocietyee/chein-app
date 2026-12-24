@@ -16,7 +16,6 @@ final class QZOrderModel {
     private(set) var items: [QZItem]
     /// 画出来的工具在哪：等回执时它不越过捋到的地方。
     private(set) var toolY: Double
-    private(set) var jolt = 0.0
     private(set) var hit = 0.0
     private(set) var stageAt = 0.0
     private(set) var isUnsent = false
@@ -186,7 +185,7 @@ final class QZOrderModel {
             }
         }
         if board.front < before { trace.reset() } else if board.front > before, board.trace >= 1 { swept(from: before, to: board.front, dt) }
-        jolt *= exp(-dt * 20); hit *= exp(-dt * 16)
+        hit *= exp(-dt * 16)
         bits.step(dt, time: board.time)
         moveTool(dt)
         drain()
@@ -224,7 +223,6 @@ final class QZOrderModel {
                 send(.feel(.grab))
             case .moved:
                 send(.feel(look == .survival ? .snap : .tick))
-                if look == .survival { jolt = 1 }
                 let at = layout.top + (Double(heldSlot ?? 0) + 0.5) * layout.row
                 if look == .survival { dust(middle, at, 7, layout.width * 0.8) }
                 if look == .stardust { ring(middle, at, 0.5) }
@@ -239,7 +237,7 @@ final class QZOrderModel {
             case let .cracked(slot):
                 send(.feel(.snap))
                 let y = layout.top + Double(slot) * layout.row + (board.strips.first { $0.slot == slot }?.dropY ?? 0), x = layout.left + layout.columnX
-                if look == .survival { dust(middle, y, 34, layout.width); jolt = 1.6 }
+                if look == .survival { dust(middle, y, 34, layout.width) }
                 if look == .cyber, !context.reduced { bits.spark(x: board.toolX, y: y, count: 22); bits.spark(x: x - layout.column * 0.3, y: y, count: 10) }
                 if look == .stardust { ring(board.toolX, y, 1.2); ring(layout.left + layout.width * 0.4, y, 0.8) }
             case .refused:

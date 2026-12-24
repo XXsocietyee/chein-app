@@ -38,7 +38,7 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
     private var fingers: [Int: Finger] = [:], stageTime = 0.0, verdict: QZVerdict?, unsent = false, isLast = false
     /// 停住了，不用再画。
     public private(set) var isStopped = false
-    private var hintAt: Double?, hintBoth = true, hintSide = (true, true), idle = 0.0
+    private var hintAt: Double?, hintBoth = true, hintSide = (true, true), idle = 0.0, demos = 0, isTouched = false
     let look: Look, reduced: Bool, layout: QZChoiceBambooLayout
 
     static let flat = QZChoiceBambooLayout.flat, idleSeconds = 5.0
@@ -72,7 +72,7 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
     public mutating func down(_ id: Int, y: Double) {
         guard canTouch, fingers.count < 2 else { return }
         if stage == .intro { finishIntro() }
-        stopHint(); fingers[id] = Finger(start: y, upper: nil)
+        isTouched = true; stopHint(); fingers[id] = Finger(start: y, upper: nil)
     }
 
     public mutating func move(_ id: Int, y: Double) {
@@ -148,7 +148,7 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
         if stage == .intro, time < 0.25 { place(); return true }
         stepHint(dt)
         let moving = [spring(&above, dt), spring(&below, dt)].contains(true)
-        if stage == .intro, abs(above.x) < 0.02, abs(above.v) < 0.3 { finishIntro(); startHint(after: 0.55, both: true) }
+        if stage == .intro, abs(above.x) < 0.02, abs(above.v) < 0.3 { finishIntro(); demos = 1; startHint(after: 0.55, both: true) }
         reveal(); place()
         return moving || stage != .free || glow > 0 || hintAt != nil || !fingers.isEmpty
     }
@@ -170,8 +170,9 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
             above.x = above.target; below.x = below.target; above.v = 0; below.v = 0; glow = 1
             enter(.hold); cues.append(.landed); cues.append(.submit(i))
         case .hold:
-            let e = min(1, t / 0.09), tremble = reduced || unsent ? 0 : sin(t * 90) * 0.006 * smooth(0.2, 0.6, t)
-            slats[i].scale = 1 - 0.13 * e * e + tremble
+            let e = min(1, t / 0.09)
+            slats[i].scale = 1 - 0.13 * e * e
+            if !reduced, !unsent { glow = max(glow, 0.5 * QZStill.breath(t)) }
             guard t > (reduced ? 0.15 : 0.62), let v = verdict else { return }
             verdict = nil
             if v.outcome == .wrong || v.outcome == .ended { isLast = v.outcome == .ended; slats[i].reply = v.reply; glow = 1.6; enter(.crush); cues.append(.crushed) }
@@ -188,7 +189,7 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
         case .win:
             let end = reduced ? 0.02 : look == .cyber ? 1.0 : 1.35, l = layout.slats[i]
             let grow = max(1, min(1.3, (layout.centered ? 300 : 302) / max(1, l.width))), tall = max(1.1, min(1.3, (l.height * grow + 46) / l.extent))
-            let ease = reduced ? 1 : 1 - exp(-t * 6.5) * cos(t * 13)
+            let ease = reduced ? 1 : QZStill.land(t)
             slats[i].scale = mix(0.87, tall, ease); textScale = mix(1, grow, ease)
             slats[i].win = smooth(0, 0.8, t / end)
             if t > end + 0.45 { slats[i].scale = tall; textScale = grow; slats[i].win = 1; enter(.done); isStopped = true; cues.append(.settled) }
@@ -196,7 +197,7 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
         }
     }
 
-    // MARK: 示范：上下各让一下再回来，五秒没动再来一次
+    // MARK: 示范：上下各让一下再回来，五秒没动再来一次；一共两次，碰过就不来
 
     private mutating func startHint(after delay: Double, both: Bool, side: (Bool, Bool) = (true, true)) {
         guard !reduced else { return }
@@ -214,20 +215,21 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
             let u = (time - at) / 0.55, w = u <= 0 || u >= 1 ? 0 : sin(.pi * u) * 0.26 * (hintBoth ? 0.8 : 1)
             above.nudge = hintSide.0 ? w : 0; below.nudge = hintSide.1 ? w : 0
             if u >= 1 { stopHint() }
-        } else if stage == .free, fingers.isEmpty, !reduced {
-            idle += dt; if idle >= Self.idleSeconds { startHint(after: 0, both: true) }
+        } else if stage == .free, fingers.isEmpty, !reduced, !isTouched, demos < QZStill.demos {
+            idle += dt; if idle >= Self.idleSeconds { demos += 1; startHint(after: 0, both: true) }
         } else { idle = 0 }
     }
 
     // MARK: 位置
 
-    private static let springs: [Look: (k: Double, c: Double)] = [.paper: (110, 17), .survival: (700, 50), .cyber: (620, 30), .stardust: (70, 9)]
+    /// 四套只是快慢不同，都不摆。
+    private static let springs: [Look: Double] = [.paper: 170, .survival: 700, .cyber: 620, .stardust: 150]
 
     private func spring(_ j: inout Jaw, _ dt: Double) -> Bool {
         let goal = j.target + j.nudge
         if reduced { j.x = goal; j.v = 0; return false }
-        let s = Self.springs[look] ?? (110, 17), n = max(1, Int((dt / 0.008).rounded(.up))), h = dt / Double(n)
-        for _ in 0..<n { j.v += ((goal - j.x) * s.k - j.v * s.c) * h; j.x += j.v * h }
+        let k = Self.springs[look] ?? 170, c = QZStill.damping(k), n = max(1, Int((dt / 0.008).rounded(.up))), h = dt / Double(n)
+        for _ in 0..<n { j.v += ((goal - j.x) * k - j.v * c) * h; j.x += j.v * h }
         if abs(goal - j.x) < 0.002, abs(j.v) < 0.02 { j.x = goal; j.v = 0; return false }
         return true
     }
