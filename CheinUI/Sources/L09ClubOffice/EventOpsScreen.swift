@@ -586,7 +586,7 @@ struct EventOpsScreen: View {
         return VStack(alignment: .leading, spacing: 0) {
             if withActivity {
                 VStack(alignment: .leading, spacing: 0) {
-                    sessionBlock
+                    if sessionHasRow { sessionBlock }
                     rosterBlock
                 }
                 .transition(L09EventOpsMotion.appear)
@@ -754,6 +754,15 @@ struct EventOpsScreen: View {
         .buttonStyle(ClubPressStyle())
     }
 
+    private var offersCancel: Bool {
+        live == nil || (writes.canCancel && !writes.cancelPending && cancelFlow.offersCancel)
+    }
+
+    /// 本场管理 holds only the cancel and its result; without either (a US leader) there is no section.
+    private var sessionHasRow: Bool {
+        offersCancel || ["cancelled", "cancel-readback", "cancel-failed"].contains(mode)
+    }
+
     private var sessionBlock: some View {
         VStack(alignment: .leading, spacing: 0) {
             OfficeSection(CheinCopy(zh: "本场管理", en: "Session management"))
@@ -798,7 +807,7 @@ struct EventOpsScreen: View {
                         }
                     }
                     .padding(CheinSpace.side)
-                } else if live == nil || (writes.canCancel && !writes.cancelPending && cancelFlow.offersCancel) {
+                } else if offersCancel {
                     OfficeLine(title: CheinCopy(zh: "取消本场", en: "Cancel this session").text(lang), showsChevron: true, titleColor: CheinColor.destructive) {
                         openCancel()
                     }
