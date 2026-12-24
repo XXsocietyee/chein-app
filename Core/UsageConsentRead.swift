@@ -191,7 +191,12 @@ public struct UsageConsentOriginalEvidence: Decodable, Equatable {
         guard result.0.count <= 8_388_608, let raw = String(data: result.0, encoding: .utf8),
               (try? ContentDraftJSON.parse(raw)) != nil else { throw UsageConsentReadFailure.malformed }
         let envelope = try JSONDecoder().decode(Envelope<T>.self, from: result.0)
-        guard envelope.code != 404 else { throw UsageConsentReadFailure.missing }
+        // A switched-off feature answers HTTP 200 with code 403 inside (功能未开放, QA-444); a server without the list, 404.
+        // Signed out is code 401 and stays a failure.
+        guard envelope.code != 403 else { throw UsageConsentReadFailure.unavailable }
+        guard envelope.code != 404 else {
+            throw path == UsageConsentReadRoute.history ? UsageConsentReadFailure.unavailable : .missing
+        }
         guard envelope.code == 200, let value = envelope.data else { throw UsageConsentReadFailure.failed }
         return value
     }

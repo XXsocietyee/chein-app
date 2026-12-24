@@ -121,6 +121,36 @@ import FoundationNetworking
         XCTAssertNil(page.nextBeforeId)
     }
 
+    /// QA-444: the server answers a closed switch with HTTP 200 and code 403 inside. That hides the row; signed out does not.
+    func testAClosedSwitchIsNotOfferedAndSignedOutIsAFailure() async throws {
+        let answers: [(String, UsageConsentReadFailure)] = [
+            (#"{"msg":"功能未开放","code":403}"#, .unavailable),
+            (#"{"msg":"404","code":404}"#, .unavailable),
+            (#"{"msg":"请先登录","code":401}"#, .failed),
+            (#"{"msg":"同意记录暂不可用","code":500}"#, .failed)
+        ]
+        for (answer, expected) in answers {
+            let t = UsageRecorder()
+            t.replies = [answer]
+            let service = try usageService(t)
+            do { _ = try await service.history(); XCTFail(answer) }
+            catch { XCTAssertEqual(error as? UsageConsentReadFailure, expected, answer) }
+        }
+        let t = UsageRecorder()
+        t.replies = [#"{"msg":"记录不存在","code":404}"#]
+        do { _ = try await usageService(t).original(requestId: "launch-31"); XCTFail("expected missing") }
+        catch { XCTAssertEqual(error as? UsageConsentReadFailure, .missing) }
+    }
+
+    /// The Release table sends both reads and nothing beside them.
+    func testReleaseSendsBothUsageRecordReads() {
+        for path in UsageConsentReadRoute.paths {
+            XCTAssertFalse(ChinaReviewedRouteCapability.isBackendMissing("/" + path), path)
+            XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + path), path)
+        }
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/compliance/usage-records/other"))
+    }
+
     func testUsageRecordsRequestIsGetWithRequestIDAndDecodesSourceDocument() async throws {
         let t = UsageRecorder()
         t.replies = [#"{"code":200,"data":{"accountId":7,"scene":"app_launch","readOnly":true,"nativeMarketBinding":"UNPROVEN","record":{"id":31,"docType":"privacy_policy","docVersion":"2026-11-01","eventType":"AGREE","requestId":"launch-31","occurredAt":1794000000000},"latestRecordId":31,"document":{"docType":"privacy_policy","version":"2026-11-01","availability":"SOURCE_AVAILABLE","title":"隐私政策","content":"我们只在你同意后使用定位。","publishedAt":1793000000000}}}"#]

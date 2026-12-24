@@ -241,7 +241,7 @@ GET,api/common/uploadOSS/receipt,NO-BACKEND,Core/IMExpandedService.swift:241
 ?,api/community-trust/reports/{},MATCH,Core/SquareReportService.swift:57
 POST,api/compliance/consents,MATCH,Core/AccountDeregistrationOriginal.swift:91
 ?,api/compliance/consents/latest,MATCH,Core/RegistrationProduction.swift:19
-GET,api/compliance/usage-records,NO-BACKEND,Core/UsageConsentRead.swift:38
+GET,api/compliance/usage-records,MATCH,Core/UsageConsentRead.swift:38
 POST,api/config/features,MATCH,Core/SquareService.swift:52
 ?,api/content-draft,NO-BACKEND,Core/VersionedContentDraftService.swift:7
 ?,api/coop,PREFIX,Core/CooperationFlowContracts.swift:294
