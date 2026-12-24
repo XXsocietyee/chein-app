@@ -218,8 +218,8 @@ extension AppSession {
 
     /// The one way in: #780's inbox holds the page until the shell takes it (also when the tap launched the app).
     /// links-next-1224: a page closed in 1.0 opens its parent (`NotificationTapPage.gated`).
-    private func deliver(_ request: CheinOpenRequest) {
-        let request = NotificationTapPage.gated(request, gates: .current)
+    private func deliver(_ asked: CheinOpenRequest) {
+        let request = NotificationTapPage.gated(asked, gates: .current)
         QuestAppIntentInbox.shared.post(request)
     }
 }
