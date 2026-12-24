@@ -898,6 +898,7 @@ struct L16MissingReportTarget: View {
 }
 
 struct ReportPage: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var bus: L16Bus
@@ -1316,7 +1317,10 @@ struct ReportPage: View {
     private var bar: some View {
         Group {
             if phase == "form" {
-                HStack(spacing: CheinRadius.s) {
+                // At the accessibility sizes the two buttons stack, so neither title is squeezed.
+                (typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: CheinRadius.s))
+                    : AnyLayout(HStackLayout(spacing: CheinRadius.s))) {
                     L16RepPill(CheinCopy(zh: "换个原因", en: "Choose another reason").text(lang), kind: .secondary, haptic: .selection) { go("normal") }
                     L16RepPill(CheinCopy(zh: "提交举报", en: "Submit report").text(lang), dim: !formReady) {
                         if formReady {
