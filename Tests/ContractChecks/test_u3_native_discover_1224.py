@@ -32,9 +32,13 @@ class FilterChoicesArePushed(unittest.TestCase):
         self.assertNotIn('L02SRSheet(', sheet)
         self.assertNotIn('L02Cover(', sheet)
         self.assertNotIn('.overlay {', sheet)
-        # Back takes the wheels' date over; a category pick pops back.
-        self.assertIn('.onDisappear { commitDate(key) }', sheet)
-        self.assertIn('page = nil', sheet)
+        # Only 确定 in the bar writes the date; back leaves the field. A category pick pops back.
+        date = block(sheet, 'private func datePage(', '\n    }\n')
+        self.assertNotIn('onDisappear', date)
+        confirm = date.split('ToolbarItem(placement: .confirmationAction)', 1)[1]
+        self.assertIn('commitDate(key)', confirm)
+        self.assertIn('page = nil', confirm)
+        self.assertEqual(sheet.count('commitDate(key)'), 1)
 
 
 class GuardOnlyWhenChanged(unittest.TestCase):
@@ -67,6 +71,11 @@ class MapShowsOneSheet(unittest.TestCase):
         self.assertIn('hosted: false,', page.split('L02MCAddressSheet(', 1)[1])
         self.assertIn('route = .pin(place.id)', page)
         self.assertIn('onAddress = { route = .address(place) }', page)
+        # A place card waits until the route sheet has gone, then opens from onDismiss.
+        self.assertIn('.sheet(item: shownSheet, onDismiss: openWaitingCard)', page)
+        opening = page.split('case .placeCard(let params):', 1)[1].split('\n        }\n', 1)[0]
+        self.assertIn('waitingCard = card', opening)
+        self.assertIn('route = nil', opening)
         pin = page.split('case .pin(let id):', 1)[1].split('case .filter:', 1)[0]
         self.assertIn('.presentationBackgroundInteraction(.enabled(upThrough: .medium))', pin)
 
