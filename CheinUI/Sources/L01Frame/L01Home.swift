@@ -36,6 +36,16 @@ enum L01HomeCity {
         "厦门市": "Xiamen", "昆明市": "Kunming", "沈阳市": "Shenyang", "济南市": "Jinan", "合肥市": "Hefei"
     ]
 
+    /// zh 选择城市 / en Choose a city: the home bar while no city is chosen or located.
+    static let choose = CheinCopy(zh: "选择城市", en: "Choose a city")
+
+    /// The stored city in its full form (宁波 → 宁波市), or nil when nothing was stored: no city is invented.
+    static func chosen(_ raw: String) -> String? {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        return name.hasSuffix("市") ? name : name + "市"
+    }
+
     static func selected(_ raw: String) -> String {
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return fallback }
@@ -56,12 +66,23 @@ enum L01HomeCity {
 struct L01HomeCitySheet: View {
     @Environment(\.cheinLoginHost) private var loginHost
     @Binding var isPresented: Bool
+    /// The located city (permission given already); shown as 当前定位 while the player has not chosen one.
+    var located: String? = nil
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @AppStorage(L01HomeCity.storageKey) private var previewCity = L01HomeCity.fallback
     @AppStorage("homeIndex.manualCity") private var manualCity = ""
-    private var cityKey: String { loginHost.isPreview ? previewCity : L01HomeCity.selected(manualCity) }
+    /// Live: only a city the player chose (nil when none); the review host keeps its sample city.
+    private var cityKey: String? { loginHost.isPreview ? previewCity : L01HomeCity.chosen(manualCity) }
+    /// The first row: the review host's sample location, else the chosen city, else the located one. nil: no row.
+    private var current: (key: String, located: Bool)? {
+        if loginHost.isPreview { return (key: L01HomeCity.fallback, located: true) }
+        if let cityKey { return (key: cityKey, located: false) }
+        guard let place = located.flatMap(L01HomeCity.chosen) else { return nil }
+        return (key: place, located: true)
+    }
     @AppStorage(L01HomeCity.recentKey) private var recentRaw = L01HomeCity.recentFallback
+    // Live recents are only cities the player really chose (written by `pick`); none means no 最近访问 section.
     @State private var picks = 0
 
     @AppStorage("homeIndex.recentCities") private var manualRecent = ""
@@ -83,29 +104,31 @@ struct L01HomeCitySheet: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.bottom, CheinSpace.side)
-                Button { pick(loginHost.isPreview ? L01HomeCity.fallback : cityKey) } label: {
-                    HStack(spacing: CheinRadius.s) {
-                        Image(systemName: loginHost.isPreview ? "location.fill" : "mappin")
-                            .font(.chein(.body, weight: .semibold))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(L01HomeCity.full(loginHost.isPreview ? L01HomeCity.fallback : cityKey, lang))
-                                .font(.chein(.subhead, weight: .semibold))
-                            L01Text(loginHost.isPreview ? CheinCopy(zh: "当前定位", en: "Current location") : CheinCopy(zh: "当前城市", en: "Selected city"))
-                                .font(.chein(.footnote))
-                                .foregroundStyle(CheinColor.textTertiary)
-                        }
-                        Spacer(minLength: 0)
-                        if !loginHost.isPreview || cityKey == L01HomeCity.fallback {
-                            Image(systemName: "checkmark")
+                if let current {
+                    Button { pick(current.key) } label: {
+                        HStack(spacing: CheinRadius.s) {
+                            Image(systemName: current.located ? "location.fill" : "mappin")
                                 .font(.chein(.body, weight: .semibold))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(L01HomeCity.full(current.key, lang))
+                                    .font(.chein(.subhead, weight: .semibold))
+                                L01Text(current.located ? CheinCopy(zh: "当前定位", en: "Current location") : CheinCopy(zh: "当前城市", en: "Selected city"))
+                                    .font(.chein(.footnote))
+                                    .foregroundStyle(CheinColor.textTertiary)
+                            }
+                            Spacer(minLength: 0)
+                            if cityKey == current.key || (!loginHost.isPreview && cityKey == nil) {
+                                Image(systemName: "checkmark")
+                                    .font(.chein(.body, weight: .semibold))
+                            }
                         }
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
                     }
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-                    .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+                    .buttonStyle(L01PressStyle(scale: 0.98))
                 }
-                .buttonStyle(L01PressStyle(scale: 0.98))
                 if !recent.isEmpty {
                     heading(CheinCopy(zh: "最近访问", en: "Recent"))
                     grid(recent)

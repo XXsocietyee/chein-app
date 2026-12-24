@@ -112,6 +112,23 @@ public protocol L18PublishData: AnyObject {
 
     /// The editor visit ended; what the provider kept for it is dropped.
     func l18EndTemplateVisit(_ visit: UUID)
+
+    /// One of the author's own templates as the form (`api/template/author-myinfo`, my scope), for editing in this
+    /// `visit`. The provider keeps the template as the server sent it; a save of the visit then sends back only what
+    /// the form changed, and every field the form doesn't show unchanged.
+    func l18LoadTemplate(id: Int, visit: UUID) async -> L18TemplateLoadResult
+}
+
+/// Reading one of the author's own templates into the 创建玩法 form.
+public enum L18TemplateLoadResult: Sendable, Equatable {
+    /// `isDraft`: the template is still a draft (`draftStatus` 0); only then is 保存草稿 offered, since a draft save
+    /// takes a published template or one in review offline.
+    case loaded(L18TemplateDraft, isDraft: Bool)
+    case signedOut
+    /// Not one of this account's templates (or no longer there).
+    case notOwn
+    /// No readable answer.
+    case failed
 }
 
 /// How the editor saves: from a story (`from=story`, MP `from=fabu`), or from the games section.
@@ -216,6 +233,11 @@ public struct L18TemplateDraft: Sendable, Equatable {
     public var hint3: String
     /// Game tools: `cost`, `reward`, `clue`, `uses`, `vote`, `voice`, `music`.
     public var tools: [String]
+    /// An own template whose game part the form can't show (two games, a game the form has none for, an old question in
+    /// the root fields): the game part is not editable and nothing of it is sent changed.
+    public var gameLocked: Bool = false
+    /// An own photo game's own title, kept when it differs from the template's title (empty: the template's title).
+    public var gameTitle: String = ""
 
     public init(title: String = "", cover: String = "", highlights: String = "", categories: [String] = [],
                 categoryIDs: [Int] = [], materials: String = "", rules: [String] = [], modules: [String] = ["finish", "reward"], game: String = "",
@@ -313,6 +335,8 @@ extension L18PublishData {
     }
     /// Leaving the editor: what the provider kept for the visit is dropped.
     public func l18EndTemplateVisit(_ visit: UUID) {}
+    /// Conformers without a template read open nothing.
+    public func l18LoadTemplate(id: Int, visit: UUID) async -> L18TemplateLoadResult { .failed }
     public func l18MerchantEditSeed(registrationID: Int) async -> CheinLoad<L18MerchantEditSeed> { .empty }
     public func l18SubmitMerchantEdit(registrationID: Int, draft: L18MerchantApplyDraft) async -> L18MerchantApplyResult {
         .failed(message: nil)

@@ -41,6 +41,16 @@ import Testing
         #expect(names("completed", writes: false).isEmpty)
     }
 
+    @Test func aLiveEventInReviewOpensItsReviewHistoryNotAnEmptyForm() {
+        for status in ["审核中", "未通过"] {
+            #expect(L17ProjOps.eventTap(status: status, live: true) == .audit)
+            #expect(L17ProjOps.eventTap(status: status, live: false) == .page("publish-activity"))
+        }
+        for status in ["报名中", "进行中", "已结束", "已取消"] {
+            #expect(L17ProjOps.eventTap(status: status, live: true) == .page("activity-detail"))
+        }
+    }
+
     @Test func cancelOnlyWhereTheWriterMaySendIt() {
         #expect(names("notStarted", writes: true, cancel: true) == ["off", "cancel"])
         #expect(!names("notStarted", writes: true, cancel: false).contains("cancel"))

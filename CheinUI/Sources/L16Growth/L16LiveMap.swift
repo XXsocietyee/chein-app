@@ -5,7 +5,7 @@ import CheinDesign
 enum L16LiveMap {
     static func same(_ text: String) -> CheinCopy { CheinCopy(zh: text, en: text) }
 
-    static let tones: [L16Tone] = [.accent, .success, .warning, .seal, .destructive]
+    static let tones: [L16Tone] = [.accent, .success, .warning, .seal, .secondary]
     static func tone(_ index: Int) -> L16Tone { tones[abs(index) % tones.count] }
 
     static func mark(_ name: String) -> String {

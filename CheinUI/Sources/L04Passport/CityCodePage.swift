@@ -262,7 +262,7 @@ struct CityCodePage: View {
 
 /// The prototype's `logo` glyph (24-unit viewBox): hexagon `M12 1.5 21 6.8v10.4L12 22.5 3 17.2V6.8z`
 /// minus the C `M12 6.4a5.6 5.6 0 1 0 5.3 7.4h-3.2a2.7 2.7 0 1 1-2.1-4.4z`, filled even-odd.
-fileprivate struct L04CodeLogo: Shape {
+struct L04CodeLogo: Shape {
     func path(in rect: CGRect) -> Path {
         let k = min(rect.width, rect.height) / 24
         let ox = rect.midX - 12 * k

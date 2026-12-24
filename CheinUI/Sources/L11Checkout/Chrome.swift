@@ -437,9 +437,14 @@ struct L11Avatar: View {
     }
 
     static func tone(_ index: Int) -> Color {
+        // The fixed letter-circle colours of #903 (L06Lists.groupColors), so a host has the same circle everywhere.
         let tones = [
-            CheinColor.accent, CheinColor.warning, CheinColor.success,
-            CheinColor.destructive, CheinColor.sealInk, CheinColor.textSecondary
+            CheinLetterColor.blue,
+            CheinLetterColor.brown,
+            CheinLetterColor.green,
+            CheinLetterColor.pink,
+            CheinLetterColor.wine,
+            CheinLetterColor.grey
         ]
         return tones[index % tones.count]
     }
@@ -1104,8 +1109,9 @@ struct L11SealSteps: View {
 }
 
 /// `R2.cta`: the bottom dock — 20 pt sides, 14 pt above, on a fade into the page ground.
-/// `solid`: for a stacked dock (checkout's consent line over 付款) the fade stays inside the 14 pt top padding and
-/// everything below it sits on the opaque ground, so scrolled content never shows through the upper row.
+/// The fade is the kit's `cheinBottomFade(overlapping: 14)`: clear over the first 36 pt, opaque ground below, so
+/// scrolled content never shows beside or under a row of the dock. `solid` (checkout's consent line over 付款) is
+/// kept for its callers and no longer draws differently.
 struct L11Dock<Content: View>: View {
     var solid: Bool
     @ViewBuilder var content: () -> Content
@@ -1120,34 +1126,13 @@ struct L11Dock<Content: View>: View {
             .padding(.horizontal, CheinPaperMetric.side)
             .padding(.top, 14)
             .padding(.bottom, 8)
-            .background {
-                if solid {
-                    VStack(spacing: 0) {
-                        LinearGradient(
-                            colors: [CheinPaper.ground.opacity(0), CheinPaper.ground],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        .frame(height: 14)
-                        CheinPaper.ground
-                    }
-                    .ignoresSafeArea(edges: .bottom)
-                } else {
-                    LinearGradient(
-                        stops: [
-                            .init(color: CheinPaper.ground.opacity(0), location: 0),
-                            .init(color: CheinPaper.ground, location: 0.36)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .ignoresSafeArea(edges: .bottom)
-                }
-            }
+            // K3: one bar for the app, the kit fade (clear over 36 pt, solid below) for both kinds, so no row can be
+            // read beside or under the buttons. `solid` no longer draws differently.
+            .cheinBottomFade(overlapping: 14)
     }
 }
 
-/// `.r2-btn.primary`: the 52 pt cream capsule (our white primary), disabled at the kit's 38 %, spinner while busy.
+/// `.r2-btn.primary`: the 52 pt cream capsule (our white primary), disabled at the kit's 46 %, spinner while busy.
 struct L11DockButton: View {
     let title: String
     var systemImage: String?
@@ -1179,8 +1164,9 @@ struct L11DockButton: View {
             }
         }
         .buttonStyle(CheinDockButtonStyle(.primary))
-        // The kit rule for a disabled button: the whole button at 38 %, and really disabled for touch and VoiceOver.
+        // The kit rule for a disabled button: the whole button at 46 % as one layer, and really disabled for touch and VoiceOver.
         .disabled(!enabled)
+        .compositingGroup()
         .opacity(enabled ? 1 : CheinButton.disabledOpacity)
         .accessibilityLabel(Text(title))
         .cheinHaptic(haptic, trigger: taps)

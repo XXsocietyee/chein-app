@@ -50,11 +50,11 @@ enum ARImportFixture {
 
     /// 模型类型: one flat list (the 导入游戏 sheet's option rows).
     static let kinds: [GameImportOption] = [
-        GameImportOption(icon: "seal", name: CheinCopy(zh: "藏品", en: "Collectible"), note: CheinCopy(zh: "玩家走到点位后可以收进背包", en: "Players collect it when they reach the spot")),
-        GameImportOption(icon: "person", name: CheinCopy(zh: "角色", en: "Character"), note: CheinCopy(zh: "站在实景里和玩家说话", en: "Stands in the scene and talks to players")),
-        GameImportOption(icon: "wand.and.stars", name: CheinCopy(zh: "道具", en: "Prop"), note: CheinCopy(zh: "解谜时要找到或用上的东西", en: "Something to find or use in a puzzle")),
-        GameImportOption(icon: "building.columns", name: CheinCopy(zh: "地标", en: "Landmark"), note: CheinCopy(zh: "叠在建筑或街角上的大模型", en: "A large model over a building or corner")),
-        GameImportOption(icon: "sparkles", name: CheinCopy(zh: "装饰", en: "Decoration"), note: CheinCopy(zh: "只用来好看，不参与玩法", en: "Just for looks, not part of play"))
+        GameImportOption(icon: "seal", name: CheinCopy(zh: "藏品", en: "Collectible"), note: nil),
+        GameImportOption(icon: "person", name: CheinCopy(zh: "角色", en: "Character"), note: nil),
+        GameImportOption(icon: "wand.and.stars", name: CheinCopy(zh: "道具", en: "Prop"), note: nil),
+        GameImportOption(icon: "building.columns", name: CheinCopy(zh: "地标", en: "Landmark"), note: nil),
+        GameImportOption(icon: "sparkles", name: CheinCopy(zh: "装饰", en: "Decoration"), note: nil)
     ]
 
     static let placements: [CheinCopy] = [
@@ -435,8 +435,19 @@ struct ARModelImportScreen: View {
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             GameImportDock {
-                GameImportPill(title: ARImportCopy.title, primary: true, enabled: canImport, haptic: .medium) {
-                    if canImport { go("confirm") }
+                VStack(spacing: CheinRadius.xs) {
+                    // What is still missing sits on the dock, above the button it holds back, never under it.
+                    if !draft.filled {
+                        Text(ARImportCopy.required.text(lang))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.destructive)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .multilineTextAlignment(.center)
+                    }
+                    GameImportPill(title: ARImportCopy.title, primary: true, enabled: canImport, haptic: .medium) {
+                        if canImport { go("confirm") }
+                    }
                 }
             }
         }
@@ -645,9 +656,6 @@ struct ARModelImportScreen: View {
                 .disabled(busy)
                 .accessibilityLabel(ARImportCopy.kind.text(lang))
                 .accessibilityValue((draft.kind.map { ARImportFixture.kinds[$0].name } ?? ARImportCopy.kindPrompt).text(lang))
-            }
-            if !draft.filled {
-                GameImportFootnote(text: Text(ARImportCopy.required.text(lang)), bad: true)
             }
             GameImportGroupLabel(copy: ARImportCopy.placement)
             CheinSegmentedChoice(

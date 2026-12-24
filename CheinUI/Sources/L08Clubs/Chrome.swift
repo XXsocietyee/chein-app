@@ -355,9 +355,9 @@ struct L08DangerButton: View {
             } label: {
                 Text(title.text(lang))
                     .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinPaper.ink)
+                    .foregroundStyle(CheinColor.destructive)
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.destructive, in: Capsule())
+                    .background(CheinColor.destructive.opacity(0.16), in: Capsule())
             }
             .buttonStyle(L08PressStyle())
             .disabled(!enabled)

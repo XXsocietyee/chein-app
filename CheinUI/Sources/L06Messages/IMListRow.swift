@@ -260,10 +260,10 @@ struct L06IMListRow: View {
                 Text(item.unread > 99 ? "99+" : "\(item.unread)")
                     .font(.chein(.caption, weight: .semibold))
                     .monospacedDigit()
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(item.muted ? CheinColor.textPrimary : CheinColor.primaryText)
                     .padding(.horizontal, L06IMListMetric.tagGap)
                     .frame(minWidth: L06IMListMetric.badge, minHeight: L06IMListMetric.badge)
-                    .background(item.muted ? CheinColor.swipePin : CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.xs))
+                    .background(item.muted ? CheinColor.swipePin : CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs))
                     .fixedSize()
                     .transition(.scale.combined(with: .opacity))
             } else if L06UnservedGate.showsReadPill(mineLast: item.mineLast, lastRead: item.lastRead) {
@@ -272,7 +272,7 @@ struct L06IMListRow: View {
         case .note:
             if item.unread > 0 {
                 Circle()
-                    .fill(CheinColor.sealInk)
+                    .fill(CheinColor.primaryFill)
                     .frame(width: L06IMListMetric.dot, height: L06IMListMetric.dot)
                     .accessibilityLabel(Text(CheinCopy(zh: "未读", en: "Unread").text(lang)))
                     .transition(.scale.combined(with: .opacity))

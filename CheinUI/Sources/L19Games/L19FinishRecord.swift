@@ -184,11 +184,7 @@ struct L19FinishRecordView: View {
         if let samplePicture {
             pictureFrame(CheinPicture(samplePicture))
         } else if let url = model.livePlay?.lastChapterPicture {
-            pictureFrame(CheinAsyncImage(url: url) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
-                CheinColor.raised
-            })
+            pictureFrame(CheinRemotePicture(url: url, fill: CheinColor.raised, ink: CheinColor.textSecondary))
         }
     }
 

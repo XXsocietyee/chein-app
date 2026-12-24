@@ -356,8 +356,10 @@ struct RoamMapPage: View {
     @ViewBuilder private var banners: some View {
         if shown == "no-permission" {
             HStack(spacing: CheinRadius.xs) {
-                Image(systemName: "mappin")
+                // U10: a warning is the text colour, semibold, with the warning symbol (it was orange; grey read as a note).
+                Image(systemName: "exclamationmark.triangle.fill")
                 Text(L03Text.turnOnBlocks.text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Button {
@@ -380,9 +382,9 @@ struct RoamMapPage: View {
                 .buttonStyle(L03PressStyle())
             }
             .font(.chein(.footnote))
-            .foregroundStyle(CheinColor.warning)
+            .foregroundStyle(CheinColor.textPrimary)
             .padding(.horizontal, 14)
-            .background(CheinColor.warning.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+            .background(CheinColor.textPrimary.opacity(0.05), in: CheinRadius.continuous(CheinRadius.s))
             .padding(.horizontal, CheinSpace.side)
         }
         if shown == "offline" {
@@ -718,8 +720,8 @@ struct RoamMapPage: View {
                     cover = nil
                     chrome.go(CheinLink.to("poi-detail"), params: ["id": poi.id])
                 }
-                // std-roam-1223: no live code factory for citynode-code in the app; hidden outside previews / review host.
-                if CheinData.samplesAllowed {
+                // std-poi-detail-1223: shown with the app's live code source and a real node id (or in previews).
+                if L03PlaceDetailPartsWire.codeEntry(poi.id) {
                     CheinButton(L03Text.code.text(lang), kind: .secondary) {
                         sheet = nil
                         cover = nil

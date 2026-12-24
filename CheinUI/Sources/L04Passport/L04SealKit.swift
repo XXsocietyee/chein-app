@@ -8,7 +8,8 @@ enum L04SealState {
     case on, next, todo, gold
 }
 
-/// `R4.seal(glyph, { size, state })`: a cinnabar square seal, the glyph in the serif display face.
+/// `R4.seal(glyph, { size, state })`: a square seal, the glyph in the serif display face. Lit, not yet and next take
+/// the `CheinMarkTone` roles (white tile and black glyph / dark tile and grey / dashed white); gold stays light grey.
 struct L04BookSeal: View {
     let glyph: String
     var size: CGFloat = 42
@@ -28,10 +29,10 @@ struct L04BookSeal: View {
             .frame(width: size, height: size)
             .background {
                 switch state {
-                case .on: shape.fill(CheinPaper.seal)
+                case .on: shape.fill(CheinMarkTone.litTile)
                 case .gold: shape.fill(CheinPaper.gold)
-                case .todo: shape.strokeBorder(CheinPaper.line, lineWidth: 1.5)
-                case .next: shape.strokeBorder(CheinPaper.accent, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                case .todo: shape.fill(CheinMarkTone.unlitTile).overlay(shape.strokeBorder(CheinMarkTone.unlitLine, lineWidth: 1.5))
+                case .next: shape.strokeBorder(CheinMarkTone.nextLine, style: StrokeStyle(lineWidth: 1.5, dash: CheinMarkTone.nextDash))
                 }
             }
             .overlay {
@@ -46,7 +47,7 @@ struct L04BookSeal: View {
                 // `.r4-seal.next::before`: a ring 5 pt out that fades as it grows, three times (r4pulse 1.6 s × 3).
                 if state == .next && reduceMotion == false {
                     RoundedRectangle(cornerRadius: size * 0.2, style: .continuous)
-                        .strokeBorder(CheinPaper.accent, lineWidth: 1.5)
+                        .strokeBorder(CheinMarkTone.nextLine, lineWidth: 1.5)
                         .padding(-5)
                         .scaleEffect(pulse ? 1.12 : 0.92)
                         .opacity(pulse ? 0 : 0.8)
@@ -62,10 +63,10 @@ struct L04BookSeal: View {
 
     private var ink: Color {
         switch state {
-        case .on: CheinPaper.onSeal
+        case .on: CheinMarkTone.litGlyph
         case .gold: CheinPaper.ground
-        case .todo: CheinPaper.ink3
-        case .next: CheinPaper.accent
+        case .todo: CheinMarkTone.unlitGlyph
+        case .next: CheinMarkTone.nextGlyph
         }
     }
 }

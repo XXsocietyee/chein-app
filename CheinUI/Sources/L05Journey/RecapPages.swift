@@ -347,7 +347,7 @@ struct GameRecapPage: View {
                     }
                     HStack(spacing: 5) {
                         ForEach(L05Recap.bookGlyphs.indices, id: \.self) { index in
-                            CheinSeal(L05Recap.bookGlyphs[index], size: 18, off: index >= 9)
+                            CheinSeal(L05Recap.bookGlyphs[index], size: 18, off: index >= 9, grid: true)
                         }
                     }
                 }

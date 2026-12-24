@@ -85,6 +85,61 @@ enum L03RoamLiveContract {
     #expect(place.located)
 }
 
+/// std-poi-detail-1223: the parts keep only what the server sent; a blank feature, an http photo, a zero radius and a
+/// choice without options are left out or fall back, never shown as invented values.
+@Test func poiDetailPartsLeaveOutWhatTheServerDidNotSend() throws {
+    let photo = try #require(URL(string: "https://img.example/a.jpg"))
+    let plain = try #require(URL(string: "http://img.example/b.jpg"))
+    let merchant = L03LiveMerchant(
+        id: 9, name: " ", business: .unknown, hours: "", cityRole: nil, tags: ["", "咖啡"], categories: [" "],
+        charge: .unknown, address: nil, photos: [plain, photo], storyTitle: nil, story: "  ", featuredName: " ",
+        featured: .activity(5)
+    )
+    #expect(merchant.name == nil)
+    #expect(merchant.hours == nil)
+    #expect(merchant.tags == ["咖啡"])
+    #expect(merchant.categories.isEmpty)
+    #expect(merchant.photos == [photo])
+    #expect(merchant.story == nil)
+    #expect(merchant.featuredName == nil)
+    #expect(merchant.featured == .nothing)
+
+    let choice = L03CheckInRule(method: .choice, photoFirst: false, question: " ", options: [], photoNote: nil, radiusMeters: 0)
+    #expect(choice.method == .plain)
+    #expect(choice.question == nil)
+    #expect(choice.radiusMeters == nil)
+    #expect(choice.challengeParts.isEmpty)
+    let quiz = L03CheckInRule(method: .choice, photoFirst: true, question: "几盏灯？", options: [L03CheckInOption(id: "A", text: "3")], photoNote: nil, radiusMeters: 50)
+    #expect(quiz.challengeParts == [L03PartsCopy.photoPart, L03PartsCopy.quizPart])
+    #expect(quiz.radiusMeters == 50)
+
+    let place = L03LivePlaceDetail(
+        id: 42, name: "河畔咖啡", merchantName: nil, address: nil, description: nil, tags: [], challengeTitle: nil,
+        completed: false, pendingRedeem: false, favourited: false, rating: nil, latitude: nil, longitude: nil, merchantID: 0
+    )
+    #expect(place.merchantID == nil)
+    #expect(place.published)
+    #expect(place.checkIn == .plain)
+}
+
+/// The 核销码 entries open citynode-code only with the app's live code source and a real node id.
+@Test func codeEntryNeedsTheLiveSourceAndANode() {
+    #expect(L03PlaceDetailPartsWire.codeEntry("42", open: true))
+    #expect(!L03PlaceDetailPartsWire.codeEntry("42", open: false))
+    #expect(!L03PlaceDetailPartsWire.codeEntry("p1", open: true))
+    #expect(!L03PlaceDetailPartsWire.codeEntry("0", open: true))
+}
+
+/// The check-in base does nothing by itself: without the app's model the page offers no check-in.
+@MainActor @Test func checkInBaseOffersNothing() {
+    let progress = L03PlaceProgress()
+    progress.checkIn(L03CheckInEvidence(answer: "A"))
+    #expect(progress.snapshot == L03ProgressSnapshot())
+    #expect(!progress.photoAvailable)
+    #expect(!progress.scannerAvailable)
+    #expect(progress.photoCapture(note: nil, done: { _ in }, cancel: {}) == nil)
+}
+
 /// K4: a pin's name that would lie under the roam-map button column goes to the other side of its pin; the live walk
 /// map gets the free area as safe-area padding.
 @Test func mapNamesStayClearOfTheButtonColumn() {

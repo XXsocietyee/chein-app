@@ -54,9 +54,13 @@ struct JourneySeatsPage: View {
                         .padding(.top, 4)
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    L05InvCTA {
-                        CheinButton(CheinCopy(zh: "去起点", en: "Go to start").text(lang)) {
-                            l05.open(CheinLink.to("play-session"))
+                    // The lobby here is the design's sample (a hosted journey-seats opens as missing-param,
+                    // `L05Entry`): it carries no activity or topic id, so 去起点 exists only where samples do.
+                    if CheinData.samplesAllowed {
+                        L05InvCTA {
+                            CheinButton(CheinCopy(zh: "去起点", en: "Go to start").text(lang)) {
+                                l05.open(CheinLink.to("play-session"))
+                            }
                         }
                     }
                 }
@@ -487,7 +491,7 @@ struct L05InsetField: View {
     @FocusState private var focused: Bool
 
     private var ground: Color {
-        if error { return CheinColor.sealInk.opacity(0.2) }
+        if error { return CheinColor.destructive.opacity(0.2) }
         if focused { return CheinColor.secondaryFill }
         return CheinColor.surface
     }

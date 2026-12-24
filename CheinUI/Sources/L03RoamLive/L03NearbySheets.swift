@@ -45,6 +45,8 @@ struct L03NearbyTeamSheet: View {
     var canWithdraw = true
     /// False when the team names no activity (the live nearby read has none): 去买这场的票 has nowhere to go and is left out.
     var canBuyTicket = true
+    /// False hides 举报队伍 (live: the report page confirms members only and takes no team).
+    var canReport = true
     var onPrimary: () -> Void
     var onWithdraw: () -> Void
     var onReport: () -> Void
@@ -85,15 +87,17 @@ struct L03NearbyTeamSheet: View {
                     .frame(maxWidth: .infinity)
                     .padding(.top, 10)
             }
-            Button(action: onReport) {
-                Text(L03Text.reportTeam.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
+            if canReport {
+                Button(action: onReport) {
+                    Text(L03Text.reportTeam.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L03L03MapPressStyle())
+                .padding(.top, L03Measure.tight)
             }
-            .buttonStyle(L03L03MapPressStyle())
-            .padding(.top, L03Measure.tight)
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinSpace.side)
@@ -296,9 +300,9 @@ struct L03NearbyPlaceCard: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
             if hint || stage == "poi-hint" {
-                Text(L03NearbyStateCopy.hint.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.warning)
+                (Text(Image(systemName: "exclamationmark.triangle.fill")) + Text(" ") + Text(L03NearbyStateCopy.hint.text(lang)))
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
                     .l03Fit()
             }
         } else {

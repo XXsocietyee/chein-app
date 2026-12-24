@@ -468,7 +468,7 @@ struct L02SNArt: View {
     var symbol = "photo"
 
     private var colors: [Color] {
-        let pool: [Color] = [CheinColor.accent, CheinColor.sealInk, CheinColor.success, CheinColor.warning]
+        let pool: [Color] = [CheinColor.accent, CheinColor.textSecondary, CheinColor.success, CheinColor.warning]
         let a = pool[abs(seed) % pool.count]
         let b = pool[abs(seed + 1) % pool.count]
         return [a.opacity(0.55), b.opacity(0.25), CheinColor.surface]
@@ -489,12 +489,11 @@ struct L02SNArt: View {
 // MARK: - Swipe row (zz-ix.js swipeable: drag right → 已读 (84 pt); drag left → 置顶 · 静音 · 删除 (3 × 72 pt);
 // a left swipe past 62 % of the row deletes, the red action stretching across the row first)
 
-/// Fills for the swipe actions and notification icons that have no single token (#5E5CE6 / #7B5BD6 purple, #636366 grey).
+/// Fills for the swipe actions: the mute grey and the pin grey (U10: neutral greys under a white glyph).
 struct L02SNFill: View {
     enum Kind {
         case purple
         case grey
-        case darkRed
     }
 
     let kind: Kind
@@ -502,20 +501,9 @@ struct L02SNFill: View {
     var body: some View {
         switch kind {
         case .purple:
-            ZStack {
-                CheinColor.accent
-                CheinColor.sealInk.opacity(0.42)
-            }
+            CheinColor.swipeMute
         case .grey:
-            ZStack {
-                CheinColor.surface
-                CheinColor.textTertiary
-            }
-        case .darkRed:
-            ZStack {
-                CheinColor.ground
-                CheinColor.destructive.opacity(0.72)
-            }
+            CheinColor.swipePin
         }
     }
 }
@@ -634,7 +622,7 @@ struct L02SNSwipe<Content: View>: View {
 
     private var deleteButton: some View {
         Button { commitDelete() } label: {
-            actionFace(L02Copy.delete, "trash.fill", AnyView(CheinColor.destructive), trailing: full)
+            actionFace(L02Copy.delete, "trash.fill", AnyView(CheinColor.swipeDelete), trailing: full)
         }
         .buttonStyle(.plain)
     }

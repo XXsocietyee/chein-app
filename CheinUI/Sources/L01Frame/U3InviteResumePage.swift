@@ -207,14 +207,8 @@ struct U3InviteResumePage: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, U3InviteResumeMetrics.footTop)
         .padding(.bottom, 8)
-        .background {
-            LinearGradient(
-                stops: [.init(color: CheinColor.ground.opacity(0), location: 0), .init(color: CheinColor.ground, location: 0.32)],
-                startPoint: .top, endPoint: .bottom
-            )
-            .ignoresSafeArea()
-            .accessibilityHidden(true)
-        }
+        // The kit fade (`.cta`): no row stays readable beside or below the buttons.
+        .cheinBottomFade(overlapping: U3InviteResumeMetrics.footTop)
     }
 
     private var laterButton: some View {

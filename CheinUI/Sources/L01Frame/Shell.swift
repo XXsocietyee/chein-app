@@ -30,6 +30,8 @@ struct L01ShellBody: View {
     /// QA-181: held only while a chat is on screen (appear/disappear), never a sticky preference, so popping the
     /// chat brings the dock back.
     @StateObject private var dockHiders = CheinDockHiders()
+    /// The screen's bottom safe area (home indicator), read outside the dock's inset and without the keyboard.
+    @State private var safeBottom: CGFloat = 0
     @State private var postActions = false
 
     var body: some View {
@@ -66,6 +68,13 @@ struct L01ShellBody: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !hidesDock { dock }
             else if !chatOnScreen && session.plusVisible && session.stack.isEmpty && session.rootID == "template" { plusButton }
+        }
+        // Outside the inset: the safe area of the screen itself. The probe ignores the keyboard, so only the home
+        // indicator counts (L01DockInset).
+        .background {
+            Color.clear
+                .ignoresSafeArea(.keyboard)
+                .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { safeBottom = $0 }
         }
         .disabled(postActions)
         .allowsHitTesting(!postActions)
@@ -122,14 +131,18 @@ struct L01ShellBody: View {
         .onChange(of: session.sheet?.id) { _, new in
             if new == nil { session.coveredSheets.removeAll() }
         }
+        // Decision 5: an account that ends anywhere (other device, deleted) signs the frame out like 退出登录; an
+        // expired sign-in whose pages the app holds keeps them (`L01FrameData.l01HoldsExpiredPages`).
+        .onChange(of: account) { old, new in
+            session.accountChanged(from: old, to: new, pagesHeld: L01Live.provider?.l01HoldsExpiredPages ?? false)
+        }
     }
 
     private var chatOnScreen: Bool { dockHiders.hidesDock }
 
-    /// A pushed page that keeps the bar (R2) hides it again once it goes deeper in its own stack: those inner
-    /// pages are not on `L01Session.pagesKeepingDock`.
+    /// A pushed page never shows the bar (`L01Session.hidesDock`, R2 named exception 12-24).
     /// QA-349: a hosted frame (a frame page inside a lane's stack) never shows a dock of its own.
-    private var hidesDock: Bool { session.hosted || session.hidesDock || chatOnScreen || (innerNavigation && !session.stack.isEmpty) }
+    private var hidesDock: Bool { session.hosted || session.hidesDock || chatOnScreen }
 
     /// QA-349: the page under the top one. A hosted frame's first page has none: it leaves the page around it, and
     /// the root under it (a second Home) is never shown.
@@ -286,7 +299,7 @@ struct L01ShellBody: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinSpace.side)
+        .padding(.bottom, L01DockInset.barBottom(safeBottom: safeBottom))
     }
 
     private func resumeGame() {
@@ -471,7 +484,7 @@ struct L01ShellBody: View {
         switch session.presence {
         case .online: CheinColor.success
         case .idle: CheinColor.warning
-        case .dnd: CheinColor.destructive
+        case .dnd: CheinColor.textSecondary
         case .invisible: CheinColor.textTertiary
         }
     }
@@ -522,7 +535,7 @@ struct L01ShellBody: View {
         switch item {
         case .online: CheinColor.success
         case .idle: CheinColor.warning
-        case .dnd: CheinColor.destructive
+        case .dnd: CheinColor.textSecondary
         case .invisible: CheinColor.textTertiary
         }
     }
@@ -541,7 +554,8 @@ struct L01ShellBody: View {
             }
             .buttonStyle(L01PressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "发布模板", en: "Publish").text(lang)))
-            .padding(CheinSpace.side)
+            .padding([.horizontal, .top], CheinSpace.side)
+            .padding(.bottom, L01DockInset.plusBottom(safeBottom: safeBottom))
         }
     }
 
@@ -679,8 +693,11 @@ struct L01ShellBody: View {
             ]
             if !CheinData.samplesAllowed {
                 // Release and live sessions: the system share sheet and a real copy; the toast-only targets stay in previews.
-                let name = CheinCopy(zh: "城瘾", en: "Chein").text(lang)
-                CheinShareTargets(title: name, text: name, link: CheinShareLink.link()) {
+                // A post shares its own name and link (`pages/square/detail/index?id=`); otherwise the app.
+                let name = session.shareTarget?.name ?? CheinCopy(zh: "城瘾", en: "Chein").text(lang)
+                let text = session.shareTarget?.text ?? name
+                let link = session.shareTarget.map { $0.link } ?? CheinShareLink.link()
+                CheinShareTargets(title: name, text: text, link: link) {
                     session.sheet = nil
                     session.toast(CheinShareTargets.copied)
                 }
@@ -734,7 +751,7 @@ struct L01ShellBody: View {
                     session.toast(CheinData.samplesAllowed ? CheinCopy(zh: "玩家码已复制", en: "Player code copied") : CheinCopy(zh: "暂时不能复制玩家码", en: "The player code can't be copied right now"))
                 }
                 L01Button(title: CheinCopy(zh: "发给好友", en: "Send to friends")) {
-                    session.presentSheet(.share)
+                    session.presentShare()
                 }
             }
         }
@@ -770,7 +787,7 @@ struct L01ShellBody: View {
                 L01Button(title: CheinCopy(zh: "保存图片", en: "Save image"), kind: .secondary, haptic: .success) {
                     session.toast(CheinData.samplesAllowed ? CheinCopy(zh: "已保存到相册", en: "Saved to Photos") : CheinCopy(zh: "暂时不能保存图片", en: "The image can't be saved right now"))
                 }
-                L01Button(title: CheinCopy(zh: "分享", en: "Share")) { session.presentSheet(.share) }
+                L01Button(title: CheinCopy(zh: "分享", en: "Share")) { session.presentShare() }
             }
         }
     }

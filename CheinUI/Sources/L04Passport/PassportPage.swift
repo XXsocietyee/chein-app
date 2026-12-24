@@ -329,10 +329,11 @@ struct PassportPage: View {
                     let on = dayOn(index)
                     Text(weekday(index))
                         .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(on ? CheinColor.surface : CheinColor.textPrimary.opacity(0.5))
+                        .foregroundStyle(CheinMarkTone.glyph(on ? .lit : .unlit))
                         .frame(maxWidth: .infinity, minHeight: CheinRadius.l)
-                        .background(on ? CheinColor.warning : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
-                        .accessibilityAddTraits(on ? .isSelected : [])
+                        .background(CheinMarkTone.tile(on ? .lit : .unlit), in: CheinRadius.continuous(CheinRadius.xs))
+                        .overlay(CheinRadius.continuous(CheinRadius.xs).strokeBorder(CheinMarkTone.line(on ? .lit : .unlit), lineWidth: 1))
+                        .accessibilityValue(Text(CheinMarkTone.label(on).text(lang)))
                 }
             }
             .padding(.top, CheinRadius.xs / 4)

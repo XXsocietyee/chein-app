@@ -2,7 +2,8 @@ import SwiftUI
 
 extension SessionExpiryNoticeContext {
     @MainActor init(session: AppSession) {
-        self.init(session: session.authChannelSnapshot, errorKey: session.errorKey)
+        self.init(session: session.authChannelSnapshot, errorKey: session.errorKey,
+                  savedSignInRefused: session.savedSignInRefusedAtLaunch)
     }
 }
 

@@ -35,9 +35,23 @@ enum L16Ink {
     static let gold = CheinColor.warning.opacity(0.55)
     /// `.r5-seal.jade` (#1F6E5A).
     static let jade = CheinColor.success.opacity(0.55)
-    /// Leaderboard avatars: one dark grey well with a white letter (status tones turned white in the neutral palette).
-    static let avatarWell = CheinColor.strong
+    /// Leaderboard avatars: letter circles of people, so a white letter on the fixed letter colours of #903
+    /// (`L06Lists.groupColors`), like the other letter circles. The letter picks the colour, so a person has the same
+    /// circle on the podium and in the list; 「我」 takes the colour messages give "you".
     static let avatarInk = CheinColor.textPrimary
+    static let letters: [Color] = [
+        CheinLetterColor.green,
+        CheinLetterColor.blue,
+        CheinLetterColor.wine,
+        CheinLetterColor.brown,
+        CheinLetterColor.violet,
+        CheinLetterColor.pink,
+        CheinLetterColor.grey
+    ]
+
+    static func avatar(_ mark: String, mine: Bool = false) -> Color {
+        mine ? letters[5] : letters[mark.unicodeScalars.reduce(0) { $0 + Int($1.value) } % letters.count]
+    }
     /// Podium medals 1, 2, 3 in three greys (no gold or bronze); the number keeps at least 4.5:1 on each.
     static func medal(_ rank: Int) -> (fill: Color, ink: Color) {
         switch rank {
@@ -399,7 +413,7 @@ struct L16SealTile: View {
 
     private var fill: Color {
         switch kind {
-        case .seal: CheinColor.sealInk.opacity(0.8)
+        case .seal: CheinPaper.seal
         case .gold: L16Ink.gold
         case .jade: L16Ink.jade
         case .off: Color.clear

@@ -914,6 +914,8 @@ struct RoamNearbyPage: View {
             canWithdraw: !isLive,
             // L03LiveTeam has no activity id: 去买这场的票 would open activity-detail without one.
             canBuyTicket: !isLive,
+            // The report page takes no team: live it would end in "no target".
+            canReport: !isLive,
             onPrimary: { joinPrimary(team, mode: mode) },
             onWithdraw: { withdraw(team) },
             onReport: {

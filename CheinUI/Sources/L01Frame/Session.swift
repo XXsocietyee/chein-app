@@ -43,6 +43,13 @@ enum L01Presence: String, CaseIterable, Identifiable {
     }
 }
 
+/// The thing a 分享 sheet sends: its name, a short text and its own public link (nil without a share base).
+struct L01ShareTarget: Equatable {
+    let name: String
+    let text: String
+    let link: String?
+}
+
 enum L01Sheet: Identifiable, Equatable {
     case qr
     case share
@@ -227,6 +234,8 @@ final class L01Session: ObservableObject {
     @Published var seeBattery = true
     @Published var seeETA = true
     @Published var sharing = false
+    /// What the 分享 sheet shares; nil is the app itself (name and base link).
+    @Published var shareTarget: L01ShareTarget?
     @Published var shareEnds: Date?
     @Published var shareStops = 0
     @Published var nearbyWho = 0
@@ -258,21 +267,11 @@ final class L01Session: ObservableObject {
         return false
     }
 
-    /// QA-221 / NATIVE-RULES R2: plain browsing pages keep the tab bar when pushed. Only pages checked to have no
-    /// bottom button bar, no text or search field, no full-screen map, video or game are listed; every other
-    /// pushed page still hides the bar. The shell hides it again once a listed page goes deeper in its own stack.
-    static let pagesKeepingDock: Set<String> = [
-        "notifications", "notify-settings", "my-likes", "topic-list", "official-inbox", "official-mine",
-        "roam-history", "roam-passport", "p3-badge-wall", "social-privacy", "club-mine", "club-badges",
-        "club-calendar", "my-teams", "participation-list", "order-list", "coupon-wallet",
-        "points-history", "settings", "about", "legal", "growth", "badges", "report-list"
-    ]
-
-    /// The bar shows on a pushed page only when every page in the stack keeps it: a flow further down
-    /// (sign-in, onboarding, checkout, account deletion) keeps it hidden on the pages it opens, like `legal`.
+    /// NATIVE-RULES R2, named exception (coordinator's review of batch 25, 12-24): a pushed page never shows the tab
+    /// bar, as in the approved HTML; the five tab pages do. The bar leaves with the push and returns with the pop.
     var hidesDock: Bool {
         if rootID.hasPrefix("onb-") { return true }
-        if !stack.isEmpty { return !stack.allSatisfy(Self.pagesKeepingDock.contains) }
+        if !stack.isEmpty { return true }
         if (rootID == "post-feed" || rootID == "template") && plusVisible { return true }
         return false
     }
@@ -397,12 +396,66 @@ final class L01Session: ObservableObject {
 
     func switchRoot(_ id: String, _ state: String?, _ message: CheinCopy?) {
         guard L01Frame.rootIDs.contains(id) else { return }
+        if id == "me", state == "signed-out" {
+            // 设置 › 退出登录 lands here: the same path as a sign-out from anywhere else.
+            signedOut()
+            if let message { toast(message) }
+            return
+        }
         closeSheets()
-        if id == "me", state == "signed-out" { posts = CheinPostSession() }
         if id == "roam" { roamTab = 0 }
         if let state { states[id] = state }
         open(id)
         if let message { toast(message) }
+    }
+
+    /// Decision 5 (12-24): the one sign-out path, for 退出登录 and for an account that ended anywhere else (signed in
+    /// on another device, account deleted): every sheet, menu and pushed page closes, the player's cached personal
+    /// data goes, and 我的 opens signed out. An expired sign-in takes `signInExpired()` instead. A hosted frame leaves
+    /// this to the app's own frame.
+    func signedOut() {
+        closeSheets()
+        menu = nil
+        ask = nil
+        undo = nil
+        statusOpen = false
+        posts = CheinPostSession()
+        liked = []
+        followed = []
+        reposted = []
+        shareTarget = nil
+        loginPhone = ""
+        loginCode = ""
+        states["me"] = "signed-out"
+        open("me")
+    }
+
+    /// An expired sign-in while the app holds the open pages (`ExpiredPageHold`): the page and what was typed in it
+    /// stay while the person signs in again or goes on as a guest. The stack, the open sheet and `posts` stay; only
+    /// 我的 is signed out and the account's likes, follows and reposts go. No jump to 我的.
+    func signInExpired() {
+        liked = []
+        followed = []
+        reposted = []
+        states["me"] = "signed-out"
+    }
+
+    /// The host's account changed. A signed-in account that became nil signs the frame out, or, when the app holds
+    /// the open pages after an expiry (`pagesHeld`), only drops the account's own marks. A direct change to another
+    /// account (linking a phone number) drops the old account's likes, follows and reposts. Signing in and the
+    /// prototype's unbound account change nothing here.
+    func accountChanged(from old: L01AccountSource, to new: L01AccountSource, pagesHeld: Bool = false) {
+        guard !hosted else { return }
+        switch (old, new) {
+        case (.signedIn, .signedOut):
+            if pagesHeld { signInExpired() } else { signedOut() }
+        case (.signedIn(let before), .signedIn(let after)) where before.id != after.id:
+            liked = []
+            followed = []
+            reposted = []
+        default:
+            break
+        }
     }
 
     func back() {
@@ -533,7 +586,11 @@ final class L01Session: ObservableObject {
 
     func toast(_ copy: CheinCopy) { outcome = copy }
 
-    func presentShare() { presentSheet(.share) }
+    /// 分享: `target` is what the sheet shares (a post's own name and link); nil shares the app.
+    func presentShare(_ target: L01ShareTarget? = nil) {
+        shareTarget = target
+        presentSheet(.share)
+    }
 
     func askConfirm(_ ask: L01Ask) { self.ask = ask }
 
@@ -1171,7 +1228,7 @@ struct L01RowSwipe<Content: View>: View {
                 ForEach(actions.indices, id: \.self) { index in
                     let title = actions[index]
                     let destructive = title.zh == "删除" || title.zh == "拒绝" || title.zh == "撤回"
-                    swipeButton(title, fill: destructive ? CheinColor.destructive : CheinColor.accent) {
+                    swipeButton(title, fill: destructive ? CheinColor.swipeDelete : CheinColor.swipeMute) {
                         if title.zh == "删除" {
                             onDelete()
                         } else {

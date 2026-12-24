@@ -42,7 +42,8 @@ public enum L04Passport {
         CheinPageSpec(
             id: "citynode-code",
             title: "核销码",
-            states: ["normal", "loading", "error", "error-issue", "error-qr", "error-ttl", "missing-param", "signed-out"]
+            // `live` (DEBUG): the live code page on a scripted code that arrives late (L04CityCodeData.swift).
+            states: ["normal", "loading", "error", "error-issue", "error-qr", "error-ttl", "missing-param", "signed-out", "live"]
         ),
         CheinPageSpec(
             id: "tools-monthly-recap",

@@ -123,7 +123,7 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .play:
             AnyView(L20PlayHost(
                 pageID: id, state: state,
-                params: id == "play-merchant" ? params.filter { $0.key == "id" } : [:]
+                params: L20RootParams.filter(id, params)
             ))
         case .collect:
             // 收藏品: only the collectible id crosses lanes (sc-item / sc-find).
@@ -158,6 +158,21 @@ enum L03RootParams {
     }
 }
 
+/// Which push params reach an L20 page from the root router: play-merchant's `id` (as before) and poi-challenge's
+/// `poiId` (std-poi-detail-1223: the place page's challenge card opens the native challenge of that node; without the
+/// id the page always said 没有找到这个地点). Every other L20 page gets no params.
+enum L20RootParams {
+    static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
+        let keys: [String]
+        switch id {
+        case "play-merchant": keys = ["id"]
+        case "poi-challenge": keys = ["poiId"]
+        default: return [:]
+        }
+        return params.filter { (entry: (key: String, value: String)) -> Bool in keys.contains(entry.key) }
+    }
+}
+
 /// Which push params reach an L04 page from the root router: citynode-code's `poiId` (as before) and roam-record's
 /// `ts` (std-roam-1223: 查看本次记录 at the end of a walk names the record; the live page reads it, `L04RecordData`).
 enum L04RootParams {
@@ -185,8 +200,13 @@ enum L19RootParams {
 
 /// The order / ticket id a pushing lane hands to L13 (主页 我的订单 card → order-detail). Without it the detail falls back
 /// to the sample order and shows 订单暂不可查看 without a request.
+/// links-native-1224: 票夹 opens on the ticket a link names (`focusId`, read by `L13TicketWalletView`; the app's link
+/// table hands it over only as digits).
 enum L13RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
+        if id == "ticket-wallet" {
+            return params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == "focusId" }
+        }
         guard ["ticket-detail", "order-detail", "refund"].contains(id) else { return [:] }
         return params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == "id" }
     }
@@ -197,6 +217,10 @@ enum L18RootParams {
         let keys: Set<String>
         switch id {
         case "publish-topic": keys = ["name", "color", "desc"]
+        // A live 编辑 / 继续编辑 names its route: `topicId`, or 我的项目's lane id (`live-topic-12`).
+        case "project-edit": keys = ["id", "topicId"]
+        // 我的模板 › 编辑 (`id` + `scope=my`); a copy (`from`, `copy`) or an imported game (`game`) keeps the app's flow.
+        case "template-editor": keys = ["id", "scope", "from", "copy", "game"]
         case "topic-merchant-info", "topic-merchant-apply", "topic-pricing-partner":
             keys = ["topicId", "topic", "id", "nodeId", "node", "toId", "toType", "registrationId"]
         default: keys = []

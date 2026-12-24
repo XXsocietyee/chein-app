@@ -74,7 +74,8 @@ public struct U3WidgetHowtoSheet: View {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, 12)
                     .padding(.bottom, 8)
-                    .background(CheinColor.surface)
+                    // K3: the kit fade on the sheet's surface; measured with the bar, so the detent keeps 完成 clear.
+                    .cheinBottomFade(overlapping: 12, ground: CheinColor.surface)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dock = $0; fit() }
             }
             .navigationTitle(U3WidgetHowtoCopy.title.text(lang))

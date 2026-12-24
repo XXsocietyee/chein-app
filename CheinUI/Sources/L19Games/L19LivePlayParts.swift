@@ -184,11 +184,7 @@ struct L19LiveOpening: View {
         if let samplePicture {
             frame(CheinPicture(samplePicture))
         } else if let url = chapter.pictureURL {
-            frame(CheinAsyncImage(url: url) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
-                CheinColor.raised
-            })
+            frame(CheinRemotePicture(url: url, fill: CheinColor.raised, ink: CheinColor.textSecondary))
         }
     }
 

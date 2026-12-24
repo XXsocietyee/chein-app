@@ -268,10 +268,10 @@ struct MinorModeScreen: View {
             me
             MinorSectionTitle(title: C("监护人", "Guardian"))
             MinorCard {
-                MinorLinkRow(symbol: "person.2.fill", tint: CheinPaper.seal, title: C("我是监护人", "I’m a guardian"), sub: C("生成邀请码、查看、撤销", "Create a code, view, revoke")) {
+                MinorLinkRow(symbol: "person.2.fill", tint: CheinPaper.leadWell, title: C("我是监护人", "I’m a guardian"), sub: C("生成邀请码、查看、撤销", "Create a code, view, revoke")) {
                     hub.go("guardian-auth", state: "guardian")
                 }
-                MinorLinkRow(symbol: "checkmark", tint: CheinPaper.tileGreen, title: C("我授权的孩子", "Children I authorised"), value: children.map(String.init), divider: true) {
+                MinorLinkRow(symbol: "checkmark", tint: CheinPaper.leadWell, title: C("我授权的孩子", "Children I authorised"), value: children.map(String.init), divider: true) {
                     hub.go("guardian-auth", state: "guardian-active")
                 }
             }
@@ -284,21 +284,21 @@ struct MinorModeScreen: View {
         MinorCard {
             switch phase {
             case "minor":
-                MinorLinkRow(symbol: "person.fill", tint: CheinPaper.seal, title: C("授权中", "Authorised"), status: (C("生效", "Active"), .ok))
-                MinorLinkRow(symbol: "person.2.fill", tint: CheinPaper.tileGreen, title: C("监护人", "Guardian"), sub: L15MinorSample.guardian, divider: true) {
+                MinorLinkRow(symbol: "person.fill", tint: CheinPaper.leadWell, title: C("授权中", "Authorised"), status: (C("生效", "Active"), .ok))
+                MinorLinkRow(symbol: "person.2.fill", tint: CheinPaper.leadWell, title: C("监护人", "Guardian"), sub: L15MinorSample.guardian, divider: true) {
                     hub.go("guardian-auth", state: "child-active")
                 }
             case "minor-none":
-                MinorLinkRow(symbol: "person.fill", tint: CheinPaper.seal, title: C("未满 18 周岁", "Under 18"), status: (C("报名前需授权", "Needed to sign up"), .warn))
-                MinorLinkRow(symbol: "qrcode", tint: CheinPaper.tileGreen, title: C("输入邀请码", "Enter invite code"), divider: true) {
+                MinorLinkRow(symbol: "person.fill", tint: CheinPaper.leadWell, title: C("未满 18 周岁", "Under 18"), status: (C("报名前需授权", "Needed to sign up"), .warn))
+                MinorLinkRow(symbol: "qrcode", tint: CheinPaper.leadWell, title: C("输入邀请码", "Enter invite code"), divider: true) {
                     hub.go("guardian-auth", state: "child-enter")
                 }
             case "unknown":
                 MinorLinkRow(symbol: "person.fill", tint: CheinPaper.leadWell, title: C("还没确认年龄", "Age not confirmed"), status: (C("不按成年人处理", "Not treated as adult"), .off))
-                MinorLinkRow(symbol: "calendar", tint: CheinPaper.tileGreen, title: C("填写出生日期", "Add date of birth"), divider: true) { hub.go("age-gate") }
+                MinorLinkRow(symbol: "calendar", tint: CheinPaper.leadWell, title: C("填写出生日期", "Add date of birth"), divider: true) { hub.go("age-gate") }
             default:
                 MinorLinkRow(symbol: "person.fill", tint: CheinPaper.leadWell, title: C("已满 18 周岁", "18 or over"), status: (C("未开启", "Off"), .off))
-                MinorLinkRow(symbol: "calendar", tint: CheinPaper.tileGreen, title: C("改出生日期", "Change date of birth"), divider: true) { hub.go("age-gate") }
+                MinorLinkRow(symbol: "calendar", tint: CheinPaper.leadWell, title: C("改出生日期", "Change date of birth"), divider: true) { hub.go("age-gate") }
             }
         }
     }
@@ -532,7 +532,7 @@ struct GuardianAuthScreen: View {
         .padding(.top, CheinSpace.titleToContent)
         MinorCard {
             MinorLinkRow(symbol: "arrow.clockwise", tint: CheinPaper.leadWell, title: C("重新生成", "Create a new code"), sub: C("旧码会失效", "The old code stops working")) { issue() }
-            MinorLinkRow(symbol: "checkmark", tint: CheinPaper.tileGreen, title: C("孩子已确认", "Child confirmed"), divider: true) {
+            MinorLinkRow(symbol: "checkmark", tint: CheinPaper.leadWell, title: C("孩子已确认", "Child confirmed"), divider: true) {
                 Task { await loadRecord(); phase = "guardian-active" }
             }
         }

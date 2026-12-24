@@ -484,9 +484,6 @@
     "App/MapSearchPlayerViews.swift": {
       "default_list_form": 1
     },
-    "App/MarketingConsentOfferRow.swift": {
-      "untinted_toggle": 1
-    },
     "App/MemberHomeFixture.swift": {
       "default_list_form": 1
     },
@@ -1412,7 +1409,7 @@
     "App"
   ],
   "tool": "check_default_styling.py",
-  "total": 722,
+  "total": 721,
   "totals": {
     "bordered_button": 5,
     "default_list_form": 447,
@@ -1420,6 +1417,6 @@
     "segmented_picker": 10,
     "system_blue": 13,
     "unstyled_link": 20,
-    "untinted_toggle": 212
+    "untinted_toggle": 211
   }
 }
