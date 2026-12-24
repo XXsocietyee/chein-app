@@ -378,6 +378,7 @@ import XCTest
         "pages/deregister/index": "deregister", "pages/gerenziliao/gerenziliao": "profile-edit", "pages/mylike/mylike": "my-likes",
         "pages/privacy/index": "privacy", "pages/publish/activity/index": "publish-activity",
         "pages/publish/template-intro/index": "publish-template", "pages/publish/topicadd/topicadd": "publish-topic",
+        "pages/publish/simple/index": "publish-topic",
         "pages/search2/index": "search", "pages/searchmap/index": "search-map", "pages/shezhi/about/index": "about",
         "pages/shezhi/marketing/index": "marketing", "pages/shezhi/shezhi": "settings", "pages/square/list/index": "post-feed",
         "subpackageA/pages/assetcenter/analysis/index": "earnings-analysis", "subpackageA/pages/assetcenter/earnings/index": "earnings",
