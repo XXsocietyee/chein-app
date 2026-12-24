@@ -53,7 +53,7 @@ struct L17TemplateShelf: View {
             themesPhase = "empty"
             return true
         case .failed:
-            if !(refresh && themesPhase == "normal") { themesPhase = "error" }
+            if !refresh { themesPhase = "error" }
             return false
         case .loading:
             return false
@@ -75,7 +75,7 @@ struct L17TemplateShelf: View {
             gamesPhase = "empty"
             return true
         case .failed:
-            if !(refresh && gamesPhase == "normal") { gamesPhase = "error" }
+            if !refresh { gamesPhase = "error" }
             return false
         case .loading:
             return false
@@ -138,7 +138,7 @@ struct L17TemplateShelf: View {
         }
         .animation(reduceMotion ? nil : CheinMotion.push, value: session.shelfTab)
         .refreshable {
-            // 已刷新 only after a read that worked; a failed one keeps the list and says so.
+            // A read that worked says nothing (the success haptic only); a failed one keeps the page and says so.
             let answered: Bool
             if provider != nil {
                 answered = await reloadTab(refresh: true)
@@ -146,12 +146,13 @@ struct L17TemplateShelf: View {
                 try? await Task.sleep(nanoseconds: 700_000_000)
                 answered = true
             }
+            // A cancelled read (the page left, or a new pull) says nothing.
+            let cancelled = Task.isCancelled
             await MainActor.run {
                 if answered {
                     refreshTick += 1
-                    session.report(L17Copy("已刷新", "Refreshed"))
-                } else {
-                    session.report(L17Copy("加载失败", "Couldn’t load"))
+                } else if !cancelled {
+                    session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"))
                 }
             }
         }
@@ -317,7 +318,7 @@ struct L17TemplateShelf: View {
                 Text(title.text(lang))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink)
-                    .lineLimit(1)
+                    .l17OneLine()
                 Text(line.text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinPaper.ink2)
@@ -450,7 +451,7 @@ struct L17TemplateShelf: View {
                                     .clipShape(CheinRadius.continuous(CheinRadius.m))
                                     .padding(.bottom, L17Metric.tight - 2)
                                 L17Text(theme.title, style: .subhead, weight: .semibold)
-                                    .lineLimit(1)
+                                    .l17OneLine()
                                 L17Text(topicMeta(theme), style: .caption, color: CheinColor.textTertiary)
                                     .lineLimit(1)
                             }
@@ -520,7 +521,7 @@ struct L17TemplateShelf: View {
                                 .clipShape(CheinRadius.continuous(CheinRadius.m))
                                 .padding(.bottom, L17Metric.tight - 2)
                             L17Text(game.title, style: .subhead, weight: .semibold)
-                                .lineLimit(1)
+                                .l17OneLine()
                             L17Text(game.short, style: .footnote, color: CheinColor.textSecondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -552,7 +553,7 @@ struct L17TemplateShelf: View {
                                             .overlay(Circle().stroke(CheinColor.secondaryFill, lineWidth: 4))
                                         VStack(alignment: .leading, spacing: 2) {
                                             L17Text(game.title, style: .subhead, weight: .medium)
-                                                .lineLimit(1)
+                                                .l17OneLine()
                                             L17Text(game.short, style: .footnote, color: CheinColor.textSecondary)
                                                 .lineLimit(1)
                                         }

@@ -65,7 +65,7 @@ struct PassportPage: View {
                 L04Header(title: L04Copy.passport, showsShare: !isLive && (mode == "normal" || mode == "mist"), titleSpacing: 0)
                 switch mode {
                 case "loading":
-                    loading.padding(.top, 6)
+                    loading.padding(.top, 16)
                 case "error":
                     // Reference roam-passport@error / @signed-out: the halo box, no card.
                     L04StateBox(
@@ -84,10 +84,11 @@ struct PassportPage: View {
                         style: .halo
                     ) { session.open(CheinLink.to("login")) }
                 case "mist":
-                    streak.padding(.top, 4)
+                    // Pictures 27: 26 pt from the large title to the first card, as on the L16 pages (the bar ends ~10 above).
+                    streak.padding(.top, 14)
                     mist.padding(.top, 24)
                 default:
-                    streak.padding(.top, 4)
+                    streak.padding(.top, 14)
                     if isLive == false { book.padding(.top, 24) }
                     stats.padding(.top, 26)
                     mine

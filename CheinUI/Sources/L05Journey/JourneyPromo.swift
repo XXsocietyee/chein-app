@@ -27,6 +27,7 @@ struct JourneyPromoPage: View {
                     .refreshable { if state == "empty" { await refresh() } }
             }
         }
+        .l05TitleGap()
         .overlay {
             L05SheetStack(covers: $covers) { _ in
                 if let sharing {
@@ -53,7 +54,7 @@ struct JourneyPromoPage: View {
             // A refusal changes the page as the first read does; only a connection or server failure keeps it.
             let failed: String = L05JourneyLive.failedState(message)
             if failed == "error" {
-                toast = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again.")
+                toast = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
             } else {
                 state = failed == "no-permission" ? "error" : failed
             }

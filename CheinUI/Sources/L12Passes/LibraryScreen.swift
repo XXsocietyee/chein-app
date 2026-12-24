@@ -5,6 +5,7 @@ import SwiftUI
 
 struct MarketLibraryScreen: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var session: L12Session
     let state: String
@@ -45,17 +46,25 @@ struct MarketLibraryScreen: View {
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
             }
+            .refreshable { await pull() }
         }
         .animation(reduceMotion ? nil : CheinMotion.push, value: live)
         .task(id: tab) { await loadLive() }
     }
 
-    private func loadLive() async {
-        guard let data = L12Live.data else { return }
-        let kind = tab == 1 ? "city" : tab == 2 ? "free" : "all"
-        live = "loading"
+    /// The server `kind` of the tab now shown.
+    private var libraryKind: String { tab == 1 ? "city" : tab == 2 ? "free" : "all" }
+
+    /// False only when the read failed. A quiet read (pull to refresh) keeps the themes already on screen.
+    @discardableResult
+    private func loadLive(quiet: Bool = false) async -> Bool {
+        guard let data = L12Live.data else { return true }
+        let kind = libraryKind
+        if !quiet { live = "loading" }
         let result = await data.library(kind: kind)
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return true }
+        // The tab changed during the read (a pull keeps running): its answer is for another tab, drop it.
+        guard kind == libraryKind else { return true }
         switch result {
         case .loaded(let values):
             feed = values.map(L12Live.theme)
@@ -64,10 +73,20 @@ struct MarketLibraryScreen: View {
             feed = []
             live = "empty"
         case .failed:
-            live = "error"
+            if !(quiet && feed != nil) { live = "error" }
+            return false
         case .loading:
             break
         }
+        return true
+    }
+
+    /// Pull to refresh (native rule): awaits the real read; what is shown stays while it reads and after a failed
+    /// read, which says 刷新失败，请重试 once in the page's toast. No success message.
+    private func pull() async {
+        guard L12Live.data != nil else { return }
+        let read = await loadLive(quiet: true)
+        if !read, live != "error" { session.report(L12Copy.refreshFailed, lang: lang, haptic: .error) }
     }
 
     @ViewBuilder
@@ -91,8 +110,9 @@ struct MarketLibraryScreen: View {
             L12Unavailable(symbol: "flag.fill", title: L12Copy.r2EmptyKind.text(lang))
         } else {
             // `.r2ta-grid`: two equal columns of stamp cards (`R.stamp`, title, meta, availability dot).
+            // Largest text: one column, so titles and detail are whole.
             LazyVGrid(
-                columns: [GridItem(.flexible(), spacing: 16, alignment: .top), GridItem(.flexible(), spacing: 16, alignment: .top)],
+                columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2),
                 alignment: .leading,
                 spacing: 24
             ) {
@@ -128,13 +148,15 @@ struct MarketLibraryScreen: View {
             Text(theme.title.text(lang))
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinPaper.ink)
-                .lineLimit(2)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
             if !theme.detail.text(lang).isEmpty {
                 Text(theme.detail.text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinPaper.ink2)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
             }
             CheinStatusDot(theme.free ? L12Copy.freePlay.text(lang) : L12Copy.needsPass.text(lang), tone: theme.free ? .ok : .off)
                 .padding(.top, 2)

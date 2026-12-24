@@ -79,10 +79,13 @@ public struct L02LiveSavedPost: Sendable {
     public let authorAvatar: String?
     /// A legacy creativesquare post; `post-detail` then reads it with `params["generation"] = "legacy"`.
     public let legacy: Bool
+    /// The author's member id, so 我的收藏 leaves out a blocked person's posts (nil when the reader has none).
+    public let authorID: Int?
 
     public init(id: String, author: String, when: String, text: String, likes: Int, comments: Int, imageURL: String?,
-                authorAvatar: String? = nil, legacy: Bool = false) {
+                authorAvatar: String? = nil, legacy: Bool = false, authorID: Int? = nil) {
         self.id = id
+        self.authorID = authorID
         self.author = author
         self.when = when
         self.text = text

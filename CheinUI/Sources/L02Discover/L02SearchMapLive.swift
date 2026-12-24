@@ -38,6 +38,8 @@ struct L02SMPlace: Identifiable, Equatable {
     let cover: String?
     /// Host states only: the bundled picture that stands in where no live data is registered.
     var sample: String = ""
+    /// The shop id (`merchantId`) of a shop, "" when unknown: a shop the place card cannot show opens by it.
+    var shopID: String = ""
 
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
 }
@@ -48,6 +50,8 @@ enum L02SMDestination: Equatable {
     case event(String)
     /// The live `place-card` (L03RoamLive) with its page params; it takes the city node id as `poi`.
     case placeCard([String: String])
+    /// `poi-detail` with only `merchantId` (`L02ShopWay`): a shop that knows its shop id but has no place to show.
+    case shop([String: String])
 }
 
 /// Pure parts of the live search map: conversion, filters, region, selection, pin spacing and paging.
@@ -78,7 +82,8 @@ enum L02SMLogic {
                 latitude: point.latitude,
                 longitude: point.longitude,
                 topicID: point.topicID,
-                cover: point.cover
+                cover: point.cover,
+                shopID: point.merchantID.trimmingCharacters(in: .whitespacesAndNewlines)
             )
         }
     }
@@ -226,6 +231,7 @@ enum L02SMLogic {
 
     /// Where a card leads: events open `activity-detail`; shops and places open the live `place-card` with the city
     /// node id as `poi` (the map reads every shop and place from `api/city/nodes`, `L02LiveMapPoint.id` = `poiId`).
+    /// A shop the place card cannot show but that knows its shop id opens `poi-detail` with only `merchantId`.
     /// Nothing the page can show: the card is no button.
     static func destination(_ place: L02SMPlace, placeCard: Bool = L02SMLogic.placeCardTakesParams) -> L02SMDestination? {
         let serverID = place.serverID.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -234,8 +240,13 @@ enum L02SMLogic {
         case .event:
             return .event(serverID)
         case .shop, .place:
-            guard placeCard, placeCardCan(name: place.name, latitude: place.latitude, longitude: place.longitude),
-                  let poi = Int(serverID), poi > 0 else { return nil }
+            guard placeCardCan(name: place.name, latitude: place.latitude, longitude: place.longitude),
+                  let poi = Int(serverID), poi > 0 else {
+                // No place to show: a shop that knows its shop id opens by it; anything else gets no link.
+                if place.kind == .shop, let shop = L02ShopWay.params(place.shopID) { return .shop(shop) }
+                return nil
+            }
+            guard placeCard else { return nil }
             var params = [
                 PlaceCardKey.name: place.name.trimmingCharacters(in: .whitespacesAndNewlines),
                 PlaceCardKey.latitude: String(place.latitude), PlaceCardKey.longitude: String(place.longitude),
@@ -305,6 +316,24 @@ struct L02SMScript {
     }
 }
 
+/// The one sheet over the map (rules §3.3): the result list, a pin's place sheet, the filter or the address. A new
+/// one replaces the one shown (SwiftUI closes it first); closing it brings nothing back.
+private enum L02SMSheet: Identifiable {
+    case list
+    case pin(String)
+    case filter
+    case address(L02SMPlace)
+
+    var id: String {
+        switch self {
+        case .list: return "list"
+        case .pin(let id): return "pin-\(id)"
+        case .filter: return "filter"
+        case .address(let place): return "address-\(place.id)"
+        }
+    }
+}
+
 /// `place-card` params as a sheet item.
 private struct L02SMPlaceCard: Identifiable {
     let id = UUID()
@@ -352,10 +381,10 @@ struct L02SearchMapLive: View {
     @State private var layer = 0
     @State private var selectedID: String?
     @State private var listID: String?
-    @State private var showList = false
-    @State private var showFilter = false
-    @State private var address: L02SMPlace?
+    @State private var route: L02SMSheet?
     @State private var placeCard: L02SMPlaceCard?
+    /// A place card asked for while a route sheet is up: it opens once that sheet has gone (one sheet at a time).
+    @State private var waitingCard: L02SMPlaceCard?
     @State private var position: MapCameraPosition = .automatic
     @State private var camera: MKCoordinateRegion?
     @State private var searched: MKCoordinateRegion?
@@ -382,8 +411,8 @@ struct L02SearchMapLive: View {
         ZStack {
             mapLayer
             chrome
-            sheets
         }
+        .sheet(item: shownSheet, onDismiss: openWaitingCard) { routeSheet($0) }
         .animation(reduceMotion ? nil : CheinMotion.pop, value: showArea)
         .animation(reduceMotion ? nil : CheinMotion.glass, value: phase)
         .l02Screen()
@@ -396,7 +425,7 @@ struct L02SearchMapLive: View {
         }
         .onChange(of: listID) { _, id in
             // Turning the cards centres the card's pin.
-            guard showList, let id, let place = places.first(where: { $0.id == id }) else { return }
+            guard case .list? = route, let id, let place = places.first(where: { $0.id == id }) else { return }
             cardTurns += 1
             focus(on: place)
         }
@@ -502,7 +531,7 @@ struct L02SearchMapLive: View {
             .background(.ultraThinMaterial, in: Capsule())
             .overlay(Capsule().stroke(CheinColor.separator, lineWidth: 0.5))
             L02IconButton(system: "line.3.horizontal.decrease", label: L02MCCopy.filterMap, haptic: .light) {
-                showFilter = true
+                route = .filter
             }
             .background(.ultraThinMaterial, in: Circle())
         }
@@ -576,6 +605,7 @@ struct L02SearchMapLive: View {
                     layerTaps += 1
                     withAnimation(reduceMotion ? nil : CheinMotion.pop) { layer = index }
                     selectedID = L02SMLogic.selection(selectedID, in: L02SMLogic.visible(places, layer: index))
+                    keepPinSheet()
                 } label: {
                     Text(title.l02(lang))
                         .font(.chein(.caption, weight: .semibold))
@@ -708,52 +738,59 @@ struct L02SearchMapLive: View {
 
     // MARK: sheets
 
-    /// Each layer presents the next one from inside itself, so a sheet opened over another stacks.
-    @ViewBuilder
-    private var sheets: some View {
-        if showList {
-            L02MCSheet(title: listTitle, detent: .full, onClose: { showList = false }) {
-                listBody.overlay { pinLayer }
+    /// A swipe down on the place sheet also clears the pin's selection, as its close did before.
+    private var shownSheet: Binding<L02SMSheet?> {
+        Binding(
+            get: { route },
+            set: { next in
+                if next == nil, case .pin? = route { selectedID = nil }
+                route = next
             }
-        } else {
-            pinLayer
-        }
+        )
     }
 
-    @ViewBuilder
-    private var pinLayer: some View {
-        if let id = selectedID, let place = places.first(where: { $0.id == id }) {
-            L02MCSheet(title: place.name, detent: .medium, onClose: { selectedID = nil }) {
-                selectedBody(place).overlay { filterLayer }
-            }
-            .id(id)
-        } else {
-            filterLayer
-        }
+    private func openWaitingCard() {
+        guard let card = waitingCard else { return }
+        waitingCard = nil
+        placeCard = card
     }
 
+    /// The place sheet closes when its pin leaves the map (another layer, a new read).
+    private func keepPinSheet() {
+        if case .pin(let id)? = route, id != selectedID { route = nil }
+    }
+
+    /// One sheet at a time: opening a pin or an address replaces the list; the place sheet leaves the map usable
+    /// behind it up to `.medium` (rules §3.3, maps).
     @ViewBuilder
-    private var filterLayer: some View {
-        if showFilter {
-            L02FilterSheet(map: true, onClose: { showFilter = false }) {
-                showFilter = false
+    private func routeSheet(_ shown: L02SMSheet) -> some View {
+        switch shown {
+        case .list:
+            L02MCSheetBody(title: listTitle, detent: .full) { listBody }
+                .cheinPresentation(.tall)
+        case .pin(let id):
+            if let place = places.first(where: { $0.id == id }) {
+                L02MCSheetBody(title: place.name, detent: .medium) { selectedBody(place) }
+                    .cheinPresentation(.medium)
+                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+            }
+        case .filter:
+            L02FilterSheet(map: true, hosted: false, onClose: { route = nil }) {
+                route = nil
                 Task { @MainActor in await load(moveCamera: true) }
             }
-        }
-        addressLayer
-    }
-
-    @ViewBuilder
-    private var addressLayer: some View {
-        if let address {
+            .cheinPresentation(.tall)
+        case .address(let address):
             // The shared `hs-addr` rows (#1030): 苹果地图, 高德地图 / 腾讯地图 when installed, 复制地址. No small map: it is
             // sample art and never sits under a real address (ui-3 12-24). The server's point, unchanged, so each app
             // opens the place itself (#1062); an impossible point is nil and the app searches the address.
             L02MCAddressSheet(name: address.name, address: address.address, showsMap: false,
                               point: CheinMapPoint(latitude: address.latitude, longitude: address.longitude),
-                              onClose: { self.address = nil }) { outcome in
+                              hosted: false,
+                              onClose: { route = nil }) { outcome in
                 session.say(outcome, lang)
             }
+            .cheinPresentation(.medium)
         }
     }
 
@@ -864,7 +901,7 @@ struct L02SearchMapLive: View {
         }
         var onAddress: (() -> Void)?
         if !place.address.isEmpty {
-            onAddress = { address = place }
+            onAddress = { route = .address(place) }
         }
         return L02SMCard(place: place, onOpen: onOpen, onAddress: onAddress)
     }
@@ -882,6 +919,7 @@ struct L02SearchMapLive: View {
             if !place.topicID.isEmpty {
                 CheinButton(L02MCCopy.linkedTheme.l02(lang), kind: .secondary, haptic: .light) {
                     selectedID = nil
+                    route = nil
                     session.open(CheinLink.to("topic-detail"), item: place.topicID)
                 }
             }
@@ -924,6 +962,7 @@ struct L02SearchMapLive: View {
     private func select(_ place: L02SMPlace) {
         selectedID = place.id
         listID = place.id
+        route = .pin(place.id)
         focus(on: place)
     }
 
@@ -937,10 +976,21 @@ struct L02SearchMapLive: View {
         switch destination {
         case .event(let id):
             selectedID = nil
-            showList = false
+            route = nil
             session.open(CheinLink.to("activity-detail"), item: id)
         case .placeCard(let params):
-            placeCard = L02SMPlaceCard(params: params)
+            let card = L02SMPlaceCard(params: params)
+            if route == nil {
+                placeCard = card
+            } else {
+                // The place card presents from this page too: close the list or place sheet first, then open it.
+                waitingCard = card
+                route = nil
+            }
+        case .shop(let params):
+            selectedID = nil
+            route = nil
+            session.open(CheinLink.to("poi-detail"), params: params)
         }
     }
 
@@ -998,6 +1048,7 @@ struct L02SearchMapLive: View {
             return
         }
         selectedID = L02SMLogic.selection(selectedID, in: places)
+        keepPinSheet()
         listID = places.first?.id
         dropToken += 1
         if moveCamera, let region = L02SMLogic.region(places, centre: centre) {
@@ -1051,7 +1102,7 @@ struct L02SearchMapLive: View {
             }
         } else if phase != .loading {
             listID = selectedID ?? places.first?.id
-            showList = true
+            route = .list
         }
     }
 

@@ -831,6 +831,7 @@ fileprivate struct L06PeopleRise: ViewModifier {
 struct BlockedUsersView: View {
     @EnvironmentObject private var session: L06Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     let state: String
     /// Live rows (nil = sample book: previews, CheinHost).
     @State private var liveRows: [L06PeopleBlocked]?
@@ -877,23 +878,36 @@ struct BlockedUsersView: View {
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
             }
+            .modifier(L06LiveRefresh(on: CheinSafety.data != nil) { await loadLive(pulled: true) })
         }
-        .l06EdgeBack()
+        // No drag of its own: the system (or the frame's) back swipe is the only one.
         .animation(CheinMotion.push, value: people.map(\.id))
         .task { await loadLive() }
     }
 
-    private func loadLive() async {
+    /// `pulled`: pull to refresh. What is shown stays while it reads; a failed pull over shown rows keeps them and
+    /// says 刷新失败，请重试 once (the app's one wording for a failed pull), as the page reports a failed 移出.
+    private func loadLive(pulled: Bool = false) async {
         guard let safety = CheinSafety.data else { return }
-        liveFailed = nil
-        switch await safety.blockedMembers() {
+        if !pulled { liveFailed = nil }
+        let answer = await safety.blockedMembers()
+        // A pull the player left (the page went away) changes nothing.
+        guard !Task.isCancelled else { return }
+        switch answer {
         case .loaded(let list):
             deviceOnly = list.deviceOnly
             liveRows = list.members.map(Self.row)
+            liveFailed = nil
         case .empty, .loading:
             liveRows = []
+            liveFailed = nil
         case .failed(let message):
-            liveFailed = message == "signed-out" ? "signed-out" : "error"
+            // Only a failed connection keeps the rows; a refusal (signed out) changes the page as on the first read.
+            if pulled, message != "signed-out", liveRows != nil, liveFailed == nil {
+                session.toast(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"), haptic: .warning)
+            } else {
+                liveFailed = message == "signed-out" ? "signed-out" : "error"
+            }
         }
     }
 
@@ -906,14 +920,18 @@ struct BlockedUsersView: View {
     private func row(_ person: L06PeopleBlocked, index: Int) -> some View {
         VStack(spacing: 0) {
             if index > 0 { L06PeopleHairline(inset: CheinSpace.side + CheinRadius.l + CheinRadius.xs + CheinRadius.s) }
-            HStack(spacing: CheinRadius.m) {
+            // At the largest text sizes the disc, the name and 移出 stack, so the name is never squeezed.
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
+                : AnyLayout(HStackLayout(spacing: CheinRadius.m))
+            layout {
                 // Reference: 44 pt letter disc, semibold name, outlined secondary 移出 capsule (`.btn.secondary.small`).
                 L06PeopleAvatar(id: person.id, size: CheinRadius.l + CheinRadius.m, letter: person.letter, tint: person.tint, style: .body)
                 VStack(alignment: .leading, spacing: 3) {
                     L06Label(person.name, weight: .semibold)
                     L06Label(person.detail, style: .subhead, color: CheinColor.textSecondary)
                 }
-                Spacer(minLength: CheinRadius.xs)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.xs) }
                 Button { remove(person, at: index) } label: {
                     L06Label(CheinCopy(zh: "移出", en: "Remove"), style: .footnote, weight: .semibold, alignment: .center)
                         .padding(.horizontal, CheinSpace.side + 2)
