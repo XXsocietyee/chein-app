@@ -2,7 +2,7 @@ import SwiftUI
 import CheinDesign
 import CheinAssets
 
-private let xmasRed = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)
+private let xmasRed = CheinChristmas.red
 
 // Shared pieces for journey-xmas / journey-xmas-city (prototype lane CSS: §snow §knit §xr §mapwrap §rt-x §rt-start §pill).
 
