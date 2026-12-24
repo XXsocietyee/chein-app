@@ -67,8 +67,29 @@ extension L09ClubOfficeLive: L09GovernanceData {
             bans: bans,
             cases: cases,
             activeBan: activeBan,
-            canReport: caseList.canReport
+            canReport: caseList.canReport,
+            writable: l09GovernanceWritable(clubID: clubID)
         ))
+    }
+
+    /// Which writes the coordinator would dispatch for this club (probe bodies; nothing is sent).
+    private func l09GovernanceWritable(clubID: Int) -> Set<String>? {
+        guard let session else { return nil }
+        let coordinator: ClubGovernanceCoordinator = session.clubGovernanceCoordinator
+        let probes: [(String, L09GovernanceWrite)] = [
+            ("ban", .ban(memberID: 1, days: 1, reason: "probe")),
+            ("unban", .unban(banID: 1, version: 0, note: "probe")),
+            ("transfer", .transfer(memberID: 1, reason: "probe")),
+            ("report", .report(memberID: 1, reason: "probe")),
+            ("appeal", .appeal(reason: "probe"))
+        ]
+        var open: Set<String> = []
+        for (key, write) in probes {
+            guard let command: ClubGovernanceCommand = try? Self.l09GovernanceCommand(write, clubID: clubID, requestID: UUID().uuidString)
+            else { continue }
+            if coordinator.canDispatch(command) { open.insert(key) }
+        }
+        return open
     }
 
     func l09GovernanceSend(_ write: L09GovernanceWrite, clubID: Int) async -> L09GovernanceWriteResult {
