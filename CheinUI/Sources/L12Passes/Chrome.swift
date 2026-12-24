@@ -643,34 +643,42 @@ struct L12ShareSheet: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: CheinSpace.side) {
-                    ForEach(L12Data.shareActions) { action in
-                        Button {
-                            session.share(action, lang: lang)
-                            dismiss()
-                        } label: {
-                            VStack(spacing: L12Metric.tight) {
-                                Image(systemName: action.symbol)
-                                    .font(.chein(.title3))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
-                                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
-                                Text(action.title.text(lang))
-                                    .font(.chein(.caption))
-                                    .foregroundStyle(CheinColor.textSecondary)
-                                    .multilineTextAlignment(.center)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .frame(width: CheinSpace.rowHeight + CheinSpace.side)
+            if !CheinData.samplesAllowed {
+                // Release and live sessions: the system share sheet and a real copy; the toast-only targets stay in previews.
+                CheinShareTargets(title: L12Copy.share.text(lang), text: CheinCopy(zh: "城瘾", en: "Chein").text(lang), link: L12Data.shareURL) {
+                    session.report(CheinShareTargets.copied, lang: lang, haptic: .success)
+                    dismiss()
+                }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: CheinSpace.side) {
+                        ForEach(L12Data.shareActions) { action in
+                            Button {
+                                session.share(action, lang: lang)
+                                dismiss()
+                            } label: {
+                                VStack(spacing: L12Metric.tight) {
+                                    Image(systemName: action.symbol)
+                                        .font(.chein(.title3))
+                                        .foregroundStyle(CheinColor.textPrimary)
+                                        .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
+                                        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
+                                    Text(action.title.text(lang))
+                                        .font(.chein(.caption))
+                                        .foregroundStyle(CheinColor.textSecondary)
+                                        .multilineTextAlignment(.center)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .frame(width: CheinSpace.rowHeight + CheinSpace.side)
+                                }
+                                .frame(minHeight: CheinHit.minimum)
+                                .opacity(glass ? 1 : 0.6)
                             }
-                            .frame(minHeight: CheinHit.minimum)
-                            .opacity(glass ? 1 : 0.6)
+                            .buttonStyle(L12PressStyle())
                         }
-                        .buttonStyle(L12PressStyle())
                     }
                 }
+                .opacity(glass ? 1 : 0.6)
             }
-            .opacity(glass ? 1 : 0.6)
         }
         .padding(CheinSpace.side)
         .onAppear { withAnimation(CheinMotion.glass) { glass = true } }

@@ -2770,7 +2770,10 @@ struct L17CheckoutSheet: View {
         }
         .navigationDestination(isPresented: $linking) { linkForm }
         .confirmationDialog(CheinPhoneLinkText.supportHours.text(lang), isPresented: $asksSupport, titleVisibility: .visible) {
-            Button(CheinPhoneLinkText.copyNumber.text(lang)) { session.report(CheinPhoneLinkText.copied) }
+            // No support number reaches this page, so nothing could be copied: the row stays in previews only.
+            if CheinData.samplesAllowed {
+                Button(CheinPhoneLinkText.copyNumber.text(lang)) { session.report(CheinPhoneLinkText.copied) }
+            }
         }
         #if DEBUG
         .onAppear(perform: seedLink)

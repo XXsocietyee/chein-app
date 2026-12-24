@@ -29,6 +29,7 @@ public enum MessageSendState:Equatable {
     @discardableResult public func sendNew(_ content:String,conversationReady:Bool,expectedIdentity:MessagingReadIdentity) async -> Bool {
         guard writer.identity==expectedIdentity,conversationReady,isConfigured,isCurrentAccount,accountID>0,conversationID>0,
               state != .sending,state != .outcomeUnknown,state != .closed else { return false }
+        guard AgeSessionGate.shared.enter(.directMessagesWithNonConnections) else { return false }
         guard let newIntent=try? MessageTextIntent(conversationID:conversationID,content:content) else { return false }
         intent=newIntent
         return await dispatch(conversationReady:conversationReady,expectedIdentity:expectedIdentity)

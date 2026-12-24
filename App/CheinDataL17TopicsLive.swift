@@ -247,6 +247,7 @@ extension L17TopicsLive {
         case .setTemplateLibrary(let id, let published):
             mutation = .setTemplateLibrary(id: id, published: published)
         }
+        if mutation.publishes { guard AgeSessionGate.shared.enter(.studioPublishing) else { return .unavailable } }
         let request: MyProjectMutationRequest = MyProjectMutationBuilder.request(for: mutation, scope: "")
         let outcome: MyProjectMutationOutcome = await mutator.perform(request)
         switch outcome {
