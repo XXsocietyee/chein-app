@@ -11,13 +11,21 @@ hiding what is shown (and no `.task` on a view that starts empty: none found in 
 
 Cells: pass · fixed · **fail** (open, with the reason) · n/a.
 
-**Counts: 131 pass · 57 fixed · 13 fail · 44 n/a (35 pages × 7).**
+**Counts: 132 pass · 56 fixed · 13 fail · 44 n/a (35 pages × 7).**
 
-Commits: `a90c624` projects · `a469919` teams · `0bee29c` + `3476edb` clubs · `21cc6de` publishing.
+Commits: `a90c624` projects · `a469919` teams · `0bee29c` clubs · `21cc6de` publishing · after the review of 12-24: `965a664` + `52ffbf2` approved look kept (back arrow on 加入码, no ✕ added to `<h4>` sheets), `0bcbbc8` points 2-5.
 
-How the refreshes work: every pull calls a `quiet` read. It does not switch to the loading skeleton, and when the
-read fails while something is shown, the page keeps it (and says 没能刷新 / 加载失败 where the lane has a toast). The
-first read is unchanged.
+How the refreshes work: every pull calls a `quiet` read and never switches to the loading skeleton.
+- A connection or server failure while something is shown keeps it and says **刷新失败，请重试 / "Couldn't refresh.
+  Try again"**: one text on every page (`L08Refresh`, `L17Refresh`, `L18Refresh`, team-detail).
+- A refusal changes the page as the first read does, through the lane's existing mapping: signed out, no
+  permission, gone, not open (`L08LiveFail` codes; L17 `signed out`; L10 `team.signIn` and `.empty`; L18 the merchant
+  gate and `.empty`).
+- The silent re-read when a page comes back (`TeamDetailLiveView.reload`) stays silent.
+- Every `.refreshable` sits on the page for its whole life, never inside an `if` around a scroll view. The template
+  list sits in the editor's live branch, which does not change while the page is open.
+- The first read is unchanged.
+
 
 ### 1 · Clubs (`L08Clubs`)
 
@@ -39,18 +47,18 @@ first read is unchanged.
 | club-transfer | pass | n/a | pass | pass | pass | n/a | n/a |
 | club-badges | pass | fixed | pass | pass | pass | pass | fixed |
 
-- **club-detail**: 2: `ClubDetail.swift:4351` 频道管理 sheet without drag indicator; `:4301` apply / welcome-note / edit-post sheets lost typed text on swipe (no guard) → kit `cheinDirtyGuard` on the sheet stack (0bee29c); `:2651` welcome-note sheet had no close → kit close that asks first (3476edb, after #1034); 3: `ClubDetail.swift:1498` event card `.frame(height:)` + `.clipped()` cut title/address → `minHeight`, picture no longer sets the height (0bee29c); 6: `ClubDetail.swift:2697` sheet scroll view did not close the keyboard → `.scrollDismissesKeyboard` on the sheet host `:4301` (the line itself is next to #1034) (0bee29c); 7: no `.refreshable`; `L08LiveClubs.swift:217` set `loading` on every read → quiet reload, a failed read keeps the club (0bee29c). After a refresh the page is rebuilt (`revision`), so the tab returns to its default: keeping it needs the `ClubDetailPage` init (`ClubDetail.swift:349`), open
+- **club-detail**: 2: `ClubDetail.swift:4351` 频道管理 sheet without drag indicator; `:4301` apply / welcome-note / edit-post sheets lost typed text on swipe (no guard) → kit `cheinDirtyGuard` on the sheet stack (0bee29c); the welcome-note sheet keeps no ✕: the approved sheet starts with its own `<h4>` title, which the prototype kit closes by the grabber (the ✕ added in 3476edb was taken out in 965a664); 3: `ClubDetail.swift:1498` event card `.frame(height:)` + `.clipped()` cut title/address → `minHeight`, picture no longer sets the height (0bee29c); 6: `ClubDetail.swift:2697` sheet scroll view did not close the keyboard → `.scrollDismissesKeyboard` on the sheet host `:4301` (the line itself is next to #1034) (0bee29c); 7: no `.refreshable`; `L08LiveClubs.swift:217` set `loading` on every read → quiet reload; a connection or server failure keeps the club and says 刷新失败，请重试, a refusal changes the page (0bee29c, 0bcbbc8). After a refresh the page is rebuilt (`revision`), so the tab returns to its default: keeping it needs the `ClubDetailPage` init (`ClubDetail.swift:349`), open
 - **club-event**: 1: `L08MeetupPages.swift:71` Close drawn next to the system back on a pushed event → only for the card / lane root (0bee29c); 3: `ClubArrivalViews.swift:419` arrival card `.frame(height: 262)` with title and place overlaid; fits title3 + subhead at AX5 unless the text is long. Not repaired (needs the card restructured), phone check; 7: no `.refreshable` → `load(quiet:)` keeps the event on a failed read (0bee29c). Pull works where the card scrolls (arrival, large text); the invite does not scroll at default size by owner rule (`L08MeetupPages.swift:11-14`)
 - **club-calendar**: 5: `ClubDatesViews.swift:343` direct `.sensoryFeedback` → `cheinHaptic` (0bee29c). 7: already `L08MeetupPages.swift:661`
 - **club-mine**: 4: `ClubRest.swift:742` row label was the name only (members, policy, 主理人 lost) → combined element, chevron hidden (0bee29c); 7: no `.refreshable`; `ClubRest.swift:551` blanked → quiet reload (0bee29c)
 - **club-members**: 3: `ClubRest.swift:290` + `:395` `.fixedSize()` manage buttons squeezed the name → stack at AX sizes (0bee29c); 4: `ClubRest.swift:341` identity label dropped role and meta → `accessibilityValue` (0bee29c); 7: no `.refreshable`; `ClubRest.swift:63` blanked → quiet reload (0bee29c)
-- **club-create**: 2: `ClubForms.swift:2374` image sheet: no close, no scroll → `L08DragSheet(closes:)` kit close leading + `cheinSheetBody` (0bee29c). 7: n/a, a form
-- **club-edit**: 2: `ClubForms.swift:3472/3505/3537` image / type / prefs sheets: no close, lists cut at AX5 → same `L08DragSheet(closes:)` (0bee29c); 3: `ClubForms.swift:3179` quota row title + count + stepper in one capsule → title on its own line at AX sizes (0bee29c). 7: n/a, a form
+- **club-create**: 2: `ClubForms.swift:2374` image sheet could not scroll → `L08DragSheet(scrolls:)` + `cheinSheetBody` (0bee29c); no ✕ is added: the approved sheet starts with `<h4>` and closes by the grabber (52ffbf2). 7: n/a, a form
+- **club-edit**: 2: `ClubForms.swift:3472/3505/3537` image / type / prefs sheets: lists cut at AX5 → `L08DragSheet(scrolls:)` (0bee29c); no ✕ added, as club-create (52ffbf2); 3: `ClubForms.swift:3179` quota row title + count + stepper in one capsule → title on its own line at AX sizes (0bee29c). 7: n/a, a form
 - **club-apply**: 1: `ClubForms.swift:1682` leaving from 介绍 after filling the form drops the fields without asking (`goBack` → `leaveForm`). The form has no dirty definition (fields start from fixtures per state); not repaired, open. Step back inside the form is the form's own back (`:1274`), as club-create does
 - **club-enroll**: 3: `ClubRest.swift:1508` 91 pt picture beside the name → picture over the name at AX sizes (0bee29c); 4: `ClubRest.swift:1526` label was 展开… only → name, date and sign-ups read, the action is the hint (0bee29c); 7: no `.refreshable`; `ClubRest.swift:1694` blanked → quiet reload (0bee29c); clear of #1061's `:1458`
 - **club-join-requests**: 3: `ClubRest.swift:2058` `.fixedSize()` 拒绝/通过 column squeezed name and note → row under the text at AX sizes (0bee29c); 7: no `.refreshable`; `ClubRest.swift:1823` blanked → quiet reload (0bee29c). 2 note: the optional reject note sheet (`:1965`) is not guarded
 - **club-roles**: 4: `L08OpPages.swift:477/515` picker rows without `.isSelected`; `:440` search glass read → fixed (0bee29c); 6: `Chrome.swift:175` `L08Scaffold` scroll view did not close the keyboard → `.scrollDismissesKeyboard` (0bee29c); 7: no `.refreshable` (`L08OpPages.swift:77`) → quiet reload (0bee29c)
-- **club-group-code**: 7: no `.refreshable` → a new code while the old stays (`liveIssue`), or 选择场次 read again without opening the only session (0bee29c)
+- **club-group-code**: 7: no `.refreshable` → a new code while the old stays; a failed pull keeps a code that still has seconds left and says so, a refusal changes the page (`liveIssue(pulled:)`); or 选择场次 read again without opening the only session (0bee29c, 0bcbbc8)
 - **club-notify**: 6: `L08OpPages.swift:1239/1256` field and editor had no way to close the keyboard → scaffold `.scrollDismissesKeyboard` (0bee29c). 7: n/a, compose
 - **club-transfer**: 7: n/a, sample only (the live way goes to club-governance, another lane)
 - **club-badges**: 2: `ClubRest.swift:914` create sheet lost name and description on swipe → `cheinDirtyGuard` (0bee29c); 7: no `.refreshable` (`ClubRest.swift:793`) → reload keeps the board on a failed read (0bee29c)
@@ -63,14 +71,14 @@ first read is unchanged.
 | team-join (`MyTeamsView` + 加入码 sheet) | **fail** | pass | **fail** | pass | pass | fixed | **fail** |
 | team-detail (live `TeamDetailLiveView`) | **fail** | fixed | fixed | pass | pass | n/a | fixed |
 | team-create (live `TeamCreateLiveView`) | **fail** | pass | pass | pass | pass | n/a | n/a |
-| pickup-teams | fixed | pass | pass | pass | pass | pass | pass |
+| pickup-teams | pass | pass | pass | pass | pass | pass | pass |
 | club-topic-detail | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
 
 - **my-teams**: 1: `Support.swift:1014` `L10Scaffold` hides the system bar and draws `CheinBackButton` (`:1029`); the edge swipe is back through `cheinSystemSwipeBack` (`:1016`). Shared by every L10 page incl. `MyTeamsView.swift:481`, so left for the agent on MyTeamsView; 3: `MyTeamsView.swift:533` 4-tile stats row; `:920/:932` 进入队伍 overlay covers the member line; rows `:842/:901/:968` squeeze beside `L10DotWord` (`L10InviteSend.swift:853`). Received-invite row subtitle repaired in a469919 (`L10ReceivedInvite.swift:115`); 7: no `.refreshable`; `MyTeamsView.swift:366` blanks. Also `:168` `.task { liveStart() }` reruns on every return: the invite sheet reopens and the list blanks. Not edited (other agent)
 - **team-join**: 1, 3, 7 as my-teams. 3: invite stamp `L10ReceivedInvite.swift:312` `.frame(height: 125)` → `minHeight` (a469919); 6: `L10ReceivedInvite.swift:529` join-code sheet scroll did not close the keyboard → fixed (a469919)
 - **team-detail**: 1: `L10Scaffold` as my-teams; 2: `TeamLiveViews.swift:457` code sheet could not scroll → scrolls when it outgrows the sheet (a469919); 3: `TeamLiveViews.swift:702` applicant 拒绝/同意 beside the name; `L10TeamDetailParts.swift:340/347` leave bar `lineLimit(1)` cut 退出并移交队长 → stack at AX sizes (a469919). 3-column stats `L10TeamDetailParts.swift:131` is cramped, open (minor); 7: no `.refreshable`; `TeamLiveViews.swift:634` blanked on every return → `refreshQuietly` + applicants on pull, a return keeps the team (a469919). The preview `TeamDetailView` (`missing-param` only) is the other agent's
 - **team-create**: 1: `L10Scaffold` as my-teams. 3 note: `TeamCreateView.swift:573` locked field capsule crowds its ends at AX5 (minor). 6: the live page has no field. 7: n/a, a form
-- **pickup-teams**: 1: `L10PickupTeams.swift:443` back chevron on the full-screen 加入码 task → 取消 leading; only a typed code would be lost, so it does not ask (a469919). 7: already `:117`
+- **pickup-teams**: 1: the 加入码 cover keeps its back arrow (`L10PickupTeams.swift:443`): the approved page draws back, big line, six cells (`zzz-pickup-teams.js:177`). The 取消 of a469919 was taken out in 52ffbf2. 7: already `:117`
 - **club-topic-detail**: Live goes to `topic-detail` of another lane (`Catalog.swift:192`); `TopicDetailView` is preview only. Notes for it: sheets `TopicDetailView.swift:1924` not guarded, editors `:855/:1036` no keyboard dismissal
 
 ### 3 · Projects (`L17Topics`)
@@ -85,9 +93,9 @@ first read is unchanged.
 
 - **my-projects**: 2: review-history sheet `ProjectsFidSheets.swift:188` uses `L17SheetHeader`, whose ✕ is trailing (`Chrome.swift:723`), plus a 关闭 button `:211`. The header serves every L17 sheet (Topics, Templates, Sheets…), so moving it is one lane decision, open. Its height is repaired: half height, drags to large (`Session.swift:118`, a90c624); 3: `EarningsFidKit.swift:204` segment labels `lineLimit(1)` cut 模板/Templates → two lines at AX sizes; `Projects.swift:812` review comment `lineLimit(2)` → unlimited at AX (a90c624)
 - **project-detail**: 2: as my-projects (same sheet); 3: `Projects.swift:1408` status banner action beside the text → under it at AX sizes (a90c624); 7: no `.refreshable`; `load()` (`Projects.swift:1128`) never read the server again once cached → pull reads the tab again, a failed read keeps the page (a90c624); clear of #1061's lines
-- **earnings**: 3: `EarningsFidKit.swift:403` ledger amount `.fixedSize()` beside the title; `:500` chart month label `lineLimit(1)`; `Earnings.swift:151` four round actions wrapped letter by letter → stack at AX sizes (a90c624); 4: `Earnings.swift:306` inert 可提现 row read as a button → trait removed (a90c624); 7: no `.refreshable`; `Earnings.swift:71` `live = .loading` → `refresh()` without the skeleton (a90c624)
+- **earnings**: 3: `EarningsFidKit.swift:403` ledger amount `.fixedSize()` beside the title; `:500` chart month label `lineLimit(1)`; `Earnings.swift:151` four round actions wrapped letter by letter → stack at AX sizes (a90c624); 4: `Earnings.swift:306` inert 可提现 row read as a button → trait removed (a90c624); 7: no `.refreshable`; `Earnings.swift:71` `live = .loading` → `refresh()` without the skeleton (a90c624); the picked bar is kept by its month (0bcbbc8)
 - **income-detail**: 3: segment and ledger rows as earnings (a90c624); 7: no `.refreshable`; `Earnings.swift:477-480` cleared the rows → page 1 again with the rows shown (a90c624)
-- **earnings-analysis**: 3: `Earnings.swift:934` source rows label + amount, `EarningsFidKit.swift:500` chart label → stack at AX sizes (a90c624); 7: no `.refreshable`; `Earnings.swift:841` `live = .loading` → quiet refresh (a90c624)
+- **earnings-analysis**: 3: `Earnings.swift:934` source rows label + amount, `EarningsFidKit.swift:500` chart label → stack at AX sizes (a90c624); 7: no `.refreshable`; `Earnings.swift:841` `live = .loading` → quiet refresh (a90c624); both picked bars kept by month (0bcbbc8)
 
 ### 4 · Publishing (`L18Publish`)
 
@@ -113,6 +121,23 @@ first read is unchanged.
 - **topic-merchant-info**: 2: `TopicMerchantScreen.swift:913` sheets could not scroll → scroll at large text (21cc6de); 3: `TopicMerchantScreen.swift:405` four round actions → stack at AX (21cc6de); 7: no `.refreshable`; `:1162` blanked → quiet reload on the live page only (21cc6de)
 - **topic-merchant-apply**: 1 note: pushed form; back (`TopicMerchantApplyScreen.swift:1170`) and the swipe drop photos and notes without asking. 6: number pad `:392`, scroll closes it `:400`
 
+## Choices kept by id (review point 5)
+
+Checked on every page of this branch where something is chosen while the list can be read again:
+- **角色** (`L08OpPages.swift`): member by `memberID` (`person.id`), role by its code (`item.0`). The pre-filled name
+  is matched once, then the id is kept.
+- **选择场次** (club-group-code): a tap opens the session at once, so nothing is kept between reads.
+- **Partner lists**: publish-activity collaborators by `person.id` (`collabs`). The undo index is only where the
+  row goes back. The pricing / merchant partner pages have no picker.
+- **我的模板** (topic editor): picks by `templateID` (`L18TopicTemplates.chosenIDs`, `applyTemplateAnswer` checks each
+  id against the whole list).
+- **入会申请**: the reject sheet holds the row with its id (`rejecting = row`), and the write goes by `row.id`.
+  Leaving rows are keyed by id (`leaving[row.id]`).
+- **Team-detail applicants**: by id (`handling`, `unconfirmed`, `confirmReject`). **Club-enroll** open teams: by
+  team id (`open`).
+- **Earnings / analysis chart**: the picked bar was a position in the six months. After a refresh that starts a
+  new month it would point at another month, so it is now kept by its `yyyy-MM` (`0bcbbc8`).
+
 ## Kit gaps (`CheinDesign`, not changed here)
 
 - A sheet header with the close at `.cancellationAction` exists only as `cheinSheetBar`, which needs a navigation
@@ -132,8 +157,8 @@ first read is unchanged.
 - **AX5 layouts.** Every "stack at accessibility sizes" repair (L17 ledger, chart key and actions; L10 applicant row
   and leave bar; L08 members, join requests, enroll and quota rows; L18 key/values, bottom bar and quick actions)
   keeps the normal-size layout; check how the stacked one looks.
-  - The kit ✕ on the club-create/edit image, type and prefs sheets is an overlay at the top leading corner. Check
-    that it does not sit on the centred title at AX5.
+- **The look at normal size.** The repairs are meant to change behaviour only (owner, 12-24): a side-by-side of the
+  `Pictures` pages against their approved halves shows whether one slipped.
 - **Club-detail after a pull.** The page is rebuilt with the new data (`revision`), so the tab goes back to its
   default and the list to the top.
 - **Club-event card at AX5.** Whether the 262 pt card cuts long titles.
@@ -143,12 +168,11 @@ first read is unchanged.
 
 ## Collisions and other work
 
-- **#1034** (now merged into the base): nothing of this branch is on its lines. The welcome-note close
-  (`ClubDetail.swift:2651`) came after it.
-- **#1061**: no edit on its lines (`ClubDetail.swift` 236-255, 1588, 1911; `ClubRest.swift:1458`;
-  `Projects.swift` 1227-1240, 1782-1790, 1850-1890; `PublishActivityScreen.swift` 210-213, 879, 907;
-  `TemplateEditorScreen.swift:1143`; `TopicEditorScreen.swift` 1308-1312, 1480, 2942-2960, 4111). `git merge-tree`
-  merges it clean.
+- **#1034, #1061, #1058, #1078**: all are in the base merged at the end; merged clean. `cheinHaptic(...)` is kept
+  where #1058 touched the same line.
+- **#1061's lines**: no edit on them (`ClubDetail.swift` 236-255, 1588, 1911; `ClubRest.swift:1458`; `Projects.swift`
+  1227-1240, 1782-1790, 1850-1890; `PublishActivityScreen.swift` 210-213, 879, 907; `TemplateEditorScreen.swift:1143`;
+  `TopicEditorScreen.swift` 1308-1312, 1480, 2942-2960, 4111).
 - **`MyTeamsView.swift`, `TeamDetailView.swift`**: no edits; their points are table only. `L10Scaffold`
   (`Support.swift:1014`) is shared with them, so the system bar for pushed L10 pages is left to that agent.
 - **`TemplateEditorScreen`** template loading: not touched.
