@@ -781,12 +781,9 @@ struct RoamSessionPage: View {
         .background(CheinColor.ground.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !typeSize.isAccessibilitySize {
+                // The recap's `.cta` bar: the kit fade, over the bar's own 18 pt top padding.
                 recapActions
-                    .background {
-                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: CheinColor.ground, location: 0.4)],
-                                       startPoint: .top, endPoint: .bottom)
-                            .ignoresSafeArea(edges: .bottom)
-                    }
+                    .cheinBottomFade(overlapping: 18)
             }
         }
         .coordinateSpace(name: "recapScroll")

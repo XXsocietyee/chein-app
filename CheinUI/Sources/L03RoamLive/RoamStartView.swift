@@ -191,7 +191,7 @@ struct RoamStartPage: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.side)
-            .background(LinearGradient(colors: [.clear, CheinColor.ground, CheinColor.ground], startPoint: .top, endPoint: .bottom))
+            .cheinBottomFade(overlapping: CheinSpace.side)
         }
     }
 

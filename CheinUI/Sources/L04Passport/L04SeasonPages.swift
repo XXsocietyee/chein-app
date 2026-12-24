@@ -820,7 +820,7 @@ struct L04SetRewardPage: View {
         .padding(.bottom, 14)
         // The terms line used to sit in the transparent top of an in-bar gradient, over the last shop row. The kit
         // fade is a band above the bar, so the line and the button always stand on the solid ground.
-        .cheinBottomFade()
+        .cheinBottomFade(overlapping: 14)
     }
 
     private var art: some View {

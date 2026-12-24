@@ -66,10 +66,7 @@ struct RecordPage: View {
                     .padding(.horizontal, CheinPaperMetric.side)
                     .padding(.top, 14)
                     .padding(.bottom, 10)
-                    .background(
-                        LinearGradient(colors: [CheinPaper.ground.opacity(0), CheinPaper.ground], startPoint: .top, endPoint: .init(x: 0.5, y: 0.3))
-                            .ignoresSafeArea(edges: .bottom)
-                    )
+                    .cheinBottomFade(overlapping: 14)
             }
         }
         .overlay { recordSheets }

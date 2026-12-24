@@ -628,7 +628,8 @@ struct L03WalkLivePage: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, 18)
-            .background(CheinColor.ground.ignoresSafeArea(edges: .bottom))
+            // The recap's `.cta` bar (roam.js recap): the kit fade instead of a flat ground.
+            .cheinBottomFade(overlapping: 18)
         }
     }
 
