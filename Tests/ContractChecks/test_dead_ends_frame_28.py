@@ -36,6 +36,16 @@ class DeadEndsFrame28(unittest.TestCase):
         self.assertIn('PlayerJourneySignInPresenter.closeSheets(keeping: 1) { bridgeLogin = true; showsLogin = true }', entry)
         self.assertIn('if bridgeLogin { LoginView(intent: .player) }', entry)
 
+    def test_l01_1_no_status_menu_in_the_live_app(self):
+        session = read('CheinUI/Sources/L01Frame/Session.swift')
+        shell = read('CheinUI/Sources/L01Frame/Shell.swift')
+        self.assertIn('static var offered: Bool { CheinData.samplesAllowed }', session)
+        self.assertIn('} else if L01Presence.offered {\n            statusOpen.toggle()', session)
+        avatar = between(shell, 'private var avatar: some View {', 'private var presenceColor: Color {')
+        self.assertIn('if L01Presence.offered {\n                L01Hold(hold: L01Time.statusHold', avatar)
+        self.assertIn('if session.statusOpen && L01Presence.offered {', avatar)
+        self.assertIn('if account != .signedOut && L01Presence.offered {', avatar)
+
 
 if __name__ == '__main__':
     unittest.main()
