@@ -1455,7 +1455,9 @@ struct ClubEnrollPage: View {
     /// `data-push="club-checkin" data-params={registrationId} data-pstate`: the 核销 page of the club-office lane.
     private func checkin(registration: String, redeemed: Bool) {
         pushes += 1
-        pushed = L08DtPush(page: CheinLink.to("club-checkin"), state: redeemed ? "normal" : "pending", params: ["clubId": clubID, "registrationId": registration], token: pushes)
+        var params: [String: String] = ["registrationId": registration]
+        if let club: String = board?.clubID ?? clubID { params["clubId"] = club }
+        pushed = L08DtPush(page: CheinLink.to("club-checkin"), state: redeemed ? "normal" : "pending", params: params, token: pushes)
     }
 
     /// The prototype numbers registrations by their position inside their ticket (`j + 1`).

@@ -1305,8 +1305,11 @@ struct TopicEditorScreen: View {
                 L18TopicEdPill(title: c("查看项目", "View project"), kind: .secondary, small: true) {
                     openPage("project-detail", params: ["id": projectID])
                 }
-                L18TopicEdPill(title: L18Copy.share, kind: .secondary, small: true) {
-                    share = c(form.name.isEmpty ? "未命名主题" : form.name, Self.english[form.name] ?? (form.name.isEmpty ? "Untitled theme" : form.name))
+                // Live, the theme's own link is shared from the project page.
+                if !livePublish {
+                    L18TopicEdPill(title: L18Copy.share, kind: .secondary, small: true) {
+                        share = c(form.name.isEmpty ? "未命名主题" : form.name, Self.english[form.name] ?? (form.name.isEmpty ? "Untitled theme" : form.name))
+                    }
                 }
             }
             .padding(.top, 4)
