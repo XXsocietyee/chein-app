@@ -3,6 +3,22 @@ import SwiftUI
 @testable import Questify
 
 @MainActor final class WalletEarningsOverviewTests: XCTestCase {
+    /// 账户收益: the decoded balance stays 0 for L14 when the server sends none, but says it was not sent, so the earnings
+    /// page shows a dash instead of 0.00.
+    func testBalanceSaysWhetherTheServerSentIt() throws {
+        let sent = try JSONDecoder().decode(WithdrawalBalance.self, from: Data(#"{"balance":"12.30","currency":"CNY"}"#.utf8))
+        XCTAssertTrue(sent.balanceSent)
+        XCTAssertEqual(sent.balance.value, Decimal(string: "12.30"))
+        let sentZero = try JSONDecoder().decode(WithdrawalBalance.self, from: Data(#"{"balance":0}"#.utf8))
+        XCTAssertTrue(sentZero.balanceSent)
+        XCTAssertEqual(sentZero.balance.value, 0)
+        for body in [#"{}"#, #"{"balance":null}"#, #"{"balance":"  "}"#] {
+            let missing = try JSONDecoder().decode(WithdrawalBalance.self, from: Data(body.utf8))
+            XCTAssertFalse(missing.balanceSent, body)
+            XCTAssertEqual(missing.balance.value, 0, body)
+        }
+    }
+
     func testUnknownDoesNotBecomeZeroAndLegalZeroIsNotAFailure() throws {
         let unknown = try stages(#"{"pendingSettlement":"7","disputed":"7","withdrawable":"0","complaintPeriod":[],"amountsKnown":false}"#)
         var input = WalletFundsStageInput(configured: true, hasScope: true, scopeMatches: true, stages: unknown)
