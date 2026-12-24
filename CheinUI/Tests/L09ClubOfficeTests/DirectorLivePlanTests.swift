@@ -57,10 +57,10 @@ private let recap = L09DirRecapLive(paid: 24, arrived: 18, submitted: 16, comple
     let bare = desk(.running)
     #expect(L09DirLivePlan.tools(bare) == [.liveBoard, .teams])
     #expect(L09DirLivePlan.foot(bare) == nil)
-    let full = desk(.running, controls: [.finish, .unlock, .assign, .broadcast, .fallback],
+    let full = desk(.running, controls: [.finish, .unlock, .assign, .broadcast],
                     incidents: [L09DirIncidentLive(id: "pause:701", kind: .paused, place: "外白渡桥", detail: nil, nodeID: 701, submissionID: nil, modes: [.resume])],
                     chapters: [L09DirChapterLive(id: 82, title: "第二章 · 霓虹拾光", waitingTeams: 2)])
-    #expect(L09DirLivePlan.tools(full) == [.liveBoard, .teams, .unlock, .roles, .incidents, .broadcast, .fallback])
+    #expect(L09DirLivePlan.tools(full) == [.liveBoard, .teams, .unlock, .roles, .incidents, .broadcast])
     #expect(L09DirLivePlan.foot(full) == .finish)
     #expect(L09DirLivePlan.footTitle(.finish) == CheinCopy(zh: "结束活动", en: "End event"))
     // 手动解锁章节 needs a chapter the server lets this desk open, not only the action.
@@ -83,8 +83,51 @@ private let recap = L09DirRecapLive(paid: 24, arrived: 18, submitted: 16, comple
     #expect(L09DirLivePlan.board(false, canSwitch: false).map { $0.value.zh } == ["不显示榜单", "未生效"])
 }
 
-@Test func onlyTheMoreShortcutHasALivePage() {
-    #expect(L09DirLivePlan.rounds(desk(.running)) == [.more])
+@Test func noHeroShortcutHasALivePage() {
+    // 商家 / 成员 / 团码 have no server; 更多 would hold only 退出与暂停规则, which the bottom bar opens.
+    #expect(L09DirLivePlan.rounds(desk(.running)).isEmpty)
+}
+
+@Test func theTickReadsWhileTheEventRunsAndNoWriteIsOpen() {
+    // The loop lives with the page: before the event it waits, after 开始活动 (running) it reads.
+    #expect(L09DirLivePlan.readsOnTick(desk(.preparing), write: .idle) == false)
+    #expect(L09DirLivePlan.readsOnTick(nil, write: .idle) == false)
+    #expect(L09DirLivePlan.readsOnTick(desk(.running), write: .idle))
+    #expect(L09DirLivePlan.readsOnTick(desk(.paused), write: .applied))
+    #expect(L09DirLivePlan.readsOnTick(desk(.running), write: .sending) == false)
+    #expect(L09DirLivePlan.readsOnTick(desk(.running), write: .unknown(resend: false)) == false)
+}
+
+@Test func aFailedRefreshKeepsTheConsoleUnlessTheRightIsGone() {
+    let shown = desk(.running)
+    let offline = L09DirLivePlan.keepLastDesk(shown: shown, next: L09DirLiveState(desk: nil, failure: .offline, write: .idle))
+    #expect(offline.desk == shown)
+    #expect(offline.failure == nil)
+    let denied = L09DirLivePlan.keepLastDesk(shown: shown, next: L09DirLiveState(desk: nil, failure: .noPermission, write: .idle))
+    #expect(denied.desk == nil)
+    #expect(denied.failure == .noPermission)
+    let out = L09DirLivePlan.keepLastDesk(shown: shown, next: L09DirLiveState(desk: nil, failure: .signedOut, write: .idle))
+    #expect(out.failure == .signedOut)
+    let first = L09DirLivePlan.keepLastDesk(shown: nil, next: L09DirLiveState(desk: nil, failure: .error, write: .idle))
+    #expect(first.failure == .error)
+}
+
+@Test func anUnknownCountIsNotZero() {
+    let unknown = L09DirDesk(stage: .running, title: nil, topicID: nil, controls: [.broadcast], readyStations: nil, requiredStations: nil,
+                             blockers: [], stations: [],
+                             teams: [L09DirTeamLive(id: "61", teamID: 61, name: "一队 · 梧桐", state: .running, memberCount: nil, done: nil, total: nil, issue: nil),
+                                     L09DirTeamLive(id: "62", teamID: 62, name: "二队 · 霓虹", state: .running, memberCount: 0, done: nil, total: nil, issue: nil)],
+                             members: [], roles: [L09DirRoleLive(code: "GUIDE", label: "向导", count: nil)], chapters: [], incidents: [],
+                             broadcasts: [], leaderboardVisible: nil, recap: nil)
+    #expect(L09DirLivePlan.canSend(unknown, audience: .all))
+    #expect(L09DirLivePlan.previewLine(unknown, audience: .all) == CheinCopy(zh: "全部在场成员", en: "Everyone on site"))
+    #expect(L09DirLivePlan.canSend(unknown, audience: .team(61)))
+    #expect(L09DirLivePlan.previewLine(unknown, audience: .team(61)) == CheinCopy(zh: "一队 · 梧桐", en: "一队 · 梧桐"))
+    // Known and 0: off.
+    #expect(L09DirLivePlan.canSend(unknown, audience: .team(62)) == false)
+    #expect(L09DirLivePlan.canSend(unknown, audience: .role("GUIDE")))
+    #expect(L09DirLivePlan.canSend(unknown, audience: nil) == false)
+    #expect(L09DirLivePlan.canSend(unknown, audience: .team(99)) == false)
 }
 
 @Test func thePageReadsAgainOnlyWhileTheEventRuns() {
@@ -106,9 +149,9 @@ private let recap = L09DirRecapLive(paid: 24, arrived: 18, submitted: 16, comple
     let applied = L09DirLivePlan.report(.applied, intent: unlock, desk: current)
     #expect(applied?.0 == CheinCopy(zh: "已解锁「第二章 · 霓虹拾光」", en: "Unlocked \"第二章 · 霓虹拾光\""))
     #expect(applied?.1 == .success)
-    // Finishing, the leaderboard switch and the default ending say nothing; the page shows the read that followed.
+    // Finishing and the leaderboard switch say nothing; the page shows the read that followed.
     #expect(L09DirLivePlan.report(.applied, intent: .finish, desk: current) == nil)
-    #expect(L09DirLivePlan.report(.applied, intent: .fallback(reason: "雨天收尾"), desk: current) == nil)
+    #expect(L09DirLivePlan.report(.applied, intent: .leaderboard(visible: true), desk: current) == nil)
 }
 
 @Test func aConflictSaysTheEventWasUpdated() {

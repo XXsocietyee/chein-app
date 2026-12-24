@@ -7,37 +7,27 @@ import SwiftUI
 /// Live `club-director` (活动导演台) for lane L09ClubOffice, around the existing `PlayDirectorCoordinator`
 /// (`AppSession.playDirector(activityID:)`): the CLUB projection, the director commands and their receipts. No new
 /// request: reads and commands are `PlayExperienceService.directorProjection` / `directorCommand` / `directorReceipt`,
-/// the recap export is `exportRecap()`, the default ending is `planFallbackStatus` / `submitPlanFallback` as the old
-/// `PlayDirectorView` sent them.
+/// and the recap export is `exportRecap()`. Nothing else: the old screen keeps its own default ending.
 ///
 /// The page gets value types only. A write is offered only when the server lists the action in `availableActions`,
-/// `PlayDirectorProjection.allows` admits a command for it, and the coordinator's service may send director commands
-/// in this build. A success is reported only after the receipt said APPLIED and the projection was read again.
+/// `PlayDirectorProjection.allows` admits a command for it, and the coordinator's service may send that action in this
+/// build (`PlayDirectorGate.capability(for:enabled:)`). A success is reported only after the receipt said APPLIED and the projection was read again.
 @MainActor final class L09DirectorLive: L09DirectorData, CheinDirectorAccess {
-    private weak var session: AppSession?
-    /// Per activity: the server answered 查看结果 without a receipt, so the exact same request may go again.
+    /// Per activity: the receipt of a lost answer could not be read, so the exact same request may go again.
     private var resend: [Int: Bool] = [:]
-    /// Per activity: the last 默认结局 eligibility (`api/game/session/shared/control`); nil when it could not be read.
-    private var fallback: [Int: PlayPlanFallbackStatus] = [:]
-    /// Per activity: a 默认结局 write whose answer got lost (the command has no receipt read of its own).
-    private var fallbackUnknown: Set<Int> = []
     private let path: L09DirectorPath?
     /// The retained coordinator for an activity (`AppSession.playDirector`); tests pass one on a fake transport.
     private let director: (Int) -> PlayDirectorCoordinator?
     private let isSignedIn: () -> Bool
-    /// What this build may send: the request gate's list (`L09DirectorGateSeam.actions`).
-    let admitted: Set<PlayDirectorAction>
-    /// This build may read the CLUB view (`L09DirectorGateSeam.readsClubView`).
+    /// Tests only: a fixed list in place of what the coordinator's service may send.
+    private let admittedOverride: Set<PlayDirectorAction>?
+    /// This build may read the CLUB view (`PlayDirectorGate.admitsClubView`).
     let readsClubView: Bool
-    /// 默认结局收尾 (PLAN_FALLBACK) is not one of the eleven; it stays off until the gate lists it.
-    let fallbackAdmitted: Bool
 
     init(session: AppSession) {
-        self.session = session
         path = L09DirectorPath()
-        admitted = L09DirectorGateSeam.actions()
-        readsClubView = L09DirectorGateSeam.readsClubView()
-        fallbackAdmitted = false
+        admittedOverride = nil
+        readsClubView = PlayDirectorGate.admitsClubView
         director = { [weak session] (activityID: Int) -> PlayDirectorCoordinator? in session?.playDirector(activityID: activityID) }
         isSignedIn = { [weak session] () -> Bool in
             guard let session else { return false }
@@ -47,14 +37,25 @@ import SwiftUI
 
     /// Tests: the coordinator without an `AppSession` (no default-ending reads, no network path).
     init(director: @escaping (Int) -> PlayDirectorCoordinator?, signedIn: @escaping () -> Bool,
-         admitted: Set<PlayDirectorAction> = Set(PlayDirectorAction.allCases), readsClubView: Bool = true) {
-        session = nil
+         admitted: Set<PlayDirectorAction>? = nil, readsClubView: Bool = true) {
         path = nil
         self.director = director
         isSignedIn = signedIn
-        self.admitted = admitted
+        admittedOverride = admitted
         self.readsClubView = readsClubView
-        fallbackAdmitted = false
+    }
+
+    /// What this build may send on this coordinator: per action, `PlayDirectorGate.capability(for:enabled:)` on the
+    /// service the app gave it (`.clubDirectorConsole` sends exactly `PlayDirectorGate.admittedActions`).
+    func admitted(_ model: PlayDirectorCoordinator) -> Set<PlayDirectorAction> {
+        if let admittedOverride { return admittedOverride }
+        return Self.admitted(enabled: model.service.enabled)
+    }
+
+    static func admitted(enabled: Set<PlayExperienceCapability>) -> Set<PlayDirectorAction> {
+        Set(PlayDirectorAction.allCases.filter { (action: PlayDirectorAction) -> Bool in
+            PlayDirectorGate.capability(for: action, enabled: enabled) != nil
+        })
     }
 
     var l09CanRead: Bool { readsClubView }
@@ -70,7 +71,6 @@ import SwiftUI
             return L09DirLiveState(desk: nil, failure: .error, write: .idle)
         }
         await model.load()
-        await readFallback(activityID: activityID, model: model)
         return state(model, activityID: activityID, write: nil)
     }
 
@@ -78,14 +78,17 @@ import SwiftUI
         guard isSignedIn(), let model = director(activityID) else {
             return L09DirLiveState(desk: nil, failure: .signedOut, write: .idle)
         }
-        if case .fallback(let reason) = intent {
-            return await sendFallback(activityID: activityID, reason: reason, model: model)
-        }
-        guard model.phase == "ready", model.pending == nil, let projection = model.projection,
-              let command = L09DirectorMap.command(intent, projection: projection),
-              admitted.contains(command.action), projection.allows(command) else {
-            // Nothing was sent: the control is stale. Read again so the page shows what the server holds now.
+        if model.pending == nil, model.phase != "ready", model.phase != "submitting" {
+            // A read is running (the 15 s poll) or the last one failed: read once, then decide on that projection.
             await model.load()
+        }
+        guard model.phase == "ready", model.pending == nil, let projection = model.projection else {
+            // Nothing was sent: a lost answer is still open, or the read failed.
+            return state(model, activityID: activityID, write: model.phase == "unknown" ? nil : .rejected)
+        }
+        guard let command = L09DirectorMap.command(intent, projection: projection),
+              admitted(model).contains(command.action), projection.allows(command) else {
+            // The control is really gone on the server's newest projection: say so, show that projection.
             return state(model, activityID: activityID, write: .conflict)
         }
         resend[activityID] = false
@@ -96,16 +99,6 @@ import SwiftUI
     func l09DirectorSettle(activityID: Int) async -> L09DirLiveState {
         guard isSignedIn(), let model = director(activityID) else {
             return L09DirLiveState(desk: nil, failure: .signedOut, write: .idle)
-        }
-        if fallbackUnknown.contains(activityID) {
-            // PLAN_FALLBACK has no receipt read: settle it by reading the session and its eligibility again.
-            await model.load()
-            await readFallback(activityID: activityID, model: model)
-            guard model.projection != nil, model.phase == "ready" else {
-                return state(model, activityID: activityID, write: .unknown(resend: false))
-            }
-            fallbackUnknown.remove(activityID)
-            return state(model, activityID: activityID, write: .idle)
         }
         guard model.phase == "unknown" else { return state(model, activityID: activityID, write: nil) }
         if resend[activityID] == true {
@@ -134,7 +127,6 @@ import SwiftUI
         case "ready":
             // `accept` sets `ready` only after an APPLIED receipt and the projection read that follows it.
             resend[activityID] = false
-            await readFallback(activityID: activityID, model: model)
             return state(model, activityID: activityID, write: model.receipt?.outcome == "APPLIED" ? .applied : .idle)
         case "unknown":
             return state(model, activityID: activityID, write: .unknown(resend: resend[activityID] ?? false))
@@ -148,57 +140,15 @@ import SwiftUI
         }
     }
 
-    /// 默认结局收尾, as the old screen sent it (`AppSession+PopupsClose.swift` `submitPlanFallback`). The reply does
-    /// not say APPLIED apart from PENDING, so the page says nothing but what the read after it shows.
-    private func sendFallback(activityID: Int, reason: String, model: PlayDirectorCoordinator) async -> L09DirLiveState {
-        guard fallbackAdmitted, model.phase == "ready", let projection = model.projection, fallback[activityID]?.available == true,
-              fallback[activityID]?.controlRevision == projection.revision,
-              (try? PlayPlanFallbackStatus.validatedReason(reason)) != nil,
-              let token = session?.token, AuthRequestBuilder.isValidToken(token) else {
-            await model.load()
-            await readFallback(activityID: activityID, model: model)
-            return state(model, activityID: activityID, write: .conflict)
-        }
-        // The coordinator's own service: no second transport, no capability set of the page's own.
-        let service = model.service
-        do {
-            _ = try await service.submitPlanFallback(activityID: activityID, expectedRevision: projection.revision, reason: reason, token: token)
-            await model.load()
-            await readFallback(activityID: activityID, model: model)
-            return state(model, activityID: activityID, write: .idle)
-        } catch PlayExperienceError.rejected(let code, _) {
-            await model.load()
-            await readFallback(activityID: activityID, model: model)
-            return state(model, activityID: activityID, write: code == 409 ? .conflict : .rejected)
-        } catch {
-            fallbackUnknown.insert(activityID)
-            return state(model, activityID: activityID, write: .unknown(resend: false))
-        }
-    }
-
-    private func readFallback(activityID: Int, model: PlayDirectorCoordinator) async {
-        guard fallbackAdmitted, let projection = model.projection, projection.sessionID != nil,
-              ["RUNNING", "PAUSED"].contains(projection.status.uppercased()),
-              let token = session?.token, AuthRequestBuilder.isValidToken(token) else {
-            fallback[activityID] = nil
-            return
-        }
-        fallback[activityID] = try? await model.service.planFallbackStatus(activityID: activityID, expectedRevision: projection.revision, token: token)
-    }
-
     // MARK: State
 
     /// The coordinator in the page's words. `write` nil: what the coordinator's phase says on its own.
     private func state(_ model: PlayDirectorCoordinator, activityID: Int, write: L09DirWrite?) -> L09DirLiveState {
         let phaseWrite: L09DirWrite
-        if fallbackUnknown.contains(activityID) {
-            phaseWrite = .unknown(resend: false)
-        } else {
-            switch model.phase {
-            case "submitting": phaseWrite = .sending
-            case "unknown": phaseWrite = .unknown(resend: resend[activityID] ?? false)
-            default: phaseWrite = .idle
-            }
+        switch model.phase {
+        case "submitting": phaseWrite = .sending
+        case "unknown": phaseWrite = .unknown(resend: resend[activityID] ?? false)
+        default: phaseWrite = .idle
         }
         let shown: L09DirWrite
         if case .unknown = phaseWrite { shown = phaseWrite } else { shown = write ?? phaseWrite }
@@ -209,8 +159,7 @@ import SwiftUI
             if model.phase == "loading" || model.phase == "idle" { return .loading }
             return L09DirLiveState(desk: nil, failure: Self.failure(model.issue, offline: path?.offline ?? false), write: .idle)
         }
-        let desk = L09DirectorMap.desk(projection, admitted: admitted, fallback: fallback[activityID],
-                                       recapReady: model.phase == "ready")
+        let desk = L09DirectorMap.desk(projection, admitted: admitted(model), recapReady: model.phase == "ready")
         return L09DirLiveState(desk: desk, failure: nil, write: shown)
     }
 
@@ -286,7 +235,6 @@ enum L09DirectorMap {
         case .reject(let submissionID, let reason):
             guard let row = PlayDirectorIncidents.rows(projection).first(where: { $0.kind == .pendingSubmit && $0.submissionID == submissionID }) else { return nil }
             return PlayDirectorIncidents.command(row, mode: .reject, reason: reason, projection: projection)
-        case .fallback: return nil
         }
     }
 
@@ -302,7 +250,7 @@ enum L09DirectorMap {
 
     /// `admitted`: what this build may send. A control is the server's list ∩ `allows` ∩ `admitted`; 暂停本站 and 兜底完成
     /// also need CLUB_STATION_RESUME (a stop must never be paused with no way back).
-    static func desk(_ projection: PlayDirectorProjection, admitted: Set<PlayDirectorAction>, fallback: PlayPlanFallbackStatus?, recapReady: Bool) -> L09DirDesk {
+    static func desk(_ projection: PlayDirectorProjection, admitted: Set<PlayDirectorAction>, recapReady: Bool) -> L09DirDesk {
         func sendable(_ intent: L09DirIntent) -> Bool {
             guard let command = command(intent, projection: projection), admitted.contains(command.action) else { return false }
             return projection.allows(command)
@@ -346,7 +294,6 @@ enum L09DirectorMap {
             }
         }
         if recapReady, projection.club["recap"]["exportAvailable"].bool == true { controls.insert(.recapExport) }
-        if let fallback, fallback.available, fallback.controlRevision == projection.revision { controls.insert(.fallback) }
         let readiness = projection.club["readiness"]
         return L09DirDesk(
             stage: stage(projection.status),
@@ -505,15 +452,6 @@ enum L09DirectorMap {
         }
         return nil
     }
-}
-
-/// The request gate, read in one place. `build/director-gate-1224` adds `PlayDirectorGate` in Core (the CLUB read and the
-/// admitted actions); once it is in, these two lines read `PlayDirectorGate.admitsClubView` and
-/// `PlayDirectorGate.admittedActions`, and every entry and button follows without another change. Until then this build
-/// may neither read nor send, so the live app has no 活动导演台 / 队伍状态 entry (tests pass their own list).
-enum L09DirectorGateSeam {
-    static func readsClubView() -> Bool { false }
-    static func actions() -> Set<PlayDirectorAction> { [] }
 }
 
 /// Whether the device has a network path, so a failed first read says 网络连接失败 rather than 加载失败.

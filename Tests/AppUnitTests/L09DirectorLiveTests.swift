@@ -31,7 +31,7 @@ import L09ClubOffice
     }
 
     func testRunningDeskOffersWhatTheServerAllows() throws {
-        let desk = L09DirectorMap.desk(try Self.projection("RUNNING", actions: Self.everything), admitted: Self.all, fallback: nil, recapReady: true)
+        let desk = L09DirectorMap.desk(try Self.projection("RUNNING", actions: Self.everything), admitted: Self.all, recapReady: true)
         XCTAssertEqual(desk.stage, .running)
         XCTAssertEqual(desk.title, "外滩夜行 · 霓虹拾光")
         XCTAssertEqual(desk.topicID, 3021)
@@ -50,11 +50,11 @@ import L09ClubOffice
     }
 
     func testControlsHideWhenTheActionIsNotAvailableOrTheBuildCannotSend() throws {
-        let only = L09DirectorMap.desk(try Self.projection("RUNNING", actions: ["FINISH"]), admitted: Self.all, fallback: nil, recapReady: true)
+        let only = L09DirectorMap.desk(try Self.projection("RUNNING", actions: ["FINISH"]), admitted: Self.all, recapReady: true)
         XCTAssertEqual(only.controls, [.finish])
         XCTAssertTrue(only.chapters.isEmpty)
         XCTAssertTrue(only.incidents.allSatisfy { $0.modes.isEmpty })
-        let closed = L09DirectorMap.desk(try Self.projection("RUNNING", actions: Self.everything), admitted: [], fallback: nil, recapReady: true)
+        let closed = L09DirectorMap.desk(try Self.projection("RUNNING", actions: Self.everything), admitted: [], recapReady: true)
         XCTAssertTrue(closed.controls.isEmpty)
         XCTAssertTrue(closed.incidents.allSatisfy { $0.modes.isEmpty })
     }
@@ -63,21 +63,21 @@ import L09ClubOffice
         let projection = try Self.projection("RUNNING", actions: Self.everything)
         // Build's first list: no TAKEOVER_ROLE, no CLUB_STATION_RESUME.
         let gate: Set<PlayDirectorAction> = [.prepare, .start, .finish, .unlock, .assign, .broadcast, .visibility, .pause, .reject]
-        let desk = L09DirectorMap.desk(projection, admitted: gate, fallback: nil, recapReady: true)
+        let desk = L09DirectorMap.desk(projection, admitted: gate, recapReady: true)
         XCTAssertFalse(desk.controls.contains(.takeover))
         XCTAssertFalse(desk.controls.contains(.resume))
         // The pair: without RESUME no stop can be paused (neither 暂停本站 nor 兜底完成).
         XCTAssertFalse(desk.controls.contains(.pause))
         XCTAssertEqual(desk.incidents.map(\.modes), [[], [], [.reject]])
         XCTAssertTrue(desk.controls.isSuperset(of: [.finish, .unlock, .assign, .broadcast, .leaderboard, .reject]))
-        XCTAssertTrue(L09DirectorMap.desk(projection, admitted: [], fallback: nil, recapReady: true).controls.isEmpty)
+        XCTAssertTrue(L09DirectorMap.desk(projection, admitted: [], recapReady: true).controls.isEmpty)
     }
 
     func testFallbackCompletionNeedsTheStopsOnePlan() throws {
         let plan = #","stations":[{"nodeId":703,"nodeName":"上海大厦","status":"ACTIVE","pendingVerificationCount":1,"fallbackPlanOptions":[{"planCode":"INDOOR","version":2}]}]"#
         let raw = try PlayExperienceSyntheticFixtures.wire(#"{"perspective":"CLUB","activityId":41,"sessionId":501,"revision":2,"status":"RUNNING","availableActions":["CLUB_STATION_PAUSE","CLUB_STATION_RESUME"],"club":{"teams":[]\#(plan)}}"#)
         let projection = try PlayDirectorProjection(raw, activityID: 41)
-        let desk = L09DirectorMap.desk(projection, admitted: Self.all, fallback: nil, recapReady: true)
+        let desk = L09DirectorMap.desk(projection, admitted: Self.all, recapReady: true)
         XCTAssertEqual(desk.incidents.map(\.modes), [[.pause, .fallback]])
         let pause = L09DirectorMap.command(.pauseStation(nodeID: 703, reason: "排队过长", fallbackPlan: false), projection: projection)
         XCTAssertNil(pause?.payload["fallbackPlanCode"])
@@ -112,41 +112,59 @@ import L09ClubOffice
     }
 
     func testStartShowsOnlyWhenEveryStationAndTeamIsReady() throws {
-        let ready = L09DirectorMap.desk(try Self.projection("READY", actions: ["START"]), admitted: Self.all, fallback: nil, recapReady: true)
+        let ready = L09DirectorMap.desk(try Self.projection("READY", actions: ["START"]), admitted: Self.all, recapReady: true)
         XCTAssertEqual(ready.stage, .preparing)
         XCTAssertTrue(ready.controls.contains(.start))
         let raw = try PlayExperienceSyntheticFixtures.wire(#"{"perspective":"CLUB","activityId":41,"sessionId":501,"revision":2,"status":"READY","availableActions":["START"],"club":{"readiness":{"requiredStations":2,"readyStations":1,"teamsReady":true,"blockers":["第 2 站 礼查饭店 未准备"]},"stations":[],"teams":[]}}"#)
-        let waiting = L09DirectorMap.desk(try PlayDirectorProjection(raw, activityID: 41), admitted: Self.all, fallback: nil, recapReady: true)
+        let waiting = L09DirectorMap.desk(try PlayDirectorProjection(raw, activityID: 41), admitted: Self.all, recapReady: true)
         XCTAssertFalse(waiting.controls.contains(.start))
         XCTAssertEqual(waiting.blockers, ["第 2 站 礼查饭店 未准备"])
     }
 
     func testNotPreparedOffersPrepare() throws {
         let raw = try PlayExperienceSyntheticFixtures.wire(#"{"perspective":"CLUB","activityId":41,"sessionId":null,"revision":0,"status":"NOT_PREPARED","availableActions":["PREPARE"]}"#)
-        let desk = L09DirectorMap.desk(try PlayDirectorProjection(raw, activityID: 41), admitted: Self.all, fallback: nil, recapReady: true)
+        let desk = L09DirectorMap.desk(try PlayDirectorProjection(raw, activityID: 41), admitted: Self.all, recapReady: true)
         XCTAssertEqual(desk.stage, .notStarted)
         XCTAssertEqual(desk.controls, [.prepare])
     }
 
     func testEndedDeskCarriesTheSafeRecapAndTheLeaderboardSwitch() throws {
         let recap = #","recap":{"schemaVersion":"GAME_RECAP_V1","generatedAt":"2026-12-23 21:10:00","exportAvailable":true,"metrics":[],"stations":[],"funnel":{"paidPlayers":24,"arrivedPlayers":18,"taskSubmitters":16,"normalCompleters":14,"fallbackCompleters":3,"finishedTeams":3},"hints":{"level1Uses":2,"level2Uses":1,"answerReveals":0},"incidents":{"merchantPauseEvents":1,"merchantFallbackCompletions":1,"playerRejectedSubmissions":1},"collaboration":{"eligibleTeams":4,"completedTeams":3,"ratePercent":75},"takeovers":{"count":0}}"#
-        let desk = L09DirectorMap.desk(try Self.projection("FINISHED", actions: ["SET_LEADERBOARD_VISIBILITY"], extra: recap), admitted: Self.all, fallback: nil, recapReady: true)
+        let desk = L09DirectorMap.desk(try Self.projection("FINISHED", actions: ["SET_LEADERBOARD_VISIBILITY"], extra: recap), admitted: Self.all, recapReady: true)
         XCTAssertEqual(desk.stage, .ended)
         XCTAssertEqual(desk.recap, L09DirRecapLive(paid: 24, arrived: 18, submitted: 16, completedTeams: 3, eligibleTeams: 4, normalCompleters: 14, fallbackCompleters: 3))
         XCTAssertEqual(desk.leaderboardVisible, false)
         XCTAssertTrue(desk.controls.contains(.leaderboard))
         XCTAssertTrue(desk.controls.contains(.recapExport))
-        XCTAssertFalse(L09DirectorMap.desk(try Self.projection("FINISHED", actions: [], extra: recap), admitted: Self.all, fallback: nil, recapReady: false)
+        XCTAssertFalse(L09DirectorMap.desk(try Self.projection("FINISHED", actions: [], extra: recap), admitted: Self.all, recapReady: false)
             .controls.contains(.recapExport))
     }
 
-    func testDefaultEndingOnlyWhenTheServerSaysItIsAvailableForThisRevision() throws {
-        let projection = try Self.projection("RUNNING", actions: [])
-        let open = PlayPlanFallbackStatus(known: true, available: true, reason: "", controlRevision: 2)
-        let stale = PlayPlanFallbackStatus(known: true, available: true, reason: "", controlRevision: 1)
-        XCTAssertTrue(L09DirectorMap.desk(projection, admitted: [], fallback: open, recapReady: true).controls.contains(.fallback))
-        XCTAssertFalse(L09DirectorMap.desk(projection, admitted: Self.all, fallback: stale, recapReady: true).controls.contains(.fallback))
-        XCTAssertFalse(L09DirectorMap.desk(projection, admitted: Self.all, fallback: nil, recapReady: true).controls.contains(.fallback))
+    func testOnlyWhatTheConsoleCapabilitySendsHasAControl() throws {
+        // The App Store build's service: `.clubDirectorConsole` only, never `.directorCommands`.
+        let console = L09DirectorLive.admitted(enabled: [.reads, .clubDirectorConsole])
+        XCTAssertEqual(console, PlayDirectorGate.admittedActions)
+        XCTAssertTrue(L09DirectorLive.admitted(enabled: [.reads]).isEmpty)
+        let projection = try Self.projection("RUNNING", actions: Self.everything)
+        let desk = L09DirectorMap.desk(projection, admitted: console, recapReady: true)
+        for control in [L09DirControl.finish, .unlock, .assign, .broadcast, .leaderboard, .pause, .resume, .reject] {
+            XCTAssertEqual(desk.controls.contains(control), true, control.rawValue)
+        }
+        XCTAssertEqual(desk.controls.contains(.takeover), PlayDirectorGate.admittedActions.contains(.takeover))
+        // An action the list lacks has no control.
+        let withoutBroadcast = L09DirectorMap.desk(projection, admitted: console.subtracting([.broadcast]), recapReady: true)
+        XCTAssertFalse(withoutBroadcast.controls.contains(.broadcast))
+    }
+
+    func testATapAfterAFailedReadReadsOnceThenSends() async {
+        let script = Script()
+        let (live, model) = live(script)
+        script.failViews = 1
+        _ = await live.l09Director(activityID: 41)
+        XCTAssertNotEqual(model.phase, "ready")
+        let sent = await live.l09DirectorSend(activityID: 41, .finish)
+        XCTAssertEqual(sent.write, .applied, "no 活动已更新 when nothing changed")
+        XCTAssertEqual(script.commands, 1)
     }
 
     func testIntentsBecomeTheExistingCommands() throws {
@@ -176,11 +194,13 @@ import L09ClubOffice
         var command: (Script, PlayWireValue) throws -> (Data, Int) = { script, body in try script.applied(body) }
         var receipt: (Script, URLRequest) throws -> (Data, Int) = { _, _ in throw URLError(.timedOut) }
         var lastRequestID: String?
+        var failViews = 0
 
         func send(_ request: URLRequest) async throws -> (Data, Int) {
             let path = request.url?.path ?? ""
             if path.hasSuffix("/game/session/view") {
                 views += 1
+                if failViews > 0 { failViews -= 1; throw URLError(.timedOut) }
                 let body = try PlayExperienceSyntheticFixtures.wire(#"{"perspective":"CLUB","activityId":41,"sessionId":501,"revision":\#(revision),"status":"RUNNING","availableActions":["FINISH","BROADCAST"],"club":{"teams":[{"teamId":61,"name":"一队 · 梧桐","memberCount":2}],"stations":[]}}"#)
                 return try envelope(body)
             }

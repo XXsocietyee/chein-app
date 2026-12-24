@@ -18,7 +18,7 @@ enum L09DirLivePlan {
 
     /// One 现场 tool row and what it opens.
     enum Tool: Equatable {
-        case liveBoard, teams, unlock, roles, incidents, broadcast, fallback
+        case liveBoard, teams, unlock, roles, incidents, broadcast
     }
 
     static func heroStatus(_ stage: L09DirStage) -> CheinCopy {
@@ -49,8 +49,9 @@ enum L09DirLivePlan {
         }
     }
 
-    /// The hero shortcuts with something behind them: only 更多 (编辑主题内容, 退出与暂停规则).
-    static func rounds(_ desk: L09DirDesk) -> [L09DirRound] { [.more] }
+    /// The hero shortcuts with something behind them: none. 商家, 成员 and 团码 have no server; 更多 would hold only
+    /// 退出与暂停规则, which the bottom bar already opens (编辑主题内容 needs an edit right the read doesn't carry).
+    static func rounds(_ desk: L09DirDesk) -> [L09DirRound] { [] }
 
     /// 现场 (running and paused): the tools the desk can back, in the design's order.
     static func tools(_ desk: L09DirDesk) -> [Tool] {
@@ -61,7 +62,6 @@ enum L09DirLivePlan {
         if !desk.members.isEmpty, desk.controls.contains(.assign) || desk.controls.contains(.takeover) { tools.append(.roles) }
         if !desk.incidents.isEmpty { tools.append(.incidents) }
         if desk.controls.contains(.broadcast) { tools.append(.broadcast) }
-        if desk.controls.contains(.fallback) { tools.append(.fallback) }
         return tools
     }
 
@@ -73,7 +73,6 @@ enum L09DirLivePlan {
         case .roles: CheinCopy(zh: "角色分配", en: "Role assignment")
         case .incidents: CheinCopy(zh: "现场事件", en: "On-site events")
         case .broadcast: CheinCopy(zh: "定向广播", en: "Targeted broadcast")
-        case .fallback: CheinCopy(zh: "默认结局收尾", en: "Default ending")
         }
     }
 
@@ -85,7 +84,6 @@ enum L09DirLivePlan {
         case .roles: "pencil"
         case .incidents: "info.circle"
         case .broadcast: "megaphone"
-        case .fallback: "flag.checkered"
         }
     }
 
@@ -104,7 +102,7 @@ enum L09DirLivePlan {
             return open > 0 ? CheinCopy(zh: "\(open) 人待分配", en: "\(open) unassigned") : nil
         case .incidents:
             return CheinCopy(zh: "\(desk.incidents.count)", en: "\(desk.incidents.count)")
-        case .broadcast, .fallback:
+        case .broadcast:
             return nil
         }
     }
@@ -300,6 +298,31 @@ enum L09DirLivePlan {
         }
     }
 
+    /// 确认发送 is off only while nothing is chosen or the server's count is known and 0 (unknown is not zero).
+    static func canSend(_ desk: L09DirDesk, audience: L09DirAudience?) -> Bool {
+        switch audience {
+        case .none: return false
+        case .all?: return !desk.teams.isEmpty && receivers(desk, audience: .all)?.people != 0
+        case .team(let id)?: return desk.teams.contains { $0.teamID == id } && receivers(desk, audience: audience)?.people != 0
+        case .role(let code)?: return desk.roles.contains { $0.code == code } && receivers(desk, audience: audience)?.people != 0
+        }
+    }
+
+    /// 发送前预览: n 人 · m 队 when the server sent the counts, else who it goes to without a number.
+    static func previewLine(_ desk: L09DirDesk, audience: L09DirAudience?) -> CheinCopy {
+        if let known = receivers(desk, audience: audience) { return preview(known) }
+        switch audience {
+        case .none: return CheinCopy(zh: "未选择", en: "None")
+        case .all?: return CheinCopy(zh: "全部在场成员", en: "Everyone on site")
+        case .team(let id)?:
+            guard let index = desk.teams.firstIndex(where: { $0.teamID == id }) else { return CheinCopy(zh: "未选择", en: "None") }
+            return teamName(desk.teams[index], index: index)
+        case .role(let code)?:
+            guard let label = desk.roles.first(where: { $0.code == code })?.label else { return CheinCopy(zh: "未选择", en: "None") }
+            return CheinCopy(zh: label, en: label)
+        }
+    }
+
     static func preview(_ receivers: (people: Int, teams: Int?)?) -> CheinCopy {
         guard let receivers else { return CheinCopy(zh: "未选择", en: "None") }
         guard let teams = receivers.teams else { return CheinCopy(zh: "\(receivers.people) 人", en: "\(receivers.people) people") }
@@ -355,7 +378,7 @@ enum L09DirLivePlan {
         switch intent {
         case .prepare: return CheinCopy(zh: "已开始准备", en: "Preparation started")
         case .start: return CheinCopy(zh: "活动已开始", en: "Event started")
-        case .finish, .leaderboard, .fallback: return nil
+        case .finish, .leaderboard: return nil
         case .unlock(let id, _):
             let name = desk?.chapters.first { $0.id == id }?.title
             guard let name else { return CheinCopy(zh: "已解锁章节", en: "Chapter unlocked") }
@@ -394,5 +417,18 @@ enum L09DirLivePlan {
     /// The page reads again on its own while the event runs.
     static func polls(_ desk: L09DirDesk?) -> Bool {
         desk?.stage == .running || desk?.stage == .paused
+    }
+
+    /// One 15 s tick: read while the event runs and no write is open (a write or an unknown answer keeps its state).
+    static func readsOnTick(_ desk: L09DirDesk?, write: L09DirWrite) -> Bool {
+        polls(desk) && !locked(write)
+    }
+
+    /// A failed refresh keeps the last confirmed console, except when the right or the session is gone: then the
+    /// page shows that state (no permission, signed out).
+    static func keepLastDesk(shown: L09DirDesk?, next: L09DirLiveState) -> L09DirLiveState {
+        guard next.desk == nil, let failure = next.failure, failure != .signedOut, failure != .noPermission,
+              let shown else { return next }
+        return L09DirLiveState(desk: shown, failure: nil, write: next.write)
     }
 }

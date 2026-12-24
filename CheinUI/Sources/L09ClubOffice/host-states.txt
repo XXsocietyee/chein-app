@@ -1,5 +1,6 @@
 club-director@live-preparing
 club-director@live-running
 club-director@live-ended
+club-director@live-recap
 club-director@live-before
 club-director@live-paused

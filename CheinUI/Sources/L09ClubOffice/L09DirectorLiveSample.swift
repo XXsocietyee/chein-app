@@ -129,9 +129,6 @@ final class L09DirectorLiveSample: L09DirectorData {
                 guard row.submissionID == id else { return row }
                 return L09DirIncidentLive(id: row.id, kind: .rejected, place: row.place, detail: reason, nodeID: nil, submissionID: id, modes: [])
             }
-        case .fallback:
-            stage = .ended
-            incidents = []
         }
     }
 

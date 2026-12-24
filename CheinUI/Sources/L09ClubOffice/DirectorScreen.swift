@@ -854,7 +854,7 @@ struct DirectorScreen: View {
             if CheinData.samplesAllowed { office.report(CheinCopy(zh: "主题已结束", en: "Theme ended"), .success) }
         case .notReady:
             sheet = .merchants
-        case .pauseStation, .fallback:
+        case .pauseStation:
             break
         }
     }

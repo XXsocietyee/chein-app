@@ -23,7 +23,7 @@ struct DirectorLiveScreen: View {
     @State private var asking = false
     @State private var signingIn = false
     @State private var sentTick = 0
-    /// The intent behind the open confirm (结束活动, 暂停本站, 默认结局收尾).
+    /// The intent behind the open confirm (结束活动, 暂停本站 / 兜底完成).
     @State private var pendingIntent: L09DirIntent?
     // 章节控制
     @State private var chapterID: Int?
@@ -42,8 +42,6 @@ struct DirectorLiveScreen: View {
     @State private var broadcastTeam: Int?
     @State private var broadcastRole: String?
     @State private var broadcastText = ""
-    // 默认结局收尾
-    @State private var fallbackReason = ""
 
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
@@ -62,7 +60,7 @@ struct DirectorLiveScreen: View {
             content
                 .animation(CheinMotion.push, value: desk?.stage)
         }
-        .refreshable { await reload() }
+        .refreshable { await reload(loud: true) }
         .safeAreaInset(edge: .bottom, spacing: 0) { bottom }
         .clubSheet(item: $sheet, kind: { (pill: L09DirPill) -> CheinPresentationKind in
             pill.tall || pill == .incidents ? .tall : .medium
@@ -91,18 +89,20 @@ struct DirectorLiveScreen: View {
         .cheinHaptic(.medium, trigger: sentTick)
         .task(id: activityID) {
             await reload()
-            while !Task.isCancelled, L09DirLivePlan.polls(desk) {
+            // The loop lives as long as the page: it reads only while the event runs (so it starts after 开始活动 or a
+            // first read that failed and was retried) and ends when the page is gone.
+            while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(15))
                 guard !Task.isCancelled else { return }
-                // A write in flight or an unknown answer keeps its own state; the read waits for the next tick.
-                if !locked { await reload() }
+                if L09DirLivePlan.readsOnTick(desk, write: live.write) { await reload() }
             }
         }
     }
 
     // MARK: Reads and writes
 
-    private func reload() async {
+    /// `loud`: a pull to refresh that fails says 加载失败; the 15 s read stays quiet.
+    private func reload(loud: Bool = false) async {
         guard let activityID else {
             live = L09DirLiveState(desk: nil, failure: .missingParam, write: .idle)
             return
@@ -110,13 +110,11 @@ struct DirectorLiveScreen: View {
         let ticket = sequencer.next()
         let next: L09DirLiveState = await data.l09Director(activityID: activityID)
         guard sequencer.accept(ticket) else { return }
-        withAnimation(CheinMotion.push) { live = keepLastDesk(next) }
-    }
-
-    /// A failed refresh keeps the last confirmed console; only a first read shows the failure.
-    private func keepLastDesk(_ next: L09DirLiveState) -> L09DirLiveState {
-        guard next.desk == nil, next.failure != nil, next.failure != .signedOut, let shown = live.desk else { return next }
-        return L09DirLiveState(desk: shown, failure: nil, write: next.write)
+        let kept = L09DirLivePlan.keepLastDesk(shown: live.desk, next: next)
+        withAnimation(CheinMotion.push) { live = kept }
+        if loud, next.failure != nil, kept.desk != nil {
+            office.report(CheinCopy(zh: "加载失败", en: "Couldn't load"), .warning)
+        }
     }
 
     private func send(_ intent: L09DirIntent) {
@@ -237,9 +235,7 @@ struct DirectorLiveScreen: View {
     private func console(_ desk: L09DirDesk) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             L09DirHero(activity: heroActivity, status: L09DirLivePlan.heroStatus(desk.stage), ended: desk.stage == .ended,
-                       rounds: L09DirLivePlan.rounds(desk)) { round in
-                if round == .more { sheet = .more }
-            }
+                       rounds: L09DirLivePlan.rounds(desk)) { _ in }
             let tools: [L09DirLivePlan.Tool] = L09DirLivePlan.tools(desk)
             if !tools.isEmpty {
                 L09DirSection(title: CheinCopy(zh: "现场", en: "On site"))
@@ -266,7 +262,6 @@ struct DirectorLiveScreen: View {
         case .roles: .roles
         case .incidents: .incidents
         case .broadcast: .broadcast
-        case .fallback: .fallback
         }
     }
 
@@ -406,7 +401,6 @@ struct DirectorLiveScreen: View {
             incidentID = first?.id; incidentMode = first?.modes.first; incidentReason = ""
         case .broadcast:
             scope = 0; broadcastTeam = nil; broadcastRole = nil
-        case .fallback: fallbackReason = ""
         default: break
         }
     }
@@ -419,9 +413,7 @@ struct DirectorLiveScreen: View {
             case .roles: rolesSheet(desk)
             case .incidents: incidentsSheet(desk)
             case .broadcast: broadcastSheet(desk)
-            case .more: moreSheet(desk)
             case .rules: rulesSheet
-            case .fallback: fallbackSheet
             default: EmptyView()
             }
         }
@@ -670,35 +662,17 @@ struct DirectorLiveScreen: View {
             CheinTextField(CheinCopy(zh: "广播内容", en: "Broadcast message").text(lang), text: $broadcastText,
                            limit: L09DirLivePlan.broadcastLimit, submitLabel: .done)
             VStack(spacing: 0) {
-                L09DirRow(title: CheinCopy(zh: "发送前预览", en: "Preview before sending"), value: L09DirLivePlan.preview(receivers))
+                L09DirRow(title: CheinCopy(zh: "发送前预览", en: "Preview before sending"), value: L09DirLivePlan.previewLine(desk, audience: audience))
             }
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         } dock: {
             CheinButton(CheinCopy(zh: "确认发送", en: "Confirm and send").text(lang),
-                        enabled: audience != nil && (receivers?.people ?? 0) > 0 && !text.isEmpty && !locked, haptic: .medium) {
+                        enabled: L09DirLivePlan.canSend(desk, audience: audience) && !text.isEmpty && !locked, haptic: .medium) {
                 guard let audience else { return }
                 sheet = nil
                 send(.broadcast(audience, content: text))
                 broadcastText = ""
             }
-        }
-    }
-
-    /// C3 更多: only the rows with something behind them (编辑主题内容 with the theme's id, 退出与暂停规则).
-    private func moreSheet(_ desk: L09DirDesk) -> some View {
-        OfficeTallSheet(title: L09DirPill.more.title) {
-            VStack(spacing: 0) {
-                if let topicID = desk.topicID {
-                    L09DirRow(title: CheinCopy(zh: "编辑主题内容", en: "Edit theme content"), chevron: true) {
-                        sheet = nil
-                        office.open(CheinLink.to("club-topic-detail") + "?topicId=\(topicID)")
-                    }
-                }
-                L09DirRow(title: L09DirPill.rules.title, chevron: true) { sheet = .rules }
-            }
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        } dock: {
-            EmptyView()
         }
     }
 
@@ -728,20 +702,6 @@ struct DirectorLiveScreen: View {
             }
         } dock: {
             EmptyView()
-        }
-    }
-
-    /// 默认结局收尾 (where the old screen offered it): the reason, then the confirm.
-    private var fallbackSheet: some View {
-        OfficeTallSheet(title: L09DirPill.fallback.title) {
-            L09DirGroupTitle(copy: CheinCopy(zh: "收尾原因", en: "Reason"), inset: false)
-            CheinTextField(CheinCopy(zh: "收尾原因", en: "Reason").text(lang), text: $fallbackReason, limit: 500, multiline: true, submitLabel: .done)
-        } dock: {
-            let reason = fallbackReason.trimmingCharacters(in: .whitespacesAndNewlines)
-            CheinButton(CheinCopy(zh: "默认结局收尾", en: "Default ending").text(lang), enabled: !reason.isEmpty && !locked, haptic: .medium) {
-                sheet = nil
-                confirmThen(.fallback, .fallback(reason: reason))
-            }
         }
     }
 }

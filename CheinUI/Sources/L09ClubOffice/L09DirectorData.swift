@@ -27,7 +27,7 @@ public enum L09DirStage: String, Sendable, Equatable {
 /// The writes the console can offer. The provider puts one here only when the server lists the action in
 /// `availableActions` and `PlayDirectorProjection.allows` admits a command for it (and the build may send it).
 public enum L09DirControl: String, Sendable, Hashable, CaseIterable {
-    case prepare, start, finish, unlock, assign, takeover, broadcast, leaderboard, pause, resume, reject, recapExport, fallback
+    case prepare, start, finish, unlock, assign, takeover, broadcast, leaderboard, pause, resume, reject, recapExport
 }
 
 public enum L09DirStationState: String, Sendable, Equatable {
@@ -256,8 +256,6 @@ public enum L09DirIntent: Sendable, Equatable {
     case pauseStation(nodeID: Int, reason: String, fallbackPlan: Bool)
     case resumeStation(nodeID: Int)
     case reject(submissionID: Int, reason: String)
-    /// 默认结局收尾 (`PLAN_FALLBACK`), with the 1–500 character reason.
-    case fallback(reason: String)
 }
 
 /// Why the console could not be read.
