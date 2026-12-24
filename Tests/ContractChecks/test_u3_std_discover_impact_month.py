@@ -43,5 +43,13 @@ class ImpactMonthSignedOutTests(unittest.TestCase):
         self.assertNotIn('你这个月走过的路线', read(PAGE))
 
 
+class ImpactMonthLiveListTests(unittest.TestCase):
+    def test_route_list_has_no_helper_foot(self):
+        routes = between(read(LIVE), 'private var routes: some View {', 'static func monthName')
+        self.assertIn('G1BList {', routes)
+        self.assertNotIn('foot:', routes)
+        self.assertNotIn('这里只列出最近的路线', read(LIVE))
+
+
 if __name__ == '__main__':
     unittest.main()
