@@ -978,6 +978,8 @@ struct ReportPage: View {
                 .id(phase)
                 .transition(.opacity)
         }
+        // The description field: a scroll closes the keyboard.
+        .scrollDismissesKeyboard(.interactively)
         .overlay(alignment: .bottom) {
             if let undo {
                 L16RepUndoBar(text: CheinCopy(zh: "已删除截图", en: "Screenshot deleted")) { restore(undo) }
