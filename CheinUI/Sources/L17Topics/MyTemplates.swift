@@ -633,7 +633,7 @@ struct L17MyTemplates: View {
     }
 
     /// The signed-in user's own templates; favourites and imported games have no live read yet (fixtures).
-    /// True when the server answered; a failed read keeps the shown rows (pull to refresh says 加载失败).
+    /// True when the server answered; a failed read keeps the shown rows (pull to refresh says 刷新失败，请重试).
     @discardableResult
     private func loadMine() async -> Bool {
         guard let provider, provider.l17SignedIn else { return false }

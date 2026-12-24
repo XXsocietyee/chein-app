@@ -867,7 +867,7 @@ enum L17LiveCache {
     }
 
     /// `loadTheme`, and whether the server answered: a failed read over a cached theme keeps the page `normal`, and a
-    /// pull to refresh still says 加载失败.
+    /// pull to refresh still says 刷新失败，请重试.
     static func readTheme(_ key: String) async -> (phase: String, answered: Bool) {
         guard let provider, let id = themeServerID(key) else { return ("normal", false) }
         switch await provider.l17Theme(id: id) {
