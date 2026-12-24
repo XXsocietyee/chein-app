@@ -39,6 +39,9 @@ struct RefreshKeepChoiceTests {
         #expect(L09RefreshKeep.topicIndex(of: 5102, in: [5101, 5103], untouched: true) == 0)
         #expect(L09RefreshKeep.topicIndex(of: 5102, in: [5101, 5103], untouched: false) == nil)
         #expect(L09RefreshKeep.topicIndex(of: 5102, in: [], untouched: true) == nil)
+        // The next read of the same touched form: still no theme, never the first one by itself.
+        #expect(L09RefreshKeep.topicIndex(of: nil, in: [5101, 5103], untouched: false) == nil)
+        #expect(L09RefreshKeep.topicIndex(of: nil, in: [5101, 5103], untouched: true) == 0)
     }
 }
 

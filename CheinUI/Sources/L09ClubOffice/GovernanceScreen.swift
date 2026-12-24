@@ -778,8 +778,8 @@ struct GovernanceScreen: View {
         member = L09RefreshKeep.index(of: chosenMember, in: newIDs)
         transferTo = L09RefreshKeep.index(of: chosenTransfer, in: newIDs)
         // A form for someone who left the list closes: its reason must not go to another person.
-        if member < 0, form == .ban || form == .report { form = nil }
-        if transferTo < 0, form == .transferReason { form = nil }
+        if chosenMember != nil, member < 0, form == .ban || form == .report { form = nil }
+        if chosenTransfer != nil, transferTo < 0, form == .transferReason { form = nil }
         if let unbanID, !bans.contains(where: { (row: Ban) -> Bool in row.id == unbanID && row.canUnban }) {
             self.unbanID = nil
             if form == .unban { form = nil }

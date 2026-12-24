@@ -19,10 +19,11 @@ enum L09RefreshKeep {
     }
 
     /// 主题: the chosen theme by id; when it is gone, the first theme, and only while the form is untouched (nil: the
-    /// form keeps nothing it could send to another theme, and the page asks for a new choice).
+    /// form keeps nothing it could send to another theme, and the page asks for a new choice). A touched form without a
+    /// theme stays without one, however often the list is read again.
     static func topicIndex(of id: Int?, in ids: [Int], untouched: Bool) -> Int? {
         if let id, let index = ids.firstIndex(of: id) { return index }
-        guard !ids.isEmpty, untouched || id == nil else { return nil }
+        guard !ids.isEmpty, untouched else { return nil }
         return 0
     }
 
