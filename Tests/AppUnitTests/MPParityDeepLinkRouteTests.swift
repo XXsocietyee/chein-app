@@ -406,7 +406,6 @@ import XCTest
             ("pages/club/enroll/index", "clubId", ("club-enroll", ["clubId": "41"]), ("club-enroll", [:])),
             ("pages/club/enroll/index", "id", ("club-enroll", ["clubId": "41"]), ("club-enroll", [:])),
             ("pages/publish/activity/index", "id", ("my-projects", [:]), ("publish-activity", [:])),
-            ("subpackageMember/market/pass-order/index", "orderNo", ("market-pass-order", ["orderNo": "41"]), ("market", [:])),
             ("pages/play/poi-challenge/index", "poiId", ("poi-challenge", ["poiId": "41"]), ("home", [:])),
         ]
         for (path, key, good, list) in rows {
@@ -417,6 +416,19 @@ import XCTest
                 // Core rejects a broken id key on a link; a tap opens the list, never a detail that says 找不到.
                 XCTAssertTrue(tap("\(path)?\(key)=\(bad)") == list, "\(path) \(key)=\(bad)")
             }
+        }
+    }
+
+    /// The server's pass order numbers start with letters (`PPO…`): Core's rule decides, not the digits rule.
+    func testPassOrderLinkTakesTheServersOrderNumber() {
+        let path = "subpackageMember/market/pass-order/index"
+        for number in ["PPO20261224A1", "41"] {
+            XCTAssertTrue(link("\(path)?orderNo=\(number)").map { $0 == ("market-pass-order", ["orderNo": number]) } ?? false, number)
+            XCTAssertTrue(tap("\(path)?orderNo=\(number)") == ("market-pass-order", ["orderNo": number]), number)
+        }
+        XCTAssertTrue(tap(path) == ("market", [:]))
+        for bad in ["..%2Fx", "a%20b", String(repeating: "9", count: 65)] {
+            XCTAssertTrue(tap("\(path)?orderNo=\(bad)") == ("market", [:]), bad)
         }
     }
 

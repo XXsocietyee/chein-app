@@ -287,6 +287,15 @@ enum NotificationTapPage {
         let page: String
         /// The param name the page reads; nil when the page reads none and the key only picks the page.
         var param: String? = nil
+        /// What the value must be before the page gets it.
+        var check: Check = .digits
+
+        enum Check: Equatable {
+            /// A positive id.
+            case digits
+            /// A pass order number of the server (`PPO…`), by Core's own rule.
+            case passOrder
+        }
     }
 
     static let rows: [String: Row] = [
@@ -356,8 +365,9 @@ enum NotificationTapPage {
         "subpackageMember/market/gift/index": Row(page: "market-gift", reviewedOnly: ["token"]),
         "subpackageMember/market/library/index": Row(page: "market-library"),
         "subpackageMember/market/membership/index": Row(page: "market-membership"),
-        // L12 market-pass-order reads `orderNo`; only a digits number is passed, anything else opens 通行证 (orders tab).
-        "subpackageMember/market/pass-order/index": Row(page: "market", details: [Detail(key: "orderNo", page: "market-pass-order", param: "orderNo")]),
+        // L12 market-pass-order reads `orderNo` (the server's numbers start with letters); anything Core does not accept
+        // as an order number opens 通行证 (orders tab).
+        "subpackageMember/market/pass-order/index": Row(page: "market", details: [Detail(key: "orderNo", page: "market-pass-order", param: "orderNo", check: .passOrder)]),
         "subpackageMember/market/passes/index": Row(page: "market"),
         "subpackageMember/mycanyu/mycanyu": Row(page: "participation-list"),
         "subpackageMember/myinvite/myinvite": Row(page: "invite"),
@@ -440,7 +450,7 @@ enum NotificationTapPage {
         for detail in row.details {
             guard let raw = query[detail.key], !raw.isEmpty else { continue }
             // A broken id opens the list, never a detail that then says 找不到.
-            guard let id = digits(raw) else { break }
+            guard let id = checked(raw, detail.check) else { break }
             return CheinOpenRequest(page: detail.page, params: detail.param.map { [$0: id] } ?? [:])
         }
         var params: [String: String] = [:]
@@ -479,6 +489,14 @@ enum NotificationTapPage {
     private static func chat(_ id: String) -> CheinOpenRequest {
         guard let id = digits(id) else { return CheinOpenRequest(page: "im-list") }
         return CheinOpenRequest(page: "im-chat", params: ["conversation": id])
+    }
+
+    /// The value of a detail key when it is what its page reads; nil otherwise, never free text.
+    private static func checked(_ raw: String, _ check: Detail.Check) -> String? {
+        switch check {
+        case .digits: return digits(raw)
+        case .passOrder: return PlatformPassSubscriptionOrder.orderNoAllowed(raw) ? raw : nil
+        }
     }
 
     /// A positive id written as plain digits ("55"), nil otherwise.
