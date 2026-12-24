@@ -74,6 +74,12 @@ class DeadEndsFrame28(unittest.TestCase):
         tools = read('CheinUI/Sources/L04Passport/ToolsPages.swift')
         self.assertIn('if liveCursor != nil {\n                        L04Hit(haptic: .selection) { if let data = liveData { loadMoreLive(data) } }', tools)
 
+    def test_poi_challenge_too_far_on_the_quiz_step_shows_the_distance(self):
+        poi = read('CheinUI/Sources/L20Play/Poi.swift')
+        quiz = between(poi, 'if let node = live.node, live.step == "quiz", node.hasQuiz {', '} else {')
+        self.assertIn('if session.state == "too-far" {\n                            tooFar', quiz)
+        self.assertIn('live.step = current == "wrong" ? "quiz" : current', poi)
+
 
 if __name__ == '__main__':
     unittest.main()
