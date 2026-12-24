@@ -1187,6 +1187,9 @@ struct L11DockButton: View {
     let action: () -> Void
     @State private var taps = 0
 
+    /// `.r2-btn[disabled]{opacity:.4}` (proto ticketing-a/00-r2-1219f.js).
+    static let offOpacity: Double = 0.4
+
     var body: some View {
         Button {
             guard enabled, !busy else { return }
@@ -1209,10 +1212,13 @@ struct L11DockButton: View {
             }
         }
         .buttonStyle(CheinDockButtonStyle(.primary))
-        // The kit rule for a disabled button: the whole button at 46 % as one layer, and really disabled for touch and VoiceOver.
-        .disabled(!enabled)
+        // `.r2-btn[disabled]{opacity:.4;pointer-events:none}`: the finished button fades once, as one picture, to 40 %
+        // (black word on 40 % white). `.disabled` would let the kit style fade it a second time (0.46 × 0.46, 54/255
+        // grey), so the off state is taken from touch here and the action guard above stays.
         .compositingGroup()
-        .opacity(enabled ? 1 : CheinButton.disabledOpacity)
+        .opacity(enabled ? 1 : L11DockButton.offOpacity)
+        .allowsHitTesting(enabled)
+        .accessibilityRemoveTraits(enabled ? [] : .isButton)
         .accessibilityLabel(Text(title))
         .cheinHaptic(haptic, trigger: taps)
     }

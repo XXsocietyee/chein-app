@@ -26,5 +26,28 @@ class CheckoutSuccessTitle(unittest.TestCase):
         self.assertNotIn(".frame(height", title)
 
 
+def body(source, head):
+    """The text of the declaration that starts with `head`, up to its closing brace at column 0."""
+    return source.split(head, 1)[1].split("\n}\n", 1)[0]
+
+
+class DockButtonFadesOnce(unittest.TestCase):
+    """`.r2-btn[disabled]{opacity:.4}`: the switched-off dock button is one 40 % fade of the finished button.
+
+    `.disabled` makes the kit's CheinDockButtonStyle fade itself (CheinDisabledLook, 0.46); a second fade on top
+    left the word at 54/255 grey instead of 102.
+    """
+
+    def test_one_fade_of_40_percent(self):
+        dock = body(read("Chrome.swift"), "struct L11DockButton: View {")
+        self.assertIn("static let offOpacity: Double = 0.4", dock)
+        self.assertIn(".compositingGroup()\n        .opacity(enabled ? 1 : L11DockButton.offOpacity)", dock)
+        self.assertNotIn(".disabled(", dock)
+        self.assertNotIn("CheinButton.disabledOpacity", dock)
+        self.assertEqual(dock.count(".opacity("), 1)
+        self.assertIn(".allowsHitTesting(enabled)", dock)
+        self.assertIn("guard enabled, !busy else { return }", dock)
+
+
 if __name__ == "__main__":
     unittest.main()
