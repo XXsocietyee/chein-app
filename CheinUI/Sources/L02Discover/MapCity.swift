@@ -724,6 +724,7 @@ struct L02CityPicker: View {
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var mode = ""
     @State private var query = ""
     @State private var recent: [String] = L02City.recentSeed
@@ -923,7 +924,7 @@ struct L02CityPicker: View {
             Text(L02City.shanghai.name.l02(lang))
                 .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             L02MCSmallPill(title: L02MCCopy.use.l02(lang), haptic: .light) { choose(L02City.shanghai) }
             L02MCSmallPill(title: L02MCCopy.relocate.l02(lang), haptic: .light) { mode = "locating" }
@@ -948,7 +949,8 @@ struct L02CityPicker: View {
     private func chipGrid(_ ids: [String], marksCurrent: Bool) -> some View {
         let cities = ids.compactMap { id in L02City.all.first { $0.zh == id } }
         // `.hot{gap:10px} .hot button{height:44px;border-radius:22px;background:var(--a1-card)}`, `.sel` = primary.
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
+        // At the largest sizes one city a row, so no name is cut (as HomeFeed's grid).
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: typeSize.isAccessibilitySize ? 1 : 3)
         return LazyVGrid(columns: columns, spacing: 10) {
             ForEach(cities) { city in
                 let on = marksCurrent && city.zh == session.city.zh
@@ -956,7 +958,7 @@ struct L02CityPicker: View {
                     Text(city.short(lang))
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(on ? CheinPaper.onPrimary : CheinPaper.ink)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                         .background(on ? CheinPaper.primary : CheinPaper.card, in: Capsule())
@@ -1021,7 +1023,7 @@ struct L02CityPicker: View {
                         Text(city.name.l02(lang))
                             .font(.chein(.body, weight: .medium))
                             .foregroundStyle(CheinColor.textPrimary)
-                            .lineLimit(1)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         Spacer(minLength: CheinSpace.side)
                         // `.cell .val`: the city's initial in ink3, then the ink ✓ on the current city.
                         Text(city.letter)

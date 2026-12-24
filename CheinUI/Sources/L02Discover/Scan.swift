@@ -13,6 +13,7 @@ struct L02ScanEntry: View {
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var mode: String
     @State private var code = ""
     @State private var askCode = false
@@ -288,7 +289,7 @@ struct L02ScanEntry: View {
                     .font(.chein(.title3))
                 Text(title.l02(lang))
                     .font(.chein(.caption, weight: .semibold))
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .minimumScaleFactor(0.8)
             }
             .foregroundStyle(CheinColor.textPrimary)

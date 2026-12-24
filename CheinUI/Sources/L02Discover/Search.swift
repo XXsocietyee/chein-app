@@ -487,6 +487,7 @@ struct L02SearchResults: View {
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var query = ""
     @FocusState private var focused: Bool
     @State private var tab = "all"
@@ -1024,12 +1025,12 @@ struct L02SearchResults: View {
                 Text(item.title.l02(lang))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .truncationMode(.tail)
                 Text(item.detail.l02(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinPaper.ink2)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .truncationMode(.tail)
                 tagRow(item.tags)
                     .padding(.top, CheinSpace.cardGap / 4)

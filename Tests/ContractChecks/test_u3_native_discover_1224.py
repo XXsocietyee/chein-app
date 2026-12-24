@@ -71,5 +71,43 @@ class MapShowsOneSheet(unittest.TestCase):
         self.assertIn('.presentationBackgroundInteraction(.enabled(upThrough: .medium))', pin)
 
 
+class NothingCutAtLargestText(unittest.TestCase):
+    """15: names and labels wrap at accessibility sizes instead of ending in "…"."""
+
+    AX = 'typeSize.isAccessibilitySize ? nil : '
+
+    def assert_wraps(self, path, struct, texts, within=None):
+        body = block(strip_comments(read(L02 / path)), struct)
+        self.assertIn('@Environment(\\.dynamicTypeSize) private var typeSize', body)
+        if within:
+            body = block(body, within, '\n    }\n')
+        for text in texts:
+            chain = body.split(text, 1)[1][:260]
+            limit = re.search(r'\.lineLimit\(([^)]*)\)', chain)
+            self.assertIsNotNone(limit, text)
+            self.assertTrue(limit.group(1).startswith(self.AX), f'{path}: {text} → {limit.group(1)}')
+
+    def test_topic_list(self):
+        self.assert_wraps('TopicActivity.swift', 'struct L02TopicList: View {',
+                          ['Text(topic.title.text(lang))', 'Text(topic.sub.text(lang))'])
+
+    def test_search_results(self):
+        self.assert_wraps('Search.swift', 'struct L02SearchResults: View {',
+                          ['Text(item.title.l02(lang))', 'Text(item.detail.l02(lang))'], within='private func rowBody(')
+
+    def test_city_picker(self):
+        self.assert_wraps('MapCity.swift', 'struct L02CityPicker: View {',
+                          ['Text(L02City.shanghai.name.l02(lang))', 'Text(city.short(lang))', 'Text(city.name.l02(lang))'])
+        picker = block(strip_comments(read(L02 / 'MapCity.swift')), 'struct L02CityPicker: View {')
+        self.assertIn('count: typeSize.isAccessibilitySize ? 1 : 3)', picker)
+
+    def test_merchant_intro(self):
+        self.assert_wraps('G1CMerchantIntro.swift', 'private struct G1CMIList: View {',
+                          ['Text(row.title)', 'Text(subtitle)'])
+
+    def test_scan_entry(self):
+        self.assert_wraps('Scan.swift', 'struct L02ScanEntry: View {', ['Text(title.l02(lang))'])
+
+
 if __name__ == '__main__':
     unittest.main()
