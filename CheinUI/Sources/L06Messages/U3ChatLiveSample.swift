@@ -16,9 +16,12 @@ final class U3ChatLiveSample: U3ChatLiveData {
 
     static func page(_ route: L06Route) -> some View {
         let room = route.pageID == "channel-chat"
+        let data = U3ChatLiveSample(room: room, state: route.state)
+        // The photo message reads its bundled picture from this chat (the host registers no source).
+        U3ChatLive.samplePictures = data
         return L06ChatView(kind: room ? .room : .direct,
                            route: L06Route(pageID: route.pageID, state: "normal", params: ["conversation": "7"]),
-                           liveKind: room ? .group : .direct, data: U3ChatLiveSample(room: room, state: route.state))
+                           liveKind: room ? .group : .direct, data: data)
             .sheet(isPresented: .constant(["poll-new", "poll-filled"].contains(route.state))) {
                 L06ChatPollForm(draft: route.state == "poll-filled" ? draft : U3ChannelChatPollDraft(), close: {}, send: { _, _, _ in .stays(nil) })
             }
@@ -41,6 +44,7 @@ final class U3ChatLiveSample: U3ChatLiveData {
     let isSignedIn = true
     let sessionKey = "sample"
     let accountKey = "sample"
+    let viewerName: String? = "探索者"
 
     private static let me = U3ChatLiveSender(id: 1, name: "探索者", isMe: true)
     private static let host = U3ChatLiveSender(id: 11, name: "老陈", isMe: false)

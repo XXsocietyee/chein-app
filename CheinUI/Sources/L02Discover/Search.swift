@@ -91,8 +91,6 @@ struct L02Search: View {
         .alert(CheinCopy(zh: "清除最近搜索？", en: "Clear recent searches?").l02(lang), isPresented: $confirmClear) {
             Button(CheinCopy(zh: "清除", en: "Clear").l02(lang), role: .destructive) { clearHistory() }
             Button(L02Copy.cancel.l02(lang), role: .cancel) {}
-        } message: {
-            Text(CheinCopy(zh: "只清除这台设备上最近 10 条搜索记录。", en: "Only clears the 10 most recent searches on this device.").l02(lang))
         }
         .l02Screen()
         .l02SNBar(L02Copy.search.l02(lang), onBack: { invalidateSearch(); session.pop() })
@@ -251,7 +249,7 @@ struct L02Search: View {
             CheinPaperList(radius: CheinPaperMetric.a1Radius) {
                 CheinPaperRow(
                     CheinCopy(zh: "类别加载失败", en: "Couldn't load categories").l02(lang),
-                    subtitle: CheinCopy(zh: "轻点重试", en: "Tap to retry").l02(lang),
+                    subtitle: CheinCopy(zh: "点按重试", en: "Tap to retry").l02(lang),
                     chevron: false,
                     minHeight: 56,
                     titleWeight: .regular,
@@ -547,7 +545,8 @@ struct L02SearchResults: View {
     }
 
     private var shown: [L02Result] {
-        let ordered = session.filter.recent ? base : base.reversed()
+        // Live sends no sort: keep the server order.
+        let ordered = isLive || session.filter.recent ? base : base.reversed()
         if activeTab == "all" { return ordered }
         return ordered.filter { $0.type == activeTab }
     }
@@ -979,7 +978,21 @@ struct L02SearchResults: View {
     }
 
     /// `.home-search-rcard` for a merchant: row + an inline small 到店权益 (pushes poi-detail on its own).
+    /// Live: `poi-detail` resolves to 找不到这个节点 when hosted and the search row carries no coordinates for
+    /// the live place card, so the row is plain (only its 商家 label; open-now is never read) and has no way in.
+    @ViewBuilder
     private func merchantCard(_ item: L02Result) -> some View {
+        if isLive {
+            rowBody(item, note: item.label.l02(lang), chevron: false)
+                .padding(12)
+                .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinPaperMetric.a1Radius, style: .continuous))
+                .accessibilityElement(children: .combine)
+        } else {
+            sampleMerchantCard(item)
+        }
+    }
+
+    private func sampleMerchantCard(_ item: L02Result) -> some View {
         HStack(alignment: .center, spacing: CheinRadius.s) {
             Button { open(item) } label: {
                 rowBody(item, note: CheinCopy(zh: "商家 · 营业中", en: "Merchant · Open").l02(lang), chevron: false)
@@ -1084,7 +1097,7 @@ struct L02SearchResults: View {
             }
             return
         }
-        query = kw.isEmpty ? (state == "empty" ? "zzz" : "路线") : kw
+        query = kw.isEmpty ? (state == "empty" ? L02SearchSample.noMatch : "路线") : kw
         moreFailed = state == "load-more-error"
         // Pushed from search (auto) → resolve after 900 ms; the catalog's own `loading` preview stays put.
         if state == "loading", session.stack.count > 1 { runSearch() }
@@ -1109,7 +1122,7 @@ struct L02SearchResults: View {
         if isLive || (next == "loading" && session.stack.count > 1) { runSearch() }
     }
 
-    /// `P.nav.setState('loading')` + 900 ms → `empty` for zzz / xyz / 无…, otherwise `normal`.
+    /// `P.nav.setState('loading')` + 900 ms → `empty` for 冰雕 / zzz / xyz / 无…, otherwise `normal`.
     /// `submitted`: the person sent a new search; a retry or a filter change of the same one is not counted again.
     private func runSearch(submitted: Bool = false) {
         query = session.keyword
@@ -1256,8 +1269,13 @@ struct L02SearchResults: View {
 
     private func blank(_ word: String) -> Bool {
         let v = word.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return v.hasPrefix("zzz") || v.hasPrefix("xyz") || v.hasPrefix("无")
+        return v.hasPrefix(L02SearchSample.noMatch) || v.hasPrefix("zzz") || v.hasPrefix("xyz") || v.hasPrefix("无")
     }
+}
+
+/// Samples only: the plausible word `search-results@empty` shows (no sample result mentions it).
+enum L02SearchSample {
+    static let noMatch = "冰雕"
 }
 
 // MARK: - hs-filter / hs-filter-map sheet (00-shared.js H.filterSheet, hs-date, hs-mcat)
@@ -1280,6 +1298,23 @@ struct L02FilterSheet: View {
     @State private var picks = 0
 
     private let categories = ["咖啡", "餐饮", "书店", "文创", "酒吧", "展览"]
+    private var isLive: Bool { L02Live.data != nil }
+
+    /// The 年 wheel: this year and the next one when live; the prototype's fixed 2026–2027 in samples.
+    private var yearRange: ClosedRange<Int> {
+        guard isLive else { return 2026...2027 }
+        let now = Calendar(identifier: .gregorian).component(.year, from: Date())
+        return now...(now + 1)
+    }
+
+    /// The date a blank 开始 / 结束 field opens the wheels on: today / two days on when live, the prototype days otherwise.
+    private func seedDate(_ key: String) -> String {
+        guard isLive else { return key == "start" ? "2026-12-12" : "2026-12-14" }
+        let calendar = Calendar(identifier: .gregorian)
+        let day = calendar.date(byAdding: .day, value: key == "start" ? 0 : 2, to: Date()) ?? Date()
+        let parts = calendar.dateComponents([.year, .month, .day], from: day)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 1, parts.day ?? 1)
+    }
     private let categoryEnglish = ["咖啡": "Coffee", "餐饮": "Dining", "书店": "Bookstores", "文创": "Creative goods", "酒吧": "Bars", "展览": "Exhibitions"]
 
     var body: some View {
@@ -1298,10 +1333,13 @@ struct L02FilterSheet: View {
                 }
                 heading(L02Copy.price)
                 priceBlock
-                heading(CheinCopy(zh: "排序", en: "Sort"))
-                group {
-                    option(L02Copy.recent.l02(lang), on: draft.recent, last: true) {
-                        draft.recent.toggle()
+                // Live: the search request carries no sort (L02Live.query), so 最近 would only flip the server order.
+                if !isLive {
+                    heading(CheinCopy(zh: "排序", en: "Sort"))
+                    group {
+                        option(L02Copy.recent.l02(lang), on: draft.recent, last: true) {
+                            draft.recent.toggle()
+                        }
                     }
                 }
                 actions
@@ -1402,7 +1440,7 @@ struct L02FilterSheet: View {
     // MARK: layered sheets
 
     /// `hs-date` (a plain sheet, not a cover): 取消 · 开始日期 / 结束日期 · 确定 over three wheels
-    /// (年 2026–2027 · 月 · 日); 确定 writes the field, both return to the filter underneath.
+    /// (年 this year and the next · 月 · 日); 确定 writes the field, both return to the filter underneath.
     private var datePicker: some View {
         L02SRSheet(
             title: picking == "start" ? CheinCopy(zh: "开始日期", en: "Start date").l02(lang) : CheinCopy(zh: "结束日期", en: "End date").l02(lang),
@@ -1412,7 +1450,7 @@ struct L02FilterSheet: View {
             onConfirm: { commitDate() },
             content: {
                 HStack(spacing: 0) {
-                    wheel(CheinCopy(zh: "年", en: "Year"), value: $year, range: 2026...2027) { CheinCopy(zh: "\($0)年", en: "\($0)") }
+                    wheel(CheinCopy(zh: "年", en: "Year"), value: $year, range: yearRange) { CheinCopy(zh: "\($0)年", en: "\($0)") }
                     wheel(CheinCopy(zh: "月", en: "Month"), value: $month, range: 1...12) { CheinCopy(zh: "\($0)月", en: Self.monthsEN[$0 - 1]) }
                     wheel(CheinCopy(zh: "日", en: "Day"), value: $day, range: 1...31) { CheinCopy(zh: "\($0)日", en: "\($0)") }
                 }
@@ -1552,7 +1590,7 @@ struct L02FilterSheet: View {
     private func dateField(_ key: String, _ value: String, _ placeholder: CheinCopy) -> some View {
         Button {
             picks += 1
-            apply(value.isEmpty ? (key == "start" ? "2026-12-12" : "2026-12-14") : value)
+            apply(value.isEmpty ? seedDate(key) : value)
             picking = key
         } label: {
             Text(value.isEmpty ? placeholder.l02(lang) : value)

@@ -80,7 +80,7 @@ final class L02Session: ObservableObject {
         stack = [L02Frame(id: pageID, state: state)]
         if state == "no-history" { history = [] }
         if state == "quiet" { quietLabel = L02Copy.quietNight }
-        if pageID == "search-results", state == "empty" { keyword = "zzz" }
+        if pageID == "search-results", state == "empty" { keyword = "冰雕" }
     }
 
     var pageID: String { stack.last?.id ?? "home-feed" }

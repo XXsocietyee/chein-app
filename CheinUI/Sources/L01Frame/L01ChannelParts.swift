@@ -92,6 +92,9 @@ struct L01ChanRail<Content: View>: View {
                 .padding(.bottom, bottom)
         }
         .frame(width: L01ChanMetric.rail)
+        // ui-3 (batch 25): the rail is plain; the club's blurred cover glowed dark red through it at the left edge.
+        // The cover stays behind the panel only.
+        .background(CheinColor.ground.ignoresSafeArea())
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(CheinCopy(zh: "服务器", en: "Server").text(lang)))
     }
@@ -279,6 +282,8 @@ struct L01ChanRoomLabel: View {
     let unread: Bool
     let count: Int
     let countLabel: CheinCopy
+    /// The room is being opened (its chat is asked from the server): a spinner in place of the count.
+    var busy = false
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
 
@@ -301,7 +306,12 @@ struct L01ChanRoomLabel: View {
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
             }
-            if count > 0 {
+            if busy {
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityLabel(Text(CheinCopy(zh: "正在打开", en: "Opening").text(lang)))
+                    .transition(.opacity)
+            } else if count > 0 {
                 L01ChanCount(value: count, muted: false)
                     .accessibilityLabel(Text(countLabel.text(lang)))
                     .transition(.scale.combined(with: .opacity))
