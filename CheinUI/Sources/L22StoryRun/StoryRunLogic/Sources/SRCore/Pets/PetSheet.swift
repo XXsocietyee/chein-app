@@ -30,11 +30,13 @@ extension PetAct {
 public struct PetSheet: Hashable, Sendable {
     public enum Size: String, Sendable {
         case stage, small
+        /// 摆放用的格子，五个宠物、每个动作都一样。
         public var cell: (width: Int, height: Int) { self == .stage ? (360, 381) : (240, 254) }
     }
     public static let columns = 8
     /// 图在哪，只写在这一处。换图用新前缀，不覆盖旧的。
     public static let base = URL(string: "https://chengyin-oss.oss-cn-shanghai.aliyuncs.com/upload/xfer-20261223/pets5-1/")!
+    private static let wideBase = URL(string: "https://chengyin-oss.oss-cn-shanghai.aliyuncs.com/upload/xfer-20261223/pets5-2/")!
 
     public var pet: Pet, act: PetAct, size: Size
     public init(_ pet: Pet, _ act: PetAct, _ size: Size) { self.pet = pet; self.act = act; self.size = size }
@@ -43,17 +45,23 @@ public struct PetSheet: Hashable, Sendable {
     public static func size(width: Double, scale: Double) -> Size { width * scale > Double(Size.small.cell.width) * 1.2 ? .stage : .small }
 
     public var path: String { "\(pet.rawValue)/\(act.rawValue)@\(size.rawValue).webp" }
-    public var url: URL { Self.base.appendingPathComponent(path) }
+    public var url: URL { (isWide ? Self.wideBase : Self.base).appendingPathComponent(path) }
+    /// 阿蓬这六张重新出过，格子放宽，伸手甩手不再碰到边。中心没变：左右各多 40、上下各多 26（原图 480 × 508），身子大小和脚的位置照旧。
+    public var isWide: Bool { pet == .peng && [.cheer, .sniff, .talk, .walk, .walkr, .walks].contains(act) }
+    /// 图里一格多大（像素）。
+    public var cell: (width: Int, height: Int) { isWide ? (size == .stage ? (420, 420) : (280, 280)) : size.cell }
+    /// 画的时候比摆放的格子宽几倍、高几倍，中心对中心。
+    public var spill: (across: Double, up: Double) { isWide ? (560.0 / 480, 560.0 / 508) : (1, 1) }
     /// 静止的一张（idle 第 12 帧），一格大小。选宠物、纪念卡这种不动的地方用。
     public static func still(_ pet: Pet, _ size: Size) -> URL { base.appendingPathComponent("\(pet.rawValue)/still@\(size.rawValue).webp") }
     public var pixels: (width: Int, height: Int) {
         let rows = (act.clip.frames + Self.columns - 1) / Self.columns
-        return (size.cell.width * Self.columns, size.cell.height * rows)
+        return (cell.width * Self.columns, cell.height * rows)
     }
     /// 解开以后占多少内存。
     public var bytes: Int { pixels.width * pixels.height * 4 }
     /// 第几帧在图里的位置（像素）。
-    public func origin(frame: Int) -> (x: Int, y: Int) { (frame % Self.columns * size.cell.width, frame / Self.columns * size.cell.height) }
+    public func origin(frame: Int) -> (x: Int, y: Int) { (frame % Self.columns * cell.width, frame / Self.columns * cell.height) }
 }
 
 extension Pet {

@@ -13,6 +13,7 @@ import UIKit
     }
     func deed(stop: Int) async throws -> SRPetModeRecord { if fails == 0 { deeds = [stop] }; return try await answer() }
     func state() async throws -> SRPetModeRecord { try await answer() }
+    func asked(stop: Int, line: Int) {}
 }
 
 private struct SRPetModeTry: View {

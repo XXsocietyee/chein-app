@@ -20,21 +20,6 @@ public enum StoryPageOpening {
     public static func restDelay(_ index: Int) -> Double { 0.16 + Double(min(max(0, index), 8)) * 0.04 }
 }
 
-/// 纸本的折痕：每四段一道，横贯整页。
-public enum StoryPageFold {
-    public static let every = 4, height = 1.0, after = 30.0
-    /// 这一行后面有没有折痕。`rows` 是一章从上到下的行。
-    public static func rows(_ rows: [StoryPageRow]) -> Set<String> {
-        var out: Set<String> = [], count = 0
-        for row in rows {
-            guard case .text(let words) = row.kind, !words.isEmpty else { continue }
-            count += 1
-            if count % every == 0 { out.insert(row.id) }
-        }
-        return out
-    }
-}
-
 /// 纸本翻动时的弯：滑得越快，前面那条边卷得越明显，停下来慢慢平（网页 paperSheet）。
 public struct StoryPaperCurl: Equatable, Sendable {
     public private(set) var bottom = 0.0, top = 0.0

@@ -69,7 +69,7 @@ final class SRPetModeMachineTests: XCTestCase {
     }
 
     func testNoGameUnlessTheAuthorSetOne() {
-        for (has, game) in [(false, "turn"), (true, nil), (true, "ask"), (true, "乱写")] as [(Bool, String?)] {
+        for (has, game) in [(false, "turn"), (true, nil), (true, "乱写")] as [(Bool, String?)] {
             var m = SRPetModeMachine(leg: SRPetModeLeg(hasGame: has, object: "gate", part: "ring", game: game, metersLeft: 100, metersTotal: 300))
             _ = m.send(.open); _ = m.send(.arrive)
             XCTAssertFalse(m.canStart)
@@ -94,11 +94,12 @@ final class SRPetModeMachineTests: XCTestCase {
     func testWorksWithoutLocation() {
         var m = SRPetModeMachine(leg: SRPetModeLeg(hasGame: true, object: "clock", part: "hand", game: "strike"))
         XCTAssertFalse(m.hasLocation)
-        XCTAssertEqual(m.send(.open), [.enter, .say(.hello), .dig])
-        XCTAssertEqual(m.send(.pick), [.takePart])
-        XCTAssertEqual(m.send(.arrive), [.cheer, .say(.here)])
-        XCTAssertEqual(m.send(.pick), [.startGame(.strike)])
+        XCTAssertEqual(m.send(.open), [.enter, .cheer, .say(.here), .dig], "没给米数就当到了")
+        XCTAssertEqual(m.send(.pick), [.takePart, .startGame(.strike)])
         XCTAssertEqual(m.send(.gameSolved), [.say(.done), .sendDeed])
+        XCTAssertEqual(m.move(to: SRPetModeLeg(hasGame: true, object: "gate", game: "dice")), [.cheer, .say(.here)], "人还在里面就换站，也当到了"); XCTAssertTrue(m.canStart)
+        XCTAssertEqual(m.move(to: SRPetModeLeg(hasGame: false)), []); XCTAssertEqual(m.phase, .pet, "什么都没立的站只是陪着")
+        _ = m.send(.close); XCTAssertEqual(m.move(to: SRPetModeLeg(hasGame: true, object: "gate", game: "dice")), []); XCTAssertEqual(m.phase, .story)
     }
 
     func testCookiesRunOutAndComeBack() {
@@ -147,7 +148,7 @@ final class SRPetModeMachineTests: XCTestCase {
     }
 
     func testNamesMatchTheWebTables() {
-        XCTAssertEqual(SRPetModeThing.allCases.count, 22); XCTAssertEqual(SRPetModePart.allCases.count, 17); XCTAssertEqual(SRPetModePaper.allCases.count, 8); XCTAssertEqual(SRPetModeGame.allCases.count, 18)
+        XCTAssertEqual(SRPetModeThing.allCases.count, 22); XCTAssertEqual(SRPetModePart.allCases.count, 17); XCTAssertEqual(SRPetModePaper.allCases.count, 8); XCTAssertEqual(SRPetModeGame.allCases.count, 19)
         XCTAssertEqual(SRPetModeThing.well.name, "老井"); XCTAssertEqual(SRPetModePart.knob.name, "电键帽")
         let clock = SRPetModeThing.clock.size
         XCTAssertEqual([clock.height, clock.width, clock.scale], [17, 7, 0.82]); XCTAssertEqual(clock.hand, SRPetModePoint(0, 7.6))
@@ -164,12 +165,13 @@ final class SRPetModeMachineTests: XCTestCase {
         XCTAssertEqual(SRPetModeCorner.swiped(30), true); XCTAssertEqual(SRPetModeCorner.swiped(-30), false); XCTAssertNil(SRPetModeCorner.swiped(10))
     }
 
-    func testThreeQuestions() {
-        XCTAssertEqual(SRPetModeAsk.open(leg, isHere: false), [.ahead, .far, .spin]); XCTAssertEqual(SRPetModeAsk.open(leg, isHere: true), [])
-        XCTAssertEqual(SRPetModeAsk.open(SRPetModeLeg(hasGame: false), isHere: false), [.spin], "前面没东西、没有定位就不问")
-        XCTAssertEqual(SRPetModeAsk.allCases.map { SRPetModeLines.ask[$0] }, ["前面是什么？", "还有多远？", "转个圈"])
-        func say(_ q: SRPetModeAsk, _ leg: SRPetModeLeg) -> SRPetModeAsk.Answer? { q.answer(leg, object: SRPetModeStop(number: 1, leg: leg).objectName, pet: .peng) }
-        XCTAssertEqual(say(.ahead, leg)?.line, "收音机！到了咱俩一起摇。")
+    func testQuickQuestions() {
+        XCTAssertEqual(SRPetModeAsk.open(leg), [.ahead, .far, .spin, .who, .tired])
+        XCTAssertEqual(SRPetModeAsk.open(SRPetModeLeg(hasGame: false)), [.spin, .who, .tired], "前面没东西、没有定位就不问")
+        XCTAssertEqual(SRPetModeAsk.allCases.map { SRPetModeLines.ask[$0] }, ["前面是什么？", "还有多远？", "转个圈", "你是谁？", "走累了"])
+        func say(_ q: SRPetModeAsk, _ leg: SRPetModeLeg, here: Bool = false) -> SRPetModeAsk.Answer? { q.answer(leg, isHere: here, object: SRPetModeStop(number: 1, leg: leg).objectName, pet: .peng) }
+        XCTAssertEqual(say(.ahead, leg)?.line, "收音机！到了咱俩一起摇。"); XCTAssertEqual(say(.ahead, leg, here: true)?.line, "收音机！来，一起摇。"); XCTAssertEqual(say(.far, leg, here: true)?.line, "就是这儿！")
+        XCTAssertEqual(say(.who, leg)?.line, "我叫阿蓬。"); XCTAssertEqual(say(.tired, leg)?.clip, .sleep)
         XCTAssertEqual(say(.ahead, SRPetModeLeg(hasGame: false, object: "gate"))?.line, "有扇门，敲不敲？", "没配玩法就不说到了一起玩")
         XCTAssertEqual(say(.far, leg), .init(line: "还有 300 米。慢慢走，我不急。", clip: .talk, seconds: 2))
         var near = leg; near.metersLeft = 150

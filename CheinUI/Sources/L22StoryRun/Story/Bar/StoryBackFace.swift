@@ -32,22 +32,21 @@ public struct StoryBackMark: View {
             .foregroundStyle(ink)
             .frame(width: StoryBackFace.size, height: StoryBackFace.size)
             .background {
-                if !bare { StoryFaceGround(shape: face.shape, fill: face.fill, solid: Color(Skin.of(face.look, face.palette).ground), isLight: Skin.of(face.look, face.palette).isLight) }
+                if !bare { StoryFaceGround(shape: face.shape, fill: face.fill, solid: Color(Skin.of(face.look, face.palette).ground)) }
             }
     }
 }
 
-/// 顶上那几个圆的底：糊住后面，再盖一层主题的色。「降低透明度」时先垫实底。
+/// 顶上那几个圆的底：只盖一层主题的色，和网页同一个数。不垫磨砂：它自己会发白，纸本的圆就不是米黄了；后面只有天气，不用糊。
+/// 「降低透明度」时先垫实底。
 struct StoryFaceGround: View {
-    let shape: AnyShape, fill: Color, solid: Color, isLight: Bool
+    let shape: AnyShape, fill: Color, solid: Color
     @Environment(\.accessibilityReduceTransparency) private var isSolid
     var body: some View {
         ZStack {
-            if isSolid { shape.fill(solid) } else { shape.fill(.ultraThinMaterial) }
+            if isSolid { shape.fill(solid) }
             shape.fill(fill)
         }
-        // 磨砂跟主题走，不跟手机：手机开着浅色时，深色主题里会变成白底白箭头
-        .environment(\.colorScheme, isLight ? .light : .dark)
     }
 }
 

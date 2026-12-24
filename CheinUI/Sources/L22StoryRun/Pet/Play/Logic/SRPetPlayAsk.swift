@@ -19,9 +19,10 @@ struct SRPetPlayFact: Equatable, Codable, Sendable, Identifiable {
 struct SRPetPlayThingShown: Equatable, Codable, Sendable, Identifiable { var id: String, name: String, part: String? }
 struct SRPetPlayRoad: Equatable, Codable, Sendable { var need: String, text: String }
 struct SRPetPlayPerson: Equatable, Codable, Sendable {
-    var name: String, way: SRPetPlayWay, open: String?, facts: [SRPetPlayFact], things: [SRPetPlayThingShown], roads: [SRPetPlayRoad]
-    init(name: String, way: SRPetPlayWay, open: String? = nil, facts: [SRPetPlayFact], things: [SRPetPlayThingShown] = [], roads: [SRPetPlayRoad] = []) {
-        self.name = name; self.way = way; self.open = open; self.facts = facts; self.things = things; self.roads = roads
+    /// more：作者自己写的催一句，能问的都问完就说；没写才用这一类人的那句。
+    var name: String, way: SRPetPlayWay, open: String?, more: String?, facts: [SRPetPlayFact], things: [SRPetPlayThingShown], roads: [SRPetPlayRoad]
+    init(name: String, way: SRPetPlayWay, open: String? = nil, more: String? = nil, facts: [SRPetPlayFact], things: [SRPetPlayThingShown] = [], roads: [SRPetPlayRoad] = []) {
+        self.name = name; self.way = way; self.open = open; self.more = more; self.facts = facts; self.things = things; self.roads = roads
     }
 }
 
@@ -78,7 +79,7 @@ struct SRPetPlayAsk: Equatable, Sendable {
         log.append(.theirs(out.say)); log += out.roads.map { Line.road($0) }
         if replies.isEmpty, open.isEmpty, !hasNagged {
             hasNagged = true
-            if left > 0, let m = person.way.more { log.append(.theirs(m)); out.nag = m }
+            if let m = person.more ?? (left > 0 ? person.way.more : nil) { log.append(.theirs(m)); out.nag = m }
         }
         if log.count > 30 { log.removeFirst(log.count - 30) }
         return out

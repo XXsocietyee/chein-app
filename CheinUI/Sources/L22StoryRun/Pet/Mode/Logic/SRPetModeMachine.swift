@@ -1,6 +1,6 @@
 import Foundation
 
-/// 这一段路：前面立着什么、路上缺哪块、到了怎么玩、还有多远。没有定位时两个米数是 nil。
+/// 这一段路：前面立着什么、路上缺哪块、到了怎么玩、还有多远。没有定位时两个米数是 nil，当作已经到了。
 public struct SRPetModeLeg: Equatable, Codable, Sendable {
     public var hasGame: Bool, object: String?, part: String?, game: String?, metersLeft: Int?, metersTotal: Int?
     public init(hasGame: Bool, object: String? = nil, part: String? = nil, game: String? = nil, metersLeft: Int? = nil, metersTotal: Int? = nil) {
@@ -60,7 +60,7 @@ public struct SRPetModeMachine: Equatable, Sendable {
     /// 到了、有得玩、还没玩成：装上去是现在唯一要做的事。
     public var canStart: Bool { phase == .arrived && leg.playable != nil }
     public var hasLocation: Bool { leg.metersLeft != nil }
-    /// 0 刚出发，1 到了。没有定位就停在半路上，由玩家说到了。
+    /// 0 刚出发，1 到了。没有定位、也没立东西的就停在半路上。
     public var walked: Double {
         if visit.isHere { return 1 }
         guard let left = leg.metersLeft else { return 0.6 }
@@ -100,18 +100,23 @@ public struct SRPetModeMachine: Equatable, Sendable {
     }
 
     /// 换到下一段路。人还在宠物这一面就接着走，不用出去再进来。
-    public mutating func move(to leg: SRPetModeLeg, hasPart: Bool = false, isDone: Bool = false) {
+    public mutating func move(to leg: SRPetModeLeg, hasPart: Bool = false, isDone: Bool = false) -> [SRPetModeEffect] {
         let anchor = visit.anchor
         self.leg = leg; self.hasPart = hasPart || leg.part == nil; self.isDone = isDone
         visit = Visit(anchor: anchor)
-        if isInside { phase = self.hasPart && leg.part != nil ? .carrying : .pet }
+        guard isInside else { return [] }
+        phase = self.hasPart && leg.part != nil ? .carrying : .pet
+        return isHereAtOnce ? arrive() : []
     }
+
+    /// 开局以后不要求定位，没给米数就当到了。这一站什么都没立的不算，它只是陪着。
+    private var isHereAtOnce: Bool { leg.metersLeft.map { $0 <= Self.arriveMeters } ?? (leg.object != nil || leg.playable != nil) }
 
     private mutating func goIn() -> [SRPetModeEffect] {
         visit = Visit(anchor: readingAnchor)
         phase = hasPart && leg.part != nil ? .carrying : .pet
         var out: [SRPetModeEffect] = [.enter]
-        if let m = leg.metersLeft, m <= Self.arriveMeters { hasMet = true; return out + arrive() }
+        if isHereAtOnce { hasMet = true; return out + arrive() }
         out.append(.say(hasMet ? .back : .hello)); hasMet = true
         return out + digIfDue()
     }

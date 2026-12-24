@@ -3,25 +3,6 @@ import SRSkins
 import SRStory
 import SwiftUI
 
-/// 纸本的一道折痕：上面一线暗，下面一线亮，左右淡掉。
-struct StoryFoldLine: View {
-    let margin: Double
-    @Environment(\.storySkin) private var skin
-
-    var body: some View {
-        let night = skin.pal == .standard
-        LinearGradient(colors: [StoryPaint.dark.opacity(0), StoryPaint.dark.opacity(night ? 0.5 : 0.22), StoryPaint.dark.opacity(0)], startPoint: .leading, endPoint: .trailing)
-            .frame(height: StoryPageFold.height)
-            .overlay(alignment: .top) {
-                (night ? Color(RGBA(0xFFF0D2, 0.09)) : StoryPaint.light.opacity(0.6)).frame(height: 1).offset(y: 1)
-            }
-            .padding(.horizontal, -margin)
-            .padding(.top, StoryTextMetrics(look: skin.look, pal: skin.pal).ruled ? 10 : 0)
-            .padding(.bottom, StoryPageFold.after)
-            .accessibilityHidden(true)
-    }
-}
-
 /// 翻动时纸边微微卷起来，停下就平。只有纸本有；减弱动态时没有。
 struct StoryPaperCurlView: View {
     let model: StoryPageModel
