@@ -421,7 +421,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                 .frame(width: wide, alignment: isCovered ? .trailing : .leading)
             } else if !text.isEmpty, !isCovered {
                 // 答错那句网页也写 500，和题面同一条规则
-                QZShellText(text: text, type: .message, scale: textScale, font: font(QZShellType.message.size, .regular))
+                QZShellText(text: text, type: .message, scale: textScale, font: font(QZShellType.message.size, .medium))
                     .foregroundStyle(wording(tone))
                     // 有几行写几行，题往下让；长得离谱才缩小
                     .minimumScaleFactor(0.7)
@@ -461,8 +461,8 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
             .accessibilityLabel("还剩 \(left) 秒")
     }
 
-    /// 做对那一下「提示」就没了，不等回应出来（spell、sorting、choice 的 .won）。
-    private var isWon: Bool { [.spell, .sorting, .choice].contains(shell.question.body.kind) && shell.session.phase.isOver }
+    /// 做对那一下「提示」就没了，不等回应出来（spell、sorting、竹简的 .won）。句号没有这一条，留到回应那一页。
+    private var isWon: Bool { !isCovered && [.spell, .sorting, .choice].contains(shell.question.body.kind) && shell.session.phase.isOver }
 
     private var hintButton: some View {
         Button { model.handle(.hint) } label: {

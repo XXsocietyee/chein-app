@@ -142,7 +142,7 @@ public enum QZStoryPlate {
         put(0, [Double(map.columns * 2), Double(map.rows * 2), Double(map.width), Double(map.height), map.top, map.split])
         put(6, [Double(QZStoryMap.printScale), Double(map.printY), Double(QZStoryMap.handScale), Double(map.handY), Double(QZStoryMap.bloomY)])
         put(11, [Double(map.columns), Double(map.rows), Double(s.runs.reduce(0) { $0 + $1.lines.count })])
-        put(14, [s.reduced ? 0 : s.now, s.scroll, s.paper + s.scroll, s.glow, isLight ? 1 : 0, offset, s.glowAt.x, s.glowAt.y])
+        put(14, [s.reduced ? s.stilled : s.now, s.scroll, s.paper + s.scroll, s.glow, isLight ? 1 : 0, offset, s.glowAt.x, s.glowAt.y])
         let hint = s.runs.first { $0.kind == .hint }, gilt = s.gilt.map { s.runs[$0] }
         put(22, [hint?.y ?? -9, hint.map { $0.y + $0.height } ?? -9, gilt.map { $0.y - 14 } ?? -99, gilt.map { $0.y + $0.height + 14 } ?? -99])
         for (i, r) in s.ripples.suffix(6).enumerated() { put(26 + i * 4, [r.x, r.y, r.at, r.power]) }
@@ -156,4 +156,6 @@ public struct QZStoryScene: Equatable, Sendable {
     public var scroll = 0.0, paper = 0.0, glow = 0.0, glowAt = QZPoint(195, 400), ripples: [QZStoryBoard.Ripple] = []
     /// 第几段是上一段写好的那句：裂缝里一直填着金。
     public var gilt: Int?
+    /// 不动的时候停在哪一刻：星尘的字在水里轻轻晃，做完要停在当时那一下。
+    public var stilled = 0.0
 }

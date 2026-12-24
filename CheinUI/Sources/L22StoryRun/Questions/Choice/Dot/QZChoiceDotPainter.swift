@@ -281,7 +281,7 @@ struct QZChoiceDotPainter {
 
     private func opening(_ c: GraphicsContext, _ t: Double) {
         let now = page(0), next = page(1), p = enter.swell(t), o = Disc(x: enter.x, y: enter.y, r: enter.radius(t, width: width, height: height)), alive = ring.alive
-        for j in enter.glyphs.indices where j != enter.stop { glyph(c, j, QZGlyphMark(index: j, x: enter.glyphs[j].x + enter.glyphs[j].width / 2, y: enter.glyphs[j].y - enter.glyphs[j].size * 0.36, scaleX: 1, scaleY: 1, angle: 0, alpha: 1), skin.ink) }
+        for j in enter.glyphs.indices where j != enter.stop { glyph(c, j, QZGlyphMark(index: j, x: enter.glyphs[j].x + enter.glyphs[j].width / 2, y: enter.glyphs[j].y - enter.glyphs[j].size * 0.36, scaleX: 1, scaleY: 1, angle: 0, alpha: 0.86), skin.ink) } // 故事里的字就是八成六，点开不能先亮一下
         var outer = c
         if p <= 0 {
             // 还没胀开时是个空心的句号

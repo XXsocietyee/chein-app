@@ -293,7 +293,6 @@ public struct QZSpellDesk: Equatable, Sendable {
                 tubes?.fail(lastBad, now: board.time)
                 out.append(.feel(.wrong))
             case .right:
-                ripples = []; ripple(board.healFrom, 1)
                 let c = layout.canvas
                 if reduced { tubes?.finish() } else { tubes?.strikeAll(x: (board.healFrom.x - c.x) * 2, y: (board.healFrom.y - c.y) * 2, now: board.time) }
                 out.append(.feel(.right))
