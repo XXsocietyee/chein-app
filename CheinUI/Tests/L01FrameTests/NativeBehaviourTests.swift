@@ -68,6 +68,7 @@ import Testing
         .appendingPathComponent("Sources/L01Frame")
     let pages: [(file: String, page: String)] = [
         ("L01HomeA1.swift", "struct HomePage"),
+        ("L01Roam.swift", "struct RoamPage"),
         ("L01Clubs.swift", "struct ClubsPage"),
         ("L01PostFeed.swift", "struct PostFeedPage"),
         ("L01Template.swift", "struct TemplateRoot"),
