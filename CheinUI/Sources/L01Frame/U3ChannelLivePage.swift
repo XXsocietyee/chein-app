@@ -498,7 +498,7 @@ struct U3ChannelLivePage: View {
     }
 
     private func muteTitle(_ chat: U3ChannelLiveChat) -> CheinCopy {
-        chat.muted ? CheinCopy(zh: "恢复提醒", en: "Unmute channel") : CheinCopy(zh: "免打扰", en: "Do not disturb")
+        chat.muted ? CheinCopy(zh: "恢复提醒", en: "Unmute channel") : CheinCopy(zh: "免打扰", en: "Do Not Disturb")
     }
 
     // MARK: actions

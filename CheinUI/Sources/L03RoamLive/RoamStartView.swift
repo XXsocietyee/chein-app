@@ -400,7 +400,7 @@ enum L03StartCopy {
     static let offline = CheinCopy(zh: "离线 · 轨迹先存在本机", en: "Offline · track saved on this phone")
     static let unfinished = CheinCopy(zh: "上一次漫游还没结束 · 已走 1.4 km", en: "Last roam not finished · 1.4 km walked")
     static let unfinishedLive = CheinCopy(zh: "上一次漫游还没结束", en: "Last roam not finished")
-    static let allowWhy = CheinCopy(zh: "用来点亮你走过的街区", en: "To light up the streets you walk")
+    static let allowWhy = CheinCopy(zh: "用来点亮你走过的街区", en: "To light up the blocks you walk")
 
     /// Seal glyph per route row: 源 (外滩源一小圈), 游 (自由漫游), 老 (老城慢行); live routes take their first character.
     static func glyph(_ choice: L03StartChoice, name: String) -> String {

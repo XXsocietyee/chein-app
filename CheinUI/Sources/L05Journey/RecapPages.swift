@@ -188,9 +188,9 @@ struct GameRecapPage: View {
         HStack {
             Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             Spacer()
-            Text(t("本局回顾", "Game recap")).font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinColor.textPrimary)
+            Text(t("本局回顾", "Run recap")).font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinColor.textPrimary)
             Spacer()
-            L05RecapShare(title: t("外滩夜行计划", "Bund Night Walk"), subtitle: t("本局回顾", "Game recap"))
+            L05RecapShare(title: t("外滩夜行计划", "Bund Night Walk"), subtitle: t("本局回顾", "Run recap"))
         }
         .padding(.horizontal, 12)
     }
@@ -428,7 +428,7 @@ struct GameRecapPage: View {
                 CheinCapsuleButton(t("完成", "Done")) { finish() }
                 HStack(spacing: 10) {
                     CheinCapsuleButton(t("再看一遍", "Watch again"), kind: .secondary, haptic: .light) { page.wrappedValue = 0 }
-                    L05RecapShareButton(title: t("外滩夜行计划", "Bund Night Walk"), subtitle: t("本局回顾 · 弄堂考古家", "Game recap · Lane archaeologist"))
+                    L05RecapShareButton(title: t("外滩夜行计划", "Bund Night Walk"), subtitle: t("本局回顾 · 弄堂考古家", "Run recap · Lane archaeologist"))
                 }
             }
         }

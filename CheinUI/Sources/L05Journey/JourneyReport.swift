@@ -206,7 +206,7 @@ struct JourneyReportPage: View {
         present("rank", full: true, title: CheinCopy(zh: "榜单", en: "Leaderboard"))
     }
 
-    private var pageTitle: CheinCopy { CheinCopy(zh: "本局战报", en: "This round's recap") }
+    private var pageTitle: CheinCopy { CheinCopy(zh: "本局战报", en: "This run's recap") }
     private var inProgress: Bool { state == "in-progress" }
     private var legacy: Bool { state == "legacy" }
     private var opensMemory: Bool {
@@ -492,7 +492,7 @@ struct JourneyReportPage: View {
     private func openMemorySheet() {
         guard opensMemory else { return }
         guard !covers.contains(where: { $0.kind == "memory" }) else { return }
-        present("memory", full: true, title: CheinCopy(zh: "本局回忆", en: "This round's memories"))
+        present("memory", full: true, title: CheinCopy(zh: "本局回忆", en: "This run's memories"))
     }
 
     @ViewBuilder
@@ -597,8 +597,8 @@ struct JourneyReportPage: View {
                         JourneyReportRow(title: CheinCopy(zh: "主题背包", en: "Theme backpack"), value: backpack, divider: rank != nil || penalty != nil)
                     }
                     if memory {
-                        JourneyReportRow(title: CheinCopy(zh: "本局回忆", en: "This round's memories"), divider: rank != nil || penalty != nil || backpack != nil) {
-                            present("memory", full: true, title: CheinCopy(zh: "本局回忆", en: "This round's memories"))
+                        JourneyReportRow(title: CheinCopy(zh: "本局回忆", en: "This run's memories"), divider: rank != nil || penalty != nil || backpack != nil) {
+                            present("memory", full: true, title: CheinCopy(zh: "本局回忆", en: "This run's memories"))
                         }
                     }
                     if let seats {
@@ -663,8 +663,8 @@ struct JourneyReportPage: View {
                 JourneyReportRow(title: CheinCopy(zh: "提示扣减", en: "Hint deduction"), value: L05ReportData.hintCost, divider: !inProgress)
                 if !legacy {
                     JourneyReportRow(title: CheinCopy(zh: "主题背包", en: "Theme backpack"), value: L05ReportData.backpack)
-                    JourneyReportRow(title: CheinCopy(zh: "本局回忆", en: "This round's memories")) {
-                        present("memory", full: true, title: CheinCopy(zh: "本局回忆", en: "This round's memories"))
+                    JourneyReportRow(title: CheinCopy(zh: "本局回忆", en: "This run's memories")) {
+                        present("memory", full: true, title: CheinCopy(zh: "本局回忆", en: "This run's memories"))
                     }
                 }
                 JourneyReportRow(title: CheinCopy(zh: "同行席位", en: "Companion seats"), value: CheinCopy(zh: "3 人", en: "3 people")) {

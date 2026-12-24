@@ -61,7 +61,7 @@ extension L01Fixtures {
         IntroSeal(glyph: "源", name: CheinCopy(zh: "外滩源", en: "Rockbund")),
         IntroSeal(glyph: "邮", name: CheinCopy(zh: "邮政大楼", en: "Post Office Building")),
         IntroSeal(glyph: "湾", name: CheinCopy(zh: "苏河湾", en: "Suhe Bay")),
-        IntroSeal(glyph: "渡", name: CheinCopy(zh: "外白渡桥", en: "Garden Bridge")),
+        IntroSeal(glyph: "渡", name: CheinCopy(zh: "外白渡桥", en: "Waibaidu Bridge")),
         IntroSeal(glyph: "仓", name: CheinCopy(zh: "四行仓库", en: "Sihang Warehouse")),
         IntroSeal(glyph: "园", name: CheinCopy(zh: "豫园", en: "Yu Garden")),
         IntroSeal(glyph: "庙", name: CheinCopy(zh: "城隍庙", en: "City God Temple")),

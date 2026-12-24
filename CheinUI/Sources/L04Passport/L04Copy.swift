@@ -148,7 +148,7 @@ enum L04Copy {
     static let readingThis = c("正在读取本次漫游", "Loading this roam")
     static let openingShared = c("正在打开朋友分享的足迹", "Opening footprints shared by a friend")
     static let cannotOpenRoam = c("这次漫游无法打开", "This roam can't be opened")
-    static let trailWontOpen = c("这条足迹无法打开", "This trail can't be opened")
+    static let trailWontOpen = c("这条足迹无法打开", "This footprint can't be opened")
     static let makingCard = c("正在生成足迹卡", "Making the footprint card")
     static let noPath = c("这次没有记录到轨迹", "No path was recorded this time")
     static let sharePrivate = c(
@@ -157,10 +157,10 @@ enum L04Copy {
     )
     static let shareNoLink = c(
         "足迹链接没生成，朋友点开只能看到漫游首页",
-        "The trail link wasn't created. Friends who open it see only the Roam home page."
+        "The footprint link wasn't created. Friends who open it see only the Roam home page."
     )
-    static let regeneratingLink = c("正在重新生成足迹链接", "Regenerating the trail link")
-    static let regenerateLink = c("重新生成足迹链接", "Regenerate the trail link")
+    static let regeneratingLink = c("正在重新生成足迹链接", "Regenerating the footprint link")
+    static let regenerateLink = c("重新生成足迹链接", "Regenerate the footprint link")
     static let saveFailedRetry = c("保存失败，请重试", "Couldn't save. Try again")
     static let retrySaving = c("重试保存", "Retry saving")
     static let retryingSave = c("正在重试保存", "Retrying the save")
@@ -518,7 +518,7 @@ extension L04Copy {
     static func sheetsCount(_ n: Int) -> CheinCopy { c("\(n) 张", n == 1 ? "1 stamp" : "\(n) stamps") }
     static let mistKicker = c("城市迷雾", "City fog")
     static let mistCells = c("上海 · 38 / 316 格", "Shanghai · 38 / 316 tiles")
-    static let districtsTitle = c("街区", "Districts")
+    static let districtsTitle = c("街区", "Blocks")
     static let letterPick = c("今天的信 · 三选一", "Today's letter · pick one")
     static let solved = c("已解开", "Solved")
     static let goFind = c("去找找", "Go find it")

@@ -134,10 +134,10 @@ enum L05Xmas {
         L05City(
             id: "mo",
             name: CheinCopy(zh: "澳门", en: "Macau"),
-            blurb: CheinCopy(zh: "议事亭前地的方块童话树，路氹度假村一路比巨树", en: "The block fairy-tale tree at Council Pavilion Square, then giant trees along the Cotai resorts"),
+            blurb: CheinCopy(zh: "议事亭前地的方块童话树，路氹度假村一路比巨树", en: "The block fairy-tale tree at Senado Square, then giant trees along the Cotai resorts"),
             best: CheinCopy(zh: "17:00 出发，前地亮灯后转路氹", en: "Leave at 17:00; after the square lights up, head on to Cotai"),
             trees: [
-                L05Tree(name: CheinCopy(zh: "议事亭前地", en: "Council Pavilion Square"), address: CheinCopy(zh: "澳门议事亭前地", en: "Senado Square, Macau"), paid: false),
+                L05Tree(name: CheinCopy(zh: "议事亭前地", en: "Senado Square"), address: CheinCopy(zh: "澳门议事亭前地", en: "Senado Square, Macau"), paid: false),
                 L05Tree(name: CheinCopy(zh: "塔石广场", en: "Tashi Square"), address: CheinCopy(zh: "澳门塔石广场", en: "Tap Seac Square, Macau"), paid: false),
                 L05Tree(name: CheinCopy(zh: "澳门银河", en: "Galaxy Macau"), address: CheinCopy(zh: "路氹城澳门银河", en: "Galaxy Macau, Cotai"), paid: false),
                 L05Tree(name: CheinCopy(zh: "威尼斯人", en: "The Venetian"), address: CheinCopy(zh: "路氹金光大道威尼斯人", en: "Cotai Strip, The Venetian"), paid: false),
@@ -178,7 +178,7 @@ enum L05Xmas {
                     minutes: 52,
                     story: 165,
                     rests: 2,
-                    from: CheinCopy(zh: "议事亭前地", en: "Council Pavilion Square"),
+                    from: CheinCopy(zh: "议事亭前地", en: "Senado Square"),
                     fit: CheinCopy(zh: "室内多 · 好歇脚", en: "Mostly indoor · Good for resting"),
                     paid: [],
                     stops: [0, 1, 9]

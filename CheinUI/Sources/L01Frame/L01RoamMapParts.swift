@@ -314,7 +314,7 @@ struct L01RoamTopCard: View {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     kicker(CheinCopy(zh: "附近正在走的人", en: "People walking nearby"))
-                    title(CheinCopy(zh: "这片街区有 2 个人在点亮", en: "2 people are lighting up this district"))
+                    title(CheinCopy(zh: "这片街区有 2 个人在点亮", en: "2 people are lighting up this block"))
                 }
                 Spacer(minLength: 0)
                 CheinGlassClose(action: close)

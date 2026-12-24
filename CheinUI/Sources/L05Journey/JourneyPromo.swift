@@ -152,8 +152,8 @@ struct JourneyPromoPage: View {
                     }
                     if let held = value.heldOrders {
                         L05Cell(
-                            title: CheinCopy(zh: "待核算", en: "Under review"),
-                            value: CheinCopy(zh: "\(held) 笔待核算", en: "\(held) under review")
+                            title: CheinCopy(zh: "待核算", en: "Pending"),
+                            value: CheinCopy(zh: "\(held) 笔待核算", en: "\(held) pending")
                         )
                     }
                 }
@@ -249,7 +249,7 @@ struct JourneyPromoPage: View {
                     value: CheinCopy(zh: "¥ 12.00", en: "¥ 12.00"),
                     strong: true
                 )
-                L05Cell(title: CheinCopy(zh: "待核算", en: "Under review"), value: CheinCopy(zh: "¥ 8.00", en: "¥ 8.00"))
+                L05Cell(title: CheinCopy(zh: "待核算", en: "Pending"), value: CheinCopy(zh: "¥ 8.00", en: "¥ 8.00"))
             }
             PromoGroupTitle(title: CheinCopy(zh: "成交", en: "Sales"))
             PromoGroup {

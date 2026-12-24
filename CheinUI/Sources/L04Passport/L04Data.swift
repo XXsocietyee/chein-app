@@ -275,7 +275,7 @@ extension L04Data {
         L04BookPlace(glyph: "源", name: L04Copy.c("外滩源", "Rockbund"), poi: "p2"),
         L04BookPlace(glyph: "邮", name: L04Copy.c("邮政大楼", "Post Office Building")),
         L04BookPlace(glyph: "湾", name: L04Copy.c("苏河湾", "Suhe Bay")),
-        L04BookPlace(glyph: "渡", name: L04Copy.c("外白渡桥", "Garden Bridge")),
+        L04BookPlace(glyph: "渡", name: L04Copy.c("外白渡桥", "Waibaidu Bridge")),
         L04BookPlace(glyph: "仓", name: L04Copy.c("四行仓库", "Sihang Warehouse")),
         L04BookPlace(glyph: "园", name: L04Copy.c("豫园", "Yu Garden")),
         L04BookPlace(glyph: "庙", name: L04Copy.c("城隍庙", "City God Temple")),

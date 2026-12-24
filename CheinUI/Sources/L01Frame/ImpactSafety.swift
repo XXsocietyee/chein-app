@@ -1909,7 +1909,7 @@ struct SafetySharePage: View {
         var en = "Explorer is walking at night and shared their live route with you."
         if session.seeETA {
             zh += "预计 21:40 到达外滩源。"
-            en += " Expected at the Bund Origin around 21:40."
+            en += " Expected at Rockbund around 21:40."
         }
         if session.seeBattery {
             zh += "手机电量 64%。"
@@ -2049,7 +2049,7 @@ struct SafetySharePage: View {
         switch session.safetyDur {
         case 0:
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs - 2) {
-                L01Text(CheinCopy(zh: "到达外滩源", en: "Until you arrive"))
+                L01Text(CheinCopy(zh: "到达外滩源", en: "Until you reach Rockbund"))
                     .font(.chein(.title2, weight: .heavy))
                     .foregroundStyle(CheinColor.textPrimary)
                 L01Text(CheinCopy(zh: "后自动结束", en: "Rockbund"))

@@ -1158,7 +1158,7 @@ private struct PrivacyLocationSheet: View {
                     dismiss()
                     hub.go(CheinLink.to("legal"), params: ["type": "privacy"])
                 } label: {
-                    Text(hub.text(C("查看《用户隐私保护指引》", "View the Privacy Guide")))
+                    Text(hub.text(C("查看《用户隐私保护指引》", "View “Privacy Guidelines”")))
                         .font(.chein(.subhead, weight: .medium))
                         .foregroundStyle(CheinColor.accent)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1217,7 +1217,7 @@ private struct PrivacyLocationSheet: View {
                 if roamError {
                     AccountBanner(
                         tone: .failure,
-                        text: C("系统停止定位及撤回记录尚未确认，请重试", "Couldn't confirm that location and the withdrawal were saved. Try again"),
+                        text: C("系统停止定位及撤回记录尚未确认，请重试", "Couldn't confirm that location has stopped and your withdrawal was recorded. Try again"),
                         actionTitle: C("重试", "Retry"),
                         busy: busy == "roam-retry"
                     ) {

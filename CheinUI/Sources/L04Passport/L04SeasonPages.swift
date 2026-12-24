@@ -568,7 +568,7 @@ struct L04StampSheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 art(stamp, got: got, merchantGot: merchantGot)
                 when(got ? (stamp.got ?? "12月18日 16:20") : t("还没盖", "Not stamped yet"),
-                     got ? t("\(stamp.station) · 全城 \(stamp.people) 人盖到", "\(stamp.station) · \(stamp.people) stamped it") : t("到\(stamp.station)扫站牌码 · 免费", "Scan the plate at \(stamp.station) · free"))
+                     got ? t("\(stamp.station) · 全城 \(stamp.people) 人盖到", "\(stamp.station) · \(stamp.people) stamped it") : t("到\(stamp.station)扫站牌码 · 免费", "Scan the stop sign at \(stamp.station) · free"))
                 sectionTitle(t("商家彩色版", "Merchant color version"))
                 merchantRow(stamp, merchantGot: merchantGot)
                 related(skip: index)

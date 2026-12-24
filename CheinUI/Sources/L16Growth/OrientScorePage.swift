@@ -536,19 +536,19 @@ struct OrientScorePage: View {
     private var dock: some View {
         L16DockPair(
             secondary: CheinCopy(zh: "同步任务", en: "Sync tasks").text(lang),
-            primary: CheinCopy(zh: "结算本局", en: "See results").text(lang),
+            primary: CheinCopy(zh: "结算本局", en: "Finalize run").text(lang),
             onSecondary: {
                 bus.ask(L16DialogSpec(
                     title: CheinCopy(zh: "同步已通过任务", en: "Sync completed tasks"),
-                    message: CheinCopy(zh: "将本局已通过任务同步入账，已结算的对局不再入账。", en: "Syncs this run's approved tasks to your balance. Runs with results in aren't credited again."),
+                    message: CheinCopy(zh: "将本局已通过任务同步入账，已结算的对局不再入账。", en: "Syncs this run's approved tasks to your balance. Finalized runs aren't credited again."),
                     confirm: CheinCopy(zh: "确认提交", en: "Confirm submission"),
                     onConfirm: { phase = "pending" }
                 ))
             },
             onPrimary: {
                 bus.ask(L16DialogSpec(
-                    title: CheinCopy(zh: "结算本局成绩", en: "See this run’s results"),
-                    message: CheinCopy(zh: "按本局已记录的成绩结算，积分与探索值以结算结果为准。", en: "Results use the scores recorded in this run. Points and exploration points follow the results."),
+                    title: CheinCopy(zh: "结算本局成绩", en: "Finalize this run's score"),
+                    message: CheinCopy(zh: "按本局已记录的成绩结算，积分与探索值以结算结果为准。", en: "Uses the scores recorded in this run. Points and exploration points follow the final result."),
                     confirm: CheinCopy(zh: "确认提交", en: "Confirm submission"),
                     onConfirm: settle
                 ))

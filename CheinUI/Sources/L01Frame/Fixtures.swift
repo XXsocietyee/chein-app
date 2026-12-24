@@ -103,10 +103,10 @@ enum L01Fixtures {
     static let playerCode = "CHEIN-7Q4K"
 
     static let topics: [Topic] = [
-        Topic(id: "t1", title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"), sub: CheinCopy(zh: "一条巷子一口味道", en: "One alley, one flavor"), tag: CheinCopy(zh: "自由探索", en: "Free Explore"), meta: CheinCopy(zh: "1 个玩法 · 4 小时", en: "1 game · 4h")),
-        Topic(id: "t2", title: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), sub: CheinCopy(zh: "沿苏州河寻找四个镜头", en: "Find four shots along Suzhou Creek"), tag: CheinCopy(zh: "自由探索", en: "Free Explore"), meta: CheinCopy(zh: "1 个玩法 · 5 小时", en: "1 game · 5h")),
-        Topic(id: "t3", title: CheinCopy(zh: "高温末日逃生", en: "Heatwave Escape"), sub: CheinCopy(zh: "浦东四座室内方舟", en: "Four indoor arks in Pudong"), tag: CheinCopy(zh: "自由探索", en: "Free Explore"), meta: CheinCopy(zh: "1 个玩法 · 6 小时", en: "1 game · 6h")),
-        Topic(id: "t4", title: CheinCopy(zh: "反预制人生实验", en: "Anti-prefab Life Experiment"), sub: CheinCopy(zh: "今天偏离标准答案一次", en: "Strayed from the standard answer once today"), tag: CheinCopy(zh: "自由探索", en: "Free Explore"), meta: CheinCopy(zh: "1 个玩法 · 3 小时", en: "1 game · 3h")),
+        Topic(id: "t1", title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"), sub: CheinCopy(zh: "一条巷子一口味道", en: "One alley, one flavor"), tag: CheinCopy(zh: "自由探索", en: "Free explore"), meta: CheinCopy(zh: "1 个玩法 · 4 小时", en: "1 game · 4h")),
+        Topic(id: "t2", title: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), sub: CheinCopy(zh: "沿苏州河寻找四个镜头", en: "Find four shots along Suzhou Creek"), tag: CheinCopy(zh: "自由探索", en: "Free explore"), meta: CheinCopy(zh: "1 个玩法 · 5 小时", en: "1 game · 5h")),
+        Topic(id: "t3", title: CheinCopy(zh: "高温末日逃生", en: "Heatwave Escape"), sub: CheinCopy(zh: "浦东四座室内方舟", en: "Four indoor arks in Pudong"), tag: CheinCopy(zh: "自由探索", en: "Free explore"), meta: CheinCopy(zh: "1 个玩法 · 6 小时", en: "1 game · 6h")),
+        Topic(id: "t4", title: CheinCopy(zh: "反预制人生实验", en: "Anti-prefab Life Experiment"), sub: CheinCopy(zh: "今天偏离标准答案一次", en: "Strayed from the standard answer once today"), tag: CheinCopy(zh: "自由探索", en: "Free explore"), meta: CheinCopy(zh: "1 个玩法 · 3 小时", en: "1 game · 3h")),
         Topic(id: "t5", title: CheinCopy(zh: "中年的一天", en: "A day in midlife"), sub: CheinCopy(zh: "把一天过成一部短片", en: "Turn a day into a short film"), tag: CheinCopy(zh: "城市剧情", en: "City story"), meta: CheinCopy(zh: "2 个玩法 · 3 小时", en: "2 games · 3h")),
         Topic(id: "t6", title: CheinCopy(zh: "城市相机", en: "City Camera"), sub: CheinCopy(zh: "用一卷胶片记住一座城", en: "Remember a city with a roll of film"), tag: CheinCopy(zh: "玩法", en: "Games"), meta: CheinCopy(zh: "拍照 · 2 小时", en: "Photo · 2 hours"))
     ]
@@ -164,7 +164,7 @@ enum L01Fixtures {
 
     static let buildings: [Building] = [
         Building(id: "m0", name: CheinCopy(zh: "英国领事馆旧址", en: "Former British Consulate"), year: 1873, x: 0.55, y: 0.30, found: CheinCopy(zh: "12月10日", en: "Dec 10"), confirmed: true),
-        Building(id: "m1", name: CheinCopy(zh: "外白渡桥", en: "Garden Bridge"), year: 1907, x: 0.60, y: 0.22, found: CheinCopy(zh: "12月10日", en: "Dec 10"), confirmed: true),
+        Building(id: "m1", name: CheinCopy(zh: "外白渡桥", en: "Waibaidu Bridge"), year: 1907, x: 0.60, y: 0.22, found: CheinCopy(zh: "12月10日", en: "Dec 10"), confirmed: true),
         Building(id: "m2", name: CheinCopy(zh: "东方汇理银行大楼", en: "Banque de l'Indochine Building"), year: 1914, x: 0.57, y: 0.41, found: CheinCopy(zh: "12月10日", en: "Dec 10"), confirmed: true),
         Building(id: "m3", name: CheinCopy(zh: "亚细亚大楼", en: "Asia Building"), year: 1916, x: 0.54, y: 0.58, found: CheinCopy(zh: "12月6日", en: "Dec 6"), confirmed: true),
         Building(id: "m4", name: CheinCopy(zh: "汇丰银行大楼", en: "HSBC Building"), year: 1923, x: 0.56, y: 0.50, found: CheinCopy(zh: "12月6日", en: "Dec 6"), confirmed: true),
@@ -465,7 +465,7 @@ enum L01Fixtures {
 
     static let inbox: [InboxItem] = {
         let read = CheinCopy(zh: "标已读", en: "Mark read")
-        let mute = CheinCopy(zh: "免打扰", en: "Mute")
+        let mute = CheinCopy(zh: "免打扰", en: "Do Not Disturb")
         let unmute = CheinCopy(zh: "恢复提醒", en: "Unmute")
         let delete = CheinCopy(zh: "删除", en: "Delete")
         let sent = CheinCopy(zh: "已发送", en: "Sent")
@@ -486,7 +486,7 @@ enum L01Fixtures {
             InboxItem(id: "n5", title: CheinCopy(zh: "外滩夜行俱乐部 通过了你的加入申请", en: "Bund Night Walk Club approved your join request"), body: CheinCopy(zh: "现在可以在频道里和成员聊天、报名近期团了。", en: "You can now chat with members and sign up for upcoming groups in the channel."), time: CheinCopy(zh: "昨天", en: "Yesterday"), tag: system, status: nil, page: "club-detail", kind: "note", actions: [delete]),
             InboxItem(id: "s3", title: CheinCopy(zh: "小北", en: "Xiao Bei"), body: CheinCopy(zh: "杭州的路线我整理好了，发你看看", en: "I've put together the Hangzhou route, sending it over"), time: CheinCopy(zh: "周三", en: "Wed"), tag: sent, status: CheinCopy(zh: "发送失败", en: "Not sent"), page: "im-chat", kind: "sent", actions: [CheinCopy(zh: "重发", en: "Resend"), delete]),
             InboxItem(id: "n7", title: CheinCopy(zh: "商家入驻申请 审核中", en: "Merchant application under review"), body: CheinCopy(zh: "河畔咖啡 · 资料初审预计 1–3 个工作日。", en: "Riverside Cafe · Initial review takes 1-3 business days."), time: CheinCopy(zh: "周二", en: "Tue"), tag: system, status: nil, page: "merchant-intro", kind: "note", actions: [delete]),
-            InboxItem(id: "bei", title: CheinCopy(zh: "小北", en: "Xiao Bei"), body: CheinCopy(zh: "[语音]", en: "[Voice]"), time: CheinCopy(zh: "周二", en: "Tue"), tag: CheinCopy(zh: "已开启免打扰", en: "Muted"), status: nil, page: "im-chat", kind: "conv", actions: [read, unmute, delete]),
+            InboxItem(id: "bei", title: CheinCopy(zh: "小北", en: "Xiao Bei"), body: CheinCopy(zh: "[语音]", en: "[Voice]"), time: CheinCopy(zh: "周二", en: "Tue"), tag: CheinCopy(zh: "已开启免打扰", en: "Do Not Disturb on"), status: nil, page: "im-chat", kind: "conv", actions: [read, unmute, delete]),
             InboxItem(id: "n6", title: CheinCopy(zh: "圣诞颂歌 · 城市夜游 即将开放报名", en: "Christmas Carol · City night walk opens for sign-up soon"), body: CheinCopy(zh: "12月15日 10:00 开放报名，先收藏不错过。", en: "Sign-up opens Dec 15 at 10:00. Save it so you don't miss it."), time: CheinCopy(zh: "周一", en: "Monday"), tag: system, status: nil, page: "activity-list", kind: "note", actions: [delete]),
             InboxItem(id: "hubdm", title: CheinCopy(zh: "城瘾官方", en: "Chein Official"), body: CheinCopy(zh: "[路线] 高温末日逃生", en: "[Route] Heatwave Escape"), time: CheinCopy(zh: "周一", en: "Monday"), tag: CheinCopy(zh: "官方", en: "Official"), status: nil, page: "im-chat", kind: "conv", actions: [read, mute, delete]),
             InboxItem(id: "iv2", title: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), body: CheinCopy(zh: "合作邀请", en: "Collaboration invite"), time: CheinCopy(zh: "周日", en: "Sunday"), tag: sent, status: CheinCopy(zh: "已接受", en: "Accepted"), page: "invite", kind: "outvite", actions: [delete]),

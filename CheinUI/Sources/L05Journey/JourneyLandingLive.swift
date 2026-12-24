@@ -234,7 +234,7 @@ struct JourneyLandingLivePage: View {
         case .claimSeat: CheinCopy(zh: "领取同行席位", en: "Claim companion seat")
         case .checkResult: CheinCopy(zh: "查询领取结果", en: "Check claim status")
         case .buyOwn: CheinCopy(zh: "自己购买", en: "Buy it yourself")
-        case .enterRun: CheinCopy(zh: "进入本局", en: "Enter this round")
+        case .enterRun: CheinCopy(zh: "进入本局", en: "Enter the run")
         }
     }
 

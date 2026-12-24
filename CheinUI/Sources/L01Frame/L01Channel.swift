@@ -658,7 +658,7 @@ struct ChannelRoot: View {
         case .conv:
             let muted = isMuted(item)
             let muteAct = L01ChanAct(
-                title: muted ? CheinCopy(zh: "恢复提醒", en: "Unmute") : CheinCopy(zh: "免打扰", en: "Do not disturb"),
+                title: muted ? CheinCopy(zh: "恢复提醒", en: "Unmute") : CheinCopy(zh: "免打扰", en: "Do Not Disturb"),
                 symbol: muted ? "bell.fill" : "bell.slash.fill",
                 fill: CheinColor.swipeMute
             ) { toggleMute(item) }
@@ -742,7 +742,7 @@ struct ChannelRoot: View {
         case .conv:
             add(CheinCopy(zh: "打开会话", en: "Open conversation")) { openItem(item) }
             add(CheinCopy(zh: "标为已读", en: "Mark as read")) { markRead(item) }
-            add(isMuted(item) ? CheinCopy(zh: "恢复提醒", en: "Unmute") : CheinCopy(zh: "免打扰", en: "Do not disturb")) { toggleMute(item) }
+            add(isMuted(item) ? CheinCopy(zh: "恢复提醒", en: "Unmute") : CheinCopy(zh: "免打扰", en: "Do Not Disturb")) { toggleMute(item) }
             add(CheinCopy(zh: "删除会话", en: "Delete conversation"), destructive: true) { delete(item) }
         case .note:
             add(CheinCopy(zh: "查看", en: "View")) { openItem(item) }

@@ -229,7 +229,7 @@ struct PrivacyScreen: View {
                     }
                     .buttonStyle(LanePressStyle())
                     Button(action: openGuide) {
-                        Text(hub.text(C("《隐私保护指引》", "“Privacy Protection Guidelines”")))
+                        Text(hub.text(C("《隐私保护指引》", "“Privacy Guidelines”")))
                             .font(.chein(.footnote, weight: .medium))
                             .foregroundStyle(CheinColor.accent)
                             .fixedSize(horizontal: false, vertical: true)
@@ -375,7 +375,7 @@ struct PrivacyScreen: View {
                 }
             }
             AccountGroup(rise: 3) {
-                AccountRow(title: C("查看《隐私保护指引》", "View “Privacy Policy”"), systemImage: "doc.text", action: openGuide)
+                AccountRow(title: C("查看《隐私保护指引》", "View “Privacy Guidelines”"), systemImage: "doc.text", action: openGuide)
                 AccountRow(title: C("系统权限设置", "System permission settings"), subtitle: C("定位、相机、通知", "Location, camera, notifications"), systemImage: "lock", action: openSystemSettings)
                 withdrawRow
             }
@@ -672,7 +672,7 @@ struct PrivacyScreen: View {
         case "presence-error":
             return C("附近的人位置分享未能关闭，请重试", "Couldn't turn off location sharing with people nearby. Try again")
         case "roam-error":
-            return C("系统停止定位及撤回记录尚未确认，请重试", "Couldn't confirm that location and the withdrawal were saved. Try again")
+            return C("系统停止定位及撤回记录尚未确认，请重试", "Couldn't confirm that location has stopped and your withdrawal was recorded. Try again")
         default:
             return nil
         }
@@ -718,7 +718,7 @@ struct PrivacyScreen: View {
             return
         }
         deck.dialog(
-            C("隐私保护指引", "Privacy Protection Guidelines"),
+            C("隐私保护指引", "Privacy Guidelines"),
             message: C("将以系统网页打开《城瘾隐私保护指引》", "Will open the “Chein Privacy Guidelines” in the system browser"),
             confirm: C("打开", "Open")
         ) { hub.say(C("已在浏览器中打开", "Opened in browser")) }

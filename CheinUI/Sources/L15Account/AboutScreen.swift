@@ -89,7 +89,7 @@ struct AboutScreen: View {
                     }
                     AccountGroup(rise: 1) {
                         AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text.fill", action: { hub.go(CheinLink.to("legal"), params: ["type": "service"]) })
-                        AccountRow(title: C("隐私保护指引", "Privacy Protection Guidelines"), systemImage: "doc.text.fill", action: privacy)
+                        AccountRow(title: C("隐私保护指引", "Privacy Guidelines"), systemImage: "doc.text.fill", action: privacy)
                         AccountRow(title: C("联系我们", "Contact us"), systemImage: "headphones", action: contact)
                         // The app has no update check of its own, so a real session never claims "up to date".
                         if !isLive {
@@ -294,7 +294,7 @@ struct AboutScreen: View {
             return
         }
         deck.dialog(
-            C("隐私保护指引", "Privacy Protection Guidelines"),
+            C("隐私保护指引", "Privacy Guidelines"),
             message: C("将以系统网页打开《城瘾隐私保护指引》", "Will open the “Chein Privacy Guidelines” in the system browser"),
             confirm: C("打开", "Open"),
             cancel: C("取消", "Cancel")

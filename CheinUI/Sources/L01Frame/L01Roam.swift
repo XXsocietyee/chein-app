@@ -163,7 +163,7 @@ struct RoamPage: View {
                         // Reference roam@offline: the walk keeps going; a dark capsule says the track stays on this phone.
                         HStack(spacing: CheinRadius.xs) {
                             Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
-                            L01Text(CheinCopy(zh: "网络不稳定，足迹先记在这台手机上", en: "Weak connection. Your track is saved on this phone"))
+                            L01Text(CheinCopy(zh: "网络不稳定，足迹先记在这台手机上", en: "Weak connection. Your footprint is saved on this phone"))
                         }
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)

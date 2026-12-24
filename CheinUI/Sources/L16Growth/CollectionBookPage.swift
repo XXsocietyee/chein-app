@@ -28,8 +28,8 @@ struct CollectionBookPage: View {
     private let decks: [L16CollDeck] = [
         L16CollDeck(id: "seal", title: CheinCopy(zh: "印章", en: "Stamps"), one: CheinCopy(zh: "印章", en: "Stamp"), symbol: "seal", names: [
             CheinCopy(zh: "外滩", en: "The Bund"), CheinCopy(zh: "老码头", en: "Old Dock"), CheinCopy(zh: "豫园", en: "Yu Garden"),
-            CheinCopy(zh: "武康路", en: "Wukang Rd"), CheinCopy(zh: "外白渡桥", en: "Garden Bridge"), CheinCopy(zh: "思南公馆", en: "Sinan Mansions"),
-            CheinCopy(zh: "四行仓库", en: "Four Banks Warehouse"), CheinCopy(zh: "新天地", en: "Xintiandi"), CheinCopy(zh: "田子坊", en: "Tianzifang"),
+            CheinCopy(zh: "武康路", en: "Wukang Rd"), CheinCopy(zh: "外白渡桥", en: "Waibaidu Bridge"), CheinCopy(zh: "思南公馆", en: "Sinan Mansions"),
+            CheinCopy(zh: "四行仓库", en: "Sihang Warehouse"), CheinCopy(zh: "新天地", en: "Xintiandi"), CheinCopy(zh: "田子坊", en: "Tianzifang"),
         ], locked: 3, seal: true),
         L16CollDeck(id: "badge", title: CheinCopy(zh: "徽章", en: "Badges"), one: CheinCopy(zh: "徽章", en: "Badge"), symbol: "medal", names: [
             CheinCopy(zh: "开始在场", en: "Start Being Here"), CheinCopy(zh: "初探", en: "First look"), CheinCopy(zh: "夜行者", en: "Night walker"),
