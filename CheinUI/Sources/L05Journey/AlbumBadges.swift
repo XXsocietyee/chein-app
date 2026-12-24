@@ -66,7 +66,7 @@ struct BadgeWallPage: View {
             // p3-badge-wall has no `no-permission` state: show the error box instead of the sample wall.
             let failed: String = L05JourneyLive.failedState(message)
             if refreshing, live != nil, failed == "error" {
-                l05.notice(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again."))
+                l05.notice(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"))
                 return
             }
             state = failed == "no-permission" ? "error" : failed
@@ -197,8 +197,9 @@ private struct L05AlbBadgeWall: View {
                     .rotationEffect(.degrees(Double(index) / Double(dots) * 360))
             }
             VStack(spacing: CheinRadius.xs / 4) {
+                // Pictures 27: the count in the app's figure face (`.bw-num`), not the display serif.
                 Text("\(lit)")
-                    .font(.cheinSerif(28, relativeTo: .title))
+                    .font(.cheinNumber(28, relativeTo: .title))
                     .foregroundStyle(CheinColor.textPrimary)
                     .monospacedDigit()
                 Text(lang == .en ? "of \(total)" : "共 \(total)")
@@ -226,7 +227,8 @@ private struct L05AlbBadgeWall: View {
                         L05AlbPin(badge: item, index: index)
                             .padding(CheinSpace.titleToContent - 1)
                     }
-                    .background(item.locked ? CheinColor.textPrimary.opacity(0.06) : CheinCityStamp.sky, in: shape)
+                    // Pictures 27: the kit's dark grey card behind a lit badge, not the navy of the camera sky.
+                    .background(item.locked ? CheinColor.textPrimary.opacity(0.06) : CheinColor.surface, in: shape)
                     .contentShape(shape)
             }
             .rotationEffect(.degrees(index % 2 == 0 ? -1.5 : 1.5))

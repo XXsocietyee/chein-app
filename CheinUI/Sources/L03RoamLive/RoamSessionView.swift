@@ -587,11 +587,14 @@ struct RoamSessionPage: View {
         let poi = L03Data.poi(id)
         return VStack(alignment: .leading, spacing: CheinRadius.s) {
             HStack(alignment: .center, spacing: CheinRadius.s) {
-                Image(systemName: "mappin.circle.fill")
-                    .font(.chein(.title3, weight: .semibold))
+                // `.§arr .ic`: a 40 pt icon tile with the pin, in the kit's tile grey (pictures 27: the glyph stood bare,
+                // the dark seal fill did not show on the card).
+                Image(systemName: "mappin")
+                    .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: 40, height: 40)
-                    .background(CheinPaper.seal, in: CheinRadius.continuous(CheinRadius.s))
+                    .background(CheinPaper.leadWell, in: CheinRadius.continuous(CheinRadius.s))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                     Text(lang == .en ? "Arrived at \(poi.name.text(lang))" : "到达 \(poi.name.text(lang))")
                         .font(.chein(.body, weight: .bold))

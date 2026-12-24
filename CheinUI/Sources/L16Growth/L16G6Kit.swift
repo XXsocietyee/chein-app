@@ -170,12 +170,37 @@ struct L16StatGrid: View {
     var size: CGFloat = 30
     var action: ((Int) -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// How much the text size grows a `.title` figure and a `.subheadline` unit, so the shared size fits what is drawn.
+    @ScaledMetric(relativeTo: .title) private var figureScale: CGFloat = 1
+    @ScaledMetric(relativeTo: .subheadline) private var unitScale: CGFloat = 1
+    @State private var rowWidth: CGFloat = 0
+
+    /// Pictures 27: one figure size for the whole row. Each column used to shrink alone, so on `growth` 累计距离 stood
+    /// smaller and higher and 1,280 ran into the next figure. Four columns start smaller; then the size drops until the
+    /// widest figure (with its unit) fits its column, the same size for all.
+    private var rowSize: CGFloat {
+        let base = stats.count >= 4 ? size * 0.8 : size
+        guard rowWidth > 0, !stats.isEmpty else { return base }
+        // Stacked at the accessibility sizes: each figure has the whole width.
+        let columns = typeSize.isAccessibilitySize ? 1 : stats.count
+        let gaps = CheinSpace.side * CGFloat(columns - 1)
+        let column = (rowWidth - gaps) / CGFloat(columns)
+        var fit = base
+        for stat in stats {
+            // Bold figures are about 0.64 em wide, separators about half that; a unit about 9 pt a letter.
+            let ems = stat.value.reduce(CGFloat(0)) { sum, char in sum + (",.:".contains(char) ? 0.32 : 0.64) }
+            guard ems > 0 else { continue }
+            let unit = stat.unit.map { CGFloat($0.count) * 9 * unitScale + CheinRadius.xs * 3 / 8 } ?? 0
+            fit = min(fit, (column - unit) / (ems * figureScale))
+        }
+        return max(base * 0.6, fit)
+    }
 
     var body: some View {
         // At the accessibility sizes the columns stack, so no figure or label is squeezed.
         (typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: CheinRadius.s))) {
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinSpace.side))) {
             ForEach(stats.indices, id: \.self) { i in
                 if let action {
                     Button { action(i) } label: { cell(stats[i]) }
@@ -185,6 +210,8 @@ struct L16StatGrid: View {
                 }
             }
         }
+        // The row's own width, for `rowSize` (before the side padding below).
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
     }
@@ -193,11 +220,12 @@ struct L16StatGrid: View {
         VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs * 3 / 8) {
                 Text(stat.value)
-                    .font(.cheinNumber(size, relativeTo: .title))
+                    .font(.cheinNumber(rowSize, relativeTo: .title))
                     .monospacedDigit()
                     .foregroundStyle(stat.tone)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    // Only a last guard: `rowSize` already fits the widest figure, so all figures keep one size.
+                    .minimumScaleFactor(0.9)
                 if let unit = stat.unit {
                     Text(unit)
                         .font(.chein(.subhead, weight: .semibold))

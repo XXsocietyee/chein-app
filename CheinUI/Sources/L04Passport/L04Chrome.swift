@@ -617,6 +617,16 @@ extension View {
         self
         #endif
     }
+
+    /// A bar title with a line under it (`city-stamp`): inline, the page draws the two lines in `.principal`.
+    @ViewBuilder
+    func l04InlineTitle() -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(.inline)
+        #else
+        self
+        #endif
+    }
 }
 
 struct L04StateBox: View {

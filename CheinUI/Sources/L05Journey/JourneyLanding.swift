@@ -247,6 +247,7 @@ struct JourneyLandingPage: View {
                 ScrollView { blockedBody }
             }
         }
+        .l05TitleGap()
         .onAppear {
             // A player never gets this state: a hosted journey-landing opens as missing-param (L05Entry), and states
             // come only from the CheinHost / DEBUG preview launch arguments.

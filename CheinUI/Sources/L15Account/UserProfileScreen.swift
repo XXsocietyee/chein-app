@@ -169,7 +169,7 @@ struct UserProfileScreen: View {
             // Pull to refresh: a failed read keeps the profile on screen and says so once (no answer is a failure
             // of the first read only).
             if case .failed = result, liveSelf != nil, phase == "self" {
-                hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again."), haptic: .warning)
+                hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again"), haptic: .warning)
                 return
             }
             phase = "error"
@@ -186,7 +186,7 @@ struct UserProfileScreen: View {
             livePostsFailed = false
         case .failed:
             // Posts already shown stay; only a page without them shows the failure row.
-            if livePosts == nil { livePostsFailed = true } else { hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again."), haptic: .warning) }
+            if livePosts == nil { livePostsFailed = true } else { hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again"), haptic: .warning) }
         case .loading:
             break
         }
@@ -199,7 +199,7 @@ struct UserProfileScreen: View {
         guard !Task.isCancelled else { return }
         // A failed refresh keeps the profile on screen; no such player or a sign-in still change the page.
         if result == .failed, liveMember != nil, phase == "normal" || phase == "blocked" {
-            hub.say(C("没能刷新，请重试", "Couldn't refresh. Try again."), haptic: .warning)
+            hub.say(C("没能刷新，请重试", "Couldn't refresh. Try again"), haptic: .warning)
             return
         }
         if case .loaded(let profile) = result {
@@ -239,7 +239,7 @@ struct UserProfileScreen: View {
                 memberPostsMoreFailed = true
             } else if memberPosts != nil, message != "signed-out" {
                 // Pull to refresh: the posts already shown stay, and the failure is said once.
-                hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again."), haptic: .warning)
+                hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again"), haptic: .warning)
             } else {
                 memberPostsMoreFailed = false
                 memberPosts = nil
@@ -303,7 +303,7 @@ struct UserProfileScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let city = cityCopy {
-                    Label(hub.text(city), systemImage: "mappin.circle.fill")
+                    Label(hub.text(city), systemImage: "mappin")
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.67))
                 }
@@ -1061,15 +1061,10 @@ private struct MemberShareButton: View {
 
     var body: some View {
         ShareLink(item: url, subject: Text(title), message: Text(title)) {
+            // In the bar (`navButtons`): a plain symbol, the system draws the glass (pictures 27).
             Image(systemName: "square.and.arrow.up")
-                .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
-                .contentShape(Circle())
         }
-        .buttonStyle(AccountPressStyle())
         .accessibilityLabel(Text(label))
     }
 }

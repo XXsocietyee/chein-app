@@ -38,11 +38,8 @@ struct MarketingScreen: View {
                 .padding(.vertical, -(CheinSpace.rowHeight - CheinHit.minimum) / 2)
             ScrollView {
                 VStack(spacing: 0) {
-                    // proto marketing `.lt`: 营销消息 at 30 pt, no subtitle.
-                    AccountLargeTitle(
-                        title: C("营销消息", "Marketing messages"),
-                        style: .title1
-                    )
+                    // 营销消息, no subtitle; the large title of the pages around it (pictures 27).
+                    AccountLargeTitle(title: C("营销消息", "Marketing messages"))
                     content
                 }
             }
