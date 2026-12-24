@@ -14,3 +14,13 @@ import Testing
     // Previews / CheinHost keep the plain link.
     #expect(L20JourneyReportLink.params([:], live: false) == [:])
 }
+
+// 出示核销码 / 入场码: live only when citynode-code is open and the node id is a real one; samples as before.
+@Test func codeEntryShowsOnlyWhereACodeCanCome() {
+    #expect(L20CodeEntry.shows(live: true, codeOpen: true, poiID: "12"))
+    #expect(!L20CodeEntry.shows(live: true, codeOpen: false, poiID: "12"))
+    #expect(!L20CodeEntry.shows(live: true, codeOpen: true, poiID: "n1"))
+    #expect(!L20CodeEntry.shows(live: true, codeOpen: true, poiID: "0"))
+    #expect(!L20CodeEntry.shows(live: true, codeOpen: true, poiID: nil))
+    #expect(L20CodeEntry.shows(live: false, codeOpen: false, poiID: nil))
+}

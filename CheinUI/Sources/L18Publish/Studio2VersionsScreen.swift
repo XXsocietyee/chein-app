@@ -61,8 +61,8 @@ struct Studio2VersionsScreen: View {
                     AccessibilityNotification.Announcement(t("第 \(number) 版上线中", "Version \(number) is live")).post()
                 }
             }
-            .sensoryFeedback(.success, trigger: restoredTick)
-            .sensoryFeedback(.selection, trigger: store.selectedID)
+            .cheinHaptic(.success, trigger: restoredTick)
+            .cheinHaptic(.selection, trigger: store.selectedID)
             .l18CloseWhenFirst { leave() }
             .accessibilityIdentifier("studio2-versions")
     }
@@ -451,7 +451,7 @@ struct Studio2VersionsRestoreSheet: View {
         }
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(store.restoring)
-        .sensoryFeedback(.error, trigger: store.restoreFailed) { _, failed in failed }
+        .cheinHaptic(trigger: store.restoreFailed) { _, failed in failed ? .error : nil }
         .environment(\.colorScheme, .light)
         .preferredColorScheme(.light)
     }

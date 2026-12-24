@@ -53,9 +53,9 @@ struct U3ChannelInfoManageView: View {
                     }
                 }
             }
-            .sensoryFeedback(.selection, trigger: store.slow)
-            .sensoryFeedback(.selection, trigger: store.adminOnly)
-            .sensoryFeedback(.selection, trigger: store.approve)
+            .cheinHaptic(.selection, trigger: store.slow)
+            .cheinHaptic(.selection, trigger: store.adminOnly)
+            .cheinHaptic(.selection, trigger: store.approve)
     }
 
     @ViewBuilder
@@ -467,7 +467,7 @@ private struct U3ChannelInfoAddAdminSheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .cheinOwnsNavigation()
-        .sensoryFeedback(.success, trigger: added)
+        .cheinHaptic(.success, trigger: added)
     }
 }
 

@@ -196,17 +196,21 @@ extension L06ChatView {
         case .location:
             let address = bubble.detail?.text(lang) ?? ""
             let place = [bubble.text.text(lang), address].filter { !$0.isEmpty }
-            session.showMenu(CheinCopy(zh: place.joined(separator: " · "), en: place.joined(separator: " · ")), items: [
+            var items = [
                 L06MenuItem("Apple 地图", "Apple Maps") {
                     var parts = URLComponents(string: "https://maps.apple.com/")
                     parts?.queryItems = [URLQueryItem(name: "q", value: place.joined(separator: " "))]
                     if let url = parts?.url { openURL(url) }
-                },
-                L06MenuItem("复制地址", "Copy address") {
-                    L06Paste.copy(address.isEmpty ? bubble.text.text(lang) : address)
-                    session.toast("地址已复制", "Address copied")
                 }
-            ])
+            ]
+            // 复制地址 only with a real address, written before the message says it was copied.
+            if let copied = CheinMapApp.usable(address) {
+                items.append(L06MenuItem("复制地址", "Copy address") {
+                    CheinShareTargets.copy(copied)
+                    session.toast("地址已复制", "Address copied")
+                })
+            }
+            session.showMenu(CheinCopy(zh: place.joined(separator: " · "), en: place.joined(separator: " · ")), items: items)
         case .route, .card:
             if let topic = bubble.topicID { session.go("topic-detail", context: ["topic": topic], zoom: true) }
         default:
