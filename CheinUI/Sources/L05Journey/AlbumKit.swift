@@ -356,37 +356,14 @@ struct L05AlbPerf: View {
         ZStack {
             CheinColor.primaryFill
             L05JourneyPicture(path: picture)
+                .clipped()
                 .padding(CheinRadius.xs - 1)
         }
-        .compositingGroup()
-        .mask { L05AlbPerfMask() }
+        // Pictures 27 (p3-stamp-album@live): the Canvas mask with `blendMode = .clear` drew the photos as rays from
+        // the centre. The kit's punched edge, filled even-odd, as `CheinPaperStamp` masks its pictures.
+        .mask(CheinPerforatedEdge(hole: 3.3, pitch: 10).fill(style: FillStyle(eoFill: true)))
         .shadow(color: CheinColor.primaryText.opacity(0.45), radius: CheinRadius.xs * 0.625, y: CheinRadius.xs * 0.75)
         .accessibilityHidden(true)
-    }
-}
-
-private struct L05AlbPerfMask: View {
-    var body: some View {
-        Canvas { context, size in
-            let step = CheinRadius.xs + CheinRadius.xs / 4
-            let radius = step * 0.33
-            var holes = Path()
-            var x: CGFloat = 0
-            while x <= size.width + 0.5 {
-                holes.addEllipse(in: CGRect(x: x - radius, y: -radius, width: radius * 2, height: radius * 2))
-                holes.addEllipse(in: CGRect(x: x - radius, y: size.height - radius, width: radius * 2, height: radius * 2))
-                x += step
-            }
-            var y: CGFloat = step
-            while y < size.height {
-                holes.addEllipse(in: CGRect(x: -radius, y: y - radius, width: radius * 2, height: radius * 2))
-                holes.addEllipse(in: CGRect(x: size.width - radius, y: y - radius, width: radius * 2, height: radius * 2))
-                y += step
-            }
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(CheinColor.primaryFill))
-            context.blendMode = .clear
-            context.fill(holes, with: .color(CheinColor.primaryFill))
-        }
     }
 }
 
