@@ -155,6 +155,7 @@ struct WorkbenchScreen: View {
                 ForEach(Array(liveOwned.enumerated()), id: \.offset) { index, club in
                     L09SettlementRow(
                         title: L09Live.server(club.name),
+                        subtitle: Self.ownerLine(club),
                         divided: index > 0,
                         lead: OfficeMark(name: club.name, diameter: 44)
                     ) {
@@ -163,6 +164,12 @@ struct WorkbenchScreen: View {
                 }
             }
         }
+    }
+
+    /// HTML pick-club: 主理人 · n 名成员 (the owned-clubs read is the host's own clubs).
+    private static func ownerLine(_ club: L09OwnedClub) -> CheinCopy {
+        guard let count = club.memberCount else { return CheinCopy(zh: "主理人", en: "Host") }
+        return CheinCopy(zh: "主理人 · \(count) 名成员", en: "Host · \(count) members")
     }
 
     /// No owned club: one forward action, 创建俱乐部.
@@ -240,6 +247,7 @@ struct WorkbenchGapBody: View {
     let retrying: Bool
     let onRetry: () -> Void
     @Environment(\.office) private var office
+    @Environment(\.cheinRootTab) private var rootTab
 
     var body: some View {
         switch state {
@@ -265,7 +273,7 @@ struct WorkbenchGapBody: View {
             OfficeStatus(
                 symbol: "lock",
                 title: CheinCopy(zh: "你已不是这个俱乐部的管理员", en: "You're no longer an admin of this club"),
-                detail: CheinCopy(zh: "主理人调整了管理员名单，管理入口已关闭。你仍是俱乐部成员。", en: "The host changed the admin list, so management is closed to you. You're still a member."),
+                detail: CheinCopy(zh: "你仍是俱乐部成员", en: "You're still a member"),
                 actionTitle: CheinCopy(zh: "回到俱乐部", en: "Back to the club"),
                 hugAction: true,
                 action: { office.open(CheinLink.to("club-detail") + "?id=c1&state=admin-removed") }
@@ -274,10 +282,12 @@ struct WorkbenchGapBody: View {
             OfficeStatus(
                 symbol: "exclamationmark.triangle",
                 title: CheinCopy(zh: "俱乐部已解散", en: "This club has been disbanded"),
-                detail: CheinCopy(zh: "这个俱乐部已解散或已被下架，不能再进入管理", en: "This club was disbanded or taken down, so it can't be managed anymore"),
-                actionTitle: CheinCopy(zh: "返回", en: "Back"),
+                actionTitle: CheinCopy(zh: "去俱乐部", en: "Go to clubs"),
                 hugAction: true,
-                action: { office.back() }
+                action: {
+                    // HTML `data-tab="clubs"`: the 俱乐部 tab, else its page.
+                    if let rootTab { rootTab("clubs", nil, nil) } else { office.open(CheinLink.to("clubs")) }
+                }
             )
         case "offline":
             OfficeStatus(

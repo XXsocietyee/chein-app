@@ -255,12 +255,12 @@ public enum LeadGroupEmergency {
         return []
     }
 
-    /// No number for the event's region: the page says 拨当地的急救电话 without digits.
+    /// No number for the event's region: the page says 拨打当地急救电话 without digits.
     public static func needsLocalLine(region: String?) -> Bool {
         numbers(region: region).isEmpty
     }
 
-    static let localLine = CheinCopy(zh: "拨当地的急救电话", en: "Call the local emergency number")
+    static let localLine = CheinCopy(zh: "拨打当地急救电话", en: "Call local emergency services")
 
     /// `tel:` with the digits (and a leading +) only; nil when nothing callable is left.
     public static func telURL(_ phone: String) -> URL? {
