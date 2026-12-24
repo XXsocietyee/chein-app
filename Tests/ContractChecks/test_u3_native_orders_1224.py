@@ -30,5 +30,32 @@ class SupportSheetClosesBeforePushTests(unittest.TestCase):
             self.assertIn('session.sheet = nil', rows[opened:at], page)
 
 
+class ComingBackKeepsTheShownListTests(unittest.TestCase):
+    """No. 30: a re-read on coming back never swaps a shown list or order for the skeleton."""
+
+    PAGES = (
+        ('OrderListView.swift', 'let shown: Bool = isLive && !session.orders.isEmpty'),
+        ('OrderDetailView.swift', 'let shown: Bool = !L13OrderDetailStates.covers(live)'),
+        ('TicketViews.swift', 'let shown: Bool = live == "normal" && session.liveTickets != nil'),
+        ('CouponViews.swift', 'let shown: Bool = live == "normal" && session.liveCoupons != nil'),
+    )
+
+    def test_the_skeleton_only_when_nothing_is_shown(self):
+        for name, guard in self.PAGES:
+            reload = body(read(name), 'private func reloadLive() async {', '\n    }\n')
+            self.assertIn(guard, reload, name)
+            for line in reload.splitlines():
+                if re.search(r'live = (focus == nil \? )?"loading"', line):
+                    self.assertTrue(line.strip().startswith('if !shown') or 'focus' in line, (name, line))
+            self.assertNotRegex(reload, r'\n        live = "loading"\n', name)
+
+    def test_a_failed_read_keeps_what_is_shown(self):
+        self.assertIn('live = (next == "error" && shown) ? "partial" : next', read('OrderListView.swift'))
+        self.assertIn('live = (next == "error" && shown) ? "stale" : next', read('OrderDetailView.swift'))
+        for name in ('TicketViews.swift', 'CouponViews.swift'):
+            reload = body(read(name), 'private func reloadLive() async {', '\n    }\n')
+            self.assertIn('if shown && next == "error" { return }', reload, name)
+
+
 if __name__ == '__main__':
     unittest.main()

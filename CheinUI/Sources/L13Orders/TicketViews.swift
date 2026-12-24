@@ -394,6 +394,8 @@ struct L13TicketWalletView: View {
     /// Live: the server-issued entry code for the flipped ticket (memory only) and its lifetime.
     @State private var liveCode: String?
     @State private var liveCodeSeconds = 0
+    /// The deck has turned to `focus` once; a later re-read (coming back) leaves the card the player is on.
+    @State private var focusSettled = false
     /// The ticket to open on (`params.focusId`, MP `registrationId` from 参与记录 · 报名凭证); nil opens the deck.
     let focus: String?
 
@@ -503,15 +505,22 @@ struct L13TicketWalletView: View {
             if state == "normal", focus != nil { settleFocus() }
             return
         }
-        if state != "normal" {
-            index = 0
-            flipped = false
-            qr = "idle"
+        // Coming back to a wallet that is already shown keeps the deck, its card and side while the read runs
+        // (no skeleton); a failed read over it keeps the deck.
+        let shown: Bool = live == "normal" && session.liveTickets != nil
+        if !shown {
+            if state != "normal" {
+                index = 0
+                flipped = false
+                qr = "idle"
+            }
+            // `focus-loading`: opened for one ticket, the skeleton says it is being found.
+            live = focus == nil ? "loading" : "focus-loading"
         }
-        // `focus-loading`: opened for one ticket, the skeleton says it is being found.
-        live = focus == nil ? "loading" : "focus-loading"
-        live = await session.l13LoadTickets(data)
-        if live == "normal", focus != nil {
+        let next: String = await session.l13LoadTickets(data)
+        if shown && next == "error" { return }
+        live = next
+        if live == "normal", focus != nil, !focusSettled {
             settleFocus()
         } else {
             index = min(index, max(tickets.count - 1, 0))
@@ -528,6 +537,7 @@ struct L13TicketWalletView: View {
         guard let focus else { return }
         if let found = tickets.firstIndex(where: { $0.id == focus || $0.orderID == focus }) {
             index = found
+            focusSettled = true
             live = "normal"
         } else {
             live = "focus-missing"

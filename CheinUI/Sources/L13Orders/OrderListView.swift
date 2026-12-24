@@ -111,11 +111,14 @@ struct L13OrderListView: View {
     }
 
     /// Live: read the owner's orders and show the page's loading / empty / error / signed-out state from them.
-    /// Live data reads them in every state (the picture states seed samples only).
+    /// Live data reads them in every state (the picture states seed samples only). Coming back to a list that is
+    /// already shown keeps it while the read runs (no skeleton); a failed read over it is `partial`, as a pull.
     private func reloadLive() async {
         guard let data = session.data else { return }
-        live = "loading"
-        live = await session.l13LoadOrders(data)
+        let shown: Bool = isLive && !session.orders.isEmpty
+        if !shown { live = "loading" }
+        let next: String = await session.l13LoadOrders(data)
+        live = (next == "error" && shown) ? "partial" : next
     }
 
     /// Live pull-to-refresh: keeps the shown orders; a failed re-read over them is `partial` (订单刷新失败).

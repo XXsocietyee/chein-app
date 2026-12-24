@@ -27,11 +27,15 @@ struct L13CouponWalletView: View {
     }
 
     /// Live: read the owner's coupons and show the page's loading / empty / error / signed-out state from them.
-    /// Live data reads them in every state (the picture states seed samples only).
+    /// Live data reads them in every state (the picture states seed samples only). Coming back to a list that is
+    /// already shown keeps it while the read runs (no skeleton); a failed read over it keeps it.
     private func reloadLive() async {
         guard let data = session.data else { return }
-        live = "loading"
-        live = await session.l13LoadCoupons(data)
+        let shown: Bool = live == "normal" && session.liveCoupons != nil
+        if !shown { live = "loading" }
+        let next: String = await session.l13LoadCoupons(data)
+        if shown && next == "error" { return }
+        live = next
     }
 
     var body: some View {
