@@ -9,8 +9,8 @@ import UIKit
 //
 // HTML: proto/pages/zz-bets-clubs/zz-lead-group.js (PR #734), spec handoff/ui2-1222/r3-phones.html #rn.
 // The HTML decides what is shown and in what order: the evening (the next thing and the minutes left, then the
-// whole evening; 先停下 and 点名), the roll call (one huge number, the missing names in one line, the faces, one
-// button that turns white only when everybody is there) and stop first (hold the circle, then 继续走; the phone
+// whole evening; 暂停行进 and 点名), the roll call (one huge number, the missing names in one line, the faces, one
+// button that turns white only when everybody is there) and stop first (hold the circle, then 继续前进; the phone
 // numbers are always there). The platform decides the components: system navigation and back, the roll call as a
 // push, ⋯ as a toolbar Menu with a confirmation dialog, the segmented control, stop first as a full-screen cover with
 // Close at the cancellation position. Dark player page. The screen stays awake on this page only.
@@ -94,9 +94,9 @@ struct LeadGroupScreen: View {
             }
         case .signedOut:
             ContentUnavailableView {
-                Label(CheinCopy(zh: "请先登录", en: "Log in").text(lang), systemImage: "person.crop.circle")
+                Label(CheinCopy(zh: "请先登录", en: "Sign in first").text(lang), systemImage: "person.crop.circle")
             } actions: {
-                Button(CheinCopy(zh: "登录", en: "Log in").text(lang)) { office.open("login") }
+                Button(CheinCopy(zh: "登录", en: "Sign in").text(lang)) { office.open("login") }
                     .buttonStyle(.cheinPrimary)
             }
         case .missingEvent:
@@ -245,11 +245,11 @@ struct LeadGroupEveningView: View {
     }
 
     private var dock: some View {
-        // While 原地等我 is on, the left button says so and opens the stopped screen with 继续走.
+        // While 原地等我 is on, the left button says so and opens the stopped screen with 继续前进.
         let stop = Button(action: onStop) {
             Text(store.isStopped
-                 ? CheinCopy(zh: "大家在等", en: "Group is waiting").text(lang)
-                 : CheinCopy(zh: "先停下", en: "Stop first").text(lang))
+                 ? CheinCopy(zh: "队员等待中", en: "Group waiting").text(lang)
+                 : CheinCopy(zh: "暂停行进", en: "Pause the group").text(lang))
         }
         .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
         let roll = Button(action: onRoll) {
@@ -308,8 +308,8 @@ struct LeadGroupStepRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("\(step.at) \(step.title)，\(step.note)"))
-        .accessibilityValue(Text(isDone ? CheinCopy(zh: "做完了", en: "Done").text(lang) : CheinCopy(zh: "没做", en: "Not done").text(lang)))
-        .accessibilityHint(Text(isDone ? CheinCopy(zh: "轻点撤销", en: "Tap to undo").text(lang) : CheinCopy(zh: "轻点打勾", en: "Tap to check off").text(lang)))
+        .accessibilityValue(Text(isDone ? CheinCopy(zh: "已完成", en: "Completed").text(lang) : CheinCopy(zh: "未完成", en: "Not completed").text(lang)))
+        .accessibilityHint(Text(isDone ? CheinCopy(zh: "轻点撤销", en: "Tap to undo").text(lang) : CheinCopy(zh: "轻点标记完成", en: "Tap to mark complete").text(lang)))
         .accessibilityAddTraits(isDone ? .isSelected : [])
     }
 
@@ -371,8 +371,8 @@ struct LeadGroupOfflineLine: View {
 struct LeadGroupRollView: View {
     @ObservedObject var store: LeadGroupStore
     let onDone: () -> Void
-    @State private var asking = false
     @State private var askingReset = false
+    @State private var menuOpen = false
     @State private var doneTick = 0
     @Environment(\.cheinLang) private var lang
     @Environment(\.office) private var office
@@ -385,16 +385,58 @@ struct LeadGroupRollView: View {
         Array(repeating: GridItem(.flexible(), spacing: 0), count: typeSize.isAccessibilitySize ? 2 : 4)
     }
 
+    private var countChoice: some View {
+        CheinSegmentedChoice(
+            CheinCopy(zh: "哪一次点名", en: "Which count").text(lang),
+            selection: $store.count,
+            options: LeadGroupCount.allCases.map { ($0, store.label($0, lang: lang)) }
+        )
+    }
+
+    private var menuSheet: some View {
+        let label: String = store.label(store.count, lang: lang)
+        let names: String = missing.map(\.name).joined(separator: lang == .en ? ", " : "、")
+        return OfficeSheet(title: CheinCopy(zh: label, en: label), onClose: { menuOpen = false }) {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                OfficeText(
+                    copy: missing.isEmpty
+                        ? CheinCopy(zh: "已到齐", en: "All here")
+                        : CheinCopy(zh: "未到 \(missing.count) 人：\(names)", en: "\(missing.count) not here: \(names)"),
+                    style: .body,
+                    color: CheinColor.textSecondary
+                )
+                if missing.isEmpty {
+                    CheinButton(CheinCopy(zh: "关闭", en: "Close").text(lang), kind: .secondary, haptic: .light) { menuOpen = false }
+                } else {
+                    CheinButton(CheinCopy(zh: "有人提前离开", en: "Someone left early").text(lang)) {
+                        menuOpen = false
+                        finish(.leftEarly)
+                    }
+                    CheinButton(CheinCopy(zh: "继续等待", en: "Keep waiting").text(lang), kind: .secondary, haptic: .light) { menuOpen = false }
+                }
+                Button {
+                    menuOpen = false
+                    if store.roll.resetNeedsConfirm(store.count) { askingReset = true } else { store.reset() }
+                } label: {
+                    OfficeText(copy: CheinCopy(zh: "重新点名", en: "Recount"), style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(OfficePressStyle())
+            }
+            .padding(CheinSpace.side)
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                CheinSegmentedChoice(
-                    CheinCopy(zh: "哪一次点名", en: "Which count").text(lang),
-                    selection: $store.count,
-                    options: LeadGroupCount.allCases.map { ($0, store.label($0, lang: lang)) }
-                )
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, 8)
+                // HTML `.lg-hd`: back · segmented · ⋯ in one bar. At accessibility sizes the control needs the width.
+                if typeSize.isAccessibilitySize {
+                    countChoice
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, 8)
+                }
                 LeadGroupOfflineLine(store: store)
                 number
                     .padding(.top, 18)
@@ -423,38 +465,23 @@ struct LeadGroupRollView: View {
         }
         .scrollIndicators(.hidden)
         .background(CheinColor.ground.ignoresSafeArea())
+        // The title stays for the back menu; the bar itself shows the count control, as the HTML.
         .navigationTitle(CheinCopy(zh: "点名", en: "Roll call").text(lang))
         .officeTitleMode(large: false)
         .toolbar {
+            if !typeSize.isAccessibilitySize {
+                ToolbarItem(placement: .principal) { countChoice }
+            }
             ToolbarItem(placement: .officeTrail) {
-                Menu {
-                    Button {
-                        asking = true
-                    } label: {
-                        Label(CheinCopy(zh: "未到齐出发", en: "Leave without everyone").text(lang), systemImage: "figure.walk")
-                    }
-                    .disabled(missing.isEmpty)
-                    Button {
-                        if store.roll.resetNeedsConfirm(store.count) { askingReset = true } else { store.reset() }
-                    } label: {
-                        Label(CheinCopy(zh: "重新点名", en: "Recount").text(lang), systemImage: "arrow.counterclockwise")
-                    }
-                } label: {
+                Button { menuOpen = true } label: {
                     Image(systemName: "ellipsis")
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
                 .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
             }
         }
-        .confirmationDialog(
-            CheinCopy(zh: "未到 \(missing.count) 人", en: "\(missing.count) not here").text(lang),
-            isPresented: $asking,
-            titleVisibility: .visible
-        ) {
-            Button(CheinCopy(zh: "有人提前离开", en: "Someone left early").text(lang)) { finish(.leftEarly) }
-            Button(CheinCopy(zh: "继续等待", en: "Keep waiting").text(lang), role: .cancel) {}
-        } message: {
-            Text(missing.map(\.name).joined(separator: lang == .en ? ", " : "、"))
-        }
+        // HTML ⋯: the count's sheet — who is missing, 有人提前离开 / 继续等待 (or 已到齐 · 关闭), then 重新点名.
+        .officeSheet(isPresented: $menuOpen, kind: .medium) { menuSheet }
         .safeAreaInset(edge: .bottom) {
             Button {
                 finish(nil)
@@ -477,7 +504,7 @@ struct LeadGroupRollView: View {
     private var goTitle: String {
         switch store.count {
         case .gather: return CheinCopy(zh: "出发", en: "Depart").text(lang)
-        case .stop: return CheinCopy(zh: "继续前进", en: "Walk on").text(lang)
+        case .stop: return CheinCopy(zh: "继续前进", en: "Continue").text(lang)
         case .end: return CheinCopy(zh: "结束", en: "Finish").text(lang)
         }
     }
@@ -544,8 +571,8 @@ struct LeadGroupRollView: View {
         .buttonStyle(.plain)
         .accessibilityLabel(Text(person.name))
         .accessibilityValue(Text([
-            here ? CheinCopy(zh: "到了", en: "Here").text(lang) : CheinCopy(zh: "没到", en: "Not here").text(lang),
-            marked ? CheinCopy(zh: "自己签到过", en: "Checked in").text(lang) : "",
+            here ? CheinCopy(zh: "已到", en: "Present").text(lang) : CheinCopy(zh: "未到", en: "Absent").text(lang),
+            marked ? CheinCopy(zh: "已自行签到", en: "Self check-in").text(lang) : "",
         ].filter { !$0.isEmpty }.joined(separator: "，")))
         .accessibilityAddTraits(here ? .isSelected : [])
         .cheinHaptic(.selection, trigger: here)
@@ -566,6 +593,8 @@ struct LeadGroupRollView: View {
 // MARK: - Loading
 
 struct LeadGroupSkeleton: View {
+    @Environment(\.cheinLang) private var lang
+
     var body: some View {
         VStack(spacing: 20) {
             RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous)
@@ -581,7 +610,7 @@ struct LeadGroupSkeleton: View {
         .padding(.top, CheinSpace.sectionTop)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("…"))
+        .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
         .accessibilityAddTraits(.updatesFrequently)
     }
 }
