@@ -18,8 +18,9 @@ final class MessagingContractTests: XCTestCase {
         XCTAssertEqual(row.id, 12)
         XCTAssertEqual(row.kind, .group)
         XCTAssertEqual(row.counterparty?.bizKey, "club_7")
-        XCTAssertNil(row.lastMessageType)
-        XCTAssertNil(row.lastMessageText)
+        XCTAssertEqual(row.lastMessageType, 2)
+        XCTAssertEqual(row.lastMessageText, "literal preview")
+        XCTAssertEqual(row.lastMessageSender, .notSent)
         XCTAssertEqual(row.lastMessageAt, "2026-10-01 10:00:00")
         XCTAssertEqual(row.unread, 4)
         XCTAssertEqual(row.muted, true)
@@ -165,5 +166,98 @@ final class MessagingContractTests: XCTestCase {
         XCTAssertNil(named.longitude)
         let message = try decode(MessagingMessage.self, #"{"id":1,"conversationId":2,"status":0,"msgType":3,"extraJson":"broken"}"#)
         XCTAssertNil(message.card)
+    }
+
+    // MARK: the last message in a chat row
+
+    private func row(_ fields: String) throws -> MessagingConversation {
+        try decode(MessagingConversation.self, "{\"conversationId\":21" + (fields.isEmpty ? "" : "," + fields) + "}")
+    }
+    private func line(_ conversation: MessagingConversation, blocked: Set<Int> = [], _ language: MessagingLineLanguage = .zh) -> String? {
+        MessagingConversationLine.line(for: conversation, blockedMemberIDs: blocked, language: language)
+    }
+    func testLastMessageTextIsTrimmedAndEmptyIsNil() throws {
+        XCTAssertEqual(try row(#""type":1,"lastMsgText":"  到了吗  ""#).lastMessageText, "到了吗")
+        XCTAssertNil(try row(#""type":1,"lastMsgText":"""#).lastMessageText)
+        XCTAssertNil(try row(#""type":1,"lastMsgText":" \n\t ""#).lastMessageText)
+        XCTAssertNil(try row(#""type":1"#).lastMessageText)
+        XCTAssertNil(line(try row(#""type":1,"lastMsgText":"   ""#)))
+        XCTAssertNil(line(try row(#""type":1"#)))
+    }
+    func testRowWithUnknownShapeStillDecodes() throws {
+        let odd = try row(#""type":4,"lastMsgText":{"a":1},"lastMsgType":"x","lastMsgSenderId":"abc""#)
+        XCTAssertNil(odd.lastMessageText); XCTAssertNil(odd.lastMessageType)
+        XCTAssertEqual(odd.lastMessageSender, .notSent)
+        XCTAssertEqual(try row(#""type":4,"lastMsgSenderId":[1]"#).lastMessageSender, .notSent)
+        XCTAssertEqual(try row(#""type":4,"lastMsgSenderId":-3"#).lastMessageSender, .notSent)
+    }
+    func testSenderKeyMissingNullAndNumberAreThreeCases() throws {
+        XCTAssertEqual(try row(#""type":4"#).lastMessageSender, .notSent)
+        XCTAssertEqual(try row(#""type":4,"lastMsgSenderId":null"#).lastMessageSender, .nobody)
+        XCTAssertEqual(try row(#""type":4,"lastMsgSenderId":77"#).lastMessageSender, .member(77))
+        XCTAssertEqual(try row(#""type":4,"lastMsgSenderId":"77""#).lastMessageSender, .member(77))
+    }
+    func testPlainTextAndLineBreaksBecomeOneLine() throws {
+        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"7 点断桥集合""#)), "7 点断桥集合")
+        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"第一行\n第二行\r\n  第三行""#)), "第一行 第二行 第三行")
+        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"See you\n\nat 7""#), .en), "See you at 7")
+    }
+    func testPictureAndRecalledInBothLanguages() throws {
+        let picture = try row(#""type":1,"lastMsgText":"[图片]""#)
+        XCTAssertEqual(line(picture, .zh), "图片")
+        XCTAssertEqual(line(picture, .en), "Photo")
+        let recalled = try row(#""type":1,"lastMsgText":"[消息已撤回]""#)
+        XCTAssertEqual(line(recalled, .zh), "消息已撤回")
+        XCTAssertEqual(line(recalled, .en), "Message recalled")
+    }
+    /// The recalled case: whatever the server leaves after the marker, the old text never shows.
+    func testRecalledMarkerNeverShowsTheOldText() throws {
+        for language in [MessagingLineLanguage.zh, .en] {
+            let recalled = try row(#""type":4,"lastMsgSenderId":7,"lastMsgText":"[消息已撤回] OLD-PRIVATE-TEXT""#)
+            let shown = line(recalled, language)
+            XCTAssertNotNil(shown)
+            XCTAssertFalse(shown?.contains("OLD-PRIVATE-TEXT") ?? true)
+            XCTAssertFalse(String(reflecting: recalled).contains("OLD-PRIVATE-TEXT"))
+        }
+    }
+    func testCardsPollsRoutesUseTheChatsWordsAndUnknownBracketsStay() throws {
+        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[路线] 外滩夜行""#)), "路线 外滩夜行")
+        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[路线] 外滩夜行""#), .en), "Route 外滩夜行")
+        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[位置] 人民广场""#), .en), "Location 人民广场")
+        XCTAssertEqual(line(try row(#""type":4,"lastMsgText":"[投票]""#)), "投票")
+        XCTAssertEqual(line(try row(#""type":4,"lastMsgText":"[投票]""#), .en), "Poll")
+        XCTAssertEqual(line(try row(#""type":4,"lastMsgText":"[卡片]""#), .en), "Card")
+        XCTAssertEqual(line(try row(#""type":2,"lastMsgText":"[系统卡片] 报名成功""#)), "卡片 报名成功")
+        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[语音]""#), .en), "Voice")
+        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[报名卡]""#), .en), "Sign-up card")
+        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[剧透] 结局""#), .en), "[剧透] 结局")
+        XCTAssertEqual(line(try row(#""type":1,"lastMsgText":"[新东西]""#)), "[新东西]")
+    }
+    func testDirectChatWithABlockedPersonHasNoLine() throws {
+        let direct = try row(#""type":1,"counterparty":{"id":5,"nickname":"阿青"},"lastMsgText":"到了吗""#)
+        XCTAssertEqual(line(direct, blocked: []), "到了吗")
+        XCTAssertEqual(line(direct, blocked: [9]), "到了吗")
+        XCTAssertNil(line(direct, blocked: [5]))
+        XCTAssertNil(line(direct, blocked: [5], .en))
+    }
+    func testGroupLineFollowsTheSenderKey() throws {
+        let number = try row(#""type":4,"lastMsgSenderId":7,"lastMsgText":"今晚复盘""#)
+        XCTAssertNil(line(number, blocked: [7]))
+        XCTAssertEqual(line(number, blocked: [8]), "今晚复盘")
+        XCTAssertEqual(line(number, blocked: []), "今晚复盘")
+        let system = try row(#""type":4,"lastMsgSenderId":null,"lastMsgText":"小队打卡成功""#)
+        XCTAssertEqual(line(system, blocked: [7]), "小队打卡成功")
+        XCTAssertEqual(line(system, blocked: []), "小队打卡成功")
+        let old = try row(#""type":4,"lastMsgText":"今晚复盘""#)
+        XCTAssertNil(line(old, blocked: [7]))
+        XCTAssertNil(line(old, blocked: [7], .en))
+        XCTAssertEqual(line(old, blocked: []), "今晚复盘")
+        XCTAssertEqual(line(old, blocked: [], .en), "今晚复盘")
+    }
+    func testNoLineNeverFallsBackToTheKindOfChat() throws {
+        for type in [1, 2, 3, 4] {
+            let empty = try row("\"type\":\(type)")
+            XCTAssertNil(line(empty)); XCTAssertNil(line(empty, .en))
+        }
     }
 }

@@ -94,8 +94,9 @@ private final class K60IMMessagingQueue: HTTPTransport {
         XCTAssertEqual(rows[0].lastMessageAt, "2026-11-29 09:12:00")
         XCTAssertEqual(rows[0].unread, 3)
         XCTAssertEqual(rows[0].muted, false)
-        // The list preview has no status provenance (it can hold recalled text); Core withholds it by design.
-        XCTAssertNil(rows[0].lastMessageText)
+        // The server's list line never holds a removed message (recalled reads `[消息已撤回]`), so Core keeps it.
+        XCTAssertEqual(rows[0].lastMessageText, "到了吗")
+        XCTAssertEqual(rows[0].lastMessageType, 1)
         XCTAssertEqual(rows[1].kind, .group)
         XCTAssertEqual(rows[1].lastMessageAt, "1764400000")
         XCTAssertEqual(rows[1].muted, true)

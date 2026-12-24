@@ -115,7 +115,7 @@ public struct MessagingConversation: Decodable, Equatable, Identifiable {
         // so the text is kept. Who may read it (blocked people) is decided by `MessagingConversationLine`.
         // An unreadable shape only drops that field, never the row.
         lastMessageType = try? c.decodeIfPresent(Int.self, forKey: .lastMsgType)
-        let text = (try? c.decodeIfPresent(String.self, forKey: .lastMsgText))??
+        let text = (try? c.decodeIfPresent(String.self, forKey: .lastMsgText))?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         lastMessageText = (text?.isEmpty ?? true) ? nil : text
         lastMessageSender = Self.sender(c)
@@ -145,15 +145,29 @@ public struct MessagingConversation: Decodable, Equatable, Identifiable {
         self.muted = muted
     }
 
-    /// Key missing → `.notSent`; JSON null → `.none`; a positive member id → `.member`. Anything else is unreadable
-    /// and treated as not sent (the stricter case), never as "nobody".
+    /// Key missing → `.notSent`; JSON null → `.nobody`; a positive member id → `.member`. Anything else is unreadable
+    /// and treated as not sent (the stricter case), never as `.nobody`.
     private static func sender(_ c: KeyedDecodingContainer<CodingKeys>) -> MessagingLastSender {
         guard c.contains(.lastMsgSenderId) else { return .notSent }
-        if (try? c.decodeNil(forKey: .lastMsgSenderId)) == true { return .none }
+        if (try? c.decodeNil(forKey: .lastMsgSenderId)) == true { return .nobody }
         if let id = try? c.decode(Int.self, forKey: .lastMsgSenderId), id > 0 { return .member(id) }
         if let text = try? c.decode(String.self, forKey: .lastMsgSenderId), text.allSatisfy({ $0.isASCII && $0.isNumber }),
            let id = Int(text), id > 0 { return .member(id) }
         return .notSent
+    }
+}
+
+/// Descriptions, dumps and crash data never carry the text of a message.
+extension MessagingConversation: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    public var description: String {
+        "MessagingConversation(id: \(id), kind: \(kind), text: \(lastMessageText == nil ? "nil" : "<redacted>"))"
+    }
+    public var debugDescription: String { description }
+    public var customMirror: Mirror {
+        Mirror(self, children: ["id": id, "type": type as Any, "lastMessageType": lastMessageType as Any,
+                                "lastMessageText": lastMessageText == nil ? "nil" : "<redacted>",
+                                "lastMessageAt": lastMessageAt as Any, "unread": unread as Any, "muted": muted as Any],
+               displayStyle: .struct)
     }
 }
 
@@ -369,7 +383,7 @@ public enum MessagingLastSender: Equatable, Sendable {
     /// The key is missing (or unreadable): this server does not say who wrote the text.
     case notSent
     /// JSON null: no message, or a system message.
-    case none
+    case nobody
     /// The member id of the author.
     case member(Int)
 }
@@ -428,7 +442,7 @@ public enum MessagingConversationLine {
         case .group, .unknown:
             switch conversation.lastMessageSender {
             case .member(let author): return !blockedMemberIDs.contains(author)
-            case .none: return true
+            case .nobody: return true
             case .notSent: return blockedMemberIDs.isEmpty
             }
         }

@@ -10,9 +10,29 @@ class IMMessageVisibilityContract(unittest.TestCase):
         model = self.read('Core/MessagingContracts.swift')
         for text in ['MessagingMessageStatus', 'case normal, recalled, blocked, unknown',
                      'guard status == .normal else', 'content = nil; extraJSON = nil',
-                     'senderName = nil; senderAvatar = nil', 'lastMessageType = nil', 'lastMessageText = nil']:
+                     'senderName = nil; senderAvatar = nil']:
             self.assertIn(text, model)
         self.assertLess(model.index('guard status == .normal else'), model.index('content = try c.decodeIfPresent'))
+    def test_conversation_line_rule(self):
+        # The list line is the server's text (never a removed message), shown only through one pure Core rule.
+        model = self.read('Core/MessagingContracts.swift')
+        for text in ['public enum MessagingConversationLine', 'case notSent', 'case nobody', 'case member(Int)',
+                     'guard c.contains(.lastMsgSenderId) else { return .notSent }',
+                     'case .notSent: return blockedMemberIDs.isEmpty',
+                     'blockedMemberIDs.contains(peer) { return false }',
+                     '"[消息已撤回]"', '"<redacted>"']:
+            self.assertIn(text, model)
+        self.assertNotIn('lastMessageText = nil\n        lastMessageAt', model)
+        tests = self.read('Tests/CoreTests/MessagingContractTests.swift')
+        for text in ['testRecalledMarkerNeverShowsTheOldText', 'OLD-PRIVATE-TEXT', 'testGroupLineFollowsTheSenderKey',
+                     'testDirectChatWithABlockedPersonHasNoLine', 'testNoLineNeverFallsBackToTheKindOfChat']:
+            self.assertIn(text, tests)
+    def test_recalled_list_line_never_shows_old_text(self):
+        model = self.read('Core/MessagingContracts.swift')
+        rule = model.split('public enum MessagingConversationLine', 1)[1]
+        # The recalled check runs before any other marker or the plain text is returned.
+        self.assertLess(rule.index('hasPrefix("[消息已撤回]")'), rule.index('for entry in markers'))
+        self.assertIn('return language == .zh ? "消息已撤回" : "Message recalled"', rule)
     def test_all_payload_projection_surfaces_require_visibility(self):
         for path in ['Core/SocialMessageMedia.swift', 'Core/GroupPollContracts.swift', 'Core/IMExpandedContracts.swift']:
             self.assertIn('message.isPayloadVisible', self.read(path))

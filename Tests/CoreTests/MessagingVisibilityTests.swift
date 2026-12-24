@@ -81,14 +81,19 @@ final class MessagingVisibilityTests: XCTestCase {
         XCTAssertEqual(IMCardAction.actions(for: try row(status: 0, type: 3, content: "[路线] PRIVATE-ROUTE")).first?.destination, .topic(42))
         XCTAssertEqual(try row(status: 0, type: 4).pollReference?.pollID, 31)
     }
-    func testConversationSummaryWithoutStatusProvenanceDiscardsPreviewEvenIfClaimedNormal() throws {
+    /// The list text is the server's line, which never holds a removed message; it is kept trimmed, and it never
+    /// reaches a description, dump or log. Single messages that are recalled or blocked stay withheld (above).
+    func testConversationSummaryWithoutStatusProvenanceKeepsServerLineOutOfReflection() throws {
         for status in [0, 1, 99] {
             let object: [String: Any] = ["conversationId": 9, "type": 1, "unread": 2,
                 "lastMsgText": "PRIVATE-PREVIEW", "lastMsgType": 1, "status": status,
                 "counterparty": ["id": 7, "nickname": "Conversation name"]]
             let row = try JSONDecoder().decode(MessagingConversation.self, from: JSONSerialization.data(withJSONObject: object))
-            XCTAssertNil(row.lastMessageText); XCTAssertNil(row.lastMessageType)
+            XCTAssertEqual(row.lastMessageText, "PRIVATE-PREVIEW"); XCTAssertEqual(row.lastMessageType, 1)
             XCTAssertFalse(String(reflecting: row).contains("PRIVATE-PREVIEW"))
+            XCTAssertFalse(String(describing: row).contains("PRIVATE-PREVIEW"))
+            var dumped = ""; dump(row, to: &dumped)
+            XCTAssertFalse(dumped.contains("PRIVATE-PREVIEW"))
             XCTAssertEqual(row.counterparty?.nickname, "Conversation name"); XCTAssertEqual(row.unread, 2)
         }
     }
