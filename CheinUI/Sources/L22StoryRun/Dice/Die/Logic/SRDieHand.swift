@@ -89,15 +89,3 @@ struct SRDieCarry: Sendable {
         spin = SRDieMath.scale(spin, exp(-dt * 2.4))
     }
 }
-
-/// 等着被拎起来时的示范：自己抬起来、左右晃两下、落回去，像在说「拎我」。
-enum SRDieBeckon {
-    static let length = 1.15
-    /// 返回抬多高、绕着看的方向歪多少。头尾都是零，手随时能打断。
-    static func pose(at t: Double) -> (lift: Double, tilt: Double) {
-        let u = SRDieMath.clamp(t / length, 0, 1)
-        guard u > 0, u < 1 else { return (0, 0) }
-        let up = SRDieMath.ease(u / 0.28) * (1 - SRDieMath.ease((u - 0.74) / 0.26))
-        return (up * 1.1, up * 0.3 * sin(u * 5 * .pi))
-    }
-}

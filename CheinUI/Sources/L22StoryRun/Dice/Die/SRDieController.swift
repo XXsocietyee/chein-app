@@ -206,9 +206,9 @@ import UIKit
         return (s.x, s.y, radius * camera.focal / (d * d + h * h + x * x).squareRoot())
     }
 
-    fileprivate func step(_ dt: Double, demo: Bool) {
+    fileprivate func step(_ dt: Double) {
         fall(dt)
-        motion.step(dt, demo: demo)
+        motion.step(dt)
         flush()
     }
 
@@ -319,8 +319,6 @@ import UIKit
     /// 和宠物、地面用同一个镜头。前后推拉时每一帧改它。
     var camera: DGCamera { didSet { if camera != oldValue { apply() } } }
     var reduced = false { didSet { if reduced != oldValue { apply() } } }
-    /// 旁白开着就不放示范。
-    var demo = true
     /// 没有 Metal 或者出了错：换静态画法，流程照走。
     @Published private(set) var still = false
     /// 静态画法跟着它重画。
@@ -372,7 +370,7 @@ import UIKit
     }
 
     fileprivate func step(_ dt: Double) -> SRDieTempo {
-        player.step(dt, demo: demo)
+        player.step(dt)
         rival?.step(dt)
         let a = player.motion.tempo, b = rival?.motion.tempo ?? .still
         return a.rawValue > b.rawValue ? a : b

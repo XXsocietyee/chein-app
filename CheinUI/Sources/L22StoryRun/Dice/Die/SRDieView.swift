@@ -42,7 +42,6 @@ struct SRDieLayer: View {
     var onMiss: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @GestureState private var touching = false
     @State private var hand: SRDieHand?
 
@@ -74,7 +73,6 @@ struct SRDieLayer: View {
             }
         }
         .onChange(of: reduceMotion, initial: true) { _, on in stage.reduced = on }
-        .onChange(of: voiceOver, initial: true) { _, on in stage.demo = !on }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("骰子")
         .accessibilityValue(player.spoken)

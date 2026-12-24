@@ -121,7 +121,6 @@ final class DieMotionTests: XCTestCase {
         XCTAssertEqual(m.mode, .idle)
         _ = run(&m, 1.5)
         XCTAssertEqual(m.position, m.home)
-        XCTAssertGreaterThan(m.body[.seam], 0.4)      // 静止的高亮代替示范
         m.place(face: 17, avoid: [])
         XCTAssertEqual(m.drainBeats().last, .settled(face: 17))
         XCTAssertEqual(m.body[.lit], 1)
@@ -129,22 +128,12 @@ final class DieMotionTests: XCTestCase {
         XCTAssertEqual(m.tempo, .still)
     }
 
-    /// 一进来示范一次，五秒没动再来一次；手一碰就停。
-    func testBeckons() {
-        var m = idle(), lifted: [Double] = [], t = 0.0, up = false
-        m.inviting = false; m.inviting = true
-        while t < 13 { m.step(frame); t += frame; let now = m.position.y > SRDieMotion.floor + 0.5; if now && !up { lifted.append(t) }; up = now }
-        XCTAssertEqual(lifted.count, 3, "\(lifted)")
-        XCTAssertLessThan(lifted[0], 0.5)
-        while m.position.y < SRDieMotion.floor + 0.5 { m.step(frame) }
-        m.grab()
-        XCTAssertEqual(m.position.y, SRDieMotion.floor)
-        var quiet = fresh(), high = 0.0
-        quiet.appear(falling: false)
-        t = 0
-        while t < 0.8 { quiet.step(frame, demo: false); t += frame }
-        while t < 7 { quiet.step(frame, demo: false); high = max(high, quiet.position.y); t += frame }
-        XCTAssertEqual(high, SRDieMotion.floor)   // 旁白开着：进场那次以后不再动
+    /// 等着的时候骰子站着不动，只有里面的光慢慢呼吸；网页就是这样，叫人动手的是那支箭头。
+    func testStandsStillWhileWaiting() {
+        var m = idle(), t = 0.0, low = 1.0, high = 0.0
+        while t < 13 { m.step(frame); t += frame; XCTAssertEqual(m.position, m.home); if t > 2 { low = min(low, m.body[.heat]); high = max(high, m.body[.heat]) } }
+        XCTAssertEqual(low, 0.05, accuracy: 0.02); XCTAssertEqual(high, 0.15, accuracy: 0.02); XCTAssertEqual(m.body[.seam], 0)
+        XCTAssertEqual(m.tempo, .shimmer)
     }
 
     func testTurnNeverSinks() {

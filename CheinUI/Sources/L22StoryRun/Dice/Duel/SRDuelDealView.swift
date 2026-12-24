@@ -335,6 +335,7 @@ struct SRDuelLeadView: View {
             }
         }
         .foregroundStyle(Color(duel: ink.ink))
+        .frame(width: width).duelLowShade(ink)
         // 沉下去 0.3 秒，淡掉 0.22 秒，各走各的。
         .offset(y: isGone ? 26 : 0)
         .animation(reduceMotion ? nil : .easeIn(duration: 0.3), value: isGone)

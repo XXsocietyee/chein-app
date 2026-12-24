@@ -26,14 +26,14 @@ final class DieHandTests: XCTestCase {
     func testSloshMovesTheLampNotTheDie() {
         var m = SRDieMotion(skin: .make(look: .stardust, palette: .standard), camera: DGCamera(width: 393, height: 852))
         m.appear(falling: false)
-        for _ in 0..<240 { m.step(1 / 120.0, demo: false) }   // 不示范，免得它自己抬起来
+        for _ in 0..<240 { m.step(1 / 120.0) }
         let at = m.position, turned = m.rotation, lamp = m.body.lamp
         m.slosh(x: 1.6, y: 0)
         XCTAssertEqual(m.position, at); XCTAssertEqual(m.rotation, turned)
         var far = 0.0
-        for _ in 0..<24 { m.step(1 / 120.0, demo: false); far = max(far, SRDieMath.length(SRDieMath.sub(m.body.lamp, lamp))) }
+        for _ in 0..<24 { m.step(1 / 120.0); far = max(far, SRDieMath.length(SRDieMath.sub(m.body.lamp, lamp))) }
         XCTAssertGreaterThan(far, 0.05)
-        for _ in 0..<240 { m.step(1 / 120.0, demo: false) }
+        for _ in 0..<240 { m.step(1 / 120.0) }
         XCTAssertLessThan(SRDieMath.length(SRDieMath.sub(m.body.lamp, lamp)), 0.01)
     }
 
