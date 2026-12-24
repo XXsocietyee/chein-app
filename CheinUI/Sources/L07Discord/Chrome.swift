@@ -1283,6 +1283,7 @@ struct DiscordDialogCard: View {
 struct DiscordShareSheet: View {
     @EnvironmentObject private var session: DiscordSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.cheinLang) private var lang
 
     private let items: [(String, CheinCopy, CheinCopy)] = [
         ("bubble.left", CheinCopy(zh: "微信好友", en: "WeChat friends"), CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend")),
@@ -1294,21 +1295,31 @@ struct DiscordShareSheet: View {
 
     var body: some View {
         DiscordSheetFrame(title: CheinCopy(zh: "分享", en: "Share"), full: false) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: CheinSpace.side) {
-                    ForEach(items.indices, id: \.self) { index in
-                        let item = items[index]
-                        VStack(spacing: CheinRadius.s) {
-                            DiscordIconButton(systemName: item.0, label: item.1, plate: .glass) {
-                                session.show(item.2)
-                                dismiss()
-                            }
-                            DiscordText(copy: item.1, style: .caption, color: CheinColor.textSecondary, alignment: .center)
-                                .frame(width: CheinSpace.rowHeight)
-                        }
-                    }
+            if !CheinData.samplesAllowed {
+                // Release and live sessions: the system share sheet and a real copy; the toast-only targets stay in previews.
+                let name = CheinCopy(zh: "城瘾", en: "Chein").text(lang)
+                CheinShareTargets(title: name, text: name, link: CheinShareLink.link()) {
+                    session.show(CheinShareTargets.copied)
+                    dismiss()
                 }
                 .padding(CheinSpace.side)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: CheinSpace.side) {
+                        ForEach(items.indices, id: \.self) { index in
+                            let item = items[index]
+                            VStack(spacing: CheinRadius.s) {
+                                DiscordIconButton(systemName: item.0, label: item.1, plate: .glass) {
+                                    session.show(item.2)
+                                    dismiss()
+                                }
+                                DiscordText(copy: item.1, style: .caption, color: CheinColor.textSecondary, alignment: .center)
+                                    .frame(width: CheinSpace.rowHeight)
+                            }
+                        }
+                    }
+                    .padding(CheinSpace.side)
+                }
             }
         }
     }

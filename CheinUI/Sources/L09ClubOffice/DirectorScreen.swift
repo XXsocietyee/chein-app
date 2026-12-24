@@ -598,7 +598,10 @@ struct DirectorScreen: View {
                     counts: true
                 )
             } dock: {
-                CheinButton(CheinCopy(zh: "发送", en: "Send").text(lang)) { sendBroadcast() }
+                // The sample broadcast reaches nobody, so 发送 (and its 已发送给 24 人) stays in previews only.
+                if CheinData.samplesAllowed {
+                    CheinButton(CheinCopy(zh: "发送", en: "Send").text(lang)) { sendBroadcast() }
+                }
             }
         case .pauseStation:
             OfficeTallSheet(title: L09DirPill.pauseStation.title) {
@@ -703,6 +706,8 @@ struct DirectorScreen: View {
             return
         }
         full = nil
+        // Previews only: the 发送 button is hidden in Release and live sessions (the broadcast reaches nobody).
+        guard CheinData.samplesAllowed else { return }
         office.report(CheinCopy(zh: "已发送给 24 人", en: "Sent to 24 people"), .success)
     }
 

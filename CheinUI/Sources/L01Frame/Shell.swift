@@ -677,25 +677,34 @@ struct L01ShellBody: View {
                 (CheinCopy(zh: "生成海报", en: "Create poster"), "photo"),
                 (CheinCopy(zh: "保存图片", en: "Save image"), "square.and.arrow.down")
             ]
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: CheinSpace.side) {
-                    ForEach(items.indices, id: \.self) { i in
-                        Button {
-                            session.shareOutcome(i)
-                        } label: {
-                            VStack(spacing: CheinSpace.cardGap) {
-                                Image(systemName: items[i].1)
-                                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
-                                Text(items[i].0.text(lang))
-                                    .font(.chein(.caption))
-                                    .foregroundStyle(CheinColor.textSecondary)
-                                    .multilineTextAlignment(.center)
-                                    .fixedSize(horizontal: false, vertical: true)
+            if !CheinData.samplesAllowed {
+                // Release and live sessions: the system share sheet and a real copy; the toast-only targets stay in previews.
+                let name = CheinCopy(zh: "城瘾", en: "Chein").text(lang)
+                CheinShareTargets(title: name, text: name, link: CheinShareLink.link()) {
+                    session.sheet = nil
+                    session.toast(CheinShareTargets.copied)
+                }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: CheinSpace.side) {
+                        ForEach(items.indices, id: \.self) { i in
+                            Button {
+                                session.shareOutcome(i)
+                            } label: {
+                                VStack(spacing: CheinSpace.cardGap) {
+                                    Image(systemName: items[i].1)
+                                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
+                                    Text(items[i].0.text(lang))
+                                        .font(.chein(.caption))
+                                        .foregroundStyle(CheinColor.textSecondary)
+                                        .multilineTextAlignment(.center)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                .frame(width: CheinSpace.rowHeight)
                             }
-                            .frame(width: CheinSpace.rowHeight)
+                            .buttonStyle(L01PressStyle())
                         }
-                        .buttonStyle(L01PressStyle())
                     }
                 }
             }

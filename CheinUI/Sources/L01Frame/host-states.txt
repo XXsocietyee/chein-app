@@ -2,3 +2,5 @@ login@password-offered
 login@password
 login@password-error
 login@password-locked
+impact-memory@live
+impact-month@empty-live

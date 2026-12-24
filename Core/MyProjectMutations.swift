@@ -22,6 +22,15 @@ public enum MyProjectMutation: Equatable, Hashable {
     case deleteTemplate(id: Int)
     case setTemplateLibrary(id: Int, published: Bool)
 
+    /// Puts something online. The activity request is a toggle without a status, so the request cannot tell.
+    public var publishes: Bool {
+        switch self {
+        case .toggleOnline(_, _, let currentlyOnline): return !currentlyOnline
+        case .setTemplateLibrary(_, let published): return published
+        case .cancelActivity, .delete, .deleteTemplate: return false
+        }
+    }
+
     /// Destructive actions go through the confirm step; plain toggles run immediately like the mini.
     public var needsConfirmation: Bool {
         switch self {
@@ -257,6 +266,7 @@ public enum MyProjectMutationState: Equatable {
     }
 
     private func send(_ mutation: MyProjectMutation) async {
+        if mutation.publishes { guard AgeSessionGate.shared.enter(.studioPublishing) else { return } }
         state = .working(mutation)
         switch await writer.perform(MyProjectMutationBuilder.request(for: mutation, scope: scope)) {
         case .done:

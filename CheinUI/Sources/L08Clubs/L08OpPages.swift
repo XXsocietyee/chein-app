@@ -803,8 +803,8 @@ struct ClubGroupCodePage: View {
                     .l08OpRise(0)
                 if phase == "ready" {
                     HStack(spacing: CheinRadius.s) {
-                        // Live: no save-to-Photos path yet, so the pill is not offered (it would toast a save that never happened).
-                        if live == nil {
+                        // Live and Release: no save-to-Photos path yet, so the pill is not offered (it would toast a save that never happened).
+                        if live == nil && CheinData.samplesAllowed {
                         L08OpPill(title: CheinCopy(zh: "保存到相册", en: "Save to Photos"), symbol: "arrow.down.to.line", haptic: .light, outlined: true) {
                             pop = L08Dialog(
                                 title: CheinCopy(zh: "保存到相册？", en: "Save to Photos?"),
