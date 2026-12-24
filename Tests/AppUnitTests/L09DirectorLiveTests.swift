@@ -332,13 +332,38 @@ import L09ClubOffice
         XCTAssertEqual(L09DirLivePlan.keepLastDesk(shown: first.desk, next: second).failure, .noPermission)
     }
 
-    func testAnotherRefusedViewStaysLoadFailedWithTheServersSentence() async {
+    func testAnotherRefusedViewStaysLoadFailed() async {
         let script = Script()
         script.viewReply = Self.busy
         let (live, _) = live(script)
         let state = await live.l09Director(activityID: 41)
         XCTAssertEqual(state.failure, .error)
-        XCTAssertEqual(state.detail, "缺少实际活动")
+    }
+
+    // The code decides, not the sentence: the same three codes with edited sentences.
+    func testAnEditedSentenceWithTheForbiddenCodeIsStillNoPermission() async {
+        let script = Script()
+        script.viewReply = Data(#"{"code":500,"msg":"你不是这场活动的负责人","data":{"reasonCode":"GAME_FORBIDDEN_SCOPE"}}"#.utf8)
+        let (live, _) = live(script)
+        let state = await live.l09Director(activityID: 41)
+        XCTAssertEqual(state.failure, .noPermission)
+    }
+
+    func testAnEditedSentenceWithTheStaleCodeIsStillAConflict() async {
+        let script = Script()
+        script.command = { _, _ in (Data(#"{"code":500,"msg":"版本不一致","data":{"reasonCode":"GAME_STATE_CONFLICT"}}"#.utf8), 200) }
+        let (live, _) = live(script)
+        _ = await live.l09Director(activityID: 41)
+        let sent = await live.l09DirectorSend(activityID: 41, .finish)
+        XCTAssertEqual(sent.write, .conflict)
+    }
+
+    func testAnEditedSentenceWithTheNotPreparedCodeIsStillNotPrepared() async {
+        let script = Script()
+        script.viewReply = Data(#"{"code":601,"msg":"活动还没开始准备","data":{"reasonCode":"GAME_SESSION_NOT_PREPARED"}}"#.utf8)
+        let (live, _) = live(script)
+        let state = await live.l09Director(activityID: 41)
+        XCTAssertEqual(state.failure, .notPrepared)
     }
 
     func testAnUnpreparedEventForSomeoneWhoMayNotPrepareIsNotALoadError() async {
@@ -346,7 +371,7 @@ import L09ClubOffice
         script.viewReply = Self.notPrepared
         let (live, _) = live(script)
         let state = await live.l09Director(activityID: 41)
-        XCTAssertEqual(state.failure, .noPermission, "601 is the same state as no permission, not a loading error")
+        XCTAssertEqual(state.failure, .notPrepared, "601 has its own state, not a loading error")
         XCTAssertNil(state.desk)
     }
 
@@ -435,7 +460,8 @@ import L09ClubOffice
     func testFailuresBecomeTheirStates() {
         XCTAssertEqual(L09DirectorLive.failure(.unauthorized, offline: false), .signedOut)
         XCTAssertEqual(L09DirectorLive.failure(.rejected(500, "仅该场俱乐部主理人可操作"), reason: "GAME_FORBIDDEN_SCOPE", offline: false), .noPermission)
-        XCTAssertEqual(L09DirectorLive.failure(.rejected(601, "本场游戏尚未准备"), reason: "GAME_SESSION_NOT_PREPARED", offline: false), .noPermission)
+        XCTAssertEqual(L09DirectorLive.failure(.rejected(601, "本场游戏尚未准备"), reason: "GAME_SESSION_NOT_PREPARED", offline: false), .notPrepared)
+        XCTAssertEqual(L09DirectorLive.failure(.rejected(403, nil), offline: false), .noPermission)
         XCTAssertEqual(L09DirectorLive.failure(.rejected(500, "缺少实际活动"), reason: "GAME_BAD_REQUEST", offline: false), .error)
         // The sentence alone decides nothing: no reason code, an ordinary failure.
         XCTAssertEqual(L09DirectorLive.failure(.rejected(500, "仅该场俱乐部主理人可操作"), offline: false), .error)

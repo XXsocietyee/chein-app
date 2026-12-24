@@ -95,9 +95,20 @@ struct ComplaintPage: View {
         }
     }
 
-    private func refreshLiveHistory(_ data: any L16GrowthData) async {
+    /// True when the server answered; a failed read keeps the rows on screen.
+    @discardableResult
+    private func refreshLiveHistory(_ data: any L16GrowthData) async -> Bool {
         let result = await data.complaintHistory()
-        if case .loaded(let rows) = result { history = rows.map(Self.historyItem) }
+        switch result {
+        case .loaded(let rows):
+            history = rows.map(Self.historyItem)
+            return true
+        case .empty:
+            history = []
+            return true
+        case .failed, .loading:
+            return false
+        }
     }
 
     /// Live submit; returns true when the page should show success.
@@ -290,23 +301,26 @@ struct ComplaintPage: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
-    /// Action sheet (B): title, 复制处理说明, 继续投诉, 取消.
+    /// Action sheet (B): title, 复制处理说明, 继续投诉, 取消. A pending complaint has no note yet, so it offers no copy.
     private func historyMenu(_ row: ComplaintItem) -> some View {
-        CheinActionsHost(
+        let note: String = row.note.text(lang)
+        var actions: [CheinPopupAction] = []
+        if !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            actions.append(CheinPopupAction(CheinCopy(zh: "复制处理说明", en: "Copy resolution note").text(lang)) {
+                historyItem = nil
+                // The row's own note, written before the message says it was copied.
+                CheinShareTargets.copy(note)
+                bus.say(CheinCopy(zh: "已复制", en: "Copied"), lang: lang)
+            })
+        }
+        actions.append(CheinPopupAction(CheinCopy(zh: "对处理结果不满意，继续投诉", en: "Not happy with the result? Keep complaining").text(lang)) {
+            historyItem = nil
+            didFinish = false
+            phase = "normal"
+        })
+        return CheinActionsHost(
             row.topic.text(lang),
-            actions: [
-                CheinPopupAction(CheinCopy(zh: "复制处理说明", en: "Copy resolution note").text(lang)) {
-                    historyItem = nil
-                    // The row's own note, written before the message says it was copied.
-                    CheinShareTargets.copy(row.note.text(lang))
-                    bus.say(CheinCopy(zh: "已复制", en: "Copied"), lang: lang)
-                },
-                CheinPopupAction(CheinCopy(zh: "对处理结果不满意，继续投诉", en: "Not happy with the result? Keep complaining").text(lang)) {
-                    historyItem = nil
-                    didFinish = false
-                    phase = "normal"
-                }
-            ],
+            actions: actions,
             cancel: CheinCopy(zh: "取消", en: "Cancel").text(lang),
             onClose: { historyItem = nil }
         )
@@ -461,8 +475,20 @@ struct ComplaintPage: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: CheinSpace.side)
-                L16ComplBusyButton(title: CheinCopy(zh: "刷新", en: "Refresh").text(lang), look: .link, systemName: "arrow.clockwise") {
-                    bus.say(CheinCopy(zh: "进展已刷新", en: "Progress refreshed"), lang: lang)
+                if let data = L16Live.data {
+                    // Live: the page's own history read; 进展已刷新 only after it loaded.
+                    L16ComplBusyButton(
+                        title: CheinCopy(zh: "刷新", en: "Refresh").text(lang),
+                        look: .link,
+                        systemName: "arrow.clockwise",
+                        done: { bus.say(CheinCopy(zh: "进展已刷新", en: "Progress refreshed"), lang: lang) },
+                        work: { await refreshLiveHistory(data) },
+                        failed: { bus.say(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again."), lang: lang) }
+                    )
+                } else {
+                    L16ComplBusyButton(title: CheinCopy(zh: "刷新", en: "Refresh").text(lang), look: .link, systemName: "arrow.clockwise") {
+                        bus.say(CheinCopy(zh: "进展已刷新", en: "Progress refreshed"), lang: lang)
+                    }
                 }
             }
             .padding(.horizontal, CheinSpace.side)

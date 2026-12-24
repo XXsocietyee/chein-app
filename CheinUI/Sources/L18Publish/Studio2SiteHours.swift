@@ -113,7 +113,7 @@ struct Studio2SiteHoursPage: View {
                 hours.arrive = Studio2SiteLogic.snappedArrival(hours.arrive, axis: Studio2SiteLogic.axis(hours.week))
             }
         }
-        .sensoryFeedback(.selection, trigger: closed)
+        .cheinHaptic(.selection, trigger: closed)
         .onChange(of: hours.rainPlace) { hours.rainPlace = String(hours.rainPlace.prefix(30)) }
         .onChange(of: hours.standAt) { hours.standAt = String(hours.standAt.prefix(30)) }
         .onDisappear {

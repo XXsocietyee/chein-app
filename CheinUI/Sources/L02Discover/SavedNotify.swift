@@ -79,6 +79,13 @@ struct L02MyLikes: View {
             .padding(.bottom, CheinSpace.sectionTop * 2)
         }
         .refreshable { await pullRefresh() }
+        // On the scroll view, which is always drawn: the last row on screen went while the list has more.
+        .onChange(of: currentIDs.isEmpty) { _, empty in
+            if empty { readWhenNothingShows() }
+        }
+        .onChange(of: tab) { _, _ in
+            if currentIDs.isEmpty { readWhenNothingShows() }
+        }
     }
 
     private var noteButton: some View {
@@ -192,7 +199,10 @@ struct L02MyLikes: View {
             )
             .padding(.bottom, CheinRadius.s)
         }
-        if currentIDs.isEmpty {
+        if currentIDs.isEmpty, let paging = currentPaging, !paging.showsEmpty {
+            // The last row on screen went, but the server has more: read on, never 暂无收藏 before the list ended.
+            if paging.failed { moreFailedRow } else { loadingRow }
+        } else if currentIDs.isEmpty {
             L02SNStateBox(symbol: "tray", title: emptyTitle.text(lang))
         } else {
             LazyVStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
@@ -218,12 +228,7 @@ struct L02MyLikes: View {
             if let paging = currentPaging, paging.failed {
                 moreFailedRow
             } else if let paging = currentPaging, paging.reading != nil {
-                ProgressView()
-                    .controlSize(.small)
-                    .tint(CheinPaper.ink3)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    .padding(.top, CheinRadius.xs)
-                    .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
+                loadingRow
             }
             if showsLoadedLine {
                 Text(loadedLine.text(lang))
@@ -234,6 +239,16 @@ struct L02MyLikes: View {
                     .padding(.bottom, CheinSpace.cardGap)
             }
         }
+    }
+
+    /// The row while a next page is read.
+    private var loadingRow: some View {
+        ProgressView()
+            .controlSize(.small)
+            .tint(CheinPaper.ink3)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            .padding(.top, CheinRadius.xs)
+            .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
     }
 
     /// One row under the list when the next page failed: 加载失败 and 重试; the rows above stay.
@@ -545,6 +560,17 @@ struct L02MyLikes: View {
                 store(current, kind)
             }
         }
+    }
+
+    /// No row of the tab on screen, but its list has not ended: clear a failure and read the next page.
+    private func readWhenNothingShows() {
+        guard isLive, tab == 0 || tab == 1 else { return }
+        let kind = tab == 0 ? "post" : "topic"
+        var paging = currentPaging
+        guard paging?.showsEmpty == false else { return }
+        paging?.resumeWhenNothingShows()
+        store(paging, kind)
+        loadMore(kind)
     }
 
     private func retryMore() {

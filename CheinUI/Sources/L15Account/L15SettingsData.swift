@@ -124,16 +124,22 @@ public enum L15SettingsRoamConsent: Sendable, Equatable {
 }
 
 public struct L15SettingsPrivacy: Sendable, Equatable {
-    /// nil when the server state could not be read.
+    /// nil when there is nothing to read or the read failed (`homeCityReadFailed` tells which).
     public let homeCity: Bool?
-    /// nil when there is no roam session to read.
+    /// nil when there is no roam session to read or the read failed (`nearbyReadFailed` tells which).
     public let nearby: Bool?
     public let roam: L15SettingsRoamConsent
+    /// True when there was a value to read and the read failed (network, server); false when there was nothing to read.
+    public let homeCityReadFailed: Bool
+    public let nearbyReadFailed: Bool
 
-    public init(homeCity: Bool?, nearby: Bool?, roam: L15SettingsRoamConsent) {
+    public init(homeCity: Bool?, nearby: Bool?, roam: L15SettingsRoamConsent,
+                homeCityReadFailed: Bool = false, nearbyReadFailed: Bool = false) {
         self.homeCity = homeCity
         self.nearby = nearby
         self.roam = roam
+        self.homeCityReadFailed = homeCityReadFailed
+        self.nearbyReadFailed = nearbyReadFailed
     }
 }
 

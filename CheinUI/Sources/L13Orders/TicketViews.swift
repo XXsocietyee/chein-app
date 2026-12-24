@@ -2232,9 +2232,8 @@ struct L13CoverHost: View {
         case .map(let address):
             [
                 item(L13Copy.appleMaps) { session.openInMaps(address.text(lang), amap: false) },
-                item(L13Copy.amap) { session.openInMaps(address.text(lang), amap: true) },
-                item(L13Copy.copyAddress) { session.copyOutcome(address.text(lang), L13Copy.addressCopied) }
-            ]
+                item(L13Copy.amap) { session.openInMaps(address.text(lang), amap: true) }
+            ] + copyAddressItems(address.text(lang))
         default:
             []
         }
@@ -2410,6 +2409,15 @@ struct L13CoverHost: View {
         case .map(let address): address
         case .refund: L13Copy.refundAsk
         }
+    }
+
+    /// 复制地址 only with a real address (none for "—"), copied before 地址已复制 says so.
+    private func copyAddressItems(_ address: String) -> [L13CoverItem] {
+        guard let address = CheinMapApp.usable(address) else { return [] }
+        return [item(L13Copy.copyAddress) {
+            CheinShareTargets.copy(address)
+            session.toast(L13Copy.addressCopied, haptic: .light)
+        }]
     }
 
     private func item(_ title: CheinCopy, closes: Bool = true, run: @escaping () -> Void) -> L13CoverItem {
