@@ -163,13 +163,17 @@ enum L03RootParams {
 
 /// Which push params reach an L20 page from the root router: play-merchant's `id` (as before) and poi-challenge's
 /// `poiId` (std-poi-detail-1223: the place page's challenge card opens the native challenge of that node; without the
-/// id the page always said 没有找到这个地点). Every other L20 page gets no params.
+/// id the page always said 没有找到这个地点), and free-explore's play scope and node (below). Every other L20 page gets
+/// no params.
 enum L20RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
         let keys: [String]
         switch id {
         case "play-merchant": keys = ["id"]
         case "poi-challenge": keys = ["poiId"]
+        // free-explore: the play's scope for 旅程手记 (`L20JourneyReportLink`: activity, topic, registration) and the
+        // node for 入场码 (`L20CodeEntry`). Nothing else (lane-back-1224, ui-1).
+        case "free-explore": keys = ["activityId", "topicId", "registrationId", "poiId"]
         default: return [:]
         }
         return params.filter { (entry: (key: String, value: String)) -> Bool in keys.contains(entry.key) }

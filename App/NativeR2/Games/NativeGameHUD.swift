@@ -25,6 +25,9 @@ struct NativeGameHUDModel: Equatable {
     /// "第 n/N 题".
     var progress: NativeGameProgress? = nil
 
+    /// The try the player is on: used + 1, never past the cap.
+    static func currentTry(left: Int, cap: Int) -> Int { max(1, min(cap, cap - left + 1)) }
+
     var isEmpty: Bool {
         score == nil && triesCap == nil && attempts == nil && hintsTotal == nil && progress == nil
     }
@@ -91,6 +94,10 @@ struct NativeGameHUDModel: Equatable {
         if let cap = model.triesCap, let left = model.triesLeft {
             CYStatPill("playkit.triesLeft", value: "\(left)/\(cap)", systemImage: "arrow.counterclockwise",
                        tint: left <= 1 ? Color.orange : CYColor.gameAccent, showsTitle: true)
+                // VoiceOver: 第 1 次，共 3 次 / Try 1 of 3, not the "2/3" fraction.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("playkit.triesLeft"))
+                .accessibilityValue(Text("nativeGames.hud.tryOf \(NativeGameHUDModel.currentTry(left: left, cap: cap)) \(cap)"))
                 .accessibilityIdentifier("playkit.triesLeft")
         } else if let attempts = model.attempts {
             HStack(spacing: CYDS.Space.x1) {

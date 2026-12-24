@@ -712,7 +712,7 @@ struct L08ExternalPage: View {
 enum L08ExternalTitle {
     static func title(_ pageID: String) -> CheinCopy {
         switch pageID {
-        case "login": CheinCopy(zh: "登录", en: "Log in")
+        case "login": CheinCopy(zh: "登录", en: "Sign in")
         case "clubs": CheinCopy(zh: "俱乐部", en: "Club")
         case "channel": CheinCopy(zh: "频道", en: "Channels")
         case "channel-chat": CheinCopy(zh: "会话", en: "Chat")

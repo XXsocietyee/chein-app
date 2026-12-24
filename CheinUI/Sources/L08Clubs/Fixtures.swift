@@ -113,7 +113,7 @@ enum L08OwnerStage: String {
         case .accepted: CheinCopy(zh: "管理项目", en: "Manage project")
         case .execution: CheinCopy(zh: "活动运营", en: "Event operations")
         case .coop: CheinCopy(zh: "查看合作邀约", en: "See partnership invites")
-        case .review: CheinCopy(zh: "主题审核中", en: "Topic in review")
+        case .review: CheinCopy(zh: "主题审核中", en: "Theme in review")
         case .run: CheinCopy(zh: "开一场", en: "Host one")
         case .recruit: CheinCopy(zh: "去招商", en: "Recruit merchants")
         case .price: CheinCopy(zh: "确认终价", en: "Confirm final price")
@@ -508,7 +508,7 @@ enum L08Data {
 
 enum L08Strings {
     static let offline = CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time")
-    static let signInDetail = CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your Tickets wallet, clubs, and city stamps")
+    static let signInDetail = CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Sign in to Chein to sync your ticket wallet, clubs, and city stamps")
     static let back = CheinCopy(zh: "返回", en: "Back")
     static let retry = CheinCopy(zh: "重试", en: "Retry")
     static let reload = CheinCopy(zh: "重新加载", en: "Reload")
