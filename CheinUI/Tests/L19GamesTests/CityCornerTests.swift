@@ -35,3 +35,12 @@ private final class Visit {}
     #expect(["orienteering", "orient-world", "play-session"].allSatisfy { L19GameBack.applies(pageID: $0) })
     #expect(["monopoly", "city-fog"].allSatisfy { !L19GameBack.applies(pageID: $0) })
 }
+
+// The corner while `playTogether` is unknown: it stays without a team, so its visit mark reads the switch again.
+
+@Test func anUnknownSwitchKeepsTheCornerWithoutATeam() {
+    #expect(L19CityCornerRules.draws(hasTeam: false, available: false, playSwitch: .unknown))
+    #expect(!L19CityCornerRules.draws(hasTeam: false, available: false, playSwitch: .off))
+    #expect(L19CityCornerRules.draws(hasTeam: false, available: true, playSwitch: .on))
+    #expect(L19CityCornerRules.draws(hasTeam: true, available: false, playSwitch: .off))
+}

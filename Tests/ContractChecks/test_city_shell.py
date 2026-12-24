@@ -45,14 +45,17 @@ class CityShell(unittest.TestCase):
 
     def test_the_button_is_there_only_while_the_channel_is(self):
         corner = body(code(BUTTON), 'struct L19CityCorner: View')
-        self.assertRegex(corner, r'if play\.available \{[\s\S]*L19CityChannelButton\([\s\S]*\} else \{\s*L19TeamPanelOverlay\(\)')
+        self.assertRegex(corner, r'if play\.available \{[\s\S]*L19CityChannelButton\([\s\S]*\} else if showsTeam \{\s*L19TeamPanelOverlay\(\)')
         self.assertIn('L19CityPlayRules.badge(', code(BUTTON))
         # signed-in visits only; a real play keeps its own 队伍 button
         host = body(code(SHELL), 'private var hostsChannel: Bool')
         self.assertIn('sessionPage != nil && CheinCityShellRules.hosts(model.pageID)', host)
         self.assertNotIn('play-session', body(code(ROUTE), 'public static func hosts('))
         game = body(code(SHELL), 'private var game: some View')
-        self.assertRegex(game, r'if hostsChannel, hasTeam \|\| cityPlay\.available \{\s*L19CityCorner\(pageID: model\.pageID\)\s*\} else if hasTeam \{\s*L19TeamPanelOverlay\(\)')
+        self.assertRegex(game, r'if hostsChannel, L19CityCornerRules\.draws\(hasTeam: hasTeam, available: cityPlay\.available, playSwitch: cityPlay\.playSwitch\) \{\s*L19CityCorner\(pageID: model\.pageID, showsTeam: hasTeam\)\s*\} else if hasTeam \{\s*L19TeamPanelOverlay\(\)')
+        # while the switch is unknown the corner (and its visit mark, which reads the switch again) stays without a team
+        rules = body(code(BUTTON), 'enum L19CityCornerRules')
+        self.assertIn('hasTeam || available || playSwitch == .unknown', rules)
         # no 队伍 button without a team: a play scope with the live provider, or the review app's sample team
         team = body(code(SHELL), 'private var hasTeam: Bool')
         self.assertIn('L19PlayScope.from(params: model.routeParams) != nil', team)

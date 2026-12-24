@@ -254,8 +254,8 @@ struct L19GameShell: View {
             if showsTeamPanel {
                 // ui-1 team-panel: one round 队伍 button bottom leading and one sheet (L19TeamPanel.swift). Replaces the
                 // 开始导航 pill, the glass 广播 pill and the 更多 pill that repeated the game's own tools.
-                if hostsChannel, hasTeam || cityPlay.available {
-                    L19CityCorner(pageID: model.pageID)
+                if hostsChannel, L19CityCornerRules.draws(hasTeam: hasTeam, available: cityPlay.available, playSwitch: cityPlay.playSwitch) {
+                    L19CityCorner(pageID: model.pageID, showsTeam: hasTeam)
                 } else if hasTeam {
                     L19TeamPanelOverlay()
                 }

@@ -2,18 +2,34 @@ import CheinDesign
 import CheinRoute
 import SwiftUI
 
+/// When the shell draws the corner over City Orienteering. Also while `playTogether` is still unknown and the player has no
+/// team: only the corner's visit mark reads the switch again (when the game opens and 30 s later), so without it the
+/// channel button would stay away after the switch turned on.
+enum L19CityCornerRules {
+    static func draws(hasTeam: Bool, available: Bool, playSwitch: L19CitySwitch) -> Bool {
+        hasTeam || available || playSwitch == .unknown
+    }
+}
+
 /// Over City Orienteering: the channel button and an arriving invite once the channel is available (`playTogether` is on),
-/// until then the 队伍 button. The visit mark lives here, not in the button: a switch read as unknown is read again when
-/// the game opens and 30 s later, while no button is shown.
+/// until then the 队伍 button when there is a team. The visit mark lives here, not in the button: a switch read as unknown
+/// is read again when the game opens and 30 s later, while no button is shown.
 struct L19CityCorner: View {
     let pageID: String
+    /// The 队伍 button stands here while the channel is not available; without a team nothing is shown.
+    var showsTeam = true
     @ObservedObject private var play = L19CityPlay.shared
     @ObservedObject private var gameBack = L19GameBackState.shared
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        Group { content }
-            .background { L19CityVisitMark(pageID: pageID).accessibilityHidden(true) }
+        // A sibling, not a background: with no team and no channel the content is empty, and an empty view gets no background.
+        ZStack {
+            L19CityVisitMark(pageID: pageID)
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
+            content
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -31,7 +47,7 @@ struct L19CityCorner: View {
                     // Below the back button and the game's first row.
                     .padding(.top, CheinHit.minimum)
             }
-        } else {
+        } else if showsTeam {
             L19TeamPanelOverlay()
         }
     }
