@@ -202,7 +202,8 @@ struct ObjectCardsPage: View {
                         boxed: true
                     )
                 }
-                .frame(height: L05AlbPile.height)
+                // At least the pile's height; taller when the empty text grows.
+                .frame(minHeight: L05AlbPile.height)
                 .padding(.horizontal, CheinSpace.side)
             }
         default:
@@ -349,6 +350,7 @@ struct ObjectDetailSheet: View {
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var angle = 0.0
 
     private var coin: CGFloat { CheinSpace.rowHeight * 3 - 6 }
@@ -448,9 +450,16 @@ struct ObjectDetailSheet: View {
                 .frame(width: CheinSpace.titleToContent + 2, height: CheinSpace.titleToContent + 2)
                 .background(tone, in: Circle())
                 .accessibilityHidden(true)
-            L05Text(copy: title, style: .body)
-            Spacer(minLength: CheinRadius.xs)
-            L05Text(copy: value, style: .body, color: CheinColor.textSecondary, align: .trailing)
+            // At the accessibility sizes the value goes under its title.
+            (typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+                : AnyLayout(HStackLayout(spacing: CheinRadius.s))) {
+                L05Text(copy: title, style: .body)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.xs) }
+                L05Text(copy: value, style: .body, color: CheinColor.textSecondary,
+                        align: typeSize.isAccessibilitySize ? .leading : .trailing)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, CheinRadius.s + 2)
         .padding(.vertical, CheinRadius.xs / 2)
