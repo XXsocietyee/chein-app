@@ -94,11 +94,11 @@ final class L09OfficeLiveSample: L09ClubOfficeData, L09CheckinData, L09Customers
         await pause()
         guard registrationID == Self.registrationID else { return .failed(message: L09CheckinMessage.missing) }
         return .loaded(L09CheckinRecord(
-            registrationID: registrationID, displayName: "沈知微", avatarURL: "clubs-b/memoji-2.webp", phoneText: "139****2716",
-            phoneCallable: true, statusCode: "VERIFIED", statusText: "已核销", statusTimeText: "2026-12-20 19:42:10",
-            sessionTimeText: "2026-12-20 19:30", topicName: "外滩夜行 · 霓虹拾光", topicID: 5101, coverURL: "fe-night.jpg",
-            orderNo: "CY202612180417", ticketText: "标准票 × 2", orderTimeText: "2026-12-18 21:06:33", paidAmountText: "¥256.00",
-            verifyTimeText: "2026-12-20 19:42:10", storeName: "外滩信号塔集合点", operatorName: "林野", railStep: 2,
+            registrationID: registrationID, displayName: "沈知微", avatarURL: nil, phoneText: "139****2716",
+            phoneCallable: true, statusCode: "VERIFIED", statusText: "已核销", statusTimeText: "12月20日 19:42",
+            sessionTimeText: "12月20日 周六 19:30", topicName: "外滩夜行 · 霓虹拾光", topicID: 5101, coverURL: nil,
+            orderNo: "CY202612180417", ticketText: "标准票 × 2", orderTimeText: "12月18日 21:06", paidAmountText: "¥256.00",
+            verifyTimeText: "12月20日 19:42", storeName: "外滩信号塔集合点", operatorName: "林野", railStep: 2,
             refunded: false, memberID: Self.memberID
         ))
     }
@@ -130,7 +130,7 @@ final class L09OfficeLiveSample: L09ClubOfficeData, L09CheckinData, L09Customers
         return .loaded(L09LiveCustomerDetail(
             memberID: row.id, displayName: row.displayName, phoneText: "137****4408", callURL: nil, lastMonth: 12,
             lastDay: 13, remark: row.hasRemark ? row.subText : nil, paidAmountText: "¥128.00", arrivedCount: row.verifiedCount,
-            pendingCount: row.pendingCount, refundedCount: 0, records: [], tags: [], canEdit: true, avatarURL: row.avatarURL
+            pendingCount: row.pendingCount, refundedCount: 0, records: [], tags: [], canEdit: true
         ))
     }
 
@@ -141,7 +141,7 @@ final class L09OfficeLiveSample: L09ClubOfficeData, L09CheckinData, L09Customers
                 memberID: old.memberID, displayName: old.displayName, phoneText: old.phoneText, callURL: old.callURL,
                 lastMonth: old.lastMonth, lastDay: old.lastDay, remark: remark, paidAmountText: old.paidAmountText,
                 arrivedCount: old.arrivedCount, pendingCount: old.pendingCount, refundedCount: old.refundedCount,
-                records: old.records, tags: tags, canEdit: old.canEdit, avatarURL: old.avatarURL
+                records: old.records, tags: tags, canEdit: old.canEdit
             )
         }
         return .saved
@@ -256,50 +256,49 @@ final class L09OfficeLiveSample: L09ClubOfficeData, L09CheckinData, L09Customers
 
     private static let customers: [L09LiveCustomer] = [
         L09LiveCustomer(id: 5301, displayName: "沈知微", hasRemark: true, pendingCount: 0, pendingTopic: nil, verifiedCount: 6,
-                        lastVisit: "12-20", subText: "老朋友，喜欢夜场，常带同事来", avatarURL: "clubs-b/memoji-2.webp"),
+                        lastVisit: "12-20", subText: "老朋友，喜欢夜场，常带同事来"),
         L09LiveCustomer(id: 5304, displayName: "Ethan Liu", hasRemark: false, pendingCount: 2, pendingTopic: "外滩夜行 · 霓虹拾光",
-                        verifiedCount: 1, lastVisit: "12-13", subText: "186****3321", avatarURL: "clubs-b/memoji-1.webp"),
+                        verifiedCount: 1, lastVisit: "12-13", subText: "186****3321"),
         L09LiveCustomer(id: 5305, displayName: "周予安", hasRemark: false, pendingCount: 0, pendingTopic: nil, verifiedCount: 4,
-                        lastVisit: "12-13", subText: "138****5621", avatarURL: "clubs-b/memoji-3.webp"),
+                        lastVisit: "12-13", subText: "138****5621"),
         L09LiveCustomer(id: 5306, displayName: "Chloe Wang", hasRemark: true, pendingCount: 1, pendingTopic: "苏州河夜航",
-                        verifiedCount: 2, lastVisit: "12-06", subText: "需要英文讲解", avatarURL: "avatar.jpg"),
+                        verifiedCount: 2, lastVisit: "12-06", subText: "需要英文讲解"),
         L09LiveCustomer(id: 5307, displayName: "陆一鸣", hasRemark: false, pendingCount: 0, pendingTopic: nil, verifiedCount: 1,
                         lastVisit: "11-29", subText: "139****0218"),
         L09LiveCustomer(id: 5308, displayName: "许嘉禾", hasRemark: false, pendingCount: 0, pendingTopic: nil, verifiedCount: 3,
-                        lastVisit: "11-22", subText: "135****7710", avatarURL: "clubs-b/d_profile.webp"),
+                        lastVisit: "11-22", subText: "135****7710"),
         L09LiveCustomer(id: 5309, displayName: "Leo Zhang", hasRemark: true, pendingCount: 0, pendingTopic: nil, verifiedCount: 1,
-                        lastVisit: "11-15", subText: "带孩子参加，注意步行距离", avatarURL: "clubs-b/memoji-1.webp")
+                        lastVisit: "11-15", subText: "带孩子参加，注意步行距离")
     ]
 
     private static let detail = L09LiveCustomerDetail(
         memberID: memberID, displayName: "沈知微", phoneText: "139****2716", callURL: nil, lastMonth: 12, lastDay: 20,
-        remark: "老朋友，喜欢夜场，常带同事来", paidAmountText: "¥1024", arrivedCount: 6, pendingCount: 0, refundedCount: 1,
+        remark: "老朋友，喜欢夜场，常带同事来", paidAmountText: "¥1,024.00", arrivedCount: 6, pendingCount: 0, refundedCount: 1,
         records: [
             L09LiveCustomerRecord(id: "r1", topicID: 5101, title: "外滩夜行 · 霓虹拾光", month: 12, day: 20, status: "VERIFIED"),
             L09LiveCustomerRecord(id: "r2", topicID: 5102, title: "苏州河夜航", month: 12, day: 6, status: "VERIFIED"),
             L09LiveCustomerRecord(id: "r3", topicID: 5101, title: "外滩夜行 · 霓虹拾光", month: 11, day: 29, status: "REFUNDED"),
             L09LiveCustomerRecord(id: "r4", topicID: 5103, title: "武康路梧桐慢走", month: 11, day: 15, status: "VERIFIED")
         ],
-        tags: ["回头客", "夜场", "团建"], canEdit: true, avatarURL: "clubs-b/memoji-2.webp"
+        tags: ["回头客", "夜场", "团建"], canEdit: true
     )
 
     private static let govMembers: [L09GovMember] = [
-        L09GovMember(id: 5302, name: "林野", avatarURL: "clubs-b/memoji-1.webp"),
-        L09GovMember(id: 5303, name: "Mia Chen", avatarURL: "clubs-b/memoji-3.webp"),
-        L09GovMember(id: 5305, name: "周予安", avatarURL: "avatar.jpg"), L09GovMember(id: 5308, name: "许嘉禾")
+        L09GovMember(id: 5302, name: "林野"), L09GovMember(id: 5303, name: "Mia Chen"),
+        L09GovMember(id: 5305, name: "周予安"), L09GovMember(id: 5308, name: "许嘉禾")
     ]
 
     private static let bans: [L09GovBan] = [
-        L09GovBan(id: 801, memberID: 5310, name: "Kevin Xu", platform: false, status: "active", bannedAt: "2026-12-18 21:05",
-                  until: "2027-01-17 21:05", platformPermanent: false, note: nil, unbanVersion: 3),
-        L09GovBan(id: 802, memberID: 5311, name: "马骁", platform: false, status: "expired", bannedAt: "2026-10-09 18:40",
-                  until: "2026-11-08 18:40", platformPermanent: false, note: nil, unbanVersion: nil)
+        L09GovBan(id: 801, memberID: 5310, name: "Kevin Xu", platform: false, status: "active", bannedAt: "12月18日",
+                  until: "至 1月17日", platformPermanent: false, note: "活动中多次与其他队伍发生争执", unbanVersion: 3),
+        L09GovBan(id: 802, memberID: 5311, name: "马骁", platform: false, status: "expired", bannedAt: "10月9日",
+                  until: "至 11月8日", platformPermanent: false, note: "临时退出未通知队友", unbanVersion: nil)
     ]
 
     private static let cases: [L09GovCase] = [
-        L09GovCase(id: 901, kind: "REPORT_MEMBER", reason: "在群内发布与活动无关的广告", submittedAt: "2026-12-21 10:12:00",
+        L09GovCase(id: 901, kind: "REPORT_MEMBER", reason: "在群内发布与活动无关的广告", submittedAt: "12月21日",
                    decision: nil, status: "pending"),
-        L09GovCase(id: 902, kind: "REPORT_ACTIVITY", reason: "合作场次集合点与页面不符", submittedAt: "2026-12-02 16:30:00",
+        L09GovCase(id: 902, kind: "REPORT_ACTIVITY", reason: "合作场次集合点与页面不符", submittedAt: "12月2日",
                    decision: "已联系合作方更新集合点", status: "approved")
     ]
 
@@ -307,8 +306,8 @@ final class L09OfficeLiveSample: L09ClubOfficeData, L09CheckinData, L09Customers
     static let world: String = #"""
 {
  "ownedClubs": [
-  {"id": 9201, "name": "外滩夜行俱乐部", "memberCount": 128, "logo": "fe-night.jpg", "pendingJoinRequestCount": 3},
-  {"id": 9202, "name": "苏州河摄影社", "memberCount": 46, "logo": "clubs-b/mer1.jpg"},
+  {"id": 9201, "name": "外滩夜行俱乐部", "memberCount": 128},
+  {"id": 9202, "name": "苏州河摄影社", "memberCount": 46},
   {"id": 9203, "name": "武康路梧桐漫步", "memberCount": 19}
  ],
  "settlementClubs": [{"id": 9201, "name": "外滩夜行俱乐部"}],
@@ -344,8 +343,8 @@ final class L09OfficeLiveSample: L09ClubOfficeData, L09CheckinData, L09Customers
     "noShow": [
      {"id": 5307, "name": "陆一鸣", "phone": "139****0218", "correctionVersion": 2}
     ],
-    "correctionStart": "2026-12-27 19:30:00",
-    "correctionEnd": "2026-12-29 22:30:00",
+    "correctionStart": "12月27日 19:30",
+    "correctionEnd": "12月28日 19:30",
     "correctionOpen": true
    }
   }

@@ -235,7 +235,7 @@ struct L06TeamInviteCard: View {
             if let picture = invite.cover {
                 CheinPicture(picture)
             } else {
-                CheinPicturePlaceholder(.noAddress, fill: CheinPaper.card, ink: CheinPaper.ink2)
+                CheinPaper.raised
             }
             if let seal = invite.seal {
                 CheinSeal(seal, size: 26, rotation: -6)
@@ -297,7 +297,7 @@ struct L06InviteSeats: View {
                 ForEach(Array(faces.enumerated()), id: \.offset) { _, face in
                     CheinPicture(face)
                         .frame(width: size, height: size)
-                        .background(CheinPaper.card)
+                        .background(CheinColor.secondaryFill)
                         .clipShape(Circle())
                         .overlay(Circle().strokeBorder(CheinPaper.card, lineWidth: 1.5))
                 }
@@ -459,7 +459,7 @@ struct L06TeamInviteSheet: View {
         if let picture = invite.inviterPicture {
             CheinPicture(picture)
                 .frame(width: 76, height: 76)
-                .background(CheinPaper.card)
+                .background(CheinColor.secondaryFill)
                 .clipShape(Circle())
                 .accessibilityHidden(true)
         } else {
@@ -479,7 +479,7 @@ struct L06TeamInviteSheet: View {
                 if let cover = invite.cover {
                     CheinPicture(cover)
                 } else {
-                    CheinPicturePlaceholder(.noAddress, fill: CheinPaper.card, ink: CheinPaper.ink2)
+                    CheinPaper.raised
                 }
                 LinearGradient(colors: [CheinPaper.ground.opacity(0.1), CheinPaper.ground.opacity(0.72)], startPoint: .top, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: 0) {

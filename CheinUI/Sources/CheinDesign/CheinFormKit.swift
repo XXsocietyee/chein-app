@@ -508,7 +508,7 @@ public struct CheinPasswordField: View {
             }
             .buttonStyle(.plain)
             .padding(.trailing, -10)
-            .accessibilityLabel(Text((revealed ? CheinCopy(zh: "隐藏密码", en: "Hide password") : CheinCopy(zh: "显示密码", en: "Show password")).text(lang)))
+            .accessibilityLabel(Text((revealed ? CheinCopy(zh: "隐藏密码", en: "Hide Password") : CheinCopy(zh: "显示密码", en: "Show Password")).text(lang)))
             .accessibilityIdentifier("auth.password.reveal")
         }
         .onChange(of: text) { _, value in if value.isEmpty { revealed = false } }

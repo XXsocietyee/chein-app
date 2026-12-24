@@ -54,7 +54,9 @@ struct L16BadgeDetail: View {
                         onClose()
                         bus.push(CheinLink.to("badge-3d"), param: badge.name.zh, lang: lang)
                     }
-                    L16ShareButton(title: CheinCopy(zh: "分享徽章", en: "Share badge"), kind: .secondary, subject: badge.name)
+                    CheinButton(CheinCopy(zh: "分享徽章", en: "Share badge").text(lang), kind: .secondary) {
+                        bus.share()
+                    }
                 }
             }
             .padding(.top, CheinRadius.xs)
@@ -97,7 +99,7 @@ enum L16BadgeWallTab: Equatable {
         switch self {
         case .medals: return CheinCopy(zh: "勋章", en: "Badges")
         case .stamps: return CheinCopy(zh: "邮票", en: "Stamps")
-        case .collection: return CheinCopy(zh: "藏品", en: "Collectibles")
+        case .collection: return CheinCopy(zh: "藏品", en: "Collection")
         }
     }
 
@@ -167,8 +169,9 @@ struct BadgesPage: View {
 
     var body: some View {
         L16Page(title: title, trail: {
-            // The wall shares how many badges are lit; nothing to share while signed out, empty, failed or loading.
-            L16ShareIconButton(subject: ["signed-out", "empty", "error", "loading"].contains(phase) ? nil : L16ShareNow.lit(lit))
+            L16IconButton(systemName: "square.and.arrow.up", label: CheinCopy(zh: "分享", en: "Share")) {
+                bus.share()
+            }
         }) {
             L16BadgeWallTabs(titles: tabs.map(\.title), index: $tab)
             if phase == "signed-out" {
@@ -189,7 +192,7 @@ struct BadgesPage: View {
                 )
             } else {
                 paneCard(
-                    L16Live.data != nil ? CheinCopy(zh: "藏品", en: "Collection") : CheinCopy(zh: "藏品 · 3 件", en: "Collectibles · 3"),
+                    L16Live.data != nil ? CheinCopy(zh: "藏品", en: "Collection") : CheinCopy(zh: "藏品 · 3 件", en: "Collection · 3 items"),
                     L16Live.data != nil ? CheinCopy(zh: "", en: "") : CheinCopy(zh: "旧码头铜钥匙 · 胶片盒 · 夜行灯", en: "Old Dock brass key · Film canister · Night-walk lantern"),
                     CheinCopy(zh: "查看藏品", en: "View collectible"),
                     to: "roam-passport"
@@ -476,16 +479,11 @@ struct Badge3DPage: View {
     }
     private var title: CheinCopy { CheinCopy(zh: "徽章", en: "Badges") }
 
-    /// The badge's name, the thing this page shares; nil (no 分享) while it loads, for a link without a badge, and for
-    /// a badge without a name.
-    private var shareSubject: CheinCopy? {
-        guard phase != "loading", phase != "missing-param" else { return nil }
-        return badge.name
-    }
-
     var body: some View {
         L16Page(title: title, trail: {
-            L16ShareIconButton(subject: shareSubject)
+            L16IconButton(systemName: "square.and.arrow.up", label: CheinCopy(zh: "分享", en: "Share")) {
+                bus.share()
+            }
         }) {
             if phase == "missing-param" {
                 L16BadgeWallStateBox(
@@ -498,7 +496,7 @@ struct Badge3DPage: View {
                 info
                 HStack(spacing: CheinRadius.s) {
                     CheinButton(CheinCopy(zh: "翻面", en: "Flip").text(lang), kind: .secondary) { flip() }
-                    L16ShareButton(title: CheinCopy(zh: "分享", en: "Share"), subject: shareSubject)
+                    CheinButton(CheinCopy(zh: "分享", en: "Share").text(lang)) { bus.share() }
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.titleToContent + CheinRadius.xs)

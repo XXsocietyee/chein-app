@@ -35,8 +35,7 @@ class MyLikesLiveTests(unittest.TestCase):
         body = my_likes()
         live = body.split('if isLive {\n                    // Live: liking from here has no write', 1)[1].split('} else {', 1)[0]
         self.assertNotIn('Button', live)
-        # Look social 1224: the count is written 1,284 / 1.2万 (threads.js fmt), see test_look_social_1224.CountsWritten.
-        self.assertIn('lineLabel("heart", L02Format.social(post.likes, lang: lang), CheinPaper.ink2)', live)
+        self.assertIn('lineLabel("heart", "\\(post.likes)", CheinPaper.ink2)', live)
 
     def test_live_faces_are_real(self):
         body = my_likes()

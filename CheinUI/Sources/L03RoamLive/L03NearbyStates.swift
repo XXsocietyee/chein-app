@@ -11,7 +11,7 @@ enum L03NearbyStateCopy {
     static let hasTicketNote = CheinCopy(zh: "✓ 你已持有这一场的票", en: "✓ You have a ticket for this session")
     static let inTeamNote = CheinCopy(zh: "✓ 你已在这支队伍里", en: "✓ You're in this team")
     static let pendingNote = CheinCopy(zh: "◷ 已申请 · 等队长同意", en: "◷ Requested · waiting for the captain")
-    static let rejectedNote = CheinCopy(zh: "不能再申请这支队伍", en: "You can't request to join this team again")
+    static let rejectedNote = CheinCopy(zh: "不能再申请这支队伍", en: "You can't apply to this team again")
     static let buyThisTicket = CheinCopy(zh: "去买这场的票", en: "Get a ticket for this session")
     static let applyJoin = CheinCopy(zh: "申请加入", en: "Request to join")
     static let enterTeam = CheinCopy(zh: "进入队伍", en: "Open team")

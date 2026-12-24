@@ -65,7 +65,7 @@ struct ClubRolesPage: View {
         } else {
             _assigned = State(initialValue: [
                 L08OpAssigned(name: CheinCopy(zh: "老周", en: "Lao Zhou"), role: CheinCopy(zh: "俱乐部运营", en: "Club operations")),
-                L08OpAssigned(name: CheinCopy(zh: "小满", en: "Xiao Man"), role: CheinCopy(zh: "联合主理人", en: "Co-host"))
+                L08OpAssigned(name: CheinCopy(zh: "小满", en: "Xiao Man"), role: CheinCopy(zh: "联合主理人", en: "Co-manager"))
             ])
         }
     }
@@ -416,7 +416,7 @@ struct ClubRolesPage: View {
                 ("EVENT_CHECKIN", CheinCopy(zh: "活动核销员", en: "Event redeemer"), CheinCopy(zh: "仅负责当前场次核销，不获得成员或财务权限", en: "Handles redemption for the current session only; no member or finance permissions"))
             ]
             : [
-                ("CLUB_CO_OWNER", CheinCopy(zh: "联合主理人", en: "Co-host"), CheinCopy(zh: "可维护俱乐部资料、成员与活动；不能分配角色", en: "Can maintain club info, members, and events. Can't assign roles.")),
+                ("CLUB_CO_OWNER", CheinCopy(zh: "联合主理人", en: "Co-manager"), CheinCopy(zh: "可维护俱乐部资料、成员与活动；不能分配角色", en: "Can maintain club info, members, and events. Can't assign roles.")),
                 ("CLUB_OPERATOR", CheinCopy(zh: "俱乐部运营", en: "Club operations"), CheinCopy(zh: "可管理内容、入会审核与成员通知；活动与现场权限按场次单独委派", en: "Can manage content, join approvals, and member notices. Event and on-site permissions are delegated per session."))
             ]
     }
@@ -907,15 +907,13 @@ struct ClubGroupCodePage: View {
                     .animation(CheinMotion.glass, value: fading)
                     .padding(.vertical, CheinRadius.xs - 2)
                     .accessibilityLabel(Text(CheinCopy(zh: "团核销码", en: "Group redemption code").text(lang)))
-                // A live code is a long signed token: only a short, human-readable one gets its line under the picture.
-                if code.count <= 12 {
-                    Text(code)
-                        .font(.chein(.title2, weight: .bold).monospaced())
-                        .tracking(4)
-                        .foregroundStyle(CheinPaper.ink)
-                        .contentTransition(.numericText())
-                        .animation(CheinMotion.glass, value: code)
-                }
+                // A live code can be a long token; only a short, human-readable one is printed under the picture.
+                Text(code.count <= 12 ? code : "")
+                    .font(.chein(.title2, weight: .bold).monospaced())
+                    .tracking(4)
+                    .foregroundStyle(CheinPaper.ink)
+                    .contentTransition(.numericText())
+                    .animation(CheinMotion.glass, value: code)
                 Text(CheinCopy(zh: "\(left)s 后自动刷新", en: "Refreshes in \(left)s").text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinPaper.ink2)
@@ -1162,7 +1160,7 @@ struct ClubNotifyPage: View {
             }
             // Our own words, never the server's sentence.
             _ = message
-            session.say(CheinCopy(zh: "没有发送，请重新预览受众后再发", en: "Not sent. Preview the audience again, then send"))
+            session.say(CheinCopy(zh: "没有发送，请重新预览受众后再发", en: "Not sent. Preview the audience again, then send."))
         case .unknown:
             // Never offer a blind resend: the coordinator keeps this notice locked until its outcome is known.
             sending = false
@@ -1334,7 +1332,7 @@ struct ClubNotifyPage: View {
             previewCard
                 .transition(.l08OpRow)
         }
-        if !previewed { sendButton }
+        if !previewed { bottomBar }
         if deliveryStatus != nil {
             delivery
                 .transition(.l08OpRow)
@@ -1359,17 +1357,14 @@ struct ClubNotifyPage: View {
         .animation(CheinMotion.glass, value: bad)
     }
 
-    /// 发送站内通知: in the form until the audience is previewed (about 20 pt under 预览受众, as in the reference), then
-    /// in the bottom bar. Only the bar carries the kit's fade: its band would push the button down inside the form.
-    private var sendButton: some View {
-        L08OpPill(title: CheinCopy(zh: "发送站内通知", en: "Send in-app notice"), kind: .primary, ready: canSend) { send() }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.s)
-            .padding(.bottom, CheinRadius.xs)
-    }
-
     private var bottomBar: some View {
-        sendButton.cheinBottomFade(overlapping: CheinRadius.s)
+        VStack(spacing: CheinRadius.xs) {
+            L08OpPill(title: CheinCopy(zh: "发送站内通知", en: "Send in-app notice"), kind: .primary, ready: canSend) { send() }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.s)
+        .padding(.bottom, CheinRadius.xs)
+        .cheinBottomFade(overlapping: CheinRadius.s)
     }
 
     private var previewCard: some View {
@@ -1795,7 +1790,7 @@ struct ClubTransferPage: View {
     static func canTransfer(selected: Int?) -> Bool { selected != nil }
 
     private var chosen: CheinCopy { people[selected ?? 0].0 }
-    private var title: CheinCopy { CheinCopy(zh: "转让主理人", en: "Transfer host role") }
+    private var title: CheinCopy { CheinCopy(zh: "转让主理人", en: "Transfer club manager") }
 
     private func reload() {
         phase = "loading"
@@ -1831,7 +1826,7 @@ struct ClubTransferPage: View {
         case "no-permission":
             L08OpStateBox(
                 symbol: "lock",
-                title: CheinCopy(zh: "仅主理人可转让", en: "Only the host can transfer"),
+                title: CheinCopy(zh: "仅主理人可转让", en: "Only the owner can transfer"),
                 detail: L08RsCopy.membersOnly,
                 primary: CheinCopy(zh: "返回俱乐部", en: "Back to the club")
             ) { session.back() }
@@ -1868,7 +1863,7 @@ struct ClubTransferPage: View {
                 .transition(.opacity)
             } else if done {
                 // zz-club3 `done`: the large title stays; a state-box with the bare check icon and 完成 (data-back).
-                L08Scaffold(title: CheinCopy(zh: "转让主理人", en: "Transfer host role"), forceBack: true) {
+                L08Scaffold(title: CheinCopy(zh: "转让主理人", en: "Transfer club manager"), forceBack: true) {
                     L08OpStateBox(
                         symbol: "checkmark",
                         title: CheinCopy(zh: "已发起转让", en: "Transfer started"),

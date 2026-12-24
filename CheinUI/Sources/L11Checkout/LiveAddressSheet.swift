@@ -34,7 +34,8 @@ public struct L11LiveAddressSheet: View {
         CheinSheetRoot {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    CheinPin(style: .footnote)
+                    Image(systemName: "mappin")
+                        .accessibilityHidden(true)
                     Text(usableAddress ?? CheinCopy(zh: "暂无地址", en: "No address yet").text(lang))
                         .fixedSize(horizontal: false, vertical: true)
                 }

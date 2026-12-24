@@ -96,7 +96,7 @@ struct ParticipantPickView: View {
                 }
                 .buttonStyle(CheinPaperRowPress())
             }
-            foot(t("仅提供给本场主办方核验", "Only shared with this event’s organizer"), tone: CheinPaper.ink3)
+            foot(t("仅提供给本场主办方核验", "Only shared with this event’s host"), tone: CheinPaper.ink3)
             // Reference: 确认 follows the privacy line in the scroll content rather than docking at the bottom.
             if showsList {
                 L11DockButton(title: confirmTitle) {

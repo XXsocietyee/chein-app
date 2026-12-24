@@ -68,11 +68,6 @@ struct U3ImRequestsCard: Identifiable, Hashable {
     let text: CheinCopy?
     let time: String
     var conversation: Int? = nil
-    /// Live cards: the sender's member id, when the answer has one; the letter circle takes its colour.
-    var member: Int? = nil
-
-    /// One person, one colour (`L06Lists.personColor`, as 消息 and the chat); grey without a member id.
-    var letterFill: Color { member.map { L06Lists.personColor(memberID: $0) } ?? CheinColor.raised }
 
     var chatParams: [String: String] {
         if let conversation { return ["conversation": String(conversation)] }

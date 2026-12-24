@@ -410,7 +410,8 @@ private struct PlaceCardButtonLabel: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            L03Glyph(symbol, .body)
+            Image(systemName: symbol)
+                .font(.chein(.body))
                 .accessibilityHidden(true)
             Text(title)
                 .font(.chein(.caption, weight: .semibold))
@@ -535,7 +536,7 @@ private struct PlaceCardPin: View {
                     } else {
                         ZStack {
                             PlaceCardInk.fill
-                            CheinPin(style: .footnote).foregroundStyle(PlaceCardInk.ink)
+                            Image(systemName: "mappin").font(.chein(.footnote, weight: .bold)).foregroundStyle(PlaceCardInk.ink)
                         }
                     }
                 }

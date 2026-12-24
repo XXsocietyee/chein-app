@@ -110,7 +110,7 @@ struct L11LiveCheckoutSample: View {
             Text(t("候补", "Waitlist"))
         } rows: {
             L11LiveCardRow(first: true, padded: false) {
-                L11LiveStateRow(symbol: "clock", title: Text(t("未加入候补", "Not on the waitlist")), line: nil)
+                L11LiveStateRow(symbol: "clock", title: Text(t("当前未加入此候补队列。", "You are not on this waitlist.")), line: nil)
             }
             L11LiveCardRow(first: false) {
                 Text(t("刷新状态", "Refresh status")).font(.chein(.body, weight: .semibold))
@@ -203,8 +203,7 @@ struct L11LiveCheckoutSample: View {
         if soldOut {
             L11LiveDockLine(t("本票种已售罄", "This ticket is sold out"))
         } else if closed {
-            // The page says 报名已截止 itself.
-            EmptyView()
+            L11LiveDockLine(t("报名已截止", "Registration is closed"))
         } else if refused {
             // The app's submit-failure line for a refused price: short title, the server's sentence, 重新获取价格.
             L11LiveDockLine(t("暂不可报名", "Registration isn't available right now"),
@@ -212,8 +211,8 @@ struct L11LiveCheckoutSample: View {
                             symbol: "exclamationmark.triangle",
                             actionTitle: t("重新获取价格", "Get the price again"), action: {})
         } else if quoteFailed {
-            // The fee card says 报价加载失败 with 重试 itself.
-            EmptyView()
+            L11LiveDockLine(t("请重新获取价格后继续", "Get the price again to continue"),
+                            actionTitle: t("重新获取价格", "Get the price again"), action: {})
         } else if !free {
             HStack {
                 Text(t("支付方式", "Pay with"))
@@ -279,7 +278,7 @@ struct L11LiveCheckoutSample: View {
                 L11LiveGroup(hasHeader: false, bare: true) { EmptyView() } rows: {
                     L11LiveSuccessHeader(kicker: t("外滩夜行 · 老城厢灯影", "Bund Night Walk · Old Town Lanterns"),
                                          title: free ? t("报名成功", "Registered") : t("支付成功", "Paid"),
-                                         line: t("票已放入票夹", "Added to your ticket wallet"))
+                                         line: t("票已放入票夹", "Your ticket is in the wallet"))
                     L11LiveTicketCard(kicker: free ? t("体验票 × 1", "Trial ticket × 1") : t("标准票 × 1", "Standard ticket × 1"),
                                       title: t("外滩夜行 · 老城厢灯影", "Bund Night Walk · Old Town Lanterns"),
                                       line: t("12月27日 19:30 · 外滩源", "Dec 27, 19:30 · Rockbund"),
@@ -298,7 +297,7 @@ struct L11LiveCheckoutSample: View {
                 if !free {
                     // The app's pay step after the read-back says paid: the paid line and 查看门票.
                     L11LiveGroup(t("订单支付", "Payment")) {
-                        L11LiveCardRow(first: true) { Text(t("支付成功，票已放入票夹", "Paid. Added to your ticket wallet")) }
+                        L11LiveCardRow(first: true) { Text(t("支付成功，票已放入票夹", "Paid. Your ticket is in the wallet.")) }
                         L11LiveCardRow(first: false) { Text(t("查看门票", "View ticket")).font(.chein(.body, weight: .semibold)) }
                     }
                 }

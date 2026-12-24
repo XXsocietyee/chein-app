@@ -506,7 +506,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("playkit.letterPool.answerRowReturn"))
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: keyTile, maximum: max(64, keyTile)), spacing: 10)], alignment: .center, spacing: 10) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: keyTile, maximum: 64), spacing: 10)], alignment: .center, spacing: 10) {
                 ForEach(Array(state.pool.enumerated()), id: \.offset) { index, character in
                     let used = state.isUsed(index)
                     PlayKitPoolKeyTile(
@@ -621,7 +621,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
                 .cyText(.button)
                 .foregroundStyle(active ? CYDS.Tone.text : CYDS.Tone.text3)
                 .frame(maxWidth: .infinity)
-                .frame(minHeight: CYDS.Size.button)
+                .frame(height: CYDS.Size.button)
                 .background(CYDS.Tone.card.opacity(active ? 0.72 : 0.42), in: Capsule())
                 .cyGlass(in: Capsule())
                 .overlay(Capsule().strokeBorder(CYDS.Tone.text.opacity(active ? 0.18 : 0.08), lineWidth: 0.5))
@@ -641,7 +641,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
                 .cyText(.button)
                 .foregroundStyle(active ? CYDS.Tone.onAccent : CYDS.Tone.text2)
                 .frame(maxWidth: .infinity)
-                .frame(minHeight: CYDS.Size.button)
+                .frame(height: CYDS.Size.button)
                 .background(active ? CYDS.Tone.accent : CYDS.Tone.raised, in: Capsule())
                 .overlay(
                     Capsule().strokeBorder(active ? Color.clear : CYDS.Tone.hairline, lineWidth: 0.5)
@@ -675,8 +675,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
             ZStack(alignment: .bottom) {
                 Text(verbatim: text ?? " ")
                     .cyText(.sheetTitle)
-                    // Page standard (kits.js K.hangman): a given letter is a grey cell, not lantern gold.
-                    .foregroundStyle(fixed ? CYDS.Tone.text2 : CYDS.Tone.text)
+                    .foregroundStyle(fixed ? CYNight.lanternHot : CYDS.Tone.text)
                     .frame(minWidth: width, minHeight: height)
                 if isActive && !fixed && text == nil {
                     Capsule()
@@ -691,7 +690,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
                     shape.fill(CYDS.Tone.raised)
                     shape.fill(
                         LinearGradient(
-                            colors: [CYDS.Tone.text.opacity(0.06), Color.clear],
+                            colors: [CYNight.lanternHot.opacity(0.16), Color.clear],
                             startPoint: .top,
                             endPoint: .bottom
                         )
@@ -713,7 +712,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
                 if fixed {
                     shape.strokeBorder(
                         LinearGradient(
-                            colors: [CYDS.Tone.text.opacity(0.24), CYDS.Tone.text.opacity(0.10)],
+                            colors: [CYNight.lanternHot.opacity(0.62), CYNight.lantern.opacity(0.24)],
                             startPoint: .top,
                             endPoint: .bottom
                         ),
@@ -729,7 +728,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
             }
             .shadow(
                 color: fixed
-                    ? .clear
+                    ? CYNight.lantern.opacity(0.32)
                     : (isActive ? CYDS.Tone.text.opacity(0.34) : (filled ? CYDS.Tone.text.opacity(0.16) : .clear)),
                 radius: 10,
                 y: 0
@@ -761,7 +760,7 @@ typealias PlayKitAccusationWrite = (String, [String: String]) -> Void
                     clear: { pool?.clearAll(); onDirty() },
                     submit: { if let state = pool { requestReview("SUBMIT_QA", state.questionPayload, {}) } })
             } else {
-                CYEmptyState(systemImage: "exclamationmark.triangle", "mp.common.loadFailed")
+                CYEmptyState(systemImage: "exclamationmark.triangle", "playkit.configurationInvalid")
                     .accessibilityIdentifier("playkit.letterPool.invalid")
             }
         }

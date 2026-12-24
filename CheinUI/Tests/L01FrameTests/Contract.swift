@@ -136,6 +136,13 @@ enum L01FrameContract {
     #expect(hosted.drop(while: { $0 != "l01home.club" }).dropFirst().first == "l01home.pub")
 }
 
+@Test func backSwipeRequiresRightwardDominance() {
+    #expect(L01BackSwipe.accepts(CGSize(width: 48, height: -8)))
+    #expect(!L01BackSwipe.accepts(CGSize(width: 20, height: 85)))
+    #expect(!L01BackSwipe.accepts(CGSize(width: 32, height: -32)))
+    #expect(!L01BackSwipe.accepts(CGSize(width: -80, height: 5)))
+}
+
 @Test func cityLabelUsesTheHostSelectionWithOrWithoutSuffix() {
     #expect(L01HomeCity.selected(" 宁波 ") == "宁波市")
     #expect(L01HomeCity.selected("合肥") == "合肥市")

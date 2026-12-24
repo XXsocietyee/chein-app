@@ -29,7 +29,7 @@ struct L01HomeFeed: View {
                 title: CheinCopy(zh: "成为俱乐部", en: "Start a club"),
                 eyebrow: "CLUBS",
                 lead: CheinCopy(zh: "把同好聚在一起。", en: "Bring like-minded people together."),
-                detail: CheinCopy(zh: "建一个俱乐部，带成员去走城市主题、办线下活动。成员报名、签到和结算都在城瘾里完成。", en: "Create a club to lead members on city themes and offline events. Member sign-ups, check-ins, and payments all happen in Chein."),
+                detail: CheinCopy(zh: "建一个俱乐部，带成员去走城市主题、办线下活动。成员报名、签到和结算都在城瘾里完成。", en: "Create a club to lead members on city themes and offline events. Member sign-ups, check-ins, and settlement all happen in Chein."),
                 button: CheinCopy(zh: "创建俱乐部", en: "Create club"),
                 page: "clubs"
             )
@@ -39,7 +39,7 @@ struct L01HomeFeed: View {
                     picture: L01Pictures.aShopPage,
                     title: CheinCopy(zh: "成为商家", en: "Partner with Chein"),
                     eyebrow: "MERCHANTS",
-                    lead: CheinCopy(zh: "让你的店成为城市据点。", en: "Make your shop a city spot."),
+                    lead: CheinCopy(zh: "让你的店成为城市据点。", en: "Make your store a city hub."),
                     detail: CheinCopy(zh: "玩家沿着路线走到你店门口，打卡、停留、消费。入驻后你的店会出现在附近玩家的地图和主题里。", en: "Players follow the route to your door to check in, stay, and spend. Once you join, your shop appears on nearby players’ maps and in themes."),
                     button: CheinCopy(zh: "申请入驻", en: "Apply to join"),
                     page: "merchant-intro"
@@ -62,9 +62,9 @@ struct L01HomeFeed: View {
         return pages[i + 1]
     }
 
-    private func go(_ page: String, params: [String: String] = [:]) {
+    private func go(_ page: String, params: [String: String] = [:], card: Bool = true) {
         taps += 1
-        session.open(page, params: params)
+        session.open(page, params: params, fromCard: card)
     }
 
     // MARK: page frame
@@ -113,7 +113,7 @@ struct L01HomeFeed: View {
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
             Spacer(minLength: CheinSpace.side)
-            Button { go(page) } label: {
+            Button { go(page, card: false) } label: {
                 HStack(spacing: 2) {
                     Text(link.text(lang))
                         .font(.chein(.footnote, weight: .semibold))
@@ -460,7 +460,7 @@ struct L01HomeFeed: View {
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.88))
                     .padding(.top, 6)
                 HStack(spacing: CheinRadius.s) {
-                    Text(CheinCopy(zh: "\(city.trees) 棵树", en: "\(city.trees) \(city.trees == 1 ? "tree" : "trees")").text(lang))
+                    Text(CheinCopy(zh: "\(city.trees) 棵树", en: "\(city.trees) trees").text(lang))
                     Text(city.best.text(lang))
                 }
                 .font(.chein(.caption, weight: .semibold))
@@ -603,7 +603,6 @@ struct L01HomeFeed: View {
                     taps += 1
                     session.menu = addressMenu(name: item.name, place: item.place)
                 }
-                .cheinMenuSource()
                 .accessibilityLabel(Text(CheinCopy(zh: "在地图中打开 \(item.place.zh)", en: "Open in Maps: \(item.place.en)").text(lang)))
             }
             .padding(.horizontal, CheinRadius.s)
@@ -911,16 +910,16 @@ enum L01HomeData {
     static let eventHeight: CGFloat = 307
     static let xmasWidth: CGFloat = 309
 
-    private static let free = CheinCopy(zh: "自由探索", en: "Free explore")
+    private static let free = CheinCopy(zh: "自由探索", en: "Free Explore")
     private static let orienteering = CheinCopy(zh: "城市定向", en: "City Orienteering")
-    private static let always = CheinCopy(zh: "长期开放", en: "Always open")
+    private static let always = CheinCopy(zh: "长期开放", en: "Open long term")
 
     static let reco: [Reco] = {
         let metas = [
-            CheinCopy(zh: "上海 · 4 个据点 · 约 4 小时", en: "Shanghai · 4 spots · about 4 hours"),
-            CheinCopy(zh: "上海 · 4 个镜头 · 约 5 小时", en: "Shanghai · 4 shots · about 5 hours"),
+            CheinCopy(zh: "上海 · 4 个据点 · 约 4 小时", en: "Shanghai · 4 stops · About 4 hours"),
+            CheinCopy(zh: "上海 · 4 个镜头 · 约 5 小时", en: "Shanghai · 4 shots · About 5 hours"),
             CheinCopy(zh: "浦东 · 4 座方舟 · 约 6 小时", en: "Pudong · 4 arks · about 6 hours"),
-            CheinCopy(zh: "上海 · 5 个任务 · 约 3 小时", en: "Shanghai · 5 tasks · about 3 hours")
+            CheinCopy(zh: "上海 · 5 个任务 · 约 3 小时", en: "Shanghai · 5 tasks · About 3 hours")
         ]
         return L01Fixtures.topics.prefix(4).enumerated().map { i, topic in
             Reco(id: topic.id, title: topic.title, tag: topic.tag, meta: metas[i], beta: i == 1, seed: i)

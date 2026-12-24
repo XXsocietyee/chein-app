@@ -69,10 +69,13 @@ struct U3ImRequestsInbox: View {
                             .padding(.top, CheinSpace.side + 2)
                             .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
                     case "error":
-                        L06StateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "私信请求加载失败", en: "Couldn't load message requests"),
-                                    detail: L06StateCopy.network,
-                                    actionTitle: CheinCopy(zh: "重试", en: "Retry"), action: retry)
-                            .padding(.top, CheinSpace.sectionTop * 2)
+                        ContentUnavailableView {
+                            Label(CheinCopy(zh: "加载失败", en: "Couldn't load").text(lang), systemImage: "exclamationmark.triangle")
+                        } actions: {
+                            Button(CheinCopy(zh: "重试", en: "Retry").text(lang), action: retry)
+                                .buttonStyle(CheinButtonStyle(.primary))
+                        }
+                        .padding(.top, CheinSpace.sectionTop * 2)
                     default:
                         if listMode {
                             U3ImRequestsList(cards: queue, disabled: offline, actions: cardActions)
@@ -199,8 +202,7 @@ struct U3ImRequestsInbox: View {
                 let trimmed = conversation.title.trimmingCharacters(in: .whitespacesAndNewlines)
                 let name = trimmed.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: trimmed, en: trimmed)
                 return U3ImRequestsCard(id: "live\(conversation.id)", name: name, letter: String(name.zh.prefix(1)), shared: nil, text: nil,
-                                        time: "", conversation: conversation.id,
-                                        member: conversation.peerID.flatMap { $0 > 0 ? $0 : nil })
+                                        time: "", conversation: conversation.id)
             }
             phase = "normal"
         case .empty, .loading:
@@ -236,7 +238,7 @@ struct U3ImRequestsCardView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            U3ImNewAvatar(letter: card.letter, picture: card.picture, size: picture, fill: card.letterFill)
+            U3ImNewAvatar(letter: card.letter, picture: card.picture, size: picture)
                 .padding(.top, CheinRadius.s + 14)
             L06Label(card.name, style: .title2, weight: .bold, alignment: .center)
                 .padding(.top, CheinRadius.s + 2)
@@ -483,7 +485,7 @@ private struct U3ImRequestsList: View {
                         }
                     } label: {
                         HStack(spacing: CheinRadius.s) {
-                            U3ImNewAvatar(letter: card.letter, picture: card.picture, size: size, fill: card.letterFill)
+                            U3ImNewAvatar(letter: card.letter, picture: card.picture, size: size)
                             VStack(alignment: .leading, spacing: 1) {
                                 L06Label(card.name, weight: .semibold)
                                 if let text = card.text {

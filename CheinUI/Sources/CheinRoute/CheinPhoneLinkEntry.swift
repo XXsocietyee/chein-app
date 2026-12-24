@@ -23,7 +23,7 @@ public enum CheinPhoneLinkText {
     public static let linked = CheinCopy(zh: "已绑定手机号", en: "Phone number linked")
     public static let expired = CheinCopy(zh: "确认已过期，请重新验证手机号", en: "Confirmation expired. Verify your number again.")
     public static let unavailable = CheinCopy(zh: "手机号绑定暂不可用", en: "Phone linking is unavailable")
-    public static let joining = CheinCopy(zh: "合并处理中", en: "Merging accounts")
+    public static let joining = CheinCopy(zh: "合并处理中", en: "Joining accounts")
     public static let signInAgainTitle = CheinCopy(zh: "请重新登录", en: "Sign in again")
     public static func signInAgain(_ masked: String) -> CheinCopy {
         CheinCopy(zh: "未收到合并结果，请使用 \(masked) 重新登录。", en: "No result was received. Sign in again with \(masked).")

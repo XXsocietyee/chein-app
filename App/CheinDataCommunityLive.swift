@@ -9,8 +9,6 @@ import CheinRoute
 final class CheinCommunityLive: CheinCommunityData {
     private weak var session: AppSession?
     private let owner = UUID()
-    /// Comments whose deletion is on its way: one request per comment while it runs.
-    private var deletingComments: Set<Int> = []
 
     init(session: AppSession) {
         self.session = session
@@ -26,73 +24,6 @@ final class CheinCommunityLive: CheinCommunityData {
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { return .failed(message: nil) }
         return await send(.communityComment(text: body, requestID: UUID().uuidString), postID: postID)
-    }
-
-    /// The same check as the old screen: a signed-in viewer whose v1 community writer is approved (capabilities, account,
-    /// market). Both commands share that writer, so both must be `.approved`.
-    var sendsCommentActions: Bool {
-        guard let session, session.account != nil else { return false }
-        let coordinator = session.socialActionCoordinator
-        let probe = SocialActionTarget.comment(postID: 1, commentID: 1)
-        return coordinator.availability(for: .communityCommentLike(enabled: true, requestID: ""), target: probe) == .approved
-            && coordinator.availability(for: .communityComment(text: "", requestID: ""), target: probe) == .approved
-    }
-
-    /// The old screen's comment heart: `.communityCommentLike` on `.comment(postID:commentID:)`.
-    func setCommentLike(postID: Int, commentID: Int, liked: Bool) async -> CheinSafetyResult {
-        guard commentID > 0 else { return .failed(message: nil) }
-        return await send(.communityCommentLike(enabled: liked, requestID: UUID().uuidString),
-                          target: .comment(postID: postID, commentID: commentID), postID: postID)
-    }
-
-    /// The old screen's reply: `.communityComment` on `.comment(postID:commentID:)`, which sends the comment as `parentId`.
-    func reply(postID: Int, commentID: Int, text: String) async -> CheinSafetyResult {
-        let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard commentID > 0, !body.isEmpty else { return .failed(message: nil) }
-        return await send(.communityComment(text: body, requestID: UUID().uuidString),
-                          target: .comment(postID: postID, commentID: commentID), postID: postID)
-    }
-
-    var deletesComments: Bool { session?.account != nil }
-
-    /// The old screen's two ways: an old-square comment with `deleteOwnLegacyComment` (`POST api/comment/delete`), a
-    /// community one through `SquarePlayerDeletionHost` with the comment's current version. No new request.
-    func deleteComment(postID: Int, commentID: Int, legacy: Bool) async -> CheinSafetyResult {
-        guard postID > 0, commentID > 0, let session else { return .failed(message: nil) }
-        guard let viewer = session.account?.id, viewer > 0 else { return .signedOut }
-        guard deletingComments.insert(commentID).inserted else { return .failed(message: nil) }
-        defer { deletingComments.remove(commentID) }
-        if legacy {
-            do {
-                try await session.squareReader.deleteOwnLegacyComment(commentID: commentID)
-                return .done
-            } catch {
-                return .failed(message: nil)
-            }
-        }
-        let route = SquareContentRoute(id: postID, generation: .communityV1)
-        let post: SquarePost
-        let comment: SquareComment
-        do {
-            post = try await session.squareReader.squareDetail(route: route)
-            let page: SquareCommentPage = try await session.squareReader.squareComments(route: route, pageNumber: 1)
-            guard let found = page.items.first(where: { $0.id == commentID }) else { return .failed(message: nil) }
-            comment = found
-        } catch {
-            return .failed(message: nil)
-        }
-        guard post.id == postID, comment.memberID == viewer,
-              let target = SquareDeletionTarget(post: post, comment: comment) else { return .failed(message: nil) }
-        let deletion = SquarePlayerDeletionHost.coordinator(session)
-        guard deletion.isAllowed(target) else { return .failed(message: nil) }
-        deletion.prepare(target)
-        await deletion.confirm()
-        switch deletion.phase {
-        case .done(target): return .done
-        case .rejected(target, let message): return .failed(message: message)
-        case .unknown(target): return .unconfirmed
-        default: return .failed(message: nil)
-        }
     }
 
     func delete(postID: Int) async -> CheinSafetyResult {
@@ -117,13 +48,9 @@ final class CheinCommunityLive: CheinCommunityData {
     }
 
     private func send(_ command: SocialActionCommand, postID: Int) async -> CheinSafetyResult {
-        await send(command, target: .post(postID), postID: postID)
-    }
-
-    private func send(_ command: SocialActionCommand, target: SocialActionTarget, postID: Int) async -> CheinSafetyResult {
         guard postID > 0, let session else { return .failed(message: nil) }
         guard session.account != nil else { return .signedOut }
-        let outcome = await session.socialActionCoordinator.sendImmediately(command, target: target, ownerID: owner)
+        let outcome = await session.socialActionCoordinator.sendImmediately(command, target: .post(postID), ownerID: owner)
         return Self.result(outcome)
     }
 

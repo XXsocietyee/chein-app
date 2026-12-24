@@ -128,6 +128,6 @@ enum L20ENFid4 {
         "进行中 · 计分定向": "In progress · Score orienteering",
         "进行中 · 自由探索": "In progress · Free explore",
         "进行中 · 城市大富翁": "In progress · City Monopoly",
-        "6 家全部体验 · 集满 6 枚印章": "All 6 shops tried · 6 stamps collected"
+        "6 家全部体验 · 集满 6 枚印章": "All 6 shops tried · 6 seals collected"
     ]
 }

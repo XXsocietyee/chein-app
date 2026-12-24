@@ -111,7 +111,7 @@ struct PrivacyScreen: View {
                         if phase == "agree-error" {
                             AccountBanner(
                                 tone: .failure,
-                                text: C("同意记录失败，请检查网络后重试", "Couldn't record your consent. Check your network and try again"),
+                                text: C("同意记录失败，请检查网络后重试", "Couldn't record your consent, check your network and try again"),
                                 detail: C("保存失败，请重试", "Save failed. Please try again"),
                                 actionTitle: C("重试", "Retry"),
                                 glyph: "wifi.slash"
@@ -155,7 +155,7 @@ struct PrivacyScreen: View {
                     hub.say(C("暂时无法记录同意，请稍后重试", "Couldn’t record your agreement. Try again later"), haptic: .warning)
                     return
                 }
-                hub.say(C("已同意，可以正常使用了", "Agreed. You can use it now"))
+                hub.say(C("已同意，可以正常使用了", "Agreed, you can use it now"))
                 await loadLive()
                 return
             }
@@ -163,7 +163,7 @@ struct PrivacyScreen: View {
             try? await Task.sleep(for: .seconds(1.1))
             guard !Task.isCancelled, phase == "submitting" else { return }
             withAnimation(CheinMotion.pop) { phase = "normal" }
-            hub.say(C("已同意，可以正常使用了", "Agreed. You can use it now"))
+            hub.say(C("已同意，可以正常使用了", "Agreed, you can use it now"))
         }
         .modifier(LaneChrome())
         .environmentObject(deck)
@@ -180,9 +180,9 @@ struct PrivacyScreen: View {
     private var consentBody: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             AccountGroup(rise: 0) {
-                purpose(C("位置信息", "Location info"), C("首页城市、附近内容、到点打卡、现场玩法和漫游记录", "Home city, nearby results, check-ins, on-site play and roam records"), C("使用相关功能时才申请。漫游或城市定向进行中，锁屏后仍会记录；漫游暂停或结束、定向结束后停止。只有你开启共享，其他玩家才能看到你的位置。", "Requested when you use a related feature. A roam or City Orienteering game you started keeps recording with the screen locked, until you pause or finish the roam or the game ends. Other players see your location only if you turn on sharing."), C("已了解位置信息用途", "Got it: how location info is used"), "mappin.circle.fill")
-                purpose(C("相机与相册", "Camera and photos"), C("上传头像、探索作品和打卡照片", "Upload avatars, showcase and check-in photos"), C("只读取你选中的照片", "Reads only the photos you select"), C("已了解相机与相册用途", "Got it: how camera and photos are used"), "camera.fill")
-                purpose(C("手机号", "Phone number"), C("账号登录与活动联系", "Sign-in and event contact"), C("不会向其他玩家展示", "Won't be shown to other players"), C("已了解手机号用途", "Got it: how your phone number is used"), "iphone.gen3")
+                purpose(C("位置信息", "Location info"), C("首页城市、附近内容、到点打卡、现场玩法和漫游记录", "Home city, nearby results, check-ins, on-site play and roam records"), C("使用相关功能时才申请。漫游或城市定向进行中，锁屏后仍会记录；漫游暂停或结束、定向结束后停止。只有你开启共享，其他玩家才能看到你的位置。", "Requested when you use a related feature. A roam or city orienteering run you started keeps recording with the screen locked, until you pause or finish the roam or the run ends. Other players see your location only if you turn on sharing."), C("已了解位置信息用途", "Got it: how location info is used"), "mappin.circle.fill")
+                purpose(C("相机与相册", "Camera and photos"), C("上传头像、探索作品和打卡照片", "Upload avatars, exploration works and check-in photos"), C("只读取你选中的照片", "Reads only the photos you select"), C("已了解相机与相册用途", "Got it: how camera and photos are used"), "camera.fill")
+                purpose(C("手机号", "Phone number"), C("账号登录与活动联系", "Account login and event contact"), C("不会向其他玩家展示", "Won't be shown to other players"), C("已了解手机号用途", "Got it: how your phone number is used"), "iphone.gen3")
             }
             .padding(.top, 4)
             HStack(alignment: .top, spacing: 0) {
@@ -229,7 +229,7 @@ struct PrivacyScreen: View {
                     }
                     .buttonStyle(LanePressStyle())
                     Button(action: openGuide) {
-                        Text(hub.text(C("《隐私保护指引》", "“Privacy Guidelines”")))
+                        Text(hub.text(C("《隐私保护指引》", "“Privacy Protection Guidelines”")))
                             .font(.chein(.footnote, weight: .medium))
                             .foregroundStyle(CheinColor.accent)
                             .fixedSize(horizontal: false, vertical: true)
@@ -278,14 +278,14 @@ struct PrivacyScreen: View {
             }
             AccountGroup(rise: 1) {
                 if showsHomeCitySwitch {
-                    AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("用当前位置确定首页城市", "Set your home city from your location"), systemImage: "mappin", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, save: homeCitySave)
+                    AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("用当前位置确定首页城市", "Set your home city from your location"), systemImage: "mappin.and.ellipse", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, save: homeCitySave)
                         .fontWeight(.medium)
                         .lineSpacing(3)
                         .padding(.vertical, AccountMetrics.hair)
                         .disabled(!homeCityReady)
                 }
                 if showsNearbySwitch {
-                    AccountToggleRow(title: C("附近的人位置分享", "Location sharing with people nearby"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Location sharing with people nearby off"), save: nearbySave)
+                    AccountToggleRow(title: C("附近的人位置分享", "Nearby people location sharing"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Nearby people location sharing turned off"), save: nearbySave)
                         .fontWeight(.medium)
                         .lineSpacing(3)
                         .padding(.vertical, AccountMetrics.hair)
@@ -315,7 +315,7 @@ struct PrivacyScreen: View {
             if phase == "media-error" {
                 AccountBanner(
                     tone: .failure,
-                    text: C("媒体列表加载失败，请重试", "Couldn't load your media. Try again"),
+                    text: C("媒体列表加载失败，请重试", "Couldn't load your media, please retry"),
                     actionTitle: C("刷新", "Refresh"),
                     busy: busyID == "media"
                 ) {
@@ -324,7 +324,7 @@ struct PrivacyScreen: View {
                     }
                 }
             } else if phase == "media-denied" {
-                Text(hub.text(C("当前账号暂不能读取本人媒体，请刷新重试", "Can't show your media right now. Refresh to try again")))
+                Text(hub.text(C("当前账号暂不能读取本人媒体，请刷新重试", "This account can't read your media right now, refresh to retry")))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.center)
@@ -375,7 +375,7 @@ struct PrivacyScreen: View {
                 }
             }
             AccountGroup(rise: 3) {
-                AccountRow(title: C("查看《隐私保护指引》", "View “Privacy Guidelines”"), systemImage: "doc.text", action: openGuide)
+                AccountRow(title: C("查看《隐私保护指引》", "View “Privacy Policy”"), systemImage: "doc.text", action: openGuide)
                 AccountRow(title: C("系统权限设置", "System permission settings"), subtitle: C("定位、相机、通知", "Location, camera, notifications"), systemImage: "lock", action: openSystemSettings)
                 withdrawRow
             }
@@ -406,7 +406,7 @@ struct PrivacyScreen: View {
             } else {
                 deck.dialog(
                     C("撤回漫游定位授权？", "Revoke Roam location access?"),
-                    message: C("撤回后，漫游不再记录轨迹，已记录的轨迹仍保留在漫游护照里", "After withdrawing, Roam stops recording routes. Recorded routes stay in your roam passport"),
+                    message: C("撤回后，漫游不再记录轨迹，已记录的轨迹仍保留在漫游护照里", "After withdrawing, Roam stops recording routes. Recorded routes stay in your Roam Passport"),
                     confirm: C("撤回", "Withdraw"),
                     destructive: true
                 ) {
@@ -615,15 +615,15 @@ struct PrivacyScreen: View {
                 Button {
                     if phase == "submitting" { phase = "pending" }
                     deck.dialog(
-                        C("暂不同意？", "Decline for now?"),
+                        C("暂不同意？", "Don't agree yet?"),
                         message: C("不同意将无法使用定位、上传等功能，你可以稍后在设置中重新授权", "If you decline, location, upload and similar features won't work. You can re-authorize later in Settings"),
-                        confirm: C("暂不同意", "Not now")
+                        confirm: C("暂不同意", "Don't agree yet")
                     ) {
                         L15SettingsSource.data?.privacyDecline()
                         hub.back()
                     }
                 } label: {
-                    Text(hub.text(C("暂不同意", "Not now")))
+                    Text(hub.text(C("暂不同意", "Don't agree yet")))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .multilineTextAlignment(.center)
@@ -666,13 +666,13 @@ struct PrivacyScreen: View {
     private var locationError: CheinCopy? {
         switch phase {
         case "home-city-error":
-            return C("首页城市定位设置未保存，请重试", "Home city location setting not saved. Try again")
+            return C("首页城市定位设置未保存，请重试", "Home city location setting not saved, please retry")
         case "location-read-error":
             return C("定位设置加载失败，请重试", "Couldn’t load location settings. Try again")
         case "presence-error":
-            return C("附近的人位置分享未能关闭，请重试", "Couldn't turn off location sharing with people nearby. Try again")
+            return C("附近的人位置分享未能关闭，请重试", "Couldn't turn off location sharing with people nearby, please retry")
         case "roam-error":
-            return C("系统停止定位及撤回记录尚未确认，请重试", "Couldn't confirm that location has stopped and your withdrawal was recorded. Try again")
+            return C("系统停止定位及撤回记录尚未确认，请重试", "Stopping location and recording the withdrawal aren't confirmed yet, please retry")
         default:
             return nil
         }
@@ -684,7 +684,7 @@ struct PrivacyScreen: View {
             C("首页城市定位", "Home city location"),
             message: C("开启后，可在首页的城市菜单里用当前位置确定城市。位置只在本机匹配，不会上传，也不用于附近排序。", "When this is on, the city menu on Home can use your current location to set your city. Your location is matched on this iPhone, never uploaded, and not used to sort nearby results."),
             confirm: C("同意定位", "Allow location"),
-            cancel: C("暂不定位", "Not now")
+            cancel: C("暂不定位", "Not now (location)")
         ) {
             if savesLive {
                 // Live: the switch turns on now, the receipt waits for the server.
@@ -718,7 +718,7 @@ struct PrivacyScreen: View {
             return
         }
         deck.dialog(
-            C("隐私保护指引", "Privacy Guidelines"),
+            C("隐私保护指引", "Privacy Protection Guidelines"),
             message: C("将以系统网页打开《城瘾隐私保护指引》", "Will open the “Chein Privacy Guidelines” in the system browser"),
             confirm: C("打开", "Open")
         ) { hub.say(C("已在浏览器中打开", "Opened in browser")) }

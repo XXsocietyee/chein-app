@@ -409,19 +409,11 @@ struct RecordPage: View {
                         session.say(L04Copy.savedPhotos)
                     }
                 }
-                wechatShare
+                CheinButton(L04Copy.wechatShare.text(lang), kind: .secondary) {
+                    session.presentShare()
+                }
             }
             CheinButton(L04Copy.backToThisRoam.text(lang), kind: .secondary) { showCard = false }
-        }
-    }
-
-    /// 分享 of the record: the record has no link of its own and the app's brand and link alone are no share, so only
-    /// the preview shares (its prototype sheet); Release draws no 微信分享.
-    @ViewBuilder private var wechatShare: some View {
-        if CheinData.samplesAllowed {
-            CheinButton(L04Copy.wechatShare.text(lang), kind: .secondary) {
-                session.presentShare()
-            }
         }
     }
 
@@ -448,7 +440,9 @@ struct RecordPage: View {
                             session.say(L04Copy.savedPhotos)
                         }
                     }
-                    wechatShare
+                    CheinButton(L04Copy.wechatShare.text(lang), kind: .secondary) {
+                        session.presentShare()
+                    }
                 }
             }
             CheinButton(L04Copy.backToThisRoam.text(lang), kind: .secondary) { showCard = false }

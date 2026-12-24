@@ -48,16 +48,13 @@ import Testing
     #expect(L19RootParams.filter("theme-picker", pushed).isEmpty)
 }
 
-/// journey-ways-in-1224: the live play page reads only its scope. `registrationId` (plain digits) comes along with a
-/// scope for the finish page's 查看成绩 and never opens a play alone; `inviteCode` never reaches play-session
-/// (`NotificationTapPage.playSessionReadsInvite` stays off until the games lead adds the reader).
-@Test func playSessionTakesARegistrationOnlyWithItsScopeAndNoInviteCode() {
+/// journey-ways-in-1224: the live play page reads only its scope. `registrationId` has no reader there (the old play
+/// used it only for the wallet's entry code, which the live play page does not draw), and `inviteCode` never reaches
+/// play-session (`NotificationTapPage.playSessionReadsInvite` stays off until the games lead adds the reader).
+@Test func playSessionGetsNoRegistrationAndNoInviteCode() {
     let pushed = ["activityId": "9", "topicId": "4", "registrationId": "77", "inviteCode": "ab-12"]
-    #expect(L19RootParams.filter("play-session", pushed) == ["activityId": "9", "topicId": "4", "registrationId": "77"])
-    #expect(L19RootParams.filter("play-session", ["activityId": "9", "registrationId": "07x"]) == ["activityId": "9"])
+    #expect(L19RootParams.filter("play-session", pushed) == ["activityId": "9", "topicId": "4"])
     #expect(L19RootParams.filter("play-session", ["registrationId": "77"]).isEmpty)
-    #expect(L19FinishRecordView.reportParams(["activityId": "9", "registrationId": "77", "title": "x"])
-        == ["activityId": "9", "registrationId": "77"])
     #expect(L19RootParams.filter("play-session", ["inviteCode": "ab-12"]).isEmpty)
 }
 
@@ -84,17 +81,6 @@ import Testing
     #expect(L20RootParams.filter("play-merchant", ["id": "7", "poiId": "42"]) == ["id": "7"])
     #expect(L20RootParams.filter("play-circle", ["poiId": "42", "id": "1"]).isEmpty)
     #expect(L20RootParams.filter("poi-challenge", [:]).isEmpty)
-}
-
-/// free-explore keeps the play's scope (旅程手记) and the node (入场码), and nothing else.
-@Test func freeExploreKeepsItsScopeAndNode() {
-    let pushed = ["activityId": "11", "topicId": "22", "registrationId": "33", "poiId": "44",
-                  "id": "1", "inviteCode": "x", "name": "河畔咖啡"]
-    #expect(L20RootParams.filter("free-explore", pushed) == ["activityId": "11", "topicId": "22", "registrationId": "33", "poiId": "44"])
-    #expect(L20RootParams.filter("free-explore", ["topicId": "22"]) == ["topicId": "22"])
-    #expect(L20RootParams.filter("free-explore", ["id": "1"]).isEmpty)
-    // fe-play is not widened.
-    #expect(L20RootParams.filter("fe-play", pushed).isEmpty)
 }
 
 /// A place card opened from another area gets every key of `PlaceCardPlace.Key`, and nothing else.

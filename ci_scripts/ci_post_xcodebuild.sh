@@ -6,7 +6,7 @@
 #   'Batch compile' (and any unknown or missing workflow name): nothing else.
 #   'Release tests': once per run, after a successful build-for-testing of QuestifyAppUnitTests-Shard01 (the
 #     source is still there), the Core tests (swift test, QuestifyCoreTests). Their result is printed, not enforced.
-#   'TestFlight internal' and 'Release trial': after a successful archive, stop if the archived app does not carry
+#   'TestFlight internal': after a successful archive, stop if the archived app does not carry
 #     QuestifyCityGamesPreview = YES and the games folder, as scripts/release/archive.sh does for RELEASE_CHANNEL=testflight.
 # Nothing here runs git or reads a secret. Safe to run twice.
 set +e
@@ -33,7 +33,7 @@ case "${CI_WORKFLOW:-}" in
       fi
     fi
     ;;
-  "TestFlight internal"|"Release trial")
+  "TestFlight internal")
     [ "${CI_XCODEBUILD_ACTION:-}" = "archive" ] || exit 0
     if [ -z "${CI_ARCHIVE_PATH:-}" ] || [ ! -d "${CI_ARCHIVE_PATH}" ]; then
       echo "error: ci_post_xcodebuild.sh: CI_ARCHIVE_PATH '${CI_ARCHIVE_PATH:-}' is not a directory; cannot check the TestFlight channel." >&2

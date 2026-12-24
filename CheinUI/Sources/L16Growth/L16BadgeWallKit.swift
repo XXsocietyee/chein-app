@@ -172,23 +172,18 @@ struct L16BadgeWallRing: View {
     var body: some View {
         HStack(spacing: CheinSpace.side + CheinRadius.xs / 4) {
             ZStack {
-                // A three-quarter dial, open at the bottom, as drawn.
                 Circle()
-                    .trim(from: 0, to: dial)
-                    .stroke(CheinColor.textPrimary.opacity(0.1), style: StrokeStyle(lineWidth: ringLine, lineCap: .round))
-                    .rotationEffect(.degrees(135))
+                    .stroke(CheinColor.textPrimary.opacity(0.1), lineWidth: ringLine)
                 Circle()
-                    .trim(from: 0, to: shown || reduceMotion ? fraction * dial : 0)
+                    .trim(from: 0, to: shown || reduceMotion ? fraction : 0)
                     .stroke(CheinColor.accent, style: StrokeStyle(lineWidth: ringLine, lineCap: .round))
-                    .rotationEffect(.degrees(135))
-                    .opacity(lit == 0 ? 0 : 1)
+                    .rotationEffect(.degrees(-90))
                 Text("\(lit)")
                     .font(.chein(.subhead, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
             }
             .frame(width: ringSide, height: ringSide)
-            .padding(ringLine / 2) // the line stays inside the page margin
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 Text("\(lit) / \(total)")
                     .font(.cheinNumber(30, relativeTo: .title))
@@ -211,7 +206,6 @@ struct L16BadgeWallRing: View {
         }
     }
 
-    private var dial: Double { 0.75 }
     private var ringSide: CGFloat { CheinSpace.fieldHeight + CheinRadius.xs / 4 }
     private var ringLine: CGFloat { CheinRadius.xs - 1 }
 }

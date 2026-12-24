@@ -1,4 +1,3 @@
-import CheinDesign
 import SwiftUI
 
 /// Screens that want the shell's tab dock out of the way (a chat's composer docks to the bottom / keyboard).
@@ -44,22 +43,13 @@ extension EnvironmentValues {
 
 private struct CheinHidesDockWhileVisible: ViewModifier {
     @Environment(\.cheinDockHiders) private var hiders
-    @Environment(\.cheinPushedPage) private var pushed
     @State private var token = UUID()
 
     func body(content: Content) -> some View {
         content
-            .onAppear { if CheinDockHiders.hides(pushed: pushed) { hiders?.insert(token) } }
+            .onAppear { hiders?.insert(token) }
             .onDisappear { hiders?.remove(token) }
     }
-}
-
-extension CheinDockHiders {
-    /// FRAME-STACK-29: the tab bar lives in the tab page's layer, the root of the frame's system stack. A pushed page
-    /// covers that layer by itself, so it must not hide the bar: its hider would let go only in `onDisappear`, after the
-    /// pop has ended, and the tab page would slide in without its bar. Only a screen shown in place in a tab page
-    /// (漫游's walking map and settle screen) hides it.
-    nonisolated public static func hides(pushed: Bool) -> Bool { !pushed }
 }
 
 extension View {

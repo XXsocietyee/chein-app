@@ -9,7 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 # key: (en, zh-Hans)
 S = {
     # playkit-match/index.wxml:40 `ma__fb` is-no
-    'playkit.match.fb.retryUnpair': ('Some pairs are wrong', '还有没连对的'),
+    'playkit.match.fb.retryUnpair': ('Some pairs are wrong. Tap one to undo it and link again', '还有没连对的，点一下解开重连'),
     # playkit-silentorder/body.wxml:9 QR image aria-label
     'playkit.silent.qrA11y': ('Witness code, for the staff to scan', '见证码，请店员扫描'),
     # playkit-barter/index.js onPick toast

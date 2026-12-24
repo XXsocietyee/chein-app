@@ -45,13 +45,8 @@ extension L09ClubOfficeLive: L09GovernanceData {
                 let snapshot: ClubGovernanceSnapshot = try await l09GovernanceRead(.members, scope: scope)
                 let roster: ClubOpsGovernanceMembers = try ClubOpsGovernanceMembers(snapshot: snapshot)
                 isOwner = roster.viewerIsOwner
-                // The members read carries each member's picture; the Core list keeps only the name.
-                var faces: [Int: String] = [:]
-                for row in snapshot.value.array ?? [] {
-                    if let id = row["memberId"].int, let face = row["avatar"].string, face.hasPrefix("http") { faces[id] = face }
-                }
                 members = roster.members.map { (member: ClubOpsGovernanceMember) -> L09GovMember in
-                    L09GovMember(id: member.id, name: member.nickname ?? "", avatarURL: faces[member.id])
+                    L09GovMember(id: member.id, name: member.nickname ?? "")
                 }
             } catch {
                 return Self.l09GovernanceFailure(error)

@@ -9,7 +9,7 @@ enum L18TpmCopy {
     static let restored = CheinCopy(zh: "已恢复", en: "Restored")
     static let back = CheinCopy(zh: "返回", en: "Back")
     static let backPrevious = CheinCopy(zh: "返回上一页", en: "Back to previous page")
-    static let login = CheinCopy(zh: "登录", en: "Sign in")
+    static let login = CheinCopy(zh: "登录", en: "Log in")
 }
 
 // MARK: - Merchant side (light)

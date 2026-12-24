@@ -133,7 +133,7 @@ struct CheckoutView: View {
                 tint: CheinPaper.danger,
                 title: t("这次报名还没完成", "Sign-up didn’t finish"),
                 sub: t("报名服务暂时不可用", "The service is unavailable"),
-                value: t("重新提交", "Submit again"),
+                value: t("重新提交", "Retry"),
                 action: { store.beginPay(lang: lang) }
             )
             .padding(.bottom, 12)
@@ -193,7 +193,6 @@ struct CheckoutView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             .accessibilityHint(t("在地图中打开集合点", "Opens the meeting point"))
-            .cheinMenuSource()
         }
         .padding(.top, 8)
     }
@@ -521,7 +520,7 @@ struct CheckoutView: View {
     private var rulesText: String {
         t(
             "集合前 24 小时以上：全额退\n集合前 24 小时内：退 50%\n开始后：不退\n\n每单 1 张票。和朋友一起去可买双人票，或付款后在票夹里邀请同行。",
-            "More than 24 h before meeting: full refund\nWithin 24 h: 50% refund\nAfter the start: no refund\n\nOne ticket per order. Going with a friend? Buy a duo ticket, or invite them from your ticket wallet after paying."
+            "More than 24 h before meeting: full refund\nWithin 24 h: 50% refund\nAfter the start: no refund\n\nOne ticket per order. Going with a friend? Buy a duo ticket, or invite them from your wallet after paying."
         )
     }
 
@@ -693,7 +692,7 @@ struct CheckoutView: View {
                             .strokeBorder(CheinPaper.danger, lineWidth: consentAlert && store.consent == false ? 1.5 : 0)
                             .frame(width: 20, height: 20)
                     }
-                Text(t("把姓名和手机号提供给主办方核验", "Share name and phone with the organizer"))
+                Text(t("把姓名和手机号提供给主办方核验", "Share name and phone with the host"))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinPaper.ink3)
                     .fixedSize(horizontal: false, vertical: true)

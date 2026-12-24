@@ -8,7 +8,6 @@ topic-tickets@live-empty
 topic-tickets@live-error
 template-detail@live
 template-detail@live-mine
-template-detail@live-no-cover
 topic-template-detail@live
 template-shelf@live
 template-shelf@live-empty
@@ -43,7 +42,6 @@ info-detail@missing-param
 my-projects@live
 project-detail@live
 project-detail@live-no-cover
-project-detail@live-ended
 earnings@live
 income-detail@live
 earnings-analysis@live

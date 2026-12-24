@@ -237,7 +237,7 @@ struct L01RoamTopCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .accessibilityHidden(true)
-                    L01Text(CheinCopy(zh: "活动暂停：等待运营处理", en: "Event paused: waiting for the organizers"))
+                    L01Text(CheinCopy(zh: "活动暂停：等待运营处理", en: "Event paused: waiting for the organisers"))
                 }
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(L01RoamWalkTone.risk)
@@ -252,9 +252,9 @@ struct L01RoamTopCard: View {
                 title(CheinCopy(zh: "走到山阴路", en: "Walk to Shanyin Road"))
                 Spacer(minLength: 0)
                 Button {
-                    session.toast(CheinCopy(zh: "先移动建立会话", en: "Walk a bit to start"))
+                    session.toast(CheinCopy(zh: "先移动建立会话", en: "Move first to start the session"))
                 } label: {
-                    L01Text(CheinCopy(zh: "先移动建立会话", en: "Walk a bit to start"))
+                    L01Text(CheinCopy(zh: "先移动建立会话", en: "Move first to start the session"))
                         .font(.chein(.footnote, weight: .bold))
                         .foregroundStyle(L01RoamWalkTone.ink)
                         .padding(.horizontal, 10)
@@ -314,7 +314,7 @@ struct L01RoamTopCard: View {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     kicker(CheinCopy(zh: "附近正在走的人", en: "People walking nearby"))
-                    title(CheinCopy(zh: "这片街区有 2 个人在点亮", en: "2 people are lighting up this block"))
+                    title(CheinCopy(zh: "这片街区有 2 个人在点亮", en: "2 people are lighting up this district"))
                 }
                 Spacer(minLength: 0)
                 CheinGlassClose(action: close)
@@ -423,7 +423,7 @@ struct L01RoamPaceSheet: View {
     }
 
     var body: some View {
-        CheinSheetRoot {
+        NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     L01Text(CheinCopy(zh: "山阴路", en: "Shanyin Road"))
@@ -530,7 +530,7 @@ struct L01RoamSearchSheet: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        CheinSheetRoot {
+        NavigationStack {
             VStack(spacing: CheinRadius.s) {
                 CheinTextField(
                     CheinCopy(zh: "路名、门牌号或店名", en: "Street, house number or shop").text(lang),

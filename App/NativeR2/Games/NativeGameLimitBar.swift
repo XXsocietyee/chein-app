@@ -17,13 +17,6 @@ import SwiftUI
         return max(0, Int((millis / 1000).rounded(.up)))
     }
 
-    /// Remaining seconds rounded up to the step VoiceOver hears.
-    nonisolated static func spokenSeconds(_ remaining: Int) -> Int {
-        guard remaining > 0 else { return 0 }
-        let step = remaining > 10 ? 10 : 5
-        return (remaining + step - 1) / step * step
-    }
-
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let remaining = left(at: context.date)
@@ -37,8 +30,7 @@ import SwiftUI
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("playkit.limit.label"))
-            // VoiceOver: the spoken value moves in 10 s steps (5 s in the last ten), not every second.
-            .accessibilityValue(Text("playkit.limit.secondsLeft \(Self.spokenSeconds(remaining))"))
+            .accessibilityValue(Text("playkit.limit.secondsLeft \(remaining)"))
         }
         .onAppear { if total == nil { total = left(at: Date()) } }
         .accessibilityIdentifier("playkit.limit")

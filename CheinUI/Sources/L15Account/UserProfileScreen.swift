@@ -94,7 +94,7 @@ struct UserProfileScreen: View {
                     } else if phase == "error" {
                         AccountStatus(
                             systemImage: "exclamationmark.triangle",
-                            title: C("资料加载失败", "Couldn't load profile"),
+                            title: C("资料加载失败", "Couldn't load info"),
                             detail: C("网络异常，请稍后重试", "Network error. Please try again later."),
                             actionTitle: C("重试", "Retry")
                         ) {
@@ -275,7 +275,6 @@ struct UserProfileScreen: View {
                 AccountIconButton(systemImage: "square.and.arrow.up", label: C("分享", "Share")) { hub.share() }
             }
             AccountIconButton(systemImage: "ellipsis", label: C("更多", "More")) { more() }
-                .cheinMenuSource()
         }
     }
 
@@ -303,8 +302,7 @@ struct UserProfileScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let city = cityCopy {
-                    // The HTML's drop pin (`ic('pin')`), not SF `mappin`.
-                    Label { Text(hub.text(city)) } icon: { CheinPin(style: .caption) }
+                    Label(hub.text(city), systemImage: "mappin")
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.67))
                 }
@@ -648,17 +646,16 @@ struct UserProfileScreen: View {
         } else if tab == 1 {
             AccountGroup(rise: 0) {
                 AccountRow(title: C("徽章 6 枚", "6 badges"), subtitle: C("夜行者 · 初探 · 开始在场", "Night walker · First look · Start on site"), systemImage: "medal", action: { hub.go("badges") })
-                AccountRow(title: C("总积分榜 · 第 4 名", "#4 on the points leaderboard"), subtitle: C("本周 +320 EXP", "+320 XP this week"), systemImage: "trophy", action: { hub.go("leaderboard") })
+                AccountRow(title: C("总积分榜 · 第 4 名", "#4 on the points leaderboard"), subtitle: C("本周 +320 EXP", "This week +320 XP"), systemImage: "trophy", action: { hub.go("leaderboard") })
             }
             .padding(.top, CheinSpace.side)
         } else {
             AccountGroup {
                 AccountRow(
                     title: C("个人介绍", "Bio"),
-                    subtitle: isSelf ? (selfIntro.isEmpty ? C("未填写", "Not set") : C(selfIntro, selfIntro)) : C("喜欢胶片和老街的人。", "Someone who loves film and old streets."),
+                    subtitle: isSelf ? (selfIntro.isEmpty ? C("未填写", "Not set") : C(selfIntro, selfIntro)) : C("喜欢胶片和老街的人。", "For people who love film and old streets."),
                     action: aboutBio
                 )
-                .cheinMenuSource()
                 AccountRow(title: C("路线偏好", "Route preferences"), value: prefValue, action: { hub.go("topic-list") })
                 if !isLive {
                     AccountRow(title: C("加入俱乐部", "Join club"), value: C("苏州河摄影社", "Suzhou Creek Photo Club"), action: { hub.go("club-detail", params: ["id": "c2"]) })
@@ -706,7 +703,7 @@ struct UserProfileScreen: View {
                                     .background(CheinColor.secondaryFill, in: Capsule())
                             }
                             .buttonStyle(AccountPressStyle())
-                            .accessibilityHint(Text(hub.text(C("再次读取更多帖文", "Tries again to load more posts"))))
+                            .accessibilityHint(Text(hub.text(C("再次读取更多帖文", "Loads more posts again"))))
                         }
                     }
                     .padding(.horizontal, CheinSpace.side)
@@ -739,19 +736,18 @@ struct UserProfileScreen: View {
         let interests = profile?.interests ?? []
         let works = profile?.workPictureURLs ?? []
         if intro == nil, interests.isEmpty, profile?.city == nil, works.isEmpty {
-            AccountStatus(systemImage: "person.text.rectangle", title: C("还没有个人介绍", "No bio yet"))
+            AccountStatus(systemImage: "person.text.rectangle", title: C("还没有个人介绍", "No introduction yet"))
         } else {
             AccountGroup {
                 if let intro {
                     AccountRow(title: C("个人介绍", "Bio"), subtitle: C(intro, intro), showsChevron: false) {
                         hub.choose(nil, [
-                            AccountAction(title: C("复制简介", "Copy bio")) {
+                            AccountAction(title: C("复制简介", "Copy description")) {
                                 CheinShareTargets.copy(intro)
                                 hub.say(C("已复制简介", "Bio copied"), haptic: .selection)
                             }
                         ])
                     }
-                    .cheinMenuSource()
                 }
                 if !interests.isEmpty {
                     let joined = interests.joined(separator: " · ")
@@ -788,9 +784,9 @@ struct UserProfileScreen: View {
             hub.go("profile-edit")
         } else {
             hub.choose(nil, [
-                AccountAction(title: C("复制简介", "Copy bio")) {
+                AccountAction(title: C("复制简介", "Copy description")) {
                     // The bio shown on the row, written before the message says it was copied.
-                    CheinShareTargets.copy(hub.text(C("喜欢胶片和老街的人。", "Someone who loves film and old streets.")))
+                    CheinShareTargets.copy(hub.text(C("喜欢胶片和老街的人。", "For people who love film and old streets.")))
                     hub.say(C("已复制简介", "Bio copied"))
                 }
             ])
@@ -971,16 +967,7 @@ private struct PostCard: View {
         .modifier(AccountCardZoom(id: zoom == nil ? nil : "post-\(post.id)", namespace: zoom))
         .contextMenu {
             if sharesPost {
-                if isLive {
-                    // The post's share sheet would hold only 分享到… and 复制链接: the system share sheet at once.
-                    let body: String = postBody
-                    let name: String = body.isEmpty ? hub.text(C("城瘾", "Chein")) : String(body.prefix(30))
-                    CheinShareNow(title: name, text: String(body.prefix(80)), link: postLink) {
-                        Label(hub.text(C("分享", "Share")), systemImage: "square.and.arrow.up")
-                    }
-                } else {
-                    Button { sharePost() } label: { Label(hub.text(C("分享", "Share")), systemImage: "square.and.arrow.up") }
-                }
+                Button { sharePost() } label: { Label(hub.text(C("分享", "Share")), systemImage: "square.and.arrow.up") }
             }
             // 收藏 and 复制链接 save and copy nothing here (a post has no public link yet): previews only, never live.
             if !isLive, CheinData.samplesAllowed {

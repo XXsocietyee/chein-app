@@ -705,7 +705,7 @@ private struct L11OfficialSignupSafety: View {
                         .foregroundStyle(CheinPaper.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .toggleStyle(.cheinSwitchOnly) // a consent: the switch alone toggles it
+                .toggleStyle(.chein)
                 .disabled(model.step == .busy)
                 .padding(16)
                 .accessibilityIdentifier("officialAction." + "safetyNotice.consent")

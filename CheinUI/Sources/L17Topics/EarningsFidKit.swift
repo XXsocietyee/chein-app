@@ -266,7 +266,6 @@ struct L17EarnPill: View {
                 .contentShape(Capsule())
             }
             .buttonStyle(L17PressStyle())
-            .l17SwitchedOff(!isComplete)
             .allowsHitTesting(!busy)
             .accessibilityValue(Text(busy ? L17Copy("处理中", "Working").text(lang) : ""))
             .cheinHaptic(.medium, trigger: taps)
@@ -279,11 +278,13 @@ struct L17EarnPill: View {
     }
 
     private var ink: Color {
-        kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary
+        if !isComplete { return CheinColor.textTertiary }
+        return kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary
     }
 
     private var fill: Color {
-        kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill
+        if !isComplete { return CheinColor.secondaryFill }
+        return kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill
     }
 
     private func tap() {

@@ -83,7 +83,7 @@ enum RoamTickets {
                 kind: kind, number: number,
                 title: continuing ? CheinCopy(zh: "继续漫游", en: "Continue roaming") : CheinCopy(zh: "开始漫游", en: "Start roaming"),
                 // 城市迷雾 is a TestFlight-only game; the App Store row is the mini-program's, with no second line.
-                sub: preview ? CheinCopy(zh: "城市迷雾", en: "City Fog") : nil,
+                sub: preview ? CheinCopy(zh: "城市迷雾", en: "City Mist") : nil,
                 page: "roam-start", identifier: "roam.startPin")
         case .orienteering:
             return RoamTicket(
@@ -211,7 +211,7 @@ struct RoamTicketRow: View {
         .onChange(of: state) { _, _ in applyFocus() }
         .cheinHaptic(.light, trigger: taps)
         // A tap on the other game's ticket asks first (as 关于); today's call keeps the zoom from the card.
-        .modifier(CheinPausedGameSwitch(opening: $openingGame, lang: lang) { session.open($0) })
+        .modifier(CheinPausedGameSwitch(opening: $openingGame, lang: lang) { session.open($0, fromCard: true) })
     }
 
     private func applyFocus() {
@@ -235,7 +235,7 @@ struct RoamTicketRow: View {
             // CheinPausedGameSwitch opens it at once when nothing would end, else after 打开.
             openingGame = ticket.page
         } else {
-            session.open(ticket.page)
+            session.open(ticket.page, fromCard: false)
         }
     }
 }
@@ -401,7 +401,7 @@ struct RoamTabSwitch: View {
     @Binding var index: Int
     @Environment(\.cheinLang) private var lang
 
-    private let titles = [CheinCopy(zh: "开始漫游", en: "Start roaming"), CheinCopy(zh: "漫游护照", en: "Roam passport")]
+    private let titles = [CheinCopy(zh: "开始漫游", en: "Start roaming"), CheinCopy(zh: "漫游护照", en: "Roam Passport")]
 
     var body: some View {
         HStack(spacing: 0) {

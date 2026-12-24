@@ -93,7 +93,7 @@ enum L12Copy {
     static let leaveAnyway = CheinCopy(zh: "仍要离开", en: "Leave anyway")
     static let sendIt = CheinCopy(zh: "去发送", en: "Send it")
     static let signUpActivity = CheinCopy(zh: "去报名", en: "Sign up")
-    static let buyDuringSignup = CheinCopy(zh: "该商品需在活动报名中购买", en: "Buy this during event sign-up")
+    static let buyDuringSignup = CheinCopy(zh: "该商品需在活动报名中购买", en: "Buy this during activity sign-up")
     static let buy = CheinCopy(zh: "购买", en: "Buy")
     static let orderTitle = CheinCopy(zh: "通行证订单", en: "Pass orders")
     static let missingOrder = CheinCopy(zh: "缺少订单信息", en: "Order info is missing")
@@ -207,7 +207,7 @@ enum L12Copy {
     static let privacyWithdraw = CheinCopy(zh: "可随时在「设置 · 隐私与定位」中撤回授权", en: "You can withdraw permission anytime in Settings · Privacy & Location")
     static let continueAgree = CheinCopy(zh: "继续即表示同意", en: "By continuing, you agree to")
     static let terms = CheinCopy(zh: "《用户服务协议》", en: "Terms of Service")
-    static let privacyGuide = CheinCopy(zh: "《隐私保护指引》", en: "Privacy Guidelines")
+    static let privacyGuide = CheinCopy(zh: "《隐私保护指引》", en: "Privacy Protection Guidelines")
     static let agreeContinue = CheinCopy(zh: "同意并继续", en: "Agree and continue")
     static let notNow = CheinCopy(zh: "暂不同意", en: "Don't agree yet")
     static let detailTitle = CheinCopy(zh: "参与详情", en: "Participation details")
@@ -217,7 +217,7 @@ enum L12Copy {
     static let detailLoading = CheinCopy(zh: "参与详情加载中", en: "Loading participation details")
     static let detailFailed = CheinCopy(zh: "参与详情没能打开", en: "Couldn't open participation details")
     static let soonLeft = CheinCopy(zh: "还剩 2 天", en: "2 days left")
-    static let finalNode = CheinCopy(zh: "最终分配节点 · 外滩观景平台", en: "Final stop · The Bund viewing platform")
+    static let finalNode = CheinCopy(zh: "最终分配节点 · 外滩观景平台", en: "Final node · The Bund viewing platform")
     static let receptionHours = CheinCopy(zh: "接待时间 · 每日 10:00–18:00", en: "Reception · Daily 10:00–18:00")
     static let leaveRules = CheinCopy(zh: "退出与暂停规则：场次开始前 3 天可申请退出，开始后不能退出或暂停，紧急情况请联系客服。", en: "Leave and pause: you can request to leave up to 3 days before the session. After it starts you can't leave or pause. Contact support in an emergency.")
     static let cancelParticipation = CheinCopy(zh: "取消参与", en: "Cancel participation")
@@ -304,7 +304,7 @@ enum L12Copy {
     static let sentWechat = CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend")
     static let sharedMoments = CheinCopy(zh: "已分享到朋友圈", en: "Shared to Moments")
     static let linkCopied = CheinCopy(zh: "已复制链接", en: "Link copied")
-    static let posterReady = CheinCopy(zh: "海报已生成，长按可保存", en: "Poster ready. Touch and hold to save.")
+    static let posterReady = CheinCopy(zh: "海报已生成，长按可保存", en: "Poster created. Press and hold to save.")
     static let savedPhotos = CheinCopy(zh: "已保存到相册", en: "Saved to Photos")
     static let cityPack = CheinCopy(zh: "城市包", en: "City pack")
     static let timedPass = CheinCopy(zh: "时限通票", en: "Timed pass")
@@ -321,7 +321,7 @@ enum L12Copy {
     static let midlife = CheinCopy(zh: "中年的一天", en: "A day in midlife")
     static let prefab = CheinCopy(zh: "反预制人生实验", en: "Anti-prefab Life Experiment")
     static let bundPlan = CheinCopy(zh: "外滩夜行计划", en: "Bund Night Walk")
-    static let nodesFive = CheinCopy(zh: "城市探索 · 5 个节点", en: "City exploration · 5 stops")
+    static let nodesFive = CheinCopy(zh: "城市探索 · 5 个节点", en: "City exploration · 5 nodes")
     static let shotsFour = CheinCopy(zh: "拍照 · 4 个镜头", en: "Photo · 4 shots")
     static let escapeSix = CheinCopy(zh: "生存逃脱 · 6 小时", en: "Survival escape · 6 hours")
     static let foodFour = CheinCopy(zh: "美食 · 4 小时", en: "Food · 4 hours")
@@ -380,7 +380,7 @@ enum L12Copy {
     static func pointsNeed(_ need: Int, have: Int) -> CheinCopy {
         CheinCopy(
             zh: "需要 \(need) 积分，你现在有 \(have) 积分。",
-            en: "Needs \(need) points, you now have \(have) points."
+            en: "Needs \(need) points, you now have \(have) pts."
         )
     }
 
@@ -389,13 +389,13 @@ enum L12Copy {
     }
 
     static func pointsButton(_ points: Int, short: Bool) -> CheinCopy {
-        let base = CheinCopy(zh: "\(points) 积分兑换", en: "Redeem \(points) points")
+        let base = CheinCopy(zh: "\(points) 积分兑换", en: "\(points) Redeem points")
         guard short else { return base }
         return CheinCopy(zh: "\(base.zh)（积分不足）", en: "\(base.en) (Not enough points)")
     }
 
     static func pointsAccess(_ points: Int) -> CheinCopy {
-        CheinCopy(zh: "积分 \(points)，查看积分记录", en: "\(points) points, view points history")
+        CheinCopy(zh: "积分 \(points)，查看积分记录", en: "pts \(points), View points history")
     }
 
     static func pay(_ price: String) -> CheinCopy {

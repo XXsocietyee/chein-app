@@ -556,7 +556,7 @@ struct L02LivePicture: View {
         if Self.showsSample(state, live: live, title: title) {
             CheinPicture(fallback)
         } else {
-            CheinPicturePlaceholder(state, title: title, fill: CheinPaper.card, ink: CheinPaper.ink2)
+            CheinPicturePlaceholder(state, title: title, fill: CheinPaper.raised, ink: CheinPaper.ink2)
         }
     }
 }

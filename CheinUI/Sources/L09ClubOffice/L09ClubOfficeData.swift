@@ -15,17 +15,11 @@ public struct L09OwnedClub: Sendable, Equatable, Identifiable {
     public let name: String
     /// The club's member count when the read carries it (主理人 · n 名成员 on the picker).
     public let memberCount: Int?
-    /// The club's logo address, when the read carries one.
-    public let logoURL: String?
-    /// Waiting join requests (· n 条入会申请); nil when the read does not say.
-    public let pendingRequests: Int?
 
-    public init(id: Int, name: String, memberCount: Int? = nil, logoURL: String? = nil, pendingRequests: Int? = nil) {
+    public init(id: Int, name: String, memberCount: Int? = nil) {
         self.id = id
         self.name = name
         self.memberCount = memberCount
-        self.logoURL = logoURL
-        self.pendingRequests = pendingRequests
     }
 }
 

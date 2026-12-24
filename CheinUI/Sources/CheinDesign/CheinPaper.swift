@@ -333,17 +333,13 @@ public struct CheinPaperStamp<Picture: View>: View {
     private let border: CGFloat
     private let hole: CGFloat
     private let pitch: CGFloat
-    private let shadow: Bool
     private let picture: Picture
 
     /// `border` 9 / hole 3.6 / pitch 10 is the detail cover (`.r2-stamp`); 6 / 2.8 / 8 the list thumbnail (`.a1-stamp`).
-    /// `shadow: false` drops the drop shadow, for a stamp printed flat on a card (a ticket's cover).
-    public init(border: CGFloat = 9, hole: CGFloat = 3.6, pitch: CGFloat = 10, shadow: Bool = true,
-                @ViewBuilder picture: () -> Picture) {
+    public init(border: CGFloat = 9, hole: CGFloat = 3.6, pitch: CGFloat = 10, @ViewBuilder picture: () -> Picture) {
         self.border = border
         self.hole = hole
         self.pitch = pitch
-        self.shadow = shadow
         self.picture = picture()
     }
 
@@ -354,7 +350,7 @@ public struct CheinPaperStamp<Picture: View>: View {
             .padding(border)
             .background(CheinPaper.stampPaper)
             .mask(CheinPerforatedEdge(hole: hole, pitch: pitch).fill(style: FillStyle(eoFill: true)))
-            .shadow(color: .black.opacity(shadow ? 0.28 : 0), radius: shadow ? 9 : 0, y: shadow ? 8 : 0)
+            .shadow(color: .black.opacity(0.28), radius: 9, y: 8)
             .accessibilityHidden(true)
     }
 }

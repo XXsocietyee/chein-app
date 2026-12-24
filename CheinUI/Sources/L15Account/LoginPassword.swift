@@ -46,10 +46,10 @@ public enum L15LoginPasswordResult: Sendable, Equatable {
 public enum LoginPasswordCopy {
     static let title = C("登录密码", "Password")
     static let set = C("已设置", "Set")
-    static let notSet = C("未设置", "Not set")
+    static let notSet = C("未设置", "Not Set")
     static let code = C("短信验证码", "SMS verification code")
     static let getCode = C("获取验证码", "Get code")
-    static let newPassword = C("新密码", "New password")
+    static let newPassword = C("新密码", "New Password")
     static let helper = C("至少 8 位", "At least 8 characters")
     static let save = C("保存", "Save")
     static let saveNote = C("保存后，其他设备将退出登录", "Saving signs out your other devices")

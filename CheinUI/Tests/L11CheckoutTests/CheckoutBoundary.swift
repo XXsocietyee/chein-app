@@ -10,8 +10,8 @@ import Testing
     #expect(!environment.l11CheckoutPreviewEnabled)
 }
 
-/// PR #1104: `L11UnavailableCheckout` is gone. A routed `checkout-success` with no live route never claims a payment;
-/// it opens the activity list.
 @MainActor @Test func unverifiedReceiptDoesNotClaimPaymentSucceeded() {
-    #expect(L11CheckoutRoot.fallbackPage == "activity-list")
+    let screen = L11UnavailableCheckout(pageID: "checkout-success")
+    #expect(screen.heading.zh == "订单状态")
+    #expect(screen.heading.en == "Order status")
 }

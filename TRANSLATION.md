@@ -14,33 +14,17 @@ Read by Xcode 27's translation agents and by everyone who writes or reviews stri
 | 中文 | English | Notes |
 | --- | --- | --- |
 | 城瘾 | Chein | Product name; never translated |
-| 主题 | theme | A playable story route; never "topic" |
+| 主题 | topic | A playable story route |
 | 章节 / 章 | chapter | 「第 2 章」 → "Chapter 2" |
 | 站 / 关卡 | stop | One place on a route |
 | 路线 | route | |
 | 漫游 | roam | Free walking mode; "Roam" as a tab |
-| 据点 | spot | Never stronghold, base or hub |
-| 活动 | event | Never activity |
-| 印章 / 邮票 | stamp | Never seal |
-| 藏品 | collectible | |
-| 战报 | recap | |
-| 结算 | results | "Results in"; a button that writes = "Finalize run"; 待核算 = pending |
-| 成长 | growth | |
-| 登录 | sign in | Never log in |
-| 本局 / 对局 | run | Never round or game |
-| 街区 | block | 街区名 = "Area names"; 区 = district; onboarding keeps neighborhood |
-| 足迹 | footprint | The walk itself = roam |
-| 站牌 | stop sign | |
-| 免打扰 | Do Not Disturb | |
-| 夜行安全 | Night safety | |
-| 隐私政策 / 隐私保护指引 | Privacy Policy / Privacy Guidelines | |
-| 自由探索 | Free explore | |
-| 城市定向 | City Orienteering | Game name |
-| 迷雾 / 城市迷雾 | City Fog | Game name, capitalized |
+| 自由探索 | free exploration | |
+| 城市定向 | city orienteering | |
+| 迷雾 / 城市迷雾 | City Fog | Game name, capitalised |
 | 城市大富翁 | City Monopoly | Game name, capitalised |
 | 俱乐部 | club | |
 | 主理人 | host | Club owner |
-| 主办方 | organizer | |
 | 广场 | Square | The social feed tab |
 | 频道 | channel | |
 | 票夹 | ticket wallet | |
@@ -48,13 +32,12 @@ Read by Xcode 27's translation agents and by everyone who writes or reviews stri
 | 地契 | deed | City Monopoly |
 | 背包 | backpack | |
 | 同伴 | companion | |
-| 徽章 / 勋章 | badge | |
+| 徽章 | badge | |
 | 打卡 | check in | Verb; noun "check-in" |
 | 签到 | sign in for the day | Daily sign-in, not account sign-in |
-| 玩法 | game | A mini-game inside a stop; 玩法说明 = "How to play" |
+| 玩法 | game | A mini-game inside a stop |
 | 模板 | template | |
-| 通行证 | pass | |
-| 护照 | passport | |
+| 通行证 / 护照 | pass / passport | Keep the one the screen uses |
 | 星尘 / 纸本 / 末世 / 城市 | Stardust / Paper / Wasteland / City | Look names |
 | 圣诞寻树 | Christmas Tree Hunt | Seasonal topic |
 

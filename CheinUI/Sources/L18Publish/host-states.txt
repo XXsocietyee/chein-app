@@ -4,6 +4,4 @@ template-editor@live
 template-editor@live-adopt
 template-editor@live-adopt-unknown
 publish-activity@live
-publish-activity@live-lost
-publish-activity@live-earlier
 publish-map@live

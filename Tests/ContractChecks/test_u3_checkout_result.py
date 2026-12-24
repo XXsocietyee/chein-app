@@ -93,19 +93,6 @@ class FreeButtonTests(unittest.TestCase):
         self.assertIn('if free { return t("免费报名", "Sign up free") }', sample)
 
 
-class SaidOnceTests(unittest.TestCase):
-    """Pictures of 28: one failed price had two retry buttons, 报名已截止 stood on the page twice."""
-
-    def test_one_retry_and_one_closed_line(self):
-        sheet = read(SHEET)
-        self.assertIn("} else if !showsSignupClosedBlock, !(quoteRetryOffered && feeCardOffersRetry), let reason = footnoteReason(copy)", sheet)
-        refused = sheet.split("private var quoteRefused: Bool {")[1].split("private func quoteRetryRow")[0]
-        # `quotePhase` is .refused for a lost connection too, so it cannot decide whether the card offers 重试.
-        self.assertIn("issue.serverMessage != nil", refused)
-        self.assertNotIn("flow.quotePhase", refused)
-        self.assertIn('if status.state == .none { return Text(verbatim: PlayCloseCopy.text("未加入候补", "Not on the waitlist", locale)) }', sheet)
-
-
 class PictureStateTests(unittest.TestCase):
     def test_new_host_states_are_listed_and_drawn_through_the_shared_views(self):
         states = read("CheinUI/Sources/L11Checkout/host-states.txt").split()

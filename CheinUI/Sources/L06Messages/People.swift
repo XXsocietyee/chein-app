@@ -84,7 +84,7 @@ enum L06People {
         switch id {
         case "you": CheinCopy(zh: "用胶片记住每一条街。", en: "Remember every street on film.")
         case "lin": CheinCopy(zh: "今天沿着街区找到了一处新的城市细节。", en: "Found a new city detail along the neighborhood today.")
-        case "host": CheinCopy(zh: "外滩夜行俱乐部主理人。", en: "Host of the Bund Night Walk Club.")
+        case "host": CheinCopy(zh: "外滩夜行俱乐部主理人。", en: "Bund Night Walk Club manager.")
         case "hub": CheinCopy(zh: "城瘾官方。", en: "Chein Official.")
         default: CheinCopy(zh: "这个人很懒，什么都没写", en: "This person is lazy and wrote nothing")
         }
@@ -167,7 +167,15 @@ enum L06Lists {
     static func topic(_ id: String) -> L06Named? { topics.first { $0.id == id } }
 
     // User-selectable avatar colours in channel-admin.js (COLORS).
-    static let groupColors: [Color] = CheinLetterColor.all
+    static let groupColors: [Color] = [
+        Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255),
+        Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255),
+        Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255),
+        Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255),
+        Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255),
+        Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255),
+        Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
+    ]
 
     /// One person, one colour (ui-3, batch 25): a member's letter circle by the member id, the same in 消息, the channel
     /// page (`L01ChanLook.person`, the same palette, kept equal by test_person_letter_colours.py) and the chat.
@@ -240,8 +248,7 @@ struct L06NewMessages: View {
                     }
                     L06PeopleGroupTitle(copy: live ? CheinCopy(zh: "最近私信", en: "Recent messages") : CheinCopy(zh: "好友", en: "Friends"))
                     if live && liveFailed {
-                        L06PeopleEmpty(icon: "exclamationmark.triangle", title: CheinCopy(zh: "联系人加载失败", en: "Couldn't load contacts"),
-                                       detail: L06StateCopy.network,
+                        L06PeopleEmpty(icon: "exclamationmark.triangle", title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
                                        actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
                             Task { await loadLive() }
                         }

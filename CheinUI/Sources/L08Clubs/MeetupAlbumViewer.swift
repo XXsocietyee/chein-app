@@ -179,7 +179,7 @@ struct MeetupAlbumViewer: View {
                                     saveTick += 1
                                     session.say(CheinCopy(zh: "已存到手机", en: "Saved to Photos"))
                                 } else {
-                                    session.say(CheinCopy(zh: "保存失败，请在设置中允许添加照片", en: "Couldn't save. Allow adding photos in Settings"))
+                                    session.say(CheinCopy(zh: "保存失败，请在设置中允许添加照片", en: "Couldn't save. Allow adding photos in Settings."))
                                 }
                             }
                         } label: {

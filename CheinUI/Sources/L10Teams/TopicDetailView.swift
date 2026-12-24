@@ -1636,8 +1636,8 @@ private struct TopicRule: Identifiable {
             RuleRow(id: "f", title: CheinCopy(zh: "不在队里就退不了", en: "You can't get a refund unless you're on the team"), detail: CheinCopy(zh: "只有当前在队的成员能退出。", en: "Only current team members can leave."))
         ]),
         TopicRule(id: "money", title: CheinCopy(zh: "退出以后的钱", en: "Money after leaving"), rows: [
-            RuleRow(id: "g", title: CheinCopy(zh: "已核销不退", en: "Redeemed, non-refundable"), detail: CheinCopy(zh: "已核销的报名不可退款；自由探索是唯一例外，需人工核实，请联系客服。", en: "Redeemed sign-ups can't be refunded; Free explore is the only exception and needs manual verification, so contact Support."), tone: .danger),
-            RuleRow(id: "h", title: CheinCopy(zh: "过了时点不退", en: "Non-refundable after the deadline"), detail: CheinCopy(zh: "城市定向按集合时间、自由探索按主题有效期、活动按开始时间，各有一个截止时点。", en: "City Orienteering uses the meeting time, Free explore uses the theme's validity period, and events use the start time. Each has one deadline.")),
+            RuleRow(id: "g", title: CheinCopy(zh: "已核销不退", en: "Redeemed, non-refundable"), detail: CheinCopy(zh: "已核销的报名不可退款；自由探索是唯一例外，需人工核实，请联系客服。", en: "Redeemed sign-ups can't be refunded; Free Explore is the only exception and needs manual verification, so contact Support."), tone: .danger),
+            RuleRow(id: "h", title: CheinCopy(zh: "过了时点不退", en: "Non-refundable after the deadline"), detail: CheinCopy(zh: "城市定向按集合时间、自由探索按主题有效期、活动按开始时间，各有一个截止时点。", en: "City Orienteering uses the meeting time, Free Explore uses the theme's validity period, and events use the start time. Each has one deadline.")),
             RuleRow(id: "i", title: CheinCopy(zh: "进了履约窗不退", en: "Non-refundable once in the fulfillment window"), detail: CheinCopy(zh: "已进入履约窗的报名不可退款。", en: "Sign-ups in the fulfillment window aren't refundable.")),
             RuleRow(id: "j", title: CheinCopy(zh: "算不出来 ≠ 不该退", en: "Can’t calculate ≠ shouldn’t refund"), detail: CheinCopy(zh: "退款截止时间缺失时转人工核实，不由系统自行决定。", en: "If the refund deadline is missing, it goes to manual review rather than a system decision."), tone: .warn)
         ]),

@@ -256,7 +256,7 @@ enum L20ShareSave {
     static func card(_ session: L20Session, lang: CheinLang) {
         #if canImport(UIKit)
         guard let image = L20ShareExport.image(session.shareSubject, ratio: .feed, link: session.shareLink, lang: lang) else {
-            session.report(L20Copy.both("图片没有生成，请再试一次", "Couldn't create the image. Try again"), haptic: .warning)
+            session.report(L20Copy.both("图片没有生成，请再试一次", "The image wasn't made. Try again"), haptic: .warning)
             return
         }
         Task {

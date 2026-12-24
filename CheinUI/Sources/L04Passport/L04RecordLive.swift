@@ -338,8 +338,8 @@ enum RecordShareMapRect {
 }
 
 enum L04RecordCopy {
-    static let signIn = CheinCopy(zh: "登录后查看", en: "Sign in to view")
-    static let signInAction = CheinCopy(zh: "登录", en: "Sign in")
+    static let signIn = CheinCopy(zh: "登录后查看", en: "Log in to view")
+    static let signInAction = CheinCopy(zh: "登录", en: "Log in")
     static let routeMap = CheinCopy(zh: "路线地图", en: "Route map")
 }
 

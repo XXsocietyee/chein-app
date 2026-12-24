@@ -8,8 +8,6 @@
 #   'Release tests'       generate the project; switch signing off, as before.
 #   'TestFlight internal' generate the project; leave signing on (Xcode Cloud's cloud-managed certificate);
 #                         check the build number; set what RELEASE_CHANNEL=testflight sets in archive.sh.
-#   'Release trial'       the same as 'TestFlight internal'. Only the workflow differs: its archive has Deployment
-#                         Preparation 'None' and no post-action, so nothing is uploaded.
 #
 # Exported variables do not reach the later xcodebuild, so everything is written into files of this checkout.
 # Nothing here runs git, reads a secret or starts a build. Safe to run twice.
@@ -23,9 +21,9 @@ cd "${CI_PRIMARY_REPOSITORY_PATH}" || fail "cannot enter ${CI_PRIMARY_REPOSITORY
 
 case "${CI_WORKFLOW:-}" in
   "Release tests") lane=release-tests ;;
-  "TestFlight internal"|"Release trial") lane=testflight ;;
+  "TestFlight internal") lane=testflight ;;
   "Batch compile") lane=batch ;;
-  *) lane=batch; echo "warning: workflow '${CI_WORKFLOW:-}' is not one of 'Batch compile', 'Release tests', 'TestFlight internal', 'Release trial'; behaving like 'Batch compile'." ;;
+  *) lane=batch; echo "warning: workflow '${CI_WORKFLOW:-}' is not one of 'Batch compile', 'Release tests', 'TestFlight internal'; behaving like 'Batch compile'." ;;
 esac
 echo "ci_post_clone.sh: workflow '${CI_WORKFLOW:-}' -> ${lane}"
 if [ "${lane}" = testflight ] && [ -n "${XCODE_XCCONFIG_FILE:-}" ]; then

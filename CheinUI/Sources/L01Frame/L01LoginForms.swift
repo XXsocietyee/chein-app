@@ -95,7 +95,7 @@ struct L01LoginConsent: View {
                 CheinConsentDocument(id: "privacy", title: CheinCopy(zh: "隐私政策", en: "Privacy Policy").text(lang)),
                 CheinConsentDocument(id: "minor-mode", title: CheinCopy(zh: "儿童个人信息保护规则", en: "Children's Personal Information Rules").text(lang))
             ],
-            legal: CheinCopy(zh: "点「同意并继续」即表示你已阅读并同意以上文件", en: "Tapping “Agree and continue” means you have read and agree to the documents above").text(lang),
+            legal: CheinCopy(zh: "点「同意并继续」即表示你已阅读并同意以上文件", en: "Tapping Agree and continue means you have read and agree to the documents above").text(lang),
             agree: CheinCopy(zh: "同意并继续", en: "Agree and continue").text(lang),
             decline: CheinCopy(zh: "暂不同意", en: "Not now").text(lang),
             onDocument: { onDocument($0.id) },
@@ -149,9 +149,9 @@ enum L01AgeCopy {
         guard gate.teenAccessEnabled else { return audience(gate) }
         if gate.market == "CN" {
             return CheinCopy(zh: "未满 \(gate.minimumAge) 周岁暂不能注册；\(gate.minimumAge)–17 周岁需要监护人授权后报名。",
-                             en: "Users under \(gate.minimumAge) can't sign up; ages \(gate.minimumAge)–17 need a guardian's permission to sign up.")
+                             en: "Under \(gate.minimumAge)s can't sign up; ages \(gate.minimumAge)–17 need a guardian's permission to sign up.")
         }
         return CheinCopy(zh: "未满 \(gate.minimumAge) 周岁暂不能注册；\(gate.minimumAge)–17 周岁需要家长同意。",
-                         en: "Users under \(gate.minimumAge) can't sign up; ages \(gate.minimumAge)–17 need a parent's permission.")
+                         en: "Under \(gate.minimumAge)s can't sign up; ages \(gate.minimumAge)–17 need a parent's permission.")
     }
 }

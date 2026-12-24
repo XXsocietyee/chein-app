@@ -80,7 +80,6 @@ final class PhoneLinkFormModel: ObservableObject {
         case .tooManyTries?: isLocked(at: date) ? L01PhoneLinkCopy.tooManyTries : nil
         case .dailyLimit?: L01PhoneLinkCopy.dailyLimit
         case .codeTooSoon?: L01PhoneLinkCopy.tooSoon
-        case .codeNotSent?: L01PhoneLinkCopy.codeNotSent
         case .network?: L01PhoneLinkCopy.network
         case .busy?: L01PhoneLinkCopy.busy
         case .refused?: L01PhoneLinkCopy.refused

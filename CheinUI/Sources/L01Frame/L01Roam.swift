@@ -75,7 +75,7 @@ struct RoamPage: View {
             )
             activity.cover = .live(url: item.coverURL)
             switch item.productType {
-            case 1: activity.tag = CheinCopy(zh: "城市定向", en: "City Orienteering")
+            case 1: activity.tag = CheinCopy(zh: "城市定向", en: "City orienteering")
             case 2:
                 activity.tag = CheinCopy(zh: "自由探索", en: "Free explore")
                 activity.tagFree = true
@@ -163,7 +163,7 @@ struct RoamPage: View {
                         // Reference roam@offline: the walk keeps going; a dark capsule says the track stays on this phone.
                         HStack(spacing: CheinRadius.xs) {
                             Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
-                            L01Text(CheinCopy(zh: "网络不稳定，足迹先记在这台手机上", en: "Weak connection. Your footprint is saved on this phone"))
+                            L01Text(CheinCopy(zh: "网络不稳定，足迹先记在这台手机上", en: "Weak connection. Your track is saved on this phone"))
                         }
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -318,7 +318,7 @@ struct RoamPage: View {
             L01Text(CheinCopy(zh: "上次漫游需要确认", en: "The last roam needs confirmation"))
                 .font(.chein(.subhead, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-            L01Text(CheinCopy(zh: "本机漫游记录暂时无法读取，请重试确认", en: "The roam record on this device can't be read right now. Try confirming again."))
+            L01Text(CheinCopy(zh: "本机漫游记录暂时无法读取，请重试确认", en: "The roam record on this device can't be read right now. Retry the confirmation."))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
             CheinButton(CheinCopy(zh: "确认漫游记录", en: "Confirm the roam record").text(lang), enabled: !recoverBusy) {
@@ -337,7 +337,7 @@ struct RoamPage: View {
     private var passportError: some View {
         L01RoamStateBox(
             symbol: "exclamationmark.triangle",
-            title: CheinCopy(zh: "漫游护照加载失败", en: "Couldn't load roam passport"),
+            title: CheinCopy(zh: "漫游护照加载失败", en: "Couldn't load Roam Passport"),
             detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
             actionTitle: CheinCopy(zh: "重试", en: "Retry")
         ) {
@@ -528,7 +528,7 @@ struct RoamPage: View {
                                     // Sample cards: the prototype's `{ state: 'entry-activity' }` sheet.
                                     session.setState("roam", "entry-activity")
                                 } else {
-                                    session.open("activity-detail", params: ["id": activity.id])
+                                    session.open("activity-detail", params: ["id": activity.id], fromCard: true)
                                 }
                             }
                         } label: {
@@ -708,7 +708,7 @@ struct RoamPage: View {
                                 // `{ state: 'tasks' }`: 官方活动任务 on sample data.
                                 session.setState("roam", "tasks")
                             } else {
-                                session.open(play.page)
+                                session.open(play.page, fromCard: true)
                             }
                         } label: {
                             ZStack {
@@ -815,7 +815,7 @@ struct RoamPage: View {
         taps += 1
         guard zoomTile == nil else { return }
         if reduceMotion {
-            session.open(tile.page)
+            session.open(tile.page, fromCard: true)
             return
         }
         zoomOn = false
@@ -824,7 +824,7 @@ struct RoamPage: View {
             withAnimation(CheinMotion.push) { zoomOn = true }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + L01Time.passportOpen) {
-            session.open(tile.page)
+            session.open(tile.page, fromCard: true)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.38) {
                 zoomOn = false
                 zoomTile = nil
@@ -864,11 +864,11 @@ private struct L01RoamStreakCard: View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             HStack(alignment: .top, spacing: CheinRadius.s) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                    L01Text(CheinCopy(zh: "🔥 连续漫游 \(days) 天", en: "🔥 \(days)-day roam streak"))
+                    L01Text(CheinCopy(zh: "🔥 连续漫游 \(days) 天", en: "🔥 Roam streak \(days) days"))
                         .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                     L01Text(streak > 0
-                        ? CheinCopy(zh: "明天继续漫游就是 \(streak + 1) 天", en: "Roam tomorrow for a \(streak + 1)-day streak")
+                        ? CheinCopy(zh: "明天继续漫游就是 \(streak + 1) 天", en: "Roam tomorrow for \(streak + 1) days")
                         : CheinCopy(zh: "今天走一走，开始连续漫游", en: "Walk today to start a streak"))
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textSecondary)

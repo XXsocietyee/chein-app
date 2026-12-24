@@ -566,15 +566,11 @@ struct L04Header: View {
                 }
             }
             if showsShare {
-                // A share must carry the page: the app's brand and link alone are no share, so without the page's
-                // own `onShare` only the preview shares (its prototype sheet); Release draws no 分享.
-                if onShare != nil || CheinData.samplesAllowed {
-                    ToolbarItem(placement: .l04Trail) {
-                        Button { if let onShare { onShare() } else { session.presentShare() } } label: {
-                            Image(systemName: "square.and.arrow.up")
-                        }
-                        .accessibilityLabel(Text(L04Copy.share.text(lang)))
+                ToolbarItem(placement: .l04Trail) {
+                    Button { if let onShare { onShare() } else { session.presentShare() } } label: {
+                        Image(systemName: "square.and.arrow.up")
                     }
+                    .accessibilityLabel(Text(L04Copy.share.text(lang)))
                 }
             }
         }

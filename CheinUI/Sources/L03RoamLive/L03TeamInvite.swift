@@ -1,6 +1,5 @@
 import SwiftUI
 import CheinDesign
-import CheinRoute
 import CheinAssets
 
 /// The one team invitation the player received, as the prototype draws it (`proto/pages/clubs-b/zz-invite-1219d.js`
@@ -45,7 +44,7 @@ struct L03TeamInvite: Equatable {
     )
 
     /// `.ivA-pin .lb small`: where and when the team meets (SESSIONS[0]).
-    static let sampleMeet = CheinCopy(zh: "外白渡桥北 · 19:30", en: "Waibaidu Bridge north · 19:30")
+    static let sampleMeet = CheinCopy(zh: "外白渡桥北 · 19:30", en: "Garden Bridge north · 19:30")
 }
 
 private enum L03InviteMetric {
@@ -86,7 +85,7 @@ struct L03InviteCardLayer: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .sheet(isPresented: $isPresented) {
-                CheinSheetRoot {
+                NavigationStack {
                     card
                         .toolbar {
                             ToolbarItem(placement: .principal) {

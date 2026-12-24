@@ -118,17 +118,6 @@ public struct ClubGovernanceService {
     }
     public func readCalendarSessions(clubID: Int, month: ClubEventMonth, session: ClubGovernanceSession,
                                      check: () throws -> Void) async throws -> ClubCalendarSessionsSnapshot {
-        try await calendarMonth(clubID: clubID, month: month, session: session, check: check).snapshot
-    }
-    /// The same read and the same checks as `readCalendarSessions`, given as the `data` object in JSON: it keeps the
-    /// row fields the snapshot leaves out (`startAt`, `endAt`, `timezone`, `coverUrl`, `placeName`, `myReply`).
-    public func readCalendarSessionsData(clubID: Int, month: ClubEventMonth, session: ClubGovernanceSession,
-                                         check: () throws -> Void) async throws -> Data {
-        let value = try await calendarMonth(clubID: clubID, month: month, session: session, check: check).value
-        return try JSONEncoder().encode(value)
-    }
-    private func calendarMonth(clubID: Int, month: ClubEventMonth, session: ClubGovernanceSession,
-                               check: () throws -> Void) async throws -> (value: ClubGovernanceValue, snapshot: ClubCalendarSessionsSnapshot) {
         try check()
         guard clubID > 0, (session.identity.accountID ?? 0) > 0 else { throw ClubGovernanceFailure.signedOut }
         let request = try request(path: "api/club/calendar/sessions", fields: ["clubId": .integer(clubID), "month": .string(month.key)], form: false, token: session.token)
@@ -137,7 +126,7 @@ public struct ClubGovernanceService {
         try check()
         guard data.count <= 4 * 1024 * 1024 else { throw ClubGovernanceFailure.malformed }
         let value = try Self.decode(data: data, status: status, mutation: false)
-        return (value, try ClubCalendarSessionsSnapshot(value: value, clubID: clubID, month: month))
+        return try ClubCalendarSessionsSnapshot(value: value, clubID: clubID, month: month)
     }
     @MainActor func dispatch(_ command: ClubGovernanceCommand, session: ClubGovernanceSession, authorization: ClubGovernanceDispatchAuthorization? = nil, check: () throws -> Void) async throws -> ClubGovernanceValue {
         guard permits(command) else { throw ClubGovernanceFailure.notConfigured }
@@ -376,24 +365,6 @@ public extension ClubGovernanceAccess {
             }
             try checkRead(session, viewerRevision: revision, authorization: authorization, check: readCheck)
             return snapshot
-        } catch {
-            try checkRead(session, viewerRevision: revision, authorization: authorization, check: readCheck)
-            if (error as? ClubGovernanceFailure) == .signedOut || (error as? APIError) == .unauthorized { onUnauthorized(session.identity) }
-            throw error
-        }
-    }
-    /// `ClubGovernanceService.readCalendarSessionsData` with the session checks of `readCalendarSessions`.
-    public func readCalendarSessionsData(clubID: Int, month: ClubEventMonth, check readCheck: () throws -> Void = {}) async throws -> Data {
-        try readCheck()
-        guard let service else { throw ClubGovernanceFailure.notConfigured }
-        guard let session = currentSession() else { throw ClubGovernanceFailure.signedOut }
-        let revision = viewerRevision(), authorization = authorizationGeneration
-        do {
-            let data = try await service.readCalendarSessionsData(clubID: clubID, month: month, session: session) {
-                try self.checkRead(session, viewerRevision: revision, authorization: authorization, check: readCheck)
-            }
-            try checkRead(session, viewerRevision: revision, authorization: authorization, check: readCheck)
-            return data
         } catch {
             try checkRead(session, viewerRevision: revision, authorization: authorization, check: readCheck)
             if (error as? ClubGovernanceFailure) == .signedOut || (error as? APIError) == .unauthorized { onUnauthorized(session.identity) }

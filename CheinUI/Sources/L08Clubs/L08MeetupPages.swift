@@ -35,6 +35,7 @@ struct ClubEventPage: View {
     @State private var board: L08MeetLive.Board?
     /// The event the route asks for (QA-423): the tapped session or the topic row, never another one.
     @State private var found: ClubEventShown?
+    @State private var loading = false
     @State private var guestsShown = false
     @State private var payAsked = false
     @State private var undoAsked = false
@@ -149,6 +150,8 @@ struct ClubEventPage: View {
 
     private func load(quiet: Bool = false) async {
         guard case .live(let data) = source else { return }
+        loading = true
+        defer { loading = false }
         let loop: L08ClubLoopData? = CheinData.resolve(L08ClubLoopData.self)
         if let loop { rsvpOn = await loop.isOn(.rsvp) } else { rsvpOn = false }
         let result: L08MeetLive.Outcome = await L08MeetLive.load(data, clubID: clubID)
@@ -163,7 +166,7 @@ struct ClubEventPage: View {
         case .ready(let value):
             board = value
             rsvp = nil
-            await find(in: value, quiet: quiet)
+            await find(in: value)
             await readOwnAnswer(loop)
         case .signedOut: shown = "signed-out"
         // club-event: an event of a club the player may not see is not there for them.
@@ -173,7 +176,7 @@ struct ClubEventPage: View {
     }
 
     /// The asked event: a session from the calendar's month reads, a topic among the club-events rows.
-    private func find(in board: L08MeetLive.Board, quiet: Bool) async {
+    private func find(in board: L08MeetLive.Board) async {
         let ask = ClubEventLookup.Ask(params: params, strict: strictIDs)
         guard !ask.broken, let activityID = ask.activityID else {
             found = ClubEventLookup.find(ask, sessionRows: nil, events: board.upcoming + board.past, now: Date())
@@ -188,25 +191,17 @@ struct ClubEventPage: View {
         // With the route's month: that one read. Without one: the months the calendar reads.
         let months = ask.month.map { [$0] } ?? ClubDatesSessions.readMonths(around: Date())
         let reads = await Self.read(months, clubID: board.club.id, from: calendar)
-        // Left before the answers came: nothing failed.
-        guard !Task.isCancelled else { return }
         switch ClubEventLookup.session(activityID, reads: reads, now: Date()) {
-        case .found(var value):
-            value.event = ClubDatesSessions.withCover(value.event, themes: board.upcoming + board.past)
+        case .found(let value):
             found = value
             shown = ""
         case .notFound:
             found = nil
             shown = "gone"
         case .failed(let message):
-            let state = ClubDatesSessions.state(for: message)
-            // Pull to refresh: a month that could not be read keeps the event.
-            if quiet, found != nil, state == "error" {
-                session.say(L08Refresh.failed)
-                return
-            }
             found = nil
             if ask.month != nil {
+                let state = ClubDatesSessions.state(for: message)
                 shown = ["signed-out", "gone"].contains(state) ? state : "error"
             } else {
                 // Some month was not read: 加载失败 with 重试, never 活动不存在.
@@ -247,14 +242,13 @@ struct ClubEventPage: View {
         switch source {
         case .unavailable:
             CheinUnavailable()
-        case .live where found == nil && shown.isEmpty:
-            // Until the club and the event are read.
+        case .live where loading && board == nil:
             ProgressView().tint(Color.white)
         case .live:
             switch shown {
             case "signed-out":
-                L08StateBox(symbol: "person.crop.circle", title: CheinCopy(zh: "登录后查看活动", en: "Sign in to see this event"),
-                            primary: CheinCopy(zh: "登录", en: "Sign in"),
+                L08StateBox(symbol: "person.crop.circle", title: CheinCopy(zh: "登录后查看活动", en: "Log in to see this event"),
+                            primary: CheinCopy(zh: "登录", en: "Log in"),
                             onPrimary: { navigate("login", state: "normal", params: ["back": "club-event"]) })
             case "gone", "empty":
                 L08StateBox(symbol: "calendar", title: CheinCopy(zh: "活动不存在", en: "Event not found"))
@@ -592,19 +586,8 @@ struct ClubCalendarPage: View {
     @State private var returningMonth: String?
 
     private var sessionItems: [ClubDatesItem]? {
-        monthOrder.isEmpty ? nil : items(sessionMonths, order: monthOrder)
-    }
-
-    /// The sessions of the shown months and the club's themes none of them belongs to.
-    private func items(_ months: [String: [ClubDatesItem]], order: [String]) -> [ClubDatesItem] {
-        ClubDatesSessions.withThemes(
-            ClubDatesSessions.shown(months, order: order, shownMonths: ClubDatesSessions.months(around: now)),
-            themes: themes)
-    }
-
-    /// The club-events rows (live).
-    private var themes: [ClubDatesItem] {
-        ((board?.upcoming ?? []) + (board?.past ?? [])).map { ClubDatesItem(event: $0, timeZone: $0.zone) }
+        monthOrder.isEmpty ? nil : ClubDatesSessions.shown(sessionMonths, order: monthOrder,
+                                                            shownMonths: ClubDatesSessions.months(around: now))
     }
 
     private var source: L08MeetSource { L08MeetSource.current(hosted: sessionPage != nil) }
@@ -704,13 +687,13 @@ struct ClubCalendarPage: View {
     /// `pulled` (pull to refresh): a failed read keeps the calendar and says so.
     private func load(pulled: Bool = false) async {
         guard case .live(let data) = source else { return }
-        if board == nil || shown == "error" { shown = "loading" }
+        if board == nil { shown = "loading" }
         if let loop = CheinData.resolve(L08ClubLoopData.self) { rsvpOn = await loop.isOn(.rsvp) } else { rsvpOn = false }
         switch await L08MeetLive.load(data, clubID: clubID) {
         case .ready(let value):
             board = value
             if let calendar = CheinData.resolve(ClubDatesSessionsData.self) {
-                await loadSessions(calendar, clubID: value.club.id, pulled: pulled)
+                await loadSessions(calendar, clubID: value.club.id)
                 return
             }
             shown = (value.upcoming.isEmpty && value.past.isEmpty) ? "empty" : "normal"
@@ -724,9 +707,8 @@ struct ClubCalendarPage: View {
     }
 
     /// The calendar months, all at the same time and kept in month order. Coming back from an event reads only that
-    /// event's month. A failed read keeps the list on screen; before the first one it shows the club's themes and says
-    /// so, or the error page when there are none. A refusal is the page's state.
-    private func loadSessions(_ calendar: ClubDatesSessionsData, clubID: String, pulled: Bool) async {
+    /// event's month. A failed refresh keeps the list on screen; with nothing on screen yet, no half list either.
+    private func loadSessions(_ calendar: ClubDatesSessionsData, clubID: String) async {
         let now = Date()
         let first = monthOrder.isEmpty
         var months = ClubDatesSessions.readMonths(around: now)
@@ -743,29 +725,20 @@ struct ClubCalendarPage: View {
             for await (index, read) in group { out[index] = read }
             return out
         }
-        // Left before the answers came: nothing failed, the next visit reads again.
-        guard !Task.isCancelled else { return }
-        if let failed = ClubDatesSessions.failedState(months.indices.map { reads[$0] ?? .failed(nil) }) {
-            guard failed == "error", !first || !themes.isEmpty else {
-                shown = failed
-                return
-            }
-            shown = items(sessionMonths, order: monthOrder).isEmpty ? "empty" : "normal"
-            if first || pulled { session.say(L08Refresh.failed) }
-            return
-        }
         var next = sessionMonths
         for (index, month) in months.enumerated() {
-            if case .rows(let rows)? = reads[index] {
-                next[month] = rows.compactMap { ClubDatesSessions.item($0, now: now) }
-            } else {
-                next[month] = []
+            switch reads[index] ?? .failed(nil) {
+            case .rows(let rows): next[month] = rows.compactMap { ClubDatesSessions.item($0, now: now) }
+            case .empty: next[month] = []
+            case .failed(let message):
+                if first { shown = ClubDatesSessions.state(for: message) }
+                return
             }
         }
-        let order = first ? months : monthOrder
         sessionMonths = next
-        monthOrder = order
-        shown = items(next, order: order).isEmpty ? "empty" : "normal"
+        if first { monthOrder = months }
+        let all = ClubDatesSessions.shown(next, order: monthOrder, shownMonths: ClubDatesSessions.months(around: now))
+        shown = all.isEmpty ? "empty" : "normal"
     }
 
     @ViewBuilder private var page: some View {
@@ -780,8 +753,8 @@ struct ClubCalendarPage: View {
                         case "loading":
                             L08MeetSkeleton()
                         case "signed-out":
-                            L08StateBox(symbol: "person.crop.circle", title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
-                                        primary: CheinCopy(zh: "登录", en: "Sign in"),
+                            L08StateBox(symbol: "person.crop.circle", title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
+                                        primary: CheinCopy(zh: "登录", en: "Log in"),
                                         onPrimary: { session.open(CheinLink.to("login"), params: ["back": "club-calendar"]) })
                         case "gone":
                             L08StateBox(symbol: "calendar", title: CheinCopy(zh: "俱乐部不存在", en: "Club not found"))
@@ -1079,7 +1052,7 @@ struct MeetupCheckinPage: View {
         L08MeetNote(symbol: "lock.fill", copy: CheinCopy(zh: "只在签到时读取一次位置", en: "Location is read once, at check-in"))
             .padding(.top, CheinRadius.s)
         let count = current == "checked" ? 7 : 6
-        L08MeetHeader(title: CheinCopy(zh: "亲临现场勋章", en: "Been There badges"),
+        L08MeetHeader(title: CheinCopy(zh: "亲临现场勋章", en: "Been There medals"),
                       trailing: CheinCopy(zh: "\(count) 次", en: "\(count) times"))
         medals(levels: Self.visitLevels, count: count, unit: CheinCopy(zh: "次", en: "×"))
     }
@@ -1094,7 +1067,7 @@ struct MeetupCheckinPage: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.titleToContent)
-        L08MeetHeader(title: CheinCopy(zh: "领队勋章", en: "Leader badges"), trailing: CheinCopy(zh: "已带 7 场", en: "Led 7"))
+        L08MeetHeader(title: CheinCopy(zh: "领队勋章", en: "Leader medals"), trailing: CheinCopy(zh: "已带 7 场", en: "Led 7"))
         medals(levels: Self.leadLevels, count: 7, unit: CheinCopy(zh: "场", en: "led"))
         L08MeetNote(symbol: "info.circle", copy: CheinCopy(zh: "再带 3 场升银章", en: "3 more to Silver"))
             .padding(.top, CheinRadius.s)
@@ -1201,7 +1174,7 @@ struct MeetupCheckinPage: View {
             onDone: {
                 stamped = false
                 shown = "checked"
-                session.say(CheinCopy(zh: "印章已放进护照", en: "Stamp added to your passport"))
+                session.say(CheinCopy(zh: "印章已放进护照", en: "Seal added to your passport"))
             }
         )
     }

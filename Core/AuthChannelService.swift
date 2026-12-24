@@ -13,14 +13,6 @@ public enum AuthChannelError: Error, Equatable {
     case passwordIncorrect, passwordLocked(retryAfterSeconds: Int), passwordSignInDisabled, passwordSignInUnavailable
     case accountFrozen, accountDeleted
     public static let codeRejectedMessage = "验证码错误或已过期"
-    /// `api/login/phone` and `api/login/apple` refuse a frozen or deleted account by message only (no `errorCode`).
-    static func account(message: String?) -> AuthChannelError? {
-        switch message {
-        case "账号已被冻结": return .accountFrozen
-        case "账号已删除": return .accountDeleted
-        default: return nil
-        }
-    }
     /// Maps the backend envelope `errorCode` (sent with code 500) to a typed SMS failure; nil keeps the generic path.
     public static func sms(errorCode: String?) -> AuthChannelError? {
         switch errorCode {
@@ -253,7 +245,6 @@ public struct AuthChannelService: AuthChannelServing {
         if body.code == 429 { throw AuthChannelError.rateLimited }
         if body.code != 200, let typed = AuthChannelError.sms(errorCode: body.errorCode) { throw typed }
         if endpoint == .phone, body.code == 500, body.msg == AuthChannelError.codeRejectedMessage { throw AuthChannelError.codeRejected }
-        if endpoint == .phone || endpoint == .apple, body.code == 500, let typed = AuthChannelError.account(message: body.msg) { throw typed }
         guard body.code == 200 else { throw APIError.businessCode(body.code) }
         return data
     }

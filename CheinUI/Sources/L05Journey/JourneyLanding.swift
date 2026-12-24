@@ -12,14 +12,14 @@ struct PlayMode: Identifiable {
 
 enum L05Modes {
     static let all: [PlayMode] = [
-        PlayMode(id: 0, symbol: "person.2.fill", title: CheinCopy(zh: "一起玩", en: "Play together"), detail: CheinCopy(zh: "同一张地图，分头找线索", en: "Same map, split up to find clues"), enabled: true),
+        PlayMode(id: 0, symbol: "person.2.fill", title: CheinCopy(zh: "一起玩", en: "Play together"), detail: CheinCopy(zh: "同一张地图，分头找线索", en: "The same map, search for clues separately"), enabled: true),
         PlayMode(id: 1, symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "各玩各的", en: "Everyone plays solo"), detail: CheinCopy(zh: "各自一条路线，终点会合", en: "Each takes their own route and meets at the finish"), enabled: true),
-        PlayMode(id: 2, symbol: "flag.fill", title: CheinCopy(zh: "竞速", en: "Race"), detail: CheinCopy(zh: "人数不足 3 人", en: "Needs 3+ players"), enabled: false)
+        PlayMode(id: 2, symbol: "flag.fill", title: CheinCopy(zh: "竞速", en: "Race"), detail: CheinCopy(zh: "人数不足 3 人", en: "Fewer than 3 people"), enabled: false)
     ]
 
     static let rules: [[(CheinCopy, Bool)]] = [
         [
-            (CheinCopy(zh: "同一张地图", en: "Same map"), true),
+            (CheinCopy(zh: "同一张地图", en: "The same map"), true),
             (CheinCopy(zh: "线索共享", en: "Clue sharing"), true),
             (CheinCopy(zh: "分数合计", en: "Total score"), true)
         ],
@@ -206,28 +206,6 @@ struct JourneyLandingPage: View {
     @State private var directions = false
     @State private var toast: CheinCopy?
 
-    /// `data-asheet` 导航: a system action sheet (B), mounted on the 集合 cell that opens it, so on iOS 26 it points at
-    /// the cell and not at the page's main button. Each map reports what it opened.
-    @ViewBuilder private var directionsMenu: some View {
-        if directions {
-            CheinActionsHost(
-                CheinCopy(zh: "导航", en: "Directions").text(lang),
-                actions: [
-                    CheinPopupAction(CheinCopy(zh: "苹果地图", en: "Apple Maps").text(lang)) {
-                        directions = false
-                        toast = CheinCopy(zh: "打开苹果地图", en: "Open Apple Maps")
-                    },
-                    CheinPopupAction(CheinCopy(zh: "高德地图", en: "Amap").text(lang)) {
-                        directions = false
-                        toast = CheinCopy(zh: "打开高德地图", en: "Open Amap")
-                    }
-                ],
-                cancel: CheinCopy(zh: "取消", en: "Cancel").text(lang),
-                onClose: { directions = false }
-            )
-        }
-    }
-
     private var live: Bool {
         switch state {
         // `directions` (CheinHost picture state only, host-states.txt): the normal invite with the 导航 menu open.
@@ -248,6 +226,27 @@ struct JourneyLandingPage: View {
             }
         }
         .l05TitleGap()
+        .overlay {
+            // `data-asheet` 导航: a system action sheet (B), each map reports what it opened.
+            if directions {
+                CheinActionsHost(
+                    CheinCopy(zh: "导航", en: "Directions").text(lang),
+                    actions: [
+                        CheinPopupAction(CheinCopy(zh: "苹果地图", en: "Apple Maps").text(lang)) {
+                            directions = false
+                            toast = CheinCopy(zh: "打开苹果地图", en: "Open Apple Maps")
+                        },
+                        CheinPopupAction(CheinCopy(zh: "高德地图", en: "Amap").text(lang)) {
+                            directions = false
+                            toast = CheinCopy(zh: "打开高德地图", en: "Open Amap")
+                        }
+                    ],
+                    cancel: CheinCopy(zh: "取消", en: "Cancel").text(lang),
+                    placement: .bottomEdge,
+                    onClose: { directions = false }
+                )
+            }
+        }
         .onAppear {
             // A player never gets this state: a hosted journey-landing opens as missing-param (L05Entry), and states
             // come only from the CheinHost / DEBUG preview launch arguments.
@@ -264,16 +263,16 @@ struct JourneyLandingPage: View {
         case "missing-param":
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) { l05.back() }
         case "error":
-            L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接暂未读取", en: "Couldn't load link"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), boxed: true, busy: true) { state = "normal" }
+            L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接暂未读取", en: "Link not read yet"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), boxed: true, busy: true) { state = "normal" }
         case "gift-claimed":
             L05Status(symbol: "gift", title: CheinCopy(zh: "礼物已被领取", en: "Gift has been claimed"), actionTitle: CheinCopy(zh: "先逛逛", en: "Browse first"), boxed: true) { l05.swap(CheinLink.to("home")) }
         case "expired":
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "邀请已过期", en: "Invite expired"), boxed: true)
         case "signed-out":
             // State-gap lane (play): a guest opens the invite link — the seat waits for an account.
-            L05Status(symbol: "person", title: CheinCopy(zh: "登录后领取同行席位", en: "Sign in to claim your seat"), detail: CheinCopy(zh: "阿柚给你留了一席，登录后回到这里领取", en: "Ayou saved you a seat. Sign in and come back here to claim it"), actionTitle: CheinCopy(zh: "登录", en: "Sign in"), boxed: true) { l05.open(CheinLink.to("login")) }
+            L05Status(symbol: "person", title: CheinCopy(zh: "登录后领取同行席位", en: "Log in to claim your seat"), detail: CheinCopy(zh: "阿柚给你留了一席，登录后回到这里领取", en: "Ayou saved you a seat. Log in and come back here to claim it"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { l05.open(CheinLink.to("login")) }
         case "gift-signed-out":
-            L05Status(symbol: "gift", title: CheinCopy(zh: "登录后领取礼物", en: "Sign in to claim the gift"), detail: CheinCopy(zh: "登录后回到这里领取", en: "Sign in and come back here to claim it"), actionTitle: CheinCopy(zh: "登录", en: "Sign in"), boxed: true) { l05.open(CheinLink.to("login")) }
+            L05Status(symbol: "gift", title: CheinCopy(zh: "登录后领取礼物", en: "Sign in to claim the gift"), detail: CheinCopy(zh: "登录后回到这里领取", en: "Log in and come back here to claim it"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { l05.open(CheinLink.to("login")) }
         case "full":
             // State-gap lane (play): every companion seat was claimed before this player opened the link.
             L05Status(symbol: "person.2", title: CheinCopy(zh: "席位已经领完了", en: "All seats are taken"), detail: CheinCopy(zh: "这一局的同行席位都有人了，可以请阿柚再开一局", en: "Every seat in this round is taken. Ask Ayou to start another"), actionTitle: CheinCopy(zh: "先逛逛", en: "Browse first"), boxed: true) { l05.swap(CheinLink.to("home")) }
@@ -303,7 +302,6 @@ struct JourneyLandingPage: View {
                 L05Cell(title: CheinCopy(zh: "集合", en: "Meet"), value: CheinCopy(zh: "外滩源 · 圆明园路口", en: "Rockbund · Yuanmingyuan Road corner"), strong: true, chevron: true) {
                     directions = true
                 }
-                .overlay { directionsMenu }
                 L05Cell(
                     title: CheinCopy(zh: "席位", en: "Seats"),
                     value: state == "claimed" ? CheinCopy(zh: "第 2 席 · 已领取", en: "Seat 2 · claimed") : CheinCopy(zh: "剩 2 席", en: "2 spots left"),
@@ -353,7 +351,7 @@ struct JourneyLandingPage: View {
             switch state {
             case "pending":
                 claimLine(CheinCopy(zh: "结果还没确认，请稍后查询", en: "The result isn't confirmed yet. Check again shortly."))
-                L05BusyButton(title: CheinCopy(zh: "查询领取结果", en: "Check claim status")) {
+                L05BusyButton(title: CheinCopy(zh: "查询领取结果", en: "Check the claim result")) {
                     state = "claimed"
                 }
             case "claim-fail":

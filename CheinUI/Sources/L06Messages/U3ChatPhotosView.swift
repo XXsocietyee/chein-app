@@ -237,12 +237,14 @@ struct U3ChatPhotosView: View {
         case .loading:
             U3ChatPhotosSkeleton()
         case .failed:
-            L06StateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "照片加载失败", en: "Couldn't load photos"),
-                        detail: L06StateCopy.network,
-                        actionTitle: CheinCopy(zh: "重试", en: "Try again")) {
-                Task { await store.retry() }
+            ContentUnavailableView {
+                Label(session.text(CheinCopy(zh: "加载失败", en: "Couldn't load")), systemImage: "exclamationmark.triangle")
+            } actions: {
+                Button(session.text(CheinCopy(zh: "重试", en: "Try again"))) {
+                    Task { await store.retry() }
+                }
+                .buttonStyle(CheinButtonStyle(.primary))
             }
-            .frame(maxHeight: .infinity)
         case .empty:
             ContentUnavailableView(session.text(CheinCopy(zh: "还没有照片", en: "No photos yet")), systemImage: "photo.on.rectangle")
         case .unavailable:

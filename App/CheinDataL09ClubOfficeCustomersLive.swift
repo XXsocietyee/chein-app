@@ -60,8 +60,7 @@ extension L09ClubOfficeLive: L09CustomersData {
                 refundedCount: detail.refundedCount,
                 records: records,
                 tags: detail.tags,
-                canEdit: detail.canEdit,
-                avatarURL: detail.avatar
+                canEdit: detail.canEdit
             ))
         } catch let failure as ClubGovernanceFailure {
             // The old page's refusal copy: a server sentence for a business refusal, else the generic states.
@@ -119,10 +118,10 @@ extension L09ClubOfficeLive: L09CustomersData {
         switch row.meta {
         case .pending(let count, let topic):
             return L09LiveCustomer(id: row.id, displayName: row.displayName, hasRemark: row.hasRemark, pendingCount: count,
-                                   pendingTopic: topic, verifiedCount: 0, lastVisit: nil, subText: row.subText, avatarURL: row.avatar)
+                                   pendingTopic: topic, verifiedCount: 0, lastVisit: nil, subText: row.subText)
         case .verified(let count, let monthDay):
             return L09LiveCustomer(id: row.id, displayName: row.displayName, hasRemark: row.hasRemark, pendingCount: 0,
-                                   pendingTopic: nil, verifiedCount: count, lastVisit: monthDay, subText: row.subText, avatarURL: row.avatar)
+                                   pendingTopic: nil, verifiedCount: count, lastVisit: monthDay, subText: row.subText)
         }
     }
 }

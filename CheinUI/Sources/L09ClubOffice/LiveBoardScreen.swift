@@ -100,11 +100,10 @@ struct LiveBoardScreen: View {
     /// Pull to refresh for the whole life of a live page (never switched by a mode, which would rebuild the page).
     @MainActor private var refreshAction: (@MainActor () async -> Void)? {
         guard live != nil else { return nil }
-        return { await reload(spinner: false, asked: true) }
+        return { await reload(spinner: false) }
     }
 
-    /// `asked`: the host pulled or tapped 刷新 (the 15 s poll is quiet); a failed asked read says so over the board.
-    private func reload(spinner: Bool, asked: Bool = false) async {
+    private func reload(spinner: Bool) async {
         guard let live else {
             if spinner {
                 refreshing = true
@@ -124,8 +123,6 @@ struct LiveBoardScreen: View {
         // A slower, older reply must never overwrite a newer board.
         guard sequencer.accept(ticket) else { return }
         refreshing = false
-        // Cancelled by leaving the page: no failure to tell.
-        if Task.isCancelled, case .failed = result { return }
         if case .loaded(let value) = result,
            let line = L09BoardDiff.announcement(L09BoardDiff.changes(from: board, to: value)) {
             L09LiveAnnounce.post(line.text(lang))
@@ -143,9 +140,6 @@ struct LiveBoardScreen: View {
                 break
             case .failed(let message):
                 // Keep the last confirmed board on a failed refresh; only a first read shows the error state.
-                if board != nil, spinner || asked {
-                    office.report(L09RefreshKeep.failed, .error)
-                }
                 if board == nil {
                     switch message {
                     case L09LoadMessage.noPermission: phase = "no-permission"
@@ -189,7 +183,7 @@ struct LiveBoardScreen: View {
         case "no-permission":
             OfficeStatus(
                 symbol: "lock",
-                title: CheinCopy(zh: "仅导演和队长可见", en: "Directors and captains only"),
+                title: CheinCopy(zh: "仅导演和队长可见", en: "Directors and leaders only"),
                 detail: CheinCopy(zh: "你不是本场的负责人", en: "You’re not running this session")
             )
         case "missing-param":
@@ -424,12 +418,11 @@ struct LiveBoardScreen: View {
     }
 
     private func peopleLine(_ team: L09BoardTeam, ended: Bool) -> String? {
-        let updated: String? = L09BoardText.updated(team.updatedText, lang: lang)
-        guard let count = team.memberCount else { return updated }
+        guard let count = team.memberCount else { return team.updatedText }
         let people = CheinCopy(zh: "\(count) 人", en: "\(count) people").text(lang)
         if ended { return people }
         if team.state == .notStarted { return people + CheinCopy(zh: " · 未出发", en: " · not started").text(lang) }
-        return [people, updated].compactMap { $0 }.joined(separator: " · ")
+        return [people, team.updatedText].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// `P.r3.seals`: one 26 pt seal per stop, in the kit's `CheinMarkTone` roles: a done stop is lit (white tile, black
@@ -625,7 +618,7 @@ struct L09LiveBoardTeamDetail: View {
                                 .font(.chein(.body))
                                 .foregroundStyle(CheinColor.textPrimary)
                             Spacer(minLength: CheinSpace.side)
-                            if let updated = L09BoardText.updated(team.updatedText, lang: lang) {
+                            if let updated = team.updatedText {
                                 Text(updated)
                                     .font(.chein(.subhead))
                                     .foregroundStyle(CheinColor.textTertiary)
@@ -642,7 +635,7 @@ struct L09LiveBoardTeamDetail: View {
                         stopList(names)
                     }
                     Label {
-                        Text(CheinCopy(zh: "仅导演和队长可见", en: "Directors and captains only").text(lang))
+                        Text(CheinCopy(zh: "仅导演和队长可见", en: "Directors and leaders only").text(lang))
                     } icon: {
                         Image(systemName: "lock")
                     }
@@ -801,7 +794,7 @@ struct L09LiveBoardTeamDetail: View {
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                     if member.leader {
-                        Text(CheinCopy(zh: "队长", en: "Captain").text(lang))
+                        Text(CheinCopy(zh: "队长", en: "Leader").text(lang))
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(CheinPaper.onPrimary)
                             .padding(.horizontal, 6)
@@ -879,15 +872,5 @@ enum L09LiveAnnounce {
         #if canImport(UIKit)
         UIAccessibility.post(notification: .announcement, argument: text)
         #endif
-    }
-}
-
-/// Server texts on 队伍状态.
-enum L09BoardText {
-    /// The server's 更新时间 line (`1 分钟前`): not in the English page when it is Chinese.
-    static func updated(_ text: String?, lang: CheinLang) -> String? {
-        guard let shown = L09OfficeTime.present(text) else { return nil }
-        if lang == .en && L09EventOpsText.hasChinese(shown) { return nil }
-        return shown
     }
 }

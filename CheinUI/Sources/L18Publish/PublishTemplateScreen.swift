@@ -58,8 +58,8 @@ struct PublishTemplateScreen: View {
                         nav
                         L18TopicEdStateBox(
                             icon: "person",
-                            title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
-                            detail: CheinCopy(zh: "登录后创建节点玩法，草稿会保存在你的账号里", en: "Sign in to create a stop game. Drafts are saved to your account."),
+                            title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
+                            detail: CheinCopy(zh: "登录后创建节点玩法，草稿会保存在你的账号里", en: "Log in to create a node play. Drafts are saved to your account."),
                             button: L18Copy.login
                         ) {
                             opened = CheinLink.to("login")
@@ -237,29 +237,16 @@ struct PublishTemplateScreen: View {
         let plain = preferred.replacingOccurrences(of: "\n", with: " ")
         if lang == .en && !typeSize.isAccessibilitySize {
             ViewThatFits(in: .horizontal) {
-                introLines(preferred).fixedSize()
+                Text(verbatim: preferred).fixedSize()
                 Text(verbatim: plain)
             }
-            .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: plain))
         } else if lang == .zh {
             // The reference breaks the Chinese title after 一段路.
-            introLines(preferred)
-                .accessibilityElement(children: .ignore)
+            Text(verbatim: preferred)
                 .accessibilityLabel(Text(verbatim: plain.replacingOccurrences(of: " ", with: "")))
         } else {
             Text(verbatim: plain)
-        }
-    }
-
-    /// The title's two lines 37 pt apart, as in the reference; the serif's own line is 46 pt high at 32 pt, and
-    /// `lineSpacing` can't go below that.
-    private func introLines(_ text: String) -> some View {
-        let lines: [String] = text.components(separatedBy: "\n")
-        return VStack(alignment: .leading, spacing: -introSize * 0.28) {
-            ForEach(lines.indices, id: \.self) { (index: Int) in
-                Text(verbatim: lines[index])
-            }
         }
     }
 

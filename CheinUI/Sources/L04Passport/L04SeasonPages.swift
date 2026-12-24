@@ -365,7 +365,7 @@ struct L04StampSetPage: View {
                 .padding(.top, 28)
             HStack(spacing: 6) {
                 L04MerchantDot()
-                Text(t("商家彩色版", "Merchant color version"))
+                Text(t("商家彩色版", "Merchant colour version"))
             }
             .font(.chein(.footnote))
             .foregroundStyle(CheinColor.textTertiary)
@@ -536,7 +536,7 @@ struct L04StampCell: View {
         .buttonStyle(.cheinCard)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(stamp.name + (got ? CheinCopy(zh: " 已盖", en: ", stamped").text(lang) : CheinCopy(zh: " 未盖", en: ", not yet").text(lang))
-                                 + (merchantUnlocked ? CheinCopy(zh: " · 商家彩色版", en: " · merchant color").text(lang) : "")))
+                                 + (merchantUnlocked ? CheinCopy(zh: " · 商家彩色版", en: " · merchant colour").text(lang) : "")))
     }
 }
 
@@ -568,8 +568,8 @@ struct L04StampSheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 art(stamp, got: got, merchantGot: merchantGot)
                 when(got ? (stamp.got ?? "12月18日 16:20") : t("还没盖", "Not stamped yet"),
-                     got ? t("\(stamp.station) · 全城 \(stamp.people) 人盖到", "\(stamp.station) · \(stamp.people) stamped it") : t("到\(stamp.station)扫站牌码 · 免费", "Scan the stop sign at \(stamp.station) · free"))
-                sectionTitle(t("商家彩色版", "Merchant color version"))
+                     got ? t("\(stamp.station) · 全城 \(stamp.people) 人盖到", "\(stamp.station) · \(stamp.people) stamped it") : t("到\(stamp.station)扫站牌码 · 免费", "Scan the plate at \(stamp.station) · free"))
+                sectionTitle(t("商家彩色版", "Merchant colour version"))
                 merchantRow(stamp, merchantGot: merchantGot)
                 related(skip: index)
             }
@@ -625,7 +625,7 @@ struct L04StampSheet: View {
                 figure(L04SeasonBadge(glyph: stamp.glyph, kind: got ? .base : .empty, index: stamp.index, size: 150),
                        caption: t("基础版", "Base") + (got ? "" : t(" · 未盖", " · not yet")))
                 figure(L04SeasonBadge(glyph: stamp.glyph, kind: merchantGot ? .merchant : .empty, index: stamp.index, hasMerchant: true, size: 150),
-                       caption: t("商家彩色版", "Merchant color") + (merchantGot ? "" : t(" · 未解锁", " · locked")))
+                       caption: t("商家彩色版", "Merchant colour") + (merchantGot ? "" : t(" · 未解锁", " · locked")))
                     .opacity(merchantGot ? 1 : 0.7)
             }
             .frame(maxWidth: .infinity)

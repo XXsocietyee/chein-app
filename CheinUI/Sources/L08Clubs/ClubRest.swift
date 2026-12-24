@@ -185,7 +185,7 @@ struct ClubMembersPage: View {
             boxed {
                 L08RsBox(
                     symbol: "person",
-                    title: CheinCopy(zh: "登录后查看成员", en: "Sign in to view members"),
+                    title: CheinCopy(zh: "登录后查看成员", en: "Log in to view members"),
                     actions: [L08RsBoxAction(title: L08RsCopy.logIn, run: { session.open("login") })]
                 )
             }
@@ -533,15 +533,15 @@ enum L08MembersCopy {
         case .done:
             return CheinCopy(zh: "已完成", en: "Done")
         case .signedOut:
-            return CheinCopy(zh: "请先登录", en: "Please sign in first")
+            return CheinCopy(zh: "请先登录", en: "Please log in first")
         case .rejected(let message):
-            return message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Not accepted. Try again later") }
-                ?? CheinCopy(zh: "操作未通过，请稍后重试", en: "Not accepted. Try again later")
+            return message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Not accepted. Try again later.") }
+                ?? CheinCopy(zh: "操作未通过，请稍后重试", en: "Not accepted. Try again later.")
         case .notSent(let message):
-            return message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Not sent. Check your connection and try again") }
-                ?? CheinCopy(zh: "没有发送，请检查网络后重试", en: "Not sent. Check your connection and try again")
+            return message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Not sent. Check your connection and try again.") }
+                ?? CheinCopy(zh: "没有发送，请检查网络后重试", en: "Not sent. Check your connection and try again.")
         case .unknown:
-            return CheinCopy(zh: "结果未确认，请稍后刷新查看", en: "Result not confirmed. Refresh later to check")
+            return CheinCopy(zh: "结果未确认，请稍后刷新查看", en: "Result not confirmed. Refresh later to check.")
         }
     }
 }
@@ -647,7 +647,7 @@ struct ClubMinePage: View {
         } else if phase == "signed-out" {
             L08RsBox(
                 symbol: "person",
-                title: CheinCopy(zh: "登录后查看我的俱乐部", en: "Sign in to view my clubs"),
+                title: CheinCopy(zh: "登录后查看我的俱乐部", en: "Log in to view my clubs"),
                 actions: [L08RsBoxAction(title: L08RsCopy.logIn, run: { session.open("login") })]
             )
         } else if phase == "no-permission" {
@@ -923,13 +923,13 @@ struct ClubBadgesPage: View {
         case .done(let message):
             return message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Done") } ?? CheinCopy(zh: "已完成", en: "Done")
         case .signedOut:
-            return CheinCopy(zh: "请先登录", en: "Please sign in first")
+            return CheinCopy(zh: "请先登录", en: "Please log in first")
         case .needsReview(let message), .notSent(let message):
-            return message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Not completed. Refresh and try again") }
-                ?? CheinCopy(zh: "没有完成，请刷新后重试", en: "Not completed. Refresh and try again")
+            return message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Not completed. Refresh and try again.") }
+                ?? CheinCopy(zh: "没有完成，请刷新后重试", en: "Not completed. Refresh and try again.")
         case .unknown(let message):
-            return message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Result not confirmed. It won't be resubmitted automatically") }
-                ?? CheinCopy(zh: "结果未确认，不会自动重复提交", en: "Result not confirmed. It won't be resubmitted automatically")
+            return message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Result not confirmed. It won't be resubmitted automatically.") }
+                ?? CheinCopy(zh: "结果未确认，不会自动重复提交", en: "Result not confirmed. It won't be resubmitted automatically.")
         }
     }
 
@@ -943,7 +943,7 @@ struct ClubBadgesPage: View {
             } else if phase == "signed-out" {
                 L08RsBox(
                     symbol: "person",
-                    title: CheinCopy(zh: "登录后查看勋章", en: "Sign in to view badges"),
+                    title: CheinCopy(zh: "登录后查看勋章", en: "Log in to view badges"),
                     actions: [L08RsBoxAction(title: L08RsCopy.logIn, run: { session.open("login") })]
                 )
             } else if phase == "error" {

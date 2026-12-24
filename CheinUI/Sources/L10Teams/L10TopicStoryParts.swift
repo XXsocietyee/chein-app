@@ -83,7 +83,7 @@ struct L10TopicStoryMenuItem: Identifiable {
             key: "save",
             title: CheinCopy(zh: "收藏", en: "Save"),
             system: "star",
-            outcome: CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it under Me → Saved")
+            outcome: CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it under Me → Saved.")
         ),
         L10TopicStoryMenuItem(
             key: "link",

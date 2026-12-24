@@ -531,8 +531,10 @@ struct EventOpsScreen: View {
         case .refused(let message):
             OfficeInlineError(
                 title: CheinCopy(zh: "提交没有完成", en: "Not submitted"),
-                // Why it was refused, when the answer says so.
-                detail: L09Reason.words(message, else: CheinCopy(zh: "请稍后重试", en: "Please try again later")),
+                // In English a Chinese server sentence would only repeat the title (Not submitted): no detail then.
+                detail: message.isEmpty
+                    ? CheinCopy(zh: "请稍后重试", en: "Please try again later")
+                    : (lang == .en && L09EventOpsText.hasChinese(message) ? nil : Self.serverText(message)),
                 inset: false
             )
             .transition(L09EventOpsMotion.appear)
@@ -553,10 +555,10 @@ struct EventOpsScreen: View {
             )
             .transition(L09EventOpsMotion.appear)
         case .unavailable:
-            OfficeInlineError(title: CheinCopy(zh: "暂不可用", en: "Not available"), inset: false)
+            OfficeInlineError(title: CheinCopy(zh: "暂未开放", en: "Not available yet"), inset: false)
                 .transition(L09EventOpsMotion.appear)
         case .conflict:
-            OfficeInlineError(title: CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again"), inset: false)
+            OfficeInlineError(title: CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again."), inset: false)
                 .transition(L09EventOpsMotion.appear)
         case .notConfirmed, .checking:
             OfficeInlineError(
@@ -735,10 +737,7 @@ struct EventOpsScreen: View {
             }
             OfficeLine(
                 title: item.title.text(lang),
-                // A live series that does not say whether 候补 is on shows neither.
-                subtitle: item.source != nil && item.source?.waitlistEnabled == nil
-                    ? nil
-                    : (item.waitlist ? CheinCopy(zh: "候补开启", en: "Waitlist on") : CheinCopy(zh: "候补关闭", en: "Waitlist off")).text(lang),
+                subtitle: (item.waitlist ? CheinCopy(zh: "候补开启", en: "Waitlist on") : CheinCopy(zh: "候补关闭", en: "Waitlist off")).text(lang),
                 value: (current ? CheinCopy(zh: "编辑中", en: "Editing") : CheinCopy(zh: "编辑未来场次", en: "Edit future sessions")).text(lang),
                 valueColor: current ? CheinColor.success : CheinColor.textSecondary,
                 showsChevron: true
@@ -861,8 +860,7 @@ struct EventOpsScreen: View {
                         title: CheinCopy(zh: "本场已取消", en: "This session canceled").text(lang),
                         subtitle: cancelledSubtitle.text(lang),
                         value: CheinCopy(zh: "已取消", en: "Canceled").text(lang),
-                        // Cancelled is closed, not an error: grey.
-                        valueColor: CheinColor.textTertiary
+                        valueColor: CheinColor.destructive
                     )
                     .transition(L09EventOpsMotion.appear)
                 } else if mode == "cancel-readback" {
@@ -913,7 +911,7 @@ struct EventOpsScreen: View {
                 ? CheinCopy(zh: "本场名册", en: "This session's roster")
                 : rosterHeading(total)
             ) {
-                Button { clubPush(office, page: L09EventOpsLink.customers(clubID: live == nil ? nil : clubID), leaving: $leaving) } label: {
+                Button { clubPush(office, page: "club-customers", leaving: $leaving) } label: {
                     HStack(spacing: CheinRadius.xs / 4) {
                         OfficeText(copy: CheinCopy(zh: "全部客户", en: "All customers"), style: .footnote, weight: .medium, color: CheinColor.textSecondary)
                         Image(systemName: "chevron.right")
@@ -976,14 +974,14 @@ struct EventOpsScreen: View {
     private func correctionNote(_ correction: L09EventOpsCorrection) -> some View {
         HStack(alignment: .center, spacing: CheinRadius.xs / 2) {
             OfficeText(
-                copy: CheinCopy(zh: "可更正至 \(correction.until.zh)", en: "Correctable until \(correction.until.en)"),
+                copy: CheinCopy(zh: "可更正至 \(correction.until)", en: "Correctable until \(correction.until)"),
                 style: .footnote,
                 color: CheinColor.textTertiary
             )
             Button { correctionInfo = true } label: {
                 Image(systemName: "info.circle")
                     .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(CheinColor.destructive)
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     .contentShape(Rectangle())
             }
@@ -997,8 +995,8 @@ struct EventOpsScreen: View {
         .cheinAlert(
             CheinCopy(zh: "签到更正", en: "Check-in corrections").text(lang),
             message: CheinCopy(
-                zh: "活动开始至结束后 48 小时内可更正。本场：\(correction.window.zh)",
-                en: "Corrections are allowed from the start until 48 hours after the end. This session: \(correction.window.en)"
+                zh: "活动开始至结束后 48 小时内可更正。本场：\(correction.window)",
+                en: "Corrections are allowed from the start until 48 hours after the end. This session: \(correction.window)"
             ).text(lang),
             isPresented: $correctionInfo,
             actions: [],
@@ -1016,23 +1014,15 @@ struct EventOpsScreen: View {
             // B.mark uses the original first character even when the full name is localized.
             OfficeMark(name: person.name.zh, diameter: 38)
                 .padding(.trailing, person.phone.zh.isEmpty || typeSize.isAccessibilitySize ? 0 : 5)
-            // HTML `.tx` → 客户详情 of this member (in the club the roster was read for).
-            Button {
-                clubPush(office, page: L09EventOpsLink.customer(memberID: person.id, clubID: live == nil ? nil : clubID), leaving: $leaving)
-            } label: {
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                    OfficeText(copy: person.name, style: .subhead, weight: .medium)
-                    OfficeText(
-                        copy: tab == "waitlist" ? (person.wait ?? CheinCopy(zh: "", en: "")) : (person.phone.zh.isEmpty ? CheinCopy(zh: "未留号码", en: "No number") : person.phone),
-                        style: .caption,
-                        color: CheinColor.textSecondary
-                    )
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+            VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                OfficeText(copy: person.name, style: .subhead, weight: .medium)
+                OfficeText(
+                    copy: tab == "waitlist" ? (person.wait ?? CheinCopy(zh: "", en: "")) : (person.phone.zh.isEmpty ? CheinCopy(zh: "未留号码", en: "No number") : person.phone),
+                    style: .caption,
+                    color: CheinColor.textSecondary
+                )
             }
-            .buttonStyle(ClubPressStyle())
-            .accessibilityHint(Text(CheinCopy(zh: "查看客户", en: "View customer").text(lang)))
+            .frame(maxWidth: .infinity, alignment: .leading)
             // Live numbers are masked and nothing dials them: no call action there.
             if !person.phone.zh.isEmpty && live == nil {
                 OfficeCallButton(label: CheinCopy(zh: "拨打 \(person.name.zh) 的电话", en: "Call \(person.name.en)")) {
@@ -1087,7 +1077,7 @@ struct EventOpsScreen: View {
                 } label: { pickerLabel(time) }
                     .buttonStyle(ClubPressStyle())
                 if !editingNow {
-                    OfficeFieldLabel(title: CheinCopy(zh: "默认负责人", en: "Default lead"))
+                    OfficeFieldLabel(title: CheinCopy(zh: "默认负责人", en: "Default owner"))
                         .padding(.horizontal, CheinSpace.side)
                     Button { sheet = .lead } label: { pickerLabel((leads.indices.contains(lead) ? leads[lead] : Self.ownerLead).text(lang)) }
                         .buttonStyle(ClubPressStyle())
@@ -1137,7 +1127,7 @@ struct EventOpsScreen: View {
             OfficeSection(CheinCopy(zh: "容量与候补", en: "Capacity & waitlist"))
                 .padding(.bottom, -CheinSpace.side)
             OfficeCard {
-                OfficeLine(title: CheinCopy(zh: "默认负责人", en: "Default lead").text(lang), value: leadName.text(lang))
+                OfficeLine(title: CheinCopy(zh: "默认负责人", en: "Default owner").text(lang), value: leadName.text(lang))
                 Divider()
                     .padding(.leading, CheinSpace.side)
                 OfficeLine(title: CheinCopy(zh: "容量", en: "Capacity").text(lang), value: capacityText.text(lang))
@@ -1609,7 +1599,8 @@ struct EventOpsScreen: View {
             )
         }
         let liveLeads: [CheinCopy] = [Self.ownerLead] + hub.leads.map { (person: L09EventLead) -> CheinCopy in
-            L09EventOpsLink.person(person.name)
+            person.name.map { (text: String) -> CheinCopy in CheinCopy(zh: text, en: text) }
+                ?? CheinCopy(zh: "未命名成员", en: "Unnamed member")
         }
         let liveLeadIDs: [Int?] = [nil] + hub.leads.map { (person: L09EventLead) -> Int? in person.id }
         let chosenLead: Int? = leadIDs.indices.contains(lead) ? leadIDs[lead] : nil
@@ -1620,15 +1611,16 @@ struct EventOpsScreen: View {
                     let phone: String = person.phone ?? ""
                     return Person(
                         id: person.id,
-                        name: L09EventOpsLink.person(person.name),
+                        name: person.name.map { (text: String) -> CheinCopy in CheinCopy(zh: text, en: text) }
+                            ?? CheinCopy(zh: "未留姓名", en: "No name"),
                         phone: CheinCopy(zh: phone, en: phone),
                         wait: person.waitState.map { (state: String) -> CheinCopy in Self.waitCopy(state) },
                         version: person.correctionVersion
                     )
                 }
             }
-            if let window = L09EventOpsLink.correction(start: roster.correctionStart, end: roster.correctionEnd) {
-                liveCorrection = window
+            if let start = roster.correctionStart, let end = roster.correctionEnd {
+                liveCorrection = L09EventOpsCorrection(until: end, window: "\(start) – \(end)")
             } else {
                 liveCorrection = nil
             }
@@ -1650,17 +1642,11 @@ struct EventOpsScreen: View {
         // The theme is kept by its id: a read in another order never moves the form to another theme.
         let chosenTopic: Int? = topics.indices.contains(topicIndex) ? topics[topicIndex].id : nil
         let untouched: Bool = formStart == nil || formStart == formStamp
-        var nextTopic: Int = L09RefreshKeep.topicIndex(
+        let nextTopic: Int = L09RefreshKeep.topicIndex(
             of: chosenTopic,
             in: liveTopics.map { (choice: TopicChoice) -> Int in choice.id },
             untouched: untouched
         ) ?? -1
-        // A link that names a theme (`topicId`) opens the form on it, once, before the form is touched.
-        if formStart == nil, let linked = L09EventOpsLink.topicIndex(
-            L09Params.int(params, "topicId"), in: liveTopics.map { (choice: TopicChoice) -> Int in choice.id }
-        ) {
-            nextTopic = linked
-        }
         let leadGone: Bool = L09RefreshKeep.leadLeft(chosen: chosenLead, in: liveLeadIDs) && !untouched
         withAnimation(CheinMotion.push) {
             topics = liveTopics
@@ -1746,10 +1732,9 @@ struct EventOpsScreen: View {
             zhParts.append("集合点 \(point)")
             enParts.append("Meet-up point \(point)")
         }
-        // Our own words for the server's notice (the HTML's line).
         let pay: CheinCopy? = topic.paymentNotice.isEmpty
             ? nil
-            : CheinCopy(zh: "这个主题暂不能在线收款，玩家无法在线报名付费场次", en: "This theme can't take online payments yet, so players can't sign up for paid sessions online")
+            : CheinCopy(zh: topic.paymentNotice, en: "This theme can't take online payments yet, so players can't sign up for paid sessions online")
         return TopicChoice(
             id: topic.id,
             name: name,
@@ -1781,17 +1766,14 @@ struct EventOpsScreen: View {
 
     /// Live: a write this build may not send.
     private func reportLiveWriteClosed() {
-        office.report(CheinCopy(zh: "暂不可用", en: "Not available"), .warning)
+        office.report(CheinCopy(zh: "暂未开放", en: "Not available yet"), .warning)
     }
 
     /// The correction-window caption: the roster's own window when live (hidden when the server sent none).
     private var correctionCaption: L09EventOpsCorrection? {
         if liveLoaded || live != nil || office09 != nil { return liveCorrection }
         #if DEBUG
-        return L09EventOpsCorrection(
-            until: CheinCopy(zh: "12月15日 22:30", en: "Dec 15 22:30"),
-            window: CheinCopy(zh: "12月13日 19:30 – 12月15日 22:30", en: "Dec 13 19:30 – Dec 15 22:30")
-        )
+        return L09EventOpsCorrection(until: "12月15日 22:30", window: "12月13日 19:30 – 12月15日 22:30")
         #else
         return nil
         #endif
@@ -1910,7 +1892,7 @@ struct EventOpsScreen: View {
                 let write: L09EventOpsWrite = .mark(activityID: activityID, memberID: person.id, arrived: arrived, expectedVersion: version)
                 let answer: L09EventOpsCheck = await live.l09EventOpsCheck(write, clubID: clubID, requestID: requestID)
                 if case .current(true) = answer {
-                    office.report(CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again"), .warning)
+                    office.report(CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again."), .warning)
                 } else {
                     office.report(resultCopy(result), .warning)
                 }
@@ -2062,7 +2044,7 @@ struct EventOpsScreen: View {
             return
         }
         if let editing, editing.version == nil || editing.leadMemberID == nil {
-            office.report(CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again"), .warning)
+            office.report(CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again."), .warning)
             liveRun += 1
             return
         }
@@ -2139,7 +2121,7 @@ struct EventOpsScreen: View {
             case .absent:
                 // Not created: the form may send again, with the same request.
                 withAnimation(CheinMotion.push) { flow.checkFoundNothing() }
-                office.report(CheinCopy(zh: "未创建，可重新提交", en: "Not created. You can submit again"), .warning)
+                office.report(CheinCopy(zh: "未创建，可重新提交", en: "Not created. You can submit again."), .warning)
             case .current(let changed):
                 if changed {
                     // The edit applied, or someone else changed the series: read it again.
@@ -2150,7 +2132,7 @@ struct EventOpsScreen: View {
                     liveRun += 1
                 } else {
                     withAnimation(CheinMotion.push) { flow.checkFoundNothing() }
-                    office.report(CheinCopy(zh: "未更新，可重新提交", en: "Not updated. You can submit again"), .warning)
+                    office.report(CheinCopy(zh: "未更新，可重新提交", en: "Not updated. You can submit again."), .warning)
                 }
             case .earlierCreated:
                 // The lock held an older request for this theme: it is created, this form was never sent. The form
@@ -2168,7 +2150,7 @@ struct EventOpsScreen: View {
                     flow.checkFoundNothing()
                     flow.reset()
                 }
-                office.report(CheinCopy(zh: "未更新，可重新提交", en: "Not updated. You can submit again"), .warning)
+                office.report(CheinCopy(zh: "未更新，可重新提交", en: "Not updated. You can submit again."), .warning)
                 liveRun += 1
             case .exists:
                 // The first request arrived: show its series, never create another.
@@ -2205,19 +2187,24 @@ struct EventOpsScreen: View {
         return nil
     }
 
+    /// A server sentence: as sent in Chinese; in English only when it has no Chinese characters, else Not submitted.
+    static func serverText(_ message: String) -> CheinCopy {
+        CheinCopy(zh: message, en: L09EventOpsText.hasChinese(message) ? "Not submitted" : message)
+    }
+
     /// The answer of a write as one line (marks and cancel).
     private func resultCopy(_ result: L09EventOpsWriteResult) -> CheinCopy {
         switch result {
         case .done: return CheinCopy(zh: "已完成", en: "Done")
         case .refused(let message):
-            return L09Reason.words(message, else: CheinCopy(zh: "提交没有完成", en: "Not submitted"))
-        case .conflict: return CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again")
+            return message.isEmpty ? CheinCopy(zh: "提交没有完成", en: "Not submitted") : Self.serverText(message)
+        case .conflict: return CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again.")
         case .notConfirmed: return CheinCopy(zh: "未确认", en: "Not confirmed")
         case .pending(let message):
-            return L09Reason.words(message, else: CheinCopy(zh: "结果待确认", en: "Pending confirmation"))
+            return message.isEmpty ? CheinCopy(zh: "结果待确认", en: "Pending confirmation") : Self.serverText(message)
         case .network: return CheinCopy(zh: "网络连接失败", en: "Network connection failed")
         case .signedOut: return CheinCopy(zh: "登录已失效", en: "Signed out")
-        case .unavailable: return CheinCopy(zh: "暂不可用", en: "Not available")
+        case .unavailable: return CheinCopy(zh: "暂未开放", en: "Not available yet")
         }
     }
 
@@ -2266,8 +2253,8 @@ struct EventOpsScreen: View {
             let text = L09EventOpsZone.sessionText(at, zone: zone, phone: phone)
             when = CheinCopy(zh: text.zh, en: text.en)
         } else {
-            // No readable moment: our own words, never the server's raw text or a dash.
-            when = CheinCopy(zh: "时间待定", en: "Time TBD")
+            let raw: String = row.rawText ?? "—"
+            when = CheinCopy(zh: raw, en: raw)
         }
         var zh: [String] = []
         var en: [String] = []
@@ -2352,7 +2339,7 @@ struct EventOpsScreen: View {
                 }
             }
         case .lead:
-            OfficeSheet(title: CheinCopy(zh: "默认负责人", en: "Default lead"), fitsContent: true, onClose: { sheet = nil }) {
+            OfficeSheet(title: CheinCopy(zh: "默认负责人", en: "Default owner"), fitsContent: true, onClose: { sheet = nil }) {
                 ForEach(Array(leads.enumerated()), id: \.offset) { index, item in
                     choiceRow(title: item.text(lang), selected: index == lead) {
                         lead = index
@@ -2461,7 +2448,7 @@ struct EventOpsScreen: View {
             sendCancel()
             return
         }
-        office.report(CheinCopy(zh: "正在提交取消…", en: "Submitting cancellation…"), .light)
+        office.report(CheinCopy(zh: "正在提交取消…", en: "Submitting cancellation…"), .success)
         cancelling = true
     }
 
@@ -2474,7 +2461,7 @@ struct EventOpsScreen: View {
         }
         let reason: String = cancelReason.trimmingCharacters(in: .whitespacesAndNewlines)
         guard cancelFlow.offersCancel, let requestID = cancelFlow.begin() else { return }
-        office.report(CheinCopy(zh: "正在提交取消…", en: "Submitting cancellation…"), .light)
+        office.report(CheinCopy(zh: "正在提交取消…", en: "Submitting cancellation…"), .success)
         Task { @MainActor in
             let result: L09EventOpsWriteResult = await live.l09EventOpsSend(
                 .cancel(activityID: activityID, reason: reason), clubID: clubID, requestID: requestID
@@ -2496,7 +2483,11 @@ struct EventOpsScreen: View {
                     office.report(resultCopy(result), .warning)
                 } else {
                     // Sent and held: the first cancel may still be carried out. No second cancel; 结果待确认 and 刷新.
-                    cancelFailure = nil
+                    if case .pending(let message) = result, !message.isEmpty {
+                        cancelFailure = Self.serverText(message)
+                    } else {
+                        cancelFailure = nil
+                    }
                     withAnimation(CheinMotion.push) { mode = "cancel-readback" }
                 }
             }

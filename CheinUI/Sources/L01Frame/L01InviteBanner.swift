@@ -163,7 +163,7 @@ private struct L01InviteBannerModifier: ViewModifier {
         .simultaneousGesture(swipeUp)
         .padding(.horizontal, 10)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(CheinCopy(zh: "通知：\(invite.inviterName)邀请你加入\(invite.teamTitle.zh)", en: "Notification: \(invite.inviterName) invited you to \(invite.teamTitle.en)").text(lang)))
+        .accessibilityLabel(Text(CheinCopy(zh: "通知：\(invite.inviterName)邀请你加入\(invite.teamTitle.zh)", en: "Notification: Lin Xia invited you to \(invite.teamTitle.en)").text(lang)))
         .accessibilityHint(Text(CheinCopy(zh: "打开组队邀请", en: "Opens the team invite").text(lang)))
         .accessibilityAction(named: Text(CheinCopy(zh: "关闭通知", en: "Dismiss notification").text(lang))) { shown = false }
         .accessibilityIdentifier("home.inviteBanner")

@@ -1,6 +1,5 @@
 import SwiftUI
 import CheinDesign
-import CheinAssets
 
 // G2 parity pieces of the 收集册 pages (p3.js `plainFill`, `artBtn`, badge pins). Lane L05P.
 
@@ -60,8 +59,8 @@ struct L05AlbFill: View {
 }
 
 /// `.xcx-art` + button: the empty-state figure (168 × 150), a 15 pt semibold line, a centred white button.
-/// The figure is the kit's `CheinEmptyFigure` (empty_state_bg + empty_state_figure, as vectors) for every state, as
-/// p3.js draws `xcxArt`; `symbol` is no longer drawn.
+/// The figure asset (empty_state_figure / empty_state_bg) is not in CheinAssets yet, so a symbol on the
+/// figure's soft disc stands in (kit request in report-L05P).
 struct L05AlbArt: View {
     let title: CheinCopy
     var symbol: String = "tray"
@@ -74,7 +73,17 @@ struct L05AlbArt: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            CheinEmptyFigure(width: figureWidth, height: figureHeight)
+            ZStack {
+                Ellipse()
+                    .fill(CheinColor.surface)
+                    .padding(.horizontal, CheinRadius.xs - 2)
+                    .padding(.top, CheinRadius.xs)
+                Image(systemName: symbol)
+                    .font(.chein(.largeTitle, weight: .regular))
+                    .foregroundStyle(CheinColor.textTertiary)
+            }
+            .frame(width: figureWidth, height: figureHeight)
+            .accessibilityHidden(true)
             L05Text(copy: title, style: .subhead, weight: .semibold, align: .center)
                 .padding(.top, CheinSpace.side + 2)
                 .accessibilityAddTraits(.isHeader)

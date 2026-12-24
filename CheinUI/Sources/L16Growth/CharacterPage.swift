@@ -77,7 +77,7 @@ struct CharacterPage: View {
         _phase = State(initialValue: state)
     }
 
-    private var title: CheinCopy { CheinCopy(zh: "我的角色卡", en: "My role cards") }
+    private var title: CheinCopy { CheinCopy(zh: "我的角色卡", en: "My character cards") }
     private var template: Bool { phase == "template" }
     private var running: Bool { phase == "running" }
 
@@ -149,7 +149,7 @@ struct CharacterPage: View {
                 phase = "normal"
             }
         case "no-permission":
-            return L16CharStatus(symbol: "lock", title: CheinCopy(zh: "无权查看角色卡", en: "You can’t view this card"), detail: CheinCopy(zh: "只能查看自己参与的主题", en: "Only themes you played"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) {
+            return L16CharStatus(symbol: "lock", title: CheinCopy(zh: "无权查看角色卡", en: "You can’t view this card"), detail: CheinCopy(zh: "只能查看自己参与的主题", en: "Only topics you played"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) {
                 phase = "normal"
             }
         case "unavailable":
@@ -254,7 +254,7 @@ struct CharacterPage: View {
             L16ListCard {
                 trait(glyph: "眼", CheinCopy(zh: "老城区的眼睛", en: "Eyes of the old town"), detail: CheinCopy(zh: "侧面 · 记得每条弄堂的近路", en: "Trait · knows every shortcut"))
                 L16Hairline(leading: L16Metric.rowInset + L16Metric.tile + CheinRadius.s + CheinRadius.xs / 4)
-                trait(glyph: "船", CheinCopy(zh: "欠了船夫一个人情", en: "A favor from the boatman"), detail: CheinCopy(zh: "本局特质 · 码头节点免费过关一次", en: "Run trait · one free pass at the docks"))
+                trait(glyph: "船", CheinCopy(zh: "欠了船夫一个人情", en: "A favour from the boatman"), detail: CheinCopy(zh: "本局特质 · 码头节点免费过关一次", en: "Run trait · one free pass at the docks"))
             }
         }
     }
@@ -317,7 +317,7 @@ struct CharacterPage: View {
         L16Sheet(title: attr.label, fits: true, onConfirm: { sheet = nil }) {
             VStack(spacing: 0) {
                 L16CharKV(name: CheinCopy(zh: "当前", en: "Current").text(lang), value: "\(attr.value) / \(attr.max)")
-                L16CharKV(name: CheinCopy(zh: "保留范围", en: "Kept for").text(lang), value: attr.scope.text(lang))
+                L16CharKV(name: CheinCopy(zh: "保留范围", en: "Scope kept").text(lang), value: attr.scope.text(lang))
             }
             Text(attr.about.text(lang))
                 .font(.chein(.body))

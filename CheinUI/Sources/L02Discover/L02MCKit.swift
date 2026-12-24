@@ -58,7 +58,7 @@ enum L02MCCopy {
     static let permOff = CheinCopy(zh: "定位权限未开启", en: "Location permission is off")
     static let permAccess = CheinCopy(zh: "打开设置开启定位权限", en: "Open Settings to enable location permission")
     static let askTitle = CheinCopy(zh: "允许城瘾使用你的位置？", en: "Allow Chein to use your location?")
-    static let askMsg = CheinCopy(zh: "在系统设置中允许定位后，地图会显示你附近的活动和据点。", en: "After you allow location in system settings, the map shows events and spots near you.")
+    static let askMsg = CheinCopy(zh: "在系统设置中允许定位后，地图会显示你附近的活动和据点。", en: "After you allow location in system settings, the map shows events and bases near you.")
     static let retryConn = CheinCopy(zh: "重试连接", en: "Retry connection")
     static let nearby = CheinCopy(zh: "附近活动", en: "Nearby events")
     static let loadFail = CheinCopy(zh: "活动加载失败", en: "Couldn't load event")
@@ -73,7 +73,7 @@ enum L02MCCopy {
     static let allLoaded = CheinCopy(zh: "已加载全部结果", en: "All results loaded")
     static let linkedRoute = CheinCopy(zh: "关联主题路线", en: "Linked theme route")
     static let noAddress = CheinCopy(zh: "位置暂未提供", en: "Location not provided yet")
-    static let poiDetail = CheinCopy(zh: "查看据点详情", en: "View spot details")
+    static let poiDetail = CheinCopy(zh: "查看据点详情", en: "View stronghold details")
     static let eventDetail = CheinCopy(zh: "查看活动详情", en: "View event details")
     static let linkedTheme = CheinCopy(zh: "查看关联主题", en: "View linked themes")
     static let showAll = CheinCopy(zh: "显示全部活动", en: "Show all events")
@@ -372,7 +372,8 @@ struct L02MCTeardrop: View {
     let symbol: String
 
     var body: some View {
-        L02Glyph(symbol, .subhead, weight: .bold)
+        Image(systemName: symbol)
+            .font(.chein(.subhead, weight: .bold))
             .foregroundStyle(CheinColor.primaryText)
             .frame(width: L02MCMetric.pin, height: L02MCMetric.pin)
             .background {
@@ -511,7 +512,8 @@ struct L02MCActCard: View {
 
     private func meta(_ icon: String, _ text: String) -> some View {
         HStack(spacing: CheinRadius.xs - 2) {
-            L02Glyph(icon, .footnote)
+            Image(systemName: icon)
+                .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .accessibilityHidden(true)
             Text(text)
@@ -571,7 +573,8 @@ struct L02MCAddressSheet: View {
             // The drawn map is sample art with fixed street names: never under a real address.
             if showsMap, CheinData.samplesAllowed { miniMap }
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
-                CheinPin(style: .caption)
+                Image(systemName: "mappin")
+                    .font(.chein(.caption))
                     .accessibilityHidden(true)
                 Text(CheinMapApp.usable(address) ?? L02MCCopy.noAddress.l02(lang))
                     .l02Wrap()

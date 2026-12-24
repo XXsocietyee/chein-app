@@ -111,7 +111,7 @@ struct MarketMembershipScreen: View {
                 case "error":
                     L12Unavailable(
                         symbol: "wifi.slash",
-                        title: L12Copy.r2MembershipFailed.text(lang),
+                        title: L12Copy.r2LoadFailed.text(lang),
                         detail: L12Copy.r2CheckNetwork.text(lang),
                         actionTitle: L12Copy.r2TryAgain.text(lang),
                         busy: retrying

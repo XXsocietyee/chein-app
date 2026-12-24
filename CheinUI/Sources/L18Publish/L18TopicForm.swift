@@ -74,9 +74,7 @@ enum L18TopicForm {
             }
             let flow: [TopicEditorScreen.Block] = Self.blocks(row, chapterID: id, stops: stops, chapterIDs: chapterIDs)
             // A stored story flow comes back whole as blocks (its 开场白 is the first paragraph); a plain story is one paragraph.
-            // The flow's first paragraph is the 开场白: the chapter shows 剧情已写 and the wire sends it once.
-            let opening: String = flow.first.flatMap { $0.type == "text" ? $0.text : nil } ?? ""
-            let story: String = flow.isEmpty ? row.story : opening
+            let story: String = flow.isEmpty ? row.story : ""
             let blocks: [TopicEditorScreen.Block] = flow.isEmpty
                 ? [TopicEditorScreen.Block(id: id + "-b", type: "text", text: row.story, node: "", playing: false, img: 0)]
                 : flow

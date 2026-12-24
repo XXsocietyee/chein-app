@@ -192,7 +192,7 @@ struct JourneyXmasPage: View {
                 }
                 .overlay(alignment: .topTrailing) {
                     if litCount(city, index: index) > 0 {
-                        Text(CheinCopy(zh: "已点亮 \(litCount(city, index: index))", en: "\(litCount(city, index: index)) lit").text(lang))
+                        Text(CheinCopy(zh: "已点亮 \(litCount(city, index: index))", en: "Lit up \(litCount(city, index: index))").text(lang))
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(CheinColor.primaryText)
                             .padding(.horizontal, CheinRadius.xs)
@@ -215,7 +215,7 @@ struct JourneyXmasPage: View {
         let base = lang == .en ? "\(city.name.en), \(countCopy(city).en)" : "\(city.name.zh)，\(countCopy(city).zh)"
         let lit = litCount(city, index: index)
         guard lit > 0 else { return base }
-        return lang == .en ? "\(base), \(lit) lit" : "\(base)，已点亮 \(lit)"
+        return lang == .en ? "\(base), lit up \(lit)" : "\(base)，已点亮 \(lit)"
     }
 
     /// Prototype: 2 on the first card; live: cards collected on this device for the city.
@@ -309,7 +309,8 @@ struct JourneyXmasCityPage: View {
             if book {
                 L05DragSheet(
                     full: true,
-                    title: CheinCopy(zh: "\(city.name.zh) · 圣诞树图鉴", en: "\(city.name.en) · Christmas tree collection"),
+                    title: CheinCopy(zh: "\(city.name.zh) · 圣诞树图鉴", en: "\(city.name.en) · Christmas tree codex"),
+                    controls: .closeAndDone,
                     onDismiss: { book = false }
                 ) {
                     L05XmsBookSheet(city: city, lit: litCount, perTree: L05JourneyLive.data == nil, say: say)
@@ -385,8 +386,6 @@ struct JourneyXmasCityPage: View {
             }
         }
         .background(L05XmsTheme.map)
-        // The flip card covers the page: the edge swipe must not pop the page under it (lane-back-1224).
-        .cheinSystemSwipeBack(state == "chosen" && huntOpen ? false : nil)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(navCopy.text(lang)))
     }
@@ -498,7 +497,7 @@ struct JourneyXmasCityPage: View {
             L05XmsSmallButton(title: CheinCopy(zh: "重新开始", en: "Start over")) {
                 ask = L05Ask(
                     title: CheinCopy(zh: "重新开始？", en: "Start over?"),
-                    message: CheinCopy(zh: "上次的进度会清空", en: "Your progress will be cleared"),
+                    message: CheinCopy(zh: "上次的进度会清空", en: "Your last progress will be cleared"),
                     confirm: CheinCopy(zh: "重新开始", en: "Start over"),
                     destructive: true
                 ) { state = "normal" }
@@ -616,13 +615,13 @@ struct JourneyXmasCityPage: View {
         var list: [(CheinCopy, Bool)] = [
             (CheinCopy(
                 zh: "故事约 \(L05Format.hours(route.story, .zh))，比走路长，可以坐下来听；中途可「今天先到这儿」，改天接着走",
-                en: "About \(L05Format.hours(route.story, .en)) of story, longer than the walk. You can sit and listen, pause with “Stop here for today,” and pick it up another day."
+                en: "About \(L05Format.hours(route.story, .en)) of story, longer than the walk. You can sit and listen, pause with “Stop here for today,” and pick it up another day"
             ), false)
         ]
         if route.rests > 0 {
             list.append((CheinCopy(
                 zh: "\(route.rests) 处可以歇脚、上洗手间、暖和一下",
-                en: "\(route.rests) \(route.rests == 1 ? "place" : "places") where you can rest, use the restroom, and warm up"
+                en: "\(route.rests) places where you can rest, use the restroom, and warm up"
             ), false))
         }
         list.append((CheinCopy(zh: "建议：\(city.best.zh)", en: "Tip: \(city.best.en)"), false))

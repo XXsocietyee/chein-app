@@ -126,10 +126,6 @@ public protocol L13OrdersData: AnyObject {
     func order(id: String) async -> CheinLoad<L13Order>
     /// `/api/registration/my`, already filtered to the tickets the wallet holds (MP 票夹 rule F13).
     func tickets() async -> CheinLoad<[L13Ticket]>
-    /// The own part of 票夹 (usable and refunding tickets, upcoming ones, or the failure). Defaults to `tickets()`.
-    func walletOwn() async -> L13WalletOwn
-    /// The claimed companion seats (MP 同伴席位), in the server's order; a failed read is no seats. Defaults to none.
-    func walletSeats() async -> [L13Ticket]
     /// The owner's coupon history (`coupon-wallet`).
     func coupons() async -> CheinLoad<[L13Coupon]>
     /// One coupon of the owner (`coupon-detail?id=`).
@@ -153,58 +149,6 @@ public extension L13OrdersData {
     /// Who may read 票夹 (ticket-wallet, ticket-detail). Every provider but the Debug fixture wallet uses `access`.
     var ticketAccess: L13Access { access }
     var invoicesOpen: Bool { false }
-    func walletOwn() async -> L13WalletOwn {
-        switch await tickets() {
-        case .loaded(let rows): return L13WalletOwn(usable: rows, upcoming: [])
-        case .empty: return L13WalletOwn(usable: [], upcoming: [])
-        case .failed(let message): return L13WalletOwn(usable: [], upcoming: [], failure: message)
-        case .loading: return L13WalletOwn(usable: [], upcoming: [], failure: "")
-        }
-    }
-    func walletSeats() async -> [L13Ticket] { [] }
-}
-
-/// The own tickets of one 票夹 read: usable (and refunding) ones, upcoming ones, or the read's failure message.
-public struct L13WalletOwn: Sendable {
-    public let usable: [L13Ticket]
-    public let upcoming: [L13Ticket]
-    /// Nil when the read came back.
-    public let failure: String?
-
-    public init(usable: [L13Ticket], upcoming: [L13Ticket], failure: String? = nil) {
-        self.usable = usable
-        self.upcoming = upcoming
-        self.failure = failure
-    }
-
-    var holdsTickets: Bool { failure == nil && !(usable.isEmpty && upcoming.isEmpty) }
-}
-
-/// One read of 票夹: what the page shows, and whether the own tickets failed behind seats that still show.
-public struct L13WalletRead: Sendable {
-    public let load: CheinLoad<[L13Ticket]>
-    /// The own tickets could not be read but claimed seats show: the page says the failure once (刷新失败).
-    public let ownFailed: Bool
-
-    public init(load: CheinLoad<[L13Ticket]>, ownFailed: Bool) {
-        self.load = load
-        self.ownFailed = ownFailed
-    }
-}
-
-/// MP signup (`subpackageMember/signup/index.js` 293–300): claimed companion seats join the deck after the usable
-/// tickets and before the upcoming ones, in the server's order. A failed seat read is an empty list (the tickets
-/// show as before); seats with failed own tickets still show, and the failure is said once.
-public enum L13WalletMerge {
-    /// `ownFailure` is the own read's failure message (nil when it came back); `usable` / `upcoming` are then ignored.
-    public static func merge(usable: [L13Ticket], upcoming: [L13Ticket], ownFailure: String?, seats: [L13Ticket]) -> L13WalletRead {
-        if let ownFailure {
-            if seats.isEmpty { return L13WalletRead(load: .failed(message: ownFailure), ownFailed: false) }
-            return L13WalletRead(load: .loaded(seats), ownFailed: true)
-        }
-        let rows = usable + seats + upcoming
-        return L13WalletRead(load: rows.isEmpty ? .empty : .loaded(rows), ownFailed: false)
-    }
 }
 
 /// Copy the live pages need beyond the prototype's own lines.
@@ -264,53 +208,11 @@ extension L13Session {
         }
     }
 
-    /// 票夹: the own tickets and the claimed seats are read at the same time. Own tickets show as soon as they are
-    /// read and the seats join when they come (`seatJoin`, taken by the wallet page with `l13JoinedSeats`, which
-    /// keeps the shown card by id in the same step); only a player without an own ticket waits for the
-    /// seats, so the empty wallet never shows too early. A failed own read over own tickets on screen keeps the
-    /// deck as it is (#1088) and the caller says 刷新失败 once; seats alone over a failed read show only when no own
-    /// ticket was shown.
     func l13LoadTickets(_ data: L13OrdersData) async -> String {
-        liveTicketsOwnFailed = false
-        seatJoin?.cancel()
-        seatJoin = nil
         if data.ticketAccess == .signedOut { return "signed-out" }
-        seatGeneration += 1
-        let generation = seatGeneration
-        let seatRead = Task { @MainActor in await data.walletSeats() }
-        let own = await data.walletOwn()
-        // A read the page left: nothing stored, nothing said.
-        guard !Task.isCancelled else {
-            seatRead.cancel()
-            return "cancelled"
-        }
-        if own.failure != nil, (liveTickets ?? []).contains(where: { !$0.seat }) {
-            seatRead.cancel()
-            return "error"
-        }
-        if own.holdsTickets {
-            // On screen now, with the seats already shown kept in place until the new ones come.
-            let shownSeats = (liveTickets ?? []).filter(\.seat)
-            liveTickets = own.usable + shownSeats + own.upcoming
-            seatJoin = Task { @MainActor [weak self] in
-                let seats = await seatRead.value
-                guard !Task.isCancelled, let self, self.seatGeneration == generation else { return nil }
-                let read = L13WalletMerge.merge(usable: own.usable, upcoming: own.upcoming, ownFailure: nil, seats: seats)
-                if case .loaded(let rows) = read.load { return rows }
-                return nil
-            }
-            seatJoinCount += 1
-            return "normal"
-        }
-        let seats = await seatRead.value
-        guard !Task.isCancelled else { return "cancelled" }
-        let read = L13WalletMerge.merge(usable: own.usable, upcoming: own.upcoming, ownFailure: own.failure, seats: seats)
-        liveTicketsOwnFailed = read.ownFailed
-        switch read.load {
+        switch await data.tickets() {
         case .loaded(let rows):
             liveTickets = rows
-            // Seats show over a failed own read: said once, the page's way (刷新失败).
-            if read.ownFailed, !rows.isEmpty { toast(L13Copy.refreshFailedRetry, haptic: .error) }
             return rows.isEmpty ? "empty" : "normal"
         case .empty:
             liveTickets = []
@@ -318,18 +220,6 @@ extension L13Session {
         case .failed, .loading:
             return "error"
         }
-    }
-
-    /// The deck of the last read with its seats, once they have come; nil when a newer read replaced it, it was
-    /// taken already, or there is none. Nothing is stored here: the caller stores the list and keeps its card in
-    /// one step (`L13TicketWalletView.joinSeats`).
-    func l13JoinedSeats() async -> [L13Ticket]? {
-        guard let join = seatJoin else { return nil }
-        let generation = seatGeneration
-        let rows = await join.value
-        guard !Task.isCancelled, generation == seatGeneration, seatJoin != nil else { return nil }
-        seatJoin = nil
-        return rows
     }
 
     func l13LoadCoupons(_ data: L13OrdersData) async -> String {
@@ -429,7 +319,7 @@ struct L13TicketDetailLoading: View {
                     session.go(CheinLink.to("login"))
                 }
             } else if failed {
-                L13StatusBlock(title: L13Copy.walletError, detail: L13StateCopy.errorDetail, symbol: "wifi.slash", actionTitle: L13StateCopy.tryAgain) {
+                L13StatusBlock(title: L13Copy.walletError, detail: L13Copy.walletErrorDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
                     failed = false
                     Task { await load() }
                 }

@@ -320,7 +320,6 @@ struct L13OrderDetailPage: View {
                         kv(L13Copy.meeting, address.text(lang)) {
                             session.openMap(address)
                         }
-                        .cheinMenuSource()
                     }
                     if order.org.text(lang).isEmpty == false {
                         kv(L13ParityCopy.host, order.org.text(lang))

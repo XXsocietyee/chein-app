@@ -346,7 +346,7 @@ enum AccountSample {
             return C("昵称只能用文字、数字和 _ # - . · 空格", "Nicknames can only use letters, numbers, _ # - . · and spaces")
         }
         if takenNicknames.contains(value), value != current {
-            return C("这个昵称已被占用，换一个试试", "That nickname is taken. Try another")
+            return C("这个昵称已被占用，换一个试试", "That nickname is taken, try another")
         }
         return nil
     }
@@ -1483,10 +1483,7 @@ struct AccountToggleRow: View {
             Button(action: flip) {
                 AccountRowLayout.line(typeSize, spacing: 12).callAsFunction {
                     if let systemImage {
-                        Group {
-                            // The HTML's drop pin (`ic('pin')`), not SF `mappin`.
-                            if systemImage == "mappin" { CheinPin(style: .body) } else { Image(systemName: systemImage) }
-                        }
+                        Image(systemName: systemImage)
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(Color.white)
                             .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
@@ -1713,7 +1710,7 @@ enum AccountLinks {
         "report": C("举报", "Report"),
         "club-apply": C("成为主理人", "Become a club host"),
         "merchant-intro": C("成为商家", "Partner with Chein"),
-        "merchant-home": C("商家工作台", "Merchant dashboard"),
+        "merchant-home": C("商家工作台", "Merchant workbench"),
         "my-likes": C("我的收藏", "Saved"),
         "invite": C("邀请记录", "Invite history"),
         "widgets-gallery": C("小组件", "Widgets"),
@@ -1722,9 +1719,9 @@ enum AccountLinks {
         "appeal": C("我的申诉", "My appeals"),
         "report-list": C("我的举报", "My reports"),
         "invoice-list": C("我的发票", "My invoices"),
-        "privacy-nearby": C("附近可见", "Nearby visibility"),
+        "privacy-nearby": C("附近可见", "Nearby Visibility"),
         "withdraw-history": C("提现记录", "Withdrawal history"),
-        "ticket-wallet": C("票夹", "Ticket wallet"),
+        "ticket-wallet": C("票夹", "Tickets"),
         "order-list": C("我的订单", "My orders"),
         "my-teams": C("我的队伍", "My teams"),
         "roam": C("漫游", "Roam"),

@@ -407,20 +407,16 @@ fileprivate struct L01OnbPill: View {
 fileprivate struct L01OnbTopBar: View {
     let step: Int
     @EnvironmentObject private var session: L01Session
-    @Environment(\.cheinSystemBack) private var systemBack
 
     var body: some View {
-        // FRAME-STACK-29: on a system push the system back sits in this row's place, over a clear bar.
-        if !systemBack {
-            HStack {
-                CheinBackButton { session.back() }
-                    .background(.ultraThinMaterial, in: Circle())
-                    .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.16), lineWidth: 0.5))
-                Spacer()
-            }
-            .frame(minHeight: CheinHit.minimum)
-            .padding(.horizontal, CheinSpace.side)
+        HStack {
+            CheinBackButton { session.back() }
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.16), lineWidth: 0.5))
+            Spacer()
         }
+        .frame(minHeight: CheinHit.minimum)
+        .padding(.horizontal, CheinSpace.side)
     }
 }
 
@@ -560,7 +556,7 @@ struct OnbHeroPage: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .l01OnbRise(2)
                     .padding(.bottom, 12)
-                L01Text(CheinCopy(zh: "走到哪里，就在哪里盖一枚印。", en: "Wherever you walk, leave a stamp."))
+                L01Text(CheinCopy(zh: "走到哪里，就在哪里盖一枚印。", en: "Wherever you walk, leave a seal."))
                     .font(.chein(.body))
                     .lineSpacing(4) // a1 `.onb-sub`: 17 px, #D8CFC2
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.86))
@@ -724,7 +720,7 @@ struct OnbLocationPage: View {
         case "loc-allowed":
             heading(
                 CheinCopy(zh: "雾，开始散了", en: "The fog is lifting"),
-                CheinCopy(zh: "在你站的地方，盖第一枚印。", en: "Get your first stamp where you stand.")
+                CheinCopy(zh: "在你站的地方，盖第一枚印。", en: "Stamp your first seal where you stand.")
             )
             preview.l01OnbRise(1)
             allowedStatus
@@ -734,11 +730,11 @@ struct OnbLocationPage: View {
         case "loc-reduced":
             heading(
                 CheinCopy(zh: "你开启的是大致位置", en: "You chose approximate location"),
-                CheinCopy(zh: "照样能玩，少数玩法要精确位置。", en: "You can still play; a few games need precise location.")
+                CheinCopy(zh: "照样能玩，少数玩法要精确位置。", en: "You can still play; a few modes need precise location.")
             )
             preview.l01OnbRise(1)
             capabilityList(yes: [
-                CheinCopy(zh: "盖下你所在街区的印章", en: "Stamp the neighborhood you're in"),
+                CheinCopy(zh: "盖下你所在街区的印章", en: "Stamp the neighbourhood you're in"),
                 CheinCopy(zh: "按街区粗略点亮迷雾", en: "Clear the fog roughly, block by block"),
                 CheinCopy(zh: "浏览附近的主题和活动", en: "Browse themes and events nearby")
             ], no: [
@@ -755,7 +751,7 @@ struct OnbLocationPage: View {
             capabilityList(yes: [
                 CheinCopy(zh: "选一座城市，在地图上自由漫游", en: "Pick a city and roam the map freely"),
                 CheinCopy(zh: "浏览主题、活动和俱乐部", en: "Browse themes, events and clubs"),
-                CheinCopy(zh: "选你现在所在的区，盖一枚起点印", en: "Choose the district you're in and get a starter stamp")
+                CheinCopy(zh: "选你现在所在的区，盖一枚起点印", en: "Choose the district you're in and stamp a starter seal")
             ], no: [
                 CheinCopy(zh: "边走边点亮迷雾、到站打卡", en: "Clear fog as you walk, or check in at stops")
             ])
@@ -775,12 +771,12 @@ struct OnbLocationPage: View {
         VStack(spacing: 10) {
             switch bodyState {
             case "loc-allowed":
-                L01OnbPill(title: CheinCopy(zh: "盖第一枚印", en: "Get your first stamp")) {
+                L01OnbPill(title: CheinCopy(zh: "盖第一枚印", en: "Stamp your first seal")) {
                     session.autoAdvance = false
                     session.open(CheinLink.to("onb-stamp"))
                 }
             case "loc-reduced":
-                L01OnbPill(title: CheinCopy(zh: "打开精确位置", en: "Turn on precise location")) {
+                L01OnbPill(title: CheinCopy(zh: "打开精确位置", en: "Turn On Precise Location")) {
                     session.setState("onb-location", "loc-precise")
                 }
                 L01OnbPill(title: CheinCopy(zh: "先用大致位置继续", en: "Continue with approximate location"), kind: .secondary, haptic: .light) {
@@ -793,7 +789,7 @@ struct OnbLocationPage: View {
                     session.open(CheinLink.to("onb-stamp"))
                 }
                 if loginHost.isPreview {
-                    L01OnbPill(title: CheinCopy(zh: "去设置开启", en: "Turn on in Settings"), kind: .secondary, haptic: .light) {
+                    L01OnbPill(title: CheinCopy(zh: "去设置开启", en: "Turn On in Settings"), kind: .secondary, haptic: .light) {
                         session.toast(CheinCopy(zh: "演示：将打开「设置 › 城瘾 › 位置」", en: "Demo: this would open Settings › Chein › Location"))
                     }
                 }
@@ -1407,8 +1403,8 @@ struct OnbStampPage: View {
                     location.l01OnbRise(0)
                     // `.onb-h2`: 800 34 px / 1.18.
                     L01OnbHeadline(copy: manual
-                        ? CheinCopy(zh: "从这里开始，\n盖下第一枚印", en: "Start here:\nget your first stamp.")
-                        : CheinCopy(zh: "在你站的地方，\n盖下第一枚印", en: "Where you stand,\nget your first stamp."),
+                        ? CheinCopy(zh: "从这里开始，\n盖下第一枚印", en: "Start here:\nstamp your first seal.")
+                        : CheinCopy(zh: "在你站的地方，\n盖下第一枚印", en: "Where you stand,\nstamp your first seal."),
                                    size: 34, lineHeight: 1.18, tracking: 0.5)
                         .foregroundStyle(CheinColor.textPrimary)
                         .padding(.bottom, 10)
@@ -1462,9 +1458,9 @@ struct OnbStampPage: View {
         case "stamp-manual":
             CheinCopy(zh: "这是一枚起点印，不需要定位。开启定位后，走过的街道会自己亮起来。", en: "This is a starter stamp, no location needed. Turn on location and the streets you walk will light up by themselves.")
         case "stamp-approx":
-            CheinCopy(zh: "大致位置就够了：这一枚属于你所在的整个街区。", en: "Approximate is enough: this stamp covers your whole neighborhood.")
+            CheinCopy(zh: "大致位置就够了：这一枚属于你所在的整个街区。", en: "Approximate is enough: this stamp covers your whole neighbourhood.")
         default:
-            CheinCopy(zh: "不用走路。这一枚，属于你此刻所在的街区。", en: "No walking needed. This one belongs to the neighborhood you're in right now.")
+            CheinCopy(zh: "不用走路。这一枚，属于你此刻所在的街区。", en: "No walking needed. This one belongs to the neighbourhood you're in right now.")
         }
     }
 
@@ -1561,7 +1557,7 @@ struct OnbStampPage: View {
                 CheinRadius.continuous(4)
                     .fill(CheinColor.textPrimary)
                     .frame(width: CheinSpace.side, height: CheinSpace.side)
-                L01Text(CheinCopy(zh: "漫游护照 1 枚", en: "Roam passport · 1 stamp"))
+                L01Text(CheinCopy(zh: "漫游护照 1 枚", en: "Roam Passport · 1 stamp"))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
             }
@@ -1599,7 +1595,7 @@ struct OnbStampPage: View {
                     .accessibilityAddTraits(.isImage)
                     .accessibilityLabel(Text(CheinCopy(
                         zh: "漫游护照：1 枚印章，\(d.name.zh)",
-                        en: "Roam passport: 1 stamp, \(d.name.en)"
+                        en: "Roam Passport: 1 stamp, \(d.name.en)"
                     ).text(lang)))
                     .padding(.bottom, 22)
                     .l01OnbRise(0)
@@ -1620,7 +1616,7 @@ struct OnbStampPage: View {
                 .padding(.bottom, 22)
                 .l01OnbRise(2)
                 VStack(spacing: 10) {
-                    L01OnbPill(title: CheinCopy(zh: "去漫游", en: "Go roam")) {
+                    L01OnbPill(title: CheinCopy(zh: "去漫游", en: "Go Roam")) {
                         // the passport now belongs to a brand-new player with 1 stamp: land on 漫游 › 漫游护照
                         session.firstPassport = true
                         session.roamTab = 1
@@ -2008,7 +2004,7 @@ fileprivate struct L01OnbPassport: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                L01Text(CheinCopy(zh: "漫游护照", en: "Roam passport"))
+                L01Text(CheinCopy(zh: "漫游护照", en: "Roam Passport"))
                     .font(.chein(.body, weight: .heavy))
                     .tracking(2)
                 Spacer(minLength: CheinRadius.xs)

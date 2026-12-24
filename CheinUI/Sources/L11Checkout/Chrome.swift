@@ -860,7 +860,7 @@ enum L11Pages {
         case "participation-list": CheinCopy(zh: "我的参与", en: "My participation")
         case "participation-detail": CheinCopy(zh: "参与详情", en: "Participation details")
         case "order-detail": CheinCopy(zh: "订单详情", en: "Order details")
-        case "ticket-wallet": CheinCopy(zh: "票夹", en: "Ticket wallet")
+        case "ticket-wallet": CheinCopy(zh: "票夹", en: "Tickets")
         case "ticket-detail": CheinCopy(zh: "入场码", en: "Entry code")
         case "coupon-wallet": CheinCopy(zh: "优惠券", en: "Coupon")
         case "report": CheinCopy(zh: "举报", en: "Report")
@@ -956,8 +956,7 @@ struct L11PaperHero<Kicker: View, Meta: View>: View {
     let seal: String
     let title: String
     var sub: String?
-    /// QA-201: the live event's https cover. A live hero (no bundle `picture`) always draws the cover view, which
-    /// shows the dark card stand-in while it loads, when it fails and when there is none.
+    /// QA-201: the live event's https cover over the stamp (the plain stamp fill until it loads, none when absent).
     var coverURL: String? = nil
     @ViewBuilder var kicker: () -> Kicker
     @ViewBuilder var meta: () -> Meta
@@ -967,13 +966,8 @@ struct L11PaperHero<Kicker: View, Meta: View>: View {
             CheinPaperStamp {
                 Color.clear
                     .aspectRatio(3 / 2, contentMode: .fit)
-                    .overlay {
-                        if picture.isEmpty || coverURL != nil {
-                            L11LiveCover(url: coverURL)
-                        } else {
-                            CheinPicture(picture)
-                        }
-                    }
+                    .overlay { CheinPicture(picture) }
+                    .overlay { L11LiveCover(url: coverURL) }
             }
             .overlay(alignment: .bottomTrailing) {
                 CheinPaperSeal(seal, size: 54, angle: -7)
@@ -1215,9 +1209,10 @@ struct L11DockButton: View {
             }
         }
         .buttonStyle(CheinDockButtonStyle(.primary))
-        // Switched off: really disabled for touch and VoiceOver (read as dimmed). The kit style alone fades the finished
-        // button once, to `CheinButton.disabledOpacity` (CheinDisabledLook); a second fade here left the word at 54/255.
+        // The kit rule for a disabled button: the whole button at 46 % as one layer, and really disabled for touch and VoiceOver.
         .disabled(!enabled)
+        .compositingGroup()
+        .opacity(enabled ? 1 : CheinButton.disabledOpacity)
         .accessibilityLabel(Text(title))
         .cheinHaptic(haptic, trigger: taps)
     }
@@ -1455,18 +1450,5 @@ extension L11Participant {
         let digits = phone.filter(\.isNumber)
         guard digits.count == 11 else { return phone }
         return "\(digits.prefix(3)) **** \(digits.suffix(4))"
-    }
-}
-
-/// `CheinPaperLeadIcon`'s tile (40 pt, radius 12, the ink at 16 %) with the kit's drop pin (`CheinPin`, the approved
-/// `I('pin')`) where the rows drew SF `mappin`. The kit tile itself is left as it is.
-struct L11PinLeadIcon: View {
-    var body: some View {
-        CheinPin(style: .body)
-            .cheinBarText()
-            .foregroundStyle(CheinPaper.ink)
-            .frame(width: 40, height: 40)
-            .background(CheinPaper.ink.opacity(0.16), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .accessibilityHidden(true)
     }
 }

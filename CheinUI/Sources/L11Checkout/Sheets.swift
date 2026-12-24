@@ -513,8 +513,8 @@ struct L11SheetHost: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(store.quote.total > 0
-                     ? t("票已放入票夹，可随时出示入场码", "Added to your ticket wallet. Show the entry code anytime")
-                     : t("票已放入票夹，出发前 30 分钟到集合点核验", "Added to your ticket wallet. Check in at the meeting point 30 min before start"))
+                     ? t("票已放入票夹，可随时出示入场码", "Your ticket is in Tickets. Show the entry code anytime")
+                     : t("票已放入票夹，出发前 30 分钟到集合点核验", "Your ticket is in Tickets. Check in at the meeting point 30 min before start"))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.center)

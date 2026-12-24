@@ -177,8 +177,8 @@ struct L04RulesSheet: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.bottom, 6)
-                rule(L04SeasonBadge(glyph: "园", kind: .base, index: 1, size: 40), t("基础印章永远免费", "Base stamps are always free"), t("到站定位 + 扫站牌码，不用消费", "Be at the stop and scan its code — no purchase needed"))
-                rule(L04SeasonBadge(glyph: "园", kind: .merchant, index: 1, hasMerchant: true, size: 40), t("商家彩色版只是纪念", "Merchant color versions are keepsakes"), t("到店核销解锁 · 不计入集齐", "Unlocked in the shop · not counted for the set"))
+                rule(L04SeasonBadge(glyph: "园", kind: .base, index: 1, size: 40), t("基础印章永远免费", "Base stamps are always free"), t("到站定位 + 扫站牌码，不用消费", "Be at the stop and scan its plate — no purchase"))
+                rule(L04SeasonBadge(glyph: "园", kind: .merchant, index: 1, hasMerchant: true, size: 40), t("商家彩色版只是纪念", "Merchant colour versions are keepsakes"), t("到店核销解锁 · 不计入集齐", "Unlocked in the shop · not counted for the set"))
                 rule(Image(systemName: "gift").font(.chein(.title3)).foregroundStyle(CheinColor.textPrimary).frame(width: 40, height: 40), t("集齐只看基础印章", "Completing counts base stamps only"), t("免费 · 每人 1 份 · 可转赠，不能交易", "Free · one each · can be gifted, never traded"))
                 CheinCapsuleButton(t("知道了", "Got it"), haptic: .light) { dismiss() }
                     .padding(.top, 8)
