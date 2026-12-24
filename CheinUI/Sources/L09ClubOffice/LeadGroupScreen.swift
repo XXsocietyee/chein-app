@@ -371,8 +371,8 @@ struct LeadGroupOfflineLine: View {
 struct LeadGroupRollView: View {
     @ObservedObject var store: LeadGroupStore
     let onDone: () -> Void
-    @State private var asking = false
     @State private var askingReset = false
+    @State private var menuOpen = false
     @State private var doneTick = 0
     @Environment(\.cheinLang) private var lang
     @Environment(\.office) private var office
@@ -385,16 +385,58 @@ struct LeadGroupRollView: View {
         Array(repeating: GridItem(.flexible(), spacing: 0), count: typeSize.isAccessibilitySize ? 2 : 4)
     }
 
+    private var countChoice: some View {
+        CheinSegmentedChoice(
+            CheinCopy(zh: "哪一次点名", en: "Which count").text(lang),
+            selection: $store.count,
+            options: LeadGroupCount.allCases.map { ($0, store.label($0, lang: lang)) }
+        )
+    }
+
+    private var menuSheet: some View {
+        let label: String = store.label(store.count, lang: lang)
+        let names: String = missing.map(\.name).joined(separator: lang == .en ? ", " : "、")
+        return OfficeSheet(title: CheinCopy(zh: label, en: label), onClose: { menuOpen = false }) {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                OfficeText(
+                    copy: missing.isEmpty
+                        ? CheinCopy(zh: "已到齐", en: "All here")
+                        : CheinCopy(zh: "未到 \(missing.count) 人：\(names)", en: "\(missing.count) not here: \(names)"),
+                    style: .body,
+                    color: CheinColor.textSecondary
+                )
+                if missing.isEmpty {
+                    CheinButton(CheinCopy(zh: "关闭", en: "Close").text(lang), kind: .secondary, haptic: .light) { menuOpen = false }
+                } else {
+                    CheinButton(CheinCopy(zh: "有人提前离开", en: "Someone left early").text(lang)) {
+                        menuOpen = false
+                        finish(.leftEarly)
+                    }
+                    CheinButton(CheinCopy(zh: "继续等待", en: "Keep waiting").text(lang), kind: .secondary, haptic: .light) { menuOpen = false }
+                }
+                Button {
+                    menuOpen = false
+                    if store.roll.resetNeedsConfirm(store.count) { askingReset = true } else { store.reset() }
+                } label: {
+                    OfficeText(copy: CheinCopy(zh: "重新点名", en: "Recount"), style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(OfficePressStyle())
+            }
+            .padding(CheinSpace.side)
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                CheinSegmentedChoice(
-                    CheinCopy(zh: "哪一次点名", en: "Which count").text(lang),
-                    selection: $store.count,
-                    options: LeadGroupCount.allCases.map { ($0, store.label($0, lang: lang)) }
-                )
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, 8)
+                // HTML `.lg-hd`: back · segmented · ⋯ in one bar. At accessibility sizes the control needs the width.
+                if typeSize.isAccessibilitySize {
+                    countChoice
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, 8)
+                }
                 LeadGroupOfflineLine(store: store)
                 number
                     .padding(.top, 18)
@@ -423,38 +465,23 @@ struct LeadGroupRollView: View {
         }
         .scrollIndicators(.hidden)
         .background(CheinColor.ground.ignoresSafeArea())
+        // The title stays for the back menu; the bar itself shows the count control, as the HTML.
         .navigationTitle(CheinCopy(zh: "点名", en: "Roll call").text(lang))
         .officeTitleMode(large: false)
         .toolbar {
+            if !typeSize.isAccessibilitySize {
+                ToolbarItem(placement: .principal) { countChoice }
+            }
             ToolbarItem(placement: .officeTrail) {
-                Menu {
-                    Button {
-                        asking = true
-                    } label: {
-                        Label(CheinCopy(zh: "未到齐时出发", en: "Depart before all arrive").text(lang), systemImage: "figure.walk")
-                    }
-                    .disabled(missing.isEmpty)
-                    Button {
-                        if store.roll.resetNeedsConfirm(store.count) { askingReset = true } else { store.reset() }
-                    } label: {
-                        Label(CheinCopy(zh: "重新点名", en: "Recount").text(lang), systemImage: "arrow.counterclockwise")
-                    }
-                } label: {
+                Button { menuOpen = true } label: {
                     Image(systemName: "ellipsis")
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
                 .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
             }
         }
-        .confirmationDialog(
-            CheinCopy(zh: "未到 \(missing.count) 人", en: "\(missing.count) not here").text(lang),
-            isPresented: $asking,
-            titleVisibility: .visible
-        ) {
-            Button(CheinCopy(zh: "有人提前离开", en: "Someone left early").text(lang)) { finish(.leftEarly) }
-            Button(CheinCopy(zh: "继续等待", en: "Keep waiting").text(lang), role: .cancel) {}
-        } message: {
-            Text(missing.map(\.name).joined(separator: lang == .en ? ", " : "、"))
-        }
+        // HTML ⋯: the count's sheet — who is missing, 有人提前离开 / 继续等待 (or 已到齐 · 关闭), then 重新点名.
+        .officeSheet(isPresented: $menuOpen, kind: .medium) { menuSheet }
         .safeAreaInset(edge: .bottom) {
             Button {
                 finish(nil)
