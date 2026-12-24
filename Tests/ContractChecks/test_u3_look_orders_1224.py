@@ -35,7 +35,7 @@ class FailedPagesSayWhatFailedTests(unittest.TestCase):
         kit = read('StateKit.swift')
         # Review 12-24: titles that name the page stay. ticket-wallet zzz-r2-1219f.js:354; order-list and
         # order-detail ticketing-b/orders.js:91; coupon-wallet and published-coupons zz-published-coupons.js:90.
-        self.assertIn('static let walletError = CheinCopy(zh: "票夹没有打开", en: "Couldn’t open tickets")', kit)
+        self.assertIn('static let walletError = CheinCopy(zh: "票夹没有打开", en: "Couldn’t open ticket wallet")', kit)
         self.assertIn('static let ordersError = CheinCopy(zh: "订单加载失败", en: "Couldn’t load orders")', kit)
         self.assertIn('static let orderError = CheinCopy(zh: "订单加载失败", en: "Couldn’t load this order")', kit)
         self.assertIn('static let couponsError = CheinCopy(zh: "优惠券加载失败", en: "Couldn’t load coupons")', kit)

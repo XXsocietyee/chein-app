@@ -165,7 +165,7 @@ class PostRepliesPageTests(unittest.TestCase):
         self.assertIn('guard mine else { return .report }', end)
         self.assertIn('return deletable && writer ? .delete : .nothing', end)
         ask = body(self.src, 'private func askDeleteLive(')
-        self.assertIn('stageAsk(CheinCopy(zh: "删除这条评论?", en: "Delete this comment?")', ask)
+        self.assertIn('stageAsk(CheinCopy(zh: "删除这条评论？", en: "Delete this comment?")', ask)
         self.assertIn('CheinCopy(zh: "此操作不可撤销，评论内容无法找回"', ask)
         self.assertIn('confirm: CheinCopy(zh: "删除评论", en: "Delete comment")', ask)
         delete = body(self.src, 'private func deleteLiveComment(')
