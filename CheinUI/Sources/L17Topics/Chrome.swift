@@ -142,7 +142,7 @@ extension View {
     /// never on its parts. The fade is the kit's `CheinButton.disabledOpacity` (46 %, not the HTML's 40 %: on black the
     /// word needs 4.6:1), one number for the whole app.
     func l17SwitchedOff(_ off: Bool) -> some View {
-        compositingGroup().opacity(off ? CheinButton.disabledOpacity : 1)
+        self.compositingGroup().opacity(off ? CheinButton.disabledOpacity : 1)
     }
 }
 

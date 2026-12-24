@@ -120,7 +120,7 @@ class SwitchedOffButtonFadesOnce(unittest.TestCase):
     def test_one_composited_fade(self):
         chrome = read(L17 + "Chrome.swift")
         helper = between(chrome, "func l17SwitchedOff(_ off: Bool) -> some View {", "}")
-        self.assertIn("compositingGroup().opacity(off ? CheinButton.disabledOpacity : 1)", helper)
+        self.assertIn("self.compositingGroup().opacity(off ? CheinButton.disabledOpacity : 1)", helper)
 
     def test_each_switchable_button(self):
         for name, rel, start, end in SWITCHABLE:
