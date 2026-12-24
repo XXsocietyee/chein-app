@@ -282,5 +282,22 @@ class EdgeBackOnSystemPush(unittest.TestCase):
         self.assertIn(".preference(key: CheinInnerNavigation.self, value: true)", swipe)
 
 
+class SearchMapRowInTheBar(unittest.TestCase):
+    """Review 12-24 10:55 #6: search-map live: back, field and filter in the system bar; the map behind it."""
+
+    def test_row_in_the_bar(self):
+        text = read("L02Discover/L02SearchMapLive.swift")
+        self.assertNotIn("private var topBar", text)
+        items = body(text, "private var barItems: some ToolbarContent {", 900)
+        self.assertIn("if !pushed && !hostPushed {", items)
+        self.assertIn("ToolbarItem(placement: .principal) { searchField }", items)
+        self.assertIn("ToolbarItem(placement: .l02Trail) {", items)
+        self.assertEqual(items.count(".l02OwnGlass()"), 3)
+        main = body(text, "    var body: some View {\n        ZStack {\n            mapLayer", 600)
+        self.assertIn(".toolbar { barItems }", main)
+        self.assertIn(".padding(.top, CheinSpace.fieldHeight - CheinRadius.xs", text)
+        self.assertIn("text: $query,", body(text, "private var searchField: some View {", 600))
+
+
 if __name__ == "__main__":
     unittest.main()
