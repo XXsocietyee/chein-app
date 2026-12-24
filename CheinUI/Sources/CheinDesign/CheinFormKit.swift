@@ -1540,8 +1540,10 @@ public extension View {
     /// `overlaysContent`: for a bar that is a `VStack` sibling after its scroll view (not a safe-area inset), the band
     /// is drawn over the scroll view's last `band` points instead of taking room; that scroll content must end in at
     /// least `CheinBottomFade.band(overlapping:)` of padding so its last line can scroll clear of the fade.
-    func cheinBottomFade(overlapping barTop: CGFloat = 0, overlaysContent: Bool = false) -> some View {
-        modifier(CheinBottomFadeModifier(barTop: barTop, overlaysContent: overlaysContent))
+    /// `ground`: nil follows `cheinPalette.ground`; a sheet drawn on another ground (the kit sheets on
+    /// `CheinColor.surface`) passes that ground, so the fade does not show as a band of another colour.
+    func cheinBottomFade(overlapping barTop: CGFloat = 0, overlaysContent: Bool = false, ground: Color? = nil) -> some View {
+        modifier(CheinBottomFadeModifier(barTop: barTop, overlaysContent: overlaysContent, ground: ground))
     }
 }
 
@@ -1549,16 +1551,18 @@ private struct CheinBottomFadeModifier: ViewModifier {
     @Environment(\.cheinPalette) private var palette
     let barTop: CGFloat
     let overlaysContent: Bool
+    let ground: Color?
 
     func body(content: Content) -> some View {
         let band = CheinBottomFade.band(overlapping: barTop)
+        let fill = ground ?? palette.ground
         content
             .padding(.top, band)
             .background {
                 VStack(spacing: 0) {
-                    LinearGradient(colors: [palette.ground.opacity(0), palette.ground], startPoint: .top, endPoint: .bottom)
+                    LinearGradient(colors: [fill.opacity(0), fill], startPoint: .top, endPoint: .bottom)
                         .frame(height: CheinBottomFade.height)
-                    palette.ground
+                    fill
                 }
                 .ignoresSafeArea(edges: .bottom)
                 .allowsHitTesting(false)
