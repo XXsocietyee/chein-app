@@ -151,7 +151,7 @@ struct L19StoryForkSheet: View {
         }
         .cheinPresentation(.medium)
         .task { await reload() }
-        .cheinHaptic(.success, trigger: moved)
+        .sensoryFeedback(.success, trigger: moved)
     }
 
     private var title: String {
@@ -246,7 +246,7 @@ struct L19StoryForkSheet: View {
         .buttonStyle(.plain)
         .disabled(busy || locked)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .cheinHaptic(.selection, trigger: selected)
+        .sensoryFeedback(.selection, trigger: selected)
         .accessibilityIdentifier("play.story.fork.option")
     }
 
