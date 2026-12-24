@@ -482,7 +482,7 @@ struct ImpactMonthPage: View {
             L01ClubsStateBox(
                 symbol: "person",
                 title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
-                detail: CheinCopy(zh: "登录后查看你这个月走过的路线", en: "Sign in to see the routes you walked this month"),
+                detail: CheinCopy(zh: "登录后查看本月足迹", en: "Sign in to see this month"),
                 actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
                 halo: true
             ) { session.open("login") }

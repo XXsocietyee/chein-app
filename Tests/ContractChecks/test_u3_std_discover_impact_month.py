@@ -36,5 +36,20 @@ class ImpactMonthKickerTests(unittest.TestCase):
         self.assertNotIn('G1BKicker(text: dateLine)\n                if let live', page)
 
 
+class ImpactMonthSignedOutTests(unittest.TestCase):
+    def test_live_signed_out_detail_is_the_html_text(self):
+        live = between(month_page(), 'private func liveBody(', 'switch value {')
+        self.assertIn('detail: CheinCopy(zh: "登录后查看本月足迹", en: "Sign in to see this month")', live)
+        self.assertNotIn('你这个月走过的路线', read(PAGE))
+
+
+class ImpactMonthLiveListTests(unittest.TestCase):
+    def test_route_list_has_no_helper_foot(self):
+        routes = between(read(LIVE), 'private var routes: some View {', 'static func monthName')
+        self.assertIn('G1BList {', routes)
+        self.assertNotIn('foot:', routes)
+        self.assertNotIn('这里只列出最近的路线', read(LIVE))
+
+
 if __name__ == '__main__':
     unittest.main()
