@@ -13,6 +13,9 @@ import UIKit
 struct PublishActivityScreen: View {
     var state: String
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The time wheel's row at this text size (same metric as `L18PAWheel`), for the centred highlight.
+    @ScaledMetric(relativeTo: .body) private var wheelRow: CGFloat = CheinHit.minimum
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l18PopAction) private var popAction
     @Environment(\.cheinMe) private var me
@@ -1189,7 +1192,11 @@ struct PublishActivityScreen: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 L18SheetHeader(title: CheinCopy(zh: "设置活动时间", en: "Set activity time"), onClose: { sheet = nil })
-                HStack(alignment: .top, spacing: CheinRadius.xs) {
+                // At accessibility sizes the two time cards stack instead of squeezing their dates.
+                let timeLayout: AnyLayout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: CheinRadius.xs))
+                timeLayout {
                     timeCard("start", CheinCopy(zh: "开始", en: "Start"), value: CheinCopy(zh: L18PAClock.format(time.start, lang: .zh), en: L18PAClock.format(time.start, lang: .en)), locked: false)
                     timeCard("end", time.unlocked ? CheinCopy(zh: "结束", en: "End") : CheinCopy(zh: "结束（下一步）", en: "End (next step)"), value: endValue, locked: !time.unlocked)
                 }
@@ -1215,7 +1222,7 @@ struct PublishActivityScreen: View {
                 .background {
                     CheinRadius.continuous(CheinRadius.xs)
                         .fill(CheinColor.textPrimary.opacity(0.1))
-                        .frame(height: L18PAWheel.row)
+                        .frame(height: L18PAWheel.row(scaled: wheelRow))
                         .allowsHitTesting(false)
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -2263,7 +2270,14 @@ fileprivate enum L18PAClock {
 /// A snapping picker column (`topic-template-pa-col`: 40 pt rows, scroll-snap center, faded top and bottom).
 /// The centered row is the value; each detent ticks a selection haptic. A tap on a row scrolls it to center.
 fileprivate struct L18PAWheel: View {
+    /// The design's row: 44 pt at the usual sizes.
     static let row: CGFloat = CheinHit.minimum
+
+    /// The row height for this text size: the design's 44 pt, taller once large text needs it.
+    static func row(scaled: CGFloat) -> CGFloat { Swift.max(row, scaled) }
+
+    @ScaledMetric(relativeTo: .body) private var scaledRow: CGFloat = L18PAWheel.row
+    private var rowHeight: CGFloat { Self.row(scaled: scaledRow) }
 
     var count: Int
     var selected: Int
@@ -2288,7 +2302,7 @@ fileprivate struct L18PAWheel: View {
                             .foregroundStyle(index == selected ? CheinColor.textPrimary : CheinColor.textSecondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
-                            .frame(maxWidth: .infinity, minHeight: Self.row, maxHeight: Self.row)
+                            .frame(maxWidth: .infinity, minHeight: rowHeight, maxHeight: rowHeight)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -2301,8 +2315,8 @@ fileprivate struct L18PAWheel: View {
         .scrollIndicators(.hidden)
         .scrollTargetBehavior(.viewAligned)
         .scrollPosition(id: $position, anchor: .center)
-        .contentMargins(.vertical, Self.row * 2, for: .scrollContent)
-        .frame(height: Self.row * 5)
+        .contentMargins(.vertical, rowHeight * 2, for: .scrollContent)
+        .frame(height: rowHeight * 5)
         .mask(
             LinearGradient(
                 stops: [

@@ -115,7 +115,9 @@ struct ClubMembersPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // Pull to refresh on the page's own list, inside the report sheet's modifier.
             content
+                .l08Refreshable(data == nil ? nil : { await loadLive(quiet: true) })
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -134,8 +136,6 @@ struct ClubMembersPage: View {
             liveStarted = true
             await loadLive()
         }
-        // Pull to refresh: the server is read again while the page stays as it is.
-        .refreshable { await loadLive(quiet: true) }
     }
 
     /// `data-push="friend-profile" data-params={name}`.
@@ -605,7 +605,7 @@ struct ClubMinePage: View {
     }
 
     var body: some View {
-        L08RsPage(title: CheinCopy(zh: "俱乐部", en: "Clubs"), forceBack: false) {
+        L08RsPage(title: CheinCopy(zh: "俱乐部", en: "Clubs"), forceBack: false, refresh: data == nil ? nil : { await loadLive(quiet: true) }) {
             // Prototype `nav.right` renders `.glass-btn`: 44 pt glass circles side by side.
             HStack(spacing: CheinRadius.s) {
                 L08IconButton(symbol: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) {
@@ -628,8 +628,6 @@ struct ClubMinePage: View {
             liveStarted = true
             await loadLive()
         }
-        // Pull to refresh: the server is read again while the page stays as it is.
-        .refreshable { await loadLive(quiet: true) }
     }
 
     @ViewBuilder private var content: some View {
@@ -915,7 +913,8 @@ struct ClubBadgesPage: View {
     var body: some View {
         // Live: the board carries no club name; the opening club page hands it over (L08OpLaunch.clubName).
         let subtitle: CheinCopy? = data == nil ? L08Data.bund.name : liveClubName
-        return L08RsPage(title: CheinCopy(zh: "俱乐部勋章", en: "Club badges"), subtitle: subtitle) {
+        return L08RsPage(title: CheinCopy(zh: "俱乐部勋章", en: "Club badges"), subtitle: subtitle,
+                         refresh: data == nil ? nil : { await loadLive(quiet: true) }) {
             if phase == "loading" {
                 L08RsSkeleton()
             } else if phase == "signed-out" {
@@ -951,8 +950,6 @@ struct ClubBadgesPage: View {
             liveStarted = true
             await loadLive()
         }
-        // Pull to refresh: the server is read again while the page stays as it is.
-        .refreshable { await loadLive(quiet: true) }
         .sheet(item: $sheet) { item in
             badgeSheet(item)
                 // A typed name or description: swipe-down asks before it is lost.
@@ -1428,7 +1425,8 @@ struct ClubEnrollPage: View {
     var body: some View {
         L08RsPage(
             title: CheinCopy(zh: "报名名册", en: "Sign-up roster"),
-            subtitle: showsList ? subtitle : nil
+            subtitle: showsList ? subtitle : nil,
+            refresh: data == nil ? nil : { await loadBoard(quiet: true) }
         ) {
             L08IconButton(symbol: "magnifyingglass", label: CheinCopy(zh: "搜索报名人", en: "Search registrants")) { search = true }
         } content: {
@@ -1485,8 +1483,6 @@ struct ClubEnrollPage: View {
             liveStarted = true
             await loadBoard()
         }
-        // Pull to refresh: the server is read again while the roster stays on screen.
-        .refreshable { await loadBoard(quiet: true) }
         .onAppear {
             guard refreshing else { return }
             let ticket = token
@@ -1974,7 +1970,7 @@ struct ClubJoinRequestsPage: View {
     }
 
     var body: some View {
-        L08RsPage(title: CheinCopy(zh: "入会申请", en: "Join requests")) {
+        L08RsPage(title: CheinCopy(zh: "入会申请", en: "Join requests"), refresh: data == nil ? nil : { await loadLive(quiet: true) }) {
             if phase == "loading" {
                 L08RsSkeleton()
                     .accessibilityLabel(Text(CheinCopy(zh: "正在加载入会申请", en: "Loading join requests").text(lang)))
@@ -2035,8 +2031,6 @@ struct ClubJoinRequestsPage: View {
             liveStarted = true
             await loadLive()
         }
-        // Pull to refresh: the server is read again while the page stays as it is.
-        .refreshable { await loadLive(quiet: true) }
         .l08Pop($pop)
         .sheet(item: $rejecting, onDismiss: { rejectNote = "" }) { row in
             rejectSheet(row)

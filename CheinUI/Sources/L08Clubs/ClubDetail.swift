@@ -347,17 +347,24 @@ struct ClubDetailPage: View {
     private let live: L08DetailLive?
     /// Live `error`: reads the club again (加载失败 + 重试). Nil in the review host, which keeps its 返回.
     private var onRetry: (() -> Void)?
+    /// Live: the open tab goes back to `L08LiveClubDetail`, which hands it in again when a pull rebuilds the page.
+    private var onTab: ((Int) -> Void)?
+    /// Live: pull to refresh on the page's own list (not on the page's frame, so no sheet inherits it).
+    private var onRefresh: (() async -> Void)?
     private var liveData: L08ClubsData? { live == nil ? nil : CheinData.resolve(L08ClubsData.self) }
     @ObservedObject private var blocked = CheinBlocked.shared
 
     /// Live club: `state` is the viewer's role state from the server; posts are the club's real posts.
-    init(state: String, club: L08Club, posts: [L08Post], postsFailed: Bool, live: L08DetailLive) {
+    init(state: String, club: L08Club, posts: [L08Post], postsFailed: Bool, live: L08DetailLive,
+         initialTab: Int? = nil, onTab: ((Int) -> Void)? = nil, onRefresh: (() async -> Void)? = nil) {
         self.state = state
         self.club = club
         self.live = live
+        self.onTab = onTab
+        self.onRefresh = onRefresh
         let role = L08Role(state: state)
         _roleState = State(initialValue: state)
-        _tab = State(initialValue: role.defaultTab)
+        _tab = State(initialValue: initialTab ?? role.defaultTab)
         _posts = State(initialValue: posts)
         _postsFailed = State(initialValue: postsFailed)
         _eventsHidden = State(initialValue: live.events.isEmpty)
@@ -601,6 +608,8 @@ struct ClubDetailPage: View {
         .scrollContentBackground(.hidden)
         .listRowSeparator(.hidden)
         .background(CheinPaper.ground)
+        .l08Refreshable(onRefresh)
+        .onChange(of: tab) { _, next in onTab?(next) }
         .coordinateSpace(name: "club-detail")
         .safeAreaInset(edge: .bottom, spacing: 0) {
             ZStack {

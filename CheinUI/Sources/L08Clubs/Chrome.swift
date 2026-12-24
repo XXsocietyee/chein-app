@@ -149,6 +149,26 @@ struct L08Text: View {
     }
 }
 
+/// Pull to refresh on a page's own scroll view, inside its sheet modifiers so no sheet inherits it. The action is
+/// fixed for the page's life (live page or not), so the modifier never switches while the page is shown.
+struct L08Refreshable: ViewModifier {
+    let action: (() async -> Void)?
+
+    func body(content: Content) -> some View {
+        if let action {
+            content.refreshable { await action() }
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    func l08Refreshable(_ action: (() async -> Void)?) -> some View {
+        modifier(L08Refreshable(action: action))
+    }
+}
+
 /// Pull to refresh on the club pages: one text for a failed pull, and which failures keep the page.
 enum L08Refresh {
     static let failed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
@@ -169,14 +189,17 @@ struct L08Scaffold<Content: View>: View {
     var formLeave: Bool = false
     var forceBack: Bool = false
     var onBack: (() -> Void)?
+    /// Pull to refresh on this page's own scroll view (live pages), so the page's sheets do not inherit it.
+    var refresh: (() async -> Void)?
     private let content: Content
 
-    init(title: CheinCopy, showsTitle: Bool = true, formLeave: Bool = false, forceBack: Bool = false, onBack: (() -> Void)? = nil, @ViewBuilder content: () -> Content) {
+    init(title: CheinCopy, showsTitle: Bool = true, formLeave: Bool = false, forceBack: Bool = false, onBack: (() -> Void)? = nil, refresh: (() async -> Void)? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
         self.showsTitle = showsTitle
         self.formLeave = formLeave
         self.forceBack = forceBack
         self.onBack = onBack
+        self.refresh = refresh
         self.content = content()
     }
 
@@ -191,6 +214,7 @@ struct L08Scaffold<Content: View>: View {
         }
         // A field on the page (通知, 角色 search) closes its keyboard when the page is scrolled.
         .scrollDismissesKeyboard(.interactively)
+        .l08Refreshable(refresh)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinPaper.ground)
         .navigationTitle(showsTitle ? title.text(lang) : "")

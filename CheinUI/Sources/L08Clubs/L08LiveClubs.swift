@@ -179,16 +179,23 @@ struct L08LiveClubDetail: View {
     @State private var live: L08DetailLive?
     @State private var revision = 0
     @State private var attempt = 0
+    /// The open tab and the role state it was chosen in: a pull rebuilds the page and hands it back in.
+    @State private var keptTab: (state: String, tab: Int)?
 
     var body: some View {
         Group {
             if let club, let live, phase == "ready" {
+                let state: String = liveState(club, live: live)
                 ClubDetailPage(
-                    state: liveState(club, live: live),
+                    state: state,
                     club: L08LiveMap.club(club, topics: live.events.count),
                     posts: posts,
                     postsFailed: postsFailed,
-                    live: live
+                    live: live,
+                    // The same role keeps its tab; a changed role starts on its own first tab.
+                    initialTab: keptTab?.state == state ? keptTab?.tab : nil,
+                    onTab: { (next: Int) in keptTab = (state, next) },
+                    onRefresh: { await load(quiet: true) }
                 )
                 .id("\(club.id)-\(revision)")
             } else {
@@ -196,8 +203,6 @@ struct L08LiveClubDetail: View {
             }
         }
         .task(id: "\(clubID ?? "")#\(attempt)") { await load() }
-        // Pull to refresh: the club stays on screen while the server is read again; a failed read keeps it.
-        .refreshable { await load(quiet: true) }
     }
 
     /// The viewer's role state; an owner whose club has nothing yet (no events, no posts, only the owner) gets the

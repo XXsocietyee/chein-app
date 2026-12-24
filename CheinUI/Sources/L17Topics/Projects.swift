@@ -79,7 +79,7 @@ struct L17MyProjects: View {
     }
 
     var body: some View {
-        L17Screen(title: L17Copy("我的项目", "My projects")) {
+        L17Screen(title: L17Copy("我的项目", "My projects"), refresh: { await refresh() }) {
             if phase != "signed-out" && phase != "no-permission" {
                 // proto `ui.seg(['主题', '活动', '模板'])` on the card fill with the underline thumb (12-20 pair), the
                 // same strip as 收益明细 / 分析.
@@ -92,7 +92,6 @@ struct L17MyProjects: View {
                 .disabled(writing)
                 .padding(.bottom, L17Metric.section)
         }
-        .refreshable { await refresh() }
         .task(id: tab) { await load(tab) }
         .overlay(alignment: .bottom) { undoLayer }
         .l17BottomBar(overlapping: 10) {

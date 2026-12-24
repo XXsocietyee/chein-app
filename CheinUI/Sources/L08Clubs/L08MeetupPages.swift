@@ -658,7 +658,7 @@ struct ClubCalendarPage: View {
                 UserDefaults.standard.removeObject(forKey: "l08.calendar.subscribed")
                 await load()
             }
-            .refreshable { await load() }
+            .refreshable { await load(pulled: true) }
             .onAppear { if state == "add", canAddAny { openAdd() } }
             .sheet(isPresented: $addShown, onDismiss: handOver) {
                 ClubDatesAddSheet(items: upcoming, picks: $picks, onClose: { addShown = false }) { chosen in
@@ -675,7 +675,8 @@ struct ClubCalendarPage: View {
             .preferredColorScheme(.dark)
     }
 
-    private func load() async {
+    /// `pulled` (pull to refresh): a failed read keeps the calendar and says so.
+    private func load(pulled: Bool = false) async {
         guard case .live(let data) = source else { return }
         if board == nil { shown = "loading" }
         if let loop = CheinData.resolve(L08ClubLoopData.self) { rsvpOn = await loop.isOn(.rsvp) } else { rsvpOn = false }
@@ -691,7 +692,7 @@ struct ClubCalendarPage: View {
         case .gone: shown = "gone"
         case .failed:
             // A failed refresh keeps the calendar on screen; the error page is only for the first read.
-            if board == nil { shown = "error" }
+            if board == nil { shown = "error" } else if pulled { session.say(L08Refresh.failed) }
         }
     }
 

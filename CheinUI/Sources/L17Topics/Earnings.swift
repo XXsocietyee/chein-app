@@ -58,7 +58,7 @@ struct L17Earnings: View {
     }
 
     var body: some View {
-        L17Screen(title: L17Copy("账户收益", "Account earnings")) {
+        L17Screen(title: L17Copy("账户收益", "Account earnings"), refresh: { await refresh() }) {
             switch state {
             case "loading":
                 loading
@@ -75,7 +75,6 @@ struct L17Earnings: View {
             }
         }
         .task { await reload() }
-        .refreshable { await refresh() }
     }
 
     /// Pull to refresh: reads the server again while the page stays as it is; a failed read keeps what is shown.
@@ -571,7 +570,7 @@ struct L17IncomeDetail: View {
     }
 
     var body: some View {
-        L17Screen(title: L17Copy("收益明细", "Earnings activity")) {
+        L17Screen(title: L17Copy("收益明细", "Earnings activity"), refresh: { await refresh() }) {
             VStack(alignment: .leading, spacing: 0) {
                 if session.pageState == "signed-out" {
                     // State gap (create area): income is the creator's own ledger; guests sign in first.
@@ -618,7 +617,6 @@ struct L17IncomeDetail: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .task(id: filter) { await reload() }
-        .refreshable { await refresh() }
         .onChange(of: session.dialogTick) { _, _ in
             if session.dialogPick == "income-ok" {
                 session.report(L17Copy("好", "OK"))
@@ -928,7 +926,7 @@ struct L17Analysis: View {
     }
 
     var body: some View {
-        L17Screen(title: L17Copy("分析", "Insights")) {
+        L17Screen(title: L17Copy("分析", "Insights"), refresh: { await refresh() }) {
             VStack(alignment: .leading, spacing: 0) {
                 // proto `ean.render`: signed-out returns before the strip.
                 if state != "signed-out" {
@@ -972,7 +970,6 @@ struct L17Analysis: View {
             .padding(.bottom, L17Metric.block)
         }
         .task { await reload() }
-        .refreshable { await refresh() }
     }
 
     /// The six bars; nil (no chart) when the live read has not six months: never the sample series in a live app.

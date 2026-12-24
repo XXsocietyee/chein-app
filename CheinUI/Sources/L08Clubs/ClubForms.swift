@@ -1134,6 +1134,9 @@ struct ClubApplyPage: View {
     @State private var checking = false
     @State private var token = UUID()
     @State private var seededSubmit = false
+    /// What the fields held when the page opened: leaving asks 放弃修改？ only once they differ.
+    @State private var seed: String = ""
+    @State private var leaveAsk: L08Dialog?
     @State private var localized = false
     @State private var successTicks = 0
     @State private var failTicks = 0
@@ -1177,6 +1180,26 @@ struct ClubApplyPage: View {
         _certs = State(initialValue: filled ? [L08Cert(uploading: false, failed: false)] : [])
         _submitting = State(initialValue: state == "submitting")
         _failOnce = State(initialValue: state == "failed")
+        _seed = State(initialValue: Self.signature(
+            leaderName: filled ? "阿柚" : "", phone: filled ? Self.samplePhone : "", identity: filled ? "户外领队" : "",
+            coFounders: "", experience: filled ? "5-20场" : "", maxSize: "", avgSize: "",
+            caps: filled ? ["canDesignRoute", "canMerchantCoop"] : [], hasCert: false, certs: filled ? 1 : 0
+        ))
+    }
+
+    /// The typed fields as one value, to tell an untouched form from one with something entered.
+    private static func signature(leaderName: String, phone: String, identity: String, coFounders: String, experience: String,
+                                  maxSize: String, avgSize: String, caps: Set<String>, hasCert: Bool, certs: Int) -> String {
+        [leaderName, phone, identity, coFounders, experience, maxSize, avgSize, caps.sorted().joined(separator: ","),
+         hasCert ? "1" : "0", String(certs)].joined(separator: "\u{1F}")
+    }
+
+    /// Something was entered and not sent: leaving asks first.
+    private var dirty: Bool {
+        mode != "done" && Self.signature(
+            leaderName: leaderName, phone: phone, identity: identity, coFounders: coFounders, experience: experience,
+            maxSize: maxSize, avgSize: avgSize, caps: caps, hasCert: hasCert, certs: certs.count
+        ) != seed
     }
 
     private var canNext: Bool {
@@ -1267,7 +1290,9 @@ struct ClubApplyPage: View {
                 wizard
             }
         }
-        .l08FormChrome(CheinCopy(zh: "成为主理人", en: "Become a club host"), guarded: mode == "form" || submitting, hidesTitle: true, back: goBack)
+        // 介绍 with nothing entered leaves at once with the system back and the swipe; with fields filled the back asks.
+        .l08FormChrome(CheinCopy(zh: "成为主理人", en: "Become a club host"), guarded: mode == "form" || submitting || dirty, hidesTitle: true, back: goBack)
+        .l08Pop($leaveAsk)
         .toolbar {
             if mode == "form" { L08FmStepCount(step: step) }
         }
@@ -1683,6 +1708,17 @@ struct ClubApplyPage: View {
                 expError = nil
                 submitError = nil
             }
+            return
+        }
+        if dirty {
+            leaveAsk = L08Dialog(
+                title: CheinCopy(zh: "放弃修改？", en: "Discard changes?"),
+                message: nil,
+                confirmTitle: CheinCopy(zh: "放弃", en: "Discard"),
+                cancelTitle: CheinCopy(zh: "继续编辑", en: "Keep editing"),
+                destructive: true,
+                onConfirm: { session.leaveForm() }
+            )
             return
         }
         session.leaveForm()

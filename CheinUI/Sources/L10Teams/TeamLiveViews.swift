@@ -315,6 +315,12 @@ struct TeamDetailLiveView: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        // Pull to refresh on the page's own frame, inside the dialog and code-sheet overlays so they do not inherit it:
+        // the team and its applicants are read again while the page stays as it is.
+        .refreshable {
+            await refreshPulled()
+            await loadApplicants()
+        }
         .overlay {
             if confirmLeave {
                 L10Dialog(
@@ -370,11 +376,6 @@ struct TeamDetailLiveView: View {
         }
         .task(id: teamID) { await reload() }
         .task(id: applicantsKey) { await loadApplicants() }
-        // Pull to refresh: the team and its applicants are read again while the page stays as it is.
-        .refreshable {
-            await refreshPulled()
-            await loadApplicants()
-        }
     }
 
     /// The applicants are read for the leader of a recruiting team only; a member asks nothing.

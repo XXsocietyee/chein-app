@@ -141,7 +141,8 @@ struct ClubRolesPage: View {
 
     var body: some View {
         let title = CheinCopy(zh: "角色与权限", en: "Roles and permissions")
-        L08Scaffold(title: title, forceBack: true) {
+        // Pull to refresh on the page's own scroll view: the 选择成员 / 选择角色 sheet does not inherit it.
+        L08Scaffold(title: title, forceBack: true, refresh: data == nil ? nil : { await loadLive(quiet: true) }) {
             if eventScope && data == nil {
                 L08Text(copy: CheinCopy(zh: "外滩夜行档案 · 12月12日 19:30 场", en: "Bund Night Walk archive · Dec 12 19:30 session"), style: .subhead, color: CheinPaper.ink2)
                     .padding(.horizontal, CheinSpace.side)
@@ -159,8 +160,6 @@ struct ClubRolesPage: View {
             liveStarted = true
             await loadLive()
         }
-        // Pull to refresh: the roles are read again while the page stays as it is.
-        .refreshable { await loadLive(quiet: true) }
         .onDisappear { token = UUID() }
         .l08EdgeBack()
         .l08Pop($pop)
@@ -592,7 +591,8 @@ struct ClubGroupCodePage: View {
         Group {
             switch phase {
             case "normal":
-                L08Scaffold(title: CheinCopy(zh: "选择场次", en: "Choose a session"), forceBack: true) {
+                L08Scaffold(title: CheinCopy(zh: "选择场次", en: "Choose a session"), forceBack: true,
+                            refresh: live == nil ? nil : { await liveRefresh() }) {
                     L08Group {
                         VStack(alignment: .leading, spacing: 0) {
                             if live != nil {
@@ -678,8 +678,6 @@ struct ClubGroupCodePage: View {
             }
         }
         .task { await liveStart() }
-        // Pull to refresh: a new code while the old one stays shown, or the session list read again.
-        .refreshable { await liveRefresh() }
         .onAppear {
             L08OpLaunch.codeName = nil
             L08AdminLaunch.topicID = nil
@@ -832,7 +830,8 @@ struct ClubGroupCodePage: View {
 
     /// ready / loading / error: the large title 团核销码 on the system bar, system back (no hand-drawn ✕ in the content).
     private var ready: some View {
-        L08Scaffold(title: CheinCopy(zh: "团核销码", en: "Group redemption code"), forceBack: true) {
+        L08Scaffold(title: CheinCopy(zh: "团核销码", en: "Group redemption code"), forceBack: true,
+                    refresh: live == nil ? nil : { await liveRefresh() }) {
                 card
                     .l08OpRise(0)
                 if phase == "ready" {
