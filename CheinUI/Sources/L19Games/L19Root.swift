@@ -178,7 +178,7 @@ struct L19Stage: View {
                 L19LanguageNoticeGate { L19PausedGameGate { L19GameShell() } }
                     .id(model.pageID)
             } else {
-                CheinUnavailable(actionTitle: L19Copy.back) { model.back() }
+                L19GamesClosed { model.back() }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         case "play-nav":
