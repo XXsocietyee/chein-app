@@ -85,5 +85,14 @@ class PostViewerCoverTests(unittest.TestCase):
         self.assertIn('L06Popups(menu: $menu, dialog: .constant(nil))', kit)
 
 
+class PostDetailVoiceOverTests(unittest.TestCase):
+    """17: the like button reads its count and state."""
+
+    def test_like_reads_count_and_state(self):
+        like = body(read(L06 + 'PostViews.swift'), 'private var likeAct: some View', 'private var replyAct')
+        self.assertIn('.accessibilityValue(Text(countText(likeCount)))', like)
+        self.assertIn('.accessibilityAddTraits(liked ? .isSelected : [])', like)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -704,6 +704,9 @@ struct PostDetailView: View {
         }
         .buttonStyle(L06ChannelViewsPressStyle())
         .accessibilityLabel(Text(CheinCopy(zh: "赞", en: "Like").text(lang)))
+        // VoiceOver reads the count and whether the player liked the post (audit 17).
+        .accessibilityValue(Text(countText(likeCount)))
+        .accessibilityAddTraits(liked ? .isSelected : [])
     }
 
     private var replyAct: some View {
