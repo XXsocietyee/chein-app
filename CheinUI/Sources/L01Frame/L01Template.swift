@@ -98,6 +98,9 @@ struct TemplateRoot: View {
     private func pullRefresh() async {
         if live != nil {
             await load()
+            // A failed read shows its own error state: 已刷新 is said only when the read came back.
+            if case .failed? = live { return }
+            if case .loading? = live { return }
         } else {
             try? await Task.sleep(nanoseconds: 600_000_000)
         }

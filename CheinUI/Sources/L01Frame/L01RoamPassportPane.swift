@@ -67,8 +67,11 @@ struct RoamPassportPane: View {
             } else if let percent {
                 percentHead(percent.value, percent.line)
             }
-            RoamPassportLetter()
-                .padding(.top, 14)
+            // 今天的信 has no live source: its three riddles are fixed sample lines (Shanghai streets), so a live pane leaves it out.
+            if !live {
+                RoamPassportLetter()
+                    .padding(.top, 14)
+            }
             if loading {
                 totalsRow([
                     Total(id: "trips", value: "00", label: CheinCopy(zh: "漫游", en: "Roam")),
@@ -144,7 +147,7 @@ struct RoamPassportPane: View {
                         .font(.chein(.title3, weight: .bold).monospacedDigit())
                         .foregroundStyle(RoamTabTokens.ink)
                     L01Text(item.label)
-                        .font(.caption2)
+                        .font(.chein(.caption))
                         .foregroundStyle(RoamTabTokens.mute)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

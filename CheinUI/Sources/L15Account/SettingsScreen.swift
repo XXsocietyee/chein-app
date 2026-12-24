@@ -126,7 +126,11 @@ struct SettingsScreen: View {
                         }
                         AccountGroup(rise: 4) {
                             AccountRow(title: C("添加小组件", "Add a widget"), systemImage: "sparkles", tint: .cyan, action: { hub.go(CheinLink.to("widgets-gallery")) })
-                            AccountRow(title: C("重新体验新手引导", "Replay the first-run tour"), systemImage: "location.north.fill", tint: CheinPaper.discGreen, action: { hub.go(CheinLink.to("onb-hero")) })
+                            // The tour (onb-hero … onb-account) has no live district, no stamp sync and no permission step yet:
+                            // in Release it would show sample districts and promise a backup that does not exist (page standard 12-22, E).
+                            if L15SettingsSource.data == nil {
+                                AccountRow(title: C("重新体验新手引导", "Replay the first-run tour"), systemImage: "location.north.fill", tint: CheinPaper.discGreen, action: { hub.go(CheinLink.to("onb-hero")) })
+                            }
                         }
                         .padding(.top, CheinSpace.cardGap)
                         AccountSectionTitle(title: C("帮助与反馈", "Help & feedback"), top: 28, bottom: 10)

@@ -2074,8 +2074,10 @@ struct SafetySharePage: View {
                 L01SafetyCell(symbol: "nosign", title: CheinCopy(zh: "黑名单", en: "Blocked")) {
                     session.open(CheinLink.to("blocked-users"))
                 }
-                L01SafetyCell(symbol: "flag.fill", title: CheinCopy(zh: "我的举报", en: "My reports")) {
-                    session.open(CheinLink.to("report-list"))
+                if L01Live.helpEntryOpen("report-list") {
+                    L01SafetyCell(symbol: "flag.fill", title: CheinCopy(zh: "我的举报", en: "My reports")) {
+                        session.open(CheinLink.to("report-list"))
+                    }
                 }
             }
         }
@@ -2166,8 +2168,10 @@ struct PrivacyNearbyPage: View {
             L01ImpactGroup {
                 L01SafetyCell(symbol: "nosign", title: CheinCopy(zh: "黑名单", en: "Blocked")) { session.open(CheinLink.to("blocked-users")) }
                 L01ImpactDivider(inset: CheinSpace.side * 2 + 36)
-                L01SafetyCell(symbol: "flag.fill", title: CheinCopy(zh: "我的举报", en: "My reports")) { session.open(CheinLink.to("report-list")) }
-                L01ImpactDivider(inset: CheinSpace.side * 2 + 36)
+                if L01Live.helpEntryOpen("report-list") {
+                    L01SafetyCell(symbol: "flag.fill", title: CheinCopy(zh: "我的举报", en: "My reports")) { session.open(CheinLink.to("report-list")) }
+                    L01ImpactDivider(inset: CheinSpace.side * 2 + 36)
+                }
                 L01SafetyCell(symbol: "info", title: CheinCopy(zh: "拉黑与举报规则", en: "Block and report rules")) { deck.present(G1BRulesSheet()) }
             }
         }

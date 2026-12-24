@@ -12,6 +12,13 @@ public enum SessionExpiryNotice {
         previousAccountID != nil && currentAccountID == nil && errorKey == expiredKey
     }
 
+    /// QA-427: at launch there is no previous account, but a saved sign-in the server refused is the same expiry.
+    /// Only that case: never a player who was never signed in, never after a deliberate sign-out (the restore is
+    /// blocked before any request), never offline (QA-174 keeps the sign-in).
+    public static func shouldPresentAtLaunch(savedSignInRefused: Bool, currentAccountID: Int?, errorKey: String?) -> Bool {
+        savedSignInRefused && currentAccountID == nil && errorKey == expiredKey
+    }
+
     /// Mini-program safe-user-message maps these backend texts to the expiry message.
     public static func isExpiryMessage(_ message: String?) -> Bool {
         guard let message else { return false }
@@ -55,8 +62,10 @@ public struct ExpiredPageHold: Equatable, Sendable {
 public struct SessionExpiryNoticeContext: Equatable {
     public let session: AuthChannelSessionSnapshot
     public let errorKey: String?
-    public init(session: AuthChannelSessionSnapshot, errorKey: String?) {
-        self.session = session; self.errorKey = errorKey
+    /// QA-427: the saved sign-in was refused by the server during this launch's restore.
+    public let savedSignInRefused: Bool
+    public init(session: AuthChannelSessionSnapshot, errorKey: String?, savedSignInRefused: Bool = false) {
+        self.session = session; self.errorKey = errorKey; self.savedSignInRefused = savedSignInRefused
     }
 }
 
@@ -69,21 +78,28 @@ public struct SessionExpiryPrompt: Identifiable, Equatable {
 /// existing LoginView owns that journey and may advance guest epochs while it works.
 public struct SessionExpiryPresentationState {
     private var previous: SessionExpiryNoticeContext?
+    /// QA-427: the launch notice is shown once per presentation owner (one app run).
+    private var launchRefusalShown = false
     public private(set) var prompt: SessionExpiryPrompt?
     public private(set) var signIn: SessionExpiryPrompt?
     public var active: SessionExpiryPrompt? { prompt ?? signIn }
     public init() {}
 
-    /// True only for a newly observed signed-in -> expired guest transition. Cold
-    /// launch, deliberate sign-out and repeated observation retain the original policy.
+    /// True for a newly observed signed-in -> expired guest transition, and once for a saved sign-in the server
+    /// refused at launch (QA-427). A cold launch without a saved sign-in, a deliberate sign-out and repeated
+    /// observation never present.
     @discardableResult public mutating func observe(_ current: SessionExpiryNoticeContext) -> Bool {
         let prior = previous
         previous = current
         if let prompt, prompt.context != current { self.prompt = nil }
         if current.session.accountID != nil { signIn = nil }
-        guard SessionExpiryNotice.shouldPresent(previousAccountID: prior?.session.accountID,
-            currentAccountID: current.session.accountID, errorKey: current.errorKey),
-            !current.session.isBusy else { return false }
+        let expired = SessionExpiryNotice.shouldPresent(previousAccountID: prior?.session.accountID,
+            currentAccountID: current.session.accountID, errorKey: current.errorKey)
+        let refusedAtLaunch = !launchRefusalShown && SessionExpiryNotice.shouldPresentAtLaunch(
+            savedSignInRefused: current.savedSignInRefused, currentAccountID: current.session.accountID,
+            errorKey: current.errorKey)
+        guard expired || refusedAtLaunch, !current.session.isBusy else { return false }
+        if refusedAtLaunch { launchRefusalShown = true }
         prompt = SessionExpiryPrompt(context: current); signIn = nil
         return true
     }

@@ -108,15 +108,32 @@ private final class ExpiryPresentationWire: HTTPTransport {
         XCTAssertEqual(h.wire.requests.count, count); XCTAssertNil(h.session.account)
     }
 
+    /// The name is kept (a required method of the CI manifest). A deliberate logout gives no notice; a cold restore
+    /// the server refuses gives no signed-in → expired transition, only the QA-427 launch notice, once.
     func testDeliberateLogoutAndColdUnauthorizedRestoreHaveNoTransitionNotice() async throws {
         let signedIn = try await harness()
         var deliberate = SessionExpiryPresentationState(); deliberate.observe(.init(session: signedIn.session))
         await signedIn.session.logout()
         XCTAssertFalse(deliberate.observe(.init(session: signedIn.session))); XCTAssertNil(deliberate.active)
+        XCTAssertFalse(signedIn.session.savedSignInRefusedAtLaunch)
+        // QA-427: the server refused the saved sign-in at launch: the same notice as during use, once.
         let cold = try await harness(restore: false)
         var initial = SessionExpiryPresentationState(); initial.observe(.init(session: cold.session))
         cold.wire.currentStatus = 401; await cold.session.bootstrap()
         XCTAssertEqual(cold.session.errorKey, "auth.expired")
+        XCTAssertTrue(cold.session.savedSignInRefusedAtLaunch)
+        XCTAssertNil(cold.session.account); XCTAssertNil(cold.vault.value)
+        XCTAssertTrue(initial.observe(.init(session: cold.session))); XCTAssertNotNil(initial.prompt)
+        XCTAssertFalse(initial.observe(.init(session: cold.session)))
+    }
+
+    /// QA-427: a player who was never signed in (no saved sign-in) opens as a guest without a notice.
+    func testColdLaunchWithoutSavedSignInHasNoNotice() async throws {
+        let cold = try await harness(restore: false)
+        cold.vault.value = nil
+        var initial = SessionExpiryPresentationState(); initial.observe(.init(session: cold.session))
+        cold.wire.currentStatus = 401; await cold.session.bootstrap()
+        XCTAssertFalse(cold.session.savedSignInRefusedAtLaunch)
         XCTAssertFalse(initial.observe(.init(session: cold.session))); XCTAssertNil(initial.active)
     }
 

@@ -437,11 +437,25 @@ import CheinRoute
     }
 }
 
-/// QA-221: every page that keeps the tab bar on a push is a page some lane owns (catches a typo'd id).
-@Test func everyPageKeepingTheDockIsARealPage() {
-    #expect(!L01Session.pagesKeepingDock.isEmpty)
-    for id in L01Session.pagesKeepingDock {
+/// R2 named exception (coordinator's review of batch 25, 12-24): the 24 pages that used to keep the tab bar on a
+/// push (QA-221) hide it like every other pushed page; the tab page under them shows it again after the pop.
+@MainActor @Test func formerDockPagesHideTheDockWhenPushed() {
+    let former = [
+        "notifications", "notify-settings", "my-likes", "topic-list", "official-inbox", "official-mine",
+        "roam-history", "roam-passport", "p3-badge-wall", "social-privacy", "club-mine", "club-badges",
+        "club-calendar", "my-teams", "participation-list", "order-list", "coupon-wallet",
+        "points-history", "settings", "about", "legal", "growth", "badges", "report-list"
+    ]
+    #expect(former.count == 24)
+    for id in former {
         #expect(CheinLane.owner[id] != nil, "\(id) is not a page id")
         #expect(!L01Frame.rootIDs.contains(id), "\(id) is a root tab, never pushed")
+        let session = L01Session()
+        session.boot(page: "home", state: "normal")
+        session.open(id)
+        #expect(session.stack == [id])
+        #expect(session.hidesDock, "\(id) shows the tab bar when pushed")
+        session.back()
+        #expect(session.stack.isEmpty && !session.hidesDock)
     }
 }

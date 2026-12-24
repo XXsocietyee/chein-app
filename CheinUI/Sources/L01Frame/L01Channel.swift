@@ -623,9 +623,10 @@ struct ChannelRoot: View {
             },
             L01ChanLiftItem(title: CheinCopy(zh: "消息通知设置", en: "Message notification settings")) { session.open("notify-settings") },
             L01ChanLiftItem(title: CheinCopy(zh: "私信与帖文隐私", en: "DM and post privacy")) { session.open("social-privacy") },
-            L01ChanLiftItem(title: CheinCopy(zh: "黑名单", en: "Blocked")) { session.open("blocked-users") },
-            L01ChanLiftItem(title: CheinCopy(zh: "我的举报", en: "My reports")) { session.open("report-list") }
-        ]
+            L01ChanLiftItem(title: CheinCopy(zh: "黑名单", en: "Blocked")) { session.open("blocked-users") }
+        ] + (L01Live.helpEntryOpen("report-list")
+            ? [L01ChanLiftItem(title: CheinCopy(zh: "我的举报", en: "My reports")) { session.open("report-list") }]
+            : [])
     }
 
     // MARK: message state

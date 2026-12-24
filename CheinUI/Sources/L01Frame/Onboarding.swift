@@ -2514,10 +2514,10 @@ struct AccountSheet: View {
             .padding(.horizontal, 6)
             .padding(.bottom, CheinRadius.xs)
             // `.legal-pin` sits above the actions (prototype onboarding.js requireAccount), links open 用户协议 / 隐私政策.
-            Text((try? AttributedString(markdown: CheinCopy(
+            Text(CheinLegalLine.underliningLinks((try? AttributedString(markdown: CheinCopy(
                 zh: "继续即表示同意城瘾的 [用户协议](chein-legal://terms) 和 [隐私政策](chein-legal://privacy)",
                 en: "By continuing you agree to Chein's [Terms of Service](chein-legal://terms) and [Privacy Policy](chein-legal://privacy)"
-            ).text(lang))) ?? AttributedString(""))
+            ).text(lang))) ?? AttributedString("")))
                 .font(.chein(.caption))
                 .lineSpacing(3)
                 .foregroundStyle(CheinColor.textSecondary)

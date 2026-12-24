@@ -7,3 +7,9 @@ channel@live-error
 channel@live-signed-out
 impact-memory@live
 impact-month@empty-live
+home@live
+roam@live-tab
+clubs@live
+post-feed@live
+template@live
+me@live

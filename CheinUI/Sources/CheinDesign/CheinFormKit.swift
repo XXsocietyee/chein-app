@@ -1175,12 +1175,23 @@ private struct CheinCapsulePressStyle: ButtonStyle {
 }
 
 /// One legal line under the dock buttons (`.fk-legal`), links as `[用户协议](chein://legal/terms)` markdown.
+/// The links are underlined, as `.fk-legal a` in the prototype kit; a line without links is unchanged.
 public struct CheinLegalLine: View {
     @Environment(\.cheinPalette) private var palette
     private let text: AttributedString
 
     public init(_ markdown: String) {
-        self.text = (try? AttributedString(markdown: markdown)) ?? AttributedString(markdown)
+        self.text = CheinLegalLine.underliningLinks((try? AttributedString(markdown: markdown)) ?? AttributedString(markdown))
+    }
+
+    /// Every run that carries a link gets a solid underline (`.fk-legal a`, `.legal-pin .link`).
+    public static func underliningLinks(_ source: AttributedString) -> AttributedString {
+        var result = source
+        let linked = source.runs.filter { $0.link != nil }.map(\.range)
+        for range in linked {
+            result[range].underlineStyle = Text.LineStyle(pattern: .solid)
+        }
+        return result
     }
 
     public var body: some View {
