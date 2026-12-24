@@ -102,5 +102,29 @@ class StationPageStandard(unittest.TestCase):
         self.assertEqual(value(tail, 'guard.accepted.reverify', 'zh-Hans'), '申诉已通过，请在本站重新确认到达')
 
 
+    def test_open_sensor_stop_starts_nothing(self):
+        body = node_view()
+        sections = body.split('private func nodeSensorAndDeviceSections', 1)[1].split('private func nodeBriefCard', 1)[0]
+        self.assertIn('let sensorMayStart = PlaySensorTaskGate.mayStart(validationMethod: node.validationMethod, done: nodeDone)', sections)
+        self.assertIn('if !sensorMayStart, resolvedTask == .sensor {\n            Text("playx.stop.cannotComplete")', sections)
+        # still and audio_clip links (permission, recording, upload) only when the task may start.
+        self.assertIn('if sensorMayStart, let stillness, node.sensorType == "still" {', sections)
+        self.assertIn('if sensorMayStart, node.sensorType == "audio_clip",', sections)
+        # steps (the motion device task) only when it may start; every other task kind is unchanged.
+        self.assertIn('let showsDevice = (sensorMayStart || resolvedTask != .sensor) && ', sections)
+        # The game link and filter_shot (a photo task) do not read the gate.
+        game = sections.split('if let advanced, node.hasAdvancedPrerequisite {', 1)[1].split('let arrivalReplacesDevice', 1)[0]
+        self.assertNotIn('sensorMayStart', game)
+        self.assertIn('photoFilter: node.sensorType == "filter_shot"', sections)
+        gate = read('App/PlayExperienceView.swift').split('enum PlaySensorTaskGate {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('static let sensorValidationMethod = 7', gate)
+        self.assertIn('validationMethod != sensorValidationMethod || done', gate)
+        # The views and the request path stay for a later server change.
+        for kept in ('struct PlayAudioClipStreamView', 'model.uploadAudio(bytes, mimeType: mime)'):
+            self.assertTrue(kept in read('App/PlayAudioClipView.swift') or kept in read('App/PlayExperienceView.swift'), kept)
+        strings = catalogue()
+        self.assertEqual(value(strings, 'playx.stop.cannotComplete', 'zh-Hans'), '本站暂时无法完成')
+        self.assertEqual(value(strings, 'playx.stop.cannotComplete', 'en'), "This stop can't be completed right now")
+
 if __name__ == '__main__':
     unittest.main()

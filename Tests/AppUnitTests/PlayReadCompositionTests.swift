@@ -633,3 +633,37 @@ private actor PlayReadCiphertexts: ContentDraftCiphertextStore {
 
 /// games-1223: counts the live stop loader's calls.
 @MainActor private final class LiveStopLoaderCalls { var encounters = 0; var made = 0 }
+
+/// games lead 12-24 (#1122): a sensor stop (`validationMethod` 7: still, steps, audio_clip) that is not done starts
+/// nothing; a done stop, a photo stop (filter_shot is 2) and the other task kinds are unchanged.
+final class PlaySensorTaskGateTests: XCTestCase {
+    func testOpenSensorStopDoesNotStart() {
+        // still, steps and audio_clip are all validationMethod 7.
+        XCTAssertFalse(PlaySensorTaskGate.mayStart(validationMethod: 7, done: false))
+    }
+
+    func testDoneSensorStopIsUnchanged() {
+        XCTAssertTrue(PlaySensorTaskGate.mayStart(validationMethod: 7, done: true))
+    }
+
+    func testPhotoGameAndOtherStopsAreUnchanged() {
+        // filter_shot (2), arrival with a game task (0, 5, 8, 9, 10), answer, scan, questionnaire, unknown.
+        for method in [nil, 0, 1, 2, 3, 4, 5, 6, 8, 9, 10] as [Int?] {
+            XCTAssertTrue(PlaySensorTaskGate.mayStart(validationMethod: method, done: false), "\(String(describing: method))")
+        }
+    }
+}
+
+@MainActor final class PlayAnswerOptionMarkTests: XCTestCase {
+    func testLetterAndDigitKeysUseTheCircleSymbol() {
+        XCTAssertEqual(PlayAnswerOptionMark.symbol(for: "A", on: false), "a.circle")
+        XCTAssertEqual(PlayAnswerOptionMark.symbol(for: "b", on: true), "b.circle.fill")
+        XCTAssertEqual(PlayAnswerOptionMark.symbol(for: "3", on: false), "3.circle")
+    }
+
+    func testOtherKeysKeepTheirText() {
+        XCTAssertNil(PlayAnswerOptionMark.symbol(for: "AB", on: false))
+        XCTAssertNil(PlayAnswerOptionMark.symbol(for: "甲", on: true))
+        XCTAssertNil(PlayAnswerOptionMark.symbol(for: "", on: false))
+    }
+}

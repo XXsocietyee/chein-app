@@ -2477,14 +2477,21 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             NavigationLink("playx.preference.title") { PlayPreferenceView(model: preference) { Task { await model.load() } } }
                 .accessibilityIdentifier("playx.preference.open")
         }
-        if let stillness, node.sensorType == "still" {
+        // games lead 12-24: the server refuses every new sensor result, so an open sensor stop starts nothing.
+        let sensorMayStart = PlaySensorTaskGate.mayStart(validationMethod: node.validationMethod, done: nodeDone)
+        let resolvedTask = PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node)
+        // A free-exploration (merchant) stop keeps its own store task; only a sensor task closes with one line.
+        if !sensorMayStart, resolvedTask == .sensor {
+            Text("playx.stop.cannotComplete").accessibilityIdentifier("playx.sensor.cannotComplete")
+        }
+        if sensorMayStart, let stillness, node.sensorType == "still" {
             NavigationLink("playx.stillness") {
                 PlayInteractionBoundContent(context: model.interactionContext) { issuedContext in
                     PlayStillnessStreamView(model: stillness) { prepare(.sensor(type: "still", payload: $0), context: issuedContext) }
                 }
             }
         }
-        if node.sensorType == "audio_clip",
+        if sensorMayStart, node.sensorType == "audio_clip",
            let audioConfig = try? PlayAudioClipConfiguration(raw: model.extras[nodeID]?.sensorConfig ?? .null) {
             NavigationLink("playx.audioClip.title") {
                 PlayInteractionBoundContent(context: model.interactionContext) { issuedContext in
@@ -2515,11 +2522,10 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 .playPushedRuntime(pushedRuntime)
             }
         }
-        let resolvedTask = PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node)
         let arrivalReplacesDevice = !scanArrival && arrival?.offer(for: node.id) != nil && (resolvedTask == .arrive || resolvedTask == .merchantScan)
         // Answer and preference already have their own submit path; the device block would only print 暂不支持.
         let deviceTask = scanArrival && resolvedTask == .arrive ? PlayNodeTask.scan : resolvedTask
-        let showsDevice = ![.answer, .preference].contains(deviceTask)
+        let showsDevice = (sensorMayStart || resolvedTask != .sensor) && ![.answer, .preference].contains(deviceTask)
         if showsDevice, let device, !arrivalReplacesDevice { PlayDeviceTaskSection(model: device, task: deviceTask,
             photoFilter: node.sensorType == "filter_shot" ? PlayPhotoFilter(rawValue: model.extras[nodeID]?.sensorConfig["filterStyle"].text ?? "") : nil,
             unsupportedPhotoSubtype: node.validationMethod == 2 && node.sensorType?.isEmpty == false && (node.sensorType != "filter_shot" || PlayPhotoFilter(rawValue: model.extras[nodeID]?.sensorConfig["filterStyle"].text ?? "") == nil), interaction: .init(context: context, current: { model.interactionContext }), onEvidence: { prepare($0, context: $1) },
@@ -3495,6 +3501,18 @@ private struct PlayCouponToastOverlay: ViewModifier {
                     withAnimation(reduceMotion ? nil : CYMotion.exit) { shown = false }
                 }
             }
+    }
+}
+
+/// May this stop's sensor task start? A sensor stop (`validationMethod` 7: still, steps, audio_clip) that is not done
+/// starts nothing (no link, no permission, no recording or upload): the server refuses every new sensor result. A done
+/// stop, a photo stop (filter_shot is 2) and the game tasks are not sensor stops here. The views, the request path and
+/// the recovery of a saved command stay, so this one value can open the task again later.
+enum PlaySensorTaskGate {
+    static let sensorValidationMethod = 7
+
+    static func mayStart(validationMethod: Int?, done: Bool) -> Bool {
+        validationMethod != sensorValidationMethod || done
     }
 }
 
