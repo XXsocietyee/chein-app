@@ -182,7 +182,14 @@ struct L19Stage: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         case "play-nav":
-            L19PlayNavPage()
+            // Every value on this page is a sample (L19NavPreset): previews and CheinHost only. No way in opens it in a
+            // TestFlight or App Store build; this is the last net.
+            if CheinData.samplesAllowed {
+                L19PlayNavPage()
+            } else {
+                L19GamesClosed { model.back() }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
         case "theme-picker":
             L19ThemePicker()
                 .cheinPerfOpen(.themePicker)

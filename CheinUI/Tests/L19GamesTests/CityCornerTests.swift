@@ -53,3 +53,15 @@ private final class Visit {}
     #expect(L19GameLoading.spoken.zh == "加载中")
     #expect(L19GameLoading.spoken.en == "Loading")
 }
+
+// The review nav states of the city games draw sample streets and minutes: outside previews they fall back.
+
+@MainActor @Test func navStatesNeedSamples() {
+    for page in ["monopoly", "orienteering"] {
+        #expect(L19Session.known(page, "nav", samples: false) == "normal")
+        #expect(L19Session.known(page, "nav-arrive", samples: false) == "normal")
+        #expect(L19Session.known(page, "nav", samples: true) == "nav")
+    }
+    #expect(L19Session.known("monopoly", "recover-web", samples: false) == "recover-web")
+    #expect(L19Session.known("play-nav", "navigating", samples: false) == "navigating")
+}

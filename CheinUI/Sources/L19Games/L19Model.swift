@@ -369,8 +369,13 @@ final class L19Session: ObservableObject {
         state = "loading"
     }
 
-    static func known(_ id: String, _ state: String) -> String {
+    /// `samples`: the review nav states of the city games draw sample streets, minutes and metres (`L19NavPreset`), so
+    /// outside previews and CheinHost (TestFlight, App Store) they fall back to the page's first state.
+    static func known(_ id: String, _ state: String, samples: Bool = CheinData.samplesAllowed) -> String {
         guard let spec = L19Games.pages.first(where: { $0.id == id }) else { return state }
+        if !samples, L19Games.cityGamePages.contains(id), L19NavPhase.of(pageID: id, state: state) != nil {
+            return spec.states.first ?? "normal"
+        }
         return spec.states.contains(state) ? state : (spec.states.first ?? "normal")
     }
 

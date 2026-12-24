@@ -67,6 +67,9 @@ public enum L19Games {
         ),
     ]
 
+    /// The four pages that show the owner's city games (L19Root's game arm).
+    static let cityGamePages: Set<String> = ["monopoly", "city-fog", "orienteering", "orient-world"]
+
     /// The hosted games that only exist as the embedded local game; a real play runs as play-session.
     static let localGames: Set<String> = ["monopoly", "city-fog", "orienteering"]
 

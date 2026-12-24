@@ -164,6 +164,8 @@ struct L19ThemePicker: View {
                 ) {
                     model.go(CheinLink.to("xmas-intro"))
                 }
+                // The three city games only where they may run (TestFlight, Debug): never a way to 暂未开放.
+                if model.cityGameAllowed {
                 gameTile(
                     title: screenTitle("monopoly"),
                     detail: L19Proto.text(L19Copy.monopolyBlurb, lang),
@@ -184,6 +186,7 @@ struct L19ThemePicker: View {
                     photo: "map-9914601-light"
                 ) {
                     model.go(CheinLink.to("orienteering"))
+                }
                 }
             }
             .padding(.bottom, L19PickerMetric.stripGap)
