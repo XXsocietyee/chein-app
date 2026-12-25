@@ -233,6 +233,16 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
         catch { self.error = error; phase = .recoveryRequired }
         changed()
     }
+    /// QA-506: the session keeps one recorder, so a settled walk must be put away before the next one can start.
+    /// Clears only this recorder's memory of it; the settled record stays in the history.
+    public func startOver() {
+        guard phase == .finished, !busy, record == nil else { return }
+        capturedFinishedRoute = nil; completedHistory = nil; settlement = nil; firstShopDiscovery = nil
+        localElapsed = nil; tileSeenAt = [:]; origin = nil; lastReveal = nil; lastPresence = nil; lastPlaces = nil
+        placesReadError = nil; registeredShopsReadError = nil
+        phase = .unavailable
+        prepare()
+    }
     public func start(purposeAccepted: Bool, presenceAccepted: Bool = false) async {
         guard phase == .ready || phase == .locationDenied, record == nil else { return }
         guard purposeAccepted else { error = RoamLiveFailure.consentRequired; changed(); return }

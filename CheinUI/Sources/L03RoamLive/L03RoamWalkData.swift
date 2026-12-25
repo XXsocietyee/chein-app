@@ -221,6 +221,9 @@ public protocol L03RoamWalkData: AnyObject {
     /// The location-purpose answer stored on this device (asked once, on the first GO).
     var purposeAccepted: Bool { get }
     func snapshot() -> L03WalkSnapshot
+    /// A walk page was newly opened (not returned to): a settled walk whose results were already shown is put away, so
+    /// the page starts a new one.
+    func opened()
     /// The page appeared: bind the recorder to this account, read the local journal, start observing.
     /// `onChange` runs on every recorder change until `disappear()`.
     func appear(foreground: Bool, onChange: @escaping @MainActor () -> Void)
@@ -249,6 +252,7 @@ public protocol L03RoamWalkData: AnyObject {
 }
 
 extension L03RoamWalkData {
+    public func opened() {}
     /// A walk source that keeps no route starts a free walk.
     public func start(presence: Bool, route: L03WalkRoute?) async { await start(presence: presence) }
     public func follow(route: L03WalkRoute) -> Bool { false }
@@ -333,8 +337,14 @@ enum L03WalkWire {
 final class L03WalkModel: ObservableObject {
     @Published private(set) var snap: L03WalkSnapshot = .signedOut
     private weak var data: L03RoamWalkData?
+    /// Coming back from 查看本次记录 binds again and keeps the results on screen.
+    private var wasBound = false
 
     func bind(_ data: L03RoamWalkData, foreground: Bool) {
+        if !wasBound {
+            wasBound = true
+            data.opened()
+        }
         self.data = data
         data.appear(foreground: foreground) { [weak self] in self?.refresh() }
         refresh()
