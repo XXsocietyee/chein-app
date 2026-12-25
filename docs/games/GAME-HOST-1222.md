@@ -106,6 +106,19 @@ Waits for #614 (usage records only with consent). Do not add any counting before
 - References: [talabat](https://mobbin.com/screens/4e35a445-bc69-465a-a54f-96fe36631f25),
   [Google](https://mobbin.com/screens/5f4af1fc-8765-4b2f-98c8-bd438fabba0f) (centred card, continue and cancel).
 
+## The frame's own small screens
+
+- **Loading:** nothing for 0.5 s, then the system spinner in white on the black ground, gone once the page has loaded;
+  VoiceOver hears 加载中 / Loading once (`L19GameLoading`). References:
+  [HBO Max](https://mobbin.com/screens/d968dfe0-6971-4b59-abef-6cc17088fbf0),
+  [Matter](https://mobbin.com/screens/e4fd3387-c048-45ee-b586-da24ea8af4e7).
+- **Leave question** (`L19RunClose`): references [AllTrails](https://mobbin.com/screens/d175103d-5b16-445a-b83f-8aaffe8c553e),
+  [WHOOP](https://mobbin.com/screens/bf2d79da-8dc8-4b5e-8ddb-fbb92de5e0c5).
+- **本地试玩 / Local game label:** reference [ASOS](https://mobbin.com/screens/90268a6f-2c27-4fed-a6d8-68825466cda9).
+- **Closed notice** (`L19GamesClosed`, 暂未开放 and 返回): reference
+  [N26](https://mobbin.com/screens/75120204-b0bd-4240-9b2f-8e3518fb8911). Only the last net: no way in opens a game page
+  when `CheinCityGames.previewBuild` is false (`Tests/ContractChecks/test_city_games_ways_in.py`).
+
 ## Recovery screens (`recover-web` and the other play-session recovery states)
 
 - Icon, short title, at most one short line, one main button (`L19PlayRecoveryView`). Without a play scope `recover-web`
@@ -117,10 +130,13 @@ Waits for #614 (usage records only with consent). Do not add any counting before
 
 - Owner, 12-22: the game fills the screen. The app adds one button, for the channel. The pet has its own button inside the game.
   No switcher, no swipe screens, no messages screen (they were built first and taken out again).
-- The button (`L19CityChannelButton`, 46 pt, the kit's `.glass-btn`) stands in one column with the game's own round button at the
-  right, 10 pt above it, and goes while one of the game's own sheets (navigation, photo stop, players, share card), its 外观与章节 panel or a chapter cover (`section.gate`, until 开始阅读 has taken it away, QA-418) is open (QA-348). Bottom left would lie on the pet's text field. The
+- The button (`L19CityChannelButton`, 46 pt, the kit's `.glass-btn`) stands at the right in the place of the game's own
+  round ◐ button, and goes while one of the game's own sheets (navigation, photo stop, players, share card), its 外观与章节 panel or a chapter cover (`section.gate`, until 开始阅读 has taken it away, QA-418) is open (QA-348). Bottom left would lie on the pet's text field. The
   队伍 button has the same place, size and style (`L19GameColumn`), so nothing moves. The channel button replaces it once `L19CityPlay.shared.available` is true, so only while `playTogether` is on. Its number is `L19CityPlayRules.badge`: open invites, else how many others are in
   this game now. A real play (`play-session`) keeps its 队伍 button. Monopoly and Mist have no channel.
+- The game's ◐ button (`.sidebtn`) is hidden in the app (owner, 12-24): the panel it opens is hidden inside the app by the game
+  itself, so it did nothing and lay on the text of the photo stop and the chapter cover. `L19GameTidy` adds one display rule to
+  the page; the game's file stays byte-identical.
 - It opens a system full page (`fullScreenCover`) with its own close button. The page gets `CheinCityShell.Visit`: the page id, the
   language, `close` and `signIn`. A page from another module is set in `CheinApp.install`: `CheinCityShell.shared.channelPage`.
   Not `CheinRoute.view("channel")`: for a page of the frame that builds a second app frame with its tab bar, and drops the params.

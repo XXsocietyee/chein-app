@@ -108,6 +108,14 @@ class G6Report(unittest.TestCase):
         self.assertIn('CheinGameReportEntry.canSend = { L19GameReport.sender != nil }', root)
         self.assertIn('if L19GameReport.sender != nil {', code(REPORT))
 
+    def test_the_reload_card_takes_voiceover_focus(self):
+        # recover-web replaces the game in place: VoiceOver goes to the card's title, not left on the gone game
+        resilience = code('CheinUI/Sources/L19Games/L19PlayResilience.swift')
+        view = block(resilience, 'struct L19PlayRecoveryView: View', 'private var tone: Color')
+        self.assertIn('@AccessibilityFocusState private var titleFocused: Bool', view)
+        self.assertIn('.accessibilityFocused($titleFocused)', view)
+        self.assertIn('.onAppear { titleFocused = true }', view)
+
     def test_fixtures_never_reach_a_server(self):
         sample = block(code(REPORT), 'public final class L19GameReportSample', '#Preview')
         self.assertNotIn('URLRequest', sample)

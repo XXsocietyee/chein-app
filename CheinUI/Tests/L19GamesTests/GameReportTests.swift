@@ -1,3 +1,4 @@
+import CheinDesign
 import Foundation
 import Testing
 @testable import L19Games
@@ -161,4 +162,12 @@ private func complete(_ reason: L19ReportReason = .stuck, note: String = "", con
     #expect(L19GameReport.ticketNo(from: data(#"{"code":"200","data":{"ticketNo":"CK1"}}"#)) == nil)
     #expect(L19GameReport.ticketNo(from: data("{\"code\":200,\"data\":{\"ticketNo\":\"\(String(repeating: "A", count: 41))\"}}")) == nil)
     #expect(L19GameReport.ticketNo(from: data("not json")) == nil)
+}
+
+// The end of a send is spoken to VoiceOver, with the number the server gave.
+
+@Test func theResultOfASendIsSpoken() {
+    #expect(L19ReportCopy.spoken(.sent(ticketNo: "CK1")).zh == "已发送，编号 CK1")
+    #expect(L19ReportCopy.spoken(.sent(ticketNo: "CK1")).en == "Sent. Number CK1")
+    #expect(L19ReportCopy.spoken(.failed) == L19ReportCopy.failed)
 }
