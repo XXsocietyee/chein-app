@@ -446,7 +446,7 @@ struct PrivacyScreen: View {
                     Text(hub.text(hub.roamWithdrawn
                         ? C("已撤回，本机不再采集漫游位置", "Withdrawn; this device no longer collects Roam location")
                         : C("本机未在为漫游采集位置", "This device isn't collecting location for Roam")))
-                        .font(.chein(.subhead))
+                        .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
                         .lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
