@@ -172,21 +172,30 @@ struct L19FinishRecordView: View {
 
     /// `finish(ended)` top: back on the left, share on the right.
     private func topBar(title: String, picture: L19SharePicture.Made?, link: String?) -> some View {
-        HStack {
-            CheinBackButton { model.back() }
-                .background(.ultraThinMaterial, in: Circle())
-            Spacer(minLength: CheinSpace.side)
-            L19FinishShareButton(preview: title, picture: picture, link: link) {
-                Image(systemName: "square.and.arrow.up")
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+        CheinPageRow {
+            shareButton(title: title, picture: picture, link: link, glass: false)
+        } row: {
+            HStack {
+                CheinBackButton { model.back() }
                     .background(.ultraThinMaterial, in: Circle())
+                Spacer(minLength: CheinSpace.side)
+                shareButton(title: title, picture: picture, link: link, glass: true)
             }
-            .buttonStyle(L19Press())
-            .accessibilityLabel(Text(L19Copy.share.text(lang)))
+            .frame(minHeight: CheinSpace.rowHeight)
         }
-        .frame(minHeight: CheinSpace.rowHeight)
+    }
+
+    /// `glass`: the drawn row's own circle; in the system bar the system draws the glass.
+    private func shareButton(title: String, picture: L19SharePicture.Made?, link: String?, glass: Bool) -> some View {
+        L19FinishShareButton(preview: title, picture: picture, link: link) {
+            Image(systemName: "square.and.arrow.up")
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background { if glass { Circle().fill(.ultraThinMaterial) } }
+        }
+        .buttonStyle(L19Press())
+        .accessibilityLabel(Text(L19Copy.share.text(lang)))
     }
 
     /// The last chapter's picture as the card, only when there is one.

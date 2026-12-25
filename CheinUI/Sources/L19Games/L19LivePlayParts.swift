@@ -112,24 +112,14 @@ struct L19LiveTopBar: View {
     let title: String
     let done: Int
     let total: Int
+    /// A running play shows the system Close, so its title belongs in that bar (`CheinPageRow`); the pill stays here.
+    var inBar = false
     let back: () -> Void
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
         VStack(alignment: .trailing, spacing: CheinSpace.side / 2) {
-            ZStack {
-                if !title.isEmpty {
-                    L19Text(text: title, style: .subhead, weight: .semibold, align: .center)
-                        .padding(.horizontal, CheinSpace.rowHeight)
-                        .accessibilityAddTraits(.isHeader)
-                }
-                HStack(spacing: CheinSpace.side) {
-                    CheinBackButton(action: back)
-                        .background(.ultraThinMaterial, in: Circle())
-                    Spacer(minLength: CheinSpace.side)
-                }
-            }
-            .frame(minHeight: CheinSpace.rowHeight)
+            CheinPageRow(title: title, inBar: inBar) { row }
             Text(verbatim: "\(done)/\(total)")
                 .font(.chein(.footnote, weight: .semibold))
                 .monospacedDigit()
@@ -141,6 +131,22 @@ struct L19LiveTopBar: View {
                 .accessibilityIdentifier("play.live.progress")
         }
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var row: some View {
+        ZStack {
+            if !title.isEmpty {
+                L19Text(text: title, style: .subhead, weight: .semibold, align: .center)
+                    .padding(.horizontal, CheinSpace.rowHeight)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            HStack(spacing: CheinSpace.side) {
+                CheinBackButton(action: back)
+                    .background(.ultraThinMaterial, in: Circle())
+                Spacer(minLength: CheinSpace.side)
+            }
+        }
+        .frame(minHeight: CheinSpace.rowHeight)
     }
 }
 
@@ -432,18 +438,20 @@ struct L19LiveErrorPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ZStack {
-                if !title.isEmpty {
-                    L19Text(text: title, style: .subhead, weight: .semibold, align: .center)
-                        .padding(.horizontal, CheinSpace.rowHeight)
+            CheinPageRow(title: title) {
+                ZStack {
+                    if !title.isEmpty {
+                        L19Text(text: title, style: .subhead, weight: .semibold, align: .center)
+                            .padding(.horizontal, CheinSpace.rowHeight)
+                    }
+                    HStack {
+                        CheinBackButton(action: back)
+                        Spacer(minLength: CheinSpace.side)
+                    }
                 }
-                HStack {
-                    CheinBackButton(action: back)
-                    Spacer(minLength: CheinSpace.side)
-                }
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinSpace.rowHeight)
             }
-            .padding(.horizontal, CheinSpace.side)
-            .frame(minHeight: CheinSpace.rowHeight)
             ScrollView {
                 VStack(spacing: L19StateMetric.gap) {
                     L19StateGlyph(icon: "exclamationmark.triangle")

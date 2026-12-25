@@ -55,7 +55,7 @@ struct PublishTemplateScreen: View {
                 if live == "signed-out" {
                     // State gap (create area): creating a play needs an account; guests see sign-in, not a form they cannot save.
                     VStack(spacing: 0) {
-                        nav
+                        if !hasSystemBack { nav }
                         L18TopicEdStateBox(
                             icon: "person",
                             title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
@@ -69,7 +69,7 @@ struct PublishTemplateScreen: View {
                     }
                 } else if typeSize.isAccessibilitySize {
                     VStack(spacing: 0) {
-                        nav
+                        if !hasSystemBack { nav }
                         ScrollView {
                             VStack(alignment: .leading, spacing: CheinSpace.side) {
                                 stage
@@ -96,7 +96,7 @@ struct PublishTemplateScreen: View {
                         .animation(reduceMotion ? nil : CheinMotion.push.delay(0.2), value: shown)
                     GeometryReader { geo in
                         VStack(spacing: 0) {
-                            nav.padding(.top, -6)
+                            if !hasSystemBack { nav.padding(.top, -6) }
                             stage
                             Spacer(minLength: 0)
                             if live != "loading" {
@@ -150,7 +150,7 @@ struct PublishTemplateScreen: View {
 
     private var nav: some View {
         HStack {
-            if !hasSystemBack { CheinBackButton { leave() } }
+            CheinBackButton { leave() }
             Spacer(minLength: CheinSpace.side)
         }
         .frame(minHeight: CheinHit.minimum)

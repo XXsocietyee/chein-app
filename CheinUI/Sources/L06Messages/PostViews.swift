@@ -198,6 +198,27 @@ struct PostDetailView: View {
 
     // threads.js .th2-views stays with the title. At AX sizes, let the count scroll with the post.
     private var threadHeader: some View {
+        CheinPageRow(title: CheinCopy(zh: "帖文", en: "Post").text(lang),
+                     subtitle: !typeSize.isAccessibilitySize && showsViewCount ? CheinCopy(zh: "\(viewCount) 次浏览", en: "\(viewCount) views").text(lang) : nil) {
+            HStack(spacing: 0) { threadButtons(glass: false) }
+        } row: {
+            drawnThreadHeader
+        }
+    }
+
+    /// `glass`: the drawn row's own circles; in the system bar the system draws the glass.
+    @ViewBuilder private func threadButtons(glass: Bool) -> some View {
+        // No per-post notification write yet: the bell only toasted a sample success, so live sessions hide it.
+        if CheinData.samplesAllowed {
+            L06IconButton(systemName: "bell", label: CheinCopy(zh: "通知", en: "Notifications"), glass: glass) {
+                session.toast("已开启这条帖文的通知", "Notifications on for this post")
+            }
+        }
+        L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: glass) { navMore() }
+            .cheinMenuSource()
+    }
+
+    private var drawnThreadHeader: some View {
         ZStack {
             VStack(spacing: 0) {
                 L06Label(CheinCopy(zh: "帖文", en: "Post"), weight: .bold)
@@ -209,14 +230,7 @@ struct PostDetailView: View {
                     L06Back { session.back() }
                 }
                 Spacer()
-                // No per-post notification write yet: the bell only toasted a sample success, so live sessions hide it.
-                if CheinData.samplesAllowed {
-                    L06IconButton(systemName: "bell", label: CheinCopy(zh: "通知", en: "Notifications"), glass: true) {
-                        session.toast("已开启这条帖文的通知", "Notifications on for this post")
-                    }
-                }
-                L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) { navMore() }
-                    .cheinMenuSource()
+                threadButtons(glass: true)
             }
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .padding(.trailing, CheinSpace.side)
