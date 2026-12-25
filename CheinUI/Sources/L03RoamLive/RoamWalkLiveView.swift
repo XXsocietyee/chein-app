@@ -513,8 +513,8 @@ struct L03WalkLivePage: View {
                 .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
             }
             HStack(spacing: 10) {
-                CheinButton(L03Text.pause.text(lang), kind: .secondary, enabled: !snap.busy) { data.pause() }
-                CheinButton(L03Text.endRoam.text(lang), enabled: !snap.busy) { askEnd() }
+                CheinButton(L03Text.pause.text(lang), kind: .secondary, enabled: snap.canStop) { data.pause() }
+                CheinButton(L03Text.endRoam.text(lang), enabled: snap.canStop) { askEnd() }
             }
         }
         .padding(.horizontal, CheinSpace.side)
