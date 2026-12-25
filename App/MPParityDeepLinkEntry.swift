@@ -450,7 +450,9 @@ enum NotificationTapPage {
         "subpackageP3/pages/object-cards/index/index": Row(page: "p3-object-cards"),
         "subpackageP3/pages/stamp-album/index/index": Row(page: "p3-stamp-album"),
         "subpackageP3/pages/stamp-camera/index/index": Row(page: "p3-stamp-camera"),
-        "subpackagePass/reveal/index": Row(page: "pass-reveal"),
+        // The key page tells of a pass the player has just got. iOS 1.0 sells none (QA-218) and nothing else in the app
+        // opens it live, so a link opens 通行证 instead.
+        "subpackagePass/reveal/index": Row(page: "pass-reveal", closed: Closed(gate: .passShop, parent: "market")),
         // links-next-1224: closed while its gate is shut (the page would say so at once): 漫游.
         "subpackageRoam/citystamp/index": Row(page: "city-stamp", closed: Closed(gate: .cityStamp, parent: roam)),
         "subpackageRoam/history/index": Row(page: "roam-history"),
