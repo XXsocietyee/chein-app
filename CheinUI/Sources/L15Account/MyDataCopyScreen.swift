@@ -535,16 +535,23 @@ struct MyDataCopyVerifySheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 26)
                 }
-                if let note {
-                    Text(hub.text(note))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(noteIsError ? MyDataCopyInk.error : MyDataCopyInk.ink2)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 14)
-                        .accessibilityAddTraits(.updatesFrequently)
+                if method == .sms {
+                    // The line and 重新发送 come after the server's answer, together with the keyboard. Their room is
+                    // there from the start: a sheet that grows then stays behind the keyboard.
+                    ZStack(alignment: .top) {
+                        noteLine(C("验证码已发到尾号 0000", "Code sent to the number ending 0000")).hidden()
+                        if let note { noteLine(note) }
+                    }
+                    .padding(.top, 14)
+                    if MyDataCopySource.data != nil {
+                        resendButton(resendAt ?? .now)
+                            .opacity(resendAt == nil ? 0 : 1)
+                            .disabled(resendAt == nil)
+                            .accessibilityHidden(resendAt == nil)
+                    }
+                } else if let note {
+                    noteLine(note).padding(.top, 14)
                 }
-                if method == .sms, let resendAt { resendButton(resendAt) }
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, CheinSpace.side)
@@ -556,6 +563,15 @@ struct MyDataCopyVerifySheet: View {
         .preferredColorScheme(.dark)
         .interactiveDismissDisabled(working)
         .task { await start() }
+    }
+
+    private func noteLine(_ copy: CheinCopy) -> some View {
+        Text(hub.text(copy))
+            .font(.chein(.subhead))
+            .foregroundStyle(noteIsError ? MyDataCopyInk.error : MyDataCopyInk.ink2)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.updatesFrequently)
     }
 
     /// 重新发送 after 60 s, so a lost message is not a dead end (and closing the sheet is not the only way out).
