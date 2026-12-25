@@ -408,12 +408,16 @@ final class L12PassesLive: L12PassesData {
 
     private static func record(_ record: ParticipationRecord, canCancel: Bool) -> L12LiveRecord {
         let order = record.order
-        let state = order.summary(now: Date()).state.rawValue
+        // QA-483: the order list's rule (MP `summarizeOrderState`), which knows the server's 通关.
+        let now = Date()
+        let code = record.listState(now: now)
+        let finished = code == .completed
+        let cancels = canCancel && order.refundable != false && [.pendingPayment, .notStarted, .inProgress].contains(code)
         let kind = record.isFreeExplore ? "explore" : (record.isTopic ? "topic" : "activity")
         let verified: Bool?
         if order.verificationStatus == 1 {
             verified = true
-        } else if order.registrationStatus == 2 {
+        } else if order.registrationStatus == 2, !finished { // MP: a finished play has no 未核销
             verified = false
         } else {
             verified = nil
@@ -424,14 +428,14 @@ final class L12PassesLive: L12PassesData {
             sourceID: record.sourceID.map { String($0) } ?? "",
             isTopic: record.isTopic,
             name: record.name ?? order.title ?? MPText.unknown,
-            state: state,
+            state: record.isUnusedPass(now: now) ? "passReady" : code.rawValue,
             kind: kind,
             date: dateRange(order.ownerStartDate, order.ownerEndDate),
             address: record.address ?? "",
             verified: verified,
             voucher: order.registrationStatus == 2,
             cover: cover,
-            canCancel: canCancel)
+            canCancel: cancels)
     }
 
     /// "2026-12-14 10:00:00" → "12.14", the form of HTML ticketing-a/participation.js:11 (`01.03`); a range reads

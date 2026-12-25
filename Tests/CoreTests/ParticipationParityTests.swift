@@ -28,6 +28,20 @@ final class ParticipationParityTests: XCTestCase {
         XCTAssertEqual(try record(unpaidScan).participationStatus(now: early).state, .notStarted)
     }
 
+    /// QA-483: the server's 通关 makes a play 已完成 on 我的参与; the first scan of a self-play pass only starts it.
+    func testListStateReadsTheServersCompletion() throws {
+        let now = try XCTUnwrap(OrderLifecycleTime.date("2026-12-25 10:00:00"))
+        let pass = #"{"id":72,"ownerType":1,"ownerId":91,"registrationStatus":2,"paymentStatus":2,"verificationStatus":0,"purchaseKind":2,"totalAmount":0,"payableAmount":0,"expiresAt":"2027-01-20 00:00:00","cmsTopic":{"id":91,"name":"Synthetic route"}"#
+        let unused = try record(pass + "}")
+        XCTAssertEqual(unused.listState(now: now), .notStarted); XCTAssertTrue(unused.isUnusedPass(now: now))
+        let started = pass + #","firstSuccessfulScanAt":"2026-12-24 18:00:00""#
+        let running = try record(started + "}")
+        XCTAssertEqual(running.listState(now: now), .inProgress); XCTAssertFalse(running.isUnusedPass(now: now))
+        XCTAssertEqual(try record(started + #","topicCompleted":true}"#).listState(now: now), .completed)
+        XCTAssertEqual(try record(started + #","topicCompleted":null}"#).listState(now: now), .inProgress)
+        XCTAssertEqual(try record(pass + #","serverNow":1900000000000}"#).listState(now: now), .completed) // past expiresAt by the server's clock
+    }
+
     func testFreeOrdersSkipNonRefundableButPaidOrdersDoNot() throws {
         let locked = paid.replacingOccurrences(of: #""refundable":true"#, with: #""refundable":false"#)
         XCTAssertEqual(try record(locked).participationStatus(now: early).state, .nonRefundable)
