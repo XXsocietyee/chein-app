@@ -21,8 +21,13 @@ public enum L11LiveHostCancelResult: Sendable, Equatable {
 }
 
 enum L11LiveHostCancelWords {
-    static func consequence(_ paid: Int, _ lang: CheinLang) -> String {
-        paid > 0
+    /// QA-508: the server counts sign-ups without a payment too, so a free event names sign-ups and no refund.
+    static func consequence(_ paid: Int, free: Bool, _ lang: CheinLang) -> String {
+        if free, paid > 0 {
+            return L11TextPair.text(lang, zh: "将取消 \(paid) 人的报名，活动同时下架，不可撤销。",
+                                    en: "Sign-ups to cancel: \(paid). The event is taken down. This can’t be undone.")
+        }
+        return paid > 0
             ? L11TextPair.text(lang, zh: "将给 \(paid) 位已付款玩家全额退款，活动同时下架，不可撤销。",
                                en: "Paid players to refund in full: \(paid). The event is taken down. This can’t be undone.")
             : L11TextPair.text(lang, zh: "活动会下架，不可撤销。", en: "The event is taken down. This can’t be undone.")
@@ -40,6 +45,7 @@ struct L11LiveHostCancelForm: View {
     static let reasonLimit = 100
 
     let id: String
+    let free: Bool
     let data: any L11CheckoutData
     let close: () -> Void
     /// Reads the event again; the cancelled event then shows its own page.
@@ -94,7 +100,7 @@ struct L11LiveHostCancelForm: View {
             Button(t("确认取消", "Cancel event"), role: .destructive) { Task { await send() } }
             Button(t("返回", "Back"), role: .cancel) {}
         } message: { shown in
-            if case .ready(let paid) = shown { Text(L11LiveHostCancelWords.consequence(paid, lang)) }
+            if case .ready(let paid) = shown { Text(L11LiveHostCancelWords.consequence(paid, free: free, lang)) }
         }
         .alert(t("活动已取消", "Event canceled"), isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
             Button(t("知道了", "Got it")) { Task { await reread() } }
@@ -115,7 +121,7 @@ struct L11LiveHostCancelForm: View {
             .disabled(busy)
             .accessibilityLabel(t("取消原因", "Reason"))
             .accessibilityIdentifier("activity.hostCancel.reason")
-        Text(L11LiveHostCancelWords.consequence(paid, lang))
+        Text(L11LiveHostCancelWords.consequence(paid, free: free, lang))
             .font(.chein(.footnote))
             .foregroundStyle(CheinPaper.ink3)
             .fixedSize(horizontal: false, vertical: true)
@@ -123,7 +129,7 @@ struct L11LiveHostCancelForm: View {
             L11LiveLineRow(problem, symbol: "exclamationmark.triangle", separator: false)
                 .accessibilityIdentifier("activity.hostCancel.submitError")
         }
-        L11Pill(title: paid > 0 ? t("确认取消并退款", "Cancel and refund") : t("确认取消", "Cancel event"),
+        L11Pill(title: paid > 0 && !free ? t("确认取消并退款", "Cancel and refund") : t("确认取消", "Cancel event"),
                 kind: .destructive, dimmed: trimmed.isEmpty && !busy, busy: busy, haptic: .light) {
             guard !busy, !trimmed.isEmpty else { return }
             asks = true
@@ -139,9 +145,9 @@ struct L11LiveHostCancelForm: View {
         let result = await data.cancelHostedActivity(activityID: id, reason: trimmed)
         switch result {
         case .done(let server):
-            let paid = if case .ready(let count)? = preview { count } else { 0 }
-            notice = L11LiveHostCancelWords.reason(server, lang, zh: paid > 0 ? "退款按原路退回" : "活动已下架",
-                                                   en: paid > 0 ? "Refunds go back the way people paid. Orders with used tickets are handled by support." : "The event was taken down")
+            let refunds = if case .ready(let count)? = preview { count > 0 && !free } else { false }
+            notice = L11LiveHostCancelWords.reason(server, lang, zh: refunds ? "退款按原路退回" : "活动已下架",
+                                                   en: refunds ? "Refunds go back the way people paid. Orders with used tickets are handled by support." : "The event was taken down")
         case .refused(let server):
             problem = L11LiveHostCancelWords.reason(server, lang, zh: "活动取消失败", en: "Couldn’t cancel this event")
         case .failed:
