@@ -289,6 +289,9 @@ struct CheinTightLabelStyle: LabelStyle {
 /// - Empty and idle: the label sits centred at body size. Focused or filled: label 13 pt on top, value below.
 /// - ⓧ clears while editing; `limit` shows the "n/50" counter; `rule` validates after the first blur.
 public struct CheinTextField<Trailing: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// One line of the small label, grown with the text size.
+    @ScaledMetric(relativeTo: .footnote) private var labelLine: CGFloat = 18
     @Environment(\.cheinPalette) private var palette
     @Environment(\.cheinLang) private var lang
     @Environment(\.isEnabled) private var isEnabled
@@ -356,6 +359,13 @@ public struct CheinTextField<Trailing: View>: View {
         return copy.text(lang)
     }
 
+    /// Where the value starts. The fixed distance fits the usual sizes; at the accessibility sizes the label is taller
+    /// than that and lay under the value, so there the value starts below the grown label.
+    private var valueStart: CGFloat {
+        if typeSize.isAccessibilitySize { return CheinFormMetrics.labelTop + labelLine }
+        return multiline ? 32 : CheinFormMetrics.valueTop + 7
+    }
+
     private var inset: CGFloat { compact ? CheinFormMetrics.splitInset : CheinFormMetrics.fieldInset }
 
     public var body: some View {
@@ -377,7 +387,7 @@ public struct CheinTextField<Trailing: View>: View {
                         }
                         input
                     }
-                    .padding(.top, multiline ? 32 : CheinFormMetrics.valueTop + 7)
+                    .padding(.top, valueStart)
                     .padding(.bottom, multiline ? 14 : 11)
                     .opacity(floated ? 1 : 0.011)
                 }

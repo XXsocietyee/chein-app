@@ -12,6 +12,7 @@ enum L04CityCamCopy {
 }
 
 struct CityStampPage: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let state: String
     /// `kind` (sticker / sign) and `place` from the opening link (old citystamp query keys).
     var params: [String: String] = [:]
@@ -300,27 +301,61 @@ struct CityStampPage: View {
         .accessibilityLabel(Text(L04Copy.close.text(lang)))
     }
 
-    private var composer: some View {
+    @ViewBuilder private var composer: some View {
+        if typeSize.isAccessibilitySize { tallComposer } else { dragComposer }
+    }
+
+    /// The accessibility sizes: the card is taller than the screen allows, so it scrolls and the button stays below it.
+    /// Dragging the card would fight the scroll, so 投进信箱 is the one way there and the drag line is not shown.
+    private var tallComposer: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                composerTop
+                if mode == "sending" {
+                    Text(hint.text(lang))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .l04Wrap(.center)
+                        .padding(CheinSpace.side)
+                }
+            }
+            .padding(.bottom, CheinSpace.side)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            dropButton
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, CheinRadius.s)
+                .background(CheinColor.ground.ignoresSafeArea(edges: .bottom))
+        }
+        .background(backdrop)
+    }
+
+    @ViewBuilder private var composerTop: some View {
+        if mode == "mail-fail" {
+            L04Banner(text: L04Copy.photoDidntUpload)
+                .padding(.top, CheinRadius.s)
+        }
+        stampNav
+        noteCard
+            .offset(mode == "sending" ? CGSize(width: 0, height: L04Metric.photoWidth + CheinSpace.side + CheinRadius.xs / 2) : drag)
+            .rotationEffect(.degrees(mode == "sending" ? 0 : Double(drag.width / CheinSpace.sectionTop)))
+            .scaleEffect(mode == "sending" ? 0.3 : (drag == .zero ? 1 : 0.88))
+            .opacity(mode == "sending" ? 0 : 1)
+            .animation(CheinMotion.push, value: mode)
+            .animation(draggingNote ? nil : noteSpring, value: drag)
+        if guest {
+            L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
+                .padding(.top, CheinRadius.s)
+        } else if let problem, mode == "normal" {
+            L04Banner(text: problem, actionTitle: L04Copy.retry) { dropIn() }
+                .padding(.top, CheinRadius.s)
+        }
+    }
+
+    private var dragComposer: some View {
         VStack(spacing: 0) {
-            if mode == "mail-fail" {
-                L04Banner(text: L04Copy.photoDidntUpload)
-                    .padding(.top, CheinRadius.s)
-            }
-            stampNav
-            noteCard
-                .offset(mode == "sending" ? CGSize(width: 0, height: L04Metric.photoWidth + CheinSpace.side + CheinRadius.xs / 2) : drag)
-                .rotationEffect(.degrees(mode == "sending" ? 0 : Double(drag.width / CheinSpace.sectionTop)))
-                .scaleEffect(mode == "sending" ? 0.3 : (drag == .zero ? 1 : 0.88))
-                .opacity(mode == "sending" ? 0 : 1)
-                .animation(CheinMotion.push, value: mode)
-                .animation(draggingNote ? nil : noteSpring, value: drag)
-            if guest {
-                L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
-                    .padding(.top, CheinRadius.s)
-            } else if let problem, mode == "normal" {
-                L04Banner(text: problem, actionTitle: L04Copy.retry) { dropIn() }
-                    .padding(.top, CheinRadius.s)
-            }
+            composerTop
             Spacer(minLength: CheinSpace.side)
             mailbox
             Text(hint.text(lang))
@@ -469,7 +504,7 @@ struct CityStampPage: View {
     private var dragNote: some Gesture {
         DragGesture()
             .onChanged { value in
-                guard mode == "normal" else { return }
+                guard mode == "normal", !typeSize.isAccessibilitySize else { return }
                 let over = value.translation.height > L04Metric.drop
                 if over && !armed { dropTick += 1 }
                 var tx = Transaction()
@@ -481,7 +516,7 @@ struct CityStampPage: View {
                 }
             }
             .onEnded { value in
-                guard mode == "normal" else { return }
+                guard mode == "normal", !typeSize.isAccessibilitySize else { return }
                 draggingNote = false
                 if value.predictedEndTranslation.height > L04Metric.drop {
                     noteV = 0
