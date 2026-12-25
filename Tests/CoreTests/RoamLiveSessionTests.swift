@@ -121,6 +121,26 @@ import FoundationNetworking
         await owner.start(purposeAccepted: true)
         XCTAssertEqual(service.reveals, 0); XCTAssertNil(owner.record)
     }
+    /// The app picks the open walk's Keychain class by this prefix: it must be saved while the phone is locked.
+    func testOpenWalkAndFinishedHistoryUseDifferentStorageKeys() async throws {
+        let (owner, _, _, storage, _) = try fixture(); await owner.start(purposeAccepted: true)
+        XCTAssertEqual(storage.bytes.keys.filter { $0.hasPrefix(RoamLiveJournal.keyPrefix) }.count, 1)
+        await owner.finish(); XCTAssertEqual(owner.phase, .finished)
+        XCTAssertEqual(storage.bytes.keys.filter { !$0.hasPrefix(RoamLiveJournal.keyPrefix) }.count, 1)
+    }
+    /// A step that cannot be saved pauses the walk with its reason and keeps what was saved before.
+    func testFailedSaveDuringAPulsePausesWithItsReason() async throws {
+        let (owner, _, location, storage, scope) = try fixture()
+        location.value = try RoamDeviceFix(coordinate: XCTUnwrap(RoamCoordinate(latitude: 31.2, longitude: 121.4)), accuracyMeters: 10,
+                                           measuredAt: date.addingTimeInterval(-5), datum: .gcj02)
+        await owner.start(purposeAccepted: true); XCTAssertEqual(owner.phase, .active)
+        let saved = try RoamLiveJournal(storage: storage).read(scope: scope)
+        location.value = try RoamDeviceFix(coordinate: XCTUnwrap(RoamCoordinate(latitude: 31.2001, longitude: 121.4)), accuracyMeters: 10,
+                                           measuredAt: date, datum: .gcj02)
+        storage.failWrites = true; await owner.pulse()
+        XCTAssertEqual(owner.phase, .paused); XCTAssertEqual(owner.error as? RoamLiveFailure, .journalUnavailable)
+        XCTAssertEqual(try RoamLiveJournal(storage: storage).read(scope: scope), saved); XCTAssertEqual(owner.record, saved)
+    }
     func testRevealUnknownSurvivesRelaunchAndCannotBlindStartAgain() async throws {
         let (owner, service, location, storage, scope) = try fixture(); service.failReveal = true
         await owner.start(purposeAccepted: true); XCTAssertEqual(owner.phase, .recoveryRequired)
