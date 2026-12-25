@@ -607,6 +607,7 @@ struct ChannelCreateView: View {
     private var navCreate: some View {
         Button(action: create) {
             L06Label(CheinCopy(zh: "创建", en: "Create"), style: .subhead, weight: .semibold)
+                .fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, L06ChannelMetric.gap10)
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .background(.ultraThinMaterial, in: Capsule())

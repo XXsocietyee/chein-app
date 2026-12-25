@@ -202,7 +202,10 @@ struct L06ChatView: View {
     @ViewBuilder
     var barTitle: some View {
         if isSystem {
+            // QA-473: a bar item gets a narrow width first; the label must ask for its whole line.
             L06Label(CheinCopy(zh: "城瘾小助手", en: "Chein Assistant"), style: .body, weight: .bold)
+                .fixedSize(horizontal: true, vertical: false)
+                .dynamicTypeSize(typeSize.isAccessibilitySize ? .xxxLarge : typeSize)
         } else if kind == .room, !typeSize.isAccessibilitySize {
             roomTitle
         }

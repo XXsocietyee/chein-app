@@ -70,11 +70,19 @@ struct L18Label: View {
 /// The label of the bar's confirm button. On iOS 26 `L18ConfirmItem` draws the button as its own filled capsule in
 /// the side's `primaryFill` (white on the player side, black on the merchant side), so the label takes the matching
 /// `primaryText`; below iOS 26 the button is plain text and keeps `textPrimary`.
+/// QA-473: it asks for its whole line; the narrow width a crowded bar offers first broke 完成 into two lines.
 struct L18ConfirmLabel: View {
     var copy: CheinCopy
     @Environment(\.cheinPalette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        label
+            .fixedSize(horizontal: true, vertical: false)
+            .dynamicTypeSize(typeSize.isAccessibilitySize ? .xxxLarge : typeSize)
+    }
+
+    @ViewBuilder private var label: some View {
         if #available(iOS 26.0, macOS 26.0, *) {
             L18Label(copy: copy, style: .body, weight: .semibold, color: palette.primaryText)
         } else {
