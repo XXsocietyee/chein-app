@@ -202,7 +202,10 @@ struct L06ChatView: View {
     @ViewBuilder
     var barTitle: some View {
         if isSystem {
+            // QA-473: a bar item gets a narrow width first; the label must ask for its whole line.
             L06Label(CheinCopy(zh: "城瘾小助手", en: "Chein Assistant"), style: .body, weight: .bold)
+                .fixedSize(horizontal: true, vertical: false)
+                .dynamicTypeSize(typeSize.isAccessibilitySize ? .xxxLarge : typeSize)
         } else if kind == .room, !typeSize.isAccessibilitySize {
             roomTitle
         }
@@ -352,7 +355,9 @@ struct L06ChatView: View {
                 .frame(minHeight: viewportHeight, alignment: .top)
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
-            .defaultScrollAnchor(isSystem || model.phase == "empty" ? .top : .bottom)
+            // QA-471: a real 城瘾小助手 opens at its newest message, as every real chat does; opened at the top, the page
+            // took itself for being at the bottom (`atBottom`) and jumped there with the first older page.
+            .defaultScrollAnchor(isSystem && !live.isOn || model.phase == "empty" ? .top : .bottom)
             .scrollDismissesKeyboard(.interactively)
             .overlay(alignment: .bottom) {
                 if kind == .room, !atBottom {

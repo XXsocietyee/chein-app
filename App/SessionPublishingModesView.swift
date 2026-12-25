@@ -125,6 +125,7 @@ private struct SessionPublishingRootChrome: ViewModifier {
             // Same rule as SessionPublishingModesView: a new event is written on the native 发布活动
             // (发布主题 where this account has no event publishing).
             CheinRoutedPage(id: CheinSessionPage.activityPublishShown ? "publish-activity" : "publish-topic").environment(\.cheinPushedPage, true)
+                .preference(key: NativeEntryPageLeaves.self, value: true)
         } else {
             ActivityPublishingView(service: session.publishingService, account: session.publishingSession, placeSearch: PublishingMapKitAdapter.playerPublishing,
                                    draftStore: session.publishingDraftStore,

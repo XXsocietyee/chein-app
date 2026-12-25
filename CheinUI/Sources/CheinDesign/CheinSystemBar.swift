@@ -97,6 +97,8 @@ public struct CheinPageRow<Trailing: View, Row: View>: View {
                             Text(title).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinColor.textPrimary)
                             Text(subtitle).font(.chein(.caption)).foregroundStyle(CheinColor.textSecondary)
                         }
+                        // native-ok: a bar title has one line each; VoiceOver reads the whole text.
+                        .lineLimit(1)
                         .accessibilityElement(children: .combine)
                         .accessibilityAddTraits(.isHeader)
                     }

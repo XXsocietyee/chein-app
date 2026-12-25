@@ -261,7 +261,7 @@ public struct ProjectEditDraft: Codable, Equatable {
         var a = self; var b = other
         a.name = ""; b.name = ""; a.subtitle = ""; b.subtitle = ""; a.description = ""; b.description = ""
         a.imgUrl = ""; b.imgUrl = ""; a.imgArr = ""; b.imgArr = ""; a.categoryIDs = []; b.categoryIDs = []
-        return a == b
+        return SignedMediaLinks.same(a, b)
     }
 }
 public enum ProjectEditError: Error, Equatable {

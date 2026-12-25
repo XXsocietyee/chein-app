@@ -31,6 +31,12 @@ import SwiftUI
     }
 }
 
+/// True from a linked page that brings its own way out.
+struct NativeEntryPageLeaves: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 /// Lives outside account-keyed tabs so a guest invitation survives the existing login overlay.
 @MainActor struct NativeEntryLandingView: View {
     let entry: NativeEntryPresentation
@@ -43,6 +49,8 @@ import SwiftUI
     @State private var bridgeLogin = false
     @StateObject private var dirtyTracker = DeepLinkDirtyTracker()
     @State private var showsDiscardModal = false
+    /// The page of this entry has its own 取消 / back in every state: no ✕ beside it (QA-474).
+    @State private var pageLeaves = false
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var scheme
     private let discardPrompt = DeepLinkSceneDiscardPrompt()
@@ -100,8 +108,9 @@ import SwiftUI
                             }
                     }
                 }
+                .onPreferenceChange(NativeEntryPageLeaves.self) { pageLeaves = $0 }
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
+                    if !pageLeaves { ToolbarItem(placement: .cancellationAction) {
                         Button {
                             switch DeepLinkSceneExitPolicy.evaluate(isDirty: dirtyTracker.isDirty) {
                             case .closeImmediately:
@@ -119,7 +128,7 @@ import SwiftUI
                         // The page below may set a light domain tint (merchant, topic editor); the label then drew white on
                         // the light glass pill and vanished (combined-r5 verify: 核销记录, 发布活动 links).
                         .tint(.primary)
-                    }
+                    } }
                 }
                 .cySheet(isPresented: $showsLogin, onDismiss: { bridgeLogin = false }) {
                     if bridgeLogin { LoginView(intent: .player) }

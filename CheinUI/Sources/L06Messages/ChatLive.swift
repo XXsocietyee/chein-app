@@ -52,9 +52,12 @@ extension L06ChatView {
             // The newest page first: it changes the list too, and would use up the held row.
             if live.stale { guard await live.catchUp() else { return } }
             guard !live.loadingOlder, model.keepTop == nil else { return }
+            let count = model.messages.count
             model.keepTop = model.messages.first?.id
             await live.loadOlder()
-            model.keepTop = nil
+            // New rows: the page's own count change holds the row and clears this after it. Cleared here, it was gone
+            // before the page drew the older rows (QA-471).
+            if model.messages.count == count { model.keepTop = nil }
         }
     }
 
