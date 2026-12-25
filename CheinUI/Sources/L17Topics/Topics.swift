@@ -1186,16 +1186,16 @@ struct L17TopicDetail: View {
         return liveMode ? String(node.name.zh.prefix(1)) : (sample[node.id] ?? String(node.name.zh.prefix(1)))
     }
 
-    /// Stamped stops: the sample `applied` run has two; the live contract carries no progress.
-    private var stampedStops: Int { applied && !liveMode ? 2 : 0 }
+    /// Stamped stops of the samples: the `applied` run has two.
+    private var stampedStops: Int { applied ? 2 : 0 }
 
     /// 沿途印章: a 40 pt seal per stop (dashed until stamped) over its name; a tap opens the 路线 tab.
+    /// Samples only (QA-460): the server counts no stamps, so a real theme would promise them and stay at 0. The stops
+    /// are in the 路线 tab.
     @ViewBuilder
     private var stopSeals: some View {
         let nodes = stops
-        if nodes.isEmpty && stationCount > 0 {
-            lockedSeals(stationCount)
-        } else if !nodes.isEmpty {
+        if !liveMode, !nodes.isEmpty {
             HStack(alignment: .firstTextBaseline) {
                 Text(L17Copy("沿途印章", "Stamps on the route").text(lang))
                     .font(.system(.title2, weight: .bold))
@@ -1232,46 +1232,6 @@ struct L17TopicDetail: View {
             }
             .padding(.horizontal, CheinSpace.side)
         }
-    }
-
-    /// A topic that sends its station count but not its stops (story still locked): one dashed seal per station,
-    /// numbered in route order, under the same header.
-    @ViewBuilder
-    private func lockedSeals(_ count: Int) -> some View {
-        let shown = min(count, 6)
-        HStack(alignment: .firstTextBaseline) {
-            Text(L17Copy("沿途印章", "Stamps on the route").text(lang))
-                .font(.system(.title2, weight: .bold))
-                .foregroundStyle(CheinPaper.ink)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 12)
-            Text("0/\(count)")
-                .font(.chein(.subhead, weight: .medium))
-                .monospacedDigit()
-                .foregroundStyle(CheinPaper.ink2)
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, 18)
-        .padding(.bottom, 12)
-        HStack(alignment: .top, spacing: 6) {
-            ForEach(0..<shown, id: \.self) { index in
-                Button(action: { withAnimation(reduceMotion ? nil : CheinMotion.push) { tab = 2 } }) {
-                    VStack(spacing: 8) {
-                        CheinPaperSeal("\(index + 1)", size: 40, angle: [-5, 3, -2, 6, -4, 2][index % 6], stamped: false)
-                        Text(L17Copy("第\(index + 1)站", "Stop \(index + 1)").text(lang))
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinPaper.ink2)
-                            .multilineTextAlignment(.center)
-                            .l17OneLine()
-                    }
-                    .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(L17PressStyle())
-                .accessibilityLabel(Text(L17Copy("第\(index + 1)站，未盖章", "Stop \(index + 1), not stamped").text(lang)))
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
     }
 
     /// `R2.cta`: ♡ glass circle and the primary capsule, pinned to the bottom safe area by `l17BottomBar` over the

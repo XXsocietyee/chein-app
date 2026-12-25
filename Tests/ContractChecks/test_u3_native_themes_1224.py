@@ -242,7 +242,6 @@ class TitlesWrapAtLargestText(unittest.TestCase):
     def test_stamp_stop_names(self):
         topics = read(L17 + "Topics.swift")
         self.assertWraps(topics, "Text(node.name.text(lang))\n                                .font(.chein(.caption))")
-        self.assertWraps(topics, "Text(L17Copy(\"第\\(index + 1)站\", \"Stop \\(index + 1)\").text(lang))\n")
 
 
 class HeroStatsStack(unittest.TestCase):

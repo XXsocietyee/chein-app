@@ -410,6 +410,12 @@ enum L17TemplateCopy {
 
 /// Core → L17 value mapping helpers.
 enum L17TopicsLiveFormat {
+    /// A ticket's session in the zone of its event (CheinZone rule 2), as on the event page and in checkout.
+    static func ticketTime(start: String?, end: String?, zone: TimeZone = CheinZone.eventFallback()) -> String {
+        [start, end].map { CheinZone.wallText(($0 ?? "").trimmingCharacters(in: .whitespacesAndNewlines), in: zone) }
+            .filter { !$0.isEmpty }.joined(separator: " – ")
+    }
+
     static func double(_ value: Decimal) -> Double {
         NSDecimalNumber(decimal: value).doubleValue
     }
@@ -685,7 +691,7 @@ enum L17TopicsLiveFormat {
                                 L17LiveTicket(id: ticket.id,
                                               name: trimmed(ticket.name),
                                               price: yuan(ticket.price),
-                                              time: [trimmed(ticket.startTime), trimmed(ticket.endTime)].filter { !$0.isEmpty }.joined(separator: " – "),
+                                              time: L17TopicsLiveFormat.ticketTime(start: ticket.startTime, end: ticket.endTime),
                                               remaining: ticket.remaining,
                                               soldOut: ticket.isSoldOut)
                             },
