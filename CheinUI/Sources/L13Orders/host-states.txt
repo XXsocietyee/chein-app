@@ -1,0 +1,2 @@
+ticket-wallet@live-seat
+ticket-wallet@live-seat-only

@@ -114,9 +114,14 @@ import FoundationNetworking
     }
     func testAllUneditedContentAndUnknownSourceArePreservedExactly() throws {
         let h = try ActivityEditHarness(); let draft = try h.draft(), body = try draft.body(session: h.session)
-        for field in ActivityEditingField.allCases where field != .name { XCTAssertEqual(body[field.rawValue], h.transport.info[field.rawValue]) }
+        for field in ActivityEditingField.allCases where ![.name, .imgUrl, .imgArr].contains(field) { XCTAssertEqual(body[field.rawValue], h.transport.info[field.rawValue]) }
         XCTAssertEqual(draft.source.raw, h.transport.info)
-        XCTAssertEqual(body["imgArr"], .string("fixture://first;fixture://second"))
+        // Untouched pictures are left out (QA-468); a new cover sends both names.
+        XCTAssertNil(body["imgUrl"]); XCTAssertNil(body["imgArr"])
+        var covered = draft; covered.set(.imgUrl, "https://media.example/new.jpg")
+        let sent = try covered.body(session: h.session)
+        XCTAssertEqual(sent["imgUrl"], .string("https://media.example/new.jpg"))
+        XCTAssertEqual(sent["imgArr"], .string("fixture://first;fixture://second"))
     }
     func testStrictOwnerTargetRoleGateAndLockTypesRejectMalformedSnapshots() throws {
         let h = try ActivityEditHarness()
@@ -145,6 +150,17 @@ import FoundationNetworking
         for (field, value) in [(ActivityEditingField.name, "  "), (.startDate, "invalid"), (.endDate, "2030-01-01 09:00:00"), (.longitude, "NaN"), (.latitude, "91"), (.categoryIds, "3,3"), (.categoryIds, "3,,8"), (.templateId, "0")] {
             var draft = try h.draft(); draft.set(field, value); XCTAssertThrowsError(try draft.body(session: h.session))
         }
+    }
+    func testAnEventWithoutAPlayOpensAndClearingThePlayRemovesIt() throws {
+        let h = try ActivityEditHarness()
+        var cleared = try h.draft(); cleared.set(.templateId, "")
+        XCTAssertEqual(try cleared.body(session: h.session)["templateId"], .number(0))
+        h.transport.info["templateId"] = .number(0)
+        let none = try h.draft(); XCTAssertEqual(none.text(.templateId), "")
+        XCTAssertEqual(try none.body(session: h.session)["templateId"], .number(0))
+        h.transport.info["templateId"] = .null
+        XCTAssertEqual(try h.draft().body(session: h.session)["templateId"], .null)
+        h.transport.info["templateId"] = .number(-1); XCTAssertThrowsError(try h.draft())
     }
     func testFreshContentConflictKeepsDraftAndSendsNoUpdate() async throws {
         let h = try ActivityEditHarness(); let draft = try h.draft(); h.transport.info["description"] = .string("Changed elsewhere")
@@ -310,4 +326,101 @@ import FoundationNetworking
         XCTAssertEqual(try h.store.load(id: 41, session: h.session)?.draft, first.draft)
     }
 
+    // MARK: 发布活动 on an existing event (`save`)
+
+    private func fullDraft(_ h: ActivityEditHarness) throws -> ActivityEditingDraft {
+        h.transport.info["omsTicketList"] = .array([.object(["id": .number(81), "name": .string("早鸟票"), "price": .number(5),
+                                                            "totalInventory": .number(7), "description": .string("说明")])])
+        var draft = try h.draft()
+        draft.tickets = ActivityEditingTicket.list(draft.source) + [.init(id: nil, name: "双人票", price: "9.9", stock: "10")]
+        draft.collaborators = [7, 12]
+        return draft
+    }
+    func testSaveSendsEveryTicketThePartnersAndOneRequestID() async throws {
+        let h = try ActivityEditHarness(); var draft = try fullDraft(h)
+        draft.set(.startDate, "2030-01-02 09:00"); draft.set(.endDate, "2030-01-02 18:00")
+        let outcome = try await h.service.save(draft, requestID: "edit-41-abcdef", again: false, session: h.session)
+        XCTAssertEqual(outcome, .acknowledged); XCTAssertEqual(h.transport.writes.count, 1); XCTAssertNil(h.journal.value)
+        let body = try JSONDecoder().decode([String: ProjectEditJSON].self, from: XCTUnwrap(h.transport.writes.first?.httpBody))
+        XCTAssertEqual(body["requestId"], .string("edit-41-abcdef")); XCTAssertEqual(body["collaborators"], .array([.number(7), .number(12)]))
+        let rows = try XCTUnwrap(body["tickets"]?.array).compactMap(\.object); XCTAssertEqual(rows.count, 2)
+        XCTAssertEqual(rows[0]["id"], .number(81)); XCTAssertEqual(rows[0]["totalStock"], .number(7)); XCTAssertEqual(rows[0]["description"], .string("说明"))
+        XCTAssertNil(rows[1]["id"]); XCTAssertEqual(rows[1]["name"], .string("双人票"))
+        for row in rows { XCTAssertEqual(row["startTime"], .string("2030-01-02 09:00:00")); XCTAssertEqual(row["endTime"], .string("2030-01-02 18:00:00")) }
+    }
+    func testSaveRefusesAnotherEventsTicketAnEmptyListAndABadRequestID() async throws {
+        let h = try ActivityEditHarness(); let draft = try fullDraft(h)
+        var foreign = draft; foreign.tickets?[0].id = 82; XCTAssertThrowsError(try foreign.body(session: h.session))
+        var none = draft; none.tickets = []; XCTAssertThrowsError(try none.body(session: h.session))
+        var unnamed = draft; unnamed.tickets?[1].name = " "; XCTAssertThrowsError(try unnamed.body(session: h.session))
+        do { _ = try await h.service.save(draft, requestID: "short", again: false, session: h.session); XCTFail() } catch {}
+        XCTAssertTrue(h.transport.requests.isEmpty)
+    }
+    func testALostAnswerCanBeSentAgainAndOneThatArrivedCountsAsSaved() async throws {
+        let h = try ActivityEditHarness(); let draft = try fullDraft(h); h.transport.loseWrite = true
+        let lost = try await h.service.save(draft, requestID: "edit-41-abcdef", again: false, session: h.session)
+        XCTAssertEqual(lost, .unknown); XCTAssertNil(h.journal.value)
+        // It never arrived: the same request goes out again.
+        h.transport.loseWrite = false
+        let second = try await h.service.save(draft, requestID: "edit-41-abcdef", again: true, session: h.session)
+        XCTAssertEqual(second, .acknowledged); XCTAssertEqual(h.transport.writes.count, 2)
+        // It did arrive: the event already holds the form, so nothing is sent (a new ticket is not added twice).
+        h.transport.info["name"] = .string(draft.text(.name))
+        h.transport.info["omsTicketList"] = .array([.object(["id": .number(81), "name": .string("早鸟票"), "price": .number(5), "totalInventory": .number(7)]),
+                                                   .object(["id": .number(90), "name": .string("双人票"), "price": .string("9.90"), "totalInventory": .number(10)])])
+        let third = try await h.service.save(draft, requestID: "edit-41-abcdef", again: true, session: h.session)
+        XCTAssertEqual(third, .acknowledged); XCTAssertEqual(h.transport.writes.count, 2)
+    }
+    func testAnEventChangedElsewhereIsAConflictAndARefusalKeepsItsReason() async throws {
+        let h = try ActivityEditHarness(); let draft = try fullDraft(h); h.transport.code = 500
+        let refused = try await h.service.save(draft, requestID: "edit-41-abcdef", again: false, session: h.session)
+        XCTAssertEqual(refused, .rejected("exact rejection"))
+        h.transport.info["description"] = .string("Changed elsewhere")
+        for again in [false, true] {
+            do { _ = try await h.service.save(draft, requestID: "edit-41-abcdef", again: again, session: h.session); XCTFail() }
+            catch { XCTAssertEqual(error as? PublishModesError, .conflict) }
+        }
+        XCTAssertEqual(h.transport.writes.count, 1)
+    }
+    /// QA-468: the server signs the picture links anew on every read, and sign-ups go on while an event is edited.
+    func testAFreshSignatureOrASignUpIsNoConflictAndAnotherPictureIs() async throws {
+        func link(_ file: String, _ sign: String) -> String {
+            "https://media.example/upload/\(file).jpg?Expires=17\(sign)&OSSAccessKeyId=k&Signature=s\(sign)%3D"
+        }
+        func ticket(left: Int, total: Int = 7) -> ProjectEditJSON {
+            .array([.object(["id": .number(81), "name": .string("票"), "price": .number(5), "totalInventory": .number(Decimal(total)),
+                             "remainingInventory": .number(Decimal(left)), "registrationCount": .number(Decimal(total - left))])])
+        }
+        let h = try ActivityEditHarness()
+        h.transport.info["imgUrl"] = .string(link("a", "1")); h.transport.info["imgArr"] = .string(link("a", "1") + ";" + link("b", "1"))
+        h.transport.info["omsTicketList"] = ticket(left: 7)
+        let draft = try h.draft()
+        h.transport.info["imgUrl"] = .string(link("a", "2")); h.transport.info["imgArr"] = .string(link("a", "3") + ";" + link("b", "4"))
+        h.transport.info["omsTicketList"] = ticket(left: 5)
+        let saved = try await h.service.save(draft, requestID: "edit-41-abcdef", again: false, session: h.session)
+        XCTAssertEqual(saved, .acknowledged); XCTAssertEqual(h.transport.writes.count, 1)
+        // The answer was lost but the save arrived: the stored event counts as this form.
+        h.transport.info["name"] = .string(draft.text(.name))
+        let again = try await h.service.save(draft, requestID: "edit-41-abcdef", again: true, session: h.session)
+        XCTAssertEqual(again, .acknowledged); XCTAssertEqual(h.transport.writes.count, 1)
+        h.transport.info["name"] = draft.source.raw["name"]
+        for (key, value) in [("imgUrl", ProjectEditJSON.string(link("c", "2"))), ("imgArr", .string(link("a", "2"))), ("omsTicketList", ticket(left: 5, total: 9))] {
+            let kept = h.transport.info[key]; h.transport.info[key] = value
+            do { _ = try await h.service.save(draft, requestID: "edit-41-abcdef", again: false, session: h.session); XCTFail(key) }
+            catch { XCTAssertEqual(error as? PublishModesError, .conflict) }
+            h.transport.info[key] = kept
+        }
+        XCTAssertEqual(SignedMediaLinks.unsigned("https://m.example/a.jpg?x-oss-process=s&Expires=1&Signature=2"), "https://m.example/a.jpg?x-oss-process=s")
+        XCTAssertEqual(SignedMediaLinks.unsigned("https://m.example/a.jpg?v=1"), "https://m.example/a.jpg?v=1")
+    }
+    func testAnEventWithAnUnreadTicketOrPartnerIsNotComplete() throws {
+        let h = try ActivityEditHarness(); let row: ProjectEditJSON = .object(["id": .number(81), "name": .string("早鸟票")])
+        h.transport.info["omsTicketList"] = .array([row]); XCTAssertTrue(ActivityEditingTicket.isComplete(try h.draft().source))
+        h.transport.info["collaboratorsList"] = .array([.object(["memberId": .string("x")])])
+        XCTAssertFalse(ActivityEditingTicket.isComplete(try h.draft().source))
+        h.transport.info["collaboratorsList"] = nil
+        h.transport.info["omsTicketList"] = .array([row, .object(["name": .string("无编号")])])
+        XCTAssertFalse(ActivityEditingTicket.isComplete(try h.draft().source))
+        h.transport.info["omsTicketList"] = nil; XCTAssertFalse(ActivityEditingTicket.isComplete(try h.draft().source))
+    }
 }

@@ -22,7 +22,7 @@ class MembershipHtmlRowsTests(unittest.TestCase):
 
     def test_texts(self):
         parity = (L12 / 'ParityCopy.swift').read_text(encoding='utf-8')
-        self.assertIn('CheinCopy(zh: "主题库里的城市定向随时开玩", en: "Play any orienteering topic in the library")', parity)
+        self.assertIn('CheinCopy(zh: "主题库里的城市定向随时开玩", en: "Play any orienteering theme in the library")', parity)
         screen = (L12 / 'MembershipScreen.swift').read_text(encoding='utf-8')
         self.assertIn('L12KVRow(label: L12PassShopCopy.refunds.text(lang), value: L12Copy.wholeOrderRefund.text(lang)', screen)
         self.assertIn('static let wholeOrderRefund = CheinCopy(zh: "整单退款", en: "Whole order")',

@@ -74,7 +74,7 @@ public enum RecordShareOutcome: Sendable, Equatable {
 
 enum RecordShareText {
     static func c(_ zh: String, _ en: String) -> CheinCopy { CheinCopy(zh: zh, en: en) }
-    static let title = c("分享这次漫游", "Share this walk")
+    static let title = c("分享这次漫游", "Share this roam")
     static let trim = c("隐藏起点和终点路段", "Hide the start and the end")
     static func each(_ percent: Int) -> CheinCopy { c("各 \(percent)%", "\(percent)% each") }
     static let audience = c("可见范围", "Who can see it")
@@ -86,16 +86,16 @@ enum RecordShareText {
     static let saveImage = c("存成图片", "Save as picture")
     static let sendLink = c("发送链接", "Send link")
     static let linkReady = c("链接已生成。", "The link is ready.")
-    static let stopAll = c("停止分享我的全部足迹", "Stop sharing all my walks")
-    static let stopTitle = c("停止分享全部足迹？", "Stop sharing all walks?")
-    static let stopMessage = c("你发出的所有足迹链接都会失效，再次打开时显示「这条足迹已不再公开」。", "Every walk link you sent stops working. People who open one see \u{201C}This walk is no longer public\u{201D}.")
+    static let stopAll = c("停止分享我的全部足迹", "Stop sharing all my footprints")
+    static let stopTitle = c("停止分享全部足迹？", "Stop sharing all footprints?")
+    static let stopMessage = c("你发出的所有足迹链接都会失效，再次打开时显示「这条足迹已不再公开」。", "Every footprint link you sent stops working. People who open one see \u{201C}This footprint is no longer public\u{201D}.")
     static let stopConfirm = c("停止分享", "Stop sharing")
-    static let stopped = c("已停止分享全部足迹。", "Stopped sharing all walks.")
-    static let stopFailed = c("停止分享失败，下次分享前会自动重试。", "Couldn't stop sharing. It's retried before your next share.")
+    static let stopped = c("已停止分享全部足迹。", "Stopped sharing all footprints.")
+    static let stopFailed = c("停止分享失败，下次分享前会自动重试。", "Couldn't stop sharing. We'll retry before your next share.")
     static let cancel = c("取消", "Cancel")
     static let close = c("关闭", "Close")
     static let signedOut = c("登录后可分享链接。", "Sign in to share a link.")
-    static let noSession = c("本次漫游未保存到账号，仅可存成图片。", "This walk isn't saved to your account. You can only save a picture.")
+    static let noSession = c("本次漫游未保存到账号，仅可存成图片。", "This roam isn't saved to your account. You can only save a picture.")
     static let expired = c("轨迹已过期，仅可存成图片。", "This track has expired. You can only save a picture.")
     static let revokePending = c("旧链接尚未停用，暂不能生成新链接。", "Old links aren't stopped yet, so no new link can be made.")
     static let failed = c("链接生成失败，请重试。", "Couldn't create the link. Try again.")

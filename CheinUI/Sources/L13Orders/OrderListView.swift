@@ -79,7 +79,6 @@ struct L13OrderListView: View {
         }
         .coordinateSpace(name: "l13scroll")
         .refreshable { await pullRefresh() }
-        .padding(.top, -16)
         .background { CheinAmbientGround() }
         .modifier(L13Chrome(title: L13Copy.orders, showsHeading: false, clear: !hasScrolled, trailing: nil))
         .toolbar {
@@ -111,11 +110,14 @@ struct L13OrderListView: View {
     }
 
     /// Live: read the owner's orders and show the page's loading / empty / error / signed-out state from them.
-    /// Live data reads them in every state (the picture states seed samples only).
+    /// Live data reads them in every state (the picture states seed samples only). Coming back to a list that is
+    /// already shown keeps it while the read runs (no skeleton); a failed read over it is `partial`, as a pull.
     private func reloadLive() async {
         guard let data = session.data else { return }
-        live = "loading"
-        live = await session.l13LoadOrders(data)
+        let shown: Bool = isLive && !session.orders.isEmpty
+        if !shown { live = "loading" }
+        let next: String = await session.l13LoadOrders(data)
+        live = (next == "error" && shown) ? "partial" : next
     }
 
     /// Live pull-to-refresh: keeps the shown orders; a failed re-read over them is `partial` (订单刷新失败).
@@ -190,19 +192,19 @@ struct L13OrderListView: View {
         } label: {
             L13RowLabel(
                 title: order.title.text(lang),
-                subtitle: order.when.text(lang),
+                subtitle: order.timeLine.text(lang),
                 lead: .picture(path: L13Pictures.order(order.id), url: order.coverURL),
                 divider: divider
             ) {
                 L13ValueColumn(
                     amount: price,
-                    dot: L13StatusDot(title: order.status.text.text(lang), color: tone.color, live: tone.live)
+                    dot: L13StatusDot(title: order.statusText.text(lang), color: tone.color, live: tone.live)
                 )
             }
         }
         .buttonStyle(L13RowPressStyle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("\(order.title.text(lang))，\(order.when.text(lang))，\(price)，\(order.status.text.text(lang))"))
+        .accessibilityLabel(Text([order.title.text(lang), order.timeLine.text(lang), price, order.statusText.text(lang)].filter { !$0.isEmpty }.joined(separator: "，")))
         .accessibilityAddTraits(.isButton)
         .contextMenu {
             Button { open(order) } label: {

@@ -813,3 +813,104 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     route.tickets = [L18TopicTicket(name: "未定价", price: "", stock: "10", saleStart: "", saleEnd: "", note: "")]
     #expect(L18PublishLive.l18IdentityRequired(route))
 }
+
+// MARK: 发布活动 (QA-445, QA-446)
+
+@MainActor private func activityForm(template: Int?, place: L18PublishPlace?) -> L18ActivityDraft {
+    L18ActivityDraft(name: "外滩夜行", about: "沿江走一圈", placeName: place?.name ?? "外滩源", start: "2030-01-05 19:00",
+                     end: "2030-01-05 21:00", categoryIDs: [3], templateID: template, collaboratorIDs: [],
+                     tickets: [L18ActivityTicket(name: "标准票", price: "0", stock: "20")],
+                     coverURL: "https://media.example/cover.jpg", place: place)
+}
+
+@Test @MainActor func anEventGoesOutWithItsMapPointAndWithoutATemplate() throws {
+    let place = L18PublishPlace(name: "外滩源", address: "圆明园路 169 号", latitude: 31.2431, longitude: 121.4862, countryCode: "CN")
+    let wire = L18PublishLive.l18ActivityWire(activityForm(template: nil, place: place), coverURL: "https://media.example/cover.jpg")
+    #expect(L18PublishLive.l18ActivityMissing(wire) == nil)
+    let body = try wire.wire()
+    #expect(body["templateId"] == nil)
+    #expect(body["addressName"] == .string("外滩源"))
+    #expect(body["address"] == .string("圆明园路 169 号"))
+    #expect(body["latitude"] == .string("31.2431"))
+    #expect(body["longitude"] == .string("121.4862"))
+    let played = L18PublishLive.l18ActivityWire(activityForm(template: 21, place: place), coverURL: "https://media.example/cover.jpg")
+    #expect(try played.wire()["templateId"] == .number(21))
+}
+
+@Test @MainActor func anEventWithoutAMapPointNamesThePlace() {
+    let bare = L18PublishPlace(name: "外滩源", address: "")
+    for place in [nil, bare] {
+        let wire = L18PublishLive.l18ActivityWire(activityForm(template: nil, place: place), coverURL: "https://media.example/cover.jpg")
+        #expect(L18PublishLive.l18ActivityMissing(wire) == "addressName")
+    }
+    var form = activityForm(template: nil, place: nil)
+    form.about = " "
+    #expect(L18PublishLive.l18ActivityMissing(L18PublishLive.l18ActivityWire(form, coverURL: "https://media.example/cover.jpg")) == "description")
+}
+
+// MARK: 编辑活动
+
+@MainActor private func storedEvent(tickets: ProjectEditJSON? = nil, locked: Bool = false) throws -> ActivityEditingSnapshot {
+    let body: [String: ProjectEditJSON] = [
+        "id": .number(411), "memberId": .number(7), "timeLocationLocked": .bool(locked), "name": .string("外滩夜行"),
+        "description": .string("沿江走一圈"), "imgUrl": .string("https://media.example/a.jpg"),
+        "imgArr": .string("https://media.example/a.jpg,https://media.example/b.jpg"),
+        "addressName": .string("外滩源"), "address": .string("圆明园路 169 号"),
+        "latitude": .string("31.24310"), "longitude": .string("121.48620"),
+        "startDate": .string("2030-01-05 19:03:00"), "endDate": .string("2030-01-05 21:00:00"),
+        "categoryIds": .string("3"), "templateId": .number(21), "templateName": .string("夜行"),
+        "sysCategoryList": .array([.object(["id": .number(3), "categoryName": .string("城市")])]),
+        "collaboratorsList": .array([.object(["memberId": .number(7), "memberNickname": .string("我")]),
+                                     .object(["memberId": .number(9), "memberNickname": .string("林野")])]),
+        "omsTicketList": tickets ?? .array([.object(["id": .number(81), "name": .string("早鸟票"), "price": .number(0),
+                                                    "totalInventory": .number(20), "description": .string("含饮料")])]),
+    ]
+    let session = PublishingSession(namespace: "test", accountID: 7, epoch: UUID(), role: "club", region: .china)
+    return try ActivityEditingSnapshot(id: 411, value: .object(body), session: session)
+}
+
+@MainActor @Test func anUntouchedEventGoesBackAsItCame() throws {
+    let source = try storedEvent()
+    let seed = L18PublishLive.l18ActivitySeed(source)
+    #expect(seed.draft.start == "2030-01-05 19:03")
+    #expect(seed.draft.collaboratorIDs == [9])
+    #expect(seed.draft.tickets.first?.serverID == 81)
+    #expect(seed.template?.name == "夜行")
+    let wire = L18PublishLive.l18ActivityEditDraft(seed.draft, edit: L18ActivityEdit(source: source, seed: seed.draft))
+    #expect(wire.inputs == ActivityEditingDraft(source: source).inputs)
+    #expect(!wire.changed)
+}
+
+@MainActor @Test func aTitleOnlyChangeLeavesTicketsAndPartnersOut() throws {
+    let source = try storedEvent()
+    let seed = L18PublishLive.l18ActivitySeed(source).draft
+    var form = seed
+    form.name = "外滩夜行二"
+    let wire = L18PublishLive.l18ActivityEditDraft(form, edit: L18ActivityEdit(source: source, seed: seed))
+    #expect(wire.changed)
+    #expect(wire.tickets == nil)
+    #expect(wire.collaborators == nil)
+}
+
+@MainActor @Test func aChangedEventSendsOnlyWhatChanged() throws {
+    let source = try storedEvent()
+    let seed = L18PublishLive.l18ActivitySeed(source).draft
+    var form = seed
+    form.name = "外滩夜行二"
+    form.coverURL = "https://media.example/c.jpg"
+    form.start = "2030-01-05 19:30"
+    form.templateID = nil
+    form.collaboratorIDs = []
+    form.tickets.append(L18ActivityTicket(name: "标准票", price: "0", stock: "5"))
+    let wire = L18PublishLive.l18ActivityEditDraft(form, edit: L18ActivityEdit(source: source, seed: seed))
+    #expect(wire.text(.name) == "外滩夜行二")
+    #expect(wire.text(.imgUrl) == "https://media.example/c.jpg")
+    #expect(wire.text(.imgArr) == "https://media.example/c.jpg")
+    #expect(wire.text(.startDate) == "2030-01-05 19:30:00")
+    #expect(wire.text(.endDate) == source.text(.endDate))
+    #expect(wire.text(.latitude) == "31.24310")
+    #expect(wire.text(.templateId).isEmpty == true)
+    #expect(wire.collaborators == [7])
+    #expect(wire.tickets?.map(\.id) == [81, nil])
+    #expect(wire.tickets?.first?.note == "含饮料")
+}

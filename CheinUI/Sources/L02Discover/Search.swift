@@ -106,7 +106,8 @@ struct L02Search: View {
                         Text(CheinCopy(zh: "类别", en: "Category").l02(lang))
                             .font(.chein(.footnote))
                             .foregroundStyle(CheinPaper.ink2)
-                            .padding(.horizontal, 36)
+                            // On the line of 最近 / 热门 (`sectionHead`): the approved final layer sets 16 (`--fk-m`).
+                            .padding(.horizontal, CheinPaperMetric.side)
                             .padding(.top, 22)
                             .padding(.bottom, 8)
                             .accessibilityAddTraits(.isHeader)
@@ -562,7 +563,7 @@ struct L02SearchResults: View {
         let names: [(String, CheinCopy)] = [
             ("topic", .init(zh: "主题", en: "Themes")),
             ("activity", .init(zh: "活动", en: "Events")),
-            ("template", .init(zh: "玩法模板", en: "Gameplay templates")),
+            ("template", .init(zh: "玩法模板", en: "Game templates")),
             ("post", .init(zh: "帖文", en: "Posts")),
             ("club", .init(zh: "俱乐部", en: "Club")),
             ("merchant", .init(zh: "商家", en: "Merchant"))
@@ -716,10 +717,11 @@ struct L02SearchResults: View {
             }
             .padding(.horizontal, CheinSpace.side)
         }
-        .padding(.top, 2)
-        .padding(.bottom, 6)
-        .background(CheinPaper.ground.opacity(0.55))
-        .background(.ultraThinMaterial)
+        // The chips stand 18 pt under the field and 20 pt over the first card, on the page's own black: a material
+        // here is lighter than the page and shows as a grey band before anything scrolls under it.
+        .padding(.top, 12)
+        .padding(.bottom, 10)
+        .background(CheinPaper.ground)
         .accessibilityElement(children: .contain)
     }
 
@@ -832,7 +834,7 @@ struct L02SearchResults: View {
         case "topic":
             tapCard(item, label: CheinCopy(zh: "查看主题：\(item.title.zh)", en: "View theme: \(item.title.en)")) { topicCard(item) }
         case "template":
-            tapCard(item, label: CheinCopy(zh: "查看玩法模板：\(item.title.zh)", en: "View template: \(item.title.en)")) { templateCard(item) }
+            tapCard(item, label: CheinCopy(zh: "查看玩法模板：\(item.title.zh)", en: "View game template: \(item.title.en)")) { templateCard(item) }
         case "club":
             clubEntry(item)
         case "merchant":
@@ -1851,7 +1853,7 @@ struct L02SearchFlow: Layout {
 
 enum L02ProtoEnglish {
     static let pair: [String: String] = [
-        "上海 · 4 个据点 · 约 4 小时": "Shanghai · 4 stops · About 4 hours",
+        "上海 · 4 个据点 · 约 4 小时": "Shanghai · 4 spots · About 4 hours",
         "上海 · 4 个镜头 · 约 5 小时": "Shanghai · 4 shots · About 5 hours",
         "上海 · 5 个任务 · 约 3 小时": "Shanghai · 5 tasks · About 3 hours",
         "拍照 · 2 小时": "Photo · 2 hours",
@@ -1870,7 +1872,7 @@ enum L02ProtoEnglish {
         "今晚 19:30 · 外滩 · 剩 6 席": "Tonight 19:30 · the Bund · 6 spots left",
         "阿柚 · 苏州河摄影社 · 昨天": "A-You · Suzhou Creek Photography Club · Yesterday",
         "静安区南苏州路 1247 号 · 08:00-20:00": "1247 South Suzhou Road, Jing'an District · 08:00-20:00",
-        "城市据点": "City bases",
+        "城市据点": "City spot",
         "黄浦区中山东一路 外滩观景平台": "Huangpu District, Zhongshan East 1st Road, Bund viewing platform",
         "徐汇区武康路 393 号": "393 Wukang Road, Xuhui District",
         "黄浦区豫园路 85 号": "85 Yuyuan Road, Huangpu District",
@@ -1902,7 +1904,7 @@ enum L02ProtoEnglish {
         "外滩夜行": "Bund Night Walk",
         "河畔咖啡": "Riverside Coffee",
         "梧桐书房": "Plane Tree Study",
-        "玩法模板": "Gameplay templates",
+        "玩法模板": "Game templates",
         "夜游": "Night tours",
         "摄影": "Photography",
         "苏州河": "Suzhou Creek",

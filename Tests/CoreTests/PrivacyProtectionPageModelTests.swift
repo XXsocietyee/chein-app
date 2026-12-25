@@ -103,8 +103,8 @@ private final class PrivacyPageHTTPFake: HTTPTransport {
         XCTAssertTrue(snapshot.deviceAgreementGranted)
         XCTAssertNil(snapshot.roamLocationEvent)
         XCTAssertTrue(snapshot.serverConsentHidden)
-        // G7-routes (a1fc77109): ApiComplianceController maps only /consents and /consents/latest, so the history stays hidden.
-        XCTAssertTrue(snapshot.usageRecordHistoryHidden)
+        // 12-24: ApiComplianceController serves /usage-records on master, so the history is no longer hidden by its mark.
+        XCTAssertFalse(snapshot.usageRecordHistoryHidden)
         XCTAssertTrue(snapshot.showsDeviceWithdrawal)
         XCTAssertEqual(model.phase.accessibilityIdentifier, PrivacyProtectionPageAccessibility.ready)
     }
@@ -146,10 +146,9 @@ private final class PrivacyPageHTTPFake: HTTPTransport {
         XCTAssertNil(PrivacyProtectionNumberFact.parse("00").literal)
         XCTAssertNil(PrivacyProtectionNumberFact.parse("0.0").literal)
         XCTAssertEqual(PrivacyProtectionNumberFact.parse("00").displayText, "—")
-        // G7-routes (a1fc77109): /api/compliance/usage-records has no controller, so the history row is hidden and
-        // shows no count at all (never a fabricated 0). The dash/zero rule above still holds for the fact itself.
-        XCTAssertNil(model.usageRecordCountText(.unknown))
-        XCTAssertNil(model.usageRecordCountText(.value(0)))
+        // 12-24: the route is served, so the count follows the dash/zero rule above.
+        XCTAssertEqual(model.usageRecordCountText(.unknown), "—")
+        XCTAssertEqual(model.usageRecordCountText(.value(0)), "0")
         await model.reload()
         XCTAssertEqual(model.phase, .unknown)
     }
@@ -207,13 +206,13 @@ private final class PrivacyPageHTTPFake: HTTPTransport {
         XCTAssertFalse(model.serverConsentHidden)
     }
 
-    func testMoneyWritesAndUsageRecordRouteStayOff() {
+    func testMoneyWritesStayOffAndTheUsageRecordRouteIsServed() {
         XCTAssertFalse(ReleaseMoneyWriteSwitch.paymentEnabled)
         XCTAssertFalse(ReleaseMoneyWriteSwitch.payoutEnabled)
         XCTAssertFalse(ReleaseMoneyWriteSwitch.withdrawalEnabled)
         XCTAssertFalse(ReleaseMoneyWriteSwitch.virtualGoodsEnabled)
-        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/compliance/usage-records"), .missing)  // G7-routes: no backend controller (docs/parity-g7/routes.md)
-        XCTAssertTrue(PrivacyProtectionPageModel.usageRecordHistoryHidden) // G7-routes: follows the .missing row above
+        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/compliance/usage-records"), .liveInProduction)  // 12-24: served on chengyin master
+        XCTAssertFalse(PrivacyProtectionPageModel.usageRecordHistoryHidden)
         XCTAssertTrue(PrivacyProtectionPageModel.latestConsentRouteIsLive)
         XCTAssertNotEqual(PrivacyProtectionNumberFact.unknownDisplay, "0")
     }

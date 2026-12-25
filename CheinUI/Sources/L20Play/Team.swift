@@ -8,6 +8,9 @@ struct PlayLeadPage: View {
     @EnvironmentObject private var session: L20Session
     @State private var arrivedTick = 0
 
+    /// The squad map (and 核销门票's list) starts right under the bar; only 集体结算 keeps the gap above its title.
+    static func underBar(_ state: String) -> Bool { state != "settle" && state != "settled" }
+
     private var inlineLeadActions: Bool {
         session.state == "verify" || session.state == "settled"
     }
@@ -38,6 +41,7 @@ struct PlayLeadPage: View {
         } bottom: {
             if !inlineLeadActions { bar }
         }
+        .l20UnderBar(Self.underBar(session.state))
         .onAppear { _ = CheinLink.to("channel-chat") }
         .onChange(of: session.state) { _, next in
             if next == "settled" { arrivedTick += 1 }
@@ -179,7 +183,7 @@ struct PlayLeadPage: View {
                             } else {
                                 FidCBusyPill(zh: "核销", compact: true, busy: false, haptic: .light) {
                                     withAnimation(CheinMotion.pop) { _ = session.verified.insert(mate.name) }
-                                    session.report(L20Copy.both("已核销 \(mate.name)", "\(L20Copy.s(mate.name).en) is redeemed"), haptic: .success)
+                                    session.report(L20Copy.both("已核销 \(mate.name)", "Verified \(L20Copy.s(mate.name).en)"), haptic: .success)
                                 }
                                 .transition(.scale(scale: 0.8).combined(with: .opacity))
                             }
@@ -191,7 +195,6 @@ struct PlayLeadPage: View {
             }
             .padding(.horizontal, CheinSpace.side)
         }
-        .padding(.top, -CheinSpace.cardGap)
     }
 
     private var settle: some View {
@@ -440,7 +443,7 @@ struct BroadcastSheet: View {
                 session.report("已广播 · 4 人收到", haptic: .success)
             }
         }
-        .accessibilityAction(named: Text(L20Copy.both("发送广播", "Send the broadcast").text(lang))) {
+        .accessibilityAction(named: Text(L20Copy.both("发送广播", "Send broadcast").text(lang))) {
             let text = session.broadcastText.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { session.report("先写下要广播的内容"); return }
             laneClose(session, laneNav)
@@ -459,10 +462,10 @@ struct ReleaseSheet: View {
                 FidCReleaseRow(index: index, name: name, open: open) { next in
                     if next {
                         session.released.insert(index)
-                        session.report(L20Copy.both("已放出 \(name)", "\(L20Copy.s(name).en) is released"))
+                        session.report(L20Copy.both("已放出 \(name)", "Released \(L20Copy.s(name).en)"))
                     } else {
                         session.released.remove(index)
-                        session.report(L20Copy.both("已收回 \(name)", "\(L20Copy.s(name).en) is held back"))
+                        session.report(L20Copy.both("已收回 \(name)", "Held back \(L20Copy.s(name).en)"))
                     }
                 }
             }

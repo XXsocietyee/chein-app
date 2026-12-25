@@ -30,6 +30,9 @@ final class L18PublishLiveSample: L18PublishData {
         case .activityCategories:
             return .loaded([L18PublishOption(id: 1, name: "城市漫步"), L18PublishOption(id: 2, name: "摄影"),
                             L18PublishOption(id: 3, name: "美食探店"), L18PublishOption(id: 4, name: "历史建筑")])
+        case .templateCategories:
+            return .loaded([L18PublishOption(id: 41, name: "解谜"), L18PublishOption(id: 42, name: "拍照"),
+                            L18PublishOption(id: 43, name: "观察")])
         case .topicCategories:
             return .loaded([L18PublishOption(id: 11, name: "城市定向"), L18PublishOption(id: 12, name: "历史人文"),
                             L18PublishOption(id: 13, name: "美食"), L18PublishOption(id: 14, name: "夜游")])
@@ -53,7 +56,11 @@ final class L18PublishLiveSample: L18PublishData {
         return rows.isEmpty ? .empty : .loaded(rows)
     }
 
-    func l18SubmitActivity(_ draft: L18ActivityDraft) async -> L18PublishWriteResult { .failed(message: nil) }
+    /// Stored, after a moment on 正在发布 (`publish-activity@live-sent`).
+    func l18SubmitActivity(_ draft: L18ActivityDraft) async -> L18PublishWriteResult {
+        try? await Task.sleep(nanoseconds: 600_000_000)
+        return .published
+    }
     func l18UploadActivityCover(_ image: Data) async -> L18CoverUploadResult { .unavailable }
     func l18SubmitTopic(_ draft: L18TopicDraft) async -> L18TopicSubmitResult { .failed(message: nil) }
     func l18Partner(topicID: Int, type: String, partnerID: Int) async -> CheinLoad<L18PartnerInfo> { .empty }

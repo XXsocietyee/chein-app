@@ -36,11 +36,9 @@ WARM_ALLOWED = {
 }
 
 # The letter circles of people and clubs keep their fixed colours, like icons (owner 12-22). Pages take them from the
-# kit (`CheinLetterColor`); exactly these three older pools still hold the numbers: (file, first line, last line) ->
-# reason. test_letter_circle_contrast.py checks their contrast.
+# kit (`CheinLetterColor`, its list `CheinLetterColor.all` since batch 29); exactly this older pool still holds the
+# numbers: (file, first line, last line) -> reason. test_letter_circle_contrast.py checks their contrast.
 POOL_ALLOWED = {
-    ("CheinUI/Sources/L06Messages/People.swift", "static let groupColors: [Color] = [", "]"): "letter circles",
-    ("CheinUI/Sources/L01Frame/L01Channel.swift", "static let letters: [Color] = [", "]"): "letter circles",
     ("CheinUI/Sources/L07Discord/DiscordPalette.swift", "static let green = Color(", "static let grey = Color("):
         "letter circles",
 }

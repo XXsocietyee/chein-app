@@ -33,7 +33,11 @@ enum L08LiveSample {
         let clubs = L08ClubsFixtureData(doc)
         CheinData.register(L08ClubsData.self, clubs)
         CheinData.register(L08ClubAdminData.self, L08ClubAdminFixtureData(sharing: clubs))
-        CheinData.register(L08ClubLoopData.self, L08LiveLoop(on: switchesOn(state)))
+        CheinData.register(L08ClubLoopData.self, L08LiveLoop(on: switchesOn(state), open: state == "live-open"))
+        if pageID == "club-event" {
+            // The calendar's month reads, so the event page finds its session by `activityId`.
+            CheinData.register(ClubDatesSessionsData.self, L08LiveCalendar())
+        }
         if state == "live-director-pick" {
             // 管理 → 活动导演台 on the first theme, with three real-looking sessions (the gate reads true here).
             let entry = L08LiveDirectorEntry()
@@ -41,7 +45,44 @@ enum L08LiveSample {
             CheinData.register(CheinDirectorAccess.self, entry)
             opensDirectorPick = true
         }
+        if state == "live-roster-partial" {
+            // 管理 → 现场名册与核销: the first theme's sessions read, every other theme's read fails.
+            let entry = L08LiveDirectorEntry(failsOtherThemes: true)
+            CheinData.register(L08DirectorEntryData.self, entry)
+            CheinData.register(CheinDirectorAccess.self, entry)
+            opensRosterPick = true
+        }
     }
+
+    /// The scripted session `club-event@live` opens (外滩夜行 this month, in the scripted calendar).
+    static let eventActivityID = "7101"
+    /// A session the scripted calendar does not have (`club-event@live-gone`).
+    static let goneActivityID = "7199"
+    /// The scripted theme and session `club-group-code@live` and `club-notify@live-event` open.
+    static let codeTopicID = "61"
+    static let codeActivityID = "4101"
+
+    /// The params a live state opens its page with, as a link would: real-looking ids, positive whole numbers.
+    static func params(pageID: String, state: String, given: [String: String]) -> [String: String] {
+        var out: [String: String] = given
+        func put(_ key: String, _ value: String) { if out[key] == nil { out[key] = value } }
+        switch (pageID, state) {
+        case ("club-event", "live-gone"):
+            put("clubId", clubID); put("activityId", goneActivityID)
+        case ("club-event", _):
+            put("clubId", clubID); put("activityId", eventActivityID)
+        case ("club-group-code", _):
+            put("clubId", clubID); put("topicId", codeTopicID); put("activityId", codeActivityID)
+        case ("club-notify", "live-event"):
+            put("clubId", clubID); put("activityId", codeActivityID)
+        default:
+            break
+        }
+        return out
+    }
+
+    /// `club-detail@live-roster-partial` opens 选择场次 for 现场名册与核销 once the themes are read.
+    static var opensRosterPick = false
 
     /// `club-detail@live-director-pick` opens 选择场次 once the game themes are read.
     static var opensDirectorPick = false
@@ -51,15 +92,55 @@ enum L08LiveSample {
     private static var installed = false
 }
 
+/// The bundled pictures the scripted calendar may send in place of a web address (`ClubDatesSessions.webURL`).
+/// Not main-actor bound: the calendar rows are read anywhere.
+enum L08LiveSamplePictures {
+    static let eventCover = "treasure-hunter.jpg"
+    static let bundled: Set<String> = [eventCover]
+}
+
+/// The scripted calendar of 外滩夜行俱乐部: one session this month (`L08LiveSample.eventActivityID`), the other
+/// months empty. Any other club: 俱乐部不存在.
+@MainActor
+private final class L08LiveCalendar: ClubDatesSessionsData {
+    func clubDatesSessions(clubID: String, month: String) async -> CheinLoad<Data> {
+        try? await Task.sleep(for: .milliseconds(300))
+        guard clubID == L08LiveSample.clubID else { return .failed(message: ClubDatesSessionsFail.gone) }
+        var sessions: [[String: Any]] = []
+        if month == ClubDatesSessions.monthKey(Date()) {
+            sessions.append([
+                "activityId": Int(L08LiveSample.eventActivityID) ?? 0,
+                "name": "外滩夜行 · 老码头场",
+                "startDate": "\(month)-28 19:30:00",
+                "endDate": "\(month)-28 21:30:00",
+                "state": "PUBLISHED",
+                "placeName": "外白渡桥北堍",
+                "coverUrl": L08LiveSamplePictures.eventCover,
+                "timezone": "Asia/Shanghai"
+            ])
+        }
+        let body: [String: Any] = ["clubId": clubID, "month": month, "sessions": sessions]
+        guard let data = try? JSONSerialization.data(withJSONObject: body) else { return .failed(message: "") }
+        return .loaded(data)
+    }
+}
+
 /// The scripted sessions of 外滩夜色定向赛 (`club-detail@live-director-pick`).
 @MainActor
 private final class L08LiveDirectorEntry: L08DirectorEntryData, CheinDirectorAccess {
     let canReadDirector = true
+    /// `live-roster-partial`: only the first theme answers.
+    private let failsOtherThemes: Bool
+
+    init(failsOtherThemes: Bool = false) {
+        self.failsOtherThemes = failsOtherThemes
+    }
 
     func l08GameTopicIDs(clubID: String) async -> Set<String>? { [L08LiveSample.directorTopicID] }
 
     func l08DirectorSessions(clubID: String, topicID: String) async -> CheinLoad<[L08DirectorSession]> {
         try? await Task.sleep(for: .milliseconds(400))
+        if failsOtherThemes && topicID != L08LiveSample.directorTopicID { return .failed(message: "") }
         return .loaded([
             L08DirectorSession(id: 4101, title: "外滩夜色定向赛 · 周五场", timeText: "12月26日 19:30", statusText: "进行中", onSite: nil),
             L08DirectorSession(id: 4102, title: "外滩夜色定向赛 · 周六场", timeText: "12月27日 14:00", statusText: "未开始", onSite: nil),
@@ -71,7 +152,8 @@ private final class L08LiveDirectorEntry: L08DirectorEntryData, CheinDirectorAcc
 extension L08LiveSample {
 
     /// The fixture file's shape (handoff/fixtures/fixture-clubs-1224.json) with names, places and texts as a real club
-    /// would have them. No remote pictures: the pages draw their own stand-ins.
+    /// would have them. Pictures are bundled names (most rows have one; one of each kind has none, so the stand-in is
+    /// seen too); events carry their zone.
     static let world: String = #"""
 {
  "clubs": [
@@ -83,8 +165,8 @@ extension L08LiveSample {
    "leader": "阿柚",
    "intro": "每周五晚从外滩走到老码头，解谜、拍照、在江边吃一碗面。",
    "welcome": "欢迎加入，先看置顶公告。",
-   "logoURL": "",
-   "coverURL": "",
+   "logoURL": "fe-night.jpg",
+   "coverURL": "city-camera.jpg",
    "members": 8,
    "joinPolicy": 0
   },
@@ -147,55 +229,63 @@ extension L08LiveSample {
     "id": "100",
     "name": "阿柚",
     "role": "owner",
-    "level": 12
+    "level": 12,
+    "avatarURL": "avatar.jpg"
    },
    {
     "id": "101",
     "name": "阿杰",
     "role": "admin",
     "level": 9,
-    "joinTime": "2026-03-02 10:15"
+    "joinTime": "2026-03-02 10:15",
+    "avatarURL": "city-camera.jpg"
    },
    {
     "id": "102",
     "name": "Mia",
     "role": "member",
     "level": 5,
-    "joinTime": "2026-05-18 19:40"
+    "joinTime": "2026-05-18 19:40",
+    "avatarURL": "flavor-tour.jpg"
    },
    {
     "id": "103",
     "name": "老周",
     "role": "member",
     "level": 4,
-    "joinTime": "2026-06-01 08:05"
+    "joinTime": "2026-06-01 08:05",
+    "avatarURL": "treasure-hunter.jpg"
    },
    {
     "id": "104",
     "name": "苏苏",
     "role": "member",
     "level": 3,
-    "joinTime": "2026-07-11 21:30"
+    "joinTime": "2026-07-11 21:30",
+    "avatarURL": "fe-night.jpg"
    },
    {
     "id": "105",
     "name": "Leo 陈",
     "role": "member",
     "level": 0,
-    "joinTime": "2026-09-23 12:00"
+    "joinTime": "2026-09-23 12:00",
+    "avatarURL": "avatar.jpg"
    },
    {
     "id": "106",
     "name": "小满",
     "role": "member",
     "level": 2,
-    "joinTime": "2026-11-02 16:45"
+    "joinTime": "2026-11-02 16:45",
+    "avatarURL": "city-camera.jpg"
    },
    {
     "id": "107",
     "name": "江一舟",
     "role": "member",
-    "level": 1
+    "level": 1,
+    "avatarURL": ""
    }
   ],
   "9002": [
@@ -295,7 +385,7 @@ extension L08LiveSample {
     "authorID": 100,
     "when": "2026-12-20 09:00",
     "text": "【公告】本周六外滩定向赛 14:00 集合，记得带充电宝。",
-    "imageURL": "",
+    "imageURL": "city-camera.jpg",
     "likes": 12,
     "liked": false,
     "pinned": true,
@@ -392,37 +482,40 @@ extension L08LiveSample {
     "id": "e-9001-1",
     "name": "外滩夜色定向赛",
     "address": "外滩观景平台",
-    "coverURL": "",
+    "coverURL": "treasure-hunter.jpg",
     "start": "2026-12-26 14:00",
     "status": "recruiting",
     "orienteering": true,
     "signups": 18,
     "stations": 8,
-    "kilometres": 5.2
+    "kilometres": 5.2,
+    "timeZone": "Asia/Shanghai"
    },
    {
     "id": "e-9001-2",
     "name": "外滩街区漫游",
     "address": "外滩",
-    "coverURL": "",
+    "coverURL": "city-camera.jpg",
     "start": "2026-12-22 10:00",
     "status": "live",
     "orienteering": false,
     "signups": 24,
     "stations": null,
-    "kilometres": null
+    "kilometres": null,
+    "timeZone": "Asia/Shanghai"
    },
    {
     "id": "e-9001-3",
     "name": "圣诞城市寻宝",
     "address": "人民广场",
-    "coverURL": "",
+    "coverURL": "fe-night.jpg",
     "start": "2026-12-14 13:30",
     "status": "ended",
     "orienteering": true,
     "signups": 30,
     "stations": 10,
-    "kilometres": 6.8
+    "kilometres": 6.8,
+    "timeZone": "Asia/Shanghai"
    },
    {
     "id": "e-9001-4",
@@ -434,7 +527,8 @@ extension L08LiveSample {
     "orienteering": false,
     "signups": null,
     "stations": null,
-    "kilometres": null
+    "kilometres": null,
+    "timeZone": "Asia/Shanghai"
    }
   ],
   "9002": [],
@@ -449,7 +543,8 @@ extension L08LiveSample {
     "orienteering": false,
     "signups": 9,
     "stations": 4,
-    "kilometres": 10.0
+    "kilometres": 10.0,
+    "timeZone": "Asia/Shanghai"
    }
   ],
   "9004": [
@@ -463,7 +558,8 @@ extension L08LiveSample {
     "orienteering": true,
     "signups": 40,
     "stations": 6,
-    "kilometres": 3.5
+    "kilometres": 3.5,
+    "timeZone": "Asia/Shanghai"
    },
    {
     "id": "e-9004-2",
@@ -475,7 +571,8 @@ extension L08LiveSample {
     "orienteering": false,
     "signups": 22,
     "stations": null,
-    "kilometres": null
+    "kilometres": null,
+    "timeZone": "Asia/Shanghai"
    }
   ]
  },
@@ -492,7 +589,8 @@ extension L08LiveSample {
     "points": {
      "zh": "860 分",
      "en": "860 pts"
-    }
+    },
+    "avatarURL": "avatar.jpg"
    },
    {
     "memberID": 101,
@@ -505,7 +603,8 @@ extension L08LiveSample {
     "points": {
      "zh": "720 分",
      "en": "720 pts"
-    }
+    },
+    "avatarURL": "city-camera.jpg"
    },
    {
     "memberID": 103,
@@ -518,7 +617,8 @@ extension L08LiveSample {
     "points": {
      "zh": "655 分",
      "en": "655 pts"
-    }
+    },
+    "avatarURL": "flavor-tour.jpg"
    },
    {
     "fold": true,
@@ -535,7 +635,8 @@ extension L08LiveSample {
     "points": {
      "zh": "210 分",
      "en": "210 pts"
-    }
+    },
+    "avatarURL": "treasure-hunter.jpg"
    },
    {
     "memberID": 102,
@@ -548,7 +649,8 @@ extension L08LiveSample {
     "points": {
      "zh": "190 分",
      "en": "190 pts"
-    }
+    },
+    "avatarURL": "fe-night.jpg"
    },
    {
     "memberID": 106,
@@ -561,7 +663,8 @@ extension L08LiveSample {
     "points": {
      "zh": "95 分",
      "en": "95 pts"
-    }
+    },
+    "avatarURL": ""
    }
   ],
   "9004": [
@@ -598,14 +701,14 @@ extension L08LiveSample {
    {
     "id": "110",
     "name": "王可",
-    "avatarURL": "",
+    "avatarURL": "avatar.jpg",
     "when": "2026-12-21 20:05",
     "note": "朋友推荐来的，想参加周六的定向赛。"
    },
    {
     "id": "111",
     "name": "Ethan",
-    "avatarURL": "",
+    "avatarURL": "city-camera.jpg",
     "when": "2026-12-22 08:40",
     "note": ""
    },
@@ -783,21 +886,21 @@ extension L08LiveSample {
    {
     "id": "t-9001-1",
     "name": "外滩夜色定向赛 · A 组",
-    "date": "12月26日 14:00",
+    "date": "2026-12-26 14:00",
     "signups": 12,
-    "imageURL": ""
+    "imageURL": "treasure-hunter.jpg"
    },
    {
     "id": "t-9001-2",
     "name": "外滩夜色定向赛 · B 组",
-    "date": "12月26日 15:30",
+    "date": "2026-12-26 15:30",
     "signups": 6,
-    "imageURL": ""
+    "imageURL": "city-camera.jpg"
    },
    {
     "id": "t-9001-3",
     "name": "跨年自由探索",
-    "date": "12月31日",
+    "date": "2026-12-31",
     "signups": null,
     "imageURL": ""
    }
@@ -807,7 +910,7 @@ extension L08LiveSample {
    {
     "id": "t-9004-1",
     "name": "联名打卡定向",
-    "date": "12月26日 15:00",
+    "date": "2026-12-26 15:00",
     "signups": 40,
     "imageURL": ""
    }
@@ -817,7 +920,7 @@ extension L08LiveSample {
   "t-9001-1": {
    "paidCount": 12,
    "refundableCount": 2,
-   "deadline": "12月25日 23:59",
+   "deadline": "2026-12-25 23:59",
    "money": [
     {
      "id": "mo-1",
@@ -846,13 +949,13 @@ extension L08LiveSample {
       {
        "id": "102",
        "nickname": "Mia",
-       "avatarURL": "",
+       "avatarURL": "avatar.jpg",
        "redeemed": true
       },
       {
        "id": "103",
        "nickname": "老周",
-       "avatarURL": "",
+       "avatarURL": "city-camera.jpg",
        "redeemed": false
       },
       {
@@ -872,7 +975,7 @@ extension L08LiveSample {
       {
        "id": "106",
        "nickname": "小满",
-       "avatarURL": "",
+       "avatarURL": "avatar.jpg",
        "redeemed": false
       }
      ]
@@ -897,7 +1000,7 @@ extension L08LiveSample {
   "t-9004-1": {
    "paidCount": 40,
    "refundableCount": 0,
-   "deadline": "12月25日 20:00",
+   "deadline": "2026-12-25 20:00",
    "money": [
     {
      "id": "mo-3",
@@ -918,7 +1021,7 @@ extension L08LiveSample {
       {
        "id": "202",
        "nickname": "Nora",
-       "avatarURL": "",
+       "avatarURL": "avatar.jpg",
        "redeemed": false
       },
       {
@@ -987,11 +1090,15 @@ extension L08LiveSample {
  "codeSessions": [
   {
    "id": "e-9001-1",
-   "label": "外滩夜色定向赛 · 12月26日 14:00"
+   "label": "外滩夜色定向赛 · 12月26日 14:00",
+   "name": "外滩夜色定向赛",
+   "startDate": "2026-12-26",
+   "startTime": "14:00"
   },
   {
    "id": "e-9001-2",
-   "label": "外滩街区漫游 · 12月22日 10:00"
+   "label": "外滩街区漫游 · 12月22日 10:00",
+   "startDate": "2026-12-22 10:00:00"
   }
  ],
  "roles": {
@@ -1179,9 +1286,14 @@ extension L08LiveSample {
 @MainActor
 private final class L08LiveLoop: L08ClubLoopData {
     private let on: Bool
+    /// `club-event@live-open`: signed in, not answered yet, places free (我去 is offered) until the player answers.
+    private var open: Bool
     private let base = L08ClubLoopSample()
 
-    init(on: Bool) { self.on = on }
+    init(on: Bool, open: Bool = false) {
+        self.on = on
+        self.open = open
+    }
 
     func isOn(_ feature: L08ClubLoopFeature) async -> Bool {
         switch feature {
@@ -1191,11 +1303,20 @@ private final class L08LiveLoop: L08ClubLoopData {
     }
 
     func rsvp(activityID: Int) async -> CheinLoad<L08EventRsvp> {
-        on ? await base.rsvp(activityID: activityID) : .failed(message: L08ClubLoopFail.off)
+        guard on else { return .failed(message: L08ClubLoopFail.off) }
+        if open {
+            return .loaded(L08EventRsvp(activityID: activityID, mine: nil, going: 11, interested: 5, cant: 3,
+                                        faces: [L08RsvpFace(name: "阿柚", avatarURL: "avatar.jpg"),
+                                                L08RsvpFace(name: "阿杰", avatarURL: "city-camera.jpg")],
+                                        canSeeGuests: false, host: false, checkedIn: false, openForReplies: true,
+                                        cancelled: false, ended: false))
+        }
+        return await base.rsvp(activityID: activityID)
     }
 
     func reply(activityID: Int, choice: L08RsvpChoice) async -> L08LoopWrite<L08EventRsvp> {
-        await base.reply(activityID: activityID, choice: choice)
+        open = false
+        return await base.reply(activityID: activityID, choice: choice)
     }
 
     func calendar(clubID: Int?, past: Bool) async -> CheinLoad<[L08CalendarRow]> { await base.calendar(clubID: clubID, past: past) }

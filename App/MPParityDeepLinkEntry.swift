@@ -316,6 +316,9 @@ enum NotificationTapPage {
         let page: String
         /// The param name the page reads; nil when the page reads none and the key only picks the page.
         var param: String? = nil
+        /// club-links-1224: more ids this detail needs (param name → query key), digits only. When one is missing or
+        /// not digits, this detail is skipped and the next one is tried (a list or a parent with fewer ids).
+        var also: [String: String] = [:]
         /// What the value must be before the page gets it.
         var check: Check = .digits
 
@@ -359,6 +362,41 @@ enum NotificationTapPage {
         // L08 reads the club from `id` or `clubId` (`L08Screen`); without one the page loads the one owned club.
         "pages/club/enroll/index": Row(page: "club-enroll", details: [Detail(key: "clubId", page: "club-enroll", param: "clubId"),
                                                                      Detail(key: "id", page: "club-enroll", param: "clubId")]),
+        // club-links-1224: the club office pages of the owner (L08 club-edit / club-badges read `clubId` or `id`,
+        // `L08Screen`; the L09 pages read `clubId`, `memberId`, `registrationId`, `activityId`, `L09RouteParams`).
+        // The old screens read the club from `clubId`, else `id` (`clubQueryID`), so `clubId` is tried first. Without
+        // a club, 我的俱乐部. The link gives no rights: each page loads by the signed-in account and the server's role.
+        "pages/club/edit/index": Row(page: "club-mine", details: [Detail(key: "clubId", page: "club-edit", param: "clubId"),
+                                                                  Detail(key: "id", page: "club-edit", param: "clubId")]),
+        "pages/club/badges/index": Row(page: "club-mine", details: [Detail(key: "clubId", page: "club-badges", param: "clubId"),
+                                                                    Detail(key: "id", page: "club-badges", param: "clubId")]),
+        "pages/club/customers/index": Row(page: "club-mine", details: [Detail(key: "clubId", page: "club-customers", param: "clubId"),
+                                                                       Detail(key: "id", page: "club-customers", param: "clubId")]),
+        // One customer by `memberId`; without it the club's 客户 list.
+        "pages/club/customer-detail/index": Row(page: "club-mine", details: [
+            Detail(key: "clubId", page: "club-customer-detail", param: "clubId", also: ["memberId": "memberId"]),
+            Detail(key: "clubId", page: "club-customers", param: "clubId"),
+            Detail(key: "id", page: "club-customer-detail", param: "clubId", also: ["memberId": "memberId"]),
+            Detail(key: "id", page: "club-customers", param: "clubId")]),
+        // One check-in by `registrationId`; without it the club (L08 club-detail reads `id`).
+        "pages/club/checkin-detail/index": Row(page: "club-mine", details: [
+            Detail(key: "clubId", page: "club-checkin", param: "clubId", also: ["registrationId": "registrationId"]),
+            Detail(key: "clubId", page: "club-detail", param: "id"),
+            Detail(key: "id", page: "club-checkin", param: "clubId", also: ["registrationId": "registrationId"]),
+            Detail(key: "id", page: "club-detail", param: "id")]),
+        // One session by `activityId`; without it the page's own list of sessions. `topicId` / `recurrence` are not read.
+        "pages/club/event-ops/index": Row(page: "club-mine", details: [
+            Detail(key: "clubId", page: "club-event-ops", param: "clubId", also: ["activityId": "activityId"]),
+            Detail(key: "clubId", page: "club-event-ops", param: "clubId"),
+            Detail(key: "id", page: "club-event-ops", param: "clubId", also: ["activityId": "activityId"]),
+            Detail(key: "id", page: "club-event-ops", param: "clubId")]),
+        // group-code-link-1224: 团核销码 (L08 club-group-code reads `topicId` and `activityId`, `L08Launch`). The theme
+        // with its session, the theme alone (选择场次), or the session alone, which issues at once (MP group-code
+        // index.js:44-62). The link carries no club; the server checks the role. `activityName` / `topicName` are free text.
+        "pages/club/group-code/index": Row(page: "club-mine", details: [
+            Detail(key: "topicId", page: "club-group-code", param: "topicId", also: ["activityId": "activityId"]),
+            Detail(key: "topicId", page: "club-group-code", param: "topicId"),
+            Detail(key: "activityId", page: "club-group-code", param: "activityId")]),
         "pages/deregister/index": Row(page: "deregister"),
         "pages/gerenziliao/gerenziliao": Row(page: "profile-edit"),
         "pages/mylike/mylike": Row(page: "my-likes"),
@@ -372,6 +410,8 @@ enum NotificationTapPage {
                                             reviewedOnly: ["scope"]),
         "pages/publish/template-intro/index": Row(page: "publish-template", reviewedOnly: ["scope"]),
         "pages/publish/topicadd/topicadd": Row(page: "publish-topic"),
+        // The mini-program's quick theme publish: the same native page (the link takes no key).
+        "pages/publish/simple/index": Row(page: "publish-topic"),
         // `keyword` is free text and never a param: the search page opens empty.
         "pages/search2/index": Row(page: "search"),
         "pages/searchmap/index": Row(page: "search-map"),
@@ -497,6 +537,7 @@ enum NotificationTapPage {
            let request = NativeSessionLinkPage.request(target) {
             return request
         }
+        if path == ClubShareLink.page, let request = clubDetail(query) { return request }
         if path == playPage { return play(query) }
         if path == circlePage { return circle(query) }
         if let row = rows[path] { return request(row, query: query) }
@@ -538,7 +579,14 @@ enum NotificationTapPage {
             guard let raw = query[detail.key], !raw.isEmpty else { continue }
             // A broken id opens the list, never a detail that then says 找不到.
             guard let id = checked(raw, detail.check) else { break }
-            return CheinOpenRequest(page: detail.page, params: detail.param.map { [$0: id] } ?? [:])
+            var params: [String: String] = detail.param.map { [$0: id] } ?? [:]
+            var complete = true
+            for (name, key) in detail.also {
+                guard let more = digits(query[key]) else { complete = false; break }
+                params[name] = more
+            }
+            guard complete else { continue }
+            return CheinOpenRequest(page: detail.page, params: params)
         }
         var params: [String: String] = [:]
         for (name, key) in row.params {
@@ -563,6 +611,19 @@ enum NotificationTapPage {
             return CheinOpenRequest(page: "participation-detail", params: ["id": id])
         }
         return CheinOpenRequest(page: home)
+    }
+
+    /// club-links-1224: MP pages/club/detail/index. A club by `id` (digits) opens L08 club-detail, which reads only
+    /// `id`; the server's role decides what it shows (管理 only for its owner), so `owner` / `tab=manage` grant
+    /// nothing. Without an id an owner link (`owner`, `tab=manage`) opens 我的俱乐部, as the old screen's owned-club
+    /// list did. Nil: nothing a native page takes (a link keeps the reviewed sheet, a tap opens 首页).
+    static func clubDetail(_ query: [String: String]) -> CheinOpenRequest? {
+        if let raw = query["id"], !raw.isEmpty {
+            guard let id = digits(raw) else { return nil }
+            return CheinOpenRequest(page: "club-detail", params: ["id": id])
+        }
+        if query["owner"] != nil || query["tab"] == "manage" { return CheinOpenRequest(page: "club-mine") }
+        return nil
     }
 
     /// MP pages/play/circle/index forwards to the play of its `topicId` (`PlayCircleLegacyLink`): the same

@@ -19,8 +19,8 @@ struct L17SheetRouter: View {
         switch item {
         case .menu(let menu):
             L17StageMenu(menu: menu, session: $session)
-        case .share(let text, let friend):
-            L17StageShare(text: text, friend: friend, session: $session)
+        case .share(let text, let friend, let link):
+            L17StageShare(text: text, friend: friend, link: link, session: $session)
         case .audit(let id):
             L17AuditSheet(projectID: id, session: $session)
         case .appeal(let id):
@@ -35,6 +35,8 @@ struct L17SheetRouter: View {
             L17BroadcastSheet(session: $session)
         case .qr:
             L17QRSheet(session: $session)
+        case .qrLink(let link):
+            L17QRBody(session: $session, link: link)
         case .receiver:
             L17ReceiverSheet(session: $session)
         case .preview(let id):
@@ -537,14 +539,15 @@ struct L17StageModel: Equatable {
 
     /// A share opened from the page itself. The page presents it, so the friend picker can follow over the same page.
     var pageShare: L17PageShare? {
-        guard stack.count == 1, case .item(.share(let text, let friend)) = stack[0] else { return nil }
-        return L17PageShare(text: text, friend: friend)
+        guard stack.count == 1, case .item(.share(let text, let friend, let link)) = stack[0] else { return nil }
+        return L17PageShare(text: text, friend: friend, link: link)
     }
 }
 
 struct L17PageShare: Identifiable, Equatable {
     let text: String
     let friend: CheinSendToChatRequest?
+    var link: String? = nil
     var id: String { "share" }
 }
 
@@ -576,14 +579,13 @@ private struct L17Chrome: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            // The system swipe pops the page; while a stage sheet is up it must not pop the page under it.
-            .cheinSystemSwipeBack(session.stage.stack.isEmpty ? nil : false)
+            // The system swipe is gated by L17Host (`hasOverlay` includes the stage sheet): one rule per page.
             .allowsHitTesting(session.stage.stack.isEmpty)
             .accessibilityElement(children: .contain)
             .accessibilityHidden(!session.stage.stack.isEmpty)
             .overlay { L17StageHost(session: $session) }
             .cheinShareSheet(item: pageShare) { share in
-                L17StageShare(text: share.text, friend: share.friend, session: $session)
+                L17StageShare(text: share.text, friend: share.friend, link: share.link, session: $session)
             }
     }
 
@@ -670,16 +672,39 @@ struct L17StageMenu: View {
     }
 }
 
+/// What a one-step 分享 sends: the text (its first line is the name) and the page's own link.
+struct L17Share: Equatable {
+    let text: String
+    let link: String?
+}
+
+/// 分享 with a single choice: a share with no 发给朋友 (no `friend`) held only 分享到… and 复制链接, so the system share
+/// sheet opens at once, with the same name, text and link `L17StageShare` gives that sheet.
+struct L17ShareNow<Face: View>: View {
+    let share: L17Share
+    @ViewBuilder let face: () -> Face
+
+    var body: some View {
+        CheinShareNow(title: L17StageShare.name(share.text), text: share.text, link: share.link, label: face)
+    }
+}
+
 struct L17StageShare: View {
     let text: String
     var friend: CheinSendToChatRequest?
+    var link: String? = nil
     @Binding var session: L17Session
+
+    /// The share's name: the first line of its text.
+    static func name(_ text: String) -> String {
+        text.components(separatedBy: "\n").first ?? text
+    }
 
     var body: some View {
         CheinShareSheet(
-            name: text.components(separatedBy: "\n").first ?? text,
+            name: Self.name(text),
             text: text,
-            link: friend == nil ? CheinShareLink.link() : friend?.link,
+            link: friend == nil ? (link ?? CheinShareLink.link()) : friend?.link,
             friend: friend,
             onCopied: {
                 session.dismissSheet()

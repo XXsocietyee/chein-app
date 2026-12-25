@@ -8,7 +8,8 @@ import UIKit
 /// - 发布活动 gate: `PlayerGapService.publishPrecheck` (old `ActivityPublishPrecheckGate`).
 /// - picker rows: `PublishingService.read` + `PublishingContracts.options` (old `ActivityPublishingView` pickers,
 ///   `ActivityTemplateSelectionView`, the topic editor's categories).
-/// - 发布活动 submit: `PublishingService.prepareActivity` + `submit` (old `ActivityPublishingSubmissionOwner`).
+/// - 发布活动 submit: `PublishingService.prepareActivity` + `publishActivity` (the mini-program's route, one request id
+///   until there is an event for it).
 /// - merchant topic pages: `PlayerLaunch.merchantCenterEnabled` and the account's effective role.
 /// - 发布主题 submit: `AppSession.projectEditor(product:)` → `ProjectEditCoordinator` load / prepare / confirm
 ///   (old topicadd → fabu path; validation, preflight, durable lock unchanged).
@@ -26,6 +27,8 @@ final class L18PublishLive: L18PublishData {
     var l18ApplyCoordinators: [Int: MerchantContentCoordinator] = [:]
     /// 修改报名: the `.registration(id:)` coordinator per registration (same reason).
     var l18EditCoordinators: [Int: MerchantContentCoordinator] = [:]
+    /// 编辑活动: the event as it was read, by id, and a save whose answer never came.
+    var l18ActivityEdits: [Int: L18ActivityEdit] = [:]
 
     /// 创建玩法: one template per editor visit, written to `api/template/draft` / `api/template/publish`.
     lazy var l18TemplateSaver = L18TemplateSaver(
@@ -70,6 +73,19 @@ final class L18PublishLive: L18PublishData {
     }
 
     func l18Options(_ kind: L18PublishOptionKind) async -> CheinLoad<[L18PublishOption]> {
+        if case .templateCategories = kind {
+            // A stop game's categories (type 4), the old template editor's read, never the route categories (type 1).
+            guard let session else { return .failed(message: "") }
+            let request: DiscoveryReadRequest<[DiscoveryCategory]> = session.templateMetadataCategoriesRequest()
+            do {
+                let rows: [DiscoveryCategory] = try await request.read()
+                let options: [L18PublishOption] = rows.filter { $0.id > 0 }.map { L18PublishOption(id: $0.id, name: $0.name) }
+                return options.isEmpty ? .empty : .loaded(options)
+            } catch {
+                if (error as? APIError) == .unauthorized { request.onUnauthorized() }
+                return .failed(message: "")
+            }
+        }
         guard let session, let service = session.publishingService, let account = session.publishingSession else {
             return .failed(message: "")
         }
@@ -77,7 +93,7 @@ final class L18PublishLive: L18PublishData {
         switch kind {
         case .activityCategories:
             query = .categories(activity: true)
-        case .topicCategories:
+        case .topicCategories, .templateCategories:
             query = .categories(activity: false)
         case .templates(let keyword):
             query = .templates(keyword: keyword, scope: "")
@@ -87,11 +103,39 @@ final class L18PublishLive: L18PublishData {
         do {
             let value: ProjectEditJSON = try await service.read(query, session: account)
             let options: [PublishingOption] = try PublishingContracts.options(value, kind: query)
-            let rows: [L18PublishOption] = options.map { L18PublishOption(id: $0.id, name: $0.name, detail: $0.detail) }
+            var rows: [L18PublishOption] = options.map { L18PublishOption(id: $0.id, name: $0.name, detail: $0.detail) }
+            switch kind {
+            case .templates:
+                rows = rows.map { Self.l18TemplateOption($0, value: value) }
+            case .collaborators:
+                // No follow count is left out (never `—`); the page names a person without a nickname 城瘾玩家.
+                rows = rows.map { option in
+                    var next: L18PublishOption = option
+                    if next.detail == "—" { next.detail = "" }
+                    return next
+                }
+            default:
+                break
+            }
             return rows.isEmpty ? .empty : .loaded(rows)
         } catch {
             return .failed(message: error.localizedDescription)
         }
+    }
+
+    /// 选择模板: the row's cover, players, minutes and 审核中 (`draftStatus 1` / `status 0`), as the old picker read them.
+    static func l18TemplateOption(_ option: L18PublishOption, value: ProjectEditJSON) -> L18PublishOption {
+        guard let row = (value.object?["rows"]?.array ?? []).compactMap({ $0.object }).first(where: { $0["id"]?.integer == option.id }) else {
+            return option
+        }
+        var next: L18PublishOption = option
+        next.picture = (row["imgUrl"]?.text ?? "").split(whereSeparator: { $0 == "," || $0 == ";" })
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { $0.lowercased().hasPrefix("https://") && URL(string: $0)?.host != nil }
+        next.detail = (row["players"]?.text ?? row["players"]?.integer.map(String.init) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if let duration = row["duration"]?.integer, duration > 0 { next.minutes = duration > 300 ? duration / 60 : duration }
+        if let choice = try? ActivityTemplateChoice(.object(row)) { next.reviewing = choice.availability == .reviewing }
+        return next
     }
 
     func l18MerchantAccess() async -> L18MerchantAccess {
@@ -120,6 +164,43 @@ final class L18PublishLive: L18PublishData {
         }
     }
 
+    /// The form as the event request reads it. The place keeps the address and coordinates MapKit gave (QA-446); no
+    /// template stays no template (QA-445).
+    static func l18ActivityWire(_ draft: L18ActivityDraft, coverURL: String) -> ActivityPublishDraft {
+        var wire = ActivityPublishDraft()
+        wire.name = draft.name
+        wire.description = draft.about
+        wire.coverURL = coverURL
+        wire.addressName = draft.placeName
+        if let place = draft.place, let latitude = place.latitude, let longitude = place.longitude {
+            wire.place = try? PublishingPlace(id: "\(latitude):\(longitude)", name: place.name, address: place.address,
+                                              latitude: latitude, longitude: longitude)
+        }
+        wire.start = draft.start
+        wire.end = draft.end
+        wire.playTemplateID = draft.templateID.flatMap { AuthoringPlayTemplateID(rawValue: $0) }
+        wire.categoryIDs = draft.categoryIDs
+        wire.collaboratorMemberIDs = draft.collaboratorIDs
+        wire.tickets = draft.tickets.map { (row: L18ActivityTicket) -> ActivityPublishTicket in
+            var ticket = ActivityPublishTicket()
+            ticket.name = row.name
+            ticket.price = row.price
+            ticket.stock = row.stock
+            ticket.start = draft.start
+            ticket.end = draft.end
+            return ticket
+        }
+        return wire
+    }
+
+    /// The first field the event can't go out without, for a text that names it.
+    static func l18ActivityMissing(_ wire: ActivityPublishDraft) -> String? {
+        for step in 0...2 {
+            if let field = ActivityPublishingWizard.blockingField(step, wire) { return field }
+        }
+        return wire.place == nil ? "addressName" : nil
+    }
+
     func l18SubmitActivity(_ draft: L18ActivityDraft) async -> L18PublishWriteResult {
         guard let session, session.isSignedIn else { return .signedOut }
         guard let service = session.publishingService, let account = session.publishingSession else {
@@ -129,27 +210,12 @@ final class L18PublishLive: L18PublishData {
         guard let coverURL = draft.coverURL, !coverURL.isEmpty else {
             return .failed(message: cheinLiveText("chein.live.publish.coverMissing"))
         }
-        var wire = ActivityPublishDraft()
-        wire.name = draft.name
-        wire.description = draft.about
-        wire.coverURL = coverURL
-        wire.addressName = draft.placeName
-        wire.start = draft.start
-        wire.end = draft.end
-        wire.playTemplateID = draft.templateID.flatMap { AuthoringPlayTemplateID(rawValue: $0) }
-        wire.categoryIDs = draft.categoryIDs
-        wire.collaboratorMemberIDs = draft.collaboratorIDs
-        var tickets: [ActivityPublishTicket] = []
-        for row in draft.tickets {
-            var ticket = ActivityPublishTicket()
-            ticket.name = row.name
-            ticket.price = row.price
-            ticket.stock = row.stock
-            ticket.start = draft.start
-            ticket.end = draft.end
-            tickets.append(ticket)
+        let wire: ActivityPublishDraft = Self.l18ActivityWire(draft, coverURL: coverURL)
+        // An event never goes out without its map point: nearby lists, directions and the place check-in need it.
+        if let missing = Self.l18ActivityMissing(wire) {
+            let words = ActivityPublishingWizardValidationPresentation(locale: cheinLiveLocale)
+            return .failed(message: words.message(for: missing))
         }
-        wire.tickets = tickets
         let review: PublishingReview
         do {
             review = try await service.prepareActivity(wire, session: account)
@@ -167,17 +233,169 @@ final class L18PublishLive: L18PublishData {
         } catch {
             return .failed(message: nil)
         }
-        let outcome: PublishingWriteOutcome = await service.submit(review)
+        let outcome: ActivityPublishOutcome = await service.publishActivity(review)
         switch outcome {
-        case .acknowledged:
+        case .published:
             return .published
+        case .review:
+            return .review
+        case .signedOut:
+            return .signedOut
         case .rejected(let message):
             return .failed(message: message)
+        case .earlierCreated:
+            return .earlierCreated
         case .notSent:
             return .failed(message: nil)
         case .unknown:
             return .unknown
         }
+    }
+}
+
+/// One event open in 发布活动: what the server sent, the form made from it, and the save still without an answer.
+struct L18ActivityEdit {
+    let source: ActivityEditingSnapshot
+    let seed: L18ActivityDraft
+    var lost: (draft: ActivityEditingDraft, requestID: String)?
+}
+
+extension L18PublishLive {
+    func l18LoadActivity(id: Int) async -> L18ActivityLoad {
+        guard let session = l18Session, session.isSignedIn else { return .signedOut }
+        guard let editing = session.activityEditingService() else { return .failed }
+        do {
+            let source: ActivityEditingSnapshot = try await editing.service.load(id: id, session: editing.session)
+            guard ActivityEditingTicket.isComplete(source) else { return .failed }
+            let seed: L18ActivitySeed = Self.l18ActivitySeed(source)
+            l18ActivityEdits[id] = L18ActivityEdit(source: source, seed: seed.draft)
+            return .loaded(seed)
+        } catch {
+            return .failed
+        }
+    }
+
+    func l18SaveActivity(id: Int, draft: L18ActivityDraft) async -> L18PublishWriteResult {
+        guard let session = l18Session, session.isSignedIn else { return .signedOut }
+        guard let edit = l18ActivityEdits[id], let editing = session.activityEditingService() else { return .failed(message: nil) }
+        var wire: ActivityEditingDraft = Self.l18ActivityEditDraft(draft, edit: edit)
+        guard wire.changed else {
+            // Nothing to send: saved when the event still is what the form shows.
+            do {
+                let latest: ActivityEditingSnapshot = try await editing.service.load(id: id, session: editing.session)
+                return latest.revision != nil && latest.revision == edit.source.revision ? .published : .changed
+            } catch {
+                return .failed(message: nil)
+            }
+        }
+        var requestID: String = "activity-edit-" + UUID().uuidString.lowercased()
+        // The same form after a lost answer is the same request; a changed form is a new one.
+        let again: Bool = edit.lost.map { $0.draft.inputs == wire.inputs && $0.draft.tickets == wire.tickets
+            && $0.draft.collaborators == wire.collaborators } ?? false
+        if again, let lost = edit.lost { wire = lost.draft; requestID = lost.requestID }
+        do {
+            let outcome: PublishingWriteOutcome = try await editing.service.save(wire, requestID: requestID, again: again, session: editing.session)
+            switch outcome {
+            case .acknowledged:
+                l18ActivityEdits[id] = nil
+                NotificationCenter.default.post(name: .cyActivityEditSaved, object: nil, userInfo: ["id": id])
+                return .published
+            case .rejected(let message):
+                l18ActivityEdits[id]?.lost = nil
+                return .failed(message: message)
+            case .unknown:
+                l18ActivityEdits[id]?.lost = (wire, requestID)
+                return .unknown
+            case .notSent:
+                return .failed(message: nil)
+            }
+        } catch let failure as PublishModesError {
+            switch failure {
+            case .conflict: return .changed
+            case .invalidDraft: return .failed(message: cheinLiveText("chein.live.publish.incomplete"))
+            case .rejected(let message): return .failed(message: message)
+            default: return .failed(message: nil)
+            }
+        } catch {
+            return .failed(message: nil)
+        }
+    }
+
+    /// The form of an event as `api/activity/info` sends it (mini-program `applyExistingActivity`).
+    static func l18ActivitySeed(_ source: ActivityEditingSnapshot) -> L18ActivitySeed {
+        func trimmed(_ value: String?) -> String { (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+        func option(_ row: ProjectEditJSON, id: String, name: String) -> L18PublishOption? {
+            guard let row = row.object, let value = row[id]?.integer, value > 0 else { return nil }
+            return L18PublishOption(id: value, name: trimmed(row[name]?.text))
+        }
+        let categories: [L18PublishOption] = (source.raw["sysCategoryList"]?.array ?? [])
+            .compactMap { option($0, id: "id", name: "categoryName") }.filter { !$0.name.isEmpty }
+        let categoryIDs: [Int] = categories.isEmpty
+            ? source.text(.categoryIds).split(separator: ",").compactMap { Int($0) }.filter { $0 > 0 }
+            : categories.map(\.id)
+        let partners: [L18PublishOption] = (source.raw["collaboratorsList"]?.array ?? [])
+            .compactMap { option($0, id: "memberId", name: "memberNickname") }.filter { $0.id != source.ownerID }
+        let templateID: Int? = Int(source.text(.templateId))
+        let cover: String = source.text(.imgUrl)
+        let placeName: String = source.text(.addressName)
+        let place: L18PublishPlace? = placeName.isEmpty ? nil : L18PublishPlace(
+            name: placeName, address: source.text(.address),
+            latitude: Double(source.text(.latitude)), longitude: Double(source.text(.longitude)))
+        let draft = L18ActivityDraft(
+            name: source.text(.name), about: source.text(.description), placeName: placeName,
+            start: String((ProjectEditValidation.dateTime(source.text(.startDate)) ?? "").prefix(16)),
+            end: String((ProjectEditValidation.dateTime(source.text(.endDate)) ?? "").prefix(16)),
+            categoryIDs: categoryIDs, templateID: templateID, collaboratorIDs: partners.map(\.id),
+            tickets: ActivityEditingTicket.list(source).map {
+                L18ActivityTicket(name: $0.name, price: $0.price, stock: $0.stock, serverID: $0.id)
+            },
+            coverURL: cover.isEmpty ? nil : cover, place: place)
+        return L18ActivitySeed(draft: draft, categories: categories,
+                               template: templateID.map { L18PublishOption(id: $0, name: trimmed(source.raw["templateName"]?.text)) },
+                               collaborators: partners, locked: source.timeLocationLocked)
+    }
+
+    /// What 保存 sends. A field the form did not change keeps the server's own spelling (a picture list, coordinates,
+    /// seconds). Tickets go out as a whole list only when one of them or the event's time changed (each then runs for the
+    /// whole event), partners only when they changed; a list left out stays as the server has it.
+    static func l18ActivityEditDraft(_ form: L18ActivityDraft, edit: L18ActivityEdit) -> ActivityEditingDraft {
+        func trimmed(_ value: String) -> String { value.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let source: ActivityEditingSnapshot = edit.source
+        let seed: L18ActivityDraft = edit.seed
+        var wire = ActivityEditingDraft(source: source)
+        if trimmed(form.name) != trimmed(seed.name) { wire.set(.name, trimmed(form.name)) }
+        if trimmed(form.about) != trimmed(seed.about) { wire.set(.description, trimmed(form.about)) }
+        if form.coverURL != seed.coverURL {
+            wire.set(.imgUrl, form.coverURL ?? "")
+            wire.set(.imgArr, form.coverURL ?? "")
+        }
+        if form.place != seed.place, let place = form.place {
+            wire.set(.addressName, place.name)
+            wire.set(.address, place.address)
+            wire.set(.latitude, place.latitude.map { String($0) } ?? "")
+            wire.set(.longitude, place.longitude.map { String($0) } ?? "")
+        }
+        if form.start != seed.start { wire.set(.startDate, ProjectEditValidation.dateTime(form.start) ?? form.start) }
+        if form.end != seed.end { wire.set(.endDate, ProjectEditValidation.dateTime(form.end) ?? form.end) }
+        if Set(form.categoryIDs) != Set(seed.categoryIDs) {
+            wire.set(.categoryIds, form.categoryIDs.map(String.init).joined(separator: ","))
+        }
+        if form.templateID != seed.templateID { wire.set(.templateId, form.templateID.map(String.init) ?? "") }
+        let kept: [Int: ActivityEditingTicket] = Dictionary(
+            ActivityEditingTicket.list(source).compactMap { ticket in ticket.id.map { ($0, ticket) } }, uniquingKeysWith: { first, _ in first })
+        if form.tickets != seed.tickets || form.start != seed.start || form.end != seed.end {
+            wire.tickets = form.tickets.map { row in
+                ActivityEditingTicket(id: row.serverID, name: row.name, price: row.price, stock: row.stock,
+                                      note: row.serverID.flatMap { kept[$0]?.note } ?? "")
+            }
+        }
+        // The owner's own row is not in the form; it goes back where the server had it.
+        let rows: [ProjectEditJSON]? = source.raw["collaboratorsList"]?.array
+        let owner: Bool = (rows ?? []).contains { $0.object?["memberId"]?.integer == source.ownerID }
+        if form.collaboratorIDs != seed.collaboratorIDs {
+            wire.collaborators = (owner ? [source.ownerID] : []) + form.collaboratorIDs.filter { $0 != source.ownerID }
+        }
+        return wire
     }
 }
 
@@ -193,8 +411,6 @@ extension L18PublishLive {
         let review: ActivityCoverReview
         do {
             review = try service.prepare(selected, target: target, session: account)
-        } catch ActivityCoverFailure.locked {
-            return .locked
         } catch {
             return .unavailable
         }
@@ -203,18 +419,16 @@ extension L18PublishLive {
             receipt = try await service.upload(review, current: { [weak session] in session?.publishingSession == account })
         } catch ActivityCoverFailure.rejected(let message) {
             return .failed(message: message.isEmpty ? nil : message)
-        } catch ActivityCoverFailure.locked {
-            return .locked
         } catch {
-            // Ambiguous response: the service keeps the target locked (old 上传结果未确认).
-            return .locked
+            // No clear answer: the page says 封面上传失败，请重试, and the next try is open (QA-440).
+            return .failed(message: nil)
         }
         var applied: String?
         let ok: Bool = service.apply(receipt, current: { [weak session] in session?.publishingSession == account }, consume: { reference in
             applied = reference
             return true
         })
-        guard ok, let url = applied else { return .locked }
+        guard ok, let url = applied else { return .failed(message: nil) }
         return .uploaded(url: url)
     }
 
@@ -398,7 +612,7 @@ extension L18PublishLive {
         case 2: footKey = "publisherPricing.termsFreezeWhenSalesOpenSettlement44"
         default: footKey = "publisherPricing.theLineupFreezesWhenSalesOpen"
         }
-        let info = L18PartnerInfo(
+        var info = L18PartnerInfo(
             partnerID: partnerID,
             club: club,
             name: name,
@@ -409,6 +623,7 @@ extension L18PublishLive {
             fixedFee: Double(terms.fixedFee ?? "") ?? 0,
             foot: Self.l18Text(footKey) ?? ""
         )
+        info.termsKnown = L18PartnerTerms.known(mode: terms.mode, share: share, fee: terms.fixedFee)
         return .loaded(info)
     }
 
@@ -610,7 +825,9 @@ extension L18PublishLive {
         case .pending: state = "normal"
         case .rejected: state = "rejected"
         case .confirmed, .running: state = "done"
-        case .ended, .cooped: state = "closed"
+        case .ended: state = "closed"
+        // An accepted co-op invite is hosting (合作已达成), not over; past the topic's end it is over.
+        case .cooped: state = L18MerchantCoop.state(endDay: facts.endDate, today: facts.today)
         }
         let detail: MerchantContentValue = facts.detail
         func text(_ value: MerchantContentValue) -> String {
@@ -637,6 +854,7 @@ extension L18PublishLive {
             verified: facts.verified
         )
         info.registrationID = facts.registrationID ?? 0
+        info.countsKnown = detail["totalOrderNum"].integer != nil && detail["verifiedNum"].integer != nil
         info.canResubmit = facts.registrationID != nil
             && MerchantRegistrationEditEligibility.allows(status: facts.status, auditStatus: detail["auditStatus"].integer)
         return .loaded(info)
@@ -855,22 +1073,8 @@ final class Studio2TemplatesLive: Studio2TemplatesData {
         guard let session, session.isSignedIn, let account = session.account?.id else { return .failed(message: "") }
         let reader: TemplateOwnShelfReader = session.templateShelfCoordinator().shelfReader
         reader.operationScope = nil
-        await reader.refresh()
-        // A shelf that cannot read at all leaves without rows or a message (page stays 0): that is 模板加载失败,
-        // not an empty 我的模板.
-        guard reader.page > 0 else { return .failed(message: "") }
-        while reader.hasMore, !Task.isCancelled {
-            let page: Int = reader.page
-            await reader.loadMore()
-            // The next page failed: the sheet offers 重试.
-            guard reader.page > page else { return .failed(message: "") }
-        }
-        guard !Task.isCancelled, session.account?.id == account else { return .failed(message: "") }
-        // `pageLimit` = the most the shelf reads; every other key except `empty` is a failed read.
-        switch reader.messageKey {
-        case nil, "templateAuthor.shelf.empty", "templateAuthor.shelf.pageLimit": break
-        default: return .failed(message: "")
-        }
+        // A shelf that can't be read to its end is 模板加载失败, not an empty 我的模板.
+        guard await reader.refreshAll(), session.account?.id == account else { return .failed(message: "") }
         var games: [Studio2GameRef] = []
         for row in reader.rows {
             guard let status = Self.status(reader.rowStates[row.id]?.personal ?? .unknown) else { continue }
@@ -1095,7 +1299,10 @@ enum L18TemplateWire {
         if finish {
             if let section = sections[form.game] {
                 game(form, section: section, into: &d.advanced, lost: lost)
-                d.advanced.setPresentation(form.present == "fullscreen" ? "fullscreen" : "inline")
+                // The form offers 内嵌故事流 (its default) for every game, but most games only play full screen
+                // (`presentationRequiresFullscreen`); the core refuses those inline, so they go as 整屏.
+                let fullscreen = form.present == "fullscreen" || d.advanced.presentationRequiresFullscreen
+                d.advanced.setPresentation(fullscreen ? "fullscreen" : "inline")
                 if form.tries != 0 {
                     if triesSections.contains(section) { d.advanced.set(section, "maxTries", .number(Double(form.tries))) } else { lost("tries") }
                 }
@@ -1176,6 +1383,14 @@ enum L18TemplateWire {
         // What the core's own check refuses after the mapping (a section the form cannot fill) is not sent either.
         if missing.isEmpty, finish, !d.advanced.issues.isEmpty { lost(form.game) }
         return Mapped(draft: d, unsupported: missing)
+    }
+
+    /// The core's own rule for one game of the form (`presentationRequiresFullscreen`), so the page and the save agree.
+    static func needsFullscreen(_ game: String) -> Bool {
+        guard let section = sections[game] else { return false }
+        var advanced = TemplateAdvancedDraft()
+        advanced.set(section, "enabled", .bool(true))
+        return advanced.presentationRequiresFullscreen
     }
 
     private static func game(_ form: L18TemplateDraft, section: String, into a: inout TemplateAdvancedDraft, lost: (String) -> Void) {
@@ -1440,6 +1655,8 @@ final class L18TemplateSaver {
 }
 
 extension L18PublishLive {
+    func l18GameNeedsFullscreen(_ game: String) -> Bool { L18TemplateWire.needsFullscreen(game) }
+
     func l18SaveTemplate(_ draft: L18TemplateDraft, as mode: L18TemplateSaveMode, visit: UUID) async -> L18TemplateSaveResult {
         guard let session = l18Session, session.isSignedIn else { return .signedOut }
         return await l18TemplateSaver.save(draft, as: mode, visit: visit)

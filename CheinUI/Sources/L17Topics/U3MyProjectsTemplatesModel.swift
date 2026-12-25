@@ -191,7 +191,7 @@ extension U3MyProjectsTemplatesRow {
         }
         return U3MyProjectsTemplatesRow(
             id: "live-template-\(project.id)", kind: .game, title: L17Live.copy(project.title),
-            cover: nil, personal: personal, market: market, serverID: project.id
+            cover: L17Pic.liveRowCover(project.title), personal: personal, market: market, serverID: project.id
         )
     }
 

@@ -60,7 +60,7 @@ struct U3ChannelLivePage: View {
                     L01ChanStateBox(
                         symbol: "person.fill",
                         title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
-                        detail: CheinCopy(zh: "登录后查看俱乐部服务器、频道和消息", en: "Sign in to see your club servers, channels and messages"),
+                        detail: CheinCopy(zh: "俱乐部、频道和消息", en: "Clubs, channels and messages"),
                         actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
                         action: place.signIn
                     )
@@ -349,7 +349,7 @@ struct U3ChannelLivePage: View {
         var items = [L01ChanLiftItem(title: Self.markRead, symbol: "checkmark") { read(chat) }]
         if chat.canMute {
             items.append(chat.muted
-                ? L01ChanLiftItem(title: CheinCopy(zh: "恢复提醒", en: "Restore reminders"), symbol: "bell") { mute(chat, false) }
+                ? L01ChanLiftItem(title: CheinCopy(zh: "恢复提醒", en: "Unmute channel"), symbol: "bell") { mute(chat, false) }
                 : L01ChanLiftItem(title: CheinCopy(zh: "静音频道", en: "Mute channel"), symbol: "bell.slash") { mute(chat, true) })
         }
         return items
@@ -395,9 +395,11 @@ struct U3ChannelLivePage: View {
                         .padding(.bottom, 6)
                     if all.isEmpty {
                         L01ChanStateBox(symbol: "bubble.left.and.bubble.right", title: CheinCopy(zh: "还没有消息", en: "No messages yet"))
+                            .padding(.top, Self.stateClearance)
                     } else if rows.isEmpty {
                         L01ChanStateBox(symbol: "magnifyingglass", title: CheinCopy(zh: "没有找到相关消息", en: "No matching messages found"),
                                         detail: CheinCopy(zh: "换个关键词试试", en: "Try another keyword"))
+                            .padding(.top, Self.stateClearance)
                     } else {
                         list(rows)
                     }
@@ -448,10 +450,19 @@ struct U3ChannelLivePage: View {
     private func unread(_ trouble: U3ChannelLiveStore.Trouble) -> some View {
         L01ChanStateBox(
             symbol: trouble == .offline ? "wifi.slash" : "exclamationmark.triangle",
-            title: trouble == .offline ? CheinCopy(zh: "网络未连接", en: "No connection") : CheinCopy(zh: "加载失败", en: "Couldn’t load"),
+            title: trouble == .offline ? CheinCopy(zh: "网络未连接", en: "No connection") : CheinCopy(zh: "消息加载失败", en: "Couldn’t load messages"),
+            detail: Self.networkLine,
             actionTitle: CheinCopy(zh: "重试", en: "Retry")
         ) { read(force: true) }
+        .padding(.top, Self.stateClearance)
     }
+
+    /// The 消息 empty state's room above the symbol (L06StateBox: 28 + 28 pt), so the two rings around the 64 pt tile
+    /// stay clear of the search field and the 消息 title; the box itself brings `CheinSpace.sectionTop`.
+    static let stateClearance: CGFloat = CheinRadius.l * 2 - CheinSpace.sectionTop
+    /// The failed list's second line, the same sentence as the L06 pages (`L06StateCopy.network`; L01Frame cannot import
+    /// L06Messages).
+    static let networkLine = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
 
     @ViewBuilder
     private func offlineBanner(top: CGFloat) -> some View {
@@ -498,7 +509,7 @@ struct U3ChannelLivePage: View {
     }
 
     private func muteTitle(_ chat: U3ChannelLiveChat) -> CheinCopy {
-        chat.muted ? CheinCopy(zh: "恢复提醒", en: "Restore reminders") : CheinCopy(zh: "免打扰", en: "Do not disturb")
+        chat.muted ? CheinCopy(zh: "恢复提醒", en: "Unmute channel") : CheinCopy(zh: "免打扰", en: "Do Not Disturb")
     }
 
     // MARK: actions
@@ -531,7 +542,7 @@ struct U3ChannelLivePage: View {
     private func askRemove(_ chat: U3ChannelLiveChat) {
         session.askConfirm(L01Ask(
             title: CheinCopy(zh: "删除这个会话？", en: "Delete this conversation?"),
-            message: CheinCopy(zh: "有新消息时会再次出现。", en: "It comes back with a new message."),
+            message: CheinCopy(zh: "有新消息时会再次出现。", en: "It'll come back when there's a new message."),
             confirm: CheinCopy(zh: "删除", en: "Delete"),
             destructive: true,
             action: { run(CheinCopy(zh: "已删除", en: "Deleted")) { await store.remove(chat.id) } }
@@ -601,10 +612,16 @@ struct U3ChannelLiveRoot: View {
             open: { session.open($0, params: $1) },
             signIn: { session.open("login") },
             discover: { session.open("clubs") },
-            create: { session.open("club-create") },
+            // club-links-1224: no 创建俱乐部 on the rail where creating a club is closed.
+            create: Self.create(open: L01Live.clubHostingOpen) { session.open("club-create") },
             bottom: CheinSpace.rowHeight * 2
         ))
         // The lists scroll inside the page, so the tab bar and the title stay.
         .onAppear { session.updateScroll(0) }
+    }
+
+    /// The rail's 创建俱乐部: `run` while hosting is open (`L01FrameData.l01ClubHostingOpen`), nil (no button) where closed.
+    static func create(open: Bool, _ run: @escaping () -> Void) -> (() -> Void)? {
+        open ? run : nil
     }
 }

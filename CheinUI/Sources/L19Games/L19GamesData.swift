@@ -208,6 +208,10 @@ public enum L19Refusal: Sendable, Equatable {
     case modelUnavailable
     /// O5: the place is closed or unsafe now.
     case placeClosed
+    /// The network failed before anything was sent; the same tap can be tried again.
+    case network
+    /// The sign-in expired before anything was sent.
+    case signedOut
 }
 
 /// Result of one play command. Progress on the page only changes from `read`, never locally.

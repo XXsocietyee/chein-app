@@ -104,7 +104,7 @@ public struct L08CalendarRow: Sendable, Equatable, Identifiable {
         self.photoCount = photoCount
     }
 
-    /// The zone the row is shown in: the event's, else the phone's (`CheinZone.place`).
+    /// The zone the row is shown in: the event's, else by market (`CheinZone.place`).
     public func zone(phone: TimeZone = CheinZone.player) -> TimeZone {
         CheinZone.place(timeZoneID, phone: phone)
     }

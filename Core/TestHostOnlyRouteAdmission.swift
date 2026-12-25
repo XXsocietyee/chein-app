@@ -58,11 +58,11 @@ public enum TestHostOnlyRouteAdmission {
     /// own token. All of them are served by chengyin master, so they moved to `ReleaseReviewedRouteAdmission`; a new
     /// entry belongs here only while master does not serve it. No path here may move money.
     ///
-    /// The 使用数据 switch (chengyin #469, open draft): the member reads and changes only their own row.
-    public static let signedInRawRoutes: [String] = [
-        "POST /api/privacy/analytics/state",
-        "POST /api/privacy/analytics/set"
-    ]
+    /// Empty since 12-24: the 使用数据 switch (chengyin #469) is on master and moved to `ReleaseReviewedRouteAdmission`.
+    /// A new entry needs: `METHOD /path` exactly as the app sends it; a server branch that serves it but is not on chengyin
+    /// master (`check_release_routes.py` fails once master serves it); the signed-in member's own token; no money; and an
+    /// entry in `release-routes-allowlist.json` with a reason if code that ships in Release names it.
+    public static let signedInRawRoutes: [String] = []
     public static let signedInRoutes: Set<String> = Set(signedInRawRoutes.compactMap { entry in
         let parts = entry.split(separator: " ", maxSplits: 1).map(String.init)
         guard parts.count == 2 else { return nil }

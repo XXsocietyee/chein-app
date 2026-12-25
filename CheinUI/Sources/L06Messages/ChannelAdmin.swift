@@ -273,10 +273,10 @@ fileprivate struct L06ChannelFace: View {
 
     var body: some View {
         if let path = L06People.picture(id) {
-            // channel-admin.js `mav`/`mbg`: a person with an avatar shows the photo on the raised fill.
+            // A person with an avatar shows the photo; until it is drawn the dark card colour sits behind it.
             CheinPicture(path)
                 .frame(width: size, height: size)
-                .background(CheinColor.secondaryFill)
+                .background(CheinPaper.card)
                 .clipShape(Circle())
                 .accessibilityHidden(true)
         } else {
@@ -587,11 +587,11 @@ struct ChannelCreateView: View {
                         if session.canGoBack {
                             ToolbarItem(placement: .l06Lead) { L06Back { session.back() } }
                         }
-                        ToolbarItem(placement: .l06Trail) { navCreate }
+                        ToolbarItem(placement: .l06Trail) { navCreate }.l06OwnGlass()
                     }
             } else {
                 // channel-admin.js signed-out keeps the 创建 bar button; it leads to 登录.
-                L06Page(title: title, trailing: { if phase == "signed-out" { navCreate } }) { content }
+                L06Page(title: title, ownGlass: true, trailing: { if phase == "signed-out" { navCreate } }) { content }
             }
         }
         .onAppear {
@@ -607,6 +607,7 @@ struct ChannelCreateView: View {
     private var navCreate: some View {
         Button(action: create) {
             L06Label(CheinCopy(zh: "创建", en: "Create"), style: .subhead, weight: .semibold)
+                .fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, L06ChannelMetric.gap10)
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .background(.ultraThinMaterial, in: Capsule())
@@ -624,9 +625,9 @@ struct ChannelCreateView: View {
             ScrollView {
                 L06ChannelStateBox(
                     icon: "person",
-                    title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
-                    detail: CheinCopy(zh: "登录后创建群聊", en: "Log in to create a group chat"),
-                    actionTitle: CheinCopy(zh: "登录", en: "Log in")
+                    title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
+                    detail: CheinCopy(zh: "登录后创建群聊", en: "Sign in to create a group chat"),
+                    actionTitle: CheinCopy(zh: "登录", en: "Sign in")
                 ) {
                     session.go("login")
                 }
@@ -1111,7 +1112,7 @@ struct ChannelInfoView: View {
                 L06ChannelStateBox(
                     icon: "exclamationmark.triangle",
                     title: CheinCopy(zh: "频道信息加载失败", en: "Couldn't load channel info"),
-                    detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
+                    detail: L06StateCopy.network,
                     actionTitle: CheinCopy(zh: "重试", en: "Retry"),
                     busy: retrying
                 ) {
@@ -1122,9 +1123,9 @@ struct ChannelInfoView: View {
             ScrollView {
                 L06ChannelStateBox(
                     icon: "person",
-                    title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
-                    detail: CheinCopy(zh: "登录后查看俱乐部频道和消息", en: "Log in to view club channels and messages"),
-                    actionTitle: CheinCopy(zh: "登录", en: "Log in")
+                    title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
+                    detail: CheinCopy(zh: "登录后查看俱乐部频道和消息", en: "Sign in to view club channels and messages"),
+                    actionTitle: CheinCopy(zh: "登录", en: "Sign in")
                 ) {
                     session.go("login")
                 }
@@ -1211,7 +1212,7 @@ struct ChannelInfoView: View {
     private var quickRow: some View {
         HStack(spacing: L06ChannelMetric.gap10) {
             quick(CheinCopy(zh: "发消息", en: "Send message"), icon: "bubble.left.fill", on: false) { sendMessage() }
-            quick(muted ? CheinCopy(zh: "已免打扰", en: "Muted") : CheinCopy(zh: "免打扰", en: "Do not disturb"), icon: muted ? "bell.slash" : "bell", on: muted) {
+            quick(muted ? CheinCopy(zh: "已免打扰", en: "Muted") : CheinCopy(zh: "免打扰", en: "Mute"), icon: muted ? "bell.slash" : "bell", on: muted) {
                 muted.toggle()
                 muteToast(muted)
             }
@@ -1355,7 +1356,7 @@ struct ChannelInfoView: View {
             L06ChannelGroupTitle(copy: CheinCopy(zh: "通知", en: "Notifications"))
             L06ChannelCard {
                 L06ChannelToggleCell(
-                    title: CheinCopy(zh: "消息免打扰", en: "Do not disturb"),
+                    title: CheinCopy(zh: "消息免打扰", en: "Mute"),
                     sub: CheinCopy(zh: "开启后仍会收到 @我 和公告", en: "You'll still get @mentions and announcements"),
                     isOn: $muted
                 ) { on in
@@ -1787,7 +1788,7 @@ struct ChannelInfoView: View {
     }
 
     private func muteToast(_ on: Bool) {
-        session.toast(on ? "已开启免打扰" : "已关闭免打扰", on ? "Do Not Disturb on" : "Do Not Disturb turned off", haptic: .selection)
+        session.toast(on ? "已开启免打扰" : "已关闭免打扰", on ? "Muted" : "Unmuted", haptic: .selection)
     }
 
     private func tapMember(_ id: String) {

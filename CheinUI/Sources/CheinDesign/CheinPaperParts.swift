@@ -217,14 +217,29 @@ public struct CheinPaperChoiceRow: View {
 
 extension View {
     /// UI-STANDARD §4.2: a system sheet's Close / Cancel sits leading, in `.cancellationAction`, in ink (never system
-    /// blue). Apply inside the sheet's `NavigationStack`. Replaces `L03SheetNav`'s close, the L10 hand-drawn closes and
+    /// blue). It is the system's ✕, as on every other sheet; `title` is the word VoiceOver reads (and the button itself
+    /// before iOS 26). Apply inside the sheet's `NavigationStack`. Replaces `L03SheetNav`'s close, the L10 hand-drawn closes and
     /// `L18SheetHost`'s; `CheinTallSheet` keeps its round × for existing call sites.
     public func cheinSheetClose(_ title: String, action: @escaping () -> Void) -> some View {
         toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button(title, action: action)
-                    .foregroundStyle(CheinPaper.ink)
+                CheinSheetCloseButton(title: title, action: action)
             }
+        }
+    }
+}
+
+private struct CheinSheetCloseButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            Button(role: .close, action: action)
+                .accessibilityLabel(Text(title))
+        } else {
+            Button(title, action: action)
+                .foregroundStyle(CheinPaper.ink)
         }
     }
 }

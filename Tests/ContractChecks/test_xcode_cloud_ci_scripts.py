@@ -39,7 +39,9 @@ STUB_COMMANDS = ('git', 'swift', 'xcodebuild', 'codesign', 'security', 'curl')
 SECRET_NAME = re.compile(r'KEY|TOKEN|SECRET|PASSW|CERT|P12|P8|AUTH|ISSUER|CREDENTIAL|PRIVATE|PROFILE', re.I)
 FAKE_SECRET = 'FAKE-SECRET-VALUE-7f3a'
 SHARDS = tuple(f'QuestifyAppUnitTests-Shard0{n}' for n in range(1, 5))
-WORKFLOWS = ('Batch compile', 'Release tests', 'TestFlight internal', None, 'Something else')
+WORKFLOWS = ('Batch compile', 'Release tests', 'TestFlight internal', 'Release trial', None, 'Something else')
+# 'Release trial' archives like 'TestFlight internal' but its workflow uploads nothing.
+ARCHIVES = ('TestFlight internal', 'Release trial')
 
 PY_STUB = '''import os, sys
 with open(os.environ["STUB_LOG"], "a") as log:
@@ -161,7 +163,7 @@ class XcodeCloudCiScriptsTests(unittest.TestCase):
         self.assertClean(checkout, done)
         if workflow == 'Release tests':
             phases = [(shard, action) for shard in SHARDS for action in ('build-for-testing', 'test-without-building')]
-        elif workflow == 'TestFlight internal':
+        elif workflow in ARCHIVES:
             phases = [('Questify', 'archive')]
         else:
             phases = [('Questify', 'build')]
@@ -192,7 +194,7 @@ class XcodeCloudCiScriptsTests(unittest.TestCase):
             with self.subTest(workflow=workflow):
                 checkout = self.checkout()
                 self.full_run(checkout, workflow)
-                self.assertEqual(certificate_signing_on(checkout), workflow == 'TestFlight internal')
+                self.assertEqual(certificate_signing_on(checkout), workflow in ARCHIVES)
 
     def test_batch_compile_and_unknown_names_sign_the_simulator_app_ad_hoc(self):
         team = re.search(r'(?m)^DEVELOPMENT_TEAM = (\w+)', (ROOT / 'Config/Release.xcconfig').read_text()).group(1)
@@ -224,6 +226,16 @@ class XcodeCloudCiScriptsTests(unittest.TestCase):
         self.assertIsNone(checkout.text('Config/Local.xcconfig'))
         self.assertGreaterEqual(checkout.text('Questify.xcodeproj/project.pbxproj').count('"CODE_SIGNING_ALLOWED" = "NO";'), 8)
         self.assertIn('\nCODE_SIGNING_ALLOWED = NO\n', checkout.text('Config/AppUnitTests.xcconfig'))
+
+    def test_release_trial_gets_the_same_checks_as_testflight_internal(self):
+        checkout = self.checkout()
+        self.full_run(checkout, 'Release trial')
+        self.assertTrue(checkout.text('Config/Release.xcconfig').endswith('QUESTIFY_CITY_GAMES_PREVIEW = YES\n'))
+        self.assertIsNone(checkout.text('Config/Local.xcconfig'))
+        self.assertEqual(len(checkout.calls('python:check_release_config.py')), 1)
+        done = checkout.run('ci_post_xcodebuild.sh', 'Release trial', CI_XCODEBUILD_ACTION='archive',
+                            CI_XCODEBUILD_EXIT_CODE=0, CI_ARCHIVE_PATH=self.archive(checkout, 'NO', True))
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
 
     def test_testflight_internal_sets_the_testflight_channel_in_files(self):
         checkout = self.checkout()

@@ -53,8 +53,8 @@ enum L09ClubOfficeContract {
     #expect(DirectorScreen.canonical("live") == "running")
     #expect(DirectorScreen.canonical("not-started") == "confirmed")
     #expect(DirectorScreen.canonical("offline") == "network")
-    // No live provider for the console yet: a signed-in account must not get sample data from the host either.
-    #expect(L09ClubOffice.livePageIDs.contains("club-director") == false)
+    // Live since batch 28 (#1034): the page reads `L09DirectorData` itself, without a bridge to an old screen.
+    #expect(L09ClubOffice.livePageIDs.contains("club-director"))
     #expect(L09ClubOffice.hostedDestination(for: "club-director") == nil)
 }
 

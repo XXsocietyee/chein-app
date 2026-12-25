@@ -56,6 +56,36 @@ enum L02Format {
         formatter.numberStyle = .decimal
         return formatter.string(from: NSNumber(value: value)) ?? "\(value)"
     }
+
+    /// A like / comment count the way threads.js `fmt` writes it: 1,284 from 1,000 on, 1.2万 from 10,000 on
+    /// (English, zz-en.js `wan`: 12K, 123K, 1.2M); below 1,000 the plain number.
+    static func social(_ value: Int, lang: CheinLang) -> String {
+        if value >= 10_000 {
+            let wan = (Double(value) / 1_000).rounded() / 10
+            if lang == .en {
+                let whole = wan * 10_000
+                if whole >= 1_000_000 {
+                    let millions = whole / 1_000_000
+                    return trimmed(millions, digits: millions >= 10 ? 0 : 1) + "M"
+                }
+                let thousands = whole / 1_000
+                return trimmed(thousands, digits: thousands >= 100 ? 0 : 1) + "K"
+            }
+            return trimmed(wan, digits: 1) + "万"
+        }
+        if value >= 1_000 {
+            let formatter = NumberFormatter()
+            formatter.numberStyle = .decimal
+            formatter.locale = Locale(identifier: "en_US")
+            return formatter.string(from: NSNumber(value: value)) ?? "\(value)"
+        }
+        return "\(value)"
+    }
+
+    private static func trimmed(_ value: Double, digits: Int) -> String {
+        let text = String(format: "%.\(digits)f", value)
+        return text.hasSuffix(".0") ? String(text.dropLast(2)) : text
+    }
 }
 
 final class L02Session: ObservableObject {
@@ -174,8 +204,8 @@ enum L02Copy {
     static let noticeDeleted = CheinCopy(zh: "已删除这条通知", en: "Notification deleted")
     static let favRemoved = CheinCopy(zh: "已从收藏移除", en: "Removed from saved")
     static let missingPage = CheinCopy(zh: "这个页面还没有内容", en: "This page has no content yet")
-    static let offline = CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time")
-    static let net = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
+    static let offline = CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "You're offline. Showing saved content")
+    static let net = CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again")
     static let noMore = CheinCopy(zh: "没有更多了", en: "No more")
     static let noMoreDot = CheinCopy(zh: "· 没有更多了 ·", en: "· No more ·")
     static let loadingMore = CheinCopy(zh: "正在加载更多", en: "Loading more")
@@ -193,7 +223,7 @@ enum L02Copy {
     static let sentWechat = CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend")
     static let sentMoments = CheinCopy(zh: "已分享到朋友圈", en: "Shared to Moments")
     static let linkCopied = CheinCopy(zh: "已复制链接", en: "Link copied")
-    static let posterMade = CheinCopy(zh: "海报已生成，长按可保存", en: "Poster is ready. Touch and hold to save it.")
+    static let posterMade = CheinCopy(zh: "海报已生成，长按可保存", en: "Poster ready. Touch and hold to save.")
     static let savedPhotos = CheinCopy(zh: "已保存到相册", en: "Saved to Photos")
     static let needKeyword = CheinCopy(zh: "请输入搜索内容", en: "Enter a search term")
     static let themes = CheinCopy(zh: "主题", en: "Themes")

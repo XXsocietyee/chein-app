@@ -22,6 +22,8 @@ struct FidAOption: View {
     var align: Alignment = .leading
     let action: () -> Void
     @State private var shake: CGFloat = 0
+    /// The disc grows with the text up to the hit size, so its letter stays inside at the largest text sizes.
+    @ScaledMetric(relativeTo: .caption) private var disc: CGFloat = CheinSpace.titleToContent
 
     @ViewBuilder var body: some View {
         Tap(action: action, haptic: .selection) {
@@ -42,7 +44,8 @@ struct FidAOption: View {
                                 .foregroundStyle(mark == .idle ? CheinColor.textSecondary : CheinColor.primaryText)
                         }
                     }
-                    .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    .frame(width: min(disc, CheinHit.minimum), height: min(disc, CheinHit.minimum))
                 }
                 Txt(label, en: labelEn)
                 if align == .leading { Spacer(minLength: 0) }
@@ -194,7 +197,9 @@ struct FidABusyButton: View {
             .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
             .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
-            .opacity(enabled ? 1 : 0.5)
+            // The kit's disabled look: capsule and title dimmed as one layer (dark title on the dimmed white).
+            .compositingGroup()
+            .opacity(CheinButton.capsuleOpacity(isEnabled: enabled, isPressed: false))
             .contentShape(Capsule())
         }
         .buttonStyle(FidAPressStyle())

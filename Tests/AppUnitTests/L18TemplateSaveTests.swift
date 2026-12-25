@@ -13,6 +13,10 @@ import XCTest
         var answers: [L18TemplateWrite.Answer] = []
         var writes: [L18TemplateWrite] = []
         var nextID = 360
+        /// The write at `index`; a missing one fails the test (it throws) instead of crashing the test process.
+        func write(_ index: Int, file: StaticString = #filePath, line: UInt = #line) throws -> L18TemplateWrite {
+            try XCTUnwrap(writes.indices.contains(index) ? writes[index] : nil, "write \(index) of \(writes.count)", file: file, line: line)
+        }
         func send(_ write: L18TemplateWrite) async -> L18TemplateWrite.Answer {
             writes.append(write)
             if !answers.isEmpty { return answers.removeFirst() }
@@ -61,6 +65,19 @@ import XCTest
             }
         }
         XCTAssertEqual(L18TemplateWire.map(filled("bingo"), mode: .story).unsupported, ["bingo"])
+    }
+
+    /// 呈现方式: a game that only plays full screen offers no choice and is saved as 整屏; the others keep the author's.
+    func testDisplayChoiceFollowsTheCoreRule() {
+        for game in Self.games where L18TemplateWire.sections[game] != nil {
+            let saved = L18TemplateWire.map(filled(game), mode: .story).draft.advanced
+            XCTAssertEqual(L18TemplateWire.needsFullscreen(game), saved.presentationRequiresFullscreen, game)
+            XCTAssertEqual(saved.explicitPresentation, L18TemplateWire.needsFullscreen(game) ? "fullscreen" : "inline", game)
+        }
+        XCTAssertTrue(L18TemplateWire.needsFullscreen("coin"))
+        XCTAssertFalse(L18TemplateWire.needsFullscreen("dice"))
+        XCTAssertFalse(L18TemplateWire.needsFullscreen("qaPick"))
+        XCTAssertFalse(L18TemplateWire.needsFullscreen(""))
     }
 
     func testGameFieldsLandInTheirSections() {
@@ -168,8 +185,8 @@ import XCTest
         guard case .saved(let updated, _, _, _, _, _) = third else { return XCTFail("\(third)") }
         XCTAssertEqual(updated, 360)
         XCTAssertEqual(wire.writes.count, 2)
-        XCTAssertEqual(wire.writes[1].body["id"], .number(360))
-        XCTAssertNotEqual(wire.writes[1].requestID, wire.writes[0].requestID)
+        XCTAssertEqual(try wire.write(1).body["id"], .number(360))
+        XCTAssertNotEqual(try wire.write(1).requestID, try wire.write(0).requestID)
     }
 
     func testUnknownSendsTheOriginalWriteAgain() async {
@@ -181,7 +198,7 @@ import XCTest
         let again = await saver.save(filled("coin"), as: .story, visit: visit)
         XCTAssertEqual(again, .unknown)
         XCTAssertEqual(wire.writes.count, 2)
-        XCTAssertEqual(wire.writes[1], wire.writes[0])
+        XCTAssertEqual(try wire.write(1), try wire.write(0))
         // The form changed meanwhile: the original first, then the change as an update with the returned id.
         var changed = filled("coin")
         changed.title = "另一个玩法"
@@ -190,9 +207,9 @@ import XCTest
         XCTAssertEqual(id, 360)
         XCTAssertEqual(title, "另一个玩法")
         XCTAssertEqual(wire.writes.count, 4)
-        XCTAssertEqual(wire.writes[2], wire.writes[0])
-        XCTAssertEqual(wire.writes[3].body["id"], .number(360))
-        XCTAssertNil(wire.writes[0].body["id"])
+        XCTAssertEqual(try wire.write(2), try wire.write(0))
+        XCTAssertEqual(try wire.write(3).body["id"], .number(360))
+        XCTAssertNil(try wire.write(0).body["id"])
     }
 
     /// The server's text check could not run: the save is refused with `code` + `msg` and nothing is saved.
@@ -207,13 +224,13 @@ import XCTest
         let retried = await saver.save(filled("coin"), as: .story, visit: visit)
         guard case .saved = retried else { return XCTFail("\(retried)") }
         XCTAssertEqual(wire.writes.count, 2)
-        XCTAssertEqual(wire.writes[1], wire.writes[0])
+        XCTAssertEqual(try wire.write(1), try wire.write(0))
         // After a refusal, a changed form is a new tap: a new requestId.
         wire.answers = [.refused("操作过于频繁")]
         var changed = filled("coin")
         changed.tails = "原地等"
         _ = await saver.save(changed, as: .story, visit: visit)
-        XCTAssertNotEqual(wire.writes[2].requestID, wire.writes[1].requestID)
+        XCTAssertNotEqual(try wire.write(2).requestID, try wire.write(1).requestID)
     }
 
     func testCorrectedFormAfterARefusalGoesWithANewRequestID() async {
@@ -226,10 +243,10 @@ import XCTest
         guard case .saved(_, let title, _, _, _, _) = saved else { return XCTFail("\(saved)") }
         XCTAssertEqual(title, "门牌年份")
         XCTAssertEqual(wire.writes.count, 2)
-        XCTAssertNotEqual(wire.writes[1].requestID, wire.writes[0].requestID)
-        XCTAssertEqual(wire.writes[1].body["title"], .string("门牌年份"))
+        XCTAssertNotEqual(try wire.write(1).requestID, try wire.write(0).requestID)
+        XCTAssertEqual(try wire.write(1).body["title"], .string("门牌年份"))
         // Nothing was saved by the refused write, so the correction is no update.
-        XCTAssertNil(wire.writes[1].body["id"])
+        XCTAssertNil(try wire.write(1).body["id"])
     }
 
     func testASecondVisitNeverReturnsTheFirstVisitsTemplate() async {
@@ -241,8 +258,8 @@ import XCTest
         guard case .saved(let secondID, _, _, _, _, _) = second else { return XCTFail("\(second)") }
         XCTAssertNotEqual(secondID, firstID)
         XCTAssertEqual(wire.writes.count, 2)
-        XCTAssertNotEqual(wire.writes[1].requestID, wire.writes[0].requestID)
-        XCTAssertNil(wire.writes[1].body["id"])
+        XCTAssertNotEqual(try wire.write(1).requestID, try wire.write(0).requestID)
+        XCTAssertNil(try wire.write(1).body["id"])
         // Also after an unanswered write in the first visit: the second visit sends its own form.
         let third = UUID(), fourth = UUID()
         wire.answers = [.noAnswer]
@@ -267,9 +284,9 @@ import XCTest
         guard case .saved(_, let title, _, _, _, _) = result else { return XCTFail("\(result)") }
         XCTAssertEqual(title, "改过的玩法")
         XCTAssertEqual(wire.writes.count, 3)
-        XCTAssertEqual(wire.writes[1], wire.writes[0])
-        XCTAssertNotEqual(wire.writes[2].requestID, wire.writes[0].requestID)
-        XCTAssertNil(wire.writes[2].body["id"])
+        XCTAssertEqual(try wire.write(1), try wire.write(0))
+        XCTAssertNotEqual(try wire.write(2).requestID, try wire.write(0).requestID)
+        XCTAssertNil(try wire.write(2).body["id"])
     }
 
     func testServerCategoriesAreSentByID() {
@@ -344,6 +361,10 @@ import XCTest
             writes.append(write)
             return .saved(write.body["id"]?.integer ?? 900)
         }
+        /// The write at `index`; a missing one fails the test (it throws) instead of crashing the test process.
+        func write(_ index: Int, file: StaticString = #filePath, line: UInt = #line) throws -> L18TemplateWrite {
+            try XCTUnwrap(writes.indices.contains(index) ? writes[index] : nil, "write \(index) of \(writes.count)", file: file, line: line)
+        }
     }
 
     private let version = String(repeating: "7", count: 32) + String(repeating: "e", count: 32)
@@ -396,8 +417,8 @@ import XCTest
         XCTAssertEqual(savedID, 501)
         XCTAssertEqual(status, .draft)
         XCTAssertEqual(wire.writes.count, 1)
-        XCTAssertEqual(wire.writes[0].path, "api/template/draft")
-        XCTAssertEqual(wire.writes[0].body["id"], .number(501))
+        XCTAssertEqual(try wire.write(0).path, "api/template/draft")
+        XCTAssertEqual(try wire.write(0).body["id"], .number(501))
 
         // Opening the same template again after a finished adoption is a new adoption with a new request id.
         let first: String? = router.sentRequestID

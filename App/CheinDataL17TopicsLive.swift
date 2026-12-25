@@ -213,15 +213,13 @@ extension L17TopicsLive {
 
     func l17MyProjects(kind: String) async -> CheinLoad<[L17LiveProject]> {
         guard let session else { return .failed(message: "unavailable") }
+        if kind == "template" { return await ownTemplates(session) }
         let reader: CreatorContentSessionReader = session.creatorContentReader
         guard reader.isAuthenticated else { return .failed(message: "signed out") }
         guard reader.isConfigured else { return .failed(message: "unavailable") }
-        let query = CreatorContentQuery(type: kind)
-        guard query.isValid else { return .failed(message: "invalid") }
         do {
-            let page: CreatorContentProjectPage = try await reader.projects(query: query)
-            let rows: [L17LiveProject] = page.rows
-                .filter { $0.bizType == kind }
+            let page: CreatorContentProjectPage = try await reader.projects(query: CreatorContentQuery())
+            let rows: [L17LiveProject] = page.rows(kind: kind)
                 // 受邀 opens the merchant pages: no card while the merchant center is off.
                 .filter { PlayerLaunch.merchantCenterEnabled || $0.projectTypeText != CreatorContentProject.pendingChapterInviteTypeText }
                 .map { L17TopicsLiveFormat.project($0) }
@@ -229,6 +227,22 @@ extension L17TopicsLive {
         } catch {
             return .failed(message: L17TopicsLiveFormat.message(error))
         }
+    }
+
+    /// My own play templates, from the own shelf (the project list only knows theme templates, whose ids are themes).
+    private func ownTemplates(_ session: AppSession) async -> CheinLoad<[L17LiveProject]> {
+        guard session.isSignedIn, let account = session.account?.id else { return .failed(message: "signed out") }
+        let reader: TemplateOwnShelfReader = session.templateShelfCoordinator().shelfReader
+        reader.operationScope = nil
+        guard await reader.refreshAll(), session.account?.id == account else { return .failed(message: "") }
+        let rows: [L17LiveProject] = reader.rows.map { row in
+            let state: TemplateOwnShelfStateProjection = reader.rowStates[row.id] ?? .unknown
+            return L17LiveProject(id: row.id, kind: "template", title: row.title,
+                                  state: state.projectState(publishStatus: row.publishStatus), stateText: "",
+                                  when: "", address: nil, signups: 0, views: 0, invite: false,
+                                  cover: L17LiveCover.address(row.imgUrl), signupsKnown: false, viewsKnown: false)
+        }
+        return rows.isEmpty ? .empty : .loaded(rows)
     }
 
     /// The same gate `l17ProjectAction` answers `.unavailable` behind: the writer answers only while signed in.
@@ -410,6 +424,12 @@ enum L17TemplateCopy {
 
 /// Core → L17 value mapping helpers.
 enum L17TopicsLiveFormat {
+    /// A ticket's session in the zone of its event (CheinZone rule 2), as on the event page and in checkout.
+    static func ticketTime(start: String?, end: String?, zone: TimeZone = CheinZone.eventFallback()) -> String {
+        [start, end].map { CheinZone.wallText(($0 ?? "").trimmingCharacters(in: .whitespacesAndNewlines), in: zone) }
+            .filter { !$0.isEmpty }.joined(separator: " – ")
+    }
+
     static func double(_ value: Decimal) -> Double {
         NSDecimalNumber(decimal: value).doubleValue
     }
@@ -471,24 +491,13 @@ enum L17TopicsLiveFormat {
         return L17LiveRun(id: row.sessionID, result: result, endedAt: ended, hasTime: hasTime, scene: row.sceneName, summary: row.summary)
     }
 
-    static func dateLabel(_ raw: String?) -> (zh: String, en: String) {
-        let date: Date?
+    /// 今天 / 昨天 / `12月3日` in the phone's zone (the server's text is China time); nothing for an unreadable value.
+    static func dateLabel(_ raw: String?, now: Date = Date(), zone: TimeZone = .current) -> (zh: String, en: String) {
         switch BeijingServerTime(raw) {
-        case .instant(let value): date = value
-        case .calendarDay(let text): date = day(text)
-        case .unknown: date = nil
+        case .instant(let value): return L17LiveDay.label(value, timed: true, now: now, zone: zone)
+        case .calendarDay(let text): return L17LiveDay.label(day(text), timed: false, now: now, zone: zone)
+        case .unknown: return ("", "")
         }
-        guard let date else { return (raw ?? "", raw ?? "") }
-        let calendar = beijing
-        if calendar.isDate(date, inSameDayAs: Date()) { return ("今天", "Today") }
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: Date()), calendar.isDate(date, inSameDayAs: yesterday) {
-            return ("昨天", "Yesterday")
-        }
-        let month = calendar.component(.month, from: date)
-        let day = calendar.component(.day, from: date)
-        let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-        let en = (1...12).contains(month) ? "\(names[month - 1]) \(day)" : ""
-        return ("\(month)月\(day)日", en)
     }
 
     static func eventTitle(_ event: Int?) -> String {
@@ -584,29 +593,26 @@ enum L17TopicsLiveFormat {
         (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// "yyyy-MM-dd HH:mm" (or the day) of a server time; empty when absent.
-    static func shortTime(_ raw: String?) -> String {
-        let text = trimmed(raw)
-        return text.count > 16 ? String(text.prefix(16)) : text
-    }
-
-    static func project(_ row: CreatorContentProject) -> L17LiveProject {
-        let start = shortTime(row.startTime)
-        let end = shortTime(row.endTime)
-        let when: String
-        if !start.isEmpty && !end.isEmpty { when = "\(start) – \(end)" }
-        else { when = start.isEmpty ? end : start }
+    static func project(_ row: CreatorContentProject, zone: TimeZone = .current) -> L17LiveProject {
+        // The approved forms (`12月13日 – 1月31日`, `12月12日 19:30`), China days for a route, an event in the phone's zone.
+        let when: (zh: String, en: String) = L17LiveWhen.label(start: row.startTime, end: row.endTime, kind: row.bizType, zone: zone)
         let invite = row.projectTypeText == CreatorContentProject.pendingChapterInviteTypeText
         return L17LiveProject(id: row.sourceID,
                               kind: row.bizType,
                               title: row.title,
                               state: row.state,
                               stateText: trimmed(row.stateText),
-                              when: when,
+                              when: when.zh,
                               address: row.addressName,
                               signups: max(row.signupCount, 0),
                               views: max(row.viewCount, 0),
-                              invite: invite)
+                              invite: invite,
+                              // As the topic reads take theirs: the first https picture; blank or relative: none.
+                              cover: L17LiveCover.address(row.cover),
+                              whenEN: when.en,
+                              // A count the server did not send is left out, never shown as 0.
+                              signupsKnown: row.signupCountFact != .unknown,
+                              viewsKnown: row.viewCountFact != .unknown)
     }
 
     /// Yuan rounded up; 0 when absent or not finite.
@@ -699,7 +705,7 @@ enum L17TopicsLiveFormat {
                                 L17LiveTicket(id: ticket.id,
                                               name: trimmed(ticket.name),
                                               price: yuan(ticket.price),
-                                              time: [trimmed(ticket.startTime), trimmed(ticket.endTime)].filter { !$0.isEmpty }.joined(separator: " – "),
+                                              time: L17TopicsLiveFormat.ticketTime(start: ticket.startTime, end: ticket.endTime),
                                               remaining: ticket.remaining,
                                               soldOut: ticket.isSoldOut)
                             },

@@ -351,7 +351,7 @@ private let masked = "138****8001"
     func testCodeRequestErrors() async {
         let cases: [(Error, AccountPhoneLinkIssue)] = [
             (AuthChannelError.smsDailyLimit, .dailyLimit), (AuthChannelError.rateLimited, .codeTooSoon), (AuthChannelError.invalidPhone, .invalidPhone),
-            (APIError.businessCode(500), .refused), (URLError(.timedOut), .network), (URLError(.notConnectedToInternet), .network)
+            (APIError.businessCode(500), .codeNotSent), (URLError(.timedOut), .network), (URLError(.notConnectedToInternet), .network)
         ]
         for (error, issue) in cases {
             let host = LinkHost(); open(host)

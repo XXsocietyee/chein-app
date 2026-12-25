@@ -228,6 +228,57 @@ extension View {
 /// The roster's check-in correction window (`roster.correctionStart` / `correctionEnd`): the note shows `until`, the
 /// ⓘ rule alert shows the whole `window`.
 struct L09EventOpsCorrection: Equatable {
-    let until: String
-    let window: String
+    let until: CheinCopy
+    let window: CheinCopy
+}
+
+/// Links and live texts of `club-event-ops`.
+enum L09EventOpsLink {
+    /// 客户详情 of a roster member; live with the club the roster was read for.
+    static func customer(memberID: Int, clubID: Int?) -> String {
+        var link: String = "club-customer-detail?memberId=\(memberID)"
+        if let clubID { link += "&clubId=\(clubID)" }
+        return link
+    }
+
+    /// 全部客户, in the same club.
+    static func customers(clubID: Int?) -> String {
+        guard let clubID else { return "club-customers" }
+        return "club-customers?clubId=\(clubID)"
+    }
+
+    /// A person without a name is 城瘾玩家 / Chein player.
+    static func person(_ name: String?) -> CheinCopy {
+        let shown: (zh: String, en: String) = L09OfficeName.person(name)
+        return CheinCopy(zh: shown.zh, en: shown.en)
+    }
+
+    /// The theme a link names, when it is one of the club's themes.
+    static func topicIndex(_ topicID: Int?, in ids: [Int]) -> Int? {
+        guard let topicID else { return nil }
+        return ids.firstIndex(of: topicID)
+    }
+
+    /// The correction window in the HTML's form (`12月15日 22:30` / `Dec 15 22:30`): server time (an offset when it
+    /// carries one, else China time), shown in the phone's zone. Nil when either end is not a time.
+    static func correction(start: String?, end: String?, zone: TimeZone = .current) -> L09EventOpsCorrection? {
+        guard let from = L09OfficeTime.parseInstant(start), let to = L09OfficeTime.parseInstant(end) else { return nil }
+        let until: CheinCopy = monthDayTime(to, zone: zone)
+        let first: CheinCopy = monthDayTime(from, zone: zone)
+        return L09EventOpsCorrection(
+            until: until,
+            window: CheinCopy(zh: first.zh + " – " + until.zh, en: first.en + " – " + until.en)
+        )
+    }
+
+    static func monthDayTime(_ instant: Date, zone: TimeZone) -> CheinCopy {
+        var calendar: Calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let c: DateComponents = calendar.dateComponents([.month, .day, .hour, .minute], from: instant)
+        let month: Int = min(max(c.month ?? 1, 1), 12)
+        let day: Int = c.day ?? 1
+        let clock: String = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+        let names: [String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        return CheinCopy(zh: "\(month)月\(day)日 \(clock)", en: "\(names[month - 1]) \(day) \(clock)")
+    }
 }

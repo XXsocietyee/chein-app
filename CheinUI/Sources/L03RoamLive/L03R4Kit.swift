@@ -188,8 +188,7 @@ struct L03R4Row: View {
                 .clipShape(CheinRadius.continuous(CheinRadius.s))
                 .accessibilityHidden(true)
         case .symbol(let symbol):
-            Image(systemName: symbol)
-                .font(.chein(.body, weight: .semibold))
+            L03Glyph(symbol, .body, weight: .semibold)
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: 36, height: 36)
                 .background(CheinColor.raised, in: CheinRadius.continuous(10))

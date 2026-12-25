@@ -240,10 +240,34 @@ struct L13OrderDetailPage: View {
 
     /// Live: a fresh read of this order (`info`) in every state (QA-384: `done`, `refunding` and the other picture
     /// states read it too), so deep links and post-write states are the server's.
+    /// Coming back to an order that is already shown keeps it while the read runs (no skeleton); a failed read
+    /// over it keeps it too and says 刷新失败 once.
     private func reloadLive() async {
         guard let data = session.data else { return }
-        live = "loading"
-        live = await session.l13LoadOrder(data, id: order.id)
+        let shown: Bool = !L13OrderDetailStates.covers(live)
+        if !shown { live = "loading" }
+        let next: String = await session.l13LoadOrder(data, id: order.id)
+        // Leaving the page during the read says nothing and changes nothing.
+        guard !Task.isCancelled else { return }
+        if next == "error" && shown {
+            session.toast(L13Copy.refreshFailedRetry, haptic: .error)
+            return
+        }
+        live = next
+    }
+
+    /// Live pull-to-refresh: the same read as coming back, without the skeleton; a failed pull keeps the order and
+    /// says 刷新失败 once.
+    private func pullRefresh() async {
+        guard let data = session.data else { return }
+        let next: String = await session.l13LoadOrder(data, id: order.id)
+        // Leaving the page during the read says nothing and changes nothing.
+        guard !Task.isCancelled else { return }
+        if next == "error" {
+            session.toast(L13Copy.refreshFailedRetry, haptic: .error)
+        } else {
+            live = next
+        }
     }
 
     private func recover() {
@@ -289,13 +313,14 @@ struct L13OrderDetailPage: View {
                         kv(L13Copy.ticketType, ticketLine)
                     }
                     // A pass that has left the wallet shows its 可玩至 in the header instead (`m.pass`).
-                    if !walletExpired {
+                    if !walletExpired, !order.when.zh.isEmpty {
                         kv(L13ParityCopy.time, whenCopy.text(lang))
                     }
                     if let address = order.address {
                         kv(L13Copy.meeting, address.text(lang)) {
                             session.openMap(address)
                         }
+                        .cheinMenuSource()
                     }
                     if order.org.text(lang).isEmpty == false {
                         kv(L13ParityCopy.host, order.org.text(lang))
@@ -384,6 +409,7 @@ struct L13OrderDetailPage: View {
             }
         }
         .coordinateSpace(name: "l13scroll")
+        .refreshable { await pullRefresh() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // QA-150: inside a stack a state without a footer takes no height.
             VStack(spacing: 0) { footer }
@@ -408,10 +434,12 @@ struct L13OrderDetailPage: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text(headerWhen)
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if !headerWhen.isEmpty {
+                        Text(headerWhen)
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -419,7 +447,7 @@ struct L13OrderDetailPage: View {
             .padding(.top, 4)
             .accessibilityElement(children: .combine)
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                L13StatusDot(title: status.text.text(lang), color: tone.color, live: tone.live, style: .subhead, emphasized: true)
+                L13StatusDot(title: (session.data != nil ? order.statusText : status.text).text(lang), color: tone.color, live: tone.live, style: .subhead, emphasized: true)
                 if let line = statusLine {
                     Text(line.text(lang))
                         .font(.chein(.subhead))
@@ -443,7 +471,7 @@ struct L13OrderDetailPage: View {
     }
 
     /// The order's time in the page's one day form (`L13PageDate`).
-    private var whenCopy: CheinCopy { L13PageDate.copy(order.when) }
+    private var whenCopy: CheinCopy { L13PageDate.copy(order.timeLine) }
 
     /// The header's time line: the order time, or `可玩至 …` once the pass has left the wallet.
     private var headerWhen: String {
@@ -467,6 +495,8 @@ struct L13OrderDetailPage: View {
             // The status itself already says 待支付.
             return nil
         case .notStarted:
+            // A pass that can be used has no start to wait for.
+            if order.free, order.statusTag != nil { return nil }
             if order.free { return CheinCopy(zh: "免费报名 · 开场前可取消", en: "Free · cancel before the start") }
             if session.data == nil { return CheinCopy(zh: "可申请退款至 12月11日 19:30", en: "Refundable until Dec 11, 19:30") }
             guard let line = order.facts?.refundDeadline?.trimmingCharacters(in: .whitespacesAndNewlines), !line.isEmpty else { return nil }
@@ -475,8 +505,10 @@ struct L13OrderDetailPage: View {
             return CheinCopy(zh: "已首次扫码", en: "First check-in done")
         case .completed:
             if walletExpired { return L13Copy.expiredWallet }
+            if order.statusTag != nil { return nil }
             return CheinCopy(zh: "本次路线已结束", en: "This route has ended")
         case .refunding:
+            if order.statusTag != nil { return CheinCopy(zh: "1–3 个工作日", en: "1–3 days") }
             return CheinCopy(zh: "退款审核中 · 1–3 个工作日", en: "Refund under review · 1–3 days")
         case .refunded:
             return CheinCopy(zh: "已原路退回微信", en: "Refunded to WeChat")
@@ -522,8 +554,14 @@ struct L13OrderDetailPage: View {
         if let ticket = entryTicket {
             session.ticketID = ticket.id
             session.go(CheinLink.to("ticket-detail"), params: ["id": ticket.id])
+        } else if session.data != nil, session.liveTickets == nil {
+            // QA-470: this page never reads the wallet. ticket-detail reads it and shows this order's own ticket, so
+            // nobody holds up the first card of the deck at the door.
+            session.ticketID = order.id
+            session.go(CheinLink.to("ticket-detail"), params: ["id": order.id])
         } else {
-            session.go(CheinLink.to("ticket-wallet"))
+            // The wallet was read before this order's ticket was in it: it reads again and turns to this ticket.
+            session.go(CheinLink.to("ticket-wallet"), params: ["focusId": order.id])
         }
     }
 

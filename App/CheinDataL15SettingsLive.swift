@@ -49,6 +49,8 @@ import UIKit
     /// The one check for these entries, shared with the frame's channel and safety pages (L01FrameLive).
     static func helpAvailable(_ route: String, session: AppSession) -> Bool {
         switch route {
+        case "club-create", "club-apply":
+            return clubHostingOpen(session)
         case "appeal":
             guard let context = session.memberScoreReadIdentity.context else { return false }
             return session.composition.selectedMemberScoreReadApproval(context)?.capabilities.contains(.list) == true
@@ -58,6 +60,16 @@ import UIKit
         default:
             return true
         }
+    }
+
+    /// club-links-1224: 创建俱乐部 (`api/club/create`, `clubOperationsAccess`) and 成为主理人 (`api/club/become-leader`,
+    /// `MPFirstClubApprovals.governance`) are approved only for the China market with player writes on. This is that
+    /// approval's condition without the signed-in part, so it is known at once and is the same for a guest: a guest in
+    /// China sees the entries (the pages ask to sign in), nobody in the US does. `isConfigured` alone is not enough: it
+    /// only says a server is configured, in either market.
+    static func clubHostingOpen(_ session: AppSession) -> Bool {
+        guard let reviewed = session.composition.reviewed else { return false }
+        return session.clubOperationsAccess.isConfigured && reviewed.playerWritesEnabled && reviewed.regional.market == .china
     }
 
     /// QA-160 (OWNER-DECISIONS-1219 #3): a merchant account gets 切换到商家端. The in-app merchant side follows the

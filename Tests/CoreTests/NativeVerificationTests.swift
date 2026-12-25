@@ -72,7 +72,7 @@ import FoundationNetworking
         XCTAssertEqual(transport.mutations.count, 2)
         let request = transport.mutations[1], body = String(decoding: try XCTUnwrap(request.httpBody), as: UTF8.self)
         XCTAssertEqual(request.url?.path, "/api/registration/scan_qr_code_station")
-        XCTAssertTrue(body.contains("name=\"registrationMerchantId\"\r\n\r\n81\r\n")); XCTAssertFalse(body.contains("999"))
+        XCTAssertTrue(body.contains("name=\"registrationMerchantId\"\r\n\r\n81\r\n")); XCTAssertFalse(body.contains("\r\n\r\n999\r\n")) // a field value; the random boundary may hold 999
     }
     func testJournalCallbackCannotDispatchWithReplacedSession() async throws {
         let transport = NativeVerificationTestTransport()

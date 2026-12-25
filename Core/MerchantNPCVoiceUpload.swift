@@ -39,7 +39,7 @@ import FoundationNetworking
         do { response = try await transport.send(request) } catch { throw MerchantNPCFailure.unknownOutcome }
         guard !Task.isCancelled, currentScope() == scope, token() == credential, grants() == policy, response.1 == 200, response.0.count <= 1024 * 1024,
               let json = try? JSONSerialization.jsonObject(with: response.0) as? [String: Any], json["code"] as? Int == 200,
-              let raw = json["url"] as? String, let url = URL(string: raw) else { throw MerchantNPCFailure.unknownOutcome }
+              let raw = json["url"] as? String, let url = URL(string: RetainedImageOrigin.secured(raw)) else { throw MerchantNPCFailure.unknownOutcome }
         do { return try .init(scope: scope, selectionID: clip.id, kind: .voiceSample(index: index), url: url, approvedHosts: limits.approvedHosts) }
         catch { throw MerchantNPCFailure.unknownOutcome }
     }

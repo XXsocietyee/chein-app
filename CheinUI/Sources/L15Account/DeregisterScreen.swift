@@ -281,7 +281,7 @@ struct DeregisterScreen: View {
                 requirementStatus(
                     systemImage: "exclamationmark.triangle",
                     title: C("注销条件核验失败", "Deletion condition check failed"),
-                    detail: liveError.map { C($0, $0) } ?? C("网络异常，注销条件没有核验成功", "Network error, couldn't check deletion conditions"),
+                    detail: liveError.map { C($0, $0) } ?? C("网络异常，注销条件没有核验成功", "Network error. Couldn't check deletion conditions"),
                     actionTitle: retrying ? nil : C("重试", "Retry")
                 ) {
                     if !retrying { retrying = true }
@@ -356,7 +356,7 @@ struct DeregisterScreen: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             Text(hub.text(ended
-                ? C("冷静期已结束，账号将在随后的凌晨批次中完成注销；完成前仍可撤销。", "The cooling-off period has ended. Your account will be deleted in an upcoming early-morning batch. You can still cancel before then.")
+                ? C("冷静期已结束，账号将在随后的凌晨批次中完成注销；完成前仍可撤销。", "The cooling-off period has ended. Your account will be deleted early in the morning. You can still cancel before then.")
                 : C("账号功能已暂停，冷静期结束前可撤销申请", "Account features paused. You can withdraw the request before the cooling-off period ends")))
                 .font(.chein(.subhead))
                 .lineSpacing(AccountMetrics.stackGap + 3)
@@ -364,7 +364,7 @@ struct DeregisterScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
             // proto .member-kv: 9 pt rows under a .5 pt --line, tabular semibold value.
             HStack {
-                Text(hub.text(ended ? C("冷静期结束时间", "Cooling-off period ends") : C("预计执行时间", "Estimated run time")))
+                Text(hub.text(ended ? C("冷静期结束时间", "Cooling-off period ends") : C("预计执行时间", "Estimated deletion time")))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -403,7 +403,7 @@ struct DeregisterScreen: View {
                 AccountBanner(
                     tone: .failure,
                     text: C("撤销没有完成", "Withdrawal didn't finish"),
-                    detail: C("网络异常，撤销申请没有完成", "Network error, the withdrawal didn't finish"),
+                    detail: C("网络异常，撤销申请没有完成", "Network error. The withdrawal didn't finish"),
                     actionTitle: C("重试", "Retry"),
                     busy: formBusy
                 ) {
@@ -413,7 +413,7 @@ struct DeregisterScreen: View {
             }
             Button {
                 let fail: CheinCopy? = phase == "cancel-error"
-                    ? C("网络异常，撤销申请没有完成", "Network error, the withdrawal didn't finish")
+                    ? C("网络异常，撤销申请没有完成", "Network error. The withdrawal didn't finish")
                     : nil
                 deck.danger(.cancelDeletion(failOnce: fail) {
                     await self.performCancel()
@@ -475,9 +475,9 @@ struct DeregisterScreen: View {
                         })
                     }
                 } else if L15SettingsSource.data == nil {
-                blockedRow(title: C("账户还有 ¥36.50 余额", "You still have ¥36.50 in your account"), subtitle: C("提现后再申请", "Request after withdrawal"), action: { hub.go(CheinLink.to("withdraw-history")) })
+                blockedRow(title: C("账户还有 ¥36.50 余额", "You still have ¥36.50 in your account"), subtitle: C("提现后再申请", "Withdraw it, then apply"), action: { hub.go(CheinLink.to("withdraw-history")) })
                 blockedRow(title: C("1 张未核销的报名", "1 unredeemed sign-up"), subtitle: C("外滩夜行 · 12月12日", "Bund Night Walk · Dec 12"), action: openTickets)
-                blockedRow(title: C("你仍是「外滩夜行俱乐部」主理人", "You're still the manager of “Bund Night Walk Club”"), subtitle: C("先转让或解散俱乐部", "Transfer or disband the club first"), action: { hub.go(CheinLink.to("club-detail"), params: ["id": "c1"]) })
+                blockedRow(title: C("你仍是「外滩夜行俱乐部」主理人", "You're still the host of “Bund Night Walk Club”"), subtitle: C("先转让或解散俱乐部", "Transfer or disband the club first"), action: { hub.go(CheinLink.to("club-detail"), params: ["id": "c1"]) })
                 }
             }
             .padding(.horizontal, CheinSpace.side * 2)
@@ -587,13 +587,13 @@ struct DeregisterScreen: View {
                 } else {
                     AccountRow(title: C("账户余额已结清", "Account balance settled"), systemImage: "checkmark", tint: CheinPaper.tileGreen, action: { hub.go(CheinLink.to("withdraw-history")) })
                     AccountRow(title: C("没有进行中的订单或退款", "No orders or refunds in progress"), systemImage: "checkmark", tint: CheinPaper.tileGreen, action: { hub.go(CheinLink.to("order-list")) })
-                    AccountRow(title: C("不持有商家或俱乐部身份", "Does not hold a merchant or club identity"), systemImage: "checkmark", tint: CheinPaper.tileGreen, action: { hub.go(CheinLink.to("my-teams")) })
+                    AccountRow(title: C("不持有商家或俱乐部身份", "No merchant or club role"), systemImage: "checkmark", tint: CheinPaper.tileGreen, action: { hub.go(CheinLink.to("my-teams")) })
                 }
             }
             AccountFoot(text: C("提交后进入七日冷静期，冷静期内可以撤销", "After submitting, a 7-day cooling-off period starts. You can cancel during it"))
                 .padding(.top, -CheinSpace.side)
             if phase == "verify-unavailable" {
-                Text(hub.text(C("身份验证暂不可用，请重新核验注销条件。", "Identity check is unavailable, please re-check the deletion conditions.")))
+                Text(hub.text(C("身份验证暂不可用，请重新核验注销条件。", "Identity check unavailable. Check the deletion conditions again")))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -611,7 +611,7 @@ struct DeregisterScreen: View {
                     AccountBanner(
                         tone: .failure,
                         text: C("验证码没有发送", "Code not sent"),
-                        detail: C("网络异常，验证码没有发送", "Network error, the code wasn't sent"),
+                        detail: C("网络异常，验证码没有发送", "Network error. The code wasn't sent"),
                         actionTitle: C("重试", "Retry"),
                         busy: formBusy
                     ) {
@@ -665,7 +665,7 @@ struct DeregisterScreen: View {
                 AccountBanner(
                     tone: .failure,
                     text: C("注销申请没有提交", "Deletion request not submitted"),
-                    detail: C("网络异常，验证码和确认状态已保留，请重试", "Network error; your code and confirmation are kept, please retry"),
+                    detail: C("网络异常，验证码和确认状态已保留，请重试", "Network error. Your code and confirmation are saved. Try again"),
                     actionTitle: C("重试", "Retry"),
                     busy: formBusy
                 ) {
@@ -690,7 +690,7 @@ struct DeregisterScreen: View {
 
     private var codeButton: String {
         if cooldown > 0 { return "\(cooldown)s" }
-        return hub.text(sent ? C("重新获取", "Fetch again") : C("获取验证码", "Get verification code"))
+        return hub.text(sent ? C("重新获取", "Resend code") : C("获取验证码", "Get verification code"))
     }
 
     private func sendCode() {

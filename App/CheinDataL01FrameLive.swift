@@ -311,6 +311,12 @@ final class L01FrameLive: L01FrameData {
         return L15SettingsLive.helpAvailable(route, session: session)
     }
 
+    /// club-links-1224: 创建俱乐部 / 成为主理人 on 俱乐部 and the channel rail, by the same check as 设置's row.
+    var l01ClubHostingOpen: Bool {
+        guard let session else { return false }
+        return L15SettingsLive.clubHostingOpen(session)
+    }
+
     /// 首页 without a chosen city: the located city, only where nothing has to be asked. The system permission must be
     /// granted already, the 首页 location consent (MP `getHomeCityLocation`) on record and not declined here; then one
     /// foreground fix is matched on the device to the nearest supported city (the coordinate is never sent).
@@ -363,7 +369,7 @@ final class L01FrameLive: L01FrameData {
 
     private func usableTickets(_ session: AppSession) async -> Int? {
         guard let wallet = try? await session.ticketWalletReader.ticketWallet() else { return nil }
-        return wallet.tickets.filter { $0.isWalletUsable }.count
+        return wallet.tickets.filter(\.isLeftToPlay).count
     }
 
     private static func homeCard(_ item: HomeFeedItem) -> L01LiveHomeCard {
@@ -461,7 +467,9 @@ final class L01FrameLive: L01FrameData {
         if let page: ProfileOrderPage = read.orders {
             let now = Date()
             orders = page.rows.prefix(6).map { row in
-                let (status, tone) = L01FrameLive.orderStatus(row.historyState(now: now))
+                let (state, tone) = L01FrameLive.orderStatus(row.historyState(now: now))
+                // The word of the order page and the ticket (QA-442): a play pass that can be used is not 未开始.
+                let status: CheinCopy = L13LiveMap.statusTag(row.historyTagKey(now: now)) ?? state
                 return L01LiveOrderCard(
                     id: String(row.id),
                     title: L01FrameLive.nonempty(row.title) ?? "",

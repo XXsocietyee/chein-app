@@ -88,6 +88,7 @@ import CheinRoute
         #expect(Self.isForbidden(await a.editProfile(clubID: nil)))
         #expect(await a.aiPlan(clubID: nil, idea: "x", people: nil) == .unavailable)
         #expect(await a.issueGroupCode(clubID: nil, topicID: "t", activityID: "e-9001-1") == .noPermission)
+        #expect(await a.issueGroupCode(clubID: nil, topicID: nil, activityID: "e-9001-1") == .noPermission)
 
         guard case .loaded(let board) = await p.clubBoard(clubID: "9001", sort: 0) else { Issue.record("board"); return }
         #expect(board.first { $0.me }?.memberID == 102)
@@ -246,7 +247,7 @@ fileprivate extension CheinLoad {
 /// 查看结果 on the broadcast page: an earlier notice is named and its card left out; no answer says so.
 @Test func l08NotifyCheckLinesAndCard() {
     #expect(L08NotifyCheckCopy.line(.earlierSent) == CheinCopy(zh: "上一条通知已发出", en: "Your earlier notice was sent"))
-    #expect(L08NotifyCheckCopy.line(.noResult) == CheinCopy(zh: "暂未收到结果，请稍后再查看", en: "No result yet. Check again later."))
+    #expect(L08NotifyCheckCopy.line(.noResult) == CheinCopy(zh: "暂未收到结果，请稍后再查看", en: "No result yet. Check again later"))
     #expect(L08NotifyCheckCopy.line(.sent(.sentUnread)) == nil)
     #expect(L08NotifyCheckCopy.showsDeliveryCard(.sent(.sentUnread)))
     #expect(!L08NotifyCheckCopy.showsDeliveryCard(.earlierSent))

@@ -48,6 +48,8 @@ public struct CreatorContentProject: Decodable, Equatable, Identifiable {
     public let longitude: Double?
     /// Co-host activity "待核销 N". Absent is not zero: the mini hides the line when it is not sent.
     public let pendingVerifyCount: Int?
+    /// A theme saved as a template. The server lists it with bizType `topic`; it is not one of the running themes.
+    public let isTemplate: Bool
     public var destination: CreatorContentDestination? {
         guard sourceID > 0 else { return nil }
         switch bizType {
@@ -61,7 +63,7 @@ public struct CreatorContentProject: Decodable, Equatable, Identifiable {
         }
     }
     private enum CodingKeys: String, CodingKey {
-        case id, bizType, title, cover, projectTypeText, state, stateText, publishStatus, signupCount, viewCount, ownerType, clubId, acceptStatus, acceptStatusText, startTime, endTime, addressName, pendingVerifyCount, latitude, longitude
+        case id, bizType, title, cover, projectTypeText, state, stateText, publishStatus, signupCount, viewCount, ownerType, clubId, acceptStatus, acceptStatusText, startTime, endTime, addressName, pendingVerifyCount, latitude, longitude, isTemplate
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -90,6 +92,7 @@ public struct CreatorContentProject: Decodable, Equatable, Identifiable {
         latitude = Self.finite(c, .latitude)
         longitude = Self.finite(c, .longitude)
         pendingVerifyCount = (try? c.decodeIfPresent(Int.self, forKey: .pendingVerifyCount)) ?? nil
+        isTemplate = (try? c.decodeIfPresent(Bool.self, forKey: .isTemplate)) ?? false
     }
 
     private static func finite(_ container: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) -> Double? {
@@ -117,6 +120,12 @@ public struct CreatorContentProjectPage: Decodable, Equatable {
     public var isTruncated: Bool { total > rows.count || rows.count >= MyProjectListPresentation.loadCap }
     public init(rows: [CreatorContentProject], total: Int, serverScope: String? = nil) {
         self.rows = rows; self.total = total; self.serverScope = serverScope
+    }
+    /// The rows of one 我的项目 tab (`topic` or `activity`), as the mini-program sorts them: the server's `type` field
+    /// compares project types (`club_activity`, …), so the list is read with `all` and split here.
+    /// Theme templates carry a theme id: they are left out, and never passed on as play templates.
+    public func rows(kind: String) -> [CreatorContentProject] {
+        rows.filter { $0.bizType == kind && !$0.isTemplate }
     }
     private enum CodingKeys: String, CodingKey { case rows, total, scope }
     public init(from decoder: Decoder) throws {

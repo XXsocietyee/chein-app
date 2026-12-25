@@ -18,6 +18,8 @@ struct WorkbenchScreen: View {
     @State private var liveSingle: Int?
     @State private var liveRun = 0
     @State private var signingIn = false
+    /// The club-creation check, read while the no-club box shows (nil until it answers).
+    @State private var creation: L09ClubCreation?
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
 
@@ -170,8 +172,9 @@ struct WorkbenchScreen: View {
             liveOwned = []
             // No owned club: the prototype's `no-permission` box (成为主理人 → club-apply).
             state = "no-permission"
-        case .failed:
-            state = "error"
+        case .failed(let message):
+            // A transport failure is the approved 网络未连接 box (重试进入 reads again).
+            state = message == L09LoadMessage.offline ? "offline" : "error"
         case .loaded(let clubs):
             liveOwned = clubs
             if clubs.count == 1, let only = clubs.first {
@@ -195,7 +198,7 @@ struct WorkbenchScreen: View {
                         title: L09Live.server(club.name),
                         subtitle: Self.ownerLine(club),
                         divided: index > 0,
-                        lead: OfficeMark(name: club.name, diameter: 44)
+                        lead: OfficeMark(name: club.name, diameter: 44, remote: club.logoURL)
                     ) {
                         open(club.id)
                     }
@@ -204,22 +207,39 @@ struct WorkbenchScreen: View {
         }
     }
 
-    /// HTML pick-club: 主理人 · n 名成员 (the owned-clubs read is the host's own clubs).
-    private static func ownerLine(_ club: L09OwnedClub) -> CheinCopy {
-        guard let count = club.memberCount else { return CheinCopy(zh: "主理人", en: "Host") }
-        return CheinCopy(zh: "主理人 · \(count) 名成员", en: "Host · \(count) members")
+    /// HTML pick-club: 主理人 · n 名成员 · n 条入会申请 (the owned-clubs read is the host's own clubs). A part the
+    /// read does not carry is left out; no waiting request is not written.
+    static func ownerLine(_ club: L09OwnedClub) -> CheinCopy {
+        var zh: [String] = ["主理人"]
+        var en: [String] = ["Host"]
+        if let count = club.memberCount {
+            zh.append("\(count) 名成员")
+            en.append(count == 1 ? "1 member" : "\(count) members")
+        }
+        if let waiting = club.pendingRequests, waiting > 0 {
+            zh.append("\(waiting) 条入会申请")
+            en.append(waiting == 1 ? "1 join request" : "\(waiting) join requests")
+        }
+        return CheinCopy(zh: zh.joined(separator: " · "), en: en.joined(separator: " · "))
     }
 
-    /// No owned club: one forward action, 创建俱乐部.
-    private var noClubBody: some View {
-        OfficeStatus(
+    /// No owned club: one forward action, 创建俱乐部, only where creating a club is open (`L09CreateEntry`).
+    @MainActor private var noClubBody: some View {
+        let creates: Bool = L09CreateEntry.shows(creation, live: live != nil)
+        var create: (() -> Void)? = nil
+        if creates { create = { office.open(CheinLink.to("club-create")) } }
+        return OfficeStatus(
             symbol: "person.3",
             title: CheinCopy(zh: "还没有可管理的俱乐部", en: "No club to manage yet"),
             detail: CheinCopy(zh: "成为俱乐部主理人后，可在这里管理俱乐部", en: "Once you host a club, you can manage it here"),
-            actionTitle: CheinCopy(zh: "创建俱乐部", en: "Create a club"),
+            actionTitle: creates ? CheinCopy(zh: "创建俱乐部", en: "Create a club") : nil,
             hugAction: true,
-            action: { office.open(CheinLink.to("club-create")) }
+            action: create
         )
+        .task {
+            guard let live, creation == nil else { return }
+            creation = await live.l09ClubCreation()
+        }
     }
 
     private var errorBody: some View {

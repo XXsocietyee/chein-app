@@ -39,7 +39,7 @@ struct ComplaintPage: View {
             status: CheinCopy(zh: "已处理", en: "Handled"),
             tone: .success,
             reason: CheinCopy(zh: "集合点临时变更没有提前通知。", en: "The meeting point changed with no notice."),
-            note: CheinCopy(zh: "已提醒俱乐部主理人提前 24 小时发布变更通知。", en: "The club manager has been reminded to post change notices 24 hours ahead.")
+            note: CheinCopy(zh: "已提醒俱乐部主理人提前 24 小时发布变更通知。", en: "The club host has been reminded to post changes 24 hours ahead.")
         ),
     ]
 
@@ -175,7 +175,7 @@ struct ComplaintPage: View {
                     bus.push(CheinLink.to("login"), lang: lang)
                 }
             case "no-permission":
-                L16ComplStateBox(symbol: "lock", title: CheinCopy(zh: "当前身份不能发起投诉", en: "Your current role can't file complaints"), detail: CheinCopy(zh: "商家身份请在商家后台联系平台", en: "Merchant identities: contact the platform in the merchant console"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
+                L16ComplStateBox(symbol: "lock", title: CheinCopy(zh: "当前身份不能发起投诉", en: "Your current role can't file complaints"), detail: CheinCopy(zh: "商家身份请在商家后台联系平台", en: "Merchants: contact us in the merchant portal"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
                     phase = "normal"
                 }
             case "loading":
@@ -199,7 +199,7 @@ struct ComplaintPage: View {
             case "success":
                 L16ComplResult(kind: .ok, title: CheinCopy(zh: "投诉已提交", en: "Complaint submitted"), detail: CheinCopy(zh: "3 个工作日内处理，进展见下方", en: "Handled within 3 business days. See progress below"))
                 L16Arrive(index: 1) {
-                    CheinButton(CheinCopy(zh: "再提一条", en: "Ask another").text(lang), kind: .secondary) {
+                    CheinButton(CheinCopy(zh: "再提一条", en: "File another").text(lang), kind: .secondary) {
                         didFinish = false
                         phase = "normal"
                     }
@@ -317,7 +317,7 @@ struct ComplaintPage: View {
                 bus.say(CheinCopy(zh: "已复制", en: "Copied"), lang: lang)
             })
         }
-        actions.append(CheinPopupAction(CheinCopy(zh: "对处理结果不满意，继续投诉", en: "Not happy with the result? Keep complaining").text(lang)) {
+        actions.append(CheinPopupAction(CheinCopy(zh: "对处理结果不满意，继续投诉", en: "Not happy with the result? Follow up").text(lang)) {
             historyItem = nil
             didFinish = false
             phase = "normal"
@@ -542,6 +542,7 @@ struct ComplaintPage: View {
         .buttonStyle(L16ComplRowPress())
         .l16Settle()
         .accessibilityHint(Text(CheinCopy(zh: "打开处理选项", en: "Opens handling options").text(lang)))
+        .cheinMenuSource()
     }
 
     private func picker(_ title: CheinCopy, options: [CheinCopy], selected: Int, choose: @escaping (Int) -> Void) -> some View {

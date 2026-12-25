@@ -329,3 +329,54 @@ public final class PublishingApprovedReadTransport: HTTPTransport {
         guard currentCredentials() == credential else { throw PublishModesError.changedSession }; return reply
     }
 }
+
+/// What 发布活动 came to.
+public enum ActivityPublishOutcome: Equatable {
+    case published, review, signedOut
+    /// Not stored; the server's sentence when it sent one.
+    case rejected(String?)
+    /// An earlier request of this account, whose answer was lost, has stored its event. This form was not stored.
+    case earlierCreated
+    case notSent, unknown
+}
+
+extension PublishingService {
+    /// 发布活动 on the route the mini-program uses, with a request id. The server stores one event per id: the same form
+    /// again gets the first answer back, another form under that id is turned down, and a refused form leaves the id free.
+    /// So the id stays in use until there is an event for it, and sending again after a lost answer never makes a second one.
+    public func publishActivity(_ review: PublishingReview) async -> ActivityPublishOutcome {
+        let path = "api/activity/publish"
+        guard !busy, reviews[review.id] == review, review.baseline == nil, review.request.path == path, review.session.role == "club",
+              let credential = credentials(), credential.session == review.session, let store = activityRequestStore,
+              let approval, approval.allows(configuration: configuration, namespace: review.session.namespace,
+                  accountID: review.session.accountID, path: path),
+              AgeSessionGate.shared.enter(.studioPublishing) else { return .notSent }
+        busy = true; defer { busy = false }
+        let requestId: String, request: URLRequest
+        do {
+            try check(credential)
+            requestId = try store.openActivityPublish(session: review.session)
+            var fields = review.request.fields; fields["requestId"] = .string(requestId)
+            request = try OperationAdapterHTTP.json(configuration: configuration, path: path, body: JSONEncoder().encode(fields), token: credential.token)
+            reviews.removeValue(forKey: review.id)
+        } catch { return .notSent }
+        guard let (data, status) = try? await transport.send(request) else { return .unknown }
+        let body = (try? ApprovedTopicReleaseWire.envelope(data)) ?? [:]
+        if status == 401 || body["code"]?.integer == 401 { return .signedOut }
+        guard status < 500, let code = body["code"]?.integer else { return .unknown }
+        let text = body["msg"]?.text ?? ""
+        switch code {
+        case 200 where (200..<300).contains(status):
+            try? store.settleActivityPublish(requestId, session: review.session)
+            return text.contains("审核") ? .review : .published
+        case 409 where text.contains("内容不一致"):
+            // Only an id that already has an event is turned down for its content.
+            try? store.settleActivityPublish(requestId, session: review.session)
+            return .earlierCreated
+        case 409 where text.contains("待确认") || text.contains("不完整"):
+            return .unknown
+        default:
+            return .rejected(text.isEmpty ? nil : text)
+        }
+    }
+}

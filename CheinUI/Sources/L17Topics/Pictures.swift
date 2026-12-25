@@ -134,7 +134,7 @@ enum L17Pic {
 }
 
 extension L17Project {
-    var cover: String? { L17Pic.project(id) }
+    var cover: String? { liveCover ?? L17Pic.project(id) }
 }
 
 extension L17Topic {
@@ -142,11 +142,35 @@ extension L17Topic {
 }
 
 extension L17Game {
-    var cover: String? { L17Pic.game(id: id, titleZH: title.zh) }
+    var cover: String? {
+        let own = L17Pic.game(id: id, titleZH: title.zh)
+        #if DEBUG
+        // A scripted live answer fills only a gap: it never replaces a cover the sample art already has.
+        if own == nil { return L17Pic.liveSampleCover(title.zh) }
+        #endif
+        return own
+    }
 }
 
 extension L17Theme {
-    var cover: String? { L17Pic.theme(id) }
+    var cover: String? {
+        let own = L17Pic.theme(id)
+        #if DEBUG
+        if own == nil { return L17Pic.liveSampleCover(key) ?? L17Pic.liveSampleCover(title.zh) }
+        #endif
+        return own
+    }
+}
+
+extension L17Pic {
+    /// A live row's cover: the server sends none for these rows, so nil, except a scripted answer's (DEBUG).
+    static func liveRowCover(_ title: String) -> String? {
+        #if DEBUG
+        return liveSampleCover(title)
+        #else
+        return nil
+        #endif
+    }
 }
 
 extension L17Node {

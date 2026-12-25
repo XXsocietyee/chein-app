@@ -728,7 +728,7 @@ extension KeychainTokenStore: AppTokenStorage {}
         transport.roamLiveApproval = roamLiveApproval
         return transport
     }
-    func makeSession() -> AppSession { installTemplateAdoption(AppSession(composition: self, activityEditingApproval: MPFirstSocialApprovals.activityEditing(self))) } // fix-1128b-social #27
+    func makeSession() -> AppSession { installTemplateAdoption(AppSession(composition: self, activityCoverApproval: MPFirstPublishApprovals.activityCoverIssuer(deployment), activityEditingApproval: MPFirstSocialApprovals.activityEditing(self))) } // fix-1128b-social #27
 }
 
 /// Existing CN auth and independently reviewed bounded reads; coupon mutations additionally

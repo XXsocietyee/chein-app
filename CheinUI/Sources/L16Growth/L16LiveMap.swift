@@ -17,7 +17,7 @@ enum L16LiveMap {
 
     static func groupTitle(_ raw: String) -> CheinCopy {
         switch raw {
-        case "medal": return CheinCopy(zh: "活动勋章", en: "Event medals")
+        case "medal": return CheinCopy(zh: "活动勋章", en: "Event badges")
         case "": return CheinCopy(zh: "徽章", en: "Badges")
         default: return same(raw)
         }
@@ -59,12 +59,12 @@ enum L16LiveMap {
 
     static func target(_ key: String) -> CheinCopy {
         switch key {
-        case "MEMBER": return CheinCopy(zh: "用户举报", en: "User reports")
+        case "MEMBER": return CheinCopy(zh: "用户举报", en: "User report")
         case "MERCHANT": return CheinCopy(zh: "商家举报", en: "Merchant report")
-        case "CLUB": return CheinCopy(zh: "俱乐部举报", en: "Club reports")
+        case "CLUB": return CheinCopy(zh: "俱乐部举报", en: "Club report")
         case "ACTIVITY": return CheinCopy(zh: "活动举报", en: "Event report")
         case "CONTENT": return CheinCopy(zh: "帖文举报", en: "Post report")
-        case "COMMENT": return CheinCopy(zh: "评论举报", en: "Report comment")
+        case "COMMENT": return CheinCopy(zh: "评论举报", en: "Comment report")
         case "SAFETY_RATING": return CheinCopy(zh: "安全评价举报", en: "Safety rating report")
         default: return CheinCopy(zh: "举报", en: "Report")
         }
@@ -104,7 +104,8 @@ enum L16LiveMap {
             // The app's report reader has no appeal write; the 申诉 action stays off for live reports.
             appealable: false,
             decision: live.decision.map(same),
-            desc: live.description.map(same)
+            desc: live.description.map(same),
+            due: live.decided ? nil : live.eta.flatMap(L16ReportDate.due)
         )
     }
 
@@ -115,7 +116,7 @@ enum L16LiveMap {
         if live.kindKey == "dispute" {
             title = CheinCopy(zh: "成绩争议", en: "Score dispute")
         } else if let node = live.node {
-            title = CheinCopy(zh: "计分申诉 · 第 \(node) 个节点", en: "Score appeal · Node \(node)")
+            title = CheinCopy(zh: "计分申诉 · 第 \(node) 个节点", en: "Score appeal · Stop \(node)")
         } else {
             title = CheinCopy(zh: "计分申诉", en: "Score appeal")
         }
@@ -124,7 +125,7 @@ enum L16LiveMap {
         let result: CheinCopy?
         switch live.statusKey {
         case "accepted": result = CheinCopy(zh: "已采纳", en: "Accepted")
-        case "rejected": result = CheinCopy(zh: "未采纳", en: "Not adopted")
+        case "rejected": result = CheinCopy(zh: "未采纳", en: "Not upheld")
         default: result = nil
         }
         return L16AppealItem(id: live.id, title: title, sub: same(parts.joined(separator: " · ")),

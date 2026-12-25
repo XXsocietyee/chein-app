@@ -50,7 +50,6 @@ struct L14SheetRouter: View {
         case .support: session.t(L14Copy.contactSupport)
         case .pickTitle: session.t(L14Copy.chooseTitle)
         case .send: session.t(L14Copy.sendSheet)
-        case .rules: session.t(L14Copy.rules)
         case .point: session.t(L14Copy.pointDetail)
         case .withdrawal: session.t(L14Copy.withdrawDetail)
         case .stages: session.t(L14Copy.stageGuide)
@@ -61,7 +60,6 @@ struct L14SheetRouter: View {
     private var primary: (label: CheinCopy, run: () -> Void)? {
         switch sheet {
         case .send: (L14Copy.send, { session.sendEmail() })
-        case .rules: (L14Copy.earnInGrowth, { session.go("growth") })
         case .stages: (L14Copy.gotIt, { session.closeSheet() })
         case .withdrawal where session.pickedWithdrawal()?.status == 2:
             (L14Copy.withdrawAgain, { session.showContact = true })
@@ -150,11 +148,6 @@ struct L14SheetRouter: View {
                 counter: "",
                 inset: false
             )
-            primaryButton
-        case .rules:
-            rule(session.t(L14Copy.ruleEarn))
-            rule(session.t(L14Copy.rulePay))
-            rule(session.t(L14Copy.ruleRefund))
             primaryButton
         case .point:
             if let point = session.pickedPoint() {
@@ -257,13 +250,6 @@ struct L14SheetRouter: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(L14Press())
-    }
-
-    private func rule(_ text: String) -> some View {
-        Text("· " + text)
-            .font(.chein(.body))
-            .foregroundStyle(CheinColor.textSecondary)
-            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func stageLine(_ title: String, _ body: String) -> some View {
@@ -537,6 +523,23 @@ struct L14Host: View {
     }
 
     private var nav: some View {
+        CheinPageRow(title: collapsed || session.route.hasInlineTitle ? session.largeTitle() : "", inBar: systemBack,
+                     showsTrailing: hasTrailing) {
+            trailing(glass: false)
+        } row: {
+            navRow
+        }
+    }
+
+    private var hasTrailing: Bool {
+        switch session.route.pageID {
+        case "invoice-list", "withdraw-apply": true
+        case "invoice-title-edit": L14InvoiceTitleEdit.formStates.contains(session.route.state)
+        default: false
+        }
+    }
+
+    private var navRow: some View {
         ZStack {
             Text(session.largeTitle())
                 .font(.chein(.body, weight: .bold))
@@ -547,9 +550,9 @@ struct L14Host: View {
                 .opacity(collapsed || session.route.hasInlineTitle ? 1 : 0)
                 .accessibilityHidden(!(collapsed || session.route.hasInlineTitle))
             HStack(spacing: 0) {
-                if !systemBack { CheinBackButton { session.back() } }
+                CheinBackButton { session.back() }
                 Spacer(minLength: 0)
-                trailing
+                trailing(glass: true)
             }
         }
         .padding(.horizontal, session.route.hasCompactInvoiceLayout ? CheinSpace.side : CheinRadius.xs)
@@ -557,18 +560,26 @@ struct L14Host: View {
         .animation(CheinMotion.glass, value: collapsed)
     }
 
+    /// `glass`: the drawn row's own circle; in the system bar the system draws the glass.
     @ViewBuilder
-    private var trailing: some View {
+    private func trailing(glass: Bool) -> some View {
         switch session.route.pageID {
         case "invoice-list":
             // proto r2 `nav.right`: a glass 抬头 capsule that opens 发票抬头.
-            L14TextNavButton(title: session.t(L14Copy.titlesShort)) { session.go(CheinLink.to("invoice-titles")) }
-                .accessibilityLabel(Text(session.t(L14Copy.invoiceTitles)))
+            Group {
+                if glass {
+                    L14TextNavButton(title: session.t(L14Copy.titlesShort)) { session.go(CheinLink.to("invoice-titles")) }
+                } else {
+                    Button(session.t(L14Copy.titlesShort)) { session.go(CheinLink.to("invoice-titles")) }
+                        .foregroundStyle(CheinColor.textPrimary)
+                }
+            }
+            .accessibilityLabel(Text(session.t(L14Copy.invoiceTitles)))
         case "withdraw-apply":
-            L14IconButton(system: "clock", label: session.t(L14Copy.withdrawHistory), glass: true) { session.go("withdraw-history") }
+            L14IconButton(system: "clock", label: session.t(L14Copy.withdrawHistory), glass: glass) { session.go("withdraw-history") }
         case "invoice-title-edit" where L14InvoiceTitleEdit.formStates.contains(session.route.state):
             // Ref: round glass Help circle top-right (FORMS-REVOLUT §5); proto forms-1219g help → 抬头怎么填 info sheet.
-            L14IconButton(system: "questionmark.circle", label: session.t(L14Copy.help), glass: true) { titleHelp = true }
+            L14IconButton(system: "questionmark.circle", label: session.t(L14Copy.help), glass: glass) { titleHelp = true }
                 .cheinInfoSheet(isPresented: $titleHelp, title: session.t(L14Copy.titleHelpTitle), message: session.t(L14Copy.titleHelpBody), button: session.t(L14Copy.gotIt))
         default:
             Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
@@ -610,14 +621,16 @@ struct L14PeekScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             if !session.route.hasGrowthNavigation {
-                HStack(spacing: 0) {
-                    if session.routes.count > 1 && !systemBack {
-                        CheinBackButton {}
+                CheinPageRow(title: session.route.hasInlineTitle ? session.largeTitle() : "", inBar: systemBack) {
+                    HStack(spacing: 0) {
+                        if session.routes.count > 1 {
+                            CheinBackButton {}
+                        }
+                        Spacer(minLength: 0)
                     }
-                    Spacer(minLength: 0)
+                    .padding(.horizontal, session.route.hasCompactInvoiceLayout ? CheinSpace.side : CheinRadius.xs)
+                    .frame(minHeight: session.route.navigationHeight)
                 }
-                .padding(.horizontal, session.route.hasCompactInvoiceLayout ? CheinSpace.side : CheinRadius.xs)
-                .frame(minHeight: session.route.navigationHeight)
             }
             L14PageSwitch(session: session)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

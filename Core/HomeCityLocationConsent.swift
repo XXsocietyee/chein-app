@@ -81,6 +81,6 @@ extension ComplianceSubject {
     /// Location consents whose AGREE carries `expectedRequestId` and reuses an unresolved request id.
     public var isLocationScene: Bool { self == .homeCityLocation || self == .roamLocation }
     /// An AGREE whose answer was lost is sent again with the same request id (the server keeps one row per request id),
-    /// never with a new one. Location scenes, and the QA-412 photo agreement.
-    public var retriesUnresolvedAgree: Bool { isLocationScene || self == .photoModelProcessing }
+    /// never with a new one. Location scenes, the QA-412 photo agreement, and the sign-up notice of a play ticket.
+    public var retriesUnresolvedAgree: Bool { isLocationScene || self == .photoModelProcessing || self == .signup }
 }

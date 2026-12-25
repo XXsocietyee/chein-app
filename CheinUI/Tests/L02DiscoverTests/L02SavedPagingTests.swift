@@ -114,7 +114,7 @@ struct L02SavedPagingTests {
     @Test func aRemovalWhileReadingMakesThatAnswerStale() {
         var paging = Self.full()
         guard let read = paging.begin() else { Issue.record("no read"); return }
-        #expect(paging.removed("p3"))
+        #expect(paging.removed("p3") == true)
         #expect(paging.reading == nil)
         #expect(paging.receive(ticket: read.ticket, scope: "a", rows: Self.ids(20..<40)) == .stale)
         #expect(paging.ids.count == 19)
@@ -123,7 +123,7 @@ struct L02SavedPagingTests {
 
     @Test func removingAnUnknownRowChangesNothing() {
         var paging = Self.full()
-        #expect(!paging.removed("x"))
+        #expect(paging.removed("x") == false)
         #expect(paging.ids.count == 20)
     }
 

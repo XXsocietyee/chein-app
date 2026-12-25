@@ -149,6 +149,26 @@ struct L08GroupCodeLive {
     let clubID: String?
     let topicID: String?
     let activityID: String?
+
+    /// What the page does first.
+    enum Start: Equatable {
+        /// A session: its code straight away, with or without a theme.
+        case issue
+        /// A theme: its sessions (one session is issued directly).
+        case sessions
+        /// A club: its running themes.
+        case themes
+        /// None of the three: 缺少路线或场次信息.
+        case invalid
+    }
+
+    var start: Start { Self.start(clubID: clubID, topicID: topicID, activityID: activityID) }
+
+    static func start(clubID: String?, topicID: String?, activityID: String?) -> Start {
+        if activityID != nil { return .issue }
+        if topicID != nil { return .sessions }
+        return clubID == nil ? .invalid : .themes
+    }
 }
 
 /// The issued code's picture: the issuer's inline PNG, its https image, or the prototype pattern while loading.
@@ -184,7 +204,9 @@ struct L08GroupCodeImage: View {
                 }
             }
         } else {
-            L08OpQR(seed: ticket.code)
+            // No picture from the issuer: never a drawn pattern that looks like a code but cannot be scanned.
+            CheinPicturePlaceholder(.failed, title: CheinCopy(zh: "二维码加载失败", en: "QR code unavailable").text(lang),
+                                    symbol: "qrcode", fill: Color.clear, ink: CheinPaper.onPrimary)
         }
     }
 }

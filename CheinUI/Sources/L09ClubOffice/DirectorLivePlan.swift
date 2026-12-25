@@ -8,7 +8,7 @@ import Foundation
 // (商家 / 邀请商家, 成员 with phones, 团码, 核销 numbers, 主题 card, 接下来, 场次系列, the 更多 switches, 结束主题)
 // has no entry in the live page.
 
-enum L09DirLivePlan {
+public enum L09DirLivePlan {
     /// What the foot's primary does.
     enum Foot: Equatable {
         case prepare
@@ -164,7 +164,8 @@ enum L09DirLivePlan {
     static func prepWarn(_ desk: L09DirDesk) -> CheinCopy? {
         let open = desk.stations.filter { !stationReady($0) }.count
         if open > 0 { return CheinCopy(zh: "还有 \(open) 个站点未准备", en: open == 1 ? "1 stop isn't ready yet" : "\(open) stops aren't ready yet") }
-        if let line = desk.blockers.first { return CheinCopy(zh: line, en: line) }
+        // The readiness line says what is missing; it is Chinese, so the English page keeps our own.
+        if let line = desk.blockers.first { return L09Reason.words(line, else: CheinCopy(zh: "开始条件未满足", en: "Not ready to start yet")) }
         return nil
     }
 
@@ -182,7 +183,8 @@ enum L09DirLivePlan {
             if let done = team.done, let total = team.total {
                 value = CheinCopy(zh: "\(done) / \(total) 站", en: "\(done) / \(total) stops")
             } else {
-                value = CheinCopy(zh: "—", en: "—")
+                // Unknown progress: no value, never a dash.
+                value = CheinCopy(zh: "", en: "")
             }
             let tone: L09DirTone
             switch team.state {
@@ -194,8 +196,12 @@ enum L09DirLivePlan {
         }
     }
 
+    /// What holds the team up, when the read says so (on the Chinese page), else our word for its state.
     static func teamState(_ team: L09DirTeamLive) -> CheinCopy {
-        if let issue = team.issue { return CheinCopy(zh: issue, en: issue) }
+        L09Reason.words(team.issue, else: stateWord(team))
+    }
+
+    private static func stateWord(_ team: L09DirTeamLive) -> CheinCopy {
         switch team.state {
         case .preparing: return CheinCopy(zh: "准备中", en: "Preparing")
         case .running: return CheinCopy(zh: "进行中", en: "In progress")
@@ -220,6 +226,12 @@ enum L09DirLivePlan {
     }
 
     // MARK: D6 角色分配
+
+    /// A member without a name is 城瘾玩家 / Chein player.
+    static func memberName(_ name: String?) -> CheinCopy {
+        let shown: (zh: String, en: String) = L09OfficeName.person(name)
+        return CheinCopy(zh: shown.zh, en: shown.en)
+    }
 
     static func memberSubtitle(_ member: L09DirMemberLive) -> CheinCopy {
         let team = member.teamName ?? ""
@@ -426,7 +438,7 @@ enum L09DirLivePlan {
 
     /// A failed refresh keeps the last confirmed console, except when the right or the session is gone: then the
     /// page shows that state (no permission, signed out).
-    static func keepLastDesk(shown: L09DirDesk?, next: L09DirLiveState) -> L09DirLiveState {
+    public static func keepLastDesk(shown: L09DirDesk?, next: L09DirLiveState) -> L09DirLiveState {
         guard next.desk == nil, let failure = next.failure, ![.signedOut, .noPermission, .notPrepared].contains(failure),
               let shown else { return next }
         return L09DirLiveState(desk: shown, failure: nil, write: next.write)

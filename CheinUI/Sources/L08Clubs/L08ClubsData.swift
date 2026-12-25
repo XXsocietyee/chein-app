@@ -409,12 +409,15 @@ public struct L08LiveEvent: Sendable, Equatable, Identifiable {
     public let timeZone: String?
     /// The UTC start ("2026-12-20T11:30:00Z"), when sent; it wins over `start` (China time).
     public let startAt: String?
+    /// The server sent a day without a time (`ClubActivityRow.dateOnly`): no time is shown, nothing goes to the calendar.
+    public let dateOnly: Bool
 
     public init(id: String, name: String, address: String, coverURL: String, start: String, status: String,
                 orienteering: Bool, signups: Int?, stations: Int?, kilometres: Double?,
-                timeZone: String? = nil, startAt: String? = nil) {
+                timeZone: String? = nil, startAt: String? = nil, dateOnly: Bool = false) {
         self.timeZone = timeZone
         self.startAt = startAt
+        self.dateOnly = dateOnly
         self.id = id
         self.name = name
         self.address = address
@@ -581,7 +584,7 @@ public enum L08NotifyCheck: Sendable, Equatable {
 /// What the broadcast page shows after 查看结果.
 enum L08NotifyCheckCopy {
     static let earlierSent = CheinCopy(zh: "上一条通知已发出", en: "Your earlier notice was sent")
-    static let noResult = CheinCopy(zh: "暂未收到结果，请稍后再查看", en: "No result yet. Check again later.")
+    static let noResult = CheinCopy(zh: "暂未收到结果，请稍后再查看", en: "No result yet. Check again later")
     /// The line the page says; nil when the page paints the notice itself.
     static func line(_ check: L08NotifyCheck) -> CheinCopy? {
         switch check {

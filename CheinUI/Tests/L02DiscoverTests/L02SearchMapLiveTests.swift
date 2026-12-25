@@ -329,6 +329,12 @@ import Testing
         #expect(mine.nearMe)
     }
 
+    @Test func theFieldFillsTheRowBetweenTheTwoButtons() {
+        #expect(L02SMLogic.fieldWidth(page: 402) == 258)
+        #expect(L02SMLogic.fieldWidth(page: 375) == 231)
+        #expect(L02SMLogic.fieldWidth(page: 0) == nil)
+    }
+
     @Test func onlyAMissingConnectionIsOffline() {
         #expect(L02SMLogic.offline("offline"))
         #expect(!L02SMLogic.offline("unavailable"))
