@@ -350,6 +350,8 @@ struct L10Avatar: View {
         } else {
             Text(String(name.prefix(1)))
                 .font(.chein(.body, weight: .semibold))
+                .minimumScaleFactor(0.5)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(CheinPaper.ink)
                 .frame(width: diameter, height: diameter)
                 .background(CheinColor.secondaryFill, in: Circle())
