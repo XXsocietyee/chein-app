@@ -135,7 +135,15 @@ struct ClubEventPage: View {
 
     private var event: L08MeetEvent? {
         switch source {
-        case .sample: return L08MeetFixture.invite
+        case .sample:
+            // The approved HTML opens on an invitation that is not answered yet, with its date (周五 12月25日 19:30).
+            var open = L08MeetFixture.invite
+            open.title = CheinCopy(zh: "外滩夜行", en: "Bund Night Walk")
+            open.reply = nil
+            open.start = sampleStart
+            open.dateLine = CheinCopy(zh: "周五 12月25日", en: "Fri, Dec 25")
+            open.timeLine = CheinCopy(zh: "19:30", en: "19:30")
+            return open
         case .unavailable: return nil
         case .live: return found?.event
         }
@@ -267,7 +275,7 @@ struct ClubEventPage: View {
             switch current {
             case "error": errorBody
             case "loading": ProgressView().tint(Color.white)
-            default: card(L08MeetFixture.invite, state: current)
+            default: card(event ?? L08MeetFixture.invite, state: current)
             }
         }
     }
@@ -486,7 +494,7 @@ struct ClubEventPage: View {
     }
 
     private var sampleStart: Date {
-        L08MeetDate.parse("2026-12-20 19:30") ?? Date()
+        L08MeetDate.parse("2026-12-25 19:30") ?? Date()
     }
 
     private func openMaps(_ event: L08MeetEvent) {

@@ -110,7 +110,6 @@ enum ARImportCopy {
     static let title = CheinCopy(zh: "导入 AR 模型", en: "Import AR model")
     static let source = CheinCopy(zh: "模型来源", en: "Source")
     static let pasteLink = CheinCopy(zh: "粘贴链接", en: "Paste a link")
-    static let pasteLinkDetail = CheinCopy(zh: "模型文件的地址", en: "Model file address")
     static let fromFiles = CheinCopy(zh: "从「文件」选择", en: "Choose from Files")
     static let fromFilesDetail = CheinCopy(
         zh: "USDZ、GLB、glTF 等 · 最大 \(ARImportFixture.maxMB)MB",
@@ -440,7 +439,7 @@ struct ARModelImportScreen: View {
                     if !draft.filled {
                         Text(ARImportCopy.required.text(lang))
                             .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.destructive)
+                            .foregroundStyle(CheinColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .center)
                             .multilineTextAlignment(.center)
@@ -470,7 +469,7 @@ struct ARModelImportScreen: View {
             } else {
                 GameImportGroupCard {
                     Button { pasteLink() } label: {
-                        GameImportRowLabel(icon: "link", tint: CheinColor.accent, title: Text(ARImportCopy.pasteLink.text(lang)), subtitle: Text(ARImportCopy.pasteLinkDetail.text(lang)), chevron: true)
+                        GameImportRowLabel(icon: "link", tint: CheinColor.accent, title: Text(ARImportCopy.pasteLink.text(lang)), chevron: true)
                     }
                     .buttonStyle(GameImportRowStyle())
                     GameImportRowDivider(inset: GameImportRowLabel.textInset)
