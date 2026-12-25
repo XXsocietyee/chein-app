@@ -80,7 +80,7 @@ class L11WhenWhereTests(unittest.TestCase):
         # ui-3 (PR #1024, #1030): the same sheet now carries the shared map rows (L11LiveAddressSheet / CheinMapApp),
         # still only what is real: no usable address, no map row and no copy row.
         self.assertIn('.cheinSheet(isPresented: $placeOpen, kind: .medium) {', src)
-        self.assertIn('L11LiveAddressSheet(name: place, address: place, onClose: { placeOpen = false })', src)
+        self.assertIn('L11LiveAddressSheet(name: place, address: event.address ?? place, point: event.point, onClose: { placeOpen = false })', src)
         sheet = (ROOT / 'CheinUI/Sources/L11Checkout/LiveAddressSheet.swift').read_text(encoding='utf-8')
         self.assertIn('CheinCopy(zh: "复制地址", en: "Copy address")', sheet)
         self.assertIn('if let text = usableAddress {', sheet)
