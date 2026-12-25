@@ -17,6 +17,8 @@ import L18Publish
 extension L18PublishLive {
     /// The page's own form inside a local envelope. Local only: `ProjectEditContract.payload` copies listed keys only.
     static let l18PageKey = "_l18TopicPage"
+    /// Marks a kept page form the server already has (the copy written after a cloud save). Local only, like the form.
+    static let l18PageSavedKey = "_l18TopicPageSaved"
 
     var l18AccountKey: String? {
         guard let session = l18Session, session.isSignedIn, let account = session.account else { return nil }
@@ -162,6 +164,7 @@ extension L18PublishLive {
                 l18Remember(draft, topicID: topicID, stored: fresh.draft, session: session)
                 // Keep this device's copy on the fresh revision, so reopening restores it without a conflict.
                 wire.baseRevision = fresh.draft.baseRevision
+                wire.preserved[Self.l18PageSavedKey] = .string("1")
                 _ = l18SaveLocal(wire, on: target)
             }
             return .saved(.cloud, topicID: topicID)
@@ -624,7 +627,10 @@ extension L18PublishLive {
         var seed = L18TopicEditSeed(topicID: topicID, draft: Self.l18Draft(from: baseline.draft),
                                     isCloudDraft: baseline.isServerDraft == true, readOnly: readOnly,
                                     limited: baseline.scope == .whitelist)
-        if !readOnly, case .ready(let envelope) = target.restore { seed.page = Self.l18Page(envelope.draft) }
+        if !readOnly, case .ready(let envelope) = target.restore {
+            seed.page = Self.l18Page(envelope.draft)
+            seed.pageSaved = Self.l18PageSaved(envelope.draft)
+        }
         return .loaded(seed)
     }
 }
@@ -723,6 +729,7 @@ extension L18PublishLive {
         l18Remember(draft, topicID: topicID, stored: baseline.draft, session: session)
         guard var wire = await l18Wire(draft, baseline: baseline, coordinator: target, session: session) else { return }
         wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
+        wire.preserved[Self.l18PageSavedKey] = .string("1")
         _ = l18SaveLocal(wire, on: target)
     }
 
@@ -1030,6 +1037,8 @@ extension L18PublishLive {
         guard let text = wire.preserved[l18PageKey]?.text else { return nil }
         return Data(base64Encoded: text)
     }
+
+    static func l18PageSaved(_ wire: ProjectEditDraft) -> Bool { wire.preserved[l18PageSavedKey]?.text == "1" }
 
     /// A blank new-route envelope (only the active-draft pointer's placeholder) is not a draft to offer.
     static func l18IsBlank(_ wire: ProjectEditDraft) -> Bool {

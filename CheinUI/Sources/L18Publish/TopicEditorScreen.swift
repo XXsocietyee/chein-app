@@ -6632,8 +6632,13 @@ extension TopicEditorScreen {
                 liveRestoredCopy = false
                 if let restored = L18TopicForm.restore(seed.page) {
                     form = restored
-                    liveRestoredCopy = true
-                    report(c("已恢复草稿", "Draft restored"))
+                    if seed.pageSaved {
+                        // The copy of the last cloud save: opened as saved, not as a restored change (QA-491).
+                        baseline = restored
+                    } else {
+                        liveRestoredCopy = true
+                        report(c("已恢复草稿", "Draft restored"))
+                    }
                 }
                 liveReadOnly = seed.readOnly
                 liveLimited = seed.limited
