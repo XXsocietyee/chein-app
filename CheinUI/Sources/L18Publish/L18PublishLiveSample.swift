@@ -56,7 +56,11 @@ final class L18PublishLiveSample: L18PublishData {
         return rows.isEmpty ? .empty : .loaded(rows)
     }
 
-    func l18SubmitActivity(_ draft: L18ActivityDraft) async -> L18PublishWriteResult { .failed(message: nil) }
+    /// Stored, after a moment on 正在发布 (`publish-activity@live-sent`).
+    func l18SubmitActivity(_ draft: L18ActivityDraft) async -> L18PublishWriteResult {
+        try? await Task.sleep(nanoseconds: 600_000_000)
+        return .published
+    }
     func l18UploadActivityCover(_ image: Data) async -> L18CoverUploadResult { .unavailable }
     func l18SubmitTopic(_ draft: L18TopicDraft) async -> L18TopicSubmitResult { .failed(message: nil) }
     func l18Partner(topicID: Int, type: String, partnerID: Int) async -> CheinLoad<L18PartnerInfo> { .empty }

@@ -121,6 +121,8 @@ public struct L18PublishScreen: View {
     private var answer: L18ActivityAnswer = .refused
     /// publish-activity's pop-up in a picture (step 2's cover menu, step 3's partner sheet).
     private var opens: PublishActivityScreen.Sheet?
+    /// publish-activity in a picture: sent from step 3.
+    private var sends = false
 
     public init(pageID: String, state: String, params: [String: String] = [:]) {
         var state: String = state
@@ -140,6 +142,9 @@ public struct L18PublishScreen: View {
                 // Steps 2 and 3 with their pop-up open: each presents from its own pushed page.
                 state = picture == "live-cover" ? "step2" : "step3"
                 opens = picture == "live-cover" ? .cover : .collab
+            } else if pageID == "publish-activity", picture == "live-sent" {
+                state = "step3"
+                sends = true
             } else if pageID == "publish-activity", picture != "live" {
                 // live-lost: the send's answer never came; live-earlier: an earlier send had stored its event.
                 state = "failed"
@@ -208,7 +213,7 @@ public struct L18PublishScreen: View {
             }
         case "publish-activity":
             // 我的项目 › 编辑 names the event in `activityId` (a club's `id` is no event).
-            PublishActivityScreen(state: state, answer: answer, opens: opens,
+            PublishActivityScreen(state: state, answer: answer, opens: opens, sends: sends,
                                   editID: CheinData.resolve(L18PublishData.self) == nil ? nil : L18PublishScreen.editActivityID(params))
         case "publish-topic":
             if let topicID = L18TopicSend.topicID(params), CheinData.resolve(L18PublishData.self) != nil {

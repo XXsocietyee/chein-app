@@ -136,11 +136,16 @@ struct PublishActivityScreen: View {
 
     /// Picture states only: the pop-up to open on the step the page starts on.
     private let opens: Sheet?
+    /// Picture states only: what the picture asks for is done once.
+    @State private var pictureAsked = false
+    /// Picture state only: sends the form from step 3 (`@live-sent`).
+    private let sends: Bool
 
-    init(state: String, answer: L18ActivityAnswer = .refused, opens: Sheet? = nil, editID: Int? = nil) {
+    init(state: String, answer: L18ActivityAnswer = .refused, opens: Sheet? = nil, sends: Bool = false, editID: Int? = nil) {
         self.state = state
         self.editID = editID
         self.opens = opens
+        self.sends = sends
         _answer = State(initialValue: answer)
         // One rule at the page itself, whichever link or button led here; the form is never drawn first.
         let closed = state == "normal" && !CheinSessionPage.activityPublishShown && CheinData.resolve(L18PublishData.self) != nil
@@ -185,12 +190,13 @@ struct PublishActivityScreen: View {
                 .animation(CheinMotion.sheet, value: live)
             }
         }
+        .navigationDestination(isPresented: stepShown(1)) { laterSteps }
         .l18SwipeGuard(sheet == nil && ask == nil)
         .onChange(of: state) { _, new in apply(new); presentAudit(new) }
         .onAppear { presentAudit(live) }
         .task { await loadLive() }
         #if DEBUG
-        .task { await openForPicture() }
+        .onAppear { openForPicture() }
         #endif
         .cheinResumesAfterSignIn($signInResume) { live = $0 }
         .cheinHaptic(.selection, trigger: selectTick)
@@ -353,13 +359,14 @@ struct PublishActivityScreen: View {
     // MARK: wizard
 
     /// Step 1 is the cover's root; steps 2 and 3 are pushes, so the system back is 上一步.
-    private var wizard: some View {
-        wizardPage(0)
-            .navigationDestination(isPresented: stepShown(1)) {
-                popups(1) { wizardPage(1) }
-                    .navigationDestination(isPresented: stepShown(2)) {
-                        popups(2) { wizardPage(2) }
-                    }
+    private var wizard: some View { wizardPage(0) }
+
+    /// Steps 2 and 3. They hang on the page itself, not on the wizard: the result, sign-in and permission screens take
+    /// the wizard's place, and a push whose destination has gone never closes (QA-463: 正在发布 stayed after a send).
+    private var laterSteps: some View {
+        popups(1) { wizardPage(1) }
+            .navigationDestination(isPresented: stepShown(2)) {
+                popups(2) { wizardPage(2) }
             }
     }
 
@@ -443,6 +450,14 @@ struct PublishActivityScreen: View {
     private func scrollIfAsked(_ index: Int, _ proxy: ScrollViewProxy, animated: Bool) {
         guard step == index, let target = scrollTarget else { return }
         scrollTarget = nil
+        if target == "answer" {
+            // The message comes in with this change; the page can go to it once it is laid out.
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 350_000_000)
+                withAnimation(CheinMotion.sheet) { proxy.scrollTo(target, anchor: .center) }
+            }
+            return
+        }
         if animated {
             withAnimation(CheinMotion.sheet) { proxy.scrollTo(target, anchor: .center) }
         } else {
@@ -2006,14 +2021,18 @@ struct PublishActivityScreen: View {
     private var catRows: [L18PublishOption] { Self.joined(liveCats, seed?.categories ?? []) ?? [] }
 
     #if DEBUG
+    /// `@live-sent`: 发布 from step 3, so the picture shows whether the result comes to the front.
     /// `@live-cover` / `@live-partner`: the scripted lists, then the pop-up once the step's push has settled.
-    private func openForPicture() async {
-        guard let opens, let data = liveData else { return }
-        await loadOptions(data)
-        // Step 3 is two pushes away; a sheet asked for during a push is dropped.
-        try? await Task.sleep(nanoseconds: 2_000_000_000)
-        guard !Task.isCancelled else { return }
-        sheet = opens
+    /// Not a `.task` of step 1: steps 2 and 3 cover that page, and a covered page's task can be cancelled.
+    private func openForPicture() {
+        guard !pictureAsked, opens != nil || sends || state == "failed", let data = liveData else { return }
+        pictureAsked = true
+        Task { @MainActor in
+            await loadOptions(data)
+            // Step 3 is two pushes away; a sheet asked for during a push is dropped.
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            if sends { submit() } else if let opens { sheet = opens } else { requestScroll("answer") }
+        }
     }
     #endif
 
@@ -2389,8 +2408,6 @@ struct PublishActivityScreen: View {
             sheet = .templates
         case "collab-error", "collab-empty", "collab-more":
             sheet = .collab
-        case "failed", "net-fail":
-            requestScroll("answer", bump: false)
         default:
             break
         }
