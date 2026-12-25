@@ -123,8 +123,8 @@ enum L08MeetFixture {
         L08MeetEvent(
             id: "p1", title: CheinCopy(zh: "外滩夜行档案 · 霓虹拾光", en: "Bund night files · Neon"), cover: "fe-night.jpg",
             month: "12", day: "13",
-            dateLine: CheinCopy(zh: "12月13日 周五", en: "Fri, Dec 13"), timeLine: CheinCopy(zh: "19:30", en: "19:30"),
-            rowLine: CheinCopy(zh: "周五 19:30 · 照片墙 28 张", en: "Fri 19:30 · 28 photos"),
+            dateLine: CheinCopy(zh: "12月13日 周日", en: "Sun, Dec 13"), timeLine: CheinCopy(zh: "19:30", en: "19:30"),
+            rowLine: CheinCopy(zh: "周日 19:30 · 照片墙 28 张", en: "Sun 19:30 · 28 photos"),
             place: CheinCopy(zh: "外白渡桥", en: "Garden Bridge"), address: CheinCopy(zh: "黄浦区", en: "Huangpu"),
             going: nil, cap: nil, ended: true, reply: nil, start: nil, end: nil, topicState: "club-ended"
         ),

@@ -100,7 +100,7 @@ struct L10InviteSendData: Equatable {
         ],
         sessions: [
             L10InviteSession(id: 0, date: CheinCopy(zh: "12月13日 周日", en: "Sun, Dec 13"), time: "19:30", place: CheinCopy(zh: "外白渡桥北", en: "Garden Bridge north")),
-            L10InviteSession(id: 1, date: CheinCopy(zh: "12月20日 周六", en: "Sat, Dec 20"), time: "19:30", place: CheinCopy(zh: "外白渡桥北", en: "Garden Bridge north")),
+            L10InviteSession(id: 1, date: CheinCopy(zh: "12月20日 周日", en: "Sun, Dec 20"), time: "19:30", place: CheinCopy(zh: "外白渡桥北", en: "Garden Bridge north")),
             L10InviteSession(id: 2, date: CheinCopy(zh: "12月27日 周日", en: "Sun, Dec 27"), time: "19:30", place: CheinCopy(zh: "苏河湾", en: "Suhe Bay"))
         ],
         chapters: [
