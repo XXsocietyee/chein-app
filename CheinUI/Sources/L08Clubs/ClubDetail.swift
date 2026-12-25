@@ -630,10 +630,13 @@ struct ClubDetailPage: View {
                     // The bar carries its own fade, so nothing stays behind when it slides away.
                     joinBar
                         .cheinBottomFade()
+                        // The glass of a menu lets the white button through (QA-475); the page keeps its place.
+                        .opacity(menuShown ? 0 : 1)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
             .animation(CheinMotion.push, value: joinHidden)
+            .animation(CheinMotion.push, value: menuShown)
             .animation(CheinMotion.push, value: tab)
         }
         .onPreferenceChange(L08ScrollOffset.self) { y in
@@ -2723,6 +2726,14 @@ struct ClubDetailPage: View {
         .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
         .clipShape(CheinRadius.continuous(CheinRadius.m))
         .id("fold-\(key)")
+    }
+
+    /// A glass menu is over the page: ⋯ of the club, a post or an event.
+    private var menuShown: Bool {
+        switch sheet {
+        case .postMenu, .eventMenu, .holdPost, .holdEvent: return true
+        default: return false
+        }
     }
 
     private var joinBar: some View {
