@@ -316,31 +316,35 @@ struct JourneySettleLivePage: View {
             }
             CheinPaperGroupHeader(CheinCopy(zh: "本局", en: "This run").text(lang))
             CheinPlayGroup {
-                L05RptRow(action: { go(.share) }) {
-                    HStack(spacing: 14) {
-                        if let cover {
+                if let cover {
+                    L05RptRow(action: { go(.share) }) {
+                        HStack(spacing: 14) {
                             cover
                                 .resizable()
                                 .scaledToFill()
                                 .frame(width: 44, height: 44)
                                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 3) {
+                                L05Text(copy: CheinCopy(zh: "纪念票根", en: "Souvenir stub"), style: .body, weight: .medium, color: CheinPaper.ink)
+                                L05Text(copy: CheinCopy(zh: "保存或分享", en: "Save or share"), style: .subhead, color: CheinPaper.ink2)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            Image(systemName: "chevron.right")
+                                .font(.chein(.footnote, weight: .semibold))
+                                .foregroundStyle(CheinPaper.ink.opacity(0.38))
+                                .accessibilityHidden(true)
                         }
-                        VStack(alignment: .leading, spacing: 3) {
-                            L05Text(copy: CheinCopy(zh: "纪念票根", en: "Souvenir stub"), style: .body, weight: .medium, color: CheinPaper.ink)
-                            L05Text(copy: CheinCopy(zh: "保存或分享", en: "Save or share"), style: .subhead, color: CheinPaper.ink2)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        Image(systemName: "chevron.right")
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinPaper.ink.opacity(0.38))
-                            .accessibilityHidden(true)
+                        .padding(.vertical, 10)
+                        .padding(.horizontal, 18)
+                        .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .accessibilityElement(children: .combine)
                     }
-                    .padding(.vertical, 10)
-                    .padding(.horizontal, 18)
-                    .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .accessibilityElement(children: .combine)
+                } else {
+                    // No cover picture: the icon tile of the rows below, so the titles stay in one line.
+                    L05RptPaperRow(lead: .icon("ticket"), title: CheinCopy(zh: "纪念票根", en: "Souvenir stub"),
+                                   subtitle: CheinCopy(zh: "保存或分享", en: "Save or share")) { go(.share) }
                 }
                 L05RptPaperRow(
                     lead: .icon("medal"),
