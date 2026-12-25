@@ -42,6 +42,20 @@ final class ParticipationParityTests: XCTestCase {
         XCTAssertEqual(try record(pass + #","serverNow":1900000000000}"#).listState(now: now), .completed) // past expiresAt by the server's clock
     }
 
+    /// Review on #1249: `refundable: false` closes 取消报名 on a paid order, never on an unpaid one.
+    func testAnUnpaidOrderCanBeCancelledAlthoughNothingIsRefundable() throws {
+        let locked = paid.replacingOccurrences(of: #""refundable":true"#, with: #""refundable":false"#)
+        let unpaid = locked.replacingOccurrences(of: #""registrationStatus":2,"paymentStatus":2"#, with: #""registrationStatus":1,"paymentStatus":1"#)
+        XCTAssertEqual(try record(unpaid).listState(now: early), .pendingPayment)
+        XCTAssertTrue(try record(unpaid).offersCancel(now: early))
+        XCTAssertFalse(try record(locked).offersCancel(now: early))
+        XCTAssertTrue(try record(paid).offersCancel(now: early))
+        let free = locked.replacingOccurrences(of: #""totalAmount":10,"payableAmount":10"#, with: #""totalAmount":0,"payableAmount":0"#)
+        XCTAssertEqual(try record(free).listState(now: early), .notStarted)
+        XCTAssertFalse(try record(free).offersCancel(now: early))
+        XCTAssertFalse(try record(String(paid.dropLast()) + #","topicCompleted":true}"#).offersCancel(now: early))
+    }
+
     func testFreeOrdersSkipNonRefundableButPaidOrdersDoNot() throws {
         let locked = paid.replacingOccurrences(of: #""refundable":true"#, with: #""refundable":false"#)
         XCTAssertEqual(try record(locked).participationStatus(now: early).state, .nonRefundable)

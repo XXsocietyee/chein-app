@@ -51,6 +51,15 @@ public struct ParticipationRecord: Decodable, Equatable, Identifiable {
     }
     /// 我的参与 (QA-483): MP `summarizeOrderState` with the server's 通关 fact, so a finished play is 已完成.
     public func listState(now: Date = Date()) -> OrderLifecycleState { history?.historyState(now: now) ?? order.summary(now: now).state }
+    /// 取消报名 as MP mycanyuinfo offers it: an unpaid order always (the server says `refundable: false` for it, there is
+    /// nothing to refund), a paid one while it is not over and the server doesn't rule a refund out.
+    public func offersCancel(now: Date = Date()) -> Bool {
+        switch listState(now: now) {
+        case .pendingPayment: return true
+        case .notStarted, .inProgress: return order.refundable != false
+        default: return false
+        }
+    }
     /// A paid pass never played: 可使用, under 未开始.
     public func isUnusedPass(now: Date = Date()) -> Bool { history?.showsUnusedPass(now: now) ?? false }
     static func text(_ value: PlayWireValue) -> String? {

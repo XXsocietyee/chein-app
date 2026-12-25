@@ -412,7 +412,7 @@ final class L12PassesLive: L12PassesData {
         let now = Date()
         let code = record.listState(now: now)
         let finished = code == .completed
-        let cancels = canCancel && order.refundable != false && [.pendingPayment, .notStarted, .inProgress].contains(code)
+        let cancels = canCancel && record.offersCancel(now: now)
         let kind = record.isFreeExplore ? "explore" : (record.isTopic ? "topic" : "activity")
         let verified: Bool?
         if order.verificationStatus == 1 {
