@@ -43,15 +43,24 @@ public struct L15AFollowPage: Sendable, Equatable {
 /// One 帖文 card on the viewer's own profile.
 public struct L15APost: Sendable, Equatable, Identifiable {
     public var id: String
-    public var whereWhen: String
+    public var whereWhen: CheinCopy
     public var text: String
     public var pictureURL: String?
 
-    public init(id: String, whereWhen: String, text: String, pictureURL: String?) {
+    public init(id: String, whereWhen: CheinCopy, text: String, pictureURL: String?) {
         self.id = id
         self.whereWhen = whereWhen
         self.text = text
         self.pictureURL = pictureURL
+    }
+
+    /// The card's line: the place and the time, by the same date rule as the feed and the post page (QA-511).
+    public static func line(place: String?, created: String) -> CheinCopy {
+        let when: CheinCopy = CheinPostTime.label(created)
+        func joined(_ time: String) -> String {
+            [place ?? "", time].filter { !$0.isEmpty }.joined(separator: " · ")
+        }
+        return CheinCopy(zh: joined(when.zh), en: joined(when.en))
     }
 }
 

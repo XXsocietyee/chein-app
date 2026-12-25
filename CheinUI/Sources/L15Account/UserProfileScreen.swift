@@ -618,7 +618,7 @@ struct UserProfileScreen: View {
                 } else {
                     VStack(spacing: AccountMetrics.tight) {
                         ForEach(Array(livePosts.enumerated()), id: \.element.id) { index, post in
-                            PostCard(post: (id: post.id, whereWhen: C(post.whereWhen, post.whereWhen), text: C(post.text, post.text), picture: post.pictureURL ?? ""))
+                            PostCard(post: (id: post.id, whereWhen: post.whereWhen, text: C(post.text, post.text), picture: post.pictureURL ?? ""))
                                 .accountRise(index)
                         }
                     }
@@ -688,7 +688,7 @@ struct UserProfileScreen: View {
                 } else {
                     LazyVStack(spacing: AccountMetrics.tight) {
                         ForEach(Array(memberPosts.enumerated()), id: \.element.id) { index, post in
-                            PostCard(post: (id: post.id, whereWhen: C(post.whereWhen, post.whereWhen), text: C(post.text, post.text), picture: post.pictureURL ?? ""))
+                            PostCard(post: (id: post.id, whereWhen: post.whereWhen, text: C(post.text, post.text), picture: post.pictureURL ?? ""))
                                 .accountRise(index)
                                 .onAppear { if index == memberPosts.count - 1 { loadMoreMemberPosts() } }
                         }

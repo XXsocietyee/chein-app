@@ -148,10 +148,8 @@ import SwiftUI
         let context = ProfileAuthorPostsContext(memberID: owner, accountReader: accountReader, squareReader: squareReader)
         let posts: [SquarePost] = controller.visibleRows(for: context)
         let rows: [L15APost] = posts.map { post in
-            let date: String = String(post.createTime.prefix(16))
             let place: String? = Self.trimmed(post.clubName) ?? Self.trimmed(post.address)
-            let parts: [String] = [place, date.isEmpty ? nil : date].compactMap { $0 }
-            return L15APost(id: String(post.id), whereWhen: parts.joined(separator: " · "),
+            return L15APost(id: String(post.id), whereWhen: L15APost.line(place: place, created: post.createTime),
                             text: post.contents ?? "", pictureURL: post.images.first)
         }
         if rows.isEmpty { return .empty }
@@ -615,10 +613,8 @@ import SwiftUI
         let context = ProfileAuthorPostsContext(memberID: id, accountReader: accountReader, squareReader: squareReader)
         let posts: [SquarePost] = controller.visibleRows(for: context)
         let rows: [L15APost] = posts.map { post in
-            let date: String = String(post.createTime.prefix(16))
             let place: String? = Self.trimmed(post.clubName) ?? Self.trimmed(post.address)
-            let parts: [String] = [place, date.isEmpty ? nil : date].compactMap { $0 }
-            return L15APost(id: String(post.id), whereWhen: parts.joined(separator: " · "),
+            return L15APost(id: String(post.id), whereWhen: L15APost.line(place: place, created: post.createTime),
                             text: post.contents ?? "", pictureURL: post.images.first)
         }
         if rows.isEmpty { return .empty }
