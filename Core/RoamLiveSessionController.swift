@@ -140,6 +140,11 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
     public var experienceScopeKey: String? { boundIdentity?.scope.storageKey }
     private var generation = 0
     private var operation: UUID?
+    /// The pulse that is only waiting for a location sample: nothing was sent or saved yet.
+    private var samplingOperation: UUID?
+    /// QA-502: a wait for GPS (up to the provider's 30 s) must not lock 暂停 / 结束漫游; a running read or write does.
+    public var canStop: Bool { !busy || awaitsSample }
+    private var awaitsSample: Bool { operation != nil && operation == samplingOperation }
     private struct UnstartedContinuation {
         let identity: RoamExperienceIdentity
         let generation: Int
@@ -261,6 +266,8 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
             try checkForeground(); guard let location else { throw RoamLiveFailure.unavailable }
             let fix: RoamDeviceFix
             do {
+                samplingOperation = token; changed()
+                defer { if samplingOperation == token { samplingOperation = nil; changed() } }
                 let raw = try await location.currentFix(); try check(token)
                 fix = try accepted(raw)
             } catch where RoamLiveSampleGate.isSampleMiss(error) {
@@ -391,7 +398,15 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
     }
     public func finish() async {
         capturedPlaceMemory = nil
-        guard [.active, .paused].contains(phase), let token = begin() else { return }
+        guard [.active, .paused].contains(phase) else { return }
+        // The end was confirmed while a short read or write ran: end after it instead of dropping the player's choice.
+        while busy, !awaitsSample {
+            try? await Task.sleep(for: .milliseconds(50))
+            guard !Task.isCancelled, [.active, .paused].contains(phase) else { return }
+        }
+        // QA-502: retire a pulse that only waits for GPS; its late sample fails `check` and changes nothing.
+        if awaitsSample { operation = nil; samplingOperation = nil; busy = false }
+        guard let token = begin() else { return }
         defer { end(token) }
         pauseLocalElapsed()
         location?.stop(); previousFix = nil; lastFix = nil; presenceEnabled = false
