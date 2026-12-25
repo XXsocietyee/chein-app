@@ -1,0 +1,66 @@
+import CoreGraphics
+import Testing
+@testable import L06Messages
+
+/// Batch 31: a chat opens with its newest message whole (`L06ChatFoot`).
+struct ChatFootTests {
+    private let list = L06ChatFoot.List(first: "a", count: 6)
+
+    private func foot() -> L06ChatFoot {
+        let foot = L06ChatFoot()
+        foot.viewport = 600
+        return foot
+    }
+
+    @Test func rowsTallerThanEstimatedScrollToTheEnd() {
+        let foot = foot()
+        #expect(!foot.laidOut(height: 600, bottom: 600, list: list))
+        #expect(foot.laidOut(height: 640, bottom: 640, list: list))
+    }
+
+    @Test func messagesAfterTheFirstLayoutScrollToTheEnd() {
+        let foot = foot()
+        #expect(!foot.laidOut(height: 600, bottom: 600, list: .init()))
+        #expect(foot.laidOut(height: 900, bottom: 900, list: list))
+        // On the way down, a row grows.
+        #expect(!foot.laidOut(height: 900, bottom: 750, list: list))
+        #expect(foot.laidOut(height: 940, bottom: 790, list: list))
+    }
+
+    @Test func aReaderOfOlderMessagesStays() {
+        let foot = foot()
+        _ = foot.laidOut(height: 900, bottom: 600, list: list)
+        _ = foot.laidOut(height: 900, bottom: 700, list: list)
+        #expect(!foot.laidOut(height: 1000, bottom: 800, list: list))
+        // Back at the end, growth is followed again.
+        _ = foot.laidOut(height: 1000, bottom: 600, list: list)
+        #expect(foot.laidOut(height: 1050, bottom: 650, list: list))
+    }
+
+    @Test func scrollingUpWhileARowGrowsStays() {
+        let foot = foot()
+        _ = foot.laidOut(height: 900, bottom: 600, list: list)
+        #expect(!foot.laidOut(height: 940, bottom: 800, list: list))
+        #expect(!foot.laidOut(height: 980, bottom: 840, list: list))
+    }
+
+    @Test func anOffsetFirstLayoutStillOpensAtTheEnd() {
+        let foot = foot()
+        _ = foot.laidOut(height: 600, bottom: 650, list: list)
+        #expect(foot.laidOut(height: 640, bottom: 690, list: list))
+    }
+
+    @Test func anOlderPageKeepsTheRowBeingRead() {
+        let foot = foot()
+        _ = foot.laidOut(height: 700, bottom: 600, list: list)
+        let longer = L06ChatFoot.List(first: "z", count: 26)
+        #expect(!foot.laidOut(height: 2600, bottom: 2500, list: longer))
+        #expect(!foot.laidOut(height: 2650, bottom: 2550, list: longer))
+    }
+
+    @Test func aNewMessageIsLeftToItsOwnScroll() {
+        let foot = foot()
+        _ = foot.laidOut(height: 700, bottom: 600, list: list)
+        #expect(!foot.laidOut(height: 750, bottom: 650, list: .init(first: "a", count: 7)))
+    }
+}
