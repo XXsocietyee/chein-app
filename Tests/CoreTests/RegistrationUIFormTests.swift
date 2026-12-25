@@ -61,6 +61,11 @@ final class RegistrationUIFormTests: XCTestCase {
         XCTAssertEqual(RegistrationUIMoney.quoteDisplayCode("RMB"), "CNY")
         XCTAssertNil(RegistrationUIMoney.quoteDisplayCode(nil))
         XCTAssertNil(RegistrationUIMoney.quoteDisplayCode("  "))
+        // QA-512: a quote without a currency is yuan; one with its own keeps it.
+        XCTAssertEqual(RegistrationUIMoney.payableDisplayCode(nil), "CNY")
+        XCTAssertEqual(RegistrationUIMoney.payableDisplayCode(" "), "CNY")
+        XCTAssertEqual(RegistrationUIMoney.payableDisplayCode("RMB"), "CNY")
+        XCTAssertEqual(RegistrationUIMoney.payableDisplayCode("usd"), "USD")
     }
     /// Owner 2026-11-24: one shared MoneyDisplay, two decimals (¥12.50). The live switch stays `.twoDecimals`.
     func testMoneyDisplaySwitchDefaultsToCurrentTwoDecimals() throws {

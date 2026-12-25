@@ -546,10 +546,11 @@ struct RegistrationSheetView: View {
     }
     /// Confirm-dialog amount. The quoted amount is shown even while online payment is closed (the block reason says
     /// so); an unknown amount reads 价格待定, never a bare dash (coordinator 01:50, OWNER GOAL 03:45 P0).
-    private func gatedPayAmount(_ amount: Decimal?) -> String {
+    private func gatedPayAmount(_ amount: Decimal?, currency: String?) -> String {
         guard let amount else { return appLocalized("registration.sheet.priceTBC", locale: locale) }
         if amount == .zero { return appLocalized("registration.sheet.free", locale: locale) }
-        return RegistrationUIMoney.display(amount, locale: locale) ?? appLocalized("registration.sheet.priceTBC", locale: locale)
+        return RegistrationUIMoney.display(amount, locale: locale, currencyCode: RegistrationUIMoney.payableDisplayCode(currency))
+            ?? appLocalized("registration.sheet.priceTBC", locale: locale)
     }
     /// Confirm, 本单不可退 and 退出候补 use the Revolut confirm modal system.
     /// Native audit 1224 #8: the four sign-up confirms are the app's system alert, hosted the way the native L11 pages
@@ -674,7 +675,7 @@ struct RegistrationSheetView: View {
         let nonRefundableSuffix = (!paymentsOpen && review.quote.requiresNonRefundableConfirmation)
             ? "\n\(CoreLoopCopy(locale: locale).tr(NonRefundable24hNotice.modalTitle)): \(CoreLoopCopy(locale: locale).tr(NonRefundable24hNotice.modalContent))"
             : ""
-        return base + gatedPayAmount(review.quote.payAmount) + nonRefundableSuffix
+        return base + gatedPayAmount(review.quote.payAmount, currency: review.quote.currency) + nonRefundableSuffix
     }
     private func confirmRegistration() {
         guard let review = flow.confirmation else { showingConfirmation = false; return }
@@ -1637,7 +1638,8 @@ struct RegistrationSheetView: View {
                     }
                     if Self.positive(quote.couponDeductYuan) {
                         RegistrationAmountRow(key: "registration.form.couponDiscount", amount: quote.couponDeductYuan, deduction: true, currencyCode: RegistrationUIMoney.yuanCurrencyCode)
-                    } else if case .ready(let coupons) = couponPhase {
+                    } else if Self.positive(flow.selectedTicket?.price), case .ready(let coupons) = couponPhase {
+                        // A free ticket has nothing to deduct, so it offers no coupons (as for points and codes).
                         let usableCoupons = coupons.filter(\.usable)
                         if !usableCoupons.isEmpty {
                             LabeledContent {
@@ -1674,8 +1676,10 @@ struct RegistrationSheetView: View {
                     }
                     // Approved `totalRow`: 合计 with the 28 pt amount.
                     RegistrationAmountRow(key: "registration.form.total", amount: quote.payAmount,
-                                           currencyCode: RegistrationUIMoney.quoteDisplayCode(quote.currency),
-                                           verbatimLabel: PlayCloseCopy.text("合计", "Total", locale), strong: true)
+                                           currencyCode: RegistrationUIMoney.payableDisplayCode(quote.currency),
+                                           verbatimLabel: PlayCloseCopy.text("合计", "Total", locale),
+                                           // A free ticket's total reads 免费, like its price above.
+                                           listedPrice: flow.selectedTicket?.price == .zero, strong: true)
                         .accessibilityIdentifier("registration.form.total")
                     if let refundNotice = NonRefundable24hNotice.feeRowNotice(for: quote) {
                         Text(verbatim: CoreLoopCopy(locale: locale).tr(refundNotice))
@@ -2262,7 +2266,9 @@ private struct RegistrationOperationSections: View {
                 }
                 // Approved `checkout-success` 实付 once paid; 总计 while the order still waits for payment.
                 if showsPaymentSection {
+                    // The answer names no currency: the quote it was made from does. Without that quote it stays unknown.
                     RegistrationAmountRow(key: "registration.form.total", amount: result.payableAmount,
+                                          currencyCode: flow.quoteState.quoteValue.map { RegistrationUIMoney.payableDisplayCode($0.currency) },
                                           verbatimLabel: display == .paid ? PlayCloseCopy.text("实付", "Paid", locale) : nil)
                 }
                 // One way to the order: the checked 查看订单 of the result group once it exists, else this link.
