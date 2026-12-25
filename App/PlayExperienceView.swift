@@ -2127,7 +2127,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             }
             // Also shown at the top: the answer row can sit under the keyboard.
             if let refusal { Section { PlayReviewRefusalRow(refusal: refusal, identifier: "playx.review.refusal") } }
-            if let state = model.submitRecovery, state.nodeID == nodeID {
+            if wrongAnswer == nil, let state = model.submitRecovery, state.nodeID == nodeID {
                 Section { PlaySubmitRecoveryRow(state: state, onCheck: model.unresolved ? { Task { await model.load() } } : nil) }
             }
             if let failure = model.arrivalFailure, failure.nodeID == nodeID, node.map({ model.snapshot?.isDone($0) != true }) ?? false {
@@ -2422,7 +2422,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 // F-05: a done, locked or not-yet-ready stop says why and keeps its submit disabled.
                 let blocker = model.reviewRefusal(nodeID: nodeID)
                 if answerPhase == .idle, let shown = refusal ?? blocker, shown != .busy { PlayReviewRefusalRow(refusal: shown) }
-                if answerPhase == .idle, let rejectionText {
+                if answerPhase == .idle, let rejectionText = rejectionText ?? wrongAnswer.map({ $0.message ?? appLocalized("playx.answer.wrongDefault", locale: locale) }) {
                     Label { Text(verbatim: rejectionText).fixedSize(horizontal: false, vertical: true) } icon: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(palette.danger).accessibilityHidden(true)
                     }
@@ -2801,10 +2801,19 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                                     isCurrentRead: model.hasCurrentMediaSnapshot, unresolved: model.unresolved).state
     }
     /// QA-095: see `PlayTaskOutcomePresentation.showsCard`.
+    /// QA-450: the server judged this stop's last answer wrong. That is part of the play, not a fault: the reason stands
+    /// beside 提交, without the result card or the recovery row.
+    private var wrongAnswer: PlayCommandRefusal? {
+        guard let node, !nodeDone, !model.unresolved,
+              PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node) == .answer,
+              case .failed(let failedID, let refusal)? = model.submitRecovery, failedID == nodeID, refusal.answerWrong else { return nil }
+        return refusal
+    }
     private var showsOutcomeCard: Bool {
         let recovery = model.submitRecovery.map { $0.nodeID == nodeID } ?? false
         // An unsynced run keeps the card, whose refresh replaces the status card's 立即同步 here.
         let unsynced = model.remoteRunSaveFailed || model.routeNotice == .unsynced
+        if wrongAnswer != nil, !unsynced, outcomeState != .submitting { return false }
         return PlayTaskOutcomePresentation.showsCard(state: outcomeState, unresolved: model.unresolved,
                                                      hasIssue: model.issue != nil || unsynced, hasRecovery: recovery,
                                                      recordedDone: nodeDone, hasNode: node != nil)
