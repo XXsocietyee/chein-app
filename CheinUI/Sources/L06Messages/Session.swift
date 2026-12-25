@@ -91,7 +91,10 @@ enum L06Nav {
 
 @MainActor
 final class L06Session: ObservableObject {
-    @Published var stack: [L06Route]
+    @Published var stack: [L06Route] {
+        // QA-501: a chat's own pushes close the keyboard in the tap itself, before the page below is covered.
+        didSet { CheinPushKeyboard.close(from: oldValue.count, to: stack.count) }
+    }
     @Published var context: [String: String]
     @Published var toastText: String?
     @Published var dialog: L06Dialog?

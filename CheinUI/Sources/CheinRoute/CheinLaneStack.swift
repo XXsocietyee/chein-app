@@ -7,6 +7,19 @@ import UIKit
 import os
 #endif
 
+/// QA-501: a page pushed while the keyboard is up gets the keyboard back on the return without its height, and the
+/// input row of the page below lies behind it. So the keyboard closes before a push, at once (a `FocusState` only acts
+/// in the next update). A pushed page that focuses its own field still brings the keyboard up.
+@MainActor
+public enum CheinPushKeyboard {
+    public static func close(from old: Int, to new: Int) {
+        #if os(iOS)
+        guard new > old else { return }
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #endif
+    }
+}
+
 /// The one `NavigationStack` of a presentation (tab root, sheet, cover). SwiftUI traps
 /// (`AnyNavigationPath.Error.comparisonTypeMismatch` in `NavigationColumnState.boundPathChange`) when a
 /// stack is nested inside another stack's destination, so a lane opened inside a stack never builds its
@@ -15,7 +28,10 @@ import os
 public final class CheinStackHost: ObservableObject {
     /// A push starts the `page.open` interval; the pushed page's first committed frame ends it (O6).
     @Published public var path = NavigationPath() {
-        didSet { if path.count > oldValue.count { CheinPerf.beginPending(.openPage) } }
+        didSet {
+            CheinPushKeyboard.close(from: oldValue.count, to: path.count)
+            if path.count > oldValue.count { CheinPerf.beginPending(.openPage) }
+        }
     }
     private var pages: [UUID: (Any) -> AnyView] = [:]
 
@@ -426,6 +442,7 @@ private struct CheinHostedLane<Route: Hashable, Root: View, Page: View>: View {
     var body: some View {
         root
             .modifier(CheinChainedPush(path: $path, index: 0, page: page))
+            .onChange(of: path.count) { old, new in CheinPushKeyboard.close(from: old, to: new) }
             .environment(\.cheinLocalBack, rootPop ?? localBack)
             .environment(\.cheinLanePop, rootPop)
             // QA-257: a hosted root that something pushed is a pushed page; the bar already shows the system back.
