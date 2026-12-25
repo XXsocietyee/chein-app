@@ -84,3 +84,21 @@ private let nextMorning = Date(timeIntervalSince1970: 1_797_084_000)
         #expect(L13LiveMap.playParams(order).isEmpty)
     }
 }
+
+/// QA-453: a row of 积分明细 reads on the phone's clock; in China it stays as the server sent it.
+@Test func pointsReadOnThePhonesClock() {
+    let losAngeles = TimeZone(identifier: "America/Los_Angeles")!
+    #expect(L14WalletLive.pointTime("2026-12-25 08:04:17", zone: losAngeles) == "2026-12-24 16:04:17")
+    #expect(L14WalletLive.pointTime("2026-12-25 08:04:17", zone: shanghai) == "2026-12-25 08:04:17")
+    // The row stands under the month it shows.
+    #expect(L14WalletLive.pointTime(" 2027-01-01 09:00:00 ", zone: losAngeles).hasPrefix("2026-12"))
+    #expect(L14WalletLive.pointTime(nil, zone: losAngeles) == "")
+}
+
+/// QA-437 on the theme page: a ticket's session follows the event's zone; a day without a time never moves.
+@Test func themeTicketTimesFollowTheEventRule() {
+    #expect(L17TopicsLiveFormat.ticketTime(start: "2026-12-12 08:30:00", end: "2026-12-12 10:30:00", zone: newYork)
+            == "2026-12-11 19:30:00 – 2026-12-11 21:30:00")
+    #expect(L17TopicsLiveFormat.ticketTime(start: "2026-12-12 08:30", end: nil, zone: shanghai) == "2026-12-12 08:30")
+    #expect(L17TopicsLiveFormat.ticketTime(start: "2026-12-12", end: "", zone: newYork) == "2026-12-12")
+}
