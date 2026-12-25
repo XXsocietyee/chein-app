@@ -300,6 +300,11 @@ public enum CheinApp {
             if id == "ticket-detail", (params["id"] ?? "").isEmpty || params["id"] == "k1" {
                 return AnyView(lane.screen("ticket-wallet", state: "normal", params: [:], lang: lang).cheinRoleBoundary().cheinPageMarker("ticket-wallet"))
             }
+            // One badge wall (coordinator 12-25, QA-497): in the live app `badges` is `p3-badge-wall`. The review host keeps
+            // both pages for their pictures.
+            if id == "badges", CheinData.liveFlag, !CheinApp.previewHost, let wall = CheinLane.owner["p3-badge-wall"] {
+                return AnyView(wall.screen("p3-badge-wall", state: "normal", params: [:], lang: lang).cheinRoleBoundary().cheinPageMarker("p3-badge-wall"))
+            }
             // U10d: every routed page is a role boundary; while it is on screen its role sets the presentation's scheme.
             return AnyView(lane.screen(id, state: state, params: params, lang: lang).cheinRoleBoundary().cheinPageMarker(id))
         }

@@ -46,13 +46,15 @@ enum L16LiveMap {
     }
 
     static func badgeGroups(_ live: [L16LiveBadge]) -> [L16BadgeGroup] {
-        var order: [String] = []
+        var order: [CheinCopy] = []
         var buckets: [String: [L16Badge]] = [:]
         for (i, item) in live.enumerated() {
-            if buckets[item.group] == nil { order.append(item.group); buckets[item.group] = [] }
-            buckets[item.group]?.append(badge(item, index: i))
+            // By the shown title: two codes with the same words are one group (a group's id is its title).
+            let title = groupTitle(item.group)
+            if buckets[title.zh] == nil { order.append(title); buckets[title.zh] = [] }
+            buckets[title.zh]?.append(badge(item, index: i))
         }
-        return order.map { key in L16BadgeGroup(title: groupTitle(key), items: buckets[key] ?? []) }
+        return order.map { title in L16BadgeGroup(title: title, items: buckets[title.zh] ?? []) }
     }
 
     // MARK: leaderboard

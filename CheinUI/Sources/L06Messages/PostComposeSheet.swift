@@ -417,6 +417,12 @@ struct PostComposeView: View {
 
     private func openDrafts() {
         reloadDrafts()
+        // QA-499: with the keyboard up, the system brings it back on the return without its height, and the foot with 发布
+        // lies behind it. So it closes before the push (at once: `typing` alone only acts in the next update).
+        typing = false
+        #if os(iOS)
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #endif
         draftsShown = true
     }
 

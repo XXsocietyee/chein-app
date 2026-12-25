@@ -92,6 +92,22 @@ enum L16GrowthContract {
     #expect(L16Dest(pageID: "report", state: "normal").liveTargetID == nil)
 }
 
+@Test func everyWayToTheBadgesShowsTheOneWall() {
+    #expect(L16Dest(pageID: "badges", state: "normal").showsBadgeWall)
+    #expect(L16Dest(pageID: "collection-book", state: "normal", param: "badge").showsBadgeWall)
+    #expect(!L16Dest(pageID: "collection-book", state: "normal", param: "seal").showsBadgeWall)
+    #expect(!L16Dest(pageID: "badge-3d", state: "normal").showsBadgeWall)
+}
+
+@Test func badgeGroupsWithTheSameWordsAreOne() {
+    func live(_ code: String, _ group: String) -> L16LiveBadge {
+        L16LiveBadge(code: code, name: code, nameEn: nil, iconURL: nil, earnedAt: nil, about: nil, condition: nil, group: group)
+    }
+    let groups = L16LiveMap.badgeGroups([live("a", "EXPLORE"), live("b", ""), live("c", "NEW_CODE"), live("d", "CO_CREATE"), live("e", "COCREATE")])
+    #expect(groups.map(\.title.zh) == ["探索", "徽章", "共创"])
+    #expect(groups.map(\.items.count) == [1, 2, 2])
+}
+
 @Test func liveReportHistoryIsNative() {
     for page in ["report-list", "report-detail"] {
         let dest = L16Dest(pageID: page, state: "normal", param: "12")

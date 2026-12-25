@@ -96,6 +96,9 @@ struct L16Dest: Identifiable {
         }
     }
 
+    /// One badge wall in the app (coordinator 12-25, QA-497): with live data every way to `badges` shows `p3-badge-wall`.
+    var showsBadgeWall: Bool { pageID == "badges" || (pageID == "collection-book" && growthSessionID == "badges") }
+
     /// With live data registered (signed in): the native page shown instead of the borrowed old screen.
     /// Own pages read L16GrowthData; borrowed sections open the other lane's native page (all in
     /// `CheinSessionPage.nativeWhenLive`, so the central router does not bridge them either).
@@ -1430,7 +1433,10 @@ public struct L16Screen: View {
 
     @ViewBuilder
     private func page(_ dest: L16Dest) -> some View {
-        if L16Live.data != nil, let target = dest.liveTargetID {
+        if L16Live.data != nil, sessionPage != nil, dest.showsBadgeWall {
+            CheinRoutedPage(id: "p3-badge-wall")
+                .environment(\.cheinLocalBack, { bus.pop() })
+        } else if L16Live.data != nil, let target = dest.liveTargetID {
             livePage(dest, target: target)
         } else if let sessionPage, let entry = dest.growthSessionID {
             if let path = CheinSessionPage.path(for: entry) {
