@@ -347,17 +347,36 @@ struct PublishActivityScreen: View {
     private var permission: some View {
         ScrollView {
             // Prototype r2: R.empty(lock, 需要主理人身份) with the one action 申请成为主理人.
-            L18Cuv(
-                icon: "lock.fill",
-                title: CheinCopy(zh: "需要主理人身份", en: "Hosts only"),
-                // The reason of the refusal where it reads as one (`L18Reason`), else our own line.
-                detail: L18Reason.words(denyReason ?? "", else: CheinCopy(zh: "主理人才能发布单场活动", en: "Only hosts can publish events")),
-                button: CheinCopy(zh: "申请成为主理人", en: "Become a host")
-            ) {
-                applied = true
-                pushPage("club-apply")
+            if let limit = Self.eventLimit(denyReason) {
+                // A host with as many events as the account may have: not a missing role (QA-486).
+                L18Cuv(
+                    icon: "calendar",
+                    title: CheinCopy(zh: "已达活动数量上限" + (limit.isEmpty ? "" : "（\(limit)）"), en: "Event limit reached" + (limit.isEmpty ? "" : " (\(limit))")),
+                    button: CheinCopy(zh: "查看我的项目", en: "View my projects")
+                ) {
+                    applied = true
+                    pushPage("my-projects")
+                }
+            } else {
+                L18Cuv(
+                    icon: "lock.fill",
+                    title: CheinCopy(zh: "需要主理人身份", en: "Hosts only"),
+                    // The reason of the refusal where it reads as one (`L18Reason`), else our own line.
+                    detail: L18Reason.words(denyReason ?? "", else: CheinCopy(zh: "主理人才能发布单场活动", en: "Only hosts can publish events")),
+                    button: CheinCopy(zh: "申请成为主理人", en: "Become a host")
+                ) {
+                    applied = true
+                    pushPage("club-apply")
+                }
             }
         }
+    }
+
+    /// The refusal is the account's event limit: its number, "" when the answer names none; nil for any other.
+    private static func eventLimit(_ reason: String?) -> String? {
+        guard let reason, reason.contains("数量上限") else { return nil }
+        let digits = reason.drop { !$0.isNumber }.prefix { $0.isNumber }
+        return String(digits)
     }
 
     // MARK: wizard
@@ -1993,8 +2012,11 @@ struct PublishActivityScreen: View {
         applied = false
         // Prototype `checking`: the identity / permission precheck; then `loading` while the pickers load.
         live = "checking"
-        let access = await data.l18ActivityAccess()
-        guard access == .allowed else { return applyAccess(access) }
+        // The precheck is for a new event (role, event limit). Whether an event may be edited, its own read says (QA-486).
+        if !isEdit {
+            let access = await data.l18ActivityAccess()
+            guard access == .allowed else { return applyAccess(access) }
+        }
         live = "loading"
         await loadOptions(data)
         if let editID {
@@ -2008,7 +2030,7 @@ struct PublishActivityScreen: View {
                 return
             }
         }
-        applyAccess(access)
+        applyAccess(.allowed)
     }
 
     /// 编辑: the form holds the event as the server has it.
@@ -2201,13 +2223,14 @@ struct PublishActivityScreen: View {
         retrying = true
         if let data = liveData {
             Task { @MainActor in
-                let access = await data.l18ActivityAccess()
-                retrying = false
-                // An event being edited is read before its form opens.
-                if isEdit, access == .allowed {
+                // An event being edited is read again; the precheck is only for a new one.
+                if isEdit {
+                    retrying = false
                     await loadLive()
                     return
                 }
+                let access = await data.l18ActivityAccess()
+                retrying = false
                 applyAccess(access)
                 if access == .allowed {
                     successTick += 1
