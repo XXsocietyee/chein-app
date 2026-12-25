@@ -137,6 +137,8 @@ struct L03Map: View {
                         let on = !showFog || lit.contains(district.id)
                         Text(district.name.text(lang))
                             .font(.chein(.caption, weight: .semibold))
+                            // Part of the drawn map: bigger names run over each other (largest text, pictures 31).
+                            .dynamicTypeSize(...DynamicTypeSize.large)
                             .foregroundStyle(on ? L03MapInk.labelLit : L03MapInk.label)
                             .lineLimit(1)
                             .fixedSize()

@@ -282,6 +282,8 @@ struct L01RoamMapScreen: View {
                 .padding(.bottom, 10)
             }
             .frame(width: L01RoamWalkMetric.liveWidth, height: L01RoamWalkMetric.liveHeight)
+            // A card of one size over the map: its three lines stop growing where they still fit.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .clipShape(CheinRadius.continuous(L01RoamWalkMetric.acRadius))
             .contentShape(CheinRadius.continuous(L01RoamWalkMetric.acRadius))
         }
@@ -379,6 +381,8 @@ struct L01RoamMapScreen: View {
                 fogStat("0", CheinCopy(zh: "条走完", en: "Finished"), alignment: .center)
                 fogStat("0", CheinCopy(zh: "圈住", en: "Enclosed"), alignment: .trailing)
             }
+            // Three labels in one row: up to here 走过的街 and 条走完 are whole.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
         .padding(.horizontal, 20)
         .padding(.top, 8)
