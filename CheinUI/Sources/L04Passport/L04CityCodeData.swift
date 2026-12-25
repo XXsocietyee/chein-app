@@ -124,7 +124,8 @@ struct CityCodeLivePage: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.top, CheinSpace.sectionTop + CheinSpace.side + CheinRadius.m)
+            // The system bar is the 44 pt nav on a push.
+            .padding(.top, hasSystemBack ? CheinSpace.titleToContent : CheinSpace.sectionTop + CheinSpace.side + CheinRadius.m)
         }
     }
 
@@ -192,7 +193,8 @@ struct CityCodeLivePage: View {
         .padding(25)
         .frame(maxWidth: 312)
         .background(cardFill, in: CheinRadius.continuous(CheinRadius.m))
-        .overlay(alignment: .topTrailing) { close }
+        // One way out: the ✕ only where the system bar shows no back.
+        .overlay(alignment: .topTrailing) { if !hasSystemBack { close } }
         .padding(.horizontal, CheinSpace.side)
     }
 
