@@ -909,7 +909,7 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(wire.text(.startDate) == "2030-01-05 19:30:00")
     #expect(wire.text(.endDate) == source.text(.endDate))
     #expect(wire.text(.latitude) == "31.24310")
-    #expect(wire.text(.templateId).isEmpty)
+    #expect(wire.text(.templateId).isEmpty == true)
     #expect(wire.collaborators == [7])
     #expect(wire.tickets?.map(\.id) == [81, nil])
     #expect(wire.tickets?.first?.note == "含饮料")
