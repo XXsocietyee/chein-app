@@ -109,6 +109,8 @@ struct L14Tile: View {
     var body: some View {
         Image(systemName: lead.symbol)
             .font(.chein(.footnote, weight: .semibold))
+            // The tile keeps its size, so its symbol stops growing before the tile's edge.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .symbolRenderingMode(.monochrome)
             .foregroundStyle(lead.tint)
             .frame(width: 40, height: 40)
@@ -250,15 +252,16 @@ struct L14ValueColumn: View {
                     .fixedSize(horizontal: true, vertical: true)
             }
             if let word {
+                // Largest text: a long status (未成功 · 已退回) wraps, or it pushes the page past both edges.
                 CheinStatusDot(word, tone: tone.dot)
-                    .fixedSize(horizontal: true, vertical: true)
+                    .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
             }
             if let caption {
                 Text(caption)
                     .font(.chein(.footnote))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: true, vertical: true)
+                    .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
             }
         }
     }

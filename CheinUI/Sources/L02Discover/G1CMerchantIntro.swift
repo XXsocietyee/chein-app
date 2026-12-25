@@ -245,6 +245,8 @@ struct G1CMerchantIntro: View {
             VStack(alignment: .leading, spacing: 0) {
                 Image(systemName: item.symbol)
                     .font(.chein(.body, weight: .semibold))
+                    // The tile keeps its size, so its symbol stops growing before the tile's edge.
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
                     .foregroundStyle(m.primaryText)
                     .frame(width: 34, height: 34)
                     .background(item.tint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
