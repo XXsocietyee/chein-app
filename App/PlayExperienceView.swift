@@ -651,7 +651,7 @@ struct PlayThemeMusicKey: Equatable {
                     VStack(alignment: .leading, spacing: CYSpacing.md) {
                         HStack(alignment: .center, spacing: CYSpacing.sm) {
                             CYStatusChip(
-                                LocalizedStringKey("playx.task." + PlayNodeTask.resolve(mode: snapshot.result.mode, node: node).rawValue),
+                                LocalizedStringKey("playx.task." + model.nodeTask(for: node).rawValue),
                                 tone: .info,
                                 systemImage: "flag.fill"
                             )
@@ -2239,7 +2239,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 guard old == .submitting else { return }
                 if new == .completed {
                     if let node {
-                        let task = PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node)
+                        let task = model.nodeTask(for: node)
                         if task == .arrive || task == .scan {
                             if let celebrations {
                                 // The check-in is one moment: the seal presses with its own single success haptic. It
@@ -2352,7 +2352,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
 
     @ViewBuilder
     private func nodeAnswerSection(node: PlayNode, context: PlayInteractionContext?) -> some View {
-        if PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node) == .answer {
+        if model.nodeTask(for: node) == .answer {
             Section("playx.answer") {
                 if let options = node.options, node.validationMethod == 3 {
                     // N-PLAY-MAP (r10): keyed options (A / B / C) as plain List rows with a checkmark
@@ -2511,7 +2511,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 .playPushedRuntime(pushedRuntime)
             }
         }
-        let resolvedTask = PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node)
+        let resolvedTask = model.nodeTask(for: node)
         let arrivalReplacesDevice = !scanArrival && arrival?.offer(for: node.id) != nil && (resolvedTask == .arrive || resolvedTask == .merchantScan)
         // Answer and preference already have their own submit path; the device block would only print 暂不支持.
         let deviceTask = scanArrival && resolvedTask == .arrive ? PlayNodeTask.scan : resolvedTask
@@ -2528,7 +2528,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             HStack(spacing: CYSpacing.sm) {
                 if let snapshot = model.snapshot {
                     CYStatusChip(
-                        LocalizedStringKey("playx.task." + PlayNodeTask.resolve(mode: snapshot.result.mode, node: node).rawValue),
+                        LocalizedStringKey("playx.task." + model.nodeTask(for: node).rawValue),
                         tone: .info,
                         systemImage: "flag.fill"
                     )
@@ -2603,7 +2603,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 .disabled(continuedWithoutPhoto)
                 .accessibilityIdentifier("playkit.photo.continueWithout")
             }
-            if node.validationMethod == 2, let requirement = node.photoRequirement, !requirement.isEmpty {
+            if node.validationMethod == 2, model.nodeTask(for: node) != .arrive, let requirement = node.photoRequirement, !requirement.isEmpty {
                 Text(verbatim: requirement)
                     .cyText(.cardTitle)
                     .foregroundStyle(palette.textPrimary)

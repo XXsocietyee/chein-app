@@ -249,6 +249,8 @@ public struct PlayCompletionReview: Equatable {
     private let interactionOwner = UUID()
     private var generation: UInt64 = 0
     private var advancedReadyNodeIDs: Set<Int> = []
+    /// QA-451: stops whose photo the player went on without, and which the server then finishes by arrival.
+    private var arrivesWithoutPhotoNodeIDs: Set<Int> = []
     private var hintUnknownNodes: Set<Int> = []
     private var unknownHintRequests: [String: [Int: Int]] = [:]
     /// MP sound-prefs.js `member`: the account the two sound switches are stored under on this device.
@@ -316,7 +318,7 @@ public struct PlayCompletionReview: Equatable {
     private func retireChildRead(generation request: UInt64) {
         guard generation == request else { return }
         generation &+= 1; loadedSession = nil; snapshot = nil; castPayload = .null; extras = [:]; showsLastGoodRead = false
-        reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; advancedReadyNodeIDs = []
+        reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; advancedReadyNodeIDs = []; arrivesWithoutPhotoNodeIDs = []
         // Keep durable completion/pause records and pending thought keys intact.
         // Nothing about a changed mode proves an earlier mutation's outcome.
         thoughtSyncNonce = UUID(); thoughtSyncInFlight = false
@@ -356,7 +358,7 @@ public struct PlayCompletionReview: Equatable {
         guard let session = currentSession(), scope.isValid else { phase = .failed; issue = .staleSession; return }
         if authorityOwner != session {
             reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; leadNotice = nil
-            advancedReadyNodeIDs = []; submitRecovery = nil; arrivalFailure = nil
+            advancedReadyNodeIDs = []; arrivesWithoutPhotoNodeIDs = []; submitRecovery = nil; arrivalFailure = nil
             hintUnknownNodes = Set((unknownHintRequests[PlayRunStorageKey.make(session: session, scope: scope)] ?? [:]).keys)
             leaderOutcomeUnknown = unknownLeaderKeys.contains(PlayRunStorageKey.make(session: session, scope: scope))
             authorityOwner = session
@@ -422,7 +424,7 @@ public struct PlayCompletionReview: Equatable {
             let mode = PlayGameplayMode(serverValue: snapshot.result.mode)
             if authorityMode != mode {
                 reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false
-                advancedReadyNodeIDs = []
+                advancedReadyNodeIDs = []; arrivesWithoutPhotoNodeIDs = []
             }
             authorityMode = mode
             if mode == .cityOrientation { nodesOfflineCache?.write(rawNodes, key: key) }
@@ -512,6 +514,16 @@ public struct PlayCompletionReview: Equatable {
         case .topic: guard state.activityID == 0 else { throw PlayExperienceError.invalidAction }
         }
         advancedReadyNodeIDs.insert(state.nodeID)
+        if state.playKit["photoCheck"]["finishByArrive"].bool == true { arrivesWithoutPhotoNodeIDs.insert(state.nodeID) }
+        else { arrivesWithoutPhotoNodeIDs.remove(state.nodeID) }
+    }
+    /// What the stop asks for now. QA-451: after 不拍照继续 the server sends `photoCheck.finishByArrive`, and a plain
+    /// photo stop then ends with 我已到达 instead of asking for the photo again. Older servers never send the field, so
+    /// the photo stays. Not for a filter photo, nor for a store in free exploration (its own tasks).
+    public func nodeTask(for node: PlayNode) -> PlayNodeTask {
+        let task = PlayNodeTask.resolve(mode: snapshot?.result.mode, node: node)
+        guard task == .photo, node.sensorType != "filter_shot", arrivesWithoutPhotoNodeIDs.contains(node.id) else { return task }
+        return .arrive
     }
     /// UI/provider callbacks must present the authority captured when offered.
     public func review(nodeID: Int, evidence: PlayCompletionEvidence, context: PlayInteractionContext?, start: PlayRunStartRequest? = nil) throws -> PlayCompletionReview {
@@ -548,7 +560,7 @@ public struct PlayCompletionReview: Equatable {
         } else {
             guard gameplayMode == .cityOrientation else { throw PlayExperienceError.unsupported }
             guard !node.hasAdvancedPrerequisite || advancedReadyNodeIDs.contains(nodeID) else { throw PlayExperienceError.invalidAction }
-            task = PlayNodeTask.resolve(mode: snapshot.result.mode, node: node)
+            task = nodeTask(for: node)
         }
         switch (task, evidence) {
         case (.answer, .answer(let text, _)):
@@ -1241,7 +1253,7 @@ public struct PlayCompletionReview: Equatable {
         chapterStories = [:]; corridorBeats = []; storyVariables = [:]; storyVoices = [:]; storyThoughts = []
         compatibility = nil; contentVersion = nil
         generation &+= 1; loadedSession = nil; authorityMode = nil; snapshot = nil; showsLastGoodRead = false; castPayload = .null; extras = [:]; reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; cachedCompletion = nil
-        ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; advancedReadyNodeIDs = []; clock.restore(nil); phase = .idle
+        ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; advancedReadyNodeIDs = []; arrivesWithoutPhotoNodeIDs = []; clock.restore(nil); phase = .idle
         submitRecovery = nil; arrivalFailure = nil
     }
     private func landed(_ review: PlayCompletionIntent, snapshot: PlaySnapshot) -> Bool {

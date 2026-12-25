@@ -79,6 +79,50 @@ import FoundationNetworking
         XCTAssertEqual(posts(wire), 0)
     }
 
+    // MARK: QA-449, which stop has a special game
+
+    private func arriveStop(_ extra: String) -> String {
+        #"{"nodeId":701,"name":"Synthetic stop","done":false,"arrived":false,"validationMethod":0\#(extra)}"#
+    }
+
+    func testOnlyAnEnabledGameSectionComesBeforeTheBasicTask() throws {
+        func first(_ extra: String) throws -> Bool {
+            try XCTUnwrap(snapshot(nodes([arriveStop(extra)])).visibleNodes.first).hasAdvancedPrerequisite
+        }
+        // As the server sends it: every section, most of them off, plus plain settings.
+        let settings = #""schemaVersion":1,"present":"INLINE","mistakeCooldownSec":5,"corridorBeats":[],"coinFlip":{"enabled":false},"qa":{"enabled":false}"#
+        XCTAssertFalse(try first(#","advancedConfigJson":{\#(settings)}"#))
+        XCTAssertFalse(try first(#","advancedConfigJson":{\#(settings),"check":{"enabled":true,"tier":"easy"}}"#), "a check of the journey")
+        XCTAssertFalse(try first(#","advancedConfigJson":{\#(settings),"hintChallenge":{"enabled":true}}"#))
+        XCTAssertFalse(try first(#","advancedConfigJson":" ""#))
+        XCTAssertFalse(try first(#","advancedConfigJson":null"#))
+        // The server names a check with its own results by sending the state.
+        XCTAssertTrue(try first(#","advancedConfigJson":{"check":{"enabled":true}},"advancedGameState":"NOT_STARTED""#))
+        XCTAssertTrue(try first(#","advancedConfigJson":{\#(settings),"estimate":{"enabled":true}}"#))
+        XCTAssertTrue(try first(#","advancedConfigJson":{"laterGame":{"enabled":true}}"#))
+        XCTAssertTrue(try first(#","advancedConfigJson":"{broken""#), "unreadable settings never open the basic task")
+    }
+
+    func testCheckOnlyStopSendsTheArrival() async throws {
+        let (model, wire) = try await coordinator(nodes([node(702).replacingOccurrences(of: #""done":false"#, with: #""done":true"#),
+            arriveStop(#","advancedConfigJson":{"schemaVersion":1,"check":{"enabled":true}}"#)], doneCount: 1))
+        wire.responses["/fixture/api/play/arrive"] = .reply(PlayExperienceSyntheticFixtures.envelope(#"{"nodeId":701,"firstTime":true,"done":2,"total":2}"#), 200)
+        let arrival = PlayArrivalService(runtime: model, location: nil)
+        XCTAssertEqual(arrival.offer(for: 701), .stationTap)
+        await arrival.arrive(nodeID: 701, context: model.interactionContext)
+        XCTAssertEqual(wire.requests.filter { $0.url?.path.hasSuffix("/api/play/arrive") == true }.count, 1)
+    }
+
+    func testArrivalBeforeTheSpecialGameSaysWhatComesFirst() async throws {
+        let (model, wire) = try await coordinator(nodes([arriveStop(#","advancedConfigJson":{"qa":{"enabled":true}}"#)]))
+        // No location provider: the reason comes before any location is asked for.
+        let arrival = PlayArrivalService(runtime: model, location: nil)
+        await arrival.arrive(nodeID: 701, context: model.interactionContext)
+        guard case .rejected(let reason) = arrival.phase else { return XCTFail("the arrival must name its reason") }
+        XCTAssertEqual(reason.message, "请先完成这一站的任务，再记录到达。")
+        XCTAssertEqual(posts(wire), 0)
+    }
+
     func testAdvancedReadyStopOpensTheConfirmation() async throws {
         let (model, _) = try await coordinator(nodes([node(701, #","advancedConfigJson":{"qa":{"enabled":true}}"#)]))
         let ready = try PlayAdvancedState(PlayExperienceSyntheticFixtures.wire(
@@ -98,6 +142,41 @@ import FoundationNetworking
         XCTAssertEqual(model.phase, .reviewing)
         await model.submit(review)
         XCTAssertEqual(wire.requests.filter { $0.httpMethod == "POST" && $0.url?.path == "/fixture/api/play/answer" }.count, 1)
+    }
+
+    // MARK: QA-451, a photo stop after 不拍照继续
+
+    private func photoStop(_ extra: String = "", kit: String) async throws -> (PlayExperienceCoordinator, PlayRecoveryRecordingTransport) {
+        let photo = node(701, #","advancedConfigJson":{"photoCheck":{"enabled":true}}"# + extra)
+            .replacingOccurrences(of: #""validationMethod":1"#, with: #""validationMethod":2"#)
+        let (model, wire) = try await coordinator(nodes([photo, node(702)]))
+        try model.acceptAdvanced(PlayAdvancedState(PlayExperienceSyntheticFixtures.wire(
+            #"{"sessionId":601,"activityId":41,"topicId":71,"nodeId":701,"version":2,"status":"RUNNING","readyForBase":true,"config":{},"playKit":{"photoCheck":\#(kit)}}"#)),
+            context: model.interactionContext)
+        return (model, wire)
+    }
+
+    func testPhotoStopEndsWithArrivalAfterGoingOnWithoutAPhoto() async throws {
+        let (model, wire) = try await photoStop(kit: #"{"passed":true,"textConfirmed":true,"finishByArrive":true}"#)
+        let stop = try XCTUnwrap(model.snapshot?.visibleNodes.first { $0.id == 701 })
+        XCTAssertEqual(model.nodeTask(for: stop), .arrive)
+        let arrival = PlayArrivalService(runtime: model, location: nil)
+        XCTAssertEqual(arrival.offer(for: 701), .stationTap)
+        wire.responses["/fixture/api/play/arrive"] = .reply(PlayExperienceSyntheticFixtures.envelope(#"{"nodeId":701,"firstTime":true,"done":1,"total":2}"#), 200)
+        await arrival.arrive(nodeID: 701, context: model.interactionContext)
+        XCTAssertEqual(wire.requests.filter { $0.httpMethod == "POST" && $0.url?.path == "/fixture/api/play/arrive" }.count, 1)
+    }
+
+    func testPhotoStopKeepsAskingForThePhotoOtherwise() async throws {
+        // Today's server (no field), a photo that was sent, and a filter photo.
+        for (extra, kit) in [("", #"{"passed":true,"textConfirmed":true}"#), ("", #"{"passed":true,"verdict":"PASS"}"#),
+                             (#","sensorType":"filter_shot""#, #"{"passed":true,"textConfirmed":true,"finishByArrive":true}"#)] {
+            let (model, _) = try await photoStop(extra, kit: kit)
+            let stop = try XCTUnwrap(model.snapshot?.visibleNodes.first { $0.id == 701 })
+            XCTAssertEqual(model.nodeTask(for: stop), .photo, kit)
+            XCTAssertNil(PlayArrivalService(runtime: model, location: nil).offer(for: 701), kit)
+            XCTAssertThrowsError(try model.review(nodeID: 701, evidence: .stationArrival), kit)
+        }
     }
 
     // MARK: QA-091, the answer that starts the run

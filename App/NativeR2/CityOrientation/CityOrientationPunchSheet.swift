@@ -62,14 +62,14 @@ import SwiftUI
     /// Scan stops capture in this sheet; every other task keeps the stop page.
     private var scansInPlace: Bool {
         guard let snapshot = model.snapshot, let node else { return false }
-        let task = PlayNodeTask.resolve(mode: snapshot.result.mode, node: node)
+        let task = model.nodeTask(for: node)
         return task == .scan || task == .merchantScan
     }
     /// MP `onScanArrive` (index.js:6711-6732): 扫码到达 sends the station code to /checkin from any station card.
     /// Photo stops keep the stop page, where the camera lives.
     private var scanArrives: Bool {
         guard let snapshot = model.snapshot, let node else { return false }
-        switch PlayNodeTask.resolve(mode: snapshot.result.mode, node: node) {
+        switch model.nodeTask(for: node) {
         case .scan, .merchantScan, .arrive, .answer: return true
         default: return false
         }
@@ -540,7 +540,7 @@ import SwiftUI
     /// Motion r2 R16: the same three entries as the plain rows below (photo task, scan in place, task page).
     private func captureActions(task: PlayNodeTask, node: PlayNode) -> [MotionR2CaptureAction] {
         var actions: [MotionR2CaptureAction] = []
-        if node.validationMethod == 2 {
+        if node.validationMethod == 2, task != .arrive {
             actions.append(MotionR2CaptureAction(id: "camera", titleKey: "motion2.capture.camera", systemImage: "camera") { onOpenTask(nodeID) })
         }
         if scansInPlace, model.phase != .submitting {
@@ -553,7 +553,7 @@ import SwiftUI
     }
 
     @ViewBuilder private func taskSection(snapshot: PlaySnapshot, node: PlayNode) -> some View {
-        let task = PlayNodeTask.resolve(mode: snapshot.result.mode, node: node)
+        let task = model.nodeTask(for: node)
         VStack(alignment: .leading, spacing: CYDS.Space.x2) {
             Text("nativeR2.city.punch.taskHeader")
                 .cyText(.meta, weight: .semibold)
@@ -591,7 +591,7 @@ import SwiftUI
                 }
                 .cyText(.body)
                 .foregroundStyle(surface.text)
-                if let requirement = node.photoRequirement?.trimmingCharacters(in: .whitespacesAndNewlines), !requirement.isEmpty {
+                if task != .arrive, let requirement = node.photoRequirement?.trimmingCharacters(in: .whitespacesAndNewlines), !requirement.isEmpty {
                     Text(verbatim: requirement)
                         .cyText(.meta)
                         .foregroundStyle(surface.text2)
@@ -601,7 +601,7 @@ import SwiftUI
                     MotionR2CaptureMenu(actions: captureActions(task: task, node: node))
                     if model.phase == .submitting { ProgressView("nativeR2.city.punch.submitting") }
                 } else if !done {
-                    if node.validationMethod == 2 {
+                    if node.validationMethod == 2, task != .arrive {
                         Button { onOpenTask(nodeID) } label: { Label("nativeR2.city.punch.photo", systemImage: "camera") }
                             .buttonStyle(.cy(.link))
                             .accessibilityIdentifier("nativeR2.city.punch.photo")
