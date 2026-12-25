@@ -563,10 +563,14 @@ struct TopicEditorScreen: View {
         )
     }
 
-    /// Done: nothing to keep → close; 发布主题 saves the draft, then closes; 编辑主题 asks to submit the changes for review.
+    /// 编辑主题 on a theme that was sent before: its changes go to review. An own theme that is still a draft is saved and
+    /// published like a new one (QA-479).
+    private var editsSentTheme: Bool { mode == .edit && !liveCloudDraft }
+
+    /// Done: nothing to keep → close; a draft is saved, then closes; a sent theme asks to submit the changes for review.
     private func finishEditing() {
         guard edited else { return leave() }
-        if mode == .edit { askSave() } else { saveDraft(thenLeave: true) }
+        if editsSentTheme { askSave() } else { saveDraft(thenLeave: true) }
     }
 
     private var createPage: some View {
@@ -1221,7 +1225,7 @@ struct TopicEditorScreen: View {
             liveUnconfirmedBanner(step)
         } else if live == "failed" {
             VStack(alignment: .leading, spacing: 0) {
-                L18TopicEdResult(tone: .bad, title: mode == .publish ? c("这次还没有发布出去", "This didn't publish") : c("这次还没有保存", "Not saved yet"), message: liveFail ?? (mode == .publish ? c("修改后重试", "Edit and try again") : c("请检查网络后重试", "Check your connection and try again."))) {
+                L18TopicEdResult(tone: .bad, title: !editsSentTheme ? c("这次还没有发布出去", "This didn't publish") : c("这次还没有保存", "Not saved yet"), message: liveFail ?? (mode == .publish ? c("修改后重试", "Edit and try again") : c("请检查网络后重试", "Check your connection and try again."))) {
                     L18TopicEdPill(title: L18Copy.retry, kind: .primary, small: true, busy: busy == "retry") { retryPublish() }
                         .accessibilityLabel(c("重新发布", "Republish").text(lang))
                 }
@@ -1345,7 +1349,7 @@ struct TopicEditorScreen: View {
             L18TopicAuditResult(mode: mode, state: live, chapters: form.chapters.count, openProjects: { openPage("my-projects") })
                 .padding(.top, 4)
                 .l18TopicRise(0)
-        } else if mode == .edit && !liveCloudDraft && (live == "normal" || live == "step3") {
+        } else if editsSentTheme && (live == "normal" || live == "step3") {
             statusCard(CheinColor.textTertiary, c("编辑已发布的主题", "Editing a live theme"), c("保存后重新审核", "Saving sends it for review"))
                 .padding(.top, 4)
                 .l18TopicRise(0)
@@ -3819,7 +3823,7 @@ struct TopicEditorScreen: View {
                 Spacer(minLength: CheinSpace.side)
                 L18Label(copy: c("玩家看到的样子", "What players see"), style: .footnote, color: CheinColor.textTertiary)
                 Spacer(minLength: CheinSpace.side)
-                L18TopicEdPill(title: mode == .edit ? c("保存修改", "Save changes") : c("发布", "Publish"), kind: .primary, small: true, dim: !list.isEmpty, haptic: list.isEmpty ? .medium : .warning) {
+                L18TopicEdPill(title: editsSentTheme ? c("保存修改", "Save changes") : c("发布", "Publish"), kind: .primary, small: true, dim: !list.isEmpty, haptic: list.isEmpty ? .medium : .warning) {
                     attemptPublish()
                 }
                 .accessibilityHint(list.isEmpty ? Text("") : Text(c("还有 \(list.count) 项未填", "\(list.count) items not filled in").text(lang)))
@@ -4148,7 +4152,8 @@ struct TopicEditorScreen: View {
         case .more:
             let items: [L18MenuItem] = mode == .edit
                 ? [
-                    L18MenuItem(id: "save-edit", title: c("保存修改", "Save changes")),
+                    editsSentTheme ? L18MenuItem(id: "save-edit", title: c("保存修改", "Save changes"))
+                        : L18MenuItem(id: "draft", title: c("保存草稿", "Save draft")),
                     L18MenuItem(id: "preview", title: c("预览玩家视角", "Preview player view")),
                     L18MenuItem(id: "share", title: L18Copy.share),
                     L18MenuItem(id: "detail", title: c("查看项目详情", "View project details")),
@@ -4701,7 +4706,7 @@ struct TopicEditorScreen: View {
         }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: delay)
-            if mode == .edit {
+            if editsSentTheme {
                 askSave()
             } else {
                 go("submitting")
