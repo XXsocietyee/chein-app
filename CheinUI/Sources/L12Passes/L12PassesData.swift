@@ -411,7 +411,7 @@ enum L12Live {
     static func recordKind(_ code: String) -> CheinCopy {
         switch code {
         case "explore": return L12Copy.freeExplore
-        case "topic": return CheinCopy(zh: "主题", en: "Theme")
+        case "topic": return L12Copy.orienteering
         default: return CheinCopy(zh: "活动", en: "Event")
         }
     }

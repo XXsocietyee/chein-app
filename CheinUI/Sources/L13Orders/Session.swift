@@ -234,11 +234,11 @@ final class L13Session: ObservableObject {
         pulse(.selection)
     }
 
-    /// 去票夹 from a ticket: back when the wallet is the page below, otherwise the wallet opens.
-    func goTickets() {
+    /// 去票夹 from a ticket: back when the wallet is the page below, otherwise the wallet opens on that ticket (QA-470).
+    func goTickets(focus: String? = nil) {
         let wallet = CheinLink.to("ticket-wallet")
         let below = path.count > 1 ? path[path.count - 2].id : rootPage.map { CheinLink.to($0) }
-        if !path.isEmpty, below == wallet { back() } else { go(wallet) }
+        if !path.isEmpty, below == wallet { back() } else { go(wallet, params: focus.map { ["focusId": $0] } ?? [:]) }
     }
 
     func openHold(_ actions: [L13HoldAction]) {

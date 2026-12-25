@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import L11Checkout
 
 /// Owner check 11-28 05:35 (P0): after `pay/app` returns WeChat APP params, hand them to the session's
 /// WeChat SDK provider (the one self-play checkout and order lifecycle use), then read the registration once.
@@ -266,22 +267,16 @@ extension EnvironmentValues {
 }
 
 /// Planning audit G-01a: a free registration lands in the wallet at once (MP baoming.js:1922-1925
-/// 报名成功 · 票已放入票夹), so the result offers the same 查看门票 link as a paid one, opening the wallet
-/// focused on this registration.
-@MainActor struct RegistrationFreeTicketLink: View {
+/// 报名成功 · 票已放入票夹), so the done page, paid or free, has 查看票夹 as its one dock button;
+/// it opens the wallet on this registration.
+@MainActor struct RegistrationTicketDock: View {
     @Environment(\.locale) private var locale
     let registrationID: Int
     @State private var showsWallet = false
 
-    private func localized(_ key: String) -> String {
-        String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: key), locale: locale))
-    }
-
     var body: some View {
-        Button {
+        L11LiveDockButton(PlayCloseCopy.text("查看票夹", "View ticket wallet", locale), systemImage: "ticket.fill") {
             showsWallet = true
-        } label: {
-            Label(localized("registration.appPay.viewTicket"), systemImage: "ticket")
         }
         .accessibilityIdentifier("registration.result.openTicket")
         .cySheet(isPresented: $showsWallet) { walletSheet.cySheet(detents: [.large]) }

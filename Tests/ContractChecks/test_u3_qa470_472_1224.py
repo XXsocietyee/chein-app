@@ -17,6 +17,10 @@ class OwnTicketAndSystemChat(unittest.TestCase):
         self.assertIn('session.go(CheinLink.to("ticket-wallet"), params: ["focusId": order.id])', entry)
         self.assertNotIn('session.go(CheinLink.to("ticket-wallet"))', entry)
 
+    def test_the_wallet_opens_on_the_ticket_without_a_code(self):
+        self.assertIn("session.goTickets(focus: ticketID)", read("CheinUI/Sources/L13Orders/Screen.swift"))
+        self.assertIn('go(wallet, params: focus.map { ["focusId": $0] } ?? [:])', read("CheinUI/Sources/L13Orders/Session.swift"))
+
     def test_the_held_row_outlives_the_read(self):
         src = read("CheinUI/Sources/L06Messages/ChatLive.swift")
         load = src.split("func loadLiveEarlier() {")[1].split("// MARK:")[0]

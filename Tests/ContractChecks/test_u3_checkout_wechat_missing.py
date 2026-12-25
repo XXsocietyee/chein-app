@@ -22,7 +22,7 @@ class WeChatMissingTests(unittest.TestCase):
 
     def test_bridge_asks_the_installed_wechat(self):
         rows = read("App/RegistrationAppPayRows.swift")
-        bridge = rows.split("enum RegistrationAppPayBridge")[1].split("struct RegistrationFreeTicketLink")[0]
+        bridge = rows.split("enum RegistrationAppPayBridge")[1].split("struct RegistrationTicketDock")[0]
         self.assertIn("isAvailable: { canOpen(session.registrationPaymentProvider) }", bridge)
         self.assertNotIn("isAvailable: { session.registrationPaymentProvider?.isConfigured == true }", bridge)
         self.assertIn("if let weChat = provider as? WeChatSDKPaymentAdapter { return weChat.canOpenWeChat }", bridge)

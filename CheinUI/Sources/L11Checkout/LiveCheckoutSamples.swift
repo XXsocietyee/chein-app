@@ -275,7 +275,7 @@ struct L11LiveCheckoutSample: View {
             }
         } else {
             let free = state == "live-free"
-            L11LiveCheckoutPage(title: "", showsDock: false) {
+            L11LiveCheckoutPage(title: "") {
                 L11LiveGroup(hasHeader: false, bare: true) { EmptyView() } rows: {
                     L11LiveSuccessHeader(kicker: t("外滩夜行 · 老城厢灯影", "Bund Night Walk · Old Town Lanterns"),
                                          title: free ? t("报名成功", "Registered") : t("支付成功", "Paid"),
@@ -288,26 +288,18 @@ struct L11LiveCheckoutSample: View {
                 }
                 L11LiveGroup(t("订单", "Order")) {
                     L11LiveCardRow(first: true) { kv(t("订单号", "Order number"), free ? "CY2026122719302" : "CY2026122719301") }
-                    if free {
-                        L11LiveCardRow(first: false) { Text(t("查看门票", "View ticket")).font(.chein(.body, weight: .semibold)) }
-                    } else {
+                    if !free {
                         L11LiveCardRow(first: false) { kv(t("实付", "Paid"), "¥68.00") }
                     }
                     L11LiveCardRow(first: false) { Text(t("查看订单", "View order")).font(.chein(.body, weight: .semibold)) }
                 }
-                if !free {
-                    // The app's pay step after the read-back says paid: the paid line and 查看门票.
-                    L11LiveGroup(t("订单支付", "Payment")) {
-                        L11LiveCardRow(first: true) { Text(t("支付成功，票已放入票夹", "Paid. Added to your ticket wallet")) }
-                        L11LiveCardRow(first: false) { Text(t("查看门票", "View ticket")).font(.chein(.body, weight: .semibold)) }
-                    }
-                }
             } dock: {
-                EmptyView()
+                L11LiveDockButton(t("查看票夹", "View ticket wallet"), systemImage: "ticket.fill") {}
             }
             // As CheckoutSuccessView: no back, 完成 on the right (l11Nav keeps rule R1 of the system back).
             .l11Nav(title: "", showsBack: false, showsTitle: false, back: {}) {
                 Button(t("完成", "Done")) {}
+                    .buttonStyle(CheinPaperGlassStyle(.capsule))
             }
         }
     }

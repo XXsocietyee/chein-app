@@ -803,7 +803,8 @@ public struct L11LiveCheckoutPage<Groups: View, Dock: View>: View {
             }
         }
         .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.large)
+        // `checkout-success` has no bar title: an empty large one would push its own title 60 pt down.
+        .navigationBarTitleDisplayMode(title.isEmpty ? .inline : .large)
     }
 }
 
