@@ -602,10 +602,23 @@ extension L18PublishLive {
 
     func l18TopicEditSeed(topicID: Int) async -> CheinLoad<L18TopicEditSeed> {
         guard let session = l18Session, session.isSignedIn else { return .failed(message: "") }
-        guard session.projectEditorIsConfigured, let target = await l18Target(session, topicID: topicID) else {
-            return .failed(message: Self.l18Text("projectRemote.stale") ?? "")
+        let stale: String = Self.l18Text("projectRemote.stale") ?? ""
+        guard session.projectEditorIsConfigured,
+              let remote = ProjectEditRemoteTarget(topicID: topicID, owner: .personal, readerScope: session.creatorContentReader.scope),
+              let editor = session.projectEditor(target: remote) else { return .failed(message: stale) }
+        editor.synchronizeSession()
+        let readBefore: Bool = editor.snapshot != nil && editor.state != .blocked
+        let target: ProjectEditCoordinator = await l18Loaded(editor)
+        // A change whose answer was lost is settled first; then the page opens on the server's own copy, never on the
+        // one read earlier in this app run (QA-485).
+        if target.isLocked, target.canCheckOutcome { await target.checkOutcome() }
+        if target.isLocked { await target.resolveStaleUpdate() }
+        if target.state == .acknowledged {
+            await l18ContinueIfAcknowledged(target)
+        } else if readBefore {
+            await target.load()
+            if target.state == .blocked { return .failed(message: Self.l18Text(target.messageKey) ?? "") }
         }
-        await l18ContinueIfAcknowledged(target)
         guard let baseline = target.snapshot else { return .failed(message: Self.l18Text(target.messageKey) ?? "") }
         let readOnly: Bool = target.isReadOnly || baseline.draft.owner != .personal || !Self.l18Representable(baseline.draft)
         var seed = L18TopicEditSeed(topicID: topicID, draft: Self.l18Draft(from: baseline.draft),
