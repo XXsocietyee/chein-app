@@ -73,6 +73,7 @@ public final class PlaceCardVisitorsLive: PlaceCardVisitorsData {
 
 /// `.fcs`: overlapping 32 pt faces with a 2 pt ring in the sheet colour, then 「12 人来过」.
 struct PlaceCardVisitorsRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let roamID: Int?
     /// Previews / CheinHost only; a live sheet passes nil and reads through `PlaceCardVisitorsData`.
     var fixture: PlaceCardVisitors? = nil
@@ -91,7 +92,10 @@ struct PlaceCardVisitorsRow: View {
                 .accessibilityHidden(true)
                 .task(id: roamID) { await load() }
             if let shown {
-                HStack(spacing: CheinSpace.side + 2) {
+                // At the accessibility sizes the count stands under the faces, not one character per line beside them.
+                (typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
+                    : AnyLayout(HStackLayout(spacing: CheinSpace.side + 2))) {
                     if !shown.discs.isEmpty {
                         HStack(spacing: -8) {
                             ForEach(Array(shown.discs.enumerated()), id: \.offset) { _, disc in
@@ -105,8 +109,8 @@ struct PlaceCardVisitorsRow: View {
                         .monospacedDigit()
                         .foregroundStyle(PlaceCardInk.label)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, PlaceCardMetric.side)
                 .padding(.top, PlaceCardMetric.factsTop - 2)
                 .accessibilityElement(children: .combine)

@@ -5,6 +5,7 @@ import CheinDesign
 // journey-xmas (选一座城) and journey-xmas-city (城市路线) — proto/pages/roam-journey/journey.js.
 
 struct JourneyXmasPage: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var state: String
     @Environment(\.l05) private var l05
     @Environment(\.cheinRootTab) private var rootTab
@@ -133,7 +134,10 @@ struct JourneyXmasPage: View {
             .padding(.top, L05XmsGap.six)
             .padding(.bottom, CheinSpace.side)
             LazyVGrid(
-                columns: [GridItem(.flexible(), spacing: L05XmsGap.ten), GridItem(.flexible())],
+                // One wide card per row at the accessibility sizes: two columns cut the names.
+                columns: typeSize.isAccessibilitySize
+                    ? [GridItem(.flexible())]
+                    : [GridItem(.flexible(), spacing: L05XmsGap.ten), GridItem(.flexible())],
                 spacing: L05XmsGap.ten
             ) {
                 ForEach(Array(L05Xmas.cities.enumerated()), id: \.element.id) { index, city in
@@ -162,7 +166,7 @@ struct JourneyXmasPage: View {
             l05.open(CheinLink.to("journey-xmas-city"))
         } label: {
             Color.clear
-                .aspectRatio(1 / 0.92, contentMode: .fit)
+                .aspectRatio(typeSize.isAccessibilitySize ? 1.25 : 1 / 0.92, contentMode: .fit)
                 .frame(maxWidth: .infinity)
                 .overlay {
                     if knit {
@@ -195,6 +199,7 @@ struct JourneyXmasPage: View {
                         Text(CheinCopy(zh: "已点亮 \(litCount(city, index: index))", en: "\(litCount(city, index: index)) lit").text(lang))
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(CheinColor.primaryText)
+                            .fixedSize()
                             .padding(.horizontal, CheinRadius.xs)
                             .padding(.vertical, L05XmsGap.three)
                             .background(CheinColor.warning.opacity(0.9), in: Capsule())

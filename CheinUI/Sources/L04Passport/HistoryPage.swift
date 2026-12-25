@@ -4,6 +4,7 @@ import CheinAssets
 import CheinRoute
 
 struct HistoryPage: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let state: String
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L04Session
@@ -237,7 +238,11 @@ struct HistoryPage: View {
 
     private var tools: some View {
         // `.r4-tools`: equal 40 pt capsules 10 pt apart (filter / download). 那年今日 is hidden (P30, QA-116).
-        HStack(alignment: .top, spacing: 10) {
+        // At the accessibility sizes one under the other, so 月度回顾 keeps its whole name.
+        let row = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 10))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+        return row {
             tool("line.3.horizontal.decrease", L04Copy.monthly, CheinLink.to("tools-monthly-recap"))
             tool("arrow.down.to.line", L04Copy.exportShort, CheinLink.to("tools-export"))
         }
