@@ -453,10 +453,11 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
 @MainActor @Test func aStoryThePageCannotShowOpensViewOnly() {
     var draft = ProjectEditDraft(product: .city)
     var chapter = ProjectEditChapter()
-    chapter.blocks = [ProjectEditBlock(kind: .text, content: "一"), ProjectEditBlock(kind: .image, url: "https://media.example/a.jpg")]
+    // A picture row (gallery) has no block on the page; a single picture has one.
+    chapter.blocks = [ProjectEditBlock(kind: .text, content: "一"), ProjectEditBlock(kind: .gallery)]
     draft.chapters = [chapter]
     #expect(L18PublishLive.l18Representable(draft) == false)
-    chapter.blocks = [ProjectEditBlock(kind: .text, content: "一")]
+    chapter.blocks = [ProjectEditBlock(kind: .text, content: "一"), ProjectEditBlock(kind: .image, url: "https://media.example/a.jpg")]
     draft.chapters = [chapter]
     #expect(L18PublishLive.l18Representable(draft) == true)
 }

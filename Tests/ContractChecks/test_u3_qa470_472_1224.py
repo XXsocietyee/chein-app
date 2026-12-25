@@ -28,7 +28,8 @@ class OwnTicketAndSystemChat(unittest.TestCase):
 
     def test_a_real_system_chat_opens_at_the_newest_message(self):
         src = read("CheinUI/Sources/L06Messages/ChatView.swift")
-        self.assertIn('.defaultScrollAnchor(isSystem && !live.isOn || model.phase == "empty" ? .top : .bottom)', src)
+        self.assertIn('var opensAtEnd: Bool { !(isSystem && !live.isOn || model.phase == "empty") }', src)
+        self.assertIn('.defaultScrollAnchor(opensAtEnd ? .bottom : .top)', src)
 
     def test_a_chat_being_read_is_not_called_unavailable(self):
         # QA-476: 会话不可用 stood in the bar for the seconds of the first read.
