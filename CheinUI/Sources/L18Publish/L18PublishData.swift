@@ -32,6 +32,11 @@ public protocol L18PublishData: AnyObject {
     /// 发布活动 submit through the existing publishing service (prepare + submit).
     func l18SubmitActivity(_ draft: L18ActivityDraft) async -> L18PublishWriteResult
 
+    /// 编辑 of one of the account's own events (`api/activity/info`, `api/activity/update`).
+    func l18LoadActivity(id: Int) async -> L18ActivityLoad
+    /// `.published` = stored. After `.unknown` the same form may be saved again; the server stores it once.
+    func l18SaveActivity(id: Int, draft: L18ActivityDraft) async -> L18PublishWriteResult
+
     /// 活动封面: centre-crops the picked photo to 16:9 and uploads it through the existing activity cover
     /// service (old `ActivityCoverAuthoringOwner`: prepare → upload → apply). `image` is the picked file's bytes.
     func l18UploadActivityCover(_ image: Data) async -> L18CoverUploadResult
@@ -352,6 +357,8 @@ public enum L18TemplateSaveResult: Sendable, Equatable {
 }
 
 extension L18PublishData {
+    public func l18LoadActivity(id: Int) async -> L18ActivityLoad { .failed }
+    public func l18SaveActivity(id: Int, draft: L18ActivityDraft) async -> L18PublishWriteResult { .failed(message: nil) }
     public func l18ClubCreation() async -> L18ClubCreation { .unknown }
     public func l18GameNeedsFullscreen(_ game: String) -> Bool { false }
     public var l18StorefrontCountry: String? { nil }
@@ -798,11 +805,14 @@ public struct L18ActivityTicket: Sendable, Equatable {
     public var name: String
     public var price: String
     public var stock: String
+    /// A ticket the event already has (its server id); nil for a new one.
+    public var serverID: Int?
 
-    public init(name: String, price: String, stock: String) {
+    public init(name: String, price: String, stock: String, serverID: Int? = nil) {
         self.name = name
         self.price = price
         self.stock = stock
+        self.serverID = serverID
     }
 }
 
@@ -858,6 +868,33 @@ public struct L18ActivityDraft: Sendable, Equatable {
     }
 }
 
+/// One of the account's own events as 发布活动 opens it for editing.
+public struct L18ActivitySeed: Sendable, Equatable {
+    public var draft: L18ActivityDraft
+    /// The event's own rows, in case the pickers' lists do not carry them.
+    public var categories: [L18PublishOption]
+    public var template: L18PublishOption?
+    public var collaborators: [L18PublishOption]
+    /// Someone holds a ticket: time and place stay as they are.
+    public var locked: Bool
+
+    public init(draft: L18ActivityDraft, categories: [L18PublishOption], template: L18PublishOption?,
+                collaborators: [L18PublishOption], locked: Bool) {
+        self.draft = draft
+        self.categories = categories
+        self.template = template
+        self.collaborators = collaborators
+        self.locked = locked
+    }
+}
+
+public enum L18ActivityLoad: Sendable, Equatable {
+    case loaded(L18ActivitySeed)
+    case signedOut
+    /// Not this account's event, or no readable answer.
+    case failed
+}
+
 public enum L18PublishWriteResult: Sendable, Equatable {
     /// The server took the activity (published or queued for review).
     case published
@@ -870,6 +907,8 @@ public enum L18PublishWriteResult: Sendable, Equatable {
     case unknown
     /// An earlier send, whose answer was lost, has stored its event; this form was not stored.
     case earlierCreated
+    /// 保存 only: the event changed somewhere else since it was opened; nothing was sent.
+    case changed
 }
 
 /// The answer of the club-creation check. `unknown`: the check failed or there is none; that is not `closed`.

@@ -164,6 +164,10 @@ public struct L18PublishScreen: View {
             .navigationBarBackButtonHidden(L18Publish.isEditor(pageID))
     }
 
+    static func editActivityID(_ params: [String: String]) -> Int? {
+        params["activityId"].flatMap { Int($0) }.flatMap { $0 > 0 ? $0 : nil }
+    }
+
     @ViewBuilder private var page: some View {
         switch pageID {
         case "publish-template", "template-editor":
@@ -203,7 +207,9 @@ public struct L18PublishScreen: View {
                 TemplateEditorScreen(state: state)
             }
         case "publish-activity":
-            PublishActivityScreen(state: state, answer: answer, opens: opens)
+            // 我的项目 › 编辑 names the event in `activityId` (a club's `id` is no event).
+            PublishActivityScreen(state: state, answer: answer, opens: opens,
+                                  editID: CheinData.resolve(L18PublishData.self) == nil ? nil : L18PublishScreen.editActivityID(params))
         case "publish-topic":
             if let topicID = L18TopicSend.topicID(params), CheinData.resolve(L18PublishData.self) != nil {
                 // An existing route (`topicId`): its edit detail, sent through the same editor.

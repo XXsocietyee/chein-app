@@ -413,6 +413,15 @@ enum L13PageDate {
     static func stepEnd(_ when: CheinCopy) -> CheinCopy { CheinCopy(zh: endStamp(when.zh, lang: .zh), en: endStamp(when.en, lang: .en)) }
     static func stepDay(_ when: CheinCopy) -> CheinCopy { CheinCopy(zh: day(of: when.zh, lang: .zh), en: day(of: when.en, lang: .en)) }
 
+    /// The day of a `yyyy-MM-dd…` text: `3月24日` / `Mar 24`; nil for anything else.
+    static func isoDay(_ value: String?) -> CheinCopy? {
+        let bits = (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(10).split(separator: "-", omittingEmptySubsequences: false)
+        guard bits.count == 3, bits[0].count == 4 else { return nil }
+        let token = "\(bits[1]).\(bits[2])"
+        guard let zh = day(token, lang: .zh), let en = day(token, lang: .en) else { return nil }
+        return CheinCopy(zh: zh, en: en)
+    }
+
     /// `MM.dd` → `M月d日` / `Mon d`; nil for anything else.
     private static func day(_ token: String, lang: CheinLang) -> String? {
         let bits = token.split(separator: ".", omittingEmptySubsequences: false)

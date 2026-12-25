@@ -243,6 +243,8 @@ enum L18RootParams {
         let keys: Set<String>
         switch id {
         case "publish-topic": keys = ["name", "color", "desc"]
+        // 编辑 of one own event; a club page's `id` / `clubId` stay out.
+        case "publish-activity": keys = ["activityId"]
         // A live 编辑 / 继续编辑 names its route: `topicId`, or 我的项目's lane id (`live-topic-12`).
         case "project-edit": keys = ["id", "topicId"]
         // 我的模板 › 编辑 (`id` + `scope=my`); a copy (`from`, `copy`) or an imported game (`game`) keeps the app's flow.

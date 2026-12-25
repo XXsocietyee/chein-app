@@ -313,7 +313,7 @@ struct L13OrderDetailPage: View {
                         kv(L13Copy.ticketType, ticketLine)
                     }
                     // A pass that has left the wallet shows its 可玩至 in the header instead (`m.pass`).
-                    if !walletExpired {
+                    if !walletExpired, !order.when.zh.isEmpty {
                         kv(L13ParityCopy.time, whenCopy.text(lang))
                     }
                     if let address = order.address {
@@ -434,10 +434,12 @@ struct L13OrderDetailPage: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text(headerWhen)
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if !headerWhen.isEmpty {
+                        Text(headerWhen)
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -469,7 +471,7 @@ struct L13OrderDetailPage: View {
     }
 
     /// The order's time in the page's one day form (`L13PageDate`).
-    private var whenCopy: CheinCopy { L13PageDate.copy(order.when) }
+    private var whenCopy: CheinCopy { L13PageDate.copy(order.timeLine) }
 
     /// The header's time line: the order time, or `可玩至 …` once the pass has left the wallet.
     private var headerWhen: String {

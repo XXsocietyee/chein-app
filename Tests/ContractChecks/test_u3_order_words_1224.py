@@ -24,6 +24,14 @@ class OrderWords(unittest.TestCase):
         self.assertNotIn('order.status.text', read('CheinUI/Sources/L13Orders/OrderListView.swift'))
         self.assertIn('session.data != nil ? order.statusText', read('CheinUI/Sources/L13Orders/OrderDetailView.swift'))
 
+    def test_an_order_without_dates_never_shows_a_dash(self):
+        live = read('App/CheinDataL13OrdersLive.swift')
+        self.assertIn('let when = start.isEmpty ? "" :', live)
+        for name in ('OrderListView', 'OrderDetailView', 'RefundView', 'TicketViews'):
+            page = read(f'CheinUI/Sources/L13Orders/{name}.swift')
+            self.assertNotIn('order.when.text(lang)', page, name)
+            self.assertIn('order.timeLine', page, name)
+
     def test_an_own_post_is_not_reported(self):
         page = read('CheinUI/Sources/L06Messages/PostViews.swift')
         hold = page.split('private func holdMenu', 1)[1].split('private func replyMenu', 1)[0]
