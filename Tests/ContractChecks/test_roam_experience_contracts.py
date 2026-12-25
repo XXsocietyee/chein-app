@@ -45,6 +45,10 @@ class RoamExperienceSourceTests(unittest.TestCase):
         self.assertIn('kSecAttrAccessibleWhenUnlockedThisDeviceOnly', storage)
         self.assertIn('kSecAttrSynchronizable as String: false', storage)
         self.assertNotIn('UserDefaults', storage)
+        # Only the open walk may be saved while the phone is locked; both classes stay on this device.
+        self.assertIn('isOpenWalk(key) ? kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly : kSecAttrAccessibleWhenUnlockedThisDeviceOnly', storage)
+        self.assertIn('isOpenWalk(key) && KeychainItemProtection.isDeviceOnlyAfterFirstUnlock(item)', storage)
+        self.assertIn('hasPrefix(RoamLiveJournal.keyPrefix)', storage)
 
     def test_production_reader_uses_reviewed_regional_namespace_and_full_session(self):
         app = self.read('App/AppSession.swift')
