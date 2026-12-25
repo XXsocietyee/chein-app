@@ -43,6 +43,18 @@ import FoundationNetworking
         XCTAssertTrue(failure.replacements.isEmpty)
     }
 
+    /// QA-482: after a solved compass game the server records the arrival and answers "check first" (no error of the player).
+    func testArrivalThatWaitsForTheCheckIsMarked() throws {
+        let refusal = try XCTUnwrap(PlayCommandRefusal(envelope: wire(#"{"code":500,"msg":"请先完成本站 D20 检定","errorCode":"CHECK_REQUIRED","intentTerminal":true,"newActionIdRequired":true}"#)))
+        XCTAssertTrue(refusal.settlesAsFailed)
+        let failure = PlayArrivalFailure(nodeID: 11, refusal: refusal, snapshot: nil)
+        XCTAssertTrue(failure.checkRequired)
+        XCTAssertNil(failure.reason)
+        XCTAssertEqual(failure.message, "请先完成本站 D20 检定")
+        let far = try XCTUnwrap(PlayCommandRefusal(envelope: wire(#"{"code":500,"msg":"x","errorCode":"ARRIVE_TOO_FAR","intentTerminal":true}"#)))
+        XCTAssertFalse(PlayArrivalFailure(nodeID: 11, refusal: far, snapshot: nil).checkRequired)
+    }
+
     func testEveryArrivalReasonHasItsOwnNextStepAndNoneWidensTheFence() {
         XCTAssertEqual(PlayArrivalFailureReason.accuracyLow.actions(retryable: true, appealable: false, nodeHasScan: true), [.relocate, .scanInstead])
         XCTAssertEqual(PlayArrivalFailureReason.accuracyLow.actions(retryable: false, appealable: false, nodeHasScan: false), [])
