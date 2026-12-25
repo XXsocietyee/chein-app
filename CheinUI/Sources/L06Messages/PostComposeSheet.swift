@@ -96,7 +96,7 @@ struct PostComposeView: View {
                 .navigationTitle(title.text(lang))
                 .navigationBarTitleDisplayMode(.inline)
                 // Pushed: 取消 (with its question) and 完成 are the ways out, never a second back beside them.
-                .navigationBarBackButtonHidden(true)
+                .navigationBarBackButtonHidden(true) // native-ok: 取消 is the way out: it asks about unsaved words, and a second back beside it would skip the question
                 // As `interactiveDismissDisabled` below for the sheet: an edge swipe never drops what was typed.
                 .cheinSystemSwipeBack(dirty || busy ? false : nil)
                 .navigationDestination(isPresented: $draftsShown) {

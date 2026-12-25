@@ -4,7 +4,7 @@ import Testing
 
 /// Batch 31: a chat opens with its newest message whole (`L06ChatFoot`).
 struct ChatFootTests {
-    private let list = L06ChatFoot.List(first: "a", count: 6)
+    private let list = L06ChatFoot.Rows(first: "a", count: 6)
 
     private func foot() -> L06ChatFoot {
         let foot = L06ChatFoot()
@@ -53,7 +53,7 @@ struct ChatFootTests {
     @Test func anOlderPageKeepsTheRowBeingRead() {
         let foot = foot()
         _ = foot.laidOut(height: 700, bottom: 600, list: list)
-        let longer = L06ChatFoot.List(first: "z", count: 26)
+        let longer = L06ChatFoot.Rows(first: "z", count: 26)
         #expect(!foot.laidOut(height: 2600, bottom: 2500, list: longer))
         #expect(!foot.laidOut(height: 2650, bottom: 2550, list: longer))
     }
