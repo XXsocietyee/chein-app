@@ -26,6 +26,13 @@ class OwnTicketAndSystemChat(unittest.TestCase):
         src = read("CheinUI/Sources/L06Messages/ChatView.swift")
         self.assertIn('.defaultScrollAnchor(isSystem && !live.isOn || model.phase == "empty" ? .top : .bottom)', src)
 
+    def test_a_chat_being_read_is_not_called_unavailable(self):
+        # QA-476: 会话不可用 stood in the bar for the seconds of the first read.
+        src = read("CheinUI/Sources/L06Messages/ChatView.swift")
+        line = src.split("var lockedLine: CheinCopy {")[1].split("var lockedComposer")[0]
+        self.assertIn('live.isOn && ["loading", "error"].contains(model.phase)', line)
+        self.assertEqual(src.count("会话不可用"), 2)  # the comment and lockedLine
+
     def test_a_card_is_never_called_card(self):
         src = read("CheinUI/Sources/L06Messages/U3ChatLive.swift")
         self.assertIn("card.title.isEmpty ? untitled(card.kind) : plain(card.title)", src)
