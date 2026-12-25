@@ -113,6 +113,8 @@ struct L11LiveDetailPage: View {
     @State private var readAsSignedIn: Bool?
     @State private var tool: L11LiveTool?
     @State private var placeOpen = false
+    /// 取消活动并退款 of the host opened its reason form.
+    @State private var cancelOpen = false
     /// Native audit 1224 #21: the sentence after a failed pull, in the L11 banner; cleared after two seconds.
     @State private var refreshNote: String?
 
@@ -121,7 +123,7 @@ struct L11LiveDetailPage: View {
     private var hidesTools: Bool { stateWord != "normal" }
 
     var body: some View {
-        L11Scroll {
+        L11Scroll(scrollTo: cancelOpen ? L11LiveHostCancelForm.anchor : nil) {
             content
         }
         // #21: pulling down reads the event again; what is shown stays while it reads and after a failed read.
@@ -322,6 +324,10 @@ struct L11LiveDetailPage: View {
                 L11LiveOfficialBody(event: value, recovery: signup?.recovery, safety: signup?.safety)
             } else if case .read(.loaded(let value)) = activity {
                 L11LiveActivityBody(activity: value, openPlace: { placeOpen = true }, topic: topicOpener)
+                if cancelOpen, value.action == .hostCancel {
+                    L11LiveHostCancelForm(id: value.id, data: data, close: { cancelOpen = false }, reread: { await load() })
+                        .id(L11LiveHostCancelForm.anchor)
+                }
             }
         }
     }
@@ -375,6 +381,14 @@ struct L11LiveDetailPage: View {
         case .signedUp?:
             L11Dock {
                 L11DockButton(title: t("查看报名", "View my ticket")) { go(L11Dest("ticket-wallet", params: L11LiveIDs.walletParams(event: id))) }
+            }
+        case .hostCancel?:
+            // The form has its own button.
+            if !cancelOpen {
+                L11Dock {
+                    L11Pill(title: t("取消活动并退款", "Cancel event and refund"), kind: .destructive, haptic: .light) { cancelOpen = true }
+                        .accessibilityIdentifier("activity.hostCancel.footer")
+                }
             }
         case .unavailable(let reason)?:
             L11Dock {

@@ -5,11 +5,11 @@ import Foundation
 import SwiftUI
 
 /// The live event pages with scripted answers, for CheinHost pictures and previews only (the app never shows them):
-/// `activity-detail@live`, `@live-ended`, `@live-empty`, `@live-error` and `official-detail@live`, `@live-joined`,
+/// `activity-detail@live`, `@live-ended`, `@live-owner`, `@live-empty`, `@live-error` and `official-detail@live`, `@live-joined`,
 /// `@live-empty`, `@live-error`, `@live-nocover`. They draw `L11LiveDetailRoot`, the view Release draws, beside the sample
 /// page's states. The scripted covers are bundled pictures the sample pages use; `live-nocover` keeps the missing-cover look.
 enum L11LiveSample {
-    static let states = ["live", "live-ended", "live-joined", "live-empty", "live-error", "live-nocover"]
+    static let states = ["live", "live-ended", "live-joined", "live-empty", "live-owner", "live-error", "live-nocover"]
 
     /// The scheme of a scripted cover: `chein-sample:<bundled picture>`. Only this DEBUG file writes it and only
     /// `L11LiveCover` (DEBUG) reads it; Release takes https covers only.
@@ -55,7 +55,7 @@ private final class L11LiveSampleData: L11CheckoutData {
                 L11LiveTicket(id: "1", name: "单人票", price: 68, left: ended ? 0 : 14,
                               when: "12月12日 周六 19:30 – 22:00", closed: ended)
             ],
-            action: ended ? .unavailable(L11LiveCopy(zh: "活动已结束", en: "Event ended")) : .signUp,
+            action: ended ? .unavailable(L11LiveCopy(zh: "活动已结束", en: "Event ended")) : (state == "live-owner" ? .hostCancel : .signUp),
             topicID: "88"))
     }
 
