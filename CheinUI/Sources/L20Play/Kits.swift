@@ -77,6 +77,8 @@ private struct PlayKitGallery: View {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
+            // The stage reaches up by the same 12 pt; without this it touches the system's large title.
+            .padding(.top, CheinRadius.s)
         }
         .animation(CheinMotion.glass, value: id)
         // A note about the last kit never covers the next one.
