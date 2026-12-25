@@ -82,7 +82,7 @@ extension EnvironmentValues {
     let analyticsNodeID: Int?
     let analyticsKit: String?
     let identifier: String
-    /// G8-kits: MP `cy-play-stage` skin (play-skins.wxss); a route look overrides it (look-tokens.wxss `--pk-embed-*`).
+    /// The black task page, or light paper; a route look overrides it (look-tokens.wxss `--pk-embed-*`).
     let skin: NativeGameSkin.Name
     /// G8-kits: MP `stage.win(text)` — the kit's one line under 通过 (e.g. 全找到了 / 一字不差). Nil = none.
     let verdictText: String?
@@ -125,7 +125,7 @@ extension EnvironmentValues {
          analyticsNodeID: Int? = nil,
          analyticsKit: String? = nil,
          identifier: String,
-         skin: NativeGameSkin.Name = .none,
+         skin: NativeGameSkin.Name = .page,
          verdictText: String? = nil,
          timedOut: Bool = false,
          resultPresented: Binding<Bool>,
@@ -719,8 +719,7 @@ enum NativeGameVerdictLine {
     }
 }
 
-/// G8-kits: a kit drawn outside `NativeGameShell` (hangman's own sheet) still stands on its MP stage skin
-/// (`playkit-hangman/index.wxml:6` `skin="qadark"`) or the route look.
+/// A kit drawn outside `NativeGameShell` (hangman's own sheet) still stands on the task page or the route look.
 private struct NativeGameStageSurface: ViewModifier {
     let skin: NativeGameSkin.Name
     @Environment(\.cyThemeLook) private var look

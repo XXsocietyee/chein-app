@@ -413,7 +413,7 @@ private enum ParityShotsData {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, CYSpacing.xxl)
                 }
             }
-            .nativeGameStageSurface(.qadark)
+            .nativeGameStageSurface(.page)
             .navigationTitle(Text("playkit.kind.hangman"))
             .navigationBarTitleDisplayMode(.inline)
         }

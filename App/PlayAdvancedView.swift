@@ -287,7 +287,7 @@ extension PlayAdvancedView {
                         submit: ugHangmanWrite ?? hangmanWrite, close: { openKit = nil },
                         segment: segment, nodeID: model.state?.nodeID)
                         .padding()
-                        .nativeGameStageSurface(.qadark) // G8-kits: MP hangman stage skin="qadark"
+                        .nativeGameStageSurface(.page)
                 } else { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
             }
             .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: { openKit = nil }))
