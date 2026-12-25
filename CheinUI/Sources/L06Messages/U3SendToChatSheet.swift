@@ -473,6 +473,8 @@ struct U3SendToChatPictureView: View {
                 if let initial {
                     Text(initial)
                         .font(.chein(.title2, weight: .semibold))
+                        // The circle keeps its size, so its letter stops growing before the edge.
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .foregroundStyle(CheinColor.textPrimary)
                 }
             }

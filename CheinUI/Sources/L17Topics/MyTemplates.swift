@@ -487,6 +487,8 @@ struct L17MyTemplates: View {
             Button { showMenu(row, in: list) } label: {
                 Image(systemName: "ellipsis")
                     .font(.chein(.subhead, weight: .semibold))
+                    // The circle keeps its size, so its dots stop growing before the edge.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: L17MyTplMetric.more, height: L17MyTplMetric.more)
                     .background(CheinPaper.fill, in: Circle())
