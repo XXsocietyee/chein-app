@@ -2275,7 +2275,7 @@ private struct RegistrationOperationSections: View {
                         LabeledContent("registration.form.registrationNumber", value: number)
                     }
                     RegistrationPaperAction("registration.form.readStatus") { Task { await flow.readKnownStatus() } }
-                        .disabled(!flow.canReadStatus).accessibilityIdentifier("registration.form.readStatus")
+                        .disabled(!flow.canReadStatus || display.confirmed).accessibilityIdentifier("registration.form.readStatus")
                 }
                 #endif
             } header: { Text(verbatim: PlayCloseCopy.text("订单", "Order", locale)) }

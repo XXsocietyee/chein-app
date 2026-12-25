@@ -11,6 +11,11 @@ import SwiftUI
     init(flow: PaymentProviderReturnFlow, finish: @escaping (PaymentProviderReturnPhase) -> Void) {
         _model = StateObject(wrappedValue: PaymentProviderReturnModel(flow)); self.finish = finish
     }
+    /// Paid, or a free order the server confirmed: that one never mentions a payment.
+    private var doneKey: String {
+        if model.flow.detail?.payableAmount == .zero { return "registration.result.success" }
+        return model.flow.phase == .paid ? "contextSelfPlay.paymentConfirmed" : "orderLifecycle.payment.registrationAccepted"
+    }
     var body: some View {
         VStack(spacing: 20) {
             switch model.flow.phase {
@@ -18,10 +23,10 @@ import SwiftUI
             case .paid, .accepted:
                 if NativeR2Flags.motion2 {
                     // Motion r2 R9: the confirmation card collapses into a top pill, then the island carries it.
-                    MotionR2ConfirmPill(titleKey: model.flow.phase == .paid ? "contextSelfPlay.paymentConfirmed" : "orderLifecycle.payment.registrationAccepted")
+                    MotionR2ConfirmPill(titleKey: doneKey)
                 } else {
                     Image(systemName: "checkmark.circle").font(.largeTitle).accessibilityHidden(true)
-                    Text(model.flow.phase == .paid ? "contextSelfPlay.paymentConfirmed" : "orderLifecycle.payment.registrationAccepted").cyText(.sheetTitle)
+                    Text(LocalizedStringKey(doneKey)).cyText(.sheetTitle)
                 }
             case .failed:
                 Image(systemName: "info.circle").font(.largeTitle).accessibilityHidden(true)

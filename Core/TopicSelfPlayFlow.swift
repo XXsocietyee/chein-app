@@ -14,6 +14,8 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
     public private(set) var pending: TopicSelfPlayPending?
     public private(set) var result: PaymentProviderReturnFlow?
     public private(set) var messageKey: String?
+    /// The last server read of this order; its amount is what the page shows (never the catalogue price).
+    public private(set) var order: OrderLifecycleDetail?
     /// The server's refusal of the last create, shown as an alert; nil once dismissed.
     public private(set) var serverMessage: String?
     public func dismissServerMessage() { serverMessage = nil; onChange?() }
@@ -52,7 +54,7 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
     public var canCreate: Bool { configured && canEdit && document != nil && topic.selfPlay == 1 && topic.canOfferPurchase && topic.selfPlayPrice != nil && openedSession?.role != "merchant" }
     public var registrationID: Int? { pending?.registrationID }
     public func open() async {
-        generation += 1; let stamp = generation; review = nil; paymentReview = nil; result = nil; document = nil; pending = nil; realName = ""; phone = ""; consented = false
+        generation += 1; let stamp = generation; review = nil; paymentReview = nil; result = nil; document = nil; pending = nil; order = nil; realName = ""; phone = ""; consented = false
         guard configured, let client, let session = openedSession, let id = SelfPlayTopicID(rawValue: topic.id) else { messageKey = "contextSelfPlay.unavailable"; onChange?(); return }
         do {
             pending = try journal.pending(owner: session.storageKey, topic: id)
@@ -194,7 +196,7 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
             let order = try await checkedOrder(client, id: id)
             guard stamp == generation, current, [3, 4].contains(order.registrationStatus ?? 0) else { throw TopicSelfPlayFailure.unknown }
             try journal.resolve(pending, authoritativeOrder: order)
-            self.pending = nil; realName = ""; phone = ""; consented = false; document = nil
+            self.pending = nil; self.order = nil; realName = ""; phone = ""; consented = false; document = nil
             let notice = try await client.document()
             guard stamp == generation, current else { return }
             document = notice; phase = .editing; messageKey = "contextSelfPlay.closedCanReview"
@@ -221,7 +223,23 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
     private func checkedOrder(_ client: any TopicSelfPlayServing, id: Int) async throws -> OrderLifecycleDetail {
         let value = try await client.readOrder(registrationID: id)
         guard value.id == id, value.ownerType == 1, value.ownerID == topic.id else { throw APIError.malformedResponse }
+        if current, id == registrationID { order = value }
         return value
+    }
+    /// A kept order on opening: its amount and state from one server read. A failed read changes nothing.
+    public func refreshOrder() async {
+        guard current, let client, let id = registrationID, result == nil,
+              [.unknown, .paymentUnavailable, .failed, .complete].contains(phase) else { return }
+        let stamp = generation
+        guard let value = try? await checkedOrder(client, id: id), stamp == generation, current, !Task.isCancelled else { return }
+        switch OrderPaymentObservation(payment: value.paymentStatus, registration: value.registrationStatus) {
+        case .paid, .registrationAccepted:
+            phase = .complete; messageKey = "contextSelfPlay.ready"; paymentExplanation = nil
+            if paymentOpen { paymentOpen = false; onUsage?(.confirmed(registrationID: id)) }
+        case .failed: phase = .failed; messageKey = "contextSelfPlay.failed"
+        default: break
+        }
+        onChange?()
     }
     public func showReadback() {
         guard current, let client, let id = registrationID, phase != .verifying else { return }
@@ -252,7 +270,8 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
     }
     public func leave() {
         generation += 1; result?.leave(); result = nil; review = nil; paymentReview = nil; realName = ""; phone = ""; consented = false; document = nil
-        if pending != nil { phase = .unknown }; onChange?()
+        // An order the server confirmed stays confirmed (the wallet opened over the page, then back).
+        if pending != nil, phase != .complete { phase = .unknown }; onChange?()
     }
 }
 
