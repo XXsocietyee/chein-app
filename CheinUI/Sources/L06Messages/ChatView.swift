@@ -2396,10 +2396,11 @@ final class L06ChatFoot {
     /// True when the same list grew and left a reader at the end short of it.
     func laidOut(height: CGFloat, bottom: CGFloat, list: List) -> Bool {
         let grew = height > self.height + 0.5
-        let resized = abs(height - self.height) > 0.5
-        let away = bottom > self.bottom + 0.5
         let reached = bottom <= viewport + 1
         let opening = self.list.count == 0
+        // A growing row moves the end by its growth at most; scrolling up moves it further, also in the same frame.
+        // The first layout has nothing to compare with.
+        let away = !opening && bottom - self.bottom > height - self.height + 0.5
         let older = !opening && list.first != self.list.first
         let same = opening || list == self.list
         self.height = height
@@ -2407,7 +2408,7 @@ final class L06ChatFoot {
         self.list = list
         if reached {
             atEnd = true
-        } else if older || (!resized && away) {
+        } else if older || away {
             atEnd = false
         }
         return same && grew && atEnd && !reached

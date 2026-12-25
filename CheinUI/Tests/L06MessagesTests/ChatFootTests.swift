@@ -37,6 +37,19 @@ struct ChatFootTests {
         #expect(foot.laidOut(height: 1050, bottom: 650, list: list))
     }
 
+    @Test func scrollingUpWhileARowGrowsStays() {
+        let foot = foot()
+        _ = foot.laidOut(height: 900, bottom: 600, list: list)
+        #expect(!foot.laidOut(height: 940, bottom: 800, list: list))
+        #expect(!foot.laidOut(height: 980, bottom: 840, list: list))
+    }
+
+    @Test func anOffsetFirstLayoutStillOpensAtTheEnd() {
+        let foot = foot()
+        _ = foot.laidOut(height: 600, bottom: 650, list: list)
+        #expect(foot.laidOut(height: 640, bottom: 690, list: list))
+    }
+
     @Test func anOlderPageKeepsTheRowBeingRead() {
         let foot = foot()
         _ = foot.laidOut(height: 700, bottom: 600, list: list)
