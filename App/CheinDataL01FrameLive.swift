@@ -450,6 +450,7 @@ final class L01FrameLive: L01FrameData {
     /// be read stays nil; only a failure of all of them fails.
     func l01Profile() async -> CheinLoad<L01LiveProfile> {
         guard let session, let owner = session.account?.id, owner > 0 else { return .failed(message: "") }
+        async let litRead = litBadges(session, owner: owner)
         let read = await L01ProfileRead.parts(
             isCurrent: { session.account?.id == owner },
             hasGrowth: { (overview: GrowthCenterOverview) in overview.center.value != nil || overview.progress.value != nil },
@@ -457,6 +458,7 @@ final class L01FrameLive: L01FrameData {
             growth: { await self.growthOverview(session) },
             orders: { try? await session.ownedOrderReader.profileOrderHistory(pageNum: 1) },
             stamps: { await self.stampTotal() })
+        let lit: Int? = await litRead
         guard let read else { return .failed(message: "") }
         let profile: SocialPublicProfile? = read.profile
         let center: GrowthCenterRecord? = read.growth?.center.value
@@ -495,7 +497,7 @@ final class L01FrameLive: L01FrameData {
             experience: GrowthCenterFormatting.nonnegative(center?.experience),
             points: GrowthCenterFormatting.nonnegative(center?.points),
             pointsRank: rank,
-            badgeCount: center.map { $0.badges.count },
+            badgeCount: lit,
             orders: orders,
             stamps: stamps
         ))
@@ -511,6 +513,16 @@ final class L01FrameLive: L01FrameData {
         let reader = session.growthCenterReader
         guard reader.isAuthenticated else { return nil }
         return try? await reader.overview()
+    }
+
+    /// 徽章墙 row: the number the wall itself shows (its lit identities and its medals). Nil when the wall cannot be read
+    /// in full, so the row never shows another number than the page behind it.
+    private func litBadges(_ session: AppSession, owner: Int) async -> Int? {
+        let reader = session.profileReader
+        guard reader.identity != nil, reader.isConfigured,
+              let wall: ProfileBadgeWall = try? await reader.profileBadges(),
+              session.account?.id == owner, !wall.isPartial else { return nil }
+        return wall.identities.filter { $0.unlocked }.count + (wall.medals ?? []).count
     }
 
     // MARK: 印章
