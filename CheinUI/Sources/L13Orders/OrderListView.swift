@@ -192,7 +192,7 @@ struct L13OrderListView: View {
         } label: {
             L13RowLabel(
                 title: order.title.text(lang),
-                subtitle: order.when.text(lang),
+                subtitle: order.timeLine.text(lang),
                 lead: .picture(path: L13Pictures.order(order.id), url: order.coverURL),
                 divider: divider
             ) {
@@ -204,7 +204,7 @@ struct L13OrderListView: View {
         }
         .buttonStyle(L13RowPressStyle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("\(order.title.text(lang))，\(order.when.text(lang))，\(price)，\(order.statusText.text(lang))"))
+        .accessibilityLabel(Text([order.title.text(lang), order.timeLine.text(lang), price, order.statusText.text(lang)].filter { !$0.isEmpty }.joined(separator: "，")))
         .accessibilityAddTraits(.isButton)
         .contextMenu {
             Button { open(order) } label: {

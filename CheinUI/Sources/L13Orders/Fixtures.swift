@@ -152,6 +152,15 @@ public struct L13Order: Identifiable, Sendable {
     var wechat: Double { gross - pointYuan }
     var family: Bool { ticket.zh.contains("亲子") }
     var explore: Bool { mode.zh == "自由探索" }
+
+    /// The time line under the title. A play without fixed dates says until when it can be played, and only while the
+    /// ticket can still be used; with neither there is no line, never a dash.
+    var timeLine: CheinCopy {
+        guard when.zh.isEmpty else { return when }
+        guard status == .notStarted || status == .inProgress,
+              let day = L13PageDate.isoDay(facts?.validUntil) else { return when }
+        return CheinCopy(zh: "\(L13Copy.playUntil.zh) \(day.zh)", en: "\(L13Copy.playUntil.en)\(day.en)")
+    }
 }
 
 /// Display text from the live order read (already formatted by the app). Missing values stay nil and show a dash.

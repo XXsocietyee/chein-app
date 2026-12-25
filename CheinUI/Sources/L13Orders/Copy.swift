@@ -565,7 +565,8 @@ enum L13Copy {
     }
 
     static func ticketLine(_ ticket: String, _ qty: Int, _ when: String) -> CheinCopy {
-        CheinCopy(zh: "\(ticket) × \(qty) · \(when)", en: "\(ticket) × \(qty) · \(when)")
+        let line = when.isEmpty ? "\(ticket) × \(qty)" : "\(ticket) × \(qty) · \(when)"
+        return CheinCopy(zh: line, en: line)
     }
 
     static func viewMeeting(_ place: String) -> CheinCopy {
