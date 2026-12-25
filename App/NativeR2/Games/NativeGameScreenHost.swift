@@ -141,7 +141,10 @@ extension PlayKitScreen {
 
     /// 「第 N 关 · 玩法」; without a station number, the kit name alone.
     var nativeGameTitle: Text {
-        let name = appLocalized(String.LocalizationValue(stringLiteral: "playkit.kind." + kind.rawValue), locale: .current)
+        // A photo that is only kept is not a check: no 审核 in its title.
+        let keepsPhotoOnly = kind == .photoCheck && PhotoCheckPolicy.isRecordOnly(mode: raw["mode"].text)
+        let name = appLocalized(keepsPhotoOnly ? "motion2.capture.camera"
+                                    : String.LocalizationValue(stringLiteral: "playkit.kind." + kind.rawValue), locale: .current)
         // MP never says 关: the station is 第N站.
         if let ordinal = stage?.ordinal { return Text("nativeGames.stationTitle \(ordinal) \(name)") }
         return Text(verbatim: name)

@@ -493,7 +493,16 @@ struct PlayThemeMusicKey: Equatable {
             // Present only on the live transition into completed, never for a run that was already complete on open.
             guard model.gameplayMode == .cityOrientation, old == .active, new == .completed,
                   model.hasCurrentMediaSnapshot, finishShownFor != model.identity else { return }
-            finishShownFor = model.identity; finishScreen = true
+            finishShownFor = model.identity
+            // QA-457: the last stop can be opened from the route map. A cover raised under that page waits for 返回, so the
+            // map leaves first and the result follows once the pop has settled.
+            guard showRouteMap else { finishScreen = true; return }
+            showRouteMap = false
+            let finished = model.identity
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(450))
+                if model.identity == finished { finishScreen = true }
+            }
         }
         .onChange(of: finishScreen) { _, shown in
             // MP chapter finish (`index.js:9039`): re-read `sessStats` for the 本局成绩 rank.
@@ -545,7 +554,10 @@ struct PlayThemeMusicKey: Equatable {
     /// 主题开场标题卡: once per topic on this device, only for a story route (chapters carry story blocks)
     /// or a product that skips the card pack.
     private func presentTitleCardIfNeeded(_ topicID: Int?) {
-        guard let topicID, topicID > 0, !PlayThemeTitleCardMemory.seen(topicID), model.hasCurrentMediaSnapshot,
+        // QA-455: the story flow draws no title card (`titleCardOverlay`), so nothing would ever clear this and the run
+        // panel, with every stop sheet it presents, would stay hidden for the whole run.
+        guard !NativeR2Flags.storyFlow,
+              let topicID, topicID > 0, !PlayThemeTitleCardMemory.seen(topicID), model.hasCurrentMediaSnapshot,
               let snapshot = model.snapshot, (snapshot.result.topicName ?? "").isEmpty == false else { return }
         let story = !model.chapterStories.isEmpty
         let freeWithoutPack = model.gameplayMode == .freeExploration && themeFacts?.skipsCardPack == true
