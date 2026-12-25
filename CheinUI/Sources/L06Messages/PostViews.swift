@@ -279,7 +279,10 @@ struct PostDetailView: View {
             if !typeSize.isAccessibilitySize { replySlot }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if typeSize.isAccessibilitySize { replySlot }
+            if typeSize.isAccessibilitySize {
+                // The bar is tall here: the page's ground behind it, or the post shows between it and the screen's edge.
+                replySlot.background { CheinPaper.ground.ignoresSafeArea(edges: .bottom) }
+            }
         }
     }
 
