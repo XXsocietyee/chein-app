@@ -147,6 +147,8 @@ public struct PlayArrivalFailure: Equatable {
     public let actions: [PlayArrivalFailureReason.Action]
     public let replacements: [Replacement]
     public let refreshRequired: Bool
+    /// QA-482: the server recorded the arrival and asks for this stop's check first (`CHECK_REQUIRED`).
+    public let checkRequired: Bool
     /// WP-02: set only for an appealable `play_arrive_guard` refusal of a request with a known action id.
     public let guardReference: PlayGuardAppealReference?
 
@@ -163,6 +165,7 @@ public struct PlayArrivalFailure: Equatable {
         if refusal.refreshRequired, !actions.contains(.refresh) { actions.insert(.refresh, at: 0) }
         self.actions = actions
         refreshRequired = refusal.refreshRequired
+        checkRequired = refusal.errorCode == "CHECK_REQUIRED"
         replacements = refusal.approvedFallbacks.compactMap { id in
             guard id != nodeID, let snapshot, let row = snapshot.visibleNodes.first(where: { $0.id == id }),
                   !snapshot.isDone(row), !snapshot.isLocked(row), let name = row.name, !name.isEmpty else { return nil }
