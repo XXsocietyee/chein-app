@@ -247,6 +247,13 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
             return config["enabled"] == .bool(true)
         }
     }
+    /// QA-482: the stop has its own check (检定). It never comes before the task, but only the station page can roll it.
+    public var hasEnabledCheck: Bool {
+        var value = advancedConfig
+        if case .string(let encoded)? = value { value = try? JSONDecoder().decode(PlayJSONValue.self, from: Data(encoded.utf8)) }
+        guard case .object(let fields)? = value, case .object(let check)? = fields["check"] else { return false }
+        return check["enabled"] == .bool(true)
+    }
     /// TEST seeds put a raw label such as `E2E 站点：qa_pick` in `description` (and sometimes `name`).
     /// Players see the hook or story instead; a seed label is never shown.
     public static func isSeedLabel(_ raw: String?) -> Bool {

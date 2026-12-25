@@ -199,6 +199,13 @@ import XCTest
         let estimate = try JSONDecoder().decode(PlayNodesResult.self, from: Data(#"{"mode":1,"playable":true,"nodes":[{"nodeId":4,"name":"豆子","validationMethod":8,"advancedConfigJson":{"estimate":{"enabled":true},"schemaVersion":1}}]}"#.utf8))
         XCTAssertEqual(PlayNodeTask.resolve(mode: 1, node: estimate.nodes[0]), .arrive)
         XCTAssertTrue(L19GamesLive.needsStationPage(estimate.nodes[0], task: .arrive, mode: 1))
+        // QA-482: a question with a check opens the station page, the only place that rolls it. Without the question the
+        // stop is done on arrival and keeps the sheet, and so does a check that is off.
+        let check = try JSONDecoder().decode(PlayNodesResult.self, from: Data(#"{"mode":1,"playable":true,"nodes":[{"nodeId":5,"name":"路口","validationMethod":1,"advancedConfigJson":{"check":{"enabled":true,"checkId":"c1"}}},{"nodeId":6,"name":"门","validationMethod":1,"advancedConfigJson":{"check":{"enabled":false,"checkId":"c2"}}}]}"#.utf8))
+        XCTAssertFalse(check.nodes[0].hasAdvancedPrerequisite)
+        XCTAssertTrue(L19GamesLive.needsStationPage(check.nodes[0], task: .answer, mode: 1))
+        XCTAssertFalse(L19GamesLive.needsStationPage(check.nodes[0], task: .arrive, mode: 1))
+        XCTAssertFalse(L19GamesLive.needsStationPage(check.nodes[1], task: .answer, mode: 1))
     }
 
     /// An answer lands only by the station being done: an earlier arrival is no receipt for it, so a read that does not

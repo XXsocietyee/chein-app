@@ -334,6 +334,8 @@ import UIKit
         let binding = try XCTUnwrap(PlayRuntimeGapBridge.binding(session: session, scope: .activity(41), topicID: 71))
         let after = PlayCheckRuntimeLoader.id(nodeID: 701, routeSessionID: nil, binding: binding)
         XCTAssertNotEqual(before, after)
+        // QA-482: the server offers a check only after arrival, so arriving on the open page asks again.
+        XCTAssertNotEqual(after, PlayCheckRuntimeLoader.id(nodeID: 701, routeSessionID: nil, arrived: true, binding: binding))
         XCTAssertEqual(after, PlayCheckRuntimeLoader.id(nodeID: 701, routeSessionID: nil,
                                                        binding: PlayRuntimeGapBridge.binding(session: session, scope: .activity(41), topicID: 71)))
         let none: Int? = await PlayCheckRuntimeLoader.load(nodeDone: false, encounter: { calls.encounters += 1; return nil },
