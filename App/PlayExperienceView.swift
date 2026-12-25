@@ -2335,11 +2335,11 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             .nativeR2SheetBackdrop(isPresented: nr2Result != nil)
             .modifier(JourneyCheckReviewPresentation(model: journey))
             // The optional check initially renders no rows, so its probe belongs to this stable host.
-            .task(id: [model.identity, node.map { String($0.id) }, (model.snapshot?.route?.sessionID).map(String.init), (model.snapshot?.route?.version).map(String.init)]) {
+            .task(id: [model.identity, node.map { String($0.id) }, (model.snapshot?.route?.sessionID).map(String.init), (model.snapshot?.route?.version).map(String.init), node?.arrived == true ? "arrived" : nil]) {
                 if let node {
                     await loadHelp(node: node)
                     if opensHelp, !helpOpenedOnce, helpEnabled { helpOpenedOnce = true; showHelpPanel = true }
-                    await journey?.probe(nodeDone: model.snapshot?.isDone(node) == true)
+                    await journey?.probe(nodeDone: model.snapshot?.isDone(node) == true, arrived: node.arrived == true)
                     guard !Task.isCancelled, self.node?.id == node.id, model.hasCurrentMediaSnapshot else { journey?.roleContent.close(); return }
                     await journey?.roleContent.load(expectedRunID: model.snapshot?.route?.sessionID, minimumStateVersion: model.snapshot?.route?.version)
                 } else { journey?.roleContent.close() }
@@ -2349,6 +2349,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             }
             // games-1223 #2: the server check (no journey coordinator) loads here; the id changes when the binding arrives.
             .task(id: PlayCheckRuntimeLoader.id(nodeID: nodeID, routeSessionID: model.snapshot?.route?.sessionID,
+                                                 arrived: node?.arrived == true,
                                                  binding: journey == nil ? runtimeGap : nil)) {
                 let loaded = await PlayCheckRuntimeLoader.load(binding: journey == nil ? runtimeGap : nil, nodeID: nodeID,
                     routeSessionID: model.snapshot?.route?.sessionID, nodeDone: nodeDone)

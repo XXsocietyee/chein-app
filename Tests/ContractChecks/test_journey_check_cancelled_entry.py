@@ -15,7 +15,7 @@ class JourneyCheckCancelledEntryTests(unittest.TestCase):
 
     def test_cancelled_probe_cannot_consume_probe_or_change_node(self):
         code = (ROOT / 'Core/JourneyCheckCoordinator.swift').read_text()
-        probe = code.split('public func probe(nodeDone: Bool) async {', 1)[1].split('public func reopen()', 1)[0]
+        probe = code.split('public func probe(nodeDone: Bool, arrived: Bool = false) async {', 1)[1].split('public func reopen()', 1)[0]
         self.assertTrue(probe.lstrip().startswith('guard !Task.isCancelled else { return }'))
         self.assertLess(probe.index('guard !Task.isCancelled'), probe.index('probed = true'))
 
