@@ -565,22 +565,6 @@ private func waitUntil(_ condition: () -> Bool) async {
     #expect(routeBubble.topicID == "12")
     // No bundled cover stands in for a real route.
     #expect(routeBubble.src == nil)
-    #expect(routeBubble.cover == nil)
-    #expect(routeBubble.detail?.zh == "3.2 km")
-}
-
-/// The approved chat page and the mini-program: a route card shows the theme's cover, the length and the stops.
-@MainActor
-@Test func aRouteCardKeepsItsCoverAndStops() {
-    let cover = URL(string: "https://media.example.test/route.jpg")
-    func bubble(_ lines: [String], stops: Int?) -> L06Bubble {
-        let card = U3ChatLiveCard(kind: .route, title: "老城", lines: lines, topicID: 12, cover: cover, stops: stops)
-        return U3ChatLiveStore.bubble(U3ChatLiveMessage(id: 6, sender: peer, body: .card(card), sentAt: nil), conversationID: 7, kind: .direct)
-    }
-    #expect(bubble(["3.2 km"], stops: 5).cover == cover)
-    #expect(bubble(["3.2 km"], stops: 5).detail == CheinCopy(zh: "3.2 km · 5 个点", en: "3.2 km · 5 stops"))
-    #expect(bubble([], stops: 1).detail == CheinCopy(zh: "1 个点", en: "1 stop"))
-    #expect(bubble([], stops: 0).detail == nil)
 }
 
 @MainActor
@@ -1426,4 +1410,12 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(title(.place) == "共享位置")
     #expect(title(.other) == "通知")
     #expect(title(.signup, "外滩夜行") == "外滩夜行")
+}
+
+/// Pictures of 30: the room's name stood in the bar with one character. The limit leaves the buttons free.
+@Test func theRoomNameHasRoomUpToTheButtons() {
+    #expect(L06ChatBarLine.limit(page: 402, buttons: 2) == 200)
+    #expect(L06ChatBarLine.limit(page: 402, buttons: 3) == 150)
+    #expect(L06ChatBarLine.limit(page: 0, buttons: 2) == L06ChatBarLine.limit(page: 375, buttons: 2))
+    #expect(L06ChatBarLine.limit(page: 100, buttons: 3) == 44)
 }

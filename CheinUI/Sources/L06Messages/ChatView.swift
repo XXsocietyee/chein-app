@@ -23,8 +23,6 @@ struct L06Bubble: Identifiable, Equatable {
     var expanded = false
     /// Prototype `m.src` (path under `assets/`) for image bubbles.
     var src: String? = nil
-    /// A live `.route` card: the theme's cover from the server.
-    var cover: URL? = nil
     /// `.invite` bubbles: the team invitation the message carries (zz-invite-1219d.js `type: 'invite'`).
     var invite: L06TeamInvite? = nil
 }
@@ -74,6 +72,8 @@ struct L06ChatView: View {
     @State var rowsOnScreen = L06ChatRowsOnScreen()
     /// The message scroll's visible height: a short conversation fills it from the top.
     @State var viewportHeight: CGFloat = 0
+    /// The page's width, for the room's name in the system bar.
+    @State var pageWidth: CGFloat = 0
     @State var retrying = false
     @FocusState var fieldFocused: Bool
 
@@ -104,6 +104,7 @@ struct L06ChatView: View {
             if showsComposer { composer }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
         .background(CheinAmbientGround().ignoresSafeArea())
         .modifier(L06ChatBar(on: pushed, title: { barTitle }, trailing: { trailingButtons }))
         // QA-168: the shell's tab dock steps aside while a chat is open; the composer docks to the bottom / keyboard.
@@ -209,7 +210,9 @@ struct L06ChatView: View {
                 .fixedSize(horizontal: true, vertical: false)
                 .dynamicTypeSize(typeSize.isAccessibilitySize ? .xxxLarge : typeSize)
         } else if kind == .room, !typeSize.isAccessibilitySize {
-            roomTitle
+            // The same narrow first width cut the room's name to one character. It asks for its whole line, up to the
+            // buttons: search and ··· in a real room, members too on the sample.
+            L06ChatBarLine(limit: L06ChatBarLine.limit(page: pageWidth, buttons: live.isOn ? 2 : 3)) { roomTitle }
         }
     }
 
@@ -894,9 +897,6 @@ struct L06ChatView: View {
         VStack(alignment: .leading, spacing: 0) {
             if !live.isOn {
                 L06ChatPhoto(bubble: bubble)
-                    .frame(height: 120)
-            } else if let cover = bubble.cover {
-                L06ChatRouteCover(url: cover)
                     .frame(height: 120)
             }
             VStack(alignment: .leading, spacing: 2) {

@@ -42,8 +42,6 @@ import QuestifyCore
     }
 
     func showsPassIncluded(_ topic: TopicDetail) -> Bool {
-        // 1.0 sells no pass: the line stays only for a member whose pass already covers this route.
-        guard MPCommerceGate.applePassOnSale || topic.platformPassCovered else { return false }
         guard let session, !Self.closed(topic) else { return false }
         return TopicSelfPlayStartRule.showsPassIncluded(topic: topic, market: Self.market, merchant: session.mpViewerIsMerchant)
     }

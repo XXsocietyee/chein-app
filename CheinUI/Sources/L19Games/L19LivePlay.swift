@@ -243,14 +243,12 @@ struct L19LiveStopSheet: View {
             .padding(CheinSpace.side)
         }
         .scrollDismissesKeyboard(.interactively)
-        // proto.css `.sheet`: the grey sheet surface, so its edge shows on the black page; fields use the sheet's fill.
-        .environment(\.cheinSheetDepth, 1)
-        .presentationBackground { CheinPresentationSurface() }
+        .background(CheinColor.ground)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let station = model.liveStation(stationID), let narration = model.livePlay?.narration(for: station) {
                 // K3: the kit fade behind the bar, only with a narration; the bar has no top padding of its own.
                 L19NarrationBar(narration: narration).padding(.bottom, 8)
-                    .cheinBottomFade(overlapping: 0, ground: CheinColor.surface)
+                    .cheinBottomFade(overlapping: 0)
             }
         }
         .sheet(isPresented: $scanning) { scanner.environment(\.cheinSystemBack, false) }

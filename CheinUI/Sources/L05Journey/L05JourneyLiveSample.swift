@@ -100,19 +100,15 @@ import Observation
     func l05Badges() async -> CheinLoad<L05JourneyBadgeWallLive> {
         await L05LiveSample.late()
         func badge(_ id: String, _ family: L05JourneyBadgeLive.Family, _ name: String, _ en: String, track: Int = 0,
-                   statement: String = "", condition: String = "", obtained: String? = nil, locked: Bool = false, image: String = "") -> L05JourneyBadgeLive {
+                   statement: String = "", condition: String = "", obtained: String? = nil, locked: Bool = false) -> L05JourneyBadgeLive {
             L05JourneyBadgeLive(id: id, code: id, family: family, name: name, nameEn: en, track: track, statement: statement,
-                                condition: condition, obtained: obtained, locked: locked, image: image)
+                                condition: condition, obtained: obtained, locked: locked, image: "")
         }
         return .loaded(L05JourneyBadgeWallLive(badges: [
-            // As the server answers: identities by code without a picture, a city medal with its template's picture,
-            // an achievement this build has no pin for (the letter disc).
-            badge("FIRST_STEP", .identity, "开始在场", "Start being here", track: 0, statement: "我不是路过，我开始在场。",
-                  condition: "完成你的第一个有效节点", obtained: "2026-09-28"),
-            badge("TOPIC_CLEAR", .identity, "完成一程", "Route complete", track: 0, obtained: "2026-12-18"),
-            badge("bund", .city, "外滩源", "Rockbund", obtained: "2026-12-10", image: "roam-journey/pins/etch.jpg"),
+            badge("explorer", .identity, "城市探索者", "City explorer", track: 0, statement: "走完第一条路线", obtained: "2026-11-02"),
+            badge("bund", .city, "外滩源", "Rockbund", obtained: "2026-12-10"),
             badge("night", .achievement, "夜行者", "Night walker", obtained: "2026-12-18"),
-            badge("ID_CITY_PROPOSAL", .identity, "城市提案", "City proposal", track: 1, condition: "发布一条路线", locked: true)
+            badge("creator", .identity, "路线创作者", "Route maker", track: 1, condition: "发布一条路线", locked: true)
         ], partial: false))
     }
 

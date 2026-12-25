@@ -1,5 +1,4 @@
 import CheinDesign
-import CheinRoute
 import SwiftUI
 import MapKit
 import CoreLocation
@@ -1085,7 +1084,7 @@ struct PlayThemeMusicKey: Equatable {
             if case .activity(let activityID) = model.scope, activityID > 0 {
                 sheet.leadTicketScan = AnyView(LeadMemberTicketScanButton(activityID: activityID, titleKey: "playTools.lead.scanMemberTicket"))
                 sheet.leadGroupCodeDestination = {
-                    AnyView(PlayLeadGroupCodePage(activityID: activityID))
+                    AnyView(MPReviewedPageScreen(page: "pages/club/group-code/index", query: ["activityId": String(activityID)]).cyPushedChrome())
                 }
             }
             if let topicID = model.snapshot?.result.topicID, topicID > 0,
@@ -2301,9 +2300,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                     HapticsService.shared.play(.wrongAnswer)
                     // The answer was not accepted: the button returns to its label and the reason stays beside it.
                     // MP index.js:5293, 7627: r.msg, else 答案还没咬合，再看看四周……
-                    var refused: PlayCommandRefusal?
-                    if case .failed(let failedID, let refusal)? = model.submitRecovery, failedID == nodeID { refused = refusal }
-                    let reason = rejectionReason(message, refusal: refused)
+                    let reason = message ?? appLocalized("playx.answer.wrongDefault", locale: locale)
                     rejectionText = reason
                     PlayStationAnnouncement.post(reason)
                     // Only a server-judged wrong answer counts (MP `data.answerWrong`): cooldown, and 揭示 after two.
@@ -2335,11 +2332,11 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             .nativeR2SheetBackdrop(isPresented: nr2Result != nil)
             .modifier(JourneyCheckReviewPresentation(model: journey))
             // The optional check initially renders no rows, so its probe belongs to this stable host.
-            .task(id: [model.identity, node.map { String($0.id) }, (model.snapshot?.route?.sessionID).map(String.init), (model.snapshot?.route?.version).map(String.init), node?.arrived == true ? "arrived" : nil]) {
+            .task(id: [model.identity, node.map { String($0.id) }, (model.snapshot?.route?.sessionID).map(String.init), (model.snapshot?.route?.version).map(String.init)]) {
                 if let node {
                     await loadHelp(node: node)
                     if opensHelp, !helpOpenedOnce, helpEnabled { helpOpenedOnce = true; showHelpPanel = true }
-                    await journey?.probe(nodeDone: model.snapshot?.isDone(node) == true, arrived: node.arrived == true)
+                    await journey?.probe(nodeDone: model.snapshot?.isDone(node) == true)
                     guard !Task.isCancelled, self.node?.id == node.id, model.hasCurrentMediaSnapshot else { journey?.roleContent.close(); return }
                     await journey?.roleContent.load(expectedRunID: model.snapshot?.route?.sessionID, minimumStateVersion: model.snapshot?.route?.version)
                 } else { journey?.roleContent.close() }
@@ -2349,7 +2346,6 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             }
             // games-1223 #2: the server check (no journey coordinator) loads here; the id changes when the binding arrives.
             .task(id: PlayCheckRuntimeLoader.id(nodeID: nodeID, routeSessionID: model.snapshot?.route?.sessionID,
-                                                 arrived: node?.arrived == true,
                                                  binding: journey == nil ? runtimeGap : nil)) {
                 let loaded = await PlayCheckRuntimeLoader.load(binding: journey == nil ? runtimeGap : nil, nodeID: nodeID,
                     routeSessionID: model.snapshot?.route?.sessionID, nodeDone: nodeDone)
@@ -2438,7 +2434,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 // F-05: a done, locked or not-yet-ready stop says why and keeps its submit disabled.
                 let blocker = model.reviewRefusal(nodeID: nodeID)
                 if answerPhase == .idle, let shown = refusal ?? blocker, shown != .busy { PlayReviewRefusalRow(refusal: shown) }
-                if answerPhase == .idle, let rejectionText = rejectionText ?? wrongAnswer.map({ rejectionReason($0.message, refusal: $0) }) {
+                if answerPhase == .idle, let rejectionText = rejectionText ?? wrongAnswer.map({ $0.message ?? appLocalized("playx.answer.wrongDefault", locale: locale) }) {
                     Label { Text(verbatim: rejectionText).fixedSize(horizontal: false, vertical: true) } icon: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(palette.danger).accessibilityHidden(true)
                     }
@@ -2825,16 +2821,6 @@ private struct RecordedAdvancedRestoreKey: Equatable {
               case .failed(let failedID, let refusal)? = model.submitRecovery, failedID == nodeID, refusal.answerWrong else { return nil }
         return refusal
     }
-    /// The line beside 提交. A Chinese page shows the server's reason as sent. Any other page shows our own line for the
-    /// server's Chinese sentence; a text the author wrote for a wrong answer stays as written.
-    private func rejectionReason(_ message: String?, refusal: PlayCommandRefusal?) -> String {
-        let wrong = appLocalized("playx.answer.wrongDefault", locale: locale)
-        guard let message else { return wrong }
-        if LocaleDisplay.isChinese(locale) { return message }
-        if refusal?.answerWrong == true { return message == "答案不正确" ? wrong : message }
-        guard message.range(of: "\\p{Han}", options: .regularExpression) != nil else { return message }
-        return BackendErrorCatalog.sentence(code: refusal?.errorCode, message: message, language: .en)
-    }
     /// QA-454: a refused arrival has its own section with the reason and the next step, so nothing repeats it.
     private var arrivalToldHere: Bool {
         guard !nodeDone, !model.unresolved, let failure = model.arrivalFailure else { return false }
@@ -3113,7 +3099,8 @@ private struct PlayRewardMoments: ViewModifier {
                         // PLAY-8: MP 展示整团码 (`leadShowGroupCode` → scene qr-group-code for this activity). The club
                         // group-code page issues and shows it; its own access check covers a leader without club rights.
                         NavigationLink {
-                            PlayLeadGroupCodePage(activityID: activityID)
+                            MPReviewedPageScreen(page: "pages/club/group-code/index", query: ["activityId": String(activityID)])
+                                .cyPushedChrome()
                         } label: {
                             Label("playTools.lead.showGroupCode", systemImage: "qrcode")
                         }
@@ -3159,19 +3146,6 @@ private struct PlayRewardMoments: ViewModifier {
         Button(LocalizedStringKey("playx.lead." + value.rawValue)) { action = value; actionContext = context; review = true }
             .disabled(!model.canWrite || model.leaderOutcomeUnknown || (value == .unlockChapter && model.lead?.allArrived != true) || (value == .broadcast && text.isEmpty))
             .accessibilityIdentifier("playx.lead." + value.rawValue)
-    }
-}
-
-/// 展示整团码 from the lead section and the lead tools: the native `club-group-code` page for this session. The server
-/// checks the role. Without the page router (tests, fixtures) the reviewed page stays.
-@MainActor private struct PlayLeadGroupCodePage: View {
-    let activityID: Int
-    var body: some View {
-        CheinRoutedPage(id: "club-group-code", params: ["activityId": String(activityID)]) {
-            MPReviewedPageScreen(page: "pages/club/group-code/index", query: ["activityId": String(activityID)])
-                .cyPushedChrome()
-        }
-        .environment(\.cheinPushedPage, true)
     }
 }
 

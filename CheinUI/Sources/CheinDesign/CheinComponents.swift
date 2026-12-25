@@ -49,8 +49,6 @@ public struct CheinButton: View {
             }) {
                 Text(title)
                     .font(.chein(.body, weight: .semibold))
-                    // A title of two lines (large text sizes) stays centred.
-                    .multilineTextAlignment(.center)
                     .padding(.horizontal, isFitted ? CheinSpace.side + 6 : 0)
                     .frame(maxWidth: isFitted ? nil : .infinity, minHeight: CheinSpace.cta)
             }
@@ -76,7 +74,6 @@ extension CheinButton {
         CheinShareNow(title: shareTitle, text: text, link: link) {
             Text(title)
                 .font(.chein(.body, weight: .semibold))
-                .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
         }
         .buttonStyle(CheinButtonPressStyle(kind: kind))

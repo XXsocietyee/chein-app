@@ -213,6 +213,32 @@ struct L06ChatBar<Title: View, Trailing: View>: ViewModifier {
     }
 }
 
+/// A title in the system bar. The bar offers a leading item a narrow width first, and a text that can be cut takes it;
+/// this one answers with the title's own width, never more than `limit`, so a long name ends in … before the buttons.
+struct L06ChatBarLine: Layout {
+    let limit: CGFloat
+
+    /// What is left beside the back button and the page's own round buttons (44 pt, 6 pt apart).
+    static func limit(page: CGFloat, buttons: Int) -> CGFloat {
+        let back: CGFloat = 78, edge: CGFloat = 20, gap: CGFloat = 10
+        let round = CGFloat(buttons) * CheinHit.minimum + CGFloat(max(0, buttons - 1)) * 6
+        // Before the page is measured: the narrowest iPhone.
+        return max(CheinHit.minimum, (page > 0 ? page : 375) - back - round - edge - gap)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let title = subviews.first else { return .zero }
+        let own = title.sizeThatFits(.unspecified)
+        if own.width <= limit { return own }
+        return CGSize(width: limit, height: title.sizeThatFits(ProposedViewSize(width: limit, height: nil)).height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading,
+                              proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
+    }
+}
+
 extension ToolbarContent {
     /// iOS 26 would wrap the item in one more glass capsule.
     @ToolbarContentBuilder
@@ -283,24 +309,6 @@ struct L06ChatPhoto: View {
 
     static func seed(_ id: String) -> Int {
         id.unicodeScalars.reduce(0) { $0 + Int($1.value) }
-    }
-}
-
-/// The cover on a live route card. While it loads, or when it can't be read, the well keeps the card's height, so the
-/// conversation does not jump.
-struct L06ChatRouteCover: View {
-    let url: URL
-
-    var body: some View {
-        CheinRemotePicture(url: url) { _ in
-            CheinColor.raised.overlay {
-                Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
-                    .font(.chein(.title3))
-                    .foregroundStyle(CheinColor.textTertiary)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityHidden(true)
     }
 }
 

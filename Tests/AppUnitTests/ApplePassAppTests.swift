@@ -10,7 +10,6 @@ import XCTest
         XCTAssertTrue(ReleaseCommerce.v1NoPurchase)
         XCTAssertFalse(MPCommerceGate.purchasesEnabled)
         XCTAssertFalse(MPCommerceGate.passesSoldOnIOS)
-        XCTAssertFalse(MPCommerceGate.applePassOnSale)
         XCTAssertEqual(ApplePassStorefronts.sold, ["USA"])
         XCTAssertFalse(ReviewedAreaSwitch.moneyPayments(apiHost: ReleaseCommerce.productionAPIHost))
     }

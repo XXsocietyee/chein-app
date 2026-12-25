@@ -28,7 +28,6 @@ import Observation
     private var identity: PlayExperienceSession?
     private var generation: UInt64 = 0
     private var probed = false
-    private var probedAfterArrival = false
     public init(scope: PlaySessionScope, topicID: Int, nodeID: Int, service: JourneyContentService,
                 journal: (any JourneyCheckJournal)? = nil, currentSession: @escaping () -> PlayExperienceSession?, onUnauthorized: @escaping (PlayExperienceSession) -> Void = { _ in }) {
         self.scope = scope; self.topicID = topicID; self.nodeID = nodeID; self.service = service
@@ -44,21 +43,19 @@ import Observation
         roleContent.synchronize()
         guard identity != currentSession() else { return }
         generation &+= 1; identity = currentSession(); problem = nil; receipt = nil
-        review = nil; pending = nil; visible = false; unknown = false; acting = false; probed = false; probedAfterArrival = false; issue = nil
+        review = nil; pending = nil; visible = false; unknown = false; acting = false; probed = false; issue = nil
     }
     public func updateNodeDone(_ done: Bool) {
         nodeDone = done
         if done { visible = false; review = nil }
     }
-    /// QA-482: the server offers no check before arrival, so a probe that found none is asked once more after it.
-    public func probe(nodeDone: Bool, arrived: Bool = false) async {
+    public func probe(nodeDone: Bool) async {
         guard !Task.isCancelled else { return }
         synchronize(); updateNodeDone(nodeDone)
-        if arrived, !probedAfterArrival, problem == nil { probed = false }
         guard !nodeDone, !probed, !acting, !unknown, scope.isValid, topicID > 0, nodeID > 0,
               let session = identity else { return }
         if case .topic(let id) = scope, id != topicID { return }
-        probed = true; probedAfterArrival = arrived; let stamp = generation
+        probed = true; let stamp = generation
         do {
             let result = try await service.encounter(topicID: topicID, nodeID: nodeID, token: session.token)
             guard currentSession() == session, generation == stamp else { synchronize(); return }

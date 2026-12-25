@@ -248,9 +248,8 @@ final class ApplePassContractTests: XCTestCase {
         var sent: [String] = []
         var answer: (String) -> ApplePassAnswer = { _ in .granted(.active, validTo: "2027-01-21") }
         var phases: [ApplePassPhase] = []
-        var sells = true
         lazy var desk: ApplePassDesk = {
-            let desk = ApplePassDesk(sells: sells, store: store, viewer: { [unowned self] in viewer }, read: { [unowned self] _ in
+            let desk = ApplePassDesk(store: store, viewer: { [unowned self] in viewer }, read: { [unowned self] _ in
                 reads += 1
                 if readFails { throw URLError(.timedOut) }
                 let signedIn: Bool
@@ -314,24 +313,6 @@ final class ApplePassContractTests: XCTestCase {
             await world.desk.buy(planCode: "MONTH")
             XCTAssertTrue(world.store.purchases.isEmpty)
         }
-    }
-
-    /// 1.0: the build sells no pass, although the store is American and the server offers one.
-    func testABuildThatSellsNoPassReadsAndOffersNothing() async {
-        let world = World()
-        world.sells = false
-        world.store.open = [transaction(9, mine)]
-        await world.desk.refresh()
-        XCTAssertEqual(world.desk.snapshot.phase, .notAvailable(.storefront))
-        XCTAssertFalse(world.desk.snapshot.showsApplePart)
-        XCTAssertFalse(world.desk.snapshot.onSale)
-        XCTAssertNil(world.desk.overview)
-        XCTAssertEqual(world.reads, 0)
-        XCTAssertEqual(world.store.productReads, 0)
-        XCTAssertTrue(world.sent.isEmpty)
-        XCTAssertTrue(world.store.finished.isEmpty)
-        await world.desk.buy(planCode: "MONTH")
-        XCTAssertTrue(world.store.purchases.isEmpty)
     }
 
     func testServerOffKeepsThePage() async {

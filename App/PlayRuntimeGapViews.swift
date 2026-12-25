@@ -3,12 +3,11 @@ import SwiftUI
 /// games-1223 #2: the check's loader. Inside a List a view that draws no row never runs its `.task`, so the stop
 /// page (`PlayExperienceNodeView`) runs this from its stable list host and hands the result to the section.
 /// The id carries the binding: `playRuntimeGap` is nil until the topic is known, and without a route session the
-/// node and session alone would never change when it arrives. It carries the arrival too: the server offers a check
-/// only after it, so a stop page that was open before asks again (QA-482).
+/// node and session alone would never change when it arrives.
 @MainActor enum PlayCheckRuntimeLoader {
-    struct ID: Hashable { let nodeID: Int; let routeSessionID: Int?; let arrived: Bool; let binding: ObjectIdentifier? }
-    static func id(nodeID: Int, routeSessionID: Int?, arrived: Bool = false, binding: PlayRuntimeGapProduction?) -> ID {
-        .init(nodeID: nodeID, routeSessionID: routeSessionID, arrived: arrived, binding: binding.map(ObjectIdentifier.init))
+    struct ID: Hashable { let nodeID: Int; let routeSessionID: Int?; let binding: ObjectIdentifier? }
+    static func id(nodeID: Int, routeSessionID: Int?, binding: PlayRuntimeGapProduction?) -> ID {
+        .init(nodeID: nodeID, routeSessionID: routeSessionID, binding: binding.map(ObjectIdentifier.init))
     }
     /// Nil when there is no binding yet, the stop is done or the server offers no check. Nothing rolls locally.
     static func load<Runtime>(nodeDone: Bool, encounter: (@MainActor () async -> JourneyCheckProblem?)?,

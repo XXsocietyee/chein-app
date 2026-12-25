@@ -295,17 +295,6 @@ struct PublishTemplateScreen: View {
             if CheinSessionPage.gameImportShown { importButton }
         }
         .padding(.horizontal, CheinSpace.side)
-        .background(alignment: .bottom) {
-            // The covers go out behind 开始创建: none passes behind the words of 导入已有游戏.
-            if CheinSessionPage.gameImportShown, showsOrbit {
-                let below: CGFloat = CheinSpace.rowHeight * 2
-                CheinColor.ground
-                    .frame(height: CheinSpace.cta * 1.5 + CheinRadius.xs + below)
-                    .padding(.bottom, -below)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-        }
     }
 
     private var importButton: some View {

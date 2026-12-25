@@ -89,8 +89,6 @@ struct L19Stage: View {
             // Pushed (by another lane or an earlier step): the system back pops this page, so the lane's own goes.
             stage
                 .environment(\.cheinSystemBack, isPresented)
-                // A recovery card has one way out (保存并退出 / 退出): no edge swipe while it stands; nil gives the page its own rule back.
-                .cheinSystemSwipeBack(L19Recovery.of(model.state) == nil ? nil : false)
                 .onAppear { adoptLeave() }
                 .onChange(of: isPresented) { _, _ in adoptLeave() }
                 .onChange(of: model.pageID, initial: true) { _, id in NotificationCenter.default.post(name: Notification.Name("chein.appUpdate.hold"), object: nil, userInfo: ["holder": "l19.stage", "on": ["play-session", "monopoly", "city-fog", "orienteering"].contains(id)]) }

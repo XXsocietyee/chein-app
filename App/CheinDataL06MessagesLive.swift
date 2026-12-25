@@ -1143,8 +1143,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             let projection = IMRouteCardProjection.read(message)
             var lines: [String] = []
             if let km = projection?.totalMileage, km > 0 { lines.append(String(format: "%.1f km", km)) }
-            return U3ChatLiveCard(kind: .route, title: projection?.name ?? "", lines: lines, topicID: card.topicID,
-                                  cover: IMRemoteAvatar<EmptyView>.url(projection?.imageURL), stops: projection?.locationCount)
+            return U3ChatLiveCard(kind: .route, title: projection?.name ?? "", lines: lines, topicID: card.topicID)
         case .signup:
             return U3ChatLiveCard(kind: .signup, title: card.title ?? "", lines: [], topicID: card.topicID)
         case .generic:

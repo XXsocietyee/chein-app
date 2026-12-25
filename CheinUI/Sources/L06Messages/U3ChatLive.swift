@@ -83,17 +83,12 @@ public struct U3ChatLiveCard: Sendable, Equatable {
     public let title: String
     public let lines: [String]
     public let topicID: Int?
-    /// A route's cover and number of stops, as the message carries them; nil without them.
-    public let cover: URL?
-    public let stops: Int?
 
-    public init(kind: Kind, title: String, lines: [String], topicID: Int?, cover: URL? = nil, stops: Int? = nil) {
+    public init(kind: Kind, title: String, lines: [String], topicID: Int?) {
         self.kind = kind
         self.title = title
         self.lines = lines
         self.topicID = topicID
-        self.cover = cover
-        self.stops = stops
     }
 }
 
@@ -1595,13 +1590,7 @@ final class U3ChatLiveStore: ObservableObject {
             let detail: CheinCopy? = card.lines.isEmpty ? nil : plain(card.lines.joined(separator: " · "))
             switch card.kind {
             case .route:
-                var bubble = L06Bubble(id: id, author: writer, kind: .route, text: title, detail: detail, topicID: card.topicID.map(String.init))
-                if let stops = card.stops, stops > 0 {
-                    let before = card.lines.map { $0 + " · " }.joined()
-                    bubble.detail = CheinCopy(zh: before + "\(stops) 个点", en: before + (stops == 1 ? "1 stop" : "\(stops) stops"))
-                }
-                bubble.cover = card.cover
-                return bubble
+                return L06Bubble(id: id, author: writer, kind: .route, text: title, detail: detail, topicID: card.topicID.map(String.init))
             case .place:
                 return L06Bubble(id: id, author: writer, kind: .location, text: title, detail: detail)
             case .signup, .other:

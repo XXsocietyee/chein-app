@@ -86,8 +86,7 @@ final class U3ChatLiveSample: U3ChatLiveData {
         return [
             say(1, Self.you, .text("周六的苏州河胶片计划你去吗？"), Self.at(20, 11, days: 1)),
             say(2, Self.me, .text("去！第二站我想换个机位。"), Self.at(20, 12, days: 1)),
-            say(3, Self.you, .card(U3ChatLiveCard(kind: .route, title: "苏州河胶片计划", lines: ["5.5 km"], topicID: 2,
-                                               cover: CheinVendorFile.url("shanghai-slice.jpg"), stops: 5)), Self.at(20, 13, days: 1)),
+            say(3, Self.you, .card(U3ChatLiveCard(kind: .route, title: "苏州河胶片计划", lines: ["5.5 km", "5 个点"], topicID: 2)), Self.at(20, 13, days: 1)),
             say(4, Self.you, .text("这是路线，四个镜头点都标好了"), Self.at(21, 4, days: 1)),
             say(5, Self.you, place("四行仓库", "上海市静安区光复路 1 号"), Self.at(21, 5, days: 1)),
             say(6, Self.me, .text("好，14:00 见"), Self.at(21, 6, days: 1))

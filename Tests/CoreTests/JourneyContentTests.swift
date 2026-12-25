@@ -93,9 +93,6 @@ private final class JourneyFakeHTTP: HTTPTransport {
         let owner = try session(), model = JourneyCheckCoordinator(scope: .topic(12), topicID: 12, nodeID: 34, service: try api(http), currentSession: { owner })
         await model.probe(nodeDone: false); await model.probe(nodeDone: false)
         XCTAssertEqual(http.requests.count, 1); XCTAssertFalse(model.visible); XCTAssertNil(model.issue)
-        // QA-482: no check is offered before arrival, so arriving asks once more, and only once.
-        await model.probe(nodeDone: false, arrived: true); await model.probe(nodeDone: false, arrived: true)
-        XCTAssertEqual(http.requests.count, 2); XCTAssertFalse(model.visible); XCTAssertNil(model.issue)
     }
     func testReviewCancellationAndSettledRecovery() async throws {
         // Source recovery recognizes the exact “已结算” marker, not a paraphrase.

@@ -340,8 +340,7 @@ struct PrivacyScreen: View {
                         .frame(maxWidth: .infinity)
                         .padding(CheinSpace.side)
                 }
-            } else if !media.isEmpty {
-                // QA-477: the card comes with its rows. An empty card has no width, so it grew sideways and cut every status.
+            } else {
                 AccountGroup(rise: 2) {
                     ForEach(media) { item in
                         mediaRow(item)
@@ -568,10 +567,7 @@ struct PrivacyScreen: View {
                     }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        // QA-477: the row always asks for the card's whole width.
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, AccountMetrics.tight)
     }
