@@ -59,9 +59,26 @@ public struct PlaySnapshot: Equatable {
     public func isLocked(_ node: PlayNode) -> Bool {
         if node.locked == true { return true }
         if route?.isBranch == true { return !isDone(node) && route?.nodeStates[node.id] != "PLAYABLE" }
+        if firstStop(before: node) != nil { return true }
         return node.routeNodeState != nil && node.routeNodeState != "PLAYABLE" && node.routeNodeState != "COMPLETED"
     }
-    public func lockReason(_ node: PlayNode) -> String? { route?.lockReasons[node.id] ?? node.lockReason }
+    public func lockReason(_ node: PlayNode) -> String? {
+        if let reason = route?.lockReasons[node.id] ?? node.lockReason { return reason }
+        // Same words as `nativeR2.city.punch.lockedAfter` (mini-program `_lockedTip`).
+        guard node.weatherLocked != true, let name = firstStop(before: node)?.playerName else { return nil }
+        return W8Text.isChinese ? "先完成「\(name)」才会解锁" : "Finish “\(name)” to unlock this"
+    }
+    /// QA-454: on an ordinary route in order the server refuses every stop after the current one (`ROUTE_LOCKED`), and
+    /// says so only in the route's `nodeStates`, not in the stop's own `locked`. The stop to do first; nil when this stop
+    /// is open. Without an open current stop in the list nothing is locked here, so no route can end without a next step.
+    /// Only for a route without a run session: a themed or shared run may accept a stop its `nodeStates` call locked (one
+    /// of two alternative tasks), and this read does not tell those runs apart. There the stop's own `locked` decides.
+    private func firstStop(before node: PlayNode) -> PlayNode? {
+        guard result.mode == PlayGameplayMode.cityOrientation.rawValue, let route, route.mode == "LINEAR", route.sessionID == nil,
+              route.nodeStates[node.id] == "DISCOVERED_LOCKED", !isDone(node),
+              let current = route.currentNodeID, current != node.id, route.nodeStates[current] == "PLAYABLE" else { return nil }
+        return visibleNodes.first { $0.id == current && $0.locked != true && !isDone($0) }
+    }
     public func answerAvailability(for node: PlayNode) -> PlayAnswerAvailability {
         guard visibleNodes.contains(where: { $0.id == node.id }) else { return .locked }
         if isDone(node) { return .completed }
