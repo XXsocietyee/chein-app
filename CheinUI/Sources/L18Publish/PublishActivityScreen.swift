@@ -113,6 +113,8 @@ struct PublishActivityScreen: View {
         var start = L18PAClock.Stamp(day: 1, hour: 19, minute: 6)
         var end: L18PAClock.Stamp?
         var unlocked = false
+        /// Why 下一步 / 完成 did not go on; stands in the sheet until the wheel turns.
+        var problem: CheinCopy?
     }
 
     enum Sheet: String, Identifiable {
@@ -216,9 +218,12 @@ struct PublishActivityScreen: View {
                 }
             }
             .overlay(alignment: .bottom) {
-                if step == index { toastLayer }
+                if step == index, sheet == nil { toastLayer }
             }
-            .l18Stage(item: sheetOnTop(index)) { sheetBody($0) }
+            .l18Stage(item: sheetOnTop(index)) { item in
+                // A message asked for in a sheet shows in the sheet: the page's own is covered by it (QA-462).
+                sheetBody(item).overlay(alignment: .bottom) { sheetToast }
+            }
             .photosPicker(isPresented: pickingOnTop(index), selection: $coverItem, matching: .images)
             .onChange(of: coverItem) { _, item in
                 guard step == index, let item else { return }
@@ -1303,6 +1308,11 @@ struct PublishActivityScreen: View {
                     timeCard("end", time.unlocked ? CheinCopy(zh: "结束", en: "End") : CheinCopy(zh: "结束（下一步）", en: "End (next step)"), value: endValue, locked: !time.unlocked)
                 }
                 .padding(.horizontal, CheinSpace.side)
+                if let problem = time.problem {
+                    L18ErrorLine(copy: problem)
+                        .padding(.horizontal, CheinSpace.side)
+                        .transition(.opacity)
+                }
                 L18PARatioRow(weights: [1.6, 1, 1], spacing: CheinRadius.xs / 2) {
                     wheelLabel(CheinCopy(zh: "日期", en: "Date"))
                     wheelLabel(CheinCopy(zh: "时", en: "Hour"))
@@ -1355,7 +1365,10 @@ struct PublishActivityScreen: View {
                 return
             }
             selectTick += 1
-            withAnimation(CheinMotion.glass) { time.active = key }
+            withAnimation(CheinMotion.glass) {
+                time.active = key
+                time.problem = nil
+            }
         } label: {
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 L18Label(copy: title, style: .caption, color: CheinColor.textTertiary)
@@ -1379,9 +1392,16 @@ struct PublishActivityScreen: View {
     }
 
     private func setWheel(_ key: WritableKeyPath<L18PAClock.Stamp, Int>, _ value: Int) {
+        time.problem = nil
         if time.active == "start" {
+            let before: Int = L18PAClock.minutes(time.start)
             time.start[keyPath: key] = value
             if key == \.minute { time.start.extra = 0 }
+            // The end moves along: the event keeps its length (QA-462).
+            if let end = time.end {
+                let length: Int = L18PAClock.minutes(end) - before
+                time.end = L18PAClock.stamp(minutes: L18PAClock.minutes(time.start) + (length > 0 ? length : 180))
+            }
         } else if time.end != nil {
             time.end?[keyPath: key] = value
             if key == \.minute { time.end?.extra = 0 }
@@ -1655,6 +1675,16 @@ struct PublishActivityScreen: View {
 
     // MARK: toast + undo
 
+    @ViewBuilder private var sheetToast: some View {
+        if sheet != nil, let toast {
+            L18Toast(copy: toast)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .id("sheet-toast-\(toastSeq)")
+                .allowsHitTesting(false)
+                .padding(.bottom, CheinSpace.cta + CheinSpace.titleToContent)
+        }
+    }
+
     @ViewBuilder
     private var toastLayer: some View {
         VStack(spacing: CheinRadius.xs) {
@@ -1854,10 +1884,10 @@ struct PublishActivityScreen: View {
             raw = nil
         }
         guard let raw, !raw.isEmpty else {
-            warnTick += 1
-            report(CheinCopy(zh: "这张照片读取失败，请换一张", en: "Couldn't read that photo. Try another one"))
+            coverFailed(CheinCopy(zh: "这张照片读取失败，请换一张", en: "Couldn't read that photo. Try another one"))
             return
         }
+        errors["cover"] = nil
         coverUploading = true
         let result: L18CoverUploadResult = await data.l18UploadActivityCover(raw)
         coverUploading = false
@@ -1874,15 +1904,18 @@ struct PublishActivityScreen: View {
             signInResume = live
             live = "signed-out"
         case .unavailable:
-            warnTick += 1
-            report(CheinCopy(zh: "当前账号暂不能上传活动封面", en: "This account can't upload event covers yet"))
+            coverFailed(CheinCopy(zh: "当前账号暂不能上传活动封面", en: "This account can't upload event covers yet"))
         case .locked:
-            warnTick += 1
-            report(CheinCopy(zh: "封面上传失败，请重试", en: "Cover upload failed. Try again"))
+            coverFailed(CheinCopy(zh: "封面上传失败，请重试", en: "Cover upload failed. Try again"))
         case .failed(let message):
-            warnTick += 1
-            report(L18Reason.words(message, else: CheinCopy(zh: "封面上传失败，请重试", en: "Cover upload failed. Try again")))
+            coverFailed(L18Reason.words(message, else: CheinCopy(zh: "封面上传失败，请重试", en: "Cover upload failed. Try again")))
         }
+    }
+
+    /// Stands under the box until the next try (QA-461); a tap on the box chooses again.
+    private func coverFailed(_ copy: CheinCopy) {
+        warnTick += 1
+        withAnimation(CheinMotion.glass) { errors["cover"] = copy }
     }
 
     private var liveData: L18PublishData? { CheinData.resolve(L18PublishData.self) }
@@ -2156,6 +2189,7 @@ struct PublishActivityScreen: View {
         time.end = end
         time.unlocked = end != nil
         time.active = "start"
+        time.problem = nil
         sheet = .time
     }
 
@@ -2163,7 +2197,7 @@ struct PublishActivityScreen: View {
     private func confirmTime() {
         if time.active == "start", time.start != seedStart, L18PAClock.isPast(time.start) {
             warnTick += 1
-            report(CheinCopy(zh: "开始时间不能早于现在", en: "The start can’t be in the past"))
+            time.problem = CheinCopy(zh: "开始时间不能早于现在", en: "The start can’t be in the past")
             return
         }
         if time.active == "start" {
@@ -2179,7 +2213,7 @@ struct PublishActivityScreen: View {
         guard let endStamp = time.end else { return }
         if L18PAClock.key(endStamp) <= L18PAClock.key(time.start) {
             warnTick += 1
-            report(CheinCopy(zh: "结束时间要晚于开始时间", en: "End time must be after the start time"))
+            time.problem = CheinCopy(zh: "结束时间要晚于开始时间", en: "End time must be after the start time")
             return
         }
         start = time.start
@@ -2451,6 +2485,14 @@ fileprivate enum L18PAClock {
     private static let months = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
     static func key(_ stamp: Stamp) -> Int { stamp.day * 10000 + stamp.hour * 100 + stamp.minute * 5 + stamp.extra }
+
+    static func minutes(_ stamp: Stamp) -> Int { (stamp.day * 24 + stamp.hour) * 60 + stamp.minute * 5 + stamp.extra }
+
+    static func stamp(minutes: Int) -> Stamp {
+        let day: Int = Int((Double(minutes) / 1440).rounded(.down))
+        let rest: Int = minutes - day * 1440
+        return Stamp(day: day, hour: rest / 60, minute: rest % 60 / 5, extra: rest % 5)
+    }
 
     /// `yyyy-MM-dd HH:mm` as the event holds it; nil when it is not in that form.
     static func stamp(_ wire: String) -> Stamp? {
