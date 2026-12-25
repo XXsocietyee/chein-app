@@ -18,6 +18,9 @@ class ApplePass(unittest.TestCase):
     def test_the_other_switches_keep_their_value(self):
         self.assertIn('public static let v1NoPurchase = true', read('Core/ReleaseCommerce.swift'))
         self.assertIn('static let passesSoldOnIOS = false', read('App/MPParityKit.swift'))
+        # Owner 12-25: the Apple pass is off in 1.0, in the US too, and the desk asks this switch.
+        self.assertIn('static let applePassOnSale = false', read('App/MPParityKit.swift'))
+        self.assertIn('sells: MPCommerceGate.applePassOnSale,', read('App/AppSession+ApplePass.swift'))
         self.assertIn('static let purchasesEnabled = false', read('App/MPParityKit.swift'))
         self.assertIn('static let passesSoldOnIOS = false', read('CheinUI/Sources/L12Passes/L12PassesData.swift'))
 

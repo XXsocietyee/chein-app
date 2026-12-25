@@ -435,7 +435,7 @@ enum NotificationTapPage {
         // A gift `token` stays with the reviewed gift landing (a token never goes into a page's params).
         "subpackageMember/market/gift/index": Row(page: "market-gift", reviewedOnly: ["token"]),
         "subpackageMember/market/library/index": Row(page: "market-library"),
-        "subpackageMember/market/membership/index": Row(page: "market-membership"),
+        "subpackageMember/market/membership/index": Row(page: "market-membership", closed: Closed(gate: .passShop, parent: "market")),
         // L12 market-pass-order reads `orderNo` (the server's numbers start with letters); anything Core does not accept
         // as an order number opens 通行证 (orders tab).
         "subpackageMember/market/pass-order/index": Row(page: "market", details: [Detail(key: "orderNo", page: "market-pass-order", param: "orderNo", check: .passOrder)]),

@@ -88,6 +88,8 @@ public struct ApplePassSnapshot: Equatable, Sendable {
     /// The last read that belongs to the current member.
     public private(set) var overview: PlatformPassOverview?
 
+    /// This build sells the pass. Off: closed like a country without the sale, before anything is read.
+    private let sells: Bool
     private let store: any ApplePassStore
     private let viewer: @MainActor () -> ApplePassViewer
     private let read: @MainActor (_ storefront: String) async throws -> ApplePassRead
@@ -106,10 +108,12 @@ public struct ApplePassSnapshot: Equatable, Sendable {
     /// Transactions the server decided for this member while the app runs. They are not sent again on their own.
     private var decided: Set<UInt64> = []
 
-    public init(store: any ApplePassStore,
+    public init(sells: Bool = true,
+                store: any ApplePassStore,
                 viewer: @escaping @MainActor () -> ApplePassViewer,
                 read: @escaping @MainActor (_ storefront: String) async throws -> ApplePassRead,
                 deliver: @escaping @MainActor (_ signed: String) async -> ApplePassAnswer) {
+        self.sells = sells
         self.store = store
         self.viewer = viewer
         self.read = read
@@ -168,6 +172,7 @@ public struct ApplePassSnapshot: Equatable, Sendable {
         let person = viewer()
         if person != shownViewer { reset(for: person) } else if busy { return }
         generation += 1
+        guard sells else { return close(.storefront) }
         let ticket = generation
         let country = await store.storefront()
         guard ticket == generation, person == viewer() else { return }
