@@ -1350,7 +1350,7 @@ struct TopicEditorScreen: View {
                 .padding(.top, 4)
                 .l18TopicRise(0)
         } else if editsSentTheme && (live == "normal" || live == "step3") {
-            statusCard(CheinColor.textTertiary, c("编辑已发布的主题", "Editing a live theme"), c("保存后重新审核", "Saving sends it for review"))
+            statusCard(CheinColor.textTertiary, liveSend != nil ? c("编辑已提交的主题", "Editing a submitted theme") : c("编辑已发布的主题", "Editing a live theme"), c("保存后重新审核", "Saving sends it for review"))
                 .padding(.top, 4)
                 .l18TopicRise(0)
         }
@@ -4566,9 +4566,22 @@ struct TopicEditorScreen: View {
     }
 
     private func askSave() {
+        // An approved theme has no second version waiting for a review: an allowed change is public at once, and the
+        // theme is hidden while its text or pictures are being checked.
+        if liveLimited {
+            ask = L18Ask(
+                title: c("保存修改？", "Save changes?"),
+                message: c("修改立即对玩家公开。内容检查完成前，主题可能暂不展示。", "Players see the changes right away. The theme may be hidden until the content check is done."),
+                confirm: c("保存", "Save"),
+                cancel: L18Copy.cancel,
+                danger: false,
+                action: .saveEdit
+            )
+            return
+        }
         ask = L18Ask(
             title: c("保存修改后需重新审核", "Changes must be reviewed again after saving"),
-            message: c("主题与引用的玩法将一起审核。审核通过前，玩家看到的仍是上一版。", "The theme and its referenced games are reviewed together. Until approved, players still see the previous version."),
+            message: c("主题与引用的玩法将一起审核。", "The theme and its referenced games are reviewed together."),
             confirm: c("提交审核", "Submit for review"),
             cancel: L18Copy.cancel,
             danger: false,
