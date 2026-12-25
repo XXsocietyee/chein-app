@@ -364,6 +364,13 @@ import UIKit
         XCTAssertNil(first.entry); XCTAssertFalse(first.canSubmit)
         await host.load(service: service, scope: .activity(41), reference: nil, store: PlayCreatorTailDefaultsStore(defaults: defaults))
         XCTAssertTrue(host.flow === first)
+        // Another account or another play never keeps the empty flow of the one before.
+        let other = PlayerGapService(baseURL: base, accountID: 8, token: { "synthetic-8" }, transport: wire)
+        await host.load(service: other, scope: .activity(41), reference: nil, store: PlayCreatorTailDefaultsStore(defaults: defaults))
+        let second = try XCTUnwrap(host.flow)
+        XCTAssertFalse(second === first)
+        await host.load(service: other, scope: .activity(42), reference: nil, store: PlayCreatorTailDefaultsStore(defaults: defaults))
+        XCTAssertFalse(host.flow === second)
         XCTAssertTrue(wire.requests.isEmpty)
     }
     func testMissingExplicitPlayIssuanceCannotDispatch() async throws {
