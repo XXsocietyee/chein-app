@@ -399,7 +399,18 @@ struct PublishActivityScreen: View {
                 .padding(.bottom, CheinSpace.titleToContent)
             }
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom, spacing: 0) { stepDock(index) }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                // 发布 never rides up over the ticket form: while a ticket is typed the pad has 完成 instead.
+                if !(index == 2 && focus != nil) { stepDock(index) }
+            }
+            .toolbar {
+                if index == 2 {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button(CheinCopy(zh: "完成", en: "Done").text(lang)) { focus = nil }
+                    }
+                }
+            }
             .onAppear { scrollIfAsked(index, proxy, animated: false) }
             .onChange(of: scrollAsk) { _, _ in scrollIfAsked(index, proxy, animated: true) }
         }
@@ -2876,7 +2887,7 @@ fileprivate struct L18PAAvatar: View {
             if let image = photo.flatMap(Self.image) {
                 image.resizable().scaledToFill()
             } else if let avatar {
-                CheinPicture(avatar)
+                L18LivePicture(path: avatar)
             } else {
                 Text(String(name.text(lang).prefix(1)))
                     .font(.chein(style, weight: .semibold))
@@ -3051,7 +3062,7 @@ fileprivate enum L18PAData {
 
 
 /// The activity cover: the uploaded picture's own bytes while `path` is that upload's URL, otherwise the
-/// bundled prototype picture.
+/// picture at `path`: the server's address, or a bundled prototype picture.
 private struct L18PACoverPicture: View {
     var path: String
     var previewURL: String?
@@ -3066,10 +3077,10 @@ private struct L18PACoverPicture: View {
             .clipped()
             .accessibilityHidden(true)
         } else {
-            CheinPicture(path)
+            L18LivePicture(path: path)
         }
         #else
-        CheinPicture(path)
+        L18LivePicture(path: path)
         #endif
     }
 }
