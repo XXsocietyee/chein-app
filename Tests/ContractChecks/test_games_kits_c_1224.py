@@ -132,12 +132,43 @@ class ChanceKitsC1224(unittest.TestCase):
         self.assertIn("if values.isEmpty, count == 1 {\n                    ChanceOutcomeCards(items: faceItems, columns: 3", body)
         self.assertIn('return task.isEmpty ? nil : Text(verbatim: "\\(index + 1) · " + task)', body)
 
-    def test_third_deck_colour_is_grey(self):
-        palette = (ROOT / "App/DesignSystem/CYChanceKitPalette.swift").read_text(encoding="utf-8")
-        self.assertIn("case 2: return colors?.pop.swiftUIColor ?? CYRGB(hex: 0x6E6E73).swiftUIColor", palette)
-        self.assertNotIn("0xC5372F", code(palette))
+    def test_tasks_sit_on_the_players_page_outside_a_look(self):
+        palette = code((ROOT / "App/DesignSystem/CYChanceKitPalette.swift").read_text(encoding="utf-8"))
+        self.assertNotIn("diceFloorStops", palette)
+        for fn in ("coinField", "diceField"):
+            self.assertIn("static func %s(_ look: CYThemeLook?) -> Color { look?.colors.bg.swiftUIColor ?? CYDS.Tone.bg }" % fn, palette)
+        for fn in ("coinInk", "diceInk", "deckInk"):
+            self.assertIn("static func %s(_ look: CYThemeLook?) -> Color { look?.colors.ink.swiftUIColor ?? CYDS.Tone.text }" % fn, palette)
+        self.assertIn("guard let colors = look?.colors else { return CYDS.Tone.bg }", palette)
+        for hex in ("0x0B6ADC", "0xD99A16", "0xC5372F", "0x6E6E73", "0xF6EAEA"):
+            self.assertNotIn(hex, palette)
+        body = code(source())
+        self.assertNotIn("EllipticalGradient", body)
+        self.assertIn("if !context.inline, look != nil {", body)
+        self.assertEqual(body.count("ChanceOutcomeCards(items:"), 2)
+        self.assertEqual(body.count(".opacity(0.08))"), 2)
+        for word in ("qadark", "warm", "blue / yellow / red"):
+            self.assertNotIn(word, source())
         unit = (ROOT / "Tests/AppUnitTests/ChanceKitPaletteTests.swift").read_text(encoding="utf-8")
-        self.assertIn("deckTheme(2, look: nil), CYRGB(hex: 0x6E6E73).swiftUIColor", unit)
+        self.assertIn("XCTAssertEqual(CYChanceKitPalette.deckTheme(index, look: nil), CYDS.Tone.bg)", unit)
+
+    def test_a_missed_check_is_an_outcome_not_an_error(self):
+        check = between(code(source()), "struct ChanceJourneyCheckView", "private func breakdownLabel")
+        self.assertNotIn("NativeGameSkin.danger", check)
+        self.assertNotIn("natGold", check)
+        self.assertIn("passed ? NativeGameSkin.success.swiftUIColor : Color.secondary", check)
+        self.assertIn('Image(systemName: success ? "checkmark.seal.fill" : "xmark.seal").foregroundStyle(verdictTint(success))', check)
+        self.assertIn(".foregroundStyle(verdictTint(passed))", check)
+
+    def test_d20_outcome_is_held_from_the_send(self):
+        body = code(source())
+        self.assertIn(".onChange(of: context.busy, busyChanged)", body)
+        busy = between(body, "private func busyChanged(", "private func land(")
+        self.assertIn("if busy, !rolled { d20Start = Date(); d20Held = true; return }", busy)
+        self.assertIn("if !busy, d20Held, !landing { d20Held = false }", busy)
+        land = between(body, "private func land(", "private func keptValue")
+        self.assertIn("else { d20Held = false; return }", land)
+        self.assertIn("guard !reduceMotion else { d20Held = false; announceOutcome(); return }", land)
 
 if __name__ == "__main__":
     unittest.main()

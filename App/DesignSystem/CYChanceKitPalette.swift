@@ -1,16 +1,17 @@
 import SwiftUI
 
-/// The chance / choice kits' own prop colours (G8-kits chance group). These kits paint their own field instead of
-/// the play-stage skin, so the values are copied 1:1 from each MP component's wxss (marked `ds-ok` there: game-prop
-/// colours, not theme tokens). Where the MP reads `var(--pk-embed-*, fallback)` / `var(--lk-*, fallback)`, the
-/// in-theme value comes from the topic look (`CYThemeLook`), exactly as the look override sets those variables.
+/// The chance / choice kits' own prop colours (G8-kits chance group). Outside a theme look the coin, dice and card
+/// fields are the player's black page (`CYDS.Tone.bg`, ink `CYDS.Tone.text`), as the approved HTML draws every task
+/// (games lead 12-25); the props (silver coin, off-white dice, light cards) keep their own colours. Where the MP reads
+/// `var(--pk-embed-*, fallback)` / `var(--lk-*, fallback)`, the in-theme value comes from the topic look
+/// (`CYThemeLook`), exactly as the look override sets those variables.
 enum CYChanceKitPalette {
     // MARK: coinflip (playkit-coinflip/index.wxss `.cf`, `.cf__face`)
 
-    /// `.cf` background `var(--pk-card-bg, var(--pk-embed-bg, #000))` (inline: transparent card).
-    static func coinField(_ look: CYThemeLook?) -> Color { look?.colors.bg.swiftUIColor ?? CYRGB(hex: 0x000000).swiftUIColor }
-    /// `.cf` colour `var(--pk-embed-ink, #f2f3f5)`.
-    static func coinInk(_ look: CYThemeLook?) -> Color { look?.colors.ink.swiftUIColor ?? CYRGB(hex: 0xF2F3F5).swiftUIColor }
+    /// `.cf` background: the look background, else the player's page (inline: transparent card).
+    static func coinField(_ look: CYThemeLook?) -> Color { look?.colors.bg.swiftUIColor ?? CYDS.Tone.bg }
+    /// `.cf` colour: the look ink, else the page text.
+    static func coinInk(_ look: CYThemeLook?) -> Color { look?.colors.ink.swiftUIColor ?? CYDS.Tone.text }
     /// `.cf__face` knurled silver: `conic-gradient(from 208deg …)` stops, in degrees.
     static let coinConic: [(Color, Double)] = [
         (CYRGB(hex: 0xB4BAC3).swiftUIColor, 0), (CYRGB(hex: 0xEEF1F4).swiftUIColor, 34), (CYRGB(hex: 0x949BA6).swiftUIColor, 76),
@@ -27,36 +28,33 @@ enum CYChanceKitPalette {
 
     // MARK: diceroll (playkit-diceroll/index.wxss `.dz`, `.dzi`)
 
-    /// `.dz` / `.dzi` floor: `var(--pk-embed-bg, radial-gradient(#f6eaea 0%, #f3f0ee 58%, #f1f1ef 100%))`.
-    static let diceFloorStops: [Gradient.Stop] = [
-        .init(color: CYRGB(hex: 0xF6EAEA).swiftUIColor, location: 0),
-        .init(color: CYRGB(hex: 0xF3F0EE).swiftUIColor, location: 0.58),
-        .init(color: CYRGB(hex: 0xF1F1EF).swiftUIColor, location: 1)
-    ]
-    /// `.dz` colour `var(--pk-embed-ink, #2a2540)`.
-    static func diceInk(_ look: CYThemeLook?) -> Color { look?.colors.ink.swiftUIColor ?? CYRGB(hex: 0x2A2540).swiftUIColor }
+    /// `.dz` / `.dzi` field: the look background (`--pk-embed-bg`), else the player's page (no lit floor).
+    static func diceField(_ look: CYThemeLook?) -> Color { look?.colors.bg.swiftUIColor ?? CYDS.Tone.bg }
+    /// `.dz` colour: the look ink (`--pk-embed-ink`), else the page text.
+    static func diceInk(_ look: CYThemeLook?) -> Color { look?.colors.ink.swiftUIColor ?? CYDS.Tone.text }
     /// `.dz__die` `#f8f6f3` (same in every theme: the die is a prop).
     static let diceBody = CYRGB(hex: 0xF8F6F3).swiftUIColor
     /// `.dz__pip` `#2a2540`.
     static let dicePip = CYRGB(hex: 0x2A2540).swiftUIColor
-    /// `.dz__die` box-shadow `rgba(42,37,64,.14)` and inset ring `.08`.
+    /// `.dz__die` box-shadow `rgba(42,37,64,.14)` and inset ring `.08` (the shadow on the floor only shows in a look).
     static let diceShadow = CYRGB(hex: 0x2A2540, alpha: 0.14).swiftUIColor
     static let diceRing = CYRGB(hex: 0x2A2540, alpha: 0.08).swiftUIColor
 
     // MARK: random (playkit-random/index.js `THEMES`, index.wxss `.dk`)
 
-    /// `THEMES`: `var(--pk-embed-bg, #0b6adc)`, `var(--lk-card, #d99a16)`, then grey (games lead 12-24: red is for errors
-    /// only, so the MP's `#c5372f` third colour is grey `#6e6e73` outside a theme), rotating by card position.
+    /// The field behind the deck. In a theme look the MP `THEMES` rotate by card position: look background, card, pop.
+    /// Outside a look there is no coloured field: the player's page, and the light cards carry the picture
+    /// (games lead 12-25).
     static func deckTheme(_ index: Int, look: CYThemeLook?) -> Color {
-        let colors = look?.colors
+        guard let colors = look?.colors else { return CYDS.Tone.bg }
         switch ((index % 3) + 3) % 3 {
-        case 1: return colors?.card.swiftUIColor ?? CYRGB(hex: 0xD99A16).swiftUIColor
-        case 2: return colors?.pop.swiftUIColor ?? CYRGB(hex: 0x6E6E73).swiftUIColor
-        default: return colors?.bg.swiftUIColor ?? CYRGB(hex: 0x0B6ADC).swiftUIColor
+        case 1: return colors.card.swiftUIColor
+        case 2: return colors.pop.swiftUIColor
+        default: return colors.bg.swiftUIColor
         }
     }
-    /// `.dk` colour `var(--pk-embed-ink, #fff)` (deck name, 换一张 / 就这张).
-    static func deckInk(_ look: CYThemeLook?) -> Color { look?.colors.ink.swiftUIColor ?? CYRGB(hex: 0xFFFFFF).swiftUIColor }
+    /// `.dk` colour (deck name, 换一张 / 就这张): the look ink, else the page text.
+    static func deckInk(_ look: CYThemeLook?) -> Color { look?.colors.ink.swiftUIColor ?? CYDS.Tone.text }
     /// `.dk__card` `var(--lk-card, #e6e3e4)` / `var(--lk-ink, #111114)`.
     static func cardFace(_ look: CYThemeLook?) -> Color { look?.colors.card.swiftUIColor ?? CYRGB(hex: 0xE6E3E4).swiftUIColor }
     static func cardInk(_ look: CYThemeLook?) -> Color { look?.colors.ink.swiftUIColor ?? CYRGB(hex: 0x111114).swiftUIColor }

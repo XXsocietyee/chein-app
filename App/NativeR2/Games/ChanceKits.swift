@@ -65,7 +65,7 @@ import SwiftUI
                 }
                 // HTML `K.coin`: before the flip, one card per face that has a server action (正面 · … / 反面 · …).
                 if key.isEmpty, !spinning {
-                    ChanceOutcomeCards(items: outcomeItems, columns: 2, fill: ink.opacity(0.12))
+                    ChanceOutcomeCards(items: outcomeItems, columns: 2, fill: ink.opacity(0.08))
                 }
                 // MP `cf__hint`: 轻点或摇一摇 before the flip, 再抛一次 once the face has settled; only while a flip is open.
                 if context.enabled {
@@ -217,9 +217,10 @@ private struct ChanceCoinFace: View, Animatable {
 
 // MARK: - diceroll
 
-/// MP `playkit-diceroll`. d6 full screen (`dz`): kicker → dice on the warm floor → sum → sub line → shake hint; the
-/// whole floor is the tap target (no button). d6 inline (`dzi`): kicker → dice → sum → sub, 掷骰子 on the bar.
-/// d20 (`d20`, skin qadark): title → meta (掷法 · DC · 加值) → the 3D D20 → total + result text, 掷 D20 / 继续 on the bar.
+/// MP `playkit-diceroll`. d6 full screen (`dz`): kicker → dice on the player's page (the look background in a theme) →
+/// sum → sub line → hint; the whole field is the one button. d6 inline (`dzi`): kicker → dice → sum → sub, 掷骰子 on the
+/// bar. d20 (`d20`, on the play stage's skin): title → meta (掷法 · DC · 加值) → the 3D D20 → total + result text,
+/// 掷 D20 / 继续 on the bar.
 @MainActor struct ChanceDiceRollKit: View {
     let context: GamesBKitContext
     @ScaledMetric(relativeTo: .largeTitle) private var dieSize: CGFloat = 74
@@ -233,7 +234,7 @@ private struct ChanceCoinFace: View, Animatable {
     @State private var d20Held = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cyThemeLook) private var look
-    /// d20 sits on the qadark stage: meta in `--sub` (shell skin).
+    /// d20 sits on the play stage: meta in the stage skin's `sub` colour.
     @Environment(\.nativeGameSkin) private var skin
     private var raw: PlayWireValue { context.segment }
     /// MP binds `seg.kicker || ''` for d6 (no default line); d20 falls back to D20 检定.
@@ -246,13 +247,8 @@ private struct ChanceCoinFace: View, Animatable {
         if raw["mode"].text == "d20" { d20Body } else { d6Body }
     }
 
-    /// MP `.dz` / `.dzi` floor: the warm lit floor, or the look background in a theme.
-    private var floor: AnyShapeStyle {
-        if let look { return AnyShapeStyle(look.colors.bg.swiftUIColor) }
-        return AnyShapeStyle(EllipticalGradient(stops: CYChanceKitPalette.diceFloorStops,
-                                                center: UnitPoint(x: 0.5, y: context.inline ? 0.42 : 0.58),
-                                                endRadiusFraction: 0.64))
-    }
+    /// MP `.dz` / `.dzi` field: the player's page, or the look background in a theme (no lit floor).
+    private var floor: Color { CYChanceKitPalette.diceField(look) }
 
     @ViewBuilder private var d6Body: some View {
         let values = d6Values
@@ -270,8 +266,8 @@ private struct ChanceCoinFace: View, Animatable {
                         VStack(spacing: 6) {
                             ChanceDie(pip: values.isEmpty ? 1 : values[index], size: size)
                                 .rotationEffect(.degrees(spin))
-                            if !context.inline {
-                                // MP `dz__sh`: the soft shadow under each die.
+                            if !context.inline, look != nil {
+                                // MP `dz__sh`: the soft shadow under each die (only a look's field shows it; not on black).
                                 Ellipse().fill(CYChanceKitPalette.diceShadow).frame(width: size * 0.9, height: size * 0.2).blur(radius: 4)
                             }
                         }
@@ -292,7 +288,7 @@ private struct ChanceCoinFace: View, Animatable {
                 // HTML `K.dice`: before the roll, one card per die face with a server task (one die only: the server
                 // sends no ranges for two dice).
                 if values.isEmpty, count == 1 {
-                    ChanceOutcomeCards(items: faceItems, columns: 3, fill: CYChanceKitPalette.diceInk(look).opacity(0.06))
+                    ChanceOutcomeCards(items: faceItems, columns: 3, fill: CYChanceKitPalette.diceInk(look).opacity(0.08))
                 }
                 // MP `dz__hint` (full screen only): 轻点或摇一摇 before the roll, 再掷一次 after it; only while a roll is open.
                 if !context.inline, context.enabled {
@@ -308,7 +304,7 @@ private struct ChanceCoinFace: View, Animatable {
             .padding(.vertical, context.inline ? 18 : 36)
             .padding(.horizontal, 22)
             .background(floor)
-            .listRowBackground(Rectangle().fill(floor))
+            .listRowBackground(floor)
             .listRowInsets(EdgeInsets())
             .modifier(ChanceFieldButton(isButton: !context.inline, enabled: context.enabled, hint: "playkit.dice.tapHint", action: roll))
             .accessibilityIdentifier("playkit.dice.face")
@@ -405,7 +401,7 @@ private struct ChanceCoinFace: View, Animatable {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
-            .onChange(of: context.busy) { _, busy in if busy, !rolled { d20Start = Date() } }
+            .onChange(of: context.busy, busyChanged)
             .onChange(of: values) { old, next in land(old: old, next: next, twoDice: rollMode != "normal") }
             .cyHapticEvent(.diceLand, trigger: values, where: CYHapticTransition.nonEmpty)
         }
@@ -424,10 +420,18 @@ private struct ChanceCoinFace: View, Animatable {
             : appLocalized("playkit.d20.outcome.fail \(total)", locale: .current)
         ChanceAnnounce.post(appJoinedList([outcome, raw["action"].text ?? ""], locale: .current))
     }
+    /// The roll goes out: the die tumbles and the outcome is held from now, so it cannot show for a frame before the
+    /// settle starts. A refusal (no roll back) or an answer without dice lets go at once; `land` lets go after the settle.
+    private func busyChanged(_ old: Bool, _ busy: Bool) {
+        let rolled = raw["rolled"].bool == true
+        if busy, !rolled { d20Start = Date(); d20Held = true; return }
+        let landing = rolled && !(raw["pips"].array ?? []).compactMap(\.integer).isEmpty
+        if !busy, d20Held, !landing { d20Held = false }
+    }
     /// The settle runs 1.2 s (plus 0.6 s picking the kept die of two); MP shows the outcome once the die has landed.
     private func land(old: [Int], next: [Int], twoDice: Bool) {
-        guard old.isEmpty, !next.isEmpty, d20Start != nil else { return }
-        guard !reduceMotion else { announceOutcome(); return }
+        guard old.isEmpty, !next.isEmpty, d20Start != nil else { d20Held = false; return }
+        guard !reduceMotion else { d20Held = false; announceOutcome(); return }
         d20Start = Date()
         d20Held = true
         Task { @MainActor in
@@ -488,8 +492,9 @@ private struct ChanceFieldButton: ViewModifier {
     }
 }
 
-/// HTML `K.coin` / `K.dice` outcome cards (`.gameplay-card`): the server's outcome texts shown before the throw, two or
-/// three to a row, one to a row at the accessibility text sizes; nothing at all when the server sent none.
+/// HTML `K.coin` / `K.dice` outcome cards (`.gameplay-card`, about 8 % of the ink over the page): the server's outcome
+/// texts shown before the throw, two or three to a row, one to a row at the accessibility text sizes; nothing at all
+/// when the server sent none.
 private struct ChanceOutcomeCards: View {
     let items: [Text]
     let columns: Int
@@ -552,8 +557,9 @@ private struct ChanceDie: View {
 
 // MARK: - random
 
-/// MP `playkit-random`: the deck sits on a coloured field that rotates blue / yellow / red by card position (in a
-/// theme: look background / card / pop). Three cards fan out; tap the top card (or 就这张) to flip it, tap a card behind
+/// MP `playkit-random`: the deck sits on the player's page and the light cards carry the picture; in a theme look the
+/// field rotates through the look background / card / pop by card position. Three cards fan out; tap the top card
+/// (or 就这张) to flip it, tap a card behind
 /// it (or 换一张) to bring it forward — no swipes (owner rule). A face-down card (「?」 · 还没翻开) asks the server to DRAW — the client picks a position, never
 /// the content. An opened card shows its detail (这一关 · title · rule · body · 回到牌堆); the newest drawn card opens by itself.
 @MainActor struct ChanceRandomKit: View {
@@ -808,9 +814,9 @@ private struct ChanceDie: View {
                     } else {
                         LabeledContent("journey.tier.label") { Text(verbatim: problem.tier) }
                     }
-                    // MP `jc__tag--good` / `--bad`: status success / danger.
-                    if problem.advantage { Label("journey.advantage", systemImage: "plus.circle").foregroundStyle(NativeGameSkin.success.swiftUIColor) }
-                    if problem.disadvantage { Label("journey.disadvantage", systemImage: "minus.circle").foregroundStyle(NativeGameSkin.danger.swiftUIColor) }
+                    // MP `jc__tag--good` / `--bad`: text in ink, only the icon carries the colour (an outcome, not an error).
+                    if problem.advantage { tintedLabel("journey.advantage", icon: "plus.circle", good: true) }
+                    if problem.disadvantage { tintedLabel("journey.disadvantage", icon: "minus.circle", good: false) }
                 } header: {
                     // One stable view while the check shows: the spoken result hangs here, not on every row.
                     Label("journey.check.title", systemImage: "dice.fill")
@@ -884,22 +890,23 @@ private struct ChanceDie: View {
                         // MP `marginOf`: 过线 N 点 / 正好过线 / 差 N 点.
                         if let dc = receipt.dc, let total = receipt.total {
                             let diff = total - dc
+                            let passed = receipt.success ?? (diff >= 0)
                             Label {
                                 diff > 0 ? Text("journey.margin.over \(diff)") : (diff == 0 ? Text("journey.margin.exact") : Text("journey.margin.short \(-diff)"))
                             } icon: {
+                                // MP `jc__verdict--ok` / `--no`: only the icon is coloured.
                                 Image(systemName: diff >= 0 ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                    .foregroundStyle(verdictTint(passed))
                             }
-                            // MP `jc__verdict--ok` / `--no`.
-                            .foregroundStyle((receipt.success ?? (diff >= 0)) ? NativeGameSkin.success.swiftUIColor : NativeGameSkin.danger.swiftUIColor)
                             .accessibilityIdentifier("journey.check.margin")
                         } else if let success = receipt.success {
                             Label(success ? "journey.success" : "journey.failure",
                                   systemImage: success ? "checkmark.circle.fill" : "xmark.circle.fill")
                         }
-                        // MP `jc__nat` (sub) / `.is-gold` for a natural 20.
+                        // MP `jc__nat`: the natural 20 in ink, a natural 1 in grey (no gold text).
                         if let natKey = JourneyCheckNatTag.key(receipt.nat) {
                             Text(natKey).font(.footnote.bold())
-                                .foregroundStyle(receipt.nat.uppercased() == "CRIT" ? CYCameraKitPalette.natGold : Color.secondary)
+                                .foregroundStyle(receipt.nat.uppercased() == "CRIT" ? Color.primary : Color.secondary)
                         }
                         // MP `jc__hint`: 还剩幸运，可以重掷一次.
                         if receipt.canReroll { Text("journey.check.rerollLeft").font(.footnote).foregroundStyle(.secondary) }
@@ -927,12 +934,14 @@ private struct ChanceDie: View {
                     if receipt.settled || receipt.exhausted {
                         Section {
                             if receipt.settled, let success = receipt.success {
-                                Label(success ? "journey.settled.passed" : "journey.settled.missed",
-                                      systemImage: success ? "checkmark.seal.fill" : "xmark.seal")
-                                    .font(.title2.weight(.black))
-                                    // MP `jc__verdict--big` ok / no.
-                                    .foregroundStyle(success ? NativeGameSkin.success.swiftUIColor : NativeGameSkin.danger.swiftUIColor)
-                                    .accessibilityIdentifier("journey.check.settledVerdict")
+                                // MP `jc__verdict--big` ok / no: the verdict in ink, only the seal is coloured.
+                                Label {
+                                    Text(LocalizedStringKey(success ? "journey.settled.passed" : "journey.settled.missed"))
+                                } icon: {
+                                    Image(systemName: success ? "checkmark.seal.fill" : "xmark.seal").foregroundStyle(verdictTint(success))
+                                }
+                                .font(.title2.weight(.black))
+                                .accessibilityIdentifier("journey.check.settledVerdict")
                             }
                             if receipt.settled {
                                 if !receipt.text.isEmpty { Text(verbatim: receipt.text) }
@@ -1024,6 +1033,11 @@ private struct ChanceDie: View {
         } else if !new.detailsHidden, let total = new.total {
             ChanceAnnounce.post(new.dc.map { appLocalized("journey.track \(total) \($0)", locale: .current) } ?? String(total))
         }
+    }
+    /// A check's outcome colours only its icon: green when over the line, grey when not (red is for errors).
+    private func verdictTint(_ passed: Bool) -> Color { passed ? NativeGameSkin.success.swiftUIColor : Color.secondary }
+    private func tintedLabel(_ key: LocalizedStringKey, icon: String, good: Bool) -> some View {
+        Label { Text(key) } icon: { Image(systemName: icon).foregroundStyle(verdictTint(good)) }
     }
     private func breakdownLabel(_ label: JourneyCheckBreakdownRow.Label) -> Text {
         switch label {
