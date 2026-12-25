@@ -67,6 +67,15 @@ class OneBar(unittest.TestCase):
         more = {name: count for name, count in found.items() if count > ALLOWED.get(name, 0)}
         self.assertEqual(more, {}, "Draw the row with CheinPageRow (CheinDesign/CheinSystemBar.swift)")
 
+    def test_every_use_of_a_drawn_nav_is_guarded(self):
+        # `nav` always draws its back in these files, so each place that shows it asks for the system back first.
+        for name in ("L18Publish/ARModelImportScreen.swift", "L18Publish/PublishTemplateScreen.swift"):
+            uses = [line.strip() for line in source(name).split("\n")
+                    if re.search(r"(?<![.\w])nav(?![\w:(])", line) and not line.strip().startswith("//")]
+            self.assertTrue(uses, name)
+            for line in uses:
+                self.assertTrue(line.startswith("if !hasSystemBack { nav"), f"{name}: {line}")
+
     def test_the_row_moves_into_the_bar_on_a_push(self):
         kit = source("CheinDesign/CheinSystemBar.swift")
         self.assertIn("if pushed || inBar { bar } else { row() }", kit)

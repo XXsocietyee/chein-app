@@ -56,6 +56,13 @@ enum L02SMDestination: Equatable {
 
 /// Pure parts of the live search map: conversion, filters, region, selection, pin spacing and paging.
 enum L02SMLogic {
+    /// The search field between back and filter: the page less both buttons, their edges and a gap. Nil before the
+    /// page is measured and where nothing sensible is left.
+    static func fieldWidth(page: CGFloat) -> CGFloat? {
+        let width = page - 2 * (CheinSpace.side + CheinHit.minimum + CheinRadius.s)
+        return width >= 120 ? width : nil
+    }
+
     /// Server points to map results. Coordinates stay as they are (see the file note); unusable ones are dropped.
     static func places(_ map: L02LiveMap) -> [L02SMPlace] {
         var seen = Set<String>()
@@ -404,6 +411,7 @@ struct L02SearchMapLive: View {
     @State private var areaDone = 0
     @State private var captionTaps = 0
     @State private var cardTurns = 0
+    @State private var pageWidth: CGFloat = 0
     @Namespace private var layerLens
 
     private var shown: [L02SMPlace] { L02SMLogic.visible(places, layer: layer) }
@@ -414,6 +422,7 @@ struct L02SearchMapLive: View {
             mapLayer
             chrome
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
         // Back, field and filter are one row in the system bar (the approved `.mtop` row); the map runs behind it.
         .l02TitleMode(large: false)
         .toolbar { barItems }
@@ -523,7 +532,10 @@ struct L02SearchMapLive: View {
             }
             .l02OwnGlass()
         }
-        ToolbarItem(placement: .principal) { searchField }
+        ToolbarItem(placement: .principal) {
+            // The bar gives a title view only its own width: without this the field shrinks to its words.
+            searchField.frame(width: L02SMLogic.fieldWidth(page: pageWidth))
+        }
             .l02OwnGlass()
         ToolbarItem(placement: .l02Trail) {
             L02IconButton(system: "line.3.horizontal.decrease", label: L02MCCopy.filterMap, haptic: .light) {

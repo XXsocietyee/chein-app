@@ -96,7 +96,7 @@ struct PublishTemplateScreen: View {
                         .animation(reduceMotion ? nil : CheinMotion.push.delay(0.2), value: shown)
                     GeometryReader { geo in
                         VStack(spacing: 0) {
-                            nav.padding(.top, -6)
+                            if !hasSystemBack { nav.padding(.top, -6) }
                             stage
                             Spacer(minLength: 0)
                             if live != "loading" {
