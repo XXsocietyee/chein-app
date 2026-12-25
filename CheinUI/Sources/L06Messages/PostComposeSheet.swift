@@ -93,6 +93,8 @@ struct PostComposeView: View {
             content
                 .navigationTitle(title.text(lang))
                 .navigationBarTitleDisplayMode(.inline)
+                // Pushed: 取消 (with its question) and 完成 are the ways out, never a second back beside them.
+                .navigationBarBackButtonHidden(true)
                 .navigationDestination(isPresented: $draftsShown) {
                     L06PostDraftsPage(entries: draftEntries, pick: pickDraft, remove: removeDraft)
                 }
@@ -149,7 +151,8 @@ struct PostComposeView: View {
                     }
                 }
         }
-        .cheinOwnsNavigation()
+        // No `cheinOwnsNavigation()` here: the lane around the page has the stack, its own in a sheet and the host's
+        // after a push. A second stack inside a pushed page left the page under it on screen.
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationBackground(CheinColor.ground)

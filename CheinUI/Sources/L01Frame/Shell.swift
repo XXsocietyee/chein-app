@@ -573,6 +573,8 @@ struct L01ShellBody: View {
         let state = session.state(for: "post-compose")
         if let view = CheinRoute.view("post-compose", state: state, params: session.composeParams) {
             view
+                // A sheet is a new presentation: the editor's lane owns its stack here (after a push it uses the host's).
+                .cheinOwnsNavigation()
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         } else {

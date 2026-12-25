@@ -40,6 +40,22 @@ class PostEditorSheetTests(unittest.TestCase):
         self.assertIn('await loadLive(liveID, keepShown: true)', reread)
 
 
+class PostEditorStackTests(unittest.TestCase):
+    """Batch 30: pushed, the editor showed the page under it. It built a stack of its own inside the lane's."""
+
+    def test_the_editor_uses_the_stack_of_its_lane(self):
+        compose = read(L06 + 'PostComposeSheet.swift')
+        page = body(compose, '    var body: some View {', 'private var showsEditor: Bool')
+        code = '\n'.join(line for line in page.splitlines() if not line.strip().startswith('//'))
+        self.assertIn('CheinNavigationRoot {', code)
+        self.assertNotIn('cheinOwnsNavigation', code)
+        self.assertIn('.navigationBarBackButtonHidden(true)', code)
+
+    def test_the_frame_sheet_starts_its_own_stack(self):
+        sheet = body(read(L01 + 'Shell.swift'), 'private var composeSheet: some View {', '} else {')
+        self.assertIn('.cheinOwnsNavigation()', sheet)
+
+
 class PostDraftsPushTests(unittest.TestCase):
     """5: 草稿箱 is pushed inside the editor's own stack, never a sheet on the editor sheet."""
 
