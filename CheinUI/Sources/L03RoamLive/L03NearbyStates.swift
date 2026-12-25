@@ -20,7 +20,6 @@ enum L03NearbyStateCopy {
 
     // Fail sheet
     static let failTitle = CheinCopy(zh: "要先买这一场的票", en: "Get a ticket for this session first")
-    static let failSub = CheinCopy(zh: "请稍后再试", en: "Please try again later")
     static let buyTicket = CheinCopy(zh: "去买票", en: "Buy ticket")
     static let notNow = CheinCopy(zh: "先不买", en: "Not now")
 
