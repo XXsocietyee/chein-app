@@ -713,9 +713,7 @@ struct TopicEditorScreen: View {
                             .frame(width: 40, height: 40)
                             .clipShape(CheinRadius.continuous(CheinRadius.xs))
                     }
-                } action: {
-                    if liveReadOnly { _ = stopsLockedEdit() } else { openSheet(.detail) }
-                }
+                } action: { openSheet(.detail) }
                 topicSeparator
                 topicRow(
                     title: c("模式", "Mode"),
@@ -724,7 +722,6 @@ struct TopicEditorScreen: View {
                 ) {
                     topicRowIcon(form.playMode == 2 ? "safari.fill" : "flag.fill")
                 } action: {
-                    guard !stopsLockedEdit() else { return }
                     modePick = form.playMode
                     openSheet(.mode)
                 }
@@ -4556,7 +4553,7 @@ struct TopicEditorScreen: View {
     private func stopsLockedEdit() -> Bool {
         guard liveReadOnly || liveLimited else { return false }
         buzz.play(.warning)
-        if liveReadOnly { report(c("此路线仅可查看", "This route is view only")) } else { askLock() }
+        askLock()
         return true
     }
 
@@ -4571,10 +4568,11 @@ struct TopicEditorScreen: View {
     }
 
     private func askLock() {
-        if liveLimited {
+        if liveReadOnly || liveLimited {
             ask = L18Ask(
-                title: c("该项不可修改", "This can't be changed"),
-                message: c("主题已通过审核，日期、章节、节点、票种和价格不能再修改。", "The theme is approved. Its dates, chapters, stops, ticket types and prices can no longer be changed."),
+                title: liveReadOnly ? c("仅可查看", "View only") : c("该项不可修改", "This can't be changed"),
+                message: liveReadOnly ? c("该主题目前不可修改。", "This theme can't be changed right now.")
+                    : c("主题已通过审核，日期、章节、节点、票种和价格不能再修改。", "The theme is approved. Its dates, chapters, stops, ticket types and prices can no longer be changed."),
                 confirm: L18Copy.gotIt,
                 cancel: nil,
                 danger: false,
@@ -4706,7 +4704,12 @@ struct TopicEditorScreen: View {
         withAnimation(CheinMotion.push) { live = next }
     }
 
+    /// The sheets that change what an approved theme keeps. Reading (预览, 剧情) stays open.
+    private static let lockedSheets: Set<Sheet> = [.mode, .chapter, .node, .games, .loc, .ticket, .date, .story, .fork]
+
     private func openSheet(_ kind: Sheet) {
+        // The one door of every editor, from the page and from the preview.
+        if Self.lockedSheets.contains(kind) || (kind == .detail && liveReadOnly), stopsLockedEdit() { return }
         withAnimation(CheinMotion.sheet) { sheet = kind }
     }
 
