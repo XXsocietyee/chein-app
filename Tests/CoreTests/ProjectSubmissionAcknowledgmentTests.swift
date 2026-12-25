@@ -52,6 +52,9 @@ import FoundationNetworking
         guard case .bundleAcknowledged(let heldID, let heldAck) = ProjectEditHTTPService.decodeAcknowledgment(held, status: 200, operation: op) else { return XCTFail("a held save was read as unknown") }
         XCTAssertEqual(heldID, op.operationID); XCTAssertNil(heldAck.auditTaskID); XCTAssertEqual(heldAck.reviewState, "PENDING"); XCTAssertFalse(heldAck.published)
         XCTAssertEqual(try JSONDecoder().decode(ProjectEditBundleAcknowledgment.self, from: JSONEncoder().encode(heldAck)), heldAck)
+        // Public without a review task contradicts itself.
+        let open = Data(String(decoding: held, as: UTF8.self).replacingOccurrences(of: "\"published\":false", with: "\"published\":true").utf8)
+        XCTAssertEqual(ProjectEditHTTPService.decodeAcknowledgment(open, status: 200, operation: op), .unknown)
         for bad in ["0", "-1", "\"3301\""] {
             let body = Data(String(decoding: held, as: UTF8.self).replacingOccurrences(of: "\"auditTaskId\":null", with: "\"auditTaskId\":" + bad).utf8)
             XCTAssertEqual(ProjectEditHTTPService.decodeAcknowledgment(body, status: 200, operation: op), .unknown)
