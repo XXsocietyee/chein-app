@@ -51,6 +51,21 @@ class PostEditorStackTests(unittest.TestCase):
         self.assertNotIn('cheinOwnsNavigation', code)
         self.assertIn('.navigationBarBackButtonHidden(true)', code)
 
+    def test_an_edge_swipe_keeps_what_was_typed(self):
+        compose = read(L06 + 'PostComposeSheet.swift')
+        stack = body(compose, 'CheinNavigationRoot {', '.toolbar {')
+        self.assertIn('.cheinSystemSwipeBack(dirty || busy ? false : nil)', stack)
+
+    def test_the_page_is_filled_once(self):
+        compose = read(L06 + 'PostComposeSheet.swift')
+        appear = body(compose, '.onAppear {', '.cheinResumesAfterSignIn(')
+        self.assertIn('if seeded { checkAccount() } else {', appear)
+        self.assertIn('seeded = true', appear)
+        self.assertNotIn('onAppear(perform: seed)', compose)
+        again = body(compose, 'private func checkAccount() -> Bool {', 'private func seed() {')
+        self.assertNotIn('photoPickerPresented', again)
+        self.assertNotIn('restoreDraft', again)
+
     def test_the_frame_sheet_starts_its_own_stack(self):
         sheet = body(read(L01 + 'Shell.swift'), 'private var composeSheet: some View {', '} else {')
         self.assertIn('.cheinOwnsNavigation()', sheet)
