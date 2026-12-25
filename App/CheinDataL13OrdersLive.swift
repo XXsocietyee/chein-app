@@ -407,7 +407,7 @@ enum L13LiveMap {
         }
         let start = short(eventTime(row.startDate)) ?? ""
         let end = short(eventTime(row.endDate)) ?? ""
-        let when = start.isEmpty && end.isEmpty ? "—" : (end.isEmpty ? start : "\(start) – \(end)")
+        let when = start.isEmpty ? "" : (end.isEmpty ? start : "\(start) – \(end)")
         let qty = max(row.orderNum ?? 1, 1)
         let pointYuan = number(row.pointDeductAmount)
         let cash = number(row.actualPaidAmount)

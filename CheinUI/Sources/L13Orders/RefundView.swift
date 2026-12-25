@@ -249,7 +249,7 @@ struct L13RefundPage: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.bottom, 2)
                     // Largest text: the whole line (type × qty · date and time), as the title above.
-                    Text(L13Copy.ticketLine(order.ticket.text(lang), order.qty, order.when.text(lang)).text(lang))
+                    Text(L13Copy.ticketLine(order.ticket.text(lang), order.qty, order.timeLine.text(lang)).text(lang))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
@@ -332,7 +332,7 @@ struct L13RefundPage: View {
                     } label: {
                         L13RowLabel(
                             title: order.title.text(lang),
-                            subtitle: order.when.text(lang),
+                            subtitle: order.timeLine.text(lang),
                             lead: .picture(path: L13Pictures.order(order.id), url: order.coverURL),
                             chevron: false
                         ) {

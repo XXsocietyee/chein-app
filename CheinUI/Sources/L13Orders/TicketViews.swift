@@ -1782,8 +1782,8 @@ struct L13TicketDetailView: View {
                     .font(.chein(.title2, weight: .bold))
                     .foregroundStyle(CheinPaper.ink)
                     .accessibilityAddTraits(.isHeader)
-                if let order {
-                    Text(order.when.text(lang))
+                if let order, !order.timeLine.zh.isEmpty {
+                    Text(order.timeLine.text(lang))
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinPaper.ink2)
                 }
