@@ -25,10 +25,13 @@ import Observation
                     if [.loading, .submitting, .needsReadback].contains(result.state) {
                         ProgressView().accessibilityLabel(Text(verbatim: localized("state." + result.state.rawValue)))
                     }
-                    Text(verbatim: localized("detail." + result.state.rawValue))
-                        .cyText(.bodyCompact).fixedSize(horizontal: false, vertical: true)
+                    // QA-494: a second line only where the player has something to do about it.
+                    if [.unknown, .failed].contains(result.state) {
+                        Text(verbatim: localized("detail." + result.state.rawValue))
+                            .cyText(.bodyCompact).fixedSize(horizontal: false, vertical: true)
+                    }
                     if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
-                    if result.continuation != .none {
+                    if [.nextTask, .finished].contains(result.continuation) {
                         Text(verbatim: localized("continue." + result.continuation.rawValue))
                             .fixedSize(horizontal: false, vertical: true)
                         if let name = result.nextNodeName, !name.isEmpty {
@@ -48,15 +51,17 @@ import Observation
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, Theme.Space.s3)
-                Button {
-                    Task { await actions.reload(ticket, model: model, nodeID: nodeID) }
-                } label: {
-                    Text(verbatim: localized("refresh")).fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                if result.state != .completed {
+                    Button {
+                        Task { await actions.reload(ticket, model: model, nodeID: nodeID) }
+                    } label: {
+                        Text(verbatim: localized("refresh")).fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                        .buttonStyle(.cy(.secondary))
+                        .disabled(ticket == nil || !PlayTaskOutcomeActionGate.canRead(model))
+                        .accessibilityIdentifier("playTaskOutcome.refresh")
                 }
-                    .buttonStyle(.cy(.secondary))
-                    .disabled(ticket == nil || !PlayTaskOutcomeActionGate.canRead(model))
-                    .accessibilityIdentifier("playTaskOutcome.refresh")
                 Button {
                     guard actions.accepts(ticket, model: model, nodeID: nodeID) else { return }
                     dismiss()
@@ -64,7 +69,7 @@ import Observation
                     Text(verbatim: localized("back")).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                    .buttonStyle(.cy(.text)).disabled(ticket == nil)
+                    .buttonStyle(.cy(result.state == .completed ? .secondary : .text)).disabled(ticket == nil)
                     .accessibilityIdentifier("playTaskOutcome.back")
             }
                 .cyText(.body)

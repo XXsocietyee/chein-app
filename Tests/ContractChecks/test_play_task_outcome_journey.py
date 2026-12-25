@@ -44,14 +44,18 @@ class PlayTaskOutcomeJourneyChecks(unittest.TestCase):
     def test_all_states_and_continuations_have_bilingual_copy(self):
         strings = json.loads(self.read('Resources/PlayTaskOutcome.xcstrings'))['strings']
         states = ['awaitingRead', 'loading', 'reviewing', 'submitting', 'needsReadback', 'unknown', 'failed', 'completed', 'pending', 'locked', 'unavailable']
-        keys = ['title', 'refresh', 'back'] + [prefix+s for prefix in ['state.', 'detail.'] for s in states] + ['continue.'+s for s in ['nextTask', 'chooseTask', 'finished', 'overview']]
+        keys = ['title', 'refresh', 'back'] + ['state.'+s for s in states] + ['detail.unknown', 'detail.failed', 'continue.nextTask', 'continue.finished']
         self.assertEqual(set(strings), set(keys))
         for key in keys:
             for lang in ['en', 'zh-Hans']:
                 row = strings[key]['localizations'][lang]['stringUnit']
                 self.assertEqual(row['state'], 'translated'); self.assertTrue(row['value'])
         self.assertIn('doesn’t send it again', strings['detail.unknown']['localizations']['en']['stringUnit']['value'])
-        self.assertIn('does not mean', strings['detail.failed']['localizations']['en']['stringUnit']['value'])
+        # QA-494: only the states and continuations that have a text ask for one; a finished stop has one way back.
+        app = self.read('App/PlayTaskOutcomeSection.swift')
+        self.assertIn('if [.unknown, .failed].contains(result.state) {', app)
+        self.assertIn('if [.nextTask, .finished].contains(result.continuation) {', app)
+        self.assertIn('if result.state != .completed {', app)
 
     def test_read_only_action_has_current_owner_visit_and_consumption(self):
         source = self.read('App/PlayTaskOutcomeSection.swift')

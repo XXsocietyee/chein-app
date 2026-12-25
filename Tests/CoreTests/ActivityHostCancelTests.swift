@@ -34,6 +34,12 @@ final class ActivityHostCancelRulesTests: XCTestCase {
     }
 }
 @MainActor final class ActivityHostCancelAccessTests: XCTestCase {
+    /// The one form field `name` of a multipart body (`AuthRequestBuilder.makeFormRequest`); nil when it is not sent.
+    private func formField(_ name: String, _ request: URLRequest) -> String? {
+        let text = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+        guard let start = text.range(of: "name=\"\(name)\"\r\n\r\n"), let end = text[start.upperBound...].range(of: "\r\n") else { return nil }
+        return String(text[start.upperBound..<end.lowerBound])
+    }
     private func make(_ t: CancelTransport, enabled: Bool = true) throws -> ActivityHostCancelHTTPAccess {
         .init(configuration: try APIConfiguration(baseURL: URL(string: "https://example.test/prod-api")!), transport: t,
               enabled: { enabled }, session: { (3, "synthetic-token") })
@@ -61,8 +67,7 @@ final class ActivityHostCancelRulesTests: XCTestCase {
         let a = try make(t)
         let c1 = try await a.cancel(activityID: 9, reason: " rain ")
         XCTAssertEqual(c1, .cancelled("refunded"))
-        let body = try JSONSerialization.jsonObject(with: t.requests[0].httpBody!) as! [String: Any]
-        XCTAssertEqual(body["reason"] as? String, "rain"); XCTAssertEqual(body["id"] as? Int, 9)
+        XCTAssertEqual(formField("reason", t.requests[0]), "rain"); XCTAssertEqual(formField("id", t.requests[0]), "9")
         let c2 = try await a.cancel(activityID: 9, reason: "r")
         XCTAssertEqual(c2, .rejected("late"))
         do { _ = try await a.cancel(activityID: 9, reason: "r"); XCTFail() } catch { XCTAssertEqual(error as? ActivityHostCancelFailure, .network) }

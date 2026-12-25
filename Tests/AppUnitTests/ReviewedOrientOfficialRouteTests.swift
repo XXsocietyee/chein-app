@@ -176,14 +176,18 @@ final class ReviewedOrientOfficialRouteTests: XCTestCase {
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")
             return r
         }
+        func form(_ path: String, _ fields: [String: String], host: String = Self.base) -> URLRequest {
+            try! AuthRequestBuilder.makeFormRequest(url: URL(string: host + "/" + path)!, fields: fields, token: token)
+        }
         func kind(_ r: URLRequest) -> ReviewedOrientOfficialRoute.Kind? { ReviewedOrientOfficialRoute.kind(r, baseURL: base, token: token) }
 
         // accepted
         XCTAssertEqual(kind(get("api/orient/team/detail", query: "teamId=3")), .read)
         XCTAssertEqual(kind(get("api/orient/team/ranking", query: "ownerType=2&ownerId=9")), .read)
         XCTAssertEqual(kind(get("api/preset/route/info", query: "id=12")), .read)
-        XCTAssertEqual(kind(post("api/activity/cancel_preview", #"{"id":5}"#)), .write)
-        XCTAssertEqual(kind(post("api/activity/cancel", #"{"id":5,"reason":"weather"}"#)), .write)
+        XCTAssertEqual(kind(form("api/activity/cancel_preview", ["id": "5"])), .write)
+        XCTAssertEqual(kind(form("api/activity/cancel_preview", ["id": "5", "scope": "MERCHANT"])), .write)
+        XCTAssertEqual(kind(form("api/activity/cancel", ["id": "5", "reason": "天气原因"])), .write)
         // refused: other paths, extra/missing query, bad ids, extra body keys, wrong methods, other hosts
         XCTAssertNil(kind(get("api/orient/team/other", query: "teamId=3")))
         XCTAssertNil(kind(get("api/orient/team/detail")))
@@ -195,16 +199,19 @@ final class ReviewedOrientOfficialRouteTests: XCTestCase {
         XCTAssertNil(kind(get("api/official/v2/events/0/publish-check")))
         XCTAssertNil(kind(get("api/official/v2/events/4/other")))
         XCTAssertNil(kind(get("api/official/events/4")), "the public official read keeps its own gate")
-        XCTAssertNil(kind(post("api/activity/cancel_preview", #"{"id":5,"x":1}"#)))
-        XCTAssertNil(kind(post("api/activity/cancel_preview", #"{"id":5,"scope":"OTHER"}"#)))
-        XCTAssertNil(kind(post("api/activity/cancel", #"{"id":5}"#)))
-        XCTAssertNil(kind(post("api/activity/cancel", #"{"id":5,"reason":" padded "}"#)))
-        XCTAssertNil(kind(post("api/activity/cancel", #"{"reason":"weather","id":5}"#)), "non-canonical key order")
+        XCTAssertNil(kind(form("api/activity/cancel_preview", ["id": "5", "x": "1"])))
+        XCTAssertNil(kind(form("api/activity/cancel_preview", ["id": "5", "reason": "weather"])))
+        XCTAssertNil(kind(form("api/activity/cancel_preview", ["id": "5", "scope": "OTHER"])))
+        XCTAssertNil(kind(form("api/activity/cancel_preview", ["id": "0"])))
+        XCTAssertNil(kind(form("api/activity/cancel", ["id": "5"])))
+        XCTAssertNil(kind(form("api/activity/cancel", ["id": "5", "reason": " padded "])))
+        XCTAssertNil(kind(post("api/activity/cancel_preview", #"{"id":5}"#)), "the server reads form fields, not JSON")
+        XCTAssertNil(kind(post("api/activity/cancel", #"{"id":5,"reason":"weather"}"#)), "the server reads form fields, not JSON")
         XCTAssertNil(kind(post("api/team/report", #"{"reason":"x","teamId":-1}"#)))
         XCTAssertNil(kind(post("api/official/command/query", #"{"requestId":"short"}"#)))
         XCTAssertNil(kind(post("api/official/command", #"{"action":"delete","requestId":"abababababababababababababababab","targetId":"4"}"#)))
         XCTAssertNil(kind(post("api/official/delete", #"{"id":1}"#)))
-        XCTAssertNil(kind(post("api/activity/cancel_preview", #"{"id":5}"#, host: "https://evil.example.org")))
+        XCTAssertNil(kind(form("api/activity/cancel_preview", ["id": "5"], host: "https://evil.example.org")))
         var wrongMethod = get("api/orient/team/detail", query: "teamId=3"); wrongMethod.httpMethod = "PUT"
         XCTAssertNil(kind(wrongMethod))
         var noAccept = get("api/orient/team/detail", query: "teamId=3"); noAccept.setValue(nil, forHTTPHeaderField: "Accept")

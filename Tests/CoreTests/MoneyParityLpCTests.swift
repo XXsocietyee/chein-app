@@ -143,8 +143,11 @@ private final class HostCancelScopeTransport: HTTPTransport, @unchecked Sendable
         .init(configuration: try APIConfiguration(baseURL: URL(string: "https://example.test/prod-api")!), transport: t,
               enabled: { true }, session: { (3, "synthetic-token") })
     }
-    private func body(_ r: URLRequest) throws -> [String: Any] {
-        try JSONSerialization.jsonObject(with: r.httpBody!) as! [String: Any]
+    /// The one form field `name` of a multipart body (`AuthRequestBuilder.makeFormRequest`); nil when it is not sent.
+    private func formField(_ name: String, _ request: URLRequest) -> String? {
+        let text = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+        guard let start = text.range(of: "name=\"\(name)\"\r\n\r\n"), let end = text[start.upperBound...].range(of: "\r\n") else { return nil }
+        return String(text[start.upperBound..<end.lowerBound])
     }
 
     func testDefaultSendsNoScopeLikeTheClubHostFlow() async throws {
@@ -153,7 +156,7 @@ private final class HostCancelScopeTransport: HTTPTransport, @unchecked Sendable
         let t = HostCancelScopeTransport(); let a = try make(t)
         _ = try await a.preview(activityID: 9)
         _ = try await a.cancel(activityID: 9, reason: "rain")
-        for r in t.requests { XCTAssertNil(try body(r)["scope"]) }
+        for r in t.requests { XCTAssertNil(formField("scope", r)) }
     }
 
     func testMerchantScopeIsSentOnPreviewAndCancel() async throws {
@@ -164,9 +167,9 @@ private final class HostCancelScopeTransport: HTTPTransport, @unchecked Sendable
         _ = try await a.preview(activityID: 9)
         _ = try await a.cancel(activityID: 9, reason: " rain ")
         XCTAssertEqual(t.requests.count, 2)
-        for r in t.requests { XCTAssertEqual(try body(r)["scope"] as? String, "MERCHANT") }
-        XCTAssertEqual(try body(t.requests[1])["reason"] as? String, "rain")
-        XCTAssertEqual(try body(t.requests[1])["id"] as? Int, 9)
+        for r in t.requests { XCTAssertEqual(formField("scope", r), "MERCHANT") }
+        XCTAssertEqual(formField("reason", t.requests[1]), "rain")
+        XCTAssertEqual(formField("id", t.requests[1]), "9")
         XCTAssertEqual(t.requests[0].url?.path, "/prod-api/api/activity/cancel_preview")
     }
 }
