@@ -133,7 +133,7 @@ import SwiftUI
                     .accessibilityIdentifier("playx.audioClip.phase")
                 }
                 if model.phase == .failed {
-                    Text("playx.audioClip.retryHint")
+                    Text(LocalizedStringKey(Self.retryKey(failureReason: model.failureReason)))
                         .cyText(.meta)
                         .foregroundStyle(CYDS.Tone.text2)
                         .accessibilityIdentifier("playx.audioClip.retryHint")
@@ -197,12 +197,21 @@ import SwiftUI
         .onDisappear { model.reset() }
     }
 
+    /// Games lead 12-24: a too-short and an interrupted recording each say so in a short line; any other failure keeps
+    /// the general line.
+    nonisolated static func retryKey(failureReason: String?) -> String {
+        switch failureReason {
+        case "duration_below_minimum": return "playx.audioClip.retryShort"
+        case "interrupted": return "playx.audioClip.retryInterrupted"
+        default: return "playx.audioClip.retryHint"
+        }
+    }
+
     private var statusTone: CYStatusTone {
         switch model.phase {
-        case .completed: return .success
+        // Colour rule: grey; red only for the error.
         case .failed: return .danger
-        case .recording, .uploading: return .info
-        case .idle: return .neutral
+        case .completed, .recording, .uploading, .idle: return .neutral
         }
     }
 

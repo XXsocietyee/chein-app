@@ -1,3 +1,4 @@
+import CheinDesign
 import SwiftUI
 import MapKit
 import CoreLocation
@@ -1964,6 +1965,8 @@ private struct RecordedAdvancedRestoreKey: Equatable {
         return .idle
     }
     private var node: PlayNode? { model.snapshot?.visibleNodes.first { $0.id == nodeID } }
+    /// The stop's place in the route, counted as the L19 run counts its stations (visible order, from 1).
+    private var stopNumber: Int? { model.snapshot?.visibleNodes.firstIndex { $0.id == nodeID }.map { $0 + 1 } }
     @Environment(\.accessibilityReduceMotion) private var helpReduceMotion
     /// r17 #10 "can't find the place": free directions to this stop in Maps, outside the paid hint ladder.
     private var directionsAction: (() -> Void)? {
@@ -2105,6 +2108,25 @@ private struct RecordedAdvancedRestoreKey: Equatable {
     @ViewBuilder
     private func nodeListRows(context: PlayInteractionContext?) -> some View {
         List {
+            Group { nodeRows(context: context) }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listSectionSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: CheinSpace.side, bottom: CYSpacing.xs, trailing: CheinSpace.side))
+        }
+        // play-session.js stop sheet (games lead 12-24): the List keeps its behaviour and draws as the plain sheet:
+        // no grouped cards, no separators, rows on the page ground, 16 pt sides as L19LiveStopSheet.
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(CheinColor.ground)
+        .environment(\.defaultMinListRowHeight, 0)
+        // QA-095: the open stop has no 刷新 card, so pull to refresh reads again (same condition as the other lists).
+        .refreshable { if model.available && model.phase != .submitting { await model.load() } }
+    }
+
+    /// The stop's rows, drawn by `nodeListRows` as the HTML's plain sheet.
+    @ViewBuilder
+    private func nodeRows(context: PlayInteractionContext?) -> some View {
             // QA-095: the result card only when there is something to report; an open stop starts with its story.
             if showsOutcomeCard {
                 PlayTaskOutcomeSection(model: model, nodeID: nodeID, openNode: openNode)
@@ -2117,7 +2139,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             }
             // Also shown at the top: the answer row can sit under the keyboard.
             if let refusal { Section { PlayReviewRefusalRow(refusal: refusal, identifier: "playx.review.refusal") } }
-            if let state = model.submitRecovery, state.nodeID == nodeID {
+            if wrongAnswer == nil, !arrivalToldHere, let state = model.submitRecovery, state.nodeID == nodeID {
                 Section { PlaySubmitRecoveryRow(state: state, onCheck: model.unresolved ? { Task { await model.load() } } : nil) }
             }
             if let failure = model.arrivalFailure, failure.nodeID == nodeID, node.map({ model.snapshot?.isDone($0) != true }) ?? false {
@@ -2139,7 +2161,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                     VStack(alignment: .leading, spacing: CYSpacing.sm) {
                         CYStatusChip(
                             verbatim: CoreLoopCopy(locale: locale).t("今日盲盒任务", "Today's Mystery Task"),
-                            tone: .info,
+                            tone: .neutral,
                             systemImage: "shippingbox.fill"
                         )
                         Text(verbatim: dispatched.displayName)
@@ -2167,9 +2189,6 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 // Only after a finished read; during a reload the result card above says 正在核对当前进度.
                 Text("playx.node.unavailable")
             }
-        }
-        // QA-095: the open stop has no 刷新 card, so pull to refresh reads again (same condition as the other lists).
-        .refreshable { if model.available && model.phase != .submitting { await model.load() } }
     }
 
     /// The submit confirmation. Also on a page pushed over the stop (audio clip), so it opens where the button was tapped.
@@ -2270,6 +2289,10 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                     // In place (xrefs-1 C2 / owner continuity pass): the submit button morphs to Done and the task card
                     // above updates where it is; no full-screen verdict for an ordinary stop.
                     justSubmitted = true
+                    // The result is spoken when it arrives; an arrive / scan stop has its stamp moment instead.
+                    if let text = PlayStationAnnouncement.right(node: node, mode: model.snapshot?.result.mode, locale: locale) {
+                        PlayStationAnnouncement.post(text)
+                    }
                     cooldown.clear()
                     if NativeR2Flags.storyFlow { nr2Result = NR2StageResultTarget(nodeID: nodeID) }
                 } else if new == .pending || new == .failed, case .rejected(_, let message)? = model.issue {
@@ -2277,7 +2300,9 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                     HapticsService.shared.play(.wrongAnswer)
                     // The answer was not accepted: the button returns to its label and the reason stays beside it.
                     // MP index.js:5293, 7627: r.msg, else 答案还没咬合，再看看四周……
-                    rejectionText = message ?? appLocalized("playx.answer.wrongDefault", locale: locale)
+                    let reason = message ?? appLocalized("playx.answer.wrongDefault", locale: locale)
+                    rejectionText = reason
+                    PlayStationAnnouncement.post(reason)
                     // Only a server-judged wrong answer counts (MP `data.answerWrong`): cooldown, and 揭示 after two.
                     if case .failed(let failedID, let refusal)? = model.submitRecovery, failedID == nodeID, refusal.answerWrong {
                         wrongCount += 1
@@ -2372,17 +2397,13 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                     ForEach(options.keys.sorted(), id: \.self) { key in
                         let on = answer == key
                         Button { answer = key } label: {
+                            // kits.js `gameplay-opt`: the letter in a circle, filled when chosen; no tick on the right.
                             HStack(spacing: CYSpacing.md) {
-                                Text(verbatim: key).font(.headline).foregroundStyle(.secondary)
+                                PlayAnswerOptionMark(key: key, on: on)
                                 Text(verbatim: options[key] ?? key)
                                     .foregroundStyle(Color.primary)
                                     .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: 0)
-                                if on {
-                                    Image(systemName: "checkmark").foregroundStyle(CYColor.brand)
-                                        .cySuccessBounce(trigger: on)
-                                        .accessibilityHidden(true)
-                                }
                             }
                             .contentShape(Rectangle())
                         }
@@ -2402,6 +2423,8 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                         .onSubmit { submitFromKeyboard(context: context) }
                         .accessibilityIdentifier("playx.answer.field")
                 }
+                // kits.js `hintRow`: 要个提示 inside the task, directly under the answer; the ladder sheet stays.
+                if helpEnabled || skippedHere { helpEntry }
                 // r17 #9: the cost is written before answering, exactly as the server sends it (「答对 +100 · 答错 −15」).
                 let cost = model.answerCost(nodeID: nodeID)
                 if let line = cost?.line {
@@ -2411,7 +2434,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 // F-05: a done, locked or not-yet-ready stop says why and keeps its submit disabled.
                 let blocker = model.reviewRefusal(nodeID: nodeID)
                 if answerPhase == .idle, let shown = refusal ?? blocker, shown != .busy { PlayReviewRefusalRow(refusal: shown) }
-                if answerPhase == .idle, let rejectionText {
+                if answerPhase == .idle, let rejectionText = rejectionText ?? wrongAnswer.map({ $0.message ?? appLocalized("playx.answer.wrongDefault", locale: locale) }) {
                     Label { Text(verbatim: rejectionText).fixedSize(horizontal: false, vertical: true) } icon: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(palette.danger).accessibilityHidden(true)
                     }
@@ -2447,25 +2470,9 @@ private struct RecordedAdvancedRestoreKey: Equatable {
 
     @ViewBuilder
     private func nodeHelpAndHintSections(node: PlayNode, context: PlayInteractionContext?) -> some View {
-        if helpEnabled || skippedHere {
-            Section("playHelp.title") {
-                if skippedHere {
-                    Label("playHelp.skipped", systemImage: "forward.end").foregroundStyle(CYColor.textSecondary)
-                        .accessibilityIdentifier("playHelp.skipped")
-                } else {
-                    // r17 #10: hintReadyAfter only pulses the entry; nothing opens the panel by itself.
-                    Button("playHelp.open") { help?.clearPulse(); showHelpPanel = true }
-                        .disabled(!model.hasCurrentMediaSnapshot)
-                        .modifier(HintReadyPulse(active: help?.pulse == true && !helpReduceMotion))
-                        .accessibilityValue(help?.pulse == true ? Text("playHelp.ready") : Text(verbatim: ""))
-                        .accessibilityIdentifier("playHelp.open")
-                        .task(id: help?.projection.ready) {
-                            guard let wait = help?.projection.ready?.secondsUntilIdleReady else { return }
-                            try? await Task.sleep(for: .seconds(wait))
-                            if !Task.isCancelled { help?.noteIdleReached() }
-                        }
-                }
-            }
+        // A stop without an answer keeps the entry in its own section; an answer stop has it under the answer.
+        if helpEnabled || skippedHere, PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node) != .answer {
+            Section { helpEntry }
         }
         if !helpEnabled, !skippedHere, let extra = model.extras[nodeID], extra.hintLocked == true || extra.puzzleScoring == true {
             legacyHintSection(extra: extra, context: context)
@@ -2485,14 +2492,21 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             NavigationLink("playx.preference.title") { PlayPreferenceView(model: preference) { Task { await model.load() } } }
                 .accessibilityIdentifier("playx.preference.open")
         }
-        if let stillness, node.sensorType == "still" {
+        // games lead 12-24: the server refuses every new sensor result, so an open sensor stop starts nothing.
+        let sensorMayStart = PlaySensorTaskGate.mayStart(validationMethod: node.validationMethod, done: nodeDone)
+        let resolvedTask = PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node)
+        // A free-exploration (merchant) stop keeps its own store task; only a sensor task closes with one line.
+        if !sensorMayStart, resolvedTask == .sensor {
+            Text("playx.stop.cannotComplete").accessibilityIdentifier("playx.sensor.cannotComplete")
+        }
+        if sensorMayStart, let stillness, node.sensorType == "still" {
             NavigationLink("playx.stillness") {
                 PlayInteractionBoundContent(context: model.interactionContext) { issuedContext in
                     PlayStillnessStreamView(model: stillness) { prepare(.sensor(type: "still", payload: $0), context: issuedContext) }
                 }
             }
         }
-        if node.sensorType == "audio_clip",
+        if sensorMayStart, node.sensorType == "audio_clip",
            let audioConfig = try? PlayAudioClipConfiguration(raw: model.extras[nodeID]?.sensorConfig ?? .null) {
             NavigationLink("playx.audioClip.title") {
                 PlayInteractionBoundContent(context: model.interactionContext) { issuedContext in
@@ -2523,11 +2537,10 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 .playPushedRuntime(pushedRuntime)
             }
         }
-        let resolvedTask = PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node)
         let arrivalReplacesDevice = !scanArrival && arrival?.offer(for: node.id) != nil && (resolvedTask == .arrive || resolvedTask == .merchantScan)
         // Answer and preference already have their own submit path; the device block would only print 暂不支持.
         let deviceTask = scanArrival && resolvedTask == .arrive ? PlayNodeTask.scan : resolvedTask
-        let showsDevice = ![.answer, .preference].contains(deviceTask)
+        let showsDevice = (sensorMayStart || resolvedTask != .sensor) && ![.answer, .preference].contains(deviceTask)
         if showsDevice, let device, !arrivalReplacesDevice { PlayDeviceTaskSection(model: device, task: deviceTask,
             photoFilter: node.sensorType == "filter_shot" ? PlayPhotoFilter(rawValue: model.extras[nodeID]?.sensorConfig["filterStyle"].text ?? "") : nil,
             unsupportedPhotoSubtype: node.validationMethod == 2 && node.sensorType?.isEmpty == false && (node.sensorType != "filter_shot" || PlayPhotoFilter(rawValue: model.extras[nodeID]?.sensorConfig["filterStyle"].text ?? "") == nil), interaction: .init(context: context, current: { model.interactionContext }), onEvidence: { prepare($0, context: $1) },
@@ -2541,7 +2554,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 if let snapshot = model.snapshot {
                     CYStatusChip(
                         LocalizedStringKey("playx.task." + PlayNodeTask.resolve(mode: snapshot.result.mode, node: node).rawValue),
-                        tone: .info,
+                        tone: .neutral,
                         systemImage: "flag.fill"
                     )
                 }
@@ -2551,7 +2564,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                         : (node.needGPS == true || node.needScan == true
                             ? CoreLoopCopy(locale: locale).t("待到达", "Arrival required")
                             : CoreLoopCopy(locale: locale).t("自由打卡", "Open check-in")),
-                    tone: node.arrived == true ? .success : .neutral,
+                    tone: .neutral,
                     systemImage: node.arrived == true ? "checkmark.circle.fill" : "location.fill"
                 )
             }
@@ -2559,9 +2572,20 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 PlayStationArtwork(image: PlayStationImageResolver.station(for: node, in: result), title: node.playerName ?? "")
                     .accessibilityIdentifier("playx.station.artwork")
             }
-            PlayNodeTitle(name: node.playerName)
-                .cyText(.pageTitle)
-                .foregroundStyle(palette.textPrimary)
+            // play-session.js stop sheet / L19LiveStopSheet: 第 N 站 (grey kicker), then the name in the sibling's title3.
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                if let stopNumber {
+                    Text("playx.station.number \(stopNumber)")
+                        .cyText(.label)
+                        .foregroundStyle(palette.textSecondary)
+                }
+                PlayNodeTitle(name: node.playerName)
+                    .cyText(.sectionTitle)
+                    .foregroundStyle(palette.textPrimary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("playx.station.header")
             if model.snapshot?.isStoryLocked(node) == true {
                 CYStatusChip("playFree.story.locked", tone: .neutral, systemImage: "lock.fill")
                     .accessibilityLabel(Text("playFree.story.locked.a11y"))
@@ -2647,10 +2671,8 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 .foregroundStyle(palette.textSecondary)
             }
         }
+        // play-session.js: the brief sits on the sheet, not in a card (the list draws every row at 16 pt sides).
         .frame(maxWidth: .infinity, alignment: .leading)
-        .cyDomainCard(radius: CYRadius.lg, padding: CYSpacing.lg)
-        .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: 0, bottom: CYSpacing.xs, trailing: 0))
     }
 
     @ViewBuilder
@@ -2674,23 +2696,46 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             if let snapshot = model.snapshot {
                 // QA-095: state text only. The stop's one submit button is 提交 in the answer section; the result
                 // card above carries refresh. Its callbacks are never shown here, so they do nothing.
-                CYTaskStatusCard(
-                    title: node.playerName ?? "#\(node.id)",
-                    state: PlayTaskStatusCardMapper.state(
-                        node: node,
-                        snapshot: snapshot,
-                        model: model,
-                        locale: locale,
-                        ctaTitle: appLocalized("playx.review", locale: locale),
-                        onOpen: {},
-                        onRefresh: {}
-                    ),
-                    showsActions: false
+                let state = PlayTaskStatusCardMapper.state(
+                    node: node,
+                    snapshot: snapshot,
+                    model: model,
+                    locale: locale,
+                    ctaTitle: appLocalized("playx.review", locale: locale),
+                    onOpen: {},
+                    onRefresh: {}
                 )
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: 0, bottom: CYSpacing.xs, trailing: 0))
+                // Games lead 12-24: only a state the header does not carry, and never the stop's name again.
+                if PlayStationStatusCardGate.shows(state) {
+                    CYTaskStatusCard(title: appLocalized("playx.player.stationTask", locale: locale), state: state, showsActions: false)
+                }
                 PlayTaskStatusBadge(node: node, snapshot: snapshot)
             }
+        }
+    }
+
+    /// kits.js `hintRow`: 要个提示 as a quiet grey link (13 pt), or the skipped line once the stop was skipped.
+    @ViewBuilder
+    private var helpEntry: some View {
+        if skippedHere {
+            Label("playHelp.skipped", systemImage: "forward.end").foregroundStyle(CYColor.textSecondary)
+                .accessibilityIdentifier("playHelp.skipped")
+        } else {
+            // r17 #10: hintReadyAfter only pulses the entry; nothing opens the panel by itself.
+            Button("playx.hints.ask") { help?.clearPulse(); showHelpPanel = true }
+                .cyText(.meta)
+                .foregroundStyle(palette.textSecondary)
+                .frame(minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+                .contentShape(Rectangle())
+                .disabled(!model.hasCurrentMediaSnapshot)
+                .modifier(HintReadyPulse(active: help?.pulse == true && !helpReduceMotion))
+                .accessibilityValue(help?.pulse == true ? Text("playHelp.ready") : Text(verbatim: ""))
+                .accessibilityIdentifier("playHelp.open")
+                .task(id: help?.projection.ready) {
+                    guard let wait = help?.projection.ready?.secondsUntilIdleReady else { return }
+                    try? await Task.sleep(for: .seconds(wait))
+                    if !Task.isCancelled { help?.noteIdleReached() }
+                }
         }
     }
 
@@ -2768,10 +2813,24 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                                     isCurrentRead: model.hasCurrentMediaSnapshot, unresolved: model.unresolved).state
     }
     /// QA-095: see `PlayTaskOutcomePresentation.showsCard`.
+    /// QA-450: the server judged this stop's last answer wrong. That is part of the play, not a fault: the reason stands
+    /// beside 提交, without the result card or the recovery row.
+    private var wrongAnswer: PlayCommandRefusal? {
+        guard let node, !nodeDone, !model.unresolved,
+              PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node) == .answer,
+              case .failed(let failedID, let refusal)? = model.submitRecovery, failedID == nodeID, refusal.answerWrong else { return nil }
+        return refusal
+    }
+    /// QA-454: a refused arrival has its own section with the reason and the next step, so nothing repeats it.
+    private var arrivalToldHere: Bool {
+        guard !nodeDone, !model.unresolved, let failure = model.arrivalFailure else { return false }
+        return failure.nodeID == nodeID && failure.reason != nil
+    }
     private var showsOutcomeCard: Bool {
         let recovery = model.submitRecovery.map { $0.nodeID == nodeID } ?? false
         // An unsynced run keeps the card, whose refresh replaces the status card's 立即同步 here.
         let unsynced = model.remoteRunSaveFailed || model.routeNotice == .unsynced
+        if wrongAnswer != nil || arrivalToldHere, !unsynced, outcomeState != .submitting { return false }
         return PlayTaskOutcomePresentation.showsCard(state: outcomeState, unresolved: model.unresolved,
                                                      hasIssue: model.issue != nil || unsynced, hasRecovery: recovery,
                                                      recordedDone: nodeDone, hasNode: node != nil)
@@ -2925,7 +2984,6 @@ struct PlayExperienceIssueView: View {
                 } label: {
                     CYStatusChip(
                         verbatim: CoreLoopCopy(locale: locale).t("随机掉落", "Bonus Drop"),
-                        tone: .success,
                         systemImage: "sparkles"
                     )
                 }
@@ -2937,7 +2995,6 @@ struct PlayExperienceIssueView: View {
                 } label: {
                     CYStatusChip(
                         verbatim: CoreLoopCopy(locale: locale).t("今日盲盒任务", "Mystery Task"),
-                        tone: .info,
                         systemImage: "shippingbox.fill"
                     )
                 }
@@ -3492,6 +3549,72 @@ private struct PlayCouponToastOverlay: ViewModifier {
                     withAnimation(reduceMotion ? nil : CYMotion.exit) { shown = false }
                 }
             }
+    }
+}
+
+/// Games lead 12-24: the station page shows the task status card only for a state its header does not carry:
+/// waiting for confirmation (submitting), failed (retryable) and paused (saved offline, waiting to sync).
+enum PlayStationStatusCardGate {
+    static func shows(_ state: CYTaskStatusState) -> Bool {
+        switch state {
+        case .submitting, .retryableFailure, .offlineAwaitingSync: return true
+        case .locked, .available, .completed: return false
+        }
+    }
+}
+
+/// May this stop's sensor task start? A sensor stop (`validationMethod` 7: still, steps, audio_clip) that is not done
+/// starts nothing (no link, no permission, no recording or upload): the server refuses every new sensor result. A done
+/// stop, a photo stop (filter_shot is 2) and the game tasks are not sensor stops here. The views, the request path and
+/// the recovery of a saved command stay, so this one value can open the task again later.
+enum PlaySensorTaskGate {
+    static let sensorValidationMethod = 7
+
+    static func mayStart(validationMethod: Int?, done: Bool) -> Bool {
+        validationMethod != sensorValidationMethod || done
+    }
+}
+
+/// The station page speaks a result when it arrives (VoiceOver): the author's pass line (else 对了) after an accepted
+/// answer, and the reason a wrong one was not taken. Arrive and scan stops press their stamp instead.
+@MainActor enum PlayStationAnnouncement {
+    static func right(node: PlayNode?, mode: Int?, locale: Locale) -> String? {
+        guard let node else { return nil }
+        let task = PlayNodeTask.resolve(mode: mode, node: node)
+        guard task != .arrive, task != .scan else { return nil }
+        if let pass = node.passText?.trimmingCharacters(in: .whitespacesAndNewlines), !pass.isEmpty { return pass }
+        return appLocalized("playx.right.default", locale: locale)
+    }
+
+    static func post(_ text: String) {
+        AccessibilityNotification.Announcement(text).post()
+    }
+}
+
+/// kits.js `.gameplay-opt .o`: an option's letter in a circle (outlined, filled when chosen). Black, white and grey;
+/// a key that is not one letter or digit keeps its text. Decorative: the option text and the selected trait carry it.
+struct PlayAnswerOptionMark: View {
+    let key: String
+    let on: Bool
+
+    var body: some View {
+        Group {
+            if let symbol = Self.symbol(for: key, on: on) {
+                Image(systemName: symbol).font(.title3)
+            } else {
+                Text(verbatim: key).font(.headline)
+            }
+        }
+        .foregroundStyle(on ? Color.primary : Color.secondary)
+        .accessibilityHidden(true)
+    }
+
+    /// `a.circle` / `a.circle.fill` for one ASCII letter or digit; nil for anything else.
+    static func symbol(for key: String, on: Bool) -> String? {
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard trimmed.count == 1, let character = trimmed.first, character.isASCII,
+              character.isLetter || character.isNumber else { return nil }
+        return trimmed + (on ? ".circle.fill" : ".circle")
     }
 }
 

@@ -43,7 +43,7 @@ import SwiftUI
                         }
                     }
                 }
-                if team.completedUnits >= team.requiredTurns { CYStatusChip("advancedTeam.turnsRecorded", tone: .success, systemImage: "checkmark") }
+                if team.completedUnits >= team.requiredTurns { CYStatusChip("advancedTeam.turnsRecorded", systemImage: "checkmark") }
                 else {
                     CYPillButton("advancedTeam.complete") { prepare(.completeUnit) }
                         .disabled(!model.canTeamInteract || !team.canRequestUnit)
@@ -51,11 +51,11 @@ import SwiftUI
                 }
                 Text("advancedTeam.serverTurn").cyText(.meta).foregroundStyle(CYColor.textTertiary)
                 if let state = model.state, state.remainingSeconds(nowMilliseconds: Int64(Date().timeIntervalSince1970 * 1000)) == 0 {
-                    CYStatusChip("advancedTeam.expired", tone: .warning, systemImage: "clock.badge.xmark").accessibilityIdentifier("advancedTeam.expired")
+                    CYStatusChip("advancedTeam.expired", systemImage: "clock.badge.xmark").accessibilityIdentifier("advancedTeam.expired")
                 }
             } else { CYEmptyState(systemImage: "person.3", "advancedTeam.unavailable") }
             if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
-            if reviewIssue { CYStatusChip("advancedTeam.reviewChanged", tone: .warning, systemImage: "exclamationmark.triangle").accessibilityIdentifier("advancedTeam.reviewChanged") }
+            if reviewIssue { CYStatusChip("advancedTeam.reviewChanged", systemImage: "exclamationmark.triangle").accessibilityIdentifier("advancedTeam.reviewChanged") }
         }
         }.accessibilityIdentifier("advancedTeam.controls")
         .cySheet(item: $review) { captured in Group {

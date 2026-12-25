@@ -10,7 +10,10 @@ class PlayTaskOutcomeJourneyChecks(unittest.TestCase):
     def test_normal_result_host_survives_missing_node_during_readback(self):
         source = self.read('App/PlayExperienceView.swift').split('@MainActor private struct PlayExperienceNodeView:', 1)[1]
         # QA-095: first in the list, shown only when there is something to report (Core `showsCard`).
-        self.assertIn('List {\n            // QA-095: the result card only when there is something to report; an open stop starts with its story.\n'
+        # games-station-1224: the List draws its rows (`nodeRows`) as the plain sheet; the result card is still first.
+        self.assertIn('List {\n            Group { nodeRows(context: context) }', source)
+        self.assertIn('private func nodeRows(context: PlayInteractionContext?) -> some View {\n'
+                      '            // QA-095: the result card only when there is something to report; an open stop starts with its story.\n'
                       '            if showsOutcomeCard {\n                PlayTaskOutcomeSection(model: model, nodeID: nodeID, openNode: openNode)', source)
         self.assertIn('PlayTaskOutcomePresentation.showsCard(state: outcomeState, unresolved: model.unresolved,', source)
         self.assertLess(source.index('PlayTaskOutcomeSection(model: model, nodeID: nodeID, openNode: openNode)'), source.index('if let node {'))

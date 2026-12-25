@@ -58,7 +58,7 @@ import SwiftUI
                         if let purpose = submission.disclosure["purpose"].text { Text(verbatim: purpose).cyText(.bodyCompact) }
                         if let recipient = submission.disclosure["recipientLabel"].text { Text("playx.preference.sendTo \(recipient)").cyText(.bodyCompact) }
                         if submission.disclosure["revocable"].bool == true { Text("playx.preference.revocable").cyText(.meta).foregroundStyle(.secondary) }
-                        if tag.status == 1 { CYStatusChip("playx.preference.confirmedShort", tone: .success, systemImage: "checkmark.seal") }
+                        if tag.status == 1 { CYStatusChip("playx.preference.confirmedShort", systemImage: "checkmark.seal") }
                         else { Button("playx.preference.saveTag") { correctedValue = ""; tagConfirm = true }.disabled(model.phase != "completed" || !submission.canDiscloseTag) }
                         if submission.availableTagValues.count >= 2 {
                             // G8 tools_popups #24 (MP index.wxml:1328): one entry 结果不准？改一下标签档位 opens 改成哪个结果;

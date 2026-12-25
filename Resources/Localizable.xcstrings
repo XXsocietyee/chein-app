@@ -1,6 +1,74 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "playx.audioClip.retryInterrupted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interrupted. Record again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录音中断，请重录"
+          }
+        }
+      }
+    },
+    "playx.audioClip.retryShort" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too short. Record again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录音时间太短，请重录"
+          }
+        }
+      }
+    },
+    "playx.hints.ask" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get a hint"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要个提示"
+          }
+        }
+      }
+    },
+    "playx.station.number %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 站"
+          }
+        }
+      }
+    },
     "playkit.photoConsent.noModelCheck.continue" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -259885,13 +259953,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This photo filter configuration is unsupported."
+            "value": "This photo type isn't supported"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂不支持此照片滤镜配置。"
+            "value": "暂不支持这种拍照方式"
           }
         }
       }
@@ -284622,13 +284690,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Motion sensor"
+            "value": "Motion"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "运动传感器"
+            "value": "动作"
           }
         }
       }
@@ -284638,13 +284706,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A motion sample was received."
+            "value": "Motion recorded"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已收到运动传感器采样"
+            "value": "动作已记录"
           }
         }
       }
@@ -284703,7 +284771,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Code scanner"
+            "value": "Scan"
           }
         },
         "zh-Hans": {
@@ -288275,7 +288343,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器揭晓这道谜题的答案。"
+            "value": "显示这道谜题的答案。"
           }
         }
       }
@@ -288846,7 +288914,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个节点的名次奖牌已经发完，完成记录已保存"
+            "value": "本站名次奖牌已发完，完成记录已保存"
           }
         }
       }
@@ -294187,13 +294255,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This checkpoint is complete. The result text isn't available."
+            "value": "This stop is done. No result to show."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此节点已完成，暂无结果内容"
+            "value": "本站已完成，暂无结果"
           }
         }
       }
@@ -294462,7 +294530,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reuse the selected confirmed condition and skip this node's questions?"
+            "value": "Use the selected confirmed condition and skip this stop's questions?"
           }
         },
         "zh-Hans": {

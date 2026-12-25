@@ -18,12 +18,12 @@ import SwiftUI
                 if model.state == .playing || model.state == .paused { model.toggle() } else { review = true }
             }.disabled(model.state == .gated || model.state == .disposed || model.state == .loading)
                 .accessibilityIdentifier("platform.audio.toggle")
-            Text("platform.audio.boundary").cyText(.bodyCompact)
         }
         .cyRevolutConfirmModal(
             isPresented: $review,
             title: appLocalized("platform.audio.review", locale: locale),
-            message: source?.url.host,
+            // Games lead 12-24: no host name in the confirmation (no technical lines on a player page).
+            message: nil,
             primaryTitle: appLocalized("platform.audio.allow", locale: locale),
             secondaryTitle: appLocalized("platform.cancel", locale: locale),
             onPrimary: {
