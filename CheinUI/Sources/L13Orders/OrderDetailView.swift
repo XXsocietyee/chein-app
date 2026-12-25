@@ -495,8 +495,8 @@ struct L13OrderDetailPage: View {
             // The status itself already says 待支付.
             return nil
         case .notStarted:
-            // A pass that can be used has no start to wait for.
-            if order.free, order.statusTag != nil { return nil }
+            // A pass that can be used has no start to wait for; no 可取消 where the server rules it out (QA-493).
+            if order.free, order.statusTag != nil || order.canRefund == false { return nil }
             if order.free { return CheinCopy(zh: "免费报名 · 开场前可取消", en: "Free · cancel before the start") }
             if session.data == nil { return CheinCopy(zh: "可申请退款至 12月11日 19:30", en: "Refundable until Dec 11, 19:30") }
             guard let line = order.facts?.refundDeadline?.trimmingCharacters(in: .whitespacesAndNewlines), !line.isEmpty else { return nil }
@@ -925,6 +925,9 @@ struct L13OrderDetailPage: View {
                         L13Pill(title: (order.free ? L13Copy.processingShort : L13Copy.refundProcessing).text(lang), role: .secondary, dimmed: true, fills: false) {}
                             .disabled(true)
                             .accessibilityAddTraits(.updatesFrequently)
+                    } else if order.canRefund == false, order.free {
+                        // QA-493: the server lets no player cancel this sign-up (a route open at any time), support can.
+                        L13Pill(title: L13Copy.contact.text(lang), role: .secondary, fills: false) { session.sheet = .customerService }
                     } else if order.free {
                         L13Pill(title: L13ParityCopy.cancelSignup.text(lang), role: .secondary, fills: false) { cancelFree() }
                     } else if order.canRefund != false {

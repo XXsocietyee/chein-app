@@ -849,6 +849,11 @@ struct L17TopicDetail: View {
         }
     }
 
+    /// 去票夹: the wallet opens on this route's ticket, not on the newest one (QA-470).
+    private func openWallet() {
+        session.go(CheinLink.to("ticket-wallet"), params: L17Live.serverID(topicID).map { ["focusId": "topic-\($0)"] } ?? [:])
+    }
+
     private func ctaAction() {
         switch startOffer {
         case .start: return startRoute()
@@ -858,7 +863,7 @@ struct L17TopicDetail: View {
         case .unchanged: break
         }
         if startsPlay { session.present(.prep); return }
-        if applied { session.go(CheinLink.to("ticket-wallet")); return }
+        if applied { openWallet(); return }
         switch state {
         case "sold-out": session.report(L17Copy("加场时会通知你", "We'll tell you when seats open"))
         case "ended": session.go("home")
@@ -1001,7 +1006,7 @@ struct L17TopicDetail: View {
                 Text(status.word.text(lang)).foregroundStyle(CheinPaper.ink2)
                 Spacer(minLength: 0)
                 if let link = status.link {
-                    Button(link.title.text(lang)) { session.go(CheinLink.to(link.page)) }
+                    Button(link.title.text(lang)) { if link.page == "ticket-wallet" { openWallet() } else { session.go(CheinLink.to(link.page)) } }
                         .foregroundStyle(CheinColor.accent)
                         .frame(minHeight: CheinHit.minimum)
                 }
@@ -1262,7 +1267,7 @@ struct L17TopicDetail: View {
         HStack(spacing: 10) {
             if startsPlay {
                 // A bought ticket swaps ♡ for the 票夹 glass button.
-                Button(action: { session.go(CheinLink.to("ticket-wallet")) }) {
+                Button(action: { openWallet() }) {
                     Image(systemName: "ticket.fill")
                         .font(.title3.weight(.semibold))
                 }
@@ -1325,7 +1330,7 @@ struct L17TopicDetail: View {
             } else {
                 if applied { prepRow }
                 CheinPaperRow(L17Copy("我的门票", "My ticket").text(lang), subtitle: ticketDetail.text(lang), separator: applied ? 70 : nil, action: {
-                    session.go(CheinLink.to(liveMode && applied ? "ticket-wallet" : "topic-tickets"))
+                    if liveMode && applied { openWallet() } else { session.go(CheinLink.to("topic-tickets")) }
                 }) {
                     CheinPaperLeadIcon("ticket.fill")
                 }
@@ -1498,7 +1503,7 @@ struct L17TopicDetail: View {
     private func sessionTap() {
         if state == "ended" { session.report(L17Copy("主题已截止", "Theme closed")) }
         else if blocked { session.report(L17Copy("该场次已售罄", "This session is sold out")) }
-        else if applied { session.go(CheinLink.to("ticket-wallet")) }
+        else if applied { openWallet() }
         else if signedOut { session.go(CheinLink.to("login")) }
         else { session.present(.sessionPick) }
     }

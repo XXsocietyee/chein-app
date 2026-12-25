@@ -476,6 +476,7 @@ final class L01FrameLive: L01FrameData {
                     coverURL: L01FrameLive.nonempty(row.coverURL),
                     startDate: L01FrameLive.nonempty(row.startDate),
                     amount: row.actualPaidAmount,
+                    free: L13LiveMap.isFree(row),
                     status: status,
                     tone: tone
                 )
