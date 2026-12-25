@@ -325,7 +325,7 @@ struct L11LiveDetailPage: View {
             } else if case .read(.loaded(let value)) = activity {
                 L11LiveActivityBody(activity: value, openPlace: { placeOpen = true }, topic: topicOpener)
                 if cancelOpen, value.action == .hostCancel {
-                    L11LiveHostCancelForm(id: value.id, data: data, close: { cancelOpen = false }, reread: { await load() })
+                    L11LiveHostCancelForm(id: value.id, free: value.isFree, data: data, close: { cancelOpen = false }, reread: { await load() })
                         .id(L11LiveHostCancelForm.anchor)
                 }
             }
