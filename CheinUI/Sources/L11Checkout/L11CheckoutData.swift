@@ -34,6 +34,8 @@ public enum L11LiveAction: Sendable, Equatable {
     case signUp
     /// Already signed up: 已报名 (opens nothing).
     case signedUp
+    /// The viewer hosts this event: 取消活动并退款 opens the reason form, never a sign-up (mini-program `isOwner`).
+    case hostCancel
     /// No button that does anything: shown disabled with this reason.
     case unavailable(L11LiveCopy)
     /// Nothing to press: one plain sentence takes the button's place.
@@ -169,10 +171,15 @@ public protocol L11CheckoutData: AnyObject {
     /// The app's existing live sign-up for the official event last read with this id, or nil when there is none.
     /// `refresh` reads the event again and shows it; false when the read failed (the page keeps what it showed).
     func officialSignup(eventID: String, refresh: @escaping @MainActor () async -> Bool) -> L11LiveOfficialSignup?
+    /// The host's own event: how many paid players a cancel would refund, then the cancel itself.
+    func hostCancelPreview(activityID: String) async -> L11LiveHostCancelPreview
+    func cancelHostedActivity(activityID: String, reason: String) async -> L11LiveHostCancelResult
 }
 
 public extension L11CheckoutData {
     func officialSignup(eventID: String, refresh: @escaping @MainActor () async -> Bool) -> L11LiveOfficialSignup? { nil }
+    func hostCancelPreview(activityID: String) async -> L11LiveHostCancelPreview { .refused(nil) }
+    func cancelHostedActivity(activityID: String, reason: String) async -> L11LiveHostCancelResult { .refused(nil) }
 }
 
 enum L11LiveIDs {
