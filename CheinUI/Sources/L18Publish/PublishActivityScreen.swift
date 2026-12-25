@@ -218,7 +218,7 @@ struct PublishActivityScreen: View {
             .overlay(alignment: .bottom) {
                 if step == index { toastLayer }
             }
-            .l18Stage(item: sheetOnTop(index), kind: { $0 == .cover ? .menu : .sheet }) { sheetBody($0) }
+            .l18Stage(item: sheetOnTop(index)) { sheetBody($0) }
             .photosPicker(isPresented: pickingOnTop(index), selection: $coverItem, matching: .images)
             .onChange(of: coverItem) { _, item in
                 guard step == index, let item else { return }
@@ -245,8 +245,16 @@ struct PublishActivityScreen: View {
 
     private func sheetOnTop(_ index: Int) -> Binding<Sheet?> {
         Binding(
-            get: { step == index ? sheet : nil },
+            get: { step == index && sheet != .cover ? sheet : nil },
             set: { (new: Sheet?) in if step == index { sheet = new } }
+        )
+    }
+
+    /// The cover's menu belongs to its tile, so the system points at the tile and not at the middle of the page.
+    private var coverMenuItem: Binding<Sheet?> {
+        Binding(
+            get: { step == 1 && sheet == .cover ? sheet : nil },
+            set: { (new: Sheet?) in if step == 1 { sheet = new } }
         )
     }
 
@@ -583,6 +591,7 @@ struct PublishActivityScreen: View {
                 }
                 .buttonStyle(L18PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: cover == nil ? "上传活动封面" : "更换活动封面", en: cover == nil ? "Upload event cover" : "Change event cover").text(lang)))
+                .l18Stage(item: coverMenuItem, kind: { _ in .menu }) { sheetBody($0) }
                 if cover != nil {
                     Button { removeCover() } label: {
                         Image(systemName: "xmark")
@@ -656,7 +665,7 @@ struct PublishActivityScreen: View {
                 consentRow
             }
             }
-            if live == "failed" || live == "net-fail" { failedBanner }
+            if live == "failed" || live == "net-fail" { failedBanner.id("answer") }
         }
     }
 
@@ -1968,7 +1977,8 @@ struct PublishActivityScreen: View {
     private func openForPicture() async {
         guard let opens, let data = liveData else { return }
         await loadOptions(data)
-        try? await Task.sleep(nanoseconds: 1_000_000_000)
+        // Step 3 is two pushes away; a sheet asked for during a push is dropped.
+        try? await Task.sleep(nanoseconds: 2_000_000_000)
         guard !Task.isCancelled else { return }
         sheet = opens
     }
@@ -2109,6 +2119,8 @@ struct PublishActivityScreen: View {
             warnTick += 1
             live = "failed"
         }
+        // The answer stands under the last ticket: with two tickets it is off the screen.
+        if live == "failed" || live == "net-fail" { requestScroll("answer") }
     }
 
     private func retry() {
@@ -2343,6 +2355,8 @@ struct PublishActivityScreen: View {
             sheet = .templates
         case "collab-error", "collab-empty", "collab-more":
             sheet = .collab
+        case "failed", "net-fail":
+            requestScroll("answer", bump: false)
         default:
             break
         }
