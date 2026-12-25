@@ -97,6 +97,8 @@ struct L06PostFace: View {
                 Circle().fill(L06Lists.personColor(memberID: member))
                 Text(verbatim: shown.isEmpty ? "?" : String(shown.prefix(1)).uppercased())
                     .font(.chein(.body, weight: .bold))
+                    // The circle keeps its size, so its letter stops growing before the edge.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(CheinColor.textPrimary)
             }
             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
