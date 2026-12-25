@@ -449,7 +449,7 @@ public struct ProjectEditContinuation {
                     return
                 }
             } else {
-                guard check.snapshot == value.baseline,
+                guard value.baseline.sameContent(as: check.snapshot),
                       ProjectChapterRecruitmentCarryOver.matchesFresh(check.snapshot, baseline: value.baseline) else { state = .blocked; messageKey = "projectEdit.revisionConflict"; return }
             }
             if let existing = try store.pending(session: session, identity: identity) {

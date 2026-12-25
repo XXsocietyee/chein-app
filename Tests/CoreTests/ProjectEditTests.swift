@@ -308,6 +308,30 @@ final class ProjectEditTests: XCTestCase {
         service.snapshot.draft.baseRevision = "newer"; await c.confirm(review)
         XCTAssertTrue(service.submissions.isEmpty); XCTAssertEqual(c.messageKey, "projectEdit.revisionConflict")
     }
+    /// The server signs picture and sound links anew on every read, also inside JSON kept as text (QA-468).
+    @MainActor func testAFreshSignatureIsNoRevisionConflictAndAnotherPictureIs() async throws {
+        func link(_ file: String, _ sign: String) -> String { "https://media.example/upload/\(file)?Expires=\(sign)&OSSAccessKeyId=k&Signature=\(sign)%3D" }
+        func signed(_ base: ProjectEditSnapshot, _ sign: String, cover: String = "a.jpg") -> ProjectEditSnapshot {
+            var value = base
+            value.draft.imgUrl = link(cover, sign); value.draft.imgArr = link(cover, sign) + ";" + link("b.jpg", sign)
+            value.draft.preserved["themeRuntimeConfigJson"] = .string("{\"audio\":\"" + link("c.mp3", sign) + "\",\"text\":\"去吗？&\"}")
+            if !value.draft.chapters.isEmpty { value.draft.chapters[0].preserved["storyImg"] = .string(link("d.jpg", sign)) }
+            return value
+        }
+        for (cover, sent) in [("a.jpg", true), ("z.jpg", false)] {
+            let base = ProjectEditSyntheticFixtures.snapshot(), s = try session()
+            let service = ProjectEditSyntheticService(snapshot: signed(base, "1"))
+            let c = ProjectEditCoordinator(initial: service.snapshot, service: service, store: .init(storage: ProjectEditMemoryStorage()), currentSession: { s })
+            await c.load(); c.prepare(try XCTUnwrap(c.snapshot?.draft)); let review = try XCTUnwrap(c.confirmation)
+            service.snapshot = signed(base, "2", cover: cover); await c.confirm(review)
+            XCTAssertEqual(service.submissions.count, sent ? 1 : 0)
+            if !sent { XCTAssertEqual(c.messageKey, "projectEdit.revisionConflict") }
+        }
+        let recruiting = signed(recruitmentBaseline(), "1")
+        XCTAssertTrue(ProjectChapterRecruitmentCarryOver.matchesFresh(signed(recruiting, "2"), baseline: recruiting))
+        XCTAssertFalse(ProjectChapterRecruitmentCarryOver.matchesFresh(signed(recruiting, "2", cover: "z.jpg"), baseline: recruiting))
+        XCTAssertTrue(signed(recruiting, "2").draft.whitelistLockedFieldsEqual(to: recruiting.draft))
+    }
     @MainActor func testWhitelistCannotSneakInStructuralChangeThroughRestoreOrPrepare() async throws {
         let snapshot = ProjectEditSyntheticFixtures.snapshot(scope: .whitelist); let service = ProjectEditSyntheticService(snapshot: snapshot); let s = try session()
         let c = ProjectEditCoordinator(initial: snapshot, service: service, store: .init(storage: ProjectEditMemoryStorage()), currentSession: { s })

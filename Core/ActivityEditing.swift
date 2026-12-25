@@ -58,7 +58,7 @@ public struct ActivityEditingSnapshot: Codable, Equatable {
             fields[key] = raw[key]
         }
         for field in [ActivityEditingField.imgUrl, .imgArr] {
-            if let links = fields[field.rawValue]?.text { fields[field.rawValue] = .string(ActivityEditingLinks.unsigned(links)) }
+            if let links = fields[field.rawValue]?.text { fields[field.rawValue] = .string(SignedMediaLinks.unsigned(links)) }
         }
         if let rows = fields["omsTicketList"]?.array {
             fields["omsTicketList"] = .array(rows.map { row in
@@ -70,28 +70,6 @@ public struct ActivityEditingSnapshot: Codable, Equatable {
     public func text(_ field: ActivityEditingField) -> String {
         if field == .templateId { return raw[field.rawValue]?.integer.flatMap { $0 > 0 ? String($0) : nil } ?? "" }
         return raw[field.rawValue]?.text ?? ""
-    }
-}
-
-/// Picture links as they compare: without the signature a storage read adds (`Expires`, `Signature`, …). Host, path and
-/// every other query part stay. Only for comparing; never sent.
-enum ActivityEditingLinks {
-    private static let signing: Set<String> = ["Expires", "OSSAccessKeyId", "Signature", "security-token",
-        "x-oss-signature", "x-oss-signature-version", "x-oss-credential", "x-oss-date", "x-oss-expires", "x-oss-security-token"]
-    /// One link or a list of them, separated by `;` or `,` as the server sends it. The separators stay.
-    static func unsigned(_ links: String) -> String {
-        var result = "", link = ""
-        for character in links {
-            if character == ";" || character == "," { result += one(link) + String(character); link = "" } else { link.append(character) }
-        }
-        return result + one(link)
-    }
-    private static func one(_ link: String) -> String {
-        guard let mark = link.firstIndex(of: "?") else { return link }
-        let parts = link[link.index(after: mark)...].split(separator: "&", omittingEmptySubsequences: false)
-        let kept = parts.filter { !signing.contains(String($0.prefix { $0 != "=" })) }
-        guard kept.count < parts.count else { return link }
-        return String(link[..<mark]) + (kept.isEmpty ? "" : "?" + kept.joined(separator: "&"))
     }
 }
 
@@ -174,7 +152,7 @@ public struct ActivityEditingDraft: Codable, Equatable, Identifiable {
             switch field {
             case .startDate, .endDate: return ProjectEditValidation.dateTime(mine) == ProjectEditValidation.dateTime(theirs)
             case .longitude, .latitude: return Array(mine.utf8) == Array(theirs.utf8) || (Double(mine) != nil && Double(mine) == Double(theirs))
-            case .imgUrl, .imgArr: return Array(ActivityEditingLinks.unsigned(mine).utf8) == Array(ActivityEditingLinks.unsigned(theirs).utf8)
+            case .imgUrl, .imgArr: return Array(SignedMediaLinks.unsigned(mine).utf8) == Array(SignedMediaLinks.unsigned(theirs).utf8)
             case .categoryIds: return Set(mine.split(separator: ",")) == Set(theirs.split(separator: ","))
             default: return Array(mine.utf8) == Array(theirs.utf8)
             }

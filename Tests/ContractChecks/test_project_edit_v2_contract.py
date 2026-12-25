@@ -30,7 +30,7 @@ class ProjectEditV2Contract(unittest.TestCase):
     def test_version_readback_and_no_new_detail_endpoint(self):
         self.assertIn('"configVersion"', self.contract)
         self.assertIn('restoreMetadata(&d, body: body, topic: topic)', self.builder)
-        self.assertIn('fresh.snapshot == baseline', self.adapter)
+        self.assertIn('baseline.sameContent(as: fresh.snapshot)', self.adapter)
         self.assertIn('api/topic/edit-detail', self.adapter)
         self.assertNotIn('v2/edit-detail', self.adapter)
     def test_no_downgrade_or_unknown_replay(self):

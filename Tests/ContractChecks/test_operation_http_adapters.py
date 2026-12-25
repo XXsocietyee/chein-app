@@ -6,7 +6,7 @@ class OperationHTTPAdapters(unittest.TestCase):
     def text(self, path): return (ROOT/path).read_text()
     def test_project_exact_routes_and_source_reply_shapes(self):
         adapter=self.text('Core/ProjectEditHTTPService.swift')
-        for guard in ['operation.payload["scope"] == .string(owner.rawValue)', 'fresh.snapshot == baseline', 'fresh.capability.allowsCreate', 'positiveID(envelope?["data"])']: self.assertIn(guard,adapter)
+        for guard in ['operation.payload["scope"] == .string(owner.rawValue)', 'baseline.sameContent(as: fresh.snapshot)', 'fresh.capability.allowsCreate', 'positiveID(envelope?["data"])']: self.assertIn(guard,adapter)
     def test_project_routes_external_flutter_parity(self):
         adapter=self.text('Core/ProjectEditHTTPService.swift')
         source=read_flutter_source(self, 'data/api/publish_api.dart')+read_flutter_source(self, 'data/api/my_project_api.dart')

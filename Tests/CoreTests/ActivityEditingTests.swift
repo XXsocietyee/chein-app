@@ -410,8 +410,8 @@ import FoundationNetworking
             catch { XCTAssertEqual(error as? PublishModesError, .conflict) }
             h.transport.info[key] = kept
         }
-        XCTAssertEqual(ActivityEditingLinks.unsigned("https://m.example/a.jpg?x-oss-process=s&Expires=1&Signature=2"), "https://m.example/a.jpg?x-oss-process=s")
-        XCTAssertEqual(ActivityEditingLinks.unsigned("https://m.example/a.jpg?v=1"), "https://m.example/a.jpg?v=1")
+        XCTAssertEqual(SignedMediaLinks.unsigned("https://m.example/a.jpg?x-oss-process=s&Expires=1&Signature=2"), "https://m.example/a.jpg?x-oss-process=s")
+        XCTAssertEqual(SignedMediaLinks.unsigned("https://m.example/a.jpg?v=1"), "https://m.example/a.jpg?v=1")
     }
     func testAnEventWithAnUnreadTicketOrPartnerIsNotComplete() throws {
         let h = try ActivityEditHarness(); let row: ProjectEditJSON = .object(["id": .number(81), "name": .string("早鸟票")])
