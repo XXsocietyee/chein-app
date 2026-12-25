@@ -21,6 +21,8 @@ struct U3ImNewPerson: Identifiable, Hashable {
     var kind: Kind = .friend
     /// Live rows: the conversation this person's chat already has.
     var conversation: Int? = nil
+    /// Live rows: the other person's member id, which gives the letter circle its colour (`L06Lists.personColor`).
+    var member: Int? = nil
 
     func matches(_ query: String, lang: CheinLang) -> Bool {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)

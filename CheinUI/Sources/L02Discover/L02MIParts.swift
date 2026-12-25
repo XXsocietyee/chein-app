@@ -296,7 +296,9 @@ struct L02MIPillLabel: View {
         .foregroundStyle(CheinColor.primaryText)
         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
         .background(CheinColor.primaryFill, in: Capsule())
-        .opacity(dim ? 0.45 : 1)
+        // merchant.js dims 下一步 on the finished button: one fade, as one picture, at the kit's `disabledOpacity`.
+        .compositingGroup()
+        .opacity(dim ? CheinButton.disabledOpacity : 1)
         .contentShape(Capsule())
     }
 }

@@ -154,7 +154,7 @@ struct PostDetailView: View {
         case "loading":
             loadingView
         case "error":
-            L06PostStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "动态加载失败", en: "Couldn't load updates"), detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: retrying, action: { retryFromError() })
+            L06PostStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "动态加载失败", en: "Couldn't load updates"), detail: L06StateCopy.network, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: retrying, action: { retryFromError() })
         case "gone":
             L06PostStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"))
         case "missing":
@@ -273,7 +273,7 @@ struct PostDetailView: View {
             HStack(alignment: .center, spacing: CheinRadius.xs / 2) {
                 ZStack(alignment: .bottomTrailing) {
                     Button { openProfile(item) } label: {
-                        L06PostFace(id: item.authorID, path: item.mine ? "avatar.jpg" : L06PostPhoto.face(post: item.id))
+                        L06PostFace(id: item.authorID, path: item.mine ? "avatar.jpg" : (L06PostFace.member(item.authorID) == nil ? L06PostPhoto.face(post: item.id) : nil), name: item.name)
                             .scaleEffect(faceRadius * 2 / CheinHit.minimum)
                             .contentShape(Rectangle())
                     }
@@ -326,7 +326,6 @@ struct PostDetailView: View {
                 }
                 .buttonStyle(L06ChannelViewsPressStyle())
                 Spacer(minLength: 0)
-                L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { postMore() }
             }
             .padding(.leading, -CheinRadius.xs / 2)
             .padding(.trailing, -CheinRadius.s)
@@ -428,7 +427,7 @@ struct PostDetailView: View {
             L06PostStateBox(icon: nil, title: CheinCopy(zh: "还没有回复", en: "No replies yet"), detail: CheinCopy(zh: "来做第一个回复的人", en: "Be the first to reply"))
                 .transition(.opacity)
         } else if phase == "comments-error" && replies.isEmpty {
-            L06PostStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "回复没能加载", en: "Couldn't load replies"), detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: retrying, action: { retryReplies() })
+            L06PostStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "回复没能加载", en: "Couldn't load replies"), detail: L06StateCopy.network, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: retrying, action: { retryReplies() })
         } else {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(orderedReplies.enumerated()), id: \.element.id) { offset, reply in
@@ -444,7 +443,7 @@ struct PostDetailView: View {
 
     private func replyRow(_ reply: ThreadReply) -> some View {
         HStack(alignment: .top, spacing: CheinRadius.s) {
-            Button { openProfileID(reply.authorID) } label: { L06PostFace(id: reply.authorID, path: reply.face ?? L06People.picture(reply.authorID)) }
+            Button { openProfileID(reply.authorID) } label: { L06PostFace(id: reply.authorID, path: reply.face ?? L06People.picture(reply.authorID), name: reply.who) }
                 .buttonStyle(L06ChannelViewsPressStyle())
                 .accessibilityLabel(Text(reply.who.text(lang)))
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
@@ -498,6 +497,8 @@ struct PostDetailView: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
+        // `.th2-post{padding:12px 16px 10px}`: a live reply has no like / reply line to hold the room above the hairline.
+        .padding(.bottom, livePost == nil ? 0 : L06PostMetric.replyBottom)
         .overlay(alignment: .bottom) { hairline }
         .contentShape(Rectangle())
         .l06Hold { replyMenu(reply) }
@@ -778,7 +779,7 @@ struct PostDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 11) {
                     HStack(spacing: CheinRadius.s) {
-                        Button { legacyAvatar() } label: { L06PostFace(id: item.authorID, path: L06People.picture(item.authorID) ?? "avatar.jpg") }
+                        Button { legacyAvatar() } label: { L06PostFace(id: item.authorID, path: L06People.picture(item.authorID) ?? (L06PostFace.member(item.authorID) == nil ? "avatar.jpg" : nil), name: item.name) }
                             .buttonStyle(L06ChannelViewsPressStyle())
                             .accessibilityLabel(Text(item.name.text(lang)))
                         VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
@@ -891,7 +892,7 @@ struct PostDetailView: View {
                         Button { likeComment(comment.id) } label: {
                             HStack(spacing: CheinRadius.xs / 2) {
                                 Image(systemName: comment.liked ? "heart.fill" : "heart")
-                                if comment.likes > 0 { Text("\(comment.likes)").font(.chein(.footnote)).monospacedDigit() }
+                                if comment.likes > 0 { Text(countText(comment.likes)).font(.chein(.footnote)).monospacedDigit() }
                             }
                             .foregroundStyle(comment.liked ? CheinPaper.ink : CheinPaper.ink2)
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
@@ -1471,19 +1472,14 @@ struct PostDetailView: View {
         }
     }
 
+    /// The page's one ⋯ (threads.js: in the bar only). It holds the whole post menu: own post 编辑 / 分享 / 复制链接 /
+    /// 删除; someone else's 保存 / 复制链接 / 不感兴趣 / 屏蔽 / 举报 (samples), live 复制链接 / 屏蔽 / 举报. No entry twice.
     private func navMore() {
-        stageMenu(nil, items: [
-            session.copyLinkItem,
-            CheinData.samplesAllowed ? L06MenuItem("不感兴趣", "Not interested", action: { session.toast("将减少此类内容", "You'll see less of this") }) : nil,
-            L06MenuItem("举报", "Report", destructive: true) { report(postTarget) }
-        ].compactMap { $0 })
-    }
-
-    private func postMore() {
         if post.mine {
             stageMenu(nil, items: [
                 L06MenuItem("编辑", "Edit") { open("post-compose", context: ["edit": postID]) },
                 canShare ? L06MenuItem("分享", "Share", action: { stageShare() }) : nil,
+                session.copyLinkItem,
                 L06MenuItem("删除", "Delete", destructive: true) {
                     if let liveID, livePost != nil {
                         stageAsk(CheinCopy(zh: "删除这条帖文？", en: "Delete this post?"), message: CheinCopy(zh: "删除后无法恢复，评论和点赞也会一起清除。", en: "This can't be undone. Comments and likes will be cleared too."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
