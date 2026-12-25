@@ -18,7 +18,14 @@ import FoundationNetworking
     var value: RoamDeviceFix
     var callback: (() -> Void)?
     init(_ date: Date) { value = try! RoamDeviceFix(coordinate: RoamCoordinate(latitude: 31.2, longitude: 121.4)!, accuracyMeters: 10, measuredAt: date, datum: .gcj02) }
-    func currentFix() async throws -> RoamDeviceFix { calls += 1; callback?(); return value }
+    /// QA-502: holds the next samples back, as weak GPS does.
+    var holds = false
+    var held: CheckedContinuation<Void, Never>?
+    func currentFix() async throws -> RoamDeviceFix {
+        calls += 1; callback?()
+        if holds { await withCheckedContinuation { held = $0 } }
+        return value
+    }
     func stop() { stops += 1 }
 }
 @MainActor private final class LiveService: RoamLiveServing {
@@ -1505,6 +1512,45 @@ private final class LiveTransport: HTTPTransport {
         for _ in 0..<20 { clock += 3; await owner.pulse(); XCTAssertEqual(owner.phase, .active) } // misses for 57 s
         clock += 3; await owner.pulse() // 60 s since the first miss
         XCTAssertEqual(owner.phase, .paused); XCTAssertEqual(owner.error as? RoamLiveFailure, .locationQuality)
+    }
+    /// QA-502: 暂停 and 结束漫游 work while a pulse waits for GPS; the late sample changes nothing.
+    func testWaitingForASampleLocksNeitherPauseNorFinish() async throws {
+        for ends in [false, true] {
+            let (owner, service, location) = try fixture()
+            location.value = try fix(0); await owner.start(purposeAccepted: true)
+            location.value = try fix(1); location.holds = true
+            let pulse = Task { await owner.pulse() }
+            while location.held == nil { await Task.yield() }
+            XCTAssertTrue(owner.busy); XCTAssertTrue(owner.canStop)
+            if ends { await owner.finish() } else { owner.pause() }
+            let phase: RoamLivePhase = ends ? .finished : .paused
+            XCTAssertEqual(owner.phase, phase); XCTAssertEqual(service.finishes, ends ? 1 : 0)
+            location.held?.resume(); await pulse.value
+            XCTAssertEqual(owner.phase, phase); XCTAssertNil(owner.error); XCTAssertFalse(owner.busy)
+            XCTAssertEqual(service.reveals, 1)
+            if !ends { XCTAssertEqual(owner.record?.distanceMeters, 0) }
+        }
+    }
+    /// A read or write that runs keeps the lock: only the wait for GPS is free.
+    func testRunningReadKeepsPauseAndFinishLocked() async throws {
+        let (owner, service, location) = try fixture()
+        var seen: Bool?
+        service.onPlacesRead = { seen = owner.canStop }
+        location.value = try fix(0); await owner.start(purposeAccepted: true)
+        XCTAssertEqual(seen, false); XCTAssertTrue(owner.canStop)
+    }
+    func testFinishConfirmedDuringAVisitEndsTheWalkAfterIt() async throws {
+        let (owner, service, location) = try fixture()
+        let place = try service.decode(RoamPlace.self, #"{"id":6,"type":1,"lat":31.2,"lng":121.4,"name":"Park"}"#)
+        service.rows = [place]; location.value = try fix(0); await owner.start(purposeAccepted: true)
+        location.holds = true
+        let visit = Task { await owner.discover(place) }
+        while location.held == nil { await Task.yield() }
+        XCTAssertFalse(owner.canStop)
+        let finish = Task { await owner.finish() }
+        await Task.yield(); XCTAssertEqual(service.finishes, 0)
+        location.held?.resume(); await visit.value; await finish.value
+        XCTAssertEqual(service.discoveries, 1); XCTAssertEqual(service.finishes, 1); XCTAssertEqual(owner.phase, .finished)
     }
     func testAcceptedFixResetsMissWindow() async throws {
         let (owner, _, location) = try fixture()
