@@ -10,6 +10,7 @@ class QA496(unittest.TestCase):
         self.assertIn("if hostReservation == nil, flow.selectedTicket?.isSoldOut == true || holdsWaitlistPlace {", SHEET)
         rule = SHEET.split("private var holdsWaitlistPlace: Bool {")[1].split("\n    }\n")[0]
         self.assertIn("return status.state != .none || status.eligibility == .eligible", rule)
+        self.assertIn("if flow.waitlistOutcomeUnknown { return true }", rule)
 
     def test_confirm_question_masks_a_saved_phone(self):
         message = SHEET.split("private var confirmationMessage: String {")[1].split("\n    }\n")[0]
