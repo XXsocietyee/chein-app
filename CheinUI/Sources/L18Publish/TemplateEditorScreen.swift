@@ -246,7 +246,7 @@ struct TemplateEditorScreen: View {
     private var toolbarItems: some ToolbarContent {
         if ["normal", "draft", "rejected", "failed"].contains(live) {
             ToolbarItem(placement: .l18Trail) {
-                L18IconButton(system: "ellipsis", label: L18Copy.more, glass: true) { overlay = .more }
+                L18IconButton(system: "ellipsis", label: L18Copy.more) { overlay = .more }
                     .disabled(saving)
             }
         }

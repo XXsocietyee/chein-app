@@ -872,8 +872,7 @@ struct TopicEditorScreen: View {
 
     private var emptyChapters: some View {
         VStack(spacing: CheinRadius.s) {
-            Image(systemName: "mappin")
-                .font(.chein(.title2))
+            CheinPin(style: .title2)
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: 52, height: 52)
                 .background(CheinColor.secondaryFill, in: Circle())
@@ -3332,8 +3331,7 @@ struct TopicEditorScreen: View {
             } else {
                 ZStack {
                     CheinColor.raised
-                    Image(systemName: "mappin")
-                        .font(.chein(.body, weight: .semibold))
+                    CheinPin(style: .body)
                         .foregroundStyle(CheinColor.textSecondary)
                 }
                 .accessibilityHidden(true)
@@ -3569,8 +3567,7 @@ struct TopicEditorScreen: View {
                     ForEach(Array(list.enumerated()), id: \.element.key) { order, place in
                         Button { pickPlace(place) } label: {
                             HStack(spacing: CheinRadius.s) {
-                                Image(systemName: "mappin")
-                                    .font(.chein(.body))
+                                CheinPin(style: .body)
                                     .foregroundStyle(CheinColor.textSecondary)
                                     .frame(width: CheinHit.minimum - 4, height: CheinHit.minimum - 4)
                                     .background(CheinColor.secondaryFill, in: Circle())
