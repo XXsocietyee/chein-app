@@ -1396,3 +1396,18 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(L06ChatView.mentionMarks(name: "  ") == ["@所有人", "@Everyone"])
     #expect(L06ChatView.mentionMarks(name: nil) == ["@所有人", "@Everyone"])
 }
+
+/// QA-472: a sign-up card comes with a theme id only; it says 报名成功, never the word 卡片.
+@Test @MainActor func aCardWithoutATitleSaysWhatItIs() {
+    let sender = U3ChatLiveSender(id: 0, name: "", isMe: false)
+    func title(_ kind: U3ChatLiveCard.Kind, _ title: String = "") -> String {
+        let card = U3ChatLiveCard(kind: kind, title: title, lines: [], topicID: 88)
+        let message = U3ChatLiveMessage(id: 1, sender: sender, body: .card(card), sentAt: nil)
+        return U3ChatLiveStore.bubble(message, conversationID: 1, kind: .system).text.zh
+    }
+    #expect(title(.signup) == "报名成功")
+    #expect(title(.route) == "路线暂不可用")
+    #expect(title(.place) == "共享位置")
+    #expect(title(.other) == "通知")
+    #expect(title(.signup, "外滩夜行") == "外滩夜行")
+}
