@@ -114,9 +114,14 @@ import FoundationNetworking
     }
     func testAllUneditedContentAndUnknownSourceArePreservedExactly() throws {
         let h = try ActivityEditHarness(); let draft = try h.draft(), body = try draft.body(session: h.session)
-        for field in ActivityEditingField.allCases where field != .name { XCTAssertEqual(body[field.rawValue], h.transport.info[field.rawValue]) }
+        for field in ActivityEditingField.allCases where ![.name, .imgUrl, .imgArr].contains(field) { XCTAssertEqual(body[field.rawValue], h.transport.info[field.rawValue]) }
         XCTAssertEqual(draft.source.raw, h.transport.info)
-        XCTAssertEqual(body["imgArr"], .string("fixture://first;fixture://second"))
+        // Untouched pictures are left out (QA-468); a new cover sends both names.
+        XCTAssertNil(body["imgUrl"]); XCTAssertNil(body["imgArr"])
+        var covered = draft; covered.set(.imgUrl, "https://media.example/new.jpg")
+        let sent = try covered.body(session: h.session)
+        XCTAssertEqual(sent["imgUrl"], .string("https://media.example/new.jpg"))
+        XCTAssertEqual(sent["imgArr"], .string("fixture://first;fixture://second"))
     }
     func testStrictOwnerTargetRoleGateAndLockTypesRejectMalformedSnapshots() throws {
         let h = try ActivityEditHarness()
@@ -376,6 +381,37 @@ import FoundationNetworking
             catch { XCTAssertEqual(error as? PublishModesError, .conflict) }
         }
         XCTAssertEqual(h.transport.writes.count, 1)
+    }
+    /// QA-468: the server signs the picture links anew on every read, and sign-ups go on while an event is edited.
+    func testAFreshSignatureOrASignUpIsNoConflictAndAnotherPictureIs() async throws {
+        func link(_ file: String, _ sign: String) -> String {
+            "https://media.example/upload/\(file).jpg?Expires=17\(sign)&OSSAccessKeyId=k&Signature=s\(sign)%3D"
+        }
+        func ticket(left: Int, total: Int = 7) -> ProjectEditJSON {
+            .array([.object(["id": .number(81), "name": .string("票"), "price": .number(5), "totalInventory": .number(Decimal(total)),
+                             "remainingInventory": .number(Decimal(left)), "registrationCount": .number(Decimal(total - left))])])
+        }
+        let h = try ActivityEditHarness()
+        h.transport.info["imgUrl"] = .string(link("a", "1")); h.transport.info["imgArr"] = .string(link("a", "1") + ";" + link("b", "1"))
+        h.transport.info["omsTicketList"] = ticket(left: 7)
+        let draft = try h.draft()
+        h.transport.info["imgUrl"] = .string(link("a", "2")); h.transport.info["imgArr"] = .string(link("a", "3") + ";" + link("b", "4"))
+        h.transport.info["omsTicketList"] = ticket(left: 5)
+        let saved = try await h.service.save(draft, requestID: "edit-41-abcdef", again: false, session: h.session)
+        XCTAssertEqual(saved, .acknowledged); XCTAssertEqual(h.transport.writes.count, 1)
+        // The answer was lost but the save arrived: the stored event counts as this form.
+        h.transport.info["name"] = .string(draft.text(.name))
+        let again = try await h.service.save(draft, requestID: "edit-41-abcdef", again: true, session: h.session)
+        XCTAssertEqual(again, .acknowledged); XCTAssertEqual(h.transport.writes.count, 1)
+        h.transport.info["name"] = draft.source.raw["name"]
+        for (key, value) in [("imgUrl", ProjectEditJSON.string(link("c", "2"))), ("imgArr", .string(link("a", "2"))), ("omsTicketList", ticket(left: 5, total: 9))] {
+            let kept = h.transport.info[key]; h.transport.info[key] = value
+            do { _ = try await h.service.save(draft, requestID: "edit-41-abcdef", again: false, session: h.session); XCTFail(key) }
+            catch { XCTAssertEqual(error as? PublishModesError, .conflict) }
+            h.transport.info[key] = kept
+        }
+        XCTAssertEqual(ActivityEditingLinks.unsigned("https://m.example/a.jpg?x-oss-process=s&Expires=1&Signature=2"), "https://m.example/a.jpg?x-oss-process=s")
+        XCTAssertEqual(ActivityEditingLinks.unsigned("https://m.example/a.jpg?v=1"), "https://m.example/a.jpg?v=1")
     }
     func testAnEventWithAnUnreadTicketOrPartnerIsNotComplete() throws {
         let h = try ActivityEditHarness(); let row: ProjectEditJSON = .object(["id": .number(81), "name": .string("早鸟票")])
