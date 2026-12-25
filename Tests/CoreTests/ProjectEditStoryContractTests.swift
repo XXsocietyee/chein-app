@@ -168,7 +168,10 @@ final class ProjectEditStoryContractTests: XCTestCase {
         XCTAssertThrowsError(try ProjectEditBundleAcknowledgment.decode(.number(71), expectedTopicID: nil))
         var body = raw.object!; body["published"] = .number(1)
         XCTAssertThrowsError(try ProjectEditBundleAcknowledgment.decode(.object(body), expectedTopicID: nil))
+        // QA-484: no review task while the content check hasn't finished; 0 is still no task number.
         body = raw.object!; body["auditTaskId"] = .null
+        XCTAssertNil(try ProjectEditBundleAcknowledgment.decode(.object(body), expectedTopicID: nil).auditTaskID)
+        body = raw.object!; body["auditTaskId"] = .number(0)
         XCTAssertThrowsError(try ProjectEditBundleAcknowledgment.decode(.object(body), expectedTopicID: nil))
         body = raw.object!; body["reviewState"] = .string("APPROVED")
         XCTAssertThrowsError(try ProjectEditBundleAcknowledgment.decode(.object(body), expectedTopicID: nil))
