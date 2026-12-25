@@ -3,13 +3,10 @@ import CheinDesign
 import CheinRoute
 import SwiftUI
 
-enum L01BackSwipe {
-    static func accepts(_ movement: CGSize) -> Bool {
-        movement.width > abs(movement.height)
-    }
-}
-
-// proto/proto.js projects the release velocity 200 ms forward in points.
+/// FRAME-STACK-29: the frame's pages are system pushes (`CheinLaneStack`): system back, edge swipe and long press on
+/// back, as on the same page opened from a lane. The tab bar, the plus button, the mini player and the inline title
+/// belong to the tab page's layer, the stack's root. Menus, the undo bar, the outcome line, the status menu, the lift
+/// layer, sheets and the post launcher stay outside the stack, over everything.
 struct L01ShellBody: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var session: L01Session
@@ -18,13 +15,6 @@ struct L01ShellBody: View {
     /// QA-349: the app's tab switch from the frame below; a hosted frame hands it to its pages unchanged.
     @Environment(\.cheinRootTab) private var outerRootTab
     @State private var lift: L01ChanLift?
-    @State private var backX: CGFloat = 0
-    /// QA-349: true while an edge drag is under way; it resets on its own when SwiftUI drops the drag without `onEnded`
-    /// (the gesture's mask changed mid-drag, a system alert), so a cancelled drag never leaves the page off screen.
-    @GestureState private var edgeDragging = false
-    /// A finished swipe is animating the page off; its own delayed pop puts `backX` back.
-    @State private var swipeFinishing = false
-    @State private var innerNavigation = false
     /// A chat pushed inside a root's own stack (im-list → chat, club → 群聊): the dock steps aside like it does
     /// for shell pushes, so the composer docks to the bottom / keyboard instead of sitting under it (QA-168).
     /// QA-181: held only while a chat is on screen (appear/disappear), never a sticky preference, so popping the
@@ -36,18 +26,7 @@ struct L01ShellBody: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            ground
-            VStack(spacing: 0) {
-                if showsInlineTitle {
-                    L01Text(L01Copy.title(session.currentID))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(.ultraThinMaterial)
-                }
-                screenStack
-            }
+            screenStack
             if let outcome = session.outcome {
                 L01Text(outcome)
                     .font(.chein(.footnote, weight: .semibold))
@@ -65,11 +44,7 @@ struct L01ShellBody: View {
                   (try? await Task.sleep(for: .seconds(CheinUndo.window / 2))) != nil else { return }
             session.outcome = nil
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !hidesDock { dock }
-            else if !chatOnScreen && session.plusVisible && session.stack.isEmpty && session.rootID == "template" { plusButton }
-        }
-        // Outside the inset: the safe area of the screen itself. The probe ignores the keyboard, so only the home
+        // Outside the stack: the safe area of the screen itself. The probe ignores the keyboard, so only the home
         // indicator counts (L01DockInset).
         .background {
             Color.clear
@@ -113,8 +88,6 @@ struct L01ShellBody: View {
         .animation(CheinMotion.sheet, value: session.outcome?.zh)
         .animation(CheinMotion.pop, value: session.statusOpen)
         .animation(CheinMotion.sheet, value: session.undo?.id)
-        .animation(CheinMotion.push, value: session.currentID)
-        .animation(CheinMotion.push, value: session.cardOrigin)
         .transaction { transaction in
             if reduceMotion {
                 transaction.animation = nil
@@ -144,121 +117,92 @@ struct L01ShellBody: View {
     /// QA-349: a hosted frame (a frame page inside a lane's stack) never shows a dock of its own.
     private var hidesDock: Bool { session.hosted || session.hidesDock || chatOnScreen }
 
-    /// QA-349: the page under the top one. A hosted frame's first page has none: it leaves the page around it, and
-    /// the root under it (a second Home) is never shown.
-    private var showsUnderPage: Bool {
-        guard !session.stack.isEmpty else { return false }
-        return !(session.hosted && session.stack.count == 1 && !session.hostsRoot)
-    }
+    /// FRAME-STACK-29: the bar of the tab page's layer. A push covers it and the pop brings it back with the page, as a
+    /// system tab bar does, so it does not ask whether pages are pushed (`rootHidesDock`).
+    private var rootHidesDock: Bool { session.hosted || session.rootHidesDock || chatOnScreen }
 
-    /// QA-349: a hosted frame has no edge swipe of its own: the stack around it owns the swipe (one swipe, one pop).
-    private var edgeSwipeOff: Bool { session.hosted || session.stack.isEmpty || innerNavigation }
-
-    /// Leaves the pushed page, in the cases where the edge swipe would.
-    private func voiceOverBack() {
-        guard !edgeSwipeOff else { return }
-        session.back()
-    }
-
-    private var underID: String {
-        if session.stack.count >= 2 { return session.stack[session.stack.count - 2] }
-        return session.rootID
-    }
-
+    /// The system stack: root = the tab page (a hosted frame on a page: its first page), path = the pushed pages.
+    /// `session.stack` stays the truth; a system pop writes back through `systemPath` (one or several pages).
     private var screenStack: some View {
-        GeometryReader { geo in
-            let travel = min(1, max(0, backX) / max(geo.size.width, 1))
-            ZStack {
-                if showsUnderPage {
-                    page(underID)
-                        .scaleEffect(session.cardOrigin ? 0.94 + 0.06 * travel : 1)
-                        .offset(x: session.cardOrigin ? 0 : -geo.size.width * 0.3 * (1 - travel))
-                        .overlay { CheinColor.settingsGround.opacity(0.2 * (1 - travel)).ignoresSafeArea() }
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                        // U10d: the parallax page under the pushed one never sets the window's scheme.
-                        .cheinRoleCovered()
-                        // QA-227: nor does its stack count as the one showing the app's top banner.
-                        .cheinCoveredForTopBanner()
-                }
-                // A pushed page is opaque (prototype `.page` has its own ground); without it the page
-                // underneath, parked 30 % to the left, showed through the pushed page.
-                page(session.currentID)
-                    .onPreferenceChange(CheinInnerNavigation.self) { active in
-                        innerNavigation = active
-                        if active { backX = 0 }
-                    }
-                    .environment(\.cheinDockHiders, dockHiders)
-                    .environment(\.cheinPosts, session.posts)
-                    .environment(\.cheinRootTab, session.hosted ? (outerRootTab ?? ownRootTab) : ownRootTab)
-                    .background { if !session.stack.isEmpty { ground } }
-                    // VoiceOver's two-finger back: these pages are not system pushes, so the frame answers it.
-                    .accessibilityElement(children: .contain)
-                    .accessibilityAction(.escape) { voiceOverBack() }
-                    .offset(x: backX)
-                    .transition(session.cardOrigin ? .scale : .move(edge: .trailing))
-            }
-            // Edge swipe-back runs alongside the page's own controls. The old 44 pt hit strip over
-            // the leading edge swallowed every tap on the back buttons that sit there.
-            .simultaneousGesture(edgeSwipe(width: geo.size.width), including: edgeSwipeOff ? .subviews : .all)
-            .simultaneousGesture(TapGesture().onEnded { session.menuExpanded = false }, including: session.menuExpanded ? .all : .subviews)
-            .onChange(of: edgeDragging) { _, dragging in
-                guard !dragging else { return }
-                // `onEnded` of the same drag runs in this turn when the drag really ended; only a dropped drag is left.
-                DispatchQueue.main.async {
-                    guard !swipeFinishing, backX != 0 else { return }
-                    withAnimation(CheinMotion.swipeBackCancel) { backX = 0 }
-                }
-            }
+        CheinLaneStack(path: framePath, startsOnPath: true) {
+            rootLayer
+        } destination: { route in
+            framePage(route.id, index: route.index).background { ground(route.id) }
         }
+        .simultaneousGesture(TapGesture().onEnded { session.menuExpanded = false }, including: session.menuExpanded ? .all : .subviews)
     }
 
-    private var ownRootTab: @MainActor @Sendable (String, String?, CheinCopy?) -> Void {
-        { [weak target = session, origin = session.currentID] id, state, message in
+    private var framePath: Binding<[L01FrameRoute]> {
+        let session = self.session
+        return Binding(
+            get: { session.stackPath },
+            set: { next in session.systemPath(next) }
+        )
+    }
+
+    /// The stack's root: the tab page with its inline title, its bar (or plus button) and its mini player.
+    private var rootLayer: some View {
+        let id = session.stackRoot
+        let isTab = session.rootIsTab
+        return VStack(spacing: 0) {
+            if isTab && showsInlineTitle {
+                L01Text(L01Copy.title(id))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(.ultraThinMaterial)
+            }
+            framePage(id, index: isTab ? nil : 0)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if isTab { rootBar }
+        }
+        .background { ground(id) }
+        // The tab pages draw their own top; the stack's bar shows only over pushed pages. A hosted frame's root is a
+        // page the stack around it pushed: its bar (and back) stay.
+        .cheinHidesSystemBar(!session.hosted) // native-ok: tab pages draw their own top (approved HTML); pushed pages keep the system bar and back
+    }
+
+    /// The tab page's bar (or 模板's plus button). The stack's root has its own hosting controller, so the shell's
+    /// animations and its Reduce Motion transaction do not reach in here: the bar carries its own, and only the bar,
+    /// so the page under it gets no animation it did not have.
+    private var rootBar: some View {
+        VStack(spacing: 0) {
+            if !rootHidesDock { dock }
+            else if !chatOnScreen && session.plusVisible && session.rootID == "template" { plusButton }
+        }
+        .modifier(L01RootBarMotion(session: session))
+    }
+
+    /// One page of the stack, root or pushed: its ground (by its own id), the frame's environment, its own identity.
+    /// `index`: the page's entry on the stack (its own params and state); nil for the tab page.
+    private func framePage(_ id: String, index: Int?) -> some View {
+        page(id, state: index.map { session.entry(at: $0, id: id).state } ?? session.state(for: id))
+            .environment(\.l01StackIndex, index)
+            .environment(\.cheinDockHiders, dockHiders)
+            .environment(\.cheinPosts, session.posts)
+            .environment(\.cheinRootTab, session.hosted ? (outerRootTab ?? ownRootTab(origin: id)) : ownRootTab(origin: id))
+    }
+
+    private func ownRootTab(origin: String) -> @MainActor @Sendable (String, String?, CheinCopy?) -> Void {
+        { [weak target = session] id, state, message in
             guard let target, target.currentID == origin else { return }
             target.switchRoot(id, state, message)
         }
     }
 
-    private func page(_ id: String) -> some View {
-        L01Screen(id: id, state: session.state(for: id))
-            .id(id + session.state(for: id))
-    }
-
-    private func edgeSwipe(width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: CheinSpace.side)
-            .updating($edgeDragging) { _, dragging, _ in dragging = true }
-            .onChanged { value in
-                // Only drags that start at the screen edge, and only over a pushed page.
-                guard !session.stack.isEmpty, value.startLocation.x < CheinSpace.side + CheinRadius.xs else { return }
-                backX = L01BackSwipe.accepts(value.translation) ? value.translation.width : 0
-            }
-            .onEnded { value in
-                guard !session.stack.isEmpty, value.startLocation.x < CheinSpace.side + CheinRadius.xs else { return }
-                // Finish or cancel by projected position (position + velocity × 0.2 s), per the motion rules.
-                let projected = backX + value.velocity.width * 0.2
-                if L01BackSwipe.accepts(value.translation), projected > width * 0.5 {
-                    let origin = session.stack
-                    swipeFinishing = true
-                    withAnimation(CheinMotion.swipeBackFinish) { backX = width }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + L01Time.sheetTravel) {
-                        if !innerNavigation && session.stack == origin { session.back() }
-                        backX = 0
-                        swipeFinishing = false
-                    }
-                } else {
-                    withAnimation(CheinMotion.swipeBackCancel) { backX = 0 }
-                }
-            }
+    private func page(_ id: String, state: String) -> some View {
+        L01Screen(id: id, state: state)
+            .id(id + state)
     }
 
     private var showsInlineTitle: Bool {
-        session.contentScrolled && session.stack.isEmpty && session.rootID != "home" && !session.rootID.hasPrefix("onb-")
+        session.contentScrolled && session.rootID != "home" && !session.rootID.hasPrefix("onb-")
     }
 
     @ViewBuilder
-    private var ground: some View {
-        let id = session.currentID
+    private func ground(_ id: String) -> some View {
         if id == "privacy-nearby" || id == "safety-share" || (id == "roam" && session.roamTab == 1) {
             CheinColor.settingsGround.ignoresSafeArea()
         } else if id == "me" || id == "post-feed" {
@@ -572,6 +516,7 @@ struct L01ShellBody: View {
             }
             .buttonStyle(L01PressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "发布模板", en: "Publish").text(lang)))
+            .cheinMenuSource()
             .padding([.horizontal, .top], CheinSpace.side)
             .padding(.bottom, L01DockInset.plusBottom(safeBottom: safeBottom))
         }
@@ -654,9 +599,9 @@ struct L01ShellBody: View {
         L01SheetScroll(fits: sheet == .share) {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 HStack {
-                    if sheetKind(sheet) == .tall { Spacer() }
+                    // Close on the leading side for every sheet height, as the kit's sheets have it (batch 29).
                     CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { session.dismissSheet() }
-                    if sheetKind(sheet) != .tall { Spacer() }
+                    Spacer()
                 }
                 switch sheet {
                 case .qr: qrSheet
@@ -833,7 +778,7 @@ struct L01ShellBody: View {
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             }
             .buttonStyle(L01PressStyle())
-            .accessibilityLabel(Text(CheinCopy(zh: "查看主题 外滩夜行", en: "View theme Bund Night Walk").text(lang)))
+            .accessibilityLabel(Text(CheinCopy(zh: "查看主题 外滩夜行", en: "View theme: Bund Night Walk").text(lang)))
             L01Text(CheinCopy(zh: "想邀请你作为第 3 站的 NPC，一起把这条线跑起来。", en: "I'd like you to be the NPC for stop 3 so we can get this route running together."))
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -843,7 +788,7 @@ struct L01ShellBody: View {
                     session.dismissSheet()
                 }
                 L01Button(title: CheinCopy(zh: "接受合作", en: "Accept collaboration")) {
-                    session.toast(CheinCopy(zh: "已接受合作，主办方会收到通知", en: "Collaboration accepted. The host will be notified"))
+                    session.toast(CheinCopy(zh: "已接受合作，主办方会收到通知", en: "Collaboration accepted. The organizer will be notified"))
                     session.dismissSheet()
                 }
             }
@@ -881,6 +826,7 @@ struct ServerInfoSheet: View {
                 HStack(spacing: CheinSpace.cardGap) {
                     quick(CheinCopy(zh: "邀请", en: "Invite")) { session.presentSheet(.invite) }
                     quick(CheinCopy(zh: "通知", en: "Notifications")) { notifyMenu() }
+                        .cheinMenuSource()
                     quick(CheinCopy(zh: "设置", en: "Settings")) { session.open("channel-info", params: ["id": server.id]) }
                 }
                 group([
@@ -898,7 +844,7 @@ struct ServerInfoSheet: View {
                 Button {
                     session.dismissSheet()
                     session.askConfirm(L01Ask(
-                        title: server.id == "c1" ? CheinCopy(zh: "离开「外滩夜行俱乐部」？", en: "Leave “ Bund Night Walk Club”?") : CheinCopy(zh: "离开「\(server.name.zh)」？", en: "Leave “\(server.name.en)”?"),
+                        title: server.id == "c1" ? CheinCopy(zh: "离开「外滩夜行俱乐部」？", en: "Leave “Bund Night Walk Club”?") : CheinCopy(zh: "离开「\(server.name.zh)」？", en: "Leave “\(server.name.en)”?"),
                         message: CheinCopy(zh: "离开后不会再收到这个服务器的消息，可以随时通过邀请重新加入。", en: "You’ll stop receiving messages from this server and can rejoin anytime with an invite."),
                         confirm: CheinCopy(zh: "离开", en: "Leave"),
                         destructive: true,
@@ -981,7 +927,7 @@ struct ServerInfoSheet: View {
         .buttonStyle(L01PressStyle())
         .accessibilityValue(Text(session.showAllChannels
             ? CheinCopy(zh: "已显示所有频道", en: "Showing all channels").text(lang)
-            : CheinCopy(zh: "已关闭显示所有频道", en: "Off Show all channels").text(lang))))
+            : CheinCopy(zh: "已关闭显示所有频道", en: "Show all channels turned off").text(lang))))
     }
 
     private func toggleChannels() {
@@ -989,7 +935,7 @@ struct ServerInfoSheet: View {
         if session.showAllChannels {
             session.toast(CheinCopy(zh: "已显示所有频道", en: "Showing all channels"))
         } else {
-            session.toast(CheinCopy(zh: "已关闭显示所有频道", en: "Off Show all channels"))
+            session.toast(CheinCopy(zh: "已关闭显示所有频道", en: "Show all channels turned off"))
         }
     }
 
@@ -1101,6 +1047,27 @@ struct InviteSheet: View {
                 .buttonStyle(L01PressStyle())
             }
         }
+    }
+}
+
+/// The bar's own motion inside the stack's root: fold, avatar menu, status menu, the post button's swap, and Reduce
+/// Motion read here, where the bar is hosted.
+private struct L01RootBarMotion: ViewModifier {
+    @ObservedObject var session: L01Session
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .animation(CheinMotion.pop, value: session.dockCollapsed)
+            .animation(CheinMotion.glass, value: session.menuExpanded)
+            .animation(CheinMotion.pop, value: session.statusOpen)
+            .animation(reduceMotion ? nil : CheinMotion.pop, value: session.rootID == "post-feed" && session.plusVisible)
+            .transaction { transaction in
+                if reduceMotion {
+                    transaction.animation = nil
+                    transaction.disablesAnimations = true
+                }
+            }
     }
 }
 
@@ -1273,16 +1240,22 @@ struct L01Popups: ViewModifier {
                     }]
                 } ?? []
             )
-            .cheinActions(
-                menu?.title?.text(lang),
-                message: menu?.message?.text(lang),
-                isPresented: Binding(get: { active && menu != nil }, set: { if !$0, session.menu?.id == menu?.id { session.menu = nil } }),
-                actions: (menu?.items ?? []).map { item in
-                    CheinPopupAction(item.title.text(lang), role: item.destructive ? .destructive : .standard) {
-                        session.menu = nil
-                        item.action()
-                    }
+            .overlay {
+                // The kit's hosted menu (B), so a menu opened from a `cheinMenuSource()` control opens at that control.
+                if active, let menu {
+                    CheinActionsHost(
+                        menu.title?.text(lang),
+                        message: menu.message?.text(lang),
+                        actions: menu.items.map { item in
+                            CheinPopupAction(item.title.text(lang), role: item.destructive ? .destructive : .standard) {
+                                session.menu = nil
+                                item.action()
+                            }
+                        },
+                        onClose: { if session.menu?.id == menu.id { session.menu = nil } }
+                    )
+                    .id(menu.id)
                 }
-            )
+            }
     }
 }

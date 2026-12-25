@@ -17,6 +17,8 @@ public enum AuthChannelIssue: Equatable {
     /// The server refused the code (wrong or expired), distinct from a malformed local entry.
     case codeRejected
     case smsDailyLimit, smsRegionUnavailable
+    /// The server refused to send the code (its SMS service failed). The number is not at fault (QA-436).
+    case smsNotSent
     /// Phone number and password. `passwordLocked`: the wait is `state.passwordLockedUntil`.
     case passwordIncorrect, passwordLocked, passwordUnavailable, accountFrozen, accountDeleted
     case invalidResponse, rejected, unauthorized, network, smsOutcomeUnknown, storage, upgradeRequired
@@ -36,6 +38,7 @@ public enum AuthChannelIssue: Equatable {
         case .rateLimited: return "auth.channels.rateLimited"
         case .smsDailyLimit: return "auth.channels.smsDailyLimit"
         case .smsRegionUnavailable: return "auth.channels.smsRegionUnavailable"
+        case .smsNotSent: return "auth.channels.smsNotSent"
         case .passwordIncorrect: return "auth.password.incorrect"
         case .passwordLocked: return "auth.password.locked"
         case .passwordUnavailable: return "auth.password.unavailable"
@@ -60,7 +63,11 @@ public enum AuthChannelIssue: Equatable {
 
 public struct AuthChannelState: Equatable {
     public fileprivate(set) var work: AuthChannelWork?
-    public fileprivate(set) var issue: AuthChannelIssue?
+    public fileprivate(set) var issue: AuthChannelIssue? { didSet { issueFollowsApple = false } }
+    /// `issue` ended a Sign in with Apple. Every new issue clears it.
+    fileprivate var issueFollowsApple = false
+    /// The issue belongs under the Apple button, not on the phone number or the code (QA-343).
+    public var issueIsApple: Bool { issue != nil && (issueFollowsApple || issue?.isApple == true) }
     /// Presentation only: never changes session authority or SMS outcome/cooldown.
     public fileprivate(set) var requiresAppUpdate = false
     public fileprivate(set) var smsSent = false
@@ -221,7 +228,7 @@ public final class AuthChannelCoordinator {
             case .notConfigured, .invalidConfiguration: return .notConfigured
             case .unauthorized: return .unauthorized
             case .malformedResponse: return sms ? .smsOutcomeUnknown : .invalidResponse
-            case .businessCode: return .rejected
+            case .businessCode: return sms ? .smsNotSent : .rejected
             case .httpStatus(426):
                 state.requiresAppUpdate = true
                 return sms ? .smsOutcomeUnknown : .upgradeRequired
@@ -343,7 +350,10 @@ public final class AuthChannelCoordinator {
             try await validateAndCommit(result, id: attempt.id, snapshot: attempt.snapshot, service: service)
         } catch {
             guard isCurrent(attempt.id, attempt.snapshot) else { return }
-            state.issue = issue(for: error)
+            // "Check your details" is about a form; this person filled in none.
+            let found = issue(for: error)
+            state.issue = found == .rejected ? .appleFailed : found
+            state.issueFollowsApple = true
         }
     }
     public func failAppleAuthorization(_ attempt: AuthChannelAppleAttempt, issue: AuthChannelIssue) {

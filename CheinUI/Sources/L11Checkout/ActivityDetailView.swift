@@ -63,7 +63,7 @@ struct ActivityDetailView: View {
             L11Status(
                 systemImage: "calendar",
                 title: pair("活动不存在", "Event not found"),
-                detail: pair("可能已被主办方删除", "The host may have removed it"),
+                detail: pair("可能已被主办方删除", "The organizer may have removed it"),
                 actionTitle: pair("看看其他活动", "Browse events"),
                 action: { store.go(CheinLink.to("activity-list")) }
             )
@@ -104,7 +104,7 @@ struct ActivityDetailView: View {
                         store.pulse(.light)
                     }
                 }
-                .modifier(L11LiveMenuAnchor())
+                .cheinMenuSource()
             }
         }
     }
@@ -116,7 +116,7 @@ struct ActivityDetailView: View {
                 L11StatusRow(
                     symbol: "exclamationmark.triangle",
                     tint: CheinPaper.danger,
-                    title: pair("主办方已取消", "Cancelled by the host"),
+                    title: pair("主办方已取消", "Canceled by the organizer"),
                     sub: pair("原因：场地临时封闭", "Reason: venue closed"),
                     value: pair("退款进度", "Refund"),
                     action: { store.go(CheinLink.to("order-list")) }
@@ -172,7 +172,7 @@ struct ActivityDetailView: View {
         switch state {
         case "joined": pair("已报名", "Signed up")
         case "ended": pair("已结束", "Ended")
-        case "cancelled": pair("已取消", "Cancelled")
+        case "cancelled": pair("已取消", "Canceled")
         case "sold-out": pair("已满员", "Full")
         default: activity.status.text(lang)
         }
@@ -239,11 +239,12 @@ struct ActivityDetailView: View {
                         store.pulse(.selection)
                     }
                 ) {
-                    CheinPaperLeadIcon("mappin")
+                    L11PinLeadIcon()
                 }
                 .accessibilityLabel(pair("集合点 \(activity.address.zh)", "Meeting point \(activity.address.en)"))
+                .cheinMenuSource()
                 CheinPaperRow(
-                    pair("主题路线", "Topic route"),
+                    pair("主题路线", "Theme route"),
                     subtitle: activity.templates.first?.name.text(lang),
                     separator: 70,
                     titleWeight: .semibold,
@@ -270,7 +271,7 @@ struct ActivityDetailView: View {
 
     private var host: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CheinPaperSection(activity.shop ? pair("主办方", "Host") : pair("主理人", "Organizer"))
+            CheinPaperSection(activity.shop ? pair("主办方", "Organizer") : pair("主理人", "Host"))
             CheinPaperList {
                 CheinPaperRow(
                     activity.host.text(lang),
@@ -577,7 +578,7 @@ struct ActivityDetailView: View {
             }
         case "ended":
             L11Dock {
-                L11DockButton(title: pair("查看足迹", "View my trip")) {
+                L11DockButton(title: pair("查看足迹", "View footprint")) {
                     store.go(CheinLink.to("participation-detail"), params: ["id": store.activity.id])
                 }
             }

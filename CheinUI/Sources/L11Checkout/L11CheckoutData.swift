@@ -76,6 +76,10 @@ public struct L11LiveActivity: Sendable, Equatable, Identifiable {
     public let dateText: String?
     public let category: String?
     public let place: String?
+    /// The full address behind `place` (`address`), for the meeting-point sheet; nil when the server sends none (QA-467).
+    public let address: String?
+    /// The event's own point, so a map opens the place itself and not a search for its name.
+    public let point: CheinMapPoint?
     public let joined: Int?
     /// Average rating as text, only when the server sent reviews to back it.
     public let rating: String?
@@ -90,11 +94,13 @@ public struct L11LiveActivity: Sendable, Equatable, Identifiable {
 
     public init(id: String, name: String, coverURL: String?, stage: L11LiveStage, statusText: String?, dateText: String?,
                 category: String?, place: String?, joined: Int?, rating: String?, reviewCount: Int?, about: String?,
-                host: String?, hostIsShop: Bool, tickets: [L11LiveTicket], action: L11LiveAction, topicID: String? = nil) {
+                host: String?, hostIsShop: Bool, tickets: [L11LiveTicket], action: L11LiveAction, topicID: String? = nil,
+                address: String? = nil, point: CheinMapPoint? = nil) {
         self.id = id; self.name = name; self.coverURL = coverURL; self.stage = stage; self.statusText = statusText
         self.dateText = dateText; self.category = category; self.place = place; self.joined = joined
         self.rating = rating; self.reviewCount = reviewCount; self.about = about; self.host = host
         self.hostIsShop = hostIsShop; self.tickets = tickets; self.action = action; self.topicID = topicID
+        self.address = address; self.point = point
     }
 }
 
@@ -170,6 +176,12 @@ public extension L11CheckoutData {
 }
 
 enum L11LiveIDs {
+    /// 查看报名: the wallet opens on this event's ticket (`L13TicketWalletView.focus`), else on its first card.
+    static func walletParams(event id: String?) -> [String: String] {
+        guard let id = id.flatMap({ valid($0) }) else { return [:] }
+        return ["focusId": "activity-" + id]
+    }
+
     /// Both tables use positive numeric ids. Anything else is an incomplete link and is never sent.
     static func valid(_ raw: String?) -> String? {
         guard let raw else { return nil }

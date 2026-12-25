@@ -245,6 +245,42 @@ import Testing
         #expect(L02SMLogic.destination(zeroNode) == nil)
     }
 
+    // ui-3 (12-24, batch 28): a shop that knows its shop id but has no place opens poi-detail with only merchantId.
+
+    @Test func aShopWithoutAPlaceOpensByItsShopID() {
+        let noNode = L02SMPlace(id: "m-x", serverID: "x", kind: .shop, name: "店", tags: [], address: "", start: "", end: "",
+                                latitude: 31.2, longitude: 121.4, topicID: "", cover: nil, shopID: "915")
+        #expect(L02SMLogic.destination(noNode) == .shop(["merchantId": "915"]))
+        // A place (no shop) without a node still gets no link; a shop with an unusable shop id neither.
+        let place = L02SMPlace(id: "p-x", serverID: "x", kind: .place, name: "地", tags: [], address: "", start: "", end: "",
+                               latitude: 31.2, longitude: 121.4, topicID: "", cover: nil, shopID: "915")
+        #expect(L02SMLogic.destination(place) == nil)
+        let zero = L02SMPlace(id: "m-y", serverID: "y", kind: .shop, name: "店", tags: [], address: "", start: "", end: "",
+                              latitude: 31.2, longitude: 121.4, topicID: "", cover: nil, shopID: "0")
+        #expect(L02SMLogic.destination(zero) == nil)
+    }
+
+    @Test func aShopWithAPlaceKeepsThePlaceCard() {
+        var point = Self.point("77", merchant: true)
+        point.merchantID = "915"
+        let shop = Self.places([point])[0]
+        #expect(shop.shopID == "915")
+        guard case .placeCard(let params) = L02SMLogic.destination(shop) else { Issue.record("no place card"); return }
+        #expect(params["poi"] == "77")
+        #expect(params["merchantId"] == nil)
+    }
+
+    @Test func theShopWaySendsOnlyMerchantID() {
+        #expect(L02ShopWay.params("915") == ["merchantId": "915"])
+        #expect(L02ShopWay.params(" 42 ") == ["merchantId": "42"])
+        #expect(L02ShopWay.params("915")?["id"] == nil)
+        #expect(L02ShopWay.params("915")?["poiId"] == nil)
+        let unusable: [String?] = [nil, "", "0", "-3", "x", "9.5"]
+        for bad in unusable {
+            #expect(L02ShopWay.params(bad) == nil)
+        }
+    }
+
     @Test func shopsAndPlacesOpenThePlaceCardWithTheirNode() {
         let shop = Self.places([Self.point("77", merchant: true, address: "南苏州路 1247 号", cover: "https://img.example.invalid/a.jpg")])[0]
         guard case .placeCard(let params) = L02SMLogic.destination(shop, placeCard: true) else { Issue.record("no place card"); return }
@@ -291,6 +327,12 @@ import Testing
         #expect(!moved.nearMe)
         let mine = L02SMLogic.query(keyword: "", filter: L02Filter(), city: "", area: nil, nearMe: true)
         #expect(mine.nearMe)
+    }
+
+    @Test func theFieldFillsTheRowBetweenTheTwoButtons() {
+        #expect(L02SMLogic.fieldWidth(page: 402) == 258)
+        #expect(L02SMLogic.fieldWidth(page: 375) == 231)
+        #expect(L02SMLogic.fieldWidth(page: 0) == nil)
     }
 
     @Test func onlyAMissingConnectionIsOffline() {

@@ -101,25 +101,29 @@ import FoundationNetworking
         h.wire.bytes = Data(#"{"code":200,"url":"https://images.example.test/new.jpg"}"#.utf8)
         _ = try await h.service.upload(fresh, current: { true }); XCTAssertEqual(h.wire.requests.count, 2)
     }
+    // QA-440 turned the rule of the next tests round: an unclear answer no longer locks the target. The names stay, the CI
+    // manifest lists them.
     func testUnknownNetworkResultPersistsOriginalAttemptAndCannotRetry() async throws {
         let h = try CoverHarness(); h.wire.fail = true; let review = try h.review()
         do { _ = try await h.service.upload(review, current: { true }); XCTFail() } catch { XCTAssertEqual(error as? ActivityCoverFailure, .unknown) }
-        XCTAssertEqual(try h.service.pending(target: .existing(41), session: h.session)?.operationID, review.id)
-        XCTAssertThrowsError(try h.review()); XCTAssertEqual(h.wire.requests.count, 1)
+        XCTAssertNil(try h.service.pending(target: .existing(41), session: h.session)); XCTAssertEqual(h.wire.requests.count, 1)
+        h.wire.fail = false; let receipt = try await h.service.upload(h.review(), current: { true })
+        XCTAssertEqual(h.wire.requests.count, 2); XCTAssertTrue(h.service.apply(receipt, current: { true }, consume: { _ in true }))
     }
     func testNewDraftRecreationCannotBypassUnknownReplayLock() async throws {
         let h = try CoverHarness(); h.wire.fail = true; let review = try h.review(target: .newDraft(UUID()))
         do { _ = try await h.service.upload(review, current: { true }); XCTFail() } catch {}
         let reconstructed = h.makeService()
-        XCTAssertThrowsError(try reconstructed.prepare(h.image(), target: .newDraft(UUID()), session: h.session))
-        XCTAssertEqual(h.wire.requests.count, 1)
+        h.wire.fail = false
+        _ = try await reconstructed.upload(reconstructed.prepare(h.image(), target: .newDraft(UUID()), session: h.session), current: { true })
+        XCTAssertEqual(h.wire.requests.count, 2)
     }
     func testSecondOwnerPreparedBeforeUnknownCannotDispatchThroughSharedJournal() async throws {
         let h = try CoverHarness(), second = h.makeService(), a = try h.review()
         let b = try second.prepare(h.image(), target: .existing(41), session: h.session); h.wire.fail = true
         do { _ = try await h.service.upload(a, current: { true }); XCTFail() } catch {}
-        do { _ = try await second.upload(b, current: { true }); XCTFail() } catch { XCTAssertEqual(error as? ActivityCoverFailure, .locked) }
-        XCTAssertEqual(h.wire.requests.count, 1)
+        h.wire.fail = false; let receipt = try await second.upload(b, current: { true })
+        XCTAssertEqual(h.wire.requests.count, 2); XCTAssertTrue(second.apply(receipt, current: { true }, consume: { _ in true }))
     }
     func testJournalFailureBlocksDispatch() async throws {
         let h = try CoverHarness(), review = try h.review(); h.journal.fails = true
@@ -139,7 +143,7 @@ import FoundationNetworking
         while h.wire.continuation == nil { await Task.yield() }; current = false
         h.wire.continuation?.resume(returning: (h.wire.bytes, 200)); h.wire.continuation = nil
         do { _ = try await task.value; XCTFail() } catch { XCTAssertEqual(error as? ActivityCoverFailure, .unknown) }
-        XCTAssertEqual(try h.service.pending(target: review.target, session: h.session)?.acknowledgedSteps, 0)
+        XCTAssertNil(try h.service.pending(target: review.target, session: h.session))
     }
     func testRevokedOrReplacedApprovalCannotSendPreparedReview() async throws {
         let h = try CoverHarness(), review = try h.review(); h.grant = nil
@@ -150,7 +154,7 @@ import FoundationNetworking
         for body in [#"{"code":200,"url":"http://images.example.test/a.jpg"}"#, #"{"code":200,"url":"https://other.example.test/a.jpg"}"#, #"{"code":true,"url":"https://images.example.test/a.jpg"}"#, #"{"code":200}"#] {
             let h = try CoverHarness(); h.wire.bytes = Data(body.utf8); let review = try h.review()
             do { _ = try await h.service.upload(review, current: { true }); XCTFail() } catch { XCTAssertEqual(error as? ActivityCoverFailure, .unknown) }
-            XCTAssertNotNil(try h.service.pending(target: review.target, session: h.session))
+            XCTAssertNil(try h.service.pending(target: review.target, session: h.session))
         }
     }
     func testStaleOrRefusedApplyCannotClearAcknowledgedReceipt() async throws {
@@ -185,5 +189,67 @@ extension ActivityCoverAuthoringTests {
         let disabled = try CoverHarness(approved: false)
         XCTAssertFalse(disabled.service.permitsPreview(accepted, session: disabled.session))
         XCTAssertTrue(h.wire.requests.isEmpty); XCTAssertTrue(disabled.wire.requests.isEmpty)
+    }
+}
+
+
+extension ActivityCoverAuthoringTests {
+    /// QA-440: batch 28 left these records in the phone's settings; an update keeps them.
+    func testRecordLeftByAnOlderVersionNeverBlocksTheNextUpload() async throws {
+        let suite = "activity-cover-qa440-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite)); defer { defaults.removePersistentDomain(forName: suite) }
+        let h = try CoverHarness(), journal = OperationDefaultsJournal(defaults: defaults)
+        let owner = h.configuration.baseURL.absoluteString + "|" + h.session.storageKey
+        XCTAssertEqual(ActivityCoverTarget.newDraft(UUID()).replayKey, "activity.cover:new")
+        for target in [ActivityCoverTarget.newDraft(UUID()), .existing(41), .template(UUID()), .templateQuestionImage(UUID())] {
+            for steps in [0, 1] {
+                try journal.write(.init(ownerKey: owner, targetKey: target.replayKey, acknowledgedSteps: steps))
+                let service = ActivityCoverService(configuration: h.configuration, transport: h.wire, approval: h.grant,
+                    currentApproval: { h.grant }, credentials: { h.credential }, journal: journal)
+                let receipt = try await service.upload(service.prepare(h.image(), target: target, session: h.session), current: { true })
+                XCTAssertTrue(service.apply(receipt, current: { true }, consume: { _ in true }))
+                XCTAssertNil(try journal.pending(ownerKey: owner, targetKey: target.replayKey))
+            }
+        }
+        XCTAssertEqual(h.wire.requests.count, 8)
+    }
+    /// The newest upload owns the target: a late failure of an older one leaves its record alone.
+    func testLateFailureOfAnOlderUploadKeepsTheNewerRecord() async throws {
+        let h = try CoverHarness(), second = h.makeService(), old = try h.review(); h.wire.held = true
+        let late = Task { try await h.service.upload(old, current: { true }) }
+        while h.wire.continuation == nil { await Task.yield() }
+        let held = try XCTUnwrap(h.wire.continuation); h.wire.continuation = nil; h.wire.held = false
+        let receipt = try await second.upload(second.prepare(h.image(), target: .existing(41), session: h.session), current: { true })
+        held.resume(throwing: URLError(.timedOut))
+        do { _ = try await late.value; XCTFail() } catch { XCTAssertEqual(error as? ActivityCoverFailure, .unknown) }
+        XCTAssertEqual(try second.pending(target: .existing(41), session: h.session)?.operationID, receipt.review.id)
+        XCTAssertTrue(second.apply(receipt, current: { true }, consume: { _ in true }))
+    }
+    func testPlainHTTPAnswerOfAnApprovedBucketIsTakenAsHTTPSWithItsQueryUnchanged() async throws {
+        let h = try CoverHarness(), bucket = "covers.oss-cn-hangzhou.aliyuncs.com", rest = "/a.jpg?Expires=1&Signature=a%2Bb%3D"
+        h.grant = try .init(endpoint: .init(baseURL: h.configuration.baseURL, namespace: h.session.namespace, accountID: h.session.accountID, paths: [ActivityCoverService.path]), revision: UUID(), approvedOrigins: ["https://" + bucket], nativePicker: true)
+        h.wire.bytes = Data("{\"code\":200,\"url\":\"http://\(bucket)\(rest)\"}".utf8)
+        let receipt = try await h.service.upload(h.review(), current: { true })
+        XCTAssertEqual(receipt.reference, "https://" + bucket + rest)
+        XCTAssertTrue(h.service.permitsPreview("http://" + bucket + rest, session: h.session))
+        XCTAssertFalse(h.service.permitsPreview("http://other.oss-cn-hangzhou.aliyuncs.com/a.jpg", session: h.session))
+        XCTAssertTrue(h.service.discard(receipt, current: { true }))
+        h.wire.bytes = Data(#"{"code":200,"url":"http://other.oss-cn-hangzhou.aliyuncs.com/a.jpg"}"#.utf8)
+        do { _ = try await h.service.upload(h.review(), current: { true }); XCTFail() } catch { XCTAssertEqual(error as? ActivityCoverFailure, .unknown) }
+    }
+    func testUnavailablePictureCheckKeepsTheServersReason() async throws {
+        for status in [200, 503] {
+            let h = try CoverHarness(); h.wire.bytes = Data(#"{"code":503,"msg":"Synthetic check unavailable"}"#.utf8); h.wire.status = status
+            do { _ = try await h.service.upload(h.review(), current: { true }); XCTFail() }
+            catch { XCTAssertEqual(error as? ActivityCoverFailure, .rejected("Synthetic check unavailable")) }
+            XCTAssertNil(try h.service.pending(target: .existing(41), session: h.session))
+        }
+    }
+    func testOnlyTheSchemeOfAnAliyunBucketAddressChanges() {
+        XCTAssertEqual(RetainedImageOrigin.secured("http://b.oss-cn-shanghai.aliyuncs.com/x/y.m4a?a=http://z"), "https://b.oss-cn-shanghai.aliyuncs.com/x/y.m4a?a=http://z")
+        for same in ["https://b.oss-cn-shanghai.aliyuncs.com/a.jpg", "http://images.example.test/a.jpg", "http://b.oss-cn-shanghai.aliyuncs.com.evil.test/a.jpg",
+                     "http://user@b.oss-cn-shanghai.aliyuncs.com/a.jpg", "http://b.oss-cn-shanghai.aliyuncs.com:81/a.jpg", "", "media-asset:7"] {
+            XCTAssertEqual(RetainedImageOrigin.secured(same), same)
+        }
     }
 }

@@ -27,6 +27,10 @@ struct L10ReceivedInvite: Identifiable, Equatable {
     var clubName: String?
     var clubLogo: String?
     var expiresText: String?
+    /// Live: when the invitation runs out; the sheet counts down to it (`23 小时后过期` / `Expires in 23 h`).
+    var expiresAt: Date?
+    /// Live: the preview's members as faces (their pictures, else letters, else a neutral person).
+    var memberMarks: [L10FaceMark] = []
     var sentText: String?
     var cover: String = "fe-night.jpg"
     var status: Status = .open
@@ -34,12 +38,41 @@ struct L10ReceivedInvite: Identifiable, Equatable {
     /// preview; an older server sends none: nil, no such button.
     var activityID: Int?
 
-    /// 林夏邀请你加入 (fixture) / 邀请你加入「队名」 (live, inviter unknown).
+    /// 林夏邀请你加入 (fixture) / 邀请你加入 (live, inviter unknown): the row's second line names the team.
     var headline: CheinCopy {
         if let inviterName {
             return CheinCopy(zh: "\(inviterName)邀请你加入", en: "\(inviterName) invited you")
         }
-        return CheinCopy(zh: "邀请你加入「\(teamTitle)」", en: "Invited to join \(teamTitle)")
+        return CheinCopy(zh: "邀请你加入", en: "You’re invited")
+    }
+
+    /// The received sheet's opening height, without the bottom safe area (`zz-invite-1219d.js`: "inviter, team stamp and
+    /// the two answers visible"): bar, face, stamp and buttons keep their size, each text line takes `line`.
+    func openingHeight(line: CGFloat, hasCaption: Bool) -> CGFloat {
+        var height: CGFloat = 383 + line
+        if inviterName != nil { height += line + 8 }
+        if message != nil { height += line + 38 }
+        if hasCaption { height += line + 12 }
+        return height
+    }
+
+    /// The expiry line: the sample's text, else the live countdown; nil without either or once it has passed.
+    func expiry(_ lang: CheinLang, now: Date = Date()) -> String? {
+        if let expiresText { return expiresText }
+        guard let expiresAt else { return nil }
+        let left: TimeInterval = expiresAt.timeIntervalSince(now)
+        guard left > 0 else { return nil }
+        let minutes: Int = max(1, Int(left / 60))
+        let copy: CheinCopy
+        if minutes < 60 {
+            copy = CheinCopy(zh: "\(minutes) 分钟后过期", en: "Expires in \(minutes) min")
+        } else if minutes < 24 * 60 {
+            copy = CheinCopy(zh: "\(minutes / 60) 小时后过期", en: "Expires in \(minutes / 60) h")
+        } else {
+            let days: Int = minutes / (24 * 60)
+            copy = CheinCopy(zh: "\(days) 天后过期", en: days == 1 ? "Expires in 1 day" : "Expires in \(days) days")
+        }
+        return copy.text(lang)
     }
 
     var rowSubtitle: String {
@@ -64,11 +97,25 @@ struct L10ReceivedInvite: Identifiable, Equatable {
             teamTitle: found.title,
             joined: found.joinedCount,
             capacity: found.maxMembers,
-            expiresText: found.inviteExpiresText,
+            // A countdown from the read time, never the server's text as sent.
+            expiresAt: found.inviteExpires,
+            memberMarks: marks(found),
             cover: "clubs-a/club_cover_default.jpg",
             status: status,
             activityID: found.activityID
         )
+    }
+
+    /// The preview's members as seats, up to the joined count and four: picture, else letter, else a neutral person.
+    static func marks(_ found: L10InvitePreviewData) -> [L10FaceMark] {
+        let count: Int = min(L10TeamLimits.maxMembers, max(found.joinedCount ?? 0, found.members.count))
+        return (0..<count).map { (index: Int) -> L10FaceMark in
+            guard index < found.members.count else { return .person }
+            let member: L10InviteMemberData = found.members[index]
+            if let avatar = member.avatar { return .picture(avatar.absoluteString, name: member.name) }
+            let name: String = member.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            return name.isEmpty ? .person : .letter(name)
+        }
     }
 
     /// Preview only: 林夏's invitation from the prototype (`INV` in zz-invite-1219d.js).
@@ -125,7 +172,7 @@ struct L10ReceivedInviteRow: View {
                             .font(.chein(.subhead))
                             .foregroundStyle(CheinPaper.ink2)
                     }
-                    if let sent = invite.sentText ?? invite.expiresText {
+                    if let sent = invite.sentText ?? invite.expiry(lang) {
                         Text(sent)
                             .font(.chein(.footnote))
                             .foregroundStyle(CheinPaper.ink3)
@@ -174,7 +221,15 @@ struct L10ReceivedInviteSheet: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var line: CGFloat = 22
     @State private var shown = false
+
+    /// Opens with the whole stamp above the two answers, drags to large; accessibility sizes open large.
+    private var detents: Set<PresentationDetent> {
+        if typeSize.isAccessibilitySize { return [.large] }
+        return [.height(invite.openingHeight(line: line, hasCaption: caption != nil)), .large]
+    }
 
     var body: some View {
         NavigationStack {
@@ -237,7 +292,7 @@ struct L10ReceivedInviteSheet: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { dock }
         }
         .cheinOwnsNavigation()
-        .presentationDetents([.medium, .large])
+        .presentationDetents(detents)
         .presentationDragIndicator(.visible)
         .presentationBackground(CheinPaper.ground)
         .onAppear {
@@ -364,11 +419,15 @@ struct L10ReceivedInviteSheet: View {
     }
 
     @ViewBuilder private var seats: some View {
-        let faces = Array(invite.memberFaces.prefix(4))
+        // The sample's portraits, else the live members (the read's pictures; letters or a person without one).
+        let marks: [L10FaceMark] = invite.memberFaces.isEmpty
+            ? invite.memberMarks
+            : invite.memberFaces.map { (path: String) -> L10FaceMark in .portrait(path) }
+        let faces = Array(marks.prefix(4))
         let open = max(0, (invite.capacity ?? 0) - max(invite.joined ?? 0, faces.count))
         HStack(spacing: -7) {
-            ForEach(Array(faces.enumerated()), id: \.offset) { _, face in
-                L10Avatar(name: "", diameter: 30, picture: face)
+            ForEach(Array(faces.enumerated()), id: \.offset) { (_: Int, face: L10FaceMark) in
+                L10InviteFace(mark: face, diameter: 30)
                     .overlay(Circle().strokeBorder(CheinPaper.card, lineWidth: 2))
             }
             ForEach(0..<min(open, 4), id: \.self) { _ in
@@ -503,7 +562,7 @@ struct L10ReceivedInviteSheet: View {
         case .ticket: return CheinCopy(zh: "加入前需要这一场的票", en: "You need a ticket for this session").text(lang)
         case .member where onTeam != nil: return CheinCopy(zh: "已加入 · 开局前可在队伍里退出", en: "You’re in · you can leave before it starts").text(lang)
         default:
-            let parts = [invite.expiresText, invite.sentText].compactMap { $0 }
+            let parts = [invite.expiry(lang), invite.sentText].compactMap { $0 }
             return parts.isEmpty ? nil : parts.joined(separator: " · ")
         }
     }
@@ -532,9 +591,9 @@ struct L10JoinCodeSheet: View {
             ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 CheinTextField(
-                    CheinCopy(zh: "粘贴队长给的加入码", en: "Paste the leader’s code").text(lang),
+                    CheinCopy(zh: "粘贴队长给的加入码", en: "Paste the captain’s code").text(lang),
                     text: $code,
-                    helper: error == nil ? CheinCopy(zh: "也可以直接打开队长分享的链接", en: "Or open the link the leader shared").text(lang) : nil,
+                    helper: error == nil ? CheinCopy(zh: "也可以直接打开队长分享的链接", en: "Or open the link the captain shared").text(lang) : nil,
                     error: error,
                     keyboard: .capitals,
                     submitLabel: .search,
@@ -609,4 +668,28 @@ extension View {
             L10ReceivedInviteSheet(invite: invite, onDecline: {}, onJoin: {})
         }
         .background(CheinPaper.ground)
+}
+
+/// One face of the invitation's seats.
+struct L10InviteFace: View {
+    let mark: L10FaceMark
+    let diameter: CGFloat
+
+    var body: some View {
+        switch mark {
+        case .portrait(let path):
+            L10Avatar(name: "", diameter: diameter, picture: path)
+        case .picture(let address, let name):
+            L10TeamFace(name: name, diameter: diameter, remote: URL(string: address))
+        case .letter(let name):
+            L10Avatar(name: name, diameter: diameter)
+        case .person:
+            Image(systemName: "person.fill")
+                .font(.chein(.caption, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink3)
+                .frame(width: diameter, height: diameter)
+                .background(CheinColor.secondaryFill, in: Circle())
+                .accessibilityHidden(true)
+        }
+    }
 }

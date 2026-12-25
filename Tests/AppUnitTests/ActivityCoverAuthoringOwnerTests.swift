@@ -107,12 +107,14 @@ import UIKit
         XCTAssertEqual(page.owner.review?.image, old.image); XCTAssertEqual(page.harness.wire.requests.count, 1)
         page.owner.uploadAction(old)(); XCTAssertEqual(page.harness.wire.requests.count, 1)
     }
+    // QA-440: an unclear answer offers the same image again; the name stays, the CI manifest lists it.
     func testUnknownUploadCannotReopenRetryAndNeverChangesDraft() async throws {
         let page = try CoverPage(), original = page.draft; page.open(); try page.stage()
         let review = try XCTUnwrap(page.owner.review); page.harness.wire.fail = true; page.owner.uploadAction(review)()
         while page.owner.busy { await Task.yield() }
-        XCTAssertEqual(page.owner.status, "unknown"); XCTAssertNil(page.owner.review); XCTAssertFalse(page.owner.canChoose)
-        page.owner.close(); page.open(); XCTAssertEqual(page.owner.status, "unknown")
+        XCTAssertEqual(page.owner.status, "rejected"); XCTAssertNotEqual(page.owner.review?.id, review.id)
+        XCTAssertEqual(page.owner.review?.image, review.image)
+        page.owner.close(); page.open(); XCTAssertEqual(page.owner.status, "ready"); XCTAssertTrue(page.owner.canChoose)
         XCTAssertEqual(page.draft, original); XCTAssertEqual(page.harness.wire.requests.count, 1)
     }
     func testCurrentDraftChangeRejectsOldUploadedApplyAndPreservesNewInput() async throws {

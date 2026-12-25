@@ -177,7 +177,8 @@ import L02Discover
                     latitude: coordinate.latitude,
                     longitude: coordinate.longitude,
                     place: node.merchantID == nil,
-                    cover: node.imageURL
+                    cover: node.imageURL,
+                    merchantID: node.merchantID.map(String.init) ?? ""
                 ))
             }
             let more = result.activityFailure == nil && (result.activityPage?.hasMore ?? false)

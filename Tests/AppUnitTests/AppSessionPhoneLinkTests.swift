@@ -42,12 +42,20 @@ private final class PhoneLinkWire: HTTPTransport {
 /// Phone linking on a real `AppSession` with a synthetic server: the new token, a changed member, and the flag.
 @MainActor final class AppSessionPhoneLinkTests: XCTestCase {
     private let phone = "13800008001"
+    /// Phone linking is off in 1.0 (#768): the app's network gate admits neither link route. Set to false together with the
+    /// branch that admits them (6fa2cd0a4), after its own review and the owner's yes.
+    private static let linkRoutesClosed = true
+    private func needsLinkRoutes() throws {
+        try XCTSkipIf(Self.linkRoutesClosed, "Phone linking is off in 1.0, the network gate refuses its routes")
+    }
 
     private func harness() async throws -> (session: AppSession, vault: PhoneLinkVault, wire: PhoneLinkWire) {
         let suite = "phone-link-" + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
-        let endpoint = "https://example.test/phone-link"
+        // One host per harness: the feature flags are cached for the whole process by host, member and epoch
+        // (`PlatformTelemetryFlagCache`, 739400f3f), and every new session starts at the same epoch.
+        let endpoint = "https://example.test/" + suite
         let deployment = try ReviewedAppDeployment(market: .china, baseURL: endpoint, approvedBaseURLs: [.china: [endpoint]],
             verifiedCapabilities: [.domesticChinaPhone], bundleIdentifier: "test.phone.link", realm: "synthetic")
         let vault = PhoneLinkVault(), wire = PhoneLinkWire()
@@ -59,6 +67,7 @@ private final class PhoneLinkWire: HTTPTransport {
     }
 
     func testLinkedReplacesTheTokenAndKeepsTheMember() async throws {
+        try needsLinkRoutes()
         let (session, vault, wire) = try await harness(), before = session.sessionRevision
         wire.linkReply = #"{"code":200,"result":"LINKED","token":"synthetic-7-new","data":{"id":7,"role":"player"}}"#
         session.phoneLinkFlow.open(from: .profile)
@@ -69,6 +78,7 @@ private final class PhoneLinkWire: HTTPTransport {
     }
 
     func testJoinedSwitchesToTheKeptMember() async throws {
+        try needsLinkRoutes()
         let (session, vault, wire) = try await harness()
         wire.linkReply = #"{"code":500,"errorCode":"ACCOUNT_LINK_CONFIRM_REQUIRED","nextStep":"CONFIRM","linkTicket":"one-time"}"#
         wire.confirmReply = #"{"code":200,"result":"JOINED","token":"synthetic-9","data":{"id":9,"role":"player"}}"#
@@ -109,14 +119,15 @@ private final class PhoneLinkWire: HTTPTransport {
 
     /// Signing out and a changed member go through the same clean-up (`AppSession.forgetMember`).
     func testAChangedMemberLeavesTheSameNothingBehindAsSigningOut() async throws {
-        let joined = try await harness(), afterJoin = try fillMemberStores(joined.session)
-        XCTAssertGreaterThanOrEqual(afterJoin().count, 4, "the stores are filled")
-        await join(joined.session, joined.wire, as: 9)
-        XCTAssertEqual(joined.session.account?.id, 9); XCTAssertEqual(afterJoin(), [])
-
         let left = try await harness(), afterLogout = try fillMemberStores(left.session)
+        XCTAssertGreaterThanOrEqual(afterLogout().count, 4, "the stores are filled")
         await left.session.logout()
         XCTAssertNil(left.session.account); XCTAssertEqual(afterLogout(), [])
+
+        try needsLinkRoutes()
+        let joined = try await harness(), afterJoin = try fillMemberStores(joined.session)
+        await join(joined.session, joined.wire, as: 9)
+        XCTAssertEqual(joined.session.account?.id, 9); XCTAssertEqual(afterJoin(), [])
     }
 
     func testTheSameMemberKeepsTheirWaitingWork() async throws {
@@ -130,6 +141,7 @@ private final class PhoneLinkWire: HTTPTransport {
 
     /// The server closes an account that looks empty to it; its drafts are only on this phone.
     func testStoriesOfTheClosedAccountStayReachable() async throws {
+        try needsLinkRoutes()
         let (session, _, wire) = try await harness(), id = "phone-link-" + UUID().uuidString
         let closed = try Studio2DraftStore(accountID: "7"), kept = try Studio2DraftStore(accountID: "9")
         addTeardownBlock { try? closed.delete(id); try? kept.delete(id) }
@@ -140,6 +152,7 @@ private final class PhoneLinkWire: HTTPTransport {
 
     /// The server ends the old sign-in before its answer arrives, so an unrelated 401 in between is not a sign-out.
     func testA401WhileLinkingDoesNotSignTheMemberOut() async throws {
+        try needsLinkRoutes()
         let (session, _, wire) = try await harness()
         wire.linkReply = #"{"code":200,"result":"LINKED","token":"synthetic-7-new","data":{"id":7,"role":"player"}}"#
         wire.duringLink = { session.expireIfCurrentCredential("synthetic-7") }
@@ -148,6 +161,18 @@ private final class PhoneLinkWire: HTTPTransport {
         XCTAssertEqual(session.token, "synthetic-7-new"); XCTAssertNil(session.errorKey)
         session.expireIfCurrentCredential("synthetic-7-new")
         XCTAssertNil(session.account, "afterwards a 401 counts again")
+    }
+
+    /// Even with the server's flag on, 1.0 sends no link request.
+    func testNoLinkRequestLeavesThePhoneWhileTheRoutesAreClosed() async throws {
+        try XCTSkipUnless(Self.linkRoutesClosed, "The link routes are open")
+        let (session, _, wire) = try await harness()
+        wire.flags = #"{"accountLink":true}"#
+        session.phoneLinkFlow.open(from: .profile)
+        await session.phoneLinkFlow.link(phone: phone, code: "482913")
+        XCTAssertEqual(session.phoneLinkFlow.state.outcome, .disabled)
+        XCTAssertFalse(wire.paths.contains { $0.contains("/account/phone/link") })
+        XCTAssertEqual(session.token, "synthetic-7")
     }
 
     func testTheFeatureIsOffWithoutTheFlagAndAfterADisabledAnswer() async throws {
@@ -168,6 +193,7 @@ private final class PhoneLinkWire: HTTPTransport {
     }
 
     func testTheFormModelEndsOnceAndForgetsTheInput() async throws {
+        try needsLinkRoutes()
         let (session, _, wire) = try await harness()
         wire.linkReply = #"{"code":500,"errorCode":"ACCOUNT_LINK_REVIEW_REQUIRED","reviewOpen":true}"#
         let model = PhoneLinkFormModel(flow: session.phoneLinkFlow)

@@ -13,7 +13,7 @@ enum L09DirTone {
     case warn
     /// `tone: 'hi'` — an action value (编辑): primary ink.
     case hi
-    /// `tone: 'bad'` — 本场已取消.
+    /// `tone: 'bad'` — something went wrong (任务驳回). 本场已取消 is `.plain`: red stays for errors.
     case bad
 
     var color: Color {
@@ -144,7 +144,7 @@ extension L09DirFixture {
         line(0, "8月29日 周四 18:30", "Thu Aug 29 18:30", sub: ("12 人已报名 · 不可编辑", "12 signed up · locked"), "已锁定", "Locked"),
         line(1, "8月31日 周六 14:00", "Sat Aug 31 14:00", sub: ("3 人已报名", "3 signed up"), "编辑", "Edit", .hi),
         line(2, "9月5日 周四 18:30", "Thu Sep 5 18:30", sub: ("未开售", "Not on sale"), "编辑", "Edit", .hi),
-        line(3, "9月7日 周六 14:00", "Sat Sep 7 14:00", sub: ("已退款 4 单", "4 orders refunded"), "本场已取消", "Session cancelled", .bad),
+        line(3, "9月7日 周六 14:00", "Sat Sep 7 14:00", sub: ("已退款 4 单", "4 orders refunded"), "本场已取消", "Session cancelled"),
         line(4, "添加日期", "Add a date", "+", "+", .hi)
     ]
     static let seriesRepeat: [L09DirLine] = [
@@ -676,7 +676,7 @@ extension L09DirFixture {
     static let rules: [(CheinCopy, [(CheinCopy, CheinCopy?, L09DirRuleTone)])] = [
         (CheinCopy(zh: "退出俱乐部", en: "Leaving the club"), [
             (CheinCopy(zh: "主理人不能直接退出", en: "The host can't just leave"), CheinCopy(zh: "先转让主理人或解散俱乐部", en: "Transfer the host role or dissolve the club first"), .plain),
-            (CheinCopy(zh: "退出即终止会籍", en: "Leaving ends membership"), CheinCopy(zh: "未开始的场次随之取消", en: "Sessions not yet started are cancelled"), .plain),
+            (CheinCopy(zh: "退出即终止会籍", en: "Leaving ends membership"), CheinCopy(zh: "未开始的场次随之取消", en: "Sessions not yet started are canceled"), .plain),
             (CheinCopy(zh: "群聊一并退出", en: "Group chats are left too"), CheinCopy(zh: "清理失败时退出不生效", en: "If clean-up fails, leaving doesn't take effect"), .warn)
         ]),
         (CheinCopy(zh: "退出队伍", en: "Leaving a team"), [
@@ -696,7 +696,7 @@ extension L09DirFixture {
             (CheinCopy(zh: "只影响本站", en: "Only this stop is affected"), CheinCopy(zh: "已发权益和已完成提交不变", en: "Issued perks and finished submissions stay"), .plain),
             (CheinCopy(zh: "兜底完成自动记录", en: "Fallback completion is automatic"), CheinCopy(zh: "玩家到达备用站点即记为完成", en: "Reaching the backup stop counts as done"), .warn)
         ]),
-        (CheinCopy(zh: "取消一整场", en: "Cancelling a whole session"), [
+        (CheinCopy(zh: "取消一整场", en: "Canceling a whole session"), [
             (CheinCopy(zh: "下架、退款、终止候补", en: "Unlist, refund, end the waitlist"), CheinCopy(zh: "原因 2–255 字，随通知发出", en: "Reason 2–255 characters, sent with the notice"), .bad)
         ])
     ]

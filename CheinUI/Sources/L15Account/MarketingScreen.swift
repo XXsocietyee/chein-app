@@ -70,7 +70,7 @@ struct MarketingScreen: View {
             AccountStatus(
                 systemImage: "person",
                 title: C("登录后查看", "Sign in to view"),
-                detail: C("登录城瘾，同步你的票夹、俱乐部和城市印记", "Sign in to Chein to sync your Tickets, clubs, and city stamps"),
+                detail: C("登录城瘾，同步你的票夹、俱乐部和城市印记", "Sign in to Chein to sync your ticket wallet, clubs, and city stamps"),
                 actionTitle: C("登录", "Sign in")
             ) { hub.go(CheinLink.to("login")) }
         } else if phase == "loading" {

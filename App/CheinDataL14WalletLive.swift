@@ -219,8 +219,14 @@ final class L14WalletLive: L14WalletData {
         }
     }
 
+    /// QA-453: earning and using points happened to the player, so a row reads on the phone's clock (CheinZone rule 1)
+    /// and stands under that month. Invoices and withdrawals are money statements and keep Beijing time (rule 3).
+    nonisolated static func pointTime(_ raw: String?, zone: TimeZone = CheinZone.player) -> String {
+        CheinZone.wallText((raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines), in: zone)
+    }
+
     nonisolated private static func pointValue(_ row: WalletLedgerRow) -> L14WalletPoint {
-        let raw = (row.createTime ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let raw = pointTime(row.createTime)
         let chars = Array(raw)
         var month = ""
         if chars.count >= 7, chars[4] == "-", chars[0...3].allSatisfy({ $0.isNumber }), chars[5...6].allSatisfy({ $0.isNumber }) {

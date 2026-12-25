@@ -33,8 +33,9 @@ import L16Growth
         return String(moment.prefix(10)).replacingOccurrences(of: "-", with: ".")
     }
 
-    private static func plainDay(_ raw: String?) -> String? {
-        guard let raw, raw.count >= 10 else { return nil }
+    /// QA-459: the day a badge or medal was earned, on the phone's clock (CheinZone rule 1). A day without a time stays.
+    static func plainDay(_ raw: String?, zone: TimeZone = CheinZone.player) -> String? {
+        guard let raw = CheinZone.wallText(raw, in: zone), raw.count >= 10 else { return nil }
         return String(raw.prefix(10)).replacingOccurrences(of: "-", with: ".")
     }
 

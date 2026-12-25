@@ -233,8 +233,6 @@ public struct TemplateScanMediaUploader: Sendable {
 
     /// `upload-client.js`: an OSS reply may be http; media forms require https. Only the OSS scheme is switched.
     static func secure(_ raw: String) -> String {
-        guard raw.lowercased().hasPrefix("http://"), let host = URL(string: raw)?.host?.lowercased(),
-              host.range(of: #"^[a-z0-9-]+\.oss-[a-z0-9-]+\.aliyuncs\.com$"#, options: .regularExpression) != nil else { return raw }
-        return "https://" + raw.dropFirst("http://".count)
+        RetainedImageOrigin.secured(raw)
     }
 }

@@ -19,14 +19,17 @@ class SearchLiveHonestyTests(unittest.TestCase):
     def setUp(self):
         self.src = read(SEARCH)
 
-    def test_live_merchant_row_has_no_way_into_poi_detail(self):
+    def test_live_merchant_row_without_a_shop_id_stays_plain(self):
+        # Moved (ui-3 12-24, discover rows): a row with a usable shop id now opens poi-detail by merchantId
+        # (test_u3_discover_rows_1224.py); the row without one keeps this rule: plain, no chevron, no button.
         card = between(self.src, 'private func merchantCard(_ item: L02Result) -> some View {', 'private func sampleMerchantCard(')
-        live = between(card, 'if isLive {', '} else {')
-        self.assertIn('rowBody(item, note: item.label.l02(lang), chevron: false)', live)
-        self.assertNotIn('Button', live)
-        self.assertNotIn('open(', live)
-        self.assertNotIn('poi-detail', live)
-        self.assertNotIn('营业中', live)
+        plain = between(card, '} else if isLive {', '} else {')
+        self.assertIn('rowBody(item, note: item.label.l02(lang), chevron: false)', plain)
+        self.assertNotIn('Button', plain)
+        self.assertNotIn('tapCard', plain)
+        self.assertNotIn('open(', plain)
+        self.assertNotIn('poi-detail', plain)
+        self.assertNotIn('营业中', card)
         self.assertIn('sampleMerchantCard(item)', card)
         # Samples keep the prototype row and 到店权益.
         sample = between(self.src, 'private func sampleMerchantCard(', 'private func rowBody(')

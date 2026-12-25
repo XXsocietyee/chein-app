@@ -50,4 +50,17 @@ final class TicketWalletUsableTests: XCTestCase {
         """#)
         XCTAssertEqual(rows.map(\.clearedFlag), [false, true, nil])
     }
+
+    /// QA-458: home counts only tickets with something left to play; the 票夹 still holds the cleared one.
+    func testClearedTicketStaysInTheWalletButIsNotCounted() throws {
+        let rows = try tickets(#"""
+        [{"id":1,"registrationStatus":2,"paymentStatus":2,"usableState":"USABLE","clearState":"CLEARED"},
+         {"id":2,"registrationStatus":2,"paymentStatus":2,"usableState":"USABLE","clearState":"NOT_CLEARED"},
+         {"id":3,"registrationStatus":2,"paymentStatus":2,"usableState":"USABLE","topicCompleted":true},
+         {"id":4,"registrationStatus":2,"paymentStatus":2,"usableState":"USABLE"},
+         {"id":5,"registrationStatus":2,"paymentStatus":2,"usableState":"EXPIRED"}]
+        """#)
+        XCTAssertEqual(rows.filter(\.isWalletUsable).map(\.id), [1, 2, 3, 4])
+        XCTAssertEqual(rows.filter(\.isLeftToPlay).map(\.id), [2, 4])
+    }
 }

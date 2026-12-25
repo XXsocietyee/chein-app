@@ -4119,6 +4119,10 @@ final class AppSession: ObservableObject {
     /// Closed write approval: chapter invite and accept/reject do not POST.
     private let merchantContentWriteApproval: (RuntimeDependencyContext) -> MerchantContentWriteApproval
     func activityEditingController(id: Int) -> ActivityEditingController? {
+        activityEditingService().map { ActivityEditingController(activityID: id, session: $0.session, service: $0.service) }
+    }
+    /// The same service without the old editor's controller: the native 发布活动 edits an event through it.
+    func activityEditingService() -> (session: PublishingSession, service: ActivityEditingService)? {
         guard let captured = publishingSession, let context = currentRuntimeDependencyContext,
               let configuration = regionalConfiguration?.apiConfiguration else { return nil }
         let grants = activityEditingApproval(context), viewerRevision = compositionViewerRevision
@@ -4131,7 +4135,7 @@ final class AppSession: ObservableObject {
                       self.compositionViewerRevision == viewerRevision, self.activityEditingApproval(context) == grants, let token = self.token else { return nil }
                 return try? PublishingCredentials(session: captured, token: token)
             })
-        return ActivityEditingController(activityID: id, session: captured, service: service)
+        return (captured, service)
     }
     /// Pass-through of `activityEditingApproval`. Nil read/update stay closed; this does not approve `api/activity/info` or `api/activity/update`.
     func activityEditingGrants() -> ActivityEditingGrants {

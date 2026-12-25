@@ -25,7 +25,8 @@ QUESTIFY_SHARE_BASE_URL =
 // fix-1128b #22: extra https origins (comma separated) that uploadOSS results and play kit artwork are served from,
 // e.g. the OSS bucket or CDN host. The API origin is always included. Empty keeps only the API origin. Write each URL
 // as https:/$()/host so the xcconfig does not read it as a comment. Read as Info.plist `CYStampImageOrigins`.
-QUESTIFY_IMAGE_ORIGINS =
+// QA-439: the live photo store (public host name). Without it the app refuses every uploaded photo's link.
+QUESTIFY_IMAGE_ORIGINS = https:/$()/chengyin-oss.oss-cn-shanghai.aliyuncs.com
 // fix/1128c-ai-weather: Apple WeatherKit for the temperature chip, day / night and weather outside the backend's
 // Tencent provider (US market). NO until the owner enables the WeatherKit capability on the App ID and adds the
 // `com.apple.developer.weatherkit` entitlement (docs/release/owner-values.md). Off or failing: the backend weather only.

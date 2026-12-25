@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// Shared pieces for the player discovery + commerce pages (activity, route, bundle, registration).
@@ -118,10 +119,9 @@ enum E1Money {
 enum E1ActivityState {
     case upcoming, live, ended
     static func of(start: String?, end: String?, now: Date = Date()) -> E1ActivityState? {
-        let utc = TimeZone(secondsFromGMT: 0)!
         func parse(_ raw: String?) -> Date? {
             guard let raw, !raw.isEmpty else { return nil }
-            return HomeFeedDate.parse(raw, sourceTimeZone: nil) ?? HomeFeedDate.parse(raw, sourceTimeZone: utc)
+            return HomeFeedDate.parse(raw, sourceTimeZone: CheinZone.beijing)
         }
         let s = parse(start), e = parse(end)
         if let e, e < now { return .ended }

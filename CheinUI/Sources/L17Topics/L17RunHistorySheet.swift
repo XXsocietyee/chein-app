@@ -40,7 +40,7 @@ struct L17RunHistorySheet: View {
                     if !L17Live.isLive { ForEach(Self.samples) { L17RunRowView(row: $0, open: open) } }
                     #endif
                 }
-                L17Text(L17Copy("战报只读，记录不会因为重玩而被覆盖。", "The report is read-only. A replay does not overwrite the record."), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
+                L17Text(L17Copy("战报只读，记录不会因为重玩而被覆盖。", "Recaps can’t be edited. A replay doesn’t overwrite the record."), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
                     .frame(maxWidth: .infinity)
                     .padding(.top, CheinRadius.s - 2)
             }
@@ -108,6 +108,6 @@ private struct L17RunRowView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(L17PressStyle())
-        .accessibilityLabel(Text([row.when, row.line, L17Copy("查看战报", "View the report")].map { $0.text(lang) }.filter { !$0.isEmpty }.joined(separator: "，")))
+        .accessibilityLabel(Text([row.when, row.line, L17Copy("查看战报", "View recap")].map { $0.text(lang) }.filter { !$0.isEmpty }.joined(separator: "，")))
     }
 }

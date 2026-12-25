@@ -38,6 +38,8 @@ struct L02SMPlace: Identifiable, Equatable {
     let cover: String?
     /// Host states only: the bundled picture that stands in where no live data is registered.
     var sample: String = ""
+    /// The shop id (`merchantId`) of a shop, "" when unknown: a shop the place card cannot show opens by it.
+    var shopID: String = ""
 
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
 }
@@ -48,10 +50,19 @@ enum L02SMDestination: Equatable {
     case event(String)
     /// The live `place-card` (L03RoamLive) with its page params; it takes the city node id as `poi`.
     case placeCard([String: String])
+    /// `poi-detail` with only `merchantId` (`L02ShopWay`): a shop that knows its shop id but has no place to show.
+    case shop([String: String])
 }
 
 /// Pure parts of the live search map: conversion, filters, region, selection, pin spacing and paging.
 enum L02SMLogic {
+    /// The search field between back and filter: the page less both buttons, their edges and a gap. Nil before the
+    /// page is measured and where nothing sensible is left.
+    static func fieldWidth(page: CGFloat) -> CGFloat? {
+        let width = page - 2 * (CheinSpace.side + CheinHit.minimum + CheinRadius.s)
+        return width >= 120 ? width : nil
+    }
+
     /// Server points to map results. Coordinates stay as they are (see the file note); unusable ones are dropped.
     static func places(_ map: L02LiveMap) -> [L02SMPlace] {
         var seen = Set<String>()
@@ -78,7 +89,8 @@ enum L02SMLogic {
                 latitude: point.latitude,
                 longitude: point.longitude,
                 topicID: point.topicID,
-                cover: point.cover
+                cover: point.cover,
+                shopID: point.merchantID.trimmingCharacters(in: .whitespacesAndNewlines)
             )
         }
     }
@@ -226,6 +238,7 @@ enum L02SMLogic {
 
     /// Where a card leads: events open `activity-detail`; shops and places open the live `place-card` with the city
     /// node id as `poi` (the map reads every shop and place from `api/city/nodes`, `L02LiveMapPoint.id` = `poiId`).
+    /// A shop the place card cannot show but that knows its shop id opens `poi-detail` with only `merchantId`.
     /// Nothing the page can show: the card is no button.
     static func destination(_ place: L02SMPlace, placeCard: Bool = L02SMLogic.placeCardTakesParams) -> L02SMDestination? {
         let serverID = place.serverID.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -234,8 +247,13 @@ enum L02SMLogic {
         case .event:
             return .event(serverID)
         case .shop, .place:
-            guard placeCard, placeCardCan(name: place.name, latitude: place.latitude, longitude: place.longitude),
-                  let poi = Int(serverID), poi > 0 else { return nil }
+            guard placeCardCan(name: place.name, latitude: place.latitude, longitude: place.longitude),
+                  let poi = Int(serverID), poi > 0 else {
+                // No place to show: a shop that knows its shop id opens by it; anything else gets no link.
+                if place.kind == .shop, let shop = L02ShopWay.params(place.shopID) { return .shop(shop) }
+                return nil
+            }
+            guard placeCard else { return nil }
             var params = [
                 PlaceCardKey.name: place.name.trimmingCharacters(in: .whitespacesAndNewlines),
                 PlaceCardKey.latitude: String(place.latitude), PlaceCardKey.longitude: String(place.longitude),
@@ -331,7 +349,7 @@ private struct L02SMPlaceCard: Identifiable {
 
 private enum L02SMCopy {
     static let event = CheinCopy(zh: "活动节点", en: "Event stops")
-    static let shop = CheinCopy(zh: "商家据点", en: "Merchant bases")
+    static let shop = CheinCopy(zh: "商家据点", en: "Merchant spots")
     static let place = CheinCopy(zh: "城市据点", en: "City spots")
     static let offline = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
 
@@ -351,6 +369,8 @@ struct L02SearchMapLive: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openURL) private var openURL
+    @Environment(\.l02Pushed) private var pushed
+    @Environment(\.cheinPushedPage) private var hostPushed
     @AppStorage("homeIndex.manualCity") private var manualCity = ""
 
     @State private var phase: L02SMPhase = .loading
@@ -391,6 +411,7 @@ struct L02SearchMapLive: View {
     @State private var areaDone = 0
     @State private var captionTaps = 0
     @State private var cardTurns = 0
+    @State private var pageWidth: CGFloat = 0
     @Namespace private var layerLens
 
     private var shown: [L02SMPlace] { L02SMLogic.visible(places, layer: layer) }
@@ -401,6 +422,13 @@ struct L02SearchMapLive: View {
             mapLayer
             chrome
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
+        // Back, field and filter are one row in the system bar (the approved `.mtop` row); the map runs behind it.
+        .l02TitleMode(large: false)
+        .toolbar { barItems }
+        #if os(iOS)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        #endif
         .sheet(item: shownSheet, onDismiss: openWaitingCard) { routeSheet($0) }
         .animation(reduceMotion ? nil : CheinMotion.pop, value: showArea)
         .animation(reduceMotion ? nil : CheinMotion.glass, value: phase)
@@ -472,7 +500,6 @@ struct L02SearchMapLive: View {
 
     private var chrome: some View {
         VStack(spacing: CheinRadius.s) {
-            topBar
             if offlineKept {
                 offlineBanner
                     .transition(.move(edge: .top).combined(with: .opacity))
@@ -484,48 +511,65 @@ struct L02SearchMapLive: View {
             Spacer(minLength: 0)
             bottomControls
         }
+        .padding(.top, CheinRadius.xs - 2)
         .overlay(alignment: .topTrailing) {
+            // Moved up with the row: the same 50 pt under the bar as under the old in-page row.
             layers
                 .padding(.trailing, CheinRadius.s)
-                .padding(.top, CheinHit.minimum + CheinSpace.fieldHeight + (offlineKept ? CheinSpace.rowHeight + CheinRadius.s : 0))
+                .padding(.top, CheinSpace.fieldHeight - CheinRadius.xs + (offlineKept ? CheinSpace.rowHeight + CheinRadius.s : 0))
         }
     }
 
-    private var topBar: some View {
-        HStack(spacing: CheinRadius.xs) {
-            L02Back { session.pop() }
-                .background(.ultraThinMaterial, in: Circle())
-                .accessibilityLabel(Text(L02Copy.back.l02(lang)))
-            HStack(spacing: CheinRadius.xs - 2) {
-                Image(systemName: "magnifyingglass")
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .accessibilityHidden(true)
-                TextField(
-                    "",
-                    text: $query,
-                    prompt: Text(L02MCCopy.mapSearch.l02(lang)).foregroundStyle(CheinColor.textSecondary)
-                )
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .tint(CheinColor.accent)
-                    .submitLabel(.search)
-                    .onSubmit(runSearch)
-                    .accessibilityLabel(Text(L02MCCopy.mapSearchLabel.l02(lang)))
+    /// The lane back only on a lane root (a pushed page has the system back beside the field), the field in the
+    /// middle, the filter trailing. Field and buttons bring their own glass: no second capsule (`l02OwnGlass`).
+    @ToolbarContentBuilder
+    private var barItems: some ToolbarContent {
+        if !pushed && !hostPushed {
+            ToolbarItem(placement: .l02Lead) {
+                L02Back { session.pop() }
+                    .background(.ultraThinMaterial, in: Circle())
+                    .accessibilityLabel(Text(L02Copy.back.l02(lang)))
             }
-            .padding(.horizontal, CheinRadius.s + 2)
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum + 2)
-            // zzz-a1-1219f.js `.mtop .searchf{background:rgba(118,104,88,.32)}` over the blur.
-            .background(CheinPaper.searchFillDeep, in: Capsule())
-            .background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().stroke(CheinColor.separator, lineWidth: 0.5))
+            .l02OwnGlass()
+        }
+        ToolbarItem(placement: .principal) {
+            // The bar gives a title view only its own width: without this the field shrinks to its words.
+            searchField.frame(width: L02SMLogic.fieldWidth(page: pageWidth))
+        }
+            .l02OwnGlass()
+        ToolbarItem(placement: .l02Trail) {
             L02IconButton(system: "line.3.horizontal.decrease", label: L02MCCopy.filterMap, haptic: .light) {
                 route = .filter
             }
             .background(.ultraThinMaterial, in: Circle())
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.xs - 2)
+        .l02OwnGlass()
+    }
+
+    private var searchField: some View {
+        HStack(spacing: CheinRadius.xs - 2) {
+            Image(systemName: "magnifyingglass")
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+                .accessibilityHidden(true)
+            TextField(
+                "",
+                text: $query,
+                prompt: Text(L02MCCopy.mapSearch.l02(lang)).foregroundStyle(CheinColor.textSecondary)
+            )
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textPrimary)
+                .tint(CheinColor.accent)
+                .submitLabel(.search)
+                .onSubmit(runSearch)
+                .accessibilityLabel(Text(L02MCCopy.mapSearchLabel.l02(lang)))
+        }
+        .padding(.horizontal, CheinRadius.s + 2)
+        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+        // zzz-a1-1219f.js `.mtop .searchf{background:rgba(118,104,88,.32)}` over the blur.
+        .background(CheinPaper.searchFillDeep, in: Capsule())
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().stroke(CheinColor.separator, lineWidth: 0.5))
     }
 
     /// `P.ui.offline()` with 重试连接: a re-read failed without connection; the last results stay.
@@ -656,8 +700,7 @@ struct L02SearchMapLive: View {
     /// search.js `locerr`: 定位权限未开启 and 去设置, which opens this app's page in Settings.
     private var permissionCard: some View {
         HStack(spacing: CheinRadius.s - 2) {
-            Image(systemName: "mappin")
-                .font(.chein(.body))
+            CheinPin(style: .body)
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityHidden(true)
             Text(L02MCCopy.permOff.l02(lang))
@@ -976,6 +1019,10 @@ struct L02SearchMapLive: View {
                 waitingCard = card
                 route = nil
             }
+        case .shop(let params):
+            selectedID = nil
+            route = nil
+            session.open(CheinLink.to("poi-detail"), params: params)
         }
     }
 
@@ -1258,8 +1305,7 @@ private struct L02SMCard: View {
 
     private func meta(_ icon: String, _ text: String) -> some View {
         HStack(spacing: CheinRadius.xs - 2) {
-            Image(systemName: icon)
-                .font(.chein(.footnote))
+            L02Glyph(icon, .footnote)
                 .foregroundStyle(CheinColor.textSecondary)
                 .accessibilityHidden(true)
             Text(text)

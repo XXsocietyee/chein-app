@@ -464,9 +464,6 @@
  "/api/common/uploadOSS/receipt": [
   "Core/BusinessRuntimeConfiguration.swift"
  ],
- "/api/compliance/usage-records": [
-  "Core/UsageConsentRead.swift"
- ],
  "/api/coupon/command-receipt": [
   "App/AppCompositionRoot.swift",
   "Core/CouponCommandReceipts.swift",

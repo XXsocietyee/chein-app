@@ -53,12 +53,12 @@ enum L17MyTplStatus: String, Equatable {
         }
     }
 
-    var tint: Color {
+    var tone: CheinStatusDot.Tone {
         switch self {
-        case .live: CheinColor.success
-        case .review: CheinColor.warning
-        case .draft: CheinColor.textSecondary
-        case .rejected: CheinColor.destructive
+        case .live: .ok
+        case .review: .warn
+        case .draft: .off
+        case .rejected: .red
         }
     }
 }
@@ -136,7 +136,7 @@ enum L17MyTplFixtures {
         ),
         L17MyTplRow(
             id: "imp-2", title: L17Copy("弄堂寻钟", "Lane Bell Hunt"), cover: "shanghai-slice.jpg", symbol: "gamecontroller",
-            status: .live, note: L17Copy("寻宝 · 已用在 1 个玩法模板", "Treasure hunt · Used in 1 gameplay template")
+            status: .live, note: L17Copy("寻宝 · 已用在 1 个玩法模板", "Treasure hunt · Used in 1 game template")
         ),
         L17MyTplRow(
             id: "imp-3", title: L17Copy("霓虹答题夜", "Neon Quiz Night"), cover: "city-camera.jpg", symbol: "gamecontroller",
@@ -160,8 +160,6 @@ private enum L17MyTplMetric {
     static var divider: CGFloat { CheinRadius.xs / 16 }
     /// `.r2a-mtl` list corner (22 pt).
     static var listRadius: CGFloat { CheinPaperMetric.listRadius }
-    /// `.mt-st i`: the 8 pt status dot.
-    static var dot: CGFloat { CheinRadius.xs }
 }
 
 private struct L17MyTplTarget: Identifiable, Equatable {
@@ -231,25 +229,48 @@ struct L17MyTemplates: View {
                 .padding(.horizontal, L17Metric.inset)
                 .padding(.bottom, L17Metric.block)
         }
+        // On the list only, so the dock and the undo bar do not inherit the pull.
+        .refreshable {
+            if provider?.l17SignedIn == true, !(await loadMine()), !Task.isCancelled { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
+        }
         .l17BottomBar(overlapping: CheinRadius.xs + CheinRadius.xs / 4) { dock }
         .overlay(alignment: .bottom) { undoLayer }
         .task { await loadMine() }
-        .cheinActions(
-            menu?.row.title.text(lang),
-            isPresented: Binding(get: { menu != nil }, set: { if !$0 { menu = nil } }),
-            actions: menu.map(menuActions) ?? []
-        )
-        .cheinAlert(
-            confirm.map { L17Copy("删除「\($0.row.title.zh)」？", "Delete “\($0.row.title.en)”?").text(lang) } ?? "",
-            message: confirm.map { deleteMessage($0.list).text(lang) },
-            isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
-            actions: confirm.map { target in
-                [CheinPopupAction(L17Copy("删除", "Delete").text(lang), role: .destructive) { delete(target) }]
-            } ?? []
-        )
+        .overlay { popups }
         .cheinHaptic(.light, trigger: menuTick)
         .cheinHaptic(.warning, trigger: destructiveTick)
         .cheinHaptic(.light, trigger: undoTick)
+    }
+
+    /// The row menu and 删除这个模板？ in the kit hosts: 删除 is chosen while the menu is still closing, and the system
+    /// drops an alert presented in that moment. The alert host waits until the menu has left the screen.
+    @ViewBuilder
+    private var popups: some View {
+        if let target = menu {
+            CheinActionsHost(
+                target.row.title.text(lang),
+                actions: menuActions(target).map { item in
+                    CheinPopupAction(item.title, role: item.role) {
+                        menu = nil
+                        item.action()
+                    }
+                },
+                onClose: { if menu == target { menu = nil } }
+            )
+            .id(target.id)
+        }
+        if let target = confirm {
+            CheinAlertHost(
+                L17Copy("删除「\(target.row.title.zh)」？", "Delete “\(target.row.title.en)”?").text(lang),
+                message: deleteMessage(target.list).text(lang),
+                actions: [CheinPopupAction(L17Copy("删除", "Delete").text(lang), role: .destructive) {
+                    confirm = nil
+                    delete(target)
+                }],
+                onClose: { if confirm == target { confirm = nil } }
+            )
+            .id(target.id)
+        }
     }
 
     // MARK: states
@@ -292,6 +313,8 @@ struct L17MyTemplates: View {
             titles: shown.map { item in L17Copy("\(item.title.zh) \(rows(item).count)", "\(item.title.en) \(rows(item).count)") },
             selection: selection
         )
+        // As far under the large title as the tabs of 模板货架.
+        .padding(.top, CheinRadius.xs)
         .accessibilityLabel(Text(L17Copy("我的模板", "My templates").text(lang)))
     }
 
@@ -427,7 +450,7 @@ struct L17MyTemplates: View {
                         Text(row.title.text(lang))
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
-                            .lineLimit(1)
+                            .l17OneLine()
                             .truncationMode(.tail)
                         // `.mt-st` dot + word, `·`, then the note on one line (kobra Item subtitle).
                         HStack(spacing: CheinRadius.xs * 0.75) {
@@ -450,6 +473,7 @@ struct L17MyTemplates: View {
             }
             .buttonStyle(L17PressStyle())
             .accessibilityElement(children: .combine)
+            .cheinMenuSource()
 
             Button { showMenu(row, in: list) } label: {
                 Image(systemName: "ellipsis")
@@ -462,6 +486,7 @@ struct L17MyTemplates: View {
             }
             .buttonStyle(L17PressStyle())
             .accessibilityLabel(Text(L17Copy("管理", "Manage").text(lang)))
+            .cheinMenuSource()
         }
         .padding(.vertical, CheinRadius.s)
         .padding(.leading, L17Metric.inset)
@@ -469,17 +494,11 @@ struct L17MyTemplates: View {
         .frame(minHeight: CheinSpace.rowHeight)
     }
 
+    /// The kit's dot: the states differ by shape as on orders and invoices, and none is red.
     private func dot(_ status: L17MyTplStatus) -> some View {
-        HStack(spacing: CheinRadius.xs * 0.75) {
-            Circle()
-                .fill(status.tint)
-                .frame(width: L17MyTplMetric.dot, height: L17MyTplMetric.dot)
-                .accessibilityHidden(true)
-            Text(status.label.text(lang))
-                .foregroundStyle(CheinColor.textSecondary)
-                .lineLimit(1)
-        }
-        .fixedSize()
+        CheinStatusDot(status.label.text(lang), tone: status.tone)
+            .lineLimit(1)
+            .fixedSize()
     }
 
     // MARK: actions
@@ -528,11 +547,11 @@ struct L17MyTemplates: View {
             }
         case .fav:
             list.append(CheinPopupAction(L17Copy("查看", "View").text(lang)) { openDetail(row) })
-            list.append(CheinPopupAction(L17Copy("用它发布主题", "Publish a topic with it").text(lang)) { session.go("publish-topic") })
+            list.append(CheinPopupAction(L17Copy("用它发布主题", "Publish a theme with it").text(lang)) { session.go("publish-topic") })
             list.append(CheinPopupAction(L17Copy("取消收藏", "Remove from favorites").text(lang), role: .destructive) { unfavourite(row) })
         case .imported:
             if row.status == .live {
-                list.append(CheinPopupAction(L17Copy("用它做玩法模板", "Make a gameplay template with it").text(lang)) {
+                list.append(CheinPopupAction(L17Copy("用它做玩法模板", "Make a game template with it").text(lang)) {
                     session.go("template-editor", params: ["game": "import"])
                 })
             }
@@ -545,8 +564,8 @@ struct L17MyTemplates: View {
 
     private func deleteMessage(_ list: L17MyTplList) -> CheinCopy {
         list == .imported
-            ? L17Copy("已经用了它的玩法模板会停用这一关", "Gameplay templates using it will turn this step off")
-            : L17Copy("删除后不能恢复，已经用了它的主题不受影响", "This can't be undone. Topics already using it aren't affected")
+            ? L17Copy("已经用了它的玩法模板会停用这一关", "Game templates using it will turn this step off")
+            : L17Copy("删除后不能恢复，已经用了它的主题不受影响", "This can't be undone. Themes already using it aren't affected")
     }
 
     private func askDelete(_ target: L17MyTplTarget) {
@@ -629,8 +648,10 @@ struct L17MyTemplates: View {
     }
 
     /// The signed-in user's own templates; favourites and imported games have no live read yet (fixtures).
-    private func loadMine() async {
-        guard let provider, provider.l17SignedIn else { return }
+    /// True when the server answered; a failed read keeps the shown rows (pull to refresh says 刷新失败，请重试).
+    @discardableResult
+    private func loadMine() async -> Bool {
+        guard let provider, provider.l17SignedIn else { return false }
         if liveMine == nil { livePhase = "loading" }
         switch await provider.l17MyProjects(kind: "template") {
         case .loaded(let rows):
@@ -638,20 +659,23 @@ struct L17MyTemplates: View {
                 let laneID = "live-\(live.kind)-\(live.id)"
                 L17LiveCache.projectRefs[laneID] = (live.kind, live.id)
                 return L17MyTplRow(
-                    id: laneID, gameID: laneID, title: L17Live.copy(live.title), cover: nil, symbol: "sparkles",
+                    id: laneID, gameID: laneID, title: L17Live.copy(live.title), cover: L17Pic.liveRowCover(live.title), symbol: "sparkles",
                     status: Self.status(live),
                     note: live.state == "offline" ? L17Copy("已下架 · 可以重新发布", "Taken down · You can publish again") : L17Live.copy(live.when),
                     live: true, serverState: live.state, serverID: live.kind == "template" ? live.id : nil
                 )
             }
             livePhase = "normal"
+            return true
         case .empty:
             liveMine = []
             livePhase = "normal"
+            return true
         case .failed:
             livePhase = liveMine == nil ? "error" : "normal"
+            return false
         case .loading:
-            break
+            return false
         }
     }
 

@@ -89,14 +89,14 @@ extension L06ChatView {
             items.append(L06MenuItem("查看俱乐部主页", "View club page") { session.go("club-detail", context: ["id": club]) })
         }
         items.append(L06MenuItem("在当前频道中搜索", "Search in this channel") { sheet = .search })
-        items.append(L06MenuItem(model.muted ? "恢复通知" : "频道免打扰", model.muted ? "Restore notifications" : "Mute channel") { toggleRoomMute() })
+        items.append(L06MenuItem(model.muted ? "恢复通知" : "频道免打扰", model.muted ? "Unmute channel" : "Mute channel") { toggleRoomMute() })
         session.showMenu(nil, items: items)
     }
 
     func toggleRoomMute() {
         withAnimation(CheinMotion.sheet) { model.muted.toggle() }
         if model.muted {
-            session.toast("已开启免打扰 · @提及仍会提醒", "Do Not Disturb on · @mentions still notify you", haptic: .selection)
+            session.toast("已开启免打扰 · @提及仍会提醒", "Muted · @mentions still notify you", haptic: .selection)
         } else {
             session.toast("已恢复通知", "Notifications restored", haptic: .selection)
         }
@@ -167,7 +167,7 @@ extension L06ChatView {
             Image(systemName: "bell.slash")
                 .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(CheinColor.accent)
-            L06Label(live.isOn ? CheinCopy(zh: "已开启免打扰", en: "Do Not Disturb on") : CheinCopy(zh: "已开启免打扰，@提及仍会提醒", en: "Do Not Disturb on; @mentions still notify you"), style: .footnote, color: CheinColor.textSecondary)
+            L06Label(live.isOn ? CheinCopy(zh: "已开启免打扰", en: "Muted") : CheinCopy(zh: "已开启免打扰，@提及仍会提醒", en: "Muted; @mentions still notify you"), style: .footnote, color: CheinColor.textSecondary)
             Spacer(minLength: CheinRadius.xs)
             Button {
                 if live.isOn {
@@ -175,7 +175,7 @@ extension L06ChatView {
                     return
                 }
                 withAnimation(CheinMotion.sheet) { model.muted = false }
-                session.toast("已关闭免打扰", "Do Not Disturb turned off", haptic: .selection)
+                session.toast("已关闭免打扰", "Unmuted", haptic: .selection)
             } label: {
                 L06Label(CheinCopy(zh: "恢复提醒", en: "Unmute"), style: .footnote, weight: .semibold, color: CheinColor.primaryText)
                     .padding(.horizontal, CheinRadius.s)

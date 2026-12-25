@@ -88,6 +88,16 @@ public struct TemplateOwnShelfStateProjection: Decodable, Equatable {
     private init(personal: Personal, market: Market, marketReason: String?) {
         self.personal = personal; self.market = market; self.marketReason = marketReason
     }
+    /// The state code of a 我的项目 row for an own template; nil when the server's review state can't be read.
+    public func projectState(publishStatus: Int?) -> String? {
+        switch personal {
+        case .draft: return "draft"
+        case .reviewing: return "pending"
+        case .rejected: return "rejected"
+        case .approved: return publishStatus == 0 ? "offline" : publishStatus == 1 ? "running" : nil
+        case .unknown: return nil
+        }
+    }
     private enum Keys: String, CodingKey {
         case draftStatus, status, checkStatus, marketTemplateId, marketStatus, marketPublishStatus, marketReason
     }
@@ -242,6 +252,24 @@ public struct TemplateOwnShelfPage {
         guard owner == currentSession(), adapter.canRead else { leave(); owner = currentSession(); return }
         guard !busy, hasMore, page < TemplateOwnShelfPage.maximumPages else { return }
         await fetch(page: page + 1)
+    }
+    /// Reads the shelf from its first page to its last. False when any page failed: a list that is cut short would
+    /// look complete.
+    public func refreshAll() async -> Bool {
+        await refresh()
+        // A shelf that cannot read at all leaves without rows or a message (page stays 0).
+        guard page > 0 else { return false }
+        while hasMore, !Task.isCancelled {
+            let read = page
+            await loadMore()
+            guard page > read else { return false }
+        }
+        guard !Task.isCancelled else { return false }
+        // `pageLimit` = the most the shelf reads; every other key except `empty` is a failed read.
+        switch messageKey {
+        case nil, "templateAuthor.shelf.empty", "templateAuthor.shelf.pageLimit": return true
+        default: return false
+        }
     }
     private func fetch(page requested: Int) async {
         guard !Task.isCancelled, adapter.canRead else { leave(); return }

@@ -322,7 +322,11 @@ struct TemplateEditorScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 gameRow
                 if EditorGames.find(draft.game) != nil, draft.game != "album", draft.game != "bingo" {
-                    choiceRow(CheinCopy(zh: "呈现方式", en: "Display style"), value: presentCopy) { overlay = .choice("present") }
+                    if onlyFullscreen {
+                        valueRow(CheinCopy(zh: "呈现方式", en: "Display style"), value: presentCopy)
+                    } else {
+                        choiceRow(CheinCopy(zh: "呈现方式", en: "Display style"), value: presentCopy) { overlay = .choice("present") }
+                    }
                 }
             }
             .padding(.vertical, -6)
@@ -522,7 +526,7 @@ struct TemplateEditorScreen: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(minWidth: CheinSpace.cardGap + 4, minHeight: CheinSpace.cardGap + 4)
                     .background(CheinColor.strong, in: CheinRadius.continuous(CheinRadius.xs))
-                L18Label(copy: CheinCopy(zh: "时间节点", en: "Timeline node"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+                L18Label(copy: CheinCopy(zh: "时间节点", en: "Timeline point"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
                 Spacer(minLength: 0)
                 Image(systemName: "line.3.horizontal")
                     .font(.chein(.footnote, weight: .semibold))
@@ -533,7 +537,7 @@ struct TemplateEditorScreen: View {
             .contentShape(Rectangle())
             .accessibilityElement(children: .combine)
             .accessibilityHint(Text(CheinCopy(zh: "长按拖动排序，拖到底部删除", en: "Hold and drag to reorder; drag to the bottom to delete").text(lang)))
-            EditorBox(text: beatText(index), placeholder: CheinCopy(zh: "这一刻发生了什么？写下玩家此时读到的片段…", en: "What happened at this moment? Write what the player reads here…"), label: CheinCopy(zh: "时间节点内容", en: "Timeline node content"))
+            EditorBox(text: beatText(index), placeholder: CheinCopy(zh: "这一刻发生了什么？写下玩家此时读到的片段…", en: "What happened at this moment? Write what the player reads here…"), label: CheinCopy(zh: "时间节点内容", en: "Timeline point content"))
             EditorLine(text: beatTag(index), placeholder: CheinCopy(zh: "时刻标签，如「此刻」", en: "Moment label, like \"Right now\""), label: CheinCopy(zh: "时刻标签", en: "Moment label"))
             HStack {
                 L18Label(copy: CheinCopy(zh: "配图（最多 6 张）", en: "Images (up to 6)"), style: .footnote, color: CheinColor.textSecondary)
@@ -860,7 +864,7 @@ struct TemplateEditorScreen: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 L18Label(copy: couponCopy?.title ?? CheinCopy(zh: "选择优惠券", en: "Choose a coupon"), style: .body, weight: .semibold)
-                                L18Label(copy: couponCopy?.sub ?? CheinCopy(zh: "从我已发布的券里选，节点完成奖励", en: "Pick from my published coupons as a node-completion reward"), style: .footnote, color: CheinColor.textTertiary)
+                                L18Label(copy: couponCopy?.sub ?? CheinCopy(zh: "从我已发布的券里选，节点完成奖励", en: "Pick from my published coupons as a stop-completion reward"), style: .footnote, color: CheinColor.textTertiary)
                             }
                             Spacer(minLength: CheinSpace.side)
                             Image(systemName: "chevron.right").foregroundStyle(CheinColor.textTertiary)
@@ -1019,8 +1023,8 @@ struct TemplateEditorScreen: View {
         return banner(
             "doc.text",
             CheinCopy(
-                zh: stamp.map { "草稿已保存 · 今天 \($0)" } ?? "草稿已保存",
-                en: stamp.map { "Draft saved · Today \($0)" } ?? "Draft saved"
+                zh: stamp.map { "草稿已保存 · \($0)" } ?? "草稿已保存",
+                en: stamp.map { "Draft saved · \($0)" } ?? "Draft saved"
             ),
             CheinCopy(zh: "可以随时回到模板库继续编辑。", en: "You can return to the template library to keep editing anytime."),
             CheinColor.accent
@@ -1422,11 +1426,12 @@ struct TemplateEditorScreen: View {
     /// Live: the server's categories (none offered when they did not load); the review host: the page's own list.
     private var catChoices: [EditorCat] { liveBuild ? serverCats : EditorGames.cats }
 
-    /// Live: `l18Options(.topicCategories)` (`/api/category/list`). Without it 完成 from a story still saves.
+    /// Live: `l18Options(.templateCategories)` (`/api/category/list`, the stop games' type 4). Without it 完成 from a
+    /// story still saves.
     private func loadCategories() async {
         guard let data = CheinData.resolve(L18PublishData.self) else { return }
         if serverCats.isEmpty { catsRead = "loading" }
-        let answer: CheinLoad<[L18PublishOption]> = await data.l18Options(.topicCategories)
+        let answer: CheinLoad<[L18PublishOption]> = await data.l18Options(.templateCategories)
         switch answer {
         case .loaded(let rows):
             let cats = rows.filter { $0.id > 0 }.map { EditorGames.serverCat(id: $0.id, name: $0.name) }
@@ -1671,6 +1676,17 @@ struct TemplateEditorScreen: View {
             .frame(minHeight: CheinSpace.rowHeight)
         }
         .buttonStyle(L18PressStyle())
+    }
+
+    /// The same row with nothing to choose: no chevron, not a button.
+    private func valueRow(_ title: CheinCopy, value: CheinCopy) -> some View {
+        HStack {
+            L18Label(copy: title, style: .body)
+            Spacer(minLength: CheinSpace.side)
+            L18Label(copy: value, style: .subhead, color: CheinColor.textSecondary)
+        }
+        .frame(minHeight: CheinSpace.rowHeight)
+        .accessibilityElement(children: .combine)
     }
 
     private func addLabel(_ title: CheinCopy) -> some View {
@@ -1995,7 +2011,7 @@ struct TemplateEditorScreen: View {
 
     private func addBeatImage(_ index: Int) {
         guard draft.beats[index].images.count < 6 else {
-            report(CheinCopy(zh: "每个节点最多6张", en: "Up to 6 per node"))
+            report(CheinCopy(zh: "每个节点最多6张", en: "Up to 6 per stop"))
             return
         }
         if liveBuild {
@@ -2368,8 +2384,7 @@ struct TemplateEditorScreen: View {
             report(CheinCopy(zh: "模板草稿已保存", en: "Template draft saved"))
         case .rejected(let message):
             warnTick += 1
-            let line = message.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : CheinCopy(zh: $0, en: $0) }
-            outcome = .rejected(line)
+            outcome = .rejected(L18Reason.words(message, else: CheinCopy(zh: "内容已保留，请重试", en: "Your changes are kept. Try again")))
             live = "failed"
         case .notSent:
             warnTick += 1
@@ -2706,15 +2721,20 @@ struct TemplateEditorScreen: View {
     }
     private func zh(_ message: String) -> CheinCopy { CheinCopy(zh: message, en: EditorDraft.errorEnglish(message)) }
 
+    /// The chosen game only plays full screen (Core `presentationRequiresFullscreen`; the save sends 整屏 for it).
+    private var onlyFullscreen: Bool {
+        CheinData.resolve(L18PublishData.self)?.l18GameNeedsFullscreen(draft.game) ?? false
+    }
+
     private var presentCopy: CheinCopy {
-        draft.present == "fullscreen" ? CheinCopy(zh: "整屏", en: "Full screen") : CheinCopy(zh: "内嵌故事流", en: "Embedded story feed")
+        draft.present == "fullscreen" || onlyFullscreen ? CheinCopy(zh: "整屏", en: "Full screen") : CheinCopy(zh: "内嵌故事流", en: "Embedded story feed")
     }
 
     private var joinCopy: (title: CheinCopy, sub: CheinCopy) {
         switch draft.join {
         case "direct": return (CheinCopy(zh: "直接参与", en: "Join directly"), CheinCopy(zh: "直接开始", en: "Start now"))
         case "scan": return (CheinCopy(zh: "扫码参与", en: "Scan to join"), CheinCopy(zh: "扫现场码后开始", en: "Starts after scanning the on-site code"))
-        default: return (CheinCopy(zh: "定位到达", en: "Arrive by location"), CheinCopy(zh: "到达节点后开始", en: "Starts after reaching the node"))
+        default: return (CheinCopy(zh: "定位到达", en: "Arrive by location"), CheinCopy(zh: "到达节点后开始", en: "Starts after reaching the stop"))
         }
     }
 
@@ -3164,7 +3184,7 @@ private struct EditorPreview: View {
                     .padding(.top, CheinSpace.sectionTop)
                     .modifier(L18TplRise())
                 L18Label(copy: CheinCopy(zh: "任务完成！", en: "Task complete!"), style: .title2, weight: .bold, align: .center)
-                L18Label(copy: CheinCopy(zh: "你解开了这个节点的秘密", en: "You've solved this node's secret"), style: .body, color: CheinColor.textSecondary, align: .center)
+                L18Label(copy: CheinCopy(zh: "你解开了这个节点的秘密", en: "You've solved this stop's secret"), style: .body, color: CheinColor.textSecondary, align: .center)
                 CheinButton((draft.modules.contains("reward") && (draft.rwCoupon || draft.rwMedal) ? CheinCopy(zh: "领取奖励", en: "Claim reward") : CheinCopy(zh: "完成", en: "Done")).text(lang)) { shift(1) }
             }
             .frame(maxWidth: .infinity)
@@ -3174,7 +3194,7 @@ private struct EditorPreview: View {
                 rewardRow(coupon.title, coupon.sub, "券")
             }
             if draft.rwMedal, !draft.medalName.isEmpty {
-                rewardRow(CheinCopy(zh: draft.medalName, en: L18English.of(draft.medalName)), CheinCopy(zh: draft.medalStyle == "enamel" ? "3D 珐琅勋章" : "二维发光勋章", en: draft.medalStyle == "enamel" ? "3D enamel medal" : "Flat glow medal"), "章", picture: draft.medalImg, ink: CheinColor.accent)
+                rewardRow(CheinCopy(zh: draft.medalName, en: L18English.of(draft.medalName)), CheinCopy(zh: draft.medalStyle == "enamel" ? "3D 珐琅勋章" : "二维发光勋章", en: draft.medalStyle == "enamel" ? "3D enamel badge" : "Flat glow badge"), "章", picture: draft.medalImg, ink: CheinColor.accent)
             }
             if !(draft.rwCoupon && EditorGames.coupon(draft.coupon) != nil) && !(draft.rwMedal && !draft.medalName.isEmpty) {
                 // Prototype fallback row: gift tile + 未配置奖励模块.
@@ -3241,7 +3261,7 @@ private struct EditorPreview: View {
             .transition(.l18TplInsert)
         } else if EditorGames.find(play.game) == nil {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L18Label(copy: CheinCopy(zh: "本节点无需验证，点击下方按钮即可完成", en: "This node needs no verification. Tap the button below to complete it"), style: .title3, weight: .bold)
+                L18Label(copy: CheinCopy(zh: "本节点无需验证，点击下方按钮即可完成", en: "This stop needs no verification. Tap the button below to complete it"), style: .title3, weight: .bold)
                 CheinButton(CheinCopy(zh: "完成任务", en: "Complete task").text(lang), action: submit)
             }
             .padding(CheinSpace.side)
@@ -3543,7 +3563,7 @@ private struct PreviewPlay: Equatable {
         case "challenge": CheinCopy(zh: "点位任务", en: "Spot tasks")
         case "complete": CheinCopy(zh: "任务完成", en: "Task complete")
         case "reward": CheinCopy(zh: "获得奖励", en: "Earn rewards")
-        default: CheinCopy(zh: "到达节点", en: "Reach node")
+        default: CheinCopy(zh: "到达节点", en: "Reach stop")
         }
     }
 }
@@ -3829,7 +3849,7 @@ private struct EditorDraft: Equatable, Codable {
         case "请选择优惠券": "Choose a coupon"
         case "勋章需同时上传图片和名称": "A badge needs both an image and a name"
         case "请上传音频文件": "Upload an audio file"
-        case "请至少写一个时间节点": "Add at least one time node"
+        case "请至少写一个时间节点": "Add at least one timeline point"
         default: message
         }
     }
@@ -4028,8 +4048,8 @@ private enum EditorGames {
     static func tool(_ key: String) -> EditorGameTool? { tools.first { $0.key == key } }
 
     static let modules: [EditorModule] = [
-        EditorModule(key: "finish", title: CheinCopy(zh: "玩法", en: "Games"), sub: CheinCopy(zh: "选一个玩法，这是节点体验的核心", en: "Pick a game mode. It's the core of the node experience"), symbol: "checkmark", ink: CheinPaper.leadWell),
-        EditorModule(key: "reward", title: CheinCopy(zh: "完成奖励", en: "Completion reward"), sub: CheinCopy(zh: "优惠券 / 勋章", en: "Coupons / Badges"), symbol: "gift", ink: CheinPaper.leadWell),
+        EditorModule(key: "finish", title: CheinCopy(zh: "玩法", en: "Games"), sub: CheinCopy(zh: "选一个玩法，这是节点体验的核心", en: "Pick a game mode. It's the core of the stop experience"), symbol: "checkmark", ink: CheinPaper.leadWell),
+        EditorModule(key: "reward", title: CheinCopy(zh: "完成奖励", en: "Completion reward"), sub: CheinCopy(zh: "优惠券 / 勋章", en: "Coupons / badges"), symbol: "gift", ink: CheinPaper.leadWell),
         EditorModule(key: "story", title: CheinCopy(zh: "剧情故事", en: "Story"), sub: CheinCopy(zh: "到达后的剧情", en: "Story after arrival"), symbol: "pencil", ink: CheinPaper.leadWell),
         EditorModule(key: "voice", title: CheinCopy(zh: "语音讲解", en: "Audio narration"), sub: CheinCopy(zh: "上传一段音频导览", en: "Upload an audio guide"), symbol: "play.fill", ink: CheinPaper.leadWell)
     ]
@@ -4073,7 +4093,7 @@ private enum EditorGames {
         switch key {
         case "c1": return (CheinCopy(zh: "满 50 减 10", en: "Spend 50, get 10 off"), CheinCopy(zh: "街角咖啡 · 节点完成奖励", en: "Corner cafe · stop completion reward"))
         case "c2": return (CheinCopy(zh: "饮品第二杯半价", en: "Second drink half price"), CheinCopy(zh: "老城茶馆 · 节点完成奖励", en: "Old town teahouse · stop completion reward"))
-        case "c3": return (CheinCopy(zh: "全场 9 折券", en: "10% off coupon for the whole session"), CheinCopy(zh: "城瘾小铺 · 节点完成奖励", en: "Chein Shop · Node completion rewards"))
+        case "c3": return (CheinCopy(zh: "全场 9 折券", en: "10% off coupon for the whole session"), CheinCopy(zh: "城瘾小铺 · 节点完成奖励", en: "Chein Shop · Stop completion rewards"))
         default: return nil
         }
     }
@@ -4088,7 +4108,7 @@ private enum EditorGames {
         case "join":
             return EditorChoice(title: CheinCopy(zh: "参与方式", en: "How to participate"), value: draft.join, options: [
                 EditorChoiceOption(key: "direct", title: CheinCopy(zh: "直接参与", en: "Join directly"), sub: CheinCopy(zh: "直接开始", en: "Start now")),
-                EditorChoiceOption(key: "gps", title: CheinCopy(zh: "定位到达", en: "Arrive by location"), sub: CheinCopy(zh: "到达节点后开始", en: "Starts after reaching the node")),
+                EditorChoiceOption(key: "gps", title: CheinCopy(zh: "定位到达", en: "Arrive by location"), sub: CheinCopy(zh: "到达节点后开始", en: "Starts after reaching the stop")),
                 EditorChoiceOption(key: "scan", title: CheinCopy(zh: "扫码参与", en: "Scan to join"), sub: CheinCopy(zh: "扫现场码后开始", en: "Starts after scanning the on-site code"))
             ])
         case "roll":

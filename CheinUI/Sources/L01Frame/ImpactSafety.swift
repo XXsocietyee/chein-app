@@ -437,6 +437,7 @@ struct L01ImpactDivider: View {
 struct ImpactMonthPage: View {
     let state: String
     @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinPushedPage) private var pushed
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     @StateObject private var deck = L01Deck()
@@ -518,7 +519,7 @@ struct ImpactMonthPage: View {
     private func liveBody(_ value: CheinLoad<L01LiveMonth>) -> some View {
         if !liveSignedIn {
             L01ClubsStateBox(
-                symbol: "person",
+                symbol: "person.fill",
                 title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
                 detail: CheinCopy(zh: "登录后查看本月足迹", en: "Sign in to see this month"),
                 actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
@@ -548,6 +549,12 @@ struct ImpactMonthPage: View {
         }
     }
 
+    private var shareCardButton: some View {
+        L01IconButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享本月足迹卡", en: "Share this month's footprint card")) {
+            openCard()
+        }
+    }
+
     private var month: L01Fixtures.Month { state == "first-month" ? L01Fixtures.monthFirst : L01Fixtures.monthNormal }
     private var mine: [L01Fixtures.Building] { state == "first-month" ? Array(L01Fixtures.buildings.prefix(2)) : L01Fixtures.buildings }
     private var whole: Int { Int(month.km) }
@@ -556,25 +563,35 @@ struct ImpactMonthPage: View {
     var body: some View {
         L01Scroll {
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    CheinBackButton { session.back() }
-                    Spacer(minLength: CheinSpace.side)
-                    // The share card draws prototype numbers only, so a live page leaves it out.
+                if pushed {
+                    // FRAME-STACK-29: a system push; title and share go into the system bar.
+                    // The live page has no share: then no bar item at all (an item without content is an empty circle).
                     if shown == nil {
-                        L01IconButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享本月足迹卡", en: "Share this month's card")) {
-                            openCard()
-                        }
-                        .background(CheinColor.textPrimary.opacity(0.06), in: Circle())
-                        .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
+                        Color.clear.frame(height: 0).accessibilityHidden(true)
+                            .l01SystemTitle(CheinCopy(zh: "本月足迹", en: "This month")) { shareCardButton }
+                    } else {
+                        Color.clear.frame(height: 0).accessibilityHidden(true)
+                            .l01SystemTitle(CheinCopy(zh: "本月足迹", en: "This month")) { EmptyView() }
                     }
-                }
-                .padding(.horizontal, CheinSpace.side)
-                L01Text(CheinCopy(zh: "本月足迹", en: "This month"))
-                    .font(.chein(.largeTitle, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                } else {
+                    HStack {
+                        CheinBackButton { session.back() }
+                        Spacer(minLength: CheinSpace.side)
+                        // The share card draws prototype numbers only, so a live page leaves it out.
+                        if shown == nil {
+                            shareCardButton
+                                .background(CheinColor.textPrimary.opacity(0.06), in: Circle())
+                                .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
+                        }
+                    }
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinRadius.s)
-                    .accessibilityAddTraits(.isHeader)
+                    L01Text(CheinCopy(zh: "本月足迹", en: "This month"))
+                        .font(.chein(.largeTitle, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.bottom, CheinRadius.s)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 // `.r5-kick`: the month in accent
                 if let dateLine {
                     G1BKicker(text: dateLine)
@@ -589,13 +606,13 @@ struct ImpactMonthPage: View {
                     L01ClubsStateBox(
                         symbol: "exclamationmark.triangle",
                         title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
-                        detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
+                        detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
                         actionTitle: CheinCopy(zh: "重试", en: "Retry"),
                         halo: true
                     ) { session.setState("impact-month", "normal") }
                 } else if state == "signed-out" {
                     L01ClubsStateBox(
-                        symbol: "person",
+                        symbol: "person.fill",
                         title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
                         detail: CheinCopy(zh: "登录后查看本月足迹", en: "Sign in to see this month"),
                         actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
@@ -733,7 +750,7 @@ struct ImpactMonthPage: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(CheinCopy(
             zh: "这个月你走了 \(month.km) 公里，光顾了 \(month.shops) 家独立小店",
-            en: "This month you walked \(month.km) km and supported \(month.shops) independent shops"
+            en: "This month you walked \(month.km) km and supported \(month.shops) independent \(month.shops == 1 ? "shop" : "shops")"
         ).text(lang)))
     }
 
@@ -903,7 +920,7 @@ struct ImpactMonthPage: View {
                     HStack(spacing: 0) {
                         G1BRow(
                             title: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"),
-                            subtitle: CheinCopy(zh: "一起走了 \(month.club) 次", en: "\(month.club) walks together"),
+                            subtitle: CheinCopy(zh: "一起走了 \(month.club) 次", en: "\(month.club) \(month.club == 1 ? "walk" : "walks") together"),
                             chevron: false,
                             action: { session.open(CheinLink.to("club-detail"), params: ["id": "c1"]) }
                         ) {
@@ -1076,14 +1093,14 @@ struct ImpactCardSheet: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(CheinCopy(
             zh: "足迹卡：\(month.km) 公里，\(month.shops) 家独立小店，\(month.years) 个建筑年份",
-            en: "Share card: \(month.km) km, \(month.shops) independent shops, \(month.years) building years"
+            en: "Share card: \(month.km) km, \(month.shops) independent \(month.shops == 1 ? "shop" : "shops"), \(month.years) building \(month.years == 1 ? "year" : "years")"
         ).text(lang)))
     }
 
     private var cardShops: Text {
         let count = Text(" \(month.shops) ").font(.chein(.title3, weight: .heavy)).fontDesign(.default).foregroundStyle(CheinColor.warning)
         if lang == .en {
-            return Text("and") + count + Text("independent shops along the way")
+            return Text("and") + count + Text(month.shops == 1 ? "independent shop along the way" : "independent shops along the way")
         }
         return Text("一路光顾了") + count + Text("家独立小店")
     }
@@ -1180,7 +1197,7 @@ struct ImpactMemoryPage: View {
                     L01ClubsStateBox(
                         symbol: "exclamationmark.triangle",
                         title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
-                        detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
+                        detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
                         actionTitle: CheinCopy(zh: "重试", en: "Retry"),
                         halo: true
                     ) { session.setState("impact-memory", "normal") }
@@ -1208,7 +1225,7 @@ struct ImpactMemoryPage: View {
                         CheinCopy(zh: "全部", en: "All"),
                         CheinCopy(zh: "1900 前", en: "Before 1900"),
                         CheinCopy(zh: "1900–1929", en: "1900–1929"),
-                        CheinCopy(zh: "1930 后", en: "1930 on")
+                        CheinCopy(zh: "1930 后", en: "1930+")
                     ],
                     index: $session.memoryEra
                 ) { _ in
@@ -1349,7 +1366,7 @@ struct ImpactMemoryPage: View {
             popCard(
                 year: dot.year,
                 title: CheinCopy(zh: "其他玩家的发现", en: "Found by other players"),
-                detail: CheinCopy(zh: "\(dot.count) 位玩家确认", en: "Confirmed by \(dot.count) players"),
+                detail: CheinCopy(zh: "\(dot.count) 位玩家确认", en: "Confirmed by \(dot.count) \(dot.count == 1 ? "player" : "players")"),
                 mine: false
             )
             .id(id)
@@ -1541,6 +1558,7 @@ struct ImpactMemoryPage: View {
                 ) {
                     G1BIconTile(symbol: "person.fill", tint: G1BTone.stoneTile)
                 }
+                .cheinMenuSource()
             }
             G1BList {
                 G1BRow(title: CheinCopy(zh: "撤回我的全部贡献", en: "Withdraw all my finds"), destructive: true, chevron: false, action: {
@@ -1651,6 +1669,7 @@ private struct L01SafetyAvatar: View {
 struct SafetySharePage: View {
     let state: String
     @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinPushedPage) private var pushed
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     @ScaledMetric(relativeTo: .largeTitle) private var countdownSize: CGFloat = 56
@@ -1666,13 +1685,19 @@ struct SafetySharePage: View {
     var body: some View {
         L01Scroll {
             VStack(alignment: .leading, spacing: 0) {
-                CheinBackButton { session.back() }
-                    .padding(.leading, CheinRadius.xs)
-                L01Text(CheinCopy(zh: "夜行安全", en: "Night Walk Safety"))
-                    .font(.chein(.largeTitle, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, CheinSpace.side)
-                    .accessibilityAddTraits(.isHeader)
+                if pushed {
+                    // FRAME-STACK-29: a system push; the title goes into the system bar.
+                    Color.clear.frame(height: 0).accessibilityHidden(true)
+                        .l01SystemTitle(CheinCopy(zh: "夜行安全", en: "Night safety")) { EmptyView() }
+                } else {
+                    CheinBackButton { session.back() }
+                        .padding(.leading, CheinRadius.xs)
+                    L01Text(CheinCopy(zh: "夜行安全", en: "Night safety"))
+                        .font(.chein(.largeTitle, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .padding(.horizontal, CheinSpace.side)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 ZStack(alignment: .top) {
                     if session.sharing {
                         manage
@@ -1766,7 +1791,7 @@ struct SafetySharePage: View {
             ) { start() }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, 22)
-            L01Text(CheinCopy(zh: "结束后 24 小时内删除路线", en: "Route deleted within 24 h after"))
+            L01Text(CheinCopy(zh: "结束后 24 小时内删除路线", en: "Route deleted within 24 h of ending"))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
                 .multilineTextAlignment(.center)
@@ -1898,7 +1923,7 @@ struct SafetySharePage: View {
 
     private var durationNote: CheinCopy {
         switch session.safetyDur {
-        case 0: CheinCopy(zh: "到达外滩源后自动结束", en: "Ends automatically when you reach the Bund Origin")
+        case 0: CheinCopy(zh: "到达外滩源后自动结束", en: "Ends automatically when you reach Rockbund")
         case 1: CheinCopy(zh: "1 小时后自动结束", en: "Ends automatically after 1 hour")
         default: CheinCopy(zh: "一直共享，直到你关闭；每过 1 小时会提醒你一次", en: "Keeps sharing until you turn it off — we'll remind you every hour")
         }
@@ -1909,7 +1934,7 @@ struct SafetySharePage: View {
         var en = "Explorer is walking at night and shared their live route with you."
         if session.seeETA {
             zh += "预计 21:40 到达外滩源。"
-            en += " Expected at the Bund Origin around 21:40."
+            en += " Expected at Rockbund around 21:40."
         }
         if session.seeBattery {
             zh += "手机电量 64%。"
@@ -2049,10 +2074,10 @@ struct SafetySharePage: View {
         switch session.safetyDur {
         case 0:
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs - 2) {
-                L01Text(CheinCopy(zh: "到达外滩源", en: "Until you arrive"))
+                L01Text(CheinCopy(zh: "到达外滩源", en: "Until you reach Rockbund"))
                     .font(.chein(.title2, weight: .heavy))
                     .foregroundStyle(CheinColor.textPrimary)
-                L01Text(CheinCopy(zh: "后自动结束", en: "the Bund Origin"))
+                L01Text(CheinCopy(zh: "后自动结束", en: "then it ends"))
                     .font(.chein(.footnote, weight: .medium))
                     .foregroundStyle(CheinColor.textSecondary)
             }
@@ -2142,7 +2167,7 @@ struct PrivacyNearbyPage: View {
     var body: some View {
         L01Scroll {
             VStack(alignment: .leading, spacing: 0) {
-                L01PushedHeader(title: CheinCopy(zh: "附近可见", en: "Nearby Visibility"))
+                L01PushedHeader(title: CheinCopy(zh: "附近可见", en: "Nearby visibility"))
                 if state == "signed-out" {
                     L01SignedOut(detail: CheinCopy(zh: "登录后管理谁能在附近看到你", en: "Sign in to choose who can see you nearby"))
                 } else {

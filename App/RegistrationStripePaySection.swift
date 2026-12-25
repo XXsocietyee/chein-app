@@ -89,7 +89,8 @@ import CheinDesign
                 .cySheet(detents: [.large])
         }
         .cySheet(isPresented: $showsWallet) { walletSheet.cySheet(detents: [.large]) }
-        .sensoryFeedback(.success, trigger: stage, condition: Self.becamePaid)
+        // Native audit 1224 #20: through HapticsService, so 设置 › 触感反馈 off is obeyed.
+        .cyHaptic(.success, trigger: stage, where: Self.becamePaid)
     }
 
     private static func becamePaid(_ old: StripePayStage, _ new: StripePayStage) -> Bool {

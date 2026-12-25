@@ -349,13 +349,13 @@ struct OfficialEventTimeValue: View {
         case .text(let text): Text(verbatim: text)
         case .milliseconds:
             if let date = value?.displayDate {
-                // The event carries no zone of its own: shown in the phone's zone (`CheinZone.place`).
+                // The event carries no zone of its own: Beijing time in the China market, else the phone's.
                 Text(date, format: Self.eventStyle)
             } else { Text("official.notAnnounced") }
         case nil: Text("official.notAnnounced")
         }
     }
-    /// The event's start or end in the phone's zone, same fields as before; the locale still comes from the environment.
+    /// The event's start or end by the event rule (`CheinZone.place`), same fields as before; the locale still comes from the environment.
     static var eventStyle: Date.FormatStyle {
         var style = Date.FormatStyle.dateTime.year().month().day().hour().minute()
         style.timeZone = CheinZone.fixed(CheinZone.place(nil))

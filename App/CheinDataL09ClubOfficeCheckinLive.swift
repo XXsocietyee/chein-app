@@ -75,9 +75,8 @@ extension L09ClubOfficeLive: L09CheckinData {
         )
     }
 
-    /// The old rows show server times through `LocaleDisplay.civil`; "—" stays "—".
+    /// The server's own time text (China time); the page writes it in the approved forms and the phone's zone.
     private static func l09CheckinTime(_ text: String) -> String {
-        if text == ClubCheckinDetailPage.unknownDisplay { return text }
-        return LocaleDisplay.civil(text, locale: .current)
+        text
     }
 }

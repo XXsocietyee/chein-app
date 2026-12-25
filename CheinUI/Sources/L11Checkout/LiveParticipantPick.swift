@@ -34,6 +34,8 @@ public struct L11LiveParticipantPick: View {
     private let onManage: (() -> Void)?
     private let onRetry: () -> Void
     @State private var picked: Int?
+    /// Native audit 1224 #20: counts the moments a row becomes the chosen one, for the kit's selection tick.
+    @State private var pickTick = 0
 
     public init(phase: L11LivePickPhase, people: [L11LivePerson], selectedID: Int?, stale: Bool = false,
                 onConfirm: @escaping (Int) -> Void, onAdd: (() -> Void)?, onManage: (() -> Void)?,
@@ -71,6 +73,9 @@ public struct L11LiveParticipantPick: View {
         // person who is no longer listed (removed in 管理参与人) so 确认 cannot confirm someone who is gone.
         .onChange(of: selectedID) { _, next in picked = Self.kept(next, in: people) }
         .onChange(of: people) { _, next in picked = Self.afterListChange(picked: picked, selected: selectedID, people: next) }
+        // #20: one selection tick when a row becomes chosen, through the kit so 触感反馈 off is obeyed.
+        .onChange(of: picked) { _, now in if now != nil { pickTick += 1 } }
+        .cheinHaptic(.selection, trigger: pickTick)
         .navigationTitle(t("参与人", "Participant info"))
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
@@ -91,6 +96,7 @@ public struct L11LiveParticipantPick: View {
             L11Skeleton(kind: .list)
         case .failed:
             L11Status(systemImage: "wifi.slash", title: t("参与人加载失败", "Couldn’t load participant info"),
+                      detail: t("检查网络后重试", "Check your connection and try again"),
                       actionTitle: t("重试", "Try again"), action: onRetry)
         case .ready:
             if people.isEmpty {
@@ -131,7 +137,7 @@ public struct L11LiveParticipantPick: View {
                     }
                 }
             }
-            foot(t("仅提供给本场主办方核验", "Only shared with this event’s host"))
+            foot(t("仅提供给本场主办方核验", "Only shared with this event’s organizer"))
             L11DockButton(title: t("确认 · \(picked == nil ? 0 : 1)/1", "Confirm · \(picked == nil ? 0 : 1)/1"),
                           enabled: picked != nil) {
                 if let picked { onConfirm(picked) }
@@ -169,7 +175,6 @@ public struct L11LiveParticipantPick: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(CheinPaperRowPress())
-        .sensoryFeedback(.selection, trigger: selected) { _, now in now }
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("registration.participantSheet.row.\(person.id)")
         .overlay(alignment: .top) {

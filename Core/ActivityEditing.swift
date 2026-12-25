@@ -40,23 +40,35 @@ public struct ActivityEditingSnapshot: Codable, Equatable {
         for field in ActivityEditingField.allCases {
             let value = body[field.rawValue]
             if field == .templateId {
-                guard value == nil || value == .null || value?.integer.map({ $0 > 0 }) == true else { throw PublishModesError.invalidContract }
+                // 0: an event without a play (the mini-program stores it so).
+                guard value == nil || value == .null || value?.integer.map({ $0 >= 0 }) == true else { throw PublishModesError.invalidContract }
             } else {
                 guard value == nil || value == .null || value?.text != nil else { throw PublishModesError.invalidContract }
             }
         }
         self.id = id; ownerID = owner; timeLocationLocked = locked; raw = body
     }
-    /// A local content revision, not a server CAS token. Volatile browse counters are excluded.
+    /// The ticket facts an edit can overwrite. What sign-ups change (stock left, registrations) is no edit elsewhere.
+    private static let ticketKeys: Set<String> = ["id", "name", "price", "totalInventory", "description", "startTime", "endTime"]
+    /// A local content revision, not a server CAS token. Volatile browse counters are excluded, and so are the
+    /// signatures of the picture links: the server signs them anew on every read.
     public var revision: Data? {
         var fields = raw.filter { ActivityEditingField(rawValue: $0.key) != nil }
         for key in ["id", "memberId", "timeLocationLocked", "clubId", "topicId", "status", "publishStatus", "omsTicketList"] {
             fields[key] = raw[key]
         }
+        for field in [ActivityEditingField.imgUrl, .imgArr] {
+            if let links = fields[field.rawValue]?.text { fields[field.rawValue] = .string(SignedMediaLinks.unsigned(links)) }
+        }
+        if let rows = fields["omsTicketList"]?.array {
+            fields["omsTicketList"] = .array(rows.map { row in
+                row.object.map { .object($0.filter { Self.ticketKeys.contains($0.key) }) } ?? row
+            })
+        }
         return ProjectEditPendingMaterials.exactData(fields)
     }
     public func text(_ field: ActivityEditingField) -> String {
-        if field == .templateId { return raw[field.rawValue]?.integer.map(String.init) ?? "" }
+        if field == .templateId { return raw[field.rawValue]?.integer.flatMap { $0 > 0 ? String($0) : nil } ?? "" }
         return raw[field.rawValue]?.text ?? ""
     }
 }
@@ -65,13 +77,17 @@ public struct ActivityEditingDraft: Codable, Equatable, Identifiable {
     public let id: UUID
     public let source: ActivityEditingSnapshot
     public var inputs: [String: String]
+    /// 发布活动 on an existing event holds the whole ticket list and the partners, and sends both (as the mini-program).
+    /// Nil: the key is left out and the server keeps what it has.
+    public var tickets: [ActivityEditingTicket]?
+    public var collaborators: [Int]?
     public init(source: ActivityEditingSnapshot) {
         id = UUID(); self.source = source
         inputs = Dictionary(uniqueKeysWithValues: ActivityEditingField.allCases.map { ($0.rawValue, source.text($0)) })
     }
     public func text(_ field: ActivityEditingField) -> String { inputs[field.rawValue] ?? source.text(field) }
     public mutating func set(_ field: ActivityEditingField, _ value: String) { inputs[field.rawValue] = value }
-    public var changed: Bool { ActivityEditingField.allCases.contains { Array(text($0).utf8) != Array(source.text($0).utf8) } }
+    public var changed: Bool { tickets != nil || collaborators != nil || ActivityEditingField.allCases.contains { Array(text($0).utf8) != Array(source.text($0).utf8) } }
     public func body(session: PublishingSession) throws -> [String: ProjectEditJSON] {
         let validated = try ActivityEditingSnapshot(id: source.id, value: .object(source.raw), session: session)
         guard ProjectEditPendingMaterials.exactData(validated) == ProjectEditPendingMaterials.exactData(source) else { throw PublishModesError.invalidContract }
@@ -80,11 +96,18 @@ public struct ActivityEditingDraft: Codable, Equatable, Identifiable {
               let start = ProjectEditValidation.dateTime(text(.startDate)),
               let end = ProjectEditValidation.dateTime(text(.endDate)), end > start else { throw PublishModesError.invalidDraft }
         var result: [String: ProjectEditJSON] = ["id": .number(Decimal(source.id))]
+        // The server compares the picture links as text, and the ones read here carry a fresh signature: sent back
+        // unchanged they would count as a new picture and send the event to review. Left out, it keeps what it has.
+        let samePictures = [ActivityEditingField.imgUrl, .imgArr].allSatisfy { Array(text($0).utf8) == Array(source.text($0).utf8) }
         for field in ActivityEditingField.allCases {
+            if samePictures, field == .imgUrl || field == .imgArr { continue }
             let changed = Array(text(field).utf8) != Array(source.text(field).utf8)
             if source.timeLocationLocked && field.timeOrPlace && changed { throw PublishModesError.forbidden }
             if !changed { result[field.rawValue] = source.raw[field.rawValue]; continue }
-            if field == .templateId {
+            if field == .templateId, text(field).isEmpty {
+                // The server keeps the stored play when the key is missing; 0 removes it.
+                result[field.rawValue] = .number(0)
+            } else if field == .templateId {
                 guard let id = Int(text(field)), id > 0 else { throw PublishModesError.invalidDraft }
                 result[field.rawValue] = .number(Decimal(id))
             } else { result[field.rawValue] = .string(text(field)) }
@@ -99,7 +122,14 @@ public struct ActivityEditingDraft: Codable, Equatable, Identifiable {
             let ids = parts.compactMap { Int($0) }
             guard !ids.isEmpty, ids.count == parts.count, ids.allSatisfy({ $0 > 0 }), Set(ids).count == ids.count else { throw PublishModesError.invalidDraft }
         }
-        if text(.startDate) != source.text(.startDate) || text(.endDate) != source.text(.endDate) {
+        if let tickets {
+            // The server deletes a ticket the list leaves out and adds one without an id, so every id must be this
+            // event's own. Each ticket runs for the whole event.
+            let own = Set((source.raw["omsTicketList"]?.array ?? []).compactMap { $0.object?["id"]?.integer })
+            let ids = tickets.compactMap(\.id)
+            guard !tickets.isEmpty, Set(ids).count == ids.count, ids.allSatisfy(own.contains) else { throw PublishModesError.invalidDraft }
+            result["tickets"] = .array(try tickets.map { try $0.wire(start: start, end: end) })
+        } else if text(.startDate) != source.text(.startDate) || text(.endDate) != source.text(.endDate) {
             guard let tickets = source.raw["omsTicketList"]?.array else { throw PublishModesError.invalidContract }
             for ticket in tickets {
                 guard let value = ticket.object, let first = value["startTime"]?.text, let last = value["endTime"]?.text,
@@ -107,9 +137,85 @@ public struct ActivityEditingDraft: Codable, Equatable, Identifiable {
                       ticketEnd > ticketStart, ticketStart >= start, ticketEnd <= end else { throw PublishModesError.invalidDraft }
             }
         }
+        if let collaborators {
+            guard collaborators.allSatisfy({ $0 > 0 }), Set(collaborators).count == collaborators.count else { throw PublishModesError.invalidDraft }
+            result["collaborators"] = .array(collaborators.map { .number(Decimal($0)) })
+        }
         if session.role == "merchant" { result["scope"] = .string("MERCHANT") }
         // Omitted tickets mean no ticket mutation. Never reconstruct a destructive ticket list from public summaries.
         return result
+    }
+    /// Whether `latest` already holds what this draft sends: the server took it although its answer was lost.
+    public func isStored(in latest: ActivityEditingSnapshot) -> Bool {
+        func same(_ field: ActivityEditingField) -> Bool {
+            let mine = text(field), theirs = latest.text(field)
+            switch field {
+            case .startDate, .endDate: return ProjectEditValidation.dateTime(mine) == ProjectEditValidation.dateTime(theirs)
+            case .longitude, .latitude: return Array(mine.utf8) == Array(theirs.utf8) || (Double(mine) != nil && Double(mine) == Double(theirs))
+            case .imgUrl, .imgArr: return Array(SignedMediaLinks.unsigned(mine).utf8) == Array(SignedMediaLinks.unsigned(theirs).utf8)
+            case .categoryIds: return Set(mine.split(separator: ",")) == Set(theirs.split(separator: ","))
+            default: return Array(mine.utf8) == Array(theirs.utf8)
+            }
+        }
+        guard latest.id == source.id, ActivityEditingField.allCases.allSatisfy(same) else { return false }
+        guard let tickets else { return true }
+        let stored = ActivityEditingTicket.list(latest)
+        guard stored.count == tickets.count else { return false }
+        func key(_ ticket: ActivityEditingTicket) -> String {
+            let price = ProjectEditValidation.decimal(ticket.price).map { "\($0)" } ?? ticket.price
+            return [ticket.name.trimmingCharacters(in: .whitespacesAndNewlines), price, ticket.stock].joined(separator: "\u{1F}")
+        }
+        return stored.map(key).sorted() == tickets.map(key).sorted()
+    }
+}
+
+/// One ticket of an existing event. `id` nil: a new one.
+public struct ActivityEditingTicket: Codable, Equatable {
+    public static let wireKeys: Set<String> = ["id", "name", "price", "totalStock", "description", "startTime", "endTime"]
+    public var id: Int?
+    public var name: String
+    public var price: String
+    public var stock: String
+    /// Shown nowhere in the form; sent back as the server had it.
+    public var note: String
+    public init(id: Int?, name: String, price: String, stock: String, note: String = "") {
+        self.id = id; self.name = name; self.price = price; self.stock = stock; self.note = note
+    }
+    /// The event's tickets as `api/activity/info` lists them.
+    public static func list(_ snapshot: ActivityEditingSnapshot) -> [ActivityEditingTicket] {
+        func number(_ value: ProjectEditJSON?) -> String {
+            if case .number(let number)? = value { return NSDecimalNumber(decimal: number).stringValue }
+            return value?.text ?? ""
+        }
+        return (snapshot.raw["omsTicketList"]?.array ?? []).compactMap { row in
+            guard let ticket = row.object, let id = ticket["id"]?.integer, id > 0 else { return nil }
+            return .init(id: id, name: ticket["name"]?.text ?? "", price: number(ticket["price"]),
+                         stock: number(ticket["totalInventory"]), note: ticket["description"]?.text ?? "")
+        }
+    }
+    /// Whether every ticket and partner row was read. A row left out of a list that is sent back is deleted by the server,
+    /// so an event with an unreadable one is not opened for editing.
+    public static func isComplete(_ snapshot: ActivityEditingSnapshot) -> Bool {
+        guard let rows = snapshot.raw["omsTicketList"]?.array, list(snapshot).count == rows.count else { return false }
+        guard let value = snapshot.raw["collaboratorsList"], value != .null else { return true }
+        return value.array?.allSatisfy { ($0.object?["memberId"]?.integer ?? 0) > 0 } == true
+    }
+    fileprivate func wire(start: String, end: String) throws -> ProjectEditJSON {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard id.map({ $0 > 0 }) != false, !name.isEmpty, let price = ProjectEditValidation.decimal(price), price >= 0,
+              let stock = Int(stock), stock > 0 else { throw PublishModesError.invalidDraft }
+        var row: [String: ProjectEditJSON] = ["name": .string(name), "price": .number(price), "totalStock": .number(Decimal(stock)),
+                                              "description": .string(note), "startTime": .string(start), "endTime": .string(end)]
+        if let id { row["id"] = .number(Decimal(id)) }
+        return .object(row)
+    }
+    fileprivate static func accepts(_ value: ProjectEditJSON) -> Bool {
+        guard let row = value.object, Set(row.keys).isSubset(of: wireKeys), row["id"] == nil || row["id"]?.integer.map({ $0 > 0 }) == true,
+              let name = row["name"]?.text, !name.isEmpty, case .number(let price)? = row["price"], price >= 0,
+              let stock = row["totalStock"]?.integer, stock > 0,
+              let start = row["startTime"]?.text, let end = row["endTime"]?.text,
+              let first = ProjectEditValidation.dateTime(start), let last = ProjectEditValidation.dateTime(end) else { return false }
+        return last > first
     }
 }
 
@@ -177,6 +283,10 @@ public struct ActivityEditingSavedDraft: Codable, Equatable {
 public enum ActivityEditingWire {
     public static let readPath = "api/activity/info"
     public static let updatePath = "api/activity/update"
+    /// The server's own rule for a request id: 8 to 64 letters, digits, `.`, `_`, `:` or `-`.
+    static func acceptsRequestID(_ value: String) -> Bool {
+        value.range(of: "^[A-Za-z0-9._:-]{8,64}$", options: .regularExpression) != nil
+    }
     public static func path(_ request: URLRequest, activityID: Int, configuration: APIConfiguration) -> String? {
         guard activityID > 0, request.httpMethod == "POST", request.httpBodyStream == nil,
               let url = request.url, let body = request.httpBody else { return nil }
@@ -191,14 +301,17 @@ public enum ActivityEditingWire {
               request.value(forHTTPHeaderField: "Content-Type") == "application/json",
               let fields = try? JSONDecoder().decode([String: ProjectEditJSON].self, from: body),
               fields["id"]?.integer == activityID,
-              Set(fields.keys).isSubset(of: Set(ActivityEditingField.allCases.map(\.rawValue) + ["id", "scope"])),
+              Set(fields.keys).isSubset(of: Set(ActivityEditingField.allCases.map(\.rawValue) + ["id", "scope", "tickets", "collaborators", "requestId"])),
+              fields["tickets"] == nil || fields["tickets"]?.array.map({ !$0.isEmpty && $0.allSatisfy(ActivityEditingTicket.accepts) }) == true,
+              fields["collaborators"] == nil || fields["collaborators"]?.array.map({ $0.allSatisfy { ($0.integer ?? 0) > 0 } }) == true,
+              fields["requestId"] == nil || fields["requestId"]?.text.map(ActivityEditingWire.acceptsRequestID) == true,
               fields["scope"] == nil || fields["scope"] == .string("MERCHANT"),
               let name = fields["name"]?.text, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               let startRaw = fields["startDate"]?.text, let endRaw = fields["endDate"]?.text,
               let start = ProjectEditValidation.dateTime(startRaw), let end = ProjectEditValidation.dateTime(endRaw), end > start else { return nil }
         for field in ActivityEditingField.allCases {
             if field == .templateId {
-                guard fields[field.rawValue] == nil || fields[field.rawValue] == .null || fields[field.rawValue]?.integer.map({ $0 > 0 }) == true else { return nil }
+                guard fields[field.rawValue] == nil || fields[field.rawValue] == .null || fields[field.rawValue]?.integer.map({ $0 >= 0 }) == true else { return nil }
             } else {
                 guard fields[field.rawValue] == nil || fields[field.rawValue] == .null || fields[field.rawValue]?.text != nil else { return nil }
             }
@@ -295,6 +408,33 @@ public enum ActivityEditingWire {
                   let code = envelope["code"]?.integer else { return .unknown }
             guard code == 200 || [400, 401, 403, 404, 409, 422].contains(code) else { return .unknown }
             try journal.clear(record)
+            return code == 200 ? .acknowledged : .rejected(envelope["msg"]?.text ?? "")
+        } catch { return .unknown }
+    }
+    /// 保存 of the whole form (发布活动 on an existing event). Unlike `submit` it keeps no lock on the phone: an update names
+    /// its event, so sending it again never makes a second one. After a lost answer the caller sends the same draft with
+    /// the same `requestID`; the event is read first, and one that already holds the draft counts as saved. An event
+    /// that changed in another way is `conflict`.
+    public func save(_ draft: ActivityEditingDraft, requestID: String, again: Bool, session: PublishingSession,
+                     current: @escaping () -> Bool = { true }) async throws -> PublishingWriteOutcome {
+        guard !sending, canUpdate, ActivityEditingWire.acceptsRequestID(requestID),
+              let captured = credentials(), captured.session == session else { throw PublishModesError.unavailable }
+        var body = try draft.body(session: session)
+        body["requestId"] = .string(requestID)
+        sending = true; defer { sending = false }
+        let latest = try await load(id: draft.source.id, session: session, current: current)
+        if latest.revision == nil || latest.revision != draft.source.revision {
+            guard again, draft.isStored(in: latest) else { throw PublishModesError.conflict }
+            return .acknowledged
+        }
+        let request = try OperationAdapterHTTP.json(configuration: configuration, path: Self.updatePath,
+            body: JSONEncoder().encode(body), token: captured.token)
+        do {
+            let (data, status) = try await dispatch(request, id: draft.source.id, session: session)
+            try check(captured, current: current)
+            guard (200..<300).contains(status), let envelope = try? OperationAdapterHTTP.envelope(data),
+                  let code = envelope["code"]?.integer else { return .unknown }
+            // Another code is the server's refusal: it answers 500 with the reason, and stores nothing.
             return code == 200 ? .acknowledged : .rejected(envelope["msg"]?.text ?? "")
         } catch { return .unknown }
     }

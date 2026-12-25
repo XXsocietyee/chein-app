@@ -58,6 +58,19 @@ final class CreatorContentTests: XCTestCase {
         XCTAssertEqual(page.rows.map(\.id), ["topic:1", "activity:1"])
         XCTAssertEqual(page.rows.map(\.destination), [.topic(1), .activity(1)])
     }
+    /// Rows as the server sends them: `projectType` never equals a tab's name, a theme template comes as a topic.
+    func testTabsSplitTheServersRows() throws {
+        let page = try decode(CreatorContentProjectPage.self, #"""
+        {"rows":[
+          {"id":31,"bizType":"activity","projectType":"club_activity","projectTypeText":"俱乐部活动","title":"Night walk","state":"notStarted","stateText":"未开始","publishStatus":"online","signupCount":0,"viewCount":0,"ownerType":"club","clubId":5,"startTime":"2026-12-28 19:30:00","endTime":"2026-12-28 21:30:00","addressName":null,"latitude":null,"longitude":null},
+          {"id":12,"bizType":"topic","projectType":"self_play","title":"Lanes","state":"running","isTemplate":false},
+          {"id":13,"bizType":"topic","projectType":"pro_topic","title":"Copy","state":"draft","isTemplate":true}
+        ],"total":3}
+        """#)
+        XCTAssertEqual(page.rows(kind: "activity").map(\.sourceID), [31])
+        XCTAssertEqual(page.rows(kind: "topic").map(\.sourceID), [12])
+        XCTAssertTrue(page.rows(kind: "template").isEmpty)
+    }
     func testUnknownBusinessNeverGuessesDestination() throws {
         let row = try decode(CreatorContentProject.self, #"{"id":1,"bizType":"future"}"#)
         XCTAssertNil(row.destination)

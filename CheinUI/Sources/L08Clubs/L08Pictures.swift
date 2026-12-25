@@ -55,9 +55,21 @@ struct L08Photo: View {
     var mode: ContentMode = .fill
     var symbol = "photo"
 
+    /// The prototype's stand-in for a club without a logo (`A.img('d_logo.png')`).
+    static let defaultClubMark = "clubs-a/d_logo.png"
+
     var body: some View {
         if path.isEmpty {
             CheinPaper.card
+        } else if path == Self.defaultClubMark {
+            // `.clubs-a-logo` / `.clubs-a-clubrow img`: the raised tile behind it. The mark itself is black, which
+            // cannot be read on the dark tile, so it is drawn in the light ink (its own shape as the mask).
+            CheinPaper.raised
+                .overlay {
+                    CheinPaper.ink
+                        .mask { CheinPicture(path, mode: .fit) }
+                        .padding(CheinRadius.xs)
+                }
         } else if path.hasPrefix("https://") || path.hasPrefix("http://"), let url = URL(string: path) {
             // Live data (club covers, member avatars) carries remote URLs.
             CheinRemotePicture(url: url, mode: mode, symbol: symbol, fill: CheinPaper.card, ink: CheinPaper.ink2)

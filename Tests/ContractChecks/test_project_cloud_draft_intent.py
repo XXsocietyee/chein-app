@@ -23,7 +23,7 @@ class ProjectCloudDraftIntentContracts(unittest.TestCase):
   s=self.text('Core/ProjectEditContract.swift')
   for x in ['public var isServerDraft: Bool?', 'if case .bool(let value)? = body["isDraft"]', 'body["isDraft"] == nil || body["isDraft"] == .null','else { throw ProjectEditError.invalidContract }','topicID == nil || baseline?.isServerDraft == true']: self.assertIn(x,s)
   http=self.text('Core/ProjectEditHTTPService.swift')
-  self.assertIn('fresh.snapshot == baseline',http);self.assertIn('operation.baseline?.isServerDraft == true',http)
+  self.assertIn('baseline.sameContent(as: fresh.snapshot)',http);self.assertIn('operation.baseline?.isServerDraft == true',http)
  def test_cloud_save_never_broadcasts_and_keeps_original_routes(self):
   c=self.text('Core/ProjectEditContract.swift');story=self.text('Core/ProjectEditStoryContract.swift')
   self.assertIn('intent != .saveCloudDraft && topicID == nil && draft.publishToCreative',c)

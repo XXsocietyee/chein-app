@@ -95,13 +95,15 @@ enum L09CheckinLiveMap {
     static func tone(_ code: String) -> Color {
         switch code {
         case "VERIFIED": return CheinColor.success
-        case "REFUNDED", "CANCELLED": return CheinColor.destructive
+        // A closed order, not an error: red stays for errors.
+        case "REFUNDED", "CANCELLED": return CheinColor.textTertiary
         default: return CheinColor.warning
         }
     }
 }
 
 /// A server picture (avatar / topic cover). A non-http path or a failed load shows `fallback`.
+/// DEBUG only: a bundled picture's name draws that picture, so the scripted `@live` answers carry pictures.
 struct L09CheckinRemoteImage<Fallback: View>: View {
     let url: String?
     @ViewBuilder var fallback: () -> Fallback
@@ -109,8 +111,21 @@ struct L09CheckinRemoteImage<Fallback: View>: View {
     var body: some View {
         if let raw = url, raw.hasPrefix("http"), let link = URL(string: raw) {
             CheinRemotePicture(url: link) { _ in fallback() }
+        } else if let raw = url, L09ScriptedPicture.bundled(raw) {
+            CheinPicture(raw)
         } else {
             fallback()
         }
+    }
+}
+
+enum L09ScriptedPicture {
+    /// A bundled picture name in a scripted answer (DEBUG); never in the app.
+    static func bundled(_ path: String) -> Bool {
+        #if DEBUG
+        return !path.isEmpty && !path.contains("://") && CheinAssets.isBundled(path)
+        #else
+        return false
+        #endif
     }
 }

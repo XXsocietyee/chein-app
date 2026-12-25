@@ -37,6 +37,20 @@ class GamesPlayTruth1224(unittest.TestCase):
         self.assertLess(landed.index('if snapshot.isDone(node) { return true }'), landed.index('if case .answer = evidence { return false }'))
         self.assertLess(landed.index('if case .answer = evidence { return false }'), landed.index('return node.arrived == true'))
 
+    def test_only_a_sent_command_waits_for_confirmation(self):
+        live = read('App/CheinDataL19GamesLive.swift')
+        submit = live.split('private func submit(scope:', 1)[1].split('static func landed(', 1)[0]
+        unsent = submit.index('if let unsent = runtime.submitUnsent { return Self.unsent(unsent) }')
+        self.assertLess(submit.index('await runtime.submit(review)'), unsent)
+        self.assertNotIn('.pending(', submit[submit.index('await runtime.submit(review)'):unsent])
+        mapping = submit.split('static func unsent(', 1)[1]
+        self.assertNotIn('.pending(', mapping)
+        arrive = live.split('func l19Arrive(scope:', 1)[1].split('\n    }\n', 1)[0]
+        self.assertLess(arrive.index('if let unsent = arrival.unsent { return Self.unsent(unsent) }'), arrive.index('switch arrival.phase'))
+        core = read('Core/PlayExperienceCoordinator.swift')
+        self.assertEqual(core.count('submitUnsent = nil'), 1)
+        self.assertIn('sent = true; submitUnsent = nil', core)
+
     def test_no_dead_sound_line_or_dead_sound_button(self):
         source = read('App/PlatformConsumerViews.swift')
         audio = struct_body(source, '@MainActor struct PlatformAudioHost: View {')

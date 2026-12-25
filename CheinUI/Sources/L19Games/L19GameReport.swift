@@ -32,7 +32,7 @@ public enum L19ReportGame: String, CaseIterable, Sendable {
     public var title: CheinCopy {
         switch self {
         case .monopoly: return CheinCopy(zh: "城市大富翁", en: "City Monopoly")
-        case .mist: return CheinCopy(zh: "城市迷雾", en: "City Mist")
+        case .mist: return CheinCopy(zh: "城市迷雾", en: "City Fog")
         case .orienteering: return CheinCopy(zh: "城市定向", en: "City Orienteering")
         }
     }

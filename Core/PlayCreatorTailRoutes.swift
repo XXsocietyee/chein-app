@@ -217,9 +217,7 @@ public enum CreatorAppealImageUpload: Equatable {
     }
     /// `upload-client` only rewrites an Aliyun OSS http URL. Anything else is kept.
     static func secureOSS(_ url: String) -> String {
-        guard let regex = try? NSRegularExpression(pattern: #"^http://([A-Za-z0-9-]+\.oss-[A-Za-z0-9-]+\.aliyuncs\.com)(/)"#, options: .caseInsensitive) else { return url }
-        let range = NSRange(url.startIndex..., in: url)
-        return regex.stringByReplacingMatches(in: url, range: range, withTemplate: "https://$1$2")
+        RetainedImageOrigin.secured(url)
     }
     private static func code(_ value: Any?) -> Int? {
         if let number = value as? Int { return number }

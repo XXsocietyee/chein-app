@@ -68,6 +68,8 @@ struct L06ChatView: View {
     @State var viewerStart: Int?
     @State var plusTurn = false
     @State var atBottom = true
+    /// Message rows on screen (live only); a plain box, so scrolling redraws nothing.
+    @State var rowsOnScreen = L06ChatRowsOnScreen()
     /// The message scroll's visible height: a short conversation fills it from the top.
     @State var viewportHeight: CGFloat = 0
     @State var retrying = false
@@ -200,7 +202,10 @@ struct L06ChatView: View {
     @ViewBuilder
     var barTitle: some View {
         if isSystem {
+            // QA-473: a bar item gets a narrow width first; the label must ask for its whole line.
             L06Label(CheinCopy(zh: "城瘾小助手", en: "Chein Assistant"), style: .body, weight: .bold)
+                .fixedSize(horizontal: true, vertical: false)
+                .dynamicTypeSize(typeSize.isAccessibilitySize ? .xxxLarge : typeSize)
         } else if kind == .room, !typeSize.isAccessibilitySize {
             roomTitle
         }
@@ -218,6 +223,7 @@ struct L06ChatView: View {
                 }
                 if !live.isOn || !liveMoreItems.isEmpty {
                     L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) { more() }
+                        .cheinMenuSource()
                 }
             }
         }
@@ -292,9 +298,9 @@ struct L06ChatView: View {
         case "signed-out":
             return L06ChatStateBox(
                 icon: "person",
-                title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
-                detail: kind == .room ? CheinCopy(zh: "登录后查看俱乐部频道和消息", en: "Log in to view club channels and messages") : CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your Tickets wallet, clubs, and city stamps"),
-                actionTitle: CheinCopy(zh: "登录", en: "Log in")
+                title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
+                detail: kind == .room ? CheinCopy(zh: "登录后查看俱乐部频道和消息", en: "Sign in to view club channels and messages") : CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Sign in to Chein to sync your ticket wallet, clubs, and city stamps"),
+                actionTitle: CheinCopy(zh: "登录", en: "Sign in")
             ) { session.go("login") }
         case "error":
             return Self.loadError(room: kind == .room, busy: retrying) { retry() }
@@ -329,6 +335,8 @@ struct L06ChatView: View {
                         messageRow(bubble)
                             .id(bubble.id)
                             .transition(insertion(bubble))
+                            .onAppear { if live.isOn { rowsOnScreen.ids.insert(bubble.id) } }
+                            .onDisappear { rowsOnScreen.ids.remove(bubble.id) }
                     }
                     streamFoot
                     // Keep trailing space inside scrollTo: channel row margin + message list inset.
@@ -347,7 +355,9 @@ struct L06ChatView: View {
                 .frame(minHeight: viewportHeight, alignment: .top)
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
-            .defaultScrollAnchor(isSystem || model.phase == "empty" ? .top : .bottom)
+            // QA-471: a real 城瘾小助手 opens at its newest message, as every real chat does; opened at the top, the page
+            // took itself for being at the bottom (`atBottom`) and jumped there with the first older page.
+            .defaultScrollAnchor(isSystem && !live.isOn || model.phase == "empty" ? .top : .bottom)
             .scrollDismissesKeyboard(.interactively)
             .overlay(alignment: .bottom) {
                 if kind == .room, !atBottom {
@@ -360,7 +370,10 @@ struct L06ChatView: View {
             .onChange(of: model.messages.count) { old, new in
                 if let anchor = model.keepTop {
                     model.keepTop = nil
-                    proxy.scrollTo(anchor, anchor: .top)
+                    // Scrolled on while the older page loaded: hold the row being read, not the old first one.
+                    let reading = live.isOn && !rowsOnScreen.ids.contains(anchor)
+                        ? model.messages.first { rowsOnScreen.ids.contains($0.id) }?.id : nil
+                    proxy.scrollTo(reading ?? anchor, anchor: .top)
                     return
                 }
                 if model.holdScroll {
@@ -420,6 +433,11 @@ struct L06ChatView: View {
 
     @ViewBuilder
     var streamFoot: some View {
+        if live.stale {
+            inlineBanner(icon: "exclamationmark.triangle.fill", text: CheinCopy(zh: "消息刷新失败", en: "Couldn't refresh messages"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
+                Task { @MainActor in await live.catchUp() }
+            }
+        }
         if model.typing {
             if kind == .room { dcTyping } else { imTyping }
         }
@@ -460,6 +478,9 @@ struct L06ChatView: View {
             }
             .buttonStyle(.plain)
             .disabled(model.loadingEarlier)
+            // Reading back reaches the top: the older page loads by itself. Opening a chat never does (it opens at the
+            // bottom); a short chat and a failed load keep the button.
+            .onAppear { if live.isOn, !atBottom { loadEarlier() } }
         }
     }
 
@@ -737,6 +758,7 @@ struct L06ChatView: View {
             }
             .buttonStyle(L06PressStyle())
             .accessibilityLabel(Text((unconfirmed ? L06ChatView.unconfirmedLine : CheinCopy(zh: "发送失败，点此重试", en: "Couldn't send. Tap to retry.")).text(lang)))
+            .cheinMenuSource()
             .transition(.scale.combined(with: .opacity))
         }
     }
@@ -842,8 +864,7 @@ struct L06ChatView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: CheinRadius.s) {
                 // Reference: a grey pin on a navy tile (CH.people navy, the prototype's map-tile colour).
-                Image(systemName: "mappin")
-                    .font(.chein(.body, weight: .semibold))
+                CheinPin(style: .body)
                     .foregroundStyle(L06ChatInk.muted)
                     .frame(width: 36, height: 36)
                     .background(L06Lists.groupColors[1].opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
@@ -1349,7 +1370,7 @@ struct L06ChatView: View {
         L06ChatStateBox(
             icon: "exclamationmark.triangle",
             title: room ? CheinCopy(zh: "频道消息加载失败", en: "Couldn't load channel messages") : CheinCopy(zh: "消息加载失败", en: "Couldn’t load messages"),
-            detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
+            detail: L06StateCopy.network,
             actionTitle: CheinCopy(zh: "重试", en: "Retry"),
             busy: busy,
             action: retry
@@ -1653,6 +1674,7 @@ struct L06ChatView: View {
         }
         .buttonStyle(L06PressStyle())
         .accessibilityLabel(Text((live.isOn ? livePlusLabel : CheinCopy(zh: "添加图片、位置或路线", en: "Add images, locations, or routes")).text(lang)))
+        .cheinMenuSource()
     }
 
     var voiceToggle: some View {
@@ -1896,9 +1918,9 @@ struct L06ChatView: View {
         session.showMenu(CheinCopy(zh: "更多", en: "More"), items: [
             L06MenuItem("查看对方主页", "View their profile") { openProfile(model.peer) },
             L06MenuItem("查找聊天记录", "Search chat history") { sheet = .search },
-            L06MenuItem(model.muted ? "恢复提醒" : "消息免打扰", model.muted ? "Restore reminders" : "Do not disturb") {
+            L06MenuItem(model.muted ? "恢复提醒" : "消息免打扰", model.muted ? "Unmute" : "Mute") {
                 model.muted.toggle()
-                session.toast(model.muted ? "已开启免打扰" : "已关闭免打扰", model.muted ? "Do Not Disturb on" : "Do Not Disturb turned off", haptic: .selection)
+                session.toast(model.muted ? "已开启免打扰" : "已关闭免打扰", model.muted ? "Muted" : "Unmuted", haptic: .selection)
             },
             L06MenuItem("举报这条消息", "Report this message") { session.report(CheinCopy(zh: "这条消息", en: "this message")) },
             L06MenuItem("举报对方", "Report them") { session.report(CheinCopy(zh: "对方", en: "them")) },
@@ -2012,7 +2034,7 @@ struct L06ChatView: View {
             L06Label(CheinCopy(zh: "联系客服并提供任务编号", en: "Contact support and give the task number"), style: .footnote, color: CheinColor.textSecondary)
             if model.phase == "review-error" {
                 L06Banner(text: CheinCopy(zh: "审核记录加载失败", en: "Couldn't load the review record"))
-                L06Label(CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."), style: .footnote, color: CheinColor.destructive)
+                L06Label(L06StateCopy.network, style: .footnote, color: CheinColor.destructive)
                 CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang)) { model.phase = "review" }
             }
         }
@@ -2058,7 +2080,7 @@ struct L06ChatView: View {
                     ProgressView().tint(CheinColor.textSecondary)
                     L06Label(CheinCopy(zh: "正在加载路线", en: "Loading routes"), style: .footnote, color: CheinColor.textSecondary)
                 } else if model.phase == "routes-error" {
-                    L06ChatStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "路线加载失败", en: "Couldn't load routes"), detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."))
+                    L06ChatStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "路线加载失败", en: "Couldn't load routes"), detail: L06StateCopy.network)
                     CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang)) { model.phase = "normal"; sheet = nil }
                 } else {
                 L06Search(prompt: CheinCopy(zh: "搜索路线", en: "Search routes"), text: $sheetQuery)
@@ -2320,6 +2342,11 @@ enum L06ChatSheet: String, Identifiable {
         case .review: CheinCopy(zh: "生成时记录", en: "Record from when it was generated")
         }
     }
+}
+
+/// The ids of the message rows the list has on screen.
+final class L06ChatRowsOnScreen {
+    var ids: Set<String> = []
 }
 
 @MainActor
@@ -2653,7 +2680,7 @@ final class L06ChatBox: ObservableObject {
             return [
                 L06Bubble(id: "sys-1", author: "sys", kind: .notice, text: CheinCopy(zh: "你报名的「外滩夜行」将于 12月12日 19:30 开始，请提前 15 分钟到老码头集合。活动开始前 2 小时会推送最新集合点，届时请留意消息。", en: "Your \"Bund Night Walk\" starts Dec 12 at 19:30. Please meet at Old Dock 15 minutes early. The latest meeting point will be pushed 2 hours before start, so watch for notifications."), time: CheinCopy(zh: "12月10日 18:20", en: "Dec 10 18:20")),
                 L06Bubble(id: "sys-2", author: "sys", kind: .notice, text: CheinCopy(zh: "你举报的帖文「城市夜跑路线」已处理：内容已被隐藏。感谢你帮助维护社区秩序。", en: "The post you reported, \"City Night Run Routes,\" has been handled: the content is now hidden. Thank you for helping keep the community in order."), time: CheinCopy(zh: "12月11日 09:12", en: "Dec 11 09:12")),
-                L06Bubble(id: "sys-3", author: "sys", kind: .card, text: CheinCopy(zh: "报名成功", en: "You're in"), detail: CheinCopy(zh: "外滩夜行 · 12月12日 19:30\n票已放进票夹", en: "Bund Night Walk · Dec 12 19:30\nTicket added to your wallet"), time: CheinCopy(zh: "12月11日 10:02", en: "Dec 11 10:02"), topicID: "ticket-wallet")
+                L06Bubble(id: "sys-3", author: "sys", kind: .card, text: CheinCopy(zh: "报名成功", en: "You're in"), detail: CheinCopy(zh: "外滩夜行 · 12月12日 19:30\n票已放进票夹", en: "Bund Night Walk · Dec 12 19:30\nAdded to your ticket wallet"), time: CheinCopy(zh: "12月11日 10:02", en: "Dec 11 10:02"), topicID: "ticket-wallet")
             ]
         case "lin":
             return [
@@ -2726,7 +2753,7 @@ final class L06ChatBox: ObservableObject {
         case "c4~news":
             return [
                 L06Bubble(id: "c4n-1", author: "hub", kind: .route, text: CheinCopy(zh: "高温末日逃生", en: "Heatwave Escape"), detail: CheinCopy(zh: "6.0 km · 7 个点", en: "6.0 km · 7 points"), time: CheinCopy(zh: "12月8日 12:00", en: "Dec 8 12:00"), topicID: "t3"),
-                say("c4n-2", "hub", "「高温末日逃生」上线，首周报名送限定印章。", "“Heatwave Escape” is live. Sign up in the first week for a limited-edition seal.")
+                say("c4n-2", "hub", "「高温末日逃生」上线，首周报名送限定印章。", "“Heatwave Escape” is live. Sign up in the first week for a limited-edition stamp.")
             ]
         case "c2":
             return [

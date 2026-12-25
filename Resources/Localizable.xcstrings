@@ -16602,6 +16602,23 @@
         }
       }
     },
+    "auth.channels.smsNotSent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't send the code. Try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "验证码发送失败，请稍后重试"
+          }
+        }
+      }
+    },
     "auth.channels.smsOutcomeUnknown": {
       "extractionState": "manual",
       "localizations": {
@@ -211061,13 +211078,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancel this local reminder"
+            "value": "Cancel reminder"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "取消本机提醒"
+            "value": "取消提醒"
           }
         }
       }
@@ -263041,13 +263058,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Some are in the wrong place. Tap a label to take it back and try again."
+            "value": "Some are in the wrong place."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还有分错的，点小标签拿回来重新放"
+            "value": "还有分错的"
           }
         }
       }
@@ -263296,13 +263313,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This changed while you were editing. Reload before you continue."
+            "value": "Content updated"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "编辑期间内容有变化，请重新加载后继续。"
+            "value": "内容已更新"
           }
         }
       }
@@ -263432,13 +263449,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Replace selection with latest receipt"
+            "value": "Load last submission"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "载入上次提交的标记"
+            "value": "载入上次提交"
           }
         }
       }
@@ -264758,13 +264775,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't make the sign card. Try again."
+            "value": "Save failed"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "签卡生成失败，再试一次"
+            "value": "保存失败"
           }
         }
       }
@@ -267246,13 +267263,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Some pairs are wrong. Tap one to undo it and link again"
+            "value": "Some pairs are wrong"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还有没连对的，点一下解开重连"
+            "value": "还有没连对的"
           }
         }
       }
@@ -270709,13 +270726,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Device score: counts toward exploration points and badges only, no coupons or points"
+            "value": "Exploration points and badges only"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本机成绩：只记探索值与徽章，不发券或积分"
+            "value": "只记探索值和徽章"
           }
         }
       }
@@ -272015,13 +272032,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No tries left. This one costs you no life"
+            "value": "No tries left"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "次数用完了，这次不扣生命"
+            "value": "次数用完了"
           }
         }
       }
@@ -275704,6 +275721,23 @@
         }
       }
     },
+    "playkit.error.network": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network error. Try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网络异常，请稍后重试"
+          }
+        }
+      }
+    },
     "playkit.window.eyebrow": {
       "extractionState": "manual",
       "localizations": {
@@ -275717,6 +275751,210 @@
           "stringUnit": {
             "state": "translated",
             "value": "时段限定"
+          }
+        }
+      }
+    },
+    "playkit.window.refresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新"
+          }
+        }
+      }
+    },
+    "nativeGames.hud.tryOf %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %1$lld 次，共 %2$lld 次"
+          }
+        }
+      }
+    },
+    "playkit.hidden.zone.topLeft": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Top left"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左上"
+          }
+        }
+      }
+    },
+    "playkit.hidden.zone.top": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Top"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上方"
+          }
+        }
+      }
+    },
+    "playkit.hidden.zone.topRight": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Top right"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右上"
+          }
+        }
+      }
+    },
+    "playkit.hidden.zone.left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左侧"
+          }
+        }
+      }
+    },
+    "playkit.hidden.zone.center": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Center"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中间"
+          }
+        }
+      }
+    },
+    "playkit.hidden.zone.right": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右侧"
+          }
+        }
+      }
+    },
+    "playkit.hidden.zone.bottomLeft": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bottom left"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左下"
+          }
+        }
+      }
+    },
+    "playkit.hidden.zone.bottom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bottom"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下方"
+          }
+        }
+      }
+    },
+    "playkit.hidden.zone.bottomRight": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bottom right"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右下"
+          }
+        }
+      }
+    },
+    "playkit.accusation.confirmAsk %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm accusing %@?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认指认 %@？"
           }
         }
       }

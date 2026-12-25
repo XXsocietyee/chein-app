@@ -1,4 +1,5 @@
 import XCTest
+import L08Clubs
 @testable import Questify
 
 /// 1128 gaps #12 / #13 / #14 / #18 (C-05, C-08, C-09, C-19, C-07a): the Release composition's club firewall
@@ -109,6 +110,14 @@ import XCTest
         XCTAssertFalse(MPFirstClubWriteRoute.accepts(json(path, body: #"{"clubId":3,"month":202612}"#), baseURL: base, token: token))
         XCTAssertFalse(MPFirstClubWriteRoute.accepts(json(path, body: #"{"clubId":0,"month":"2026-12"}"#), baseURL: base, token: token))
         XCTAssertFalse(MPFirstClubWriteRoute.accepts(json(path, body: #"{"clubId":3,"month":"2026-12","extra":1}"#), baseURL: base, token: token))
+    }
+
+    /// The calendar page gets its own state for each refusal; anything else is a plain failure.
+    func testCalendarRefusalsReachThePage() {
+        XCTAssertEqual(ClubDatesSessionsLive.message(.signedOut), ClubDatesSessionsFail.signedOut)
+        XCTAssertEqual(ClubDatesSessionsLive.message(.membersOnly), ClubDatesSessionsFail.membersOnly)
+        XCTAssertEqual(ClubDatesSessionsLive.message(.clubMissing), ClubDatesSessionsFail.gone)
+        XCTAssertEqual(ClubDatesSessionsLive.message(nil), "")
     }
 
     /// P2-4: the player path (`reviewedDeployment`) offers the create-page name check and sends `{name}` through the

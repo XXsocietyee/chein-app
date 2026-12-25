@@ -73,19 +73,21 @@ final class L10TeamsLive: L10TeamsData {
                 case .unread: unread = true
                 }
             }
-            let start: String = NearbyTeamPresentation.startText(team.expireTime) ?? ""
+            // `expireTime` is China time when it carries no zone; the page writes it in the phone's zone.
             return L10TeamRowData(
                 id: team.id,
                 group: group,
                 title: team.title,
-                subtitle: start,
+                subtitle: "",
                 joinedCount: team.joinedCount,
                 maxMembers: team.maxMembers,
                 pendingApplicants: pending,
-                applicantsUnread: unread
+                applicantsUnread: unread,
+                start: L10ServerTime.date(team.expireTime)
             )
         case .application(let application):
-            let subtitle: String = !application.activityName.isEmpty ? application.activityName : application.leaderName
+            // The session's name; without one the page writes 队长 and the leader.
+            let subtitle: String = application.activityName
             return L10TeamRowData(
                 id: application.id.rawValue,
                 group: group,
@@ -95,7 +97,8 @@ final class L10TeamsLive: L10TeamsData {
                 maxMembers: application.maxMembers,
                 pendingApplicants: nil,
                 applicantsUnread: false,
-                leaderName: application.leaderName
+                leaderName: application.leaderName,
+                leaderAvatar: application.leaderAvatar.isEmpty ? nil : URL(string: application.leaderAvatar)
             )
         }
     }
@@ -126,7 +129,8 @@ final class L10TeamsLive: L10TeamsData {
                 needsTicket: !team.viewerHasTicket,
                 activityID: team.activityID.flatMap { (id: Int) -> Int? in id > 0 ? id : nil },
                 activityName: team.activityName.isEmpty ? nil : team.activityName,
-                start: team.startDate?.date(),
+                // A server text without a zone is China time.
+                start: team.startDate?.date(timeZone: CheinZone.beijing),
                 leaderAvatar: team.leaderAvatar.isEmpty ? nil : URL(string: team.leaderAvatar)
             )
         }
@@ -168,8 +172,10 @@ final class L10TeamsLive: L10TeamsData {
         case "nearby.signIn":
             return .signedOut
         default:
+            // The machine code says why (`L10Refusal`); the sentence is only matched, never shown.
             let message: String = nearby.serverMessage
-            return .rejected(message: message.isEmpty ? nil : message)
+            let code: String = nearby.errorCode
+            return .rejected(message: message.isEmpty ? nil : message, code: code.isEmpty ? nil : code)
         }
     }
 
@@ -214,11 +220,16 @@ final class L10TeamsLive: L10TeamsData {
         case .unknown: publicRecruitment = nil
         }
         var expired = false
-        var expiresText: String? = nil
+        // The sheet counts down to the expiry (`23 小时后过期`); the server's text is never shown as sent.
+        var expires: Date? = nil
         switch TeamSeatPresentation.inviteLine(detail.invite) {
         case .some(.unavailable): expired = true
-        case .some(.expires(let raw)): expiresText = NearbyTeamPresentation.startText(raw) ?? raw
+        case .some(.expires(let raw)): expires = L10ServerTime.date(raw)
         case .none: break
+        }
+        let members: [L10InviteMemberData] = detail.members.map { (member: TeamMember) -> L10InviteMemberData in
+            let avatar: URL? = member.memberAvatar.flatMap { (text: String) -> URL? in text.isEmpty ? nil : URL(string: text) }
+            return L10InviteMemberData(name: member.name, avatar: avatar)
         }
         let blocker: String? = TeamSeatPresentation.blockerKey(detail.viewer, entry: .join)
         let joined: Int? = detail.team.joinedCount ?? (detail.members.isEmpty ? nil : detail.members.count)
@@ -229,11 +240,13 @@ final class L10TeamsLive: L10TeamsData {
             joinedCount: joined,
             maxMembers: detail.team.maxMembers,
             publicRecruitment: publicRecruitment,
-            inviteExpiresText: expiresText,
+            inviteExpiresText: nil,
             status: status,
             ticketRequired: blocker == "team.blocker.TICKET_REQUIRED",
             expired: expired,
-            activityID: detail.team.activityID
+            activityID: detail.team.activityID,
+            inviteExpires: expires,
+            members: members
         )
     }
 
@@ -267,7 +280,7 @@ final class L10TeamsLive: L10TeamsData {
             case "TEAM_FULL": return .full
             default:
                 let message: String? = coordinator.rejectionMessage
-                return .rejected(message: (message?.isEmpty ?? true) ? nil : message)
+                return .rejected(message: (message?.isEmpty ?? true) ? nil : message, code: coordinator.rejectionCode)
             }
         case .idle, .checking, .submitting, .blocked:
             if coordinator.messageKey == "team.signIn" { return .signedOut }
@@ -296,11 +309,14 @@ final class L10TeamsLive: L10TeamsData {
             }
             let picked: [L10TeamRegistrationData] = rows.compactMap { row in
                 guard row.teamOpen, let activityID = row.ownerID, activityID > 0 else { return nil }
+                // `startDate` is China time without a zone: the page writes it in the phone's zone (`startsAt`).
+                let startsAt: Date? = L10ServerTime.date(row.startDate)
                 let start: String = NearbyTeamPresentation.startText(row.startDate) ?? ""
                 let ticket: String = row.ticketName ?? ""
                 let subtitle: String = [start, ticket].filter { !$0.isEmpty }.joined(separator: " · ")
                 return L10TeamRegistrationData(id: row.id, activityID: activityID, title: row.title ?? "",
-                                               subtitle: subtitle, started: row.teamStartedNow, start: start)
+                                               subtitle: subtitle, started: row.teamStartedNow, start: start,
+                                               startsAt: startsAt)
             }
             return picked.isEmpty ? .empty : .loaded(picked)
         } catch {
@@ -351,7 +367,7 @@ final class L10TeamsLive: L10TeamsData {
             return .unknown
         case .rejected:
             let message: String? = coordinator.rejectionMessage
-            return .rejected(message: (message?.isEmpty ?? true) ? nil : message)
+            return .rejected(message: (message?.isEmpty ?? true) ? nil : message, code: coordinator.rejectionCode)
         case .notSent, .simulated:
             return .notSent
         case .idle, .checking, .submitting, .blocked:
@@ -378,8 +394,20 @@ final class L10TeamsLive: L10TeamsData {
         guard let detail = coordinator.detail, detail.team.id == id else {
             return coordinator.readFailure == .network ? .failed(message: "") : .empty
         }
-        let members: [L10TeamMemberData] = detail.members.filter(\.identified).map {
-            L10TeamMemberData(id: $0.id, name: $0.name, captain: $0.isCaptain)
+        // The viewer is the captain when the read says the viewer leads; no other member id of the viewer is sent.
+        let viewerLeads: Bool = detail.leader == true
+        let members: [L10TeamMemberData] = detail.members.filter(\.identified).map { (member: TeamMember) -> L10TeamMemberData in
+            let avatar: URL? = member.memberAvatar.flatMap { (text: String) -> URL? in text.isEmpty ? nil : URL(string: text) }
+            return L10TeamMemberData(id: member.id, name: member.name, captain: member.isCaptain,
+                                     isMe: viewerLeads && member.isCaptain, avatar: avatar)
+        }
+        let inviteLine: TeamSeatPresentation.InviteLine? = TeamSeatPresentation.inviteLine(detail.invite)
+        var inviteExpires: Date? = nil
+        var inviteExpired = false
+        switch inviteLine {
+        case .some(.unavailable): inviteExpired = true
+        case .some(.expires(let raw)): inviteExpires = L10ServerTime.date(raw)
+        case .none: break
         }
         let joined: Int? = detail.team.joinedCount ?? (detail.members.isEmpty ? nil : detail.members.count)
         return .loaded(L10TeamDetailData(
@@ -398,15 +426,17 @@ final class L10TeamsLive: L10TeamsData {
             canDisband: TeamAction.disband(teamID: id).isAllowed(detail: detail),
             canChangeJoinMode: TeamAction.changeJoinMode(teamID: id, mode: detail.team.joinMode == .publicApplication ? .invitation : .publicApplication).isAllowed(detail: detail),
             activityID: detail.team.ownerType == 2 ? detail.team.ownerID.flatMap { (owner: Int) -> Int? in owner > 0 ? owner : nil } : nil,
-            session: Self.session(detail.session)
+            session: Self.session(detail.session),
+            inviteExpires: inviteExpires,
+            inviteExpired: inviteExpired
         ))
     }
 
-    /// `session` of /api/team/info; `startDate` read exactly as /api/team/nearby rows are (same format and zone). Nil when
-    /// the server sent none.
+    /// `session` of /api/team/info; `startDate` read exactly as /api/team/nearby rows are (same format, China time when the
+    /// text has no zone). Nil when the server sent none.
     static func session(_ facts: TeamSessionFacts?) -> L10TeamSessionData? {
         guard let facts else { return nil }
-        let start: Date? = facts.startDate?.date()
+        let start: Date? = facts.startDate?.date(timeZone: CheinZone.beijing)
         return L10TeamSessionData(activityID: facts.activityID, name: facts.name, start: start, placeName: facts.placeName)
     }
 
@@ -445,7 +475,7 @@ final class L10TeamsLive: L10TeamsData {
             return .unknown
         case .rejected:
             let message: String? = coordinator.rejectionMessage
-            return .rejected(message: (message?.isEmpty ?? true) ? nil : message)
+            return .rejected(message: (message?.isEmpty ?? true) ? nil : message, code: coordinator.rejectionCode)
         case .notSent, .simulated:
             return .notSent
         case .idle, .checking, .submitting, .blocked:
@@ -499,7 +529,9 @@ final class L10TeamsLive: L10TeamsData {
             guard let receipt else { return .unknown }
             switch receipt.state {
             case "APPLIED": return .done
-            case "REJECTED": return .rejected(message: receipt.message.isEmpty ? nil : receipt.message)
+            case "REJECTED":
+                return .rejected(message: receipt.message.isEmpty ? nil : receipt.message,
+                                 code: receipt.errorCode.isEmpty ? nil : receipt.errorCode)
             default: return .unknown
             }
         }
@@ -531,7 +563,7 @@ final class L10TeamsLive: L10TeamsData {
             return .unknown
         case .rejected:
             let message: String? = coordinator.rejectionMessage
-            return .rejected(message: (message?.isEmpty ?? true) ? nil : message)
+            return .rejected(message: (message?.isEmpty ?? true) ? nil : message, code: coordinator.rejectionCode)
         case .notSent:
             return .notSent
         case .idle, .checking, .submitting, .blocked:

@@ -1176,6 +1176,11 @@ final class L19Session: ObservableObject {
                 pulse(.warning)
             case .placeClosed:
                 showClosed(stationID)
+            case .signedOut:
+                livePlay = nil; liveStop = nil; liveNotice = nil
+                livePlayGated = true
+                show("signed-out")
+                pulse(.warning)
             default:
                 notify(L19LiveCopy.refusal(refusal, fallback: L19LiveCopy.unavailable))
             }

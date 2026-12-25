@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 enum E1ActivityAnchor: String, CaseIterable, Hashable {
@@ -12,11 +13,9 @@ enum E1ActivityWhen {
         let s = QuestifyCardText.date(summary.startDate, locale: locale, displayTimeZone: timeZone)
         var e = QuestifyCardText.date(summary.endDate, locale: locale, displayTimeZone: timeZone)
         // Same calendar day: the end shows the time only.
-        let utc = TimeZone(secondsFromGMT: 0)!
-        func parse(_ raw: String?) -> Date? { HomeFeedDate.parse(raw) ?? HomeFeedDate.parse(raw, sourceTimeZone: utc) }
-        let zone = HomeFeedDate.parse(summary.endDate) == nil ? utc : timeZone
-        var cal = Calendar(identifier: .gregorian); cal.timeZone = zone
-        if let sd = parse(summary.startDate), let ed = parse(summary.endDate), cal.isDate(sd, inSameDayAs: ed) {
+        if let sd = QuestifyCardText.moment(summary.startDate, displayTimeZone: timeZone)?.date,
+           let (ed, zone) = QuestifyCardText.moment(summary.endDate, displayTimeZone: timeZone),
+           CheinZone.calendar(zone).isDate(sd, inSameDayAs: ed) {
             var style = Date.FormatStyle.dateTime.hour().minute().locale(locale); style.timeZone = zone
             e = ed.formatted(style)
         }

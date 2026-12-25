@@ -148,7 +148,7 @@ public struct ProjectNodeUploadedImage:Equatable {
         if status==401 || status==403{throw APIError.unauthorized}
         guard status==200,bytes.count<=64*1024,let row=try? ApprovedTopicReleaseWire.envelope(bytes)else{throw ProjectNodeImageFailure.outcomeUnknown}
         if row["code"]?.integer==401 || row["code"]?.integer==403{throw APIError.unauthorized}
-        guard row["code"]?.integer==200,let reference=row["url"]?.text else{throw ProjectNodeImageFailure.outcomeUnknown}
+        guard row["code"]?.integer==200,let reference=(row["url"]?.text).map(RetainedImageOrigin.secured) else{throw ProjectNodeImageFailure.outcomeUnknown}
         let receipt=ProjectNodeUploadedImage(attemptID:attemptID,targetID:context.target.id,ownerKey:context.target.ownerKey,reference:reference)
         // Comma-bearing approved references remain real unapplied receipts. The separate
         // CSV target rejects them rather than discarding evidence or inventing escaping.

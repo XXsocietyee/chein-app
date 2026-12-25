@@ -32,7 +32,7 @@ public struct ConsentRecordItem: Sendable, Equatable, Identifiable {
     public let version: String
     public let date: Date?
     public let revoked: Bool
-    /// `document.availability == SOURCE_AVAILABLE`.
+    /// False when the list says the text was not kept. True when it was kept or the list does not say.
     public let sourceAvailable: Bool
 
     public init(id: String, titleZh: String, titleEn: String, version: String, date: Date?, revoked: Bool, sourceAvailable: Bool) {
@@ -55,14 +55,21 @@ public struct ConsentRecordOriginal: Sendable, Equatable {
     public init(title: String, content: String, version: String) { self.title = title; self.content = content; self.version = version }
 }
 
+public enum ConsentRecordOriginalRead: Sendable, Equatable {
+    case text(ConsentRecordOriginal)
+    /// The server answered and has no text for this record: the row becomes 原文未保存.
+    case notKept
+    /// The text could not be read; the row says so in a toast and can be tapped again.
+    case failed
+}
+
 @MainActor public protocol PrivacyYourDataSource: AnyObject {
     func privacyUsage() async -> PrivacyUsageRead
     func privacyUsageSet(_ on: Bool) async -> PrivacyUsageWrite
     /// `/api/config/features → personalDataCopy == true` and signed in.
     func privacyDataCopyOffered() async -> Bool
     func consentRecords(before cursor: String?) async -> ConsentRecordRead
-    /// Nil when the text could not be read; the row then says so in a toast.
-    func consentRecordOriginal(_ id: String) async -> ConsentRecordOriginal?
+    func consentRecordOriginal(_ id: String) async -> ConsentRecordOriginalRead
 }
 
 @MainActor enum PrivacyYourDataResolver {
@@ -168,7 +175,7 @@ struct PrivacyYourDataGroup: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .toggleStyle(.chein)
+            .toggleStyle(.cheinSwitchOnly) // a consent: the switch alone toggles it
             .disabled(model.saving)
         }
         .padding(.vertical, (62 - CheinHit.minimum) / 2)

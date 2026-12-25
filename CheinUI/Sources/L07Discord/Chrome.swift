@@ -633,7 +633,10 @@ struct DiscordPrimaryBar: View {
             }
             .buttonStyle(DiscordPress())
             .disabled(saving)
-            .opacity(saving || isComplete || !dimsIncomplete ? 1 : 0.35)
+            // Incomplete form (创建频道 `.btn.primary[disabled]`): the finished button fades once as one picture, at the
+            // kit's `CheinButton.disabledOpacity`, so the word stays black on the faded white.
+            .compositingGroup()
+            .opacity(saving || isComplete || !dimsIncomplete ? 1 : CheinButton.disabledOpacity)
             .grayscale(saving || isComplete || !dimsIncomplete ? 0 : 1)
             .cheinHaptic(isComplete ? .medium : .warning, trigger: taps)
 

@@ -138,7 +138,7 @@ public struct ActivityPublishDraft: Codable, Equatable {
     public var addressName = ""
     public var start = ""
     public var end = ""
-    /// Play-template selection, never a topic ID or an activity ID.
+    /// Play-template selection, never a topic ID or an activity ID. Optional: an event may have no play (QA-445).
     public var playTemplateID: AuthoringPlayTemplateID?
     public var categoryIDs: [Int] = []
     public var collaboratorMemberIDs: [Int] = []
@@ -148,10 +148,12 @@ public struct ActivityPublishDraft: Codable, Equatable {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !addressName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !coverURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               let start = ProjectEditValidation.dateTime(start), let end = ProjectEditValidation.dateTime(end), end > start,
-              let template = playTemplateID, !categoryIDs.isEmpty, categoryIDs.allSatisfy({ $0 > 0 }),
+              !categoryIDs.isEmpty, categoryIDs.allSatisfy({ $0 > 0 }),
               collaboratorMemberIDs.allSatisfy({ $0 > 0 }), Set(collaboratorMemberIDs).count == collaboratorMemberIDs.count,
               !tickets.isEmpty else { throw PublishModesError.invalidDraft }
-        var body: [String: ProjectEditJSON] = ["name": .string(name.trimmingCharacters(in: .whitespacesAndNewlines)), "description": .string(description.trimmingCharacters(in: .whitespacesAndNewlines)), "imgUrl": .string(coverURL), "imgArr": .string(coverURL), "addressName": .string(addressName), "startDate": .string(start), "endDate": .string(end), "templateId": .number(Decimal(template.rawValue)), "categoryIds": .string(categoryIDs.map(String.init).joined(separator: ",")), "tickets": .array(try tickets.map { try $0.wire(activityStart: start, activityEnd: end) }), "collaborators": .array(collaboratorMemberIDs.map { .number(Decimal($0)) })]
+        var body: [String: ProjectEditJSON] = ["name": .string(name.trimmingCharacters(in: .whitespacesAndNewlines)), "description": .string(description.trimmingCharacters(in: .whitespacesAndNewlines)), "imgUrl": .string(coverURL), "imgArr": .string(coverURL), "addressName": .string(addressName), "startDate": .string(start), "endDate": .string(end), "categoryIds": .string(categoryIDs.map(String.init).joined(separator: ",")), "tickets": .array(try tickets.map { try $0.wire(activityStart: start, activityEnd: end) }), "collaborators": .array(collaboratorMemberIDs.map { .number(Decimal($0)) })]
+        // Without a play the key is left out: the server stores the event without one.
+        if let playTemplateID { body["templateId"] = .number(Decimal(playTemplateID.rawValue)) }
         if let place { body["address"] = .string(place.address); body["longitude"] = .string(String(place.longitude)); body["latitude"] = .string(String(place.latitude)) }
         return body
     }

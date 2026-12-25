@@ -143,7 +143,7 @@ struct AgeGateScreen: View {
             title: C("未满 18 周岁", "Under 18"),
             sub: band == .blocked
                 ? C("未满 14 周岁暂不能报名", "Sign-up isn’t available under 14")
-                : open ? C("报名前请监护人授权一次", "A guardian authorises once before sign-up") : C("城瘾暂不面向未满 18 周岁的用户开放报名", "Sign-up isn’t open to people under 18 yet")
+                : open ? C("报名前请监护人授权一次", "A guardian authorizes once before sign-up") : C("城瘾暂不面向未满 18 周岁的用户开放报名", "Sign-up isn’t open to people under 18 yet")
         )
         MinorCard {
             if birth != nil {
@@ -151,7 +151,7 @@ struct AgeGateScreen: View {
             }
             MinorKV(C("浏览、收藏、下单", "Browse, save, check out"), divider: birth != nil) { MinorDot(word: C("可以", "Allowed")) }
             MinorKV(externalGame ? C("这个游戏", "This game") : C("报名活动", "Event sign-up"), divider: true) {
-                MinorDot(word: open && !externalGame ? C("需授权", "Needs authorisation") : C("暂不可用", "Not available"), tone: .warn)
+                MinorDot(word: open && !externalGame ? C("需授权", "Needs authorization") : C("暂不可用", "Not available"), tone: .warn)
             }
         }
         if open && !externalGame {
@@ -290,7 +290,7 @@ struct MinorModeScreen: View {
                 MinorLinkRow(symbol: "person.2.fill", tint: CheinPaper.leadWell, title: C("我是监护人", "I’m a guardian"), sub: C("生成邀请码、查看、撤销", "Create a code, view, revoke")) {
                     hub.go("guardian-auth", state: "guardian")
                 }
-                MinorLinkRow(symbol: "checkmark", tint: CheinPaper.leadWell, title: C("我授权的孩子", "Children I authorised"), value: children.map(String.init), divider: true) {
+                MinorLinkRow(symbol: "checkmark", tint: CheinPaper.leadWell, title: C("我授权的孩子", "Children I authorized"), value: children.map(String.init), divider: true) {
                     hub.go("guardian-auth", state: "guardian-active")
                 }
             }
@@ -303,7 +303,7 @@ struct MinorModeScreen: View {
         MinorCard {
             switch phase {
             case "minor":
-                MinorLinkRow(symbol: "person.fill", tint: CheinPaper.leadWell, title: C("授权中", "Authorised"), status: (C("生效", "Active"), .ok))
+                MinorLinkRow(symbol: "person.fill", tint: CheinPaper.leadWell, title: C("授权中", "Authorized"), status: (C("生效", "Active"), .ok))
                 MinorLinkRow(symbol: "person.2.fill", tint: CheinPaper.leadWell, title: C("监护人", "Guardian"), sub: L15MinorSample.guardian, divider: true) {
                     hub.go("guardian-auth", state: "child-active")
                 }
@@ -420,11 +420,11 @@ struct GuardianAuthScreen: View {
         }
         .animation(CheinMotion.push, value: phase)
         .task { await loadRecord() }
-        .alert(hub.text(C("撤销监护授权？", "Revoke the authorisation?")), isPresented: $confirmRevoke) {
+        .alert(hub.text(C("撤销监护授权？", "Revoke the authorization?")), isPresented: $confirmRevoke) {
             Button(hub.text(C("撤销", "Revoke")), role: .destructive) { revoke() }
             Button(hub.text(C("取消", "Cancel")), role: .cancel) {}
         } message: {
-            Text(hub.text(C("孩子报名需要重新授权；已报名的活动和订单不受影响。", "Your child will need a new authorisation to sign up. Existing sign-ups and orders are not affected.")))
+            Text(hub.text(C("孩子报名需要重新授权；已报名的活动和订单不受影响。", "Your child will need a new authorization to sign up. Existing sign-ups and orders are not affected.")))
         }
         .alert(hub.text(C("不是你的监护人？", "Not your guardian?")), isPresented: $confirmNotMine) {
             Button(hub.text(C("不确认", "Don’t confirm")), role: .destructive) { code = ""; phase = "child-enter" }
@@ -443,8 +443,8 @@ struct GuardianAuthScreen: View {
     private var helpButton: AnyView? {
         guard ["guardian", "child-enter", "code-invalid"].contains(phase) else { return nil }
         return AnyView(MinorHelpButton(
-            title: C("监护授权", "Guardian authorisation"),
-            message: C("授权后孩子可以报名需要监护人同意的活动；你可以随时在「未成年模式」里撤销。", "Once authorised, your child can sign up for events that need a guardian. You can revoke it any time in Minor mode.")
+            title: C("监护授权", "Guardian authorization"),
+            message: C("授权后孩子可以报名需要监护人同意的活动；你可以随时在「未成年模式」里撤销。", "Once authorized, your child can sign up for events that need a guardian. You can revoke it any time in Minor mode.")
         ))
     }
 
@@ -462,14 +462,14 @@ struct GuardianAuthScreen: View {
         if case .unavailable = source {
             CheinUnavailable(actionTitle: C("返回", "Back")) { hub.back() }
         } else if phase == "signed-out" || liveSignedOut {
-            MinorHeader(title: C("监护授权", "Guardian authorisation"))
+            MinorHeader(title: C("监护授权", "Guardian authorization"))
             AccountStatus(systemImage: "person", title: C("登录后查看", "Sign in to view"), detail: C("登录后生成或输入邀请码", "Sign in to create or enter a code"), actionTitle: C("登录", "Sign in")) { hub.go("login") }
         } else if phase == "loading" {
-            MinorHeader(title: C("监护授权", "Guardian authorisation"))
+            MinorHeader(title: C("监护授权", "Guardian authorization"))
             // proto zz-1219c-minor guardian-auth@loading: ui.skeleton('detail').
             AccountSkeleton(kind: .detail)
         } else if !flowOpen {
-            MinorHeader(title: C("监护授权", "Guardian authorisation"))
+            MinorHeader(title: C("监护授权", "Guardian authorization"))
             AccountStatus(systemImage: "lock", title: C("暂未开放", "Not available yet"), detail: C("城瘾暂不面向未满 18 周岁的用户开放报名", "Sign-up isn’t open to people under 18 yet"))
         } else {
             switch phase {
@@ -486,7 +486,7 @@ struct GuardianAuthScreen: View {
 
     @ViewBuilder private var guardianForm: some View {
         let age = birth?.age()
-        MinorHeader(title: C("为孩子授权", "Authorise your child"), subtitle: C("孩子输入并确认后生效", "Takes effect once your child confirms"))
+        MinorHeader(title: C("为孩子授权", "Authorize your child"), subtitle: C("孩子输入并确认后生效", "Takes effect once your child confirms"))
         VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
             CheinTextField(
                 hub.text(C("孩子的称呼", "Child’s name")), text: $name,
@@ -497,7 +497,7 @@ struct GuardianAuthScreen: View {
             CheinFormGroupTitle(hub.text(C("孩子的出生日期", "Child’s date of birth")))
             MinorBirthFields(
                 birth: $birth,
-                helper: age.map { $0 < 18 ? C("\($0) 周岁 · 未满 18 周岁", "\($0) years old · under 18") : C("\($0) 周岁 · 不需要授权", "\($0) · no authorisation needed") },
+                helper: age.map { $0 < 18 ? C("\($0) 周岁 · 未满 18 周岁", "\($0) years old · under 18") : C("\($0) 周岁 · 不需要授权", "\($0) years old · no authorization needed") },
                 autoOpen: false
             )
             CheinPickerField(hub.text(C("你与孩子的关系", "Your relationship")), value: relation.isEmpty ? nil : relationText(relation)) {
@@ -512,7 +512,7 @@ struct GuardianAuthScreen: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .onChange(of: name) { _, _ in error = nil }
-        MinorAuthList(title: C("孩子确认后，你授权", "Once confirmed, you authorise"))
+        MinorAuthList(title: C("孩子确认后，你授权", "Once confirmed, you authorize"))
         MinorRulesRow()
     }
 
@@ -560,7 +560,7 @@ struct GuardianAuthScreen: View {
 
     @ViewBuilder private func recordView(guardianSide: Bool) -> some View {
         if let record {
-            MinorHeader(title: C("授权记录", "Authorisation record"))
+            MinorHeader(title: C("授权记录", "Authorization record"))
             MinorResultHead(glyph: "护", rotation: -4, title: C(record.childName, record.childName), status: (C("授权中", "Active"), .ok))
             MinorSectionTitle(title: C("授权记录", "Record"))
             MinorCard {
@@ -570,11 +570,11 @@ struct GuardianAuthScreen: View {
                 MinorKV(C("生效", "Since"), text: record.since, divider: true)
                 MinorKV(C("自动结束", "Ends"), text: record.childBirth.eighteenth.text(hub.lang), divider: true)
             }
-            MinorAuthList(title: C("授权内容", "What is authorised"))
+            MinorAuthList(title: C("授权内容", "What is authorized"))
             MinorRulesRow()
         } else {
-            MinorHeader(title: C("授权记录", "Authorisation record"))
-            AccountStatus(systemImage: "person.2", title: guardianSide ? C("还没有授权的孩子", "No authorised children yet") : C("还没有授权记录", "No authorisation yet"))
+            MinorHeader(title: C("授权记录", "Authorization record"))
+            AccountStatus(systemImage: "person.2", title: guardianSide ? C("还没有授权的孩子", "No authorized children yet") : C("还没有授权记录", "No authorization yet"))
         }
     }
 
@@ -602,7 +602,7 @@ struct GuardianAuthScreen: View {
                     .frame(width: MinorMetric.avatar, height: MinorMetric.avatar)
                     .background(CheinColor.strong, in: Circle())
                     .accessibilityHidden(true)
-                Text(hub.text(C("\(invite.guardianName) 想为你授权", "\(invite.guardianName) wants to authorise you")))
+                Text(hub.text(C("\(invite.guardianName) 想为你授权", "\(invite.guardianName) wants to authorize you")))
                     .font(.chein(.title2, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .multilineTextAlignment(.center)
@@ -618,13 +618,13 @@ struct GuardianAuthScreen: View {
                 MinorKV(C("你的出生日期", "Your date of birth"), text: invite.childBirth.text(hub.lang))
                 MinorKV(C("年龄", "Age"), text: hub.text(C("\(invite.childBirth.age()) 周岁", "\(invite.childBirth.age())")), divider: true)
             }
-            MinorAuthList(title: C("授权内容", "What is authorised"))
+            MinorAuthList(title: C("授权内容", "What is authorized"))
             MinorRulesRow()
         }
     }
 
     @ViewBuilder private var revoked: some View {
-        MinorResultHead(glyph: "护", off: true, rotation: 0, title: C("授权已撤销", "Authorisation revoked"), status: (C("已撤销", "Revoked"), .off))
+        MinorResultHead(glyph: "护", off: true, rotation: 0, title: C("授权已撤销", "Authorization revoked"), status: (C("已撤销", "Revoked"), .off))
         MinorCard {
             MinorKV(C("未成年人", "Minor"), text: record?.childName ?? "")
             MinorKV(C("撤销时间", "Revoked"), text: record?.revokedAt ?? "", divider: true)

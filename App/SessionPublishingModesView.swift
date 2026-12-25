@@ -1,3 +1,5 @@
+import CheinDesign
+import CheinRoute
 import SwiftUI
 
 /// Real creator entry. Every destination is recreated at the account/role epoch boundary.
@@ -27,6 +29,16 @@ import SwiftUI
                             makeProjects: { AnyView(SessionCreatorProjectsView(session: session)) })
     }
     var body: some View {
+        // The live app has one publish page. The old menu sends through a route the server does not have, so every
+        // old way in (quick-publish link, project editor, template browser, my projects) opens 发布主题 instead.
+        if CheinData.liveFlag {
+            CheinRoutedPage(id: "publish-topic").environment(\.cheinPushedPage, true)
+        } else {
+            oldModes
+        }
+    }
+
+    private var oldModes: some View {
         modes
             .navigationDestination(isPresented: $showEditor) {
                 if let seed {
@@ -109,6 +121,11 @@ private struct SessionPublishingRootChrome: ViewModifier {
             } else {
                 CYEmptyState(systemImage: "exclamationmark.arrow.triangle.2.circlepath", "projectRemote.stale", messageIdentifier: "projectRemote.stale")
             }
+        } else if CheinData.liveFlag {
+            // Same rule as SessionPublishingModesView: a new event is written on the native 发布活动
+            // (发布主题 where this account has no event publishing).
+            CheinRoutedPage(id: CheinSessionPage.activityPublishShown ? "publish-activity" : "publish-topic").environment(\.cheinPushedPage, true)
+                .preference(key: NativeEntryPageLeaves.self, value: true)
         } else {
             ActivityPublishingView(service: session.publishingService, account: session.publishingSession, placeSearch: PublishingMapKitAdapter.playerPublishing,
                                    draftStore: session.publishingDraftStore,

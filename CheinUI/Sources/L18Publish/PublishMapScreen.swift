@@ -271,9 +271,15 @@ struct PublishMapScreen: View {
                     .stroke(CheinColor.accent.opacity(0.9), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [2, 7]))
             }
             ForEach(points, id: \.stop.id) { point in
-                Annotation("", coordinate: point.coordinate, anchor: .center) {
+                Annotation(coordinate: point.coordinate, anchor: .center) {
                     livePin(number: point.number, stop: point.stop)
+                } label: {
+                    // Drawn by the map under the seal; VoiceOver reads the seal's own label (number and name) once.
+                    Text(livePinName(point.stop).text(lang))
+                        .accessibilityHidden(true)
                 }
+                // The system draws each stop's name under its seal and hides the names that would cover each other.
+                .annotationTitles(.automatic)
             }
         }
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
@@ -281,23 +287,17 @@ struct PublishMapScreen: View {
         .environment(\.colorScheme, .dark)
     }
 
+    private func livePinName(_ stop: MapStop) -> CheinCopy {
+        stop.name.zh.isEmpty ? CheinCopy(zh: "未命名节点", en: "Untitled stop") : stop.name
+    }
+
     private func livePin(number: Int, stop: MapStop) -> some View {
         let tilt: [Double] = [-5, 3, -2, 6]
-        let name = stop.name.zh.isEmpty ? CheinCopy(zh: "未命名节点", en: "Untitled stop") : stop.name
+        let name: CheinCopy = livePinName(stop)
         return Button { select(number - 1) } label: {
             CheinPaperSeal("\(number)", size: 30, angle: tilt[(number - 1) % tilt.count])
                 .shadow(color: Color.black.opacity(0.45), radius: 6, y: 4)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .overlay(alignment: .top) {
-                    Text(name.text(lang))
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .shadow(color: Color.black, radius: 1.5, y: 1)
-                        .lineLimit(1)
-                        .fixedSize()
-                        .offset(y: CheinHit.minimum - 3)
-                        .allowsHitTesting(false)
-                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -420,7 +420,7 @@ struct PublishMapScreen: View {
                 .frame(width: 8, height: 8)
                 .accessibilityHidden(true)
             L18Label(copy: CheinCopy(zh: "定位未开启", en: "Location off"), style: .subhead, weight: .semibold)
-            L18Label(copy: CheinCopy(zh: "地图停在市中心", en: "Showing the city centre"), style: .footnote, color: CheinColor.textSecondary)
+            L18Label(copy: CheinCopy(zh: "地图停在市中心", en: "Showing the city center"), style: .footnote, color: CheinColor.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button {
                 pickTick += 1

@@ -127,7 +127,7 @@ public struct ProjectTopicUploadedImage: Equatable {
         guard status == 200, bytes.count <= 64 * 1024 else { throw ProjectTopicImageFailure.outcomeUnknown }
         guard let row = try? ApprovedTopicReleaseWire.envelope(bytes) else { throw ProjectTopicImageFailure.invalidResponse }
         if row["code"]?.integer == 401 { throw APIError.unauthorized }
-        guard row["code"]?.integer == 200, let reference = row["url"]?.text, validReference(reference, field: field) else { throw ProjectTopicImageFailure.invalidResponse }
+        guard row["code"]?.integer == 200, let reference = (row["url"]?.text).map(RetainedImageOrigin.secured), validReference(reference, field: field) else { throw ProjectTopicImageFailure.invalidResponse }
         return .init(attemptID: attemptID, context: context, field: field, reference: reference)
     }
 }

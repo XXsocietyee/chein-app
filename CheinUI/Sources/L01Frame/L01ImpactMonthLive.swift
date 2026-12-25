@@ -100,7 +100,7 @@ struct L01ImpactMonthLiveBody: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(CheinCopy(
             zh: "这个月你走了 \(month.routes) 条路线，去了 \(month.places) 个地点",
-            en: "This month you walked \(month.routes) routes and visited \(month.places) places"
+            en: "This month you walked \(month.routes) \(month.routes == 1 ? "route" : "routes") and visited \(month.places) \(month.places == 1 ? "place" : "places")"
         ).text(lang)))
     }
 

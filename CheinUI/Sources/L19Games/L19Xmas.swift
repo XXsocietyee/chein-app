@@ -33,6 +33,10 @@ struct L19XmasHUD: View {
     var intro = false
 
     var body: some View {
+        CheinPageRow(title: title) { hud }
+    }
+
+    private var hud: some View {
         HStack(spacing: 12) {
             CheinBackButton(action: back)
                 .background(.ultraThinMaterial, in: Circle())

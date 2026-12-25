@@ -40,8 +40,8 @@ enum L01PasswordMetrics {
 
 enum L01PasswordCopy {
     static let password = CheinCopy(zh: "密码", en: "Password")
-    static let usePassword = CheinCopy(zh: "密码登录", en: "Password Sign-In")
-    static let useCode = CheinCopy(zh: "验证码登录", en: "Code Sign-In")
+    static let usePassword = CheinCopy(zh: "密码登录", en: "Password sign-in")
+    static let useCode = CheinCopy(zh: "验证码登录", en: "Code sign-in")
     static let forgot = CheinCopy(zh: "忘记密码", en: "Forgot password")
     static let forgotHelp = CheinCopy(zh: "通过验证码登录后，可在「设置 · 登录密码」中重新设置。", en: "Sign in with a code, then set a new one in Settings · Password.")
     static let incorrect = CheinCopy(zh: "手机号或密码错误", en: "Incorrect phone number or password")
@@ -333,7 +333,7 @@ public struct L01SignInForm: View {
             return CheinCopy(zh: "已发送到 ", en: "Sent to ").text(lang) + number
         }
         if link != nil { return nil }
-        return CheinCopy(zh: "同步票夹、俱乐部和印章", en: "Sync your wallet, clubs and stamps").text(lang)
+        return CheinCopy(zh: "同步票夹、俱乐部和印章", en: "Sync your ticket wallet, clubs and stamps").text(lang)
     }
 
     private var form: some View {

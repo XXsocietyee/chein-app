@@ -21,9 +21,12 @@ public struct L09LiveCustomer: Sendable, Equatable, Identifiable {
     public let lastVisit: String?
     /// Remark first, otherwise the server-rendered phone line.
     public let subText: String?
+    /// The customer's picture, when the server sends one.
+    public let avatarURL: String?
 
     public init(id: Int, displayName: String?, hasRemark: Bool, pendingCount: Int, pendingTopic: String?,
-                verifiedCount: Int, lastVisit: String?, subText: String?) {
+                verifiedCount: Int, lastVisit: String?, subText: String?, avatarURL: String? = nil) {
+        self.avatarURL = avatarURL
         self.id = id
         self.displayName = displayName
         self.hasRemark = hasRemark
@@ -88,10 +91,13 @@ public struct L09LiveCustomerDetail: Sendable, Equatable {
     public let records: [L09LiveCustomerRecord]
     public let tags: [String]
     public let canEdit: Bool
+    /// The customer's picture, when the server sends one.
+    public let avatarURL: String?
 
     public init(memberID: Int, displayName: String?, phoneText: String?, callURL: String?, lastMonth: Int?, lastDay: Int?,
                 remark: String?, paidAmountText: String?, arrivedCount: Int, pendingCount: Int, refundedCount: Int,
-                records: [L09LiveCustomerRecord], tags: [String], canEdit: Bool) {
+                records: [L09LiveCustomerRecord], tags: [String], canEdit: Bool, avatarURL: String? = nil) {
+        self.avatarURL = avatarURL
         self.memberID = memberID
         self.displayName = displayName
         self.phoneText = phoneText
@@ -183,7 +189,8 @@ enum L09CustomersLive {
             isNew: false,
             summary: summary,
             openLabel: CheinCopy(zh: "查看客户 \(shownName.zh)", en: "View customer \(shownName.en)"),
-            live: true
+            live: true,
+            avatarURL: row.avatarURL
         )
     }
 
@@ -209,7 +216,8 @@ enum L09CustomersLive {
             summary: CheinCopy(zh: "", en: ""),
             openLabel: CheinCopy(zh: "", en: ""),
             live: true,
-            liveCallable: detail.callURL != nil
+            liveCallable: detail.callURL != nil,
+            avatarURL: detail.avatarURL
         )
     }
 
@@ -217,12 +225,42 @@ enum L09CustomersLive {
         switch code {
         case "VERIFIED": return (CheinCopy(zh: "已核销", en: "Redeemed"), CheinColor.success)
         case "PENDING": return (CheinCopy(zh: "待核销", en: "Awaiting redemption"), CheinColor.warning)
-        case "CONTACTED": return (CheinCopy(zh: "已联系", en: "Contacted"), CheinColor.textSecondary)
-        case "REFUNDED": return (CheinCopy(zh: "已退款", en: "Refunded"), CheinColor.destructive)
-        case "CANCELLED": return (CheinCopy(zh: "已取消", en: "Cancelled"), CheinColor.textTertiary)
+        case "CONTACTED": return (CheinCopy(zh: "已接洽", en: "Contacted"), CheinColor.textSecondary)
+        case "REFUNDED": return (CheinCopy(zh: "已退款", en: "Refunded"), CheinColor.textTertiary)
+        case "CANCELLED": return (CheinCopy(zh: "已取消", en: "Canceled"), CheinColor.textTertiary)
         case "REGISTERED": return (CheinCopy(zh: "已报名", en: "Registered"), CheinColor.textSecondary)
         default: return (server(code), CheinColor.textSecondary)
         }
+    }
+
+    /// 累计实付 in the hero's form (`¥` apart, `1,280`): the server's amount with thousands grouped.
+    static func hero(_ paid: String) -> (value: String, currency: String?) {
+        var text: String = paid.trimmingCharacters(in: .whitespaces)
+        var currency: String? = nil
+        if text.hasPrefix("¥") {
+            currency = "¥"
+            text = String(text.dropFirst())
+        }
+        let parts: [Substring] = text.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
+        let whole: String = parts.first.map { (part: Substring) -> String in String(part).replacingOccurrences(of: ",", with: "") } ?? ""
+        guard !whole.isEmpty, whole.allSatisfy({ (character: Character) -> Bool in character.isASCII && character.isNumber }) else {
+            return (paid, nil)
+        }
+        var grouped: String = ""
+        for (index, character) in whole.reversed().enumerated() {
+            if index > 0 && index % 3 == 0 { grouped.append(",") }
+            grouped.append(character)
+        }
+        var value: String = String(grouped.reversed())
+        if parts.count > 1 { value += "." + parts[1] }
+        return (value, currency)
+    }
+
+    /// 客户详情 of a member, in the club the list was read for.
+    static func detailLink(memberID: Int, clubID: Int?) -> String {
+        var link: String = CheinLink.to("club-customer-detail") + "?memberId=\(memberID)"
+        if let clubID { link += "&clubId=\(clubID)" }
+        return link
     }
 
     static func monthCopy(_ month: Int?) -> CheinCopy {

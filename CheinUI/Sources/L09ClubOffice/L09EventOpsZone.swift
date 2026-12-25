@@ -1,3 +1,4 @@
+import CheinRoute
 import Foundation
 
 /// `club-event-ops` dates and times. The app converts nothing: date and time go out exactly as picked. Without the
@@ -74,10 +75,10 @@ public enum L09EventOpsZone {
     }
 
     /// The zone a listed session is shown in: the session's own when the server sends one (Asia/Shanghai too),
-    /// else the phone's.
-    public static func displayZone(sessionZone: String?, phone: TimeZone) -> TimeZone {
-        if let sessionZone, let zone = TimeZone(identifier: sessionZone) { return zone }
-        return phone
+    /// else the one rule for events (`CheinZone.place`): Beijing in the China market, the phone's elsewhere.
+    public static func displayZone(sessionZone: String?, phone: TimeZone,
+                                   market: String? = CheinRoutePrice.market()) -> TimeZone {
+        CheinZone.place(sessionZone, phone: phone, market: market)
     }
 
     /// A listed session's moment: 「12月13日 周六 19:30」 and 「Sat, Dec 13 19:30」 in `zone`, with the zone's short name

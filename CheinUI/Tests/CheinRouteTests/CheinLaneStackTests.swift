@@ -67,14 +67,9 @@ private let laneStackAllowed: [String: Int] = [
     "CheinDesign/CheinDefaultsKit.swift": 1, // CheinDefaultsKitPreview (#Preview only)
     "CheinDesign/CheinFormKit.swift": 3, // CheinSearchSheet (always in .sheet / cheinSheet), CheinFormKitPreview, #Preview
     "CheinDesign/CheinPaperParts.swift": 1, // .sheet inside CheinPaperPartsPreview
-    "L01Frame/L01RoamIntroSheets.swift": 1, // L01RoamIntroEntrySheet, .sheet from L01Roam
-    "L01Frame/L01RoamMapParts.swift": 2, // L01RoamPaceSheet, L01RoamSearchSheet: .sheet from L01RoamMapScreen
-    "L01Frame/L01RoamMapSheets.swift": 1, // L01RoamSheetFrame: inside L01RoamMapSheet / L01RoamShareSheet, both .sheet
     "L02Discover/G1CMerchantIntro.swift": 1, // G1CMIMiniProgramSheet, cheinSheet
     "L02Discover/L02InviteCard.swift": 1, // the invitation, .sheet
-    "L03RoamLive/L03TeamInvite.swift": 1, // inline .sheet of L03InviteCardLayer
     "L04Passport/L04SeasonPages.swift": 1, // L04SeasonPreview (#Preview only)
-    "L05Journey/AlbumBadges.swift": 1, // BadgeSheet, L05SheetHost (CheinSheetHost)
     "L05Journey/QuestCertView.swift": 1, // QuestCertPreview (#Preview only)
     "L05Journey/RecapPages.swift": 1, // L05RecapPreview (#Preview only)
     "L06Messages/L06TeamInvite.swift": 1, // L06TeamInviteSheet, .sheet
@@ -103,7 +98,6 @@ private let laneStackAllowed: [String: Int] = [
     "L11Checkout/OfficialDetailView.swift": 1, // L11CheckInCodeSheet, .sheet
     "L12Passes/LibraryScreen.swift": 1, // L12LibraryDragSheet, CheinSheetHost
     "L12Passes/ParticipationListScreen.swift": 1, // L12RecordSheet, .sheet
-    "L15Account/MinorKit.swift": 2, // MinorRulesSheet and the birth picker, .sheet
     "L15Account/ProfilePhoneLink.swift": 1, // DEBUG sample form, cheinSheet from ProfileEditScreen
     "L17Topics/Sheets.swift": 1, // L17SheetRouter, inside CheinSheetHost
     "L18Publish/ARModelImportScreen.swift": 2, // #Preview
@@ -119,7 +113,6 @@ private let laneStackAllowed: [String: Int] = [
     "L19Games/L19CityLobbySheets.swift": 1, // L19CityLobbySheet, .sheet
     "L19Games/L19CityPetScreen.swift": 1, // L19CityPetSheetView, .sheet
     "L19Games/L19GameReport.swift": 1, // L19GameReportSheet, .sheet (also from About)
-    "L20Play/Reveal.swift": 1, // RevealSheet, .sheet
     "L21Collect/L21CabinetViews.swift": 1, // L21CabinetPreview (#Preview only)
     "L21Collect/L21Make.swift": 2, // L21MakePage (sc-make is always l21Cover), L21RulesSheet (cheinSheet)
     "L21Collect/L21Merchant.swift": 1, // L21MerchantPreview (#Preview only)

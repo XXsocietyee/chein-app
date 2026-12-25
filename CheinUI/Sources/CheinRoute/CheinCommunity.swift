@@ -4,6 +4,8 @@ import CheinDesign
 /// Community post writes for every lane, as the mini-program's 广场 sends them: like (`POST api/v1/community/posts/{id}/actions`
 /// LIKE, `DELETE …/actions/LIKE`), comment (`POST api/v1/community/posts/{id}/comments`) and own-post delete
 /// (`DELETE api/v1/community/posts/{id}`). The app registers it with `CheinData.register((any CheinCommunityData).self, …)`.
+/// A comment's like (`POST api/v1/community/comments/{id}/actions` LIKE, `DELETE …/actions/LIKE`) and a reply to a comment
+/// (`POST api/v1/community/posts/{id}/comments` with `parentId`) go the same way.
 /// Pages change their counts only after `.done`.
 @MainActor
 public protocol CheinCommunityData: AnyObject {
@@ -11,6 +13,25 @@ public protocol CheinCommunityData: AnyObject {
     func setLike(postID: Int, liked: Bool) async -> CheinSafetyResult
     func comment(postID: Int, text: String) async -> CheinSafetyResult
     func delete(postID: Int) async -> CheinSafetyResult
+    /// The community writer of this viewer is approved for a comment's like and a reply (the old screen's
+    /// `availability(for:target:) == .approved`). False: the page draws neither.
+    var sendsCommentActions: Bool { get }
+    func setCommentLike(postID: Int, commentID: Int, liked: Bool) async -> CheinSafetyResult
+    func reply(postID: Int, commentID: Int, text: String) async -> CheinSafetyResult
+    /// The reader's own comment or answer, through the old screen's writers: a community comment through the deletion
+    /// coordinator (`DELETE api/v1/community/posts/{postId}/comments/{id}`), an old-square one with `POST api/comment/delete`.
+    /// `deletesComments` false: the page offers no 删除.
+    var deletesComments: Bool { get }
+    func deleteComment(postID: Int, commentID: Int, legacy: Bool) async -> CheinSafetyResult
+}
+
+/// A lane that does not send comment likes or replies answers `.failed(message: nil)`; nothing is applied.
+public extension CheinCommunityData {
+    var sendsCommentActions: Bool { false }
+    func setCommentLike(postID: Int, commentID: Int, liked: Bool) async -> CheinSafetyResult { .failed(message: nil) }
+    func reply(postID: Int, commentID: Int, text: String) async -> CheinSafetyResult { .failed(message: nil) }
+    var deletesComments: Bool { false }
+    func deleteComment(postID: Int, commentID: Int, legacy: Bool) async -> CheinSafetyResult { .failed(message: nil) }
 }
 
 public enum CheinCommunity {

@@ -56,7 +56,8 @@ final class L17TdFrameBox {
 
 struct L17TdFlipRequest: Identifiable, Equatable {
     let id: Int
-    let index: Int
+    /// The chapter by id, not by place: after a refresh the same place can hold another chapter.
+    let chapterID: String
     let rect: CGRect
 }
 
@@ -96,12 +97,13 @@ struct L17TdArt: View {
     var showsSymbol = true
 
     var body: some View {
+        // A cover that is missing, still loads or failed is the dark card with the symbol in ink2 (as 我的模板).
         ZStack {
-            CheinColor.secondaryFill
+            CheinPaper.card
             if let picture, picture.hasPrefix("https://"), let url = URL(string: picture) {
-                CheinRemotePicture(url: url) { state in
-                    if state == .failed, showsSymbol {
-                        L17Icon(name: symbol, style: style, color: CheinColor.textSecondary)
+                CheinRemotePicture(url: url) { _ in
+                    if showsSymbol {
+                        L17Icon(name: symbol, style: style, color: CheinPaper.ink2)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
                         Color.clear
@@ -110,7 +112,7 @@ struct L17TdArt: View {
             } else if let path = L17Pic.usable(picture) {
                 CheinPicture(path)
             } else if showsSymbol {
-                L17Icon(name: symbol, style: style, color: CheinColor.textSecondary)
+                L17Icon(name: symbol, style: style, color: CheinPaper.ink2)
             }
         }
         .clipped()
@@ -195,14 +197,15 @@ struct L17TdBusyPill: View {
                 } else {
                     Text(title.text(lang))
                         .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(isComplete ? CheinColor.primaryText : CheinColor.textSecondary)
+                        .foregroundStyle(CheinColor.primaryText)
                         .transition(.opacity)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            .background(isComplete ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+            .background(CheinColor.primaryFill, in: Capsule())
         }
         .buttonStyle(L17PressStyle())
+        .l17SwitchedOff(!isComplete)
         .animation(CheinMotion.glass, value: busy)
         .animation(CheinMotion.glass, value: isComplete)
         .cheinHaptic(isComplete ? .medium : .warning, trigger: taps)

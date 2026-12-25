@@ -115,7 +115,9 @@ struct L13PillStyle: ButtonStyle {
         configuration.label
             .foregroundStyle(ink)
             .background(fill, in: Capsule())
-            .opacity(dimmed ? 0.35 : (configuration.isPressed ? 0.72 : 1))
+            // A switched-off pill is one fade of the finished button (`CheinButton.disabledOpacity`).
+            .compositingGroup()
+            .opacity(dimmed ? CheinButton.disabledOpacity : (configuration.isPressed ? 0.72 : 1))
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(CheinMotion.press, value: configuration.isPressed)
     }
@@ -313,9 +315,11 @@ struct L13Banner: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: CheinSpace.side) {
+            // The message says it; VoiceOver does not stop on the symbol first.
             Image(systemName: symbol)
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(ink)
+                .accessibilityHidden(true)
             L13Text(copy: copy, style: .subhead, color: ink)
             Spacer(minLength: CheinSpace.side)
             if let actionTitle, let action {

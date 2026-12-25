@@ -296,6 +296,9 @@ public protocol L01FrameData: AnyObject {
     func l01OwnPosts(more: Bool) async -> CheinLoad<L01LiveOwnPosts>
     /// False when the 帮助与反馈 page `route` ("report-list" / "appeal") cannot load; its entries are hidden.
     func l01HelpEntryOpen(_ route: String) -> Bool
+    /// club-links-1224: false where a club can neither be created nor applied for (创建俱乐部 / 成为主理人), as in the
+    /// US market. Known at once, for a guest too: the entries are there or not from the first frame. True by default.
+    var l01ClubHostingOpen: Bool { get }
 }
 
 public extension L01FrameData {
@@ -311,6 +314,7 @@ public extension L01FrameData {
     func l01StampSeals(limit: Int) async -> CheinLoad<L01LiveStampSeals> { .failed(message: "") }
     func l01OwnPosts(more: Bool) async -> CheinLoad<L01LiveOwnPosts> { .failed(message: "") }
     func l01HelpEntryOpen(_ route: String) -> Bool { false }
+    var l01ClubHostingOpen: Bool { true }
 }
 
 /// 首页 印章册: stamps the player really has (album rows, newest first) and the album total.
@@ -539,6 +543,10 @@ enum L01Live {
         provider?.l01HelpEntryOpen(route) ?? CheinData.samplesAllowed
     }
 
+    /// club-links-1224: 创建俱乐部 / 成为主理人 are offered (`L01FrameData.l01ClubHostingOpen`). Without a provider
+    /// (previews, the review host) everything stays as drawn.
+    @MainActor static var clubHostingOpen: Bool { provider?.l01ClubHostingOpen ?? true }
+
     /// "2026-12-17 09:30:00" → "12-17 09:30"; anything else is shown as sent.
     static func shortTime(_ raw: String) -> String {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -551,7 +559,7 @@ enum L01Live {
     static func failedCopy(_ message: String) -> (zh: String, en: String) {
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty
-            ? (zh: "加载失败，请稍后重试", en: "Couldn't load. Try again later.")
+            ? (zh: "加载失败，请稍后重试", en: "Couldn't load. Try again later")
             : (zh: trimmed, en: trimmed)
     }
 }

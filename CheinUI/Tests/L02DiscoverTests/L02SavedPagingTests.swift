@@ -114,7 +114,7 @@ struct L02SavedPagingTests {
     @Test func aRemovalWhileReadingMakesThatAnswerStale() {
         var paging = Self.full()
         guard let read = paging.begin() else { Issue.record("no read"); return }
-        #expect(paging.removed("p3"))
+        #expect(paging.removed("p3") == true)
         #expect(paging.reading == nil)
         #expect(paging.receive(ticket: read.ticket, scope: "a", rows: Self.ids(20..<40)) == .stale)
         #expect(paging.ids.count == 19)
@@ -123,7 +123,7 @@ struct L02SavedPagingTests {
 
     @Test func removingAnUnknownRowChangesNothing() {
         var paging = Self.full()
-        #expect(!paging.removed("x"))
+        #expect(paging.removed("x") == false)
         #expect(paging.ids.count == 20)
     }
 
@@ -190,5 +190,80 @@ struct L02SavedPagingTests {
         // An ended list stays as it is.
         paging.resumeWhenNothingShows()
         #expect(paging.begin() == nil)
+    }
+
+    // ui-3 (12-24, batch 28): a page whose new rows all are filtered out (blocked people, just removed) reads on by
+    // itself, at most five times in a row; then 加载更多 waits for a tap.
+
+    @Test func aPageWithAVisibleRowWaits() {
+        var paging = Self.full()
+        guard let read = paging.begin() else { Issue.record("no read"); return }
+        let answer = paging.receive(ticket: read.ticket, scope: "a", rows: Self.ids(20..<40))
+        #expect(L02SavedPaging.follow(answer, visible: 3, ended: false, readsInARow: 0) == .wait)
+        #expect(paging.note(answer, visible: 3) == .wait)
+        #expect(paging.readsInARow == 0)
+        #expect(!paging.waitsForTap)
+    }
+
+    @Test func oneEmptyPageReadsOn() {
+        var paging = Self.full()
+        guard let read = paging.begin() else { Issue.record("no read"); return }
+        let answer = paging.receive(ticket: read.ticket, scope: "a", rows: Self.ids(20..<40))
+        #expect(paging.hasMore)
+        #expect(paging.note(answer, visible: 0) == .readOn)
+        #expect(paging.readsInARow == 1)
+        #expect(paging.begin()?.page == 3)
+    }
+
+    @Test func fiveEmptyPagesOfferLoadMore() {
+        var paging = Self.full()
+        var follows: [L02SavedPaging.Follow] = []
+        for page in 1...6 {
+            guard let read = paging.begin() else { Issue.record("no read \(page)"); return }
+            let answer = paging.receive(ticket: read.ticket, scope: "a", rows: Self.ids(page * 20..<(page + 1) * 20))
+            follows.append(paging.note(answer, visible: 0))
+        }
+        // The first read came from a card; five more by themselves, then the button.
+        let expected: [L02SavedPaging.Follow] = [L02SavedPaging.Follow](repeating: .readOn, count: 5) + [.offerMore]
+        #expect(follows == expected)
+        #expect(paging.waitsForTap)
+        #expect(paging.begin() == nil)
+        paging.tapMore()
+        #expect(paging.readsInARow == 0)
+        guard let read = paging.begin() else { Issue.record("no read after tap"); return }
+        #expect(read.page == 8)
+        let answer = paging.receive(ticket: read.ticket, scope: "a", rows: Self.ids(140..<160))
+        #expect(paging.note(answer, visible: 0) == .readOn)
+        // A page with a visible row starts the count again.
+        guard let next = paging.begin() else { Issue.record("no read"); return }
+        let shown = paging.receive(ticket: next.ticket, scope: "a", rows: Self.ids(160..<180))
+        #expect(paging.note(shown, visible: 1) == .wait)
+        #expect(paging.readsInARow == 0)
+    }
+
+    @Test func theEndOfTheListWaits() {
+        var paging = Self.full()
+        guard let read = paging.begin() else { Issue.record("no read"); return }
+        let answer = paging.receive(ticket: read.ticket, scope: "a", rows: Self.ids(20..<25))
+        #expect(paging.ended)
+        #expect(L02SavedPaging.follow(answer, visible: 0, ended: true, readsInARow: 2) == .wait)
+        #expect(paging.note(answer, visible: 0) == .wait)
+        #expect(paging.showsEmpty)
+        #expect(!paging.waitsForTap)
+    }
+
+    @Test func aStaleTicketChangesNothing() {
+        var paging = Self.full()
+        guard let first = paging.begin() else { Issue.record("no read"); return }
+        let answer = paging.receive(ticket: first.ticket, scope: "a", rows: Self.ids(20..<40))
+        _ = paging.note(answer, visible: 0)
+        #expect(paging.readsInARow == 1)
+        guard paging.begin() != nil else { Issue.record("no read"); return }
+        let stale = paging.receive(ticket: UUID(), scope: "a", rows: Self.ids(40..<60))
+        #expect(stale == .stale)
+        #expect(L02SavedPaging.follow(stale, visible: 0, ended: false, readsInARow: 0) == .wait)
+        #expect(paging.note(stale, visible: 0) == .wait)
+        #expect(paging.readsInARow == 1)
+        #expect(L02SavedPaging.follow(.accountChanged, visible: 0, ended: false, readsInARow: 0) == .wait)
     }
 }

@@ -60,7 +60,9 @@ struct FidEBusyButton: View {
                 .padding(.horizontal, small ? CheinSpace.side : CheinSpace.cardGap)
                 .frame(maxWidth: small ? nil : .infinity, minHeight: small ? CheinHit.minimum : CheinSpace.cta)
                 .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
-                .opacity(enabled ? (busy ? 0.72 : 1) : 0.45)
+                // The kit's disabled look: capsule and title dimmed as one layer; busy keeps the press dim.
+                .compositingGroup()
+                .opacity(CheinButton.capsuleOpacity(isEnabled: enabled, isPressed: busy))
                 .animation(CheinMotion.press, value: busy)
             }
             .buttonStyle(LanePressStyle())
@@ -278,7 +280,7 @@ struct FidEPassportChip: View {
             CheinRadius.continuous(4)
                 .fill(CheinColor.textPrimary)
                 .frame(width: 16, height: 16)
-            Text(L20Copy.both("漫游护照 \(count) 枚", "Roam Passport · \(count) seals").text(lang))
+            Text(L20Copy.both("漫游护照 \(count) 枚", "Roam passport · \(count) \(count == 1 ? "stamp" : "stamps")").text(lang))
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
         }

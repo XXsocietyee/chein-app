@@ -16,7 +16,7 @@ enum L03WalkText {
     static let acceptGo = CheinCopy(zh: "同意并开始", en: "Agree and start")
     static let locating = CheinCopy(zh: "正在定位…", en: "Finding your location…")
     static let recovering = CheinCopy(zh: "正在核对上次的漫游…", en: "Checking your last roam…")
-    static let finishing = CheinCopy(zh: "正在结算…", en: "Settling…")
+    static let finishing = CheinCopy(zh: "正在结算…", en: "Getting results…")
     static let paused = CheinCopy(zh: "已暂停", en: "Paused")
     static let recoverMsg = CheinCopy(
         zh: "本机有一次未结束的漫游，核对后可继续或结束。",
@@ -29,16 +29,16 @@ enum L03WalkText {
     static let locationTitle = CheinCopy(zh: "无法获取准确位置", en: "Couldn't get a precise location")
     static let locationMsg = CheinCopy(zh: "请在设置中允许精确位置，到开阔处再试。", en: "Allow precise location in Settings, then try in the open.")
     static let tryAgain = CheinCopy(zh: "再试一次", en: "Try again")
-    static let places = CheinCopy(zh: "附近据点", en: "Places nearby")
-    static let noPlaces = CheinCopy(zh: "附近还没有据点", en: "No places nearby yet")
-    static let placesFailed = CheinCopy(zh: "附近据点加载失败", en: "Couldn't load places nearby")
+    static let places = CheinCopy(zh: "附近据点", en: "Spots nearby")
+    static let noPlaces = CheinCopy(zh: "附近还没有据点", en: "No spots nearby yet")
+    static let placesFailed = CheinCopy(zh: "附近据点加载失败", en: "Couldn't load spots nearby")
     static let checkIn = CheinCopy(zh: "打卡", en: "Check in")
     static let checked = CheinCopy(zh: "已打卡", en: "Checked in")
     static let pending = CheinCopy(zh: "待确认", en: "Pending")
     static let shop = CheinCopy(zh: "商户", en: "Shop")
-    static let spot = CheinCopy(zh: "据点", en: "Place")
+    static let spot = CheinCopy(zh: "据点", en: "Spot")
     static let stampDone = CheinCopy(zh: "打卡成功", en: "Checked in")
-    static let unresolvedMsg = CheinCopy(zh: "打卡待确认，结算时核对", en: "Check-in pending. Verified at settlement")
+    static let unresolvedMsg = CheinCopy(zh: "打卡待确认，结算时核对", en: "Check-in pending. Confirmed with your results")
     static let failedMsg = CheinCopy(zh: "打卡失败，请稍后重试", en: "Check-in failed. Try again later")
     static let presenceFailed = CheinCopy(zh: "附近的人位置未同步", en: "Your location for people nearby isn't syncing")
     static let presenceSaveFailed = CheinCopy(zh: "设置未保存，请稍后重试", en: "Not saved. Try again later")
@@ -46,14 +46,14 @@ enum L03WalkText {
     static let consentFailed = CheinCopy(zh: "位置授权未保存，请重新开始", en: "Location consent not saved. Tap start again")
     static let endMsg = CheinCopy(
         zh: "足迹和打卡都会保存，本次漫游立即结算，结束后不能继续这一次。",
-        en: "Your route and check-ins are saved. This roam settles now and can't be continued."
+        en: "Your route and check-ins are saved. You'll see results now, and this roam can't be continued."
     )
-    static let settled = CheinCopy(zh: "已结算", en: "Settled")
+    static let settled = CheinCopy(zh: "已结算", en: "Results in")
     static let xp = CheinCopy(zh: "经验", en: "XP")
     static let newTiles = CheinCopy(zh: "新地块", en: "New tiles")
-    static let newPlaces = CheinCopy(zh: "新据点", en: "New places")
+    static let newPlaces = CheinCopy(zh: "新据点", en: "New spots")
     static let shops = CheinCopy(zh: "探店", en: "Shops")
-    static let medal = CheinCopy(zh: "本次勋章", en: "Medal")
+    static let medal = CheinCopy(zh: "本次勋章", en: "Badge")
     static let background = CheinCopy(zh: "后台持续记录中", en: "Recording in the background")
 
     /// V54: MP pages/roam/index.wxml `.zc-far` 「还差 N 米才能打卡」 under a too-far (greyed) 打卡.
@@ -127,6 +127,8 @@ enum L03WalkRouteRule {
 struct L03WalkLivePage: View {
     let data: L03RoamWalkData
     var isRoot: Bool
+    /// lane-back-1224: this lane was pushed by another lane (the frame), so the first page can be swiped back too.
+    @Environment(\.cheinPushedPage) private var pushed
     /// The official route picked on roam-start (`params.route`, from 沿这条线路漫游); nil for a free walk.
     var routeID: String? = nil
     @EnvironmentObject private var chrome: L03Chrome
@@ -179,7 +181,8 @@ struct L03WalkLivePage: View {
         }
         .l03HideBar()
         .l03HideSystemBack()
-        .cheinSystemSwipeBack(isRoot ? nil : true)
+        // Its own back leaves without a question (`leave()` = `chrome.pop()`), so the swipe may too.
+        .cheinSystemSwipeBack(L03Back.swipe(isRoot: isRoot, pushed: pushed))
         .sheet(isPresented: $placesShown) { placesSheet }
         .alert(L03Text.endTitle.text(lang), isPresented: $confirmingEnd) {
             Button(L03Text.end.text(lang), role: .destructive) {

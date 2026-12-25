@@ -26,28 +26,33 @@ struct L19ThemePicker: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                CheinBackButton { model.back(quietly: true) }
-                if world {
-                    Text(screenTitle("theme-picker"))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .accessibilityAddTraits(.isHeader)
+            CheinPageRow(title: world ? screenTitle("theme-picker") : "") {
+                Button(L19Copy.library.text(lang)) { model.go(CheinLink.to("play-kit")) }
+                    .foregroundStyle(CheinColor.textPrimary)
+            } row: {
+                HStack(spacing: 12) {
+                    CheinBackButton { model.back(quietly: true) }
+                    if world {
+                        Text(screenTitle("theme-picker"))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    Spacer()
+                    Button { model.go(CheinLink.to("play-kit")) } label: {
+                        Text(L19Copy.library.text(lang))
+                            .font(.chein(.subhead, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .padding(.horizontal, 10)
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                            .background(CheinColor.surface.opacity(0.55), in: Capsule())
+                            .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.16), lineWidth: 0.5))
+                    }
+                    .buttonStyle(L19Press())
                 }
-                Spacer()
-                Button { model.go(CheinLink.to("play-kit")) } label: {
-                    Text(L19Copy.library.text(lang))
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .padding(.horizontal, 10)
-                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                        .background(CheinColor.surface.opacity(0.55), in: Capsule())
-                        .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.16), lineWidth: 0.5))
-                }
-                .buttonStyle(L19Press())
+                .padding(.leading, CheinRadius.xs)
+                .padding(.trailing, CheinSpace.side)
             }
-            .padding(.leading, CheinRadius.xs)
-            .padding(.trailing, CheinSpace.side)
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
@@ -542,7 +547,7 @@ struct L19ThemePicker: View {
         case "monopoly":
             return CheinCopy(zh: "城市大富翁", en: "City Monopoly").text(lang)
         case "city-fog":
-            return CheinCopy(zh: "城市迷雾", en: "City Mist").text(lang)
+            return CheinCopy(zh: "城市迷雾", en: "City Fog").text(lang)
         case "orienteering":
             return CheinCopy(zh: "城市定向", en: "City Orienteering").text(lang)
         default:

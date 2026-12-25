@@ -28,7 +28,8 @@ public enum ProjectChapterRecruitmentCarryOver {
     }
     public static func matchesFresh(_ fresh: ProjectEditSnapshot?, baseline: ProjectEditSnapshot) -> Bool {
         guard needsProof([], baseline: baseline) else { return true }
-        guard let fresh, let bytes = ProjectEditPendingMaterials.exactData(baseline) else { return false }
+        guard let fresh = fresh.flatMap({ SignedMediaLinks.unsigned(whole: $0) }), let baseline = SignedMediaLinks.unsigned(whole: baseline),
+              let bytes = ProjectEditPendingMaterials.exactData(baseline) else { return false }
         return ProjectEditPendingMaterials.exactData(fresh) == bytes
     }
     public static func allows(_ draft: ProjectEditDraft, baseline: ProjectEditSnapshot?) -> Bool {

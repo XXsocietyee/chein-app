@@ -15,11 +15,17 @@ public struct L09OwnedClub: Sendable, Equatable, Identifiable {
     public let name: String
     /// The club's member count when the read carries it (主理人 · n 名成员 on the picker).
     public let memberCount: Int?
+    /// The club's logo address, when the read carries one.
+    public let logoURL: String?
+    /// Waiting join requests (· n 条入会申请); nil when the read does not say.
+    public let pendingRequests: Int?
 
-    public init(id: Int, name: String, memberCount: Int? = nil) {
+    public init(id: Int, name: String, memberCount: Int? = nil, logoURL: String? = nil, pendingRequests: Int? = nil) {
         self.id = id
         self.name = name
         self.memberCount = memberCount
+        self.logoURL = logoURL
+        self.pendingRequests = pendingRequests
     }
 }
 
@@ -174,6 +180,29 @@ public struct L09LiveFunds: Sendable, Equatable {
     func l09Funds() async -> CheinLoad<L09LiveFunds>
     /// The app's sign-in screen, shown as a sheet from the signed-out state.
     func l09SignInView() -> AnyView
+    /// May this account create a club here (club-mine's `createEligibility()`)? Creating is China only.
+    func l09ClubCreation() async -> L09ClubCreation
+}
+
+/// The answer of the club-creation check. `unknown`: the check failed or there is none; that is not `closed`.
+public enum L09ClubCreation: Sendable, Equatable {
+    case allowed
+    case closed
+    case unknown
+}
+
+public extension L09ClubOfficeData {
+    func l09ClubCreation() async -> L09ClubCreation { .unknown }
+}
+
+/// 创建俱乐部 on the club office pages: never where creating is closed. Live, it waits for the check's answer;
+/// a failed check keeps the entry. Without a provider (the review host) the sample entry stays.
+enum L09CreateEntry {
+    static func shows(_ answer: L09ClubCreation?, live: Bool) -> Bool {
+        guard live else { return true }
+        guard let answer else { return false }
+        return answer != .closed
+    }
 }
 
 /// `CheinLoad.failed(message:)` uses this message for a transport failure, so the page shows its offline state.

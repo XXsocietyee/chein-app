@@ -16,8 +16,8 @@ import FoundationNetworking
 /// (`ReleaseMoneyWriteSwitch.kind(for:)` is nil for all of them, tested), none is forced off, and nothing here opens a
 /// path prefix: a community read names its one variable segment from the app's own closed list.
 public enum ReleaseReviewedRouteAdmission {
-    /// The chengyin master commit these routes were checked against.
-    public static let masterCommit = "d498bc17a0df919bd03edd68be787027958a1a3a"
+    /// The chengyin master commit these routes were checked against (12-24 re-export: every earlier route still served).
+    public static let masterCommit = "2004748003ee04c1ffdbee1fe40d43f83c8e815e"
 
     /// Paths the production route table admits by path. `GET /api/topic/publish-status`: ApiTopicStateKeyController
     /// `@RequestMapping("/api/topic")` `@GetMapping("/publish-status")`; already `.liveInProduction`.
@@ -117,6 +117,11 @@ public enum ReleaseReviewedRouteAdmission {
         "GET /api/native/blacklist/receipt",
         "POST /api/native/blacklist/unblock",
         "POST /api/native/blacklist/settle",
+        // 隐私与定位 › 你的数据 › 使用数据 (chengyin #469, merged into master 2026-12-22 as 7695a38b; ApiPrivacyAnalyticsController
+        // @RequestMapping("/api/privacy/analytics") @PostMapping("/state"), @PostMapping("/set")). The server reads and changes
+        // only the signed-in member's own row (`getAppUserId`). No money. Bodies: `privacyAnalyticsBodyFits`.
+        "POST /api/privacy/analytics/state",
+        "POST /api/privacy/analytics/set",
     ]
 
     /// Server #438 reads: a GET with no body, as `ProfileFollowListService` and `NativeBlacklistService` send them.
@@ -147,6 +152,22 @@ public enum ReleaseReviewedRouteAdmission {
         return [peer, expected].allSatisfy { (number: NSNumber) -> Bool in
             CFGetTypeID(number) != CFBooleanGetTypeID() && number.int64Value > 0 && number.stringValue == String(number.int64Value)
         }
+    }
+
+    /// 使用数据, as `PlayerGapService.privacyAnalyticsState` / `privacyAnalyticsSet` send them (JSON, no query).
+    static let privacyAnalyticsState = "POST /api/privacy/analytics/state"
+    static let privacyAnalyticsSet = "POST /api/privacy/analytics/set"
+
+    /// `state`: no body, or the empty JSON object `{}`. `set`: a JSON object with the one field `enabled`, a JSON boolean
+    /// (not a number, not a string), and nothing else. At most 64 bytes. Any other route: nil (not a 使用数据 route).
+    static func privacyAnalyticsBodyFits(_ entry: String, _ body: Data?) -> Bool? {
+        guard entry == privacyAnalyticsState || entry == privacyAnalyticsSet else { return nil }
+        if entry == privacyAnalyticsState, body?.isEmpty ?? true { return true }
+        guard let body, !body.isEmpty, body.count <= 64,
+              let fields = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else { return false }
+        if entry == privacyAnalyticsState { return fields.isEmpty }
+        guard fields.count == 1, let enabled = fields["enabled"] as? NSNumber else { return false }
+        return CFGetTypeID(enabled) == CFBooleanGetTypeID()
     }
 
     /// Community reads (ApiCommunityPostController, all `@GetMapping` under `/api/v1/community`). Server runtime flags:
@@ -210,6 +231,7 @@ public enum ReleaseReviewedRouteAdmission {
         guard signedInRoutes.contains(entry) else { return false }
         if communityReads.contains(entry) || bodylessReads.contains(entry) { return body?.isEmpty ?? true }
         if blacklistWriteReasons[entry] != nil { return isBlacklistCommand(body) }
+        if let fits = privacyAnalyticsBodyFits(entry, body) { return fits }
         return true
     }
 
@@ -242,6 +264,10 @@ public enum ReleaseReviewedRouteAdmission {
         if let reason = blacklistWriteReasons[entry],
            request.value(forHTTPHeaderField: "Content-Type") != "application/json"
             || request.value(forHTTPHeaderField: "X-Audit-Log-Reason") != reason || url.query != nil { return false }
+        // 使用数据: JSON as `PlayerGapService.makeRequest` writes it, no query, no stream; a body needs the JSON content type.
+        if privacyAnalyticsBodyFits(entry, nil) != nil,
+           request.httpBodyStream != nil || url.query != nil
+            || (!(request.httpBody?.isEmpty ?? true) && request.value(forHTTPHeaderField: "Content-Type") != "application/json") { return false }
         return admitsSignedInRoute(relative: relative, method: request.httpMethod ?? "GET", body: request.httpBody)
     }
 }

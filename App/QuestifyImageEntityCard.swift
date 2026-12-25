@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 
 /// Shared merchant/club/topic composition: full-bleed source artwork, a feathered
@@ -142,16 +143,21 @@ struct QuestifyImageEntityMetadata:View {
 /// Feed-card text shared by home, route and activity lists (mini-program `v2-status`).
 /// Missing values return nil so the card leaves them out instead of printing a placeholder.
 enum QuestifyCardText {
-    /// Like the mini-program, a time without a zone reads as written; an explicit offset shows in local time.
-    static func date(_ raw: String?, sourceTimeZone: TimeZone? = nil, locale: Locale, displayTimeZone: TimeZone) -> String? {
-        let utc = TimeZone(secondsFromGMT: 0)!
-        let zone: TimeZone
-        let date: Date
-        if let absolute = HomeFeedDate.parse(raw, sourceTimeZone: sourceTimeZone) {
-            date = absolute; zone = displayTimeZone
-        } else if let wallClock = HomeFeedDate.parse(raw, sourceTimeZone: utc) {
-            date = wallClock; zone = utc
-        } else { return nil }
+    /// The moment of a server time and the zone it is shown in. A text without a zone is China time and follows the
+    /// event rule (`CheinZone.eventFallback`, QA-437), so the sign-up sheet says the time of the event page; a day
+    /// without a time stays the server's day. An explicit offset shows in local time.
+    static func moment(_ raw: String?, sourceTimeZone: TimeZone? = nil, displayTimeZone: TimeZone,
+                       market: String? = CheinRoutePrice.market()) -> (date: Date, zone: TimeZone)? {
+        if let absolute = HomeFeedDate.parse(raw, sourceTimeZone: sourceTimeZone) { return (absolute, displayTimeZone) }
+        guard let date = HomeFeedDate.parse(raw, sourceTimeZone: CheinZone.beijing) else { return nil }
+        let dayOnly = !(raw ?? "").contains(":")
+        return (date, dayOnly ? CheinZone.beijing : CheinZone.fixed(CheinZone.eventFallback(phone: displayTimeZone, market: market)))
+    }
+
+    static func date(_ raw: String?, sourceTimeZone: TimeZone? = nil, locale: Locale, displayTimeZone: TimeZone,
+                     market: String? = CheinRoutePrice.market()) -> String? {
+        guard let (date, zone) = moment(raw, sourceTimeZone: sourceTimeZone, displayTimeZone: displayTimeZone, market: market)
+        else { return nil }
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = zone
         var style = Date.FormatStyle.dateTime.month(.abbreviated).day().hour().minute().locale(locale)
         if calendar.component(.year, from: date) != calendar.component(.year, from: Date()) {

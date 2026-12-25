@@ -63,7 +63,7 @@ class G4KnownGapsTests(unittest.TestCase):
         self.assertIn('"/api/growth/leaderboard/anonymous": .liveInProduction', capability)
 
     def test_kg10_official_event_times_use_the_event_zone_rule(self):
-        # CheinZone rule 2: an event without a zone of its own is shown in the phone's zone, as on every other page.
+        # CheinZone rule 2: an event without a zone of its own is shown as on every other page.
         view = src('App/OfficialEventComponents.swift')
         self.assertIn('Text(date, format: Self.eventStyle)', view)
         self.assertIn('style.timeZone = CheinZone.fixed(CheinZone.place(nil))', view)

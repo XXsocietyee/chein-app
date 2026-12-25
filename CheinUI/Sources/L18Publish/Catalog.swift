@@ -117,6 +117,12 @@ public struct L18PublishScreen: View {
     @Environment(\.dismiss) private var dismiss
 
     private let params: [String: String]
+    /// publish-activity's banner in a picture; the page itself sets it from a send.
+    private var answer: L18ActivityAnswer = .refused
+    /// publish-activity's pop-up in a picture (step 2's cover menu, step 3's partner sheet).
+    private var opens: PublishActivityScreen.Sheet?
+    /// publish-activity in a picture: sent from step 3.
+    private var sends = false
 
     public init(pageID: String, state: String, params: [String: String] = [:]) {
         var state: String = state
@@ -132,6 +138,18 @@ public struct L18PublishScreen: View {
                 params = picture == "live-adopt" ? ["from": "12"] : picture == "live-adopt-unknown" ? ["from": "13"] : ["id": "12", "scope": "my"]
             }
             if pageID == "project-edit" { params = ["topicId": "12"] }
+            if pageID == "publish-activity", picture == "live-cover" || picture == "live-partner" {
+                // Steps 2 and 3 with their pop-up open: each presents from its own pushed page.
+                state = picture == "live-cover" ? "step2" : "step3"
+                opens = picture == "live-cover" ? .cover : .collab
+            } else if pageID == "publish-activity", picture == "live-sent" {
+                state = "step3"
+                sends = true
+            } else if pageID == "publish-activity", picture != "live" {
+                // live-lost: the send's answer never came; live-earlier: an earlier send had stored its event.
+                state = "failed"
+                answer = picture == "live-earlier" ? .earlier : .lost
+            }
         }
         #endif
         self.params = params
@@ -149,6 +167,10 @@ public struct L18PublishScreen: View {
             .environment(\.l18PopAction, popAction ?? (isPresented ? L18PopAction(run: { dismiss() }) : nil))
             // An editor leaves through its Cancel, which asks before dropping edits; every other page has the system back.
             .navigationBarBackButtonHidden(L18Publish.isEditor(pageID))
+    }
+
+    static func editActivityID(_ params: [String: String]) -> Int? {
+        params["activityId"].flatMap { Int($0) }.flatMap { $0 > 0 ? $0 : nil }
     }
 
     @ViewBuilder private var page: some View {
@@ -190,7 +212,9 @@ public struct L18PublishScreen: View {
                 TemplateEditorScreen(state: state)
             }
         case "publish-activity":
-            PublishActivityScreen(state: state)
+            // 我的项目 › 编辑 names the event in `activityId` (a club's `id` is no event).
+            PublishActivityScreen(state: state, answer: answer, opens: opens, sends: sends,
+                                  editID: CheinData.resolve(L18PublishData.self) == nil ? nil : L18PublishScreen.editActivityID(params))
         case "publish-topic":
             if let topicID = L18TopicSend.topicID(params), CheinData.resolve(L18PublishData.self) != nil {
                 // An existing route (`topicId`): its edit detail, sent through the same editor.
