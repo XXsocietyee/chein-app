@@ -592,6 +592,7 @@ struct PostDetailView: View {
                     L06Avatar(id: "me")
                         .scaleEffect(0.64)
                         .frame(width: CheinRadius.l, height: CheinRadius.l)
+                        .allowsHitTesting(false)
                     TextField(placeholder, text: $draft, prompt: Text(placeholder).foregroundColor(threadMetadata))
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinPaper.ink)
@@ -617,6 +618,7 @@ struct PostDetailView: View {
             }
             .padding(.leading, CheinRadius.xs)
             .frame(minHeight: CheinHit.minimum + CheinRadius.xs / 2)
+            .l06FieldTap($writing)
             .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
             .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinPaper.line, lineWidth: 0.5))
             .shadow(color: CheinPaper.ground.opacity(0.35), radius: CheinRadius.m, y: CheinRadius.xs)
