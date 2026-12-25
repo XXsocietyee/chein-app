@@ -362,6 +362,7 @@ struct L06NewMessages: View {
         // `.searchf{min-height:48px;border-radius:22px;padding:0 10px;gap:6px;font-size:15px}`
         .padding(.leading, CheinRadius.xs + 2)
         .frame(minHeight: CheinHit.minimum + 4)
+        .l06FieldTap($searching)
         .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
         .animation(CheinMotion.glass, value: query.isEmpty)

@@ -1734,6 +1734,7 @@ struct L06ChatView: View {
                 .padding(.leading, CheinRadius.s + 2)
                 .padding(.vertical, CheinRadius.xs + 3)
                 .frame(minHeight: CheinHit.minimum)
+                .l06FieldTap($fieldFocused)
                 .accessibilityLabel(Text(CheinCopy(zh: "消息内容", en: "Message content").text(lang)))
                 .onChange(of: model.draft) { old, new in draftChanged(old: old, new: new) }
             Button { sheet = .emoji } label: {

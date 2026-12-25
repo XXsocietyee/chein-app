@@ -140,6 +140,19 @@ struct L06IconButton: View {
     }
 }
 
+extension View {
+    /// QA-509: a `TextField` takes a tap on its line of text only. The space around it in its pill opens the keyboard
+    /// too. It lies behind the field, so the field keeps its own taps (caret, selection) and buttons keep theirs.
+    func l06FieldTap(_ focused: FocusState<Bool>.Binding) -> some View {
+        background {
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture { focused.wrappedValue = true }
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 struct L06PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
