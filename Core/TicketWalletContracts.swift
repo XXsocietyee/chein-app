@@ -253,6 +253,8 @@ public extension TicketWalletTicket {
         default: return clearState == nil && topicCompletion == .completed ? true : nil
         }
     }
+    /// QA-458: counted as 待使用 on home. A cleared ticket stays in the 票夹 as 已通关 but has nothing left to use.
+    var isLeftToPlay: Bool { isWalletUsable && clearedFlag != true }
     /// MP `startTag`:「M月D日开始」from `usableFrom`; nil when the date is unreadable (the caller shows 即将开始).
     var upcomingStartMonthDay: (month: Int, day: Int)? {
         guard let text = usableFrom, text.count >= 10 else { return nil }
