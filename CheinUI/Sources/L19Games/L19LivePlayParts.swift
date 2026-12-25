@@ -30,6 +30,8 @@ enum L19LiveMetric {
     /// `finish(ended)`: the 1.4fr column of the lit count; 用时 and 解谜分 share the rest, 6 pt apart.
     static let finishLitWidth: CGFloat = 150
     static let finishGap: CGFloat = 6
+    /// The slant of the lit count: the browser's synthetic italic, 14 degrees (its tangent).
+    static let finishSlant: CGFloat = 0.25
     /// `.gameplay-nx .b`: 3 pt between the lines of a station card.
     static let lineGap: CGFloat = 3
     /// `.gameplay-pill`: 12 pt corners, 30 pt high on a card (`到了，开始`), 28 pt in the top bar; 12 pt inside.
@@ -526,10 +528,14 @@ struct L19FinishNumbers: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(lit)
                         // native-ok: litSize is a @ScaledMetric, so it grows with the text size; the kit's figure font has no italic
-                        .font(.system(size: litSize, weight: .heavy).width(.condensed).italic().monospacedDigit())
+                        .font(.system(size: litSize, weight: .heavy).width(.condensed).monospacedDigit())
                         .foregroundStyle(CheinColor.textPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
+                        // The condensed system font has no italic face, so `.italic()` drew it upright: slanted about
+                        // the baseline instead, as the browser does for the page's `italic`.
+                        .transformEffect(CGAffineTransform(a: 1, b: 0, c: -L19LiveMetric.finishSlant, d: 1,
+                                                           tx: L19LiveMetric.finishSlant * litSize, ty: 0))
                     L19Text(text: L19Copy.litStops.text(lang), style: .footnote, color: CheinColor.textSecondary)
                 }
                 .frame(width: stacked ? nil : L19LiveMetric.finishLitWidth, alignment: .leading)
