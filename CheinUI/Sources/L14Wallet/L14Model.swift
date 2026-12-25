@@ -27,7 +27,6 @@ enum L14Sheet: String, Identifiable {
     case support
     case pickTitle
     case send
-    case rules
     case point
     case withdrawal
     case stages
