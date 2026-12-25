@@ -124,6 +124,8 @@ struct TopicEditorScreen: View {
     @State private var liveConsent = false
     @State private var liveReadOnly = false
     @State private var liveCloudDraft = false
+    /// The page opened on this device's copy of an own theme; 放弃 deletes that copy too.
+    @State private var liveRestoredCopy = false
     @State private var liveOffer: L18TopicSavedDraft?
     /// The account and topic whose route this page has loaded (set only after a finished read).
     @State private var liveRouteKey: String?
@@ -556,7 +558,9 @@ struct TopicEditorScreen: View {
         buzz.play(.warning)
         ask = L18Ask(
             title: c("放弃未保存的修改？", "Discard unsaved changes?"),
-            message: c("这次的修改还没有保存为草稿。", "These changes haven't been saved as a draft."),
+            message: liveRestoredCopy
+                ? c("本机保存的草稿也会删除。", "The draft on this device will be deleted too.")
+                : c("这次的修改还没有保存为草稿。", "These changes haven't been saved as a draft."),
             confirm: L18Copy.giveUp,
             cancel: L18Copy.keepEditing,
             danger: true,
@@ -4247,6 +4251,7 @@ struct TopicEditorScreen: View {
     private func confirmAsk(_ action: Ask) {
         switch action {
         case .discard:
+            liveDropCopy()
             leave()
         case .withdraw(let back):
             guard liveSend == nil else { return }
@@ -6627,8 +6632,10 @@ extension TopicEditorScreen {
                 // The page's own wire shape of the loaded route: fields still equal to it keep the stored values.
                 sender.adopt(seed, echo: liveDraftWithIDs())
                 baseline = seeded
+                liveRestoredCopy = false
                 if let restored = L18TopicForm.restore(seed.page) {
                     form = restored
+                    liveRestoredCopy = true
                     report(c("已恢复草稿", "Draft restored"))
                 }
                 liveReadOnly = seed.readOnly
@@ -6805,6 +6812,7 @@ extension TopicEditorScreen {
         case .saved(let place, _):
             livePlace = place
             liveCloudDraft = sender.cloudDraft
+            liveRestoredCopy = false
             buzz.play(.success)
             if form == snapshot {
                 form.saved = "saved"
@@ -6940,6 +6948,15 @@ extension TopicEditorScreen {
             L18TopicEdPill(title: c("查看结果", "Check result"), kind: .primary, small: true, busy: busy == "retry") { retryPublish() }
         }
         .l18TopicRise(0)
+    }
+
+    /// 放弃 on an own theme: a failed send or an earlier visit left the change on this device, so it goes too, and the
+    /// theme opens on the server's copy again. A draft saved to this device in this visit stays.
+    private func liveDropCopy() {
+        guard liveSend != nil, let topicID = editTopicID, livePlace != .device else { return }
+        Task { @MainActor in
+            await CheinData.resolve(L18PublishData.self)?.l18DiscardSavedTopicDraft(topicID: topicID)
+        }
     }
 
     /// 清空本地草稿: this device's copy goes; a cloud draft stays on the server.

@@ -283,8 +283,8 @@ public struct ProjectEditBundleAcknowledgment: Equatable, Codable {
               let state = body["reviewState"]?.text, ["PENDING", "ESCALATED", "DRAFT", "NOT_REQUIRED"].contains(state),
               case .bool(let published)? = body["published"], let rawIDs = body["bundledTemplateIds"]?.array else { throw ProjectEditError.invalidContract }
         let audit = body["auditTaskId"]?.integer
-        if state == "PENDING" || state == "ESCALATED" { guard let audit, audit > 0 else { throw ProjectEditError.invalidContract } }
-        else if let raw = body["auditTaskId"], raw != .null { guard let audit, audit > 0 else { throw ProjectEditError.invalidContract } }
+        // Saved, but the content check hasn't finished: the server answers PENDING without a review task (QA-484).
+        if let raw = body["auditTaskId"], raw != .null { guard let audit, audit > 0 else { throw ProjectEditError.invalidContract } }
         if state == "DRAFT", published { throw ProjectEditError.invalidContract }
         let ids = try rawIDs.map { raw -> Int in guard let id = raw.integer, id > 0 else { throw ProjectEditError.invalidContract }; return id }
         guard Set(ids).count == ids.count else { throw ProjectEditError.invalidContract }
