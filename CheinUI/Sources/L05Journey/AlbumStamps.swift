@@ -377,6 +377,7 @@ private struct L05AlbCollage: View {
 struct StampCameraPage: View {
     @Binding var state: String
     @Environment(\.l05) private var l05
+    @Environment(\.cheinPushedPage) private var cheinPushedPage
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var ask: L05Ask?
@@ -423,6 +424,8 @@ struct StampCameraPage: View {
             return nil
         }
     }
+    /// The system bar shows the back on a push; the finder's own ✕ is then not drawn (one way out per page).
+    private var hasSystemBack: Bool { L05Bridge.hasSystemBack(pushed: l05.pushed, cheinPushedPage: cheinPushedPage) }
     private var cardHeight: CGFloat { CheinSpace.rowHeight * 7 + CheinRadius.xs - 2 }
 
     var body: some View {
@@ -434,7 +437,7 @@ struct StampCameraPage: View {
                     finder
                         .frame(height: cardHeight)
                         .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-                        .padding(.top, CheinSpace.cta)
+                        .padding(.top, hasSystemBack ? CheinRadius.s : CheinSpace.cta)
                     controls
                 }
             }
@@ -552,16 +555,18 @@ struct StampCameraPage: View {
                     .padding(CheinRadius.s)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
-            CheinGlassClose {
-                if !l05.isRoot {
-                    shotTask?.cancel()
-                    saveTask?.cancel()
+            if !hasSystemBack {
+                CheinGlassClose {
+                    if !l05.isRoot {
+                        shotTask?.cancel()
+                        saveTask?.cancel()
+                    }
+                    l05.back()
                 }
-                l05.back()
-            }
                 .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
                 .padding(CheinRadius.s)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
         }
         .clipShape(CheinRadius.continuous(CheinRadius.l))
     }

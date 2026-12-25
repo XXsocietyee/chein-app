@@ -102,3 +102,12 @@ private let nextMorning = Date(timeIntervalSince1970: 1_797_084_000)
     #expect(L17TopicsLiveFormat.ticketTime(start: "2026-12-12 08:30", end: nil, zone: shanghai) == "2026-12-12 08:30")
     #expect(L17TopicsLiveFormat.ticketTime(start: "2026-12-12", end: "", zone: newYork) == "2026-12-12")
 }
+
+/// QA-459: a medal earned in the evening in the US carries that day, not the next one in Beijing.
+@MainActor @Test func medalDayIsThePhonesDay() {
+    let losAngeles = TimeZone(identifier: "America/Los_Angeles")!
+    #expect(L16GrowthLive.plainDay("2026-12-25 08:04:17", zone: losAngeles) == "2026.12.24")
+    #expect(L16GrowthLive.plainDay("2026-12-25 08:04:17", zone: shanghai) == "2026.12.25")
+    #expect(L16GrowthLive.plainDay("2026-12-25", zone: losAngeles) == "2026.12.25")
+    #expect(L16GrowthLive.plainDay(nil, zone: losAngeles) == nil)
+}

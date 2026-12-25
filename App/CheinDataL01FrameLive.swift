@@ -369,7 +369,7 @@ final class L01FrameLive: L01FrameData {
 
     private func usableTickets(_ session: AppSession) async -> Int? {
         guard let wallet = try? await session.ticketWalletReader.ticketWallet() else { return nil }
-        return wallet.tickets.filter { $0.isWalletUsable }.count
+        return wallet.tickets.filter(\.isLeftToPlay).count
     }
 
     private static func homeCard(_ item: HomeFeedItem) -> L01LiveHomeCard {
