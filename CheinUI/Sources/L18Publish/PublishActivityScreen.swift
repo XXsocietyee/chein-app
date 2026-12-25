@@ -81,6 +81,8 @@ struct PublishActivityScreen: View {
     @State private var placeResults: CheinLoad<[L18PublishPlace]>?
     /// Server reason under 暂时不能发布活动 (publish_precheck 403).
     @State private var denyReason: String?
+    /// 申请成为主理人 was opened from the permission page: coming back checks again.
+    @State private var applied = false
     /// Server / local reason under 活动尚未发布.
     @State private var failNote: CheinCopy?
     /// What the last send came to, for the banner on step 3.
@@ -347,10 +349,11 @@ struct PublishActivityScreen: View {
             L18Cuv(
                 icon: "lock.fill",
                 title: CheinCopy(zh: "需要主理人身份", en: "Hosts only"),
-                // Our own words, never the server's reason.
-                detail: CheinCopy(zh: "主理人才能发布单场活动", en: "Only hosts can publish events"),
+                // The reason of the refusal where it reads as one (`L18Reason`), else our own line.
+                detail: L18Reason.words(denyReason ?? "", else: CheinCopy(zh: "主理人才能发布单场活动", en: "Only hosts can publish events")),
                 button: CheinCopy(zh: "申请成为主理人", en: "Become a host")
             ) {
+                applied = true
                 pushPage("club-apply")
             }
         }
@@ -1969,7 +1972,9 @@ struct PublishActivityScreen: View {
         guard let data = liveData, state == "normal" else { return }
         guard live != "region" else { return }
         // Step 1 comes back into view when the result closes steps 2 and 3: the result, or the filled form, stays.
-        guard !gateOpen || live == "no-permission" else { return }
+        // A refused send closes them too: the refusal stays until the host comes back from 申请成为主理人.
+        guard !gateOpen || (live == "no-permission" && applied) else { return }
+        applied = false
         // Prototype `checking`: the identity / permission precheck; then `loading` while the pickers load.
         live = "checking"
         let access = await data.l18ActivityAccess()
