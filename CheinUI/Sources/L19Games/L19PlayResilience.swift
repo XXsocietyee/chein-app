@@ -252,12 +252,16 @@ struct L19PlayRecoveryView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // One way out: every card ends with 保存并退出 / 退出. The system back would leave without saving.
+        .cheinHidesSystemBack()
         .onAppear { titleFocused = true }
     }
 
     private var tone: Color {
         switch recovery {
-        case .closed, .web: return CheinColor.destructive
+        // A closed stop is a state, not an error: grey. Only a game that failed to load is red.
+        case .web: return CheinColor.destructive
+        case .closed: return CheinColor.textSecondary
         case .resumed, .sharingOff: return CheinColor.textPrimary
         default: return CheinColor.warning
         }
