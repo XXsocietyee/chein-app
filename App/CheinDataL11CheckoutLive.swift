@@ -155,7 +155,9 @@ final class L11CheckoutLive: L11CheckoutData {
                     closed: ticket.registrationClosed(at: now))
             },
             action: activityAction(detail, stage: stage, signedIn: signedIn, merchant: merchant, now: now, paymentOpen: paymentOpen),
-            topicID: summary.linkedTopicID.map { String($0) })
+            topicID: summary.linkedTopicID.map { String($0) },
+            address: nonempty(summary.address),
+            point: summary.hasValidCoordinates ? CheinMapPoint(latitude: summary.latitude, longitude: summary.longitude) : nil)
     }
 
     static func activityStage(_ detail: ActivityDetail, now: Date) -> L11LiveStage {

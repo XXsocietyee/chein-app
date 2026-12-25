@@ -28,7 +28,7 @@ class LiveAddressSheetTests(unittest.TestCase):
 
     def test_live_pages_open_the_sheet_and_no_own_maps_link_is_left(self):
         detail = read("CheinUI/Sources/L11Checkout/L11LiveDetail.swift")
-        self.assertIn("L11LiveAddressSheet(name: place, address: place, onClose: { placeOpen = false })", detail)
+        self.assertIn("L11LiveAddressSheet(name: place, address: event.address ?? place, point: event.point, onClose: { placeOpen = false })", detail)
         self.assertNotIn("L11PlaceLink", detail)
         sheet = read("App/RegistrationSheetView.swift")
         self.assertIn("L11LiveAddressSheet(name: placeSheet, address: placeSheet", sheet)
@@ -60,6 +60,12 @@ class LiveAddressSheetTests(unittest.TestCase):
         self.assertIn("guard summary.hasValidCoordinates else { return nil }", "}".join(point))
         self.assertIn("return CheinMapPoint(latitude: summary.latitude, longitude: summary.longitude)", app)
         self.assertIn("point: eventPoint, onClose:", app)
+
+    def test_the_event_page_hands_over_the_full_address_and_the_point(self):
+        # QA-467: two places can share a name, so the sheet, 复制地址 and the map apps get the stored address.
+        live = read("App/CheinDataL11CheckoutLive.swift")
+        self.assertIn("address: nonempty(summary.address),", live)
+        self.assertIn("point: summary.hasValidCoordinates ? CheinMapPoint(latitude: summary.latitude, longitude: summary.longitude) : nil", live)
 
 
 if __name__ == "__main__":
