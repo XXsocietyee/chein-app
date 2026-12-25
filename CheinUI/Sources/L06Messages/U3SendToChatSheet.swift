@@ -70,6 +70,7 @@ enum U3SendToChatMetric {
 struct U3SendToChatSheet: View {
     @StateObject private var model: U3SendToChatModel
     @State private var searchShown: Bool
+    @FocusState private var noteFocused: Bool
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -260,9 +261,11 @@ struct U3SendToChatSheet: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .textFieldStyle(.plain)
                 .submitLabel(.send)
+                .focused($noteFocused)
                 .onSubmit { send() }
                 .padding(.horizontal, U3SendToChatMetric.noteSide)
                 .frame(minHeight: U3SendToChatMetric.noteHeight)
+                .l06FieldTap($noteFocused)
                 .cheinFieldBackground(Capsule())
                 .disabled(model.isSending)
                 .accessibilityLabel(Text(U3SendToChatCopy.notePrompt.text(lang)))
