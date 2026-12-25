@@ -1411,3 +1411,11 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(title(.other) == "通知")
     #expect(title(.signup, "外滩夜行") == "外滩夜行")
 }
+
+/// Pictures of 30: the room's name stood in the bar with one character. The limit leaves the buttons free.
+@Test func theRoomNameHasRoomUpToTheButtons() {
+    #expect(L06ChatBarLine.limit(page: 402, buttons: 2) == 200)
+    #expect(L06ChatBarLine.limit(page: 402, buttons: 3) == 150)
+    #expect(L06ChatBarLine.limit(page: 0, buttons: 2) == L06ChatBarLine.limit(page: 375, buttons: 2))
+    #expect(L06ChatBarLine.limit(page: 100, buttons: 3) == 44)
+}
