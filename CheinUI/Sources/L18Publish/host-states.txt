@@ -8,4 +8,5 @@ publish-activity@live-lost
 publish-activity@live-earlier
 publish-activity@live-cover
 publish-activity@live-partner
+publish-activity@live-sent
 publish-map@live
