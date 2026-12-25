@@ -59,23 +59,20 @@ import SwiftUI
                     else { Text(spinning ? LocalizedStringKey("playkit.coin.waiting") : LocalizedStringKey("playkit.coin.idle")) }
                 }
                 .font(.title.weight(.black))
-                // MP `cf__lab`: `正面 · 动作` / `反面 · 动作` before the flip, nothing while it spins, the action after.
-                Group {
-                    if !key.isEmpty {
-                        if !action(key).isEmpty { Text(verbatim: action(key)) }
-                    } else if !spinning {
-                        VStack(spacing: 4) {
-                            ForEach(["heads", "tails"], id: \.self) { face in
-                                faceLabel(face) + Text(verbatim: " · " + action(face))
-                            }
-                        }
-                    }
+                // MP `cf__lab`: the face's action once it has settled, nothing while it spins.
+                if !key.isEmpty, !action(key).isEmpty {
+                    Text(verbatim: action(key)).font(.body).opacity(0.66).lineSpacing(6)
                 }
-                .font(.body).opacity(0.66).lineSpacing(6)
-                // MP `cf__hint`: 摇一摇手机 before the flip, 再摇一次 once the face has settled (always shown).
-                Label(!faceKey.isEmpty && !spinning ? LocalizedStringKey("playkit.coin.again") : LocalizedStringKey("playkit.coin.shakeHint"),
-                      systemImage: "iphone.gen3.radiowaves.left.and.right")
-                    .font(.subheadline).tracking(0.75).opacity(0.5)
+                // HTML `K.coin`: before the flip, one card per face that has a server action (正面 · … / 反面 · …).
+                if key.isEmpty, !spinning {
+                    ChanceOutcomeCards(items: outcomeItems, columns: 2, fill: ink.opacity(0.08))
+                }
+                // MP `cf__hint`: 轻点或摇一摇 before the flip, 再抛一次 once the face has settled; only while a flip is open.
+                if context.enabled {
+                    Label(!faceKey.isEmpty && !spinning ? LocalizedStringKey("playkit.coin.flipAgain") : LocalizedStringKey("playkit.chance.tapOrShake"),
+                          systemImage: "iphone.gen3.radiowaves.left.and.right")
+                        .font(.subheadline).tracking(0.75).opacity(0.5)
+                }
             }
             .multilineTextAlignment(.center)
             .foregroundStyle(ink)
@@ -88,20 +85,15 @@ import SwiftUI
                     CYBurst(style: .confetti).id(burst).allowsHitTesting(false).accessibilityHidden(true)
                 }
             }
-            // MP: no button on this screen — tap anywhere (or shake) to flip (`aria-label` 摇一摇手机，或点屏幕抛一次).
-            .contentShape(Rectangle())
-            .onTapGesture { flip() }
-            .accessibilityElement(children: .combine)
-            .accessibilityHint(context.enabled ? Text("playkit.coin.tapHint") : Text(verbatim: ""))
-            .accessibilityAddTraits(context.enabled ? .isButton : [])
-            .accessibilityAction { flip() }
+            // MP: no other button on this screen — the whole field flips (a shake does the same).
+            .modifier(ChanceFieldButton(isButton: true, enabled: context.enabled, hint: "playkit.coin.tapHint", action: flip))
             .accessibilityIdentifier("playkit.coin.face")
             .listRowBackground(field)
             .listRowInsets(EdgeInsets())
             .onChange(of: faceKey, initial: true) { old, next in settle(old: old, next: next) }
             .cyOnShake(enabled: context.enabled) { flip() }
-            .sensoryFeedback(.impact, trigger: flips)
-            .sensoryFeedback(.success, trigger: key, condition: CYHapticTransition.nonEmpty)
+            .cyHaptic(.impactMedium, trigger: flips)
+            .cyHaptic(.success, trigger: key, where: CYHapticTransition.nonEmpty)
         }
     }
 
@@ -126,6 +118,8 @@ import SwiftUI
         let land: Double = next == "tails" ? 180 : 0
         guard old.isEmpty, old != next, flips > 0, !reduceMotion else {
             angle = Double(turns * 360) + land
+            // Reduce Motion: the face lands at once, and is spoken at once (a reopened face is not news).
+            if old.isEmpty, flips > 0 { ChanceAnnounce.post(spokenFace(next)) }
             return
         }
         turns += 6 + Int.random(in: 0...2)
@@ -135,6 +129,7 @@ import SwiftUI
             try? await Task.sleep(for: .milliseconds(2200))
             spinning = false
             burst = UUID()
+            ChanceAnnounce.post(spokenFace(next))
         }
     }
 
@@ -151,8 +146,20 @@ import SwiftUI
         if let label = faceName(raw[face]["label"].text, fallback: nil) { return Text(verbatim: label) }
         return Text(face == "heads" ? "playkit.coin.heads" : "playkit.coin.tails")
     }
+    /// The outcome cards before the flip: only faces whose action the server sent.
+    private var outcomeItems: [Text] {
+        ["heads", "tails"].filter { !action($0).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .map { faceLabel($0) + Text(verbatim: " · " + action($0)) }
+    }
+    /// VoiceOver hears the settled face once: the face name and its action.
+    private func spokenFace(_ face: String) -> String {
+        let fallback = face == "heads"
+            ? appLocalized("playkit.coin.heads", locale: .current) : appLocalized("playkit.coin.tails", locale: .current)
+        let name = faceName(raw[face]["label"].text, fallback: nil) ?? fallback
+        return appJoinedList([name, action(face)], locale: .current)
+    }
     private func flip() {
-        guard context.enabled else { return }
+        guard context.enabled, !context.busy else { return }
         flips += 1
         context.submit("FLIP_COIN")
     }
@@ -210,9 +217,10 @@ private struct ChanceCoinFace: View, Animatable {
 
 // MARK: - diceroll
 
-/// MP `playkit-diceroll`. d6 full screen (`dz`): kicker → dice on the warm floor → sum → sub line → shake hint; the
-/// whole floor is the tap target (no button). d6 inline (`dzi`): kicker → dice → sum → sub, 掷骰子 on the bar.
-/// d20 (`d20`, skin qadark): title → meta (掷法 · DC · 加值) → the 3D D20 → total + result text, 掷 D20 / 继续 on the bar.
+/// MP `playkit-diceroll`. d6 full screen (`dz`): kicker → dice on the player's page (the look background in a theme) →
+/// sum → sub line → hint; the whole field is the one button. d6 inline (`dzi`): kicker → dice → sum → sub, 掷骰子 on the
+/// bar. d20 (`d20`, on the play stage's skin): title → meta (掷法 · DC · 加值) → the 3D D20 → total + result text,
+/// 掷 D20 / 继续 on the bar.
 @MainActor struct ChanceDiceRollKit: View {
     let context: GamesBKitContext
     @ScaledMetric(relativeTo: .largeTitle) private var dieSize: CGFloat = 74
@@ -226,7 +234,7 @@ private struct ChanceCoinFace: View, Animatable {
     @State private var d20Held = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cyThemeLook) private var look
-    /// d20 sits on the qadark stage: meta in `--sub` (shell skin).
+    /// d20 sits on the play stage: meta in the stage skin's `sub` colour.
     @Environment(\.nativeGameSkin) private var skin
     private var raw: PlayWireValue { context.segment }
     /// MP binds `seg.kicker || ''` for d6 (no default line); d20 falls back to D20 检定.
@@ -239,13 +247,8 @@ private struct ChanceCoinFace: View, Animatable {
         if raw["mode"].text == "d20" { d20Body } else { d6Body }
     }
 
-    /// MP `.dz` / `.dzi` floor: the warm lit floor, or the look background in a theme.
-    private var floor: AnyShapeStyle {
-        if let look { return AnyShapeStyle(look.colors.bg.swiftUIColor) }
-        return AnyShapeStyle(EllipticalGradient(stops: CYChanceKitPalette.diceFloorStops,
-                                                center: UnitPoint(x: 0.5, y: context.inline ? 0.42 : 0.58),
-                                                endRadiusFraction: 0.64))
-    }
+    /// MP `.dz` / `.dzi` field: the player's page, or the look background in a theme (no lit floor).
+    private var floor: Color { CYChanceKitPalette.diceField(look) }
 
     @ViewBuilder private var d6Body: some View {
         let values = d6Values
@@ -263,8 +266,8 @@ private struct ChanceCoinFace: View, Animatable {
                         VStack(spacing: 6) {
                             ChanceDie(pip: values.isEmpty ? 1 : values[index], size: size)
                                 .rotationEffect(.degrees(spin))
-                            if !context.inline {
-                                // MP `dz__sh`: the soft shadow under each die.
+                            if !context.inline, look != nil {
+                                // MP `dz__sh`: the soft shadow under each die (only a look's field shows it; not on black).
                                 Ellipse().fill(CYChanceKitPalette.diceShadow).frame(width: size * 0.9, height: size * 0.2).blur(radius: 4)
                             }
                         }
@@ -281,10 +284,15 @@ private struct ChanceCoinFace: View, Animatable {
                         .contentTransition(.numericText())
                         .accessibilityIdentifier("playkit.dice.total")
                 }
-                subLine(values).font(.body).opacity(0.66).lineSpacing(5).frame(maxWidth: 360)
-                // MP `dz__hint` (full screen only): 摇一摇手机 before the roll, 再摇一次 after it.
-                if !context.inline {
-                    Label(values.isEmpty ? LocalizedStringKey("playkit.coin.shakeHint") : LocalizedStringKey("playkit.dice.again"),
+                if let sub = subLine(values) { sub.font(.body).opacity(0.66).lineSpacing(5).frame(maxWidth: 360) }
+                // HTML `K.dice`: before the roll, one card per die face with a server task (one die only: the server
+                // sends no ranges for two dice).
+                if values.isEmpty, count == 1 {
+                    ChanceOutcomeCards(items: faceItems, columns: 3, fill: CYChanceKitPalette.diceInk(look).opacity(0.08))
+                }
+                // MP `dz__hint` (full screen only): 轻点或摇一摇 before the roll, 再掷一次 after it; only while a roll is open.
+                if !context.inline, context.enabled {
+                    Label(values.isEmpty ? LocalizedStringKey("playkit.chance.tapOrShake") : LocalizedStringKey("playkit.dice.rollAgain"),
                           systemImage: "iphone.gen3.radiowaves.left.and.right")
                         .font(.subheadline).tracking(0.75).opacity(0.5)
                         .padding(.top, 8)
@@ -296,30 +304,50 @@ private struct ChanceCoinFace: View, Animatable {
             .padding(.vertical, context.inline ? 18 : 36)
             .padding(.horizontal, 22)
             .background(floor)
-            .listRowBackground(Rectangle().fill(floor))
+            .listRowBackground(floor)
             .listRowInsets(EdgeInsets())
-            .modifier(ChanceDiceTapTarget(fullScreen: !context.inline, enabled: context.enabled, roll: roll))
+            .modifier(ChanceFieldButton(isButton: !context.inline, enabled: context.enabled, hint: "playkit.dice.tapHint", action: roll))
             .accessibilityIdentifier("playkit.dice.face")
             // MP 2026-11-10: 掷骰子也可以摇晃的 — full screen and inline both listen for a shake.
             .cyOnShake(enabled: context.enabled) { roll() }
             .onChange(of: values) { old, next in tumble(old: old, next: next) }
-            .sensoryFeedback(.impact, trigger: rolls)
-            .sensoryFeedback(.impact(weight: .medium), trigger: rolling, condition: CYHapticTransition.turnedOff)
+            .cyHapticEvent(.diceRoll, trigger: rolls)
+            .cyHapticEvent(.diceLand, trigger: rolling, where: CYHapticTransition.turnedOff)
         }
     }
     /// MP `values` observer: a fresh roll tumbles for 900 ms (`dz-roll`) before the sum shows; Reduce Motion skips it.
     private func tumble(old: [Int], next: [Int]) {
-        guard !next.isEmpty, old != next, !reduceMotion else { return }
+        guard !next.isEmpty, old != next else { return }
+        guard !reduceMotion else { ChanceAnnounce.post(spokenRoll(next)); return }
         rolling = true
         withAnimation(CYMotion.settle(CYMotion.Duration.tumble)) { spin += 720 }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
             rolling = false
+            ChanceAnnounce.post(spokenRoll(next))
         }
     }
-    /// MP `sub`: one die → the merchant task for that face, else 摇到 N; two dice → only the total counts.
-    private func subLine(_ values: [Int]) -> Text {
-        if values.isEmpty { return Text("playkit.dice.idle") }
+    /// The outcome cards before the roll: `N · task` for each face the server filled.
+    private var faceItems: [Text] {
+        (raw["faces"].array ?? []).prefix(6).enumerated().compactMap { (index, face) -> Text? in
+            let task = face.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return task.isEmpty ? nil : Text(verbatim: "\(index + 1) · " + task)
+        }
+    }
+    /// VoiceOver hears the settled roll once: the total, then the face's task when there is one.
+    private func spokenRoll(_ values: [Int]) -> String {
+        var parts = [String(values.reduce(0, +))]
+        let faces = raw["faces"].array ?? []
+        if values.count == 1, let pip = values.first, faces.indices.contains(pip - 1),
+           let task = faces[pip - 1].text?.trimmingCharacters(in: .whitespacesAndNewlines) {
+            parts.append(task)
+        }
+        return appJoinedList(parts, locale: .current)
+    }
+    /// MP `sub`: one die → the merchant task for that face, else 摇到 N; two dice → the two values. Nothing before the
+    /// roll (the hint under the floor, or 掷骰子 on the bar inline, says what to do).
+    private func subLine(_ values: [Int]) -> Text? {
+        if values.isEmpty { return nil }
         if values.count == 1, let pip = values.first {
             let faces = raw["faces"].array ?? []
             if faces.indices.contains(pip - 1), let task = faces[pip - 1].text?.trimmingCharacters(in: .whitespacesAndNewlines), !task.isEmpty {
@@ -327,7 +355,7 @@ private struct ChanceCoinFace: View, Animatable {
             }
             return Text("playkit.dice.rolled \(pip)")
         }
-        return Text("playkit.dice.sumLine \(values.map(String.init).joined(separator: " + "))")
+        return Text(verbatim: values.map(String.init).joined(separator: " + "))
     }
 
     // MP `d20`: title (kicker || D20 检定) → meta (优势 · 取高 / 劣势 · 取低 / 普通 · DC n · 加值 ±n) → the 3D D20 →
@@ -345,11 +373,10 @@ private struct ChanceCoinFace: View, Animatable {
                 }
                 .font(.title2.bold())
                 .accessibilityAddTraits(.isHeader)
-                HStack(spacing: 12) {
-                    rollModeLabel
-                    // MP `DC {{dc}}`, default 10.
-                    Text(verbatim: "DC \(raw["dc"].integer ?? 10)")
-                    Text("playkit.d20.modifier") + Text(verbatim: modifier >= 0 ? " +\(modifier)" : " \(modifier)")
+                // One line when it fits; stacked at the largest text sizes.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { d20Meta(modifier) }
+                    VStack(spacing: 4) { d20Meta(modifier) }
                 }
                 .font(.caption).foregroundStyle(skin?.sub.swiftUIColor ?? Color.secondary).monospacedDigit()
                 DiceD20CanvasView(values: values, kept: keptValue(values, rollMode: rollMode), rollMode: rollMode,
@@ -374,19 +401,43 @@ private struct ChanceCoinFace: View, Animatable {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
-            .onChange(of: context.busy) { _, busy in if busy, !rolled { d20Start = Date() } }
+            .onChange(of: context.busy, busyChanged)
             .onChange(of: values) { old, next in land(old: old, next: next, twoDice: rollMode != "normal") }
-            .sensoryFeedback(.success, trigger: values, condition: CYHapticTransition.nonEmpty)
+            .cyHapticEvent(.diceLand, trigger: values, where: CYHapticTransition.nonEmpty)
         }
+    }
+    /// MP meta: 掷法 · DC n (default 10) · 加值 ±n.
+    @ViewBuilder private func d20Meta(_ modifier: Int) -> some View {
+        rollModeLabel
+        Text(verbatim: "DC \(raw["dc"].integer ?? 10)")
+        Text("playkit.d20.modifier") + Text(verbatim: modifier >= 0 ? " +\(modifier)" : " \(modifier)")
+    }
+    /// VoiceOver hears the outcome once, when it shows after the die has landed (a reopened result is not news).
+    private func announceOutcome() {
+        guard let total = context.projection.diceTotal ?? raw["total"].integer else { return }
+        let outcome = raw["success"].bool == true
+            ? appLocalized("playkit.d20.outcome.pass \(total)", locale: .current)
+            : appLocalized("playkit.d20.outcome.fail \(total)", locale: .current)
+        ChanceAnnounce.post(appJoinedList([outcome, raw["action"].text ?? ""], locale: .current))
+    }
+    /// The roll goes out: the die tumbles and the outcome is held from now, so it cannot show for a frame before the
+    /// settle starts. A refusal (no roll back) or an answer without dice lets go at once; `land` lets go after the settle.
+    private func busyChanged(_ old: Bool, _ busy: Bool) {
+        let rolled = raw["rolled"].bool == true
+        if busy, !rolled { d20Start = Date(); d20Held = true; return }
+        let landing = rolled && !(raw["pips"].array ?? []).compactMap(\.integer).isEmpty
+        if !busy, d20Held, !landing { d20Held = false }
     }
     /// The settle runs 1.2 s (plus 0.6 s picking the kept die of two); MP shows the outcome once the die has landed.
     private func land(old: [Int], next: [Int], twoDice: Bool) {
-        guard old.isEmpty, !next.isEmpty, d20Start != nil, !reduceMotion else { return }
+        guard old.isEmpty, !next.isEmpty, d20Start != nil else { d20Held = false; return }
+        guard !reduceMotion else { d20Held = false; announceOutcome(); return }
         d20Start = Date()
         d20Held = true
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(twoDice ? 1800 : 1200))
             d20Held = false
+            announceOutcome()
         }
     }
     private func keptValue(_ values: [Int], rollMode: String) -> Int? {
@@ -412,30 +463,67 @@ private struct ChanceCoinFace: View, Animatable {
         }
     }
     private func roll() {
-        guard context.enabled else { return }
+        guard context.enabled, !context.busy else { return }
         rolls += 1
         context.submit("ROLL_DICE")
     }
 }
 
-/// MP full-screen `dz`: the floor itself is the roll button (`aria-label` 摇一摇手机，或点屏幕扔一次). Inline keeps
-/// the bottom-bar 掷骰子 and a plain block.
-private struct ChanceDiceTapTarget: ViewModifier {
-    let fullScreen: Bool
+/// The coin and the full-screen dice floor are the task's only button (MP: no other button on these screens). A real
+/// `Button`, so VoiceOver, Switch Control and Voice Control reach it with its name. It stays the same view for the whole
+/// visit: `enabled` is false while a throw is sent, and a change of view there would end the spin and lose VoiceOver's
+/// place. Not `.disabled`, which greys the coin; a closed field takes no tap and is no button to VoiceOver, and `flip` /
+/// `roll` check again. Inline dice keep 掷骰子 on the bar, so they are a plain block.
+private struct ChanceFieldButton: ViewModifier {
+    let isButton: Bool
     let enabled: Bool
-    let roll: () -> Void
+    let hint: LocalizedStringKey
+    let action: () -> Void
     @ViewBuilder func body(content: Content) -> some View {
-        if fullScreen {
-            content
-                .contentShape(Rectangle())
-                .onTapGesture { roll() }
-                .accessibilityElement(children: .combine)
-                .accessibilityHint(enabled ? Text("playkit.dice.tapHint") : Text(verbatim: ""))
-                .accessibilityAddTraits(enabled ? .isButton : [])
-                .accessibilityAction { roll() }
+        if isButton {
+            Button(action: action) { content.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .allowsHitTesting(enabled)
+                .accessibilityRemoveTraits(enabled ? [] : .isButton)
+                .accessibilityHint(enabled ? Text(hint) : Text(verbatim: ""))
         } else {
             content.accessibilityElement(children: .combine)
         }
+    }
+}
+
+/// HTML `K.coin` / `K.dice` outcome cards (`.gameplay-card`, about 8 % of the ink over the page): the server's outcome
+/// texts shown before the throw, two or three to a row, one to a row at the accessibility text sizes; nothing at all
+/// when the server sent none.
+private struct ChanceOutcomeCards: View {
+    let items: [Text]
+    let columns: Int
+    let fill: Color
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var body: some View {
+        if !items.isEmpty {
+            let count = typeSize.isAccessibilitySize ? 1 : columns
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm), count: count),
+                      spacing: CYSpacing.sm) {
+                ForEach(items.indices, id: \.self) { index in
+                    items[index]
+                        .font(.footnote)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity)
+                        .padding(CYSpacing.sm)
+                        .background(fill, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+                }
+            }
+        }
+    }
+}
+
+/// A settled result is spoken once (VoiceOver); nothing when the text is empty.
+@MainActor enum ChanceAnnounce {
+    static func post(_ text: String) {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        AccessibilityNotification.Announcement(text).post()
     }
 }
 
@@ -469,8 +557,9 @@ private struct ChanceDie: View {
 
 // MARK: - random
 
-/// MP `playkit-random`: the deck sits on a coloured field that rotates blue / yellow / red by card position (in a
-/// theme: look background / card / pop). Three cards fan out; tap the top card (or 就这张) to flip it, tap a card behind
+/// MP `playkit-random`: the deck sits on the player's page and the light cards carry the picture; in a theme look the
+/// field rotates through the look background / card / pop by card position. Three cards fan out; tap the top card
+/// (or 就这张) to flip it, tap a card behind
 /// it (or 换一张) to bring it forward — no swipes (owner rule). A face-down card (「?」 · 还没翻开) asks the server to DRAW — the client picks a position, never
 /// the content. An opened card shows its detail (这一关 · title · rule · body · 回到牌堆); the newest drawn card opens by itself.
 @MainActor struct ChanceRandomKit: View {
@@ -480,6 +569,8 @@ private struct ChanceDie: View {
     @State private var seenDrawn: Int?
     @State private var opens = 0
     @ScaledMetric(relativeTo: .body) private var deckWidth: CGFloat = 214
+    /// `deckWidth`, capped so the fan (card + 9 % offset + row padding) fits a 375 pt screen at AX5.
+    private var cardWidth: CGFloat { min(deckWidth, 290) }
     @Environment(\.cyThemeLook) private var look
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var raw: PlayWireValue { context.segment }
@@ -518,9 +609,11 @@ private struct ChanceDie: View {
                         if let name = raw["deckName"].text, !name.isEmpty {
                             Text(verbatim: name).font(.caption.weight(.heavy)).tracking(3).opacity(0.7)
                         }
+                        // Each card keeps the card shape as its least height and grows with a long server text
+                        // (`cardFace`); the width stops growing at the largest text sizes so the fan stays on screen.
                         fan(cards, current: current)
-                            .frame(width: deckWidth, height: deckWidth * 430 / 270)
-                            .padding(.trailing, deckWidth * 0.09)
+                            .frame(width: cardWidth)
+                            .padding(.trailing, cardWidth * 0.09)
                             .accessibilityIdentifier("playkit.random.deck")
                         HStack {
                             // MP 换一张 on the left, 就这张 on the right: the buttons point the way the cards move.
@@ -556,8 +649,8 @@ private struct ChanceDie: View {
                 }
             }
         }
-        .sensoryFeedback(.impact(weight: .light), trigger: current)
-        .sensoryFeedback(.impact(weight: .medium), trigger: opens)
+        .cyHaptic(.impactLight, trigger: current)
+        .cyHaptic(.impactMedium, trigger: opens)
         .onAppear {
             // MP: opening the kit on a drawn card shows its detail straight away.
             seenDrawn = drawn.count
@@ -565,7 +658,10 @@ private struct ChanceDie: View {
         }
         .onChange(of: drawn.count) { _, count in
             // A new draw from the server: rest on it and open its detail.
-            if let seenDrawn, count > seenDrawn, count > 0 { active = count - 1; detail = count - 1 }
+            if let seenDrawn, count > seenDrawn, count > 0 {
+                active = count - 1; detail = count - 1
+                announceDrawn(count - 1)
+            }
             seenDrawn = count
         }
     }
@@ -579,8 +675,8 @@ private struct ChanceDie: View {
                 cardFace(slot.card)
                     .scaleEffect(position == 0 ? 1 : (position == 1 ? 0.985 : 0.97))
                     .rotationEffect(.degrees(position == 0 ? -2.2 : (position == 1 ? 2 : 5.5)))
-                    .offset(x: position == 0 ? 0 : deckWidth * (position == 1 ? 0.05 : 0.09),
-                            y: position == 0 ? 0 : -deckWidth * (position == 1 ? 0.032 : 0.064))
+                    .offset(x: position == 0 ? 0 : cardWidth * (position == 1 ? 0.05 : 0.09),
+                            y: position == 0 ? 0 : -cardWidth * (position == 1 ? 0.032 : 0.064))
                     // Owner rule (buttons, not swipes; prototype games.js `random`): tap the top card to flip it open,
                     // tap a card behind it to bring that one forward.
                     .onTapGesture {
@@ -591,6 +687,12 @@ private struct ChanceDie: View {
             }
         }
         .animation(reduceMotion ? nil : CYMotion.settle(CYMotion.Duration.tumble), value: current)
+    }
+
+    /// VoiceOver hears a newly drawn card once: its title and text.
+    private func announceDrawn(_ index: Int) {
+        guard drawn.indices.contains(index) else { return }
+        ChanceAnnounce.post(appJoinedList([drawn[index]["label"].text ?? "", drawn[index]["content"].text ?? ""], locale: .current))
     }
 
     private func next(_ count: Int, from current: Int) {
@@ -614,12 +716,14 @@ private struct ChanceDie: View {
                 .foregroundStyle(CYChanceKitPalette.cardDim(look))
                 .padding(.horizontal, 10).padding(.vertical, 4)
                 .background(CYChanceKitPalette.cardTag(look), in: Capsule())
+            // Server texts are never cut: the card grows instead (a least height, not a fixed one).
             Text(verbatim: card.title)
                 .font(card.opened ? .title3.weight(.heavy) : .largeTitle.weight(.heavy))
-                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 13)
             if !card.body.isEmpty {
-                Text(verbatim: card.body).font(.headline).lineLimit(5).lineSpacing(3).padding(.top, 9)
+                Text(verbatim: card.body).font(.headline).lineSpacing(3).padding(.top, 9)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             HStack {
@@ -630,14 +734,16 @@ private struct ChanceDie: View {
             }
         }
         .padding(15)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: cardWidth * 430 / 270, maxHeight: .infinity, alignment: .topLeading)
         .foregroundStyle(CYChanceKitPalette.cardInk(look))
         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(CYChanceKitPalette.cardFace(look))
             .shadow(color: CYChanceKitPalette.cardShadow, radius: 24, y: 12))
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
+        // A face-down card is a button only while a draw can be sent; an opened card always opens its detail.
+        .accessibilityAddTraits(canOpen(card) ? .isButton : [])
         .accessibilityAction { open(card) }
     }
+    private func canOpen(_ card: Card) -> Bool { card.opened || (context.enabled && !context.busy) }
 
     /// MP `dk__detail`: on the card paper — 这一关 pill, title, a short rule in the deck colour, body, 回到牌堆.
     private func detailSection(_ card: Card, theme: Color) -> some View {
@@ -661,7 +767,6 @@ private struct ChanceDie: View {
                 Button { detail = nil } label: { Label("playkit.random.backToDeck", systemImage: "rectangle.stack").foregroundStyle(dim) }
                     .buttonStyle(.cy(.text, fullWidth: false))
                     .padding(.top, 22)
-                    .accessibilityLabel(Text("playkit.random.backToDeck.a11y"))
                     .accessibilityIdentifier("playkit.random.backToDeck")
             }
             .foregroundStyle(CYChanceKitPalette.detailInk(look))
@@ -686,6 +791,8 @@ private struct ChanceDie: View {
     @Bindable var model: JourneyCheckCoordinator
     let nodeDone: Bool
     @State private var rolls = 0
+    /// Set when this screen sent a roll, reroll, settle or recovery: only that answer is spoken (a reopened one is not news).
+    @State private var awaitingResult = false
     var body: some View {
         Group {
             JourneyRoleViewSection(model: model.roleContent)
@@ -707,11 +814,13 @@ private struct ChanceDie: View {
                     } else {
                         LabeledContent("journey.tier.label") { Text(verbatim: problem.tier) }
                     }
-                    // MP `jc__tag--good` / `--bad`: status success / danger.
-                    if problem.advantage { Label("journey.advantage", systemImage: "plus.circle").foregroundStyle(NativeGameSkin.success.swiftUIColor) }
-                    if problem.disadvantage { Label("journey.disadvantage", systemImage: "minus.circle").foregroundStyle(NativeGameSkin.danger.swiftUIColor) }
+                    // MP `jc__tag--good` / `--bad`: text in ink, only the icon carries the colour (an outcome, not an error).
+                    if problem.advantage { tintedLabel("journey.advantage", icon: "plus.circle", good: true) }
+                    if problem.disadvantage { tintedLabel("journey.disadvantage", icon: "minus.circle", good: false) }
                 } header: {
+                    // One stable view while the check shows: the spoken result hangs here, not on every row.
                     Label("journey.check.title", systemImage: "dice.fill")
+                        .onChange(of: model.receipt, announce)
                 }
                 if !problem.mods.isEmpty, model.receipt == nil {
                     // MP `jc__mods-k` 条件修正: the problem's modifiers before the roll.
@@ -747,8 +856,8 @@ private struct ChanceDie: View {
                         Text(verbatim: "D20")
                     }
                     .accessibilityIdentifier("journey.check.d20")
-                    .sensoryFeedback(.success, trigger: model.receipt?.success == true, condition: CYHapticTransition.turnedOn)
-                    .sensoryFeedback(.warning, trigger: model.receipt?.success == false, condition: CYHapticTransition.turnedOn)
+                    .cyHaptic(.success, trigger: model.receipt?.success == true, where: CYHapticTransition.turnedOn)
+                    .cyHaptic(.warning, trigger: model.receipt?.success == false, where: CYHapticTransition.turnedOn)
                     if let receipt = model.receipt {
                         if !receipt.dice.isEmpty {
                             LabeledContent("journey.dice") {
@@ -781,25 +890,26 @@ private struct ChanceDie: View {
                         // MP `marginOf`: 过线 N 点 / 正好过线 / 差 N 点.
                         if let dc = receipt.dc, let total = receipt.total {
                             let diff = total - dc
+                            let passed = receipt.success ?? (diff >= 0)
                             Label {
                                 diff > 0 ? Text("journey.margin.over \(diff)") : (diff == 0 ? Text("journey.margin.exact") : Text("journey.margin.short \(-diff)"))
                             } icon: {
+                                // MP `jc__verdict--ok` / `--no`: only the icon is coloured.
                                 Image(systemName: diff >= 0 ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                    .foregroundStyle(verdictTint(passed))
                             }
-                            // MP `jc__verdict--ok` / `--no`.
-                            .foregroundStyle((receipt.success ?? (diff >= 0)) ? NativeGameSkin.success.swiftUIColor : NativeGameSkin.danger.swiftUIColor)
                             .accessibilityIdentifier("journey.check.margin")
                         } else if let success = receipt.success {
                             Label(success ? "journey.success" : "journey.failure",
                                   systemImage: success ? "checkmark.circle.fill" : "xmark.circle.fill")
                         }
-                        // MP `jc__nat` (sub) / `.is-gold` for a natural 20.
+                        // MP `jc__nat`: the natural 20 in ink, a natural 1 in grey (no gold text).
                         if let natKey = JourneyCheckNatTag.key(receipt.nat) {
                             Text(natKey).font(.footnote.bold())
-                                .foregroundStyle(receipt.nat.uppercased() == "CRIT" ? CYCameraKitPalette.natGold : Color.secondary)
+                                .foregroundStyle(receipt.nat.uppercased() == "CRIT" ? Color.primary : Color.secondary)
                         }
                         // MP `jc__hint`: 还剩幸运，可以重掷一次.
-                        if receipt.canReroll { Text("journey.rerollHint").font(.footnote).foregroundStyle(.secondary) }
+                        if receipt.canReroll { Text("journey.check.rerollLeft").font(.footnote).foregroundStyle(.secondary) }
                     }
                 }
                 }
@@ -824,12 +934,14 @@ private struct ChanceDie: View {
                     if receipt.settled || receipt.exhausted {
                         Section {
                             if receipt.settled, let success = receipt.success {
-                                Label(success ? "journey.settled.passed" : "journey.settled.missed",
-                                      systemImage: success ? "checkmark.seal.fill" : "xmark.seal")
-                                    .font(.title2.weight(.black))
-                                    // MP `jc__verdict--big` ok / no.
-                                    .foregroundStyle(success ? NativeGameSkin.success.swiftUIColor : NativeGameSkin.danger.swiftUIColor)
-                                    .accessibilityIdentifier("journey.check.settledVerdict")
+                                // MP `jc__verdict--big` ok / no: the verdict in ink, only the seal is coloured.
+                                Label {
+                                    Text(LocalizedStringKey(success ? "journey.settled.passed" : "journey.settled.missed"))
+                                } icon: {
+                                    Image(systemName: success ? "checkmark.seal.fill" : "xmark.seal").foregroundStyle(verdictTint(success))
+                                }
+                                .font(.title2.weight(.black))
+                                .accessibilityIdentifier("journey.check.settledVerdict")
                             }
                             if receipt.settled {
                                 if !receipt.text.isEmpty { Text(verbatim: receipt.text) }
@@ -844,8 +956,8 @@ private struct ChanceDie: View {
                 }
                 Section {
                     if model.unknown {
-                        Text("journey.unknown")
-                        Button("journey.recover") { try? model.prepare(.settle, recoverUnknown: true) }
+                        Text("journey.check.unknown")
+                        Button("journey.check.recover") { send { try model.prepare(.settle, recoverUnknown: true) } }
                             .buttonStyle(.cy(.secondary))
                             .disabled(!model.canRecover)
                             .accessibilityIdentifier("journey.check.recover")
@@ -859,17 +971,17 @@ private struct ChanceDie: View {
                         .buttonStyle(.cy())
                         .disabled(model.acting || !model.available)
                         .cyOnShake(enabled: !model.acting && model.available) { roll() }
-                        .sensoryFeedback(.impact, trigger: rolls)
+                        .cyHapticEvent(.diceRoll, trigger: rolls)
                         .accessibilityIdentifier("journey.check.roll")
                     } else if model.receipt?.settled == false {
                         if model.receipt?.canReroll == true {
-                            Button("journey.reroll") { try? model.prepare(.reroll) }
+                            Button("journey.reroll") { send { try model.prepare(.reroll) } }
                                 .buttonStyle(.cy(.secondary))
                                 .disabled(model.acting || !model.available)
                                 .accessibilityIdentifier("journey.check.reroll")
                         }
                         Button {
-                            try? model.prepare(.settle)
+                            send { try model.prepare(.settle) }
                         } label: {
                             Text("journey.settle")
                         }
@@ -879,7 +991,7 @@ private struct ChanceDie: View {
                     }
                     // MP 骰子在转 while the roll is out.
                     if model.acting { ProgressView(LocalizedStringKey(model.receipt == nil ? "journey.rolling" : "journey.working")) }
-                    if !model.available { Text("journey.disabled").foregroundStyle(.secondary) }
+                    if !model.available { Text("journey.check.unavailable").foregroundStyle(.secondary) }
                     // MP: 继续 (收起检定) only on the settled screen; before that the bottom shows roll, then 重掷 + 判定.
                     // A check whose live actions are unavailable keeps a way out so the story never locks.
                     if model.receipt?.settled == true || !model.available {
@@ -902,7 +1014,30 @@ private struct ChanceDie: View {
     private func roll() {
         guard !model.acting, model.available else { return }
         rolls += 1
-        try? model.prepare(.roll)
+        send { try model.prepare(.roll) }
+    }
+    /// The same coordinator call as before (errors stay with the coordinator's `issue`); it only marks that an answer
+    /// is awaited, so VoiceOver speaks it once.
+    private func send(_ call: () throws -> Void) {
+        awaitingResult = true
+        try? call()
+    }
+    /// VoiceOver hears the roll (total against the difficulty) and later the verdict, once each.
+    private func announce(_ old: JourneyCheckReceipt?, _ new: JourneyCheckReceipt?) {
+        guard awaitingResult, let new, new != old else { return }
+        awaitingResult = false
+        if new.settled, let success = new.success {
+            let verdict = success ? appLocalized("journey.settled.passed", locale: .current)
+                                  : appLocalized("journey.settled.missed", locale: .current)
+            ChanceAnnounce.post(appJoinedList([verdict, new.text], locale: .current))
+        } else if !new.detailsHidden, let total = new.total {
+            ChanceAnnounce.post(new.dc.map { appLocalized("journey.track \(total) \($0)", locale: .current) } ?? String(total))
+        }
+    }
+    /// A check's outcome colours only its icon: green when over the line, grey when not (red is for errors).
+    private func verdictTint(_ passed: Bool) -> Color { passed ? NativeGameSkin.success.swiftUIColor : Color.secondary }
+    private func tintedLabel(_ key: LocalizedStringKey, icon: String, good: Bool) -> some View {
+        Label { Text(key) } icon: { Image(systemName: icon).foregroundStyle(verdictTint(good)) }
     }
     private func breakdownLabel(_ label: JourneyCheckBreakdownRow.Label) -> Text {
         switch label {
