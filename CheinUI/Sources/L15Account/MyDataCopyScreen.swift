@@ -601,19 +601,30 @@ struct MyDataCopyVerifySheet: View {
             Button {
                 Task { await sendCode() }
             } label: {
-                Text(hub.text(left > 0 ? C("\(left) 秒后可重新发送", "Resend in \(left) s") : C("重新发送", "Resend code")))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(left > 0 ? MyDataCopyInk.ink2 : MyDataCopyInk.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(minHeight: CheinHit.minimum)
-                    .padding(.horizontal, CheinSpace.side)
-                    .contentShape(Rectangle())
+                // QA-505: at the largest text the countdown takes two lines and 重新发送 one. The room of both is always
+                // there, so the sheet stays still when the countdown ends.
+                ZStack(alignment: .top) {
+                    resendLine(C("60 秒后可重新发送", "Resend in 60 s")).hidden()
+                    resendLine(C("重新发送", "Resend code")).hidden()
+                    resendLine(left > 0 ? C("\(left) 秒后可重新发送", "Resend in \(left) s") : C("重新发送", "Resend code"))
+                        .foregroundStyle(left > 0 ? MyDataCopyInk.ink2 : MyDataCopyInk.ink)
+                }
+                .frame(minHeight: CheinHit.minimum)
+                .padding(.horizontal, CheinSpace.side)
+                .contentShape(Rectangle())
             }
             .buttonStyle(AccountPressStyle())
             .disabled(left > 0 || working)
             .padding(.top, CheinRadius.xs)
         }
+    }
+
+    private func resendLine(_ copy: CheinCopy) -> some View {
+        Text(hub.text(copy))
+            .font(.chein(.subhead, weight: .semibold))
+            .monospacedDigit()
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func sendCode() async {
