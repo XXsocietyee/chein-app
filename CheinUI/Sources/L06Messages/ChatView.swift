@@ -364,7 +364,7 @@ struct L06ChatView: View {
                 // where a long one opens. Without this it sat at the bottom with empty space above (im-chat@live).
                 .frame(minHeight: viewportHeight, alignment: .top)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(L06ChatFoot.space)) } action: { frame in
-                    let list = L06ChatFoot.List(first: model.messages.first?.id, count: model.messages.count, typing: model.typing)
+                    let list = L06ChatFoot.Rows(first: model.messages.first?.id, count: model.messages.count, typing: model.typing)
                     guard foot.laidOut(height: frame.height, bottom: frame.maxY, list: list), opensAtEnd else { return }
                     Task { @MainActor in proxy.scrollTo(L06ChatView.bottomID, anchor: .bottom) }
                 }
@@ -2380,7 +2380,7 @@ final class L06ChatFoot {
     static let space = "l06.chat.scroll"
 
     /// New rows and the typing row have their own scrolling; only growth of the same list counts here.
-    struct List: Equatable {
+    struct Rows: Equatable {
         var first: String?
         var count = 0
         var typing = false
@@ -2388,13 +2388,13 @@ final class L06ChatFoot {
 
     var viewport: CGFloat = 0
     private var height: CGFloat = 0
-    private var list = List()
+    private var list = Rows()
     private var bottom: CGFloat = 0
     /// The reader is at the newest message, or on the way there; only scrolling away from it changes this.
     private(set) var atEnd = true
 
     /// True when the same list grew and left a reader at the end short of it.
-    func laidOut(height: CGFloat, bottom: CGFloat, list: List) -> Bool {
+    func laidOut(height: CGFloat, bottom: CGFloat, list: Rows) -> Bool {
         let grew = height > self.height + 0.5
         let reached = bottom <= viewport + 1
         let opening = self.list.count == 0
