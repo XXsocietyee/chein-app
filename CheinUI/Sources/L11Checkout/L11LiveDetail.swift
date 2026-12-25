@@ -149,8 +149,8 @@ struct L11LiveDetailPage: View {
         // HTML zzz-r2-1219f.js :101: the meeting point opens its sheet. ui-3 (#1030): the shared map rows
         // (CheinMapApp: 苹果地图, 高德地图 / 腾讯地图 when installed, 复制地址) instead of an own Apple Maps link.
         .cheinSheet(isPresented: $placeOpen, kind: .medium) {
-            if let place = placeText {
-                L11LiveAddressSheet(name: place, address: place, onClose: { placeOpen = false })
+            if let event = placedActivity, let place = event.place {
+                L11LiveAddressSheet(name: place, address: event.address ?? place, point: event.point, onClose: { placeOpen = false })
             }
         }
         .task(id: loads) { await load() }
@@ -239,9 +239,9 @@ struct L11LiveDetailPage: View {
         return data.officialSignup(eventID: id) { await refreshOfficial() }
     }
 
-    private var placeText: String? {
+    private var placedActivity: L11LiveActivity? {
         guard !isOfficial, case .read(.loaded(let value)) = activity else { return nil }
-        return value.place
+        return value
     }
 
     private var browseTitle: String { t("看看其他活动", "Browse events") }

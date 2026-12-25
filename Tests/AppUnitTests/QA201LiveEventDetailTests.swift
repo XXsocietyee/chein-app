@@ -46,6 +46,22 @@ import L11Checkout
         XCTAssertEqual(value.action, .signIn)
     }
 
+    /// QA-467: the meeting-point sheet gets the stored address and point; the row keeps the place name.
+    func testTheFullAddressAndPointReachTheMeetingPointSheet() throws {
+        let json = #"{"id":7,"name":"活动","addressName":"人民广场","address":"中国上海市黄浦区人民广场","latitude":31.2304,"longitude":121.4737}"#
+        let read = L11CheckoutLive.activityRead(try access(json), signedIn: false, merchant: false, now: now, locale: zh)
+        guard case .loaded(let value) = read else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(value.place, "人民广场")
+        XCTAssertEqual(value.address, "中国上海市黄浦区人民广场")
+        XCTAssertEqual(value.point?.latitude, 31.2304)
+        XCTAssertEqual(value.point?.longitude, 121.4737)
+        let bare = L11CheckoutLive.activityRead(try access(#"{"id":7,"name":"活动","addressName":"人民广场"}"#),
+                                               signedIn: false, merchant: false, now: now, locale: zh)
+        guard case .loaded(let bareValue) = bare else { return XCTFail("Expected loaded") }
+        XCTAssertNil(bareValue.address)
+        XCTAssertNil(bareValue.point)
+    }
+
     func testFieldsTheServerDoesNotSendStayHidden() throws {
         let read = L11CheckoutLive.activityRead(try access(#"{"id":7,"name":"只有名字"}"#), signedIn: false, merchant: false, now: now, locale: zh)
         guard case .loaded(let value) = read else { return XCTFail("Expected loaded") }
