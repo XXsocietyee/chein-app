@@ -125,7 +125,8 @@ import QuestifyCore
             busy: owner.busy,
             continuesInBackground: owner.continuesInBackground,
             result: result(owner),
-            route: followedRoute(owner)
+            route: followedRoute(owner),
+            canStop: owner.canStop
         )
     }
 

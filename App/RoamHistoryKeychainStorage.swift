@@ -16,7 +16,9 @@ import Security
         var result: CFTypeRef?
         let status = SecItemCopyMatching(request as CFDictionary, &result)
         if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let item = result as? [String: Any],
+        // A failed read (phone locked, Keychain busy) says nothing about the item: keep it, the walk may be unfinished.
+        guard status == errSecSuccess else { throw RoamExperienceFailure.historyUnreadable }
+        guard let item = result as? [String: Any],
               let data = item[kSecValueData as String] as? Data,
               KeychainItemProtection.isDeviceOnlyUnlocked(item) else {
             SecItemDelete(query(key) as CFDictionary)
