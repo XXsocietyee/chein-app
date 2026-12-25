@@ -1675,7 +1675,6 @@ struct PublishActivityScreen: View {
 
     // MARK: toast + undo
 
-    @ViewBuilder
     @ViewBuilder private var sheetToast: some View {
         if sheet != nil, let toast {
             L18Toast(copy: toast)
@@ -1686,6 +1685,7 @@ struct PublishActivityScreen: View {
         }
     }
 
+    @ViewBuilder
     private var toastLayer: some View {
         VStack(spacing: CheinRadius.xs) {
             if let undo {
