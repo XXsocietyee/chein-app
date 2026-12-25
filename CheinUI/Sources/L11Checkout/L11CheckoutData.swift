@@ -94,6 +94,9 @@ public struct L11LiveActivity: Sendable, Equatable, Identifiable {
     /// The server id of the event's theme (`topicId`, positive only); nil when the event has none.
     public let topicID: String?
 
+    /// Every ticket costs 0. A sold ticket keeps its price on the server, so nobody has paid for this event.
+    var isFree: Bool { !tickets.isEmpty && tickets.allSatisfy { $0.price == 0 } }
+
     public init(id: String, name: String, coverURL: String?, stage: L11LiveStage, statusText: String?, dateText: String?,
                 category: String?, place: String?, joined: Int?, rating: String?, reviewCount: Int?, about: String?,
                 host: String?, hostIsShop: Bool, tickets: [L11LiveTicket], action: L11LiveAction, topicID: String? = nil,

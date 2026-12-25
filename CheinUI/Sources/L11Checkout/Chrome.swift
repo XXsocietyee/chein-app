@@ -24,6 +24,8 @@ struct L11Scroll<Content: View>: View {
                     content()
                         .padding(.bottom, CheinSpace.sectionTop)
                 }
+                // QA-508: return makes a new line in a reason box, so scrolling is what closes the keyboard.
+                .scrollDismissesKeyboard(.interactively)
                 .onChange(of: scrollTo) { _, id in
                     scroll(proxy, to: id)
                 }
