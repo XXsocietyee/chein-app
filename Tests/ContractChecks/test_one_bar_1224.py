@@ -96,5 +96,18 @@ class OneBar(unittest.TestCase):
         self.assertIn(".cheinOwnsNavigation()", cover)
 
 
+class OneWayOutTests(unittest.TestCase):
+    """Pictures of 29, part 5: the system back AND the page's own close on the code page and the stamp camera."""
+
+    def test_the_close_steps_aside_for_the_system_back(self):
+        for name in ("L04Passport/CityCodePage.swift", "L04Passport/L04CityCodeData.swift"):
+            text = (SOURCES / name).read_text(encoding="utf-8")
+            self.assertIn("{ if !hasSystemBack { close } }", text, name)
+            self.assertNotIn("{ close }\n", text, name)
+        camera = (SOURCES / "L05Journey/AlbumStamps.swift").read_text(encoding="utf-8").split("struct StampCameraPage")[1]
+        self.assertRegex(camera, r"if !hasSystemBack \{\s+CheinGlassClose")
+        self.assertEqual(camera.count("CheinGlassClose"), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
