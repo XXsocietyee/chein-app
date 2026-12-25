@@ -14,7 +14,10 @@ struct FEPlayPage: View {
     @State private var pendingChip = false
 
     // The cover begins at the same navigation edge before and after the pack opens.
-    private var coverInset: CGFloat { CheinHit.minimum - CheinRadius.xs / 2 }
+    private var rowInset: CGFloat { CheinHit.minimum - CheinRadius.xs / 2 }
+    /// Under the system bar (a pushed page) there is no drawn row to leave room for.
+    private var coverInset: CGFloat { systemBar ? 0 : rowInset }
+    @Environment(\.l20SystemBar) private var systemBar
 
     @ViewBuilder var body: some View {
         ZStack(alignment: .top) {
@@ -44,7 +47,7 @@ struct FEPlayPage: View {
                 }
                 // .fe-packwrap is centered in a 560pt region, 40pt below the cover's top.
                 .frame(maxHeight: 560)
-                .padding(.top, coverInset * 2)
+                .padding(.top, coverInset + rowInset)
             }
             PlayNav(title: nil, trailing: session.state == "pack" ? nil : .tools, glass: true)
             if let chipCount {

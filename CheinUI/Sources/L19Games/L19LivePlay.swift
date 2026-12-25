@@ -26,7 +26,7 @@ struct L19LivePlay: View {
                     // QA-097: while the run asks before leaving, the bar's Close (L19RunClose) is the only way out, so
                     // the page's own back steps aside (`cheinSystemBack` hides it, as on a pushed page).
                     // play-session.js `hud`: round back, centred title, the progress pill; pull to refresh reads again.
-                    L19LiveTopBar(title: read.barTitle, done: read.doneCount, total: read.stations.count, back: { model.back() })
+                    L19LiveTopBar(title: read.barTitle, done: read.doneCount, total: read.stations.count, inBar: read.asksBeforeLeaving, back: { model.back() })
                         .environment(\.cheinSystemBack, read.asksBeforeLeaving ? true : systemBack)
                     L19LiveOpening(read: read, samplePicture: samplePicture)
                         .padding(.horizontal, CheinSpace.side)

@@ -83,7 +83,6 @@ struct L19ChapterPage: View {
                 ToolbarItem(placement: .cancellationAction) { close }
             }
         }
-        .cheinOwnsNavigation()
         .onAppear {
             guard !restored else { return }
             restored = true
@@ -160,6 +159,8 @@ struct L19ChapterCover: ViewModifier {
                 if let chapter = model.liveChapterRead(ref.id) {
                     L19ChapterPage(chapter: chapter)
                         .environmentObject(model)
+                        // The cover is its own presentation; the page itself joins the stack around it (CheinHost pushes it).
+                        .cheinOwnsNavigation()
                 } else {
                     // The chapter went away while the cover was up (a new read): never an empty cover without Close.
                     Color.clear.task { model.closeLiveChapter() }
