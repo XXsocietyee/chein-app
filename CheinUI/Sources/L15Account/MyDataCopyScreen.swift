@@ -366,6 +366,14 @@ struct MyDataCopyScreen: View {
     }
 
     private func load() async {
+        #if DEBUG
+        // QA (#1226): the sheet as after a sent code, also in the live app; no code is asked for.
+        if state == "code-sent" {
+            phase = MyDataCopySample.phase("confirm")
+            if case .apply = phase { verifying = true }
+            return
+        }
+        #endif
         guard let data = MyDataCopySource.data else {
             phase = CheinData.showsSample("my-data-copy") ? MyDataCopySample.phase(state) : .unavailable
             if state == "request-limit" { line = Line(text: MyDataCopyCopy.line(.requestLimit), isError: true); requestBlocked = true }
@@ -519,6 +527,17 @@ struct MyDataCopyVerifySheet: View {
 
     private var method: AccountProofMethod? { offered.first }
 
+    /// DEBUG `my-data-copy?state=code-sent`: the sheet as after a sent code, with 重新发送; it never asks the server.
+    private var showsSentCode: Bool {
+        #if DEBUG
+        return sampleState == "code-sent"
+        #else
+        return false
+        #endif
+    }
+    private var source: MyDataCopyData? { showsSentCode ? nil : MyDataCopySource.data }
+    private var showsResend: Bool { source != nil || showsSentCode }
+
     /// The design's small sheet (grabber, close, title, six boxes, one line): the kit's content-height presentation, as
     /// the other small sheets (`cheinSheetBody`). A sheet of its content's height rises with the keyboard, so it sits
     /// directly above it while the code is typed.
@@ -543,7 +562,7 @@ struct MyDataCopyVerifySheet: View {
                         if let note { noteLine(note) }
                     }
                     .padding(.top, 14)
-                    if MyDataCopySource.data != nil {
+                    if showsResend {
                         resendButton(resendAt ?? .now)
                             .opacity(resendAt == nil ? 0 : 1)
                             .disabled(resendAt == nil)
@@ -597,7 +616,7 @@ struct MyDataCopyVerifySheet: View {
     }
 
     private func sendCode() async {
-        guard let data = MyDataCopySource.data else { return }
+        guard let data = source else { return }
         working = true
         defer { working = false }
         switch await data.dataCopySendCode() {
@@ -672,7 +691,7 @@ struct MyDataCopyVerifySheet: View {
     private var wechatBody: some View {
         Button {
             Task {
-                guard let data = MyDataCopySource.data else { await submitSample(); return }
+                guard let data = source else { await submitSample(); return }
                 working = true
                 note = C("正在确认", "Confirming"); noteIsError = false
                 guard let wx = await data.dataCopyWeChatCode() else { working = false; note = nil; return }
@@ -717,9 +736,10 @@ struct MyDataCopyVerifySheet: View {
     }
 
     private func start() async {
-        guard let data = MyDataCopySource.data else {
+        guard let data = source else {
             #if DEBUG
             if method == .sms { note = C("验证码已发到尾号 0000", "Code sent to the number ending 0000") }
+            if showsSentCode { resendAt = Date().addingTimeInterval(60) }
             focused = method == .sms
             #endif
             return
@@ -739,7 +759,7 @@ struct MyDataCopyVerifySheet: View {
 
     private func submit(_ proof: AccountProof) async {
         guard !working || proof.method != .sms else { return }
-        guard let data = MyDataCopySource.data else { await submitSample(); return }
+        guard let data = source else { await submitSample(); return }
         working = true
         note = C("正在确认", "Confirming"); noteIsError = false
         focused = false
