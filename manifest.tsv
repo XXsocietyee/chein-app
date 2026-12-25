@@ -1,0 +1,9 @@
+page	state	picture	html_commit	html_path
+channel-chat	normal	channel-chat.jpg	91bc078c75c016d421082c4eb406d68ce2084835	handoff/parity-ref-1220/all/channel-chat.jpg
+channel-chat	live	channel-chat@live.jpg	42bf8e40e0740da4b5913e685e8310e9b60852cd	handoff/parity-ref-1220/states/channel-chat@live.jpg
+im-chat	live	im-chat@live.jpg	42bf8e40e0740da4b5913e685e8310e9b60852cd	handoff/parity-ref-1220/states/im-chat@live.jpg
+im-chat	system	im-chat@system.jpg	-	-
+post-compose	normal	post-compose.jpg	91bc078c75c016d421082c4eb406d68ce2084835	handoff/parity-ref-1220/all/post-compose.jpg
+post-compose	draft	post-compose@draft.jpg	-	-
+post-compose	live	post-compose@live.jpg	-	-
+post-compose	signed-out	post-compose@signed-out.jpg	91bc078c75c016d421082c4eb406d68ce2084835	handoff/parity-ref-1220/states/post-compose@signed-out.jpg
