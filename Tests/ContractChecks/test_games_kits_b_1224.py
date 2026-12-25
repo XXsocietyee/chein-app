@@ -241,6 +241,15 @@ class BallShakeNotices(unittest.TestCase):
         self.assertIn('locale.pick("动作读取未能开始", "Motion reading couldn’t start")', source)
 
 
+class TriesEndWithTheTask(unittest.TestCase):
+    """QA-452: 还能错 goes once the task is done, before the count is read."""
+
+    def test_no_tries_after_the_task(self):
+        host = read('App/NativeR2/Games/NativeGameScreenHost.swift')
+        hud = host[host.index('var nativeHUD: NativeGameHUDModel {'):host.index('var nativeStatusSections')]
+        self.assertLess(hud.index('if model.state?.readyForBase == true { return hud }'), hud.index('hud.triesCap = effective'))
+
+
 class AlbumClosesItself(unittest.TestCase):
     """Games lead 12-24, item 8: the 1.2 s self-close stays."""
 
