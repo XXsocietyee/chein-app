@@ -6,7 +6,7 @@ import WebKit
 
 /// G7 (docs/games/GAME-HOST-1222.md): count starts, finishes and failures of the owner's three city games.
 ///
-/// What is counted, per opening of City Monopoly, City Mist or City Orienteering (orienteering and orient-world are
+/// What is counted, per opening of City Monopoly, City Fog or City Orienteering (orienteering and orient-world are
 /// the same game):
 /// - started: the web view finished loading the game, or a paused game was continued (`resumed`); once per opening;
 /// - finished: the game reached its own end. Mist: the walk result (`endWalk()` shows the `settle` screen).

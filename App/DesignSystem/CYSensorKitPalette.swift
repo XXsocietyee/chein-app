@@ -60,7 +60,7 @@ enum CYWalkPalette {
     static let statInk = CYRGB(hex: 0xF2F2F2).swiftUIColor
 }
 
-/// MP `playkit-stopwatch` `.sw__miss` 没停准 red #c2412d (on the light glass skin).
+/// `playkit-stopwatch` 没停准: the app's error red, readable on the black task page and on a light look.
 enum CYStopwatchPalette {
-    static let miss = CYRGB(hex: 0xC2412D).swiftUIColor
+    static let miss = CYColor.dangerText
 }

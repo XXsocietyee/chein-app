@@ -35,7 +35,6 @@ ALLOWED = {
     "L19Games/L19Chrome.swift": 2,
     "L19Games/L19FinishRecord.swift": 1,
     "L19Games/L19LivePlayGate.swift": 1,
-    "L19Games/L19PlaySession.swift": 3,
     "L20Play/Arrive.swift": 1,
     "L20Play/Explore.swift": 1,
 }
@@ -84,7 +83,7 @@ class OneBar(unittest.TestCase):
     def test_the_pages_of_batch_29_use_it(self):
         for name in ("L14Wallet/L14Sheets.swift", "L19Games/L19ThemePicker.swift", "L19Games/L19ThemeEditor.swift",
                      "L19Games/L19Xmas.swift", "L19Games/L19Chrome.swift", "L19Games/L19LivePlayParts.swift",
-                     "L19Games/L19FinishRecord.swift", "L19Games/L19PlaySession.swift", "L06Messages/PostViews.swift"):
+                     "L19Games/L19FinishRecord.swift", "L06Messages/PostViews.swift"):
             self.assertIn("CheinPageRow", source(name), name)
 
     def test_search_results_draws_no_second_back(self):

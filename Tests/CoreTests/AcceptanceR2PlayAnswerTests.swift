@@ -236,6 +236,44 @@ import FoundationNetworking
         XCTAssertEqual(PlayReviewRefusal.station(nodeID: 704, in: read, mode: .cityOrientation, advancedReady: false), .notVisible)
     }
 
+    // QA-454: the order of an ordinary route is only in the route's nodeStates.
+    func testOrdinaryRouteLocksLaterStopsAndNamesTheFirst() async throws {
+        let rows = [node(701).replacingOccurrences(of: #""done":false"#, with: #""done":true"#), node(702, #","locked":false"#), node(703, #","locked":false"#)]
+        let route = #"{"routeMode":"LINEAR","status":"ACTIVE","version":0,"currentNodeId":702,"nodeStates":{"701":"COMPLETED","702":"PLAYABLE","703":"DISCOVERED_LOCKED"}}"#
+        let read = try snapshot(nodes(rows, doneCount: 1, routeState: route))
+        XCTAssertEqual(PlayStationListPresentation.rows(read).map(\.state), [.completed, .current, .locked])
+        let last = try XCTUnwrap(read.visibleNodes.last)
+        XCTAssertTrue(try XCTUnwrap(read.lockReason(last)).contains("Synthetic stop 702"))
+        XCTAssertNil(read.lockReason(read.visibleNodes[1]))
+        let (model, wire) = try await coordinator(nodes(rows, doneCount: 1, routeState: route))
+        XCTAssertEqual(model.reviewRefusal(nodeID: 703), .locked)
+        XCTAssertNil(PlayArrivalService(runtime: model, location: nil).offer(for: 703))
+        XCTAssertEqual(posts(wire), 0)
+        // No open current stop in the list: nothing is locked by the order.
+        let open = try snapshot(nodes(rows, doneCount: 1, routeState: route.replacingOccurrences(of: #""currentNodeId":702"#, with: #""currentNodeId":799"#)))
+        XCTAssertFalse(open.isLocked(try XCTUnwrap(open.visibleNodes.last)))
+    }
+
+    /// A stop is locked only by the server's own word, never by its place in the list.
+    func testStopsInAnyOrderShowNoFalseLock() throws {
+        let rows = [node(701, #","locked":false"#), node(702, #","locked":false"#), node(703, #","locked":false"#)]
+        let states = #""nodeStates":{"701":"PLAYABLE","702":"DISCOVERED_LOCKED","703":"DISCOVERED_LOCKED"}"#
+        let free = nodes(rows, routeState: #"{"routeMode":"LINEAR","status":"ACTIVE","version":0,"currentNodeId":701,\#(states)}"#)
+            .replacingOccurrences(of: #""mode":1"#, with: #""mode":2"#)
+        let forms = [
+            nodes(rows), // no route state at all
+            nodes(rows, routeState: #"{"routeMode":"LINEAR","status":"ACTIVE","version":0,"currentNodeId":701,"nodeStates":{"701":"PLAYABLE","702":"PLAYABLE","703":"PLAYABLE"}}"#),
+            // A run with its own session (themed play): the server may accept a later stop.
+            nodes(rows, routeState: #"{"routeMode":"LINEAR","status":"ACTIVE","sessionId":99,"version":3,"currentNodeId":701,\#(states)}"#),
+            free,
+        ]
+        for json in forms {
+            let read = try snapshot(json)
+            XCTAssertEqual(read.visibleNodes.count, 3, json)
+            for stop in read.visibleNodes { XCTAssertFalse(read.isLocked(stop), json); XCTAssertNil(read.lockReason(stop), json) }
+        }
+    }
+
     func testStationListChapterFilterAndSingleOpenStopIsCurrent() throws {
         let read = try snapshot(nodes([node(701, #","chapterId":11"#), node(702, #","chapterId":12,"locked":true"#), node(703, #","chapterId":12"#).replacingOccurrences(of: #""done":false"#, with: #""done":true"#)], doneCount: 1))
         XCTAssertEqual(PlayStationListPresentation.rows(read).map(\.state), [.current, .locked, .completed])

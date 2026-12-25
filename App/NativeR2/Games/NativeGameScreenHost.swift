@@ -115,11 +115,9 @@ extension PlayKitScreen {
         accusationProjection == nil && !NativeGameKits.ownsOutcome.contains(kind) ? PlayGameOutcome.resolve(projection) : nil
     }
 
-    /// G8-kits: MP `cy-play-stage skin` for this kit (qa: light only when the author picked `theme: light`;
-    /// diceroll: the d20 mode sits on the qa dark stage).
+    /// The black task page; a question is on light paper only when the author picked `theme: light`.
     var nativeSkin: NativeGameSkin.Name {
-        NativeGameSkin.name(for: kind, qaLight: raw["theme"].text?.lowercased() == "light",
-                            d20: raw["mode"].text?.lowercased() == "d20")
+        NativeGameSkin.name(for: kind, qaLight: raw["theme"].text?.lowercased() == "light")
     }
 
     /// G8-kits: MP `stage.fail(true)` — the round had a server deadline and it has passed.
@@ -437,6 +435,8 @@ extension PlayKitScreen {
         hud.score = raw["score"].integer ?? raw["points"].integer
         // MP play-stage gets no `max-tries` / tries count for these kits.
         if accusationProjection != nil || [PlayKitScreenKind.compare, .blindTaste, .coinFlip].contains(kind) { return hud }
+        // QA-452: the task is done (also 不拍照继续, which the server counts as a try): no tries left to show.
+        if model.state?.readyForBase == true { return hud }
         let used = raw["attempts"].integer ?? raw["tries"].integer
         // MP `playkit/index.wxml` feeds no `max-tries` to cy-playkit-sort, so sort shows no 还能错 pill.
         // MP stopwatch: `tries` is the cap (cy-play-stage tries / used = attempts), not a used count.

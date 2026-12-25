@@ -45,14 +45,17 @@ class CityShell(unittest.TestCase):
 
     def test_the_button_is_there_only_while_the_channel_is(self):
         corner = body(code(BUTTON), 'struct L19CityCorner: View')
-        self.assertRegex(corner, r'if play\.available \{[\s\S]*L19CityChannelButton\([\s\S]*\} else \{\s*L19TeamPanelOverlay\(\)')
+        self.assertRegex(corner, r'if play\.available \{[\s\S]*L19CityChannelButton\([\s\S]*\} else if showsTeam \{\s*L19TeamPanelOverlay\(\)')
         self.assertIn('L19CityPlayRules.badge(', code(BUTTON))
         # signed-in visits only; a real play keeps its own 队伍 button
         host = body(code(SHELL), 'private var hostsChannel: Bool')
         self.assertIn('sessionPage != nil && CheinCityShellRules.hosts(model.pageID)', host)
         self.assertNotIn('play-session', body(code(ROUTE), 'public static func hosts('))
         game = body(code(SHELL), 'private var game: some View')
-        self.assertRegex(game, r'if hostsChannel, hasTeam \|\| cityPlay\.available \{\s*L19CityCorner\(pageID: model\.pageID\)\s*\} else if hasTeam \{\s*L19TeamPanelOverlay\(\)')
+        self.assertRegex(game, r'if hostsChannel, L19CityCornerRules\.draws\(hasTeam: hasTeam, available: cityPlay\.available, playSwitch: cityPlay\.playSwitch\) \{\s*L19CityCorner\(pageID: model\.pageID, showsTeam: hasTeam\)\s*\} else if hasTeam \{\s*L19TeamPanelOverlay\(\)')
+        # while the switch is unknown the corner (and its visit mark, which reads the switch again) stays without a team
+        rules = body(code(BUTTON), 'enum L19CityCornerRules')
+        self.assertIn('hasTeam || available || playSwitch == .unknown', rules)
         # no 队伍 button without a team: a play scope with the live provider, or the review app's sample team
         team = body(code(SHELL), 'private var hasTeam: Bool')
         self.assertIn('L19PlayScope.from(params: model.routeParams) != nil', team)
@@ -85,6 +88,26 @@ class CityShell(unittest.TestCase):
         before = game[:game.index('L19WebBox(')]
         for word in ['city.', 'held', 'hostsChannel', 'available']:
             self.assertNotIn(word, before)
+
+    def test_loading_is_one_white_spinner_after_half_a_second(self):
+        # GAME-HOST-1222 loading (HBO Max, Matter): the system spinner on black, after 0.5 s, gone once the page loaded
+        loading = code('CheinUI/Sources/L19Games/L19GameLoading.swift')
+        for word in ['static let delay: Duration = .milliseconds(500)', 'ProgressView()', '.tint(.white)',
+                     '.allowsHitTesting(false)', 'try? await Task.sleep(for: Self.delay)',
+                     'AccessibilityNotification.Announcement(Self.spoken.text(lang)).post()',
+                     'static let spoken = CheinCopy(zh: "加载中", en: "Loading")']:
+            self.assertIn(word, loading)
+        self.assertNotIn('Text(Self.spoken', loading.replace('accessibilityLabel(Text(Self.spoken', ''))
+        shell = code(SHELL)
+        game = body(shell, 'private var game: some View')
+        self.assertIn('onDrawn: { drawnBox = box }', game)
+        self.assertRegex(game, r'if drawnBox != box \{\s*L19GameLoading\(\)\s*\.id\(box\)')
+        finish = body(shell, 'func webView(_ webView: WKWebView, didFinish')
+        self.assertIn('finished = true', finish)
+        self.assertIn('drawn()', finish)
+        # a continued game is already drawn: both platforms say so when they hand the paused web view back
+        self.assertEqual(shell.count('context.coordinator.drawnIfFinished()'), 2)
+        self.assertEqual(shell.count('relay.drawn = onDrawn'), 2)
 
     def test_every_holder_lets_go_for_itself(self):
         hold = body(code(ROUTE), 'struct CheinCityHold: ViewModifier')
@@ -149,9 +172,32 @@ class CityShell(unittest.TestCase):
         self.assertEqual(shell.count('L19GameBackRelay.detach('), 2)
         self.assertEqual(shell.count('L19GameBackRelay.continued('), 2)
 
-    def test_the_channel_button_stands_over_the_games_own(self):
+    def test_the_games_own_round_button_is_hidden_from_the_app_side(self):
+        # owner, 12-24: ◐ is hidden in the app; the file itself is pinned by test_owner_games_untouched.py
+        tidy = code('CheinUI/Sources/L19Games/L19GameTidy.swift')
+        self.assertIn('static let hidden = ".sidebtn"', tidy)
+        self.assertIn("s.textContent='\\(hidden){display:none!important}'", tidy)
+        # one rule for one button, nothing else: no other selector, no text, no listener
+        self.assertEqual(tidy.count('display:none'), 1)
+        for word in ['innerHTML', 'addEventListener', '.remove(', 'querySelector', 'classList']:
+            self.assertNotIn(word, tidy)
+        game = (ROOT / 'proto/games/world/index.html').read_text()
+        # the only button with this class is ◐, and its panel is hidden inside the app anyway
+        self.assertEqual(game.count("{class: 'sidebtn'"), 1)
+        self.assertRegex(game, r"class: 'sidebtn', 'aria-label': '外观与章节', text: '◐', onclick: e => \{ e\.stopPropagation\(\); side\.classList\.toggle\('open'\)")
+        self.assertRegex(game, r'html\.embedded \.side,[^{]*\{display:none!important\}')
+        # added next to the back script, so on orienteering, orient-world and the world game of a play, never on the other games
+        attach = body(code('CheinUI/Sources/L19Games/L19GameBack.swift'), 'static func attach(')
+        self.assertLess(attach.index('guard L19GameBack.applies(pageID: pageID)'), attach.index('source: L19GameTidy.shim, injectionTime: .atDocumentStart, forMainFrameOnly: true'))
+        applies = body(code('CheinUI/Sources/L19Games/L19GameBack.swift'), 'static func applies(')
+        for page in ['"play-session"', '"orienteering"', '"orient-world"']:
+            self.assertIn(page, applies)
+        self.assertNotIn('monopoly', applies)
+        self.assertNotIn('city-fog', applies)
+
+    def test_the_channel_button_takes_the_place_of_the_games_own(self):
         column = body(code('CheinUI/Sources/L19Games/L19GameBack.swift'), 'enum L19GameColumn')
-        for word in ['size: CGFloat = 46', 'trailing: CGFloat = 12', 'bottom: CGFloat = 96 + 46 + 10']:
+        for word in ['size: CGFloat = 46', 'trailing: CGFloat = 12', 'bottom: CGFloat = 96\n']:
             self.assertIn(word, column)
         # the 队伍 button stands in the same place in the same style: only one of the two is on screen
         team = body(code('CheinUI/Sources/L19Games/L19TeamPanel.swift'), 'struct L19TeamPanelOverlay: View')

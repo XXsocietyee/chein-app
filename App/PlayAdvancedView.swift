@@ -92,7 +92,6 @@ import SwiftUI
     private var currentContent: some View {
         List {
             Section {
-                LabeledContent("playx.state") { PlayRuntimePhaseText(phase: model.phase) }
                 if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
                 if model.state == nil && model.phase == "loading" {
                     // MP advanced-game `ag__loading`.
@@ -201,7 +200,15 @@ import SwiftUI
                     Section {
                         Text(verbatim: state.playKit[kind]["title"].text ?? kind).cyText(.cardTitle)
                         if let description = state.playKit[kind]["description"].text { Text(verbatim: description) }
-                        Text("playx.advanced.specialGate").cyText(.bodyCompact)
+                        // Same as the stop page: a task this app cannot run is never a dead end.
+                        Text("playx.stop.cannotComplete").cyText(.bodyCompact)
+                            .accessibilityIdentifier("playx.stop.cannotComplete")
+                        CYPillButton("playx.refresh", style: .secondary, systemImage: "arrow.clockwise") {
+                            Task { await model.refreshAuthoritative() }
+                        }
+                        .listRowBackground(Color.clear)
+                        .disabled(model.pending != nil)
+                        .accessibilityIdentifier("playx.stop.refresh")
                     }
                 }
                 if state.isMultiplayer {
@@ -280,7 +287,7 @@ extension PlayAdvancedView {
                         submit: ugHangmanWrite ?? hangmanWrite, close: { openKit = nil },
                         segment: segment, nodeID: model.state?.nodeID)
                         .padding()
-                        .nativeGameStageSurface(.qadark) // G8-kits: MP hangman stage skin="qadark"
+                        .nativeGameStageSurface(.page)
                 } else { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
             }
             .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: { openKit = nil }))
@@ -397,11 +404,10 @@ extension PlayAdvancedView {
     }
 
     @ViewBuilder private var albumCapturePanel: some View {
-        if model.phase == "unknown", let pending = model.pending, pending.action == PlayKitPublishedWrites.albumAction {
+        if model.phase == "unknown", model.pending?.action == PlayKitPublishedWrites.albumAction {
             VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                // The saved request id is kept for the exact retry; it is not shown to the player.
                 Text("playkit.pendingBoundary")
-                Text(verbatim: pending.key).cyText(.meta).textSelection(.enabled)
-                    .accessibilityIdentifier("playkit.album.requestId")
                 Button("playkit.reconcile") {
                     Task {
                         await SessionOfflineSyncModel.shared.performWriteOptIn(

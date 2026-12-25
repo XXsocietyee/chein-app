@@ -96,6 +96,8 @@ struct L19GameShell: View {
     @State private var webLive: L19NavLive?
     @State private var command = L19WebCommand()
     @State private var gaveUp = false
+    /// The web box (by its id) whose game page has finished loading; until then L19GameLoading may show.
+    @State private var drawnBox: String?
     /// City Orienteering only: pauses the game while the channel page is open.
     @ObservedObject private var city = CheinCityShell.shared
     @ObservedObject private var gameBack = L19GameBackState.shared
@@ -146,6 +148,9 @@ struct L19GameShell: View {
 
     /// The app's own pieces at the top start one row lower, below the back button.
     private var rowInset: CGFloat { floatsBack ? CheinHit.minimum : 0 }
+
+    /// The web box's identity: a new one (another page, nav state or reload) loads again.
+    private var webBoxID: String { model.pageID + ":" + (monopolyNav ?? "") + ":\(model.webReloadTick)" }
 
     private var monopolyNav: String? {
         guard model.pageID == "monopoly", let reviewPhase else { return nil }
@@ -226,13 +231,18 @@ struct L19GameShell: View {
             if let url = L19GameFile.url(for: model.pageID), !gaveUp {
                 // Behind the status bar: the games' own black, so no strip shows above the maps.
                 Color.black.ignoresSafeArea()
+                let box = webBoxID
                 L19WebBox(url: url, launch: launch, navPhase: monopolyNav, command: command, onHaptic: { model.pulse($0) }, onNav: { webLive = $0 },
-                          onFailure: { model.webGameFailed() }, onGiveUp: { gaveUp = true }, pageID: model.pageID,
+                          onFailure: { model.webGameFailed() }, onGiveUp: { gaveUp = true }, onDrawn: { drawnBox = box }, pageID: model.pageID,
                           pictureGame: L19GamePicture.game(for: model.pageID), onPicture: { model.report($0, haptic: $1) })
                     .padding(.top, barInset)
                     .ignoresSafeArea()
                     .cheinFrameMeter(.web)
                     .id(model.pageID + ":" + (monopolyNav ?? "") + ":\(model.webReloadTick)")
+                if drawnBox != box {
+                    L19GameLoading()
+                        .id(box)
+                }
             } else {
                 missing
             }
@@ -254,8 +264,8 @@ struct L19GameShell: View {
             if showsTeamPanel {
                 // ui-1 team-panel: one round 队伍 button bottom leading and one sheet (L19TeamPanel.swift). Replaces the
                 // 开始导航 pill, the glass 广播 pill and the 更多 pill that repeated the game's own tools.
-                if hostsChannel, hasTeam || cityPlay.available {
-                    L19CityCorner(pageID: model.pageID)
+                if hostsChannel, L19CityCornerRules.draws(hasTeam: hasTeam, available: cityPlay.available, playSwitch: cityPlay.playSwitch) {
+                    L19CityCorner(pageID: model.pageID, showsTeam: hasTeam)
                 } else if hasTeam {
                     L19TeamPanelOverlay()
                 }
@@ -335,7 +345,7 @@ struct L19GameShell: View {
             detail: (gaveUp ? L19Copy.gameFailed : L19Copy.gameMissing).text(lang),
             actionTitle: (gaveUp ? L19Copy.retry : L19Copy.back).text(lang),
             // The game never ran: 返回 leaves quietly.
-            action: { if gaveUp { gaveUp = false } else { model.back(quietly: true) } }
+            action: { if gaveUp { gaveUp = false; drawnBox = nil } else { model.back(quietly: true) } }
         )
         .padding(.bottom, CheinSpace.sectionTop)
     }
@@ -388,6 +398,9 @@ final class L19GameHapticRelay: NSObject, WKScriptMessageHandler, WKNavigationDe
     var giveUp: () -> Void = {}
     /// G3: this game failed once; it is never kept (L19GameKeeper).
     private(set) var broken = false
+    /// The game page finished loading: the shell's loading spinner goes (L19GameLoading).
+    var drawn: () -> Void = {}
+    private(set) var finished = false
     /// G1/G2: share or save a game picture (L19GamePicture.swift); nil where the page gets no picture script.
     var picture: L19GamePictureRelay?
     /// G7: counts starts, finishes and failures (L19GameCount.swift); nil where the page is not counted.
@@ -410,6 +423,8 @@ final class L19GameHapticRelay: NSObject, WKScriptMessageHandler, WKNavigationDe
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         reported = false
+        finished = true
+        drawn()
         started?.end()
         counter?.loaded()
         L19GameKeeper.shared.loaded(webView)
@@ -428,6 +443,14 @@ final class L19GameHapticRelay: NSObject, WKScriptMessageHandler, WKNavigationDe
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         // A crashed game is never left as a black screen: the shell offers reload or save and exit.
         fail(nil)
+    }
+
+    /// A continued game is already drawn: says so on the next turn of the main queue, never during a SwiftUI update.
+    func drawnIfFinished() {
+        guard finished else { return }
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated { self?.drawn() }
+        }
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -499,6 +522,7 @@ private struct L19WebBox: UIViewRepresentable {
     var onNav: (L19NavLive?) -> Void
     var onFailure: () -> Void = {}
     var onGiveUp: () -> Void = {}
+    var onDrawn: () -> Void = {}
     /// The page in the web view: which game pauses on close (L19GameKeep) and whose map button opens Apple Maps (L19GameMaps).
     var pageID = ""
     var pictureGame: String? = nil
@@ -511,6 +535,7 @@ private struct L19WebBox: UIViewRepresentable {
         relay.nav = onNav
         relay.failed = onFailure
         relay.giveUp = onGiveUp
+        relay.drawn = onDrawn
         // G7: a continued game keeps its own counter.
         if relay.counter == nil, let game = L19GameCount.game(pageID: pageID, navPhase: navPhase, fixture: L19FixtureWorld.active) {
             relay.counter = L19GameCounter(game: game)
@@ -526,6 +551,7 @@ private struct L19WebBox: UIViewRepresentable {
         if let paused = L19GameKeeper.shared.resume(relay: context.coordinator) {
             l19Bind(paused, command: command)
             L19GameBackRelay.continued(paused)
+            context.coordinator.drawnIfFinished()
             return paused
         }
         context.coordinator.started = CheinPerf.begin(.startGame)
@@ -556,6 +582,7 @@ private struct L19WebBox: UIViewRepresentable {
         context.coordinator.nav = onNav
         context.coordinator.failed = onFailure
         context.coordinator.giveUp = onGiveUp
+        context.coordinator.drawn = onDrawn
         context.coordinator.picture?.report = onPicture
         l19Bind(uiView, command: command)
     }
@@ -586,6 +613,7 @@ private struct L19WebBox: NSViewRepresentable {
     var onNav: (L19NavLive?) -> Void
     var onFailure: () -> Void = {}
     var onGiveUp: () -> Void = {}
+    var onDrawn: () -> Void = {}
     /// The page in the web view: which game pauses on close (L19GameKeep) and whose map button opens Apple Maps (L19GameMaps).
     var pageID = ""
     /// G1/G2 are iPhone only; the shared call site passes them here too.
@@ -599,6 +627,7 @@ private struct L19WebBox: NSViewRepresentable {
         relay.nav = onNav
         relay.failed = onFailure
         relay.giveUp = onGiveUp
+        relay.drawn = onDrawn
         if relay.counter == nil, let game = L19GameCount.game(pageID: pageID, navPhase: navPhase, fixture: L19FixtureWorld.active) {
             relay.counter = L19GameCounter(game: game)
         }
@@ -609,6 +638,7 @@ private struct L19WebBox: NSViewRepresentable {
         if let paused = L19GameKeeper.shared.resume(relay: context.coordinator) {
             l19Bind(paused, command: command)
             L19GameBackRelay.continued(paused)
+            context.coordinator.drawnIfFinished()
             return paused
         }
         let web = WKWebView(frame: .zero, configuration: L19WebBox.configuration(relay: context.coordinator, launch: launch, navPhase: navPhase))
@@ -631,6 +661,7 @@ private struct L19WebBox: NSViewRepresentable {
         context.coordinator.nav = onNav
         context.coordinator.failed = onFailure
         context.coordinator.giveUp = onGiveUp
+        context.coordinator.drawn = onDrawn
         l19Bind(nsView, command: command)
     }
 

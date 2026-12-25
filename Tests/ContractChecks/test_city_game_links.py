@@ -54,7 +54,12 @@ class GameLinks(unittest.TestCase):
         root = code('CheinUI/Sources/L19Games/L19Root.swift')
         arm = case_body(root, 'case "monopoly", "city-fog", "orienteering", "orient-world":')
         self.assertLess(arm.index('} else if model.cityGameAllowed {'), arm.index('L19LanguageNoticeGate { L19PausedGameGate { L19GameShell() } }'))
-        self.assertIn('CheinUnavailable(actionTitle: L19Copy.back)', arm)
+        self.assertIn('L19GamesClosed { model.back() }', arm)
+        # the closed notice: title and 返回 only, no line about the feature being prepared; it scrolls at AX5
+        closed = code('CheinUI/Sources/L19Games/L19GamesClosed.swift')
+        self.assertIn('CheinUnavailable.notOpenTitle', closed)
+        self.assertNotIn('notOpenDetail', closed)
+        self.assertIn('ScrollView {', closed)
 
 
 class LanguageNotice(unittest.TestCase):

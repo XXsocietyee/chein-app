@@ -150,6 +150,7 @@ struct L19LiveRefreshTests {
         fake.during = { [weak fake] in fake?.signedIn = false }
         await model.loadLivePlay(keepsPage: true)
         #expect(model.state == "signed-out")
+        #expect(model.signInExpired)
         #expect(model.livePlayGated)
         #expect(model.livePlay == nil)
         // First load: the same.
@@ -158,11 +159,31 @@ struct L19LiveRefreshTests {
         other.during = { [weak other] in other?.signedIn = false }
         await first.loadLivePlay()
         #expect(first.state == "signed-out")
+        #expect(first.signInExpired)
         // Still signed in: the link is incomplete, as before.
         let signedIn = RefreshFake(.empty)
         let third = refreshSession(signedIn)
         await third.loadLivePlay()
         #expect(third.state == "missing-param")
+    }
+
+    @Test func aGuestIsAskedToSignInNotToldThatTheSignInExpired() async {
+        // QA-434: a play link opened by somebody who never signed in.
+        let fake = RefreshFake(.loaded(refreshRead()))
+        fake.signedIn = false
+        let model = refreshSession(fake)
+        await model.loadLivePlay()
+        #expect(model.state == "signed-out")
+        #expect(!model.signInExpired)
+        #expect(fake.reads == 0, "nothing is read for a guest")
+        // The guest signs in and the sign-in is gone later: now it has expired.
+        fake.signedIn = true
+        await model.loadLivePlay()
+        #expect(model.state == "normal")
+        fake.signedIn = false
+        await model.loadLivePlay()
+        #expect(model.state == "signed-out")
+        #expect(model.signInExpired)
     }
 
     @Test func theLastGoodReadWithoutANetworkSaysSo() async {

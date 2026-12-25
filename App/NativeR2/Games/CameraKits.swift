@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 import CoreMotion
 import UIKit
 import VisionKit
@@ -11,6 +12,11 @@ import VisionKit
 
 @MainActor private enum CameraKitSettings {
     static var url: URL? { URL(string: UIApplication.openSettingsURLString) }
+    /// The player (or a device policy) turned the camera off for this app.
+    static var cameraRefused: Bool {
+        let status = AVCaptureDevice.authorizationStatus(for: .video)
+        return status == .denied || status == .restricted
+    }
 }
 
 // MARK: - Photo capture (photocheck, objectcard capture)
@@ -45,6 +51,7 @@ import VisionKit
     @State private var uploadReview = false
     @State private var mounted = false
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var capturedBytes: Data? {
         guard capturedIdentity == identity, let output = model.output, case .photo(let bytes, _) = output else { return nil }
@@ -117,43 +124,7 @@ import VisionKit
                 } else if !denied {
                     // Prototype photoCheck (owner 12-06): under the viewfinder, one bar — 从相册选 on the left, the round
                     // shutter in the middle, 跳过拍照 on the right (only where the station allows continuing without one).
-                    HStack(alignment: .center, spacing: CYDS.Space.x2) {
-                        Group {
-                            if model.supportsLibraryPhotos {
-                                Button { pickFromLibrary() } label: { Text("playkitCamera.choosePhoto") }
-                                    .buttonStyle(.cy(.text, fullWidth: false))
-                                    .disabled(!enabled || model.busy)
-                                    .accessibilityIdentifier("playkit.photo.library")
-                            } else {
-                                Color.clear.frame(height: 1)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        Button { cameraPurpose = true } label: {
-                            ZStack {
-                                Circle().fill(CYDS.Tone.text.opacity(0.18)).frame(width: 74, height: 74)
-                                Circle().fill(CYDS.Tone.text).frame(width: 60, height: 60)
-                            }
-                            .contentShape(Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(!enabled || model.busy || !model.supports(.photo))
-                        .opacity(!enabled || model.busy || !model.supports(.photo) ? 0.4 : 1)
-                        .accessibilityLabel(Text(LocalizedStringKey(hasPrior ? "playkit.photo.again" : "playkit.photo.capture")))
-                        .accessibilityIdentifier("playkit.photo.capture")
-                        Group {
-                            if continueWithout != nil {
-                                Button { confirmWithout = true } label: { Text("playkit.photo.skipShot") }
-                                    .buttonStyle(.cy(.text, fullWidth: false))
-                                    .disabled(!enabled || model.busy)
-                                    .accessibilityIdentifier("playkit.photo.continueWithout")
-                            } else {
-                                Color.clear.frame(height: 1)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                    }
-                    .padding(.vertical, CYDS.Space.x2)
+                    captureBar
                     if !model.supports(.photo) { Label("playkit.camera.gated", systemImage: "camera") }
                 }
                 if model.busy || consentWorking { ProgressView("playkit.photo.working") }
@@ -224,7 +195,7 @@ import VisionKit
                 let expected = identity
                 Task { await model.uploadPhoto(); if !mounted || identity != expected { model.cancel() } }
             })
-            .sensoryFeedback(.success, trigger: uploadedURL != nil, condition: CYHapticTransition.isOn)
+            .cyHaptic(.success, trigger: uploadedURL != nil, where: CYHapticTransition.isOn)
             // MP 提交这张 is one step (upload, then submit the address); the use button stays for 重新提交.
             .onChange(of: uploadedURL) { _, url in
                 if let url, mounted, capturedIdentity == identity, enabled { onURL(url) }
@@ -251,6 +222,57 @@ import VisionKit
                 }
         }
     }
+    /// Prototype photoCheck (owner 12-06): under the viewfinder, one bar — 从相册选 on the left, the round shutter in the
+    /// middle, 跳过拍照 on the right. At accessibility text sizes the two text buttons would be squeezed into thin columns
+    /// beside the 74 pt shutter, so the bar stacks: shutter first, then the two buttons, each on its own line.
+    private var captureBar: some View {
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .center, spacing: CYDS.Space.x2))
+                             : AnyLayout(HStackLayout(alignment: .center, spacing: CYDS.Space.x2))
+        return layout {
+            if stacked { shutterButton }
+            Group {
+                if model.supportsLibraryPhotos {
+                    Button { pickFromLibrary() } label: { Text("playkitCamera.choosePhoto") }
+                        .buttonStyle(.cy(.text, fullWidth: false))
+                        .disabled(!enabled || model.busy)
+                        .accessibilityIdentifier("playkit.photo.library")
+                } else if !stacked {
+                    Color.clear.frame(height: 1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: stacked ? .center : .leading)
+            if !stacked { shutterButton }
+            Group {
+                if continueWithout != nil {
+                    Button { confirmWithout = true } label: { Text("playkit.photo.skipShot") }
+                        .buttonStyle(.cy(.text, fullWidth: false))
+                        .disabled(!enabled || model.busy)
+                        .accessibilityIdentifier("playkit.photo.continueWithout")
+                } else if !stacked {
+                    Color.clear.frame(height: 1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: stacked ? .center : .trailing)
+        }
+        .padding(.vertical, CYDS.Space.x2)
+    }
+
+    private var shutterButton: some View {
+        Button { cameraPurpose = true } label: {
+            ZStack {
+                Circle().fill(CYDS.Tone.text.opacity(0.18)).frame(width: 74, height: 74)
+                Circle().fill(CYDS.Tone.text).frame(width: 60, height: 60)
+            }
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled || model.busy || !model.supports(.photo))
+        .opacity(!enabled || model.busy || !model.supports(.photo) ? 0.4 : 1)
+        .accessibilityLabel(Text(LocalizedStringKey(hasPrior ? "playkit.photo.again" : "playkit.photo.capture")))
+        .accessibilityIdentifier("playkit.photo.capture")
+    }
+
     private func takePhoto() {
         let expected = identity
         capturedIdentity = expected
@@ -313,13 +335,25 @@ import VisionKit
         .disabled(!enabled || model.busy || (!liveScannerAvailable && !model.supports(.scan)))
         .accessibilityIdentifier("playkit.scan.capture")
     }
+    /// 相机暂不可用, with 去设置 when the camera was refused. A phone without a camera gets no button: a refresh could not
+    /// change that (review, 12-24); the page's own back is the way on.
+    @ViewBuilder private var noCameraWayOn: some View {
+        Label("playkit.camera.gated", systemImage: "camera")
+        if CameraKitSettings.cameraRefused, let url = CameraKitSettings.url {
+            Button("playkit.scan.goSettings") { openURL(url) }
+                .buttonStyle(.cy(.secondary))
+                .accessibilityIdentifier("playkit.scan.gatedSettings")
+        }
+    }
     var body: some View {
         // One row carries the cover, dialog and lifecycle (see `CameraPhotoInput`).
         Section {
             VStack(alignment: .leading, spacing: 12) {
+                // Approved HTML `K.scan`: the viewfinder box above 扫码 (a picture, hidden from VoiceOver).
+                CameraScanViewfinder()
                 // One white primary at a time: 扫码 until a code is captured, then 提交 below.
                 scanButton.buttonStyle(.cy(code == nil ? .primary : .secondary))
-                if !liveScannerAvailable, !model.supports(.scan) { Label("playkit.camera.gated", systemImage: "camera") }
+                if !liveScannerAvailable, !model.supports(.scan) { noCameraWayOn }
                 if model.busy { ProgressView("playkit.scan.working") }
                 if let code {
                     Label("playkit.scan.captured", systemImage: "qrcode")
@@ -343,7 +377,7 @@ import VisionKit
                     }
                 }
             }
-            .sensoryFeedback(.success, trigger: code, condition: CYHapticTransition.isSet)
+            .cyHaptic(.success, trigger: code, where: CYHapticTransition.isSet)
             // MP `onScan`: the scanned code goes straight to SUBMIT_SCAN; the button below stays for a second try.
             .onChange(of: code) { _, next in if let next, mounted, enabled { onCode(next) } }
             .cyFullScreenGlassCover(isPresented: $scanning) {
@@ -664,7 +698,7 @@ import VisionKit
         }
         .privacySensitive()
         .accessibilityIdentifier("playCard.reveal")
-        .sensoryFeedback(.success, trigger: appeared, condition: CYHapticTransition.isOn)
+        .cyHaptic(.success, trigger: appeared, where: CYHapticTransition.isOn)
         .onAppear { withAnimation(CYMotion.enter) { appeared = true } }
         .onDisappear { scope = UUID() }
     }
@@ -698,6 +732,47 @@ import VisionKit
     func stop() {
         manager.stopDeviceMotionUpdates()
         pitch = 0; roll = 0; base = nil
+    }
+}
+
+/// Approved HTML `K.scan` viewfinder: 240 pt high, 22 pt corners, dark, a 170 pt white frame and one white line moving
+/// between 30 % and 70 % of the height. Reduce Motion: the line stands still. A picture: hidden from VoiceOver.
+private struct CameraScanViewfinder: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var sweeping = false
+    private static let height: CGFloat = 240
+    /// 30 % → 70 % of the height, measured from the centre.
+    private static let travel: CGFloat = height * 0.2
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.black)
+            .overlay {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.8), lineWidth: 3)
+                    .frame(width: 170, height: 170)
+            }
+            .overlay {
+                Rectangle().fill(Color.white)
+                    .frame(height: 2)
+                    .padding(.horizontal, 56)
+                    .offset(y: sweeping ? Self.travel : -Self.travel)
+            }
+        .frame(maxWidth: .infinity)
+        .frame(height: Self.height)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .accessibilityHidden(true)
+        .onAppear { sweep(!reduceMotion) }
+        .onChange(of: reduceMotion) { _, reduce in sweep(!reduce) }
+    }
+
+    private func sweep(_ on: Bool) {
+        if on {
+            withAnimation(.linear(duration: 1.5).repeatForever(autoreverses: true)) { sweeping = true }
+        } else {
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { sweeping = false }
+        }
     }
 }
 
