@@ -402,7 +402,8 @@ final class L08ClubAdminLive: L08ClubAdminData {
                 guard let id = row["id"].int, id > 0 else { continue }
                 let label: String = ClubGroupCodePort.sessionLabel(id: id, name: row["name"].string,
                                                                    startDate: row["startDate"].string, startTime: row["startTime"].string)
-                sessions.append(L08CodeSession(id: String(id), label: label))
+                sessions.append(L08CodeSession(id: String(id), label: label, name: row["name"].string,
+                                               startDate: row["startDate"].string, startTime: row["startTime"].string))
             }
             return sessions.isEmpty ? .empty : .loaded(sessions)
         } catch let failure as ClubGovernanceFailure {
@@ -415,8 +416,15 @@ final class L08ClubAdminLive: L08ClubAdminData {
         }
     }
 
-    func issueGroupCode(clubID: String?, topicID: String, activityID: String) async -> L08GroupCodeResult {
-        guard let topic = Int(topicID), topic > 0, let activity = Int(activityID), activity > 0 else { return .failed }
+    /// Without a theme (a session link) the command has no review read (`ClubGovernanceCommand.skipsReviewRead`): the
+    /// server checks the role, and the receipt is checked by its activityId.
+    func issueGroupCode(clubID: String?, topicID: String?, activityID: String) async -> L08GroupCodeResult {
+        guard let activity = Int(activityID), activity > 0 else { return .failed }
+        var topic: Int?
+        if let topicID {
+            guard let value = Int(topicID), value > 0 else { return .failed }
+            topic = value
+        }
         let club: Int? = clubID.flatMap { (text: String) -> Int? in Int(text) }.flatMap { (value: Int) -> Int? in value > 0 ? value : nil }
         let draft = ClubGovernanceFormDraft(operation: .issueGroupCode, scope: ClubGovernanceScope(clubID: club, topicID: topic, activityID: activity))
         let outcome: (L08WriteResult, ClubGovernanceValue?) = await adminGovernanceSend(draft)

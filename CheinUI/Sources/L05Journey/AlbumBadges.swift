@@ -66,7 +66,7 @@ struct BadgeWallPage: View {
             // p3-badge-wall has no `no-permission` state: show the error box instead of the sample wall.
             let failed: String = L05JourneyLive.failedState(message)
             if refreshing, live != nil, failed == "error" {
-                l05.notice(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again."))
+                l05.notice(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"))
                 return
             }
             state = failed == "no-permission" ? "error" : failed
@@ -97,19 +97,19 @@ struct BadgeWallPage: View {
             .scrollDisabled(true)
         case "signed-out":
             ScrollView {
-                L05AlbArt(title: CheinCopy(zh: "登录后查看我的勋章", en: "Log in to view my badges"), symbol: "person", actionTitle: CheinCopy(zh: "登录", en: "Log in")) {
+                L05AlbArt(title: CheinCopy(zh: "登录后查看我的勋章", en: "Sign in to view your badges"), symbol: "person", actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {
                     l05.open(CheinLink.to("login"))
                 }
             }
         case "error":
             ScrollView {
-                L05AlbArt(title: CheinCopy(zh: "勋章数据没有到达", en: "Badge data didn't arrive"), symbol: "exclamationmark.triangle", actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
+                L05AlbArt(title: CheinCopy(zh: "勋章数据没有到达", en: "Couldn't load badges"), symbol: "exclamationmark.triangle", actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
                     retry()
                 }
             }
         case "partial":
             ScrollView {
-                L05AlbArt(title: CheinCopy(zh: "部分勋章数据未到达，当前结果不完整", en: "Some badge data didn't arrive, so the result is incomplete"), symbol: "exclamationmark.triangle", actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
+                L05AlbArt(title: CheinCopy(zh: "部分勋章数据未到达，当前结果不完整", en: "Some badges couldn't load, so this list is incomplete"), symbol: "exclamationmark.triangle", actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
                     retry()
                 }
             }
@@ -197,8 +197,9 @@ private struct L05AlbBadgeWall: View {
                     .rotationEffect(.degrees(Double(index) / Double(dots) * 360))
             }
             VStack(spacing: CheinRadius.xs / 4) {
+                // Pictures 27: the count in the app's figure face (`.bw-num`), not the display serif.
                 Text("\(lit)")
-                    .font(.cheinSerif(28, relativeTo: .title))
+                    .font(.cheinNumber(28, relativeTo: .title))
                     .foregroundStyle(CheinColor.textPrimary)
                     .monospacedDigit()
                 Text(lang == .en ? "of \(total)" : "共 \(total)")
@@ -212,7 +213,7 @@ private struct L05AlbBadgeWall: View {
         .padding(.top, CheinRadius.xs * 0.75)
         .padding(.bottom, CheinRadius.xs)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(lang == .en ? "\(lit) of \(total) badges lit" : "已点亮 \(lit) 枚，共 \(total) 枚"))
+        .accessibilityLabel(Text(lang == .en ? "\(lit) of \(total) \(total == 1 ? "badge" : "badges") lit" : "已点亮 \(lit) 枚，共 \(total) 枚"))
     }
 
     private func cell(_ item: L05Badge, index: Int) -> some View {
@@ -226,7 +227,8 @@ private struct L05AlbBadgeWall: View {
                         L05AlbPin(badge: item, index: index)
                             .padding(CheinSpace.titleToContent - 1)
                     }
-                    .background(item.locked ? CheinColor.textPrimary.opacity(0.06) : CheinCityStamp.sky, in: shape)
+                    // Pictures 27: the kit's dark grey card behind a lit badge, not the navy of the camera sky.
+                    .background(item.locked ? CheinColor.textPrimary.opacity(0.06) : CheinColor.surface, in: shape)
                     .contentShape(shape)
             }
             .rotationEffect(.degrees(index % 2 == 0 ? -1.5 : 1.5))
@@ -281,7 +283,7 @@ struct BadgeSheet: View {
     private var pinSide: CGFloat { CheinSpace.rowHeight * 2 + CheinSpace.titleToContent }
 
     var body: some View {
-        NavigationStack {
+        CheinSheetRoot {
             ScrollView {
                 content
             }

@@ -13,6 +13,7 @@ enum DeletedAccountLocalData {
     /// The copies no other member may see: sign-out, account deletion and a changed member (`AppSession.forgetMember`).
     @MainActor static func clearCaches(defaults: UserDefaults = .standard) {
         MyDataCopyCleanup.purge()
+        URLCache.shared.removeAllCachedResponses() // photos and answers this member has seen
         PlayNodesFileCache.shared.removeAll()
         QuestCertLabels.clearAll(defaults: defaults)
         LeadGroupOutboxStore.clearAll(defaults: defaults)

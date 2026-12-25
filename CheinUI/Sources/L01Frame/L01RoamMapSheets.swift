@@ -65,7 +65,7 @@ struct L01RoamSheetFrame<Content: View>: View {
     @State private var height: CGFloat = 320
 
     var body: some View {
-        NavigationStack {
+        CheinSheetRoot {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     L01Text(title)
@@ -390,7 +390,7 @@ private struct L01RoamMapSheet: View {
                 .padding(.vertical, CheinRadius.s)
             rule(CheinCopy(zh: "走近店铺 55 米", en: "Within 55 m of a shop"), CheinCopy(zh: "这家店自动点亮，周围的雾跟着开一圈", en: "The shop lights up and the fog around it clears"))
             rule(CheinCopy(zh: "点亮过的地方能拍照", en: "Lit places can be photographed"), CheinCopy(zh: "照片和一句话投进信箱，换一张别人留的", en: "Drop a photo and a line in the mailbox, get one someone else left"))
-            rule(CheinCopy(zh: "别人点亮的地盘贴他自己的颜色", en: "Others' ground shows in their colour"), CheinCopy(zh: "你的是绿的，同一片区能看见谁在走", en: "Yours is green; you can see who's walking the same area"))
+            rule(CheinCopy(zh: "别人点亮的地盘贴他自己的颜色", en: "Others' ground shows in their color"), CheinCopy(zh: "你的是绿的，同一片区能看见谁在走", en: "Yours is green; you can see who's walking the same area"))
             L01Text(CheinCopy(zh: "关掉定位就不记录，已经记下的不会丢。", en: "Turn off location and nothing is recorded; what's already saved stays."))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)

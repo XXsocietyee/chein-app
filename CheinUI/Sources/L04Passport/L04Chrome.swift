@@ -566,11 +566,15 @@ struct L04Header: View {
                 }
             }
             if showsShare {
-                ToolbarItem(placement: .l04Trail) {
-                    Button { if let onShare { onShare() } else { session.presentShare() } } label: {
-                        Image(systemName: "square.and.arrow.up")
+                // A share must carry the page: the app's brand and link alone are no share, so without the page's
+                // own `onShare` only the preview shares (its prototype sheet); Release draws no 分享.
+                if onShare != nil || CheinData.samplesAllowed {
+                    ToolbarItem(placement: .l04Trail) {
+                        Button { if let onShare { onShare() } else { session.presentShare() } } label: {
+                            Image(systemName: "square.and.arrow.up")
+                        }
+                        .accessibilityLabel(Text(L04Copy.share.text(lang)))
                     }
-                    .accessibilityLabel(Text(L04Copy.share.text(lang)))
                 }
             }
         }
@@ -605,6 +609,16 @@ extension View {
     func l04LargeTitle() -> some View {
         #if os(iOS)
         navigationBarTitleDisplayMode(.large)
+        #else
+        self
+        #endif
+    }
+
+    /// A bar title with a line under it (`city-stamp`): inline, the page draws the two lines in `.principal`.
+    @ViewBuilder
+    func l04InlineTitle() -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(.inline)
         #else
         self
         #endif

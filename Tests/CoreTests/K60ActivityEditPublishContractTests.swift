@@ -91,7 +91,8 @@ import FoundationNetworking
         XCTAssertEqual(write.value(forHTTPHeaderField: "Content-Type"), "application/json")
         XCTAssertEqual(write.value(forHTTPHeaderField: "Authorization"), "synthetic-activity-token")
         let body = try JSONDecoder().decode([String: ProjectEditJSON].self, from: XCTUnwrap(write.httpBody))
-        let expectedKeys = Set(ActivityEditingField.allCases.map(\.rawValue) + ["id"])
+        // Untouched pictures are left out (QA-468): the server keeps what it has.
+        let expectedKeys = Set(ActivityEditingField.allCases.map(\.rawValue) + ["id"]).subtracting(["imgUrl", "imgArr"])
         XCTAssertEqual(Set(body.keys), expectedKeys)
         XCTAssertEqual(body["id"], .number(41))
         XCTAssertEqual(body["name"], .string("外滩夜游·秋"))

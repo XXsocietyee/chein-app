@@ -18,19 +18,27 @@ struct L11LiveCover: View {
         return url
     }
 
+    /// A cover that is missing, still loads or failed is the dark card with the symbol in ink2 (as 我的模板 draws
+    /// it), never a light block on the black page.
     var body: some View {
-        if let remote = Self.remote(url) {
-            AsyncImage(url: remote) { phase in
-                if let image = phase.image {
-                    Color.clear.overlay { image.resizable().aspectRatio(contentMode: .fill) }
-                        .clipped()
-                } else {
-                    Color.clear
-                }
-            }
+        #if DEBUG
+        if let bundled = L11LiveSample.bundledCover(url) {
+            // CheinHost pictures only: the scripted answers name a bundled picture (`L11LiveSample`).
+            CheinPicture(bundled)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        } else {
+            network
+        }
+        #else
+        network
+        #endif
+    }
+
+    private var network: some View {
+        CheinRemotePicture(url: Self.remote(url), fill: CheinPaper.card, ink: CheinPaper.ink2)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-        }
     }
 }
 
@@ -105,6 +113,8 @@ struct L11LiveDetailPage: View {
     @State private var readAsSignedIn: Bool?
     @State private var tool: L11LiveTool?
     @State private var placeOpen = false
+    /// Native audit 1224 #21: the sentence after a failed pull, in the L11 banner; cleared after two seconds.
+    @State private var refreshNote: String?
 
     private var isOfficial: Bool { pageID == "official-detail" }
     private var stateWord: String { isOfficial ? official.stateWord : activity.stateWord }
@@ -113,6 +123,17 @@ struct L11LiveDetailPage: View {
     var body: some View {
         L11Scroll {
             content
+        }
+        // #21: pulling down reads the event again; what is shown stays while it reads and after a failed read.
+        .refreshable { await pullRefresh() }
+        .overlay(alignment: .bottom) {
+            if let refreshNote { L11ToastBanner(text: refreshNote) }
+        }
+        .task(id: refreshNote) {
+            guard let note = refreshNote else { return }
+            AccessibilityNotification.Announcement(note).post()
+            try? await Task.sleep(for: .seconds(2))
+            if refreshNote == note { refreshNote = nil }
         }
         // K3 (#1035): every dock is the kit bar `L11Dock` (padding, then `cheinBottomFade(overlapping: 14)`); a
         // VStack(spacing: 0) holds a bar that can be absent.
@@ -124,12 +145,12 @@ struct L11LiveDetailPage: View {
         .l11Nav(title: hidesTools ? (isOfficial ? t("官方活动", "Official event") : t("活动", "Event")) : "", showsTitle: hidesTools, back: back) {
             if !hidesTools, shareRequest != nil { L11LiveToolButton(official: isOfficial, tool: $tool) }
         }
-        .modifier(L11LiveTools(request: shareRequest, tool: $tool, topic: topicOpener))
+        .modifier(L11LiveTools(request: shareRequest, tool: $tool, topic: topicOpener, signIn: { go(L11Dest("login")) }))
         // HTML zzz-r2-1219f.js :101: the meeting point opens its sheet. ui-3 (#1030): the shared map rows
         // (CheinMapApp: 苹果地图, 高德地图 / 腾讯地图 when installed, 复制地址) instead of an own Apple Maps link.
         .cheinSheet(isPresented: $placeOpen, kind: .medium) {
-            if let place = placeText {
-                L11LiveAddressSheet(name: place, address: place, onClose: { placeOpen = false })
+            if let event = placedActivity, let place = event.place {
+                L11LiveAddressSheet(name: place, address: event.address ?? place, point: event.point, onClose: { placeOpen = false })
             }
         }
         .task(id: loads) { await load() }
@@ -177,6 +198,31 @@ struct L11LiveDetailPage: View {
         reloading = false
     }
 
+    /// #21: what a pull leaves on the page. A failed read keeps what is shown (nil); any answer replaces it.
+    static func pulled<V: Sendable & Equatable>(_ result: L11LiveRead<V>) -> L11LivePhase<V>? {
+        if case .failed = result { return nil }
+        return .read(result)
+    }
+
+    static let refreshFailed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
+
+    /// #21: the pull's read, the same one the page opens with (`data.activity` / `data.officialEvent`).
+    private func pullRefresh() async {
+        guard let id, stateWord != "loading" else { return }
+        let signedIn = data.isSignedIn
+        let next: Bool
+        if isOfficial {
+            let result = await data.officialEvent(id: id)
+            guard !Task.isCancelled else { return }
+            if let phase = Self.pulled(result) { official = phase; next = true } else { next = false }
+        } else {
+            let result = await data.activity(id: id)
+            guard !Task.isCancelled else { return }
+            if let phase = Self.pulled(result) { activity = phase; next = true } else { next = false }
+        }
+        if next { readAsSignedIn = signedIn } else { refreshNote = Self.refreshFailed.text(lang) }
+    }
+
     /// Reads the official event again without leaving the page: after a sign-in and after a settled sign-up.
     private func refreshOfficial() async -> Bool {
         guard let id else { return false }
@@ -193,9 +239,9 @@ struct L11LiveDetailPage: View {
         return data.officialSignup(eventID: id) { await refreshOfficial() }
     }
 
-    private var placeText: String? {
+    private var placedActivity: L11LiveActivity? {
         guard !isOfficial, case .read(.loaded(let value)) = activity else { return nil }
-        return value.place
+        return value
     }
 
     private var browseTitle: String { t("看看其他活动", "Browse events") }
@@ -219,7 +265,8 @@ struct L11LiveDetailPage: View {
         case "error":
             L11Status(
                 systemImage: "wifi.slash",
-                title: t("活动没能打开", "Couldn’t open this event"),
+                // HTML zzz-r2-1219f.js :84 (activity) and :184 (official): the official page says what failed.
+                title: isOfficial ? t("活动详情加载失败", "Couldn’t load this event") : t("活动没能打开", "Couldn’t open this event"),
                 detail: t("检查网络后重试", "Check your connection and try again"),
                 actionTitle: t("重试", "Try again"),
                 busy: reloading,
@@ -245,7 +292,7 @@ struct L11LiveDetailPage: View {
             L11Status(
                 systemImage: "calendar",
                 title: t("活动不存在", "Event not found"),
-                detail: t("可能已被主办方删除", "The host may have removed it"),
+                detail: t("可能已被主办方删除", "The organizer may have removed it"),
                 actionTitle: browseTitle,
                 action: browse
             )
@@ -260,7 +307,7 @@ struct L11LiveDetailPage: View {
         case "cancelled":
             L11Status(
                 systemImage: "xmark.circle",
-                title: t("主办方已取消", "Cancelled by the host"),
+                title: t("主办方已取消", "Canceled by the organizer"),
                 detail: t("这场活动不再开放报名", "This event is no longer open for sign-up")
             )
         case "gate":
@@ -327,7 +374,7 @@ struct L11LiveDetailPage: View {
             }
         case .signedUp?:
             L11Dock {
-                L11DockButton(title: t("查看报名", "View my ticket")) { go(L11Dest("ticket-wallet")) }
+                L11DockButton(title: t("查看报名", "View my ticket")) { go(L11Dest("ticket-wallet", params: L11LiveIDs.walletParams(event: id))) }
             }
         case .unavailable(let reason)?:
             L11Dock {
@@ -361,7 +408,7 @@ enum L11LiveStageWord {
         case .upcoming: return L11TextPair.text(lang, zh: "即将开始", en: "Starting soon")
         case .full: return L11TextPair.text(lang, zh: "已满员", en: "Full")
         case .ended: return L11TextPair.text(lang, zh: "已结束", en: "Ended")
-        case .cancelled: return L11TextPair.text(lang, zh: "已取消", en: "Cancelled")
+        case .cancelled: return L11TextPair.text(lang, zh: "已取消", en: "Canceled")
         case .paused: return L11TextPair.text(lang, zh: "已暂停", en: "Paused")
         }
     }
@@ -395,12 +442,13 @@ struct L11LiveActivityBody: View {
             L11PaperHero(picture: "", seal: L11LiveStageWord.seal(activity.name), title: activity.name, sub: activity.dateText,
                          coverURL: activity.coverURL) {
                 L11Kicker(status: L11LiveStageWord.word(activity.stage, server: activity.statusText, lang: lang),
-                          tone: L11LiveStageWord.tone(activity.stage), words: [activity.category].compactMap { $0 })
+                          tone: L11LiveStageWord.tone(activity.stage), words: [activity.category].compactMap { $0 },
+                          stacksAtAccessibilitySize: true)
             } meta: {
                 EmptyView()
             }
             if activity.stage == .cancelled {
-                L11StatusRow(symbol: "exclamationmark.triangle", tint: CheinPaper.danger, title: t("主办方已取消", "Cancelled by the host"))
+                L11StatusRow(symbol: "exclamationmark.triangle", tint: CheinPaper.danger, title: t("主办方已取消", "Canceled by the organizer"))
                     .padding(.top, 22)
             }
             if !stats.isEmpty {
@@ -418,7 +466,7 @@ struct L11LiveActivityBody: View {
                     .padding(.horizontal, CheinPaperMetric.side)
             }
             if let host = activity.host {
-                CheinPaperSection(activity.hostIsShop ? t("主办方", "Host") : t("主理人", "Organizer"))
+                CheinPaperSection(activity.hostIsShop ? t("主办方", "Organizer") : t("主理人", "Host"))
                 CheinPaperList {
                     CheinPaperRow(host, subtitle: activity.hostIsShop ? t("商家", "Merchant") : nil, chevron: false, titleWeight: .semibold) {
                         L11Avatar(name: host, index: 0)
@@ -473,12 +521,12 @@ struct L11LiveActivityBody: View {
                     CheinPaperRow(place, subtitle: t("集合点", "Meeting point"), chevron: openPlace != nil,
                                   separator: activity.dateText == nil ? nil : 70, titleWeight: .semibold,
                                   action: openPlace) {
-                        CheinPaperLeadIcon("mappin")
+                        L11PinLeadIcon()
                     }
                     .accessibilityHint(openPlace == nil ? Text(verbatim: "") : Text(t("打开集合点", "Opens the meeting point")))
                 }
                 if let topic {
-                    CheinPaperRow(t("主题路线", "Topic route"),
+                    CheinPaperRow(t("主题路线", "Theme route"),
                                   separator: activity.dateText == nil && activity.place == nil ? nil : 70,
                                   titleWeight: .semibold, action: topic) {
                         CheinPaperLeadIcon("point.topleft.down.to.point.bottomright.curvepath")
@@ -520,7 +568,7 @@ struct L11LiveOfficialBody: View {
             Label {
                 Text(city)
             } icon: {
-                Image(systemName: "mappin").foregroundStyle(CheinPaper.ink2)
+                CheinPin(style: .subhead).foregroundStyle(CheinPaper.ink2)
             }
         }
     }
@@ -531,7 +579,8 @@ struct L11LiveOfficialBody: View {
                          coverURL: event.coverURL) {
                 L11Kicker(status: showsSignedUp ? t("已报名", "Signed up") : L11LiveStageWord.word(event.stage, server: nil, lang: lang),
                           tone: showsSignedUp ? CheinPaper.coral : L11LiveStageWord.tone(event.stage),
-                          words: [t("城瘾官方", "Chein official")] + [event.category].compactMap { $0 })
+                          words: [t("城瘾官方", "Chein official")] + [event.category].compactMap { $0 },
+                          stacksAtAccessibilitySize: true)
             } meta: {
                 // HTML zzz-r2-1219f.js :196-197: kicker 状态 · 城瘾官方 · 分类; the date and the pin city in the meta row.
                 if event.dateText != nil || event.city != nil {
@@ -542,7 +591,9 @@ struct L11LiveOfficialBody: View {
                     }
                     .font(.chein(.subhead, weight: .medium))
                     .foregroundStyle(CheinPaper.ink)
-                    .padding(.top, 10)
+                    // `.r2-hero-meta{margin-top:14px}`: 10 sat 8 pt closer to the line above than the approved page (and
+                    // the sample page, whose row centres in its 44 pt tap height).
+                    .padding(.top, 18)
                 }
             }
             if let recovery { recovery }
@@ -584,7 +635,7 @@ struct L11LiveOfficialBody: View {
 
     private var stats: [CheinPaperStat] {
         var items: [CheinPaperStat] = []
-        if let joined = event.participants { items.append(CheinPaperStat(t("参与", "Joined"), value: "\(joined)")) }
+        if let joined = event.participants { items.append(CheinPaperStat(t("参与", "Joined"), value: L11Count.grouped(joined))) }
         if !event.missions.isEmpty { items.append(CheinPaperStat(t("任务", "Tasks"), value: "\(event.missions.count)")) }
         return items
     }

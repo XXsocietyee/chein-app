@@ -72,27 +72,32 @@ struct L17TemplateDetail: View {
         return answer
     }
 
-    private func loadLive() async {
+    /// False only when the read failed (`.failed`): a refused template (`.empty`) or a cancelled read is no failed refresh.
+    @discardableResult
+    private func loadLive() async -> Bool {
         guard liveMode, let provider = L17Live.provider else {
             // 已下架 / 未通过 is drawn from its 我的模板 row: that stays on screen while 重新上架 brings the read.
             if ownTemplateID != nil, L17LiveCache.games[gameID] != nil { livePhase = "normal" }
-            return
+            return true
         }
         if L17LiveCache.games[gameID] == nil { livePhase = "loading" }
         let own: Bool = ownTemplateID != nil
         guard let answer = await Self.read(gameID: gameID, ownRef: ownRef, shelfID: L17LiveCache.gameServerIDs[gameID],
-                                           provider: provider) else { return }
+                                           provider: provider) else { return true }
         switch answer {
         case .loaded:
             ownRefused = false
             livePhase = "normal"
+            return true
         case .empty, .failed:
             livePhase = Self.failedPhase(answer, own: own, cached: L17LiveCache.games[gameID] != nil,
                                          rowOnly: L17LiveCache.gameSeeds.contains(gameID))
             // My own template refused to its author (taken down, not approved, in review): the row's facts stay.
             if own, case .empty = answer { ownRefused = true }
+            if case .failed = answer { return false }
+            return true
         case .loading:
-            break
+            return true
         }
     }
 
@@ -220,6 +225,10 @@ struct L17TemplateDetail: View {
         .onChange(of: session.dialogTick) { _, _ in handleDialog() }
         // Again whenever the state changes: a page opened 已下架 reads itself once 重新上架 made it mine.
         .task(id: session.pageState) { await loadLive() }
+        // A failed pull keeps the template and says so; the error page speaks for itself.
+        .refreshable {
+            if !(await loadLive()), !Task.isCancelled, livePhase == "normal" { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
+        }
         .onAppear {
             // Review state: the page with its report sheet up.
             guard session.pageState == "report" else { return }
@@ -234,7 +243,7 @@ struct L17TemplateDetail: View {
     /// proto zzz-r2-1219f-a.js template-detail: stamp hero, status line, three stats, 详情 / 能力 strip, the panes,
     /// and the share + 应用 dock.
     private var content: some View {
-        L17TplPage(title: game.title, trailing: { navRight }) { _ in
+        L17TplPage(title: game.title, hasTrailing: hasNavRight, trailing: { navRight }) { _ in
             L17TplStampHero(
                 symbol: game.symbol,
                 picture: game.cover,
@@ -267,8 +276,11 @@ struct L17TemplateDetail: View {
             Color.clear.frame(height: CheinSpace.titleToContent)
         } dock: {
             L17TplDock(mine ? L17Copy("继续编辑", "Keep editing") : L17Copy("应用", "Use"), action: apply) {
-                L17TplDockShare(label: L17Copy("分享玩法", "Share game")) {
-                    session.present(.share(shareLine(game.title)))
+                if showsShare {
+                    L17TplDockShare(label: L17Copy("分享玩法", "Share game"),
+                                    share: CheinData.samplesAllowed ? nil : L17Share(text: shareLine(game.title), link: shareLink)) {
+                        session.present(.share(shareLine(game.title), link: shareLink))
+                    }
                 }
             }
         }
@@ -288,6 +300,20 @@ struct L17TemplateDetail: View {
     private var sourceParam: String? {
         Self.sourceParam(live: L17Live.isLive, serverID: serverID, gameID: game.id, own: ownTemplateID != nil)
     }
+
+    /// The template's own link: the page the app's link router opens as template-detail
+    /// (`pages/templatedetail/templatedetail?id=`, `NativeContentTarget.template`), by its library id. Live library
+    /// templates only: my own ones (member-template ids) have no public page.
+    private var shareLink: String? {
+        guard L17Live.isLive, let id = sourceParam else { return nil }
+        return CheinShareLink.link("pages/templatedetail/templatedetail?id=\(id)")
+    }
+
+    /// Release: 分享玩法 (dock and menu row) only with the template's own link; previews keep the approved share.
+    private var showsShare: Bool { CheinData.samplesAllowed || shareLink != nil }
+
+    /// Something stands in the bar: 管理 on my own template, the preview heart, or ⋯ while it has its share row.
+    private var hasNavRight: Bool { mine || !L17Live.isLive || showsShare }
 
     nonisolated static func sourceParam(live: Bool, serverID: Int?, gameID: String, own: Bool) -> String? {
         guard live else { return gameID.isEmpty ? nil : gameID }
@@ -332,12 +358,14 @@ struct L17TemplateDetail: View {
                         .monospacedDigit()
                         .foregroundStyle(CheinPaper.ink2)
                 }
-                .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                // proto .r2-hero-meta{margin-top:14px}: the line keeps its own height; the hit area reaches past it.
+                .padding(.vertical, L17TplHit.outset)
                 .contentShape(Rectangle())
+                .padding(.vertical, -L17TplHit.outset)
             }
             .buttonStyle(L17PressStyle())
             .disabled(L17Live.isLive)
-            .padding(.top, 2)
+            .padding(.top, 14)
             .accessibilityLabel(Text(L17Copy("评分 \(rating)", "Rated \(rating)").text(lang)))
         }
     }
@@ -361,7 +389,7 @@ struct L17TemplateDetail: View {
             L17TplStatusLine(tint: CheinColor.warning, word: L17Copy("已下架", "Off the shelf"), link: L17Copy("重新上架", "Relist"), action: relist)
         } else if mine, session.pageState == "rejected" {
             // Live: the row knows only that review didn't pass; the sample's reason is not drawn as a real one.
-            L17TplStatusLine(tint: CheinColor.destructive, word: L17Live.isLive ? L17Copy("未通过", "Not approved") : L17Copy("未通过 · 封面含第三方商标", "Not approved · cover has a trademark"), link: L17Copy("去修改", "Edit it")) {
+            L17TplStatusLine(tint: CheinPaper.coral, diamond: true, word: L17Live.isLive ? L17Copy("未通过", "Not approved") : L17Copy("未通过 · 封面含第三方商标", "Not approved · cover has a trademark"), link: L17Copy("去修改", "Edit it")) {
                 L17TplHandoff.gameID = game.id
                 session.go("template-editor", params: ["id": game.id, "scope": "my"])
             }
@@ -371,7 +399,7 @@ struct L17TemplateDetail: View {
                 session.go("my-projects", params: ["tab": "template"], state: "templates")
             }
         } else if signedOut {
-            L17TplStatusLine(tint: CheinPaper.ink3, word: L17Copy("未登录 · 登录后可以应用和收藏", "Signed out · sign in to use and save"), link: L17Copy("登录", "Sign in")) {
+            L17TplStatusLine(tint: CheinPaper.ink3, word: L17Copy("未登录", "Signed out"), link: L17Copy("登录", "Sign in")) {
                 session.go("login")
             }
         }
@@ -594,11 +622,12 @@ struct L17TemplateDetail: View {
                     L17MenuItem(id: "tpl-edit", title: L17Copy("继续编辑", "Continue editing")),
                     copyOffered ? L17MenuItem(id: "tpl-copy", title: L17Copy("复制为新模板", "Copy as new template")) : nil,
                     L17MenuItem(id: session.pageState == "off-shelf" ? "tpl-relist" : "tpl-unlist", title: session.pageState == "off-shelf" ? L17Copy("重新上架", "Relist") : L17Copy("下架", "Unpublish")),
-                    L17MenuItem(id: "tpl-share", title: L17Copy("分享玩法", "Share game")),
+                    showsShare ? L17MenuItem(id: "tpl-share", title: L17Copy("分享玩法", "Share game")) : nil,
                     L17MenuItem(id: "tpl-delete", title: L17Copy("删除", "Delete"), destructive: true)
                 ]
                 session.present(.menu(L17Menu(id: "tpl-manage", title: game.title, items: rows.compactMap { $0 })))
             }
+            .cheinMenuSource()
         } else {
             // Live: no favourite write, template report target or per-template link in the contract, so the
             // local-only heart, 复制链接 and 举报 are hidden (分享玩法 uses the real share sheet).
@@ -614,14 +643,18 @@ struct L17TemplateDetail: View {
                 .accessibilityLabel(Text(L17Copy("收藏", "Save").text(lang)))
                 .accessibilityAddTraits(saved ? .isSelected : [])
             }
-            L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) {
-                session.present(.menu(L17Menu(id: "tpl-more", title: nil, items: L17Live.isLive || !CheinData.samplesAllowed ? [
-                    L17MenuItem(id: "tpl-share", title: L17Copy("分享玩法", "Share game"))
-                ] : [
-                    L17MenuItem(id: "tpl-share", title: L17Copy("分享玩法", "Share game")),
-                    L17MenuItem(id: "tpl-link", title: L17Copy("复制链接", "Copy link")),
-                    L17MenuItem(id: signedOut ? "tpl-login" : "tpl-report", title: L17Copy("举报", "Report"), destructive: !signedOut)
-                ])))
+            // Release: 分享玩法 is this menu's only row, so without the template's own link there is no ⋯.
+            if showsShare {
+                L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) {
+                    session.present(.menu(L17Menu(id: "tpl-more", title: nil, items: L17Live.isLive || !CheinData.samplesAllowed ? [
+                        L17MenuItem(id: "tpl-share", title: L17Copy("分享玩法", "Share game"))
+                    ] : [
+                        L17MenuItem(id: "tpl-share", title: L17Copy("分享玩法", "Share game")),
+                        L17MenuItem(id: "tpl-link", title: L17Copy("复制链接", "Copy link")),
+                        L17MenuItem(id: signedOut ? "tpl-login" : "tpl-report", title: L17Copy("举报", "Report"), destructive: !signedOut)
+                    ])))
+                }
+                .cheinMenuSource()
             }
         }
     }
@@ -691,7 +724,7 @@ struct L17TemplateDetail: View {
                 confirmID: "tpl-unlist-go"
             ))
         case "tpl-share":
-            session.present(.share(shareLine(game.title)))
+            session.present(.share(shareLine(game.title), link: shareLink))
         case "tpl-link":
             // Previews only: the row is not in the Release / live menu (nothing is copied).
             if CheinData.samplesAllowed { session.report(L17Copy("链接已复制", "Link copied")) }
@@ -992,10 +1025,15 @@ struct L17ReviewsSheet: View {
 struct L17TopicTemplateDetail: View {
     @Binding var session: L17Session
     @Environment(\.cheinLang) private var lang
+    /// The reading size only ever enlarges the system text size (`max`), never shrinks it.
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var reading = L17Reading.shared
     @State private var tab: Int
-    @State private var flip: Int?
+    /// The chapter whose card is open, by id: a refresh can put another chapter at the same place.
+    @State private var flip: String?
+    /// Where that chapter is now; nil when a refresh took it away (no card open).
+    private var flipIndex: Int? { flip.flatMap { id in L17Data.chapters.firstIndex(where: { $0.id == id }) } }
     /// 开始这一章 of a chapter card. A template has no play of its own: play-session needs `topicId` / `activityId`,
     /// else a real play shows 链接已失效, so live leaves the button out; previews push the sample play.
     private var chapterPlay: (() -> Void)? {
@@ -1037,24 +1075,27 @@ struct L17TopicTemplateDetail: View {
         return livePhase
     }
 
-    private func loadLive() async {
-        guard liveMode else { return }
+    /// True when the server answered; a failed read keeps what is on screen (`L17Live.readTheme`).
+    @discardableResult
+    private func loadLive() async -> Bool {
+        guard liveMode else { return false }
         if L17LiveCache.themeDetails[themeKey] == nil { livePhase = "loading" }
-        let next = await L17Live.loadTheme(themeKey)
+        let next = await L17Live.readTheme(themeKey)
         if let live = L17LiveCache.themeDetails[themeKey] { theme = live }
         L17LiveCache.chaptersKey = themeKey
-        livePhase = next
+        livePhase = next.phase
+        return next.answered
     }
 
     var body: some View {
         Group {
             switch phase {
             case "loading":
-                L17TplPage(title: L17Copy("主题模板", "Topic template")) { _ in
+                L17TplPage(title: L17Copy("主题模板", "Theme template")) { _ in
                     L17TplSkeleton()
                 }
             case "error":
-                L17TplPage(title: L17Copy("主题模板", "Topic template")) { _ in
+                L17TplPage(title: L17Copy("主题模板", "Theme template")) { _ in
                     L17TplStateBlock(
                         symbol: "wifi.slash",
                         title: L17Copy("主题模板没能打开", "Couldn’t open this template"),
@@ -1065,7 +1106,7 @@ struct L17TopicTemplateDetail: View {
                     }
                 }
             case "missing-param":
-                L17TplPage(title: L17Copy("主题模板", "Topic template")) { _ in
+                L17TplPage(title: L17Copy("主题模板", "Theme template")) { _ in
                     L17TplStateBlock(
                         symbol: "link",
                         title: L17Copy("链接已失效", "This link no longer works"),
@@ -1075,11 +1116,15 @@ struct L17TopicTemplateDetail: View {
             default:
                 ZStack {
                     content
-                        .accessibilityHidden(flip != nil)
-                    if let flip {
+                        // On the page only: the chapter card has its own scroll view and does not inherit the pull.
+                        .refreshable {
+                            if liveMode, !(await loadLive()), !Task.isCancelled { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
+                        }
+                        .accessibilityHidden(flipIndex != nil)
+                    if let flipIndex {
                         L17TplFlipCard(
                             chapters: L17Data.chapters,
-                            index: flip,
+                            index: flipIndex,
                             onClose: { self.flip = nil },
                             onStart: chapterPlay
                         )
@@ -1087,7 +1132,7 @@ struct L17TopicTemplateDetail: View {
                         .transition(.identity)
                     }
                 }
-                .l17TplHidesNavBar(flip != nil)
+                .l17TplHidesNavBar(flipIndex != nil)
             }
         }
         .onAppear { L17LiveCache.chaptersKey = liveMode ? themeKey : nil }
@@ -1116,7 +1161,7 @@ struct L17TopicTemplateDetail: View {
             if session.dialogPick == "td-reported" { session.report(L17Copy("已提交举报", "Report submitted")) }
         }
         .l17Chrome($session)
-        .environment(\.dynamicTypeSize, reading.size)
+        .environment(\.dynamicTypeSize, max(typeSize, reading.size))
     }
 
     private var shareLine: String {
@@ -1126,16 +1171,20 @@ struct L17TopicTemplateDetail: View {
 
     /// proto zzz-r2-1219f-a.js topic-template-detail: stamp hero, three stats, 详情 / 能力 strip, panes, share + 用这个模板.
     private var content: some View {
-        L17TplPage(title: theme.title, trailing: {
-            L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) {
-                // Live: no theme-template link or report target in the contract; only the real share remains.
-                session.present(.menu(L17Menu(id: "td-more", title: nil, items: L17Live.isLive || !CheinData.samplesAllowed ? [
-                    L17MenuItem(id: "td-share", title: L17Copy("分享主题模板", "Share theme template"))
-                ] : [
-                    L17MenuItem(id: "td-share", title: L17Copy("分享主题模板", "Share theme template")),
-                    L17MenuItem(id: "td-link", title: L17Copy("复制链接", "Copy link")),
-                    L17MenuItem(id: "td-report", title: L17Copy("举报", "Report"), destructive: true)
-                ])))
+        L17TplPage(title: theme.title, hasTrailing: CheinData.samplesAllowed, trailing: {
+            // Release: a theme template has no page of its own in the app's link router, so no 分享主题模板 and no
+            // report target: no ⋯. Previews keep the approved menu.
+            if CheinData.samplesAllowed {
+                L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) {
+                    session.present(.menu(L17Menu(id: "td-more", title: nil, items: L17Live.isLive ? [
+                        L17MenuItem(id: "td-share", title: L17Copy("分享主题模板", "Share theme template"))
+                    ] : [
+                        L17MenuItem(id: "td-share", title: L17Copy("分享主题模板", "Share theme template")),
+                        L17MenuItem(id: "td-link", title: L17Copy("复制链接", "Copy link")),
+                        L17MenuItem(id: "td-report", title: L17Copy("举报", "Report"), destructive: true)
+                    ])))
+                }
+                .cheinMenuSource()
             }
         }) { _ in
             L17TplStampHero(
@@ -1172,8 +1221,11 @@ struct L17TopicTemplateDetail: View {
                 L17TplHandoff.themeID = theme.id
                 session.go("publish-topic", params: ["fromTemplate": theme.id])
             }) {
-                L17TplDockShare(label: L17Copy("分享主题模板", "Share theme template")) {
-                    session.present(.share(shareLine))
+                // Release: no link of its own (see the ⋯ above), so the dock has its main button alone.
+                if CheinData.samplesAllowed {
+                    L17TplDockShare(label: L17Copy("分享主题模板", "Share theme template")) {
+                        session.present(.share(shareLine))
+                    }
                 }
             }
         }
@@ -1195,7 +1247,7 @@ struct L17TopicTemplateDetail: View {
             if !chapters.isEmpty {
                 L17TplSection(L17Copy("剧情", "Story"))
                 L17TplTimeline(items: chapters.map { L17TplTimeline.Item(title: $0.title, detail: $0.story) }) { index in
-                    flip = index
+                    flip = chapters.indices.contains(index) ? chapters[index].id : nil
                 }
             }
             if !stops.isEmpty {

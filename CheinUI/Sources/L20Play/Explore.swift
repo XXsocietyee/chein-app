@@ -14,7 +14,10 @@ struct FEPlayPage: View {
     @State private var pendingChip = false
 
     // The cover begins at the same navigation edge before and after the pack opens.
-    private var coverInset: CGFloat { CheinHit.minimum - CheinRadius.xs / 2 }
+    private var rowInset: CGFloat { CheinHit.minimum - CheinRadius.xs / 2 }
+    /// Under the system bar (a pushed page) there is no drawn row to leave room for.
+    private var coverInset: CGFloat { systemBar ? 0 : rowInset }
+    @Environment(\.l20SystemBar) private var systemBar
 
     @ViewBuilder var body: some View {
         ZStack(alignment: .top) {
@@ -44,7 +47,7 @@ struct FEPlayPage: View {
                 }
                 // .fe-packwrap is centered in a 560pt region, 40pt below the cover's top.
                 .frame(maxHeight: 560)
-                .padding(.top, coverInset * 2)
+                .padding(.top, coverInset + rowInset)
             }
             PlayNav(title: nil, trailing: session.state == "pack" ? nil : .tools, glass: true)
             if let chipCount {
@@ -828,7 +831,7 @@ struct FEHero: View {
                 ))
             }, haptic: .light) {
                 HStack(spacing: CheinSpace.cardGap) {
-                    Image(systemName: "mappin").foregroundStyle(CheinColor.textSecondary)
+                    CheinPin(style: .footnote).foregroundStyle(CheinColor.textSecondary)
                     Txt("\(node.distance) · 步行可达", en: "\(node.distance) · walkable", style: .footnote, role: .secondary)
                     Spacer(minLength: CheinSpace.side)
                     Txt("导航去这里", en: "Directions to here", weight: .semibold)
@@ -963,7 +966,7 @@ struct FEHero: View {
             }
             perk("杯", "手冲一杯", "A pour-over", "主题卡包持有人限 1 杯 · 不与店内其他优惠同享", "Card holders get 1 cup · not combined with other offers")
             perk("猫", "店猫陪坐", "Sit with the shop cat", "坐满 20 分钟，店猫芋圆会过来", "Stay 20 minutes and the shop cat Yuyuan comes over")
-            perk("印", "集章 +1", "Seal +1", "体验后卡面盖一枚章", "The card is stamped after the visit")
+            perk("印", "集章 +1", "Stamp +1", "体验后卡面盖一枚章", "The card is stamped after the visit")
             Txt("有效期至 1 月 10 日 · 每家店限用一次", en: "Valid through January 10 · once per shop", style: .caption, role: .secondary)
         }
         .padding(CheinSpace.side)
@@ -1029,7 +1032,7 @@ struct FEHero: View {
             sealTitle = "\(name) · 已体验"
             sealTitleEn = "\(L20Copy.s(name).en) · Tried"
             sealSub = "\(count)/\(total) 枚印章"
-            sealSubEn = "\(count)/\(total) seals"
+            sealSubEn = "\(count)/\(total) stamps"
             showSeal = true
             if count == total {
                 Task {
@@ -1378,14 +1381,25 @@ struct FEToolsSheet: View {
 
 /// 旅程手记 → `journey-report` with the play's own `activityId` or `topicId` (the ids this page was opened with).
 /// Live without an id → nil (no row): the report would only show 链接已失效. Samples keep the plain link.
+/// journey-ways-in-1224: a `registrationId` the caller knows (plain digits only) comes along for the report's
+/// 同行席位 row (journey-seats); the report never picks a run by it (`JourneyReportAsk.from`).
 enum L20JourneyReportLink {
     static func params(_ params: [String: String], live: Bool) -> [String: String]? {
         for key in ["activityId", "topicId"] {
             if let raw = params[key]?.trimmingCharacters(in: .whitespacesAndNewlines), let id = Int(raw), id > 0 {
-                return [key: String(id)]
+                var link = [key: String(id)]
+                if let registration = params["registrationId"], plain(registration) { link["registrationId"] = registration }
+                return link
             }
         }
         return live ? nil : [:]
+    }
+
+    /// Canonical positive digits (no sign, no space, no leading zero), as the lobby's `L05SeatsAsk` reads them.
+    static func plain(_ raw: String) -> Bool {
+        guard raw.utf8.count <= 18, !raw.isEmpty, raw.utf8.allSatisfy({ (48...57).contains($0) }),
+              let value = Int(raw), value > 0, String(value) == raw else { return false }
+        return true
     }
 }
 
@@ -1552,6 +1566,7 @@ struct FreeExplorePage: View {
                     CheinRow(L20Copy.s("嘉澜庭花店 · 待使用").text(lang), subtitle: L20Copy.s("12月14日 14:00").text(lang)) {
                         session.sheet = .reserveActions
                     }
+                    .cheinMenuSource()
                     L20PlayHairline()
                     CheinRow(L20Copy.s("步高里书店 · 已使用").text(lang), subtitle: L20Copy.s("12月8日 16:00").text(lang)) {
                         session.sheet = .exploreReview
@@ -1816,7 +1831,7 @@ struct ExploreReviewSheet: View {
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
         }
-        .accessibilityAction(named: Text(L20Copy.both("提交评价", "Submit the review").text(lang))) {
+        .accessibilityAction(named: Text(L20Copy.both("提交评价", "Submit review").text(lang))) {
             guard ready else { session.report("体验说明至少 2 个字"); return }
             laneClose(session, laneNav)
             session.report("评价已提交，审核通过后公开")

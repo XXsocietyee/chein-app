@@ -17,14 +17,13 @@ public struct ActivityCoverApproval: Equatable {
 public enum ActivityCoverTarget: Equatable {
     case newDraft(UUID)
     case existing(Int)
-    /// polish-d-r1 (CF-44): a gameplay-template draft's 16:9 cover. Its own replay key, so an uncertain template
-    /// upload never locks an activity cover and the other way round.
+    /// polish-d-r1 (CF-44): a gameplay-template draft's 16:9 cover. Its own key, so a template upload never replaces an
+    /// activity cover's record and the other way round.
     case template(UUID)
     /// Screens r4 (verify-r1 2.10): a gameplay-template draft's 题目图片, picked and uploaded like the cover. Its own
-    /// replay key, so an uncertain question-image upload never locks the cover and the other way round.
+    /// key, so a question-image upload never replaces the cover's record and the other way round.
     case templateQuestionImage(UUID)
     var replayKey: String {
-        // Unsaved draft recreation must not bypass an uncertain new-activity upload.
         switch self {
         case .newDraft: return "activity.cover:new"
         case .existing(let id): return "activity.cover:\(id)"
@@ -75,8 +74,10 @@ public enum ActivityCoverWire {
     }
 }
 
-/// Reuses the existing upload endpoint, selected-image value and durable local replay lock.
-/// The server supplies no reconciliation key, so an ambiguous response remains locked.
+/// Reuses the existing upload endpoint, selected-image value and local record of the attempt.
+/// An upload alone changes no activity or template: at most a photo nobody uses stays on the server. So an unclear answer
+/// never locks the target (QA-440). Every upload is an explicit choice of the user, and it replaces the record an earlier
+/// one left behind, also one saved by an older version of the app. The newest upload owns the target.
 @MainActor public final class ActivityCoverService {
     public nonisolated static let path = "api/common/uploadOSS"
     private let configuration: APIConfiguration
@@ -103,7 +104,8 @@ public enum ActivityCoverWire {
     public func permitsPicker(_ session: PublishingSession) -> Bool { isCurrent(session) && approval?.nativePicker == true }
     public func permitsPreview(_ reference: String, session: PublishingSession) -> Bool {
         guard isCurrent(session), let approval, !reference.isEmpty, reference.utf8.count <= 2048,
-              reference.utf8.allSatisfy({ $0 >= 33 && $0 != 127 }), let url = URL(string: reference) else { return false }
+              reference.utf8.allSatisfy({ $0 >= 33 && $0 != 127 }),
+              let url = URL(string: RetainedImageOrigin.secured(reference)) else { return false }
         return RetainedImageOrigin.accepts(url, origins: approval.approvedOrigins)
     }
 
@@ -118,7 +120,6 @@ public enum ActivityCoverWire {
         guard image.width > 0, image.height > 0, image.width <= RetainedSelectedImage.maximumDimension,
               image.height <= RetainedSelectedImage.maximumDimension, image.width * 9 == image.height * 16,
               !image.jpeg.isEmpty, image.jpeg.count <= RetainedSelectedImage.maximumBytes else { throw ActivityCoverFailure.invalid }
-        guard try pending(target: target, session: session) == nil else { throw ActivityCoverFailure.locked }
         let review = ActivityCoverReview(session: session, target: target, image: image); reviews[review.id] = review; return review
     }
     public func cancel(_ review: ActivityCoverReview) { reviews.removeValue(forKey: review.id) }
@@ -130,7 +131,6 @@ public enum ActivityCoverWire {
         guard reviews[review.id] == review, let original = credentials(), original.session == review.session,
               let approval, isCurrent(review.session) else { throw ActivityCoverFailure.notConfigured }
         try check(original, current: current)
-        guard try pending(target: review.target, session: review.session) == nil else { throw ActivityCoverFailure.locked }
         let boundary = "ActivityCover-" + UUID().uuidString
         var body = Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"bizType\"\r\n\r\nimage_16_9\r\n--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"activity.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".utf8)
         body.append(review.image.jpeg); body.append(Data("\r\n--\(boundary)--\r\n".utf8))
@@ -141,7 +141,8 @@ public enum ActivityCoverWire {
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         guard ActivityCoverWire.accepts(request, configuration: configuration) else { throw ActivityCoverFailure.invalid }
         let record = OperationPendingRecord(operationID: review.id, ownerKey: ownerKey(review.session), targetKey: review.target.replayKey)
-        // No suspension separates the authoritative pending check, durable lock and dispatch.
+        // No suspension separates the old record's removal, the new record and the dispatch.
+        if let old = try pending(target: review.target, session: review.session) { try journal.clear(old) }
         try journal.write(record)
         guard try pending(target: review.target, session: review.session) == record else { throw ActivityCoverFailure.locked }
         reviews.removeValue(forKey: review.id)
@@ -153,18 +154,26 @@ public enum ActivityCoverWire {
             try check(original, current: current)
             guard response.0.count <= 64 * 1024,
                   let envelope = try? JSONDecoder().decode(Envelope.self, from: response.0) else { throw ActivityCoverFailure.unknown }
-            if [400, 401, 403, 404, 413, 415, 422].contains(envelope.code),
+            // 503: the server could not check the picture and says so in its own words; nothing was stored.
+            if [400, 401, 403, 404, 413, 415, 422, 503].contains(envelope.code),
                response.1 == 200 || response.1 == envelope.code {
                 try journal.clear(record); throw ActivityCoverFailure.rejected(envelope.msg ?? "")
             }
-            guard response.1 == 200, envelope.code == 200, let raw = envelope.url,
+            guard response.1 == 200, envelope.code == 200, let raw = envelope.url.map(RetainedImageOrigin.secured),
                   !raw.isEmpty, raw.utf8.count <= 2048, raw.utf8.allSatisfy({ $0 >= 33 && $0 != 127 }),
                   let url = URL(string: raw), RetainedImageOrigin.accepts(url, origins: approval.approvedOrigins) else { throw ActivityCoverFailure.unknown }
             var acknowledged = record; acknowledged.acknowledgedSteps = 1; try journal.write(acknowledged)
             let receipt = ActivityCoverReceipt(review: review, reference: raw); receipts[review.id] = receipt; return receipt
         } catch let failure as ActivityCoverFailure {
+            forget(record)
             if case .rejected = failure { throw failure }; throw ActivityCoverFailure.unknown
-        } catch { throw ActivityCoverFailure.unknown }
+        } catch { forget(record); throw ActivityCoverFailure.unknown }
+    }
+    /// Removes this attempt's own record; a newer upload's record stays.
+    private func forget(_ record: OperationPendingRecord) {
+        guard let left = try? journal.pending(ownerKey: record.ownerKey, targetKey: record.targetKey),
+              left.operationID == record.operationID else { return }
+        try? journal.clear(left)
     }
     @discardableResult public func apply(_ receipt: ActivityCoverReceipt, current: () -> Bool, consume: (String) -> Bool) -> Bool {
         guard current(), isCurrent(receipt.review.session), receipts[receipt.review.id] == receipt,

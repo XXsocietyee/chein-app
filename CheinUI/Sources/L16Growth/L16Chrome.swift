@@ -6,7 +6,7 @@ enum L16Network {
     static let detail = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
     /// A pull to refresh that failed on the connection or the server: the shown content stays and this is said
     /// once (the line of the club, team, project and publishing pages).
-    static let refreshFailed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again.")
+    static let refreshFailed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
 
     /// A refusal (signed out, no permission, not open) changes the page as the first read does; only a connection
     /// or server failure keeps what a pull to refresh had shown.
@@ -53,9 +53,9 @@ enum L16Outside {
         case "roam":
             CheinCopy(zh: "已打开漫游", en: "Opened Roam")
         case "play-session":
-            CheinCopy(zh: "已打开对局", en: "Opened the session")
+            CheinCopy(zh: "已打开对局", en: "Opened the run")
         case "play-hub":
-            CheinCopy(zh: "已打开玩法", en: "Opened play")
+            CheinCopy(zh: "已打开玩法", en: "Opened games")
         case "city-stamp":
             CheinCopy(zh: "已打开邮票册", en: "Opened the stamp album")
         case "roam-passport":
@@ -208,15 +208,6 @@ struct L16Press: ButtonStyle {
     }
 }
 
-/// `.glass-btn:active{transform:scale(.9)}` on the spring curve.
-struct L16GlassPress: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.9 : 1)
-            .animation(CheinMotion.press, value: configuration.isPressed)
-    }
-}
-
 struct L16Page<Content: View>: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var bus: L16Bus
@@ -264,6 +255,9 @@ struct L16Page<Content: View>: View {
                     content()
                     Color.clear.frame(height: CheinSpace.sectionTop)
                 }
+                // Pictures 27: the approved pages leave about 26 pt between the large title and the first block; the
+                // system bar ends about 10 pt above the content, so a large page adds the rest once, here.
+                .padding(.top, large ? CheinSpace.cardGap : 0)
             }
             footer()
         }
@@ -281,6 +275,8 @@ struct L16Page<Content: View>: View {
     }
 }
 
+/// A bar button: every caller is an `L16Page` trail, a `ToolbarItem`, where the system draws the glass button. A plain
+/// symbol, as `L04Header` does it; a disc of its own would be a second ring (pictures 27).
 struct L16IconButton: View {
     @Environment(\.cheinLang) private var lang
     let systemName: String
@@ -294,16 +290,74 @@ struct L16IconButton: View {
             action()
         } label: {
             Image(systemName: systemName)
-                .font(.chein(.body, weight: .semibold))
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5))
-                .contentShape(Circle())
         }
-        .buttonStyle(L16GlassPress())
         .foregroundStyle(CheinColor.textPrimary)
         .accessibilityLabel(Text(label.text(lang)))
         .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+/// 分享 of the badge pages. Live and in Release `L16ShareSheet` holds only 分享到… and 复制链接, so the tap opens the
+/// system share sheet at once (`CheinShareNow`); previews keep the prototype sheet. A share carries the thing on the
+/// page: `subject` (the badge's name, or how many are lit) before 城瘾 · 我的徽章. Without a subject there is no 分享.
+@MainActor enum L16ShareNow {
+    static var direct: Bool { L16Live.data != nil || !CheinData.samplesAllowed }
+    static func text(_ lang: CheinLang) -> String { CheinCopy(zh: "城瘾 · 我的徽章", en: "Chein · My badges").text(lang) }
+    static func text(_ subject: String, _ lang: CheinLang) -> String { subject + " · " + text(lang) }
+    static var link: String? { CheinShareLink.link() }
+
+    /// The badge wall's subject: how many badges are lit.
+    static func lit(_ count: Int) -> CheinCopy {
+        CheinCopy(zh: "已点亮 \(count) 枚勋章", en: count == 1 ? "1 badge lit" : "\(count) badges lit")
+    }
+}
+
+/// The head's 分享 circle: `L16IconButton` with the share symbol, straight to the system sheet when `L16ShareNow.direct`.
+struct L16ShareIconButton: View {
+    @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var bus: L16Bus
+    /// What the page shares (the badge's name, the lit count); nil draws no 分享.
+    let subject: CheinCopy?
+    private let label = CheinCopy(zh: "分享", en: "Share")
+
+    var body: some View {
+        if let subject, !subject.text(lang).isEmpty {
+            share(subject.text(lang))
+        }
+    }
+
+    @ViewBuilder private func share(_ subject: String) -> some View {
+        if L16ShareNow.direct {
+            CheinShareNow(title: subject, text: L16ShareNow.text(subject, lang), link: L16ShareNow.link) {
+                // A plain bar symbol, as `L16IconButton` draws it: the system draws the glass.
+                Image(systemName: "square.and.arrow.up")
+            }
+            .foregroundStyle(CheinColor.textPrimary)
+            .accessibilityLabel(Text(label.text(lang)))
+        } else {
+            L16IconButton(systemName: "square.and.arrow.up", label: label) { bus.share() }
+        }
+    }
+}
+
+/// A full-width 分享 (`CheinButton`), straight to the system sheet when `L16ShareNow.direct`.
+struct L16ShareButton: View {
+    @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var bus: L16Bus
+    let title: CheinCopy
+    var kind: CheinButton.Kind = .primary
+    /// What the page shares (the badge's name); nil or empty draws no 分享.
+    let subject: CheinCopy?
+
+    var body: some View {
+        if let subject, !subject.text(lang).isEmpty {
+            let shown = subject.text(lang)
+            if L16ShareNow.direct {
+                CheinButton.share(title.text(lang), kind: kind, shareTitle: shown, text: L16ShareNow.text(shown, lang), link: L16ShareNow.link)
+            } else {
+                CheinButton(title.text(lang), kind: kind) { bus.share() }
+            }
+        }
     }
 }
 
@@ -1098,8 +1152,8 @@ struct L16ShareSheet: View {
         L16Sheet(title: CheinCopy(zh: "分享", en: "Share"), fits: true) {
             if L16Live.data != nil || !CheinData.samplesAllowed {
                 // Live and Release: the system share sheet and a real copy, not the prototype targets' banner-only success.
-                let text = CheinCopy(zh: "城瘾 · 我的徽章", en: "Chein · My badges").text(lang)
-                CheinShareTargets(title: text, text: text, link: CheinShareLink.link()) {
+                let text = L16ShareNow.text(lang)
+                CheinShareTargets(title: text, text: text, link: L16ShareNow.link) {
                     bus.showShare = false
                     bus.say(CheinShareTargets.copied, lang: lang)
                 }
@@ -1258,6 +1312,28 @@ struct L16SwipeLocked: PreferenceKey {
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
+/// The one system-swipe gate of a page: a sheet or layer of the page itself, a cover or a dialog holds the swipe.
+enum L16SwipeGate {
+    static func holds(locked: Bool, coverDepth: Int, dialog: Bool) -> Bool {
+        locked || coverDepth > 0 || dialog
+    }
+}
+
+/// The lane's first page, with the same system-swipe gate as a pushed page: when another lane pushed this lane, the
+/// swipe on the first page pops the whole lane, so a cover or dialog over it must hold it (lane-back-1224).
+private struct L16RootPage<Page: View>: View {
+    @ObservedObject var covers: L16Covers
+    @ObservedObject var bus: L16Bus
+    @ViewBuilder let page: () -> Page
+    @State private var locked = false
+
+    var body: some View {
+        page()
+            .onPreferenceChange(L16SwipeLocked.self) { locked = $0 }
+            .cheinSystemSwipeBack(L16SwipeGate.holds(locked: locked, coverDepth: covers.depth, dialog: bus.dialog != nil) ? false : nil)
+    }
+}
+
 /// A pushed destination, with the one system-swipe gate for its page.
 private struct L16PushedPage<Page: View>: View {
     let push: L16Push
@@ -1272,7 +1348,7 @@ private struct L16PushedPage<Page: View>: View {
             page(dest)
                 .environment(\.l16Pushed, true)
                 .onPreferenceChange(L16SwipeLocked.self) { locked = $0 }
-                .cheinSystemSwipeBack(locked || covers.depth > 0 || bus.dialog != nil ? false : nil)
+                .cheinSystemSwipeBack(L16SwipeGate.holds(locked: locked, coverDepth: covers.depth, dialog: bus.dialog != nil) ? false : nil)
         }
     }
 }
@@ -1304,7 +1380,9 @@ public struct L16Screen: View {
     public var body: some View {
         // Each destination is a real navigation push: the system back and edge swipe pop exactly one.
         CheinLaneStack(path: pushes) {
-            if let root = stack.first { page(root) }
+            if let root = stack.first {
+                L16RootPage(covers: covers, bus: bus) { page(root) }
+            }
         } destination: { push in
             L16PushedPage(push: push, stack: stack, covers: covers, bus: bus) { page($0) }
         } chrome: { content in

@@ -346,7 +346,7 @@ enum AccountSample {
             return C("昵称只能用文字、数字和 _ # - . · 空格", "Nicknames can only use letters, numbers, _ # - . · and spaces")
         }
         if takenNicknames.contains(value), value != current {
-            return C("这个昵称已被占用，换一个试试", "That nickname is taken, try another")
+            return C("这个昵称已被占用，换一个试试", "That nickname is taken. Try another")
         }
         return nil
     }
@@ -670,6 +670,8 @@ enum AccountTint {
     static let photoGround = Color(red: 229 / 255, green: 229 / 255, blue: 234 / 255)
 }
 
+/// A bar button: every caller puts it in a `ToolbarItem` (through `AccountNav`), where the system draws the glass
+/// button around it. A plain symbol, as `L04Header` does it; a disc of its own would be a second ring (pictures 27).
 struct AccountIconButton: View {
     @EnvironmentObject private var hub: AccountHub
     let systemImage: String
@@ -683,15 +685,8 @@ struct AccountIconButton: View {
             action()
         } label: {
             Image(systemName: systemImage)
-                .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                // proto .glass-btn: 44 pt glass circle with a 0.5 pt edge (bare only for the back chevron).
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
-                .contentShape(Circle())
         }
-        .buttonStyle(AccountPressStyle())
         .accessibilityLabel(Text(hub.text(label)))
         .cheinHaptic(.light, trigger: taps)
     }
@@ -704,6 +699,8 @@ struct AccountNav: View {
     var showsBack: Bool = true
     var title: CheinCopy? = nil
     var trailing: AnyView? = nil
+    /// `trailing` is a status, not a button (support request 处理中): no system glass behind it.
+    var trailingIsStatus: Bool = false
     /// Clear bar over a hero: the inline title appears once the hero name scrolls past.
     var hero: Bool = false
 
@@ -740,9 +737,26 @@ struct AccountNav: View {
                 }
                 if let trailing {
                     ToolbarItem(placement: .l15Trail) { trailing }
+                        .l15BareStatus(trailingIsStatus)
                 }
             }
             .modifier(AccountBackVisibility(hidden: !showsBack))
+    }
+}
+
+extension ToolbarContent {
+    /// A status in the bar is no button: iOS 26 draws no glass behind it (as `l13OwnGlass` in L13Orders).
+    @ToolbarContentBuilder
+    func l15BareStatus(_ bare: Bool) -> some ToolbarContent {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            if bare {
+                self.sharedBackgroundVisibility(.hidden)
+            } else {
+                self
+            }
+        } else {
+            self
+        }
     }
 }
 
@@ -961,7 +975,9 @@ struct AccountRow: View {
     }
 
     private var content: some View {
-            // QA-387: stacked at accessibility sizes, the title on the whole width.
+        // Pictures 27 (settings@en-ax5): the chevron stays at the trailing edge, centred on the row; at accessibility
+        // sizes only icon, title and value stack (QA-387: the title on the whole width left of the chevron).
+        HStack(alignment: .center, spacing: 12) {
             AccountRowLayout.line(typeSize, spacing: 12).callAsFunction {
                 if let systemImage {
                     Image(systemName: systemImage)
@@ -992,18 +1008,19 @@ struct AccountRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
                 }
-                if showsChevron {
-                    Image(systemName: "chevron.right")
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinPaper.ink3)
-                        .accessibilityHidden(true)
-                }
             }
-            // `.r5a .cell`: 56 pt rows, 12 / 18 padding (64 pt with a 40 pt tile).
-            .padding(.vertical, AccountMetrics.tight)
-            .frame(minHeight: 56)
-            .padding(.horizontal, 18)
-            .contentShape(Rectangle())
+            if showsChevron {
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink3)
+                    .accessibilityHidden(true)
+            }
+        }
+        // `.r5a .cell`: 56 pt rows, 12 / 18 padding (64 pt with a 40 pt tile).
+        .padding(.vertical, AccountMetrics.tight)
+        .frame(minHeight: 56)
+        .padding(.horizontal, 18)
+        .contentShape(Rectangle())
     }
 }
 
@@ -1420,8 +1437,9 @@ struct AccountTabs: View {
                         .frame(maxWidth: .infinity, minHeight: AccountMetrics.segButton)
                         .background {
                             if selection == index {
+                                // One thumb colour with `L16PillTabs` (pictures 27): `CheinColor.strong`.
                                 RoundedRectangle(cornerRadius: AccountMetrics.segThumbRadius, style: .continuous)
-                                    .fill(CheinPaper.segThumb)
+                                    .fill(CheinColor.strong)
                                     .shadow(color: Color.black.opacity(0.25), radius: AccountMetrics.segInset * 3, y: AccountMetrics.segInset)
                                     .matchedGeometryEffect(id: "thumb", in: mark)
                             }
@@ -1465,7 +1483,10 @@ struct AccountToggleRow: View {
             Button(action: flip) {
                 AccountRowLayout.line(typeSize, spacing: 12).callAsFunction {
                     if let systemImage {
-                        Image(systemName: systemImage)
+                        Group {
+                            // The HTML's drop pin (`ic('pin')`), not SF `mappin`.
+                            if systemImage == "mappin" { CheinPin(style: .body) } else { Image(systemName: systemImage) }
+                        }
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(Color.white)
                             .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
@@ -1692,7 +1713,7 @@ enum AccountLinks {
         "report": C("举报", "Report"),
         "club-apply": C("成为主理人", "Become a club host"),
         "merchant-intro": C("成为商家", "Partner with Chein"),
-        "merchant-home": C("商家工作台", "Merchant workbench"),
+        "merchant-home": C("商家工作台", "Merchant dashboard"),
         "my-likes": C("我的收藏", "Saved"),
         "invite": C("邀请记录", "Invite history"),
         "widgets-gallery": C("小组件", "Widgets"),
@@ -1701,9 +1722,9 @@ enum AccountLinks {
         "appeal": C("我的申诉", "My appeals"),
         "report-list": C("我的举报", "My reports"),
         "invoice-list": C("我的发票", "My invoices"),
-        "privacy-nearby": C("附近可见", "Nearby Visibility"),
+        "privacy-nearby": C("附近可见", "Nearby visibility"),
         "withdraw-history": C("提现记录", "Withdrawal history"),
-        "ticket-wallet": C("票夹", "Tickets"),
+        "ticket-wallet": C("票夹", "Ticket wallet"),
         "order-list": C("我的订单", "My orders"),
         "my-teams": C("我的队伍", "My teams"),
         "roam": C("漫游", "Roam"),

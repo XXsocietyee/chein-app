@@ -40,9 +40,12 @@ struct L17InfoGuide: View {
     private var games: [L17Game] { provider == nil ? L17Data.guideTemplates : liveGames }
     private var docList: [L17Doc] { provider == nil ? L17Data.docs : liveDocs }
 
-    private func loadGames() async {
-        guard let provider else { return }
-        gamesPhase = "loading"
+    /// A pull to refresh (`refresh`) keeps the section on screen while it reads and after a failed read.
+    /// True when the server answered.
+    @discardableResult
+    private func loadGames(refresh: Bool = false) async -> Bool {
+        guard let provider else { return false }
+        if !refresh { gamesPhase = "loading" }
         let result = await provider.l17GuideGames()
         switch result {
         case .loaded(let rows):
@@ -50,19 +53,23 @@ struct L17InfoGuide: View {
             liveGames = mapped
             L17LiveCache.guideTemplates = mapped
             gamesPhase = mapped.isEmpty ? "empty" : "normal"
+            return true
         case .empty:
             liveGames = []
             gamesPhase = "empty"
+            return true
         case .failed:
-            gamesPhase = "error"
+            if !refresh { gamesPhase = "error" }
+            return false
         case .loading:
-            break
+            return false
         }
     }
 
-    private func loadDocs() async {
-        guard let provider else { return }
-        docsPhase = "loading"
+    @discardableResult
+    private func loadDocs(refresh: Bool = false) async -> Bool {
+        guard let provider else { return false }
+        if !refresh { docsPhase = "loading" }
         let result = await provider.l17GuideDocs()
         switch result {
         case .loaded(let rows):
@@ -70,13 +77,16 @@ struct L17InfoGuide: View {
             liveDocs = mapped
             L17LiveCache.docs = mapped
             docsPhase = mapped.isEmpty ? "empty" : "normal"
+            return true
         case .empty:
             liveDocs = []
             docsPhase = "empty"
+            return true
         case .failed:
-            docsPhase = "error"
+            if !refresh { docsPhase = "error" }
+            return false
         case .loading:
-            break
+            return false
         }
     }
 
@@ -87,7 +97,7 @@ struct L17InfoGuide: View {
                 L17ProjGroup {
                     mode(L17Copy("城市定向", "City orienteering"), L17Copy("按顺序走完每一站", "Stops in order"), "flag.fill", index: 0) { session.go("home") }
                     mode(L17Copy("自由探索", "Free exploring"), L17Copy("按自己的顺序盖章", "Collect stamps in any order"), "point.topleft.down.to.point.bottomright.curvepath", index: 1) { session.go("home") }
-                    mode(L17Copy("漫游", "Roaming"), L17Copy("走过的街区会被点亮", "Streets you walk light up"), "location.fill", index: 2) { session.go("roam") }
+                    mode(L17Copy("漫游", "Roaming"), L17Copy("走过的街区会被点亮", "Blocks you walk light up"), "location.fill", index: 2) { session.go("roam") }
                 }
                 .padding(.top, L17Metric.tight)
                 .l17ProjRise(0)
@@ -107,6 +117,15 @@ struct L17InfoGuide: View {
             await loadGames()
             await loadDocs()
         }
+        .refreshable { await refresh() }
+    }
+
+    /// Pull to refresh: both sections re-read and stay on screen; a failed read says 加载失败 once.
+    private func refresh() async {
+        guard provider != nil else { return }
+        let games = await loadGames(refresh: true)
+        let docs = await loadDocs(refresh: true)
+        if !(games && docs), !Task.isCancelled { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
     }
 
     private func mode(_ title: CheinCopy, _ line: CheinCopy, _ symbol: String, index: Int, action: @escaping () -> Void) -> some View {
@@ -241,20 +260,23 @@ struct L17InfoDetail: View {
 
     private var doc: L17Doc { L17Data.doc(provider == nil ? session.docID : docID) }
 
-    private func load() async {
-        guard let provider else { return }
-        if L17LiveCache.docs == nil {
-            livePhase = "loading"
+    /// A pull to refresh (`refresh`) re-reads past the cache and keeps the article on screen while it reads and
+    /// after a failed read. True when the server answered.
+    @discardableResult
+    private func load(refresh: Bool = false) async -> Bool {
+        guard let provider else { return false }
+        if refresh || L17LiveCache.docs == nil {
+            if !refresh { livePhase = "loading" }
             switch await provider.l17GuideDocs() {
             case .loaded(let rows):
                 L17LiveCache.docs = rows.map { L17Live.doc($0) }
             case .empty:
                 L17LiveCache.docs = []
             case .failed:
-                livePhase = "error"
-                return
+                if !refresh { livePhase = "error" }
+                return false
             case .loading:
-                return
+                return false
             }
         }
         let docs: [L17Doc] = L17LiveCache.docs ?? []
@@ -263,6 +285,7 @@ struct L17InfoDetail: View {
         } else {
             livePhase = docs.contains(where: { $0.id == docID }) ? "normal" : "unavailable"
         }
+        return true
     }
 
     var body: some View {
@@ -316,6 +339,9 @@ struct L17InfoDetail: View {
         .l17InlineTitle()
         .toolbar { toolbarItems }
         .task { await load() }
+        .refreshable {
+            if provider != nil, !(await load(refresh: true)), !Task.isCancelled { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
+        }
     }
 
     /// proto `ifd.nav`: no bar title at rest (the article title is the page's own 28 pt heading), share on the right.
@@ -334,10 +360,13 @@ struct L17InfoDetail: View {
                 .accessibilityHidden(!titleInBar)
         }
         // proto `ifd.nav`: share stays on the loading skeleton and the load error (12-21 pairs).
-        if ["normal", "loading", "error"].contains(phase) {
+        // Release: 分享 only with the article's own link, and only once the article itself is read (while it loads or
+        // after an error the page has no title of its own to send); previews keep the approved states.
+        if CheinData.samplesAllowed ? ["normal", "loading", "error"].contains(phase) : (phase == "normal" && shareLink != nil) {
             ToolbarItem(placement: .l17Trail) {
-                L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share")) {
-                    session.show(.share(shareText))
+                L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share"),
+                              share: CheinData.samplesAllowed ? nil : L17Share(text: shareText, link: shareLink)) {
+                    session.show(.share(shareText, link: shareLink))
                 }
             }
         }
@@ -428,6 +457,9 @@ struct L17InfoDetail: View {
                             L17Text(item, style: .body)
                                 .lineSpacing(L17Metric.tight)
                         }
+                        // `.r2a-doc` 17/1.65 = 28 pt lines: 8 pt leading between the lines of a point, its half above and
+                        // below a point, then `li{margin:0 0 8px}`: 36 pt from point to point.
+                        .padding(.vertical, L17Metric.tight / 2)
                     }
                 }
                 .padding(.bottom, 14)
@@ -448,6 +480,21 @@ struct L17InfoDetail: View {
     private var shareText: String {
         let brand = lang == .en ? "Chein" : "城瘾"
         return "\(brand) · \(doc.title.text(lang))"
+    }
+
+    /// The article's own link: the guide-article page the app's link router opens as info-detail
+    /// (`NativeSessionLinkPage`), by the live article's server id. nil in previews and for a non-server id.
+    private var shareLink: String? {
+        guard provider != nil, let path = Self.sharePath(docID: session.docID) else { return nil }
+        return CheinShareLink.link(path)
+    }
+
+    /// The article page's path by its server id, from either form the page gets: `12` (a link) or `info-12` (the list
+    /// and 其他文章). A sample id (`d1`) has none.
+    nonisolated static func sharePath(docID: String) -> String? {
+        let raw = docID.hasPrefix("info-") ? String(docID.dropFirst("info-".count)) : docID
+        guard let id = Int(raw), id > 0, String(id) == raw else { return nil }
+        return "subpackageA/pages/infomationdetail/infomationdetail?id=\(id)"
     }
 }
 

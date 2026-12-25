@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 // Shared pieces for the four template pages (template-detail, topic-preview,
 // topic-template-detail, template-shelf). Everything here is prefixed L17Tpl.
@@ -152,8 +153,12 @@ struct L17TplCardMenu: ViewModifier {
     func body(content: Content) -> some View {
         content
             .contextMenu {
-                Button(action: { present(.share(shareLine)) }) {
-                    Label(L17Copy("分享", "Share").text(lang), systemImage: "square.and.arrow.up")
+                // Release: a shelf card has only the app's own link (no page link), so no 分享 and no 复制链接 there;
+                // previews keep the approved menu.
+                if CheinData.samplesAllowed {
+                    Button(action: { present(.share(shareLine)) }) {
+                        Label(L17Copy("分享", "Share").text(lang), systemImage: "square.and.arrow.up")
+                    }
                 }
                 // Live: no favourite or feedback write in the contract, so 收藏 and 不感兴趣 (banner-only) are hidden.
                 if !L17Live.isLive {
@@ -161,7 +166,7 @@ struct L17TplCardMenu: ViewModifier {
                         Label(L17Copy("收藏", "Save").text(lang), systemImage: "star")
                     }
                 }
-                if let link = CheinShareLink.link() {
+                if CheinData.samplesAllowed, let link = CheinShareLink.link() {
                     Button(action: { copy(link) }) {
                         Label(L17Copy("复制链接", "Copy link").text(lang), systemImage: "link")
                     }
@@ -541,7 +546,8 @@ struct L17TplSegment: View {
                         Text(titles[index].text(lang))
                             .font(.chein(.subhead, weight: .semibold))
                             .foregroundStyle(on ? CheinPaper.ink : CheinPaper.ink2)
-                            .lineLimit(1)
+                            .multilineTextAlignment(.center)
+                            .l17OneLine()
                         Capsule()
                             .fill(on ? CheinPaper.ink : Color.clear)
                             .frame(width: 36, height: 3)
@@ -616,19 +622,27 @@ struct L17TplKV: View {
     let rows: [(CheinCopy, CheinCopy)]
 
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Label and value side by side; the value goes under the label at accessibility sizes.
+    private var layout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 16))
+    }
 
     var body: some View {
         L17TplList {
             ForEach(rows.indices, id: \.self) { index in
-                HStack(alignment: .firstTextBaseline, spacing: 16) {
+                layout {
                     Text(rows[index].0.text(lang))
                         .font(.chein(.body))
                         .foregroundStyle(CheinPaper.ink2)
-                    Spacer(minLength: 12)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 12) }
                     Text(rows[index].1.text(lang))
                         .font(.chein(.body, weight: .medium))
                         .foregroundStyle(CheinPaper.ink)
-                        .multilineTextAlignment(.trailing)
+                        .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 16)
@@ -755,17 +769,28 @@ struct L17TplDock<Lead: View>: View {
 /// The dock's glass share circle.
 struct L17TplDockShare: View {
     let label: CheinCopy
+    /// 分享 with a single choice: the system share sheet opens at once with this text and link (`L17ShareNow`); `action`
+    /// is not called.
+    var share: L17Share? = nil
     let action: () -> Void
 
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "square.and.arrow.up")
-                .font(.chein(.body, weight: .semibold))
+        Group {
+            if let share {
+                L17ShareNow(share: share) { face }
+            } else {
+                Button(action: action) { face }
+            }
         }
         .buttonStyle(CheinDockButtonStyle(.glass))
         .accessibilityLabel(Text(label.text(lang)))
+    }
+
+    private var face: some View {
+        Image(systemName: "square.and.arrow.up")
+            .font(.chein(.body, weight: .semibold))
     }
 }
 
@@ -798,9 +823,16 @@ struct L17TplStateBlock: View {
     }
 }
 
+/// A text link that keeps a 44 pt hit area without adding to the line's height (proto `.r2a-status button`, `.r2-hero-meta`).
+enum L17TplHit {
+    static var outset: CGFloat { CheinRadius.s }
+}
+
 /// `.r2a-status`: a dot + word, and a trailing accent link.
 struct L17TplStatusLine: View {
     let tint: Color
+    /// 未通过: the kit's diamond (`CheinStatusDot`), because a state is never red.
+    var diamond = false
     let word: CheinCopy
     var link: CheinCopy?
     var action: (() -> Void)?
@@ -809,15 +841,25 @@ struct L17TplStatusLine: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Circle().fill(tint).frame(width: 8, height: 8).accessibilityHidden(true)
+            Group {
+                if diamond {
+                    Rectangle().fill(tint).rotationEffect(.degrees(45)).scaleEffect(0.8)
+                } else {
+                    Circle().fill(tint)
+                }
+            }
+            .frame(width: 8, height: 8)
+            .accessibilityHidden(true)
             Text(word.text(lang)).foregroundStyle(CheinPaper.ink2)
             Spacer(minLength: 0)
             if let link, let action {
                 Button(action: action) {
+                    // proto .r2a-status: the row is as tall as its 15 pt line; the 44 pt hit area reaches past it.
                     Text(link.text(lang))
                         .foregroundStyle(CheinColor.accent)
-                        .frame(minHeight: CheinHit.minimum)
+                        .padding(.vertical, L17TplHit.outset)
                         .contentShape(Rectangle())
+                        .padding(.vertical, -L17TplHit.outset)
                 }
                 .buttonStyle(L17PressStyle())
             }

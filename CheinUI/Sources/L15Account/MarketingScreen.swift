@@ -38,11 +38,8 @@ struct MarketingScreen: View {
                 .padding(.vertical, -(CheinSpace.rowHeight - CheinHit.minimum) / 2)
             ScrollView {
                 VStack(spacing: 0) {
-                    // proto marketing `.lt`: 营销消息 at 30 pt, no subtitle.
-                    AccountLargeTitle(
-                        title: C("营销消息", "Marketing messages"),
-                        style: .title1
-                    )
+                    // 营销消息, no subtitle; the large title of the pages around it (pictures 27).
+                    AccountLargeTitle(title: C("营销消息", "Marketing messages"))
                     content
                 }
             }
@@ -73,7 +70,7 @@ struct MarketingScreen: View {
             AccountStatus(
                 systemImage: "person",
                 title: C("登录后查看", "Sign in to view"),
-                detail: C("登录城瘾，同步你的票夹、俱乐部和城市印记", "Sign in to Chein to sync your Tickets, clubs, and city stamps"),
+                detail: C("登录城瘾，同步你的票夹、俱乐部和城市印记", "Sign in to Chein to sync your ticket wallet, clubs, and city stamps"),
                 actionTitle: C("登录", "Sign in")
             ) { hub.go(CheinLink.to("login")) }
         } else if phase == "loading" {

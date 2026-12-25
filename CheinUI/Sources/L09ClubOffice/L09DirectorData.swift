@@ -236,7 +236,7 @@ public struct L09DirDesk: Sendable, Equatable {
 }
 
 /// The hero's cover and dates from the event's own read (`api/activity/info`); a part is nil when the read has no value.
-public struct L09DirHero: Sendable, Equatable {
+public struct L09DirHeroInfo: Sendable, Equatable {
     /// An https address.
     public let coverURL: String?
     /// 12月26日 – 12月27日
@@ -323,10 +323,10 @@ public struct L09DirLiveState: Sendable, Equatable {
     /// The privacy-safe recap export as text, nil when it could not be made.
     func l09DirectorRecapExport(activityID: Int) async -> String?
     /// The hero's cover and dates (the event read); nil when it fails. The console never waits for it.
-    func l09DirectorHero(activityID: Int) async -> L09DirHero?
+    func l09DirectorHero(activityID: Int) async -> L09DirHeroInfo?
 }
 
 public extension L09DirectorData {
     /// Default: no event read; the hero keeps the raised ground and no date line.
-    func l09DirectorHero(activityID: Int) async -> L09DirHero? { nil }
+    func l09DirectorHero(activityID: Int) async -> L09DirHeroInfo? { nil }
 }

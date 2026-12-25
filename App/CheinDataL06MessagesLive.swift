@@ -93,6 +93,7 @@ final class L06MessagesLive: L06MessagesData {
         var commentsFailed = false
         do {
             let page: SquareCommentPage = try await reader.squareComments(route: route, pageNumber: 1)
+            let deletion: SquareDeletionCoordinator = SquarePlayerDeletionHost.coordinator(session)
             for comment in page.items {
                 guard comment.lifecycle != "DELETED" else { continue }
                 guard comment.approvalState == "VISIBLE" || comment.memberID == viewer else { continue }
@@ -100,7 +101,12 @@ final class L06MessagesLive: L06MessagesData {
                 guard !body.isEmpty else { continue }
                 comments.append(L06LiveComment(id: comment.id, authorID: comment.memberID, authorName: comment.nickname ?? "",
                                                body: body, when: comment.createTime,
-                                               likes: comment.likeCount, liked: comment.isLiked == 1))
+                                               likes: comment.likeCount, liked: comment.isLiked == 1,
+                                               parentID: comment.parentID, rootID: comment.rootID,
+                                               visible: comment.lifecycle == "PUBLISHED" && comment.approvalState == "VISIBLE",
+                                               mine: Self.isOwn(comment, viewer: viewer),
+                                               deletable: Self.isOwn(comment, viewer: viewer)
+                                                   && Self.offersDelete(comment, post: post, deletion: deletion)))
             }
         } catch {
             commentsFailed = true
@@ -110,8 +116,22 @@ final class L06MessagesLive: L06MessagesData {
                                topic: topic, body: post.contents ?? "", when: post.createTime,
                                likes: post.likeCount, comments: post.commentCount, reposts: post.repostCount,
                                liked: post.isLiked == 1, mine: viewer != nil && post.memberID == viewer,
-                               canComment: post.viewerCanComment)
+                               canComment: post.viewerCanComment,
+                               commentsOpen: post.lifecycle == "PUBLISHED" && post.commentPolicy != "OFF")
         return .loaded(L06LivePostDetail(post: live, comments: comments, commentsFailed: commentsFailed))
+    }
+
+    private static func isOwn(_ comment: SquareComment, viewer: Int?) -> Bool {
+        guard let viewer, viewer > 0 else { return false }
+        return comment.memberID == viewer
+    }
+
+    /// The old screen's 删除 on one's own comment (`SquareDetailView` comment row): a versioned community comment whose
+    /// target the deletion writer allows, or an old-square comment (`POST api/comment/delete`).
+    private static func offersDelete(_ comment: SquareComment, post: SquarePost, deletion: SquareDeletionCoordinator) -> Bool {
+        if comment.generation == .legacySquare { return true }
+        guard let target = SquareDeletionTarget(post: post, comment: comment) else { return false }
+        return deletion.isAllowed(target)
     }
 
     private static func failure(_ error: Error) -> L06LivePostFailure {
@@ -352,6 +372,11 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     private weak var session: AppSession?
     /// The engine's history reducer per conversation (validates pages and keeps the cursor).
     private var histories: [Int: MessagingHistory] = [:]
+    /// Who blocked whom, as last said by the server for a conversation (`MessagingPage`).
+    private var blocks: [Int: (either: Bool?, mine: Bool?)] = [:]
+    /// Conversations the server refused, closed or that were deleted here: never shown from memory again until it
+    /// answers with their messages. The history itself stays, a closed chat on screen still needs it (举报).
+    private var refused: Set<Int> = []
     private var rows: [Int: MessagingConversation] = [:]
     /// When `rows` was read. One list read serves `U3ChatLiveEntry` and the store's `open()` together, no longer.
     private var rowsReadAt: Date?
@@ -382,6 +407,8 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         guard key != now else { return }
         key = now
         histories = [:]
+        blocks = [:]
+        refused = []
         rows = [:]
         rowsReadAt = nil
         heldAttachment = [:]
@@ -423,6 +450,8 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             var history = (fresh ? nil : histories[id]) ?? MessagingHistory(conversationID: id)
             if fresh || histories[id] == nil { try history.replace(with: page) } else { try history.mergeLatest(page) }
             histories[id] = history
+            blocks[id] = (page.blocked, page.blockedByMe)
+            refused.remove(id)
             settleSentPicture(conversationID: id, page: page)
             // The newest messages were read: a create without an answer past its closing time, or a day old, is let go
             // when none of this person's polls among them has its key (nil while one of them is not read yet).
@@ -440,8 +469,18 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             return .loaded(U3ChatLivePage(messages: page.messages.map { Self.message($0, accountID: accountID) },
                                           hasMore: history.hasMore, blocked: page.blocked, blockedByMe: page.blockedByMe))
         } catch {
-            return .failed(readFailure(error, account: captured))
+            let failure = readFailure(error, account: captured)
+            if [.missing, .denied, .closed].contains(failure), still(captured) { refused.insert(id) }
+            return .failed(failure)
         }
+    }
+
+    func remembered(conversationID id: Int) -> U3ChatLiveMemory? {
+        sync()
+        guard id > 0, let session, session.account != nil, !refused.contains(id), let history = histories[id] else { return nil }
+        let page = U3ChatLivePage(messages: history.messages.map { Self.message($0, accountID: accountID) },
+                                  hasMore: history.hasMore, blocked: blocks[id]?.either, blockedByMe: blocks[id]?.mine)
+        return U3ChatLiveMemory(conversation: rows[id].map(Self.conversation), page: page)
     }
 
     func older(conversationID id: Int) async -> U3ChatLiveRead {
@@ -631,7 +670,14 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         guard let session, let owner = session.imSafetyCoordinator(for: id) else { return .unavailable }
         owner.cancelReview()
         guard owner.review(.hide(conversationID: id)) else { return .unavailable }
-        return await run(owner)
+        let outcome = await run(owner)
+        if outcome == .done { forget(conversationID: id) }
+        return outcome
+    }
+
+    func forget(conversationID id: Int) {
+        sync()
+        refused.insert(id)
     }
 
     private func run(_ owner: IMSafetyCoordinator) async -> U3ChatLiveOutcome {
@@ -1323,6 +1369,7 @@ final class U3ChannelLiveAdapter: U3ChannelLiveData {
         }
         guard case .acknowledged = owner.visibleState else { return false }
         rows[id] = nil
+        CheinData.resolve((any U3ChatLiveData).self)?.forget(conversationID: id)
         return true
     }
 

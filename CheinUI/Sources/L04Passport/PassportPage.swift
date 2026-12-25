@@ -65,7 +65,7 @@ struct PassportPage: View {
                 L04Header(title: L04Copy.passport, showsShare: !isLive && (mode == "normal" || mode == "mist"), titleSpacing: 0)
                 switch mode {
                 case "loading":
-                    loading.padding(.top, 6)
+                    loading.padding(.top, 16)
                 case "error":
                     // Reference roam-passport@error / @signed-out: the halo box, no card.
                     L04StateBox(
@@ -84,10 +84,11 @@ struct PassportPage: View {
                         style: .halo
                     ) { session.open(CheinLink.to("login")) }
                 case "mist":
-                    streak.padding(.top, 4)
+                    // Pictures 27: 26 pt from the large title to the first card, as on the L16 pages (the bar ends ~10 above).
+                    streak.padding(.top, 14)
                     mist.padding(.top, 24)
                 default:
-                    streak.padding(.top, 4)
+                    streak.padding(.top, 14)
                     if isLive == false { book.padding(.top, 24) }
                     stats.padding(.top, 26)
                     mine
@@ -221,7 +222,8 @@ struct PassportPage: View {
         ]
         // A reading the server did not send is left out (no placeholder).
         if let km {
-            items.append(CheinPaperStat(L04Copy.km.text(lang), value: km, unit: "km") { session.open(CheinLink.to("roam-history")) })
+            // The label is the unit (HTML `38.2` over 公里), so the figure has no km beside it.
+            items.append(CheinPaperStat(L04Copy.km.text(lang), value: km) { session.open(CheinLink.to("roam-history")) })
         }
         if let shops {
             items.append(CheinPaperStat(L04Copy.shopCount.text(lang), value: shops) { session.open(CheinLink.to("roam-nearby")) })
@@ -374,7 +376,7 @@ struct PassportPage: View {
         guard let live else { return L04Copy.streakTitle }
         // A streak the server did not send is not shown as 0 days.
         guard let days = live.streakDays else { return CheinCopy(zh: "连续漫游", en: "Roam streak") }
-        return CheinCopy(zh: "连续漫游 \(days) 天", en: "Roam streak \(days) days")
+        return CheinCopy(zh: "连续漫游 \(days) 天", en: "\(days)-day roam streak")
     }
 
     private var streakTomorrow: CheinCopy? {

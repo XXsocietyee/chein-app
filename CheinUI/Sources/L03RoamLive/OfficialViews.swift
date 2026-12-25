@@ -40,7 +40,8 @@ struct OfficialRoutesPage: View {
                     }
                 }
             } else if shown == "empty" {
-                L03StateBox(symbol: "tray", title: L03Text.noRoutes.text(lang))
+                // roam.js 395 `xcxArt`: the empty drawing and one line.
+                CheinEmptyArt(L03Text.noRoutes.text(lang))
             } else {
                 list
             }
@@ -84,7 +85,7 @@ struct OfficialRoutesPage: View {
         case .failed:
             // Native behaviour 7: a failed pull keeps the routes on screen and says so once.
             if refreshing && liveRoutes != nil && (mode == "normal" || mode == "empty") {
-                chrome.say(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again."), lang)
+                chrome.say(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"), lang)
             } else {
                 mode = "error"
             }
@@ -302,9 +303,8 @@ struct OfficialRoutePage: View {
                     }
                 }
             } else if shown == "notfound" {
-                L03StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L03Text.gone.text(lang), actionTitle: L03OfficialFixture.otherRoutes.text(lang)) {
-                    chrome.pop()
-                }
+                // roam.js 418 `xcxArt`: the empty drawing and one line, no action (the system back leaves).
+                CheinEmptyArt(L03Text.gone.text(lang))
             } else {
                 detail
             }
@@ -318,7 +318,10 @@ struct OfficialRoutePage: View {
         .toolbar {
             // R4: the share button sits top-right (nav `right: share`).
             // F10: the share sheet has no real target for a live route (needs a route share link); live hides it.
-            if (shown == "normal" || shown == "no-nodes" || keepsHead) && L03Wire.data == nil {
+            // Pictures 27: no share while the route is still loading or failed (the kept head is only its name).
+            // A share must carry the route: without a route link only the preview shares (its prototype sheet), and
+            // Release draws no 分享.
+            if isDetail && L03Wire.data == nil && CheinData.samplesAllowed {
                 ToolbarItem(placement: .l03Trail) {
                     Button { present(.share) } label: {
                         Image(systemName: "square.and.arrow.up")
@@ -391,8 +394,10 @@ struct OfficialRoutePage: View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 4) {
                     L03R4Kick(text: L03OfficialFixture.kicker.text(lang) + route.city.text(lang))
+                    // `.r4-moment`: the 32 pt serif at 900, as roam-record's title (`CheinPlayMoment`), pictures 27.
                     Text(route.name.text(lang))
-                        .font(.chein(.largeTitle, weight: .bold))
+                        .font(.cheinSerif(32, relativeTo: .largeTitle))
+                        .tracking(CheinPaperMetric.serifTracking)
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
@@ -463,6 +468,7 @@ struct OfficialRoutePage: View {
                 } label: { row }
                 .buttonStyle(L03R4RowStyle())
                 .accessibilityLabel(stopLabel(stop))
+                .cheinMenuSource()
             } else {
                 row.accessibilityElement(children: .combine)
                     .accessibilityLabel(stopLabel(stop))
@@ -530,8 +536,8 @@ enum L03OfficialAlong {
 /// official-routes copy and catalog fixtures (`ROUTES` in zzzz-r4-1219f.js); fixtures show only without live data.
 enum L03OfficialFixture {
     static let cityRoutes = CheinCopy(zh: "城市线路", en: "City routes")
-    static let moreTopics = CheinCopy(zh: "更多主题", en: "More topics")
-    static let topicSuffix = CheinCopy(zh: " · 主题", en: " · Topic")
+    static let moreTopics = CheinCopy(zh: "更多主题", en: "More themes")
+    static let topicSuffix = CheinCopy(zh: " · 主题", en: " · Theme")
     static let xmasLine = CheinCopy(zh: "10 座城 · 88 棵树", en: "10 cities · 88 trees")
     /// F10: live has no city/tree counts for the xmas hunt, so the stamp names the event instead.
     static let xmasLiveLine = CheinCopy(zh: "节日活动", en: "Holiday event")

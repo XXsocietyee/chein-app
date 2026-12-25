@@ -34,8 +34,23 @@ enum ClubEventLookup {
             self.month = Self.clean(month)
         }
 
+        /// An id param that is not an id (`strict` only): the asked event is not there, never another one.
+        var broken = false
+
         init(params: [String: String]) {
             self.init(activityID: params["activityId"], topicID: params["topicId"], month: params["month"])
+        }
+
+        /// `strict`: a route from outside the lane (a link, an invitation), where only positive whole numbers count as
+        /// ids and only `yyyy-MM` as a month (`L08Launch`).
+        init(params: [String: String], strict: Bool) {
+            guard strict else {
+                self.init(params: params)
+                return
+            }
+            self.init(activityID: L08Launch.id(params["activityId"]), topicID: L08Launch.id(params["topicId"]),
+                      month: L08Launch.month(params["month"]))
+            broken = L08Launch.broken(params)
         }
 
         private static func clean(_ text: String?) -> String? {
@@ -48,6 +63,7 @@ enum ClubEventLookup {
     /// club-events rows. An activity id is looked up only among the sessions, a topic id only among the club-events rows.
     static func find(_ ask: Ask, sessionRows: [ClubDatesSession]?, events: [L08MeetEvent], now: Date,
                      phone: TimeZone = .current) -> ClubEventShown? {
+        if ask.broken { return nil }
         if let activityID = ask.activityID {
             guard let rows = sessionRows else { return nil }
             return session(activityID, in: rows, now: now, phone: phone)
@@ -132,7 +148,8 @@ enum ClubEventLookup {
     /// "主理人 · 俱乐部", empty while no club is loaded (never a sample name).
     static func hostLine(_ club: L08MeetClub?) -> CheinCopy {
         guard let club else { return CheinCopy(zh: "", en: "") }
-        return CheinCopy(zh: "\(club.host.zh) · \(club.name.zh)", en: "\(club.host.en) · \(club.name.en)")
+        // Only the parts the server sent: no dot left over from a missing host.
+        return L08LiveText.joined([club.host, club.name])
     }
 }
 

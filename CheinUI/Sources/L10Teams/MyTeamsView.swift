@@ -240,8 +240,9 @@ struct MyTeamsView: View {
                 invites.insert(invite, at: 0)
             }
             openInvite = invite
-        case .wrongCode(let message):
-            session.say(message.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "邀请已失效", en: "Invitation expired"), lang)
+        case .wrongCode:
+            // Our own words, never the server's sentence.
+            session.say(CheinCopy(zh: "邀请已失效", en: "Invitation expired"), lang)
         case .signedOut:
             // After a sign-in the code is used once: a second refusal shows the lock, the sign-in is not opened again.
             gate.refused(code: resumed ? nil : code)
@@ -251,11 +252,12 @@ struct MyTeamsView: View {
                 router.to(CheinLink.to("login"))
             }
         case .failed:
-            session.say(CheinCopy(zh: "邀请打开失败，请稍后重试", en: "Couldn't open the invite. Try again later."), lang)
+            session.say(CheinCopy(zh: "邀请打开失败，请稍后重试", en: "Couldn't open the invite. Try again later"), lang)
         }
     }
 
-    private static let wrongCode = CheinCopy(zh: "加入码不正确", en: "Incorrect code")
+    /// zz-invite-1219d.js `teamJoinCode` error line.
+    private static let wrongCode = CheinCopy(zh: "加入码不对，检查一下再试", en: "That code didn’t match — check it and try again")
 
     private static func previewInviteStatus(_ state: String) -> L10ReceivedInvite.Status? {
         switch state {
@@ -315,8 +317,8 @@ struct MyTeamsView: View {
                 }
                 foundInvite = invite
                 joinCodeShown = false
-            case .wrongCode(let message):
-                joinCodeError = message ?? Self.wrongCode.text(lang)
+            case .wrongCode:
+                joinCodeError = Self.wrongCode.text(lang)
                 session.feel(.error)
             case .signedOut:
                 // The typed code waits for the sign-in and is looked up once after it.
@@ -396,16 +398,17 @@ struct MyTeamsView: View {
                 session.say(CheinCopy(zh: "队伍已满", en: "Team is full"), lang)
             case .ended:
                 session.feel(.warning)
-                session.say(CheinCopy(zh: "活动已结束", en: "The event has ended"), lang)
-            case .rejected(let message):
+                session.say(CheinCopy(zh: "队伍已结束", en: "Team has ended"), lang)
+            case .rejected(let message, let code):
                 session.feel(.error)
-                session.say(CheinCopy(zh: message ?? "暂时不能加入，请稍后再试", en: message ?? "Can't join right now. Try again later."), lang)
+                session.say(L10Refusal.words(code: code, message: message, else:
+                    CheinCopy(zh: "暂时不能加入，请稍后再试", en: "Can't join right now. Try again later")), lang)
             case .notSent:
                 session.feel(.error)
-                session.say(CheinCopy(zh: "暂时不能加入，请稍后再试", en: "Can't join right now. Try again later."), lang)
+                session.say(CheinCopy(zh: "暂时不能加入，请稍后再试", en: "Can't join right now. Try again later"), lang)
             case .unknown:
                 session.feel(.warning)
-                session.say(CheinCopy(zh: "结果待确认，请稍后在“我的队伍”查看", en: "Result not confirmed yet. Check My teams later."), lang)
+                session.say(CheinCopy(zh: "结果未确认，请稍后在“我的队伍”查看", en: "Result not confirmed. Check My teams later"), lang)
             case .signedOut:
                 openInvite = nil
                 router.to(CheinLink.to("login"))
@@ -1027,7 +1030,9 @@ struct MyTeamsView: View {
                     faceStack(row.faces)
                     VStack(alignment: .leading, spacing: 2) {
                         L10Text(copy: row.name, style: .subhead, weight: .bold)
-                        L10Text(copy: row.subtitle, style: .footnote, color: CheinPaper.ink2)
+                        if !row.subtitle.text(lang).isEmpty {
+                            L10Text(copy: row.subtitle, style: .footnote, color: CheinPaper.ink2)
+                        }
                     }
                     Spacer(minLength: 0)
                     L10DotWord(text: row.badge.text(lang), color: dotColor(row.tone), style: .subhead)
@@ -1079,7 +1084,9 @@ struct MyTeamsView: View {
     /// The member line and the room for 进入队伍 under it at accessibility sizes, so the button never covers the line.
     private var memberLine: AnyLayout { memberLineLayout(spacing: CheinRadius.s) }
 
-    /// `spacing` nil: the system spacing of a plain `HStack` (the nearby row).
+    /// The nearby row: the system spacing of a plain `HStack`.
+    private var nearbyLine: AnyLayout { memberLineLayout(spacing: nil) }
+
     private func memberLineLayout(spacing: CGFloat?) -> AnyLayout {
         typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
@@ -1123,7 +1130,7 @@ struct MyTeamsView: View {
                         style: .subhead
                     )
                 }
-                memberLineLayout(spacing: nil) {
+                nearbyLine {
                     L10Text(copy: team.members, style: .footnote, color: CheinPaper.ink2)
                     if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     // The room 在地图上看 (the overlay) takes: beside the line, or its own row at accessibility sizes.
@@ -1341,13 +1348,14 @@ private struct MyTeam: Identifiable, Equatable {
     static func live(_ row: L10TeamRowData) -> MyTeam {
         var team: MyTeam = liveRow(row)
         // The leader's letter when the row names the leader (an application); every other member a neutral face.
-        team.liveFaces = L10FaceMark.live(count: row.joinedCount, names: row.leaderName.map { [$0] } ?? [])
+        team.liveFaces = L10FaceMark.live(count: row.joinedCount, names: row.leaderName.map { [$0] } ?? [],
+                                          pictures: [row.leaderAvatar?.absoluteString])
         return team
     }
 
     private static func liveRow(_ row: L10TeamRowData) -> MyTeam {
         let name = CheinCopy(zh: row.title, en: row.title)
-        let subtitle = CheinCopy(zh: row.subtitle, en: row.subtitle)
+        let subtitle: CheinCopy = L10LiveCopy.myTeamsLine(row)
         let members: CheinCopy = L10LiveCopy.teamed(joined: row.joinedCount, max: row.maxMembers)
         let faces: Int = max(1, row.joinedCount ?? 1)
         switch row.group {
@@ -1370,8 +1378,7 @@ private struct MyTeam: Identifiable, Equatable {
                           members: members, action: CheinCopy(zh: "撤回申请", en: "Withdraw request"),
                           kind: .withdraw, faceCount: faces)
         case .bad:
-            return MyTeam(id: row.id, name: name,
-                          subtitle: row.subtitle.isEmpty ? CheinCopy(zh: "不能再申请这支队伍", en: "You can't apply to this team again") : subtitle,
+            return MyTeam(id: row.id, name: name, subtitle: subtitle,
                           badge: CheinCopy(zh: "未通过", en: "Not approved"), tone: .danger,
                           members: members, action: CheinCopy(zh: "看附近队伍", en: "See nearby teams"),
                           kind: .nearby, faceCount: faces)
@@ -1489,15 +1496,11 @@ private struct NearbyTeam: Identifiable {
     init(live row: L10NearbyTeamData) {
         id = row.id
         name = CheinCopy(zh: row.title, en: row.title)
-        subtitle = row.leaderName.isEmpty
-            ? CheinCopy(zh: "队长", en: "Captain")
-            : CheinCopy(zh: "队长 \(row.leaderName)", en: "Captain \(row.leaderName)")
-        let count: CheinCopy = L10LiveCopy.teamed(joined: row.joinedCount, max: row.maxMembers)
-        if let distance = L10LiveCopy.distance(row.distanceMeters), let near = L10LiveCopy.distance(row.distanceMeters, lang: .zh) {
-            members = CheinCopy(zh: "\(count.zh) · \(near)", en: "\(count.en) · \(distance)")
-        } else {
-            members = count
-        }
+        // team.js `队长 小鹿`; a leader without a name is 城瘾玩家.
+        let leader: CheinCopy = L10LiveCopy.person(row.leaderName)
+        subtitle = CheinCopy(zh: "队长 \(leader.zh)", en: "Captain \(leader.en)")
+        // team.js `已组 2/4 · 1.2 km`: the distance in m / km in both languages.
+        members = L10LiveCopy.teamedNear(joined: row.joinedCount, max: row.maxMembers, meters: row.distanceMeters)
         applied = row.applied
         canApply = row.canApply
         needsTicket = row.needsTicket

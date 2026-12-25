@@ -419,6 +419,7 @@ enum L03Entry: Equatable {
 struct L03Root: View {
     @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLocalBack) private var localBack
+    @Environment(\.cheinPushedPage) private var pushedPage
     let pageID: String
     let state: String
     var params: [String: String] = [:]
@@ -496,7 +497,8 @@ struct L03Root: View {
             .navigationTitle((isRoute ? L03Text.routeDetail : L03Text.spot).text(lang))
             .l03LargeNav()
             .toolbar {
-                if root {
+                // lane-back-1224: a lane root that another lane pushed has the system back already.
+                if L03Back.drawsOwnBack(isRoot: root, pushed: pushedPage, enabled: true, canExit: true) {
                     ToolbarItem(placement: .l03Lead) {
                         CheinBackButton { close(root) }
                     }
@@ -650,8 +652,7 @@ struct L03GlassButton: View {
             taps += 1
             action()
         }         label: {
-            Image(systemName: symbol)
-                .font(.chein(.body, weight: .semibold))
+            L03Glyph(symbol, .body, weight: .semibold)
                 .foregroundStyle(lit ? CheinColor.success : CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background {
@@ -688,8 +689,7 @@ struct L03RoundButton: View {
             taps += 1
             action()
         } label: {
-            Image(systemName: symbol)
-                .font(.chein(.title3, weight: .bold))
+            L03Glyph(symbol, .title3, weight: .bold)
                 .foregroundStyle(icon)
                 .frame(width: side, height: side)
                 .background(fill, in: Circle())
@@ -729,8 +729,7 @@ struct L03Banner: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            Image(systemName: symbol)
-                .font(.chein(.body, weight: .semibold))
+            L03Glyph(symbol, .body, weight: .semibold)
                 .foregroundStyle(ink)
             Text(text)
                 .font(.chein(.footnote))
@@ -779,8 +778,7 @@ struct L03StateBox: View {
     var body: some View {
         VStack(spacing: CheinSpace.cardGap) {
             if icon {
-                Image(systemName: symbol)
-                    .font(.chein(.title2, weight: .semibold))
+                L03Glyph(symbol, .title2, weight: .semibold)
                     .foregroundStyle(CheinColor.textSecondary)
                     .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                     .background(CheinColor.surface, in: Circle())
@@ -913,8 +911,7 @@ struct L03CellIcon: View {
     let symbol: String
 
     var body: some View {
-        Image(systemName: symbol)
-            .font(.chein(.title3))
+        L03Glyph(symbol, .title3)
             .foregroundStyle(CheinColor.textPrimary)
             .frame(width: 40, height: 40)
             .background(CheinColor.primaryFill.opacity(0.08), in: Circle())
@@ -1024,18 +1021,45 @@ struct L03BackToolbar: ViewModifier {
     var isRoot: Bool
     var enabled: Bool
     @EnvironmentObject private var chrome: L03Chrome
+    /// The lane root itself was pushed by another lane (the frame): the system back is already in the bar.
+    @Environment(\.cheinPushedPage) private var pushed
 
     func body(content: Content) -> some View {
         content
-            // A pushed page keeps the system back; the lane root draws one only when it can exit.
-            .l03HideSystemBack(isRoot || !enabled)
+            // A pushed page keeps the system back (lane-back-1224: the lane's first page too, when another lane pushed
+            // it); a lane root at the bottom of its stack draws one only when it can exit.
+            .l03HideSystemBack(L03Back.hidesSystemBack(isRoot: isRoot, pushed: pushed, enabled: enabled))
             .toolbar {
-                if enabled && isRoot && chrome.canExit {
+                if L03Back.drawsOwnBack(isRoot: isRoot, pushed: pushed, enabled: enabled, canExit: chrome.canExit) {
                     ToolbarItem(placement: .l03Lead) {
                         CheinBackButton { chrome.pop() }
                     }
                 }
             }
+    }
+}
+
+/// One back on a lane page: the system back on every pushed page, the lane's own only on a root nothing pushed.
+enum L03Back {
+    static func hidesSystemBack(isRoot: Bool, pushed: Bool, enabled: Bool) -> Bool {
+        (isRoot && !pushed) || !enabled
+    }
+
+    static func drawsOwnBack(isRoot: Bool, pushed: Bool, enabled: Bool, canExit: Bool) -> Bool {
+        enabled && isRoot && !pushed && canExit
+    }
+
+    /// The edge swipe of a page that hides the bar (full-screen maps, the walk): on whenever a system back would pop
+    /// the page (pushed by this lane, or the lane's first page pushed by another lane), held where the page's own back
+    /// asks first (`asks`), UIKit's rule (nil) at the bottom of a stack.
+    static func swipe(isRoot: Bool, pushed: Bool, asks: Bool = false) -> Bool? {
+        if asks { return false }
+        return !isRoot || pushed ? true : nil
+    }
+
+    /// roam-session: the back asks (离开) on the live walk; signed out and on the recap it pops at once.
+    static func sessionAsks(_ shown: String) -> Bool {
+        shown != "signed-out" && shown != "recap"
     }
 }
 
@@ -1095,8 +1119,7 @@ struct L03IconButton: View {
                 action()
             } label: {
                 HStack(spacing: L03Measure.tight) {
-                    Image(systemName: symbol)
-                        .font(.chein(.body, weight: .semibold))
+                    L03Glyph(symbol, .body, weight: .semibold)
                     Text(title)
                         .font(.chein(.body, weight: .semibold))
                         .multilineTextAlignment(.center)
@@ -1303,4 +1326,27 @@ struct L03HaloTile: View {
 private var l03ConfirmInk: Color {
     if #available(iOS 26.0, macOS 26.0, *) { return CheinColor.primaryText }
     return CheinColor.textPrimary
+}
+
+/// A lane symbol by its SF name, at a text style. `mappin` is the HTML's drop pin (`ic('pin')`), drawn by the kit's
+/// `CheinPin`: the prototype has no needle pin. Takes the foreground style like the symbol it stands for.
+struct L03Glyph: View {
+    let symbol: String
+    let style: CheinTextStyle
+    var weight: Font.Weight? = nil
+
+    init(_ symbol: String, _ style: CheinTextStyle, weight: Font.Weight? = nil) {
+        self.symbol = symbol
+        self.style = style
+        self.weight = weight
+    }
+
+    var body: some View {
+        if symbol == "mappin" {
+            CheinPin(style: style)
+        } else {
+            Image(systemName: symbol)
+                .font(.chein(style, weight: weight))
+        }
+    }
 }

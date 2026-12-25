@@ -134,6 +134,10 @@ private func once(date: String, time: String, phone: String, input: L09EventOpsZ
     #expect(L09EventOpsZone.displayZone(sessionZone: "Asia/Shanghai", phone: phone).identifier == "Asia/Shanghai")
     #expect(L09EventOpsZone.displayZone(sessionZone: "Europe/Paris", phone: phone).identifier == "Europe/Paris")
     #expect(L09EventOpsZone.displayZone(sessionZone: "Nowhere/Zone", phone: phone).identifier == phone.identifier)
+    // QA-437: a session without a zone is Beijing time in the China market, wherever the phone is.
+    #expect(L09EventOpsZone.displayZone(sessionZone: nil, phone: phone, market: "CN").identifier == "Asia/Shanghai")
+    #expect(L09EventOpsZone.displayZone(sessionZone: nil, phone: phone, market: "US").identifier == phone.identifier)
+    #expect(L09EventOpsZone.displayZone(sessionZone: "Europe/Paris", phone: phone, market: "CN").identifier == "Europe/Paris")
     // 2026-12-13 19:30 China time.
     let text = L09EventOpsZone.sessionText(moment("2026-12-13T11:30:00Z"), zone: zone("Asia/Shanghai"), phone: zone("Asia/Shanghai"))
     #expect(text.zh == "12月13日 周日 19:30")

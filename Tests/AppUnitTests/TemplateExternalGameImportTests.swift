@@ -231,6 +231,18 @@ final class TemplateExternalGameImportTests: XCTestCase {
         XCTAssertEqual(TemplateGameplayPickerSheet.activeItem(for: draft).id, Machine.externalItemID)
     }
 
+    /// App 传感器 can never be completed: no new choice, but a template that has it still shows it and can leave it.
+    @MainActor func testPickerListsSensorOnlyForATemplateThatHasIt() {
+        for method in TemplateAuthoringMethod.allCases {
+            let ids = TemplateGameplayPickerSheet.catalogItems(current: method).map(\.id)
+            XCTAssertEqual(ids.contains("method.sensor"), method == .sensor)
+            XCTAssertTrue(ids.contains("method.gps"))
+        }
+        var draft = TemplateAuthoringDraft(title: "T")
+        draft.validationMethod = .sensor
+        XCTAssertEqual(TemplateGameplayPickerSheet.activeItem(for: draft).id, "method.sensor")
+    }
+
     // MARK: Helpers
 
     private func completeDraft() -> TemplateAuthoringDraft {

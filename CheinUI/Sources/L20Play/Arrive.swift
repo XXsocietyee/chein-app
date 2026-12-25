@@ -191,7 +191,7 @@ struct PlayArrivePage: View {
 
     private var offline: some View {
         VStack(alignment: .leading, spacing: PlayMeasure.visitGap) {
-            VisitNotice(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time", role: .destructive, system: "wifi.slash")
+            VisitNotice(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection. Showing what was saved last time", role: .destructive, system: "wifi.slash")
                 .padding(.horizontal, CheinSpace.side)
             VerificationCard {
                 Txt("网络没连上", style: .title3, weight: .bold)
@@ -299,7 +299,7 @@ struct AppealSheet: View {
             CheinTextField(
                 CheinCopy(zh: "说明", en: "Details").text(lang),
                 text: $session.appealText,
-                helper: CheinCopy(zh: "例如：我站在老码头 3 号门口，定位一直漂到江对岸", en: "e.g. I was at gate 3 of the old pier and the location kept jumping across the river").text(lang),
+                helper: CheinCopy(zh: "例如：我站在老码头 3 号门口，定位一直漂到江对岸", en: "e.g. I was at gate 3 of the Old Dock and the location kept jumping across the river").text(lang),
                 limit: 200,
                 rule: CheinFieldRule(minLength: 6, message: CheinCopy(zh: "至少 6 个字，说清楚当时的情况", en: "At least 6 characters — say what happened")),
                 multiline: true
@@ -359,6 +359,8 @@ struct PlayScanPage: View {
                     .scrollBounceBehavior(.basedOnSize)
                 }
             }
+            // The dark layer belongs to the page, not to the scroll view (which clipped it under the bar).
+            .modifier(L20ScanDim())
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CheinColor.ground.ignoresSafeArea())
@@ -422,7 +424,7 @@ struct PlayScanPage: View {
                 refusal = message.isEmpty ? nil : message
                 session.setState("invalid")
             case .pending:
-                session.report(L20Copy.both("已提交，等待确认", "Sent. Awaiting confirmation"), haptic: .warning)
+                session.report(L20Copy.both("已提交，等待确认", "Sent, awaiting confirmation"), haptic: .warning)
             case .unavailable:
                 session.report(L20Copy.both("这一站现在不能扫码到达", "This stop can't take a code right now"), haptic: .warning)
             }
@@ -573,20 +575,6 @@ struct PlayScanPage: View {
             .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s)
         }
         .padding(.horizontal, CheinSpace.titleToContent)
-        .backgroundPreferenceValue(L20PlayScanHoleKey.self) { anchor in
-            GeometryReader { geo in
-                if let anchor {
-                    let hole = geo[anchor]
-                    Path { path in
-                        path.addRect(CGRect(x: -2000, y: -2000, width: geo.size.width + 4000, height: geo.size.height + 4000))
-                        path.addRoundedRect(in: hole, cornerSize: CGSize(width: L20PlayScanFrame.radius, height: L20PlayScanFrame.radius), style: .continuous)
-                    }
-                    .fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
-                    .allowsHitTesting(false)
-                }
-            }
-            .accessibilityHidden(true)
-        }
     }
 
     private func round(_ system: String, _ label: String, on: Bool, action: @escaping () -> Void) -> some View {
@@ -726,20 +714,7 @@ struct PlayProofPage: View {
                 .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s)
             }
             .padding(.horizontal, CheinSpace.titleToContent)
-            .backgroundPreferenceValue(L20PlayScanHoleKey.self) { anchor in
-                GeometryReader { geo in
-                    if let anchor {
-                        let hole = geo[anchor]
-                        Path { path in
-                            path.addRect(CGRect(x: -2000, y: -2000, width: geo.size.width + 4000, height: geo.size.height + 4000))
-                            path.addRoundedRect(in: hole, cornerSize: CGSize(width: L20PlayScanFrame.radius, height: L20PlayScanFrame.radius), style: .continuous)
-                        }
-                        .fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
-                        .allowsHitTesting(false)
-                    }
-                }
-                .accessibilityHidden(true)
-            }
+            .modifier(L20ScanDim())
             PlayNav(title: "拍照证明")
         }
     }
@@ -911,6 +886,29 @@ struct L20PlayScanHoleKey: PreferenceKey {
     }
 }
 
+/// The camera's dark layer with the scan frame cut out (`L20PlayScanHoleKey`). Put it on the page's full-screen
+/// stack, never inside a scroll view: a scroll view clips its content, and the layer then stopped under the bar.
+/// It covers the whole screen, status bar and navigation bar included, as the HTML's one even layer.
+struct L20ScanDim: ViewModifier {
+    func body(content: Content) -> some View {
+        content.backgroundPreferenceValue(L20PlayScanHoleKey.self) { anchor in
+            GeometryReader { geo in
+                if let anchor {
+                    let hole = geo[anchor]
+                    Path { path in
+                        path.addRect(CGRect(x: -2000, y: -2000, width: geo.size.width + 4000, height: geo.size.height + 4000))
+                        path.addRoundedRect(in: hole, cornerSize: CGSize(width: L20PlayScanFrame.radius, height: L20PlayScanFrame.radius), style: .continuous)
+                    }
+                    .fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
+                }
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
 struct AppealPhotoSheet: View {
     @EnvironmentObject private var session: L20Session
     @State private var note = ""
@@ -1046,7 +1044,7 @@ struct ArriveAppealForm: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinHit.minimum)
-            CheinFormPage(t("填写申诉", "Appeal"), subtitle: t("老码头 · 第 3 站 · 距离 41 m · 精度 ±11 m", "Old Pier · stop 3 · 41 m away · accuracy ±11 m")) {
+            CheinFormPage(t("填写申诉", "Appeal"), subtitle: t("老码头 · 第 3 站 · 距离 41 m · 精度 ±11 m", "Old Dock · stop 3 · 41 m away · accuracy ±11 m")) {
                 CheinPickerField(t("申诉理由", "Reason"), value: reason.map { r in t(r, Self.reasons.first { $0.0 == r }?.1 ?? r) }) { picking = true }
                 CheinTextField(
                     t("说明", "Details"),
@@ -1097,7 +1095,7 @@ struct ArriveAppealForm: View {
         .alert(t("申诉怎么处理", "How appeals work"), isPresented: $help) {
             Button(t("知道了", "OK"), role: .cancel) {}
         } message: {
-            Text(t("主办方会对照你的定位轨迹和照片，24 小时内给出结果；通过后这一站记为已到达。", "The organiser checks your location trail and photos and decides within 24 hours; if accepted, this stop counts as arrived."))
+            Text(t("主办方会对照你的定位轨迹和照片，24 小时内给出结果；通过后这一站记为已到达。", "The organizer checks your location trail and photos and decides within 24 hours; if accepted, this stop counts as arrived."))
         }
     }
 

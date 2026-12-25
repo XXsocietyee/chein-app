@@ -154,13 +154,25 @@ public enum L08AIPlanResult: Sendable, Equatable {
 public struct L08CodeSession: Sendable, Equatable, Identifiable {
     /// Activity (session) id.
     public let id: String
-    /// 「活动名 · M月D日 HH:mm」.
+    /// 「活动名 · M月D日 HH:mm」, Chinese only (samples, and what an older provider sends). The page shows `name` and
+    /// `startDate` / `startTime` when the server sent them (`L08LiveText.codeSession`).
     public let label: String
+    /// The session's name as the server sends it; nil when it sent none.
+    public let name: String?
+    /// The server's start: `startDate` ("yyyy-MM-dd", maybe with a time) and `startTime` ("HH:mm"), China time.
+    public let startDate: String?
+    public let startTime: String?
 
-    public init(id: String, label: String) {
+    public init(id: String, label: String, name: String? = nil, startDate: String? = nil, startTime: String? = nil) {
         self.id = id
         self.label = label
+        self.name = name
+        self.startDate = startDate
+        self.startTime = startTime
     }
+
+    /// True when the server's fields were passed (else only `label` is known).
+    var hasFields: Bool { name != nil || startDate != nil || startTime != nil }
 }
 
 public struct L08GroupCodeTicket: Sendable, Equatable {
@@ -209,8 +221,8 @@ public protocol L08ClubAdminData: AnyObject {
     // club-group-code
     /// Sessions of one theme (`api/topic/info-to-user` activityList). `.empty` = no sessions to lead.
     func codeSessions(clubID: String?, topicID: String) async -> CheinLoad<[L08CodeSession]>
-    /// `api/verify/groupcode/issue` through the governance coordinator.
-    func issueGroupCode(clubID: String?, topicID: String, activityID: String) async -> L08GroupCodeResult
+    /// `api/verify/groupcode/issue` through the governance coordinator. `topicID` nil: opened by a session link.
+    func issueGroupCode(clubID: String?, topicID: String?, activityID: String) async -> L08GroupCodeResult
 }
 
 extension L08Clubs {

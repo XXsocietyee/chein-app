@@ -1,4 +1,5 @@
 #if DEBUG
+import CoreImage
 import Foundation
 import CheinRoute
 import CheinDesign
@@ -158,7 +159,8 @@ final class L08FXWorld {
                 L08LiveEvent(id: $0.str("id"), name: $0.str("name"), address: $0.str("address"),
                              coverURL: $0.str("coverURL"), start: $0.str("start"), status: $0.str("status", "recruiting"),
                              orienteering: $0.bool("orienteering"), signups: $0.optInt("signups"),
-                             stations: $0.optInt("stations"), kilometres: $0["kilometres"]?.doubleValue)
+                             stations: $0.optInt("stations"), kilometres: $0["kilometres"]?.doubleValue,
+                             timeZone: $0.optStr("timeZone"), startAt: $0.optStr("startAt"))
             }
         }
         for (id, rows) in Self.byClub(doc, "board") {
@@ -241,7 +243,10 @@ final class L08FXWorld {
         aiPlans = doc.list("aiPlans").map {
             L08AIPlanCard(title: $0.str("title"), meta: $0.strings("meta"), steps: $0.strings("steps"))
         }
-        codeSessions = doc.list("codeSessions").map { L08CodeSession(id: $0.str("id"), label: $0.str("label")) }
+        codeSessions = doc.list("codeSessions").map {
+            L08CodeSession(id: $0.str("id"), label: $0.str("label"), name: $0.optStr("name"),
+                           startDate: $0.optStr("startDate"), startTime: $0.optStr("startTime"))
+        }
     }
 
     private static func byClub(_ doc: CheinFixtureNode, _ key: String) -> [String: [CheinFixtureNode]] {
@@ -733,10 +738,23 @@ public final class L08ClubAdminFixtureData: L08ClubAdminData {
         return .loaded(world.codeSessions)
     }
 
-    public func issueGroupCode(clubID: String?, topicID: String, activityID: String) async -> L08GroupCodeResult {
+    public func issueGroupCode(clubID: String?, topicID: String?, activityID: String) async -> L08GroupCodeResult {
         guard world.perms.groupCode else { return .noPermission }
-        return .issued(L08GroupCodeTicket(code: "FX-\(activityID)", imagePNG: nil,
-                                          imageURL: "https://example.com/fixture/groupcode.png", seconds: 120))
+        // As the server answers: a long signed code and its picture inline, for five minutes.
+        let code = "fixture-group-code-\(activityID)-not-signed"
+        return .issued(L08GroupCodeTicket(code: code, imagePNG: L08FXCodePicture.png(code), imageURL: "", seconds: 300))
+    }
+}
+
+/// The inline QR picture of a scripted group code.
+enum L08FXCodePicture {
+    static func png(_ text: String) -> Data? {
+        guard let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+        filter.setValue(Data(text.utf8), forKey: "inputMessage")
+        filter.setValue("M", forKey: "inputCorrectionLevel")
+        guard let small: CIImage = filter.outputImage, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let large: CIImage = small.transformed(by: CGAffineTransform(scaleX: 10, y: 10))
+        return CIContext().pngRepresentation(of: large, format: .RGBA8, colorSpace: space)
     }
 }
 #endif

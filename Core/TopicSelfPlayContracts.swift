@@ -18,7 +18,11 @@ public struct TopicSelfPlayIntent: Encodable, Equatable {
     public let sourceClubId: Int?
     /// Share-card `clubCode`. Registration places it in `sourceChannelCode` and does not send while money is off.
     public let sourceChannelCode: String?
-    public init(topic: SelfPlayTopicID, realName: String, phone: String, requestID: String, sourceClubId: Int? = nil, sourceChannelCode: String? = nil) throws {
+    /// A ¥0 order pays nothing, so it names no pay channel, like a free event sign-up. With purchases off the live build
+    /// sends no order that names one.
+    public let free: Bool
+    public init(topic: SelfPlayTopicID, realName: String, phone: String, requestID: String, sourceClubId: Int? = nil, sourceChannelCode: String? = nil, free: Bool = false) throws {
+        self.free = free
         let name = realName.trimmingCharacters(in: .whitespacesAndNewlines), phone = phone.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, phone.range(of: "^1[0-9]{10}$", options: .regularExpression) != nil,
               !requestID.isEmpty, requestID.utf16.count <= 64 else { throw APIError.invalidRequest }
@@ -36,7 +40,9 @@ public struct TopicSelfPlayIntent: Encodable, Equatable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(1, forKey: .ownerType); try c.encode(topic.rawValue, forKey: .ownerId)
         try c.encode(realName, forKey: .realName); try c.encode(phone, forKey: .phone)
-        try c.encode(0, forKey: .isUsePoint); try c.encode("APP", forKey: .payChannel); try c.encode(requestID, forKey: .requestId)
+        try c.encode(0, forKey: .isUsePoint)
+        if !free { try c.encode("APP", forKey: .payChannel) }
+        try c.encode(requestID, forKey: .requestId)
         if let sourceClubId { try c.encode(sourceClubId, forKey: .sourceClubId) }
         if let sourceChannelCode { try c.encode(sourceChannelCode, forKey: .sourceChannelCode) }
     }

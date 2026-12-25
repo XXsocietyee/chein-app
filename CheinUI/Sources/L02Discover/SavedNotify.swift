@@ -31,6 +31,9 @@ struct L02MyLikes: View {
     /// Live saved post id → the author's picture / whether it is a legacy creativesquare post.
     @State private var liveFaces: [String: String] = [:]
     @State private var liveLegacy: Set<String> = []
+    /// Live saved post id → the author's member id, so a blocked person's saved posts do not show.
+    @State private var liveAuthors: [String: Int] = [:]
+    @ObservedObject private var blocked = CheinBlocked.shared
     /// Live paging of each list (`L02SavedPaging`): which page comes next, one read at a time, 加载失败 · 重试.
     @State private var postPaging: L02SavedPaging?
     @State private var topicPaging: L02SavedPaging?
@@ -42,7 +45,7 @@ struct L02MyLikes: View {
     private var tabs: [String] {
         // Live: saved strongholds have no read in the app, so the 据点 segment is not offered (it could only be empty).
         if isLive { return [L02Copy.posts.text(lang), L02Copy.themes.text(lang)] }
-        return [L02Copy.posts.text(lang), L02Copy.themes.text(lang), CheinCopy(zh: "据点", en: "Stronghold").text(lang)]
+        return [L02Copy.posts.text(lang), L02Copy.themes.text(lang), CheinCopy(zh: "据点", en: "Spots").text(lang)]
     }
 
     var body: some View {
@@ -93,6 +96,9 @@ struct L02MyLikes: View {
             if empty { readWhenNothingShows() }
         }
         .onChange(of: tab) { _, _ in
+            // Another tab: the count of reads in a row starts over (加载更多 goes; the cards ask again on appear).
+            postPaging?.tapMore()
+            topicPaging?.tapMore()
             if currentIDs.isEmpty { readWhenNothingShows() }
         }
     }
@@ -152,7 +158,7 @@ struct L02MyLikes: View {
         if live == "signed-out" {
             L02SNStateBox(
                 symbol: "lock",
-                title: CheinCopy(zh: "登录后查看收藏", en: "Log in to view saved items").text(lang),
+                title: CheinCopy(zh: "登录后查看收藏", en: "Sign in to view saved items").text(lang),
                 actionTitle: L02SNCopy.login.text(lang),
                 action: { session.open(CheinLink.to("login")) }
             )
@@ -210,7 +216,7 @@ struct L02MyLikes: View {
         }
         if currentIDs.isEmpty, let paging = currentPaging, !paging.showsEmpty {
             // The last row on screen went, but the server has more: read on, never 暂无收藏 before the list ended.
-            if paging.failed { moreFailedRow } else { loadingRow }
+            if paging.failed { moreFailedRow } else if paging.waitsForTap { loadMoreRow } else { loadingRow }
         } else if currentIDs.isEmpty {
             L02SNStateBox(symbol: "tray", title: emptyTitle.text(lang))
         } else {
@@ -236,6 +242,8 @@ struct L02MyLikes: View {
             }
             if let paging = currentPaging, paging.failed {
                 moreFailedRow
+            } else if let paging = currentPaging, paging.waitsForTap {
+                loadMoreRow
             } else if let paging = currentPaging, paging.reading != nil {
                 loadingRow
             }
@@ -280,6 +288,21 @@ struct L02MyLikes: View {
         .padding(.top, CheinRadius.xs)
     }
 
+    /// Five reads in a row showed no row (`L02SavedPaging.Follow.offerMore`): 加载更多 in the look of the failed-page row;
+    /// a tap starts the next round.
+    private var loadMoreRow: some View {
+        Button { tapMore() } label: {
+            Text(L02MCCopy.loadMore.text(lang))
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L02PressStyle())
+        .frame(maxWidth: .infinity)
+        .padding(.top, CheinRadius.xs)
+    }
+
     // MARK: cards
 
     private func postCard(_ post: L02PostCard) -> some View {
@@ -302,6 +325,7 @@ struct L02MyLikes: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // `.home-search-fav .glass-btn`: 36 pt disc in the card head (hit area stays 44 pt).
                 L02SNGlassButton(system: "ellipsis", label: L02SNCopy.more, size: 36) { postMenu = Self.favKey("post", post.id) }
+                    .cheinMenuSource()
             }
             Text(post.text.text(lang))
                 .font(.chein(.subhead))
@@ -320,14 +344,14 @@ struct L02MyLikes: View {
             HStack(spacing: CheinSpace.titleToContent - CheinRadius.xs / 4) {
                 if isLive {
                     // Live: liking from here has no write in the app, so the count shows without a button.
-                    lineLabel("heart", "\(post.likes)", CheinPaper.ink2)
+                    lineLabel("heart", L02Format.social(post.likes, lang: lang), CheinPaper.ink2)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text(CheinCopy(zh: "\(post.likes) 个赞", en: "\(post.likes) likes").text(lang)))
                 } else {
                     Button {
                         toggleLike(post)
                     } label: {
-                        lineLabel(on ? "heart.fill" : "heart", "\(post.likes + (on ? 1 : 0))", on ? CheinPaper.hot : CheinPaper.ink2)
+                        lineLabel(on ? "heart.fill" : "heart", L02Format.social(post.likes + (on ? 1 : 0), lang: lang), on ? CheinPaper.hot : CheinPaper.ink2)
                             .scaleEffect(on ? 1.06 : 1)
                     }
                     .buttonStyle(L02PressStyle(scale: 0.9))
@@ -335,14 +359,14 @@ struct L02MyLikes: View {
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
                 Button { openPost(post) } label: {
-                    lineLabel("bubble.right", "\(post.comments)", CheinPaper.ink2)
+                    lineLabel("bubble.right", L02Format.social(post.comments, lang: lang), CheinPaper.ink2)
                 }
                 .buttonStyle(L02PressStyle(scale: 0.9))
                 .accessibilityLabel(Text(CheinCopy(zh: "评论", en: "Comments").text(lang)))
                 Spacer(minLength: CheinSpace.side)
                 // Nothing to share (no text, no link): no 分享.
                 if canShare(item) {
-                    Button { startShare(item) } label: {
+                    shareButton(item) {
                         lineLabel("square.and.arrow.up", nil, CheinPaper.ink2)
                     }
                     .buttonStyle(L02PressStyle(scale: 0.9))
@@ -412,7 +436,7 @@ struct L02MyLikes: View {
     }
 
     private func favCard(_ item: L02Fav) -> some View {
-        let noun = item.kind == "node" ? CheinCopy(zh: "据点", en: "stronghold") : CheinCopy(zh: "主题", en: "theme")
+        let noun = item.kind == "node" ? CheinCopy(zh: "据点", en: "spot") : CheinCopy(zh: "主题", en: "theme")
         let shared = shareItem(item)
         return ZStack(alignment: .bottomLeading) {
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
@@ -431,7 +455,7 @@ struct L02MyLikes: View {
             .allowsHitTesting(false)
             HStack(spacing: CheinRadius.xs) {
                 if canShare(shared) {
-                    L02SNGlassButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享\(noun.zh)", en: "Share \(noun.en)"), size: L02SNMetric.favAction) { startShare(shared) }
+                    L02SNGlassButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享\(noun.zh)", en: "Share \(noun.en)"), size: L02SNMetric.favAction, share: isLive ? shared : nil) { startShare(shared) }
                 }
                 L02SNGlassButton(system: "heart.fill", label: L02SNCopy.unsave, tint: CheinPaper.hot, haptic: .light, size: L02SNMetric.favAction) { unsave(Self.favKey(item.kind, item.id)) }
             }
@@ -489,6 +513,18 @@ struct L02MyLikes: View {
     /// Samples always draw 分享 (the prototype panel); live draws it only when there is something to share.
     private func canShare(_ item: L02SavedShare?) -> Bool { !isLive || item != nil }
 
+    /// 分享 on a card. Live: the system share sheet at once (`CheinShareNow`), with the name, text and link the share sheet
+    /// held (it had only 分享到… and 复制链接). Samples: the prototype panel. A hold on the card opens its context menu,
+    /// which takes the touch, so the hold never reaches 分享.
+    @ViewBuilder
+    private func shareButton<Face: View>(_ item: L02SavedShare?, @ViewBuilder face: () -> Face) -> some View {
+        if isLive, let item {
+            CheinShareNow(title: item.name, text: item.text, link: item.link, label: face)
+        } else {
+            Button(action: { startShare(item) }, label: face)
+        }
+    }
+
     private func startShare(_ item: L02SavedShare?) {
         if isLive {
             sharing = item
@@ -507,12 +543,21 @@ struct L02MyLikes: View {
     static func favKey(_ kind: String, _ id: String) -> String { "\(kind):\(id)" }
 
     private var visiblePosts: [L02PostCard] {
-        (livePosts ?? L02Favs.posts).filter { !session.hiddenFavs.contains(Self.favKey("post", $0.id)) }
+        (livePosts ?? L02Favs.posts).filter { showsPost($0.id) }
     }
     private var visibleFavs: [L02Fav] {
         // Live: saved strongholds have no reader in the app yet (and the tab is not offered), so never samples.
         let nodes: [L02Fav] = isLive ? [] : L02Favs.nodes
         return (tab == 1 ? (liveTopics ?? L02Favs.topics) : nodes).filter { !session.hiddenFavs.contains(Self.favKey($0.kind, $0.id)) }
+    }
+    /// Every filter of the saved posts: not just removed from 收藏 (`hiddenFavs`), not by a blocked person.
+    private func showsPost(_ id: String) -> Bool {
+        !session.hiddenFavs.contains(Self.favKey("post", id)) && !blocked.contains(liveAuthors[id])
+    }
+    /// How many of a next page's new rows show (the same filters as `visiblePosts` / `visibleFavs`).
+    private func visibleCount(_ fresh: [String], kind: String) -> Int {
+        if kind == "post" { return fresh.filter { showsPost($0) }.count }
+        return fresh.filter { !session.hiddenFavs.contains(Self.favKey("topic", $0)) }.count
     }
     /// 已加载全部… only when it is true: in live, only once the list has ended (`L02SavedPaging`).
     private var showsLoadedLine: Bool {
@@ -536,7 +581,7 @@ struct L02MyLikes: View {
     private var emptyTitle: CheinCopy {
         switch tab {
         case 1: return CheinCopy(zh: "暂无收藏的主题", en: "No saved themes")
-        case 2: return CheinCopy(zh: "暂无收藏的据点", en: "No saved strongholds")
+        case 2: return CheinCopy(zh: "暂无收藏的据点", en: "No saved spots")
         default: return CheinCopy(zh: "暂无收藏的帖文", en: "No saved posts")
         }
     }
@@ -544,7 +589,7 @@ struct L02MyLikes: View {
     private var loadedLine: CheinCopy {
         switch tab {
         case 1: return CheinCopy(zh: "已加载全部主题", en: "All themes loaded")
-        case 2: return CheinCopy(zh: "已加载全部据点", en: "All strongholds loaded")
+        case 2: return CheinCopy(zh: "已加载全部据点", en: "All spots loaded")
         default: return CheinCopy(zh: "已加载全部帖文", en: "All posts loaded")
         }
     }
@@ -626,10 +671,15 @@ struct L02MyLikes: View {
             switch result {
             case .loaded(let value):
                 let rows: [String] = kind == "post" ? value.posts.map(\.id) : value.topics.map(\.id)
-                switch current.receive(ticket: read.ticket, scope: value.scope, rows: rows, total: value.total, more: value.more) {
+                let answer: L02SavedPaging.Answer = current.receive(ticket: read.ticket, scope: value.scope, rows: rows,
+                                                                    total: value.total, more: value.more)
+                switch answer {
                 case .added(let fresh):
-                    store(current, kind)
                     append(value, only: Set(fresh), kind: kind)
+                    // No visible row but more on the server: no card appears to ask again, so read on by itself.
+                    let next: L02SavedPaging.Follow = current.note(answer, visible: visibleCount(fresh, kind: kind))
+                    store(current, kind)
+                    if next == .readOn { loadMore(kind) }
                 case .stale:
                     break
                 case .accountChanged:
@@ -638,7 +688,11 @@ struct L02MyLikes: View {
                 }
             case .empty:
                 // No rows on that page: the list ends there.
-                if case .added = current.receive(ticket: read.ticket, scope: current.scope, rows: []) { store(current, kind) }
+                let answer: L02SavedPaging.Answer = current.receive(ticket: read.ticket, scope: current.scope, rows: [])
+                if case .added = answer {
+                    _ = current.note(answer, visible: 0)
+                    store(current, kind)
+                }
             case .failed, .loading:
                 current.fail(ticket: read.ticket)
                 store(current, kind)
@@ -653,6 +707,15 @@ struct L02MyLikes: View {
         var paging = currentPaging
         guard paging?.showsEmpty == false else { return }
         paging?.resumeWhenNothingShows()
+        store(paging, kind)
+        loadMore(kind)
+    }
+
+    /// 加载更多 after five reads in a row showed nothing: the next round.
+    private func tapMore() {
+        let kind = tab == 0 ? "post" : "topic"
+        var paging = currentPaging
+        paging?.tapMore()
         store(paging, kind)
         loadMore(kind)
     }
@@ -679,6 +742,7 @@ struct L02MyLikes: View {
             }
             for item in posts {
                 if let face = item.authorAvatar { liveFaces[item.id] = face }
+                if let author = item.authorID { liveAuthors[item.id] = author }
                 if item.legacy { liveLegacy.insert(item.id) }
             }
         } else {
@@ -696,6 +760,7 @@ struct L02MyLikes: View {
         liveTopics = nil
         liveFaces = [:]
         liveLegacy = []
+        liveAuthors = [:]
         postPaging = nil
         topicPaging = nil
         session.hiddenFavs.removeAll()
@@ -724,12 +789,16 @@ struct L02MyLikes: View {
             liveFaces = Dictionary(value.posts.compactMap { item in item.authorAvatar.map { (item.id, $0) } },
                                    uniquingKeysWith: { first, _ in first })
             liveLegacy = Set(value.posts.filter(\.legacy).map(\.id))
+            liveAuthors = Dictionary(value.posts.compactMap { item in item.authorID.map { (item.id, $0) } },
+                                     uniquingKeysWith: { first, _ in first })
             // A first page starts both lists over (pull to refresh, 重试, another account).
             postPaging = L02SavedPaging(size: L02LiveSaved.pageSize, scope: value.scope, first: value.posts.map(\.id),
                                         total: value.postsTotal, more: value.postsHaveMore)
             topicPaging = L02SavedPaging(size: L02LiveSaved.pageSize, scope: value.scope, first: value.topics.map(\.id),
                                          total: value.topicsTotal, more: value.topicsHaveMore)
             withAnimation(CheinMotion.push) { phase = "normal" }
+            // A first page with no visible row (all by blocked people) while the server has more: read on.
+            if currentIDs.isEmpty { readWhenNothingShows() }
         case .empty:
             livePosts = []
             liveTopics = []
@@ -843,9 +912,10 @@ struct L02Notifications: View {
             overlays
         }
         .l02PaperScreen()
-        .l02SNBar(L02SNCopy.notifications.text(lang), onBack: { session.pop() }) {
+        .l02SNBar(L02SNCopy.notifications.text(lang), ownGlass: true, onBack: { session.pop() }) {
             // A1: 全部标为已读 and 通知设置 live only in the toolbar ⋯.
             L02SNGlassButton(system: "ellipsis", label: L02SNCopy.more) { menu = true }
+                .cheinMenuSource()
         }
         .overlay {
             L02InviteCardLayer(
@@ -876,8 +946,8 @@ struct L02Notifications: View {
                 if live == "signed-out" {
                     L02SNStateBox(
                         symbol: "person",
-                        title: CheinCopy(zh: "登录后查看", en: "Log in to view").text(lang),
-                        detail: CheinCopy(zh: "登录后查看点赞、评论和活动提醒", en: "Log in to view likes, comments, and event reminders").text(lang),
+                        title: CheinCopy(zh: "登录后查看", en: "Sign in to view").text(lang),
+                        detail: CheinCopy(zh: "登录后查看点赞、评论和活动提醒", en: "Sign in to view likes, comments, and event reminders").text(lang),
                         actionTitle: L02SNCopy.login.text(lang),
                         action: { session.open(CheinLink.to("login")) }
                     )
@@ -1147,7 +1217,7 @@ struct L02Notifications: View {
         case .unknown:
             return CheinCopy(zh: "结果待确认，请下拉刷新", en: "Not confirmed yet. Pull down to refresh.")
         case .signInRequired:
-            return CheinCopy(zh: "请先登录", en: "Please log in first")
+            return CheinCopy(zh: "请先登录", en: "Sign in first")
         case .done, .failed:
             return CheinCopy(zh: "操作失败，请稍后重试", en: "Something went wrong. Try again later.")
         }
@@ -1162,7 +1232,7 @@ struct L02Notifications: View {
         Task { @MainActor in
             let result: L02LiveWrite = await data.noticeMute(param: item.param)
             if result == .done {
-                session.say(CheinCopy(zh: "已设为免打扰", en: "Conversation muted"), lang)
+                session.say(CheinCopy(zh: "已设为免打扰", en: "Muted"), lang)
             } else {
                 session.say(writeFailure(result), lang)
             }
@@ -1395,6 +1465,7 @@ private struct L02SNNoticeRow: View {
             }
             .buttonStyle(L02PressStyle(scale: 0.9))
             .accessibilityLabel(Text(L02SNCopy.more.text(lang)))
+            .cheinMenuSource()
         }
     }
 
@@ -1507,16 +1578,16 @@ struct L02NotifySettings: View {
         if live == "signed-out" {
             L02SNStateBox(
                 symbol: "person",
-                title: CheinCopy(zh: "登录后查看", en: "Log in to view").text(lang),
-                detail: CheinCopy(zh: "登录后设置要接收哪些提醒", en: "Log in to choose which reminders you get").text(lang),
+                title: CheinCopy(zh: "登录后查看", en: "Sign in to view").text(lang),
+                detail: CheinCopy(zh: "登录后设置要接收哪些提醒", en: "Sign in to choose which reminders you get").text(lang),
                 actionTitle: L02SNCopy.login.text(lang),
                 action: { session.open(CheinLink.to("login")) }
             )
         } else if live == "error" {
             L02SNStateBox(
                 symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "加载失败", en: "Couldn't load").text(lang),
-                detail: CheinCopy(zh: "请检查网络后重试", en: "Check your connection and try again.").text(lang),
+                title: CheinCopy(zh: "提醒设置加载失败", en: "Couldn't load reminder settings").text(lang),
+                detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again").text(lang),
                 actionTitle: L02Copy.retry.text(lang),
                 busy: busy,
                 action: retry
@@ -1584,6 +1655,7 @@ struct L02NotifySettings: View {
                     value: quietValue.text(lang),
                     action: { quietSheet = true }
                 )
+                .cheinMenuSource()
             }
         }
     }

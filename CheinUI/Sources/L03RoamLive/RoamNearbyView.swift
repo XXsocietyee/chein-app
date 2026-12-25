@@ -21,6 +21,8 @@ enum NearbySheet: Identifiable {
 struct RoamNearbyPage: View {
     var state: String
     var isRoot: Bool
+    /// lane-back-1224: this lane was pushed by another lane (the frame), so the first page can be swiped back too.
+    @Environment(\.cheinPushedPage) private var pushed
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -219,7 +221,7 @@ struct RoamNearbyPage: View {
         .background(CheinColor.surface.ignoresSafeArea())
         .l03HideBar()
         .l03HideSystemBack()
-        .cheinSystemSwipeBack(isRoot ? nil : true)
+        .cheinSystemSwipeBack(L03Back.swipe(isRoot: isRoot, pushed: pushed))
         .overlay {
             // Team, fail and picker sheets open at medium; the apply form is tall.
             L03SheetStack(items: sheet.map { [$0] } ?? [], tall: { $0.id.hasPrefix("apply") }, onPop: { sheet = nil }) { item in
@@ -385,7 +387,7 @@ struct RoamNearbyPage: View {
                     }
                 }
             }
-            .scrollClipDisabled()
+            // Pictures 27: the chips are clipped at the switch, so at larger text they scroll and never run under it.
             modeSwitch
         }
         .padding(.horizontal, CheinSpace.side)
@@ -461,13 +463,14 @@ struct RoamNearbyPage: View {
 
     private func modeButton(symbol: String, label: CheinCopy, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.chein(.subhead, weight: .semibold))
+            L03Glyph(symbol, .subhead, weight: .semibold)
                 .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary.opacity(0.6))
                 .frame(width: 34, height: 31)
                 .background(on ? CheinColor.primaryFill : Color.clear, in: Capsule())
-                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
+                // `.xcxn-mode`: two 34 pt thumbs, so the four chips fit beside it (pictures 27: 商家 lay under the
+                // switch). The target stays 44 x 44: the height through the frame, the width through the shape.
+                .frame(minHeight: CheinHit.minimum)
+                .contentShape(Rectangle().inset(by: -(CheinHit.minimum - 34) / 2))
         }
         .buttonStyle(L03L03MapPressStyle())
         .accessibilityLabel(label.text(lang))
@@ -514,8 +517,7 @@ struct RoamNearbyPage: View {
 
     private func corner(symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.chein(.body, weight: .semibold))
+            L03Glyph(symbol, .body, weight: .semibold)
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background(CheinColor.ground, in: Circle())
@@ -528,17 +530,16 @@ struct RoamNearbyPage: View {
         if shown == "loading" { return L03NearbyCopy.nearby.text(lang) }
         let count = stripTeams.count
         if count == 0 { return L03NearbyCopy.zeroNodes.text(lang) }
-        return lang == .en ? "Nearby · \(count) teams" : "附近 · \(count) 支队伍"
+        return lang == .en ? "Nearby · \(count) \(count == 1 ? "team" : "teams")" : "附近 · \(count) 支队伍"
     }
 
     /// `.xcxn-strip`: team cards (350 × 139 photo cards) or the empty card.
     @ViewBuilder private var strip: some View {
         if stripTeams.isEmpty {
             VStack(spacing: 6) {
-                // Prototype `.xcxn-empty img`: assets/xcx/empty_state_figure.svg, rasterised into CheinAssets.
-                CheinPicture("empty/empty_state_figure.png", mode: .fit)
+                // Prototype `.xcxn-empty img`: assets/xcx/empty_state_figure.svg alone, drawn as vectors.
+                CheinVectorArt("empty/empty_state_figure.svg")
                     .frame(width: 132, height: 120)
-                    .accessibilityHidden(true)
                 Text(L03Text.noNodes.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -1286,20 +1287,20 @@ enum L03NearbyLive {
     static let inTeam = CheinCopy(zh: "已在队伍中", en: "Already in this team")
     static let rejected = CheinCopy(zh: "申请未通过", en: "Request declined")
     static let unavailable = CheinCopy(zh: "暂不可申请", en: "Can't request right now")
-    static let leaderTitle = CheinCopy(zh: "我的队伍 · 外滩夜行 周五场", en: "My team · The Bund night walk, Friday")
+    static let leaderTitle = CheinCopy(zh: "我的队伍 · 外滩夜行 周五场", en: "My team · Bund Night Walk, Friday")
     static let noRequests = CheinCopy(zh: "暂无申请", en: "No requests")
     static let applicant = CheinCopy(zh: "小北", en: "Xiao Bei")
     static let applicantNote = CheinCopy(zh: "同场两个人，十九点半到外滩源", en: "Two of us in this session, at Rockbund by 7:30 PM")
     static let decline = CheinCopy(zh: "拒绝", en: "Decline")
-    static let agree = CheinCopy(zh: "同意", en: "Agree")
-    static let declineTitle = CheinCopy(zh: "拒绝这条申请？", en: "Decline this application?")
-    static let declineMsg = CheinCopy(zh: "拒绝后对方不能再申请加入这支队伍。此操作不可撤销。", en: "After you decline, they can't apply to this team again. This can't be undone.")
+    static let agree = CheinCopy(zh: "同意", en: "Approve")
+    static let declineTitle = CheinCopy(zh: "拒绝这条申请？", en: "Decline this request?")
+    static let declineMsg = CheinCopy(zh: "拒绝后对方不能再申请加入这支队伍。此操作不可撤销。", en: "After you decline, they can't request to join this team again. This can't be undone.")
     static let declineRequest = CheinCopy(zh: "拒绝申请", en: "Decline request")
     static let declined = CheinCopy(zh: "已拒绝申请", en: "Request declined")
-    static let agreed = CheinCopy(zh: "已同意", en: "Agreed")
-    static let applyTitle = CheinCopy(zh: "申请加入这支队伍", en: "Apply to join this team")
-    static let applyNoteName = CheinCopy(zh: "给队长的话", en: "Note for the leader")
-    static let applyHint = CheinCopy(zh: "想跟队长说一句（可选）：同场打算、几个人…", en: "A note for the leader (optional)")
+    static let agreed = CheinCopy(zh: "已同意", en: "Approved")
+    static let applyTitle = CheinCopy(zh: "申请加入这支队伍", en: "Request to join this team")
+    static let applyNoteName = CheinCopy(zh: "给队长的话", en: "Note for the captain")
+    static let applyHint = CheinCopy(zh: "想跟队长说一句（可选）：同场打算、几个人…", en: "A note for the captain (optional)")
     static let submitApply = CheinCopy(zh: "提交申请", en: "Submit request")
 
     static func team(_ team: L03LiveTeam, around area: L03LiveNearby) -> L03Team {

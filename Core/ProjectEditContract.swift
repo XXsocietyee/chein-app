@@ -255,4 +255,8 @@ public struct ProjectEditSnapshot: Codable, Equatable {
     public init(topicID: Int? = nil, scope: ProjectEditScope = .full, draft: ProjectEditDraft, isServerDraft: Bool? = nil) {
         self.topicID = topicID; self.scope = scope; self.draft = draft; self.isServerDraft = isServerDraft
     }
+    /// The same content in two reads: the server signs picture and sound links anew each time (QA-468).
+    public func sameContent(as other: ProjectEditSnapshot?) -> Bool {
+        other.map { SignedMediaLinks.same(self, $0) } ?? false
+    }
 }

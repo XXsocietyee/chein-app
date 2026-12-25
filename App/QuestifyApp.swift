@@ -12,6 +12,8 @@ struct QuestifyApp: App {
         // Critical path only. Live Activities and plan-activity observation run on the next main
         // turn (`ColdStartDeferredLaunch`), after this frame can commit.
         ColdStartSignpost.begin()
+        // Photos seen before stay on the phone after a restart. The default disk size skips large photos. iOS may still empty it.
+        URLCache.shared.diskCapacity = 300 * 1024 * 1024
         MetricKitReporter.shared.start()
         MPNotificationTapRouter.shared.attach()
         QuestWidgetBoardPublisher.installControlRoute()

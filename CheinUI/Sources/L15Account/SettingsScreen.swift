@@ -51,7 +51,7 @@ struct SettingsScreen: View {
                     VStack(spacing: 0) {
                         AccountLargeTitle(title: C("设置", "Settings"))
                         if phase == "offline" {
-                            AccountBanner(tone: .plain, text: C("网络未连接，显示的是上次缓存的内容", "No connection; showing content cached last time"), glyph: "wifi.slash")
+                            AccountBanner(tone: .plain, text: C("网络未连接，显示的是上次缓存的内容", "No connection. Showing what was saved last time"), glyph: "wifi.slash")
                                 .padding(.bottom, CheinRadius.s)
                         }
                         if phase != "signed-out" && phase != "no-permission" {
@@ -89,7 +89,7 @@ struct SettingsScreen: View {
                                 })
                             }
                             AccountRow(title: C("营销消息与优惠券", "Marketing & coupons"), systemImage: "ticket.fill", action: { hub.go(CheinLink.to("marketing")) })
-                            AccountRow(title: C("帖文处置与申诉", "Post moderation"), systemImage: "shield.fill", action: {
+                            AccountRow(title: C("帖文处置与申诉", "Post actions & appeals"), systemImage: "shield.fill", action: {
                                 hub.pulse(.light)
                                 deck.sheet { GovernanceSheet(mode: phase) }
                             })
@@ -289,12 +289,15 @@ struct SettingsScreen: View {
                     .accessibilityIdentifier("settings.switchToMerchant")
             }
         } else {
-            ZStack(alignment: .trailing) {
-                AccountRow(title: C("成为俱乐部主理人", "Become a club host"), systemImage: "flag.fill", action: openClubApply)
-                if clubBusy {
-                    AccountSpinner(color: CheinColor.textSecondary, size: CheinRadius.m + 2)
-                        .padding(.trailing, CheinSpace.side + CheinHit.minimum)
-                        .allowsHitTesting(false)
+            // club-links-1224: where a club can be neither applied for nor created (US market), no row.
+            if clubHostingOffered {
+                ZStack(alignment: .trailing) {
+                    AccountRow(title: C("成为俱乐部主理人", "Become a club host"), systemImage: "flag.fill", action: openClubApply)
+                    if clubBusy {
+                        AccountSpinner(color: CheinColor.textSecondary, size: CheinRadius.m + 2)
+                            .padding(.trailing, CheinSpace.side + CheinHit.minimum)
+                            .allowsHitTesting(false)
+                    }
                 }
             }
             // QA-160 (OWNER-DECISIONS-1219 #3): 成为商家 opens the intro that links to the mini-program (merchant-intro).
@@ -304,6 +307,19 @@ struct SettingsScreen: View {
                     .accessibilityIdentifier("settings.becomeMerchant")
             }
         }
+    }
+
+    /// club-links-1224: 成为俱乐部主理人 leads to applying (`club-apply`) or creating (`club-create`); the live adapter
+    /// answers false for both where they are closed (US market). Without a provider: as drawn.
+    private var clubHostingOffered: Bool {
+        Self.clubHostingOffered(apply: Self.clubPageOpen("club-apply"), create: Self.clubPageOpen("club-create"))
+    }
+
+    /// The row leads to applying first, then to creating: it stays while either is open.
+    static func clubHostingOffered(apply: Bool, create: Bool) -> Bool { apply || create }
+
+    @MainActor static func clubPageOpen(_ page: String) -> Bool {
+        L15SettingsSource.data?.settingsHelpAvailable(page) ?? true
     }
 
     /// The merchant intro leads to the mini-program; the live adapter answers false for a US player.
@@ -500,11 +516,23 @@ struct SettingsScreen: View {
     }
 
     private func goClub(_ route: L15SettingsClubRoute) {
+        if case .failed(let message) = route {
+            hub.say(C(message, message), haptic: .warning)
+            return
+        }
+        guard let target = Self.clubTarget(route, createOpen: Self.clubPageOpen("club-create"),
+                                           applyOpen: Self.clubPageOpen("club-apply")) else { return }
+        hub.go(CheinLink.to(target.page), params: target.params)
+    }
+
+    /// club-links-1224: where creating (or applying) is closed, the route opens 我的俱乐部 instead of a closed page;
+    /// 我的俱乐部 itself hides its 创建俱乐部. nil only for `.failed` (a message, no page).
+    static func clubTarget(_ route: L15SettingsClubRoute, createOpen: Bool, applyOpen: Bool) -> (page: String, params: [String: String])? {
         switch route {
-        case .manage(let clubID): hub.go(CheinLink.to("club-detail"), params: ["id": clubID])
-        case .create: hub.go(CheinLink.to("club-create"))
-        case .apply: hub.go(CheinLink.to("club-apply"))
-        case .failed(let message): hub.say(C(message, message), haptic: .warning)
+        case .manage(let clubID): return ("club-detail", ["id": clubID])
+        case .create: return createOpen ? ("club-create", [:]) : ("club-mine", [:])
+        case .apply: return applyOpen ? ("club-apply", [:]) : ("club-mine", [:])
+        case .failed: return nil
         }
     }
 
@@ -585,7 +613,7 @@ private struct HowToSheet: View {
     private var steps: [(String, CheinCopy, CheinCopy)] {
         [
             ("point.topleft.down.to.point.bottomright.curvepath", C("选一条路线", "Pick a route"), C("主题或附近活动", "Themes or nearby events")),
-            ("ticket", C("报名拿票", "Get a ticket"), C("票夹里出示入场", "Show it from Tickets at entry")),
+            ("ticket", C("报名拿票", "Get a ticket"), C("票夹里出示入场", "Show it from your ticket wallet at entry")),
             ("location.north", C("到点打卡", "Check in"), C("按线索走、解谜得分", "Follow clues, solve puzzles, score")),
             ("medal", C("盖下城市印章", "Collect city stamps"), C("护照里收集每一枚", "Keep each one in your passport"))
         ]
@@ -623,7 +651,7 @@ private struct HowToSheet: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinSpace.side)
         .cheinSheetBody()
-        .cheinSheetBar(hub.text(C("城瘾玩法", "How CHEIN works")), close: dismiss)
+        .cheinSheetBar(hub.text(C("城瘾玩法", "How Chein works")), close: dismiss)
     }
 }
 
@@ -799,7 +827,7 @@ private struct GovRecord: Identifiable {
         [
             GovRecord(
                 id: "g1",
-                type: C("降低推荐", "Less recommended"),
+                type: C("降低推荐", "Shown less"),
                 label: C("处置生效中", "Action in effect"),
                 meta: C("帖文处置 · 12月3日 21:40 · 至 12月10日 21:40", "Post action · Dec 3 21:40 · until Dec 10 21:40"),
                 note: C("尚未经过申诉复核，不是最终结论", "Not yet reviewed on appeal; not final"),
@@ -839,7 +867,7 @@ private struct GovRecord: Identifiable {
             ),
             GovRecord(
                 id: "g5",
-                type: C("内容加标注", "Content labelled"),
+                type: C("内容加标注", "Content labeled"),
                 label: C("处置已到期", "Action expired"),
                 meta: C("帖文处置 · 10月30日 18:20 · 至 11月6日 18:20", "Post action · Oct 30 18:20 · until Nov 6 18:20"),
                 note: nil,
@@ -954,7 +982,7 @@ private struct GovernanceSheet: View {
                 }
             }
         case "gov-empty":
-            Text(hub.text(C("暂无处置记录。", "No moderation records.")))
+            Text(hub.text(C("暂无处置记录。", "No moderation records")))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .frame(maxWidth: .infinity)
@@ -1121,7 +1149,7 @@ private struct PrivacyLocationSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                Text(hub.text(C("位置用于首页城市、附近内容、到点打卡、现场玩法和漫游记录；只有你开启共享，其他玩家才能看到。照片、文字和录音只在你单独同意后才会交给第三方模型处理。", "Location is used for your home city, nearby results, check-ins, on-site play and roam records. Other players see it only if you turn on sharing. Photos, text and recordings go to third-party models only after your separate consent.")))
+                Text(hub.text(C("位置用于首页城市、附近内容、到点打卡、现场玩法和漫游记录；只有你开启共享，其他玩家才能看到", "Location is used for your home city, nearby results, check-ins, on-site play and roam records. Other players see it only if you turn on sharing.")))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1130,7 +1158,7 @@ private struct PrivacyLocationSheet: View {
                     dismiss()
                     hub.go(CheinLink.to("legal"), params: ["type": "privacy"])
                 } label: {
-                    Text(hub.text(C("查看《用户隐私保护指引》", "View the Privacy Guide")))
+                    Text(hub.text(C("查看《用户隐私保护指引》", "View “Privacy Guidelines”")))
                         .font(.chein(.subhead, weight: .medium))
                         .foregroundStyle(CheinColor.accent)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1148,7 +1176,7 @@ private struct PrivacyLocationSheet: View {
                     hub.go(CheinLink.to("privacy"))
                 }
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
-                    Text(hub.text(C("附近的人位置分享", "Nearby people location sharing")))
+                    Text(hub.text(C("附近的人位置分享", "Location sharing with people nearby")))
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                     Text(hub.text(C("关闭后他人看不到你的位置", "When off, others can't see your location")))
@@ -1163,7 +1191,7 @@ private struct PrivacyLocationSheet: View {
                 if presenceError {
                     AccountBanner(
                         tone: .failure,
-                        text: C("附近的人位置分享未能关闭，请重试", "Couldn't turn off location sharing with people nearby, please retry"),
+                        text: C("附近的人位置分享未能关闭，请重试", "Couldn't turn off location sharing with people nearby. Try again"),
                         actionTitle: C("重试", "Retry"),
                         busy: busy == "presence-retry"
                     ) {
@@ -1189,7 +1217,7 @@ private struct PrivacyLocationSheet: View {
                 if roamError {
                     AccountBanner(
                         tone: .failure,
-                        text: C("系统停止定位及撤回记录尚未确认，请重试", "Stopping location and recording the withdrawal aren't confirmed yet, please retry"),
+                        text: C("系统停止定位及撤回记录尚未确认，请重试", "Couldn't confirm that location has stopped and your withdrawal was recorded. Try again"),
                         actionTitle: C("重试", "Retry"),
                         busy: busy == "roam-retry"
                     ) {
@@ -1229,7 +1257,7 @@ private struct PrivacyLocationSheet: View {
         run(id, write: { data in await data.privacyDisableNearby() }) { done in
             presenceError = !done
             if done {
-                hub.say(C("已关闭附近的人位置分享", "Nearby people location sharing turned off"))
+                hub.say(C("已关闭附近的人位置分享", "Location sharing with people nearby off"))
             }
         }
     }

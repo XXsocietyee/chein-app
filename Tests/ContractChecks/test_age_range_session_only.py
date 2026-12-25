@@ -71,6 +71,7 @@ class AgeRangeSessionOnly(unittest.TestCase):
         ("Core/MessageActionCoordinator.swift", "func sendNew(", "dispatch("): "directMessagesWithNonConnections",
         ("Core/PersonalLocationShareCoordinator.swift", "func confirmStart(", "startConfirmed("): "publicLocationVisibility",
         ("Core/PublishModesService.swift", "func submit(", "journal.write("): "studioPublishing",
+        ("Core/PublishModesService.swift", "func publishActivity(", "store.openActivityPublish("): "studioPublishing",
         ("Core/TemplateAuthoringCoordinator.swift", "func confirm(", "store.save("): "studioPublishing",
         ("Core/ProjectEditCoordinator.swift", "func confirm(", "service.preflight("): "studioPublishing",
         ("Core/ApprovedTopicReleasePublicationClient.swift", "func claim(", "journal.begin("): "studioPublishing",

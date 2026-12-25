@@ -36,8 +36,10 @@ class SearchMapLiveTests(unittest.TestCase):
     def test_live_path_has_no_drawing_no_sample_no_fixed_sentence(self):
         live = strip_comments(read(LIVE))
         for banned in ('G1DBaseMap', 'G1DMeDot', 'CheinPicture(', 'L02Map.points', 'listOnly', 'allLoaded',
-                       'session.say(L02MCCopy.located', 'poi-detail'):
+                       'session.say(L02MCCopy.located'):
             self.assertNotIn(banned, live, banned)
+        # Moved (ui-3 12-24, discover rows): poi-detail only for a shop without a place, by merchantId alone.
+        self.assertEqual(live.count('poi-detail'), 1)
 
     def test_page_hands_live_data_to_the_live_map(self):
         page = strip_comments(search_map(read(PAGE)))
@@ -84,7 +86,11 @@ class SearchMapLiveTests(unittest.TestCase):
         live = strip_comments(read(LIVE))
         self.assertIn('CheinRoute.view("place-card", params:', live)
         self.assertIn('session.open(CheinLink.to("activity-detail"), item: id)', live)
-        self.assertNotIn('"poi-detail"', live)
+        # Moved (ui-3 12-24, discover rows): the one way into poi-detail is a shop the place card cannot show, with
+        # only `merchantId` (L02ShopWay); shops and places with a place keep the place card.
+        self.assertEqual(live.count('"poi-detail"'), 1)
+        self.assertIn('case .shop(let params):\n            selectedID = nil\n            route = nil\n'
+                      '            session.open(CheinLink.to("poi-detail"), params: params)', live)
 
     def test_place_card_only_once_the_roam_lane_gets_params(self):
         root = read(ROOT / 'CheinUI/Sources/CheinApp/CheinAppRoot.swift')

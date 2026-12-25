@@ -20,8 +20,9 @@ public struct ClubSeriesOriginalResultApproval: Equatable {
         }), policyVersion == "club-series-original-result-v1" else { throw ClubSeriesOriginalResultFailure.unavailable }
         self.endpoints = endpoints; self.scopes = scopes; self.reads = reads; self.policyVersion = policyVersion; self.approvalID = approvalID
     }
+    /// Any market: the reader asks only in the market the series was sent in (the original's realm names it).
     func permits(_ context: RuntimeDependencyContext, scope: ClubGovernanceScope) -> Bool {
-        reads && context.market == .china && scopes.contains(scope) && context.baseURL == endpoints.baseURL
+        reads && scopes.contains(scope) && context.baseURL == endpoints.baseURL
             && context.session.accountID == endpoints.accountID && context.session.namespace == endpoints.namespace
             && endpoints.paths.contains(Self.path)
     }
@@ -40,6 +41,13 @@ public struct ClubSeriesOriginalReceipt: Equatable {
     public var occurrences: [ClubGovernanceValue] { value["occurrences"].array ?? [] }
     public var seriesID: Int { series["id"].int! }
     public var requestID: String { value["requestId"].string! }
+    /// The zone the series was sent with: its `timezone` field, or China time when it was sent without one (the
+    /// server reads China time then). Nil when the field is there but names no zone.
+    static func zone(of original: ClubSeriesOriginalRequest) -> String? {
+        guard let field = original.fields["timezone"], field != .null else { return "Asia/Shanghai" }
+        guard let name = field.string, TimeZone(identifier: name) != nil else { return nil }
+        return name
+    }
     static func decode(_ value: ClubGovernanceValue, original: ClubSeriesOriginalRequest) throws -> ClubSeriesOriginalResult {
         guard let object = value.object, value["version"] == .integer(1), value["actorMemberId"] == .integer(original.accountID),
               value["clubId"] == original.fields["clubId"], value["topicId"] == original.fields["topicId"],
@@ -61,9 +69,13 @@ public struct ClubSeriesOriginalReceipt: Equatable {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         guard try encoder.encode(wire) == encoder.encode(expected) else { throw ClubSeriesOriginalResultFailure.malformed }
         let series = value["series"], rows = value["occurrences"].array, dates = value["effectiveDates"].array
+        // The series' zone is the one it was sent with, exactly; its dates are read in that zone.
+        guard let zoneName = zone(of: original), let seriesZone = TimeZone(identifier: zoneName) else {
+            throw ClubSeriesOriginalResultFailure.malformed
+        }
         guard positive(series["id"]), series["clubId"] == original.fields["clubId"], series["topicId"] == original.fields["topicId"],
               series["createdByMemberId"] == .integer(original.accountID), series["requestId"] == value["requestId"],
-              series["status"] == .string("ACTIVE"), series["version"] == .integer(0), series["timezone"] == .string("Asia/Shanghai"),
+              series["status"] == .string("ACTIVE"), series["version"] == .integer(0), series["timezone"] == .string(zoneName),
               positive(series["defaultLeadMemberId"]), series["waitlistEnabled"].bool != nil,
               series["defaultCapacity"] == .null || (1...10_000).contains(series["defaultCapacity"].int ?? 0),
               (5...1440).contains(series["offerMinutes"].int ?? 0), positive(series["createdAtEpochMs"]),
@@ -77,7 +89,7 @@ public struct ClubSeriesOriginalReceipt: Equatable {
         }
         var occurrenceIDs: Set<Int> = [], activityIDs: Set<Int> = []
         let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian); formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
+        formatter.calendar = Calendar(identifier: .gregorian); formatter.timeZone = seriesZone
         formatter.dateFormat = "yyyy-MM-dd HH:mm"; formatter.isLenient = false
         for (index, row) in rows.enumerated() {
             guard positive(row["id"]), positive(row["activityId"]), row["seriesId"] == series["id"],

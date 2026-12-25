@@ -1,4 +1,5 @@
 import XCTest
+import L13Orders
 @testable import Questify
 
 @MainActor final class VerificationPresentationAppTests: XCTestCase {
@@ -57,6 +58,45 @@ import XCTest
         XCTAssertNotNil(current.offerConfirmation(presentation: presentation))
         XCTAssertFalse(wire.paths.contains { $0.contains("/coupon/") })
     }
+    // PR #1088: the ticket page's entry code answer (`L13OrdersLive.entryCode(from:)`). No answer from the
+    // server is `.unreachable` (the page keeps a code with time left); a reason it states is `.failed` with it.
+    func testTicketCodeWithoutConnectionIsUnreachable() async throws {
+        let model = try entryCodeModel(EntryCodeWire(error: URLError(.notConnectedToInternet)))
+        await model.present()
+        XCTAssertEqual(model.phase, .failed); XCTAssertNil(model.serverMessage)
+        guard case .unreachable = L13OrdersLive.entryCode(from: model) else { return XCTFail("expected .unreachable") }
+    }
+    func testTicketCodeAfterHTTP500IsUnreachable() async throws {
+        let model = try entryCodeModel(EntryCodeWire(issueStatus: 500, issueBody: "Internal Server Error"))
+        await model.present()
+        XCTAssertEqual(model.phase, .failed); XCTAssertNil(model.serverMessage)
+        guard case .unreachable = L13OrdersLive.entryCode(from: model) else { return XCTFail("expected .unreachable") }
+    }
+    func testTicketCodeRefusedByTheServerKeepsItsSentence() async throws {
+        let model = try entryCodeModel(EntryCodeWire(issueBody: #"{"code":500,"msg":"该票已退款，入场码不可用"}"#))
+        await model.present()
+        XCTAssertEqual(model.phase, .failed)
+        guard case .failed(let message) = L13OrdersLive.entryCode(from: model) else { return XCTFail("expected .failed") }
+        XCTAssertEqual(message, "该票已退款，入场码不可用")
+    }
+    func testTicketCodeForAnAlreadyUsedTicketIsAlreadyUsed() async throws {
+        let model = try entryCodeModel(EntryCodeWire(issueBody: #"{"code":500,"msg":"该票已核销"}"#))
+        await model.present()
+        XCTAssertEqual(model.phase, .failed)
+        guard case .alreadyUsed = L13OrdersLive.entryCode(from: model) else { return XCTFail("expected .alreadyUsed") }
+    }
+    private func entryCodeModel(_ wire: EntryCodeWire) throws -> VerificationCodeCoordinator {
+        let base = try XCTUnwrap(URL(string: "https://example.test/entry-code/"))
+        let context = RuntimeDependencyContext(market: .china, baseURL: base, role: "PLAYER",
+            session: try .init(accountID: 7, epoch: 1, namespace: "fixture", token: "synthetic"))
+        let approval = VerificationCodeApproval(market: .china,
+            endpoints: try .init(baseURL: base, namespace: "fixture", accountID: 7, paths: ["api/verify/dyncode/issue", "api/registration/info"]),
+            kinds: [.ticket])
+        let service = VerificationCodeHTTPService(configuration: try .init(baseURL: base), approval: approval, kind: .ticket,
+            transport: wire, current: { context })
+        XCTAssertTrue(service.enabled)
+        return VerificationCodeCoordinator(target: .init(kind: .ticket, id: 31), service: service, current: { context })
+    }
     private func loginCouponSession(_ session: AppSession) async {
         session.authChannels.cancel()
         await session.authChannels.loginWithPhone(phone: "10000000000", code: "123456")
@@ -93,5 +133,24 @@ import XCTest
             return (try JSONSerialization.data(withJSONObject: ["code": 200, "appUser": ["userId": 7, "role": role]]), 200)
         }
         XCTFail("Unreviewed request: \(path)"); throw APIError.notConfigured
+    }
+}
+/// The ticket flow reads the registration first (a paid, valid one here), then asks for the code.
+@MainActor private final class EntryCodeWire: HTTPTransport {
+    private let error: Error?
+    private let issueStatus: Int
+    private let issueBody: String
+    init(error: Error? = nil, issueStatus: Int = 200, issueBody: String = "{}") {
+        self.error = error; self.issueStatus = issueStatus; self.issueBody = issueBody
+    }
+    func send(_ request: URLRequest) async throws -> (Data, Int) {
+        if let error { throw error }
+        let path = request.url?.path ?? ""
+        if path.hasSuffix("registration/info") {
+            let detail = #"{"code":200,"data":{"id":31,"registrationStatus":2,"verificationStatus":0,"purchaseKind":3,"entitlements":[{"id":1,"status":0}]}}"#
+            return (Data(detail.utf8), 200)
+        }
+        XCTAssertTrue(path.hasSuffix("verify/dyncode/issue"), path)
+        return (Data(issueBody.utf8), issueStatus)
     }
 }

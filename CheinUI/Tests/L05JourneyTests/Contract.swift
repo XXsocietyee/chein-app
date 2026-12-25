@@ -81,8 +81,11 @@ enum L05JourneyContract {
     CheinData.reset()
     #expect(L05LiveSample.start(pageID: "p3-badge-wall", state: "normal") == "normal")
     #expect(CheinData.resolve(L05JourneyData.self) == nil)
+    // batch 28: journey-settle keeps its state name (the page opens on that step) and installs only its own provider.
     #expect(L05LiveSample.start(pageID: "journey-settle", state: "live") == "live")
+    #expect(CheinData.resolve(L05JourneySettleData.self) != nil)
     #expect(CheinData.resolve(L05JourneyData.self) == nil)
+    #expect(L05LiveSample.start(pageID: "journey-settle", state: "rank") == "rank")
     #expect(L05LiveSample.start(pageID: "p3-badge-wall", state: "live") == "normal")
     #expect(CheinData.resolve(L05JourneyData.self) != nil)
     #expect(CheinData.resolve(JourneyReportData.self) != nil)

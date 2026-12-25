@@ -81,12 +81,12 @@ struct CheckoutSuccessView: View {
                 .foregroundStyle(CheinPaper.ink2)
                 .padding(.bottom, 6)
             Text(free ? t("报名成功", "You’re in") : t("支付成功", "Paid"))
-                .font(.cheinSerif(32, relativeTo: .largeTitle))
+                .font(.cheinSerif(40, relativeTo: .largeTitle))
                 .tracking(0.5)
                 .foregroundStyle(CheinPaper.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            Text(t("票已放入票夹", "Your ticket is in the wallet"))
+            Text(t("票已放入票夹", "Added to your ticket wallet"))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinPaper.ink2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -177,7 +177,7 @@ struct CheckoutSuccessView: View {
         .padding(.horizontal, CheinPaperMetric.side)
         .padding(.top, 24)
         .accessibilityLabel(t("查看入场码", "View entry code"))
-        .accessibilityHint(t("打开票夹", "Opens the wallet"))
+        .accessibilityHint(t("打开票夹", "Opens the ticket wallet"))
     }
 
     /// What the ticket's stub shows. Without samples there is no scannable code here: the real one lives in 票夹.
@@ -188,13 +188,13 @@ struct CheckoutSuccessView: View {
     /// The stub without a code picture: one line and the way to the ticket (the whole card opens 票夹).
     private var walletStub: some View {
         VStack(spacing: 10) {
-            Text(t("入场码在票夹里", "Your entry code is in the wallet"))
+            Text(t("入场码在票夹里", "Your entry code is in your ticket wallet"))
                 .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinPaper.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 4) {
-                Text(t("打开票夹", "Open wallet"))
+                Text(t("打开票夹", "Open ticket wallet"))
                 Image(systemName: "chevron.right")
                     .imageScale(.small)
                     .accessibilityHidden(true)
@@ -286,7 +286,7 @@ struct CheckoutSuccessView: View {
 
     private var dock: some View {
         L11Dock {
-            L11DockButton(title: t("查看票夹", "View wallet"), systemImage: "ticket.fill") {
+            L11DockButton(title: t("查看票夹", "View ticket wallet"), systemImage: "ticket.fill") {
                 store.go(CheinLink.to("ticket-wallet"))
             }
             .accessibilityIdentifier("checkout.success.wallet")

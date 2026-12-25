@@ -71,6 +71,8 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .journey where id == "journey-report": AnyView(L05JourneyFlow(pageID: id, state: state, params: params))
         // batch 28: the live lobby reads its registration (digits only, `L05SeatsAsk`).
         case .journey where id == "journey-seats": AnyView(L05JourneyFlow(pageID: id, state: state, params: L05SeatsAsk.params(params)))
+        // journey-settle reads its run's ids (digits only, `L05Frame.rootParams`).
+        case .journey where id == "journey-settle": AnyView(L05JourneyFlow(pageID: id, state: state, params: params))
         case .passport:
             AnyView(L04PassportScreen(
                 pageID: id,
@@ -161,13 +163,17 @@ enum L03RootParams {
 
 /// Which push params reach an L20 page from the root router: play-merchant's `id` (as before) and poi-challenge's
 /// `poiId` (std-poi-detail-1223: the place page's challenge card opens the native challenge of that node; without the
-/// id the page always said 没有找到这个地点). Every other L20 page gets no params.
+/// id the page always said 没有找到这个地点), and free-explore's play scope and node (below). Every other L20 page gets
+/// no params.
 enum L20RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
         let keys: [String]
         switch id {
         case "play-merchant": keys = ["id"]
         case "poi-challenge": keys = ["poiId"]
+        // free-explore: the play's scope for 旅程手记 (`L20JourneyReportLink`: activity, topic, registration) and the
+        // node for 入场码 (`L20CodeEntry`). Nothing else (lane-back-1224, ui-1).
+        case "free-explore": keys = ["activityId", "topicId", "registrationId", "poiId"]
         default: return [:]
         }
         return params.filter { (entry: (key: String, value: String)) -> Bool in keys.contains(entry.key) }
@@ -207,11 +213,14 @@ enum L04RootParams {
 /// Which push params reach an L18 page from the root router: publish-topic's seed (name / color / club-ai-plan
 /// desc), and the topic / node / partner ids the live merchant and pricing pages need (wave 3 L18-merchant).
 /// play-session's scope from the pushing lane (票夹 开始游戏: the vetted `topicId` / `activityId`). Without it the
-/// live play has nothing to read and shows 链接已失效.
+/// live play has nothing to read and shows 链接已失效. A `registrationId` (plain digits) comes along only with a scope:
+/// the finish page hands it to journey-report for its 同行席位 row; it never opens or selects a play.
 enum L19RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
         guard id == "play-session" else { return [:] }
-        return params.filter { (entry: (key: String, value: String)) -> Bool in ["activityId", "topicId"].contains(entry.key) }
+        let scope = params.filter { (entry: (key: String, value: String)) -> Bool in ["activityId", "topicId"].contains(entry.key) }
+        guard !scope.isEmpty else { return [:] }
+        return scope.merging(L05SeatsAsk.params(params)) { kept, _ in kept }
     }
 }
 
@@ -234,6 +243,8 @@ enum L18RootParams {
         let keys: Set<String>
         switch id {
         case "publish-topic": keys = ["name", "color", "desc"]
+        // 编辑 of one own event; a club page's `id` / `clubId` stay out.
+        case "publish-activity": keys = ["activityId"]
         // A live 编辑 / 继续编辑 names its route: `topicId`, or 我的项目's lane id (`live-topic-12`).
         case "project-edit": keys = ["id", "topicId"]
         // 我的模板 › 编辑 (`id` + `scope=my`); a copy (`from`, `copy`) or an imported game (`game`) keeps the app's flow.
@@ -379,8 +390,9 @@ public struct CheinAppRoot: View {
 }
 
 /// QA-257: where an App session page's lane-root back goes. The App host wraps its page in `CheinNavigationRoot`, so
-/// with no stack above (a page the frame pushed itself, e.g. a member 主页 from the feed) the page brings its own
-/// system bar. A hand-made back row above that bar stacked two bars, and the row stayed on screen over a chat the
+/// with no stack above the page brings its own system bar. FRAME-STACK-29: a page the frame opens (a member 主页 from
+/// the feed) is a system push of the frame's stack now, so it has a stack above it and the system back is its one
+/// back; this branch is left for a session page shown where no stack is around it. A hand-made back row above that bar stacked two bars, and the row stayed on screen over a chat the
 /// profile pushed (发消息). These pages put the lane back in their own system bar instead: one bar, and a pushed
 /// chat shows only the system back.
 enum CheinSessionChrome {
@@ -441,14 +453,18 @@ private struct CheinSessionDestination: View {
     }
 }
 
+/// 查看我的订单 from a closed checkout: a kit sheet (`CheinSheetRoot`), title 我的订单 in its bar and the system Close
+/// leading. The order list below sets the same title in the same bar, so the sheet shows one bar and one title, and
+/// no loose back chevron over the list.
 private struct CheinOrdersSheet: View {
     let destination: @MainActor (String) -> AnyView
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            CheinBackButton { dismiss() }
+        CheinSheetRoot {
             destination(CheinSessionPage.orders)
+                .cheinSheetBar(CheinCopy(zh: "我的订单", en: "My orders").text(lang)) { dismiss() }
         }
     }
 }

@@ -299,13 +299,6 @@ struct PostComposeView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("post-compose.body-error")
             }
-            if layout.editNote {
-                Text(CheinCopy(zh: "只能修改正文", en: "Only the text can be edited").text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 2)
-            }
             if layout.pictures, !photos.isEmpty {
                 photoStrip
                     .padding(.top, CheinRadius.xs)
@@ -361,14 +354,25 @@ struct PostComposeView: View {
         guard showsExtras else { return [] }
         return [
             CheinPopupAction(CheinCopy(zh: "添加地点", en: "Add a place").text(lang)) {
-                // The ⋯ sheet closes first; the place sheet opens after it.
+                // The ⋯ sheet closes first; the place sheet opens after it (the kit's gate waits until it is gone).
                 Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(350))
+                    await CheinSystemPopupGate.closed()
                     placePicker = true
                 }
             },
-            CheinPopupAction(CheinCopy(zh: "关联活动", en: "Link an activity").text(lang)) { sheet = .activity },
-            CheinPopupAction(CheinCopy(zh: "发到俱乐部", en: "Post to a club").text(lang)) { sheet = .club }
+            // The same wait: a sheet presented while the ⋯ menu is still closing is dropped (QA-390).
+            CheinPopupAction(CheinCopy(zh: "关联活动", en: "Link an event").text(lang)) {
+                Task { @MainActor in
+                    await CheinSystemPopupGate.closed()
+                    sheet = .activity
+                }
+            },
+            CheinPopupAction(CheinCopy(zh: "发到俱乐部", en: "Post to a club").text(lang)) {
+                Task { @MainActor in
+                    await CheinSystemPopupGate.closed()
+                    sheet = .club
+                }
+            }
         ]
     }
 
@@ -381,8 +385,8 @@ struct PostComposeView: View {
                 sheet = nil
             }, close: { sheet = nil })
         case .activity:
-            U3PostPickSheet(title: CheinCopy(zh: "选择活动", en: "Choose an activity"), rows: U3PostPickSheet.activities(lang),
-                            foot: CheinCopy(zh: "只显示你参加过或主办的活动", en: "Only activities you joined or hosted"),
+            U3PostPickSheet(title: CheinCopy(zh: "选择活动", en: "Choose an event"), rows: U3PostPickSheet.activities(lang),
+                            foot: CheinCopy(zh: "只显示你参加过或主办的活动", en: "Only events you joined or hosted"),
                             pick: { value in
                                 extras.activity = value
                                 sheet = nil
@@ -780,7 +784,7 @@ struct PostComposeView: View {
             liveData?.cancelPost()
             uploading = false
             phase = "normal"
-            status = CheinCopy(zh: "已取消上传，内容已保留", en: "Upload cancelled. Your post is still here.").text(lang)
+            status = CheinCopy(zh: "已取消上传，内容已保留", en: "Upload canceled. Your post is still here.").text(lang)
             return
         }
         guard !busy else { return }

@@ -132,9 +132,12 @@ private final class L16LiveSampleData: L16GrowthData {
 
     func complaintHistory() async -> CheinLoad<[L16LiveComplaint]> {
         await L16LiveSample.late()
+        // Pictures 27: not the sample page's one row, so the picture shows that the live read drew it. One complaint
+        // still open (no handling note yet), one handled.
         return .loaded([
-            L16LiveComplaint(id: "401", topic: "外滩夜行", status: "已处理", reason: "集合点临时变更没有提前通知。",
-                             note: "已提醒俱乐部主理人提前 24 小时发布变更通知。"),
+            L16LiveComplaint(id: "402", topic: "街头寻味猎人", status: "处理中", reason: "第三站的店铺当天没有营业。", note: nil),
+            L16LiveComplaint(id: "401", topic: "外滩夜行", status: "已处理", reason: "终点的补给点没有找到。",
+                             note: "已和俱乐部确认，补给点改到地铁口，路线说明已更新。"),
         ])
     }
 

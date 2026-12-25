@@ -5,9 +5,9 @@ import CheinDesign
 enum L04Copy {
     static func c(_ zh: String, _ en: String) -> CheinCopy { CheinCopy(zh: zh, en: en) }
 
-    static let passport = c("漫游护照", "Roam Passport")
+    static let passport = c("漫游护照", "Roam passport")
     static let history = c("漫游记录", "Roam history")
-    static let thisRoam = c("本次漫游", "This Roam")
+    static let thisRoam = c("本次漫游", "This roam")
     static let cityStamp = c("今日城市签", "Today's city fortune")
     static let codeTitle = c("核销码", "Redemption code")
     static let monthly = c("月度回顾", "Monthly recap")
@@ -19,12 +19,12 @@ enum L04Copy {
     static let close = c("关闭", "Close")
     static let adjustHeight = c("调整高度", "Adjust height")
     static let retry = c("重试", "Retry")
-    static let login = c("登录", "Log in")
-    static let loginToView = c("登录后查看", "Log in to view")
-    static let loginFirst = c("请先登录", "Log in first")
-    static let loginToUse = c("请先登录后使用", "Log in to use this")
+    static let login = c("登录", "Sign in")
+    static let loginToView = c("登录后查看", "Sign in to view")
+    static let loginFirst = c("请先登录", "Sign in first")
+    static let loginToUse = c("请先登录后使用", "Sign in to use this")
     static let cancel = c("取消", "Cancel")
-    static let loading = c("正在读取…", "Reading…")
+    static let loading = c("正在读取…", "Loading…")
     static let noMore = c("没有更多了", "No more")
     static let savedPhotos = c("已保存到相册", "Saved to Photos")
     static let savePhotos = c("保存到相册", "Save to Photos")
@@ -44,12 +44,12 @@ enum L04Copy {
     static let activeDays = c("活跃日", "Active days")
     static let km = c("公里", "km")
     static let kmUnit = c("km", "km")
-    static let loadingPassport = c("正在读取漫游护照", "Loading Roam Passport")
+    static let loadingPassport = c("正在读取漫游护照", "Loading roam passport")
     static let passportFailed = c("护照暂时打不开", "Your passport can’t open right now")
     static let networkAgain = c("网络异常，请稍后重试", "Network error. Please try again later.")
     /// Prototype `RJ.signedOut` detail under every 登录后查看 gate.
-    static let loginSync = c("登录城瘾，同步你的票夹、俱乐部和城市印记", "Log in to Chein to sync your Tickets wallet, clubs, and city stamps")
-    static let ownHistory = c("登录后查看自己的漫游记录", "Log in to view your own Roam history")
+    static let loginSync = c("登录城瘾，同步你的票夹、俱乐部和城市印记", "Sign in to Chein to sync your ticket wallet, clubs, and city stamps")
+    static let ownHistory = c("登录后查看自己的漫游记录", "Sign in to view your roam history")
     static let historyTrips = c("漫游记录", "Roam history")
     static let stampAlbum = c("集邮册", "Stamp album")
     static let setSmallGoal = c("给自己定个小目标", "Set yourself a small goal")
@@ -58,8 +58,8 @@ enum L04Copy {
     static let officialRoute = c("官方路线", "Official route")
     static let discoverShops = c("发现附近店铺", "Discover nearby shops")
     static let whereNow = c("现在能去哪", "Where you can go now")
-    static let streakTitle = c("连续漫游 6 天", "Roam streak 6 days")
-    static let streakTomorrow = c("明天再走 500 m 就是 7 天", "Walk 500 m more tomorrow for 7 days")
+    static let streakTitle = c("连续漫游 6 天", "6-day roam streak")
+    static let streakTomorrow = c("明天再走 500 m 就是 7 天", "Walk 500 m tomorrow to make it 7 days")
     static let level = c("Lv.6", "Lv.6")
     static let expLeft = c("还差 120 EXP", "120 EXP to go")
     static let todayLetter = c("今天的信", "Today's letter")
@@ -85,29 +85,29 @@ enum L04Copy {
     static let stamps7 = c("7 张本机邮票", "7 stamps on this device")
     static let stampsUnread = c("本机邮票暂不可读", "Stamps on this device can't be read right now")
     static let routes6 = c("6 条路线", "6 routes")
-    static func journeysDone(_ n: Int) -> CheinCopy { n == 4 ? journeys4 : c("\(n) 次已完成旅程", "\(n) journeys completed") }
+    static func journeysDone(_ n: Int) -> CheinCopy { n == 4 ? journeys4 : c("\(n) 次已完成旅程", "\(n) \(n == 1 ? "journey" : "journeys") completed") }
     static func deviceStamps(_ n: Int?) -> CheinCopy {
         guard let n else { return stampsUnread }
-        return n == 7 ? stamps7 : c("\(n) 张本机邮票", "\(n) stamps on this device")
+        return n == 7 ? stamps7 : c("\(n) 张本机邮票", "\(n) \(n == 1 ? "stamp" : "stamps") on this device")
     }
-    static func routeCount(_ n: Int) -> CheinCopy { n == 6 ? routes6 : c("\(n) 条路线", "\(n) routes") }
+    static func routeCount(_ n: Int) -> CheinCopy { n == 6 ? routes6 : c("\(n) 条路线", "\(n) \(n == 1 ? "route" : "routes")") }
 
-    static let readingHistory = c("正在读取漫游记录…", "Loading Roam records…")
+    static let readingHistory = c("正在读取漫游记录…", "Loading roam history…")
     /// Native behaviour 7: a pull to refresh whose read failed; the page keeps what it shows.
-    static let refreshFailed = c("刷新失败，请重试", "Couldn't refresh. Try again.")
-    static let historyFailed = c("漫游记录加载失败", "Couldn’t load Roam history")
+    static let refreshFailed = c("刷新失败，请重试", "Couldn't refresh. Try again")
+    static let historyFailed = c("漫游记录加载失败", "Couldn’t load roam history")
     static let partialBanner = c(
         "漫游记录读取失败，当前仅显示已读取记录。点此重试",
-        "Couldn’t load Roam history. Showing only what was loaded. Tap to retry"
+        "Couldn’t load roam history. Showing only what was loaded. Tap to retry"
     )
     static let roamingNow = c("正在漫游中", "Roaming now")
     static let collectedAfter = c("结束后收录", "Collected after it ends")
     static let backToMap = c("回到地图", "Back to map")
-    static let noHistory = c("还没有漫游记录", "No Roam records yet")
-    static let firstRoam = c("出发第一次漫游", "Start your first Roam")
-    static let loginHistory = c("登录后查看你的漫游记录", "Log in to view your Roam history")
-    static let loginCities = c("登录后查看你点亮的城市", "Log in to view the cities you’ve lit up")
-    static let loadMoreHistory = c("加载更多漫游记录", "Load more Roam history")
+    static let noHistory = c("还没有漫游记录", "No roams yet")
+    static let firstRoam = c("出发第一次漫游", "Start your first roam")
+    static let loginHistory = c("登录后查看你的漫游记录", "Sign in to view your roam history")
+    static let loginCities = c("登录后查看你点亮的城市", "Sign in to view the cities you’ve lit up")
+    static let loadMoreHistory = c("加载更多漫游记录", "Load more roam history")
     static let litAreas = c("已点亮区域", "Lit areas")
     static let fogRemains = c("仍有迷雾", "Fog remains")
     static let timeTaken = c("用时", "Time taken")
@@ -118,22 +118,22 @@ enum L04Copy {
     static let totalDistance = c("总距离", "Total distance")
     static let arrivals = c("到达", "Arrive")
     static let exploreLevel = c("探索度", "Exploration level")
-    static let rewards = c("解锁奖励", "Unlock reward")
+    static let rewards = c("解锁奖励", "Rewards unlocked")
     static let achievement = c("成就", "Achievements")
     static let noNewReward = c("这次没有解锁新奖励", "No new rewards unlocked this time")
-    static let litPlaces = c("点亮地点", "Light up a place")
+    static let litPlaces = c("点亮地点", "Places lit")
     static let thisRoute = c("本次路线", "This route")
     static let replay = c("回放", "Replay")
     static let replayAgain = c("重新回放", "Replay again")
     static let skip = c("跳过", "Skip")
     static let replayDone = c("路线回放完成", "Route replay complete")
     static let shareCard = c("分享足迹卡", "Share footprint card")
-    static let backToThisRoam = c("返回本次漫游", "Back to this Roam")
+    static let backToThisRoam = c("返回本次漫游", "Back to this roam")
     static let wechatShare = c("微信分享", "Share on WeChat")
     static let cardWhen = c("完成 · 2026年12月11日", "Completed · Dec 11, 2026")
-    static let cityFog = c("城瘾 · CityFog", "Chein · CityFog")
+    static let cityFog = c("城瘾 · CityFog", "Chein · City Fog")
     static let placesReached = c("处到达", "places reached")
-    static let stronghold = c("据点详情", "Stronghold details")
+    static let stronghold = c("据点详情", "Spot details")
     static let directions = c("导航", "Directions")
     static let castHere = c("在这里投一张城市签", "Cast a city fortune here")
     static let appleMaps = c("苹果地图", "Apple Maps")
@@ -142,43 +142,43 @@ enum L04Copy {
     static let openedApple = c("打开苹果地图", "Open Apple Maps")
     static let openedAmap = c("打开高德地图", "Open Amap")
     static let openedTencent = c("打开腾讯地图", "Open Tencent Maps")
-    static let baseInteract = c("城市据点 · 到店互动", "City bases · In-store interaction")
-    static let officialStop = c("官方据点 · 免费地点挑战", "Official stop · Free spot challenge")
-    static let fortuneSwap = c("今日城市签 · 投一张换一张", "Today's city fortune · Draw one, swap one")
-    static let readingThis = c("正在读取本次漫游", "Loading this Roam")
+    static let baseInteract = c("城市据点 · 到店互动", "City spot · In-store play")
+    static let officialStop = c("官方据点 · 免费地点挑战", "Official spot · Free challenge")
+    static let fortuneSwap = c("今日城市签 · 投一张换一张", "Today's city fortune · Leave one, take one")
+    static let readingThis = c("正在读取本次漫游", "Loading this roam")
     static let openingShared = c("正在打开朋友分享的足迹", "Opening footprints shared by a friend")
-    static let cannotOpenRoam = c("这次漫游无法打开", "This Roam can't be opened")
-    static let trailWontOpen = c("这条足迹无法打开", "This trail can't be opened")
-    static let makingCard = c("正在生成足迹卡", "Making the trail card")
+    static let cannotOpenRoam = c("这次漫游无法打开", "This roam can't be opened")
+    static let trailWontOpen = c("这条足迹无法打开", "This footprint can't be opened")
+    static let makingCard = c("正在生成足迹卡", "Making the footprint card")
     static let noPath = c("这次没有记录到轨迹", "No path was recorded this time")
     static let sharePrivate = c(
         "当前可见范围为仅自己，朋友点开只能看到漫游首页",
-        "Visibility is only you. Friends who open it only see the roam home."
+        "Visible only to you. Friends who open it see only the Roam home page."
     )
     static let shareNoLink = c(
         "足迹链接没生成，朋友点开只能看到漫游首页",
-        "The trail link wasn't created. Friends who open it only see the roam home."
+        "The footprint link wasn't created. Friends who open it see only the Roam home page."
     )
-    static let regeneratingLink = c("正在重新生成足迹链接", "Regenerating the trail link")
-    static let regenerateLink = c("重新生成足迹链接", "Regenerate the trail link")
-    static let saveFailedRetry = c("保存失败，请重试", "Save failed. Please try again")
+    static let regeneratingLink = c("正在重新生成足迹链接", "Regenerating the footprint link")
+    static let regenerateLink = c("重新生成足迹链接", "Regenerate the footprint link")
+    static let saveFailedRetry = c("保存失败，请重试", "Couldn't save. Try again")
     static let retrySaving = c("重试保存", "Retry saving")
     static let retryingSave = c("正在重试保存", "Retrying the save")
-    static let cardNotReady = c("足迹卡还没生成，请重试", "The trail card isn't ready. Try again.")
+    static let cardNotReady = c("足迹卡还没生成，请重试", "The footprint card isn't ready. Try again.")
     static let regenerate = c("重新生成", "Regenerate")
     static let generatingAgain = c("正在重新生成", "Generating again")
     static let needPhotos = c("需要相册权限", "Photos access is needed")
     static let photosRetrySave = c(
         "在设置里允许保存到相册，返回后点“重试保存”。",
-        "Allow saving to Photos in Settings, then come back and tap Retry save."
+        "Allow saving to Photos in Settings, then come back and tap Retry saving."
     )
     static let trailDate = c("2026年12月11日", "Dec 11, 2026")
-    static let missingRoam = c("找不到这次漫游", "Can't find this Roam")
-    static let backToHistory = c("返回漫游历史", "Back to Roam history")
+    static let missingRoam = c("找不到这次漫游", "Can't find this roam")
+    static let backToHistory = c("返回漫游历史", "Back to roam history")
     static let footprintHidden = c("这条足迹已不再公开", "This footprint is no longer public")
-    static let goRoam = c("去漫游看看", "Go Roam")
+    static let goRoam = c("去漫游看看", "Go roam")
     static let oldTownWalker = c("老城慢行者", "Old town stroller")
-    static let firstRoamBadge = c("第一次漫游", "First Roam")
+    static let firstRoamBadge = c("第一次漫游", "First roam")
     static let riverside = c("河畔咖啡", "Riverside Coffee")
     static let coffee = c("咖啡", "Coffee")
     static let rockbund = c("外滩源", "Rockbund")
@@ -273,7 +273,7 @@ enum L04Copy {
     static let network = c("网络异常，请稍后重试", "Network error. Please try again later.")
     static let refreshNow = c("立即刷新", "Refresh now")
     static let codeRefreshed = c("已刷新核销码", "Redemption code refreshed")
-    static let loginCode = c("登录后出示核销码领券", "Log in and show your redemption code to claim the coupon")
+    static let loginCode = c("登录后出示核销码领券", "Sign in and show your redemption code to claim the coupon")
     static let codeWontOpen = c("这个核销码打不开", "This redemption code can't be opened")
     static func refreshIn(_ seconds: Int) -> CheinCopy {
         c("\(seconds)s 后自动刷新", "\(seconds)s until refresh")
@@ -283,7 +283,7 @@ enum L04Copy {
     static let sampleNote = c("巷口那家豆浆七点才开", "The soy milk stand at the alley entrance only opens at seven")
     static let sampleHint = c(
         "比如：巷口那家豆浆七点才开，别去早了",
-        "e.g. The soy milk place at the lane entrance opens at seven, don't go early"
+        "e.g. The soy milk stand at the alley entrance opens at seven, so don't go early"
     )
     static let aim = c("对准你到达的地方 · 1:1", "Aim at where you arrived · 1:1")
     static let needCamera = c("需要相机权限", "Camera permission needed")
@@ -293,7 +293,7 @@ enum L04Copy {
     )
     static let turnOnSettings = c("去设置里开启", "Turn on in Settings")
     static let openSettings = c("打开设置？", "Open Settings?")
-    static let goSettings = c("去设置", "Go to settings")
+    static let goSettings = c("去设置", "Go to Settings")
     static let photosSaveAgain = c(
         "在设置里允许保存到相册后再存一次。",
         "Allow saving to Photos in Settings, then save once more."
@@ -311,7 +311,7 @@ enum L04Copy {
     static let dragHint = c("把它拖进信箱，或点下面", "Drag it into the mailbox, or tap below")
     static let releaseDrop = c("松手，投进去", "Let go to drop it in")
     static let intoBox = c("投进信箱", "Put in the mailbox")
-    static let swapping = c("换 TA 那张…", "Swap for TA's...")
+    static let swapping = c("换 TA 那张…", "Swap for theirs…")
     static let noTicket = c("还没有可以换的票", "No tickets available to swap yet")
     static let waitingSwap = c(
         "你留的那句已经投进去了，等下一个人来换。",
@@ -326,7 +326,7 @@ enum L04Copy {
         "收下就走 · 你留的那句已经在等下一个人",
         "Take it and go · The line you left is already waiting for the next person"
     )
-    static let stampSaved = c("城市签已收进集邮册", "City fortune saved to your Stamp album")
+    static let stampSaved = c("城市签已收进集邮册", "City fortune saved to your stamp album")
     static let departed = c("出发", "Go")
     static let slipNo = c("签号", "Draw number")
     static let slipNumber = c("NO. 0012", "NO. 0012")
@@ -343,13 +343,13 @@ enum L04Copy {
     static let shootFirst = c("先拍一张这里", "Take a photo of this spot first")
     static let cameraOff = c("相机暂不可用", "The camera isn't available")
     static let stampOff = c("暂未开放", "Not available yet")
-    static let swapFailed = c("没换成，请重试", "The swap didn't go through. Please retry")
+    static let swapFailed = c("没换成，请重试", "The swap didn't go through. Try again")
     static let saveFailed = c("保存失败，请重试", "Couldn't save. Try again")
     static let noLineLeft = c("TA 没留话，只留下了这张照片", "They left no line, only this photo")
     static let sealGlyph = c("签", "签")
 
     static let routesDone = c("次路线完成", "routes completed")
-    static let firstPlace = c("首次地点", "First location")
+    static let firstPlace = c("首次地点", "New places")
     static let fortune = c("城市签", "City fortune")
     static let routeKind = c("路线", "Route")
     static let noneThisKind = c("这一类本月没有记录", "No records in this category this month")
@@ -358,13 +358,13 @@ enum L04Copy {
     static let readFailed = c("加载失败，请重试", "Couldn't load. Please try again.")
     static let recapFootnote = c(
         "仅统计已完成的路线、首次通关的主题、已结算的漫游地点和有效城市签。",
-        "Counts finished routes, first theme clears, settled roam places and valid city stamps."
+        "Counts finished routes, first theme clears, places from finished roams and valid city fortunes."
     )
     static let lastMonth = c("上个月", "Last month")
     static let nextMonth = c("下个月", "Next month")
     static func weekLabel(_ n: Int) -> CheinCopy { c("第\(n)周", "Week \(n)") }
     static func weekToast(_ n: Int, _ count: Int) -> CheinCopy {
-        c("第\(n)周 · \(count) 次", "Week \(n) · \(count) times")
+        c("第\(n)周 · \(count) 次", "Week \(n) · \(count) \(count == 1 ? "time" : "times")")
     }
     static func weekly(_ kind: CheinCopy, lang: CheinLang) -> String {
         lang == .en ? "Weekly \(kind.en.lowercased())" : "每周\(kind.zh)"
@@ -389,7 +389,7 @@ enum L04Copy {
     static let thisMonth = c("本月", "This month")
     static let thirtyDays = c("30 天", "30 days")
     static let start = c("开始", "Start")
-    static let endExclusive = c("结束（不含）", "End (exclusive)")
+    static let endExclusive = c("结束（不含）", "End (not included)")
     static let createGoal = c("创建目标", "Create goal")
     static let decideLater = c("先不定", "Decide later")
     static let noGoals = c("还没有探索目标", "No exploration goals yet")
@@ -403,8 +403,8 @@ enum L04Copy {
     static let notNow = c("再想想", "Not now")
     static let goalCreated = c("目标已创建", "Goal created")
     static let endAfterStart = c("结束日期要晚于开始日期", "End date must be after the start date")
-    static let retryOriginal = c("以原操作重试", "Retry the original action")
-    static let retriedOriginal = c("已按原操作重试", "Retried the original action")
+    static let retryOriginal = c("以原操作重试", "Try again")
+    static let retriedOriginal = c("已按原操作重试", "Tried again")
     static let goalUnread = c("目标加载失败", "Couldn’t load the goal")
     static let goalsListUnread = c("加载失败", "Couldn't load")
     static let monthlyUnread = c("加载失败", "Couldn't load")
@@ -413,7 +413,14 @@ enum L04Copy {
     static let increase = c("增加", "Increase")
     static func goalCount(_ n: Int) -> CheinCopy { c("\(n) 个", n == 1 ? "1 goal" : "\(n) goals") }
     static func goalLine(_ progress: Int, _ target: Int, _ unit: CheinCopy, _ lang: CheinLang) -> String {
-        "\(progress) / \(target) \(unit.text(lang))"
+        "\(progress) / \(target) \(lang == .en ? goalUnitEN(unit, target) : unit.text(lang))"
+    }
+    /// English goal unit for a target of one: "1 / 1 route", not "1 / 1 routes".
+    static func goalUnitEN(_ unit: CheinCopy, _ target: Int) -> String {
+        guard target == 1 else { return unit.en }
+        if unit.en == routeUnit.en { return "route" }
+        if unit.en == exploreDays.en { return "exploration day" }
+        return unit.en
     }
 
     static let pickDay = c("换一天", "Pick another day")
@@ -440,13 +447,13 @@ enum L04Copy {
         "来源已变化，已有部分不完整，请重新准备",
         "The source changed and part of this file is incomplete. Prepare again."
     )
-    static let exportUnfinished = c("导出未完成，请继续读取所有分块", "Export isn't finished. Keep reading every block.")
+    static let exportUnfinished = c("导出未完成，请继续读取所有分块", "Export isn't finished. Keep going until every part is read.")
     static let keepReading = c("继续读取", "Keep reading")
     static let shareFullFile = c("分享完整文件", "Share the full file")
     static let saveFullFile = c("保存完整文件", "Save the full file")
     static let savedOnPhone = c("已保存到手机", "Saved to your phone")
     static let exportJSONL = c("探索记录 · JSONL", "Exploration log · JSONL")
-    static let nextChunk = c("正在读取下一块…", "Reading next chunk…")
+    static let nextChunk = c("正在读取下一块…", "Reading next part…")
     static let noRecordsRange = c("这个范围内没有记录", "No records in this range")
     static let explorationLog = c("探索记录", "Exploration log")
     static let jsonl = c("JSONL", "JSONL")
@@ -503,7 +510,7 @@ enum L04Copy {
 
 /// owner-1219f R4 passport and record words.
 extension L04Copy {
-    static let loginPassport = c("登录后查看你的护照", "Log in to see your passport")
+    static let loginPassport = c("登录后查看你的护照", "Sign in to see your passport")
     static let goExplore = c("去走走", "Go explore")
     static let bookKicker = c("上海 · 探索者", "Shanghai · explorer")
     static let cityPassport = c("城市护照", "City passport")
@@ -517,8 +524,8 @@ extension L04Copy {
     static func timesCount(_ n: Int) -> CheinCopy { c("\(n) 次", n == 1 ? "1 time" : "\(n) times") }
     static func sheetsCount(_ n: Int) -> CheinCopy { c("\(n) 张", n == 1 ? "1 stamp" : "\(n) stamps") }
     static let mistKicker = c("城市迷雾", "City fog")
-    static let mistCells = c("上海 · 38 / 316 格", "Shanghai · 38 / 316 cells")
-    static let districtsTitle = c("街区", "Districts")
+    static let mistCells = c("上海 · 38 / 316 格", "Shanghai · 38 / 316 tiles")
+    static let districtsTitle = c("街区", "Blocks")
     static let letterPick = c("今天的信 · 三选一", "Today's letter · pick one")
     static let solved = c("已解开", "Solved")
     static let goFind = c("去找找", "Go find it")
@@ -527,7 +534,7 @@ extension L04Copy {
     static let explored = c("探索度", "Explored")
     static let shopsShort = c("探店", "Shops")
     static let arrivedShort = c("到达", "Arrived")
-    static let sealsShort = c("印章", "Seals")
+    static let sealsShort = c("印章", "Stamps")
     static let placesLit = c("点亮的地点", "Places lit")
     static let rewardsUnlocked = c("解锁奖励", "Rewards")
     static let noNewPlaces = c("这次没有点亮新地点", "No new places this time")

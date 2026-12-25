@@ -77,11 +77,17 @@ struct TopicMerchantInfoScreen: View {
         return text.isEmpty ? CheinCopy(zh: "本站", en: "This stop") : CheinCopy(zh: text, en: text)
     }
 
-    private var liveDates: CheinCopy {
+    /// The theme's window as the project page writes it (`12月13日 – 1月31日`); nil leaves the line out.
+    private var liveDates: CheinCopy? {
         guard let liveInfo else { return CheinCopy(zh: "12月13日 – 12月31日", en: "Dec 13 – Dec 31") }
-        let start: String = liveInfo.start.isEmpty ? "?" : liveInfo.start
-        let end: String = liveInfo.end.isEmpty ? "?" : liveInfo.end
-        return CheinCopy(zh: "\(start) – \(end)", en: "\(start) – \(end)")
+        return L18MerchantDates.range(start: liveInfo.start, end: liveInfo.end)
+    }
+
+    /// 邀请你承接 while the invitation is open; once it is accepted (承接中) the approved page's 我承接的.
+    private var kicker: CheinCopy {
+        live == "done"
+            ? CheinCopy(zh: "我承接的 · \(chapterTitleCopy.zh)", en: "You're hosting · \(chapterTitleCopy.en)")
+            : CheinCopy(zh: "邀请你承接 · \(chapterTitleCopy.zh)", en: "You're invited to host · \(chapterTitleCopy.en)")
     }
 
     private var showsChrome: Bool { ["normal", "done", "closed", "rejected", "loading"].contains(live) }
@@ -95,10 +101,10 @@ struct TopicMerchantInfoScreen: View {
     private var statusTitle: CheinCopy {
         if liveInfo != nil {
             switch live {
-            case "done": return CheinCopy(zh: "承接中", en: "Being taken")
+            case "done": return CheinCopy(zh: "承接中", en: "Hosting")
             case "closed": return CheinCopy(zh: "已结束", en: "Ended")
-            case "rejected": return CheinCopy(zh: "未通过", en: "Didn't pass")
-            default: return CheinCopy(zh: "待主办确认", en: "Awaiting host confirmation")
+            case "rejected": return CheinCopy(zh: "未通过", en: "Not approved")
+            default: return CheinCopy(zh: "待主办确认", en: "Awaiting organizer confirmation")
             }
         }
         return switch live {
@@ -116,15 +122,15 @@ struct TopicMerchantInfoScreen: View {
             case "closed": return CheinCopy(zh: "本期承接已结束", en: "This hosting period has ended")
             case "rejected":
                 let reason: String = liveInfo.reason.isEmpty ? "主办方未填写原因" : liveInfo.reason
-                return CheinCopy(zh: reason, en: liveInfo.reason.isEmpty ? "The host gave no reason" : reason)
-            default: return CheinCopy(zh: "报名已提交，等待主办方确认", en: "Sign-up sent. Waiting for the host to confirm")
+                return CheinCopy(zh: reason, en: liveInfo.reason.isEmpty ? "The organizer gave no reason" : reason)
+            default: return CheinCopy(zh: "报名已提交，等待主办方确认", en: "Sign-up sent. Waiting for the organizer to confirm")
             }
         }
         return switch live {
         case "done": CheinCopy(zh: "玩家可到店核销", en: "Players can redeem in store")
         case "closed": CheinCopy(zh: "可随时重新申请承接其他章节", en: "You can reapply to take on other chapters anytime")
         case "rejected": CheinCopy(zh: "门店照片与承接说明不一致，请补充现场照片后重新提交", en: "The store photo doesn't match the hosting note. Add on-site photos and resubmit")
-        default: CheinCopy(zh: "主办方邀请你承接「第二章 · 消失的钟楼」", en: "The host invites you to take on \"Chapter 2 · The Vanished Clock Tower\"")
+        default: CheinCopy(zh: "主办方邀请你承接「第二章 · 消失的钟楼」", en: "The organizer invites you to take on \"Chapter 2 · The Vanished Clock Tower\"")
         }
     }
 
@@ -232,21 +238,24 @@ struct TopicMerchantInfoScreen: View {
                 .padding(.top, CheinRadius.s)
                 supplyBox
                     .padding(.top, CheinRadius.xs)
-                L18TpmSection(
-                    title: CheinCopy(zh: "核销", en: "Check-ins"),
-                    trailing: CheinCopy(zh: "台账", en: "Ledger"),
-                    onTrailing: { open("income-detail") }
-                )
-                .padding(.top, CheinRadius.s)
-                metrics
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.xs)
+                // Counts the server did not send are left out, never shown as 0.
+                if liveInfo?.countsKnown != false {
+                    L18TpmSection(
+                        title: CheinCopy(zh: "核销", en: "Check-ins"),
+                        trailing: CheinCopy(zh: "台账", en: "Ledger"),
+                        onTrailing: { open("income-detail") }
+                    )
+                    .padding(.top, CheinRadius.s)
+                    metrics
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, CheinRadius.xs)
+                }
                 L18TpmSection(title: CheinCopy(zh: "承接章节", en: "Your chapter"))
                     .padding(.top, CheinRadius.s)
                 assignedCard
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinRadius.xs)
-                L18TpmSection(title: CheinCopy(zh: "主题内容", en: "Topic"))
+                L18TpmSection(title: CheinCopy(zh: "主题内容", en: "Theme"))
                     .padding(.top, CheinRadius.s)
                 if liveInfo == nil {
                     L18TpmTabs(items: [CheinCopy(zh: "站点", en: "Stops"), CheinCopy(zh: "任务向导", en: "Guide")], selection: $tab)
@@ -312,7 +321,7 @@ struct TopicMerchantInfoScreen: View {
     private func askDecline() {
         ask = L18Ask(
             title: CheinCopy(zh: "婉拒这条邀请？", en: "Decline this invitation?"),
-            message: CheinCopy(zh: "婉拒后主办方会邀请其他商家承接本章。", en: "The host will invite another merchant for this chapter."),
+            message: CheinCopy(zh: "婉拒后主办方会邀请其他商家承接本章。", en: "The organizer will invite another merchant for this chapter."),
             confirm: CheinCopy(zh: "婉拒", en: "Decline"),
             cancel: L18Copy.cancel,
             danger: true,
@@ -349,7 +358,7 @@ struct TopicMerchantInfoScreen: View {
     private var head: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs - 2) {
             L18TpmLabel(
-                copy: CheinCopy(zh: "邀请你承接 · \(chapterTitleCopy.zh)", en: "You're invited to host · \(chapterTitleCopy.en)"),
+                copy: kicker,
                 style: .footnote,
                 weight: .semibold,
                 color: CheinColor.textSecondary
@@ -366,8 +375,10 @@ struct TopicMerchantInfoScreen: View {
                     .accessibilityHidden(true)
                 L18TpmLabel(copy: statusTitle, style: .subhead, weight: .medium, color: CheinColor.textSecondary)
                     .contentTransition(.opacity)
-                L18TpmLabel(copy: liveDates, style: .subhead, weight: .medium, color: CheinColor.textSecondary)
-                    .padding(.leading, CheinRadius.s)
+                if let dates = liveDates {
+                    L18TpmLabel(copy: dates, style: .subhead, weight: .medium, color: CheinColor.textSecondary)
+                        .padding(.leading, CheinRadius.s)
+                }
             }
             .accessibilityElement(children: .combine)
         }
@@ -492,7 +503,7 @@ struct TopicMerchantInfoScreen: View {
                 if live == "done", liveInfo == nil {
                     L18TpmKeyValue(key: CheinCopy(zh: "本期剩余", en: "Left this run"), value: CheinCopy(zh: "32 人次", en: "32 check-ins"))
                 }
-                L18TpmKeyValue(key: CheinCopy(zh: "票款", en: "Ticket money"), value: CheinCopy(zh: "主办方收取", en: "Collected by host"))
+                L18TpmKeyValue(key: CheinCopy(zh: "票款", en: "Ticket money"), value: CheinCopy(zh: "主办方收取", en: "Collected by organizer"))
             }
             if live != "normal" || liveInfo != nil {
                 L18TpmWrap(spacing: CheinRadius.xs) {
@@ -657,7 +668,7 @@ struct TopicMerchantInfoScreen: View {
                 .padding(.top, CheinSpace.side - CheinSpace.titleToContent)
             if let liveInfo {
                 L18TpmLabel(copy: CheinCopy(zh: liveInfo.about.isEmpty ? "主办方还没有填写主题介绍" : liveInfo.about,
-                                         en: liveInfo.about.isEmpty ? "The host hasn't written a theme intro yet" : liveInfo.about),
+                                         en: liveInfo.about.isEmpty ? "The organizer hasn't written a theme intro yet" : liveInfo.about),
                          style: .subhead, color: CheinColor.textSecondary)
                     .lineSpacing(CheinRadius.xs / 2)
             } else {
@@ -947,8 +958,9 @@ struct TopicMerchantInfoScreen: View {
     private var progressRows: [(CheinCopy, StepTone, CheinCopy)] {
         if let liveInfo {
             // Live: only the topic's own dates are known; no invented step dates.
-            let start: CheinCopy = liveInfo.start.isEmpty ? CheinCopy(zh: "待定", en: "TBD") : CheinCopy(zh: liveInfo.start, en: liveInfo.start)
-            let end: CheinCopy = liveInfo.end.isEmpty ? CheinCopy(zh: "待定", en: "TBD") : CheinCopy(zh: liveInfo.end, en: liveInfo.end)
+            // `12月13日` as the approved steps write it; never the server's `2026-12-13`.
+            let start: CheinCopy = L18MerchantDates.single(liveInfo.start) ?? CheinCopy(zh: "待定", en: "TBD")
+            let end: CheinCopy = L18MerchantDates.single(liveInfo.end) ?? CheinCopy(zh: "待定", en: "TBD")
             let none = CheinCopy(zh: "", en: "")
             switch live {
             case "done":
@@ -967,7 +979,7 @@ struct TopicMerchantInfoScreen: View {
             default:
                 return [
                     (CheinCopy(zh: "报名已提交", en: "Sign-up submitted"), .done, none),
-                    (CheinCopy(zh: "待主办确认", en: "Awaiting host confirmation"), .now, CheinCopy(zh: "进行中", en: "In progress")),
+                    (CheinCopy(zh: "待主办确认", en: "Awaiting organizer confirmation"), .now, CheinCopy(zh: "进行中", en: "In progress")),
                     (CheinCopy(zh: "开始接待", en: "Start hosting"), .idle, start),
                     (CheinCopy(zh: "结束", en: "End"), .idle, end)
                 ]
@@ -989,7 +1001,7 @@ struct TopicMerchantInfoScreen: View {
             ]
         default:
             return [
-                (CheinCopy(zh: "主办方发出邀请", en: "Host sent an invitation"), .done, CheinCopy(zh: "12月9日", en: "Dec 9")),
+                (CheinCopy(zh: "主办方发出邀请", en: "Organizer sent an invitation"), .done, CheinCopy(zh: "12月9日", en: "Dec 9")),
                 (CheinCopy(zh: "等你接受", en: "Waiting for you to accept"), .now, CheinCopy(zh: "进行中", en: "In progress")),
                 (CheinCopy(zh: "开始接待", en: "Start hosting"), .idle, CheinCopy(zh: "待定", en: "TBD")),
                 (CheinCopy(zh: "结束", en: "End"), .idle, CheinCopy(zh: "待定", en: "TBD"))
@@ -1372,4 +1384,42 @@ enum L18TpmApplyEdit {
 
 extension CheinCopy: Identifiable {
     public var id: String { zh + "|" + en }
+}
+
+/// The date line of topic-merchant-info: the server's `yyyy-MM-dd[ HH:mm[:ss]]` days in the project page's form,
+/// `12月13日 – 1月31日` / `Dec 13 – Jan 31` (no year, also across a year). Nil when a date is missing or broken.
+enum L18MerchantDates {
+    private static let months: [String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+    /// Month and day of a server date; nil when it is not a real calendar day.
+    static func day(_ raw: String) -> (month: Int, day: Int)? {
+        let text: String = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count >= 10 else { return nil }
+        let head: String = String(text.prefix(10))
+        let parts: [Substring] = head.split(separator: head.contains("/") ? "/" : "-", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
+              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]),
+              year > 0, (1...12).contains(month) else { return nil }
+        let leap: Bool = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+        let lengths: [Int] = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+        guard (1...lengths[month - 1]).contains(day) else { return nil }
+        if text.count > 10 {
+            let next: Character = text[text.index(text.startIndex, offsetBy: 10)]
+            guard next == " " || next == "T" else { return nil }
+        }
+        return (month, day)
+    }
+
+    /// One day as the approved steps write it, `12月13日` / `Dec 13`; nil for a value that is not a day.
+    static func single(_ raw: String) -> CheinCopy? {
+        guard let value = day(raw) else { return nil }
+        return CheinCopy(zh: "\(value.month)月\(value.day)日", en: "\(months[value.month - 1]) \(value.day)")
+    }
+
+    static func range(start: String, end: String) -> CheinCopy? {
+        guard let from = day(start), let to = day(end) else { return nil }
+        let zh: String = "\(from.month)月\(from.day)日 – \(to.month)月\(to.day)日"
+        let en: String = "\(months[from.month - 1]) \(from.day) – \(months[to.month - 1]) \(to.day)"
+        return CheinCopy(zh: zh, en: en)
+    }
 }

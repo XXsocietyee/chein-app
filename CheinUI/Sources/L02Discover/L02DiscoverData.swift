@@ -222,12 +222,15 @@ public struct L02LiveMapPoint: Sendable, Equatable, Identifiable {
     public var place: Bool
     /// The server's picture (https), nil when it sent none.
     public var cover: String?
+    /// The shop behind a shop pin (`merchantId`), "" when the server sent none.
+    public var merchantID: String
 
     public init(id: String, merchant: Bool, name: String, tags: [String] = [], address: String = "", start: String = "",
                 end: String = "", latitude: Double, longitude: Double, topicID: String = "", place: Bool = false,
-                cover: String? = nil) {
+                cover: String? = nil, merchantID: String = "") {
         self.place = place
         self.cover = cover
+        self.merchantID = merchantID
         self.id = id
         self.merchant = merchant
         self.name = name
@@ -553,7 +556,18 @@ struct L02LivePicture: View {
         if Self.showsSample(state, live: live, title: title) {
             CheinPicture(fallback)
         } else {
-            CheinPicturePlaceholder(state, title: title, fill: CheinPaper.raised, ink: CheinPaper.ink2)
+            CheinPicturePlaceholder(state, title: title, fill: CheinPaper.card, ink: CheinPaper.ink2)
         }
+    }
+}
+
+/// The way into a shop that the row knows only by its shop id (`api/merchant/list`): `poi-detail` with only
+/// `merchantId`. The page reads the shop's place itself (找不到这个节点 for a closed shop, 重试 when no answer comes,
+/// 登录 for a guest); `id` / `poiId` would win over it there, so they are never sent with it.
+enum L02ShopWay {
+    /// The params for `poi-detail`, or nil when the id is no positive whole number (the row then stays plain).
+    static func params(_ shopID: String?) -> [String: String]? {
+        guard let raw = shopID?.trimmingCharacters(in: .whitespacesAndNewlines), let id = Int(raw), id > 0 else { return nil }
+        return ["merchantId": String(id)]
     }
 }

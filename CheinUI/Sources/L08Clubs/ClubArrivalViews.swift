@@ -95,7 +95,7 @@ struct ClubArrivalInvitationView: View {
         VStack(alignment: .leading, spacing: 0) {
             if fill { Spacer(minLength: photoHeight * 0.55) } else { Color.clear.frame(height: photoHeight * 0.55) }
             if let over = invite.over {
-                Text(over == .ended ? CheinCopy(zh: "已结束", en: "Ended").text(lang) : CheinCopy(zh: "已取消", en: "Cancelled").text(lang))
+                Text(over == .ended ? CheinCopy(zh: "已结束", en: "Ended").text(lang) : CheinCopy(zh: "已取消", en: "Canceled").text(lang))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(Color.white)
                     .padding(.horizontal, 11)
@@ -117,14 +117,17 @@ struct ClubArrivalInvitationView: View {
                 .font(.chein(.title3, weight: .semibold))
                 .monospacedDigit()
                 .foregroundStyle(Color.white)
-            Button { act(.maps) } label: {
-                Label(invite.place.text(lang), systemImage: "mappin.and.ellipse")
-                    .font(.chein(.subhead))
-                    .foregroundStyle(Color.white.opacity(0.8))
-                    .frame(minHeight: CheinHit.minimum)
+            // No place: no pin (an empty one would open Maps with nothing to find).
+            if !invite.place.text(lang).trimmingCharacters(in: .whitespaces).isEmpty {
+                Button { act(.maps) } label: {
+                    Label(invite.place.text(lang), systemImage: "mappin.and.ellipse")
+                        .font(.chein(.subhead))
+                        .foregroundStyle(Color.white.opacity(0.8))
+                        .frame(minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text(CheinCopy(zh: "在地图中打开", en: "Opens in Maps").text(lang)))
             }
-            .buttonStyle(.plain)
-            .accessibilityHint(Text(CheinCopy(zh: "在地图中打开", en: "Opens in Maps").text(lang)))
             if invite.replies {
                 who
                     .padding(.top, 6)
@@ -134,7 +137,7 @@ struct ClubArrivalInvitationView: View {
             }
             actions
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -392,7 +395,7 @@ struct ClubArrivalStampView: View {
                     }
                 }
                 .padding(.top, 22)
-                .padding(.horizontal, 18)
+                .padding(.horizontal, CheinSpace.side)
                 .accessibilityElement(children: .combine)
                 if canHold && (voiceOver || switchControl || reduceMotion) {
                     Button { onHold() } label: { Text(CheinCopy(zh: "盖章", en: "Stamp").text(lang)) }
@@ -489,14 +492,14 @@ struct ClubArrivalStampView: View {
                         .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                 }
                 if answer == .noPermission {
-                    link(CheinCopy(zh: "定位设置", en: "Location Settings")) { onAction(.settings) }
+                    link(CheinCopy(zh: "定位设置", en: "Location settings")) { onAction(.settings) }
                 }
                 if codeOffered && words.action != .code {
                     link(CheinCopy(zh: "输入签到码", en: "Enter code")) { onAction(.code) }
                 }
             }
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, 8)
         // The arrival page is drawn on black, so the fade ends in black.
         .cheinBottomFade(ground: Color.black)
@@ -519,8 +522,8 @@ struct ClubArrivalStampView: View {
         case .nextEvent: CheinCopy(zh: "看下一场", en: "See the next one")
         case .invitation: CheinCopy(zh: "看邀请", en: "See the invitation")
         case .retry: CheinCopy(zh: "重试", en: "Try again")
-        case .login: CheinCopy(zh: "登录", en: "Log in")
-        case .settings: CheinCopy(zh: "定位设置", en: "Location Settings")
+        case .login: CheinCopy(zh: "登录", en: "Sign in")
+        case .settings: CheinCopy(zh: "定位设置", en: "Location settings")
         }
     }
 }
@@ -625,7 +628,7 @@ struct ClubArrivalCodeView: View {
                 .disabled(code.count < ClubArrivalCode.length || wrong || waiting)
                 .padding(.top, 28)
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, CheinSpace.side)
         }
         .scrollDismissesKeyboard(.never)
         .background(Color.black.ignoresSafeArea())

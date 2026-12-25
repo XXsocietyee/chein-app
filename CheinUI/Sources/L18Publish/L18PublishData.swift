@@ -32,6 +32,11 @@ public protocol L18PublishData: AnyObject {
     /// 发布活动 submit through the existing publishing service (prepare + submit).
     func l18SubmitActivity(_ draft: L18ActivityDraft) async -> L18PublishWriteResult
 
+    /// 编辑 of one of the account's own events (`api/activity/info`, `api/activity/update`).
+    func l18LoadActivity(id: Int) async -> L18ActivityLoad
+    /// `.published` = stored. After `.unknown` the same form may be saved again; the server stores it once.
+    func l18SaveActivity(id: Int, draft: L18ActivityDraft) async -> L18PublishWriteResult
+
     /// 活动封面: centre-crops the picked photo to 16:9 and uploads it through the existing activity cover
     /// service (old `ActivityCoverAuthoringOwner`: prepare → upload → apply). `image` is the picked file's bytes.
     func l18UploadActivityCover(_ image: Data) async -> L18CoverUploadResult
@@ -103,6 +108,8 @@ public protocol L18PublishData: AnyObject {
     func l18TopicEditSeed(topicID: Int) async -> CheinLoad<L18TopicEditSeed>
     /// 归属俱乐部: the clubs the signed-in author owns (`api/club/my`, owned ones only, not joined ones).
     func l18OwnedClubs() async -> CheinLoad<[L18PublishOption]>
+    /// May this account create a club here (club-mine's `createEligibility()`)? Creating is China only.
+    func l18ClubCreation() async -> L18ClubCreation
 
     /// 创建玩法 / 保存草稿 / 发布 (`template-editor`): `POST api/template/draft` / `api/template/publish` with a
     /// `requestId`. One `visit` is one template: a new `requestId` per save, the same one when the same body is sent
@@ -122,6 +129,9 @@ public protocol L18PublishData: AnyObject {
     /// copies it into a draft of this account (`TemplateAdoptionService.adopt`, one request id per adoption until its answer is known), and the
     /// draft is read into the form for this `visit` as `l18LoadTemplate` does, so every later save updates that draft.
     func l18AdoptTemplate(sourceID: Int, visit: UUID) async -> L18TemplateAdoptResult
+
+    /// Whether a game of the 创建玩法 form only plays full screen: 呈现方式 then says 整屏 and offers no choice.
+    func l18GameNeedsFullscreen(_ game: String) -> Bool
 }
 
 /// Copying a template into a draft of the signed-in account and opening that draft.
@@ -347,6 +357,10 @@ public enum L18TemplateSaveResult: Sendable, Equatable {
 }
 
 extension L18PublishData {
+    public func l18LoadActivity(id: Int) async -> L18ActivityLoad { .failed }
+    public func l18SaveActivity(id: Int, draft: L18ActivityDraft) async -> L18PublishWriteResult { .failed(message: nil) }
+    public func l18ClubCreation() async -> L18ClubCreation { .unknown }
+    public func l18GameNeedsFullscreen(_ game: String) -> Bool { false }
     public var l18StorefrontCountry: String? { nil }
     public func l18UploadAudio(_ audio: Data, fileName: String) async -> L18CoverUploadResult { .unavailable }
     /// 创建玩法 save (`template-editor`). Conformers without a template write keep the form and send nothing.
@@ -431,6 +445,8 @@ public struct L18MerchantTopicInfo: Sendable, Equatable {
     public var registrationID: Int = 0
     /// `MerchantRegistrationEditEligibility`: 修改并重新提交 opens the registration edit.
     public var canResubmit: Bool = false
+    /// False when the server sent no order counts: the 核销 figures are left out (never 0).
+    public var countsKnown: Bool = true
 
     public init(topicID: Int, title: String, about: String, coverURL: String, start: String, end: String,
                 state: String, reason: String, chapterTitle: String, nodeName: String, nodeAddress: String,
@@ -449,6 +465,15 @@ public struct L18MerchantTopicInfo: Sendable, Equatable {
         self.nodeID = nodeID
         self.total = total
         self.verified = verified
+    }
+}
+
+/// topic-merchant-info for a co-op partner whose invite was accepted (合作已达成): hosting (`done`) until the day after
+/// the topic's last day (`closed`). Both days are China days at their start.
+public enum L18MerchantCoop {
+    public static func state(endDay: Date?, today: Date) -> String {
+        guard let endDay, today > endDay else { return "done" }
+        return "closed"
     }
 }
 
@@ -563,6 +588,8 @@ public struct L18PartnerInfo: Sendable, Equatable {
     /// Yuan per person (mode 2).
     public var fixedFee: Double
     public var foot: String
+    /// False when the server sent no share rate (mode 1) or fee (mode 2): the figure is left out (never 0).
+    public var termsKnown: Bool = true
 
     public init(partnerID: Int, club: Bool, name: String, about: String, rows: [L18PartnerRow],
                 mode: Int, shareRate: Double, fixedFee: Double, foot: String) {
@@ -750,6 +777,8 @@ public enum L18MerchantAccess: Sendable, Equatable {
 public enum L18PublishOptionKind: Sendable, Equatable {
     case activityCategories
     case topicCategories
+    /// 玩法类别 of a stop game (`/api/category/list`, type 4), as the old template editor reads them.
+    case templateCategories
     case templates(keyword: String)
     case collaborators(keyword: String)
 }
@@ -758,6 +787,12 @@ public struct L18PublishOption: Sendable, Equatable, Identifiable {
     public var id: Int
     public var name: String
     public var detail: String
+    /// A template row's cover (an `https` address); nil when it has none.
+    public var picture: String? = nil
+    /// A template row's minutes; nil when not sent.
+    public var minutes: Int? = nil
+    /// A template still in review (审核中): listed, not pickable.
+    public var reviewing: Bool = false
 
     public init(id: Int, name: String, detail: String = "") {
         self.id = id
@@ -770,11 +805,14 @@ public struct L18ActivityTicket: Sendable, Equatable {
     public var name: String
     public var price: String
     public var stock: String
+    /// A ticket the event already has (its server id); nil for a new one.
+    public var serverID: Int?
 
-    public init(name: String, price: String, stock: String) {
+    public init(name: String, price: String, stock: String, serverID: Int? = nil) {
         self.name = name
         self.price = price
         self.stock = stock
+        self.serverID = serverID
     }
 }
 
@@ -810,10 +848,12 @@ public struct L18ActivityDraft: Sendable, Equatable {
     public var tickets: [L18ActivityTicket]
     /// An uploaded cover URL; `nil` when the cover is still a local picture.
     public var coverURL: String?
+    /// The place picked in the search, with its address and coordinates; `nil` for a sample place.
+    public var place: L18PublishPlace?
 
     public init(name: String, about: String, placeName: String, start: String, end: String,
                 categoryIDs: [Int], templateID: Int?, collaboratorIDs: [Int],
-                tickets: [L18ActivityTicket], coverURL: String?) {
+                tickets: [L18ActivityTicket], coverURL: String?, place: L18PublishPlace? = nil) {
         self.name = name
         self.about = about
         self.placeName = placeName
@@ -824,7 +864,35 @@ public struct L18ActivityDraft: Sendable, Equatable {
         self.collaboratorIDs = collaboratorIDs
         self.tickets = tickets
         self.coverURL = coverURL
+        self.place = place
     }
+}
+
+/// One of the account's own events as 发布活动 opens it for editing.
+public struct L18ActivitySeed: Sendable, Equatable {
+    public var draft: L18ActivityDraft
+    /// The event's own rows, in case the pickers' lists do not carry them.
+    public var categories: [L18PublishOption]
+    public var template: L18PublishOption?
+    public var collaborators: [L18PublishOption]
+    /// Someone holds a ticket: time and place stay as they are.
+    public var locked: Bool
+
+    public init(draft: L18ActivityDraft, categories: [L18PublishOption], template: L18PublishOption?,
+                collaborators: [L18PublishOption], locked: Bool) {
+        self.draft = draft
+        self.categories = categories
+        self.template = template
+        self.collaborators = collaborators
+        self.locked = locked
+    }
+}
+
+public enum L18ActivityLoad: Sendable, Equatable {
+    case loaded(L18ActivitySeed)
+    case signedOut
+    /// Not this account's event, or no readable answer.
+    case failed
 }
 
 public enum L18PublishWriteResult: Sendable, Equatable {
@@ -835,8 +903,35 @@ public enum L18PublishWriteResult: Sendable, Equatable {
     case denied(reason: String?)
     /// Not sent or rejected; `message` is the server / local reason when there is one.
     case failed(message: String?)
-    /// Sent but the outcome is unknown (the old screen's 刷新发布结果 path).
+    /// Sent, no clear answer. Sending again is safe: the server stores the event once.
     case unknown
+    /// An earlier send, whose answer was lost, has stored its event; this form was not stored.
+    case earlierCreated
+    /// 保存 only: the event changed somewhere else since it was opened; nothing was sent.
+    case changed
+}
+
+/// The answer of the club-creation check. `unknown`: the check failed or there is none; that is not `closed`.
+public enum L18ClubCreation: Sendable, Equatable {
+    case allowed
+    case closed
+    case unknown
+}
+
+/// 归属俱乐部 in the topic editor with live data, where creating a club may be closed (outside China).
+enum L18ClubEntry {
+    /// 去创建俱乐部 (in the sheet, and the row's direct opening): only once the check answered, never for `closed`.
+    static func offersCreate(_ answer: L18ClubCreation?) -> Bool {
+        guard let answer else { return false }
+        return answer != .closed
+    }
+
+    /// The row goes only when it would offer nothing: no owned club, creating closed, and a route that publishes
+    /// without a club. A pass route (any country other than CN, so every US route) needs one (`SALE_CLUB_REQUIRED`):
+    /// its row stays.
+    static func showsRow(_ answer: L18ClubCreation?, owned: [L18PublishOption]?, pass: Bool) -> Bool {
+        !(answer == .closed && owned?.isEmpty == true && !pass)
+    }
 }
 
 /// Live entry gate for the merchant topic pages. Returns the page state a live viewer sees before any content

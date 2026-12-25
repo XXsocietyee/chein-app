@@ -42,7 +42,10 @@ import SwiftUI
         do {
             let rows: [ClubRecord] = try await session.clubOwned()
             if rows.isEmpty { return .empty }
-            return .loaded(rows.map { (row: ClubRecord) -> L09OwnedClub in L09OwnedClub(id: row.id, name: row.name, memberCount: row.sourceMemberCount) })
+            return .loaded(rows.map { (row: ClubRecord) -> L09OwnedClub in L09OwnedClub(
+                id: row.id, name: row.name, memberCount: row.sourceMemberCount, logoURL: row.logo,
+                pendingRequests: row.pendingJoinRequestCount
+            ) })
         } catch {
             return .failed(message: error is URLError ? L09LoadMessage.offline : "")
         }
@@ -115,6 +118,15 @@ import SwiftUI
 
     func l09SignInView() -> AnyView {
         AnyView(NativeLoginHost(session: session))
+    }
+
+    /// 创建俱乐部 only where creating a club is open: club-mine's own check.
+    func l09ClubCreation() async -> L09ClubCreation {
+        switch await L08ClubCreationCheck.closed() {
+        case .some(true): return .closed
+        case .some(false): return .allowed
+        case .none: return .unknown
+        }
     }
 
     // MARK: mapping

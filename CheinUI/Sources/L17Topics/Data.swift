@@ -42,6 +42,11 @@ struct L17Project: Identifiable {
     var sold: Int = 0
     var acceptsApplications: Bool = false
     var symbol: String
+    /// A live row's own cover (server address or bundled path); nil for the samples, whose art is `L17Pic.project`.
+    var liveCover: String? = nil
+    /// False when the live row has no sign-up / view count (the figure is left out).
+    var signupsKnown: Bool = true
+    var viewsKnown: Bool = true
 }
 
 struct L17Doc: Identifiable {
@@ -222,7 +227,7 @@ enum L17Data {
                 .paragraph(L17Copy("城市定向把一座城拆成几站，每一站都有一个小玩法。到达地点后打开主题，按提示完成任务，就能解锁下一站。", "City Orienteering splits a city into stops, each with a small game. Open the theme on arrival and finish the task as prompted to unlock the next stop.")),
                 .heading(L17Copy("开始之前", "Before you start")),
                 .bullets([
-                    L17Copy("在首页挑一条主题，买票后它会出现在「我的票夹」。", "Pick a theme on Home. After you buy a ticket, it appears in “My wallet.”"),
+                    L17Copy("在首页挑一条主题，买票后它会出现在「我的票夹」。", "Pick a theme on Home. After you buy a ticket, it appears in your ticket wallet."),
                     L17Copy("出发当天打开定位，第一站附近会自动亮起。", "Turn on location on the day. The area near the first stop lights up automatically."),
                     L17Copy("和朋友组队时，每个人都需要一张票。", "When teaming up with friends, everyone needs a ticket.")
                 ]),
@@ -244,10 +249,10 @@ enum L17Data {
         L17Doc(
             id: "d3",
             title: L17Copy("漫游与城市印章", "Roam and city stamps"),
-            summary: L17Copy("走过的街区会被点亮", "Districts you've walked light up"),
+            summary: L17Copy("走过的街区会被点亮", "Blocks you've walked light up"),
             time: L17Copy("2026-11-02 09:15", "Nov 2, 2026, 09:15"),
             blocks: [
-                .paragraph(L17Copy("开启漫游后，城瘾会记录你走过的街区，并在地图上点亮它们。在地标附近停留，还能收集城市印章。", "When Roam is on, Chein records the districts you walk through and lights them up on the map. Stay near a landmark to collect city stamps."))
+                .paragraph(L17Copy("开启漫游后，城瘾会记录你走过的街区，并在地图上点亮它们。在地标附近停留，还能收集城市印章。", "When Roam is on, Chein records the blocks you walk through and lights them up on the map. Stay near a landmark to collect city stamps."))
             ]
         )
     ]
@@ -503,12 +508,12 @@ enum L17Data {
         let descZH = "\(game.lead?.zh ?? game.short.zh)\(game.rest?.zh ?? "。")把「\(game.title.zh)」放进你的路线或门店活动里：玩家到点后打开任务卡，按规则完成就能点亮这一站。适合 \(game.people.zh) 一起玩，单局约 \(game.minutes) 分钟，不需要额外搭建场地，店员只要记住一句话就能接待。"
         let descEN = "\(game.lead?.en ?? game.short.en) \(game.rest?.en ?? "") Drop “\(game.title.en)” into a route or a shop event. Players open the task card on arrival and light the stop when they finish. It suits \(game.people.en), takes about \(game.minutes) minutes, and needs no extra set. Staff only have to remember one line."
         let rules: [CheinCopy] = [
-            L17Copy("到达节点后打开任务卡，先读完本关说明", "After reaching the node, open the quest card and read this level's instructions first"),
+            L17Copy("到达节点后打开任务卡，先读完本关说明", "After reaching the stop, open the quest card and read this level's instructions first"),
             L17Copy("按提示完成「\(game.title.zh)」任务：\(game.short.zh)", "Follow the prompt for “\(game.title.en)”: \(game.short.en)"),
             method == 0
                 ? L17Copy("在指定位置拍照或定位打卡，提交给系统核验", "Take a photo or check in at the set spot and submit for verification")
                 : L17Copy("提交答案，系统即时核验对错", "Submit your answer for instant checking"),
-            L17Copy("通过后点亮节点，领取下一条线索或奖励", "Once approved, the node lights up and you get the next clue or reward"),
+            L17Copy("通过后点亮节点，领取下一条线索或奖励", "Once approved, the stop lights up and you get the next clue or reward"),
             L17Copy("超时未完成可以跳过，本关不计入通关勋章", "If it times out you can skip. This stage doesn't count toward the clear badge")
         ]
         return L17GameDetail(

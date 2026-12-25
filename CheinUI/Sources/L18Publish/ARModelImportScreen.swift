@@ -223,7 +223,7 @@ struct ARModelImportScreen: View {
             CheinColor.ground.ignoresSafeArea()
             VStack(spacing: 0) {
                 // Pushed from 我的模板 (system back); opened as a root page it gets the same top-leading back.
-                nav
+                if !hasSystemBack { nav }
                 if !CheinData.showsSample("ar-import") {
                     // Reading, checking and importing are fixture timers; there is no model import endpoint yet.
                     CheinUnavailable(actionTitle: L18Copy.back) { leave() }
@@ -393,7 +393,7 @@ struct ARModelImportScreen: View {
 
     private var nav: some View {
         HStack {
-            if !hasSystemBack { CheinBackButton { leave() } }
+            CheinBackButton { leave() }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, CheinRadius.xs)
