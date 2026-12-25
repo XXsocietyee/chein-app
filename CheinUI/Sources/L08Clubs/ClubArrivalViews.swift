@@ -187,6 +187,9 @@ struct ClubArrivalInvitationView: View {
             if rsvp.mine {
                 Text(CheinCopy(zh: "我", en: "Me").text(lang))
                     .font(.chein(.footnote, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(Color.black)
                     .frame(width: faceSide, height: faceSide)
                     .background(Color.white, in: Circle())
@@ -203,6 +206,9 @@ struct ClubArrivalInvitationView: View {
                 if more > 0 {
                     Text(verbatim: "+\(more)")
                         .font(.chein(.caption, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .foregroundStyle(Color.white.opacity(0.84))
                         .frame(width: faceSide, height: faceSide)
                         .background(Color(white: 0.17), in: Circle())
