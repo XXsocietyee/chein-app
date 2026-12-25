@@ -166,14 +166,17 @@ public struct L18TopicEditSeed: Sendable, Equatable {
     public var readOnly: Bool
     /// A saved page form for this route (restored instead of `draft` when present).
     public var page: Data?
+    /// `page` is what the last cloud save sent: nothing in it is unsaved.
+    public var pageSaved: Bool
 
-    public init(topicID: Int, draft: L18TopicDraft, isCloudDraft: Bool, readOnly: Bool, limited: Bool = false, page: Data? = nil) {
+    public init(topicID: Int, draft: L18TopicDraft, isCloudDraft: Bool, readOnly: Bool, limited: Bool = false, page: Data? = nil, pageSaved: Bool = false) {
         self.topicID = topicID
         self.draft = draft
         self.isCloudDraft = isCloudDraft
         self.limited = limited
         self.readOnly = readOnly
         self.page = page
+        self.pageSaved = pageSaved
     }
 }
 
