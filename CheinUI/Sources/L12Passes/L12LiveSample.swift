@@ -64,23 +64,17 @@ private final class L12LiveSampleData: L12PassesData {
     private static let records: [L12LiveRecord] = [
         L12LiveRecord(id: "9001", sourceID: "101", isTopic: false, name: "外滩夜行 · 冬夜篇", state: "notStarted", kind: "activity",
                       date: "12.27", address: "外滩源 · 圆明园路 169 号", verified: false, voucher: true,
-                      cover: picture("fe-night.jpg"), canCancel: true),
+                      cover: "fe-night.jpg", canCancel: true),
         L12LiveRecord(id: "9002", sourceID: "88", isTopic: true, name: "苏州河胶片计划", state: "inProgress", kind: "topic",
                       date: "12.20 – 12.31", address: "苏州河 · 四行仓库", verified: nil, voucher: false,
-                      cover: picture("shanghai-slice.jpg"), canCancel: false),
+                      cover: "shanghai-slice.jpg", canCancel: false),
         L12LiveRecord(id: "9003", sourceID: "93", isTopic: true, name: "街头寻味猎人", state: "completed", kind: "topic",
                       date: "12.08", address: "愚园路 · 江苏路口", verified: true, voucher: true,
-                      cover: picture("flavor-tour.jpg"), canCancel: false),
+                      cover: "flavor-tour.jpg", canCancel: false),
         L12LiveRecord(id: "9004", sourceID: "77", isTopic: false, name: "城市相机 · 秋日限定", state: "refunded", kind: "activity",
                       date: "11.15", address: "武康路 · 武康大楼", verified: nil, voucher: false,
-                      cover: picture("city-camera.jpg"), canCancel: false)
+                      cover: "city-camera.jpg", canCancel: false)
     ]
-
-    /// A bundled picture by address, so the page loads it the way it loads a server's.
-    private static func picture(_ path: String) -> String {
-        Bundle.main.url(forResource: "CheinUI_CheinAssets", withExtension: "bundle").flatMap(Bundle.init(url:))?
-            .url(forResource: path, withExtension: nil, subdirectory: "assets")?.absoluteString ?? ""
-    }
 }
 
 #Preview("participation-list live") { L12PassesRoot(pageID: "participation-list", state: "live") }
