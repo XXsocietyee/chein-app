@@ -128,6 +128,32 @@ import FoundationNetworking
         await owner.finish(); XCTAssertEqual(owner.phase, .finished)
         XCTAssertEqual(storage.bytes.keys.filter { !$0.hasPrefix(RoamLiveJournal.keyPrefix) }.count, 1)
     }
+    /// QA-506: the app keeps one recorder; without `startOver` a finished walk blocks every later one.
+    func testAFinishedWalkIsPutAwayBeforeTheNextOneStarts() async throws {
+        let (owner, service, _, storage, _) = try fixture(); await owner.start(purposeAccepted: true)
+        owner.startOver(); XCTAssertEqual(owner.phase, .active); XCTAssertNotNil(owner.record)
+        await owner.finish(); XCTAssertEqual(owner.phase, .finished); XCTAssertNotNil(owner.settlement)
+        let saved = storage.bytes.filter { !$0.key.hasPrefix(RoamLiveJournal.keyPrefix) }
+        XCTAssertFalse(saved.isEmpty)
+        owner.prepare(); await owner.start(purposeAccepted: true); XCTAssertEqual(owner.phase, .finished)
+        owner.startOver()
+        XCTAssertEqual(owner.phase, .ready); XCTAssertNil(owner.settlement); XCTAssertNil(owner.completedHistory)
+        XCTAssertEqual(storage.bytes.filter { !$0.key.hasPrefix(RoamLiveJournal.keyPrefix) }, saved)
+        let reveals = service.reveals
+        await owner.start(purposeAccepted: true)
+        XCTAssertEqual(owner.phase, .active); XCTAssertEqual(service.reveals, reveals + 1)
+        XCTAssertEqual(owner.record?.distanceMeters, 0)
+    }
+    /// QA-507: an end the server has not confirmed keeps its record and its retry.
+    func testStartOverNeverDropsAPendingFinish() async throws {
+        let (owner, service, _, storage, _) = try fixture(); await owner.start(purposeAccepted: true)
+        service.failFinish = true; await owner.finish()
+        XCTAssertEqual(owner.phase, .recoveryRequired)
+        let record = owner.record, bytes = storage.bytes
+        owner.startOver()
+        XCTAssertEqual(owner.phase, .recoveryRequired); XCTAssertEqual(owner.record?.pendingWrite, .finish)
+        XCTAssertEqual(owner.record?.clientSessionKey, record?.clientSessionKey); XCTAssertEqual(storage.bytes, bytes)
+    }
     /// A step that cannot be saved pauses the walk with its reason and keeps what was saved before.
     func testFailedSaveDuringAPulsePausesWithItsReason() async throws {
         let (owner, _, location, storage, scope) = try fixture()

@@ -49,6 +49,8 @@ struct RoamStartPage: View {
         .l03Sheet(item: $sheet, tall: { $0 == .safety }) { sheetView($0) }
         .cheinHaptic(.selection, trigger: picked)
         .onAppear {
+            // QA-506: this page stays under the walk page; coming back asks again whether a walk is open.
+            if liveChoices != nil, let data = L03Wire.data, data.isSignedIn { showWalk(data) }
             guard !applied else { return }
             applied = true
             if let pick = chrome.preferredPick {
@@ -87,14 +89,16 @@ struct RoamStartPage: View {
         }
         liveChoices = rows
         if picked >= rows.count { picked = 0 }
-        switch data.walkStatus() {
-        case .unfinished, .finishPending:
-            liveWalkMeters = data.unfinishedWalkMeters()
-            mode = "in-progress"
-        case .none:
-            mode = data.locationAllowed ? "normal" : "no-permission"
-        }
+        showWalk(data)
     }
+
+    /// The open walk's banner or the plain page, from this phone's own journal (no request).
+    private func showWalk(_ data: L03RoamLiveData) {
+        let status = data.walkStatus()
+        liveWalkMeters = status == .none ? nil : data.unfinishedWalkMeters()
+        mode = L03StartLive.state(walk: status, locationAllowed: data.locationAllowed)
+    }
+
     private var form: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -340,6 +344,14 @@ enum L03StartLive {
     /// The first frame of a live page before its read: loading (never the sample form).
     static func firstState(_ state: String, isLive: Bool, loaded: Bool) -> String {
         isLive && !loaded ? "loading" : state
+    }
+
+    /// The live form's state from the open walk and the location permission.
+    static func state(walk: L03LiveWalk, locationAllowed: Bool) -> String {
+        switch walk {
+        case .unfinished, .finishPending: "in-progress"
+        case .none: locationAllowed ? "normal" : "no-permission"
+        }
     }
 
     /// roam-session's params for GO: the picked official route, none for 自由漫游 or sample data.

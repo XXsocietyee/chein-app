@@ -30,6 +30,8 @@ import QuestifyCore
     private var lastPlaceCount = 0
     private var uploadedSessions: Set<Int> = []
     private var publishedSessions: Set<Int> = []
+    /// The settled walk whose results a walk page has shown.
+    private var shownSession: Int?
     /// 沿这条线路漫游: the official route of the walk started with it, keyed by that walk's client session key. Memory
     /// only (the server walk takes no route): a walk recovered after the app was closed, or any other walk, shows none.
     private var followed: (key: String, route: L03WalkRoute)?
@@ -58,6 +60,18 @@ import QuestifyCore
     var purposeAccepted: Bool { UserDefaults.standard.bool(forKey: Self.purposeKey) }
 
     // MARK: observe
+
+    func opened() {
+        guard let owner = controller, owner.phase == .finished,
+              let shown = shownSession, shown == owner.completedHistory?.serverSessionID else { return }
+        owner.startOver()
+        guard owner.phase != .finished else { return }
+        shownSession = nil
+        followed = nil
+        startedKey = nil
+        lastDistanceMeters = 0
+        lastPlaceCount = 0
+    }
 
     func appear(foreground: Bool, onChange: @escaping @MainActor () -> Void) {
         observer = onChange
@@ -348,6 +362,7 @@ import QuestifyCore
 
     private func settled(_ owner: RoamLiveSessionController) {
         guard let id = owner.completedHistory?.serverSessionID else { return }
+        if observer != nil { shownSession = id }
         if publishedSessions.insert(id).inserted {
             session?.recordUsage(.roamFinished(sessionID: id, shops: owner.settlement?.result?.sessionShops ?? 0, places: lastPlaceCount))
             let reader: RoamFinishedHistoryReader = owner.makeFinishedHistoryReader()
