@@ -437,6 +437,8 @@ extension PlayKitScreen {
         hud.score = raw["score"].integer ?? raw["points"].integer
         // MP play-stage gets no `max-tries` / tries count for these kits.
         if accusationProjection != nil || [PlayKitScreenKind.compare, .blindTaste, .coinFlip].contains(kind) { return hud }
+        // QA-452: the task is done (also 不拍照继续, which the server counts as a try): no tries left to show.
+        if model.state?.readyForBase == true { return hud }
         let used = raw["attempts"].integer ?? raw["tries"].integer
         // MP `playkit/index.wxml` feeds no `max-tries` to cy-playkit-sort, so sort shows no 还能错 pill.
         // MP stopwatch: `tries` is the cap (cy-play-stage tries / used = attempts), not a used count.

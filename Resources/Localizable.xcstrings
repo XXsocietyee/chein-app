@@ -261562,13 +261562,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This run was interrupted. Starting again recalibrates."
+            "value": "This run was interrupted"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次已中断，重新开始会重新校准。"
+            "value": "本次已中断"
           }
         }
       }
@@ -261579,13 +261579,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Motion reading stopped. Starting again recalibrates."
+            "value": "Motion reading stopped"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "动作读取已中断，重新开始会重新校准。"
+            "value": "动作读取已中断"
           }
         }
       }
@@ -261596,13 +261596,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Can't read the phone's motion right now. Starting again recalibrates."
+            "value": "Can't read the phone's motion"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前无法读取手机动作，重新开始会重新校准。"
+            "value": "无法读取手机动作"
           }
         }
       }
@@ -263840,13 +263840,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn until the red arrow meets the line at the top"
+            "value": "Turn until the arrow points straight up"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "把红箭头转到顶上的白线"
+            "value": "把箭头转到正上方"
           }
         }
       }
@@ -263925,13 +263925,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Find a spot where you can stand still before you start"
+            "value": "Turn your phone · Watch your step and traffic"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "找个能站稳的地方再开始"
+            "value": "转动手机 · 注意脚下和车辆"
           }
         }
       }
@@ -272974,13 +272974,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Timed challenge · ends automatically when time is up"
+            "value": "Timed challenge"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "限时挑战 · 到点由服务器判定"
+            "value": "限时挑战"
           }
         }
       }
@@ -278085,13 +278085,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Point at a real surface or the target picture to place the artwork in your camera view. Nothing from the camera is saved or uploaded, and this doesn't count as arriving or as a result."
+            "value": "The camera places the artwork in your view."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "对准真实平面或目标图片，作品就会出现在相机画面中。相机画面不会保存或上传，识别也不算作到达或结果判定。"
+            "value": "相机用来把作品放进眼前的画面。"
           }
         }
       }
