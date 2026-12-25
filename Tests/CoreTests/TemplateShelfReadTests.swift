@@ -140,6 +140,29 @@ import FoundationNetworking
         XCTAssertEqual(try store.shelfPending(session: session), shelf)
         XCTAssertEqual(wire.requests.count, 1); XCTAssertFalse(coordinator.canSubmit)
     }
+    func testProjectStateOfOwnTemplates() throws {
+        func state(_ json: String, _ publish: Int?) throws -> String? {
+            try JSONDecoder().decode(TemplateOwnShelfStateProjection.self, from: Data(json.utf8)).projectState(publishStatus: publish)
+        }
+        XCTAssertEqual(try state(#"{"draftStatus":0}"#, 0), "draft")
+        XCTAssertEqual(try state(#"{"draftStatus":1,"status":0,"checkStatus":0}"#, 0), "pending")
+        XCTAssertEqual(try state(#"{"draftStatus":1,"status":2,"checkStatus":2}"#, 0), "rejected")
+        XCTAssertEqual(try state(#"{"draftStatus":1,"status":1,"checkStatus":1}"#, 1), "running")
+        XCTAssertEqual(try state(#"{"draftStatus":1,"status":1,"checkStatus":1}"#, 0), "offline")
+        XCTAssertNil(try state(#"{"draftStatus":1,"status":1,"checkStatus":1}"#, nil))
+        XCTAssertNil(try state("{}", 1))
+    }
+    func testRefreshAllTellsAnEmptyShelfFromAFailedRead() async throws {
+        let context = try context(), lease = try TemplateShelfReadApproval(context: context, expiresAt: Date().addingTimeInterval(600))
+        let session = try TemplateAuthoringSession(accountID: 7, namespace: "shelf", epoch: 1, authorizationRevision: "player"), wire = Wire()
+        let read = TemplateShelfReadTransport(configuration: try .init(baseURL: base), http: wire, approval: lease, current: { context })
+        let reader = TemplateOwnShelfReader(adapter: .init(shelfReadTransport: read), currentSession: { session })
+        let empty = await reader.refreshAll()
+        XCTAssertTrue(empty); XCTAssertTrue(reader.rows.isEmpty)
+        wire.json = #"{"code":500,"msg":"x"}"#
+        let failed = await reader.refreshAll()
+        XCTAssertFalse(failed)
+    }
     private final class Wire: HTTPTransport {
         var requests: [URLRequest] = []
         var json = #"{"code":200,"data":{"rows":[],"total":0}}"#
