@@ -117,14 +117,15 @@ import L11Checkout
     func testTheHostNeverSignsUpToTheOwnEvent() throws {
         let hosted = activityJSON.replacingOccurrences(of: #""isSignUp":0"#, with: #""isSignUp":0,"memberId":9004"#)
         XCTAssertNotEqual(hosted, activityJSON)
-        func action(_ account: Int?, cancels: Bool, at date: Date) throws -> L11LiveAction? {
-            let read = L11CheckoutLive.activityRead(try access(hosted), signedIn: account != nil, merchant: false, now: date, locale: zh,
+        func action(_ account: Int?, cancels: Bool, merchant: Bool = false, at date: Date) throws -> L11LiveAction? {
+            let read = L11CheckoutLive.activityRead(try access(hosted), signedIn: account != nil, merchant: merchant, now: date, locale: zh,
                                                     paymentOpen: true, accountID: account, hostCancels: cancels)
             guard case .loaded(let value) = read else { return nil }
             return value.action
         }
         XCTAssertEqual(try action(9004, cancels: true, at: now), .hostCancel)
         XCTAssertEqual(try action(9004, cancels: false, at: now), .notice(L11LiveCopy(zh: "你主办的活动", en: "You host this event")))
+        XCTAssertEqual(try action(9004, cancels: true, merchant: true, at: now), .notice(L11LiveCopy(zh: "你主办的活动", en: "You host this event")))
         XCTAssertEqual(try action(9005, cancels: true, at: now), .signUp)
         XCTAssertEqual(try action(nil, cancels: false, at: now), .signIn)
         let later = Date(timeIntervalSince1970: 1_799_000_000)

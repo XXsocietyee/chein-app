@@ -187,7 +187,7 @@ final class L11CheckoutLive: L11CheckoutData {
                     when: dateRange(ticket.startTime, ticket.endTime, .event, locale: locale),
                     closed: ticket.registrationClosed(at: now))
             },
-            action: hostAction(detail, stage: stage, accountID: accountID, cancels: hostCancels)
+            action: hostAction(detail, stage: stage, accountID: accountID, cancels: hostCancels && !merchant)
                 ?? activityAction(detail, stage: stage, signedIn: signedIn, merchant: merchant, now: now, paymentOpen: paymentOpen),
             topicID: summary.linkedTopicID.map { String($0) },
             address: nonempty(summary.address),
@@ -195,7 +195,7 @@ final class L11CheckoutLive: L11CheckoutData {
     }
 
     /// QA-489, MP scene-play-activity-detail `isOwner`: the host never signs up to the own event. Nil for everyone else,
-    /// and once the event is over.
+    /// and once the event is over. A merchant account can't cancel here: the server takes the club host only.
     static func hostAction(_ detail: ActivityDetail, stage: L11LiveStage, accountID: Int?, cancels: Bool) -> L11LiveAction? {
         guard stage != .cancelled, stage != .ended,
               ActivityHostCancelRules.isHost(hostMemberID: detail.hostMemberID, accountID: accountID) else { return nil }

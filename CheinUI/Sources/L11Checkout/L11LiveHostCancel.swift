@@ -141,12 +141,12 @@ struct L11LiveHostCancelForm: View {
         case .done(let server):
             let paid = if case .ready(let count)? = preview { count } else { 0 }
             notice = L11LiveHostCancelWords.reason(server, lang, zh: paid > 0 ? "退款按原路退回" : "活动已下架",
-                                                   en: paid > 0 ? "Refunds go back the way people paid" : "The event was taken down")
+                                                   en: paid > 0 ? "Refunds go back the way people paid. Orders with used tickets are handled by support." : "The event was taken down")
         case .refused(let server):
             problem = L11LiveHostCancelWords.reason(server, lang, zh: "活动取消失败", en: "Couldn’t cancel this event")
         case .failed:
             await reread()
-            problem = t("活动取消失败，请重试", "Couldn’t cancel this event. Try again")
+            problem = t("没有收到结果，请重试", "No answer yet. Try again")
         }
         busy = false
     }
