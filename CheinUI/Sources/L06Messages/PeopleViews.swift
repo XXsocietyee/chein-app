@@ -635,6 +635,8 @@ struct FriendProfileView: View {
                 } else {
                     Text(L06People.letter(person))
                         .font(.chein(.largeTitle, weight: .bold))
+                        // The circle keeps its size, so its letter stops growing before the edge.
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .foregroundStyle(CheinColor.textPrimary)
                         .scaleEffect(2.6)
                 }

@@ -365,6 +365,7 @@ struct L06IMListRow: View {
                 Circle().fill(tint)
                 Image(systemName: name)
                     .font(.chein(.body, weight: .semibold))
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(CheinColor.textPrimary)
             }
         case .letter(let letter, let tint):
@@ -372,6 +373,8 @@ struct L06IMListRow: View {
                 Circle().fill(tint)
                 Text(letter)
                     .font(.chein(.title3, weight: .bold))
+                    // The circle keeps its size, so its letter stops growing before the edge.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(CheinColor.textPrimary)
             }
         }
