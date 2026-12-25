@@ -1449,6 +1449,8 @@ struct RegistrationSheetView: View {
     /// QA-496: with places left the block stays away unless the player is, or may go, on the waitlist (未加入候补 and
     /// 本活动没有候补 say nothing to someone who can simply sign up).
     private var holdsWaitlistPlace: Bool {
+        // Leaving or joining without a clear answer blocks the sign-up: 刷新状态 is the way on.
+        if flow.waitlistOutcomeUnknown { return true }
         guard let status = flow.waitlistStatus else { return false }
         return status.state != .none || status.eligibility == .eligible
     }
