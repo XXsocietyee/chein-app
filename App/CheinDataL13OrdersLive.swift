@@ -394,6 +394,11 @@ enum L13LiveMap {
         }
     }
 
+    /// Nothing to pay, in money or points: 免费, never ¥0 (the order page and the 我的 list).
+    static func isFree(_ row: ProfileOrder) -> Bool {
+        row.historyFacts.totalAmountIsZero && number(row.actualPaidAmount) == 0 && number(row.pointDeductAmount) == 0
+    }
+
     static func order(_ row: ProfileOrder, now: Date) -> L13Order {
         let state = status(row.historyState(now: now))
         let mode: CheinCopy
@@ -411,7 +416,7 @@ enum L13LiveMap {
         let qty = max(row.orderNum ?? 1, 1)
         let pointYuan = number(row.pointDeductAmount)
         let cash = number(row.actualPaidAmount)
-        let free = row.historyFacts.totalAmountIsZero && cash == 0 && pointYuan == 0
+        let free = isFree(row)
         let address = row.addressName ?? row.meetingPoint
         // When the order was placed, paid and scanned happened to the player: the phone's clock (CheinZone rule 1).
         // Until when it can be used and refunded follows the event (rule 2); a day without a time stays as sent.
@@ -508,7 +513,8 @@ enum L13LiveMap {
             completed: row.clearedFlag == true,
             noGame: activity,
             play: playParams(row),
-            eventID: activity ? row.ownerID.map { String($0) } : nil)
+            eventID: activity ? row.ownerID.map { String($0) } : nil,
+            topicID: row.ownerType == 1 ? row.ownerID.map { String($0) } : nil)
     }
 
     /// A claimed companion seat (MP 同伴席位 card, `L13CompanionSeat`); nil once it has expired.
