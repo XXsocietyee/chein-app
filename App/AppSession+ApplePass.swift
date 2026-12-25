@@ -27,6 +27,7 @@ import QuestifyCore
     private init(session: AppSession) {
         self.session = session
         desk = ApplePassDesk(
+            sells: MPCommerceGate.applePassOnSale,
             store: ApplePassStoreKitStore(),
             viewer: { [weak session] in session?.applePassViewer ?? .signedOut },
             read: { [weak session] storefront in
