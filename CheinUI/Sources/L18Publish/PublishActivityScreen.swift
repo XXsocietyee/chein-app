@@ -613,6 +613,11 @@ struct PublishActivityScreen: View {
         }
     }
 
+    /// Wider at the largest text sizes, where 上传封面 does not fit the tile.
+    private var coverSide: CGFloat {
+        typeSize.isAccessibilitySize ? CheinSpace.rowHeight * 3 + CheinSpace.side : CheinSpace.rowHeight * 2 - CheinRadius.xs / 2
+    }
+
     private func coverField(_ pad: FocusState<Field?>.Binding) -> some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             L18Req(copy: CheinCopy(zh: "活动封面", en: "Event cover"), style: .subhead, color: CheinColor.textPrimary)
@@ -639,7 +644,7 @@ struct PublishActivityScreen: View {
                             .foregroundStyle(CheinColor.textSecondary)
                         }
                     }
-                    .frame(width: CheinSpace.rowHeight * 2 - CheinRadius.xs / 2, height: CheinSpace.rowHeight * 2 - CheinRadius.xs / 2)
+                    .frame(width: coverSide, height: coverSide)
                     .clipShape(CheinRadius.continuous(CheinRadius.m))
                     .overlay {
                         CheinRadius.continuous(CheinRadius.m)
@@ -666,7 +671,7 @@ struct PublishActivityScreen: View {
                     .accessibilityLabel(Text(CheinCopy(zh: "删除活动封面", en: "Delete event cover").text(lang)))
                 }
             }
-            .frame(width: CheinSpace.rowHeight * 2 - CheinRadius.xs / 2, alignment: .leading)
+            .frame(width: coverSide, alignment: .leading)
             if let err = errors["cover"] { L18ErrorLine(copy: err).transition(.opacity) }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -844,7 +849,11 @@ struct PublishActivityScreen: View {
                 }
                 .accessibilityLabel(Text(CheinCopy(zh: "票单名称\(index + 1)", en: "Ticket name \(index + 1)").text(lang)))
             if let err = errors["tn\(index)"] { L18ErrorLine(copy: err) }
-            HStack(alignment: .top, spacing: CheinRadius.s - 2) {
+            // Price and stock stand under each other at the largest text sizes; side by side the number is cut.
+            let numbers: AnyLayout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: CheinRadius.s - 2))
+            numbers {
                 VStack(alignment: .leading, spacing: CheinRadius.xs * 0.75) {
                     L18Label(copy: CheinCopy(zh: "票面价格（元）*", en: "Face value (¥) *"), style: .caption, weight: .medium, color: CheinColor.textSecondary)
                     numberBox(ticket.id, pad, key: \.price, field: .price(ticket.id), err: "tp\(index)", label: CheinCopy(zh: "票面价格", en: "Face value"))
@@ -2928,6 +2937,8 @@ fileprivate struct L18PAAvatar: View {
             } else {
                 Text(String(name.text(lang).prefix(1)))
                     .font(.chein(style, weight: .semibold))
+                    .minimumScaleFactor(0.5)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(L18PAData.face(name.zh))

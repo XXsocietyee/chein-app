@@ -203,6 +203,8 @@ struct L17EarnSegment: View {
                 .font(.chein(style, weight: on ? .bold : .semibold))
                 .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.textTertiary)
                 .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                // Four tabs have no room for the largest sizes.
+                .dynamicTypeSize(...(titles.count > 3 ? DynamicTypeSize.accessibility1 : .accessibility5))
                 .padding(.horizontal, lang == .en ? L17Metric.tight : CheinRadius.xs / 4)
                 .frame(maxWidth: lang == .en ? nil : .infinity, minHeight: CheinHit.minimum)
                 .overlay(alignment: .bottom) {
@@ -581,6 +583,8 @@ struct L17EarnBarCard: View {
                     .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.textTertiary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
+                    // Six labels share the row; the picked month is also written in full size above the bars.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
