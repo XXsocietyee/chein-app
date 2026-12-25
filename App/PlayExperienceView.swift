@@ -2127,7 +2127,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             }
             // Also shown at the top: the answer row can sit under the keyboard.
             if let refusal { Section { PlayReviewRefusalRow(refusal: refusal, identifier: "playx.review.refusal") } }
-            if wrongAnswer == nil, let state = model.submitRecovery, state.nodeID == nodeID {
+            if wrongAnswer == nil, !arrivalToldHere, let state = model.submitRecovery, state.nodeID == nodeID {
                 Section { PlaySubmitRecoveryRow(state: state, onCheck: model.unresolved ? { Task { await model.load() } } : nil) }
             }
             if let failure = model.arrivalFailure, failure.nodeID == nodeID, node.map({ model.snapshot?.isDone($0) != true }) ?? false {
@@ -2809,11 +2809,16 @@ private struct RecordedAdvancedRestoreKey: Equatable {
               case .failed(let failedID, let refusal)? = model.submitRecovery, failedID == nodeID, refusal.answerWrong else { return nil }
         return refusal
     }
+    /// QA-454: a refused arrival has its own section with the reason and the next step, so nothing repeats it.
+    private var arrivalToldHere: Bool {
+        guard !nodeDone, !model.unresolved, let failure = model.arrivalFailure else { return false }
+        return failure.nodeID == nodeID && failure.reason != nil
+    }
     private var showsOutcomeCard: Bool {
         let recovery = model.submitRecovery.map { $0.nodeID == nodeID } ?? false
         // An unsynced run keeps the card, whose refresh replaces the status card's 立即同步 here.
         let unsynced = model.remoteRunSaveFailed || model.routeNotice == .unsynced
-        if wrongAnswer != nil, !unsynced, outcomeState != .submitting { return false }
+        if wrongAnswer != nil || arrivalToldHere, !unsynced, outcomeState != .submitting { return false }
         return PlayTaskOutcomePresentation.showsCard(state: outcomeState, unresolved: model.unresolved,
                                                      hasIssue: model.issue != nil || unsynced, hasRecovery: recovery,
                                                      recordedDone: nodeDone, hasNode: node != nil)
