@@ -2851,9 +2851,14 @@ struct ClubDetailPage: View {
             }
         }
         .padding(.vertical, CheinSpace.side)
-        ScrollView { menu }
-            .scrollBounceBehavior(.basedOnSize)
-            .background { if case .createTheme = item { sheetFill(item).ignoresSafeArea() } }
+        if item.isMenu {
+            // As tall as its rows (QA-448).
+            menu.cheinSheetBody()
+        } else {
+            ScrollView { menu }
+                .scrollBounceBehavior(.basedOnSize)
+                .background { if case .createTheme = item { sheetFill(item).ignoresSafeArea() } }
+        }
     }
 
     /// What 发给朋友 sends: the live club with its server id; nil for a sample club.
@@ -4237,7 +4242,7 @@ fileprivate struct L08DtMenuList: View {
     let title: CheinCopy?
     let items: [L08DtMenuItem]
     let close: () -> Void
-    /// Rule B action sheets end in a grey 取消 row; long-press lift menus do not.
+    /// Rule B action sheets end in a grey 取消 row, every row centred (`.asheet`); long-press lift menus do neither.
     var cancels = true
 
     var body: some View {
@@ -4245,10 +4250,10 @@ fileprivate struct L08DtMenuList: View {
             if let title {
                 L08Text(copy: title, style: .footnote, weight: .semibold, color: CheinPaper.ink2)
                     .padding(.horizontal, CheinSpace.side)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: cancels ? .center : .leading)
             }
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                L08DtMenuButton(item: item, index: index, close: close)
+                L08DtMenuButton(item: item, index: index, centred: cancels, close: close)
             }
             if cancels {
                 Divider().padding(.horizontal, CheinSpace.side)
@@ -4267,6 +4272,7 @@ fileprivate struct L08DtMenuList: View {
 fileprivate struct L08DtMenuButton: View {
     let item: L08DtMenuItem
     let index: Int
+    let centred: Bool
     let close: () -> Void
     @State private var taps = 0
     @State private var shown = false
@@ -4280,7 +4286,7 @@ fileprivate struct L08DtMenuButton: View {
         } label: {
             HStack(spacing: CheinSpace.side) {
                 L08Text(copy: item.title, style: .body, weight: .semibold, color: tint)
-                Spacer(minLength: CheinSpace.side)
+                if !centred { Spacer(minLength: CheinSpace.side) }
                 if let symbol = item.symbol {
                     Image(systemName: symbol)
                         .font(.chein(.body))
@@ -4288,7 +4294,7 @@ fileprivate struct L08DtMenuButton: View {
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: centred ? .center : .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(L08PressStyle())
