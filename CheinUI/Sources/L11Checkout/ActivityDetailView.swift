@@ -162,7 +162,7 @@ struct ActivityDetailView: View {
 
     private var hero: some View {
         L11PaperHero(picture: activity.img, seal: seal, title: activity.name.text(lang), sub: activity.date.text(lang)) {
-            L11Kicker(status: badgeText, tone: badgeTone, words: [activity.category.text(lang)])
+            L11Kicker(status: badgeText, tone: badgeTone, words: [activity.category.text(lang)], stacksAtAccessibilitySize: true)
         } meta: {
             EmptyView()
         }

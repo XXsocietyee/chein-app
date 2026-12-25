@@ -300,7 +300,11 @@ struct L02TopicList: View {
 
     /// `.a1-trow`: 16 pt gap, 12 / 20 padding, hairline from the text column (112 pt) to 20 pt short of the edge.
     private func topicRow(_ topic: L02Topic, first: Bool) -> some View {
-        Button { session.open(CheinLink.to("topic-detail"), item: topic.id) } label: {
+        // Largest text: tag, place and price each on their own line under the title.
+        let stacked = typeSize.isAccessibilitySize
+        let price = Self.listPrice(topic, lang)
+        let marks = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3)) : AnyLayout(HStackLayout(spacing: 10))
+        return Button { session.open(CheinLink.to("topic-detail"), item: topic.id) } label: {
             HStack(alignment: .center, spacing: 16) {
                 CheinPaperStamp(border: 6, hole: 2.8, pitch: 8) {
                     L02LivePicture(url: topic.cover, fallback: L02Pic.topic(topic.id), title: topic.title.text(lang))
@@ -316,23 +320,19 @@ struct L02TopicList: View {
                         .foregroundStyle(CheinPaper.ink2)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         .padding(.top, 3)
-                    HStack(spacing: 10) {
+                    marks {
                         topicTag(topic.tag.text(lang).isEmpty ? topic.meta.text(lang) : topic.tag.text(lang))
                         topicMark(topic.place.text(lang), size: .footnote)
                     }
                     .padding(.top, 6)
+                    if stacked, let price {
+                        priceText(price)
+                            .padding(.top, 6)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // `.a1-trow .pr`: ¥39 / 免费 (no 起 on this list); nothing when the server sent no price.
-                if let price = Self.listPrice(topic, lang) {
-                    Text(price)
-                        .font(.chein(.subhead, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(CheinPaper.ink)
-                        .multilineTextAlignment(.trailing)
-                        .lineLimit(1)
-                        .fixedSize()
-                }
+                if !stacked, let price { priceText(price) }
             }
             .padding(.vertical, 12)
             .padding(.horizontal, L02TALayout.paperSide)
@@ -356,6 +356,16 @@ struct L02TopicList: View {
         .accessibilityHint(Text(CheinCopy(zh: "打开主题详情", en: "Opens theme details").text(lang)))
     }
 
+    private func priceText(_ price: String) -> some View {
+        Text(price)
+            .font(.chein(.subhead, weight: .semibold))
+            .monospacedDigit()
+            .foregroundStyle(CheinPaper.ink)
+            .multilineTextAlignment(.trailing)
+            .lineLimit(1)
+            .fixedSize()
+    }
+
     /// ¥39 / 免费, or nil for a theme without a price (never ¥0 or 免费 for "unknown").
     static func listPrice(_ topic: L02Topic, _ lang: CheinLang) -> String? {
         if topic.unknownPrice || !CheinRoutePrice.shows(topic.price) { return nil }
@@ -369,7 +379,7 @@ struct L02TopicList: View {
             Text(title)
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinPaper.ink2)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
         }
     }
 
@@ -378,7 +388,7 @@ struct L02TopicList: View {
             Text(title)
                 .font(.chein(size))
                 .foregroundStyle(CheinPaper.ink2)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
         }
     }
 }

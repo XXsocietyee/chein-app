@@ -343,6 +343,10 @@ struct L17TemplateDetail: View {
         return value
     }
 
+    private var heroMetaLayout: AnyLayout {
+        effectiveSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 10))
+    }
+
     /// `stars · 4.6 · 142 条来自真实玩家`; a tap opens the reviews sheet (sample only).
     @ViewBuilder
     private var heroMeta: some View {
@@ -351,12 +355,14 @@ struct L17TemplateDetail: View {
                 ? L17Copy(rating, rating)
                 : L17Copy("\(rating) · \(detail.comments) 条来自真实玩家", "\(rating) · \(detail.comments) reviews from players")
             Button(action: { if !L17Live.isLive { session.present(.reviews(game.id)) } }) {
-                HStack(spacing: 10) {
+                // Largest text: the stars over the score, never a column of single characters beside them.
+                heroMetaLayout {
                     L17TplStars(rating: Double(rating) ?? 0)
                     Text(line.text(lang))
                         .font(.chein(.subhead))
                         .monospacedDigit()
                         .foregroundStyle(CheinPaper.ink2)
+                        .multilineTextAlignment(.leading)
                 }
                 // proto .r2-hero-meta{margin-top:14px}: the line keeps its own height; the hit area reaches past it.
                 .padding(.vertical, L17TplHit.outset)
