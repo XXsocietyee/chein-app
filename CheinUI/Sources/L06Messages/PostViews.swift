@@ -1816,11 +1816,13 @@ struct PostDetailView: View {
     }
 
     private func openProfileID(_ id: String) {
-        if id == "me" { open("me"); return }
         if livePost != nil {
-            if let member = Self.memberID(id) { open("member-profile", context: ["id": String(member)]) }
+            // QA-510: the writer's own post ("me") opens their page like anyone's, with a back; the 我的 tab dropped the
+            // typed reply.
+            if let member = id == "me" ? L06Live.data?.accountID : Self.memberID(id) { open("member-profile", context: ["id": String(member)]) }
             return
         }
+        if id == "me" { open("me"); return }
         open("friend-profile", context: ["person": id])
     }
 
