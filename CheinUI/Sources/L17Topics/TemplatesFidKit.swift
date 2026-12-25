@@ -791,6 +791,8 @@ struct L17TplDockShare: View {
     private var face: some View {
         Image(systemName: "square.and.arrow.up")
             .font(.chein(.body, weight: .semibold))
+            // The circle keeps its size, so its symbol stops growing before the edge.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
 
