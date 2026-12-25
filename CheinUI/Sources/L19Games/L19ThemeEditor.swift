@@ -19,22 +19,27 @@ struct L19ThemeEditor: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                CheinBackButton { model.back(quietly: true) }
-                Spacer()
-                Button { resetting = true } label: {
-                    Text(L19Copy.reset.text(lang))
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .padding(.horizontal, 10)
-                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                        .background(CheinColor.surface.opacity(0.55), in: Capsule())
-                        .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.16), lineWidth: 0.5))
+            CheinPageRow() {
+                Button(L19Copy.reset.text(lang)) { resetting = true }
+                    .foregroundStyle(CheinColor.textPrimary)
+            } row: {
+                HStack {
+                    CheinBackButton { model.back(quietly: true) }
+                    Spacer()
+                    Button { resetting = true } label: {
+                        Text(L19Copy.reset.text(lang))
+                            .font(.chein(.subhead, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .padding(.horizontal, 10)
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                            .background(CheinColor.surface.opacity(0.55), in: Capsule())
+                            .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.16), lineWidth: 0.5))
+                    }
+                    .buttonStyle(L19Press())
                 }
-                .buttonStyle(L19Press())
+                .padding(.leading, CheinRadius.xs)
+                .padding(.trailing, CheinSpace.side)
             }
-            .padding(.leading, CheinRadius.xs)
-            .padding(.trailing, CheinSpace.side)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     L19Text(text: L19Proto.text(L19Copy.lookTitle, lang), style: .largeTitle, weight: .bold)

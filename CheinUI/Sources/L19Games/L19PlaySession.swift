@@ -606,12 +606,19 @@ struct L19PlaySession: View {
         let theme = model.theme
         return ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                HStack {
-                    CheinBackButton { model.back() }
-                    Spacer()
+                CheinPageRow {
                     L19IconButton(system: "square.and.arrow.up", label: L19Copy.share.text(lang)) {
                         model.sheet = .playShare
                         model.pulse()
+                    }
+                } row: {
+                    HStack {
+                        CheinBackButton { model.back() }
+                        Spacer()
+                        L19IconButton(system: "square.and.arrow.up", label: L19Copy.share.text(lang)) {
+                            model.sheet = .playShare
+                            model.pulse()
+                        }
                     }
                 }
                 L19Photo(name: L19Media.map)
@@ -836,12 +843,19 @@ struct L19PlaySession: View {
             CheinColor.settingsGround.opacity(0.72).ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    HStack {
-                        CheinBackButton { model.back() }
-                        Spacer()
+                    CheinPageRow {
                         L19IconButton(system: "ellipsis", label: L19Copy.tools.text(lang)) {
                             model.sheet = .tools
                             model.pulse()
+                        }
+                    } row: {
+                        HStack {
+                            CheinBackButton { model.back() }
+                            Spacer()
+                            L19IconButton(system: "ellipsis", label: L19Copy.tools.text(lang)) {
+                                model.sheet = .tools
+                                model.pulse()
+                            }
                         }
                     }
                     L19Text(text: L19Copy.nearbyFinds.text(lang), style: .title2, weight: .bold)
