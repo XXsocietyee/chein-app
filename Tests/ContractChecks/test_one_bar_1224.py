@@ -1,0 +1,91 @@
+"""One bar per page (batch 29: the title and a control stood on a second row under the system bar).
+
+A page opened from a tab or a lane is a system push: the bar shows the back. A row that a page draws itself (back,
+title, control) goes through `CheinPageRow`, stands in the toolbar, or is drawn only without a push. This walks every
+drawn back button in CheinUI; a new one outside those three ways fails here.
+"""
+import re
+import unittest
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCES = ROOT / "CheinUI" / "Sources"
+BACK = re.compile(r"(?<!struct )\bCheinBackButton\s*(\{|\()")
+GUARD = re.compile(r"if [^\n]*![\w.]*([pP]ushed|[sS]ystemBack|hasSystemBack)\b|ToolbarItem\(|CheinPageRow\b|\} row: \{")
+ROW_VIA = {"navRow", "drawn", "row", "hud", "nav"}  # rows a page hands to CheinPageRow or guards at the call
+
+# Rows still drawn without one of the three ways: a page that is never pushed, floats its back alone over a picture or a
+# map, or hides the back by `cheinSystemBack` with nothing else in the row. Lower only.
+ALLOWED = {
+    "L01Frame/ImpactSafety.swift": 2,
+    "L01Frame/L01Login.swift": 3,
+    "L01Frame/L01LoginForms.swift": 1,
+    "L01Frame/Onboarding.swift": 1,
+    "L03RoamLive/L03Chrome.swift": 1,
+    "L03RoamLive/RoamMapView.swift": 1,
+    "L03RoamLive/RoamNearbyView.swift": 1,
+    "L03RoamLive/RoamWalkLiveView.swift": 2,
+    "L04Passport/L04Chrome.swift": 1,
+    "L05Journey/Flow.swift": 1,
+    "L07Discord/Catalog.swift": 1,
+    "L10Teams/L10PickupTeams.swift": 1,
+    "L10Teams/MyTeamsView.swift": 1,
+    "L10Teams/Support.swift": 1,
+    "L19Games/L19Chrome.swift": 2,
+    "L19Games/L19FinishRecord.swift": 1,
+    "L19Games/L19LivePlayGate.swift": 1,
+    "L19Games/L19PlaySession.swift": 3,
+    "L20Play/Arrive.swift": 1,
+    "L20Play/Explore.swift": 1,
+}
+
+
+def loose():
+    found = Counter()
+    for path in sorted(SOURCES.rglob("*.swift")):
+        lines = path.read_text(encoding="utf-8").split("\n")
+        for index, line in enumerate(lines):
+            if not BACK.search(line) or line.strip().startswith(("//", "///")):
+                continue
+            before = "\n".join(lines[max(0, index - 8):index + 1])
+            owner = next((m.group(1) for back in range(index, -1, -1)
+                          if (m := re.search(r"\bvar (\w+): some View|\bfunc (\w+)\(", lines[back]))), None)
+            if GUARD.search(before) or owner in ROW_VIA:
+                continue
+            found[str(path.relative_to(SOURCES))] += 1
+    return dict(found)
+
+
+def source(name):
+    return (SOURCES / name).read_text(encoding="utf-8")
+
+
+class OneBar(unittest.TestCase):
+    def test_no_new_row_under_the_system_bar(self):
+        found = loose()
+        more = {name: count for name, count in found.items() if count > ALLOWED.get(name, 0)}
+        self.assertEqual(more, {}, "Draw the row with CheinPageRow (CheinDesign/CheinSystemBar.swift)")
+
+    def test_the_row_moves_into_the_bar_on_a_push(self):
+        kit = source("CheinDesign/CheinSystemBar.swift")
+        self.assertIn("if pushed || inBar { bar } else { row() }", kit)
+        self.assertIn("if showsTrailing, Trailing.self != EmptyView.self", kit)
+
+    def test_the_pages_of_batch_29_use_it(self):
+        for name in ("L14Wallet/L14Sheets.swift", "L19Games/L19ThemePicker.swift", "L19Games/L19ThemeEditor.swift",
+                     "L19Games/L19Xmas.swift", "L19Games/L19Chrome.swift", "L19Games/L19LivePlayParts.swift",
+                     "L19Games/L19FinishRecord.swift", "L19Games/L19PlaySession.swift", "L06Messages/PostViews.swift"):
+            self.assertIn("CheinPageRow", source(name), name)
+
+    def test_search_results_draws_no_second_back(self):
+        self.assertIn("if !pushed && !hostPushed {", source("L02Discover/L02SRParts.swift").split("struct L02SRNavBar", 1)[1][:400])
+
+    def test_the_chapter_cover_owns_the_stack_not_the_page(self):
+        page, cover = source("L19Games/L19ChapterPage.swift").split("struct L19ChapterCover", 1)
+        self.assertNotIn(".cheinOwnsNavigation()", page)
+        self.assertIn(".cheinOwnsNavigation()", cover)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -190,7 +190,7 @@ class PostDetailOneMore(unittest.TestCase):
     def test_one_more_button(self):
         text = read("L06Messages/PostViews.swift")
         self.assertNotIn("postMore", text)
-        self.assertEqual(text.count('L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) { navMore() }'), 1)
+        self.assertEqual(text.count('L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: glass) { navMore() }'), 1)
 
     def test_menu_entries(self):
         text = read("L06Messages/PostViews.swift")

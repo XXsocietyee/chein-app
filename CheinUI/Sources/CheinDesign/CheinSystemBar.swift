@@ -54,3 +54,62 @@ private struct CheinSystemBarHiding: ViewModifier {
         #endif
     }
 }
+
+/// The first row of a page that draws its own (back, title, one or two controls): one bar per page. On a pushed page the
+/// system bar already shows the back, so the title and the trailing control go into that bar and no row stands under it.
+/// Elsewhere (a stack root) `row` is drawn as the approved HTML has it.
+/// `inBar`: the bar is there without a push (a running play's Close). `showsTrailing`: false draws no empty bar button.
+public struct CheinPageRow<Trailing: View, Row: View>: View {
+    @Environment(\.cheinPushedPage) private var pushed
+    private let title: String
+    private let subtitle: String?
+    private let inBar: Bool
+    private let showsTrailing: Bool
+    private let trailing: () -> Trailing
+    private let row: () -> Row
+
+    public init(title: String = "", subtitle: String? = nil, inBar: Bool = false, showsTrailing: Bool = true,
+                @ViewBuilder trailing: @escaping () -> Trailing, @ViewBuilder row: @escaping () -> Row) {
+        self.title = title
+        self.subtitle = subtitle
+        self.inBar = inBar
+        self.showsTrailing = showsTrailing
+        self.trailing = trailing
+        self.row = row
+    }
+
+    public var body: some View {
+        if pushed || inBar { bar } else { row() }
+    }
+
+    private var bar: some View {
+        Color.clear
+            .frame(height: 0)
+            .accessibilityHidden(true)
+            .navigationTitle(title)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                if let subtitle {
+                    ToolbarItem(placement: .principal) {
+                        VStack(spacing: 0) {
+                            Text(title).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinColor.textPrimary)
+                            Text(subtitle).font(.chein(.caption)).foregroundStyle(CheinColor.textSecondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(.isHeader)
+                    }
+                }
+                if showsTrailing, Trailing.self != EmptyView.self {
+                    ToolbarItem(placement: .primaryAction) { trailing() }
+                }
+            }
+    }
+}
+
+extension CheinPageRow where Trailing == EmptyView {
+    public init(title: String = "", inBar: Bool = false, @ViewBuilder row: @escaping () -> Row) {
+        self.init(title: title, inBar: inBar, trailing: { EmptyView() }, row: row)
+    }
+}

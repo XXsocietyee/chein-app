@@ -248,6 +248,17 @@ struct L19TopBar: View {
     var back: () -> Void
 
     var body: some View {
+        CheinPageRow(title: title ?? "", showsTrailing: trailing != nil && trailingAction != nil) {
+            if let trailing, let trailingAction {
+                Button(trailing, action: trailingAction)
+                    .foregroundStyle(CheinColor.textPrimary)
+            }
+        } row: {
+            drawn
+        }
+    }
+
+    private var drawn: some View {
         ZStack {
             if let title {
                 L19Text(text: title, style: .body, weight: .semibold, align: .center)
