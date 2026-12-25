@@ -151,7 +151,6 @@ enum L14Copy {
     static let endOfList = CheinCopy(zh: "已经到底了", en: "You've reached the end")
     static let noEarned = CheinCopy(zh: "还没有获得记录", en: "Nothing earned yet")
     static let noUsed = CheinCopy(zh: "还没有使用记录", en: "Nothing spent yet")
-    static let rules = CheinCopy(zh: "积分规则", en: "Points rules")
     static let pointDetail = CheinCopy(zh: "积分变动详情", en: "Points change details")
     static let reason = CheinCopy(zh: "事由", en: "Reason")
     static let time = CheinCopy(zh: "时间", en: "Time")
@@ -159,10 +158,6 @@ enum L14Copy {
     static let balanceAfter = CheinCopy(zh: "变动后余额", en: "Balance after change")
     static let viewOrder = CheinCopy(zh: "查看相关订单", en: "View related orders")
     static let viewRedeem = CheinCopy(zh: "查看兑换的权益", en: "View redeemed benefits")
-    static let earnInGrowth = CheinCopy(zh: "去成长中心赚积分", en: "Earn points in Growth Center")
-    static let ruleEarn = CheinCopy(zh: "完成城市路线、每日签到、邀请好友都能获得积分。", en: "Complete city routes, check in daily, and invite friends to earn points.")
-    static let rulePay = CheinCopy(zh: "报名付款时 100 积分抵 1 元，最多抵扣订单金额的 20%。", en: "At checkout, 100 points = ¥1, up to 20% of the order amount.")
-    static let ruleRefund = CheinCopy(zh: "订单退款时，抵扣的积分原路返还。", en: "If an order is refunded, redeemed points are returned the same way.")
     static let balanceWord = CheinCopy(zh: "余额", en: "Balance")
 
     static let syncWithdrawals = CheinCopy(zh: "登录后同步你的收益与提现", en: "Sign in to sync your earnings and withdrawals")

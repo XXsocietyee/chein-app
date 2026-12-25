@@ -50,7 +50,6 @@ struct L14SheetRouter: View {
         case .support: session.t(L14Copy.contactSupport)
         case .pickTitle: session.t(L14Copy.chooseTitle)
         case .send: session.t(L14Copy.sendSheet)
-        case .rules: session.t(L14Copy.rules)
         case .point: session.t(L14Copy.pointDetail)
         case .withdrawal: session.t(L14Copy.withdrawDetail)
         case .stages: session.t(L14Copy.stageGuide)
@@ -61,7 +60,6 @@ struct L14SheetRouter: View {
     private var primary: (label: CheinCopy, run: () -> Void)? {
         switch sheet {
         case .send: (L14Copy.send, { session.sendEmail() })
-        case .rules: (L14Copy.earnInGrowth, { session.go("growth") })
         case .stages: (L14Copy.gotIt, { session.closeSheet() })
         case .withdrawal where session.pickedWithdrawal()?.status == 2:
             (L14Copy.withdrawAgain, { session.showContact = true })
@@ -150,11 +148,6 @@ struct L14SheetRouter: View {
                 counter: "",
                 inset: false
             )
-            primaryButton
-        case .rules:
-            rule(session.t(L14Copy.ruleEarn))
-            rule(session.t(L14Copy.rulePay))
-            rule(session.t(L14Copy.ruleRefund))
             primaryButton
         case .point:
             if let point = session.pickedPoint() {
@@ -257,13 +250,6 @@ struct L14SheetRouter: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(L14Press())
-    }
-
-    private func rule(_ text: String) -> some View {
-        Text("· " + text)
-            .font(.chein(.body))
-            .foregroundStyle(CheinColor.textSecondary)
-            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func stageLine(_ title: String, _ body: String) -> some View {
