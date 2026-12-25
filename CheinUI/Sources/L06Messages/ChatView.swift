@@ -202,10 +202,7 @@ struct L06ChatView: View {
     @ViewBuilder
     var barTitle: some View {
         if isSystem {
-            // One line at its own width: the bar offers the item too little room and broke the name in three lines.
-            L06Label(CheinCopy(zh: "城瘾小助手", en: "Chein Assistant"), style: .body, weight: .bold, lines: 1)
-                .fixedSize()
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            L06Label(CheinCopy(zh: "城瘾小助手", en: "Chein Assistant"), style: .body, weight: .bold)
         } else if kind == .room, !typeSize.isAccessibilitySize {
             roomTitle
         }
