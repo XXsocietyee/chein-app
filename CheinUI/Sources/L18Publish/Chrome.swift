@@ -498,13 +498,14 @@ extension View {
     /// cannot dismiss the cover while there are edits.
     /// `shell`: the page shows a load / gate state (loading, error, signed-out, no-permission …) instead of the
     /// form; the prototype gives those the plain back chevron, not Cancel (12-21 parity pairs).
-    func l18EditorCancel(dirty: Bool, shell: Bool = false, cancel: @escaping () -> Void) -> some View {
+    /// `stored`: the result page of a send. Nothing is taken back any more, so the button reads 完成.
+    func l18EditorCancel(dirty: Bool, shell: Bool = false, stored: Bool = false, cancel: @escaping () -> Void) -> some View {
         toolbar {
             if shell {
                 ToolbarItem(placement: .l18Lead) { CheinBackButton(action: cancel) }
             } else {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { cancel() } label: { L18Label(copy: L18Copy.cancel, style: .body) }
+                    Button { cancel() } label: { L18Label(copy: stored ? CheinCopy(zh: "完成", en: "Done") : L18Copy.cancel, style: .body) }
                 }
             }
         }

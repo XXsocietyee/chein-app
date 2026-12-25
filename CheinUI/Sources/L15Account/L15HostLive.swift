@@ -90,7 +90,12 @@ import SwiftUI
 
     func privacyMedia(before cursor: String?) async -> CheinLoad<L15SettingsMediaPage> {
         await L15HostLive.answer()
-        return .loaded(L15SettingsMediaPage(items: [], nextCursor: nil))
+        // Rows as the server sends them, with and without a date (QA-477: an empty list hid a card that was too narrow).
+        return .loaded(L15SettingsMediaPage(items: [
+            L15SettingsMedia(id: "1", kind: .image, date: "", status: .approved, reason: nil),
+            L15SettingsMedia(id: "2", kind: .audio, date: "2026-12-06", status: .reviewing, reason: nil),
+            L15SettingsMedia(id: "3", kind: .image, date: "2026-11-30", status: .rejected, reason: "图片中有他人清晰面部"),
+        ], nextCursor: nil))
     }
 
     func deregisterStatus() async -> L15SettingsDeregisterStage { .form(viaApple: false) }
