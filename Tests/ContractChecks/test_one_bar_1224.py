@@ -115,6 +115,8 @@ class WholeLineTests(unittest.TestCase):
         whole = ".fixedSize(horizontal: true, vertical: false)"
         chat = (SOURCES / "L06Messages/ChatView.swift").read_text(encoding="utf-8")
         self.assertIn(whole, chat.split("var barTitle: some View {")[1].split("else if kind == .room")[0])
+        # Pictures of 30, part 2: the room's name was cut to one character for the same reason.
+        self.assertIn("{ roomTitle }", chat.split("var barTitle: some View {")[1].split("\n    }\n")[0].split("L06ChatBarLine(limit:")[1])
         admin = (SOURCES / "L06Messages/ChannelAdmin.swift").read_text(encoding="utf-8")
         self.assertIn(whole, admin.split("var navCreate: some View {")[1].split(".background(")[0])
         publish = (SOURCES / "L18Publish/Chrome.swift").read_text(encoding="utf-8")
