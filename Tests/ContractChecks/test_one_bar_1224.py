@@ -109,5 +109,20 @@ class OneWayOutTests(unittest.TestCase):
         self.assertEqual(camera.count("CheinGlassClose"), 1)
 
 
+class WholeLineTests(unittest.TestCase):
+    """QA-473: words in the bar stand on one line (城瘾小助手 stood in three, 完成 in two)."""
+
+    def test_bar_words_ask_for_their_whole_line(self):
+        whole = ".fixedSize(horizontal: true, vertical: false)"
+        chat = (SOURCES / "L06Messages/ChatView.swift").read_text(encoding="utf-8")
+        self.assertIn(whole, chat.split("var barTitle: some View {")[1].split("else if kind == .room")[0])
+        admin = (SOURCES / "L06Messages/ChannelAdmin.swift").read_text(encoding="utf-8")
+        self.assertIn(whole, admin.split("var navCreate: some View {")[1].split(".background(")[0])
+        publish = (SOURCES / "L18Publish/Chrome.swift").read_text(encoding="utf-8")
+        self.assertIn(whole, publish.split("struct L18ConfirmLabel: View {")[1].split("\n}\n")[0])
+        kit = (SOURCES / "CheinDesign/CheinSystemBar.swift").read_text(encoding="utf-8")
+        self.assertIn(".lineLimit(1)", kit.split("placement: .principal")[1].split(".accessibilityElement")[0])
+
+
 if __name__ == "__main__":
     unittest.main()
