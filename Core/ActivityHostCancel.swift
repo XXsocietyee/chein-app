@@ -64,17 +64,13 @@ public enum ActivityHostCancelFailure: Error, Equatable { case disabled, invalid
                 session: @escaping @MainActor () -> (accountID: Int, token: String)?) {
         self.configuration = configuration; self.transport = transport; self.isEnabled = enabled; self.session = session
     }
-    private func post(_ path: String, _ body: [String: Any]) async throws -> (code: Int, msg: String?, data: Any?) {
+    /// Form fields (QA-495): the server reads `String id, String reason, String scope`, never a JSON body.
+    private func post(_ path: String, _ fields: [String: String]) async throws -> (code: Int, msg: String?, data: Any?) {
         guard enabled else { throw ActivityHostCancelFailure.disabled }
-        var body = body
-        if let operationScope { body["scope"] = operationScope.rawValue }
+        var fields = fields
+        if let operationScope { fields["scope"] = operationScope.rawValue }
         guard let token = session()?.token, AuthRequestBuilder.isValidToken(token) else { throw ActivityHostCancelFailure.unauthorized }
-        var r = URLRequest(url: configuration.baseURL.appendingPathComponent(path))
-        r.httpMethod = "POST"; r.timeoutInterval = 20; r.cachePolicy = .reloadIgnoringLocalCacheData
-        r.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
-        r.setValue(token, forHTTPHeaderField: "Authorization")
-        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        r.setValue("application/json", forHTTPHeaderField: "Accept")
+        let r = try AuthRequestBuilder.makeFormRequest(url: configuration.baseURL.appendingPathComponent(path), fields: fields, token: token)
         let data: Data, status: Int
         do { (data, status) = try await transport.send(r) } catch is CancellationError { throw CancellationError() }
         catch { throw ActivityHostCancelFailure.network }
@@ -84,7 +80,7 @@ public enum ActivityHostCancelFailure: Error, Equatable { case disabled, invalid
     }
     public func preview(activityID: Int) async throws -> ActivityHostCancelPreview {
         guard activityID > 0 else { throw ActivityHostCancelFailure.invalid }
-        let r = try await post("api/activity/cancel_preview", ["id": activityID])
+        let r = try await post("api/activity/cancel_preview", ["id": String(activityID)])
         guard r.code == 200 else { return .blocked(r.msg) }
         if let count = MoneyHostCancelParity.paidPlayers((r.data as? [String: Any])?["paidPlayers"]) { return .paidPlayers(count) }
         return .unknownCount
@@ -94,7 +90,7 @@ public enum ActivityHostCancelFailure: Error, Equatable { case disabled, invalid
         guard activityID > 0, !text.isEmpty, text.count <= ActivityHostCancelRules.reasonLimit else { throw ActivityHostCancelFailure.invalid }
         // Host-cancel refunds are money. Off unless a TEST derivation opens this kind. Preview stays a read.
         guard ReleaseMoneyWriteSwitch.isEnabled(.hostCancelRefund) else { throw ActivityHostCancelFailure.disabled }
-        let r = try await post("api/activity/cancel", ["id": activityID, "reason": text])
+        let r = try await post("api/activity/cancel", ["id": String(activityID), "reason": text])
         return r.code == 200 ? .cancelled(r.msg) : .rejected(r.msg)
     }
 }

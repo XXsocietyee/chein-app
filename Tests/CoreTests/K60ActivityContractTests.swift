@@ -40,9 +40,11 @@ import FoundationNetworking
         String(decoding: try XCTUnwrap(request.httpBody), as: UTF8.self)
     }
 
-    private func jsonBody(_ request: URLRequest) throws -> [String: Any] {
-        let body = try XCTUnwrap(request.httpBody)
-        return try XCTUnwrap(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+    /// The one form field `name` of a multipart body (`AuthRequestBuilder.makeFormRequest`); nil when it is not sent.
+    private func formField(_ name: String, _ request: URLRequest) -> String? {
+        let text = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+        guard let start = text.range(of: "name=\"\(name)\"\r\n\r\n"), let end = text[start.upperBound...].range(of: "\r\n") else { return nil }
+        return String(text[start.upperBound..<end.lowerBound])
     }
 
     private func cancelAccess(_ t: Recorder) throws -> ActivityHostCancelHTTPAccess {
@@ -147,17 +149,16 @@ import FoundationNetworking
 
     // MARK: api/activity/cancel_preview, api/activity/cancel
 
-    func testCancelPreviewIsPostJSONWithIDOnlyAndDecodesPaidPlayers() async throws {
+    func testCancelPreviewIsPostFormWithIDOnlyAndDecodesPaidPlayers() async throws {
         let t = Recorder(#"{"code":200,"msg":"ok","data":{"paidPlayers":6}}"#)
         let preview = try await cancelAccess(t).preview(activityID: 55)
         let request = try await firstRequest(t)
         XCTAssertEqual(request.httpMethod, "POST")
         XCTAssertEqual(request.url?.path, "/prod-api/api/activity/cancel_preview")
-        XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type")?.hasPrefix("multipart/form-data; boundary="), true)
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), token)
-        let body = try jsonBody(request)
-        XCTAssertEqual(Set(body.keys), ["id"])
-        XCTAssertEqual(body["id"] as? Int, 55)
+        XCTAssertEqual(formField("id", request), "55")
+        XCTAssertNil(formField("reason", request)); XCTAssertNil(formField("scope", request))
         XCTAssertEqual(preview, .paidPlayers(6))
         XCTAssertEqual(preview.paidPlayerCountText, "6")
     }
@@ -168,9 +169,8 @@ import FoundationNetworking
         access.operationScope = .merchant
         let preview = try await access.preview(activityID: 55)
         let request = try await firstRequest(t)
-        let body = try jsonBody(request)
-        XCTAssertEqual(Set(body.keys), ["id", "scope"])
-        XCTAssertEqual(body["scope"] as? String, "MERCHANT")
+        XCTAssertEqual(formField("id", request), "55")
+        XCTAssertEqual(formField("scope", request), "MERCHANT")
         XCTAssertEqual(preview, .blocked("无权操作"))
     }
 
@@ -193,10 +193,9 @@ import FoundationNetworking
         let request = try await firstRequest(t)
         XCTAssertEqual(request.httpMethod, "POST")
         XCTAssertEqual(request.url?.path, "/prod-api/api/activity/cancel")
-        let body = try jsonBody(request)
-        XCTAssertEqual(Set(body.keys), ["id", "reason"])
-        XCTAssertEqual(body["id"] as? Int, 55)
-        XCTAssertEqual(body["reason"] as? String, "天气原因")
+        XCTAssertEqual(formField("id", request), "55")
+        XCTAssertEqual(formField("reason", request), "天气原因")
+        XCTAssertNil(formField("scope", request))
         XCTAssertEqual(outcome, .cancelled("已取消，2 笔已核销订单需线下处理"))
     }
 }

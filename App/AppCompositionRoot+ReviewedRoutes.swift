@@ -29,6 +29,7 @@ enum ReviewedOrientOfficialRoute {
             return acceptsRead(url: url, parts: parts, baseURL: baseURL) ? .read : nil
         }
         if request.httpMethod == "POST" {
+            if acceptsHostCancel(request, url: url, baseURL: baseURL, token: token) { return .write }
             guard url.query == nil, request.value(forHTTPHeaderField: "Content-Type") == "application/json",
                   let body = request.httpBody, body.count <= 4096,
                   let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
@@ -72,19 +73,43 @@ enum ReviewedOrientOfficialRoute {
     }
 
 
+    /// The host's cancel preview and cancel as `ActivityHostCancelHTTPAccess` builds them (QA-495): form fields, rebuilt byte
+    /// for byte, so an extra, missing or repeated field is refused.
+    private static func acceptsHostCancel(_ request: URLRequest, url: URL, baseURL: URL, token: String) -> Bool {
+        func exact(_ path: String) -> Bool { url.absoluteString == baseURL.appendingPathComponent(path).absoluteString }
+        let cancels = exact("api/activity/cancel")
+        let prefix = "multipart/form-data; boundary="
+        guard sameOrigin(url, baseURL), cancels || exact("api/activity/cancel_preview"),
+              let type = request.value(forHTTPHeaderField: "Content-Type"), type.hasPrefix(prefix),
+              let body = request.httpBody, body.count <= 4096, let text = String(data: body, encoding: .utf8) else { return false }
+        let boundary = String(type.dropFirst(prefix.count))
+        var fields: [String: String] = [:]
+        for key in ["id", "reason", "scope"] {
+            let marker = "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(key)\"\r\n\r\n"
+            guard let start = text.range(of: marker) else { continue }
+            guard let end = text[start.upperBound...].range(of: "\r\n") else { return false }
+            fields[key] = String(text[start.upperBound..<end.lowerBound])
+        }
+        guard positive(fields["id"]) else { return false }
+        // The same switches as 我的项目 · 取消活动 (`acceptsMyProjectMutation`).
+        if let scope = fields["scope"] {
+            guard scope == ActivityHostCancelScope.merchant.rawValue, ReviewedAreaSwitch.merchantWrites(apiHost: url.host) else { return false }
+        }
+        if cancels {
+            guard ReviewedAreaSwitch.hostCancelRefund(apiHost: url.host), let reason = fields["reason"],
+                  !reason.isEmpty, reason == ActivityHostCancelRules.trimmedReason(reason),
+                  reason.count <= ActivityHostCancelRules.reasonLimit else { return false }
+        } else if fields["reason"] != nil {
+            return false
+        }
+        let canonical = try? AuthRequestBuilder.makeFormRequest(url: url, fields: fields, token: token, boundary: boundary)
+        return canonical?.httpBody == body
+    }
+
     private static func acceptsWrite(url: URL, object: [String: Any], baseURL: URL) -> Bool {
         guard sameOrigin(url, baseURL) else { return false }
         func exact(_ path: String) -> Bool { url.absoluteString == baseURL.appendingPathComponent(path).absoluteString }
         let keys = Set(object.keys)
-        func scopeOK() -> Bool { object["scope"] == nil || (object["scope"] as? String) == ActivityHostCancelScope.merchant.rawValue }
-        if exact("api/activity/cancel_preview") {
-            return keys.subtracting(["scope"]) == ["id"] && positiveInt(object["id"]) != nil && scopeOK()
-        }
-        if exact("api/activity/cancel") {
-            guard keys.subtracting(["scope"]) == ["id", "reason"], positiveInt(object["id"]) != nil, scopeOK(),
-                  let reason = object["reason"] as? String else { return false }
-            return !reason.isEmpty && reason == ActivityHostCancelRules.trimmedReason(reason) && reason.count <= ActivityHostCancelRules.reasonLimit
-        }
         if exact("api/team/report") {
             guard keys == ["teamId", "reason"], positiveInt(object["teamId"]) != nil, let reason = object["reason"] as? String else { return false }
             return !reason.isEmpty && reason == TeamReportRules.trimmedReason(reason) && reason.count <= TeamReportRules.reasonLimit
