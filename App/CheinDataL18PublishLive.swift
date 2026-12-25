@@ -1073,22 +1073,8 @@ final class Studio2TemplatesLive: Studio2TemplatesData {
         guard let session, session.isSignedIn, let account = session.account?.id else { return .failed(message: "") }
         let reader: TemplateOwnShelfReader = session.templateShelfCoordinator().shelfReader
         reader.operationScope = nil
-        await reader.refresh()
-        // A shelf that cannot read at all leaves without rows or a message (page stays 0): that is 模板加载失败,
-        // not an empty 我的模板.
-        guard reader.page > 0 else { return .failed(message: "") }
-        while reader.hasMore, !Task.isCancelled {
-            let page: Int = reader.page
-            await reader.loadMore()
-            // The next page failed: the sheet offers 重试.
-            guard reader.page > page else { return .failed(message: "") }
-        }
-        guard !Task.isCancelled, session.account?.id == account else { return .failed(message: "") }
-        // `pageLimit` = the most the shelf reads; every other key except `empty` is a failed read.
-        switch reader.messageKey {
-        case nil, "templateAuthor.shelf.empty", "templateAuthor.shelf.pageLimit": break
-        default: return .failed(message: "")
-        }
+        // A shelf that can't be read to its end is 模板加载失败, not an empty 我的模板.
+        guard await reader.refreshAll(), session.account?.id == account else { return .failed(message: "") }
         var games: [Studio2GameRef] = []
         for row in reader.rows {
             guard let status = Self.status(reader.rowStates[row.id]?.personal ?? .unknown) else { continue }

@@ -213,15 +213,13 @@ extension L17TopicsLive {
 
     func l17MyProjects(kind: String) async -> CheinLoad<[L17LiveProject]> {
         guard let session else { return .failed(message: "unavailable") }
+        if kind == "template" { return await ownTemplates(session) }
         let reader: CreatorContentSessionReader = session.creatorContentReader
         guard reader.isAuthenticated else { return .failed(message: "signed out") }
         guard reader.isConfigured else { return .failed(message: "unavailable") }
-        let query = CreatorContentQuery(type: kind)
-        guard query.isValid else { return .failed(message: "invalid") }
         do {
-            let page: CreatorContentProjectPage = try await reader.projects(query: query)
-            let rows: [L17LiveProject] = page.rows
-                .filter { $0.bizType == kind }
+            let page: CreatorContentProjectPage = try await reader.projects(query: CreatorContentQuery())
+            let rows: [L17LiveProject] = page.rows(kind: kind)
                 // 受邀 opens the merchant pages: no card while the merchant center is off.
                 .filter { PlayerLaunch.merchantCenterEnabled || $0.projectTypeText != CreatorContentProject.pendingChapterInviteTypeText }
                 .map { L17TopicsLiveFormat.project($0) }
@@ -229,6 +227,22 @@ extension L17TopicsLive {
         } catch {
             return .failed(message: L17TopicsLiveFormat.message(error))
         }
+    }
+
+    /// My own play templates, from the own shelf (the project list only knows theme templates, whose ids are themes).
+    private func ownTemplates(_ session: AppSession) async -> CheinLoad<[L17LiveProject]> {
+        guard session.isSignedIn, let account = session.account?.id else { return .failed(message: "signed out") }
+        let reader: TemplateOwnShelfReader = session.templateShelfCoordinator().shelfReader
+        reader.operationScope = nil
+        guard await reader.refreshAll(), session.account?.id == account else { return .failed(message: "") }
+        let rows: [L17LiveProject] = reader.rows.map { row in
+            let state: TemplateOwnShelfStateProjection = reader.rowStates[row.id] ?? .unknown
+            return L17LiveProject(id: row.id, kind: "template", title: row.title,
+                                  state: state.projectState(publishStatus: row.publishStatus), stateText: "",
+                                  when: "", address: nil, signups: 0, views: 0, invite: false,
+                                  cover: L17LiveCover.address(row.imgUrl), signupsKnown: false, viewsKnown: false)
+        }
+        return rows.isEmpty ? .empty : .loaded(rows)
     }
 
     /// The same gate `l17ProjectAction` answers `.unavailable` behind: the writer answers only while signed in.
