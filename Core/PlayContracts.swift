@@ -225,21 +225,27 @@ public struct PlayNode: Decodable, Equatable, Identifiable {
         guard let state = advancedGameState, state != .notStarted else { return nil }
         return advancedGameSessionID
     }
+    /// Sections that can be on without being a game (server `AdvancedGameConfigValidator.hasEnabledMechanic`). A check
+    /// or an album is one only together with `outcomeRules`, which the server never sends to a player.
+    private static let sectionsWithoutOwnGame: Set<String> = ["check", "album", "accusation", "hintChallenge", "backgroundMusic", "faceDownRitual"]
+    /// QA-449: the stop has a special game that comes before its basic task, by the server's rule. The server sends
+    /// `advancedGameState` only for such a stop; without it, one enabled game section is enough. Plain settings
+    /// (`schemaVersion`, `present`, `mistakeCooldownSec` …) and sections that are off never count.
     public var hasAdvancedPrerequisite: Bool {
-        guard let advancedConfig else { return false }
+        if advancedGameState != nil { return true }
+        guard let advancedConfig, advancedConfig != .null else { return false }
         let value: PlayJSONValue
         if case .string(let encoded) = advancedConfig {
+            if encoded.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return false }
             guard let decoded = try? JSONDecoder().decode(PlayJSONValue.self, from: Data(encoded.utf8)) else { return true }
             value = decoded
         } else { value = advancedConfig }
         guard case .object(let fields) = value else { return true }
-        // Recognized disabled sections do not prevent a basic task. Unknown sections do.
-        let known: Set<String> = ["timer", "random", "branch", "leaderboard", "multiplayer"]
-        for (key, section) in fields {
-            guard known.contains(key), case .object(let config) = section,
-                  case .bool(false)? = config["enabled"] else { return true }
+        // An enabled section this version does not know is a newer game, so it still comes first.
+        return fields.contains { key, section in
+            guard !Self.sectionsWithoutOwnGame.contains(key), case .object(let config) = section else { return false }
+            return config["enabled"] == .bool(true)
         }
-        return false
     }
     /// TEST seeds put a raw label such as `E2E 站点：qa_pick` in `description` (and sometimes `name`).
     /// Players see the hook or story instead; a seed label is never shown.

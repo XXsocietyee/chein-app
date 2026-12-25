@@ -266,7 +266,8 @@ struct CYMedalScreen: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             LinearGradient(colors: [CYNight.indigo, CYNight.ink0], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
-            rays
+            // QA-456: the 420 / 520 pt light is wider than a phone. As an overlay it cannot widen the page.
+            Color.clear.overlay(alignment: .top) { rays }.allowsHitTesting(false)
             ScrollView {
                 VStack(spacing: CYSpacing.xl) {
                     medalStack.padding(.top, 72)

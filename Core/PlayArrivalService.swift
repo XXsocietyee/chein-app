@@ -51,6 +51,12 @@ public struct PlayArrivalRejection: Equatable {
         message = nil
         checkedLocally = true
     }
+    /// QA-449: the stop's special game comes first (server `ADVANCED_FIRST`). Refreshing would not help, so the page
+    /// says what to do. Nothing was sent. Same words as `BackendErrorCatalog`.
+    static var taskFirst: PlayArrivalRejection {
+        let text = BackendErrorCatalog.sentence(code: "ADVANCED_FIRST", language: W8Text.isChinese ? .zhHans : .en)
+        return PlayArrivalRejection(server: .server("ADVANCED_FIRST"), message: text, distanceMeters: nil)
+    }
     public init(server reason: Reason, message: String?, distanceMeters: Int?) {
         self.reason = reason
         self.distanceMeters = distanceMeters
@@ -160,6 +166,8 @@ enum PlayArrivalProjection {
         self.nodeID = nodeID
         startDistance = nil
         guard runtime.canSubmitArrival else { phase = .unavailable; return }
+        // Asked before the location: a stop that has to wait needs no fix.
+        if runtime.reviewRefusal(nodeID: nodeID) == .advancedRequired { phase = .rejected(.taskFirst); return }
         let evidence: PlayCompletionEvidence
         if kind == .stationTap || start?.mode == .desk {
             evidence = .stationArrival

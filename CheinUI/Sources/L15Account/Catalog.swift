@@ -20,7 +20,7 @@ public enum L15Account {
         CheinPageSpec(id: "legal", title: "用户服务协议", states: ["normal", "deregister", "loading", "error"]),
         CheinPageSpec(id: "deregister", title: "账号注销", states: ["normal", "wechat", "submitting", "pending", "cooling-ended", "blocked", "loading", "error", "signed-out", "no-permission", "verify-unavailable", "sms-error", "apply-error", "cancel-error", "unknown"]),
         CheinPageSpec(id: "signed-in-devices", title: "登录的设备", states: ["normal", "loading", "only-this", "error", "signed-out", "rate-limited", "mp-partial", "not-found", "unavailable", "live"]),
-        CheinPageSpec(id: "my-data-copy", title: "我的资料副本", states: ["normal", "ready", "loading", "error", "signed-out", "used-up", "expired", "incomplete", "too-large", "download-limit", "request-limit", "wechat", "sms-failed", "lost-answer", "unavailable", "confirm"]),
+        CheinPageSpec(id: "my-data-copy", title: "我的资料副本", states: ["normal", "ready", "loading", "error", "signed-out", "used-up", "expired", "incomplete", "too-large", "download-limit", "request-limit", "wechat", "sms-failed", "lost-answer", "unavailable", "confirm", "code-sent"]),
         // ui-1 st-update D1 (proto member/st-update.js): the 需要更新 cover as a host page. The app shows it from
         // `L15AppUpdateGate`; as a page id it renders only where samples are allowed (CheinHost, previews).
         CheinPageSpec(id: "app-update", title: "需要更新", states: ["normal"]),
