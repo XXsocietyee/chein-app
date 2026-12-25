@@ -429,17 +429,20 @@ public struct L01LiveOrderCard: Sendable, Equatable, Identifiable {
     /// 主页 `订单` row sub line pieces, as sent: start day ("yyyy-MM-dd…") and the amount paid.
     public let startDate: String?
     public let amount: Decimal?
+    /// Nothing to pay: the row says 免费, as the order page does.
+    public let free: Bool
     /// The order-history status word (已完成 / 待开始 …) and its dot tone; nil when it could not be derived.
     public let status: CheinCopy?
     public let tone: Tone
 
     public init(id: String, title: String, coverURL: String?, startDate: String? = nil, amount: Decimal? = nil,
-                status: CheinCopy? = nil, tone: Tone = .off) {
+                free: Bool = false, status: CheinCopy? = nil, tone: Tone = .off) {
         self.id = id
         self.title = title
         self.coverURL = coverURL
         self.startDate = startDate
         self.amount = amount
+        self.free = free
         self.status = status
         self.tone = tone
     }

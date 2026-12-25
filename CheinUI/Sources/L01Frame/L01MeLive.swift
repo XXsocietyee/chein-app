@@ -423,7 +423,8 @@ enum L01MeFormat {
 
     /// `12月12日 · ¥68`
     static func orderLine(_ order: L01LiveOrderCard, lang: CheinLang) -> String? {
-        let parts = [day(order.startDate, lang: lang), price(order.amount)].compactMap { $0 }
+        let cost: String? = order.free ? (lang == .en ? "Free" : "免费") : price(order.amount)
+        let parts = [day(order.startDate, lang: lang), cost].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
