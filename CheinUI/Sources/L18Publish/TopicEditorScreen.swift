@@ -515,6 +515,7 @@ struct TopicEditorScreen: View {
 
     private var isLocked: Bool {
         guard mode == .edit else { return false }
+        if liveReadOnly || liveLimited { return true }
         if live == "off-shelf" || live == "draft" { return false }
         let held = live == "published" || soldLocked
         return held && ["published", "step3", "normal", "submitting", "review"].contains(live)
@@ -650,6 +651,7 @@ struct TopicEditorScreen: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(1...4)
                 .focused($titleFocus)
+                .disabled(liveReadOnly)
                 .submitLabel(.done)
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.vertical, CheinRadius.s + 6)
@@ -1206,7 +1208,7 @@ struct TopicEditorScreen: View {
                 L18Label(copy: c("票价", "Ticket price"), style: .footnote, color: CheinColor.textSecondary)
                 Spacer(minLength: CheinRadius.s)
                 if isLocked {
-                    L18TopicEdPill(title: money(ticket.price), trailingIcon: "lock.fill", kind: .secondary, small: true) { askLock() }
+                    L18TopicEdPill(title: money(ticket.price), trailingIcon: "lock.fill", kind: .secondary, small: true) { lockOr {} }
                 } else {
                     stepper(ticket.price, text: money(ticket.price), range: 0...9999) { next in
                         form.tickets[index].price = next
@@ -1332,7 +1334,7 @@ struct TopicEditorScreen: View {
             }
             .padding(.top, 4)
             .l18TopicRise(0)
-        } else if isLocked && (live == "normal" || live == "step3") {
+        } else if isLocked && !liveReadOnly && (live == "normal" || live == "step3") {
             L18TopicEdBanner(icon: "lock.fill", copy: liveLimited ? c("已通过审核：仅名称、简介、封面、图片和类别可修改", "Approved: only the name, description, cover, pictures and category can change") : c("已过审开卖：日期、章节节点结构、票种与价格已锁定", "Approved and on sale: dates, chapter and node structure, ticket types and prices are locked"), tint: CheinColor.warning) {
                 L18TopicEdPill(title: c("为什么", "Why"), kind: .secondary, small: true) { askLock() }
             }
@@ -1350,7 +1352,7 @@ struct TopicEditorScreen: View {
                 .padding(.top, 4)
                 .l18TopicRise(0)
         } else if editsSentTheme && (live == "normal" || live == "step3") {
-            statusCard(CheinColor.textTertiary, c("编辑已发布的主题", "Editing a live theme"), c("保存后重新审核", "Saving sends it for review"))
+            statusCard(CheinColor.textTertiary, liveSend != nil ? c("编辑已提交的主题", "Editing a submitted theme") : c("编辑已发布的主题", "Editing a live theme"), c("保存后重新审核", "Saving sends it for review"))
                 .padding(.top, 4)
                 .l18TopicRise(0)
         }
@@ -2202,6 +2204,7 @@ struct TopicEditorScreen: View {
                     }
                     if liveSend == nil || L18ClubEntry.showsRow(liveCreation, owned: liveClubs, pass: passRoute) {
                         navRow(icon: "person.2", title: c("归属俱乐部", "Owning club"), value: liveSend != nil ? liveClubValue : show(form.club.isEmpty ? "未选择" : form.club), valueSet: !form.club.isEmpty) {
+                            guard !stopsLockedEdit() else { return }
                             if liveSend != nil { liveTapClubRow() } else { menu = .clubs }
                         }
                     }
@@ -4545,7 +4548,17 @@ struct TopicEditorScreen: View {
         }
     }
 
+    /// Live: what the server refuses to change is not opened for typing. A route that is only to be read (its sale has
+    /// started, or parts of it can't be shown here) says so; an approved one keeps its dates, stops and tickets (QA-481).
+    private func stopsLockedEdit() -> Bool {
+        guard liveReadOnly || liveLimited else { return false }
+        buzz.play(.warning)
+        askLock()
+        return true
+    }
+
     private func lockOr(_ run: () -> Void) {
+        guard !stopsLockedEdit() else { return }
         if isLocked {
             buzz.play(.warning)
             askLock()
@@ -4555,6 +4568,18 @@ struct TopicEditorScreen: View {
     }
 
     private func askLock() {
+        if liveReadOnly || liveLimited {
+            ask = L18Ask(
+                title: liveReadOnly ? c("仅可查看", "View only") : c("该项不可修改", "This can't be changed"),
+                message: liveReadOnly ? c("该主题目前不可修改。", "This theme can't be changed right now.")
+                    : c("主题已通过审核，日期、章节、节点、票种和价格不能再修改。", "The theme is approved. Its dates, chapters, stops, ticket types and prices can no longer be changed."),
+                confirm: L18Copy.gotIt,
+                cancel: nil,
+                danger: false,
+                action: .lock
+            )
+            return
+        }
         ask = L18Ask(
             title: c("这些改动存不下来", "These changes can't be saved"),
             message: c("主题已过审开卖，开始/结束日期、章节节点结构、票种与价格都不能再改了。要改这些只能先下架 → 退款 → 重发。其余文案与图片的修改可以正常保存。", "This theme is approved and on sale. Start/end dates, chapter and node structure, ticket types and prices can no longer be changed. To change them, unpublish → refund → republish. Other text and image edits can still be saved."),
@@ -4566,9 +4591,22 @@ struct TopicEditorScreen: View {
     }
 
     private func askSave() {
+        // An approved theme has no second version waiting for a review: an allowed change is public at once, and the
+        // theme is hidden while its text or pictures are being checked.
+        if liveLimited {
+            ask = L18Ask(
+                title: c("保存修改？", "Save changes?"),
+                message: c("修改立即对玩家公开。内容检查完成前，主题可能暂不展示。", "Players see the changes right away. The theme may be hidden until the content check is done."),
+                confirm: c("保存", "Save"),
+                cancel: L18Copy.cancel,
+                danger: false,
+                action: .saveEdit
+            )
+            return
+        }
         ask = L18Ask(
             title: c("保存修改后需重新审核", "Changes must be reviewed again after saving"),
-            message: c("主题与引用的玩法将一起审核。审核通过前，玩家看到的仍是上一版。", "The theme and its referenced games are reviewed together. Until approved, players still see the previous version."),
+            message: c("主题与引用的玩法将一起审核。", "The theme and its referenced games are reviewed together."),
             confirm: c("提交审核", "Submit for review"),
             cancel: L18Copy.cancel,
             danger: false,
@@ -4666,7 +4704,12 @@ struct TopicEditorScreen: View {
         withAnimation(CheinMotion.push) { live = next }
     }
 
+    /// The sheets that change what an approved theme keeps. Reading (预览, 剧情) stays open.
+    private static let lockedSheets: Set<Sheet> = [.mode, .chapter, .node, .games, .loc, .ticket, .date, .story, .fork]
+
     private func openSheet(_ kind: Sheet) {
+        // The one door of every editor, from the page and from the preview.
+        if Self.lockedSheets.contains(kind) || (kind == .detail && liveReadOnly), stopsLockedEdit() { return }
         withAnimation(CheinMotion.sheet) { sheet = kind }
     }
 
@@ -4748,6 +4791,7 @@ struct TopicEditorScreen: View {
     }
 
     private func beginChapterEdit(_ index: Int) {
+        guard !stopsLockedEdit() else { return }
         guard form.chapters.indices.contains(index) else { return }
         chapterEditIndex = index
         chapterEdit = form.chapters[index]
@@ -4822,6 +4866,7 @@ struct TopicEditorScreen: View {
     }
 
     private func beginNodeEdit(_ chapter: Int, _ index: Int) {
+        guard !stopsLockedEdit() else { return }
         guard form.chapters.indices.contains(chapter), form.chapters[chapter].nodes.indices.contains(index) else { return }
         nodeChapter = chapter
         nodeIndex = index
@@ -4834,6 +4879,7 @@ struct TopicEditorScreen: View {
 
     /// Tapping a stop's place line opens the place list straight away (`loc-direct`).
     private func beginPlaceDirect(_ chapter: Int, _ index: Int) {
+        guard !stopsLockedEdit() else { return }
         guard form.chapters.indices.contains(chapter), form.chapters[chapter].nodes.indices.contains(index) else { return }
         nodeChapter = chapter
         nodeIndex = index
@@ -4922,6 +4968,7 @@ struct TopicEditorScreen: View {
     }
 
     private func beginTicketEdit(_ index: Int) {
+        guard !stopsLockedEdit() else { return }
         guard form.tickets.indices.contains(index) else { return }
         ticketIndex = index
         ticketEdit = form.tickets[index]
@@ -5004,6 +5051,7 @@ struct TopicEditorScreen: View {
     }
 
     private func openStory(_ index: Int) {
+        guard !stopsLockedEdit() else { return }
         storyIndex = index
         if sheet != nil {
             closeSheet()
