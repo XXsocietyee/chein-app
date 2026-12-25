@@ -1562,6 +1562,14 @@ struct L06ChatView: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
+    /// The words in the switched-off bar. QA-476: while a real chat is read, or its read failed on the network, nothing
+    /// says it is closed, so the bar keeps its own 发消息…; 会话不可用 only for a chat that is.
+    var lockedLine: CheinCopy {
+        live.isOn && ["loading", "error"].contains(model.phase)
+            ? CheinCopy(zh: "发消息…", en: "Send a message…")
+            : CheinCopy(zh: "会话不可用", en: "Session unavailable")
+    }
+
     var lockedComposer: some View {
         HStack(spacing: CheinRadius.xs) {
             Image(systemName: "plus")
@@ -1569,7 +1577,7 @@ struct L06ChatView: View {
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background(CheinColor.surface, in: Circle())
             HStack(spacing: 0) {
-                L06Label(CheinCopy(zh: "会话不可用", en: "Session unavailable"), style: .subhead, color: CheinColor.textTertiary)
+                L06Label(lockedLine, style: .subhead, color: CheinColor.textTertiary)
                 Spacer(minLength: 0)
                 Image(systemName: "arrow.up")
                     .font(.chein(.subhead, weight: .bold))
@@ -1588,7 +1596,7 @@ struct L06ChatView: View {
         .opacity(0.45)
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(CheinCopy(zh: "会话不可用", en: "Session unavailable").text(lang)))
+        .accessibilityLabel(Text(lockedLine.text(lang)))
     }
 
     var placeholder: CheinCopy {
