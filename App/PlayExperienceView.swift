@@ -2335,11 +2335,11 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             .nativeR2SheetBackdrop(isPresented: nr2Result != nil)
             .modifier(JourneyCheckReviewPresentation(model: journey))
             // The optional check initially renders no rows, so its probe belongs to this stable host.
-            .task(id: [model.identity, node.map { String($0.id) }, (model.snapshot?.route?.sessionID).map(String.init), (model.snapshot?.route?.version).map(String.init), node?.arrived == true ? "arrived" : nil]) {
+            .task(id: [model.identity, node.map { String($0.id) }, (model.snapshot?.route?.sessionID).map(String.init), (model.snapshot?.route?.version).map(String.init), reachedForCheck ? "arrived" : nil]) {
                 if let node {
                     await loadHelp(node: node)
                     if opensHelp, !helpOpenedOnce, helpEnabled { helpOpenedOnce = true; showHelpPanel = true }
-                    await journey?.probe(nodeDone: model.snapshot?.isDone(node) == true, arrived: node.arrived == true)
+                    await journey?.probe(nodeDone: model.snapshot?.isDone(node) == true, arrived: reachedForCheck)
                     guard !Task.isCancelled, self.node?.id == node.id, model.hasCurrentMediaSnapshot else { journey?.roleContent.close(); return }
                     await journey?.roleContent.load(expectedRunID: model.snapshot?.route?.sessionID, minimumStateVersion: model.snapshot?.route?.version)
                 } else { journey?.roleContent.close() }
@@ -2349,7 +2349,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             }
             // games-1223 #2: the server check (no journey coordinator) loads here; the id changes when the binding arrives.
             .task(id: PlayCheckRuntimeLoader.id(nodeID: nodeID, routeSessionID: model.snapshot?.route?.sessionID,
-                                                 arrived: node?.arrived == true,
+                                                 arrived: reachedForCheck,
                                                  binding: journey == nil ? runtimeGap : nil)) {
                 let loaded = await PlayCheckRuntimeLoader.load(binding: journey == nil ? runtimeGap : nil, nodeID: nodeID,
                     routeSessionID: model.snapshot?.route?.sessionID, nodeDone: nodeDone)
@@ -2835,6 +2835,14 @@ private struct RecordedAdvancedRestoreKey: Equatable {
         guard message.range(of: "\\p{Han}", options: .regularExpression) != nil else { return message }
         return BackendErrorCatalog.sentence(code: refusal?.errorCode, message: message, language: .en)
     }
+    /// QA-482: the stop is reached, so the server can offer its check. An ordinary run never sends `arrived`; there the
+    /// arrival after a solved compass game answers `CHECK_REQUIRED` instead, and the check is asked for at once.
+    private var reachedForCheck: Bool {
+        if node?.arrived == true { return true }
+        guard let failure = model.arrivalFailure else { return false }
+        return failure.nodeID == nodeID && failure.checkRequired
+    }
+
     /// QA-454: a refused arrival has its own section with the reason and the next step, so nothing repeats it.
     private var arrivalToldHere: Bool {
         guard !nodeDone, !model.unresolved, let failure = model.arrivalFailure else { return false }
