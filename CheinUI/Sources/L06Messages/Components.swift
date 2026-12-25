@@ -354,6 +354,8 @@ struct L06Avatar: View {
             }
         }
         .frame(width: size, height: size)
+        // The circle keeps its size, so its letter stops growing before the edge.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityLabel(Text(L06People.name(id).zh))
     }
 }
