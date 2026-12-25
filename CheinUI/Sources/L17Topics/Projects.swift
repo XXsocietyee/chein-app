@@ -97,6 +97,10 @@ struct L17MyProjects: View {
                 .padding(.bottom, L17Metric.section)
         }
         .task(id: tab) { await load(tab) }
+        // An event saved in 编辑: the row reads its new title, time and status.
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("cy.fix1128b.activityEditSaved"))) { _ in
+            Task { await load(tab) }
+        }
         .overlay(alignment: .bottom) { undoLayer }
         .l17BottomBar(overlapping: 10) {
             if showsDock { dock }
@@ -652,6 +656,9 @@ enum L17ProjOps {
         }
         let all: [L17ProjAction]
         switch project.status {
+        // The approved cards have no 编辑 here; a live event does, as in the mini-program.
+        case "进行中" where activity && L17LiveCache.projectRefs[id] != nil: all = [edit, off, cancel]
+        case "审核中" where activity && L17LiveCache.projectRefs[id] != nil: all = [edit, audit]
         case "进行中": all = project.acceptsApplications ? [applies, off, cancel, save] : [off, cancel, save]
         case "报名中": all = [edit, off, cancel]
         case "审核中": all = [withdraw, audit]
@@ -662,20 +669,32 @@ enum L17ProjOps {
         default: all = []
         }
         guard let ref = L17LiveCache.projectRefs[id] else { return all }
-        return live(all, kind: ref.kind, serverID: ref.id, writes: writes, cancel: mayCancel, session: session)
+        return live(all, kind: ref.kind, serverID: ref.id, sold: project.signupsKnown && project.signups > 0, writes: writes, cancel: mayCancel, session: session)
     }
 
     /// A live card offers only what reaches the server: 上架 / 下架 / 删除 / 取消活动 while the app has a writer; 撤回审核,
     /// 另存为模板 and 取消主题并退款 have no writer; 收到的申请 is the merchant's page (a host sees no permission there);
-    /// 编辑 opens the route's own edit (`project-edit?topicId=`, #931), an event has no edit page.
-    static func live(_ all: [L17ProjAction], kind: String, serverID: Int, writes: Bool, cancel: Bool,
+    /// 编辑 opens the route's own edit (`project-edit?topicId=`, #931) or the event in 发布活动; an event with sign-ups is
+    /// not edited (mini-program 我的项目), and an account without event publishing has no 编辑 either.
+    static func live(_ all: [L17ProjAction], kind: String, serverID: Int, sold: Bool, writes: Bool, cancel: Bool,
                      session: Binding<L17Session>) -> [L17ProjAction] {
         all.compactMap { (action: L17ProjAction) -> L17ProjAction? in
             let name: String = action.id.components(separatedBy: "-").first ?? ""
             switch name {
             case "edit":
-                guard kind == "topic" else { return nil }
                 var opened: L17ProjAction = action
+                if kind == "activity" {
+                    guard writes, CheinSessionPage.activityPublishShown else { return nil }
+                    opened.run = {
+                        if sold {
+                            session.wrappedValue.report(L17Copy("已有人买票，不能再改这场活动", "Tickets are sold, so this event can't be edited"))
+                        } else {
+                            session.wrappedValue.go("publish-activity", params: ["activityId": String(serverID)])
+                        }
+                    }
+                    return opened
+                }
+                guard kind == "topic" else { return nil }
                 opened.run = { session.wrappedValue.go("project-edit", params: ["id": "live-topic-\(serverID)", "topicId": String(serverID)]) }
                 return opened
             case "audit": return action
