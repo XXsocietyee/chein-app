@@ -74,6 +74,8 @@ struct L06ChatView: View {
     @State var rowsOnScreen = L06ChatRowsOnScreen()
     /// The message scroll's visible height: a short conversation fills it from the top.
     @State var viewportHeight: CGFloat = 0
+    /// The page's width, for the room's name in the system bar.
+    @State var pageWidth: CGFloat = 0
     @State var retrying = false
     @FocusState var fieldFocused: Bool
 
@@ -104,6 +106,7 @@ struct L06ChatView: View {
             if showsComposer { composer }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
         .background(CheinAmbientGround().ignoresSafeArea())
         .modifier(L06ChatBar(on: pushed, title: { barTitle }, trailing: { trailingButtons }))
         // QA-168: the shell's tab dock steps aside while a chat is open; the composer docks to the bottom / keyboard.
@@ -209,7 +212,9 @@ struct L06ChatView: View {
                 .fixedSize(horizontal: true, vertical: false)
                 .dynamicTypeSize(typeSize.isAccessibilitySize ? .xxxLarge : typeSize)
         } else if kind == .room, !typeSize.isAccessibilitySize {
-            roomTitle
+            // The same narrow first width cut the room's name to one character. It asks for its whole line, up to the
+            // buttons: search and ··· in a real room, members too on the sample.
+            L06ChatBarLine(limit: L06ChatBarLine.limit(page: pageWidth, buttons: live.isOn ? 2 : 3)) { roomTitle }
         }
     }
 
