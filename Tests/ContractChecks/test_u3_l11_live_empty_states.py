@@ -51,8 +51,10 @@ class L11DisabledButtonTests(unittest.TestCase):
     def test_disabled_is_kit_38_percent_and_disabled(self):
         chrome = (ROOT / 'CheinUI/Sources/L11Checkout/Chrome.swift').read_text(encoding='utf-8')
         dock = chrome.split('struct L11DockButton: View {', 1)[1].split('\n}\n', 1)[0]
+        # Moved for look-events 1224 #2 (ui-3 on #1104): `.disabled` stays and only the kit style fades the button
+        # (CheinButton.disabledOpacity, once); the button's own second fade is gone.
         self.assertIn('.disabled(!enabled)', dock)
-        self.assertIn('.opacity(enabled ? 1 : CheinButton.disabledOpacity)', dock)
+        self.assertNotIn('.opacity(', dock)
         app = (ROOT / 'App/CheinDataL11CheckoutLive.swift').read_text(encoding='utf-8')
         self.assertIn('.opacity(step == .signedUp ? CheinButton.disabledOpacity : 1)', app)
         self.assertNotIn('? 0.4 : 1)', app)
@@ -64,7 +66,8 @@ class L11OfficialKickerTests(unittest.TestCase):
         # Moved for native audit 1224 #15: the kicker call now also passes stacksAtAccessibilitySize; the words are the same.
         self.assertIn('words: [t("城瘾官方", "Chein official")] + [event.category].compactMap { $0 },\n                          stacksAtAccessibilitySize: true)', src)
         self.assertNotIn('[event.city].compactMap', src)
-        self.assertIn('Image(systemName: "mappin")', src)
+        # Moved for ui/u3-menus-pins-1224 (batch 29, point 3): the city keeps its pin, now the kit's drop pin.
+        self.assertIn('CheinPin(style: .subhead).foregroundStyle(CheinPaper.ink2)', src)
         app = (ROOT / 'App/CheinDataL11CheckoutLive.swift').read_text(encoding='utf-8')
         self.assertIn('category: nonempty(event.category))', app)
 
@@ -77,7 +80,7 @@ class L11WhenWhereTests(unittest.TestCase):
         # ui-3 (PR #1024, #1030): the same sheet now carries the shared map rows (L11LiveAddressSheet / CheinMapApp),
         # still only what is real: no usable address, no map row and no copy row.
         self.assertIn('.cheinSheet(isPresented: $placeOpen, kind: .medium) {', src)
-        self.assertIn('L11LiveAddressSheet(name: place, address: place, onClose: { placeOpen = false })', src)
+        self.assertIn('L11LiveAddressSheet(name: place, address: event.address ?? place, point: event.point, onClose: { placeOpen = false })', src)
         sheet = (ROOT / 'CheinUI/Sources/L11Checkout/LiveAddressSheet.swift').read_text(encoding='utf-8')
         self.assertIn('CheinCopy(zh: "复制地址", en: "Copy address")', sheet)
         self.assertIn('if let text = usableAddress {', sheet)
@@ -85,7 +88,7 @@ class L11WhenWhereTests(unittest.TestCase):
         self.assertNotIn('maps.apple.com', src)
         self.assertIn('chevron: openPlace != nil', src)
         self.assertIn('L11LiveActivityBody(activity: value, openPlace: { placeOpen = true }, topic: topicOpener)', src)
-        self.assertIn('CheinPaperRow(t("主题路线", "Topic route")', src)
+        self.assertIn('CheinPaperRow(t("主题路线", "Theme route")', src)
 
 
 if __name__ == '__main__':

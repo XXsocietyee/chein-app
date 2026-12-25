@@ -274,7 +274,7 @@ struct G1BDailyChart: View {
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                 Spacer()
-                Text(CheinCopy(zh: "\(walked) 天", en: "\(walked) days").text(lang))
+                Text(CheinCopy(zh: "\(walked) 天", en: "\(walked) \(walked == 1 ? "day" : "days")").text(lang))
                     .font(.chein(.footnote))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textSecondary)
@@ -304,7 +304,7 @@ struct G1BDailyChart: View {
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
         .padding(.horizontal, CheinSpace.side)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(CheinCopy(zh: "走了 \(walked) 天", en: "Walked on \(walked) days").text(lang)))
+        .accessibilityLabel(Text(CheinCopy(zh: "走了 \(walked) 天", en: "Walked on \(walked) \(walked == 1 ? "day" : "days")").text(lang)))
     }
 
     private var grid: some View {

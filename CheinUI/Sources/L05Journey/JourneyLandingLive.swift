@@ -112,7 +112,7 @@ struct JourneyLandingLivePage: View {
         case .missing:
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) { l05.back() }
         case .failed:
-            L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接暂未读取", en: "Link not read yet"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), boxed: true) { landing?.l05Load() }
+            L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接暂未读取", en: "Couldn't load link"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), boxed: true) { landing?.l05Load() }
         case .expired:
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "邀请已过期", en: "Invite expired"), boxed: true)
         case .giftClaimed:
@@ -123,9 +123,9 @@ struct JourneyLandingLivePage: View {
         case .ready(let content):
             // Signed out and the button would claim: the approved signed-out states. 登录 opens sign-in only.
             if content.kind == .gift {
-                L05Status(symbol: "gift", title: CheinCopy(zh: "登录后领取礼物", en: "Sign in to claim the gift"), detail: CheinCopy(zh: "登录后回到这里领取", en: "Log in and come back here to claim it"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { landing?.l05SignIn() }
+                L05Status(symbol: "gift", title: CheinCopy(zh: "登录后领取礼物", en: "Sign in to claim the gift"), detail: CheinCopy(zh: "登录后回到这里领取", en: "Sign in and come back here to claim it"), actionTitle: CheinCopy(zh: "登录", en: "Sign in"), boxed: true) { landing?.l05SignIn() }
             } else {
-                L05Status(symbol: "person", title: CheinCopy(zh: "登录后领取同行席位", en: "Log in to claim your seat"), detail: CheinCopy(zh: "登录后回到这里领取", en: "Log in and come back here to claim it"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { landing?.l05SignIn() }
+                L05Status(symbol: "person", title: CheinCopy(zh: "登录后领取同行席位", en: "Sign in to claim your seat"), detail: CheinCopy(zh: "登录后回到这里领取", en: "Sign in and come back here to claim it"), actionTitle: CheinCopy(zh: "登录", en: "Sign in"), boxed: true) { landing?.l05SignIn() }
             }
         }
     }
@@ -232,7 +232,7 @@ struct JourneyLandingLivePage: View {
         case .view: CheinCopy(zh: "去看看", en: "Take a look")
         case .claimGift: CheinCopy(zh: "领取礼物", en: "Claim gift")
         case .claimSeat: CheinCopy(zh: "领取同行席位", en: "Claim companion seat")
-        case .checkResult: CheinCopy(zh: "查询领取结果", en: "Check the claim result")
+        case .checkResult: CheinCopy(zh: "查询领取结果", en: "Check claim status")
         case .buyOwn: CheinCopy(zh: "自己购买", en: "Buy it yourself")
         case .enterRun: CheinCopy(zh: "进入本局", en: "Enter the run")
         }
@@ -445,32 +445,54 @@ struct L05LiveModePicker: View {
             guard mode.available, !selected else { return }
             onPick(mode.key)
         } label: {
-            VStack(alignment: .leading, spacing: CheinRadius.xs - CheinRadius.xs / 4) {
-                Image(systemName: Self.symbol(mode.name))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(minHeight: CheinSpace.titleToContent, alignment: .leading)
-                    .accessibilityHidden(true)
-                L05Text(copy: Self.title(mode.name), style: .subhead, weight: .bold)
-                if let detail {
-                    L05Text(copy: detail, style: .caption, color: CheinColor.textTertiary)
+            L05LiveModeLabel(mode: mode, modes: modes)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .topLeading)
+                .padding(CheinRadius.s + CheinRadius.xs / 4)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                .overlay {
+                    CheinRadius.continuous(CheinRadius.m)
+                        .stroke(CheinColor.primaryFill.opacity(selected ? 1 : 0), lineWidth: 1.5)
                 }
-            }
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .topLeading)
-            .padding(CheinRadius.s + CheinRadius.xs / 4)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-            .overlay {
-                CheinRadius.continuous(CheinRadius.m)
-                    .stroke(CheinColor.primaryFill.opacity(selected ? 1 : 0), lineWidth: 1.5)
-            }
-            .animation(CheinMotion.glass, value: selected)
-            .opacity(mode.available ? 1 : 0.45)
-            .contentShape(CheinRadius.continuous(CheinRadius.m))
+                .animation(CheinMotion.glass, value: selected)
+                .opacity(mode.available ? 1 : 0.45)
+                .contentShape(CheinRadius.continuous(CheinRadius.m))
         }
         .disabled(!mode.available)
         .modifier(L05InvRise(delay: L05InvBeat.tileDelay(index)))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityHint(Text(detail?.text(lang) ?? ""))
+    }
+}
+
+/// Symbol, name and detail of one mode tile (同行邀请 and 开局大厅). Every tile keeps the room of the tallest one, so the
+/// tiles of a row are equally high when only one mode has a detail or a name wraps (pictures of batch 28).
+struct L05LiveModeLabel: View {
+    let mode: L05LandingMode
+    let modes: [L05LandingMode]
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(modes) { other in
+                lines(other)
+                    .hidden()
+                    .accessibilityHidden(true)
+            }
+            lines(mode)
+        }
+    }
+
+    private func lines(_ mode: L05LandingMode) -> some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs - CheinRadius.xs / 4) {
+            Image(systemName: L05LiveModePicker.symbol(mode.name))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(minHeight: CheinSpace.titleToContent, alignment: .leading)
+                .accessibilityHidden(true)
+            L05Text(copy: L05LiveModePicker.title(mode.name), style: .subhead, weight: .bold)
+            if let detail = L05LiveModePicker.detail(mode) {
+                L05Text(copy: detail, style: .caption, color: CheinColor.textTertiary)
+            }
+        }
     }
 }

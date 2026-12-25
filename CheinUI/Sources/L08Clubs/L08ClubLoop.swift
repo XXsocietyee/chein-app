@@ -57,7 +57,7 @@ enum L08SignUp: Equatable {
         case .closed: CheinCopy(zh: "报名已截止", en: "Sign-up closed")
         case .registered: CheinCopy(zh: "已报名", en: "Signed up")
         case .ended: CheinCopy(zh: "已结束", en: "Ended")
-        case .cancelled: CheinCopy(zh: "已取消", en: "Cancelled")
+        case .cancelled: CheinCopy(zh: "已取消", en: "Canceled")
         }
     }
 

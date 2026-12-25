@@ -39,9 +39,15 @@ public struct CheinShareTargets: View {
                     target("link", Self.copyLink)
                 }
                 .buttonStyle(.plain)
-                .accessibilityValue(Text(verbatim: link))
+                // Only the host: a whole referral link would be read aloud letter by letter.
+                .accessibilityValue(Text(verbatim: Self.spokenHost(link)))
             }
         }
+    }
+
+    /// What VoiceOver says for a copy-link button: the link's host name, or nothing when it has none.
+    public static func spokenHost(_ link: String) -> String {
+        URL(string: link)?.host ?? ""
     }
 
     public static func copy(_ link: String) {
@@ -87,6 +93,31 @@ public struct CheinShareTargets: View {
         .frame(minWidth: CheinSpace.rowHeight + CheinSpace.side, minHeight: CheinHit.minimum)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// 分享 that opens the system share sheet at once. For a page whose own share sheet would hold nothing but 分享到… and
+/// 复制链接 (no picture, no poster, no 发给朋友, no other choice): the system sheet has copy already. It shares what
+/// `CheinShareTargets` shares without a picture: the link with the text, or the text alone when there is no link.
+public struct CheinShareNow<Label: View>: View {
+    private let title: String
+    private let text: String
+    private let link: String?
+    private let label: Label
+
+    public init(title: String, text: String, link: String?, @ViewBuilder label: () -> Label) {
+        self.title = title
+        self.text = text
+        self.link = link
+        self.label = label()
+    }
+
+    public var body: some View {
+        if let link, let url = URL(string: link) {
+            ShareLink(item: url, subject: Text(verbatim: title), message: Text(verbatim: text)) { label }
+        } else {
+            ShareLink(item: text, subject: Text(verbatim: title)) { label }
+        }
     }
 }
 

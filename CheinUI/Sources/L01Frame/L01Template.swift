@@ -89,6 +89,7 @@ struct TemplateRoot: View {
                     L01IconButton(system: "tray", label: CheinCopy(zh: "我的模板", en: "My templates")) { session.open("my-templates") }
                         .background(.ultraThinMaterial, in: Circle())
                     L01IconButton(system: "plus", label: CheinCopy(zh: "发布", en: "Publish")) { publish() }
+                        .cheinMenuSource()
                         .background(.ultraThinMaterial, in: Circle())
                 }
                 CheinPaperSegmented(
@@ -219,7 +220,7 @@ struct TemplateRoot: View {
             L01TplStateBox(
                 symbol: "exclamationmark.triangle",
                 title: CheinCopy(zh: "模板加载失败", en: "Couldn't load templates"),
-                detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
+                detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
                 actionTitle: CheinCopy(zh: "重试", en: "Retry")
             ) {
                 session.setState("template", "normal")
@@ -262,7 +263,7 @@ struct TemplateRoot: View {
     private func featuredCard(_ topic: L01Fixtures.Topic) -> some View {
         let page = L01TemplateCard.detailPage(theme: true)
         return L01Hold(make: { session.cardHoldMenu(page: page, params: ["id": topic.id]) }) {
-            Button { session.consumeTap { session.open(page, params: ["id": topic.id], fromCard: true) } } label: {
+            Button { session.consumeTap { session.open(page, params: ["id": topic.id]) } } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     CheinStamp(width: L01TplMetric.stampWidth, height: L01TplMetric.stampHeight) {
                         L01TplCover(tint: L01TplTint.of(id: topic.id), picture: topic.picture, cover: topic.cover)
@@ -356,7 +357,7 @@ struct TemplateRoot: View {
                 section(CheinCopy(zh: "全部主题", en: "All themes"), all, theme: true, more: true)
             }
             if !quick.isEmpty {
-                section(CheinCopy(zh: "两小时内玩完", en: "Done within two hours"), quick, theme: true, more: false)
+                section(CheinCopy(zh: "两小时内玩完", en: "Under 2 hours"), quick, theme: true, more: false)
             }
         }
         .padding(.bottom, CheinSpace.rowHeight * 2)
@@ -407,7 +408,7 @@ struct TemplateRoot: View {
             subtitle: AnyView(Text(tagMeta(topic))),
             value: price(topic)
         ) {
-            session.open(page, params: ["id": topic.id], fromCard: true)
+            session.open(page, params: ["id": topic.id])
         }
     }
 

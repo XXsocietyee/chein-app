@@ -332,7 +332,16 @@ struct L10Avatar: View {
     var picture: String? = nil
 
     var body: some View {
-        if let picture {
+        if let picture, picture.contains("://") {
+            // A live member's picture from the server: the letter stands in while it loads, when it fails and for an
+            // address a live row may not load.
+            CheinRemotePicture(url: Self.remote(picture)) { (_: CheinPictureState) in
+                L10Avatar(name: name, diameter: diameter)
+            }
+            .frame(width: diameter, height: diameter)
+            .clipShape(Circle())
+            .accessibilityHidden(true)
+        } else if let picture {
             CheinPicture(picture)
                 .frame(width: diameter, height: diameter)
                 .background(CheinColor.secondaryFill)
@@ -346,6 +355,14 @@ struct L10Avatar: View {
                 .background(CheinColor.secondaryFill, in: Circle())
                 .accessibilityHidden(true)
         }
+    }
+}
+
+extension L10Avatar {
+    /// A picture address a live row carries (https; DEBUG also a bundled file), else nil: a bundled path.
+    static func remote(_ picture: String) -> URL? {
+        guard picture.contains("://") else { return nil }
+        return L10LiveURL.accepted(picture)
     }
 }
 
@@ -1809,7 +1826,7 @@ enum L10Word {
     static let sentWechat = CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend")
     static let sharedMoments = CheinCopy(zh: "已分享到朋友圈", en: "Shared to Moments")
     static let linkCopied = CheinCopy(zh: "已复制链接", en: "Link copied")
-    static let posterReady = CheinCopy(zh: "海报已生成，长按可保存", en: "Poster ready. Long-press to save.")
+    static let posterReady = CheinCopy(zh: "海报已生成，长按可保存", en: "Poster ready. Long-press to save")
     static let savedPhotos = CheinCopy(zh: "已保存到相册", en: "Saved to Photos")
     static let openingWechat = CheinCopy(zh: "正在打开微信…", en: "Opening WeChat…")
     static let cancel = CheinCopy(zh: "取消", en: "Cancel")

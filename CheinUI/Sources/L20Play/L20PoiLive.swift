@@ -44,7 +44,7 @@ struct L20PoiLivePhoto: View {
             if !node.address.isEmpty {
                 Txt(node.address, en: node.address, style: .footnote, weight: .semibold, role: .tertiary)
             }
-            KitHead(kicker: "拍照打卡", title: node.name, system: "camera")
+            KitHead(kicker: "拍照打卡", title: node.name, system: "camera.fill")
             if let lead = node.photoRequirement, !lead.isEmpty {
                 Txt(lead, en: lead, style: .subhead, role: .secondary)
                     .padding(.bottom, CheinSpace.cardGap / 4)

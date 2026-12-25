@@ -89,7 +89,7 @@ def basic(draft):
 
 
 def content(draft):
-    return filled(draft["description"]) and filled(draft["coverURL"]) and draft["templateID"] is not None
+    return filled(draft["description"]) and filled(draft["coverURL"])
 
 
 def tickets(draft):
@@ -163,8 +163,6 @@ def reason(step, draft):
     if step == 1:
         if not filled(draft["description"]):
             return "description"
-        if draft["templateID"] is None:
-            return "templateId"
         if not filled(draft["coverURL"]):
             return "imgUrl"
         return None
@@ -197,7 +195,7 @@ def wire_accepts(draft):
     """Joined predicate from ActivityPublishDraft.wire(), not the step split."""
     span = window(draft)
     if not (filled(draft["name"]) and filled(draft["description"]) and filled(draft["addressName"])
-            and filled(draft["coverURL"]) and span is not None and draft["templateID"] is not None
+            and filled(draft["coverURL"]) and span is not None
             and draft["categoryIDs"] and all(item > 0 for item in draft["categoryIDs"])
             and collaborators_ok(draft["collaborators"]) and draft["tickets"]):
         return False
@@ -315,8 +313,8 @@ class ActivityPublishingWizardContract(unittest.TestCase):
         self.assertEqual(located(99, draft), 1)
         self.assertEqual(blocking(1, draft), "description")
         draft["description"] = "沿城墙走一圈"
-        self.assertEqual(blocking(1, draft), "templateId")
-        draft["templateID"] = 41
+        # QA-445: the play template is optional.
+        self.assertIsNone(draft["templateID"])
         self.assertEqual(blocking(1, draft), "imgUrl")
         draft["coverURL"] = "fixture://cover"
         self.assertEqual(advance(1, draft), 2)
@@ -370,7 +368,7 @@ class ActivityPublishingWizardContract(unittest.TestCase):
         base = ready()
         mutants = []
         for key, value in [("name", " "), ("description", ""), ("coverURL", " \n"), ("addressName", ""),
-                           ("start", "2030-01-01"), ("end", "2030-01-01 00:00:00"), ("templateID", None),
+                           ("start", "2030-01-01"), ("end", "2030-01-01 00:00:00"),
                            ("categoryIDs", []), ("collaborators", [0]), ("tickets", [])]:
             draft = ready()
             draft[key] = value

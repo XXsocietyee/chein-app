@@ -136,6 +136,13 @@ enum L11Money {
     }
 }
 
+/// A count as the module writes it (official-detail 参与 1,284): digits grouped by a comma in both languages.
+enum L11Count {
+    static func grouped(_ value: Int) -> String {
+        value.formatted(.number.grouping(.automatic).locale(Locale(identifier: "en_US")))
+    }
+}
+
 struct L11TextPair {
     var zh: String
     var en: String

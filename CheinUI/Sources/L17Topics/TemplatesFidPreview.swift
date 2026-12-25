@@ -63,11 +63,11 @@ struct L17TopicPreview: View {
         Group {
             switch phase {
             case "loading":
-                L17TplPage(title: L17Copy("主题模板", "Topic template")) { _ in
+                L17TplPage(title: L17Copy("主题模板", "Theme template")) { _ in
                     L17TplSkeleton()
                 }
             case "error":
-                L17TplPage(title: L17Copy("主题模板", "Topic template")) { _ in
+                L17TplPage(title: L17Copy("主题模板", "Theme template")) { _ in
                     L17TplStateBlock(
                         symbol: "wifi.slash",
                         title: L17Copy("主题模板加载失败", "Couldn’t load this template"),
@@ -79,7 +79,7 @@ struct L17TopicPreview: View {
                     }
                 }
             case "missing-param":
-                L17TplPage(title: L17Copy("主题模板", "Topic template")) { _ in
+                L17TplPage(title: L17Copy("主题模板", "Theme template")) { _ in
                     L17TplStateBlock(
                         symbol: "link",
                         title: L17Copy("链接已失效", "This link no longer works"),
@@ -121,7 +121,7 @@ struct L17TopicPreview: View {
             deckView
                 .padding(.top, 4)
             VStack(spacing: 6) {
-                Text(L17Copy("主题模板 · 可直接套用", "Topic template · ready to use").text(lang))
+                Text(L17Copy("主题模板 · 可直接套用", "Theme template · ready to use").text(lang))
                     .font(.chein(.footnote, weight: .semibold))
                     .tracking(0.2)
                     .foregroundStyle(CheinPaper.ink2)

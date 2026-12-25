@@ -126,19 +126,57 @@ final class L13OrdersLive: L13OrdersData {
 
     // MARK: Tickets
 
+    /// Both parts in one answer (the page reads them apart, `L13Session.l13LoadTickets`).
     func tickets() async -> CheinLoad<[L13Ticket]> {
-        guard let session else { return .failed(message: L13LiveText.unavailable) }
+        let own = await walletOwn()
+        guard !Task.isCancelled else { return .loading }
+        let seats = await walletSeats()
+        guard !Task.isCancelled else { return .loading }
+        return L13WalletMerge.merge(usable: own.usable, upcoming: own.upcoming, ownFailure: own.failure, seats: seats).load
+    }
+
+    /// 票夹's own tickets (`ticketWalletReader`), MP F13: usable tickets, plus refunding ones (shown locked);
+    /// upcoming ones apart, so the seats go between them.
+    func walletOwn() async -> L13WalletOwn {
+        guard let session else { return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.unavailable) }
         do {
-            let snapshot = try await session.ticketWalletReader.ticketWallet()
-            // MP 票夹 F13: usable tickets, plus refunding ones (shown locked); upcoming ones last.
-            let held = snapshot.tickets.filter { $0.isWalletUsable || $0.isRefunding }
-            let ordered = held.filter { !$0.isUpcoming } + held.filter { $0.isUpcoming }
-            if ordered.isEmpty { return .empty }
-            let mapped: [L13Ticket] = ordered.map { L13LiveMap.ticket($0) }
-            return .loaded(mapped)
+            let rows = try await session.ticketWalletReader.ticketWallet().tickets
+            guard !Task.isCancelled else { return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.unavailable) }
+            let held = rows.filter { $0.isWalletUsable || $0.isRefunding }
+            let usable: [L13Ticket] = held.filter { !$0.isUpcoming }.map { L13LiveMap.ticket($0) }
+            let upcoming: [L13Ticket] = held.filter { $0.isUpcoming }.map { L13LiveMap.ticket($0) }
+            return L13WalletOwn(usable: usable, upcoming: upcoming)
         } catch {
-            return .failed(message: L13LiveText.message(error))
+            return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.message(error))
         }
+    }
+
+    /// The claimed companion seats (`WalletSeatInvitationSource`: the old wallet's two requests with the same
+    /// token); expired ones leave. A failed read is no seats.
+    func walletSeats() async -> [L13Ticket] {
+        guard let session, let source = seatSource(session) else { return [] }
+        let rows = await Self.readSeats(source)
+        guard !Task.isCancelled else { return [] }
+        let now = Date()
+        return rows.compactMap { L13LiveMap.seat($0, now: now) }
+    }
+
+    /// A failed or missing seat read is no seats (the source never throws).
+    private nonisolated static func readSeats(_ read: L13SeatRead?) async -> [WalletSeatInvitation] {
+        guard let read else { return [] }
+        return await read.load()
+    }
+
+    /// The old wallet's gate (`TicketWalletView.loadCompanions`): signed in, a valid token, a configured base.
+    /// Nil reads no seats.
+    private func seatSource(_ session: AppSession) -> L13SeatRead? {
+        guard session.ticketWalletReader.isAuthenticated,
+              let token = session.token, AuthRequestBuilder.isValidToken(token),
+              let base = session.currentRuntimeDependencyContext?.baseURL,
+              let configuration = try? APIConfiguration(baseURL: base) else { return nil }
+        return L13SeatRead(
+            source: WalletSeatInvitationSource(configuration: configuration, transport: session.runtimeHTTPTransport),
+            token: token)
     }
 
     func entryCode(ticketID: String) async -> L13EntryCode {
@@ -146,6 +184,13 @@ final class L13OrdersLive: L13OrdersData {
         guard let number = Int(ticketID), number > 0 else { return .failed(message: L13LiveText.unavailable) }
         let coordinator = session.makeVerificationCodeCoordinator(target: VerificationCodeTarget(kind: .ticket, id: number))
         await coordinator.present()
+        return Self.entryCode(from: coordinator)
+    }
+
+    /// The page's answer for a presented ticket code. A failure without a server sentence (no connection, a
+    /// timeout, a broken or non-2xx answer) is `.unreachable`: the page keeps a code that still has time and says
+    /// its own line. A reason the server states stays `.failed` with that sentence, shown as it is.
+    static func entryCode(from coordinator: VerificationCodeCoordinator) -> L13EntryCode {
         switch coordinator.phase {
         case .ready:
             guard let code = coordinator.displayCode else { return .failed(message: L13LiveText.codeFailed) }
@@ -154,6 +199,10 @@ final class L13OrdersLive: L13OrdersData {
             return .chooseSeat(count: coordinator.seatCount)
         case .login:
             return .needsSignIn
+        // A scanned seat (`seatVerified`) still ends as 已签到 through the classification below.
+        case .failed where !coordinator.seatVerified
+            && (coordinator.serverMessage ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty:
+            return .unreachable
         default:
             // O8: an already-scanned ticket shows 已签到, not a retryable error (duplicate check-in refused).
             switch TicketEntryRefusal.classify(message: coordinator.serverMessage, seatVerified: coordinator.seatVerified) {
@@ -196,6 +245,16 @@ final class L13OrdersLive: L13OrdersData {
         let reader = session.accountCollectionReader
         guard reader.isAuthenticated, reader.isConfigured else { return nil }
         return L13CouponCodeLive(model: session.makeCouponCodeCoordinator(historyID: number))
+    }
+}
+
+/// One claimed-seat read: the source and the token it was built with.
+struct L13SeatRead {
+    let source: WalletSeatInvitationSource
+    let token: String
+
+    func load() async -> [WalletSeatInvitation] {
+        await source.load(token: token)
     }
 }
 
@@ -346,16 +405,16 @@ enum L13LiveMap {
         } else {
             mode = CheinCopy(zh: "城市定向", en: "City Orienteering"); tone = .warn
         }
-        let start = short(row.startDate) ?? ""
-        let end = short(row.endDate) ?? ""
-        let when = start.isEmpty && end.isEmpty ? "—" : (end.isEmpty ? start : "\(start) – \(end)")
+        let start = short(eventTime(row.startDate)) ?? ""
+        let end = short(eventTime(row.endDate)) ?? ""
+        let when = start.isEmpty ? "" : (end.isEmpty ? start : "\(start) – \(end)")
         let qty = max(row.orderNum ?? 1, 1)
         let pointYuan = number(row.pointDeductAmount)
         let cash = number(row.actualPaidAmount)
         let free = row.historyFacts.totalAmountIsZero && cash == 0 && pointYuan == 0
         let address = row.addressName ?? row.meetingPoint
         // When the order was placed, paid and scanned happened to the player: the phone's clock (CheinZone rule 1).
-        // The validity day and the refund deadline are server days and stay as the server wrote them (rule 3).
+        // Until when it can be used and refunded follows the event (rule 2); a day without a time stays as sent.
         let facts = L13OrderFacts(
             paidAt: playerTime(row.paymentTime),
             registrant: row.realName,
@@ -363,8 +422,8 @@ enum L13LiveMap {
             phone: ContactPhoneMask.display(row.phone),
             signupDate: playerTime(row.createTime),
             redeemedAt: playerTime(row.verificationTime),
-            validUntil: row.expiresAt ?? row.endDate,
-            refundDeadline: row.refundDeadlineDisplay)
+            validUntil: eventTime(row.expiresAt ?? row.endDate),
+            refundDeadline: eventTime(row.refundDeadlineDisplay))
         // O8: `refundReason` is the server's refund-policy text, not the player's request reason; showing it under
         // 原因 in 退款进度 misstated why the player asked. The read has no request reason yet (backend checklist),
         // so live leaves 原因 to the reason the player just picked (RefundView writes it after submit).
@@ -393,13 +452,27 @@ enum L13LiveMap {
             paymentLabel: row.paymentTypeLabel.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 },
             coverURL: row.coverURL ?? "",
             play: playParams(row),
-            clubID: row.club.flatMap { $0.id > 0 ? String($0.id) : nil })
+            clubID: row.club.flatMap { $0.id > 0 ? String($0.id) : nil },
+            statusTag: statusTag(row.historyTagKey(now: now)))
+    }
+
+    /// QA-442: the order says what its ticket says. These four words share a state with another one.
+    static func statusTag(_ key: String) -> CheinCopy? {
+        switch key {
+        case "orderLifecycle.state.passReady": return CheinCopy(zh: "可使用", en: "Ready to use")
+        case "orderLifecycle.state.passEnded": return CheinCopy(zh: "已结束", en: "Ended")
+        case "playerJourney.parity.state.activityCancelled": return CheinCopy(zh: "活动已取消", en: "Event canceled")
+        case "profile.orderParity.refundApplication.review": return CheinCopy(zh: "退款审核中", en: "Under review")
+        default: return nil
+        }
     }
 
     /// QA-385: the play 查看记录 opens, by the same rule as the old order detail (`ProfileOrderRecordSection.scope(for:)`,
     /// MP scene-member-order-detail `startPlay`): registered, paid, `purchaseKind` 3, completed, with an owner. Else none.
+    /// Batch 29: with the registration (`registrationId`, plain digits) so the finish page can show 同行席位.
     static func playParams(_ row: ProfileOrder) -> [String: String] {
-        ProfileOrderRecordSection.scope(for: row)?.fields ?? [:]
+        guard let scope = ProfileOrderRecordSection.scope(for: row) else { return [:] }
+        return L13PlayRegistration.adding(row.id, to: scope.fields)
     }
 
     @MainActor static func ticket(_ row: TicketWalletTicket) -> L13Ticket {
@@ -412,7 +485,7 @@ enum L13LiveMap {
         if row.isRefunding {
             tag = CheinCopy(zh: "退款中", en: "Refunding")
         } else if row.isUpcoming {
-            if let day = row.upcomingStartMonthDay {
+            if let day = monthDay(eventTime(row.usableFrom)) {
                 tag = CheinCopy(zh: "\(day.month)月\(day.day)日开始", en: "Starts \(day.month)/\(day.day)")
             } else {
                 tag = CheinCopy(zh: "即将开始", en: "Starting soon")
@@ -420,7 +493,7 @@ enum L13LiveMap {
         } else if let cleared = row.clearedFlag {
             tag = cleared ? CheinCopy(zh: "已通关", en: "Cleared") : CheinCopy(zh: "未通关", en: "Not cleared")
         }
-        let until = short(row.usableUntil ?? row.endDate)
+        let until = short(eventTime(row.usableUntil ?? row.endDate))
         let expiry: CheinCopy? = until.map { CheinCopy(zh: "\($0) 前有效", en: "Valid until \($0)") }
         return L13Ticket(
             id: String(row.id),
@@ -434,12 +507,22 @@ enum L13LiveMap {
             locked: row.isRefunding || row.isUpcoming,
             completed: row.clearedFlag == true,
             noGame: activity,
-            play: playParams(row))
+            play: playParams(row),
+            eventID: activity ? row.ownerID.map { String($0) } : nil)
+    }
+
+    /// A claimed companion seat (MP 同伴席位 card, `L13CompanionSeat`); nil once it has expired.
+    static func seat(_ row: WalletSeatInvitation, now: Date) -> L13Ticket? {
+        L13CompanionSeat.ticket(invitationID: row.invitationID, ownerID: row.ownerID, ownerType: row.ownerType,
+                                title: row.title, coverURL: row.coverURL, usableUntil: row.usableUntil, now: now)
     }
 
     /// The same vetted registration facts as `TicketWalletPlayEntry.entry`; anything else opens no real play.
+    /// Batch 29: the vetted entry's own registration goes along as `registrationId`.
     @MainActor private static func playParams(_ row: TicketWalletTicket) -> [String: String] {
-        TicketWalletPlayEntry.entry(ticket: row, requestedID: row.id)?.scope.fields ?? [:]
+        // The entry exists only for this very registration (`requestedID == row.id`), so that is the one passed.
+        let fields = TicketWalletPlayEntry.entry(ticket: row, requestedID: row.id)?.scope.fields ?? [:]
+        return L13PlayRegistration.adding(row.id, to: fields)
     }
 
     static func coupon(_ row: AccountCollectionCoupon, now: Date) -> L13Coupon {
@@ -481,6 +564,19 @@ enum L13LiveMap {
     /// A day without a time and anything unreadable are kept as sent.
     static func playerTime(_ value: String?, zone: TimeZone = CheinZone.player) -> String? {
         CheinZone.wallText(value, in: zone)
+    }
+
+    /// The time of an event or of a ticket, sent as Beijing text without a zone: the same zone as on the event page
+    /// (CheinZone rule 2). A day without a time and anything unreadable are kept as sent.
+    static func eventTime(_ value: String?, zone: TimeZone = CheinZone.eventFallback()) -> String? {
+        CheinZone.wallText(value, in: zone)
+    }
+
+    /// The month and day a `yyyy-MM-dd…` text starts with (`TicketWalletTicket.upcomingStartMonthDay`'s reading).
+    static func monthDay(_ value: String?) -> (month: Int, day: Int)? {
+        let parts = (value ?? "").prefix(10).split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3, (1...12).contains(parts[1]), (1...31).contains(parts[2]) else { return nil }
+        return (parts[1], parts[2])
     }
 
     /// Source times are Beijing `yyyy-MM-dd HH:mm:ss` (reading keeps Beijing, CheinZone rule 4).

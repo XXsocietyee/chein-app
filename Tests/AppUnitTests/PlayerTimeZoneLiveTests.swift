@@ -1,3 +1,4 @@
+import CheinRoute
 import Foundation
 import Testing
 @testable import Questify
@@ -30,6 +31,21 @@ private let nextMorning = Date(timeIntervalSince1970: 1_797_084_000)
     #expect(L13LiveMap.playerTime(nil, zone: newYork) == nil)
 }
 
+/// QA-437: the event page and the order say the same time for one event.
+@MainActor @Test func eventPageAndOrderAgreeInBothMarkets() {
+    let sent = "2026-12-21 08:30:00", zh = Locale(identifier: "zh-Hans")
+    func order(_ market: String) -> String? {
+        L13LiveMap.short(L13LiveMap.eventTime(sent, zone: CheinZone.eventFallback(phone: newYork, market: market)))
+    }
+    func page(_ market: String) -> String {
+        L11CheckoutLive.dateRange(sent, nil, .event, locale: zh, phone: newYork, market: market) ?? ""
+    }
+    #expect(order("CN") == "12.21 08:30")
+    #expect(page("CN").contains("21日") && page("CN").hasSuffix("08:30"))
+    #expect(order("US") == "12.20 19:30")
+    #expect(page("US").contains("20日") && page("US").hasSuffix("19:30"))
+}
+
 @Test func orderValidityDayWithoutATimeNeverMoves() {
     #expect(L13LiveMap.playerTime("2026-12-12", zone: newYork) == "2026-12-12")
     #expect(L13LiveMap.playerTime("2026-12-12", zone: shanghai) == "2026-12-12")
@@ -49,12 +65,13 @@ private let nextMorning = Date(timeIntervalSince1970: 1_797_084_000)
 
 /// QA-385: the L13 order's 查看记录 opens the play by the old order detail's rule (`ProfileOrderRecordSection.scope`,
 /// MP scene-member-order-detail `startPlay`): registered, paid, purchaseKind 3, completed, with an owner. Else none.
+/// Batch 29: the order's registration goes along as `registrationId`.
 @Test func orderRecordPlayFollowsTheOldDetailRule() throws {
     func row(_ json: String) throws -> ProfileOrder { try JSONDecoder().decode(ProfileOrder.self, from: Data(json.utf8)) }
     let topic = try row(#"{"id":41,"ownerType":1,"ownerId":77,"registrationStatus":2,"paymentStatus":2,"purchaseKind":3,"verificationStatus":1}"#)
-    #expect(L13LiveMap.playParams(topic) == ["topicId": "77"])
+    #expect(L13LiveMap.playParams(topic) == ["topicId": "77", "registrationId": "41"])
     let activity = try row(#"{"id":42,"ownerType":2,"ownerId":12,"registrationStatus":2,"paymentStatus":2,"purchaseKind":3,"verificationStatus":1}"#)
-    #expect(L13LiveMap.playParams(activity) == ["activityId": "12"])
+    #expect(L13LiveMap.playParams(activity) == ["activityId": "12", "registrationId": "42"])
     // No scope, no play: another purchase kind, unpaid, not completed, or no owner.
     for json in [
         #"{"id":43,"ownerType":1,"ownerId":77,"registrationStatus":2,"paymentStatus":2,"purchaseKind":2,"verificationStatus":1}"#,
@@ -66,4 +83,31 @@ private let nextMorning = Date(timeIntervalSince1970: 1_797_084_000)
         #expect(ProfileOrderRecordSection.scope(for: order) == nil)
         #expect(L13LiveMap.playParams(order).isEmpty)
     }
+}
+
+/// QA-453: a row of 积分明细 reads on the phone's clock; in China it stays as the server sent it.
+@Test func pointsReadOnThePhonesClock() {
+    let losAngeles = TimeZone(identifier: "America/Los_Angeles")!
+    #expect(L14WalletLive.pointTime("2026-12-25 08:04:17", zone: losAngeles) == "2026-12-24 16:04:17")
+    #expect(L14WalletLive.pointTime("2026-12-25 08:04:17", zone: shanghai) == "2026-12-25 08:04:17")
+    // The row stands under the month it shows.
+    #expect(L14WalletLive.pointTime(" 2027-01-01 09:00:00 ", zone: losAngeles).hasPrefix("2026-12"))
+    #expect(L14WalletLive.pointTime(nil, zone: losAngeles) == "")
+}
+
+/// QA-437 on the theme page: a ticket's session follows the event's zone; a day without a time never moves.
+@Test func themeTicketTimesFollowTheEventRule() {
+    #expect(L17TopicsLiveFormat.ticketTime(start: "2026-12-12 08:30:00", end: "2026-12-12 10:30:00", zone: newYork)
+            == "2026-12-11 19:30:00 – 2026-12-11 21:30:00")
+    #expect(L17TopicsLiveFormat.ticketTime(start: "2026-12-12 08:30", end: nil, zone: shanghai) == "2026-12-12 08:30")
+    #expect(L17TopicsLiveFormat.ticketTime(start: "2026-12-12", end: "", zone: newYork) == "2026-12-12")
+}
+
+/// QA-459: a medal earned in the evening in the US carries that day, not the next one in Beijing.
+@MainActor @Test func medalDayIsThePhonesDay() {
+    let losAngeles = TimeZone(identifier: "America/Los_Angeles")!
+    #expect(L16GrowthLive.plainDay("2026-12-25 08:04:17", zone: losAngeles) == "2026.12.24")
+    #expect(L16GrowthLive.plainDay("2026-12-25 08:04:17", zone: shanghai) == "2026.12.25")
+    #expect(L16GrowthLive.plainDay("2026-12-25", zone: losAngeles) == "2026.12.25")
+    #expect(L16GrowthLive.plainDay(nil, zone: losAngeles) == nil)
 }

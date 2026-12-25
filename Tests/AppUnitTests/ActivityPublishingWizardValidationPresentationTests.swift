@@ -91,7 +91,6 @@ final class ActivityPublishingWizardValidationPresentationTests: XCTestCase {
             (0, "categoryIds", { $0.categoryIDs = [] }),
             (0, "categoryIds", { $0.categoryIDs = [0] }),
             (1, "description", { $0.description = "\n" }),
-            (1, "templateId", { $0.playTemplateID = nil }),
             (1, "imgUrl", { $0.coverURL = "" }),
             (2, "collaborators", { $0.collaboratorMemberIDs = [0] }),
             (2, "collaborators", { $0.collaboratorMemberIDs = [7, 7] }),

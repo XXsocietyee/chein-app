@@ -93,6 +93,7 @@ import QuestifyCore
         let arrival = arrivalService(for: runtime)
         guard arrival.offer(for: stationID) != nil else { return .unavailable(.scanRequired) }
         await arrival.arrive(nodeID: stationID, context: runtime.interactionContext)
+        if let unsent = arrival.unsent { return Self.unsent(unsent) }
         let read = Self.read(runtime, scope: scope)
         switch arrival.phase {
         case .succeeded:
@@ -244,6 +245,7 @@ import QuestifyCore
         }
         await runtime.submit(review)
         if runtime.phase == .reviewing { runtime.cancelReview() }
+        if let unsent = runtime.submitUnsent { return Self.unsent(unsent) }
         if let failed = Self.failure(runtime, stationID: stationID) {
             return .rejected(.server(failed), read: Self.read(runtime, scope: scope))
         }
@@ -263,6 +265,19 @@ import QuestifyCore
         // A refusal was settled above: the server took the command. A read that does not show it yet (an old read
         // offline, a kit still open) waits for confirmation (已提交，等待确认), never 未通过.
         return Self.landed(node, in: snapshot, evidence: evidence) ? .confirmed(read) : .pending(read)
+    }
+
+    /// The command never left the phone, so nothing waits for confirmation. The station stays open with what the player
+    /// typed, and the next tap sends a new command.
+    static func unsent(_ error: PlayExperienceError) -> L19CommandOutcome {
+        switch error {
+        case .unknownResult, .malformed: return .unavailable(.network)
+        case .unauthorized: return .unavailable(.signedOut)
+        // The only input checked this late is the position (missing its accuracy, or older than 30 s).
+        case .invalidAction: return .unavailable(.accuracyLow)
+        case .rejected(_, let message): return .unavailable(.server(trimmed(message) ?? ""))
+        case .disabled, .staleSession, .busy, .unsupported, .persistenceUnavailable: return .unavailable(.server(""))
+        }
     }
 
     /// A submit landed when the server's read shows its effect: an answer only by the station being done (an arrival

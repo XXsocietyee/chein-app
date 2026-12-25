@@ -96,6 +96,7 @@ public struct L11LiveParticipantPick: View {
             L11Skeleton(kind: .list)
         case .failed:
             L11Status(systemImage: "wifi.slash", title: t("参与人加载失败", "Couldn’t load participant info"),
+                      detail: t("检查网络后重试", "Check your connection and try again"),
                       actionTitle: t("重试", "Try again"), action: onRetry)
         case .ready:
             if people.isEmpty {
@@ -136,7 +137,7 @@ public struct L11LiveParticipantPick: View {
                     }
                 }
             }
-            foot(t("仅提供给本场主办方核验", "Only shared with this event’s host"))
+            foot(t("仅提供给本场主办方核验", "Only shared with this event’s organizer"))
             L11DockButton(title: t("确认 · \(picked == nil ? 0 : 1)/1", "Confirm · \(picked == nil ? 0 : 1)/1"),
                           enabled: picked != nil) {
                 if let picked { onConfirm(picked) }

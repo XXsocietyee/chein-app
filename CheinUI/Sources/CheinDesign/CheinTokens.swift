@@ -362,6 +362,9 @@ public enum CheinLetterColor {
     public static let violet = Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255)
     public static let pink = Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255)
     public static let grey = Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
+
+    /// The seven in one fixed order: the one list every page with a letter-circle palette takes (index = colour).
+    public static let all: [Color] = [green, blue, wine, brown, violet, pink, grey]
 }
 
 /// The red of the Christmas drawings (圣诞寻树). Theme artwork only, never a state or a control.

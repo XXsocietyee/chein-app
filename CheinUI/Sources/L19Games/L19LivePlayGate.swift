@@ -136,6 +136,8 @@ enum L19LiveCopy {
         case .cameraOff: return noCamera
         case .modelUnavailable: return L19RecoveryCopy.detail(.model)
         case .placeClosed: return L19RecoveryCopy.detail(.closed)
+        case .network: return L19Copy.networkBlip
+        case .signedOut: return L19Copy.signedOut
         }
     }
 }

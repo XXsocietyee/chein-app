@@ -55,11 +55,11 @@ struct PublishTemplateScreen: View {
                 if live == "signed-out" {
                     // State gap (create area): creating a play needs an account; guests see sign-in, not a form they cannot save.
                     VStack(spacing: 0) {
-                        nav
+                        if !hasSystemBack { nav }
                         L18TopicEdStateBox(
                             icon: "person",
-                            title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
-                            detail: CheinCopy(zh: "登录后创建节点玩法，草稿会保存在你的账号里", en: "Log in to create a node play. Drafts are saved to your account."),
+                            title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
+                            detail: CheinCopy(zh: "登录后创建节点玩法，草稿会保存在你的账号里", en: "Sign in to create a stop game. Drafts are saved to your account."),
                             button: L18Copy.login
                         ) {
                             opened = CheinLink.to("login")
@@ -69,7 +69,7 @@ struct PublishTemplateScreen: View {
                     }
                 } else if typeSize.isAccessibilitySize {
                     VStack(spacing: 0) {
-                        nav
+                        if !hasSystemBack { nav }
                         ScrollView {
                             VStack(alignment: .leading, spacing: CheinSpace.side) {
                                 stage
@@ -96,7 +96,7 @@ struct PublishTemplateScreen: View {
                         .animation(reduceMotion ? nil : CheinMotion.push.delay(0.2), value: shown)
                     GeometryReader { geo in
                         VStack(spacing: 0) {
-                            nav.padding(.top, -6)
+                            if !hasSystemBack { nav.padding(.top, -6) }
                             stage
                             Spacer(minLength: 0)
                             if live != "loading" {
@@ -150,7 +150,7 @@ struct PublishTemplateScreen: View {
 
     private var nav: some View {
         HStack {
-            if !hasSystemBack { CheinBackButton { leave() } }
+            CheinBackButton { leave() }
             Spacer(minLength: CheinSpace.side)
         }
         .frame(minHeight: CheinHit.minimum)
@@ -237,16 +237,29 @@ struct PublishTemplateScreen: View {
         let plain = preferred.replacingOccurrences(of: "\n", with: " ")
         if lang == .en && !typeSize.isAccessibilitySize {
             ViewThatFits(in: .horizontal) {
-                Text(verbatim: preferred).fixedSize()
+                introLines(preferred).fixedSize()
                 Text(verbatim: plain)
             }
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: plain))
         } else if lang == .zh {
             // The reference breaks the Chinese title after 一段路.
-            Text(verbatim: preferred)
+            introLines(preferred)
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: plain.replacingOccurrences(of: " ", with: "")))
         } else {
             Text(verbatim: plain)
+        }
+    }
+
+    /// The title's two lines 37 pt apart, as in the reference; the serif's own line is 46 pt high at 32 pt, and
+    /// `lineSpacing` can't go below that.
+    private func introLines(_ text: String) -> some View {
+        let lines: [String] = text.components(separatedBy: "\n")
+        return VStack(alignment: .leading, spacing: -introSize * 0.28) {
+            ForEach(lines.indices, id: \.self) { (index: Int) in
+                Text(verbatim: lines[index])
+            }
         }
     }
 

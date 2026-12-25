@@ -64,6 +64,35 @@ class PrivacyUsageDataSignInSync(unittest.TestCase):
             self.assertIn(step, closed)
         self.assertLess(sync.index("guard offered else {"), sync.index("privacyAnalyticsState()"))
 
+    def test_a_failed_read_hides_the_row_and_stops_an_earlier_on(self):
+        """12-24 (#469 on master, the switch is offered in Release): an older server, no sign-in or no answer hides the
+        row, and with no row to turn it off nothing is sent: the stored "on" goes and the queue is dropped."""
+        live = read("App/CheinDataPrivacyYourDataLive.swift")
+        helper = live[live.index("private func stopUntilRead("):]
+        helper = helper[:helper.index("\n    }\n") + 6]
+        self.assertIn("gate.forgetMember(account)", helper)
+        self.assertIn("Self.dropQueue(account)", helper)
+        read_fn = live[live.index("func privacyUsage()"):live.index("func privacyUsageSet(")]
+        failed = read_fn[read_fn.index("case .notOffered, .loginRequired, .tryAgain:"):]
+        self.assertLess(failed.index("stopUntilRead(account)"), failed.index("return .hidden"))
+        sync = live[live.index("func syncUsageChoice()"):live.index("func sendSignedOutChoice()")]
+        self.assertIn("guard case .state(let state) = reply else {", sync)
+        not_state = sync[sync.index("guard case .state(let state) = reply else {"):]
+        self.assertLess(not_state.index("stopUntilRead(account); return"), not_state.index("gate.recordServer(state"))
+        # The race guard runs before either branch: a newer choice made meanwhile stands.
+        self.assertLess(sync.index("gate.memberChoice(account) == before, !gate.deviceUnsent else { return }"),
+                        sync.index("guard case .state(let state) = reply else {"))
+
+    def test_release_admits_the_switch_and_test_host_lists_nothing(self):
+        test_only = read("Core/TestHostOnlyRouteAdmission.swift")
+        self.assertIn("public static let signedInRawRoutes: [String] = []", test_only)
+        self.assertNotIn("privacy/analytics", test_only.split("public static let signedInRawRoutes")[1])
+        reviewed = read("Core/ReleaseReviewedRouteAdmission.swift")
+        self.assertIn('"POST /api/privacy/analytics/state",', reviewed)
+        self.assertIn('"POST /api/privacy/analytics/set",', reviewed)
+        allow = read("Tests/ContractChecks/release-routes-allowlist.json")
+        self.assertNotIn("privacy/analytics", allow)
+
     def test_every_event_client_asks_the_gate(self):
         """One sender: nothing in the app builds a client, or posts a batch, past the switch."""
         built, posted = [], []

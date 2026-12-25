@@ -408,9 +408,10 @@ struct L02SRArt: View {
 struct L02SRNavBar: View {
     let back: () -> Void
     @Environment(\.l02Pushed) private var pushed
+    @Environment(\.cheinPushedPage) private var hostPushed
 
     var body: some View {
-        if !pushed {
+        if !pushed && !hostPushed {
             HStack(spacing: 0) {
                 CheinBackButton(action: back)
                 Spacer(minLength: CheinSpace.side)

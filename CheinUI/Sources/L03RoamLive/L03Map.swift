@@ -476,8 +476,7 @@ struct L03HexBadge: View {
     var body: some View {
         ZStack {
             L03HexShape().fill(gold ? CheinColor.warning : CheinColor.secondaryFill)
-            Image(systemName: symbol)
-                .font(.chein(.footnote, weight: .semibold))
+            L03Glyph(symbol, .footnote, weight: .semibold)
                 .foregroundStyle(gold ? CheinColor.primaryText : CheinColor.textPrimary)
         }
         .frame(width: CheinSpace.sectionTop, height: CheinSpace.titleToContent + CheinRadius.s)
@@ -859,8 +858,7 @@ struct L03LiveGlass: View {
             taps += 1
             action()
         } label: {
-            Image(systemName: symbol)
-                .font(.chein(.body, weight: .semibold))
+            L03Glyph(symbol, .body, weight: .semibold)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .overlay(alignment: .topTrailing) {
                     if let badge {

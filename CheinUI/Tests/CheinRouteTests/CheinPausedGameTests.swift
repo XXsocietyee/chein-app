@@ -6,7 +6,7 @@ import Testing
 @Test func switchingGamesAsksInBothLanguages() {
     let prompt = CheinGamePause.switchPrompt(opening: "monopoly", paused: "city-fog")
     #expect(prompt?.zh == "打开「城市大富翁」会结束暂停中的「城市迷雾」。")
-    #expect(prompt?.en == "Opening City Monopoly ends your paused City Mist game.")
+    #expect(prompt?.en == "Opening City Monopoly ends your paused City Fog game.")
     #expect(CheinGamePause.open.zh == "打开" && CheinGamePause.open.en == "Open")
     #expect(CheinGamePause.cancel.zh == "取消" && CheinGamePause.cancel.en == "Cancel")
     #expect(CheinGamePause.continueLabel.zh == "继续" && CheinGamePause.continueLabel.en == "Continue")

@@ -216,7 +216,8 @@ struct JourneySeatsLivePage: View {
         let note = after.unconfirmed ? "unconfirmed" : after.actionError
         guard let note else { return false }
         if case .ready(let before) = was {
-            return (before.unconfirmed ? "unconfirmed" : before.actionError) != note || before.writing
+            let earlier: String? = before.unconfirmed ? "unconfirmed" : before.actionError
+            return earlier != note || before.writing
         }
         return false
     }
@@ -255,7 +256,7 @@ struct JourneySeatsLivePage: View {
         guard row.canCancel else { return }
         ask = L05Ask(
             title: CheinCopy(zh: "撤回邀请？", en: "Withdraw invitation?"),
-            message: CheinCopy(zh: "第 \(row.no) 席的邀请将失效", en: "The invitation for seat \(row.no) stops working"),
+            message: CheinCopy(zh: "第 \(row.no) 席的邀请将失效", en: "The invite for seat \(row.no) will stop working"),
             confirm: CheinCopy(zh: "撤回", en: "Withdraw"),
             destructive: true
         ) {
@@ -294,7 +295,7 @@ struct JourneySeatsLivePage: View {
         case .denied:
             L05Status(symbol: "lock", title: CheinCopy(zh: "席位管理仅购票人可看", en: "Seat management is visible only to the ticket buyer"), boxed: true)
         case .signedOut:
-            L05Status(symbol: "person", title: CheinCopy(zh: "登录后进入开局大厅", en: "Log in to enter the lobby"), detail: CheinCopy(zh: "席位、邀请和转赠都跟着账号走", en: "Seats, invites and transfers stay with your account"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { lobby?.l05SignIn() }
+            L05Status(symbol: "person", title: CheinCopy(zh: "登录后进入开局大厅", en: "Sign in to enter the lobby"), detail: CheinCopy(zh: "席位、邀请和转赠都跟着账号走", en: "Seats, invites and transfers stay with your account"), actionTitle: CheinCopy(zh: "登录", en: "Sign in"), boxed: true) { lobby?.l05SignIn() }
         case .failed:
             L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "席位暂未加载", en: "Seats haven't loaded yet"), detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), boxed: true) { lobby?.l05Load() }
         }
@@ -442,11 +443,11 @@ struct JourneySeatsLivePage: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(minWidth: CheinSpace.side + CheinRadius.xs / 4, alignment: .leading)
                     .accessibilityHidden(true)
-                L05Text(copy: CheinCopy(zh: "可转赠", en: "Can be gifted"), style: .body, weight: .medium)
+                L05Text(copy: CheinCopy(zh: "可转赠", en: "Transferable"), style: .body, weight: .medium)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityLabel(Text(CheinCopy(zh: "第 \(seat) 席 · 可转赠", en: "Seat \(seat) · Can be gifted").text(lang)))
-                L05LinkButton(title: CheinCopy(zh: "转赠给同伴", en: "Give to a companion")) { presentTransfer(seat) }
-                    .accessibilityLabel(Text(CheinCopy(zh: "第 \(seat) 席转赠给同伴", en: "Give seat \(seat) to a companion").text(lang)))
+                    .accessibilityLabel(Text(CheinCopy(zh: "第 \(seat) 席 · 可转赠", en: "Seat \(seat) · transferable").text(lang)))
+                L05LinkButton(title: CheinCopy(zh: "转赠给同伴", en: "Transfer to a companion")) { presentTransfer(seat) }
+                    .accessibilityLabel(Text(CheinCopy(zh: "第 \(seat) 席转赠给同伴", en: "Transfer seat \(seat) to a companion").text(lang)))
             }
             .padding(.leading, CheinSpace.side)
             .padding(.trailing, CheinRadius.xs)
@@ -583,7 +584,7 @@ struct L05LiveSeat: View {
                         .offset(y: CheinRadius.xs / 2)
                 }
             }
-            L05Text(copy: caption, style: .caption, color: CheinColor.textTertiary, align: .leading)
+            L05Text(copy: caption, style: .caption, color: CheinColor.textTertiary, align: .center)
                 .frame(maxWidth: .infinity)
         }
         .frame(width: L05InvSize.seatColumn)
@@ -612,23 +613,12 @@ struct L05SeatsModes: View {
     }
 
     private func tile(_ mode: L05LandingMode) -> some View {
-        let detail = L05LiveModePicker.detail(mode)
-        return VStack(alignment: .leading, spacing: CheinRadius.xs - CheinRadius.xs / 4) {
-            Image(systemName: L05LiveModePicker.symbol(mode.name))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(minHeight: CheinSpace.titleToContent, alignment: .leading)
-                .accessibilityHidden(true)
-            L05Text(copy: L05LiveModePicker.title(mode.name), style: .subhead, weight: .bold)
-            if let detail {
-                L05Text(copy: detail, style: .caption, color: CheinColor.textTertiary)
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .topLeading)
-        .padding(CheinRadius.s + CheinRadius.xs / 4)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-        .opacity(mode.available ? 1 : 0.45)
-        .accessibilityElement(children: .combine)
+        L05LiveModeLabel(mode: mode, modes: modes)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .topLeading)
+            .padding(CheinRadius.s + CheinRadius.xs / 4)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .opacity(mode.available ? 1 : 0.45)
+            .accessibilityElement(children: .combine)
     }
 }
 
@@ -640,9 +630,9 @@ struct L05SeatsInviteCard: View {
 
     var line: CheinCopy {
         if let me = content.meName {
-            return CheinCopy(zh: "\(me) 邀请你 · 剩 \(content.openCount) 席", en: "\(me) invites you · \(content.openCount) spots left")
+            return CheinCopy(zh: "\(me) 邀请你 · 剩 \(content.openCount) 席", en: "\(me) invites you · \(content.openCount) \(content.openCount == 1 ? "spot" : "spots") left")
         }
-        return CheinCopy(zh: "还有 \(content.openCount) 个席位", en: "\(content.openCount) spots left")
+        return CheinCopy(zh: "还有 \(content.openCount) 个席位", en: "\(content.openCount) \(content.openCount == 1 ? "spot" : "spots") left")
     }
 
     var title: CheinCopy {
@@ -770,8 +760,8 @@ struct L05SeatsTransferSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L05InsetField(
-                    title: CheinCopy(zh: "称呼", en: "Name to address you"),
-                    prompt: CheinCopy(zh: "对方怎么称呼", en: "What should you call them"),
+                    title: CheinCopy(zh: "称呼", en: "Name"),
+                    prompt: CheinCopy(zh: "对方怎么称呼", en: "What to call them"),
                     text: $name,
                     limit: 20
                 )
@@ -783,7 +773,7 @@ struct L05SeatsTransferSheet: View {
                     limit: 11,
                     digits: true,
                     error: phoneError,
-                    hint: phoneError ? CheinCopy(zh: "手机号格式不对", en: "Phone number format is wrong") : nil
+                    hint: phoneError ? CheinCopy(zh: "手机号格式不对", en: "Enter a valid phone number") : nil
                 )
                 .disabled(sending || pending)
                 if pending {
@@ -792,7 +782,7 @@ struct L05SeatsTransferSheet: View {
                     L05NoteBanner(copy: note)
                 }
                 CheinCapsuleButton(
-                    (pending ? CheinCopy(zh: "查询结果", en: "Check the result") : CheinCopy(zh: "确认转赠", en: "Confirm gift")).text(lang),
+                    (pending ? CheinCopy(zh: "查询结果", en: "Check the result") : CheinCopy(zh: "确认转赠", en: "Confirm transfer")).text(lang),
                     isLoading: sending
                 ) { submit() }
                 .cheinHaptic(.warning, trigger: warned)
@@ -816,7 +806,7 @@ struct L05SeatsTransferSheet: View {
         notice = nil
         guard L05SeatTransferForm.nameOK(name) else {
             warned += 1
-            notice = CheinCopy(zh: "请填写称呼", en: "Enter a form of address")
+            notice = CheinCopy(zh: "请填写称呼", en: "Enter a name")
             return
         }
         guard L05SeatTransferForm.phone(phone) != nil else {
@@ -838,7 +828,7 @@ struct L05SeatsTransferSheet: View {
                 name = ""
                 phone = ""
                 dismissSheet()
-                onDone(CheinCopy(zh: "已转赠", en: "Gifted"))
+                onDone(CheinCopy(zh: "已转赠", en: "Transferred"))
             case .unconfirmed:
                 pending = true
                 warned += 1
@@ -846,7 +836,7 @@ struct L05SeatsTransferSheet: View {
                 pending = false
                 warned += 1
                 let text = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                failure = text.isEmpty ? CheinCopy(zh: "转赠失败", en: "Transfer failed") : CheinCopy(zh: text, en: text)
+                failure = text.isEmpty ? CheinCopy(zh: "转赠失败", en: "Couldn't transfer") : CheinCopy(zh: text, en: text)
             }
         }
     }

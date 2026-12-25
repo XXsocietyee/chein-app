@@ -149,7 +149,7 @@ public struct ProjectEditCredentials: Equatable {
             if operation.identity.topicID == nil {
                 guard ProjectEditSubmissionIntent.from(payload: operation.payload) == .saveCloudDraft || fresh.capability.allowsCreate else { return .notSent }
             } else {
-                guard let baseline = operation.baseline, fresh.snapshot == baseline,
+                guard let baseline = operation.baseline, baseline.sameContent(as: fresh.snapshot),
                       ProjectChapterRecruitmentCarryOver.matchesFresh(fresh.snapshot, baseline: baseline) else { return .notSent }
             }
             if let id = operation.identity.topicID {

@@ -206,7 +206,7 @@ struct JourneyReportPage: View {
         present("rank", full: true, title: CheinCopy(zh: "榜单", en: "Leaderboard"))
     }
 
-    private var pageTitle: CheinCopy { CheinCopy(zh: "本局战报", en: "This round's report") }
+    private var pageTitle: CheinCopy { CheinCopy(zh: "本局战报", en: "This run's recap") }
     private var inProgress: Bool { state == "in-progress" }
     private var legacy: Bool { state == "legacy" }
     private var opensMemory: Bool {
@@ -280,7 +280,7 @@ struct JourneyReportPage: View {
                 VStack(spacing: 0) {
                     if blocked {
                         // Reference journey-report@loading / @error / @signed-out: the 本局战报 head stays over the state.
-                        L05Text(copy: CheinCopy(zh: "本局战报", en: "Battle report"), style: .title3, weight: .bold, align: .center)
+                        L05Text(copy: CheinCopy(zh: "本局战报", en: "Recap"), style: .title3, weight: .bold, align: .center)
                             .frame(maxWidth: .infinity)
                             .padding(.top, CheinRadius.xs)
                             .accessibilityAddTraits(.isHeader)
@@ -450,7 +450,7 @@ struct JourneyReportPage: View {
         await loadParts(provider, ask: ask, report: value, account: account, keepOnFailure: true)
     }
 
-    private static let refreshFailed = CheinCopy(zh: "刷新失败，仍显示上次的结果", en: "Couldn't refresh. Showing the last result.")
+    private static let refreshFailed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
 
     /// The memory sheet's 重试: reads only the memory again.
     private func retryMemory() {
@@ -492,7 +492,7 @@ struct JourneyReportPage: View {
     private func openMemorySheet() {
         guard opensMemory else { return }
         guard !covers.contains(where: { $0.kind == "memory" }) else { return }
-        present("memory", full: true, title: CheinCopy(zh: "本局回忆", en: "This round's memories"))
+        present("memory", full: true, title: CheinCopy(zh: "本局回忆", en: "This run's memories"))
     }
 
     @ViewBuilder
@@ -510,13 +510,13 @@ struct JourneyReportPage: View {
         case "missing-param":
             reportStatus(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { l05.back() }
         case "signed-out":
-            reportStatus(symbol: "person.fill", title: CheinCopy(zh: "登录后查看战报", en: "Log in to view battle reports"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) { l05.open(CheinLink.to("login")) }
+            reportStatus(symbol: "person.fill", title: CheinCopy(zh: "登录后查看战报", en: "Sign in to view the recap"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) { l05.open(CheinLink.to("login")) }
         case "gone":
             reportStatus(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "这一局不存在或无权查看", en: "This game doesn't exist or you can't view it"))
         case "no-permission":
             reportStatus(symbol: "lock", title: CheinCopy(zh: "暂时不能查看", en: "Can't view right now"))
         case "error":
-            reportStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "战报暂未加载", en: "Battle report hasn't loaded"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) {
+            reportStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "战报暂未加载", en: "Recap hasn't loaded"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) {
                 if isLive { reloadLive() } else { state = "normal" }
             }
         default:
@@ -597,8 +597,8 @@ struct JourneyReportPage: View {
                         JourneyReportRow(title: CheinCopy(zh: "主题背包", en: "Theme backpack"), value: backpack, divider: rank != nil || penalty != nil)
                     }
                     if memory {
-                        JourneyReportRow(title: CheinCopy(zh: "本局回忆", en: "This round's memories"), divider: rank != nil || penalty != nil || backpack != nil) {
-                            present("memory", full: true, title: CheinCopy(zh: "本局回忆", en: "This round's memories"))
+                        JourneyReportRow(title: CheinCopy(zh: "本局回忆", en: "This run's memories"), divider: rank != nil || penalty != nil || backpack != nil) {
+                            present("memory", full: true, title: CheinCopy(zh: "本局回忆", en: "This run's memories"))
                         }
                     }
                     if let seats {
@@ -628,8 +628,9 @@ struct JourneyReportPage: View {
                         name: JourneyReportLiveMapping.copy(node.name) ?? CheinCopy(zh: "第 \(index + 1) 站", en: "Stop \(index + 1)"),
                         kind: JourneyReportLiveMapping.kind(node.assist),
                         score: node.score,
-                        photo: photo,
+                        photo: JourneyReportLiveMapping.photo(node.photoURL),
                         divider: index > 0,
+                        // The full-size viewer loads https photos only.
                         action: photoAction(photo)
                     )
                 }
@@ -663,8 +664,8 @@ struct JourneyReportPage: View {
                 JourneyReportRow(title: CheinCopy(zh: "提示扣减", en: "Hint deduction"), value: L05ReportData.hintCost, divider: !inProgress)
                 if !legacy {
                     JourneyReportRow(title: CheinCopy(zh: "主题背包", en: "Theme backpack"), value: L05ReportData.backpack)
-                    JourneyReportRow(title: CheinCopy(zh: "本局回忆", en: "This round's memories")) {
-                        present("memory", full: true, title: CheinCopy(zh: "本局回忆", en: "This round's memories"))
+                    JourneyReportRow(title: CheinCopy(zh: "本局回忆", en: "This run's memories")) {
+                        present("memory", full: true, title: CheinCopy(zh: "本局回忆", en: "This run's memories"))
                     }
                 }
                 JourneyReportRow(title: CheinCopy(zh: "同行席位", en: "Companion seats"), value: CheinCopy(zh: "3 人", en: "3 people")) {

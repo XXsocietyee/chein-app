@@ -66,3 +66,20 @@ public struct ClubCalendarSessionsSnapshot: Equatable {
         return hour < 24 && minute < 60 && second < 60
     }
 }
+
+/// Why the server gave no month of a club's sessions. It answers these three with `code` 500 and a sentence.
+/// nil: anything else (offline, a broken answer, another refusal).
+public enum ClubCalendarSessionsRefusal: Equatable {
+    case signedOut, membersOnly, clubMissing
+
+    public init?(_ error: Error) {
+        if (error as? APIError) == .unauthorized { self = .signedOut; return }
+        guard let failure = error as? ClubGovernanceFailure else { return nil }
+        if failure == .signedOut { self = .signedOut; return }
+        guard let message = failure.message else { return nil }
+        if message.contains(AccessGateDecision.noPrincipalMarker) { self = .signedOut }
+        else if message.contains("只对成员开放") { self = .membersOnly }
+        else if message.contains("俱乐部不存在") { self = .clubMissing }
+        else { return nil }
+    }
+}

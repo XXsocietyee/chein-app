@@ -160,23 +160,21 @@ struct U3ImNewSheet: View {
         case "loading":
             U3ImNewSkeleton()
         case "error":
-            ContentUnavailableView {
-                Label(CheinCopy(zh: "联系人加载失败", en: "Couldn't load contacts").text(lang), systemImage: "exclamationmark.triangle")
-            } actions: {
-                Button(CheinCopy(zh: "重试", en: "Retry").text(lang)) {
+            // The module's one state box (im-list, blocked-users): symbol, bold title, one line, one button.
+            ScrollView {
+                L06StateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "联系人加载失败", en: "Couldn't load contacts"),
+                            detail: L06StateCopy.network,
+                            actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
                     if live { Task { await loadLive() } } else { retried = true }
                 }
-                    .buttonStyle(CheinButtonStyle(.primary))
             }
         case "empty":
-            ContentUnavailableView {
-                Label(CheinCopy(zh: "还没有朋友", en: "No friends yet").text(lang), systemImage: "person.2")
-            } actions: {
-                Button(CheinCopy(zh: "找俱乐部", en: "Find a club").text(lang)) {
+            ScrollView {
+                L06StateBox(icon: "person.2", title: CheinCopy(zh: "还没有朋友", en: "No friends yet"),
+                            actionTitle: CheinCopy(zh: "找俱乐部", en: "Find a club")) {
                     actions.close()
                     actions.findClub()
                 }
-                .buttonStyle(CheinButtonStyle(.primary))
             }
         default:
             list
@@ -211,9 +209,9 @@ struct U3ImNewSheet: View {
         let members = groups.map { U3ImNewGroup(id: $0.id, title: $0.title, people: $0.people.filter { $0.matches(trimmedQuery, lang: lang) }) }.filter { !$0.people.isEmpty }
         let others = strangersOn && !live ? U3ImNewSamples.strangers.filter { $0.matches(trimmedQuery, lang: lang) } : []
         if friends.isEmpty && members.isEmpty && others.isEmpty {
-            L06Label(CheinCopy(zh: "没有找到「\(trimmedQuery)」", en: "No match for “\(trimmedQuery)”"), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, CheinSpace.sectionTop * 2)
+            // In-list no results: the module state box in its compact (title-only) form, not a grey line.
+            L06StateBox(icon: "magnifyingglass", title: CheinCopy(zh: "没有找到「\(trimmedQuery)」", en: "No match for “\(trimmedQuery)”"), compact: true)
+                .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
                 .listRowBackground(CheinColor.sheet)
                 .accessibilityAddTraits(.updatesFrequently)
@@ -271,7 +269,7 @@ struct U3ImNewSheet: View {
                 let trimmed = conversation.title.trimmingCharacters(in: .whitespacesAndNewlines)
                 let name = trimmed.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: trimmed, en: trimmed)
                 rows.append(U3ImNewPerson(id: "dm\(conversation.id)", name: name, detail: CheinCopy(zh: "私信", en: "Direct message"),
-                                          letter: String(name.zh.prefix(1)), conversation: conversation.id))
+                                          letter: String(name.zh.prefix(1)), conversation: conversation.id, member: peer))
             }
             liveContacts = rows
         case .empty, .loading:
@@ -303,7 +301,12 @@ private struct U3ImNewSearch: ViewModifier {
     }
 }
 
-/// Grey letter disc or the person's picture (README rule 1: no coloured letter avatars).
+extension U3ImNewPerson {
+    /// One person, one colour: a live person's circle takes the member-id colour of 消息 and the chat; the rest stay grey.
+    var letterFill: Color { member.map { L06Lists.personColor(memberID: $0) } ?? CheinColor.raised }
+}
+
+/// Letter disc or the person's picture; a live person's disc in their member colour (`letterFill`).
 struct U3ImNewAvatar: View {
     let letter: String
     var picture: String? = nil
@@ -352,7 +355,7 @@ private struct U3ImNewOftenRail: View {
                 ForEach(people) { person in
                     Button { pick(person) } label: {
                         VStack(spacing: CheinRadius.xs - 1) {
-                            U3ImNewAvatar(letter: person.letter, picture: person.picture, size: size)
+                            U3ImNewAvatar(letter: person.letter, picture: person.picture, size: size, fill: person.letterFill)
                             L06Label(person.name, style: .caption, alignment: .center)
                         }
                         .frame(minWidth: size)
@@ -383,7 +386,7 @@ private struct U3ImNewRow: View {
     var body: some View {
         Button(action: pick) {
             HStack(spacing: CheinRadius.s) {
-                U3ImNewAvatar(letter: person.letter, picture: person.picture, size: size)
+                U3ImNewAvatar(letter: person.letter, picture: person.picture, size: size, fill: person.letterFill)
                 VStack(alignment: .leading, spacing: 1) {
                     L06Label(person.name, weight: .semibold)
                     L06Label(person.detail, style: .subhead, color: CheinColor.textSecondary)
@@ -411,7 +414,7 @@ private struct U3ImNewStrangerRow: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs)) : AnyLayout(HStackLayout(spacing: CheinRadius.s))
         layout {
             HStack(spacing: CheinRadius.s) {
-                U3ImNewAvatar(letter: person.letter, picture: person.picture, size: size)
+                U3ImNewAvatar(letter: person.letter, picture: person.picture, size: size, fill: person.letterFill)
                 VStack(alignment: .leading, spacing: 1) {
                     L06Label(person.name, weight: .semibold)
                     L06Label(person.detail, style: .footnote, color: CheinColor.textSecondary)
@@ -508,7 +511,7 @@ struct U3ImNewCompose: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                U3ImNewAvatar(letter: person.letter, picture: person.picture, size: size)
+                U3ImNewAvatar(letter: person.letter, picture: person.picture, size: size, fill: person.letterFill)
                 L06Label(person.name, style: .title3, weight: .bold, alignment: .center)
                     .padding(.top, CheinRadius.s)
                 L06Label(person.detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)

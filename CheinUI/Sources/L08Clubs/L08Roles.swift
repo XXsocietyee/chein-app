@@ -19,6 +19,9 @@ struct L08StageCard: View {
     let onSession: () -> Void
     let onRoster: () -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// 开一场: the text's width plus 18 pt on each side (`width:auto; padding:0 18px`), measured from the text.
+    @State private var sessionWidth: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
@@ -55,20 +58,33 @@ struct L08StageCard: View {
     @ViewBuilder private var buttons: some View {
         let needsNetwork = CheinCopy(zh: "需要联网", en: "Needs a connection")
         if owner && stage.primary {
-            HStack(alignment: .top, spacing: 10) {
+            // Side by side, the primary filling the rest; below each other at accessibility sizes.
+            let stacked: Bool = typeSize.isAccessibilitySize
+            let layout: AnyLayout = stacked
+                ? AnyLayout(VStackLayout(spacing: 10))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+            layout {
                 CheinButton(stage.label.text(lang), enabled: !offline, disabledReason: offline ? needsNetwork.text(lang) : nil) {
                     onPrimary()
                 }
                 if stage.session {
-                    CheinButton(
-                        CheinCopy(zh: "开一场", en: "Host one").text(lang),
-                        kind: .secondary,
-                        enabled: !offline,
-                        disabledReason: needsNetwork.text(lang)
-                    ) {
+                    let title: String = CheinCopy(zh: "开一场", en: "Host one").text(lang)
+                    CheinButton(title, kind: .secondary, enabled: !offline, disabledReason: needsNetwork.text(lang)) {
                         onSession()
                     }
-                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(width: stacked || sessionWidth == 0 ? nil : sessionWidth)
+                    .background(alignment: .leading) {
+                        Text(title)
+                            .font(.chein(.body, weight: .semibold))
+                            .lineLimit(1)
+                            .fixedSize()
+                            .padding(.horizontal, 18)
+                            .hidden()
+                            .background(GeometryReader { (proxy: GeometryProxy) in
+                                Color.clear.preference(key: L08StageButtonWidth.self, value: proxy.size.width)
+                            })
+                    }
+                    .onPreferenceChange(L08StageButtonWidth.self) { (width: CGFloat) in sessionWidth = ceil(width) }
                 }
             }
         } else if owner && stage == .loading {
@@ -80,6 +96,12 @@ struct L08StageCard: View {
             }
         }
     }
+}
+
+/// The measured width of a button's text with its side padding (L08StageCard 开一场).
+private struct L08StageButtonWidth: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 /// `cy-timeline` as one line: 发布主题 → 邀请商家 → 等待商家回应 → 商家已接受, reached steps in full ink.

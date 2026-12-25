@@ -764,7 +764,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/marketing/product/gifts/bought", "/api/marketing/product/gifts/received",
         "/api/content-draft/save", "/api/content-draft/restore", "/api/content-draft/list", "/api/content-draft/delete",
         "/api/common/uploadOSS/receipt",
-        "/api/compliance/usage-records",
+        "/api/compliance/usage-records", "/api/compliance/usage-records/request",
         "/api/native/device/enroll", "/api/native/device/enrollment-challenge", "/api/native/device/revoke", "/api/native/device/status",
         "/api/native/home", "/api/native/home/return/policy", "/api/native/home/return/runs", "/api/native/home/return/account",
         "/api/native/home/return/verify", "/api/native/home/return/restore", "/api/native/home/return/receipt"
@@ -1314,7 +1314,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/community-trust/reports/{}": .liveInProduction,
         "/api/compliance/consents": .liveInProduction,
         "/api/compliance/consents/latest": .liveInProduction,
-        "/api/compliance/usage-records": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/compliance/usage-records": .liveInProduction, // 12-24: chengyin master serves it (ApiComplianceController); an older server or a closed switch hides the row
         "/api/config/features": .liveInProduction,
         "/api/content-draft/": .liveInProduction,
         "/api/coop/": .liveInProduction,
@@ -1808,6 +1808,8 @@ public enum ChinaReviewedRouteCapability {
         "/api/points/result_list": .liveInProduction,
         "/api/preset/route/info": .liveInProduction,
         "/api/preset/route/list": .liveInProduction,
+        "/api/privacy/analytics/set": .liveInProduction, // 12-24: chengyin master 7695a38b (server #469) ApiPrivacyAnalyticsController @RequestMapping("/api/privacy/analytics") @PostMapping("/set"); was TEST host only, unmarked
+        "/api/privacy/analytics/state": .liveInProduction, // 12-24: chengyin master 7695a38b (server #469) ApiPrivacyAnalyticsController @RequestMapping("/api/privacy/analytics") @PostMapping("/state"); was TEST host only, unmarked
         "/api/privacy/progress": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/product/info": .liveInProduction,
         "/api/product/list": .liveInProduction,

@@ -52,10 +52,16 @@ import FoundationNetworking
         let credential = try capture()
         guard try await self.document() == document, let scope = complianceSession(), scope.accountID == credential.session.accountID,
               scope.namespace == credential.session.namespace else { throw TopicSelfPlayFailure.consent }
-        let evidence: ComplianceConsent
+        // A lost answer: the server's own record settles it. Without one the same request is sent again (one row per
+        // request id), so one failed send never blocks every later order.
+        var recorded: ComplianceConsent?
         if try consent.unresolved(ComplianceSubject.signup.operation, session: scope) != nil {
-            evidence = try await consent.reconcileConsent(.signup, event: .agree, session: scope)
-        } else { evidence = try await consent.consent(.signup, event: .agree, requestID: requestID, session: scope) }
+            do { recorded = try await consent.reconcileConsent(.signup, event: .agree, session: scope) }
+            catch ComplianceFailure.readbackMismatch { recorded = nil }
+        }
+        let evidence: ComplianceConsent
+        if let recorded { evidence = recorded }
+        else { evidence = try await consent.consent(.signup, event: .agree, requestID: requestID, session: scope) }
         try check(credential)
         guard evidence.matches(.signup, event: .agree), evidence.docVersion == document.version else { throw TopicSelfPlayFailure.consent }
     }

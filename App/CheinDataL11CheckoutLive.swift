@@ -155,7 +155,9 @@ final class L11CheckoutLive: L11CheckoutData {
                     closed: ticket.registrationClosed(at: now))
             },
             action: activityAction(detail, stage: stage, signedIn: signedIn, merchant: merchant, now: now, paymentOpen: paymentOpen),
-            topicID: summary.linkedTopicID.map { String($0) })
+            topicID: summary.linkedTopicID.map { String($0) },
+            address: nonempty(summary.address),
+            point: summary.hasValidCoordinates ? CheinMapPoint(latitude: summary.latitude, longitude: summary.longitude) : nil)
     }
 
     static func activityStage(_ detail: ActivityDetail, now: Date) -> L11LiveStage {
@@ -270,17 +272,17 @@ final class L11CheckoutLive: L11CheckoutData {
 
     /// What a server date stands for; the caller says which.
     enum DateKind {
-        /// An event's or a session's start or end: shown in the phone's zone (`CheinZone.place`; these events carry
-        /// no zone of their own).
+        /// An event's or a session's start or end: shown by `CheinZone.eventFallback` (these events carry no zone of
+        /// their own): Beijing time in the China market, else the phone's zone.
         case event
         /// A sale window or a ticket's validity: a China date, shown in Beijing time.
         case china
     }
 
     /// The zone a value of `kind` is shown in. A day without a time of day always keeps the China day.
-    static func shownZone(_ kind: DateKind, raw: String?, phone: TimeZone) -> TimeZone {
+    static func shownZone(_ kind: DateKind, raw: String?, phone: TimeZone, market: String?) -> TimeZone {
         if kind == .china || isDay(raw) { return CheinZone.beijing }
-        return CheinZone.fixed(CheinZone.place(nil, phone: phone))
+        return CheinZone.fixed(CheinZone.place(nil, phone: phone, market: market))
     }
 
     /// `2026-12-27` or `2026/12/27`: a server day without a time of day.
@@ -295,12 +297,12 @@ final class L11CheckoutLive: L11CheckoutData {
     /// (zzz-r2-1219f.js:37, `Sat, Dec 12, 19:30`): the day once when start and end fall on the same shown day, both
     /// days when they differ; a server day without a time of day shows no time.
     static func dateRange(_ start: String?, _ end: String?, _ kind: DateKind, locale: Locale,
-                          phone: TimeZone = CheinZone.player) -> String? {
+                          phone: TimeZone = CheinZone.player, market: String? = CheinRoutePrice.market()) -> String? {
         let from = HomeFeedDate.parse(start, sourceTimeZone: CheinZone.beijing)
         let to = HomeFeedDate.parse(end, sourceTimeZone: CheinZone.beijing)
         let english = locale.language.languageCode?.identifier == "en"
         func day(_ date: Date, _ raw: String?) -> String {
-            let zone = shownZone(kind, raw: raw, phone: phone)
+            let zone = shownZone(kind, raw: raw, phone: phone, market: market)
             var monthDay = Date.FormatStyle.dateTime.month(.abbreviated).day().locale(locale)
             monthDay.timeZone = zone
             var weekday = Date.FormatStyle.dateTime.weekday(.abbreviated).locale(locale)
@@ -311,7 +313,7 @@ final class L11CheckoutLive: L11CheckoutData {
         func time(_ date: Date, _ raw: String?) -> String? {
             guard !isDay(raw) else { return nil }
             var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = shownZone(kind, raw: raw, phone: phone)
+            calendar.timeZone = shownZone(kind, raw: raw, phone: phone, market: market)
             let parts = calendar.dateComponents([.hour, .minute], from: date)
             return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
         }
@@ -334,15 +336,15 @@ final class L11CheckoutLive: L11CheckoutData {
     /// An official event's dates: a moment (milliseconds) shows its day in the zone of `kind`; a text is read as in
     /// `dateRange`.
     static func officialDates(_ start: OfficialEventTime?, _ end: OfficialEventTime?, _ kind: DateKind, locale: Locale,
-                              phone: TimeZone = CheinZone.player) -> String? {
+                              phone: TimeZone = CheinZone.player, market: String? = CheinRoutePrice.market()) -> String? {
         func text(_ value: OfficialEventTime?) -> String? {
             guard let value else { return nil }
             if let date = value.displayDate {
                 var style = Date.FormatStyle.dateTime.month(.abbreviated).day().locale(locale)
-                style.timeZone = shownZone(kind, raw: nil, phone: phone)
+                style.timeZone = shownZone(kind, raw: nil, phone: phone, market: market)
                 return date.formatted(style)
             }
-            if case .text(let raw) = value { return dateRange(raw, nil, kind, locale: locale, phone: phone) }
+            if case .text(let raw) = value { return dateRange(raw, nil, kind, locale: locale, phone: phone, market: market) }
             return nil
         }
         switch (text(start), text(end)) {
@@ -705,7 +707,7 @@ private struct L11OfficialSignupSafety: View {
                         .foregroundStyle(CheinPaper.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .toggleStyle(.chein)
+                .toggleStyle(.cheinSwitchOnly) // a consent: the switch alone toggles it
                 .disabled(model.step == .busy)
                 .padding(16)
                 .accessibilityIdentifier("officialAction." + "safetyNotice.consent")

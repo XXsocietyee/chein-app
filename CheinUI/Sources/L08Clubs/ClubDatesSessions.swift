@@ -8,7 +8,8 @@ import Foundation
 // (`GOING` or null), `attended` (true / false / null) and `timeZone` (IANA). Not on a server yet; decoded as optional.
 // The route's decoder in Core (`Core/ClubCalendarSessions.swift`) is shared and does not decode them, so the page asks
 // the app (`ClubDatesSessionsData`) for each month's `data` object as bytes and reads the rows itself. Without a
-// registered provider the page keeps `L08ClubsData.clubEvents`.
+// registered provider the page keeps `L08ClubsData.clubEvents`; a theme none of the shown sessions belongs to stays
+// in the calendar (`withThemes`), and a session without a picture has its theme's (`withCover`).
 //
 // Missing or null always means: do not show it. No cover → the plain grey digits, never a stock picture.
 // `attended == false` shows nothing (no reproach).
@@ -122,6 +123,44 @@ enum ClubDatesSessions {
             }
         }
         return out
+    }
+
+    /// The calendar's list: the sessions, and every theme of the club none of them belongs to, so an event is there
+    /// once. A theme's id gets a prefix: a theme and a session can have the same number.
+    static func withThemes(_ sessions: [ClubDatesItem], themes: [ClubDatesItem]) -> [ClubDatesItem] {
+        let covered = Set(sessions.compactMap { $0.event.topicID })
+        let events = themes.map(\.event)
+        var out: [ClubDatesItem] = sessions.map { (item: ClubDatesItem) -> ClubDatesItem in
+            var next = item
+            next.event = withCover(item.event, themes: events)
+            return next
+        }
+        for theme in themes {
+            guard let topicID = theme.event.topicID, !covered.contains(topicID) else { continue }
+            var next = theme
+            next.event.id = "topic-\(topicID)"
+            out.append(next)
+        }
+        return out
+    }
+
+    /// A session without a picture has its own theme's. The place is never taken from the theme: a session can meet
+    /// somewhere else.
+    static func withCover(_ event: L08MeetEvent, themes: [L08MeetEvent]) -> L08MeetEvent {
+        guard event.cover.isEmpty, let topicID = event.topicID,
+              let theme = themes.first(where: { $0.topicID == topicID }) else { return event }
+        var next = event
+        next.cover = theme.cover
+        return next
+    }
+
+    /// The page state when a month was not read: a refusal before a plain failure. Nil when every month was read.
+    static func failedState(_ reads: [ClubDatesMonthRead]) -> String? {
+        let states: [String] = reads.compactMap { (read: ClubDatesMonthRead) -> String? in
+            guard case .failed(let message) = read else { return nil }
+            return state(for: message)
+        }
+        return states.first { $0 != "error" } ?? states.first
     }
 
     /// The rows of one month's `data` object. Nil when the response is not for this club and month or a required
@@ -239,6 +278,11 @@ enum ClubDatesSessions {
     }
 
     private static func webURL(_ text: String) -> String? {
-        text.hasPrefix("https://") || text.hasPrefix("http://") ? text : nil
+        if text.hasPrefix("https://") || text.hasPrefix("http://") { return text }
+        #if DEBUG
+        // The scripted calendar of the `@live` host states sends a bundled picture name (never the app's provider).
+        if L08LiveSamplePictures.bundled.contains(text) { return text }
+        #endif
+        return nil
     }
 }

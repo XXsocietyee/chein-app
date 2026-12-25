@@ -278,10 +278,10 @@ struct PublishMapScreen: View {
                     Text(livePinName(point.stop).text(lang))
                         .accessibilityHidden(true)
                 }
+                // The system draws each stop's name under its seal and hides the names that would cover each other.
+                .annotationTitles(.automatic)
             }
         }
-        // The system draws each stop's name under its seal and hides the names that would cover each other.
-        .annotationTitles(.automatic)
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
         .saturation(0) // the author look is black, white and grey only
         .environment(\.colorScheme, .dark)
@@ -420,7 +420,7 @@ struct PublishMapScreen: View {
                 .frame(width: 8, height: 8)
                 .accessibilityHidden(true)
             L18Label(copy: CheinCopy(zh: "定位未开启", en: "Location off"), style: .subhead, weight: .semibold)
-            L18Label(copy: CheinCopy(zh: "地图停在市中心", en: "Showing the city centre"), style: .footnote, color: CheinColor.textSecondary)
+            L18Label(copy: CheinCopy(zh: "地图停在市中心", en: "Showing the city center"), style: .footnote, color: CheinColor.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button {
                 pickTick += 1

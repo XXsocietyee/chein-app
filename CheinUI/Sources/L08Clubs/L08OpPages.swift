@@ -65,7 +65,7 @@ struct ClubRolesPage: View {
         } else {
             _assigned = State(initialValue: [
                 L08OpAssigned(name: CheinCopy(zh: "老周", en: "Lao Zhou"), role: CheinCopy(zh: "俱乐部运营", en: "Club operations")),
-                L08OpAssigned(name: CheinCopy(zh: "小满", en: "Xiao Man"), role: CheinCopy(zh: "联合主理人", en: "Co-manager"))
+                L08OpAssigned(name: CheinCopy(zh: "小满", en: "Xiao Man"), role: CheinCopy(zh: "联合主理人", en: "Co-host"))
             ])
         }
     }
@@ -96,7 +96,7 @@ struct ClubRolesPage: View {
                           joined: CheinCopy(zh: "成员", en: "Member"), avatar: "")
             }
             assigned = board.assignments.map { (row: L08LiveRoleAssignment) -> L08OpAssigned in
-                L08OpAssigned(name: L08LiveMap.copy(row.memberName ?? "—"), role: liveRoleTitle(row), liveID: row.id)
+                L08OpAssigned(name: L08LiveText.person(row.memberName), role: liveRoleTitle(row), liveID: row.id)
             }
             if !preName.isEmpty, let match = liveRoster.first(where: { (person: L08Person) -> Bool in person.name.zh == preName }) {
                 memberID = match.id
@@ -130,9 +130,9 @@ struct ClubRolesPage: View {
             zh += " · 可见客户手机号"
             en += " · Customer phones visible"
         }
-        if let until = row.until {
-            zh += " · 至 \(until)"
-            en += " · until \(until)"
+        if let until = row.until.flatMap({ (raw: String) -> CheinCopy? in L08LiveText.monthDay(raw) }) {
+            zh += " · 至 \(until.zh)"
+            en += " · until \(until.en)"
         }
         return CheinCopy(zh: zh, en: en)
     }
@@ -416,7 +416,7 @@ struct ClubRolesPage: View {
                 ("EVENT_CHECKIN", CheinCopy(zh: "活动核销员", en: "Event redeemer"), CheinCopy(zh: "仅负责当前场次核销，不获得成员或财务权限", en: "Handles redemption for the current session only; no member or finance permissions"))
             ]
             : [
-                ("CLUB_CO_OWNER", CheinCopy(zh: "联合主理人", en: "Co-manager"), CheinCopy(zh: "可维护俱乐部资料、成员与活动；不能分配角色", en: "Can maintain club info, members, and events. Can't assign roles.")),
+                ("CLUB_CO_OWNER", CheinCopy(zh: "联合主理人", en: "Co-host"), CheinCopy(zh: "可维护俱乐部资料、成员与活动；不能分配角色", en: "Can maintain club info, members, and events. Can't assign roles.")),
                 ("CLUB_OPERATOR", CheinCopy(zh: "俱乐部运营", en: "Club operations"), CheinCopy(zh: "可管理内容、入会审核与成员通知；活动与现场权限按场次单独委派", en: "Can manage content, join approvals, and member notices. Event and on-site permissions are delegated per session."))
             ]
     }
@@ -599,7 +599,7 @@ struct ClubGroupCodePage: View {
                         VStack(alignment: .leading, spacing: 0) {
                             if live != nil {
                                 ForEach(Array(liveSessions.enumerated()), id: \.offset) { index, item in
-                                    L08OpPickRow(title: item.label) { livePick(item) }
+                                    L08OpPickRow(title: L08LiveText.codeSession(item).text(lang)) { livePick(item) }
                                         .l08OpRise(index)
                                 }
                             } else {
@@ -781,7 +781,7 @@ struct ClubGroupCodePage: View {
 
     private func livePick(_ item: L08CodeSession) {
         liveActivity = item.id
-        name = CheinCopy(zh: item.label, en: item.label)
+        name = L08LiveText.codeSession(item)
         Task { @MainActor in await liveIssue() }
     }
 
@@ -907,13 +907,15 @@ struct ClubGroupCodePage: View {
                     .animation(CheinMotion.glass, value: fading)
                     .padding(.vertical, CheinRadius.xs - 2)
                     .accessibilityLabel(Text(CheinCopy(zh: "团核销码", en: "Group redemption code").text(lang)))
-                // A live code can be a long token; only a short, human-readable one is printed under the picture.
-                Text(code.count <= 12 ? code : "")
-                    .font(.chein(.title2, weight: .bold).monospaced())
-                    .tracking(4)
-                    .foregroundStyle(CheinPaper.ink)
-                    .contentTransition(.numericText())
-                    .animation(CheinMotion.glass, value: code)
+                // A live code is a long signed token: only a short, human-readable one gets its line under the picture.
+                if code.count <= 12 {
+                    Text(code)
+                        .font(.chein(.title2, weight: .bold).monospaced())
+                        .tracking(4)
+                        .foregroundStyle(CheinPaper.ink)
+                        .contentTransition(.numericText())
+                        .animation(CheinMotion.glass, value: code)
+                }
                 Text(CheinCopy(zh: "\(left)s 后自动刷新", en: "Refreshes in \(left)s").text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinPaper.ink2)
@@ -1141,20 +1143,26 @@ struct ClubNotifyPage: View {
             successes += 1
         case .signedOut:
             sending = false
+            if !retry { clearDelivery() }
             session.say(L08MembersCopy.writeFailed(.signedOut))
         case .rejected(let message):
             sending = false
-            if !retry { phase = "normal" }
+            if !retry {
+                phase = "normal"
+                clearDelivery()
+            }
             session.say(message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Not sent") }
                 ?? L08MembersCopy.writeFailed(.rejected(message: nil)))
         case .notSent(let message):
             sending = false
             if !retry {
                 phase = "normal"
+                clearDelivery()
                 invalidatePreview()
             }
-            session.say(message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
-                ?? CheinCopy(zh: "没有发送，请重新预览受众后再发", en: "Not sent. Preview the audience again, then send."))
+            // Our own words, never the server's sentence.
+            _ = message
+            session.say(CheinCopy(zh: "没有发送，请重新预览受众后再发", en: "Not sent. Preview the audience again, then send"))
         case .unknown:
             // Never offer a blind resend: the coordinator keeps this notice locked until its outcome is known.
             sending = false
@@ -1171,7 +1179,9 @@ struct ClubNotifyPage: View {
             session.say(L08MembersCopy.writeFailed(.unknown(message: nil)))
         }
     }
-    private var canSend: Bool { previewed && count > 0 && !sending && !sent }
+    /// Live: the preview answered without a count (`recipientCount` not sent): unknown, never 0 people.
+    private var countUnknown: Bool { data != nil && previewed && liveRecipients == nil }
+    private var canSend: Bool { previewed && (countUnknown || count > 0) && !sending && !sent }
     private var showsForm: Bool { ["normal", "previewed", "sending", "delivered", "partial-failed"].contains(phase) }
 
     var body: some View {
@@ -1324,7 +1334,7 @@ struct ClubNotifyPage: View {
             previewCard
                 .transition(.l08OpRow)
         }
-        if !previewed { bottomBar }
+        if !previewed { sendButton }
         if deliveryStatus != nil {
             delivery
                 .transition(.l08OpRow)
@@ -1349,22 +1359,27 @@ struct ClubNotifyPage: View {
         .animation(CheinMotion.glass, value: bad)
     }
 
+    /// 发送站内通知: in the form until the audience is previewed (about 20 pt under 预览受众, as in the reference), then
+    /// in the bottom bar. Only the bar carries the kit's fade: its band would push the button down inside the form.
+    private var sendButton: some View {
+        L08OpPill(title: CheinCopy(zh: "发送站内通知", en: "Send in-app notice"), kind: .primary, ready: canSend) { send() }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.s)
+            .padding(.bottom, CheinRadius.xs)
+    }
+
     private var bottomBar: some View {
-        VStack(spacing: CheinRadius.xs) {
-            L08OpPill(title: CheinCopy(zh: "发送站内通知", en: "Send in-app notice"), kind: .primary, ready: canSend) { send() }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.s)
-        .padding(.bottom, CheinRadius.xs)
-        .cheinBottomFade(overlapping: CheinRadius.s)
+        sendButton.cheinBottomFade(overlapping: CheinRadius.s)
     }
 
     private var previewCard: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             HStack(alignment: .firstTextBaseline) {
-                L08Text(copy: count == 0 ? CheinCopy(zh: "0 人", en: "0 people") : audiences[audience].0, color: CheinPaper.ink2)
+                L08Text(copy: count == 0 && !countUnknown ? CheinCopy(zh: "0 人", en: "0 people") : audiences[audience].0, color: CheinPaper.ink2)
                 Spacer(minLength: CheinSpace.side)
-                L08Text(copy: count == 0 ? CheinCopy(zh: "该分群暂无成员", en: "This segment has no members yet") : CheinCopy(zh: "\(count) 人", en: "\(count) people"), weight: .bold)
+                if !countUnknown {
+                    L08Text(copy: count == 0 ? CheinCopy(zh: "该分群暂无成员", en: "This segment has no members yet") : CheinCopy(zh: "\(count) 人", en: "\(count) people"), weight: .bold)
+                }
             }
             if count > 0 && data == nil {
                 HStack(spacing: -CheinRadius.xs + 2) {
@@ -1389,7 +1404,10 @@ struct ClubNotifyPage: View {
             L08OpGroupTitle(copy: CheinCopy(zh: "投递状态", en: "Delivery status"), top: CheinRadius.s)
             VStack(spacing: 0) {
                 metric(CheinCopy(zh: "状态", en: "Status"), deliveryStatus ?? CheinCopy(zh: "投递中", en: "Delivering"))
-                metric(CheinCopy(zh: "总人数", en: "Total people"), CheinCopy(zh: "\(total) 人", en: "\(total) people"))
+                // Not known yet (the preview sent no count): left out until the server's campaign says it.
+                if total > 0 || data == nil {
+                    metric(CheinCopy(zh: "总人数", en: "Total people"), CheinCopy(zh: "\(total) 人", en: "\(total) people"))
+                }
             }
             .padding(.vertical, CheinRadius.xs)
             .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.m))
@@ -1523,8 +1541,9 @@ struct ClubNotifyPage: View {
                 case .signedOut:
                     session.say(L08MembersCopy.writeFailed(.signedOut))
                 case .failed(let message):
-                    previewNote = message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
-                        ?? CheinCopy(zh: "受众预览不可用", en: "Audience preview unavailable")
+                    // Our own words, never the server's sentence.
+                    _ = message
+                    previewNote = CheinCopy(zh: "受众预览不可用", en: "Audience preview unavailable")
                 case .unconfirmed:
                     checkNote = nil
                     sendUnconfirmed = true
@@ -1577,7 +1596,7 @@ struct ClubNotifyPage: View {
             }
             if !valid() {
                 session.say(titleBad ? CheinCopy(zh: "标题需为 1–80 字", en: "Title must be 1–80 characters") : CheinCopy(zh: "内容需为 1–1000 字", en: "Content must be 1–1000 characters"))
-            } else if previewed && count == 0 {
+            } else if previewed && count == 0 && !countUnknown {
                 session.say(CheinCopy(zh: "该分群暂无成员", en: "This segment has no members yet"))
             } else {
                 session.say(CheinCopy(zh: "先预览受众，确认发给多少人", en: "Preview the audience first and confirm how many it will reach"))
@@ -1586,7 +1605,8 @@ struct ClubNotifyPage: View {
         }
         let total = count
         pop = L08Dialog(
-            title: CheinCopy(zh: "发送给 \(total) 人？", en: "Send to \(total) people?"),
+            title: countUnknown ? CheinCopy(zh: "发送通知？", en: "Send this notice?")
+                : CheinCopy(zh: "发送给 \(total) 人？", en: "Send to \(total) people?"),
             message: CheinCopy(zh: "发出后不能撤回", en: "Can't be recalled once sent"),
             confirmTitle: CheinCopy(zh: "发送", en: "Send"),
             cancelTitle: L08Strings.cancel,
@@ -1601,13 +1621,19 @@ struct ClubNotifyPage: View {
         )
     }
 
+    /// A refused first send: no 投递状态 card, nothing went out.
+    private func clearDelivery() {
+        deliveryStatus = nil
+        deliveryTotal = 0
+    }
+
     /// Live send: confirms exactly the previewed notice (`api/club/event-notification/send`).
     private func liveSend() {
         guard let data, let board = liveBoard, !sending else { return }
         sending = true
         delivered = 0
         failedCount = 0
-        deliveryTotal = count
+        deliveryTotal = countUnknown ? 0 : count
         deliveryStatus = CheinCopy(zh: "投递中", en: "Delivering")
         phase = "sending"
         let audienceID = ClubNotifyPage.audienceIDs[audience]
@@ -1769,7 +1795,7 @@ struct ClubTransferPage: View {
     static func canTransfer(selected: Int?) -> Bool { selected != nil }
 
     private var chosen: CheinCopy { people[selected ?? 0].0 }
-    private var title: CheinCopy { CheinCopy(zh: "转让主理人", en: "Transfer club manager") }
+    private var title: CheinCopy { CheinCopy(zh: "转让主理人", en: "Transfer host role") }
 
     private func reload() {
         phase = "loading"
@@ -1805,7 +1831,7 @@ struct ClubTransferPage: View {
         case "no-permission":
             L08OpStateBox(
                 symbol: "lock",
-                title: CheinCopy(zh: "仅主理人可转让", en: "Only the owner can transfer"),
+                title: CheinCopy(zh: "仅主理人可转让", en: "Only the host can transfer"),
                 detail: L08RsCopy.membersOnly,
                 primary: CheinCopy(zh: "返回俱乐部", en: "Back to the club")
             ) { session.back() }
@@ -1842,7 +1868,7 @@ struct ClubTransferPage: View {
                 .transition(.opacity)
             } else if done {
                 // zz-club3 `done`: the large title stays; a state-box with the bare check icon and 完成 (data-back).
-                L08Scaffold(title: CheinCopy(zh: "转让主理人", en: "Transfer club manager"), forceBack: true) {
+                L08Scaffold(title: CheinCopy(zh: "转让主理人", en: "Transfer host role"), forceBack: true) {
                     L08OpStateBox(
                         symbol: "checkmark",
                         title: CheinCopy(zh: "已发起转让", en: "Transfer started"),

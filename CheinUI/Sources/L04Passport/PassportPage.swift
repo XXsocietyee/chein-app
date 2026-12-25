@@ -222,7 +222,8 @@ struct PassportPage: View {
         ]
         // A reading the server did not send is left out (no placeholder).
         if let km {
-            items.append(CheinPaperStat(L04Copy.km.text(lang), value: km, unit: "km") { session.open(CheinLink.to("roam-history")) })
+            // The label is the unit (HTML `38.2` over 公里), so the figure has no km beside it.
+            items.append(CheinPaperStat(L04Copy.km.text(lang), value: km) { session.open(CheinLink.to("roam-history")) })
         }
         if let shops {
             items.append(CheinPaperStat(L04Copy.shopCount.text(lang), value: shops) { session.open(CheinLink.to("roam-nearby")) })
@@ -375,7 +376,7 @@ struct PassportPage: View {
         guard let live else { return L04Copy.streakTitle }
         // A streak the server did not send is not shown as 0 days.
         guard let days = live.streakDays else { return CheinCopy(zh: "连续漫游", en: "Roam streak") }
-        return CheinCopy(zh: "连续漫游 \(days) 天", en: "Roam streak \(days) days")
+        return CheinCopy(zh: "连续漫游 \(days) 天", en: "\(days)-day roam streak")
     }
 
     private var streakTomorrow: CheinCopy? {

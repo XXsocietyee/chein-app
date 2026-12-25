@@ -407,16 +407,20 @@ fileprivate struct L01OnbPill: View {
 fileprivate struct L01OnbTopBar: View {
     let step: Int
     @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinSystemBack) private var systemBack
 
     var body: some View {
-        HStack {
-            CheinBackButton { session.back() }
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.16), lineWidth: 0.5))
-            Spacer()
+        // FRAME-STACK-29: on a system push the system back sits in this row's place, over a clear bar.
+        if !systemBack {
+            HStack {
+                CheinBackButton { session.back() }
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.16), lineWidth: 0.5))
+                Spacer()
+            }
+            .frame(minHeight: CheinHit.minimum)
+            .padding(.horizontal, CheinSpace.side)
         }
-        .frame(minHeight: CheinHit.minimum)
-        .padding(.horizontal, CheinSpace.side)
     }
 }
 
@@ -478,12 +482,55 @@ fileprivate struct L01OnbInk: View {
                 .overlay(shape.stroke(CheinColor.primaryText.opacity(0.28), lineWidth: 4).blur(radius: 4).clipShape(shape))
                 .padding(paperEdge ? 3 : 0)
             Text(glyph)
-                .font(.chein(size > 50 ? .title1 : .title2, weight: .black))
-                .fontDesign(.serif)
+                // The kit's seal face (bundled Noto Serif SC Black): the system serif design has no Chinese serif.
+                .font(.cheinSeal(size: size > 50 ? 28 : 22))
                 .foregroundStyle(CheinColor.primaryFill)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
+    }
+}
+
+/// `.onb-h1` / `.onb-h2`: a headline of `\n`-separated lines that stand `size * lineHeight` apart, as the HTML's CSS
+/// line height. The black serif's natural line height is about 1.45 em, so at normal text sizes each line is its own
+/// `Text` in a `VStack` with a scaled negative spacing (the glyphs only overlap the next line's empty leading; nothing
+/// is clipped). At accessibility sizes the lines wrap as one `Text` and keep the natural distance. VoiceOver reads
+/// one header.
+struct L01OnbHeadline: View {
+    let copy: CheinCopy
+    let size: CGFloat
+    /// The CSS `line-height` (a factor of the font size).
+    let lineHeight: CGFloat
+    var tracking: CGFloat = 0
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .largeTitle) private var scale: CGFloat = 1
+
+    /// The natural line height of the bundled black serif, in em.
+    static let natural: CGFloat = 1.45
+
+    var body: some View {
+        let text = copy.text(lang)
+        let lines = text.components(separatedBy: "\n")
+        Group {
+            if typeSize.isAccessibilitySize || lines.count < 2 {
+                line(text)
+            } else {
+                VStack(alignment: .leading, spacing: min(0, (lineHeight - Self.natural) * size * scale)) {
+                    ForEach(Array(lines.enumerated()), id: \.offset) { _, part in line(part) }
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(lines.joined(separator: lang == .en ? " " : "")))
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private func line(_ value: String) -> some View {
+        Text(value)
+            .font(.cheinSerif(size, relativeTo: .largeTitle))
+            .tracking(tracking)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -508,13 +555,12 @@ struct OnbHeroPage: View {
                     .l01OnbRise(1)
                     .padding(.bottom, 14)
                 // `.onb-h1`: 800 40 px / 1.12 — larger than the 34 pt large-title token.
-                L01Text(CheinCopy(zh: "你的城市，\n还在雾里。", en: "Your city is\nstill in the fog."))
-                    .font(.cheinSerif(40, relativeTo: .largeTitle)) // `.onb-h1` 40 px serif 900
+                L01OnbHeadline(copy: CheinCopy(zh: "你的城市，\n还在雾里。", en: "Your city is\nstill in the fog."),
+                               size: 40, lineHeight: 1.12)
                     .foregroundStyle(CheinColor.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
                     .l01OnbRise(2)
                     .padding(.bottom, 12)
-                L01Text(CheinCopy(zh: "走到哪里，就在哪里盖一枚印。", en: "Wherever you walk, leave a seal."))
+                L01Text(CheinCopy(zh: "走到哪里，就在哪里盖一枚印。", en: "Wherever you walk, leave a stamp."))
                     .font(.chein(.body))
                     .lineSpacing(4) // a1 `.onb-sub`: 17 px, #D8CFC2
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.86))
@@ -678,7 +724,7 @@ struct OnbLocationPage: View {
         case "loc-allowed":
             heading(
                 CheinCopy(zh: "雾，开始散了", en: "The fog is lifting"),
-                CheinCopy(zh: "在你站的地方，盖第一枚印。", en: "Stamp your first seal where you stand.")
+                CheinCopy(zh: "在你站的地方，盖第一枚印。", en: "Get your first stamp where you stand.")
             )
             preview.l01OnbRise(1)
             allowedStatus
@@ -688,11 +734,11 @@ struct OnbLocationPage: View {
         case "loc-reduced":
             heading(
                 CheinCopy(zh: "你开启的是大致位置", en: "You chose approximate location"),
-                CheinCopy(zh: "照样能玩，少数玩法要精确位置。", en: "You can still play; a few modes need precise location.")
+                CheinCopy(zh: "照样能玩，少数玩法要精确位置。", en: "You can still play; a few games need precise location.")
             )
             preview.l01OnbRise(1)
             capabilityList(yes: [
-                CheinCopy(zh: "盖下你所在街区的印章", en: "Stamp the neighbourhood you're in"),
+                CheinCopy(zh: "盖下你所在街区的印章", en: "Stamp the neighborhood you're in"),
                 CheinCopy(zh: "按街区粗略点亮迷雾", en: "Clear the fog roughly, block by block"),
                 CheinCopy(zh: "浏览附近的主题和活动", en: "Browse themes and events nearby")
             ], no: [
@@ -709,7 +755,7 @@ struct OnbLocationPage: View {
             capabilityList(yes: [
                 CheinCopy(zh: "选一座城市，在地图上自由漫游", en: "Pick a city and roam the map freely"),
                 CheinCopy(zh: "浏览主题、活动和俱乐部", en: "Browse themes, events and clubs"),
-                CheinCopy(zh: "选你现在所在的区，盖一枚起点印", en: "Choose the district you're in and stamp a starter seal")
+                CheinCopy(zh: "选你现在所在的区，盖一枚起点印", en: "Choose the district you're in and get a starter stamp")
             ], no: [
                 CheinCopy(zh: "边走边点亮迷雾、到站打卡", en: "Clear fog as you walk, or check in at stops")
             ])
@@ -729,12 +775,12 @@ struct OnbLocationPage: View {
         VStack(spacing: 10) {
             switch bodyState {
             case "loc-allowed":
-                L01OnbPill(title: CheinCopy(zh: "盖第一枚印", en: "Stamp your first seal")) {
+                L01OnbPill(title: CheinCopy(zh: "盖第一枚印", en: "Get your first stamp")) {
                     session.autoAdvance = false
                     session.open(CheinLink.to("onb-stamp"))
                 }
             case "loc-reduced":
-                L01OnbPill(title: CheinCopy(zh: "打开精确位置", en: "Turn On Precise Location")) {
+                L01OnbPill(title: CheinCopy(zh: "打开精确位置", en: "Turn on precise location")) {
                     session.setState("onb-location", "loc-precise")
                 }
                 L01OnbPill(title: CheinCopy(zh: "先用大致位置继续", en: "Continue with approximate location"), kind: .secondary, haptic: .light) {
@@ -747,7 +793,7 @@ struct OnbLocationPage: View {
                     session.open(CheinLink.to("onb-stamp"))
                 }
                 if loginHost.isPreview {
-                    L01OnbPill(title: CheinCopy(zh: "去设置开启", en: "Turn On in Settings"), kind: .secondary, haptic: .light) {
+                    L01OnbPill(title: CheinCopy(zh: "去设置开启", en: "Turn on in Settings"), kind: .secondary, haptic: .light) {
                         session.toast(CheinCopy(zh: "演示：将打开「设置 › 城瘾 › 位置」", en: "Demo: this would open Settings › Chein › Location"))
                     }
                 }
@@ -844,7 +890,8 @@ struct OnbLocationPage: View {
             text = CheinCopy(zh: "预览：边走边散的雾", en: "Preview: the fog lifts as you walk")
         }
         return HStack(spacing: 6) {
-            Image(systemName: symbol).font(.chein(.caption, weight: .semibold))
+            // The HTML's filled drop pin (the same drawing as the onb-hero chip), not the needle `mappin`.
+            if symbol == "mappin" { L01APin(style: .caption) } else { Image(systemName: symbol).font(.chein(.caption, weight: .semibold)) }
             L01Text(text).font(.chein(.caption, weight: .semibold))
         }
         .foregroundStyle(ok ? CheinColor.success : CheinColor.textPrimary)
@@ -939,8 +986,10 @@ struct OnbLocationPage: View {
 
     private func whyRow(_ symbol: String, _ title: CheinCopy, _ badge: CheinCopy?, _ detail: CheinCopy, tint: Bool) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol)
-                .font(.chein(.body, weight: .semibold))
+            Group {
+                // The HTML's filled drop pin (the same drawing as the onb-hero chip), not the needle `mappin`.
+                if symbol == "mappin" { L01APin(style: .body) } else { Image(systemName: symbol).font(.chein(.body, weight: .semibold)) }
+            }
                 .foregroundStyle(tint ? CheinColor.accent : CheinColor.textPrimary.opacity(0.72))
                 .frame(width: L01OnbM.whyIcon, height: L01OnbM.whyIcon)
                 .background(tint ? CheinColor.accent.opacity(0.18) : CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.s))
@@ -1356,13 +1405,12 @@ struct OnbStampPage: View {
                 L01OnbTopBar(step: 3)
                 VStack(alignment: .leading, spacing: 0) {
                     location.l01OnbRise(0)
-                    L01Text(manual
-                        ? CheinCopy(zh: "从这里开始，\n盖下第一枚印", en: "Start here:\nstamp your first seal.")
-                        : CheinCopy(zh: "在你站的地方，\n盖下第一枚印", en: "Where you stand,\nstamp your first seal."))
-                        .font(.cheinSerif(34, relativeTo: .largeTitle))
-                        .tracking(0.5)
+                    // `.onb-h2`: 800 34 px / 1.18.
+                    L01OnbHeadline(copy: manual
+                        ? CheinCopy(zh: "从这里开始，\n盖下第一枚印", en: "Start here:\nget your first stamp.")
+                        : CheinCopy(zh: "在你站的地方，\n盖下第一枚印", en: "Where you stand,\nget your first stamp."),
+                                   size: 34, lineHeight: 1.18, tracking: 0.5)
                         .foregroundStyle(CheinColor.textPrimary)
-                        .accessibilityAddTraits(.isHeader)
                         .padding(.bottom, 10)
                         .l01OnbRise(1)
                     L01Text(sub)
@@ -1414,9 +1462,9 @@ struct OnbStampPage: View {
         case "stamp-manual":
             CheinCopy(zh: "这是一枚起点印，不需要定位。开启定位后，走过的街道会自己亮起来。", en: "This is a starter stamp, no location needed. Turn on location and the streets you walk will light up by themselves.")
         case "stamp-approx":
-            CheinCopy(zh: "大致位置就够了：这一枚属于你所在的整个街区。", en: "Approximate is enough: this stamp covers your whole neighbourhood.")
+            CheinCopy(zh: "大致位置就够了：这一枚属于你所在的整个街区。", en: "Approximate is enough: this stamp covers your whole neighborhood.")
         default:
-            CheinCopy(zh: "不用走路。这一枚，属于你此刻所在的街区。", en: "No walking needed. This one belongs to the neighbourhood you're in right now.")
+            CheinCopy(zh: "不用走路。这一枚，属于你此刻所在的街区。", en: "No walking needed. This one belongs to the neighborhood you're in right now.")
         }
     }
 
@@ -1513,7 +1561,7 @@ struct OnbStampPage: View {
                 CheinRadius.continuous(4)
                     .fill(CheinColor.textPrimary)
                     .frame(width: CheinSpace.side, height: CheinSpace.side)
-                L01Text(CheinCopy(zh: "漫游护照 1 枚", en: "Roam Passport · 1 stamp"))
+                L01Text(CheinCopy(zh: "漫游护照 1 枚", en: "Roam passport · 1 stamp"))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
             }
@@ -1551,7 +1599,7 @@ struct OnbStampPage: View {
                     .accessibilityAddTraits(.isImage)
                     .accessibilityLabel(Text(CheinCopy(
                         zh: "漫游护照：1 枚印章，\(d.name.zh)",
-                        en: "Roam Passport: 1 stamp, \(d.name.en)"
+                        en: "Roam passport: 1 stamp, \(d.name.en)"
                     ).text(lang)))
                     .padding(.bottom, 22)
                     .l01OnbRise(0)
@@ -1572,7 +1620,7 @@ struct OnbStampPage: View {
                 .padding(.bottom, 22)
                 .l01OnbRise(2)
                 VStack(spacing: 10) {
-                    L01OnbPill(title: CheinCopy(zh: "去漫游", en: "Go Roam")) {
+                    L01OnbPill(title: CheinCopy(zh: "去漫游", en: "Go roam")) {
                         // the passport now belongs to a brand-new player with 1 stamp: land on 漫游 › 漫游护照
                         session.firstPassport = true
                         session.roamTab = 1
@@ -1960,7 +2008,7 @@ fileprivate struct L01OnbPassport: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                L01Text(CheinCopy(zh: "漫游护照", en: "Roam Passport"))
+                L01Text(CheinCopy(zh: "漫游护照", en: "Roam passport"))
                     .font(.chein(.body, weight: .heavy))
                     .tracking(2)
                 Spacer(minLength: CheinRadius.xs)
@@ -2106,8 +2154,7 @@ fileprivate struct L01OnbHoldSeal: View {
                 ghost.stroke(CheinColor.textPrimary.opacity(0.75), style: StrokeStyle(lineWidth: 2.5, dash: [6, 4]))
                     .padding(1.25)
                 Text(glyph)
-                    .font(.chein(.largeTitle, weight: .black))
-                    .fontDesign(.serif)
+                    .font(.cheinSeal(size: 34)) // the kit's seal face, as the HTML's heavy serif
                     .foregroundStyle(CheinColor.primaryFill.opacity(0.82))
                     .scaleEffect(1.25)
             }
@@ -2189,8 +2236,7 @@ fileprivate struct L01OnbSealFace: View {
                 .overlay(ink.stroke(CheinColor.primaryText.opacity(0.3), lineWidth: 8).blur(radius: 8).clipShape(ink))
                 .padding(5)
             Text(glyph)
-                .font(.chein(.largeTitle, weight: .black))
-                .fontDesign(.serif)
+                .font(.cheinSeal(size: 34)) // the kit's seal face, as the HTML's heavy serif
                 .foregroundStyle(CheinColor.primaryFill)
                 .scaleEffect(1.8)
                 .offset(y: -6)

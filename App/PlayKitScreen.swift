@@ -27,6 +27,8 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     @State var selected = Set<String>()
     @State var answers: [String: String] = [:]
     @State var profileStep = 0
+    /// Profile: the written question that holds the keyboard, so 下一题 keeps it open on the next one.
+    @FocusState var profileFocus: String?
     @State var avatarURL = ""
     @State var dirty = false
     @State var reasoningFeedback = PlayKitReasoningFeedbackState()
@@ -119,6 +121,16 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
             }
         }
         .onDisappear { clearTransient() }
+    }
+    /// The page's own reload (the same authoritative refresh as pull to refresh), for a kit's way on
+    /// (accusation without a published write, compare 加载失败). No new request.
+    var nativeReload: () -> Void {
+        {
+            Task {
+                guard model.pending == nil, model.isCurrent, model.phase != "submitting" else { return }
+                await model.refreshAuthoritative()
+            }
+        }
     }
     /// A nested review sheet only when the kit itself is not already the sheet.
     private var stackedReview: Binding<PlayKitActionReview?> {

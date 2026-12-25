@@ -62,7 +62,8 @@ struct L17Dialog: Equatable {
 enum L17Presented: Identifiable, Equatable {
     case menu(L17Menu)
     /// `friend`: the live theme 发给朋友 sends; nil for every other share (a poster line, a template, a project).
-    case share(String, friend: CheinSendToChatRequest? = nil)
+    /// `link`: the page's own link when it has one (a template, an article); nil shares the app's link, as before.
+    case share(String, friend: CheinSendToChatRequest? = nil, link: String? = nil)
     case audit(String)
     case appeal(String)
     case clubs

@@ -40,6 +40,11 @@ public struct ClubEventMonth: Hashable {
         guard (1970...9999).contains(year), (1...12).contains(month) else { return nil }
         self.year = year; self.month = month
     }
+    /// "yyyy-MM", as `key` writes it.
+    public init?(key: String) {
+        guard key.count == 7, let day = ClubEventDay(source: key + "-01") else { return nil }
+        self.init(year: day.year, month: day.month)
+    }
     public init(now: Date = Date(), timeZone: TimeZone = .current) {
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = timeZone
         let parts = calendar.dateComponents([.year, .month], from: now)

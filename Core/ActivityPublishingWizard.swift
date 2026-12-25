@@ -235,7 +235,7 @@ public enum ActivityPublishingWizard {
             && !draft.categoryIDs.isEmpty && draft.categoryIDs.allSatisfy { $0 > 0 }
     }
     private static func content(_ draft: ActivityPublishDraft) -> Bool {
-        filled(draft.description) && filled(draft.coverURL) && draft.playTemplateID != nil
+        filled(draft.description) && filled(draft.coverURL)
     }
     private static func tickets(_ draft: ActivityPublishDraft) -> Bool {
         guard let span = window(draft),
@@ -256,7 +256,6 @@ public enum ActivityPublishingWizard {
             return nil
         case 1:
             if !filled(draft.description) { return "description" }
-            if draft.playTemplateID == nil { return "templateId" }
             if !filled(draft.coverURL) { return "imgUrl" }
             return nil
         default:

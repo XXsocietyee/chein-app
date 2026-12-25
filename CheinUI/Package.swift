@@ -32,7 +32,7 @@ let package = Package(
         .library(name: "L21Collect", targets: ["L21Collect"]),
     ],
     targets: [
-        .target(name: "CheinAssets", path: "Sources/CheinAssets", resources: [.copy("assets")], swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "CheinAssets", dependencies: ["CheinDesign"], path: "Sources/CheinAssets", resources: [.copy("assets")], swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "CheinRoute", dependencies: ["CheinDesign"], path: "Sources/CheinRoute", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "CheinApp", dependencies: ["CheinDesign", "CheinRoute", "L01Frame", "L02Discover", "L03RoamLive", "L04Passport", "L05Journey", "L06Messages", "L07Discord", "L08Clubs", "L09ClubOffice", "L10Teams", "L11Checkout", "L12Passes", "L13Orders", "L14Wallet", "L15Account", "L16Growth", "L17Topics", "L18Publish", "L19Games", "L20Play", "L21Collect"], path: "Sources/CheinApp", swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "CheinAppTests", dependencies: ["CheinApp"], path: "Tests/CheinAppTests", swiftSettings: [.swiftLanguageMode(.v5)]),
@@ -62,7 +62,7 @@ let package = Package(
         .testTarget(name: "L11CheckoutTests", dependencies: ["L11Checkout"], path: "Tests/L11CheckoutTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "L12Passes", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L12Passes", exclude: ["pages.txt", "host-states.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L12PassesTests", dependencies: ["L12Passes"], path: "Tests/L12PassesTests", swiftSettings: [.swiftLanguageMode(.v5)]),
-        .target(name: "L13Orders", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L13Orders", exclude: ["pages.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "L13Orders", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L13Orders", exclude: ["pages.txt", "host-states.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L13OrdersTests", dependencies: ["L13Orders"], path: "Tests/L13OrdersTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "L14Wallet", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L14Wallet", exclude: ["pages.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L14WalletTests", dependencies: ["L14Wallet"], path: "Tests/L14WalletTests", swiftSettings: [.swiftLanguageMode(.v5)]),

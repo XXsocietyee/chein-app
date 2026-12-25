@@ -602,7 +602,8 @@ struct L19StoryHostPage: View {
     var body: some View {
         #if DEBUG
         if CheinData.samplesAllowed {
-            sample
+            // native-ok: review page only; the chapter's own Close is its way out, as in the app's cover.
+            sample.cheinHidesSystemBack()
         } else {
             unavailable
         }

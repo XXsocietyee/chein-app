@@ -159,7 +159,8 @@ public final class L09ClubOfficeFixtureData: L09ClubOfficeData, L09PayoutData, L
     }
 
     nonisolated static func club(_ node: CheinFixtureNode) -> L09OwnedClub {
-        L09OwnedClub(id: node.int("id"), name: node.str("name"), memberCount: node["memberCount"]?.intValue)
+        L09OwnedClub(id: node.int("id"), name: node.str("name"), memberCount: node["memberCount"]?.intValue,
+                     logoURL: node.optStr("logo"), pendingRequests: node.optInt("pendingJoinRequestCount"))
     }
 
     nonisolated static func summary(_ node: CheinFixtureNode) -> L09LiveSummary {

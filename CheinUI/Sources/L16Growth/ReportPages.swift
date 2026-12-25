@@ -1055,7 +1055,7 @@ struct ReportPage: View {
                 }
             }
         case "failed":
-            L16RepResult(kind: .bad, title: CheinCopy(zh: "举报没有提交成功", en: "Report couldn't be submitted"), detail: liveFailure ?? CheinCopy(zh: "说明里包含无法识别的内容，请修改后再试", en: "The description contains unrecognizable content. Edit it and try again")) {
+            L16RepResult(kind: .bad, title: CheinCopy(zh: "举报没有提交成功", en: "Report couldn't be submitted"), detail: liveFailure ?? CheinCopy(zh: "说明里包含无法识别的内容，请修改后再试", en: "The description contains unrecognizable content. Edit it and try again.")) {
                 L16RepPill(CheinCopy(zh: "返回修改", en: "Back to edit").text(lang), haptic: .selection) { go("form") }
                 L16RepPill(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary, haptic: .selection) { bus.pop() }
             }
@@ -1353,6 +1353,17 @@ enum L16ReportDate {
         guard parts.count == 3 else { return stamp }
         return "\(parts[1])/\(parts[2])"
     }
+
+    /// `report-list`: the date of a `yyyy-MM-dd …` stamp (as `MemberReportProgressTime.display` writes it), short:
+    /// 12月12日 前出结论 / Due Dec 12. A stamp that cannot be read gives nil, so the part is left away.
+    static func due(_ stamp: String) -> CheinCopy? {
+        let day = stamp.split(separator: " ").first.map(String.init) ?? ""
+        let parts = day.split(separator: "-").map(String.init)
+        guard parts.count == 3, parts[0].count == 4, parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isASCII) && $0.allSatisfy(\.isNumber) }),
+              let month = Int(parts[1]), let date = Int(parts[2]), (1...12).contains(month), (1...31).contains(date) else { return nil }
+        let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        return CheinCopy(zh: "\(month)月\(date)日 前出结论", en: "Due \(names[month - 1]) \(date)")
+    }
 }
 
 struct ReportListPage: View {
@@ -1414,7 +1425,7 @@ struct ReportListPage: View {
                 case "not-open":
                     CheinUnavailable()
                 case "error":
-                    L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报记录加载失败", en: "Report history failed to load"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
+                    L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报记录加载失败", en: "Couldn't load report history"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
                         if L16Live.data != nil, state == "normal" { liveTick += 1; return }
                         withAnimation(reduceMotion ? nil : CheinMotion.push) { phase = "normal" }
                     }
@@ -1424,8 +1435,8 @@ struct ReportListPage: View {
                     VStack(alignment: .leading, spacing: CheinRadius.s + CheinRadius.xs / 4) {
                         L16RepTabs(titles: [
                             CheinCopy(zh: "全部", en: "All"),
-                            CheinCopy(zh: "处理中", en: "Processing"),
-                            CheinCopy(zh: "已有结论", en: "Concluded"),
+                            CheinCopy(zh: "处理中", en: "In progress"),
+                            CheinCopy(zh: "已有结论", en: "Decided"),
                         ], index: $tab)
                         list
                             .id(tab)
@@ -1504,7 +1515,7 @@ struct ReportListPage: View {
                     L16DotStatus(
                         word: report.stage.text(lang),
                         tone: report.tone.color,
-                        rest: [L16ReportDate.short(report.created), report.eta?.text(lang) ?? ""]
+                        rest: [L16ReportDate.short(report.created), report.due?.text(lang) ?? ""] // the list's short form; the detail keeps eta
                     )
                 }
                 Image(systemName: "chevron.right")
@@ -1660,7 +1671,7 @@ struct ReportDetailPage: View {
                 case "not-open":
                     CheinUnavailable()
                 case "error":
-                    L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报进度加载失败", en: "Report progress failed to load"), detail: CheinCopy(zh: "服务暂时不可用", en: "Service temporarily unavailable"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
+                    L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报进度加载失败", en: "Couldn't load report progress"), detail: CheinCopy(zh: "服务暂时不可用", en: "Service temporarily unavailable"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
                         if Self.readsLive { liveTick += 1; return }
                         withAnimation(reduceMotion ? nil : CheinMotion.push) { phase = "normal" }
                     }

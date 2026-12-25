@@ -108,7 +108,7 @@ import L05Journey
                 name: badge.badgeName, nameEn: badge.nameEn,
                 track: ObjectBadgePresentation.track(category: badge.category),
                 statement: badge.statement, condition: badge.unlockHint,
-                obtained: badge.unlocked ? badge.unlockTime : nil, locked: !badge.unlocked,
+                obtained: badge.unlocked ? CheinZone.wallText(badge.unlockTime, in: CheinZone.player) : nil, locked: !badge.unlocked,
                 image: Self.approved(badge.iconURL, origins: origins)))
         }
         for (index, medal) in (wall.medals ?? []).enumerated() {
@@ -116,7 +116,7 @@ import L05Journey
                 id: "medal.\(index).\(medal.badgeCode)", code: medal.badgeCode,
                 family: medal.isAchievement ? .achievement : .city,
                 name: medal.medalName, nameEn: "", track: 0, statement: "",
-                condition: medal.displayCondition, obtained: medal.getTime, locked: false,
+                condition: medal.displayCondition, obtained: CheinZone.wallText(medal.getTime, in: CheinZone.player), locked: false,
                 image: Self.approved(medal.medalImage, origins: origins)))
         }
         if badges.isEmpty && !wall.isPartial { return .empty }

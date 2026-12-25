@@ -172,21 +172,30 @@ struct L19FinishRecordView: View {
 
     /// `finish(ended)` top: back on the left, share on the right.
     private func topBar(title: String, picture: L19SharePicture.Made?, link: String?) -> some View {
-        HStack {
-            CheinBackButton { model.back() }
-                .background(.ultraThinMaterial, in: Circle())
-            Spacer(minLength: CheinSpace.side)
-            L19FinishShareButton(preview: title, picture: picture, link: link) {
-                Image(systemName: "square.and.arrow.up")
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+        CheinPageRow {
+            shareButton(title: title, picture: picture, link: link, glass: false)
+        } row: {
+            HStack {
+                CheinBackButton { model.back() }
                     .background(.ultraThinMaterial, in: Circle())
+                Spacer(minLength: CheinSpace.side)
+                shareButton(title: title, picture: picture, link: link, glass: true)
             }
-            .buttonStyle(L19Press())
-            .accessibilityLabel(Text(L19Copy.share.text(lang)))
+            .frame(minHeight: CheinSpace.rowHeight)
         }
-        .frame(minHeight: CheinSpace.rowHeight)
+    }
+
+    /// `glass`: the drawn row's own circle; in the system bar the system draws the glass.
+    private func shareButton(title: String, picture: L19SharePicture.Made?, link: String?, glass: Bool) -> some View {
+        L19FinishShareButton(preview: title, picture: picture, link: link) {
+            Image(systemName: "square.and.arrow.up")
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background { if glass { Circle().fill(.ultraThinMaterial) } }
+        }
+        .buttonStyle(L19Press())
+        .accessibilityLabel(Text(L19Copy.share.text(lang)))
     }
 
     /// The last chapter's picture as the card, only when there is one.
@@ -287,10 +296,16 @@ struct L19FinishRecordView: View {
         }
     }
 
+    /// What 查看成绩 hands to journey-report: this play's own id, and the registration when the opener knew it
+    /// (its 同行席位 row).
+    nonisolated static func reportParams(_ params: [String: String]) -> [String: String] {
+        params.filter { ["activityId", "topicId", "registrationId"].contains($0.key) }
+    }
+
     /// `finish(ended)`'s dock. Cleared: 查看成绩 (journey-report for this play's own id) over a plain 继续 (back).
     /// Ended, or no play to report on: 继续 alone.
     private var dock: some View {
-        let report = model.routeParams.filter { $0.key == "activityId" || $0.key == "topicId" }
+        let report = Self.reportParams(model.routeParams)
         let scoped = L19PlayScope.from(params: model.routeParams) != nil || sample != nil
         return VStack(spacing: CheinSpace.side / 2) {
             if scoped, !ended {

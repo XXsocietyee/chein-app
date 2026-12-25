@@ -214,9 +214,14 @@ public struct L17LiveProject: Sendable, Identifiable {
     public let invite: Bool
     /// The row's cover (`L17LiveCover.address` of the server's `cover`); nil draws the symbol tile.
     public let cover: String?
+    /// `when` in English (`L17LiveWhen`); nil uses `when`.
+    public let whenEN: String?
+    /// False when the server sent no sign-up / view count: the page leaves the figure out (never 0).
+    public let signupsKnown: Bool
+    public let viewsKnown: Bool
 
     public init(id: Int, kind: String, title: String, state: String?, stateText: String, when: String, address: String?, signups: Int, views: Int, invite: Bool,
-                cover: String? = nil) {
+                cover: String? = nil, whenEN: String? = nil, signupsKnown: Bool = true, viewsKnown: Bool = true) {
         self.id = id
         self.kind = kind
         self.title = title
@@ -228,6 +233,110 @@ public struct L17LiveProject: Sendable, Identifiable {
         self.views = views
         self.invite = invite
         self.cover = cover
+        self.whenEN = whenEN
+        self.signupsKnown = signupsKnown
+        self.viewsKnown = viewsKnown
+    }
+}
+
+/// The date line of a live 我的项目 row in the approved forms: a route's days `12月13日 – 1月31日` / `Dec 13 – Jan 31`
+/// (no year, China days as sent); an event's start `12月12日 19:30` / `Dec 12, 19:30`, with its end `19:30—21:30` on
+/// the same day. The server's times are China time; an event's time is shown in `zone` (the phone's). A day without a
+/// time (or 00:00) gets no time. Unreadable values and an end without a start are left out.
+public enum L17LiveWhen {
+    static let china: TimeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: 8 * 3600)!
+    private static let months: [String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+    /// The moment and whether it carries a time; nil for an unreadable value.
+    static func parse(_ raw: String?) -> (date: Date, timed: Bool)? {
+        let text: String = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "T", with: " ")
+        guard text.count >= 10 else { return nil }
+        let dayPart: String = String(text.prefix(10))
+        let rest: String = String(text.dropFirst(10)).trimmingCharacters(in: .whitespaces)
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.calendar = Calendar(identifier: .gregorian)
+        format.timeZone = china
+        format.dateFormat = "yyyy-MM-dd"
+        guard let day: Date = format.date(from: dayPart) else { return nil }
+        guard rest.count >= 5 else { return (day, false) }
+        let clock: String = String(rest.prefix(5))
+        format.dateFormat = "yyyy-MM-dd HH:mm"
+        guard clock != "00:00", let instant: Date = format.date(from: dayPart + " " + clock) else { return (day, false) }
+        return (instant, true)
+    }
+
+    static func day(_ date: Date, zone: TimeZone) -> (zh: String, en: String) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let parts: DateComponents = calendar.dateComponents([.month, .day], from: date)
+        let month: Int = parts.month ?? 1
+        let dayOfMonth: Int = parts.day ?? 1
+        return ("\(month)月\(dayOfMonth)日", "\(months[max(0, min(11, month - 1))]) \(dayOfMonth)")
+    }
+
+    static func clock(_ date: Date, zone: TimeZone) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let parts: DateComponents = calendar.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+    }
+
+    public static func label(start: String?, end: String?, kind: String, zone: TimeZone) -> (zh: String, en: String) {
+        guard let first = parse(start) else { return ("", "") }
+        let last: (date: Date, timed: Bool)? = parse(end)
+        // A route's window is days; an event's untimed start is a day too.
+        guard kind == "activity", first.timed else {
+            let a: (zh: String, en: String) = day(first.date, zone: china)
+            guard let last else { return a }
+            let b: (zh: String, en: String) = day(last.date, zone: china)
+            if a == b || last.date < first.date { return a }
+            return ("\(a.zh) – \(b.zh)", "\(a.en) – \(b.en)")
+        }
+        let a: (zh: String, en: String) = day(first.date, zone: zone)
+        let t1: String = clock(first.date, zone: zone)
+        guard let last, last.date > first.date else { return ("\(a.zh) \(t1)", "\(a.en), \(t1)") }
+        let b: (zh: String, en: String) = day(last.date, zone: last.timed ? zone : china)
+        guard last.timed else {
+            if a == b { return ("\(a.zh) \(t1)", "\(a.en), \(t1)") }
+            return ("\(a.zh) \(t1) – \(b.zh)", "\(a.en), \(t1) – \(b.en)")
+        }
+        let t2: String = clock(last.date, zone: zone)
+        if a == b { return ("\(a.zh) \(t1)—\(t2)", "\(a.en), \(t1)—\(t2)") }
+        return ("\(a.zh) \(t1) – \(b.zh) \(t2)", "\(a.en), \(t1) – \(b.en), \(t2)")
+    }
+}
+
+/// A ledger row's day: 今天 / 昨天, else `12月3日` / `Dec 3` (no time, no year), as the approved rows write it. A time is
+/// shown in `zone` (the phone's); a day without a time is that day as sent (China). Nil date: no label.
+public enum L17LiveDay {
+    private static let months: [String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+    public static func label(_ date: Date?, timed: Bool, now: Date = Date(), zone: TimeZone = .current) -> (zh: String, en: String) {
+        guard let date else { return ("", "") }
+        var local = Calendar(identifier: .gregorian)
+        local.timeZone = zone
+        var own = Calendar(identifier: .gregorian)
+        own.timeZone = timed ? zone : L17LiveWhen.china
+        let day: DateComponents = own.dateComponents([.year, .month, .day], from: date)
+        let today: DateComponents = local.dateComponents([.year, .month, .day], from: now)
+        let before: Date = local.date(byAdding: .day, value: -1, to: now) ?? now
+        let yesterday: DateComponents = local.dateComponents([.year, .month, .day], from: before)
+        func same(_ a: DateComponents, _ b: DateComponents) -> Bool { a.year == b.year && a.month == b.month && a.day == b.day }
+        if same(day, today) { return ("今天", "Today") }
+        if same(day, yesterday) { return ("昨天", "Yesterday") }
+        let month: Int = day.month ?? 1
+        let dayOfMonth: Int = day.day ?? 1
+        return ("\(month)月\(dayOfMonth)日", "\(months[max(0, min(11, month - 1))]) \(dayOfMonth)")
+    }
+}
+
+/// Parts of a line joined with ` · `; empty parts are left out (never a leftover dot).
+public enum L17LiveJoin {
+    public static func line(_ parts: [String]) -> String {
+        parts.map { (part: String) -> String in part.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { (part: String) -> Bool in !part.isEmpty }
+            .joined(separator: " · ")
     }
 }
 
@@ -598,6 +707,9 @@ enum L17LiveCache {
         return nil
     }
 
+    /// The statuses `L17StatusCopy` has words for.
+    static let knownStatuses: Set<String> = ["进行中", "报名中", "已上架", "审核中", "未通过", "草稿", "已下架", "已取消", "已结束", "未开始"]
+
     static func projectStatus(_ live: L17LiveProject) -> String {
         switch live.state {
         case "draft": return "草稿"
@@ -610,7 +722,10 @@ enum L17LiveCache {
             if live.kind == "template" { return "已上架" }
             return live.kind == "activity" ? "报名中" : "进行中"
         default:
-            return live.stateText.isEmpty ? "未知" : live.stateText
+            // A label we have our own words for (已取消, 进行中 …) keeps them; any other server text reads 状态未知 /
+            // Status unknown, never the server's words (nor Chinese in English).
+            let text: String = live.stateText.trimmingCharacters(in: .whitespacesAndNewlines)
+            return knownStatuses.contains(text) ? text : "未知"
         }
     }
 
@@ -628,7 +743,7 @@ enum L17LiveCache {
             kind: live.kind,
             title: copy(live.title),
             status: live.invite ? "招募中" : status,
-            when: copy(live.when),
+            when: L17Copy(live.when, live.whenEN ?? live.when),
             address: live.address.map { copy($0) },
             signups: live.signups,
             views: live.views,
@@ -639,7 +754,9 @@ enum L17LiveCache {
             sold: live.signups,
             symbol: symbol,
             // A server address, or (scripted host rows) a bundled picture; anything else keeps the symbol tile.
-            liveCover: L17LiveCover.address(live.cover) ?? L17Pic.usable(live.cover)
+            liveCover: L17LiveCover.address(live.cover) ?? L17Pic.usable(live.cover),
+            signupsKnown: live.signupsKnown,
+            viewsKnown: live.viewsKnown
         )
     }
 

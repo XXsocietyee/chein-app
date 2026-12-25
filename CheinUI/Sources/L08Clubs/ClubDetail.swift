@@ -135,6 +135,17 @@ struct ClubDetailPage: View {
         sheet = nil
     }
 
+    /// QA-390: a menu row that closes its sheet acts only after the sheet is gone. The system drops, without a word, a
+    /// dialog or sheet that is presented while another one is still closing (举报, 退出俱乐部, 拉黑作者, 分享).
+    private func afterClosing(_ items: [L08DtMenuItem]) -> [L08DtMenuItem] {
+        items.map { (item: L08DtMenuItem) -> L08DtMenuItem in
+            guard item.closes else { return item }
+            return L08DtMenuItem(title: item.title, symbol: item.symbol, destructive: item.destructive, haptic: item.haptic) {
+                afterSheet = item.run
+            }
+        }
+    }
+
     private func popSheet() {
         if !sheetPile.isEmpty { sheetPile.removeLast() }
     }
@@ -1517,7 +1528,7 @@ struct ClubDetailPage: View {
                     HStack(spacing: CheinRadius.xs / 2) {
                         Image(systemName: "mappin")
                             .font(.chein(.caption))
-                        Text(CheinCopy(zh: "\(event.address.zh) · \(event.category.zh)", en: "\(event.address.en) · \(event.category.en)").text(lang))
+                        Text(L08LiveText.joined([event.address, event.category]).text(lang))
                             .font(.chein(.footnote))
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -2717,7 +2728,7 @@ struct ClubDetailPage: View {
     private var joinBar: some View {
         let pending = role.kind == "pending"
         let title: CheinCopy = {
-            if pending { return CheinCopy(zh: "等待主理人审核", en: "Awaiting club manager review") }
+            if pending { return CheinCopy(zh: "等待主理人审核", en: "Awaiting host review") }
             if joinPhase == 2 { return CheinCopy(zh: "已加入", en: "Joined") }
             if club.joinPolicy == 1 {
                 return roleState == "rejected"
@@ -2814,8 +2825,8 @@ struct ClubDetailPage: View {
                 case .eventMenu(let id): eventMenuSheet(id)
                 case .createTheme: createThemeSheet
                 case .repost(let id): repostSheet(id)
-                case .holdPost(let id): L08DtMenuList(title: nil, items: postHoldItems(id), close: { sheet = nil }, cancels: false)
-                case .holdEvent(let id): L08DtMenuList(title: nil, items: eventHoldItems(id), close: { sheet = nil }, cancels: false)
+                case .holdPost(let id): L08DtMenuList(title: nil, items: afterClosing(postHoldItems(id)), close: { sheet = nil }, cancels: false)
+                case .holdEvent(let id): L08DtMenuList(title: nil, items: afterClosing(eventHoldItems(id)), close: { sheet = nil }, cancels: false)
                 case .photoMore: photoMoreMenu
                 case .directorPick:
                     L08DirectorPick(
@@ -2840,9 +2851,14 @@ struct ClubDetailPage: View {
             }
         }
         .padding(.vertical, CheinSpace.side)
-        ScrollView { menu }
-            .scrollBounceBehavior(.basedOnSize)
-            .background { if case .createTheme = item { sheetFill(item).ignoresSafeArea() } }
+        if item.isMenu {
+            // As tall as its rows (QA-448).
+            menu.cheinSheetBody()
+        } else {
+            ScrollView { menu }
+                .scrollBounceBehavior(.basedOnSize)
+                .background { if case .createTheme = item { sheetFill(item).ignoresSafeArea() } }
+        }
     }
 
     /// What 发给朋友 sends: the live club with its server id; nil for a sample club.
@@ -3077,7 +3093,7 @@ struct ClubDetailPage: View {
             L08Text(
                 copy: CheinCopy(
                     zh: "给主理人说一句吧，比如你是谁、想跟哪种局（必填，60 字内）。",
-                    en: "Say a few words to the club manager, such as who you are and what kind of games you want to join (required, within 60 characters)."
+                    en: "Say a few words to the host, such as who you are and what kind of games you want to join (required, within 60 characters)."
                 ),
                 style: .subhead,
                 color: CheinPaper.ink2
@@ -3255,12 +3271,12 @@ struct ClubDetailPage: View {
         if role.joined {
             items.append(L08DtMenuItem(title: CheinCopy(zh: "退出俱乐部", en: "Leave club"), destructive: true) { askLeave() })
         }
-        return L08DtMenuList(title: club.name, items: items, close: { sheet = nil })
+        return L08DtMenuList(title: club.name, items: afterClosing(items), close: { sheet = nil })
     }
 
     /// zz-fix: a club post's ⋯ holds its moderation actions (编辑 / 置顶 / 历史 / 删除 / 举报).
     private func postMenuSheet(_ id: String) -> some View {
-        L08DtMenuList(title: CheinCopy(zh: "帖文", en: "Posts"), items: postModerationItems(id), close: { sheet = nil })
+        L08DtMenuList(title: CheinCopy(zh: "帖文", en: "Posts"), items: afterClosing(postModerationItems(id)), close: { sheet = nil })
     }
 
     private func postModerationItems(_ id: String) -> [L08DtMenuItem] {
@@ -3348,7 +3364,7 @@ struct ClubDetailPage: View {
                 guard let safety = CheinSafety.data else { return }
                 Task { @MainActor in
                     let result = await safety.block(memberID: memberID, name: name.zh)
-                    if result == .done { return session.say(CheinCopy(zh: "已拉黑，不再显示 TA 的动态", en: "Blocked. Their posts are hidden.")) }
+                    if result == .done { return session.say(CheinCopy(zh: "已拉黑，不再显示 TA 的动态", en: "Blocked. Their posts are hidden")) }
                     let text = CheinSafety.failureText(result)
                     session.say(CheinCopy(zh: text.zh, en: text.en))
                 }
@@ -3829,7 +3845,7 @@ struct ClubDetailPage: View {
         let event = eventRows.first { $0.id == id }
         return L08DtMenuList(
             title: event?.name ?? CheinCopy(zh: "活动", en: "Events"),
-            items: [
+            items: afterClosing([
                 L08DtMenuItem(title: CheinCopy(zh: "举报活动", en: "Report event")) {
                     if live == nil {
                         go("report", params: ["kind": "activity", "id": id])
@@ -3838,7 +3854,7 @@ struct ClubDetailPage: View {
                         askReport(title: CheinCopy(zh: "举报活动", en: "Report event"), target: Int(id).map { CheinReportTarget.topic(id: $0) })
                     }
                 }
-            ],
+            ]),
             close: { sheet = nil }
         )
     }
@@ -3947,7 +3963,7 @@ struct ClubDetailPage: View {
     private func repostSheet(_ id: String) -> some View {
         L08DtMenuList(
             title: nil,
-            items: [
+            items: afterClosing([
                 L08DtMenuItem(title: CheinCopy(zh: "转发", en: "Repost"), symbol: "arrow.2.squarepath") {
                     if !id.isEmpty { reposted.insert(id) }
                     session.say(CheinCopy(zh: "已转发", en: "Reposted"))
@@ -3955,7 +3971,7 @@ struct ClubDetailPage: View {
                 L08DtMenuItem(title: CheinCopy(zh: "引用", en: "Quote"), symbol: "quote.bubble") {
                     go("post-compose", params: ["quote": id])
                 }
-            ],
+            ]),
             close: { sheet = nil }
         )
     }
@@ -4013,12 +4029,12 @@ struct ClubDetailPage: View {
             session.open(CheinLink.to("login"))
         case .rejected(let message):
             session.say(message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
-                ?? CheinCopy(zh: "操作未通过，请稍后重试", en: "Not accepted. Try again later."))
+                ?? CheinCopy(zh: "操作未通过，请稍后重试", en: "Not accepted. Try again later"))
         case .notSent(let message):
             session.say(message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
-                ?? CheinCopy(zh: "没有发送，请检查网络后重试", en: "Not sent. Check your connection and try again."))
+                ?? CheinCopy(zh: "没有发送，请检查网络后重试", en: "Not sent. Check your connection and try again"))
         case .unknown:
-            session.say(CheinCopy(zh: "结果未确认，请稍后刷新查看", en: "Result not confirmed. Refresh later to check."))
+            session.say(CheinCopy(zh: "结果未确认，请稍后刷新查看", en: "Result not confirmed. Refresh later to check"))
         }
     }
 
@@ -4226,7 +4242,7 @@ fileprivate struct L08DtMenuList: View {
     let title: CheinCopy?
     let items: [L08DtMenuItem]
     let close: () -> Void
-    /// Rule B action sheets end in a grey 取消 row; long-press lift menus do not.
+    /// Rule B action sheets end in a grey 取消 row, every row centred (`.asheet`); long-press lift menus do neither.
     var cancels = true
 
     var body: some View {
@@ -4234,10 +4250,10 @@ fileprivate struct L08DtMenuList: View {
             if let title {
                 L08Text(copy: title, style: .footnote, weight: .semibold, color: CheinPaper.ink2)
                     .padding(.horizontal, CheinSpace.side)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: cancels ? .center : .leading)
             }
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                L08DtMenuButton(item: item, index: index, close: close)
+                L08DtMenuButton(item: item, index: index, centred: cancels, close: close)
             }
             if cancels {
                 Divider().padding(.horizontal, CheinSpace.side)
@@ -4256,6 +4272,7 @@ fileprivate struct L08DtMenuList: View {
 fileprivate struct L08DtMenuButton: View {
     let item: L08DtMenuItem
     let index: Int
+    let centred: Bool
     let close: () -> Void
     @State private var taps = 0
     @State private var shown = false
@@ -4269,7 +4286,7 @@ fileprivate struct L08DtMenuButton: View {
         } label: {
             HStack(spacing: CheinSpace.side) {
                 L08Text(copy: item.title, style: .body, weight: .semibold, color: tint)
-                Spacer(minLength: CheinSpace.side)
+                if !centred { Spacer(minLength: CheinSpace.side) }
                 if let symbol = item.symbol {
                     Image(systemName: symbol)
                         .font(.chein(.body))
@@ -4277,7 +4294,7 @@ fileprivate struct L08DtMenuButton: View {
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: centred ? .center : .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(L08PressStyle())
