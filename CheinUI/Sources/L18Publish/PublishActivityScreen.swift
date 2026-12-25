@@ -210,7 +210,8 @@ struct PublishActivityScreen: View {
         .navigationTitle(wizardStates.contains(live) ? Self.stepTitles[0].text(lang) : "")
         // The state screens have no title, so no empty large-title band above them (12-21 pairs: ~30 pt low).
         .l18TitleMode(large: wizardStates.contains(live))
-        .l18EditorCancel(dirty: editing && dirty, shell: live == "checking" || live == "region" || L18EditorShell.states.contains(live)) { back() }
+        .l18EditorCancel(dirty: editing && dirty, shell: live == "checking" || live == "region" || L18EditorShell.states.contains(live),
+                         stored: ["success", "review", "updated"].contains(live)) { back() }
         .l18Push($pushed)
     }
 
@@ -346,17 +347,36 @@ struct PublishActivityScreen: View {
     private var permission: some View {
         ScrollView {
             // Prototype r2: R.empty(lock, 需要主理人身份) with the one action 申请成为主理人.
-            L18Cuv(
-                icon: "lock.fill",
-                title: CheinCopy(zh: "需要主理人身份", en: "Hosts only"),
-                // The reason of the refusal where it reads as one (`L18Reason`), else our own line.
-                detail: L18Reason.words(denyReason ?? "", else: CheinCopy(zh: "主理人才能发布单场活动", en: "Only hosts can publish events")),
-                button: CheinCopy(zh: "申请成为主理人", en: "Become a host")
-            ) {
-                applied = true
-                pushPage("club-apply")
+            if let limit = Self.eventLimit(denyReason) {
+                // A host with as many events as the account may have: not a missing role (QA-486).
+                L18Cuv(
+                    icon: "calendar",
+                    title: CheinCopy(zh: "已达活动数量上限" + (limit.isEmpty ? "" : "（\(limit)）"), en: "Event limit reached" + (limit.isEmpty ? "" : " (\(limit))")),
+                    button: CheinCopy(zh: "查看我的项目", en: "View my projects")
+                ) {
+                    applied = true
+                    pushPage("my-projects")
+                }
+            } else {
+                L18Cuv(
+                    icon: "lock.fill",
+                    title: CheinCopy(zh: "需要主理人身份", en: "Hosts only"),
+                    // The reason of the refusal where it reads as one (`L18Reason`), else our own line.
+                    detail: L18Reason.words(denyReason ?? "", else: CheinCopy(zh: "主理人才能发布单场活动", en: "Only hosts can publish events")),
+                    button: CheinCopy(zh: "申请成为主理人", en: "Become a host")
+                ) {
+                    applied = true
+                    pushPage("club-apply")
+                }
             }
         }
+    }
+
+    /// The refusal is the account's event limit: its number, "" when the answer names none; nil for any other.
+    private static func eventLimit(_ reason: String?) -> String? {
+        guard let reason, reason.contains("数量上限") else { return nil }
+        let digits = reason.drop { !$0.isNumber }.prefix { $0.isNumber }
+        return String(digits)
     }
 
     // MARK: wizard
@@ -385,13 +405,13 @@ struct PublishActivityScreen: View {
     private func wizardPage(_ index: Int) -> some View {
         // Steps 2 and 3 are pages of their own: no swipe back while sending or under a pop-up (step 1: `l18SwipeGuard`).
         let held: Bool = busy || (index > 0 && (sheet != nil || ask != nil))
-        return ScrollViewReader { proxy in
+        return L18PAPad { (pad: FocusState<Field?>.Binding) in ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Group {
                         if index == 0 { stepBasic }
-                        else if index == 1 { stepContent }
-                        else { stepTicket }
+                        else if index == 1 { stepContent(pad) }
+                        else { stepTicket(pad) }
                     }
                     .opacity(busy ? 0.5 : 1)
                     .allowsHitTesting(!busy)
@@ -401,19 +421,22 @@ struct PublishActivityScreen: View {
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 // 发布 never rides up over the ticket form: while a ticket is typed the pad has 完成 instead.
-                if !(index == 2 && focus != nil) { stepDock(index) }
+                if !(index == 2 && pad.wrappedValue != nil) { stepDock(index, pad) }
             }
             .toolbar {
                 if index == 2 {
                     ToolbarItemGroup(placement: .keyboard) {
                         Spacer()
-                        Button(CheinCopy(zh: "完成", en: "Done").text(lang)) { focus = nil }
+                        Button(CheinCopy(zh: "完成", en: "Done").text(lang)) {
+                            pad.wrappedValue = nil
+                            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                        }
                     }
                 }
             }
             .onAppear { scrollIfAsked(index, proxy, animated: false) }
             .onChange(of: scrollAsk) { _, _ in scrollIfAsked(index, proxy, animated: true) }
-        }
+        } }
         .background(CheinColor.ground.ignoresSafeArea())
         .navigationTitle(Self.stepTitles[index].text(lang))
         .l18TitleMode(large: true)
@@ -424,7 +447,7 @@ struct PublishActivityScreen: View {
     /// Prototype r2 `.topic-template-pa-bar`: one 52 pt cream capsule docked at the bottom over a fade into the ground;
     /// muted (40 %) until the step is complete, still tappable so it can point at what is missing. While publishing
     /// the label gives way to a spinner and the note sits above it.
-    private func stepDock(_ index: Int) -> some View {
+    private func stepDock(_ index: Int, _ pad: FocusState<Field?>.Binding) -> some View {
         let ready = stepErrors(index).isEmpty
         let title: CheinCopy = index < 2 ? CheinCopy(zh: "下一步", en: "Next") : isEdit ? CheinCopy(zh: "保存", en: "Save")
             : (live == "failed" ? answer : L18ActivityAnswer.refused).publish
@@ -437,6 +460,7 @@ struct PublishActivityScreen: View {
             }
             ZStack {
                 CheinButton(busy ? "" : title.text(lang), haptic: ready ? .medium : .warning) {
+                    pad.wrappedValue = nil
                     if index < 2 { go(index + 1) } else { submit() }
                 }
                 .opacity(ready || busy ? 1 : 0.4)
@@ -556,19 +580,19 @@ struct PublishActivityScreen: View {
 
     // MARK: step 2 · 活动内容
 
-    private var stepContent: some View {
+    private func stepContent(_ pad: FocusState<Field?>.Binding) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            field("desc", CheinCopy(zh: "活动说明", en: "About this event"), focused: focus == .desc) {
+            field("desc", CheinCopy(zh: "活动说明", en: "About this event"), focused: pad.wrappedValue == .desc) {
                 TextField(CheinCopy(zh: "活动说明", en: "About this event").text(lang), text: edited($about, limit: 0, clear: "desc", showEnglish: true), axis: .vertical)
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
                     .lineLimit(5...12)
-                    .focused($focus, equals: .desc)
+                    .focused(pad, equals: .desc)
                     .padding(.vertical, CheinRadius.s + 1)
                     .frame(minHeight: CheinSpace.rowHeight * 2 + CheinRadius.xs, alignment: .topLeading)
                     .accessibilityLabel(Text(CheinCopy(zh: "活动说明", en: "About this event").text(lang)))
             }
-            coverField
+            coverField(pad)
             choice("tpl", CheinCopy(zh: "选择模板", en: "Choose a template"), required: false, icon: "chevron.right", a11y: CheinCopy(zh: "选择模板", en: "Choose a template")) {
                 if let game = gameList.first(where: { $0.id == template }) {
                     HStack(spacing: CheinRadius.s - 2) {
@@ -581,7 +605,7 @@ struct PublishActivityScreen: View {
                     placeholder(CheinCopy(zh: "请选择模板", en: "Choose a template"))
                 }
             } go: {
-                focus = nil
+                pad.wrappedValue = nil
                 tplPick = template
                 tplQuery = ""
                 sheet = .templates
@@ -589,13 +613,13 @@ struct PublishActivityScreen: View {
         }
     }
 
-    private var coverField: some View {
+    private func coverField(_ pad: FocusState<Field?>.Binding) -> some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             L18Req(copy: CheinCopy(zh: "活动封面", en: "Event cover"), style: .subhead, color: CheinColor.textPrimary)
                 .padding(.horizontal, CheinRadius.xs / 4)
             ZStack(alignment: .topTrailing) {
                 Button {
-                    focus = nil
+                    pad.wrappedValue = nil
                     sheet = .cover
                 } label: {
                     ZStack {
@@ -653,11 +677,11 @@ struct PublishActivityScreen: View {
 
     // MARK: step 3 · 票务与合作
 
-    private var stepTicket: some View {
+    private func stepTicket(_ pad: FocusState<Field?>.Binding) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            collabBox
+            collabBox(pad)
             ForEach(tickets) { ticket in
-                ticketCard(ticket)
+                ticketCard(ticket, pad)
                     .transition(.asymmetric(
                         insertion: .opacity.combined(with: .offset(y: CheinRadius.s - 2)).combined(with: .scale(scale: 0.97)),
                         removal: .opacity.combined(with: .offset(x: -CheinSpace.titleToContent))
@@ -680,19 +704,19 @@ struct PublishActivityScreen: View {
                     .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
                     .padding(.bottom, CheinRadius.s + 2)
             } else {
-                field("realName", CheinCopy(zh: "真实姓名", en: "Real name"), focused: focus == .realName) {
+                field("realName", CheinCopy(zh: "真实姓名", en: "Real name"), focused: pad.wrappedValue == .realName) {
                     TextField(CheinCopy(zh: "与身份证一致", en: "Matches your ID card").text(lang), text: edited($realName, limit: 20, clear: "realName"))
                         .font(.chein(.body))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .focused($focus, equals: .realName)
+                        .focused(pad, equals: .realName)
                         .accessibilityLabel(Text(CheinCopy(zh: "真实姓名，必填", en: "Real name, required").text(lang)))
                 }
-                field("idCard", CheinCopy(zh: "身份证号", en: "ID number"), focused: focus == .idCard) {
+                field("idCard", CheinCopy(zh: "身份证号", en: "ID number"), focused: pad.wrappedValue == .idCard) {
                     TextField(CheinCopy(zh: "18 位", en: "18 digits").text(lang), text: edited($idCard, limit: 18, clear: "idCard"))
                         .font(.chein(.body))
                         .foregroundStyle(CheinColor.textPrimary)
                         .monospacedDigit()
-                        .focused($focus, equals: .idCard)
+                        .focused(pad, equals: .idCard)
                         .autocorrectionDisabled()
                         .accessibilityLabel(Text(CheinCopy(zh: "身份证号，必填", en: "ID number, required").text(lang)))
                 }
@@ -703,7 +727,7 @@ struct PublishActivityScreen: View {
         }
     }
 
-    private var collabBox: some View {
+    private func collabBox(_ pad: FocusState<Field?>.Binding) -> some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             L18Req(copy: CheinCopy(zh: "合作者", en: "Collaborators"), style: .subhead, color: CheinColor.textPrimary)
                 .padding(.horizontal, CheinRadius.xs / 4)
@@ -724,7 +748,7 @@ struct PublishActivityScreen: View {
                     ))
                 }
                 Button {
-                    focus = nil
+                    pad.wrappedValue = nil
                     collabQuery = ""
                     sheet = .collab
                 } label: {
@@ -794,7 +818,7 @@ struct PublishActivityScreen: View {
         .frame(minHeight: CheinSpace.fieldHeight)
     }
 
-    private func ticketCard(_ ticket: Ticket) -> some View {
+    private func ticketCard(_ ticket: Ticket, _ pad: FocusState<Field?>.Binding) -> some View {
         let index = tickets.firstIndex(where: { $0.id == ticket.id }) ?? 0
         let bad = errors["tn\(index)"] != nil || errors["tp\(index)"] != nil || errors["ts\(index)"] != nil
         return VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -808,13 +832,13 @@ struct PublishActivityScreen: View {
             TextField(CheinCopy(zh: "请输入票单名称", en: "Enter a ticket list name").text(lang), text: ticketName(ticket.id, index: index))
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
-                .focused($focus, equals: .ticket(ticket.id))
+                .focused(pad, equals: .ticket(ticket.id))
                 .padding(.horizontal, CheinRadius.m - 2)
                 .frame(minHeight: CheinSpace.hit + CheinRadius.xs / 2)
                 .background(errors["tn\(index)"] != nil ? CheinColor.destructive.opacity(0.12) : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
                 .overlay {
                     CheinRadius.continuous(CheinRadius.s).strokeBorder(
-                        errors["tn\(index)"] != nil ? CheinColor.destructive.opacity(0.8) : CheinColor.textPrimary.opacity(focus == .ticket(ticket.id) ? 0.35 : 0),
+                        errors["tn\(index)"] != nil ? CheinColor.destructive.opacity(0.8) : CheinColor.textPrimary.opacity(pad.wrappedValue == .ticket(ticket.id) ? 0.35 : 0),
                         lineWidth: 1.5
                     )
                 }
@@ -823,13 +847,13 @@ struct PublishActivityScreen: View {
             HStack(alignment: .top, spacing: CheinRadius.s - 2) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs * 0.75) {
                     L18Label(copy: CheinCopy(zh: "票面价格（元）*", en: "Face value (¥) *"), style: .caption, weight: .medium, color: CheinColor.textSecondary)
-                    numberBox(ticket.id, key: \.price, field: .price(ticket.id), err: "tp\(index)", label: CheinCopy(zh: "票面价格", en: "Face value"))
+                    numberBox(ticket.id, pad, key: \.price, field: .price(ticket.id), err: "tp\(index)", label: CheinCopy(zh: "票面价格", en: "Face value"))
                     if let err = errors["tp\(index)"] { L18ErrorLine(copy: err) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .leading, spacing: CheinRadius.xs * 0.75) {
                     L18Label(copy: CheinCopy(zh: "票单库存 *", en: "Ticket stock *"), style: .caption, weight: .medium, color: CheinColor.textSecondary)
-                    numberBox(ticket.id, key: \.stock, field: .stock(ticket.id), err: "ts\(index)", label: CheinCopy(zh: "票单库存", en: "Ticket stock"))
+                    numberBox(ticket.id, pad, key: \.stock, field: .stock(ticket.id), err: "ts\(index)", label: CheinCopy(zh: "票单库存", en: "Ticket stock"))
                     if let err = errors["ts\(index)"] { L18ErrorLine(copy: err) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -847,7 +871,7 @@ struct PublishActivityScreen: View {
         .id("tk-\(ticket.id.uuidString)")
     }
 
-    private func numberBox(_ id: UUID, key: WritableKeyPath<Ticket, String>, field: Field, err: String, label: CheinCopy) -> some View {
+    private func numberBox(_ id: UUID, _ pad: FocusState<Field?>.Binding, key: WritableKeyPath<Ticket, String>, field: Field, err: String, label: CheinCopy) -> some View {
         HStack(spacing: 0) {
             Button { stepNumber(id, key: key, err: err, delta: -1) } label: {
                 Text("−")
@@ -862,7 +886,7 @@ struct PublishActivityScreen: View {
                 .monospacedDigit()
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
-                .focused($focus, equals: field)
+                .focused(pad, equals: field)
                 .l18PADecimalKeyboard()
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .accessibilityLabel(Text(label.text(lang)))
@@ -1988,8 +2012,11 @@ struct PublishActivityScreen: View {
         applied = false
         // Prototype `checking`: the identity / permission precheck; then `loading` while the pickers load.
         live = "checking"
-        let access = await data.l18ActivityAccess()
-        guard access == .allowed else { return applyAccess(access) }
+        // The precheck is for a new event (role, event limit). Whether an event may be edited, its own read says (QA-486).
+        if !isEdit {
+            let access = await data.l18ActivityAccess()
+            guard access == .allowed else { return applyAccess(access) }
+        }
         live = "loading"
         await loadOptions(data)
         if let editID {
@@ -2003,7 +2030,7 @@ struct PublishActivityScreen: View {
                 return
             }
         }
-        applyAccess(access)
+        applyAccess(.allowed)
     }
 
     /// 编辑: the form holds the event as the server has it.
@@ -2196,13 +2223,14 @@ struct PublishActivityScreen: View {
         retrying = true
         if let data = liveData {
             Task { @MainActor in
-                let access = await data.l18ActivityAccess()
-                retrying = false
-                // An event being edited is read before its form opens.
-                if isEdit, access == .allowed {
+                // An event being edited is read again; the precheck is only for a new one.
+                if isEdit {
+                    retrying = false
                     await loadLive()
                     return
                 }
+                let access = await data.l18ActivityAccess()
+                retrying = false
                 applyAccess(access)
                 if access == .allowed {
                     successTick += 1
@@ -2683,6 +2711,15 @@ fileprivate struct L18PARatioRow: Layout {
         let available = max(0, total - spacing * CGFloat(count - 1))
         return w.map { available * $0 / sum }
     }
+}
+
+/// The keyboard focus of one step. Steps 2 and 3 are pushed pages, and a focus held by the page under them stays nil
+/// there: 发布 did not give way to the keyboard and 完成 closed nothing (QA-466).
+private struct L18PAPad<Value: Hashable, Page: View>: View {
+    @FocusState private var focus: Value?
+    @ViewBuilder let page: (FocusState<Value?>.Binding) -> Page
+
+    var body: some View { page($focus) }
 }
 
 /// `topic-template-pa-c`: elevated 12 pt box; focus rings white .35, an error rings red and tints the fill.

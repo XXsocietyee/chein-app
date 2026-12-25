@@ -111,8 +111,8 @@ class ParticipationParityChecks(unittest.TestCase):
 
     def test_core_tests_present(self):
         tests = read('Tests/CoreTests/ParticipationParityTests.swift')
-        # mp-mine B K50 mycanyuinfo: +1 gone-record (403 / 404) test.
-        self.assertEqual(len(re.findall(r'func test\w+\(', tests)), 10)
+        # mp-mine B K50 mycanyuinfo: +1 gone-record (403 / 404) test; QA-483: +2 list state, cancel.
+        self.assertEqual(len(re.findall(r'func test\w+\(', tests)), 12)
 
 
 if __name__ == '__main__':

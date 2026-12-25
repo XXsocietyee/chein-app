@@ -131,6 +131,28 @@ import FoundationNetworking
         XCTAssertNotNil(requestID); XCTAssertEqual(flow.phase, .unknown); XCTAssertFalse(flow.canCreate)
         XCTAssertEqual(journal.value?.requestID, requestID); XCTAssertEqual(client.calls.filter { $0 == "create" }.count, 1)
     }
+    /// QA-488: the page after the form shows the server's amount and stays finished when the wallet opened over it.
+    func testAFinishedFreeOrderKeepsItsAmountAndItsState() async throws {
+        let client = try Client(), flow = TopicSelfPlayFlow(topic: try Self.topic(), client: client, journal: Journal())
+        client.orderValue = try Self.order(payment: 2)
+        await flow.open(); fill(flow); flow.prepare(); await flow.confirm(try XCTUnwrap(flow.review))
+        XCTAssertEqual(flow.order?.payableAmount, 0)
+        flow.closeResult(.paid); XCTAssertEqual(flow.phase, .complete)
+        flow.leave(); await flow.refreshOrder()
+        XCTAssertEqual(flow.phase, .complete); XCTAssertEqual(flow.order?.payableAmount, 0); XCTAssertFalse(flow.canCreate)
+        client.orderValue = try Self.order(payment: 4, registration: 4)
+        await flow.refreshOrder(); XCTAssertEqual(flow.phase, .failed)
+    }
+    func testAKeptOrderIsReadOnceWhenThePageOpens() async throws {
+        let client = try Client(), journal = Journal()
+        client.orderValue = try Self.order(registration: 1, amount: 9)
+        journal.value = TopicSelfPlayPending(owner: try XCTUnwrap(client.session).storageKey, topic: try XCTUnwrap(SelfPlayTopicID(rawValue: 77)), requestID: "kept", registrationID: 701)
+        let flow = TopicSelfPlayFlow(topic: try Self.topic(price: 9), client: client, journal: journal)
+        await flow.open(); XCTAssertNil(flow.order); await flow.refreshOrder()
+        XCTAssertEqual(client.calls, ["read"]); XCTAssertEqual(flow.order?.payableAmount, 9); XCTAssertEqual(flow.phase, .paymentUnavailable)
+        client.orderValue = try Self.order(payment: 2, registration: 2, amount: 9)
+        await flow.refreshOrder(); XCTAssertEqual(flow.phase, .complete)
+    }
     func testChangedPricePreventsConsentAndCreate() async throws {
         let client = try Client(); client.fresh = try Self.topic(price: 9)
         let flow = TopicSelfPlayFlow(topic: try Self.topic(), client: client, journal: Journal())

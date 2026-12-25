@@ -435,7 +435,7 @@ enum NotificationTapPage {
         // A gift `token` stays with the reviewed gift landing (a token never goes into a page's params).
         "subpackageMember/market/gift/index": Row(page: "market-gift", reviewedOnly: ["token"]),
         "subpackageMember/market/library/index": Row(page: "market-library"),
-        "subpackageMember/market/membership/index": Row(page: "market-membership"),
+        "subpackageMember/market/membership/index": Row(page: "market-membership", closed: Closed(gate: .passShop, parent: "market")),
         // L12 market-pass-order reads `orderNo` (the server's numbers start with letters); anything Core does not accept
         // as an order number opens 通行证 (orders tab).
         "subpackageMember/market/pass-order/index": Row(page: "market", details: [Detail(key: "orderNo", page: "market-pass-order", param: "orderNo", check: .passOrder)]),
@@ -450,7 +450,9 @@ enum NotificationTapPage {
         "subpackageP3/pages/object-cards/index/index": Row(page: "p3-object-cards"),
         "subpackageP3/pages/stamp-album/index/index": Row(page: "p3-stamp-album"),
         "subpackageP3/pages/stamp-camera/index/index": Row(page: "p3-stamp-camera"),
-        "subpackagePass/reveal/index": Row(page: "pass-reveal"),
+        // The key page tells of a pass the player has just got. iOS 1.0 sells none (QA-218) and nothing else in the app
+        // opens it live, so a link opens 通行证 instead.
+        "subpackagePass/reveal/index": Row(page: "pass-reveal", closed: Closed(gate: .passShop, parent: "market")),
         // links-next-1224: closed while its gate is shut (the page would say so at once): 漫游.
         "subpackageRoam/citystamp/index": Row(page: "city-stamp", closed: Closed(gate: .cityStamp, parent: roam)),
         "subpackageRoam/history/index": Row(page: "roam-history"),

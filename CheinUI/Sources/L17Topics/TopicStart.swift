@@ -72,6 +72,8 @@ struct L17StartFace: Equatable {
     let symbol: String?
     let working: Bool
 
+    static let updating = L17StartFace(title: CheinCopy(zh: "更新中", en: "Updating"), symbol: nil, working: true)
+
     /// Nil leaves the button of the page as it is.
     static func of(_ offer: L17StartOffer, running: Bool, failed: Bool) -> L17StartFace? {
         switch offer {

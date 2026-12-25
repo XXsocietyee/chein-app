@@ -312,6 +312,24 @@ struct L06ChatPhoto: View {
     }
 }
 
+/// The cover on a live route card. While it loads, or when it can't be read, the well keeps the card's height, so the
+/// conversation does not jump.
+struct L06ChatRouteCover: View {
+    let url: URL
+
+    var body: some View {
+        CheinRemotePicture(url: url) { _ in
+            CheinColor.raised.overlay {
+                Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+                    .font(.chein(.title3))
+                    .foregroundStyle(CheinColor.textTertiary)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityHidden(true)
+    }
+}
+
 /// Small round avatar at any size (Discord rows use 40 pt, reply lines 16 pt, the roster 38 pt).
 struct L06ChatFace: View {
     let id: String

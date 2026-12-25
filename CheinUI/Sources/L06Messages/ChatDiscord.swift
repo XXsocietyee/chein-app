@@ -511,6 +511,11 @@ extension L06ChatView {
                     .frame(height: 112)
                     .clipShape(CheinRadius.continuous(CheinRadius.xs))
                     .padding(.top, CheinRadius.xs / 2)
+            } else if bubble.kind == .route, let cover = bubble.cover {
+                L06ChatRouteCover(url: cover)
+                    .frame(height: 112)
+                    .clipShape(CheinRadius.continuous(CheinRadius.xs))
+                    .padding(.top, CheinRadius.xs / 2)
             }
             if let footer = dcEmbedFooter(bubble) {
                 Rectangle().fill(CheinColor.secondaryFill)

@@ -1,22 +1,13 @@
 import SwiftUI
+import CheinDesign
+import L11Checkout
 
 @MainActor private final class TopicSelfPlayModel: ObservableObject {
     let flow: TopicSelfPlayFlow
     @Published var revision = 0
     init(_ flow: TopicSelfPlayFlow) { self.flow = flow; flow.onChange = { [weak self] in self?.revision += 1 } }
 }
-/// The payment form's inline title; the checkout pages under it bring their own large one.
-private struct TopicRecoveryTitle: ViewModifier {
-    let shown: Bool
-    func body(content: Content) -> some View {
-        if shown {
-            content.navigationTitle("contextSelfPlay.checkoutTitle").navigationBarTitleDisplayMode(.inline).cyTransparentEdgeNav()
-        } else {
-            content
-        }
-    }
-}
-private enum TopicRevealDestination: Hashable, Identifiable { case wallet; var id: Self { self } }
+private enum TopicRevealDestination: Hashable, Identifiable { case wallet, orders; var id: Self { self } }
 @MainActor struct TopicSelfPlaySheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
@@ -31,6 +22,11 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet; var i
     /// Nil or not offered: the phone row stays as it was.
     var phoneLink: TopicCheckoutLinkModel? = nil
     @State private var revealDestination: TopicRevealDestination?
+    @State private var signedUpName = ""
+    /// False until the opening reads are done: a kept order never shows as finished before the server says so again.
+    @State private var orderRead = false
+    /// The wallet or the orders stand on this page; coming back is not a new opening.
+    @State private var leftForOrder = false
     init(flow: TopicSelfPlayFlow, orders: (() -> AnyView)? = nil, tickets: (() -> AnyView)? = nil,
          loadQuote: (@MainActor (String?) async throws -> TopicPurchaseQuote)? = nil,
          loadProducts: (@MainActor () async throws -> [TopicPurchaseCatalogProduct])? = nil,
@@ -44,7 +40,7 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet; var i
         self.onBindPhone = onBindPhone
         self.phoneLink = phoneLink
     }
-    /// Ticket sheet and quote checkout, until an order exists. Payment continuation stays on the recovery form.
+    /// Ticket sheet and quote checkout, until an order exists; then `orderPage`.
     private var showsComposer: Bool {
         model.flow.registrationID == nil && model.flow.pending == nil && model.flow.phase != .complete
     }
@@ -54,115 +50,21 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet; var i
                 if showsComposer {
                     purchaseHost
                 } else {
-            Form {
-                Group {
-                    // R7-PC-B1-12: MP cy-pass-reveal (index.wxml:511-513) after the order succeeds. With purchases off
-                    // the section would hold nothing, so it is not drawn at all.
-                    if model.flow.phase == .complete, model.flow.registrationID != nil, MPCommerceGate.purchasesEnabled {
-                        Section {
-                            TopicPostPurchaseRevealView(model: TopicPurchaseRevealBuilder.model(topic: model.flow.topic),
-                                onWallet: { if tickets != nil { revealDestination = .wallet } })
-                                .listRowInsets(EdgeInsets())
-                        }
-                    }
-                    // Mini-program self-play-checkout order: 1 theme head, pass coverage, 2 single purchase,
-                    // 3 city passes covering this theme, participant, 7 breakdown.
-                    Section {
-                        if let cover = model.flow.topic.imageURL, !cover.isEmpty {
-                            CYCachedAsyncImage(cover)
-                                .frame(maxWidth: .infinity).frame(height: 160).clipped()
-                                .listRowInsets(EdgeInsets())
-                                .accessibilityHidden(true)
-                        }
-                        Text(verbatim: model.flow.topic.name).cyText(.sectionTitle)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if let place = model.flow.topic.addressName, !place.isEmpty {
-                            Label { Text(verbatim: place) } icon: { Image(systemName: "mappin.and.ellipse") }
-                                .font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    Section {
-                        MPPassCheckoutRows(topicID: model.flow.topic.id) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack {
-                                    Image(systemName: "largecircle.fill.circle").foregroundStyle(.primary).accessibilityHidden(true)
-                                    Text("mp.pass.checkout.single").cyText(.cardTitle)
-                                    Spacer()
-                                    if let total = checkoutModel.total, let text = TopicPurchaseMoney.yuan(total) {
-                                        Text(verbatim: text).monospacedDigit()
-                                    } else {
-                                        Text("topic.priceUnknown")
-                                    }
-                                }
-                                if let deadline = checkoutModel.deadlineText, !deadline.isEmpty {
-                                    Text(verbatim: deadline).cyText(.bodyCompact).foregroundStyle(.secondary)
-                                }
-                            }
-                            .accessibilityElement(children: .combine)
-                            .accessibilityAddTraits(.isSelected)
-                        }
-                    }
-                    if model.flow.pending == nil {
-                        Section("contextSelfPlay.participant") {
-                            if model.flow.realName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                CYRevolutField(label: appLocalized("topicPurchase.name", locale: locale), text: Binding(get: { model.flow.realName }, set: { model.flow.realName = $0; model.flow.changed() }),
-                                               placeholder: appLocalized("topicPurchase.namePlaceholder", locale: locale))
-                                    .accessibilityIdentifier("contextSelfPlay.name")
-                            } else {
-                                LabeledContent("topicPurchase.name") { Text(verbatim: model.flow.realName) }
-                                    .accessibilityIdentifier("contextSelfPlay.name")
-                            }
-                            if let mobile = TopicPurchaseParticipant(name: model.flow.realName, phone: model.flow.phone).mainlandMobile,
-                               case .masked(let masked) = ProfileBoundPhoneDisplay.masking(mobile) {
-                                LabeledContent("topicPurchase.phoneBound") { Text(verbatim: masked) }
-                                    .accessibilityIdentifier("contextSelfPlay.phone")
-                            } else {
-                                ProfileEditGapPhoneBindRow(maskedPhone: nil, onTapBindOrRebind: {})
-                                    .accessibilityIdentifier("contextSelfPlay.phone")
-                                Text("topicPurchase.bindUnavailable").cyText(.meta)
-                            }
-                        }.disabled(!model.flow.canEdit)
-                        billSection
-                        Section {
-                            if let document = model.flow.document { Link("contextSelfPlay.noticeLink", destination: document.officialURL) }
-                            else { Text("contextSelfPlay.documentUnavailable").cyText(.meta) }
-                        }
-                    }
-                    if model.flow.pending != nil { billSection }
-                    if let key = model.flow.messageKey { Section { Text(LocalizedStringKey(key)).accessibilityIdentifier("contextSelfPlay.status") } }
-                    if let explanation = model.flow.paymentExplanation {
-                        Section { Text(verbatim: explanation).accessibilityIdentifier("contextSelfPlay.payment.unknown") }
-                    }
-                    if let id = model.flow.registrationID {
-                        Section {
-                            LabeledContent("contextSelfPlay.order", value: String(id))
-                            Button("contextSelfPlay.continuePayment") { Task { await model.flow.prepareExistingPayment() } }.disabled(model.flow.phase == .creating || model.flow.phase == .verifying || model.flow.phase == .complete || model.flow.pending?.paymentAttempted == true)
-                            Button("contextSelfPlay.checkOrder") { model.flow.showReadback() }.disabled(model.flow.phase == .creating || model.flow.phase == .verifying)
-                            Button("contextSelfPlay.reviewNewOrder") { Task { await model.flow.prepareNewOrderAfterClosure() } }.disabled(model.flow.phase == .creating || model.flow.phase == .verifying)
-                            if let orders { NavigationLink("contextSelfPlay.orders") { orders() } }
-                            if let tickets { NavigationLink("contextSelfPlay.tickets") { tickets() } }
-                        }
-                    } else if model.flow.pending != nil, let orders {
-                        NavigationLink("contextSelfPlay.orders") { orders() }
-                    }
-                }
-                .listRowBackground(CYDS.Tone.card)
-            }
-            .scrollContentBackground(.hidden)
-            .background(CYDS.Tone.bg)
+                    orderPage
                 }
             }
             .navigationDestination(item: $revealDestination) { destination in
                 switch destination {
                 case .wallet: if let tickets { tickets() }
+                case .orders: if let orders { orders() }
                 }
             }
-            .modifier(TopicRecoveryTitle(shown: !showsComposer))
             .toolbar {
                 // Nothing is finished while the order is being composed: that page has × instead.
                 if !showsComposer {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("action.done") { model.flow.leave(); dismiss() }
+                        // `onDisappear` says goodbye, so the page keeps its face while it closes.
+                        Button("action.done") { dismiss() }
                     }
                 }
             }
@@ -191,7 +93,16 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet; var i
     }
     /// Coming back from the link form is not a new checkout: what was typed and ticked stays.
     private func openFlow() async {
-        guard phoneLink?.takeReturn() == true else { await model.flow.open(); return }
+        guard phoneLink?.takeReturn() == true else {
+            // Back from the wallet: the finished page stays, its order is read again.
+            if !(leftForOrder && model.flow.phase == .complete) { orderRead = false; await model.flow.open() }
+            leftForOrder = false
+            await model.flow.refreshOrder()
+            if !Task.isCancelled { orderRead = true }
+            return
+        }
+        // Only the form has the link row: there is no kept order to wait for.
+        orderRead = true
         guard model.flow.document == nil else { return }
         let name = model.flow.realName
         await model.flow.open()
@@ -199,11 +110,8 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet; var i
     }
     private func pay() {
         guard model.flow.prepare(), let review = model.flow.review else { return }
+        signedUpName = review.intent.realName
         Task { await model.flow.confirm(review) }
-    }
-    /// Fee lines from the quote. A missing quote stays unknown; the catalog price is not shown as the quote.
-    private var checkoutModel: TopicPurchaseCheckoutModel {
-        TopicPurchaseCheckout.present(.missing, people: 1, ticketName: model.flow.topic.name, kind: .standard)
     }
     private var purchaseHost: some View {
         TopicPurchaseFlowHost(
@@ -238,15 +146,136 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet; var i
             onClose: { model.flow.leave(); dismiss() }
         )
     }
-    private var billSection: some View {
-        Section {
-            if checkoutModel.passCoversOrder { Text("mp.pass.checkout.covered") }
-            LabeledContent {
-                if let total = checkoutModel.total, let text = TopicPurchaseMoney.yuan(total) { Text(verbatim: text).fontWeight(.semibold) }
-                else { Text("topic.priceUnknown") }
-            } label: { Text("mp.pass.checkout.total").fontWeight(.semibold) }
-            Text("contextSelfPlay.paymentNotice").cyText(.meta)
-        } header: { Text("mp.pass.checkout.bill") }
+    private func t(_ zh: String, _ en: String) -> String { PlayCloseCopy.text(zh, en, locale) }
+
+    // MARK: The order, once it exists
+
+    /// Approved `checkout-success` when the server confirmed the order; before that its state, amount and one action.
+    @ViewBuilder private var orderPage: some View {
+        if model.flow.phase == .complete, orderRead { donePage } else { openOrderPage }
+    }
+    /// The server's amount of this order; nil until it was read.
+    private var orderAmount: Decimal? { model.flow.order?.payableAmount }
+    private var isFreeOrder: Bool { (orderAmount ?? model.flow.topic.selfPlayPrice) == .zero }
+    private var place: String? { model.flow.topic.addressName.flatMap { $0.isEmpty ? nil : $0 } }
+
+    private var donePage: some View {
+        L11LiveCheckoutPage(title: "", showsDock: tickets != nil) {
+            L11LiveGroup(hasHeader: false, bare: true) { EmptyView() } rows: {
+                L11LiveSuccessHeader(kicker: model.flow.topic.name, title: isFreeOrder ? appLocalized("registration.result.success", locale: locale) : t("支付成功", "Paid"),
+                                     line: t("票已放入票夹", "Your ticket is in the wallet"))
+                L11LiveTicketCard(kicker: model.flow.order?.ticketName, title: model.flow.topic.name, line: place, fields: ticketFields)
+                // R7-PC-B1-12: MP cy-pass-reveal (index.wxml:511-513) after the order succeeds. With purchases off
+                // the section would hold nothing, so it is not drawn at all.
+                if model.flow.phase == .complete, model.flow.registrationID != nil, MPCommerceGate.purchasesEnabled {
+                    TopicPostPurchaseRevealView(model: TopicPurchaseRevealBuilder.model(topic: model.flow.topic),
+                        onWallet: { if tickets != nil { leave(for: .wallet) } })
+                        .padding(.top, 20)
+                }
+            }
+            orderGroup
+        } dock: {
+            L11LiveDockButton(t("查看票夹", "View ticket wallet"), systemImage: "ticket.fill") { leave(for: .wallet) }
+                .accessibilityIdentifier("contextSelfPlay.tickets")
+        }
+        .accessibilityIdentifier("contextSelfPlay.done")
+    }
+    private func leave(for destination: TopicRevealDestination) {
+        leftForOrder = true
+        revealDestination = destination
+    }
+    private var ticketFields: [L11LiveTicketCard.Field] {
+        var fields: [L11LiveTicketCard.Field] = []
+        if !signedUpName.isEmpty { fields.append(.init(t("参与人", "Participant"), signedUpName)) }
+        fields.append(.init(t("入场", "Entry"), t("出示入场码", "Show code")))
+        return fields
+    }
+    private var orderGroup: some View {
+        L11LiveGroup(t("订单", "Order")) {
+            if let id = model.flow.registrationID {
+                L11LiveCardRow(first: true, padded: false) {
+                    L11LiveValueRow(t("订单号", "Order number"), value: orderNumber(id), separator: false)
+                }
+            }
+            if let orderAmount {
+                L11LiveCardRow(first: model.flow.registrationID == nil, padded: false) {
+                    L11LiveValueRow(amountTitle, value: orderAmount == .zero ? t("免费", "Free") : (TopicPurchaseMoney.yuan(orderAmount) ?? "—"),
+                                    separator: false)
+                        .accessibilityIdentifier("contextSelfPlay.amount")
+                }
+            }
+            if orders != nil {
+                L11LiveCardRow(first: model.flow.registrationID == nil && orderAmount == nil, padded: false) {
+                    L11LiveValueRow(appLocalized("contextSelfPlay.orders", locale: locale), value: "", separator: false) { leave(for: .orders) }
+                        .accessibilityIdentifier("contextSelfPlay.orders")
+                }
+            }
+        }
+    }
+    private func orderNumber(_ id: Int) -> String {
+        if let number = model.flow.order?.registrationNumber, !number.isEmpty { return number }
+        return String(id)
+    }
+    private var amountTitle: String {
+        if isFreeOrder { return t("费用", "Price") }
+        return model.flow.phase == .complete ? t("实付", "Paid") : t("应付", "Amount due")
+    }
+
+    private var openOrderPage: some View {
+        L11LiveCheckoutPage(title: t("订单", "Order"), showsDock: orderAction != nil || orderBusy) {
+            L11LiveGroup(hasHeader: false, bare: true) { EmptyView() } rows: {
+                L11LiveEventRow(name: model.flow.topic.name, line: place) {
+                    if let cover = model.flow.topic.imageURL, !cover.isEmpty {
+                        CYCachedAsyncImage(cover)
+                    } else {
+                        CheinPaper.raised.overlay { Image(systemName: "map").foregroundStyle(CheinPaper.ink2) }
+                    }
+                }
+            }
+            L11LiveGroup(hasHeader: false) { EmptyView() } rows: {
+                L11LiveStateRow(symbol: orderFace.symbol, title: Text(verbatim: orderFace.title), line: orderFace.line.map { Text(verbatim: $0) })
+                    .accessibilityIdentifier("contextSelfPlay.status")
+            }
+            orderGroup
+        } dock: {
+            if orderBusy {
+                L11LiveDockButton(orderFace.title, enabled: false, busy: true) {}
+            } else if let orderAction {
+                L11LiveDockButton(orderAction.title, action: orderAction.run)
+                    .accessibilityIdentifier(orderAction.id)
+            }
+        }
+    }
+    private var orderBusy: Bool {
+        [.creating, .verifying].contains(model.flow.phase) || (!orderRead && model.flow.registrationID != nil)
+    }
+    private var orderIsOver: Bool { model.flow.phase == .failed || [3, 4].contains(model.flow.order?.registrationStatus ?? 0) }
+    private var paymentWaits: Bool {
+        guard let orderAmount, orderAmount > .zero else { return false }
+        return model.flow.phase == .paymentUnavailable && model.flow.pending?.paymentAttempted != true
+    }
+    private var orderFace: (symbol: String, title: String, line: String?) {
+        if orderBusy { return ("clock", t("正在确认", "Confirming"), nil) }
+        if model.flow.phase == .changed { return ("person.crop.circle", t("账号已变化", "Account changed"), t("请用原账号打开", "Open it with the original account")) }
+        if orderIsOver { return ("xmark.circle", t("订单已关闭", "Order closed"), nil) }
+        if paymentWaits {
+            let off = model.flow.messageKey == "contextSelfPlay.paymentUnavailable"
+            return ("clock", t("待支付", "Awaiting payment"), off ? t("支付暂不可用", "Payment isn’t available right now") : nil)
+        }
+        if isFreeOrder { return ("clock", t("报名确认中", "Confirming your sign-up"), nil) }
+        return ("clock", t("支付结果待确认", "Payment not confirmed yet"), t("请勿重复付款", "Don’t pay again"))
+    }
+    /// One action: a new order once this one is closed, the payment while it waits, else read the order again.
+    private var orderAction: (title: String, id: String, run: () -> Void)? {
+        guard model.flow.registrationID != nil, model.flow.phase != .changed else { return nil }
+        if orderIsOver {
+            return (t("重新下单", "Order again"), "contextSelfPlay.reviewNewOrder", { Task { await model.flow.prepareNewOrderAfterClosure() } })
+        }
+        if paymentWaits {
+            return (appLocalized("contextSelfPlay.continuePayment", locale: locale), "contextSelfPlay.continuePayment",
+                    { Task { await model.flow.prepareExistingPayment() } })
+        }
+        return (t("刷新状态", "Refresh status"), "contextSelfPlay.checkOrder", { model.flow.showReadback() })
     }
 }
 @MainActor struct TopicSelfPlayUnavailableSheet: View {

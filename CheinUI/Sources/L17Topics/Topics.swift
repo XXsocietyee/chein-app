@@ -207,6 +207,8 @@ struct L17TopicDetail: View {
     @State private var selfPlayChecks = 0
     // US: start without a form, or the pass that opens the route (TopicStart.swift).
     @State private var startRunning = false
+    /// The sign-up just closed and the route is read again: until then the button waits, never offers 免费开玩 (QA-488).
+    @State private var signUpReread = false
     @State private var startFailed = false
     @State private var startedCount = 0
     @State private var showsPass = false
@@ -345,7 +347,7 @@ struct L17TopicDetail: View {
         .task { if session.pageState.hasPrefix("link-"), !L17Live.isLive { session.present(.checkout) } }
         #endif
         .onChange(of: state) { _, next in prep.seed(for: next, mode: prepMode) }
-        .sheet(item: $selfPlay, onDismiss: { Task { await loadLive() } }) { $0.page }
+        .sheet(item: $selfPlay, onDismiss: { rereadAfterSignUp() }) { $0.page }
         .alert(selfPlayRefusal?.text(lang) ?? "", isPresented: Binding(get: { selfPlayRefusal != nil }, set: { if !$0 { selfPlayRefusal = nil } })) {
             Button(L17Copy("知道了", "Got it").text(lang), role: .cancel) {}
         }
@@ -387,8 +389,18 @@ struct L17TopicDetail: View {
 
     private var startDidFail: Bool { startOffer == .start && !startRunning && (startFailed || startSample == .failed) }
 
+    private func rereadAfterSignUp() {
+        guard !signUpReread else { return }
+        signUpReread = true
+        Task { @MainActor in
+            await loadLive()
+            signUpReread = false
+        }
+    }
+
     private var startFace: L17StartFace? {
-        L17StartFace.of(startOffer, running: startRunning || startSample == .running, failed: startDidFail)
+        if signUpReread, !applied { return .updating }
+        return L17StartFace.of(startOffer, running: startRunning || startSample == .running, failed: startDidFail)
     }
 
     private func startRoute() {
@@ -826,7 +838,7 @@ struct L17TopicDetail: View {
 
     /// Sold out and ended still dock an action (notify me / other topics); a loading prep and a live sold-out
     /// topic disable it.
-    private var ctaOff: Bool { prepMode == "prep-loading" || (liveMode && state == "sold-out" && startOffer == .unchanged) || liveOfferOff }
+    private var ctaOff: Bool { prepMode == "prep-loading" || (liveMode && state == "sold-out" && startOffer == .unchanged) || liveOfferOff || (signUpReread && !applied) }
 
     private var ctaReason: CheinCopy? {
         switch state {
@@ -1382,12 +1394,14 @@ struct L17TopicDetail: View {
 
     /// A live signup carries no ticket count or validity window, so it only points at the wallet.
     private var ticketDetail: CheinCopy {
+        if signUpReread, !applied { return L17Copy("更新中", "Updating") }
         if !applied { return L17Copy("还没有门票", "No ticket yet") }
         if liveMode { return L17Copy("已报名 · 去票夹查看", "Signed up · see it in the ticket wallet") }
         return L17Copy("1 张可用 · 90 天内有效", "1 ready · valid for 90 days")
     }
 
     private var ticketLabel: CheinCopy {
+        if signUpReread, !applied { return L17Copy("我的门票，更新中", "My ticket, updating") }
         if !applied { return L17Copy("我的门票，还没有门票", "My ticket, none yet") }
         if liveMode { return L17Copy("我的门票，已报名", "My ticket, signed up") }
         return L17Copy("我的门票，1 张可用", "My ticket, 1 ready")

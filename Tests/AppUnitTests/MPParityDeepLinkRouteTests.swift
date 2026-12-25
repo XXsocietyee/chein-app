@@ -387,7 +387,7 @@ import XCTest
         "subpackageMember/appeal-mine/index": "appeal", "subpackageMember/complaint/index": "complaint",
         "subpackageMember/coupon-wallet/index": "coupon-wallet", "subpackageMember/invoice-titles/index": "invoice-titles",
         "subpackageMember/invoice/index": "invoice-list", "subpackageMember/market/gift/index": "market-gift",
-        "subpackageMember/market/library/index": "market-library", "subpackageMember/market/membership/index": "market-membership",
+        "subpackageMember/market/library/index": "market-library",
         "subpackageMember/market/pass-order/index": "market", "subpackageMember/market/passes/index": "market",
         "subpackageMember/mycanyu/mycanyu": "participation-list", "subpackageMember/myinvite/myinvite": "invite",
         "subpackageMember/order/order": "order-list", "subpackageMember/points-history/index": "points-history",
@@ -395,7 +395,6 @@ import XCTest
         "subpackageP3/pages/badge-wall/index/index": "p3-badge-wall", "subpackageP3/pages/growthcenter/index/index": "growth",
         "subpackageP3/pages/growthcenter/leaderboard/index": "leaderboard", "subpackageP3/pages/object-cards/index/index": "p3-object-cards",
         "subpackageP3/pages/stamp-album/index/index": "p3-stamp-album", "subpackageP3/pages/stamp-camera/index/index": "p3-stamp-camera",
-        "subpackagePass/reveal/index": "pass-reveal",
         "subpackageRoam/history/index": "roam-history", "subpackageRoam/my-teams/index": "my-teams",
         "subpackageRoam/nearby/index": "roam-nearby", "subpackageRoam/official-routes/index": "official-routes",
         "subpackageTools/anniversary/index": "tools-anniversary", "subpackageTools/exploration-export/index": "tools-export",
@@ -463,6 +462,9 @@ import XCTest
             ("subpackageRoam/citynode-code/index", ("roam", [:]), ("roam", [:])),
             ("subpackageMember/market/pass/index?id=41", ("market", [:]), ("market-pass", ["id": "41"])),
             ("subpackageMember/market/pass/index", ("market", [:]), ("market-pass", [:])),
+            // An owner of a pass finds it on 通行证.
+            ("subpackageMember/market/membership/index", ("market", [:]), ("market-membership", [:])),
+            ("subpackagePass/reveal/index", ("market", [:]), ("pass-reveal", [:])),
             ("subpackageA/pages/video-bounty/index", ("home", [:]), ("home", [:])),
             ("subpackageA/pages/video-bounty/index?topicId=7&campaignKey=x", ("home", [:]), ("home", [:])),
             ("pages/play/circle/index", ("roam", [:]), ("roam", [:])),
@@ -494,12 +496,13 @@ import XCTest
         XCTAssertTrue(tap("subpackageRoam/citystamp/index", codeOnly) == ("city-stamp", [:]))
         // Links to the pages closed in every 1.0 build, whatever the switches; iOS sells no passes (QA-218).
         for (path, page) in [("subpackageA/pages/video-bounty/index", "home"), ("pages/play/circle/index", "roam"),
-                             ("subpackageMember/market/pass/index?id=p-1", "market")] {
+                             ("subpackageMember/market/pass/index?id=p-1", "market"), ("subpackagePass/reveal/index", "market"),
+                             ("subpackageMember/market/membership/index", "market")] {
             XCTAssertTrue(link(path).map { $0 == (page, [:]) } ?? false, path)
         }
         XCTAssertFalse(NotificationTapPage.Gates.current.passShop)
         // Every closed page has a parent, and that parent is not itself closed.
-        XCTAssertEqual(Set(NotificationTapPage.closedInV1.keys), ["city-stamp", "citynode-code", "market-pass", "video-bounty", "play-circle",
+        XCTAssertEqual(Set(NotificationTapPage.closedInV1.keys), ["city-stamp", "citynode-code", "market-pass", "market-membership", "pass-reveal", "video-bounty", "play-circle",
                                                                      "club-settlement", "club-payout"])
         for (page, closed) in NotificationTapPage.closedInV1 {
             XCTAssertFalse(closed.parent.isEmpty, page)

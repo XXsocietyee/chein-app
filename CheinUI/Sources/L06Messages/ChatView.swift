@@ -23,6 +23,8 @@ struct L06Bubble: Identifiable, Equatable {
     var expanded = false
     /// Prototype `m.src` (path under `assets/`) for image bubbles.
     var src: String? = nil
+    /// A live `.route` card: the theme's cover from the server.
+    var cover: URL? = nil
     /// `.invite` bubbles: the team invitation the message carries (zz-invite-1219d.js `type: 'invite'`).
     var invite: L06TeamInvite? = nil
 }
@@ -897,6 +899,9 @@ struct L06ChatView: View {
         VStack(alignment: .leading, spacing: 0) {
             if !live.isOn {
                 L06ChatPhoto(bubble: bubble)
+                    .frame(height: 120)
+            } else if let cover = bubble.cover {
+                L06ChatRouteCover(url: cover)
                     .frame(height: 120)
             }
             VStack(alignment: .leading, spacing: 2) {
