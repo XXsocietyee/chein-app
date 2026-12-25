@@ -554,8 +554,14 @@ struct L13OrderDetailPage: View {
         if let ticket = entryTicket {
             session.ticketID = ticket.id
             session.go(CheinLink.to("ticket-detail"), params: ["id": ticket.id])
+        } else if session.data != nil, session.liveTickets == nil {
+            // QA-470: this page never reads the wallet. ticket-detail reads it and shows this order's own ticket, so
+            // nobody holds up the first card of the deck at the door.
+            session.ticketID = order.id
+            session.go(CheinLink.to("ticket-detail"), params: ["id": order.id])
         } else {
-            session.go(CheinLink.to("ticket-wallet"))
+            // The wallet was read before this order's ticket was in it: it reads again and turns to this ticket.
+            session.go(CheinLink.to("ticket-wallet"), params: ["focusId": order.id])
         }
     }
 

@@ -1586,7 +1586,7 @@ final class U3ChatLiveStore: ObservableObject {
             if kind == .team, card.kind == .place || card.kind == .route {
                 return L06Bubble(id: id, author: writer, kind: .system, text: CheinCopy(zh: "位置和路线不在队伍聊天里显示", en: "Places and routes aren't shown in the team chat"))
             }
-            let title = card.title.isEmpty ? CheinCopy(zh: "卡片", en: "Card") : plain(card.title)
+            let title = card.title.isEmpty ? untitled(card.kind) : plain(card.title)
             let detail: CheinCopy? = card.lines.isEmpty ? nil : plain(card.lines.joined(separator: " · "))
             switch card.kind {
             case .route:
@@ -1606,6 +1606,17 @@ final class U3ChatLiveStore: ObservableObject {
             return L06Bubble(id: id, author: "sys", kind: .system, text: CheinCopy(zh: "这条消息不可见", en: "This message isn't available"))
         case .unsupported:
             return L06Bubble(id: id, author: writer, kind: .system, text: CheinCopy(zh: "请更新后查看这条消息", en: "Update the app to see this message"))
+        }
+    }
+
+    /// A card the server sends without a title says what it is (QA-472). A sign-up to a theme carries only the theme's id;
+    /// the mini-program writes 报名成功 and 路线暂不可用 itself.
+    nonisolated static func untitled(_ kind: U3ChatLiveCard.Kind) -> CheinCopy {
+        switch kind {
+        case .signup: CheinCopy(zh: "报名成功", en: "You're signed up")
+        case .route: CheinCopy(zh: "路线暂不可用", en: "Route unavailable")
+        case .place: CheinCopy(zh: "共享位置", en: "Shared location")
+        case .other: CheinCopy(zh: "通知", en: "Notice")
         }
     }
 
