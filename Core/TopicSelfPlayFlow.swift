@@ -231,7 +231,7 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
         guard current, let client, let id = registrationID, result == nil,
               [.unknown, .paymentUnavailable, .failed, .complete].contains(phase) else { return }
         let stamp = generation
-        guard let value = try? await checkedOrder(client, id: id), stamp == generation, current, !Task.isCancelled else { return }
+        guard let value = try? await checkedOrder(client, id: id), stamp == generation, current, result == nil, !Task.isCancelled else { return }
         switch OrderPaymentObservation(payment: value.paymentStatus, registration: value.registrationStatus) {
         case .paid, .registrationAccepted:
             phase = .complete; messageKey = "contextSelfPlay.ready"; paymentExplanation = nil

@@ -23,6 +23,10 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, order
     var phoneLink: TopicCheckoutLinkModel? = nil
     @State private var revealDestination: TopicRevealDestination?
     @State private var signedUpName = ""
+    /// False until the opening reads are done: a kept order never shows as finished before the server says so again.
+    @State private var orderRead = false
+    /// The wallet or the orders stand on this page; coming back is not a new opening.
+    @State private var leftForOrder = false
     init(flow: TopicSelfPlayFlow, orders: (() -> AnyView)? = nil, tickets: (() -> AnyView)? = nil,
          loadQuote: (@MainActor (String?) async throws -> TopicPurchaseQuote)? = nil,
          loadProducts: (@MainActor () async throws -> [TopicPurchaseCatalogProduct])? = nil,
@@ -91,10 +95,14 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, order
     private func openFlow() async {
         guard phoneLink?.takeReturn() == true else {
             // Back from the wallet: the finished page stays, its order is read again.
-            if model.flow.phase != .complete || model.flow.registrationID == nil { await model.flow.open() }
+            if !(leftForOrder && model.flow.phase == .complete) { orderRead = false; await model.flow.open() }
+            leftForOrder = false
             await model.flow.refreshOrder()
+            if !Task.isCancelled { orderRead = true }
             return
         }
+        // Only the form has the link row: there is no kept order to wait for.
+        orderRead = true
         guard model.flow.document == nil else { return }
         let name = model.flow.realName
         await model.flow.open()
@@ -144,7 +152,7 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, order
 
     /// Approved `checkout-success` when the server confirmed the order; before that its state, amount and one action.
     @ViewBuilder private var orderPage: some View {
-        if model.flow.phase == .complete { donePage } else { openOrderPage }
+        if model.flow.phase == .complete, orderRead { donePage } else { openOrderPage }
     }
     /// The server's amount of this order; nil until it was read.
     private var orderAmount: Decimal? { model.flow.order?.payableAmount }
@@ -154,23 +162,27 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, order
     private var donePage: some View {
         L11LiveCheckoutPage(title: "", showsDock: tickets != nil) {
             L11LiveGroup(hasHeader: false, bare: true) { EmptyView() } rows: {
-                L11LiveSuccessHeader(kicker: model.flow.topic.name, title: isFreeOrder ? t("报名成功", "You’re in") : t("支付成功", "Paid"),
+                L11LiveSuccessHeader(kicker: model.flow.topic.name, title: isFreeOrder ? appLocalized("registration.result.success", locale: locale) : t("支付成功", "Paid"),
                                      line: t("票已放入票夹", "Your ticket is in the wallet"))
                 L11LiveTicketCard(kicker: model.flow.order?.ticketName, title: model.flow.topic.name, line: place, fields: ticketFields)
                 // R7-PC-B1-12: MP cy-pass-reveal (index.wxml:511-513) after the order succeeds. With purchases off
                 // the section would hold nothing, so it is not drawn at all.
                 if model.flow.phase == .complete, model.flow.registrationID != nil, MPCommerceGate.purchasesEnabled {
                     TopicPostPurchaseRevealView(model: TopicPurchaseRevealBuilder.model(topic: model.flow.topic),
-                        onWallet: { if tickets != nil { revealDestination = .wallet } })
+                        onWallet: { if tickets != nil { leave(for: .wallet) } })
                         .padding(.top, 20)
                 }
             }
             orderGroup
         } dock: {
-            L11LiveDockButton(t("查看票夹", "View wallet"), systemImage: "ticket.fill") { revealDestination = .wallet }
+            L11LiveDockButton(t("查看票夹", "View ticket wallet"), systemImage: "ticket.fill") { leave(for: .wallet) }
                 .accessibilityIdentifier("contextSelfPlay.tickets")
         }
         .accessibilityIdentifier("contextSelfPlay.done")
+    }
+    private func leave(for destination: TopicRevealDestination) {
+        leftForOrder = true
+        revealDestination = destination
     }
     private var ticketFields: [L11LiveTicketCard.Field] {
         var fields: [L11LiveTicketCard.Field] = []
@@ -194,7 +206,7 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, order
             }
             if orders != nil {
                 L11LiveCardRow(first: model.flow.registrationID == nil && orderAmount == nil, padded: false) {
-                    L11LiveValueRow(appLocalized("contextSelfPlay.orders", locale: locale), value: "", separator: false) { revealDestination = .orders }
+                    L11LiveValueRow(appLocalized("contextSelfPlay.orders", locale: locale), value: "", separator: false) { leave(for: .orders) }
                         .accessibilityIdentifier("contextSelfPlay.orders")
                 }
             }
@@ -234,7 +246,9 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, order
             }
         }
     }
-    private var orderBusy: Bool { model.flow.phase == .creating || model.flow.phase == .verifying }
+    private var orderBusy: Bool {
+        [.creating, .verifying].contains(model.flow.phase) || (!orderRead && model.flow.registrationID != nil)
+    }
     private var orderIsOver: Bool { model.flow.phase == .failed || [3, 4].contains(model.flow.order?.registrationStatus ?? 0) }
     private var paymentWaits: Bool {
         guard let orderAmount, orderAmount > .zero else { return false }
