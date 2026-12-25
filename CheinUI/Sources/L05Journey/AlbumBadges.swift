@@ -53,12 +53,12 @@ struct BadgeWallPage: View {
         switch await data.l05Badges() {
         case .loaded(let wall):
             let badges = wall.badges.map { L05JourneyLive.badge($0) }
-            L05AlbBadgeArt.pictures = wall.badges.map { $0.image }
+            L05AlbBadgeArt.show(wall.badges)
             L05JourneyLiveCache.badges = badges
             live = badges
             state = wall.partial ? "partial" : (badges.isEmpty ? "empty" : "normal")
         case .empty:
-            L05AlbBadgeArt.pictures = []
+            L05AlbBadgeArt.show([])
             L05JourneyLiveCache.badges = []
             live = []
             state = "empty"
