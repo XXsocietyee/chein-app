@@ -3,6 +3,7 @@ activity-detail@live-ended
 activity-detail@live-empty
 activity-detail@live-error
 activity-detail@live-nocover
+activity-detail@live-owner
 official-detail@live
 official-detail@live-joined
 official-detail@live-empty

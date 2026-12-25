@@ -42,7 +42,8 @@ final class L11CheckoutLive: L11CheckoutData {
         do {
             let access = try await session.activityDetail(id: number)
             return Self.activityRead(access, signedIn: session.account != nil, merchant: session.mpViewerIsMerchant,
-                                     now: Date(), locale: Locale.current) { [weak self] detail in
+                                     now: Date(), locale: Locale.current, accountID: session.account?.id,
+                                     hostCancels: hostCancelAccess != nil) { [weak self] detail in
                 self?.details[id] = detail
             }
         } catch {
@@ -62,6 +63,35 @@ final class L11CheckoutLive: L11CheckoutData {
         } catch {
             return Self.officialFailure(error)
         }
+    }
+
+    /// The same reviewed service and switches as 我的项目 · 取消活动 (China, reviewed host, refund switch); nil while closed.
+    private var hostCancelAccess: (any ActivityHostCancelAccess)? {
+        guard MyProjectMutatorInstall.cancelOpen(session), ReleaseMoneyWriteSwitch.hostCancelRefundEnabled,
+              let access = session?.activityHostCancelAccess, access.enabled else { return nil }
+        return access
+    }
+
+    func hostCancelPreview(activityID: String) async -> L11LiveHostCancelPreview {
+        guard let access = hostCancelAccess, let number = Int(activityID) else { return .refused(nil) }
+        do {
+            switch try await access.preview(activityID: number) {
+            case .paidPlayers(let count): return count >= 0 ? .ready(paidPlayers: count) : .failed
+            case .blocked(let message): return .refused(message)
+            // No count, no cancel: the host must know how many people are refunded.
+            case .unknownCount: return .failed
+            }
+        } catch { return .failed }
+    }
+
+    func cancelHostedActivity(activityID: String, reason: String) async -> L11LiveHostCancelResult {
+        guard let access = hostCancelAccess, let number = Int(activityID) else { return .refused(nil) }
+        do {
+            switch try await access.cancel(activityID: number, reason: reason) {
+            case .cancelled(let message): return .done(message)
+            case .rejected(let message): return .refused(message)
+            }
+        } catch { return .failed }
     }
 
     func registration(activityID: String) -> AnyView? {
@@ -95,6 +125,7 @@ final class L11CheckoutLive: L11CheckoutData {
 
     static func activityRead(_ access: ActivityDetailAccess, signedIn: Bool, merchant: Bool, now: Date, locale: Locale,
                              paymentOpen: Bool = ReleaseMoneyWriteSwitch.paymentEnabled,
+                             accountID: Int? = nil, hostCancels: Bool = false,
                              keep: (ActivityDetail) -> Void = { _ in }) -> L11LiveRead<L11LiveActivity> {
         switch access {
         case .clubRequired(_, let message):
@@ -103,7 +134,8 @@ final class L11CheckoutLive: L11CheckoutData {
             return .cancelled
         case .allowed(let detail):
             keep(detail)
-            return .loaded(activity(detail, signedIn: signedIn, merchant: merchant, now: now, locale: locale, paymentOpen: paymentOpen))
+            return .loaded(activity(detail, signedIn: signedIn, merchant: merchant, now: now, locale: locale, paymentOpen: paymentOpen,
+                                    accountID: accountID, hostCancels: hostCancels))
         }
     }
 
@@ -119,7 +151,8 @@ final class L11CheckoutLive: L11CheckoutData {
     }
 
     static func activity(_ detail: ActivityDetail, signedIn: Bool, merchant: Bool, now: Date, locale: Locale,
-                         paymentOpen: Bool = ReleaseMoneyWriteSwitch.paymentEnabled) -> L11LiveActivity {
+                         paymentOpen: Bool = ReleaseMoneyWriteSwitch.paymentEnabled,
+                         accountID: Int? = nil, hostCancels: Bool = false) -> L11LiveActivity {
         let summary = detail.summary
         let stage = activityStage(detail, now: now)
         let categories = summary.categoryNames.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
@@ -154,10 +187,19 @@ final class L11CheckoutLive: L11CheckoutData {
                     when: dateRange(ticket.startTime, ticket.endTime, .event, locale: locale),
                     closed: ticket.registrationClosed(at: now))
             },
-            action: activityAction(detail, stage: stage, signedIn: signedIn, merchant: merchant, now: now, paymentOpen: paymentOpen),
+            action: hostAction(detail, stage: stage, accountID: accountID, cancels: hostCancels)
+                ?? activityAction(detail, stage: stage, signedIn: signedIn, merchant: merchant, now: now, paymentOpen: paymentOpen),
             topicID: summary.linkedTopicID.map { String($0) },
             address: nonempty(summary.address),
             point: summary.hasValidCoordinates ? CheinMapPoint(latitude: summary.latitude, longitude: summary.longitude) : nil)
+    }
+
+    /// QA-489, MP scene-play-activity-detail `isOwner`: the host never signs up to the own event. Nil for everyone else,
+    /// and once the event is over.
+    static func hostAction(_ detail: ActivityDetail, stage: L11LiveStage, accountID: Int?, cancels: Bool) -> L11LiveAction? {
+        guard stage != .cancelled, stage != .ended,
+              ActivityHostCancelRules.isHost(hostMemberID: detail.hostMemberID, accountID: accountID) else { return nil }
+        return cancels ? .hostCancel : .notice(L11LiveCopy(zh: "你主办的活动", en: "You host this event"))
     }
 
     static func activityStage(_ detail: ActivityDetail, now: Date) -> L11LiveStage {

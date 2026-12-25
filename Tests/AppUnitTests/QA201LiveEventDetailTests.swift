@@ -113,6 +113,24 @@ import L11Checkout
         XCTAssertEqual(fullValue.action, .unavailable(L11LiveCopy(zh: "已满员", en: "Full")))
     }
 
+    /// QA-489: the host's own event offers 取消活动并退款, or only says whose it is while refunds are closed; never a sign-up.
+    func testTheHostNeverSignsUpToTheOwnEvent() throws {
+        let hosted = activityJSON.replacingOccurrences(of: #""isSignUp":0"#, with: #""isSignUp":0,"memberId":9004"#)
+        XCTAssertNotEqual(hosted, activityJSON)
+        func action(_ account: Int?, cancels: Bool, at date: Date) throws -> L11LiveAction? {
+            let read = L11CheckoutLive.activityRead(try access(hosted), signedIn: account != nil, merchant: false, now: date, locale: zh,
+                                                    paymentOpen: true, accountID: account, hostCancels: cancels)
+            guard case .loaded(let value) = read else { return nil }
+            return value.action
+        }
+        XCTAssertEqual(try action(9004, cancels: true, at: now), .hostCancel)
+        XCTAssertEqual(try action(9004, cancels: false, at: now), .notice(L11LiveCopy(zh: "你主办的活动", en: "You host this event")))
+        XCTAssertEqual(try action(9005, cancels: true, at: now), .signUp)
+        XCTAssertEqual(try action(nil, cancels: false, at: now), .signIn)
+        let later = Date(timeIntervalSince1970: 1_799_000_000)
+        XCTAssertEqual(try action(9004, cancels: true, at: later), .unavailable(L11LiveCopy(zh: "活动已结束", en: "Event ended")))
+    }
+
     /// Payment is closed in the first release: an event with paid tickets only never offers a sign-up that cannot finish.
     func testPaidEventHasNoSignUpWhilePaymentIsClosed() throws {
         let notSold = L11LiveAction.unavailable(L11LiveCopy(zh: "暂不可购票", en: "Tickets unavailable"))
