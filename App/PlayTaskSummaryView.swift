@@ -126,7 +126,7 @@ enum PlayTaskStatusCardMapper {
             )
         }
         let methodLabel: String = {
-            let task = PlayNodeTask.resolve(mode: snapshot.result.mode, node: node)
+            let task = model.nodeTask(for: node)
             let arrivalText: String = {
                 if node.arrived == true { return copy.t(" · 已到达", " · Arrived") }
                 if node.needGPS == true || node.needScan == true { return copy.t(" · 需到场验证", " · Arrival needed") }

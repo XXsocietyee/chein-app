@@ -144,6 +144,41 @@ import FoundationNetworking
         XCTAssertEqual(wire.requests.filter { $0.httpMethod == "POST" && $0.url?.path == "/fixture/api/play/answer" }.count, 1)
     }
 
+    // MARK: QA-451, a photo stop after 不拍照继续
+
+    private func photoStop(_ extra: String = "", kit: String) async throws -> (PlayExperienceCoordinator, PlayRecoveryRecordingTransport) {
+        let photo = node(701, #","advancedConfigJson":{"photoCheck":{"enabled":true}}"# + extra)
+            .replacingOccurrences(of: #""validationMethod":1"#, with: #""validationMethod":2"#)
+        let (model, wire) = try await coordinator(nodes([photo, node(702)]))
+        try model.acceptAdvanced(PlayAdvancedState(PlayExperienceSyntheticFixtures.wire(
+            #"{"sessionId":601,"activityId":41,"topicId":71,"nodeId":701,"version":2,"status":"RUNNING","readyForBase":true,"config":{},"playKit":{"photoCheck":\#(kit)}}"#)),
+            context: model.interactionContext)
+        return (model, wire)
+    }
+
+    func testPhotoStopEndsWithArrivalAfterGoingOnWithoutAPhoto() async throws {
+        let (model, wire) = try await photoStop(kit: #"{"passed":true,"textConfirmed":true,"finishByArrive":true}"#)
+        let stop = try XCTUnwrap(model.snapshot?.visibleNodes.first { $0.id == 701 })
+        XCTAssertEqual(model.nodeTask(for: stop), .arrive)
+        let arrival = PlayArrivalService(runtime: model, location: nil)
+        XCTAssertEqual(arrival.offer(for: 701), .stationTap)
+        wire.responses["/fixture/api/play/arrive"] = .reply(PlayExperienceSyntheticFixtures.envelope(#"{"nodeId":701,"firstTime":true,"done":1,"total":2}"#), 200)
+        await arrival.arrive(nodeID: 701, context: model.interactionContext)
+        XCTAssertEqual(wire.requests.filter { $0.httpMethod == "POST" && $0.url?.path == "/fixture/api/play/arrive" }.count, 1)
+    }
+
+    func testPhotoStopKeepsAskingForThePhotoOtherwise() async throws {
+        // Today's server (no field), a photo that was sent, and a filter photo.
+        for (extra, kit) in [("", #"{"passed":true,"textConfirmed":true}"#), ("", #"{"passed":true,"verdict":"PASS"}"#),
+                             (#","sensorType":"filter_shot""#, #"{"passed":true,"textConfirmed":true,"finishByArrive":true}"#)] {
+            let (model, _) = try await photoStop(extra, kit: kit)
+            let stop = try XCTUnwrap(model.snapshot?.visibleNodes.first { $0.id == 701 })
+            XCTAssertEqual(model.nodeTask(for: stop), .photo, kit)
+            XCTAssertNil(PlayArrivalService(runtime: model, location: nil).offer(for: 701), kit)
+            XCTAssertThrowsError(try model.review(nodeID: 701, evidence: .stationArrival), kit)
+        }
+    }
+
     // MARK: QA-091, the answer that starts the run
 
     private static let position = #","longitude":113.259055,"latitude":23.131789"#

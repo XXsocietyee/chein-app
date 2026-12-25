@@ -129,7 +129,7 @@ enum PlayArrivalProjection {
               !snapshot.isDone(node), !snapshot.isLocked(node), node.done == false else { return nil }
         switch runtime.gameplayMode {
         case .cityOrientation?:
-            let task = PlayNodeTask.resolve(mode: snapshot.result.mode, node: node)
+            let task = runtime.nodeTask(for: node)
             let needsArrival = task == .arrive || (task == .answer && node.needGPS == true && node.needScan != true && node.arrived != true)
             guard needsArrival else { return nil }
             return Self.runStarted(snapshot) ? .stationTap : .start
