@@ -339,6 +339,9 @@ struct L08MeetFaces: View {
             if more > 0 {
                 Text(verbatim: "+\(more)")
                     .font(.chein(.caption, weight: .semibold))
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(CheinPaper.ink2)
                     .frame(width: side, height: side)
                     .background(CheinPaper.raised, in: Circle())

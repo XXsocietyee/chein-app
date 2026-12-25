@@ -1293,6 +1293,8 @@ struct OfficeMark: View {
             if avatar.isEmpty {
                 Text(String((name.isEmpty ? "城" : name).prefix(1)))
                     .font(.chein(.body, weight: .semibold))
+                    .minimumScaleFactor(0.5)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: diameter, height: diameter)
                     .background(CheinColor.secondaryFill, in: Circle())
@@ -1357,13 +1359,19 @@ enum OfficeWait {
 struct OfficeWrap: Layout {
     var spacing: CGFloat = CheinSpace.side
 
+    /// An item wider than the whole row (largest text sizes) wraps its text instead of running off the edge.
+    private func fitted(_ view: LayoutSubview, in width: CGFloat) -> CGSize {
+        let size = view.sizeThatFits(.unspecified)
+        return size.width > width ? view.sizeThatFits(ProposedViewSize(width: width, height: nil)) : size
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let maxWidth = proposal.width ?? .infinity
         var x: CGFloat = 0
         var y: CGFloat = 0
         var row: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = fitted(view, in: maxWidth)
             if x > 0, x + size.width > maxWidth {
                 x = 0
                 y += row + spacing
@@ -1380,7 +1388,7 @@ struct OfficeWrap: Layout {
         var y = bounds.minY
         var row: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = fitted(view, in: bounds.width)
             if x > bounds.minX, x + size.width > bounds.maxX {
                 x = bounds.minX
                 y += row + spacing
