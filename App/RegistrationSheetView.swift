@@ -668,7 +668,9 @@ struct RegistrationSheetView: View {
     }
     private var confirmationMessage: String {
         guard let review = flow.confirmation else { return "" }
-        let base = "\(flow.activity.summary.name)\n\(flow.selectedTicket?.name ?? "")\n\(review.draft.trimmedName)\n\(review.draft.trimmedPhone)\n"
+        // QA-496: a saved person's number is masked as on the form; a number typed here stays whole, to be checked.
+        let phone = selectedParticipantRow.map { Self.maskedPhone($0.mobilePhone) } ?? review.draft.trimmedPhone
+        let base = "\(flow.activity.summary.name)\n\(flow.selectedTicket?.name ?? "")\n\(review.draft.trimmedName)\n\(phone)\n"
         let nonRefundableSuffix = (!paymentsOpen && review.quote.requiresNonRefundableConfirmation)
             ? "\n\(CoreLoopCopy(locale: locale).tr(NonRefundable24hNotice.modalTitle)): \(CoreLoopCopy(locale: locale).tr(NonRefundable24hNotice.modalContent))"
             : ""
@@ -1444,9 +1446,15 @@ struct RegistrationSheetView: View {
         flow.block == .waitlistUnavailable && flow.waitlistStatus == nil && !flow.waitlistOutcomeUnknown
             && !flow.isReadingWaitlist && !flow.isMutatingWaitlist
     }
+    /// QA-496: with places left the block stays away unless the player is, or may go, on the waitlist (未加入候补 and
+    /// 本活动没有候补 say nothing to someone who can simply sign up).
+    private var holdsWaitlistPlace: Bool {
+        guard let status = flow.waitlistStatus else { return false }
+        return status.state != .none || status.eligibility == .eligible
+    }
     @ViewBuilder private var waitlistSection: some View {
         // MP baoming.wxml:249 `!hostResv.show`: when 主持预约 is shown it takes over the 候补状态 card.
-        if hostReservation == nil, flow.selectedTicket?.isSoldOut == true || flow.waitlistStatus != nil {
+        if hostReservation == nil, flow.selectedTicket?.isSoldOut == true || holdsWaitlistPlace {
             Section {
                 if !flow.waitlistAvailable {
                     Text("registration.waitlist.disabled").foregroundStyle(.secondary)
