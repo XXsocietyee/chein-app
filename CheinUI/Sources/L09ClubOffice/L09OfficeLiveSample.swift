@@ -14,7 +14,7 @@ final class L09OfficeLiveSample: L09ClubOfficeData, L09CheckinData, L09Customers
     static let clubID = 9201
     static let seriesID = 3101
     static let sessionID = 4201
-    static let sessionWhen = "12月27日 周六 19:30"
+    static let sessionWhen = "12月27日 周日 19:30"
     static let memberID = 5301
     static let registrationID = 66012
 

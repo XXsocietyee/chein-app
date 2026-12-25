@@ -734,7 +734,9 @@ struct ClubMinePage: View {
             if let link {
                 Button { session.open(page) } label: {
                     HStack(spacing: CheinRadius.xs / 4) {
-                        if let symbol {
+                        if symbol == "mappin" {
+                            CheinPin(style: .footnote)
+                        } else if let symbol {
                             Image(systemName: symbol)
                                 .font(.chein(.footnote, weight: .semibold))
                         }
