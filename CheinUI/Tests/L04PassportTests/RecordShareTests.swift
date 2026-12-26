@@ -63,3 +63,16 @@ import Testing
     #expect(kept.placeIndices.contains(0) == false)
     #expect(kept.placeIndices.contains(2) == false)
 }
+
+/// With a publisher the walk's own reason counts; without one the link is closed whatever the walk is, and the sheet's
+/// line speaks of the picture only.
+@Test func recordShareOffersALinkOnlyWithAPublisher() {
+    #expect(RecordShareImageOnly.offered(linkOpen: true, reason: nil) == nil)
+    #expect(RecordShareImageOnly.offered(linkOpen: true, reason: .trackExpired) == .trackExpired)
+    for reason in [nil, RecordShareImageOnly.signedOut, .noSession, .trackExpired] {
+        #expect(RecordShareImageOnly.offered(linkOpen: false, reason: reason) == .linkClosed)
+    }
+    #expect(RecordShareText.reason(.linkClosed).zh == "仅可存成图片。")
+    #expect(RecordShareText.reason(.linkClosed).zh.contains("链接") == false)
+    #expect(RecordShareText.reason(.linkClosed).en.lowercased().contains("link") == false)
+}

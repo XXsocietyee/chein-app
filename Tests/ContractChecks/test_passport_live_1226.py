@@ -64,6 +64,16 @@ class PassportLive1226(unittest.TestCase):
         self.assertIn(".disabled(imageOnly != nil || busy)", part(self.share, "private var trim:", "private var trimLabel"))
         self.assertIn(".disabled(busy)", part(self.share, "private var audiencePicker:", "private var note:"))
 
+    def test_no_link_choice_without_a_publisher(self):
+        only = part(self.adapter, "private func imageOnly(", "func recordShareWalk(")
+        self.assertIn("offered(linkOpen: session?.makeRoamShareSnapshotPublisher() != nil, reason: reason)", only)
+        self.assertIn("private var offersLink: Bool { loaded && imageOnly == nil }", self.share)
+        self.assertIn("if offersLink { audiencePicker }", self.share)
+        self.assertIn("if loaded && !linkClosed { trim }", self.share)
+        # Opening the route is a decision of its own.
+        paths = part(read("App/AppCompositionRoot.swift"), "static let writeApprovalPaths: Set<String> = [", "]")
+        self.assertNotIn("roam/share/snapshot", paths)
+
     def test_voiceover_says_the_short_line(self):
         host = part(read("CheinUI/Sources/L04Passport/L04Chrome.swift"), "struct L04Host: View", "struct L04Push:")
         self.assertIn("AccessibilityNotification.Announcement(toast.text(lang)).post()", host)
