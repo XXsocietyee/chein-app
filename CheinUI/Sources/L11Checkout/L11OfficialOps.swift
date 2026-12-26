@@ -2,6 +2,9 @@ import CheinAssets
 import CheinDesign
 import CheinRoute
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 // MARK: - official-inbox (官方活动邀约) · official-mine (我发布的) · official-organizer (主办控制台)
 //
@@ -1042,7 +1045,7 @@ struct OfficialOrganizerView: View {
         return value == "normal" ? "ready" : value
     }
 
-    private static let pauseFields: [(key: String, label: CheinCopy, presets: [CheinCopy])] = [
+    static let pauseFields: [(key: String, label: CheinCopy, presets: [CheinCopy])] = [
         ("reason", CheinCopy(zh: "暂停原因", en: "Reason"), [
             CheinCopy(zh: "天气或安全原因", en: "Weather or safety"), CheinCopy(zh: "场地或合作商家临时不可用", en: "Venue or partner unavailable"),
             CheinCopy(zh: "活动内容或任务需要修正", en: "Content or tasks need fixing")]),
@@ -1478,5 +1481,600 @@ private struct L11OpsNote: View {
                 if value.count > limit { text = String(value.prefix(limit)) }
             }
             .accessibilityLabel(Text(label))
+    }
+}
+
+// MARK: - official-organizer, live (`L11OrganizerData`)
+//
+// MP pages/activity/official-organizer: controls only after publish-check answers yes; every command is confirmed, sent
+// once with a request id saved first, and believed only from the server's receipt. A command left without a proving
+// answer stays on the recovery card (查询 / 重新提交 with the same input / 取消请求) until a receipt settles it.
+
+/// What the live console says after a command, until the next one (MP `result`).
+enum L11OrganizerBanner: Equatable {
+    case applied(L11OrganizerAction)
+    case notSeen(L11OrganizerAction)
+    case refused(String?)
+    case cancelled
+}
+
+enum L11OrganizerCopy {
+    static func done(_ action: L11OrganizerAction) -> CheinCopy {
+        switch action {
+        case .schedule: return CheinCopy(zh: "活动已发布", en: "Event published")
+        case .pause: return CheinCopy(zh: "活动已暂停", en: "Event paused")
+        case .resume: return CheinCopy(zh: "活动已恢复", en: "Event resumed")
+        }
+    }
+
+    static func name(_ action: L11OrganizerAction) -> CheinCopy {
+        switch action {
+        case .schedule: return CheinCopy(zh: "发布活动", en: "Publish event")
+        case .pause: return CheinCopy(zh: "暂停活动", en: "Pause event")
+        case .resume: return CheinCopy(zh: "恢复活动", en: "Resume event")
+        }
+    }
+
+    /// MP `activityStatusText(status, 'owner')`, as 我发布的 writes it.
+    static func lifecycle(_ status: Int?) -> CheinCopy {
+        switch status {
+        case 0?: return CheinCopy(zh: "草稿", en: "Draft")
+        case 1?: return CheinCopy(zh: "待发布", en: "Pending release")
+        case 2?: return CheinCopy(zh: "报名中", en: "Registration open")
+        case 3?: return CheinCopy(zh: "进行中", en: "In progress")
+        case 4?: return CheinCopy(zh: "结算中", en: "Settling")
+        case 5?, 6?: return CheinCopy(zh: "已结束", en: "Ended")
+        case 9?: return CheinCopy(zh: "已下线", en: "Taken offline")
+        default: return CheinCopy(zh: "状态待确认", en: "Status to be confirmed")
+        }
+    }
+
+    /// MP organizer-rules `hint`: why an action is off.
+    static func hint(_ action: L11OrganizerAction, _ console: L11OrganizerConsole) -> CheinCopy? {
+        if console.allowed.contains(action) { return nil }
+        let unknown = CheinCopy(zh: "活动状态加载失败，请刷新后再操作", en: "Couldn't load the status. Refresh before acting.")
+        switch action {
+        case .schedule:
+            guard let status = console.status else { return unknown }
+            if status != 0 { return CheinCopy(zh: "活动已发布，只有草稿需要发布", en: "Already published; only drafts need publishing") }
+            return console.checkKnown ? CheinCopy(zh: "先处理发布检查的阻塞项", en: "Fix the publish check first") : unknown
+        case .pause:
+            guard console.paused == false, let status = console.status else { return unknown }
+            return status < 1 ? CheinCopy(zh: "发布后才能暂停", en: "Publish before pausing")
+                : CheinCopy(zh: "活动已结束，不能暂停", en: "The event has ended; it can't be paused")
+        case .resume:
+            return console.paused == true ? unknown : CheinCopy(zh: "活动未暂停", en: "The event isn't paused")
+        }
+    }
+}
+
+struct OfficialOrganizerLiveView: View {
+    let store: L11Store
+    let data: any L11OrganizerData
+    let rawID: String?
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.openURL) private var openURL
+    @State private var phase = "loading"
+    @State private var console: L11OrganizerConsole?
+    @State private var pending: L11OrganizerPending?
+    @State private var denied: String?
+    @State private var accountChanged = false
+    @State private var reading = false
+    @State private var busy: L11OrganizerAction?
+    @State private var recovering = false
+    @State private var banner: L11OrganizerBanner?
+    @State private var confirm: L11Confirm?
+    @State private var picks: [String: String] = [:]
+    @State private var extras: [String: String] = [:]
+    @State private var resumeNote = ""
+    @State private var formError = false
+    // 联络与签到 (MP event-attendance, organizer).
+    @State private var attendance: L11OrganizerAttendance?
+    @State private var attendanceFailed = false
+    @State private var form: [String: String] = [:]
+    @State private var publicConfirmed = false
+    @State private var code = ""
+    @State private var notice: CheinCopy?
+    @State private var attendBusy = false
+    @State private var configOpen = false
+
+    private var eventID: Int? {
+        guard let rawID, let value = Int(rawID), value > 0, String(value) == rawID else { return nil }
+        return value
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                switch eventID == nil ? "missing" : phase {
+                case "missing":
+                    L11Status(systemImage: "link", title: CheinCopy(zh: "链接已失效", en: "This link has expired").text(lang),
+                              actionTitle: CheinCopy(zh: "看看我发布的", en: "My published events").text(lang)) { store.go("official-mine") }
+                case "loading":
+                    L11Skeleton(kind: .list)
+                case "signed-out":
+                    L11Status(systemImage: "person.fill", title: CheinCopy(zh: "登录后查看", en: "Sign in to continue").text(lang),
+                              actionTitle: CheinCopy(zh: "登录", en: "Sign in").text(lang)) { store.go("login") }
+                case "denied":
+                    L11Status(systemImage: "lock.fill",
+                              title: CheinCopy(zh: "只有本场主办方可以使用控制台", en: "Only this event’s organizer can use the console").text(lang),
+                              detail: L11ServerSentence.shown(denied, lang, zh: "请联系管理员开通", en: "Ask an admin for access"))
+                case "error":
+                    L11OpsError(title: CheinCopy(zh: "控制台加载失败", en: "Console didn’t load"),
+                                detail: accountChanged ? CheinCopy(zh: "账号状态已变化，请重新加载", en: "Your account changed. Reload to continue.")
+                                    : CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again")) { Task { await load() } }
+                default:
+                    if let console { content(console) }
+                }
+            }
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .refreshable { await load() }
+        .task { await load() }
+        .onAppear {
+            // Back from 登录: the console reads again (MP onShow).
+            if phase == "signed-out", data.isSignedIn { Task { await load() } }
+        }
+        .background(CheinPaper.ground.ignoresSafeArea())
+        .l11OpsNav(L11Official.title("official-organizer"), lang: lang, isRoot: store.path.isEmpty) { store.pop() }
+        .l11Confirm($confirm, lang: lang)
+    }
+
+    private var locked: Bool { busy != nil || recovering || pending != nil || reading }
+
+    @ViewBuilder private func content(_ console: L11OrganizerConsole) -> some View {
+        if reading { L11OpsSync(copy: CheinCopy(zh: "正在读取平台最新记录…", en: "Reading the latest platform record…")) }
+        if let pending { recoveryCard(pending).padding(.top, 4) }
+        header(console).padding(.top, 4)
+        if let banner { bannerCard(banner).padding(.top, CheinRadius.s) }
+        L11OpsHeader(title: CheinCopy(zh: "发布", en: "Publish"))
+        publishCard(console)
+        L11OpsHeader(title: console.paused == true ? CheinCopy(zh: "恢复", en: "Resume") : CheinCopy(zh: "暂停", en: "Pause"))
+        if console.paused == true { resumeCard(console) } else { pauseCards(console) }
+        L11OpsHeader(title: CheinCopy(zh: "赛事联络与到场签到", en: "Contacts and on-site check-in"))
+        attendCard
+    }
+
+    private func header(_ console: L11OrganizerConsole) -> some View {
+        let title = console.title.isEmpty ? CheinCopy(zh: "未命名官方活动", en: "Untitled official event").text(lang) : console.title
+        var line = L11OrganizerCopy.lifecycle(console.status).text(lang)
+        if console.paused == true, !console.pausedReason.isEmpty {
+            line = CheinCopy(zh: "已暂停 · 暂停原因：", en: "Paused · reason: ").text(lang) + console.pausedReason
+        } else if console.paused == false, !console.resumeNote.isEmpty {
+            line += CheinCopy(zh: " · 最近恢复说明：", en: " · last resume note: ").text(lang) + console.resumeNote
+        }
+        let dot: CheinCopy = console.paused == true ? CheinCopy(zh: "已暂停", en: "Paused")
+            : console.paused == false ? CheinCopy(zh: "正常运行", en: "Running") : CheinCopy(zh: "状态待确认", en: "Status unknown")
+        return L11OpsCard {
+            CheinPaperRow(title, subtitle: line, titleWeight: .semibold,
+                          action: { if let eventID { store.go("official-detail", params: ["id": String(eventID)]) } },
+                          lead: { CheinPaperLeadIcon("calendar", size: 44) }) {
+                CheinPaperDot(dot.text(lang), color: console.paused == true ? CheinPaper.warn : console.paused == false ? CheinPaper.jade : CheinPaper.ink3)
+            }
+        }
+    }
+
+    private func bannerCard(_ banner: L11OrganizerBanner) -> some View {
+        let title: CheinCopy
+        let detail: String
+        switch banner {
+        case .applied(let action):
+            title = L11OrganizerCopy.done(action)
+            detail = CheinCopy(zh: "已按平台最新记录刷新。", en: "Refreshed from the latest platform record.").text(lang)
+        case .notSeen(let action):
+            title = L11OrganizerCopy.done(action)
+            detail = CheinCopy(zh: "平台记录还没更新，稍后下拉刷新查看。", en: "The platform record hasn't caught up. Pull to refresh later.").text(lang)
+        case .refused(let sentence):
+            title = CheinCopy(zh: "这次操作没有完成", en: "That didn't go through")
+            detail = L11ServerSentence.shown(sentence, lang, zh: "操作未完成", en: "The action wasn't completed")
+        case .cancelled:
+            title = CheinCopy(zh: "请求已取消", en: "Request canceled")
+            detail = CheinCopy(zh: "原请求已终止，未执行。", en: "The request was stopped before it ran.").text(lang)
+        }
+        return L11OpsCard {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title.text(lang)).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinPaper.ink)
+                Text(detail).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(CheinSpace.side)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func publishCard(_ console: L11OrganizerConsole) -> some View {
+        let symbol: String
+        let tint: Color
+        let title: CheinCopy
+        var detail: String
+        if !console.checkKnown {
+            symbol = "questionmark"; tint = CheinPaper.ink2
+            title = CheinCopy(zh: "发布检查结果加载失败", en: "Couldn't load the publish check")
+            detail = CheinCopy(zh: "下拉刷新后再试", en: "Pull to refresh and try again").text(lang)
+        } else if console.blockers.isEmpty {
+            symbol = "checkmark"; tint = CheinPaper.jade
+            title = CheinCopy(zh: "发布检查已通过", en: "Publish check passed")
+            detail = CheinCopy(zh: "发布后对报名可见", en: "Visible for sign-up once published").text(lang)
+        } else {
+            symbol = "xmark"; tint = CheinPaper.danger
+            title = CheinCopy(zh: "发布检查未通过", en: "Publish check failed")
+            detail = CheinCopy(zh: "需先处理：", en: "Fix first: ").text(lang) + console.blockers.joined(separator: "、")
+        }
+        for risk in console.risks { detail += "\n" + CheinCopy(zh: "风险：", en: "Risk: ").text(lang) + risk }
+        let hint = L11OrganizerCopy.hint(.schedule, console)
+        return L11OpsCard {
+            HStack(spacing: CheinRadius.s) {
+                CheinPaperLeadIcon(symbol, tint: tint, size: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title.text(lang)).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinPaper.ink)
+                    Text(detail).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(CheinSpace.side)
+            .accessibilityElement(children: .combine)
+            L11OpsCardAction(title: CheinCopy(zh: "发布活动", en: "Publish event"), symbol: "arrow.up",
+                             enabled: console.allowed.contains(.schedule) && !locked, busy: busy == .schedule) {
+                ask(.schedule, console,
+                    message: CheinCopy(zh: "通过发布检查后对报名可见，按设定的报名与开始时间自动推进。任务、绑定点位与履约需求一并生效。排期后活动详情对玩家可见；之后需要停下只能用暂停。此操作不可撤销，发布后无法退回草稿。",
+                                       en: "Once the check passes it opens for sign-up and advances on the set sign-up and start times. Tasks, bound spots and fulfilment needs take effect together. After scheduling players can see the event; to stop it later you can only pause. This can't be undone or returned to draft."))
+            }
+            if let hint {
+                Text(hint.text(lang)).font(.chein(.footnote)).foregroundStyle(CheinPaper.ink3).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CheinSpace.side).padding(.bottom, CheinRadius.s)
+            }
+        }
+    }
+
+    @ViewBuilder private func pauseCards(_ console: L11OrganizerConsole) -> some View {
+        VStack(spacing: CheinRadius.s) {
+            ForEach(Array(OfficialOrganizerView.pauseFields.enumerated()), id: \.offset) { _, field in
+                L11OpsCard {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(field.label.text(lang)).font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinPaper.ink)
+                        L11OpsWrap(rowSpacing: L11OpsWrap.chipRowSpacing) {
+                            ForEach(Array(field.presets.enumerated()), id: \.offset) { _, preset in
+                                let on = picks[field.key] == preset.zh
+                                CheinPaperChip(preset.text(lang), isOn: on) {
+                                    picks[field.key] = on ? nil : preset.zh
+                                    formError = false
+                                }
+                            }
+                        }
+                        L11OpsNote(placeholder: CheinCopy(zh: "补充说明", en: "Add a note").text(lang), label: field.label.text(lang),
+                                   text: Binding(get: { extras[field.key] ?? "" }, set: { extras[field.key] = $0; formError = false }))
+                    }
+                    .padding(CheinSpace.side)
+                }
+                .disabled(locked)
+            }
+            if formError {
+                L11OpsBanner(title: CheinCopy(zh: "还不能提交", en: "Can't submit yet"),
+                             detail: CheinCopy(zh: "暂停的原因、影响范围、替代方案和通知策略都要选一项或写几句", en: "Pick or write something for the reason, impact, alternative and notification"))
+                    .padding(.horizontal, CheinSpace.side)
+            }
+            if let hint = L11OrganizerCopy.hint(.pause, console) {
+                Text(hint.text(lang)).font(.chein(.footnote)).foregroundStyle(CheinPaper.ink3).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, CheinSpace.side)
+            } else {
+                L11OpsDanger(title: CheinCopy(zh: "暂停活动", en: "Pause event")) {
+                    guard !locked else { return }
+                    guard L11OrganizerRule.pauseComplete(picks: picks, extras: extras) else {
+                        formError = true
+                        store.toast(CheinCopy(zh: "暂停的原因、影响范围、替代方案和通知策略都要选一项或写几句", en: "Pick or write something for the reason, impact, alternative and notification").text(lang), haptic: .warning)
+                        return
+                    }
+                    ask(.pause, console,
+                        message: CheinCopy(zh: "暂停后玩家侧显示活动已暂停，通知策略记为待执行。暂停期间不能报名、到达证据不计入、承接方不能变更履约；原定结束时间不变。填写的通知策略不会自动群发，状态记为「待执行」，需要按策略另行通知。",
+                                           en: "Players see the event as paused and the notification plan is marked pending. While paused: no sign-ups, arrival evidence doesn't count, partners can't change fulfilment; the end time stays. The plan isn't sent automatically — notify per the plan yourself."))
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, 4)
+            }
+        }
+    }
+
+    private func resumeCard(_ console: L11OrganizerConsole) -> some View {
+        VStack(spacing: CheinRadius.s) {
+            L11OpsCard {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(CheinCopy(zh: "风险处理说明", en: "Risk handling note").text(lang)).font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinPaper.ink)
+                    CheinTextField(CheinCopy(zh: "说明暂停原因已如何处理", en: "How the pause reason was handled").text(lang),
+                                   text: $resumeNote, limit: 200, multiline: true)
+                }
+                .padding(CheinSpace.side)
+            }
+            .disabled(locked)
+            if let hint = L11OrganizerCopy.hint(.resume, console) {
+                Text(hint.text(lang)).font(.chein(.footnote)).foregroundStyle(CheinPaper.ink3).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, CheinSpace.side)
+            }
+            CheinButton(CheinCopy(zh: "恢复活动", en: "Resume event").text(lang), enabled: console.allowed.contains(.resume) && !locked) {
+                guard !resumeNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    store.toast(CheinCopy(zh: "恢复必须填写风险处理说明", en: "Resuming needs a risk handling note").text(lang), haptic: .warning)
+                    return
+                }
+                ask(.resume, console,
+                    message: CheinCopy(zh: "平台会先重新做发布检查，不通过会拒绝恢复并给出原因。恢复后活动按当前时间回到对应阶段。如果活动已过结束时间，会转入待结算而不是恢复运行。",
+                                       en: "The platform re-runs the publish check first and refuses with a reason if it fails. The event returns to the stage for the current time; past its end it moves to pending results instead."))
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
+    }
+
+    private func recoveryCard(_ pending: L11OrganizerPending) -> some View {
+        L11OpsCard {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(L11OrganizerCopy.name(pending.action).text(lang)).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinPaper.ink)
+                Text(CheinCopy(zh: "结果待确认，填写的内容已保留", en: "Not confirmed yet. Your input is saved.").text(lang))
+                    .font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2).fixedSize(horizontal: false, vertical: true)
+                Button(CheinCopy(zh: "复制编号", en: "Copy reference number").text(lang)) {
+                    #if canImport(UIKit)
+                    UIPasteboard.general.string = pending.requestID
+                    #endif
+                    store.toast(CheinCopy(zh: "编号已复制", en: "Reference number copied").text(lang))
+                }
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinPaper.coral)
+                .frame(minHeight: CheinHit.minimum)
+                CheinButton(CheinCopy(zh: "查询结果", en: "Check the result").text(lang), kind: .secondary, enabled: !recovering, haptic: .light) {
+                    recover(.query)
+                }
+                CheinButton(CheinCopy(zh: "重新提交", en: "Submit again").text(lang), kind: .secondary, enabled: !recovering, haptic: .light) {
+                    recover(.retry)
+                }
+                CheinButton(CheinCopy(zh: "取消请求", en: "Cancel request").text(lang), kind: .secondary, enabled: !recovering, haptic: .warning) {
+                    recover(.cancel)
+                }
+                Text(CheinCopy(zh: "重新提交会按原输入再发一次同一请求；取消只针对尚未执行的请求，已生效的内容不会撤销", en: "Submit again sends the same request with the same input; cancel only stops a request that hasn't run. Changes already made are not undone").text(lang))
+                    .font(.chein(.footnote)).foregroundStyle(CheinPaper.ink3).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(CheinSpace.side)
+        }
+    }
+
+    // MARK: 联络与签到
+
+    private var attendCard: some View {
+        L11OpsCard {
+            VStack(alignment: .leading, spacing: 8) {
+                if let attendance {
+                    L11KVRow(title: CheinCopy(zh: "主办值班", en: "On duty").text(lang),
+                             value: attendance.duty.text(lang) + (attendance.dutyWindow.map { "\n" + $0 } ?? ""))
+                    L11KVRow(title: CheinCopy(zh: "签到窗口", en: "Window").text(lang),
+                             value: attendance.checkinWindow.map { $0 + CheinCopy(zh: "（北京时间）", en: " (Beijing time)").text(lang) }
+                                ?? CheinCopy(zh: "尚未配置", en: "Not set").text(lang))
+                    if !attendance.meetingName.isEmpty || !attendance.meetingAddress.isEmpty {
+                        L11KVRow(title: CheinCopy(zh: "集合点", en: "Meeting point").text(lang),
+                                 value: [attendance.meetingName, attendance.meetingAddress].filter { !$0.isEmpty }.joined(separator: " · "))
+                    }
+                    if !attendance.phone.isEmpty {
+                        L11KVRow(title: CheinCopy(zh: "值班电话", en: "Duty phone").text(lang), value: attendance.phone) { call(attendance.phone) }
+                    }
+                    if !attendance.backupPhone.isEmpty {
+                        L11KVRow(title: CheinCopy(zh: "备用电话", en: "Backup phone").text(lang), value: attendance.backupPhone) {
+                            call(attendance.backupPhone)
+                        }
+                    }
+                    Text(CheinCopy(zh: "拨号不代表已接听或救援已受理；不上传你的位置。保险不是参与必要条件。", en: "Dialling doesn't mean answered or rescue accepted; your location isn't uploaded. Insurance isn't required to take part.").text(lang))
+                        .font(.chein(.footnote)).foregroundStyle(CheinPaper.ink3).fixedSize(horizontal: false, vertical: true)
+                    configForm
+                    CheinTextField(CheinCopy(zh: "完整签到码（不是号码布）", en: "Full check-in code (not the bib)").text(lang), text: $code,
+                                   keyboard: .capitals, submitLabel: .done)
+                        .disabled(attendBusy)
+                    CheinButton(CheinCopy(zh: "核验到场签到", en: "Verify check-in").text(lang), kind: .secondary, enabled: !attendBusy, haptic: .light) {
+                        askVerify()
+                    }
+                    if let notice {
+                        Text(notice.text(lang)).font(.chein(.footnote)).foregroundStyle(CheinPaper.ink2).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.updatesFrequently)
+                    }
+                } else if attendanceFailed {
+                    L11OpsBanner(title: CheinCopy(zh: "联系及签到信息读取失败，请重试", en: "Couldn't load contacts and check-in"), retry: { Task { await loadAttendance() } })
+                } else {
+                    ProgressView().frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                }
+            }
+            .padding(CheinSpace.side)
+        }
+    }
+
+    /// MP event-attendance organizer form: the twelve fields, the public confirmation, one save.
+    @ViewBuilder private var configForm: some View {
+        ForEach(L11OrganizerRule.attendanceFields.indices, id: \.self) { index in
+            let field = L11OrganizerRule.attendanceFields[index]
+            CheinTextField(lang == .en ? field.en : field.zh,
+                           text: Binding(get: { form[field.key] ?? "" }, set: { form[field.key] = $0; notice = nil }),
+                           keyboard: field.key.hasSuffix("hone") ? .phone : (field.key == "latitude" || field.key == "longitude") ? .decimal : .text)
+                .disabled(attendBusy || configOpen)
+        }
+        Toggle(isOn: $publicConfirmed) {
+            Text(CheinCopy(zh: "我已确认以上岗位电话可公开，并负责其有效性", en: "I confirm these duty phones may be public and are valid").text(lang))
+                .font(.chein(.footnote)).foregroundStyle(CheinPaper.ink2).fixedSize(horizontal: false, vertical: true)
+        }
+        .tint(CheinPaper.jade)
+        .disabled(attendBusy || configOpen)
+        CheinButton((configOpen ? CheinCopy(zh: "按原输入重新保存", en: "Save again with the same input") : CheinCopy(zh: "保存联系与签到配置", en: "Save contacts and check-in")).text(lang),
+                    kind: .secondary, enabled: !attendBusy, haptic: .light) { askSave() }
+    }
+
+    // MARK: Actions
+
+    @MainActor private func load() async {
+        guard let eventID, !reading else { return }
+        reading = console != nil
+        if console == nil { phase = "loading" }
+        let read = await data.load(eventID: eventID)
+        reading = false
+        switch read {
+        case .loaded(let value, let open):
+            console = value
+            pending = open
+            phase = "ready"
+            if attendance == nil { await loadAttendance() }
+        case .signedOut:
+            console = nil; phase = "signed-out"
+        case .denied(let sentence):
+            console = nil; denied = sentence; phase = "denied"
+        case .failed(let changed):
+            if changed || console == nil {
+                console = nil; accountChanged = changed; phase = "error"
+            } else {
+                // MP: a later read that fails keeps the snapshot and says so.
+                store.toast(CheinCopy(zh: "没读到平台最新记录，请稍后下拉刷新", en: "Couldn't read the latest record. Pull to refresh later.").text(lang), haptic: .warning)
+            }
+        }
+    }
+
+    @MainActor private func loadAttendance() async {
+        guard let eventID else { return }
+        attendanceFailed = false
+        switch await data.attendance(eventID: eventID) {
+        case .loaded(let value):
+            attendance = value
+            if !configOpen {
+                form = value.fields
+                publicConfirmed = value.publicConfirmed
+            }
+        case .signedOut:
+            phase = "signed-out"
+        case .noAccess, .failed:
+            if attendance == nil { attendanceFailed = true }
+        }
+    }
+
+    private func ask(_ action: L11OrganizerAction, _ console: L11OrganizerConsole, message: CheinCopy) {
+        guard !locked, console.allowed.contains(action) else { return }
+        let name = console.title.isEmpty ? CheinCopy(zh: "未命名官方活动", en: "Untitled official event").text(lang) : console.title
+        let verb = L11OrganizerCopy.name(action)
+        confirm = L11Confirm(
+            title: CheinCopy(zh: verb.zh.replacingOccurrences(of: "活动", with: "") + "「" + name + "」？",
+                             en: verb.en.replacingOccurrences(of: " event", with: "") + " “" + name + "”?"),
+            message: message,
+            action: verb,
+            destructive: action == .pause
+        ) { run(action) }
+    }
+
+    private func run(_ action: L11OrganizerAction) {
+        guard let eventID, !locked else { return }
+        busy = action
+        banner = nil
+        Task { @MainActor in
+            let result = await data.command(eventID: eventID, action, picks: picks, extras: extras, resumeNote: resumeNote)
+            busy = nil
+            await settle(result, action: action)
+        }
+    }
+
+    private func recover(_ mode: L11OrganizerRecovery) {
+        guard let eventID, let open = pending, !recovering, busy == nil else { return }
+        recovering = true
+        banner = nil
+        Task { @MainActor in
+            let result = await data.recover(eventID: eventID, mode)
+            recovering = false
+            if result == .unconfirmed {
+                store.toast(CheinCopy(zh: "结果仍待确认，请稍后再查", en: "Still not confirmed. Check again later.").text(lang), haptic: .warning)
+            }
+            await settle(result, action: open.action)
+        }
+    }
+
+    @MainActor private func settle(_ result: L11OrganizerResult, action: L11OrganizerAction) async {
+        switch result {
+        case .applied(_, let seen):
+            banner = seen ? .applied(action) : .notSeen(action)
+            store.toast(L11OrganizerCopy.done(action).text(lang), haptic: .success)
+            if action == .pause { picks = [:]; extras = [:] }
+            if action == .resume { resumeNote = "" }
+        case .refused(let sentence):
+            banner = .refused(sentence)
+        case .cancelled:
+            banner = .cancelled
+        case .unconfirmed:
+            break
+        case .signedOut:
+            phase = "signed-out"
+            return
+        case .notSent:
+            store.toast(CheinCopy(zh: "请刷新后再操作", en: "Refresh before acting").text(lang), haptic: .warning)
+        }
+        await load()
+    }
+
+    private func askSave() {
+        guard !attendBusy else { return }
+        if !configOpen, let problem = L11OrganizerRule.attendanceProblem(form, publicConfirmed: publicConfirmed) {
+            notice = CheinCopy(zh: problem.zh, en: problem.en)
+            return
+        }
+        confirm = L11Confirm(title: CheinCopy(zh: "确认操作", en: "Confirm"),
+                             message: CheinCopy(zh: "保存并公开本场值班电话、岗位、时段和集合点；不会发送通知。",
+                                                en: "Saves and publishes this event's duty phones, roles, hours and meeting point. No notice is sent."),
+                             action: CheinCopy(zh: "保存", en: "Save")) { attend(save: true) }
+    }
+
+    private func askVerify() {
+        guard !attendBusy else { return }
+        guard L11OrganizerRule.isFullCode(code) else {
+            notice = CheinCopy(zh: "请使用完整的本场签到码，不是号码布或核销码", en: "Use this event's full check-in code, not the bib or redemption code")
+            return
+        }
+        confirm = L11Confirm(title: CheinCopy(zh: "确认操作", en: "Confirm"),
+                             message: CheinCopy(zh: "核验到场签到，不核销任何权益。", en: "Verifies the check-in. No benefit is redeemed."),
+                             action: CheinCopy(zh: "核验", en: "Verify")) { attend(save: false) }
+    }
+
+    private func attend(save: Bool) {
+        guard let eventID, !attendBusy else { return }
+        attendBusy = true
+        notice = nil
+        let fields = form
+        let confirmed = publicConfirmed
+        let version = attendance?.configVersion
+        let typed = code
+        Task { @MainActor in
+            let result: L11OrganizerResult = save
+                ? await data.saveAttendance(eventID: eventID, fields: fields, publicConfirmed: confirmed, configVersion: version)
+                : await data.verify(eventID: eventID, code: typed)
+            attendBusy = false
+            switch result {
+            case .applied:
+                if save { configOpen = false } else { code = "" }
+                notice = save ? CheinCopy(zh: "已保存联系与签到配置", en: "Contacts and check-in saved")
+                    : CheinCopy(zh: "到场签到已核验", en: "Check-in verified")
+                store.toast(notice?.text(lang) ?? "", haptic: .success)
+                if save { await loadAttendance() }
+            case .refused(let sentence):
+                if save { configOpen = false }
+                let line = L11ServerSentence.shown(sentence, lang, zh: "操作未完成", en: "The action wasn't completed")
+                notice = CheinCopy(zh: line, en: line)
+            case .cancelled:
+                if save { configOpen = false }
+                notice = CheinCopy(zh: "请求已取消", en: "Request canceled")
+            case .unconfirmed:
+                if save { configOpen = true }
+                notice = CheinCopy(zh: "结果待确认，再点一次会按原输入查询这次请求", en: "Not confirmed yet. Tap again to check this same request.")
+            case .signedOut:
+                phase = "signed-out"
+            case .notSent:
+                notice = CheinCopy(zh: "请检查填写内容后再试", en: "Check your input and try again")
+            }
+        }
+    }
+
+    /// MP organizer `contact`: open the dialler; the platform can't tell whether anyone answered.
+    private func call(_ phone: String) {
+        let digits = phone.filter { $0.isNumber || $0 == "+" }
+        guard !digits.isEmpty, let url = URL(string: "tel:" + digits) else { return }
+        notice = CheinCopy(zh: "正在打开拨号；平台无法判断接听或救援是否受理。无人接听可重拨或联系备用岗位；紧急情况请按现场情况拨打110/120。",
+                           en: "Opening the dialler. The platform can't tell whether anyone answers. If no one does, call again or try the backup; in an emergency call 110/120.")
+        openURL(url) { accepted in
+            if !accepted {
+                notice = CheinCopy(zh: "拨号未完成。可重试或联系备用岗位；平台未受理救援请求。", en: "The call didn't start. Try again or call the backup. The platform hasn't taken a rescue request.")
+            }
+        }
     }
 }
