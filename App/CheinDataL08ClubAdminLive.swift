@@ -599,6 +599,87 @@ final class L08ClubAdminLive: L08ClubAdminData {
         }
     }
 
+    // MARK: club-apply 资质 / 案例图 (as ClubHostCertImagesSection: `api/common/uploadOSS`, sent as `certImages`)
+
+    private static let hostApplyPath = "api/club/become-leader"
+
+    var offersHostCertPhotos: Bool {
+        guard let session, session.account != nil, session.makePlayerContentImageUploader() != nil else { return false }
+        return chinaWrites([ClubProfileMediaService.path, Self.hostApplyPath])
+    }
+
+    func uploadHostCert(image: Data) async -> L08CertUploadResult {
+        guard let session else { return .failed }
+        guard session.account != nil else { return .signedOut }
+        guard offersHostCertPhotos, let uploader = session.makePlayerContentImageUploader() else { return .failed }
+        guard let jpeg = PlayerContentImageUploader.jpeg(from: image) else { return .failed }
+        do {
+            let url: String = try await uploader.upload(jpeg: jpeg)
+            return .uploaded(url: url)
+        } catch PlayerContentImageUploader.Failure.notSignedIn {
+            return .signedOut
+        } catch PlayerContentImageUploader.Failure.rejected(let message) {
+            return .rejected(message: message)
+        } catch {
+            return .failed
+        }
+    }
+
+    /// The same `.hostApply` command `L08ClubsLive` sends, with the uploaded photos in `certImages`.
+    private static func hostApplyCommand(_ application: L08HostApplication, certImages: String) -> ClubGovernanceCommand? {
+        var draft = ClubGovernanceFormDraft(operation: .hostApply, scope: ClubGovernanceScope())
+        draft.text["leaderName"] = application.leaderName
+        draft.text["phone"] = application.phone
+        draft.text["identity"] = application.identity
+        draft.text["coFounders"] = application.coFounders
+        draft.text["experience"] = application.experience
+        draft.text["maxEventSize"] = application.maxEventSize
+        draft.text["avgEventSize"] = application.avgEventSize
+        draft.text["certImages"] = certImages
+        for key in ClubHostApplyPort.capabilityKeys {
+            draft.flags[key] = application.capabilities.contains(key)
+        }
+        draft.flags["hasGuideCert"] = application.hasGuideCert
+        return try? draft.command()
+    }
+
+    func applyHost(_ application: L08HostApplication, certImages: String) async -> L08HostApplyResult {
+        guard let session else { return .notSent(message: nil) }
+        guard session.account != nil else { return .signedOut }
+        guard let command: ClubGovernanceCommand = Self.hostApplyCommand(application, certImages: certImages) else { return .notSent(message: nil) }
+        let coordinator = session.clubGovernanceCoordinator
+        guard coordinator.canDispatch(command) else { return .notSent(message: nil) }
+        var dispatched = false
+        do {
+            let review = try await coordinator.prepare(command)
+            dispatched = true
+            let value: ClubGovernanceValue = try await coordinator.confirm(review)
+            return .accepted(allowance: ClubHostApplyCount.parse(value["allowance"]).literal)
+        } catch let failure as ClubGovernanceFailure {
+            switch failure {
+            case .signedOut:
+                return .signedOut
+            case .rejected(_, let message), .conflict(let message):
+                return .rejected(message: message)
+            case .unknown(let message):
+                return .unknown(message: message)
+            case .outcomeLocked:
+                return .unknown(message: nil)
+            default:
+                return .notSent(message: failure.message)
+            }
+        } catch {
+            return dispatched ? .unknown(message: nil) : .notSent(message: nil)
+        }
+    }
+
+    func checkHostApply(_ application: L08HostApplication, certImages: String) async -> Bool {
+        guard let session, session.account != nil,
+              let command: ClubGovernanceCommand = Self.hostApplyCommand(application, certImages: certImages) else { return false }
+        let settlement: ClubGovernanceSettlement = await session.clubGovernanceCoordinator.settleUnconfirmed(command)
+        return settlement != .unknown
+    }
+
     // MARK: club-ai-plan
 
     var offersAIPlan: Bool { PlayerLaunch.aiFeaturesEnabled }

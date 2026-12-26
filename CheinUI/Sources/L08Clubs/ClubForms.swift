@@ -1,7 +1,11 @@
 import SwiftUI
+import PhotosUI
 import CheinDesign
 import CheinAssets
 import CheinRoute
+#if canImport(UIKit)
+import UIKit
+#endif
 
 extension L08Session {
     func leaveForm(to page: String? = nil, state: String = "normal") {
@@ -86,6 +90,9 @@ struct L08Cert: Identifiable, Equatable {
     let id = UUID()
     var uploading: Bool
     var failed: Bool
+    /// Live: the address the server returned, and the picked photo kept for 重试.
+    var url: String? = nil
+    var bytes: Data? = nil
 }
 
 struct L08ReadyButton: View {
@@ -1155,8 +1162,14 @@ struct ClubApplyPage: View {
     @State private var submitNoResult = false
     /// Live: the application is out; stepping back keeps waiting for its answer instead of dropping it.
     @State private var writing = false
+    /// Live 资质 / 案例图: the system picker's selection, and the `certImages` the last application carried (for 查看结果).
+    @State private var certPicks: [PhotosPickerItem] = []
+    @State private var sentCertImages: String?
 
     private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
+    private var admin: L08ClubAdminData? { CheinData.resolve(L08ClubAdminData.self) }
+    /// Live: credential photos upload on this account and build (hidden otherwise).
+    private var livePhotos: Bool { data != nil && admin?.offersHostCertPhotos == true }
     private var shown: String { live ?? state }
 
     #if DEBUG
@@ -1385,7 +1398,12 @@ struct ClubApplyPage: View {
                                         guard !submitChecking, let data else { return }
                                         submitChecking = true
                                         Task { @MainActor in
-                                            let settled: Bool = await data.checkHostApply(hostApplication)
+                                            let settled: Bool
+                                            if let photos = sentCertImages, let admin {
+                                                settled = await admin.checkHostApply(hostApplication, certImages: photos)
+                                            } else {
+                                                settled = await data.checkHostApply(hostApplication)
+                                            }
                                             submitChecking = false
                                             guard settled else {
                                                 withAnimation(CheinMotion.pop) { submitNoResult = true }
@@ -1548,14 +1566,14 @@ struct ClubApplyPage: View {
         } else {
             certToggle
                 .l08FmRise(1)
-            if data == nil {
+            if data == nil || livePhotos {
                 certGrid
             }
         }
     }
 
-    /// Credential photos. Live mode hides it: the native page has no photo picker / OSS upload yet,
-    /// so the application is sent with `certImages` empty (as the old screen does with no photos).
+    /// Credential / case photos (up to 9). Live: the system photo picker, each photo uploaded and sent as `certImages`;
+    /// where this account cannot upload the grid stays hidden and the application goes without photos.
     @ViewBuilder private var certGrid: some View {
         Group {
             L08Text(copy: CheinCopy(zh: "资质 / 案例图", en: "Credentials / case photos"), style: .footnote, weight: .medium, color: CheinPaper.ink2)
@@ -1567,26 +1585,72 @@ struct ClubApplyPage: View {
                     certCell(cert, index: index)
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
-                if certs.count < 9 {
-                    Button(action: addCert) {
-                        CheinPaper.card
-                            .aspectRatio(1, contentMode: .fit)
-                            .clipShape(CheinRadius.continuous(CheinRadius.s))
-                            .overlay {
-                                Image(systemName: "plus")
-                                    .font(.chein(.title2, weight: .medium))
-                                    .foregroundStyle(CheinPaper.ink3)
-                            }
+                if certs.count < L08CertRules.maximum {
+                    if data != nil {
+                        PhotosPicker(selection: $certPicks, maxSelectionCount: L08CertRules.remaining(certs.count), matching: .images) {
+                            certAddTile
+                        }
+                        .buttonStyle(L08ClubFormsPressStyle())
+                        .disabled(submitting)
+                        .accessibilityLabel(Text(CheinCopy(zh: "添加资质图", en: "Add credential image").text(lang)))
+                    } else {
+                        Button(action: addCert) {
+                            certAddTile
+                        }
+                        .buttonStyle(L08ClubFormsPressStyle())
+                        .accessibilityLabel(Text(CheinCopy(zh: "添加资质图", en: "Add credential image").text(lang)))
                     }
-                    .buttonStyle(L08ClubFormsPressStyle())
-                    .accessibilityLabel(Text(CheinCopy(zh: "添加资质图", en: "Add credential image").text(lang)))
                 }
+            }
+            .onChange(of: certPicks) { _, items in
+                guard !items.isEmpty else { return }
+                let picked: [PhotosPickerItem] = items
+                certPicks = []
+                Task { @MainActor in await addLiveCerts(picked) }
             }
             .animation(CheinMotion.pop, value: certs)
             .padding(.horizontal, CheinSpace.side)
             .l08FmRise(3)
             .cheinHaptic(.light, trigger: certAdds)
         }
+    }
+
+    private var certAddTile: some View {
+        CheinPaper.card
+            .aspectRatio(1, contentMode: .fit)
+            .clipShape(CheinRadius.continuous(CheinRadius.s))
+            .overlay {
+                Image(systemName: "plus")
+                    .font(.chein(.title2, weight: .medium))
+                    .foregroundStyle(CheinPaper.ink3)
+            }
+    }
+
+    /// The tile's picture: the sample art, or (live) the uploaded photo / the picked one while it uploads.
+    @ViewBuilder private func certPicture(_ cert: L08Cert) -> some View {
+        if data == nil {
+            L08FmArt(index: certArt[cert.id] ?? 0, pool: L08FmArt.certPool)
+        } else if let url = cert.url.flatMap({ (text: String) -> URL? in URL(string: text) }) {
+            CheinRemotePicture(url: url, mode: .fill) { (state: CheinPictureState) in
+                CheinPicturePlaceholder(state, fill: CheinPaper.card, ink: CheinPaper.ink3)
+            }
+        } else {
+            certLocal(cert)
+        }
+    }
+
+    @ViewBuilder private func certLocal(_ cert: L08Cert) -> some View {
+        #if canImport(UIKit)
+        if let bytes = cert.bytes, let image = UIImage(data: bytes) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+        } else {
+            CheinPaper.card
+        }
+        #else
+        CheinPaper.card
+        #endif
     }
 
     private var certToggle: some View {
@@ -1607,8 +1671,10 @@ struct ClubApplyPage: View {
     }
 
     private func certCell(_ cert: L08Cert, index: Int) -> some View {
-        L08FmArt(index: certArt[cert.id] ?? 0, pool: L08FmArt.certPool)
+        Color.clear
             .aspectRatio(1, contentMode: .fit)
+            .overlay { certPicture(cert) }
+            .clipped()
             .overlay {
                 if cert.uploading {
                     ZStack {
@@ -1763,6 +1829,11 @@ struct ClubApplyPage: View {
             say(CheinCopy(zh: "图片还在上传", en: "Image is still uploading"))
             return
         }
+        if data != nil, certs.contains(where: \.failed) {
+            failTicks += 1
+            say(CheinCopy(zh: "有图片没有上传，请重试或删除", en: "A photo didn't upload. Retry or delete it"))
+            return
+        }
         submitting = true
         withAnimation(CheinMotion.pop) { submitError = nil }
         finishSubmit()
@@ -1787,9 +1858,17 @@ struct ClubApplyPage: View {
         let ticket = token
         if let data {
             let application = hostApplication
+            let photos: String = livePhotos ? L08CertRules.joined(certs.map(\.url)) : ""
+            let photoSender: L08ClubAdminData? = photos.isEmpty ? nil : admin
+            sentCertImages = photoSender == nil ? nil : photos
             writing = true
             Task { @MainActor in
-                let result = await data.applyHost(application)
+                let result: L08HostApplyResult
+                if let photoSender {
+                    result = await photoSender.applyHost(application, certImages: photos)
+                } else {
+                    result = await data.applyHost(application)
+                }
                 writing = false
                 guard ticket == token else { return }
                 submitting = false
@@ -1903,7 +1982,72 @@ struct ClubApplyPage: View {
         }
     }
 
+    /// Live: each picked photo gets a tile at once and uploads in order; a failed one offers 重试.
+    private func addLiveCerts(_ items: [PhotosPickerItem]) async {
+        let ticket = token
+        let room: Int = L08CertRules.remaining(certs.count)
+        var added: [L08Cert] = []
+        for _ in items.prefix(room) {
+            added.append(L08Cert(uploading: true, failed: false))
+        }
+        guard !added.isEmpty else { return }
+        certAdds += 1
+        withAnimation(CheinMotion.pop) { certs.append(contentsOf: added) }
+        for (item, cert) in zip(items.prefix(room), added) {
+            let bytes: Data? = try? await item.loadTransferable(type: Data.self)
+            guard ticket == token else { return }
+            guard let index = certs.firstIndex(where: { (row: L08Cert) -> Bool in row.id == cert.id }) else { continue }
+            certs[index].bytes = bytes
+            await uploadCert(cert.id, bytes: bytes, ticket: ticket)
+        }
+    }
+
+    private func uploadCert(_ id: UUID, bytes: Data?, ticket: UUID) async {
+        guard let admin else { return }
+        guard let bytes, !bytes.isEmpty else {
+            markCert(id, url: nil)
+            say(CheinCopy(zh: "这张照片读取失败，请换一张", en: "Couldn't read that photo. Try another one"))
+            return
+        }
+        let result: L08CertUploadResult = await admin.uploadHostCert(image: bytes)
+        guard ticket == token else { return }
+        switch result {
+        case .uploaded(let url):
+            markCert(id, url: url)
+        case .signedOut:
+            markCert(id, url: nil)
+            say(CheinCopy(zh: "登录状态已变化，请重新登录", en: "Your sign-in changed. Please sign in again"))
+        case .rejected(let message):
+            markCert(id, url: nil)
+            if let message, !message.isEmpty {
+                say(L08LiveMap.server(message, english: "This photo can't be used. Try another one"))
+            } else {
+                say(CheinCopy(zh: "这张照片无法使用，请换一张", en: "This photo can't be used. Try another one"))
+            }
+        case .failed:
+            markCert(id, url: nil)
+        }
+    }
+
+    /// The answer for one tile: its address, or 上传失败 · 重试.
+    private func markCert(_ id: UUID, url: String?) {
+        guard let index = certs.firstIndex(where: { (row: L08Cert) -> Bool in row.id == id }) else { return }
+        certs[index].uploading = false
+        certs[index].url = url
+        certs[index].failed = url == nil
+        if url == nil { failTicks += 1 }
+    }
+
     private func retry(_ cert: L08Cert) {
+        if data != nil {
+            guard let index = certs.firstIndex(where: { (row: L08Cert) -> Bool in row.id == cert.id }), !certs[index].uploading else { return }
+            certs[index].failed = false
+            certs[index].uploading = true
+            let ticket = token
+            let bytes: Data? = certs[index].bytes
+            Task { @MainActor in await uploadCert(cert.id, bytes: bytes, ticket: ticket) }
+            return
+        }
         guard let index = certs.firstIndex(where: { $0.id == cert.id }) else { return }
         certs[index].failed = false
         certs[index].uploading = true
