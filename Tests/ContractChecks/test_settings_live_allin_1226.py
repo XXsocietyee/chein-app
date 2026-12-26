@@ -169,7 +169,9 @@ class DeregisterPage(unittest.TestCase):
 
     def test_a_lost_answer_is_looked_up(self):
         submit = func_body(self.live, "func deregisterSubmit(code: String)")
-        self.assertEqual(submit.count("== .unknown { return await deregisterStatus() }"), 2)
+        self.assertEqual(submit.count("== .unknown { return await deregisterLookup() }"), 2)
+        lookup = func_body(self.live, "private func deregisterLookup()")
+        self.assertRegex(lookup, r"case \.form, \.formViaWeChat: return \.failed\(")
 
     def test_the_execution_time_is_no_raw_server_text(self):
         self.assertIn("executeAfter: Self.executeAfterText(raw)", self.live)

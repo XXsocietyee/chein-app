@@ -1020,11 +1020,11 @@ extension PrivacyScreen {
         }
     }
 
-    /// Live: a switch takes no tap until the first `privacySettings()` read has ended (no receipt without a save), nor
-    /// after its read failed (the page shows 重试 instead).
     /// Live, before the first answer: no value is known, so the row shows a spinner in place of a switch position.
     fileprivate var livePrivacyUnread: Bool { L15SettingsSource.data != nil && livePrivacy == nil }
 
+    /// Live: a switch takes no tap until the first `privacySettings()` read has ended (no receipt without a save), nor
+    /// after its read failed (the page shows 重试 instead).
     fileprivate var switchesReady: Bool { L15SettingsSource.data == nil || livePrivacy != nil }
 
     fileprivate var homeCityReady: Bool { switchesReady && livePrivacy?.homeCityReadFailed != true }

@@ -525,7 +525,7 @@ import UIKit
         }
         var stillOpen: () -> Bool = { true }
         // An earlier application whose answer was lost: ask the server where it stands instead of refusing for good.
-        if coordinator.state.step == .unknown { return await deregisterStatus() }
+        if coordinator.state.step == .unknown { return await deregisterLookup() }
         if coordinator.state.step == .notice {
             guard let document = cancellationNotice else { return .failed(message: text("compliance.legalMissing")) }
             await model.precheckOnContract(documentRead: true, explicitAgreement: true,
@@ -578,11 +578,20 @@ import UIKit
                                     stillOpen: stillOpen)
         let step = coordinator.state.step
         // No answer to the application: the server's status says whether it arrived.
-        if step == .unknown { return await deregisterStatus() }
+        if step == .unknown { return await deregisterLookup() }
         if let error = coordinator.state.error, step != .pending, step != .freshLogin, step != .completed {
             return .failed(message: text(error))
         }
         return stage(coordinator)
+    }
+
+    /// After a lost answer: the server's status. Still the form means that nothing was submitted, and the page says so.
+    private func deregisterLookup() async -> L15SettingsDeregisterStage {
+        let stage = await deregisterStatus()
+        switch stage {
+        case .form, .formViaWeChat: return .failed(message: text("fixr3.deregister.applyFailed"))
+        default: return stage
+        }
     }
 
     /// st-wechat-reconfirm: the delete page closed. The WeChat confirmation ends; a later code finds the page gone.
