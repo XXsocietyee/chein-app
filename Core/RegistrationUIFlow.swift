@@ -75,6 +75,9 @@ public final class RegistrationUIFlow {
     public private(set) var isReadingWaitlist = false
     public private(set) var isMutatingWaitlist = false
     public private(set) var waitlistOutcomeUnknown = false
+    /// The server's own sentence for the last refused join or cancel (nil: none, or not a short Chinese sentence).
+    /// Cleared by the next join, cancel or opening of the form.
+    public private(set) var waitlistRefusal: String?
     public private(set) var durableCreation: RegistrationDurableCreation = .none
     public private(set) var durableStatus: RegistrationStatusSnapshot?
     public private(set) var durableStatusFailed = false
@@ -562,7 +565,7 @@ public final class RegistrationUIFlow {
     private func mutateWaitlist(join: Bool) async {
         guard let scope = waitlistScope, let waitlistService else { return }
         let stamp = generation, identity = openedIdentity
-        isMutatingWaitlist = true; activeWaitlistOffer = nil; consented = false; applySelection(); changed()
+        isMutatingWaitlist = true; waitlistRefusal = nil; activeWaitlistOffer = nil; consented = false; applySelection(); changed()
         do {
             let result: RegistrationWaitlistStatus
             if join { result = try await waitlistService.join(scope) }
@@ -570,12 +573,31 @@ public final class RegistrationUIFlow {
             guard matches(stamp, identity), waitlistScope == scope, !Task.isCancelled else { return }
             guard result.matches(scope, accountID: identity?.accountID ?? 0) else { throw APIError.malformedResponse }
             waitlistStatus = result; waitlistOutcomeUnknown = false
+        } catch let failure as RegistrationResponseFailure {
+            // The server answered with a refusal (code ≠ 200). `ClubWaitlistServiceImpl.join/cancel` run in one
+            // transaction that rolls back on refusal, so nothing changed: not "unknown". Keep its sentence and
+            // read the place again; that read, not this refusal, decides what the player can do next.
+            guard matches(stamp, identity) else { return }
+            waitlistStatus = nil; waitlistOutcomeUnknown = false
+            waitlistRefusal = Self.waitlistRefusalSentence(failure.message)
+            isMutatingWaitlist = false; changed()
+            await loadWaitlist()
+            return
         } catch {
             guard matches(stamp, identity) else { return }
             waitlistStatus = nil; waitlistOutcomeUnknown = true; block = .waitlistUnavailable
         }
         guard matches(stamp, identity) else { return }
         isMutatingWaitlist = false; changed()
+    }
+    /// The server's reason for a waitlist refusal, for the Chinese page: a sentence with Chinese characters,
+    /// at most 80, never a code or a raw error. Nil otherwise; the page then says its own line.
+    nonisolated static func waitlistRefusalSentence(_ raw: String?) -> String? {
+        guard let text = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty, text.count <= 80 else { return nil }
+        let low = text.lowercased()
+        guard !low.contains("exception"), !low.contains("error") else { return nil }
+        let han = text.unicodeScalars.contains { (0x3400...0x4DBF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value) }
+        return han ? text : nil
     }
     public func reviewWaitlistOffer() async {
         guard canEdit, !isReadingWaitlist else { return }
@@ -597,7 +619,7 @@ public final class RegistrationUIFlow {
     private func resetWaitlist() {
         waitlistCancellation = nil
         waitlistGeneration &+= 1; waitlistStatus = nil; activeWaitlistOffer = nil; consented = false
-        waitlistOutcomeUnknown = false; isReadingWaitlist = false; isMutatingWaitlist = false; isRecordingConsent = false
+        waitlistOutcomeUnknown = false; waitlistRefusal = nil; isReadingWaitlist = false; isMutatingWaitlist = false; isRecordingConsent = false
     }
     private var expectedSelection: RegistrationQuoteRequest? {
         try? RegistrationQuoteRequest(ownerID: activity.summary.id, ticketID: selectedTicketID, usePoints: usePoints, waitlistOffer: activeWaitlistOffer,
