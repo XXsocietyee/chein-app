@@ -195,7 +195,10 @@ enum L16LiveMap {
     static func invitePerson(_ live: L16LiveInvitee) -> L16InvitePerson {
         let name = live.name ?? ""
         let shown = name.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : same(name)
-        let when = live.joinedAt.flatMap(L16ReportDate.moment) ?? same("")
+        let when = live.joinedAt.map { raw in
+            // A stamp that cannot be read stays as supplied.
+            L16ReportDate.moment(raw) ?? same(String(raw.prefix(16)).replacingOccurrences(of: "T", with: " "))
+        } ?? same("")
         let picture = live.avatarURL.flatMap { $0.isEmpty ? nil : $0 }
         switch live.reward {
         case .earned(let points):

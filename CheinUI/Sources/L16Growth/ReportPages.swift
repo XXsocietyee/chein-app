@@ -1433,18 +1433,24 @@ enum L16ReportDate {
     /// `report-list`: the date of a `yyyy-MM-dd …` stamp (as `MemberReportProgressTime.display` writes it), short:
     /// 12月12日 前出结论 / Due Dec 12. A stamp that cannot be read gives nil, so the part is left away.
     static func due(_ stamp: String) -> CheinCopy? {
-        guard let day = Self.day(stamp) else { return nil }
-        return CheinCopy(zh: "\(day.zh) 前出结论", en: "Due \(day.en)")
+        guard let (month, date) = parts(stamp) else { return nil }
+        return CheinCopy(zh: "\(month)月\(date)日 前出结论", en: "Due \(names[month - 1]) \(date)")
     }
 
     private static let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
-    /// 12月12日 / Dec 12 of a `yyyy-MM-dd …` stamp; nil when it cannot be read.
-    static func day(_ stamp: String) -> CheinCopy? {
+    /// Month and day of a `yyyy-MM-dd …` stamp; nil when it cannot be read.
+    private static func parts(_ stamp: String) -> (month: Int, date: Int)? {
         let day = stamp.split(whereSeparator: { $0 == " " || $0 == "T" }).first.map(String.init) ?? ""
-        let parts = day.split(separator: "-").map(String.init)
-        guard parts.count == 3, parts[0].count == 4, parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isASCII) && $0.allSatisfy(\.isNumber) }),
-              let month = Int(parts[1]), let date = Int(parts[2]), (1...12).contains(month), (1...31).contains(date) else { return nil }
+        let words = day.split(separator: "-").map(String.init)
+        guard words.count == 3, words[0].count == 4, words.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isASCII) && $0.allSatisfy(\.isNumber) }),
+              let month = Int(words[1]), let date = Int(words[2]), (1...12).contains(month), (1...31).contains(date) else { return nil }
+        return (month: month, date: date)
+    }
+
+    /// 12月12日 / Dec 12.
+    static func day(_ stamp: String) -> CheinCopy? {
+        guard let (month, date) = parts(stamp) else { return nil }
         return CheinCopy(zh: "\(month)月\(date)日", en: "\(names[month - 1]) \(date)")
     }
 

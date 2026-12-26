@@ -202,7 +202,7 @@ class Invite(unittest.TestCase):
 
     def test_a_row_says_when_the_invitee_joined(self) -> None:
         self.assertIn("rest: [person.when.text(lang)], lines: 4)", block(read("InvitePage.swift"), "private func personLine("))
-        self.assertIn("live.joinedAt.flatMap(L16ReportDate.moment)", read("L16LiveMap.swift"))
+        self.assertIn("L16ReportDate.moment(raw) ??", read("L16LiveMap.swift"))
 
 
 class LargestText(unittest.TestCase):
