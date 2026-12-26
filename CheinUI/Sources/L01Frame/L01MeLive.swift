@@ -201,7 +201,7 @@ struct L01MeLive: View {
 
     private func number(_ value: Int?) -> String {
         if case .loading = live { return "…" }
-        return value.map { "\($0)" } ?? "—"
+        return value.map { $0.formatted() } ?? "—"
     }
 
     // MARK: header (`.a1-me-h`)
@@ -338,7 +338,7 @@ struct L01MeLive: View {
                               divider: true, action: { session.open("roam-passport") }) { EmptyView() }
                 CheinPaperA1Row(lead: .icon("medal.fill", tint: CheinPaper.tintGold), title: t("徽章墙", "Badge wall"),
                               divider: true, action: { session.open("badges") }) {
-                    if let badges = profile?.badgeCount { Text(verbatim: lang == .en ? "\(badges)" : "\(badges) 枚") }
+                    if let badges = profile?.badgeCount { Text(verbatim: lang == .en ? badges.formatted() : "\(badges.formatted()) 枚") }
                 }
                 CheinPaperA1Row(lead: .icon("sparkles", tint: CheinPaper.tintSlate), title: t("成长中心", "Growth"),
                               divider: true, action: { session.open("growth") }) {
@@ -423,6 +423,19 @@ struct L01MeLive: View {
 
     // MARK: 关于
 
+    /// 分享我的主页 through the system share sheet at once. No card is drawn live, so the row does not promise one.
+    private func shareRow(_ link: String, divider: Bool) -> some View {
+        // Without a nickname the player is 探索者, as on the page the link opens.
+        let name: String = account.nickname.isEmpty ? t("探索者", "Explorer") : account.nickname
+        let title: String = lang == .en ? "\(name)'s city page" : "\(name) 的城市主页"
+        return CheinShareNow(title: title, text: title, link: link) {
+            CheinPaperA1Row(lead: .icon("square.and.arrow.up", tint: CheinPaper.tintSlate),
+                            title: t("分享我的主页", "Share my profile"), divider: divider)
+        }
+        .buttonStyle(CheinPaperA1RowPress())
+        .accessibilityIdentifier("me.shareProfile")
+    }
+
     private var about: some View {
         // Not read yet, or not readable: no claim that the player wrote none.
         let intro = L01MeFormat.intro(profile)?.text(lang) ?? number(nil)
@@ -439,13 +452,18 @@ struct L01MeLive: View {
                                   action: nil, value: { Text(verbatim: joined) })
                 }
             }
-            if L01Live.provider?.l01PlayerCodeOpen == true {
+            let codeOpen: Bool = L01Live.provider?.l01PlayerCodeOpen == true
+            let link: String? = L01MeFormat.profileLink(account.id)
+            if codeOpen || link != nil {
                 CheinPaperList(radius: CheinPaperMetric.a1Radius) {
-                    CheinPaperA1Row(lead: .icon("gift.fill", tint: CheinPaper.seal), title: t("邀请好友", "Invite friends"),
-                                  sub: t("分享你的玩家码", "Share your player code"),
-                                  action: { session.presentSheet(.playerCode) })
+                    if codeOpen {
+                        CheinPaperA1Row(lead: .icon("gift.fill", tint: CheinPaper.seal), title: t("邀请好友", "Invite friends"),
+                                      sub: t("分享你的玩家码", "Share your player code"),
+                                      action: { session.presentSheet(.playerCode) })
+                            .accessibilityIdentifier("me.playerCode")
+                    }
+                    if let link { shareRow(link, divider: codeOpen) }
                 }
-                .accessibilityIdentifier("me.playerCode")
             }
         }
         .padding(.top, 24)
@@ -453,10 +471,19 @@ struct L01MeLive: View {
 }
 
 enum L01MeFormat {
+    private static let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+    /// 分享我的主页: the public page of a player (`pages/userinfo/userinfo?userId=`), as the profile of another player
+    /// shares it. nil without a real member id or without the app's share address: no row then.
+    static func profileLink(_ id: Int) -> String? {
+        guard id > 0 else { return nil }
+        return CheinShareLink.link("pages/userinfo/userinfo?userId=\(id)")
+    }
+
     /// 第 N 名, or 未上榜 when the leaderboard answered without a rank. nil: it was not read, so nothing is claimed.
     static func rank(_ profile: L01LiveProfile?) -> CheinCopy? {
         guard let profile else { return nil }
-        if let rank = profile.pointsRank { return CheinCopy(zh: "第 \(rank) 名", en: "#\(rank)") }
+        if let rank = profile.pointsRank { return CheinCopy(zh: "第 \(rank.formatted()) 名", en: "#\(rank.formatted())") }
         return profile.rankRead ? CheinCopy(zh: "未上榜", en: "Not ranked") : nil
     }
 
@@ -478,8 +505,7 @@ enum L01MeFormat {
               let month = Int(raw.dropFirst(5).prefix(2)), let day = Int(raw.dropFirst(8).prefix(2)),
               (1...12).contains(month) else { return nil }
         if lang == .en {
-            let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-            return "\(names[month - 1]) \(day)"
+            return "\(months[month - 1]) \(day)"
         }
         return "\(month)月\(day)日"
     }
@@ -499,8 +525,9 @@ enum L01MeFormat {
 
     static func joined(_ raw: String?, lang: CheinLang) -> String? {
         guard let raw, raw.count >= 7,
-              let year = Int(raw.prefix(4)), let month = Int(raw.dropFirst(5).prefix(2)) else { return nil }
-        return lang == .en ? "\(month)/\(year)" : "\(year) 年 \(month) 月"
+              let year = Int(raw.prefix(4)), let month = Int(raw.dropFirst(5).prefix(2)),
+              (1...12).contains(month) else { return nil }
+        return lang == .en ? "\(months[month - 1]) \(year)" : "\(year) 年 \(month) 月"
     }
 
     static func tone(_ tone: L01LiveOrderCard.Tone) -> CheinStatusDot.Tone {

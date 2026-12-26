@@ -60,5 +60,23 @@ class FollowList(unittest.TestCase):
         self.assertIn(") { hub.back() }", closed)
 
 
+class Me(unittest.TestCase):
+    def setUp(self) -> None:
+        self.live = read(L01 / "L01MeLive.swift")
+
+    def test_numbers_are_grouped(self) -> None:
+        self.assertIn("value.map { $0.formatted() }", between(self.live, "private func number(", "\n    }\n"))
+
+    def test_the_own_profile_can_be_shared(self) -> None:
+        about = between(self.live, "private var about: some View", "enum L01MeFormat")
+        self.assertIn("if let link { shareRow(link, divider: codeOpen) }", about)
+        self.assertIn('CheinShareLink.link("pages/userinfo/userinfo?userId=\\(id)")', self.live)
+        # The same page and query as another player's link, which the app reads back.
+        core = read(ROOT / "Core" / "PublicContentShareLink.swift")
+        self.assertIn('reviewedPage("pages/userinfo/userinfo", items: [URLQueryItem(name: "userId"', core)
+        # No card is drawn live, so none is promised.
+        self.assertNotIn("生成主页卡片", self.live)
+
+
 if __name__ == "__main__":
     unittest.main()
