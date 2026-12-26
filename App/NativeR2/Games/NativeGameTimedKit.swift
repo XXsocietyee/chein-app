@@ -41,9 +41,10 @@ import SwiftUI
     @State private var lastStopMs: Int?
     /// MP `_attemptAtRun`: the server challenge id held when this run started; only a newer one goes with the submit.
     @State private var attemptAtRun: Int?
-    /// MP `cy-play-countin`: 3-2-1 before a stopwatch / type-in run (skipped with Reduce Motion or the terminal skin).
-    @State private var countIn: Int?
-    @State private var countInToken = UUID()
+    /// The countdown reached zero. It is reported as soon as the page can send (it may still be reading after the lock screen).
+    @State private var countdownDue = false
+    /// The length the running countdown started with.
+    @State private var countdownLength: Double = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.nativeGameSkin) private var skin
     @FocusState private var typingFocused: Bool
@@ -91,7 +92,7 @@ import SwiftUI
                     else if kind == .countdown {
                         // MP playkit-countdown `_tick`: at zero the kit reports 「我这边走完了」 (SUBMIT_COUNTDOWN, no number);
                         // the server still decides from its own START_CHALLENGE timestamp.
-                        if let start = countdownStart, seconds > 0, Date().timeIntervalSince(start) >= seconds { finishCountdown(now: now) }
+                        if let start = countdownStart, seconds > 0, !countdownDue, Date().timeIntervalSince(start) >= seconds { countdownDue = true }
                     } else {
                         let elapsed = timing.elapsed(now: now)
                         clock.show(elapsed)
@@ -105,14 +106,23 @@ import SwiftUI
                     do { try await Task.sleep(for: .milliseconds(20)) } catch { break }
                 }
             }
+            .onChange(of: countdownDue && enabled) { _, ready in
+                if ready { finishCountdown(now: ProcessInfo.processInfo.systemUptime) }
+            }
             .onChange(of: revisionIdentity) { _, next in
+                if kind == .countdown, timing.phase == .running,
+                   Self.countdownGoesOn(from: expectedRevision, to: next, length: countdownLength, segment: segment) {
+                    expectedRevision = next
+                    return
+                }
                 if !expectedRevision.isEmpty && next != expectedRevision {
                     interrupt(); timing = PlayKitTimingRun(); reaction = PlayTimedReactionConfiguration.makeRun(segment: segment)
                     clock.show(0); input = ""; expectedRevision = next
                 }
             }
             .onChange(of: active) { _, value in if !value { interrupt() } }
-            .onChange(of: scenePhase) { _, value in if value != .active { interrupt() } }
+            // MP playkit-countdown has no `hide`: it goes on by the wall clock behind a locked phone or a call.
+            .onChange(of: scenePhase) { _, value in if value != .active, kind != .countdown { interrupt() } }
             .onChange(of: submitKey, initial: true) { _, _ in publish(primaryAction) }
             // MP playkit-reaction: the last round's tap submits (`最快 N 毫秒`), no extra button.
             .onChange(of: reaction.phase) { _, next in if kind == .reaction, next == .measured { submitReaction() } }
@@ -178,20 +188,6 @@ import SwiftUI
     }
 
     @ViewBuilder private var timedSections: some View {
-        if let countIn {
-            Section {
-                Text(verbatim: "\(countIn)")
-                    .cyText(.dataXL)
-                    .monospacedDigit()
-                    .contentTransition(.numericText(countsDown: true))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 24)
-                    .accessibilityLabel(Text("playkit.countIn.a11y \(countIn)"))
-                    .accessibilityAddTraits(.updatesFrequently)
-                    .accessibilityIdentifier("playkit.challenge.countIn")
-            }
-            .cyHaptic(.impactLight, trigger: countIn)
-        }
         if kind == .typeIn, terminalSkin {
             terminalSection
         } else if kind == .typeIn {
@@ -224,7 +220,10 @@ import SwiftUI
                     .focused($typingFocused)
                     .onSubmit { typingFocused = false }
                     .disabled(timing.phase != .running || !enabled)
-                    .onChange(of: input) { _, value in if value.count > 4096 { input = String(value.prefix(4096)) }; onDirty() }
+                    .onChange(of: input) { _, value in
+                        if value.count > 4096 { input = String(value.prefix(4096)) }
+                        onDirty(); submitExactText(value)
+                    }
                     // G8: MP `ti__input` aria 照着上面那行打一遍; MP typein has no 怎么填 entry and no case line.
                     .accessibilityLabel(Text("playkit.type.terminal.inputA11y"))
                     .accessibilityIdentifier("playkit.type.field")
@@ -264,7 +263,7 @@ import SwiftUI
                         .accessibilityIdentifier("nativeGames.type.exact")
                 }
                 if kind == .stopwatch, timing.phase == .running {
-                    // MP `sw__cap`: 1 秒后数字会藏起来, then 凭感觉 once the numbers are hidden.
+                    // MP `sw__s`: 3 秒后数字会藏起来, then 凭感觉 once the numbers are hidden.
                     // MP `sw__hat` 已暂停 while the clock is paused.
                     NativeStopwatchCap(clock: clock, paused: timing.isPaused)
                 }
@@ -518,8 +517,9 @@ import SwiftUI
                     .onChange(of: input) { _, value in
                         if value.count > 4096 { input = String(value.prefix(4096)) }
                         onDirty()
-                        // MP: 按下第一个字母开始计时 — the first key starts the run (no count-in on this skin).
-                        if !value.isEmpty, timing.phase == .idle || timing.phase == .interrupted, countIn == nil { start() }
+                        // MP: 按下第一个字母开始计时 — the first key starts the run.
+                        if !value.isEmpty, timing.phase == .idle || timing.phase == .interrupted { start() }
+                        submitExactText(value)
                     }
                     .accessibilityLabel(Text("playkit.type.terminal.inputA11y"))
                     .accessibilityIdentifier("playkit.type.field")
@@ -543,13 +543,9 @@ import SwiftUI
             .joined(separator: "\n")
     }
 
-    /// MP `terminal__message` (`playkit-typein/index.wxml`): passed, then arming, then the rest.
-    /// Arming is the type-in count-in (3-2-1). That sentence has no catalog key.
+    /// MP `terminal__message` (`playkit-typein/index.wxml`): passed, then the rest.
     private func terminalMessageKey(passed: Bool, mistyped: Bool) -> Text {
         if passed { return Text("playkit.type.terminal.booting") }
-        if countIn != nil {
-            return Text(verbatim: ChannelCopy.text("正在连接…", "Connecting…", locale: locale))
-        }
         if timing.phase == .measured { return Text("playkit.type.terminal.confirming") }
         if mistyped { return Text("playkit.type.terminal.mistyped") }
         if (segment["attempts"].integer ?? 0) > 0 { return Text("playkit.type.terminal.retype") }
@@ -560,7 +556,7 @@ import SwiftUI
 
     private var submitKey: String {
         let passed = kind == .typeIn && segment["passed"].bool == true
-        return "\(countIn ?? 0)|\(timing.phase.rawValue)|\(reaction.phase.rawValue)|\(enabled)|\(active)|\(input.isEmpty)|\(validConfiguration)|\(timing.isPaused)|\(lastStopMs ?? -1)|\(passed)"
+        return "\(timing.phase.rawValue)|\(reaction.phase.rawValue)|\(enabled)|\(active)|\(input.isEmpty)|\(validConfiguration)|\(timing.isPaused)|\(lastStopMs ?? -1)|\(passed)"
     }
 
     private var primaryAction: NativeGameSubmit? {
@@ -582,17 +578,6 @@ import SwiftUI
             return NativeGameSubmit(title: Text(verbatim: done), enabled: false,
                                     identifier: "playkit.challenge.submit", action: {},
                                     accessibilityLabel: Text(verbatim: done))
-        }
-        if countIn != nil {
-            if kind == .typeIn {
-                // MP playkit-typein arming: the button reads 正在连接… (stopwatch count-in stays 准备中).
-                let connecting = ChannelCopy.text("正在连接…", "Connecting…", locale: locale)
-                return NativeGameSubmit(title: Text(verbatim: connecting), enabled: false,
-                                        identifier: "playkit.challenge.countIn", action: {},
-                                        accessibilityLabel: Text(verbatim: connecting))
-            }
-            return NativeGameSubmit(title: Text("playkit.sensor.preparing"), enabled: false,
-                                    identifier: "playkit.challenge.countIn", action: {})
         }
         switch timing.phase {
         case .idle, .interrupted:
@@ -632,6 +617,9 @@ import SwiftUI
 
     // MARK: Logic (unchanged from PlayKitTimedChallengeView)
 
+    /// MP stopwatch `HIDE_AFTER_MS`: the figure can be read for the first three seconds.
+    nonisolated static let hideAfterMs = 3000
+
     /// The reading the stopwatch shows as its result: the measured stop, or the last stop once the submit reset the run.
     private var stopwatchReadoutMs: Int? {
         guard kind == .stopwatch else { return nil }
@@ -646,10 +634,10 @@ import SwiftUI
     private var stopwatchAgain: Bool {
         kind == .stopwatch && stopwatchOutcome == false && (Self.triesLeft(segment: segment) ?? 1) > 0
     }
-    /// The running stage says that its figure is hidden after one second; before that, and when it is not running, nothing.
+    /// The running stage says that its figure is hidden after three seconds; before that, and when it is not running, nothing.
     private var stopwatchStageValue: (Int) -> Text {
         let running = timing.phase == .running
-        return { running && $0 >= 1000 ? Text("playkit.stopwatch.hidden") : Text(verbatim: "") }
+        return { running && $0 >= Self.hideAfterMs ? Text("playkit.stopwatch.hidden") : Text(verbatim: "") }
     }
     /// MP `sw__mid` aria-label: 点屏幕任意处停 while the run is going, 再来一局 once the miss has settled.
     private var stopwatchStageSpoken: Text? {
@@ -699,8 +687,16 @@ import SwiftUI
         let text = segment["doneText"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return text.isEmpty ? nil : text
     }
+    /// A new version of the same session (a refresh, a teammate's action) leaves a running countdown alone while its
+    /// length is the same and it is not handed in yet, as the MP `_configSignature`.
+    static func countdownGoesOn(from old: String, to next: String, length: Double, segment: PlayWireValue) -> Bool {
+        let session = old.split(separator: ":").first
+        guard session != nil, session == next.split(separator: ":").first else { return false }
+        return segment["submitted"].bool != true && segment["seconds"].double == length
+    }
     private func finishCountdown(now: TimeInterval) {
         guard kind == .countdown, timing.phase == .running else { return }
+        countdownDue = false
         timing.measure(now: now)
         reviewMeasurement()
     }
@@ -715,7 +711,7 @@ import SwiftUI
     /// What the big figure writes for a reading. Everything but the reading is fixed here, so the figure alone redraws.
     private var clockLabel: (Int) -> String {
         let locale = locale
-        // MP `sw__dash`: the running figure hides after one second.
+        // MP `sw__dash`: the running figure hides after three seconds.
         let hides = kind == .stopwatch && timing.phase == .running
         if kind == .stopwatch, timing.phase == .idle, let lastStopMs {
             return { _ in PlayTimedDisplayLocalization.seconds(Double(lastStopMs) / 1000, locale: locale) }
@@ -731,7 +727,7 @@ import SwiftUI
             let limit = seconds
             return { PlayTimedDisplayLocalization.seconds(max(0, limit - Double($0) / 1000), precision: .tenths, locale: locale) }
         }
-        return { hides && $0 >= 1000 ? "—— · ——" : PlayTimedDisplayLocalization.seconds(Double($0) / 1000, locale: locale) }
+        return { hides && $0 >= Self.hideAfterMs ? "—— · ——" : PlayTimedDisplayLocalization.seconds(Double($0) / 1000, locale: locale) }
     }
     /// MP `sensorContract.withAttempt(…, { attemptId: freshAttempt(attemptId, _attemptAtRun) })`.
     private func withAttempt(_ payload: [String: PlayWireValue]) -> [String: PlayWireValue] {
@@ -774,16 +770,23 @@ import SwiftUI
                 clock.show(0)
                 countdownStart = kind == .countdown ? Date() : nil
                 if kind == .stopwatch { stopwatchRound += 1; lastStopMs = nil }
-                let begin = {
-                    timing.beginAfterAcknowledgement(now: ProcessInfo.processInfo.systemUptime); typingFocused = kind == .typeIn
-                    ticker = UUID()
-                }
-                if (kind == .stopwatch || kind == .typeIn), !reduceMotion, segment["terminalSkin"].bool != true {
-                    runCountIn(then: begin)
-                } else { begin() }
+                countdownDue = false; countdownLength = seconds
+                // MP stopwatch and type-in: no 3-2-1, the clock runs from the start.
+                timing.beginAfterAcknowledgement(now: ProcessInfo.processInfo.systemUptime); typingFocused = kind == .typeIn
             }
             ticker = UUID()
         }
+    }
+    /// MP type-in `onInput`: the text typed without a slip hands itself in. The server still judges it.
+    static func typedExactly(_ typed: String, segment: PlayWireValue) -> Bool {
+        let target = segment["target"].text ?? ""
+        guard !target.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        return segment["caseSensitive"].bool == true ? typed == target : typed.lowercased() == target.lowercased()
+    }
+    private func submitExactText(_ typed: String) {
+        guard kind == .typeIn, enabled, timing.phase == .running, Self.typedExactly(typed, segment: segment) else { return }
+        timing.measure(now: ProcessInfo.processInfo.systemUptime); clock.show(timing.elapsedMilliseconds); typingFocused = false
+        reviewMeasurement()
     }
     private func reviewMeasurement() {
         guard timing.phase == .measured else { return }
@@ -794,25 +797,8 @@ import SwiftUI
         default: break
         }
     }
-    /// MP `play-countin`: 3 → 2 → 1, one second each, then the run starts. Leaving or interrupting cancels it.
-    private func runCountIn(then begin: @escaping () -> Void) {
-        let token = UUID(); countInToken = token
-        Task { @MainActor in
-            for n in [3, 2, 1] {
-                countIn = n
-                do { try await Task.sleep(for: .seconds(1)) } catch { break }
-                guard countInToken == token, mounted, active, scenePhase == .active else {
-                    if countInToken == token { countIn = nil }
-                    return
-                }
-            }
-            guard countInToken == token else { return }
-            countIn = nil
-            begin()
-        }
-    }
     private func interrupt() {
-        countInToken = UUID(); countIn = nil
+        countdownDue = false
         timing.interrupt(); reaction.interrupt(); typingFocused = false; ticker = UUID()
     }
 }
@@ -911,7 +897,7 @@ private extension NativeGameTimedKit {
     let paused: Bool
     var body: some View {
         Text(LocalizedStringKey(paused ? "playkit.stopwatch.paused"
-                                : clock.elapsed >= 1000 ? "playkit.stopwatch.capHidden" : "playkit.stopwatch.capOn"))
+                                : clock.elapsed >= NativeGameTimedKit.hideAfterMs ? "playkit.stopwatch.capHidden" : "playkit.stopwatch.capOn"))
             .font(.footnote)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
@@ -925,7 +911,7 @@ private extension NativeGameTimedKit {
     let clock: NativeTimedClock
     var body: some View {
         Label {
-            Text(verbatim: clock.elapsed >= 1000 ? "––:––.––" : NativeGameTimedKit.stopwatchBarText(clock.elapsed)).monospacedDigit()
+            Text(verbatim: clock.elapsed >= NativeGameTimedKit.hideAfterMs ? "––:––.––" : NativeGameTimedKit.stopwatchBarText(clock.elapsed)).monospacedDigit()
         } icon: { Image(systemName: "clock") }
         .font(.subheadline)
         .foregroundStyle(.secondary)
