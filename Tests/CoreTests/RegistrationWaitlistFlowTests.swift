@@ -6,6 +6,8 @@ import XCTest
 @MainActor private final class WaitlistFlowFixture: RegistrationCoordinatingService, RegistrationWaitlistServing {
     var statusValue: RegistrationWaitlistStatus!
     var failMutation = false
+    /// The server answered the write with a refusal (HTTP 200, code ≠ 200).
+    var refusal: RegistrationResponseFailure?
     var statuses = 0
     var joins = 0
     var cancellations = 0
@@ -28,10 +30,10 @@ import XCTest
         await withCheckedContinuation { statusWaiter = $0 }
     }
     func join(_ scope: RegistrationWaitlistScope) async throws -> RegistrationWaitlistStatus {
-        joins += 1; if failMutation { throw URLError(.timedOut) }; return statusValue
+        joins += 1; if let refusal { throw refusal }; if failMutation { throw URLError(.timedOut) }; return statusValue
     }
     func cancel(_ scope: RegistrationWaitlistScope) async throws -> RegistrationWaitlistStatus {
-        cancellations += 1; if failMutation { throw URLError(.timedOut) }; return statusValue
+        cancellations += 1; if let refusal { throw refusal }; if failMutation { throw URLError(.timedOut) }; return statusValue
     }
     func quote(_ selection: RegistrationQuoteRequest, token: String) async throws -> RegistrationQuote {
         selections.append(selection)
@@ -147,6 +149,40 @@ import XCTest
         service.failMutation = false; service.statusValue = try status("CANCELLED")
         await flow.loadWaitlist(); XCTAssertFalse(flow.waitlistOutcomeUnknown)
         XCTAssertEqual(flow.waitlistStatus?.state, .cancelled)
+    }
+    /// U3 all-in 1226: join sent, server refused it (code 409 当前仍有名额，请直接报名, rolled back). Not "unknown":
+    /// the place is read again, the sentence is kept, and the player can join again or sign up.
+    func testRefusedJoinIsNotUnknownKeepsTheSentenceAndReadsThePlaceAgain() async throws {
+        let service = WaitlistFlowFixture(); service.statusValue = try status("NONE")
+        service.refusal = RegistrationResponseFailure(code: 409, message: "当前仍有名额，请直接报名")
+        let flow = try RegistrationUIFlow(activity: activity(), coordinator: coordinator(service), currentIdentity: { .init(accountID: 1, epoch: 1) }, quoteEnabled: true, creationPolicy: .offlineFixture, waitlistService: service)
+        ready(flow); XCTAssertEqual(flow.selectedTicketID, 11); await flow.loadWaitlist()
+        XCTAssertTrue(flow.canJoinWaitlist)
+        let readsBefore = service.statuses
+        await flow.joinWaitlist()
+        XCTAssertEqual(service.joins, 1)
+        XCTAssertFalse(flow.waitlistOutcomeUnknown); XCTAssertFalse(flow.isMutatingWaitlist)
+        XCTAssertEqual(flow.waitlistRefusal, "当前仍有名额，请直接报名")
+        XCTAssertEqual(service.statuses, readsBefore + 1)
+        XCTAssertEqual(flow.waitlistStatus?.state, RegistrationWaitlistState.none)
+        XCTAssertTrue(flow.canJoinWaitlist); XCTAssertNotEqual(flow.confirmationBlock, .waitlistUnavailable)
+        service.refusal = nil; service.statusValue = try status("WAITING")
+        await flow.joinWaitlist()
+        XCTAssertEqual(service.joins, 2); XCTAssertNil(flow.waitlistRefusal)
+        XCTAssertEqual(flow.waitlistStatus?.state, .waiting)
+    }
+    /// A refused cancel with an English or raw text keeps no sentence; the page says its own line. Still not unknown.
+    func testRefusedCancelWithoutAChineseSentenceKeepsNoTextAndStaysKnown() async throws {
+        let service = WaitlistFlowFixture(); service.statusValue = try status("WAITING")
+        service.refusal = RegistrationResponseFailure(code: 500, message: "java.lang.IllegalStateException: error")
+        let flow = try RegistrationUIFlow(activity: activity(), coordinator: coordinator(service), currentIdentity: { .init(accountID: 1, epoch: 1) }, quoteEnabled: true, creationPolicy: .offlineFixture, waitlistService: service)
+        ready(flow); await flow.loadWaitlist(); XCTAssertTrue(flow.prepareWaitlistCancellation()); await flow.cancelWaitlist()
+        XCTAssertEqual(service.cancellations, 1)
+        XCTAssertFalse(flow.waitlistOutcomeUnknown); XCTAssertNil(flow.waitlistRefusal)
+        XCTAssertEqual(flow.waitlistStatus?.state, .waiting); XCTAssertTrue(flow.canCancelWaitlist)
+        XCTAssertNil(RegistrationUIFlow.waitlistRefusalSentence("Waitlist closed"))
+        XCTAssertNil(RegistrationUIFlow.waitlistRefusalSentence(String(repeating: "满", count: 81)))
+        XCTAssertEqual(RegistrationUIFlow.waitlistRefusalSentence(" 你已在该票种候补队列中 "), "你已在该票种候补队列中")
     }
     func testCancelReviewAndLeaveDoNotCreateCancelQueueOrPay() async throws {
         let service = WaitlistFlowFixture(); service.statusValue = try status()
