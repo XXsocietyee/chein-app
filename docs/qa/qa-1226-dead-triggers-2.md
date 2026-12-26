@@ -176,7 +176,14 @@ All run on this branch, Linux, Python 3:
 - **The new test:** `python3 -m unittest Tests/ContractChecks/test_unfilled_closures.py` passes all 12 tests (8 unit, 4
   tree) in 83 s. The tree scan reads about 9000 Swift files, so it is the slowest module of its kind.
 - **The neighbour:** `python3 -m unittest Tests/ContractChecks/test_empty_host_triggers.py` passes (6.5 s).
-- **Other neighbours and the full contract ratchet:** results are in the pull request body.
+- **Other neighbours:** test_l15_no_task_on_empty_group, test_dead_ends_account_1224, test_dead_ends_frame_28,
+  test_u3_dead_ends_a_1224, test_u3_dead_ends_b_1224 and test_u3_empty_loaders_1224 ran 72 tests with 1 failure:
+  `test_u3_dead_ends_b_1224.OrderJoinClubTests.test_join_club_opens_the_organisers_club_or_is_not_drawn`. It asserts
+  text in `App/CheinDataL13OrdersLive.swift`, which this branch does not touch, and it is in the ratchet's failing list
+  below.
+- **Full contract ratchet** (as CI runs it): `python3 tools/ci/contract_ratchet.py 303` ran 7448 tests, with 241
+  failures, 62 errors and 56 skipped. That is 303 failing against the ratchet of 303, so it passes (exit 0). Neither
+  `test_unfilled_closures` nor `test_empty_host_triggers` is in the failing list. It took 6 min 7 s.
 
 ## Covered and not covered
 
