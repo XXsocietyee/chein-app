@@ -544,15 +544,17 @@ enum NotificationTapPage {
         // `keyword` and the filters are free text: the search opens empty, as `pages/search2/index` does.
         "pages/search2/result/index": Row(page: "search"),
         "pages/talent/search/index": Row(page: "search"),
-        // One team by `teamId`: L10 gets no team id from the root (`L10RootParams`), so it keeps the reviewed page.
-        "pages/team/detail/index": Row(page: "my-teams", reviewedOnly: ["teamId"]),
+        // One team by `teamId` (L10 team-detail reads it, #1443); without one, 我的队伍. A tap may carry the short path.
+        "pages/team/detail/index": Row(page: "my-teams", details: [Detail(key: "teamId", page: "team-detail", param: "teamId")]),
+        "pages/team/detail": Row(page: "my-teams", details: [Detail(key: "teamId", page: "team-detail", param: "teamId")]),
         // 参与人信息 (L15 address-edit reads `id`); without one, a new participant.
         "pages/addressinfo/addressinfo": Row(page: "address-edit", details: [Detail(key: "id", page: "address-edit", param: "id")]),
-        // The club office (L08 reads the club from `clubId`). Roles of one session (`activityId`) keep the reviewed
-        // page: club-roles takes a session only from the page before it.
-        "pages/club/roles/index": Row(page: "club-mine", details: [Detail(key: "clubId", page: "club-roles", param: "clubId"),
-                                                                   Detail(key: "id", page: "club-roles", param: "clubId")],
-                                      reviewedOnly: ["activityId"]),
+        // The club office (L08 reads the club from `clubId`), with one session's roles by `activityId` (#1443).
+        "pages/club/roles/index": Row(page: "club-mine", details: [
+            Detail(key: "clubId", page: "club-roles", param: "clubId", also: ["activityId": "activityId"]),
+            Detail(key: "clubId", page: "club-roles", param: "clubId"),
+            Detail(key: "id", page: "club-roles", param: "clubId", also: ["activityId": "activityId"]),
+            Detail(key: "id", page: "club-roles", param: "clubId")]),
         "pages/club/notify/index": Row(page: "club-mine", details: [
             Detail(key: "clubId", page: "club-notify", param: "clubId", also: ["activityId": "activityId"]),
             Detail(key: "clubId", page: "club-notify", param: "clubId"),

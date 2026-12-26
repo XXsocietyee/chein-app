@@ -917,9 +917,11 @@ import XCTest
             ("pages/search2/result/index?keyword=x&categoryId=3", ("search", [:])),
             ("pages/talent/search/index", ("search", [:])),
             ("pages/team/detail/index", ("my-teams", [:])),
+            ("pages/team/detail/index?teamId=41", ("team-detail", ["teamId": "41"])),
             ("pages/addressinfo/addressinfo?id=41", ("address-edit", ["id": "41"])),
             ("pages/addressinfo/addressinfo", ("address-edit", [:])),
             ("pages/club/roles/index?clubId=41", ("club-roles", ["clubId": "41"])),
+            ("pages/club/roles/index?clubId=41&activityId=52", ("club-roles", ["clubId": "41", "activityId": "52"])),
             ("pages/club/notify/index?clubId=41&activityId=52", ("club-notify", ["clubId": "41", "activityId": "52"])),
             ("pages/club/notify/index?clubId=41&silent=1", ("club-notify", ["clubId": "41"])),
             ("pages/club/join-requests/index?clubId=41", ("club-join-requests", ["clubId": "41"])),
@@ -947,12 +949,10 @@ import XCTest
         XCTAssertTrue(link("\(settle)?activityId=8&topicId=7&pub=1&ref=abc").map { $0 == ("activity-detail", ["id": "8"]) } ?? false)
         XCTAssertTrue(link("\(settle)?topicId=7&pub=1").map { $0 == ("topic-detail", ["id": "7"]) } ?? false)
         XCTAssertNil(link("\(settle)?topicId=7&runId=9"))
-        // What the native page cannot take keeps the reviewed screen: a club's ticket card, the roles of one session,
-        // one team.
-        for path in ["pages/topic/index/index?id=41&sourceClubId=7", "pages/club/roles/index?clubId=41&activityId=52",
-                     "pages/team/detail/index?teamId=41"] {
-            XCTAssertNil(link(path), path)
-        }
+        // A notification may carry the short team path; Core takes it as no link.
+        XCTAssertTrue(tap("pages/team/detail?teamId=41") == ("team-detail", ["teamId": "41"]))
+        // What the native page cannot take keeps the reviewed screen: a club's ticket card.
+        XCTAssertNil(link("pages/topic/index/index?id=41&sourceClubId=7"))
     }
 
     func testScanAsksTheTableFirst() throws {

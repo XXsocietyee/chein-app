@@ -140,6 +140,17 @@ class RoamAndMeTests(unittest.TestCase):
         self.assertIn('level: GrowthCenterFormatting.nonnegative(center?.level ?? progress?.level),', profile)
         self.assertNotIn('profile?.level', self.live)
 
+    def test_team_and_session_role_links_open_their_page(self):
+        entry = read('App/MPParityDeepLinkEntry.swift')
+        for path in ('pages/team/detail/index', 'pages/team/detail'):
+            row = block(entry, '"%s": Row(' % path, '\n')
+            self.assertIn('Detail(key: "teamId", page: "team-detail", param: "teamId")', row)
+            self.assertNotIn('reviewedOnly', row)
+        roles = block(entry, '"pages/club/roles/index": Row(', 'param: "clubId")]),\n')
+        self.assertNotIn('reviewedOnly', roles)
+        self.assertEqual(roles.count('also: ["activityId": "activityId"]'), 2)
+        self.assertIn('L08Screen(pageID: id, state: state, params: params)', read(ROOT_FILE))
+
 
 if __name__ == '__main__':
     unittest.main()
