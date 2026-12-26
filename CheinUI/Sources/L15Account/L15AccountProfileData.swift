@@ -187,7 +187,7 @@ public enum L15AMediaKind: String, Sendable, Equatable {
     case contactQR
 }
 
-/// One photo the viewer picked from the system library, held by the provider until it is uploaded or cancelled.
+/// One photo the viewer picked from the system library or took with the camera, held by the provider until it is uploaded or cancelled.
 public struct L15APickedPhoto: Sendable, Equatable, Identifiable {
     public var id: String
     public var kind: L15AMediaKind
@@ -211,6 +211,8 @@ public enum L15APickResult: Sendable, Equatable {
     case cancelled
     /// Uploads are not available here now (no upload grant, editor busy, profile not loaded, limit reached).
     case unavailable
+    /// The camera is switched off for the app in the phone's settings.
+    case cameraOff
     case signedOut
 }
 
@@ -273,6 +275,10 @@ public struct L15AStagedPhotos: Sendable, Equatable {
     func preferenceOptions() async -> [L15APreference]
     /// Opens the system photo picker for one upload. Nothing is sent yet.
     func pickPhoto(kind: L15AMediaKind) async -> L15APickResult
+    /// This phone has a camera for a new avatar.
+    var avatarCameraOffered: Bool { get }
+    /// Opens the system camera for one avatar. Nothing is sent yet.
+    func takeAvatarPhoto() async -> L15APickResult
     /// Uploads the picked photo (`crop` only for the avatar; nil = centred square) and stages it for the next
     /// 保存. `.done` = uploaded and staged; the profile itself changes only when `saveProfile` succeeds.
     func uploadPhoto(id: String, crop: L15ACrop?) async -> L15AWriteResult
@@ -312,6 +318,8 @@ public struct L15AStagedPhotos: Sendable, Equatable {
 public extension L15AccountProfileData {
     func explorationLevel() async -> Int? { nil }
     func selfClubPosts() async -> [L15APost]? { [] }
+    var avatarCameraOffered: Bool { false }
+    func takeAvatarPhoto() async -> L15APickResult { .unavailable }
     var checksNicknames: Bool { false }
     func checkNickname(_ name: String) async -> L15ANicknameCheck { .failed }
     func nicknameSuggestions(for name: String, after cursor: Int?) async -> L15ANicknameSuggestions? { nil }

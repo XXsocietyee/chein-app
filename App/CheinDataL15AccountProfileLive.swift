@@ -1,8 +1,10 @@
+import AVFoundation
 import CheinDesign
 import CheinRoute
 import Foundation
 import L15Account
 import SwiftUI
+import UIKit
 
 /// Live data for L15Account part a: follow-list (关注 / 粉丝), the own profile (个人主页), profile-edit (个人资料)
 /// and the participant pages (参与人信息). Each read and write goes through the same Core reader / coordinator the
@@ -369,6 +371,38 @@ import SwiftUI
         guard let session, accountID != nil else { return .signedOut }
         guard let dependencies: ProfileAvatarDependencies = session.profileAvatarDependencies,
               let host: RetainedImagePickerHost = dependencies.pickerHost else { return .unavailable }
+        return await pick(kind, with: dependencies) { permitted in
+            try await host.makePicker(selectionApproval: permitted).select()
+        }
+    }
+
+    var avatarCameraOffered: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
+
+    /// The avatar from the camera: the same upload, crop and save as a picture from the library.
+    func takeAvatarPhoto() async -> L15APickResult {
+        await CheinSystemPopupGate.closed()
+        guard let session, accountID != nil else { return .signedOut }
+        guard avatarCameraOffered, let dependencies: ProfileAvatarDependencies = session.profileAvatarDependencies,
+              let host: RetainedImagePickerHost = dependencies.pickerHost else { return .unavailable }
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            break
+        case .notDetermined:
+            // The app's own question first, as before every other camera.
+            guard await CYPermissionSystemPrompt.precede(.camera) else { return .cancelled }
+            guard await AVCaptureDevice.requestAccess(for: .video) else { return .cameraOff }
+        default:
+            return .cameraOff
+        }
+        let camera = L15AAvatarCamera()
+        return await pick(.avatar, with: dependencies) { permitted in
+            try await camera.take(over: host, permitted: permitted)
+        }
+    }
+
+    /// One choice from the library or the camera (`choose`), kept until it is uploaded or given up.
+    private func pick(_ kind: L15AMediaKind, with dependencies: ProfileAvatarDependencies,
+                      choose: @MainActor (@escaping () -> Bool) async throws -> RetainedSelectedImage?) async -> L15APickResult {
         guard let model: ProfileEditModel = await mediaModel() else { return .unavailable }
         let coreKind: ProfileMediaKind = Self.coreKind(kind)
         guard let target: ProfileAvatarTarget = model.mediaTarget(source: dependencies.source, kind: coreKind),
@@ -393,13 +427,13 @@ import SwiftUI
             return .unavailable
         }
         let source: ProfileAvatarUploadClient = dependencies.source
-        let picker: RetainedNativeImagePicker = host.makePicker { [weak flow] in
+        let permitted: () -> Bool = { [weak flow] in
             guard let flow else { return false }
             return flow.ownsTarget && source.permitsPicker(flow.target.scope)
         }
         let image: RetainedSelectedImage?
         do {
-            image = try await picker.select()
+            image = try await choose(permitted)
         } catch {
             flow.endPicking(pickID)
             flow.close()
@@ -801,6 +835,39 @@ private struct L15AOpenCreate {
 /// Receives the id of the replacement the flow staged into the editor draft.
 @MainActor private final class L15AStagedBox {
     var id: UUID?
+}
+
+/// The app's system camera (`MerchantEvidenceCameraCapture`) for one avatar, over the page on top. The picture is drawn
+/// again before it is used, so it leaves the phone without place, time and device.
+@MainActor private final class L15AAvatarCamera {
+    private var pending: CheckedContinuation<Data?, Never>?
+    private weak var shown: UIViewController?
+
+    func take(over host: RetainedImagePickerHost, permitted: () -> Bool) async throws -> RetainedSelectedImage? {
+        guard permitted(), let controller = host.controller, controller.viewIfLoaded?.window != nil,
+              let top = RetainedImagePickerHost.presenter(above: controller) else { throw RetainedImageFailure.disabled }
+        let bytes: Data? = await withCheckedContinuation { (continuation: CheckedContinuation<Data?, Never>) in
+            pending = continuation
+            let page = MerchantEvidenceCameraCapture { [weak self] data in self?.finish(data) }
+                .ignoresSafeArea()
+                // Closed from outside (signed out meanwhile): that is a choice not made, never an open wait.
+                .onDisappear { [weak self] in self?.finish(nil) }
+            let camera = UIHostingController(rootView: page)
+            camera.modalPresentationStyle = .fullScreen
+            shown = camera
+            top.present(camera, animated: true)
+        }
+        guard let bytes else { return nil }
+        return try RetainedImageSanitizer.sanitize(bytes)
+    }
+
+    private func finish(_ data: Data?) {
+        guard let waiting = pending else { return }
+        pending = nil
+        shown?.dismiss(animated: true)
+        shown = nil
+        waiting.resume(returning: data)
+    }
 }
 
 @MainActor enum L15AccountProfileLiveRegistration {

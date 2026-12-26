@@ -55,5 +55,36 @@ class GovernanceTimes(unittest.TestCase):
         self.assertIn("rows(snapshot.enforcements, locale: Self.enLocale)", records)
         self.assertIn("metaZh: meta(row, Self.zhLocale), metaEn: meta(englishRow, Self.enLocale)", records)
 
+class AvatarFromTheCamera(unittest.TestCase):
+    live = read(ROOT / "App" / "CheinDataL15AccountProfileLive.swift")
+    page = read(L15 / "ProfileEditScreen.swift")
+
+    def test_the_menu_offers_the_camera_only_where_there_is_one(self):
+        sheet = body(self.page, "private func avatarSheet()")
+        self.assertIn("if !waiting, data.avatarCameraOffered {", sheet)
+        self.assertLess(sheet.index("livePick(.avatar, camera: true)"), sheet.index("livePick(.avatar) }"))
+        self.assertIn("isSourceTypeAvailable(.camera)", body(self.live, "var avatarCameraOffered: Bool"))
+
+    def test_the_camera_is_asked_for_as_elsewhere(self):
+        take = body(self.live, "func takeAvatarPhoto() async")
+        self.assertLess(take.index("CheinSystemPopupGate.closed()"), take.index("guard let session"))
+        self.assertLess(take.index("CYPermissionSystemPrompt.precede(.camera)"), take.index("requestAccess(for: .video)"))
+        self.assertLess(take.index("requestAccess(for: .video)"), take.index("camera.take("))
+        self.assertIn("return .cameraOff", take)
+        self.assertIn("your profile", read(ROOT / "Config" / "Base.xcconfig"))
+        self.assertIn("个人资料", read(ROOT / "Resources" / "InfoPlist.xcstrings"))
+
+    def test_a_taken_picture_goes_the_way_of_a_chosen_one(self):
+        for name in ("func pickPhoto(kind: L15AMediaKind)", "func takeAvatarPhoto() async"):
+            self.assertIn("return await pick(", body(self.live, name))
+        camera = body(self.live, "private final class L15AAvatarCamera")
+        self.assertIn("RetainedImageSanitizer.sanitize(bytes)", camera)
+        self.assertIn(".onDisappear { [weak self] in self?.finish(nil) }", camera)
+        self.assertEqual(camera.count(".resume("), 1)
+
+    def test_a_camera_that_is_off_leads_to_the_settings(self):
+        self.assertIn("case .cameraOff:", body(self.page, "private func livePick("))
+        self.assertIn("openSettingsURLString", body(self.page, "private func openSettings()"))
+
 if __name__ == "__main__":
     unittest.main()
