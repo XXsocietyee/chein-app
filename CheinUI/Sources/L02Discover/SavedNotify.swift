@@ -1307,21 +1307,22 @@ struct L02Notifications: View {
         let item = session.notices[index]
         withAnimation(CheinMotion.push) { _ = session.notices.remove(at: index) }
         session.beginUndo(L02Copy.deleted) { [session] in
-            withAnimation(CheinMotion.push) {
-                session.notices.insert(item, at: min(index, session.notices.count))
-            }
+            withAnimation(CheinMotion.push) { session.restoreNotice(item, at: index) }
         }
         guard let data = L02SocialLive.data else { return }
-        // Live: the conversation is hidden once the undo window has passed and the row is still gone.
+        // LATE L02-1: the id stays pending, so a pull or a reload in the undo window keeps the row out and
+        // the hide is still sent once the window has passed (unless 撤销 took the id back).
+        session.pendingNoticeHides.insert(id)
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: L02Timing.toast)
-            guard !session.notices.contains(where: { $0.id == id }) else { return }
+            guard session.pendingNoticeHides.contains(id) else { return }
             let result: L02LiveWrite = await data.noticeHide(param: item.param)
             guard result != .done else { return }
-            if result != .unknown, !session.notices.contains(where: { $0.id == id }) {
-                withAnimation(CheinMotion.push) {
-                    session.notices.insert(item, at: min(index, session.notices.count))
-                }
+            if result == .unknown {
+                // Not confirmed: the next read shows what the server kept.
+                session.pendingNoticeHides.remove(id)
+            } else {
+                withAnimation(CheinMotion.push) { session.restoreNotice(item, at: index) }
             }
             session.say(writeFailure(result), lang)
         }
@@ -1341,11 +1342,12 @@ struct L02Notifications: View {
         let result: CheinLoad<[L02LiveNotice]> = await data.notices()
         switch result {
         case .loaded(let rows):
-            session.notices = rows.map { row in
+            let fresh: [L02Notice] = rows.map { row in
                 L02Notice(id: row.id, kind: row.kind, unread: row.unread, symbol: row.symbol,
                           title: CheinCopy(zh: row.title, en: row.titleEN ?? row.title), body: CheinCopy(zh: row.body, en: row.bodyEN ?? row.body),
                           when: CheinCopy(zh: row.when, en: row.whenEN ?? row.when), page: row.page, param: row.param)
             }
+            session.notices = session.liveNotices(fresh)
             withAnimation(CheinMotion.push) { phase = "normal" }
         case .empty:
             session.notices = []

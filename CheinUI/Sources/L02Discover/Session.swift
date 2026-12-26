@@ -97,6 +97,8 @@ final class L02Session: ObservableObject {
     @Published var history: [String] = ["外滩", "夜行"]
     // QA-211: the seeded notices (bell badge 3) are preview-only; Release starts empty until the live read lands.
     @Published var notices: [L02Notice] = CheinData.samplesAllowed ? L02Notice.seed : []
+    /// LATE L02-1: inbox rows deleted whose hide is waiting or was confirmed; a reload keeps them out.
+    @Published var pendingNoticeHides: Set<String> = []
     @Published var hiddenFavs: Set<String> = []
     @Published var pushOn = false
     @Published var quietLabel: CheinCopy?
@@ -177,6 +179,18 @@ final class L02Session: ObservableObject {
     func markRead(_ id: String) {
         guard let index = notices.firstIndex(where: { $0.id == id }) else { return }
         notices[index].unread = false
+    }
+
+    /// A server inbox list without the rows the player deleted on this page.
+    func liveNotices(_ rows: [L02Notice]) -> [L02Notice] {
+        rows.filter { !pendingNoticeHides.contains($0.id) }
+    }
+
+    /// 撤销 or a refused hide: the row comes back once, even when a reload already brought it back.
+    func restoreNotice(_ item: L02Notice, at index: Int) {
+        pendingNoticeHides.remove(item.id)
+        guard !notices.contains(where: { $0.id == item.id }) else { return }
+        notices.insert(item, at: min(index, notices.count))
     }
 
     func removeNotice(_ id: String) {
