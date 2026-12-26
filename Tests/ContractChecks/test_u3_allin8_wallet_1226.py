@@ -137,7 +137,7 @@ class TicketFrontTests(unittest.TestCase):
         data = read(L13 + "L13OrdersData.swift")
         dates = between(data, "public enum L13TicketDates {", "\n}\n")
         self.assertIn('CheinCopy(zh: "\\(until) 前有效", en: "Valid until \\(L13PageDate.text(until, lang: .en))")', dates)
-        ticket = between(read(LIVE), "@MainActor static func ticket(_ row: TicketWalletTicket) -> L13Ticket {", "return L13Ticket(")
+        ticket = between(read(LIVE), "@MainActor static func ticket(_ row: TicketWalletTicket", "return L13Ticket(")
         self.assertIn("L13TicketDates.validUntil($0)", ticket)
         self.assertNotIn('en: "Valid until \\($0)"', ticket)
 
