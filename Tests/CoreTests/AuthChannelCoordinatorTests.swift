@@ -214,6 +214,21 @@ final class AuthChannelCoordinatorTests: XCTestCase {
             XCTAssertFalse(coordinator.state.smsUnconfirmed); XCTAssertFalse(coordinator.state.smsSent)
         }
     }
+    /// Offline: nothing went out, so there is no wait. A lost answer keeps it.
+    func testOfflineSendCostsNoWait() async throws {
+        for code in [URLError.Code.notConnectedToInternet, .cannotConnectToHost, .networkConnectionLost, .timedOut] {
+            let service = ControlledAuthChannelService(), host = AuthChannelHost(), coordinator = host.coordinator(service)
+            let task = Task { await coordinator.sendSMSCode(phone: "10000000000") }
+            await service.waitForCalls(1)
+            service.sms.removeFirst().resume(throwing: URLError(code))
+            await task.value
+            let offline = code == .notConnectedToInternet || code == .cannotConnectToHost
+            XCTAssertEqual(coordinator.state.issue, offline ? .network : .smsOutcomeUnknown)
+            XCTAssertEqual(coordinator.state.smsUnconfirmed, !offline)
+            XCTAssertEqual(coordinator.smsCooldownRemaining, offline ? 0 : 60)
+            XCTAssertFalse(coordinator.state.isWorking); XCTAssertEqual(service.calls.count, 1)
+        }
+    }
     /// QA-436: the server's SMS service refused. The page says the code was not sent and never blames the number.
     func testRefusedSMSSaysTheCodeWasNotSent() async throws {
         let service = ControlledAuthChannelService(), host = AuthChannelHost(), coordinator = host.coordinator(service)

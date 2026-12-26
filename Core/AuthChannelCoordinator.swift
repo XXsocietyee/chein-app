@@ -241,7 +241,7 @@ public final class AuthChannelCoordinator {
         return sms ? .smsOutcomeUnknown : .network
     }
     /// Exactly one request; cooldown starts BEFORE dispatch because a lost response does
-    /// not prove the SMS was not sent. It also covers all numbers, not a per-number cache.
+    /// not prove the SMS was not sent. Only a request that never left the phone gives it back. It also covers all numbers, not a per-number cache.
     public func sendSMSCode(phone: String) async {
         guard !state.isWorking else { return }
         let normalized: String
@@ -263,6 +263,11 @@ public final class AuthChannelCoordinator {
             state.smsSent = true
         } catch {
             guard isCurrent(id, snapshot) else { return }
+            if OfflineIdempotentWriteQueue.isPreSendUnreachable(error) {
+                // The request never left the phone: nothing was sent, so the next tap need not wait.
+                state.issue = .network; state.smsUnconfirmed = earlierUnconfirmed; state.nextSMSAllowedAt = nil
+                return
+            }
             state.issue = issue(for: error, sms: true)
             // 426: the server refused this app version, so no code comes.
             state.smsUnconfirmed = earlierUnconfirmed || (state.issue == .smsOutcomeUnknown && !state.requiresAppUpdate)
