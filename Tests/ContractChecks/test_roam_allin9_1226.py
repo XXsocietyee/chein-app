@@ -89,7 +89,7 @@ class LargestText(unittest.TestCase):
 
     def test_the_walk_lists_and_results_stand_as_columns(self):
         page = read("RoamWalkLiveView.swift")
-        self.assertIn("cardActions {", part(page, "private var pausedCard", "private func waitCard"))
+        self.assertIn("L03AdaptiveRow(spacing: 10) {", part(page, "private var pausedCard", "private func waitCard"))
         row = part(page, "private func placeRow(", "private func placeWords(")
         self.assertIn("L03AdaptiveRow(spacing: CheinRadius.s) {", row)
         self.assertNotIn("Spacer(", row)
