@@ -221,6 +221,14 @@ struct L11LiveDetailPage: View {
         return { go(L11Dest("topic-detail", params: ["id": topicID])) }
     }
 
+    /// 主理人 / 主办方: the host's own page (`member-profile`, MP `goUserInfo` with `collaboratorsList[0].memberId`). The
+    /// server sends no shop id, so a shop host also opens its member's page; without a member id the row stays a label.
+    private func hostOpener(_ value: L11LiveActivity) -> (() -> Void)? {
+        guard let member = L11LiveIDs.valid(value.hostMemberID) else { return nil }
+        let open = go
+        return { open(L11Dest("member-profile", params: ["id": member])) }
+    }
+
     private func back() {
         if let localBack { localBack() }
         else if isPresented { dismiss() }
@@ -402,6 +410,7 @@ struct L11LiveDetailPage: View {
                                     organize: organizeAction(value.id))
             } else if case .read(.loaded(let value)) = activity {
                 L11LiveActivityBody(activity: value, openPlace: { placeOpen = true }, topic: topicOpener)
+                    .hostOpens(hostOpener(value))
                 if cancelOpen, value.action == .hostCancel {
                     L11LiveHostCancelForm(id: value.id, free: value.isFree, data: data, close: { cancelOpen = false }, reread: { await load() })
                         .id(L11LiveHostCancelForm.anchor)
@@ -612,7 +621,15 @@ struct L11LiveActivityBody: View {
     var openPlace: (() -> Void)?
     /// Opens the event's theme route (`topic-detail`); nil hides the 主题路线 row.
     var topic: (() -> Void)?
+    /// Opens the host's page; nil leaves the host row without a chevron.
+    var openHost: (() -> Void)?
     @Environment(\.cheinLang) private var lang
+
+    func hostOpens(_ open: (() -> Void)?) -> L11LiveActivityBody {
+        var copy = self
+        copy.openHost = open
+        return copy
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -645,7 +662,8 @@ struct L11LiveActivityBody: View {
             if let host = activity.host {
                 CheinPaperSection(activity.hostIsShop ? t("主办方", "Organizer") : t("主理人", "Host"))
                 CheinPaperList {
-                    CheinPaperRow(host, subtitle: activity.hostIsShop ? t("商家", "Merchant") : nil, chevron: false, titleWeight: .semibold) {
+                    CheinPaperRow(host, subtitle: activity.hostIsShop ? t("商家", "Merchant") : t("发起人 · 主理人", "Founder · organizer"),
+                                  chevron: openHost != nil, titleWeight: .semibold, action: openHost) {
                         L11Avatar(name: host, index: 0)
                             .scaleEffect(40 / CheinHit.minimum)
                             .frame(width: 40, height: 40)

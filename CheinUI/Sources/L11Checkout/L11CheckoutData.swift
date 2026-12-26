@@ -129,6 +129,9 @@ public struct L11LiveActivity: Sendable, Equatable, Identifiable {
     public let about: String?
     public let host: String?
     public let hostIsShop: Bool
+    /// The host's member id (`collaboratorsList[0].memberId`, positive digits): 主理人 / 主办方 opens that player's page,
+    /// as the mini-program's `goUserInfo` does. Nil leaves the row without a tap.
+    public let hostMemberID: String?
     public let tickets: [L11LiveTicket]
     public private(set) var action: L11LiveAction
     /// The server id of the event's theme (`topicId`, positive only); nil when the event has none.
@@ -146,12 +149,12 @@ public struct L11LiveActivity: Sendable, Equatable, Identifiable {
     public init(id: String, name: String, coverURL: String?, stage: L11LiveStage, statusText: String?, dateText: String?,
                 category: String?, place: String?, joined: Int?, rating: String?, reviewCount: Int?, about: String?,
                 host: String?, hostIsShop: Bool, tickets: [L11LiveTicket], action: L11LiveAction, topicID: String? = nil,
-                address: String? = nil, point: CheinMapPoint? = nil) {
+                address: String? = nil, point: CheinMapPoint? = nil, hostMemberID: String? = nil) {
         self.id = id; self.name = name; self.coverURL = coverURL; self.stage = stage; self.statusText = statusText
         self.dateText = dateText; self.category = category; self.place = place; self.joined = joined
         self.rating = rating; self.reviewCount = reviewCount; self.about = about; self.host = host
         self.hostIsShop = hostIsShop; self.tickets = tickets; self.action = action; self.topicID = topicID
-        self.address = address; self.point = point
+        self.address = address; self.point = point; self.hostMemberID = L11LiveIDs.valid(hostMemberID)
     }
 }
 

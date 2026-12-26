@@ -257,7 +257,8 @@ final class L11CheckoutLive: L11CheckoutData {
                 ?? activityAction(detail, stage: stage, signedIn: signedIn, merchant: merchant, now: now, paymentOpen: paymentOpen),
             topicID: summary.linkedTopicID.map { String($0) },
             address: nonempty(summary.address),
-            point: summary.hasValidCoordinates ? CheinMapPoint(latitude: summary.latitude, longitude: summary.longitude) : nil)
+            point: summary.hasValidCoordinates ? CheinMapPoint(latitude: summary.latitude, longitude: summary.longitude) : nil,
+            hostMemberID: detail.people.host?.memberID.map { String($0) })
     }
 
     /// QA-489, MP scene-play-activity-detail `isOwner`: the host never signs up to the own event. Nil for everyone else,

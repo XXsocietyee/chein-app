@@ -92,6 +92,18 @@ import L11Checkout
         XCTAssertNil(zeroValue.topicID)
     }
 
+    /// u3-allin14: 主理人 opens the first collaborator's page (MP `goUserInfo`); no member id leaves the row a label.
+    func testHostRowCarriesTheFirstCollaboratorsMemberID() throws {
+        guard case .loaded(let value) = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: false, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(value.hostMemberID, "77")
+        let noID = #"{"id":7,"name":"活动","collaboratorsList":[{"id":1,"memberNickname":"阿城"}]}"#
+        guard case .loaded(let bare) = L11CheckoutLive.activityRead(try access(noID), signedIn: false, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(bare.host, "阿城")
+        XCTAssertNil(bare.hostMemberID)
+    }
+
     func testSignedInViewerGetsTheExistingSignUpFlowAndEndedOrFullAreHonest() throws {
         let open = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: true, merchant: false, now: now, locale: zh, paymentOpen: true)
         guard case .loaded(let value) = open else { return XCTFail("Expected loaded") }
