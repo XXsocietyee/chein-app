@@ -163,6 +163,37 @@ import FoundationNetworking
             XCTAssertTrue(access.hasPending(target: .member(82))); XCTAssertEqual(f.transport.writes, 1)
         }
     }
+    /// locks-1226: sent follow, server answered HTTP 200 code 500 ("不能关注自己" …), the re-read still shows not followed:
+    /// the player sees a refusal, the lock is free and a new review may send again.
+    func testRefusedFollowWithUnchangedReadbackFreesLockForANewReview() async throws {
+        let f = try MemberActionFixture(); defer { f.clean() }; f.writeCode = 500
+        let access = f.access([try f.grant()]); let c = SocialActionCoordinator(access: access)
+        await c.confirm(try await f.review(c))
+        XCTAssertEqual(c.state(target: .member(82)), .rejected)
+        XCTAssertFalse(access.hasPending(target: .member(82))); XCTAssertEqual(f.transport.writes, 1)
+        f.writeCode = 200
+        await c.confirm(try await f.review(c))
+        guard case .acknowledged(let receipt) = c.state(target: .member(82)) else { return XCTFail() }
+        XCTAssertEqual(receipt.followed, true); XCTAssertEqual(f.transport.writes, 2)
+    }
+    /// locks-1226: refused follow, but the re-read shows the follow state changed: nothing is proven, the lock stays.
+    func testRefusedFollowWithChangedReadbackStaysUnknown() async throws {
+        let f = try MemberActionFixture(); defer { f.clean() }; f.writeCode = 500; f.mutateProfileOnRead = 4
+        let access = f.access([try f.grant()]); let c = SocialActionCoordinator(access: access)
+        await c.confirm(try await f.review(c))
+        XCTAssertEqual(c.state(target: .member(82)), .outcomeUnknown)
+        XCTAssertTrue(access.hasPending(target: .member(82))); XCTAssertEqual(f.transport.writes, 1)
+    }
+    /// locks-1226: start chat answered HTTP 200 code 500 ("对方暂不可联系"): the server rolled back, so the player sees a
+    /// refusal and may follow or try again later; no conversation read is needed.
+    func testRefusedStartChatFreesLockWithoutConversationRead() async throws {
+        let f = try MemberActionFixture(); defer { f.clean() }; f.writeCode = 500
+        let access = f.access([try f.grant(.startChat)]); let c = SocialActionCoordinator(access: access)
+        await c.confirm(try await f.review(c, command: .startChat))
+        XCTAssertEqual(c.state(target: .member(82)), .rejected)
+        XCTAssertFalse(access.hasPending(target: .member(82))); XCTAssertEqual(f.transport.writes, 1)
+        XCTAssertFalse(f.transport.requests.contains { $0.url?.path.hasSuffix("conversations") == true })
+    }
     func testLeaveDuringPreflightSendsNothingAndDuringWriteRetainsUnknown() async throws {
         for duringWrite in [false, true] {
             let f = try MemberActionFixture(); defer { f.clean() }
