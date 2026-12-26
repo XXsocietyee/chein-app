@@ -48,5 +48,45 @@ class AddressEditClosesOnce(unittest.TestCase):
         self.assertIn("!closed else { return }", func_body(self.edit, "private func save()"))
 
 
+class UsageSwitch(unittest.TestCase):
+    def setUp(self):
+        self.group = read(L15 / "PrivacyYourData.swift")
+        self.live = read(ROOT / "App/CheinDataPrivacyYourDataLive.swift")
+
+    def test_the_switch_shows_only_what_the_server_confirmed(self):
+        change = func_body(self.group, "private func set(_ next: Bool)")
+        self.assertNotIn("usageOn", change)
+        self.assertLess(change.index("guard !model.saving else { return }"), change.index("model.begin(next)"))
+        self.assertLess(change.index("model.begin(next)"), change.index("Task { @MainActor in"))
+        begin = func_body(self.group, "func begin(_ next: Bool)")
+        self.assertIn("if case .onPhone = usage { usageOn = next }", begin)
+        self.assertEqual(begin.count("usageOn"), 1)
+        # While the change runs a spinner stands in place of the switch, so there is nothing to tap.
+        row = func_body(self.group, "private var usageRow: some View")
+        waiting = row[row.index("if model.waiting {"):row.index("} else {")]
+        self.assertIn("AccountSpinner(", waiting)
+        self.assertNotIn("Toggle(", waiting)
+        self.assertIn(".disabled(model.saving)", row[row.index("} else {"):])
+
+    def test_a_read_that_began_during_a_change_puts_nothing_back(self):
+        self.assertIn("changes += 1", func_body(self.group, "func begin(_ next: Bool)"))
+        self.assertIn("changes += 1", func_body(self.group, "func finish(_ result: PrivacyUsageWrite, wanted: Bool)"))
+        usage = func_body(self.live, "func privacyUsage() async")
+        self.assertLess(usage.index("await Self.usageWrite?.value"), usage.index("privacyAnalyticsState()"))
+        again = usage.index("guard Self.usageWrites == writes else { return await privacyUsage() }")
+        self.assertLess(usage.index("privacyAnalyticsState()"), again)
+        self.assertLess(again, usage.index("gate.recordServer("))
+        sync = func_body(self.live, "func syncUsageChoice() async")
+        self.assertLess(sync.index("Self.usageWrites == writes, "), sync.index("gate.recordServer("))
+
+    def test_off_stops_before_the_answer_and_a_lost_answer_is_read(self):
+        change = func_body(self.live, "func privacyUsageSet(_ on: Bool) async")
+        self.assertLess(change.index("Self.dropQueue(account)"), change.index("Self.usageWrites += 1"))
+        send = func_body(self.live, "private func sendUsage(")
+        lost = send[send.index("case .tryAgain:"):send.index("case .notOffered:")]
+        self.assertLess(lost.index("privacyAnalyticsState()"), lost.index("gate.setFailed("))
+        self.assertIn("(held.source == .member && held.enabled) == on", lost)
+
+
 if __name__ == "__main__":
     unittest.main()
