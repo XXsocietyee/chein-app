@@ -188,6 +188,8 @@ final class L01Session: ObservableObject {
     @Published var contentScrolled = false
     @Published var homeInFeed = false
     @Published var plusVisible = false
+    /// Whose `postWritingClosed` is; kept here, so the page opens with the last answer and not with 发帖 for a moment.
+    var postWritingFor: Int?
     /// 帖文: the server closed community writing for this player, so the page offers no 发帖. Its bar then folds on a
     /// scroll as on the other tabs, because no + takes its place.
     @Published var postWritingClosed = false {

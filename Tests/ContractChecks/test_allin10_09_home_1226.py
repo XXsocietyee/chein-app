@@ -56,6 +56,7 @@ class Posts(unittest.TestCase):
     def test_an_unknown_answer_changes_nothing(self):
         read = part(frame("L01PostFeed.swift"), "private func readWriting() async {", "\n    }\n")
         self.assertIn("guard !Task.isCancelled, let closed else { return }", read)
+        self.assertIn("if person != session.postWritingFor {", read)
 
     def test_the_bar_stays_when_no_plus_replaces_it(self):
         scroll = part(frame("Session.swift"), "func updateScroll(_ y: CGFloat) {", "func noteFeed(")

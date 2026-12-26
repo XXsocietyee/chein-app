@@ -129,8 +129,6 @@ struct PostFeedPage: View {
     @State private var olderFailed = false
     /// Whose feed is shown (nil: a guest's).
     @State private var shownFor: Int?
-    /// Whose `session.postWritingClosed` is.
-    @State private var writingFor: Int?
     /// Authors followed from a card (MP `onFollowPost` changes every card of the author) and those being followed now.
     @State private var followedAuthors: Set<Int> = []
     @State private var followingAuthors: Set<Int> = []
@@ -317,8 +315,8 @@ struct PostFeedPage: View {
     /// answer that did not come changes nothing: the composer then says what the server says.
     private func readWriting() async {
         let person = source.account?.id
-        if person != writingFor {
-            writingFor = person
+        if person != session.postWritingFor {
+            session.postWritingFor = person
             session.postWritingClosed = false
         }
         guard person != nil, let feed = L01Live.provider as? L01PostFeedData else { return }
