@@ -182,7 +182,7 @@ struct PassportPage: View {
         .padding(.top, 20)
         .padding(.horizontal, 18)
         .padding(.bottom, 6)
-        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinPaperMetric.a1Radius, style: .continuous))
         .padding(.horizontal, CheinPaperMetric.side)
     }
 
@@ -504,22 +504,20 @@ struct PassportPage: View {
         }
     }
 
-    /// `.r4-pp[aria-busy]`: one 236 pt card block over three stat blocks.
+    /// `.r4-pp[aria-busy]`: one 236 pt card block (20 pt corners), 24 pt under it 漫游, 公里 and 探店 with a dash each.
     private var loading: some View {
         VStack(alignment: .leading, spacing: 24) {
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
+            RoundedRectangle(cornerRadius: CheinPaperMetric.a1Radius, style: .continuous)
                 .fill(CheinPaper.card)
                 .frame(height: 236)
-            HStack(spacing: 12) {
-                ForEach(0..<3, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(CheinPaper.card)
-                        .frame(height: 48)
-                }
-            }
+                .padding(.horizontal, CheinPaperMetric.side)
+                .l04Shimmer()
+            CheinPaperStats([
+                CheinPaperStat(L04Copy.roam.text(lang), value: "—"),
+                CheinPaperStat(L04Copy.km.text(lang), value: "—"),
+                CheinPaperStat(L04Copy.shopsShort.text(lang), value: "—")
+            ], size: 30, columns: 3)
         }
-        .padding(.horizontal, CheinSpace.side)
-        .l04Shimmer()
         .accessibilityElement()
         .accessibilityLabel(Text(L04Copy.loadingPassport.text(lang)))
     }
