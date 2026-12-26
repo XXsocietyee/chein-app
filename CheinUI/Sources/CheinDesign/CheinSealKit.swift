@@ -414,6 +414,7 @@ public struct CheinSealPrimaryButton: View {
 public struct CheinSealDot: View {
     let word: String
     let tone: Color
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(_ word: String, tone: Color) {
         self.word = word
@@ -426,7 +427,7 @@ public struct CheinSealDot: View {
             Text(verbatim: word)
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinSealTone.ink2)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
         }
     }
 }

@@ -164,5 +164,13 @@ class FixedSizes(unittest.TestCase):
         self.assertLess(sheet.index(".cheinBarText()"), sheet.index(".frame(height: CheinPresentationStyle.headerHeight)"))
 
 
+class StatusWords(unittest.TestCase):
+    def test_no_single_line_at_the_accessibility_sizes(self):
+        self.assertIn(".lineLimit(singleLine && !typeSize.isAccessibilitySize ? 1 : nil)",
+                      part("CheinDesign/CheinPaper.swift", "public struct CheinPaperDot"))
+        for name, start in (("CheinPaper.swift", "public struct CheinPaperChip"), ("CheinSealKit.swift", "public struct CheinSealDot")):
+            self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : 1)", part("CheinDesign/" + name, start), start)
+
+
 if __name__ == "__main__":
     unittest.main()

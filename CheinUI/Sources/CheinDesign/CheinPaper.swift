@@ -653,6 +653,7 @@ public struct CheinPaperDot: View {
     private let color: Color
     private let font: Font
     private let singleLine: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// `.r2-dot`: 13 pt medium word on one line.
     public init(_ text: String, color: Color = CheinPaper.jade, style: CheinTextStyle = .footnote) {
         self.text = text
@@ -673,7 +674,7 @@ public struct CheinPaperDot: View {
             Text(text)
                 .font(font)
                 .foregroundStyle(CheinPaper.ink2)
-                .lineLimit(singleLine ? 1 : nil)
+                .lineLimit(singleLine && !typeSize.isAccessibilitySize ? 1 : nil)
         }
         .accessibilityElement(children: .combine)
     }
@@ -708,6 +709,7 @@ public struct CheinPaperChip: View {
     private let symbol: String?
     private let isOn: Bool
     private let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(_ title: String, symbol: String? = nil, isOn: Bool = false, action: @escaping () -> Void) {
         self.title = title
@@ -727,7 +729,7 @@ public struct CheinPaperChip: View {
                 }
                 Text(title)
                     .font(.chein(.subhead, weight: .medium))
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             }
             .foregroundStyle(isOn ? CheinPaper.onPrimary : CheinPaper.ink)
             .padding(.horizontal, 14)
