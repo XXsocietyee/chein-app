@@ -129,5 +129,15 @@ class SearchMapShopCategory(unittest.TestCase):
         self.assertIn('if !categories.isEmpty || !draft.category.isEmpty {', between(sheet, 'private var merchantBlock: some View {', 'private var dateRange'))
 
 
+class SearchKeepsFilters(unittest.TestCase):
+    def test_live_keyword_and_category_search_keep_the_filters(self):
+        page = strip_comments(read(L02 / 'Search.swift'))
+        go = between(page, 'private func go(_ word: String) {', 'session.open(CheinLink.to("search-results"), state: "loading")')
+        self.assertIn('if L02Live.data == nil { session.filter = L02Filter() }', go)
+        self.assertNotIn('        session.filter = L02Filter()\n', go)
+        pick = between(page, 'private func pick(_ name: String) {', 'session.open(CheinLink.to("search-results"), state: "loading")')
+        self.assertIn('if L02Live.data == nil { session.filter = L02Filter() }', pick)
+
+
 if __name__ == '__main__':
     unittest.main()

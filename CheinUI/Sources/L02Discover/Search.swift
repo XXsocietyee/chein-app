@@ -430,7 +430,9 @@ struct L02Search: View {
         }
         session.liveCategoryID = nil
         session.keyword = trimmed
-        session.filter = L02Filter()
+        // u3-allin2-1226: live, the filters set on this page go with the keyword (MP search2 navigateToSearchList
+        // carries date, price and sort); the results page shows them in its filter chip. Samples keep the prototype.
+        if L02Live.data == nil { session.filter = L02Filter() }
         L02SRMemo.filterApplied = false
         invalidateSearch()
         flashed = trimmed
@@ -455,7 +457,8 @@ struct L02Search: View {
             guard token == searchToken, frame == session.stack.last?.token else { return }
             session.keyword = name
             session.liveCategoryID = liveEntry?.categories.first(where: { $0.name == name })?.id
-            session.filter = L02Filter()
+            // Live: MP onCategoryClick keeps the filters as well.
+            if L02Live.data == nil { session.filter = L02Filter() }
             L02SRMemo.filterApplied = false
             session.open(CheinLink.to("search-results"), state: "loading")
         }
