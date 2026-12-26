@@ -145,7 +145,8 @@ class JourneySettleLiveTests(unittest.TestCase):
         self.assertIn('unfinished = false', page.split('private func open(epoch: Int) {', 1)[1].split('\n    }', 1)[0])
         # Never a second read beside one on its way.
         pull = page.split('private func refreshResult() async {', 1)[1].split('\n    }', 1)[0]
-        self.assertIn('if run.l05Live == .notFinished { run.l05Load() }', pull)
+        # Also after a pull that failed: the page still shows 这一局还没结束 and can be pulled once more.
+        self.assertIn('if run.l05Live != .loading { run.l05Load() }', pull)
 
     def test_pull_to_refresh_only_on_the_board_and_an_unfinished_run(self):
         page = code(PAGE)
