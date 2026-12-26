@@ -188,7 +188,8 @@ struct PlayReportIssueContext: Equatable {
 /// 「遇到问题」: category → one sentence → play feedback and a consult ticket at once → received.
 @MainActor struct PlayReportIssueSheet: View {
     let client: CityRetentionClient
-    let context: PlayReportIssueContext
+    /// The stop the sheet was opened on. It stays while the run moves on, so a second try sends the same report.
+    @State private var context: PlayReportIssueContext
     let onClose: () -> Void
 
     private enum Phase: Equatable { case editing, sending, received, failed(String?) }
@@ -197,6 +198,11 @@ struct PlayReportIssueContext: Equatable {
     @State private var category: PostGameFeedbackCategory = .place
     @State private var text = ""
     @State private var phase: Phase = .editing
+
+    init(client: CityRetentionClient, context: PlayReportIssueContext, onClose: @escaping () -> Void) {
+        self.client = client; self.onClose = onClose
+        _context = State(initialValue: context)
+    }
 
     var body: some View {
         NavigationStack {

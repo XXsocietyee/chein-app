@@ -281425,6 +281425,38 @@
         }
       }
     },
+    "playx.audioClip.delete": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete recording"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除录音"
+          }
+        }
+      }
+    },
+    "playx.audioClip.deleteAsk": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this recording?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除这段录音？"
+          }
+        }
+      }
+    },
     "playx.audioClip.elapsed": {
       "localizations": {
         "en": {
@@ -281437,6 +281469,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "已录时长"
+          }
+        }
+      }
+    },
+    "playx.audioClip.kept": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your recording is kept. Leaving this page deletes it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音已保留，离开本页会删除"
           }
         }
       }
@@ -281505,6 +281553,22 @@
         }
       }
     },
+    "playx.audioClip.phase.notSent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t send"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有发送成功"
+          }
+        }
+      }
+    },
     "playx.audioClip.phase.recording": {
       "localizations": {
         "en": {
@@ -281549,6 +281613,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "录音没有完成，请重录"
+          }
+        }
+      }
+    },
+    "playx.audioClip.sendAgain": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再次发送"
           }
         }
       }

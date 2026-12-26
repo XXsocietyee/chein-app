@@ -42,8 +42,6 @@ import MapKit
     /// cloud-1209 (design v3 §10.3 / §10.4): the run-end reward moment goes through the app celebration queue
     /// (`.cyCelebrationRoot()`), one at a time and deduped by id; no confetti or particles. Nil in previews.
     @Environment(\.cyCelebrationCenter) private var celebrations
-    /// design-r2-play P16: when the finish screen opened, for the record's "date · place" line.
-    @State private var finishedAt = Date()
     @State private var recapShareText: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
@@ -87,10 +85,6 @@ import MapKit
         let name = model.snapshot?.result.topicName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return name.isEmpty ? nil : name
     }
-    /// MP index.wxml:26 `finishHeader` eyebrow: the date only (the topic is the title of a finished run).
-    private var dateAndPlace: String {
-        finishedAt.formatted(.dateTime.month(.abbreviated).day().hour().minute().locale(locale))
-    }
     /// MP index.wxml:28 `finsheet__result`: the result word under the title; nil when it is the title already.
     private var resultWord: String? {
         guard recordTitle != nil, !titleKey.isEmpty else { return nil }
@@ -117,8 +111,8 @@ import MapKit
     var body: some View {
         NavigationStack {
             List {
-                // design-r2-play P16: a finished run is a named record. Route on the map first, then the title,
-                // "date · place", the stats grid; share + Done stay in the top bar.
+                // design-r2-play P16: a finished run is a named record. Route on the map first, then the title and
+                // the stats grid; share + Done stay in the top bar.
                 if let route, !route.mappedStops.isEmpty {
                     Section {
                         routeThumbnail(route)
@@ -126,10 +120,9 @@ import MapKit
                     }
                 }
                 Section {
-                    // MP index.wxml:25-29 order: date eyebrow → title → result word.
+                    // MP index.wxml:25-29 order: title → result word. No date eyebrow: nothing this page reads holds
+                    // the end time of the run, and the time the page was opened is not it.
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: dateAndPlace).font(.subheadline).foregroundStyle(CYDS.Tone.text2)
-                            .accessibilityIdentifier("nativeR2.city.finish.datePlace")
                         Text(verbatim: recordTitle ?? appLocalized(String.LocalizationValue(titleKey), locale: locale))
                             .font(.title2.bold())
                             .fixedSize(horizontal: false, vertical: true)

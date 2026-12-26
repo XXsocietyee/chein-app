@@ -96,6 +96,7 @@ import SwiftUI
 /// Interactive audio-clip sensor recorder view for `node.sensorType == "audio_clip"`.
 @MainActor struct PlayAudioClipStreamView: View {
     @State private var model: PlayAudioClipModel
+    @State private var askDelete = false
     @Environment(\.openURL) private var openURL
     let canWrite: Bool
     let uploadAudio: (Data, String) async throws -> String
@@ -133,7 +134,12 @@ import SwiftUI
                     )
                     .accessibilityIdentifier("playx.audioClip.phase")
                 }
-                if model.phase == .failed, Self.microphoneOff {
+                if model.canResend {
+                    Text("playx.audioClip.kept")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("playx.audioClip.kept")
+                } else if model.phase == .failed, Self.microphoneOff {
                     // A refused microphone is not a recording that went wrong: only Settings can change it.
                     Text("playkit.sensor.micDenied")
                         .cyText(.meta)
@@ -158,6 +164,8 @@ import SwiftUI
         .cyBottomCTA {
             VStack(spacing: CYDS.Space.x3) {
                 switch model.phase {
+                case .failed where model.canResend:
+                    resendControls
                 case .idle, .failed:
                     Button { Task { await model.start() } } label: { Text("playx.audioClip.start") }
                         .buttonStyle(CYDSButtonStyle(kind: .primary))
@@ -209,6 +217,21 @@ import SwiftUI
         .onDisappear { model.reset() }
     }
 
+    /// The upload failed: the recording is still here, to send again or to delete.
+    @ViewBuilder private var resendControls: some View {
+        Button { Task { await model.resend(using: uploadAudio) } } label: { Text("playx.audioClip.sendAgain") }
+            .buttonStyle(CYDSButtonStyle(kind: .primary))
+            .disabled(!canWrite)
+            .accessibilityIdentifier("playx.audioClip.sendAgain")
+        Button(role: .destructive) { askDelete = true } label: { Text("playx.audioClip.delete") }
+            .buttonStyle(CYDSButtonStyle(kind: .secondary))
+            .accessibilityIdentifier("playx.audioClip.delete")
+            .confirmationDialog("playx.audioClip.deleteAsk", isPresented: $askDelete, titleVisibility: .visible) {
+                Button("playx.audioClip.delete", role: .destructive) { model.reset() }
+                Button("action.cancel", role: .cancel) {}
+            }
+    }
+
     private static var microphoneOff: Bool { AVAudioApplication.shared.recordPermission == .denied }
 
     /// Games lead 12-24: a too-short and an interrupted recording each say so in a short line; any other failure keeps
@@ -235,7 +258,7 @@ import SwiftUI
         case .recording: return "playx.audioClip.phase.recording"
         case .uploading: return "playx.audioClip.phase.uploading"
         case .completed: return "playx.audioClip.phase.completed"
-        case .failed: return "playx.audioClip.phase.failed"
+        case .failed: return model.canResend ? "playx.audioClip.phase.notSent" : "playx.audioClip.phase.failed"
         }
     }
 
