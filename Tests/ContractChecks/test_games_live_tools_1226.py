@@ -60,8 +60,10 @@ class GamesLiveTools1226(unittest.TestCase):
         self.assertTrue(ids)
         page = func(self.tools, 'page')
         rows = self.tools + read('App/PlayLiveStoryTools.swift')
+        tools = self.tools + read('App/PlayLiveExchangeTools.swift')
         for name in ids:
             self.assertIn('L19LiveTool(id: .%s,' % name, rows, name)
+            self.assertIn('L19LiveTool(id: .%s,' % name, tools, name)
             self.assertIn('case .%s: page = ' % name, page, name)
 
     def test_pause_asks_first_and_uses_the_coordinator(self):

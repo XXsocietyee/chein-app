@@ -33,6 +33,8 @@ import QuestifyCore
         run.look(session: session, snapshot: snapshot)
         run.lastTools = [runTool(run), cluesTool(run), casebookTool(run), journeyRewardsTool(run),
                          backpackTool(run), storyTasksTool(run), teamBackpackTool(run), recordTool(run), leaderboardTool(run)]
+        run.lastTools = [runTool(run), cluesTool(run), backpackTool(run), teamBackpackTool(run), tradeTool(run),
+                         plansTool(run), characterTool(session, run), recordTool(run), leaderboardTool(run), contactTool(run)]
             .compactMap { $0 }
         return run.lastTools
     }
@@ -48,8 +50,12 @@ import QuestifyCore
         case .backpack: page = backpackPage(session, run, tab: .items)
         case .storyTasks: page = backpackPage(session, run, tab: .game)
         case .teamBackpack: page = teamBackpackPage(run)
+        case .trade: page = tradePage(session, run)
+        case .plans: page = plansPage(session, run, runtime)
+        case .character: page = characterPage(session, run)
         case .record: page = recordPage(run)
         case .leaderboard: page = leaderboardPage(session, runtime)
+        case .contact: page = contactPage(run)
         }
         return page.map { hosted($0, session: session, run: run) }
     }
@@ -191,6 +197,8 @@ import QuestifyCore
     @ObservationIgnored private(set) var records: PlayThemeRecordsCoordinator?
     @ObservationIgnored private(set) var teamBackpack: PlayTeamBackpackCoordinator?
     @ObservationIgnored let story = PlayLiveStoryRun()
+    /// 物资交换 and the other tools of `PlayLiveExchangeTools.swift`.
+    @ObservationIgnored let exchange = PlayLiveExchangeRun()
     @ObservationIgnored private let auxiliary = PlayThemeAuxiliaryStore()
     @ObservationIgnored private var looked: PlayInteractionContext?
     @ObservationIgnored private var teamAnswered = false
@@ -231,6 +239,7 @@ import QuestifyCore
         guard let runtime, let context = runtime.interactionContext, context != looked else { return }
         looked = context
         story.look(session: session, scope: scope, topicID: topicID)
+        exchange.look(session: session, scope: scope, snapshot: snapshot)
         if runtime.gameplayMode == .cityOrientation {
             Task {
                 await runtime.restoreRun()
