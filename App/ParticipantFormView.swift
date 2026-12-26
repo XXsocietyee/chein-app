@@ -199,7 +199,8 @@ final class ParticipantFormModel: ObservableObject {
               reader.identity == identity, coordinator.identity == identity else { return }
         sync()
         // A form opened while the lock was on is still empty: it loads now that the lock is gone.
-        if !loaded, !showsOwnedUnknown { await load(); return }
+        // Without the write grant there is no form to load, and the rows just read stay until the page is left.
+        if !loaded, !showsOwnedUnknown, reader.isConfigured, coordinator.isConfigured { await load(); return }
         issue = ParticipantScreenIssue.feedback(for: result)
     }
     func disappear() {

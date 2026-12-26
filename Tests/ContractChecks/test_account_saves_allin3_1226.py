@@ -94,7 +94,7 @@ class ParticipantLock(unittest.TestCase):
         self.assertIn('if case .outcomeUnknown = coordinator.state { return .unknown }\n                return .notSent', send)
 
     def test_a_form_opened_under_the_lock_loads_after_the_read(self):
-        self.assertIn('if !loaded, !showsOwnedUnknown { await load(); return }', body(self.form, '    func readBack() async {'))
+        self.assertIn('if !loaded, !showsOwnedUnknown, reader.isConfigured, coordinator.isConfigured { await load(); return }', body(self.form, '    func readBack() async {'))
         view = body(self.form, 'private func readBack() async {')
         self.assertIn('await loadBoundPhone()', view)
         self.assertEqual(self.form.count('Task { await readBack() }'), 2)
