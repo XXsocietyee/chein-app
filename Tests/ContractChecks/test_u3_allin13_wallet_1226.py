@@ -30,6 +30,16 @@ class WalletThirteenthGroupTests(unittest.TestCase):
         self.assertIn("if showsCode {", page)
         self.assertIn("divider: showsCode,", page)
 
+    def test_invoice_order_name_has_its_english_fallback(self) -> None:
+        live = read(APP / "CheinDataL14WalletLive.swift")
+        self.assertIn('nameEN: invoiceLaunchOrderName(order, locale: Locale(identifier: "en_US"))', live)
+        page = read(ROOT / "CheinUI" / "Sources" / "L14Wallet" / "L14Live.swift")
+        self.assertIn("L14ApplyOrder(id: $0.id, name: CheinCopy(zh: $0.name, en: $0.nameEN)", page)
+        self.assertIn("L14InvoiceOrder(name: CheinCopy(zh: $0.name, en: $0.nameEN)", page)
+        self.assertNotIn("en: $0.name)", page)
+        data = read(ROOT / "CheinUI" / "Sources" / "L14Wallet" / "L14WalletData.swift")
+        self.assertIn("self.nameEN = nameEN ?? name", data)
+
 
 if __name__ == "__main__":
     unittest.main()
