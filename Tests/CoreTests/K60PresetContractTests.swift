@@ -160,7 +160,7 @@ final class K60PresetContractTests: XCTestCase {
         XCTAssertEqual(OfficialRouteFormat.meta(city, chinese: true), "上海")
     }
 
-    func testOfficialRouteListAppendsLaterTopicPagesAndErrorsOnlyWhenBothReadsFail() async throws {
+    func testOfficialRouteListAppendsLaterTopicPagesAndErrorsWhenTheTopicsFail() async throws {
         let serviceBase = try APIConfiguration(baseURL: k60PresetBase)
         let both = K60PresetRecorder()
         both.replies = [Data(#"{"code":500}"#.utf8), Data(#"{"code":500}"#.utf8)]
@@ -182,9 +182,13 @@ final class K60PresetContractTests: XCTestCase {
         XCTAssertEqual(topicRows.first?.previewImage, "a.jpg")
 
         let presetsOnly = K60PresetRecorder()
-        presetsOnly.replies = [Data(#"{"code":200,"data":[]}"#.utf8), Data(#"{"code":500}"#.utf8)]
-        let empty = try await RoamService(configuration: serviceBase, transport: presetsOnly).officialRoutes(token: "k60-preset-token")
-        XCTAssertTrue(empty.isEmpty)
+        presetsOnly.replies = [Data(#"{"code":200,"data":[{"id":12,"name":"West Lake loop"}]}"#.utf8), Data(#"{"code":500}"#.utf8)]
+        do {
+            _ = try await RoamService(configuration: serviceBase, transport: presetsOnly).officialRoutes(token: "k60-preset-token")
+            XCTFail("a failed topic list is not a list without topics")
+        } catch {
+            XCTAssertFalse(error is CancellationError)
+        }
 
         let pages = K60PresetRecorder()
         func page(_ id: Int, total: Int) -> Data {
@@ -197,6 +201,15 @@ final class K60PresetContractTests: XCTestCase {
         XCTAssertEqual(topicPaths.count, 3)
         let third = String(data: topicPaths[2].httpBody ?? Data(), encoding: .utf8) ?? ""
         XCTAssertTrue(third.contains("name=\"pageNum\"\r\n\r\n3\r\n"))
+
+        let cut = K60PresetRecorder()
+        cut.replies = [Data(#"{"code":200,"data":[]}"#.utf8), page(1, total: 120), Data(#"{"code":500}"#.utf8)]
+        do {
+            _ = try await RoamService(configuration: serviceBase, transport: cut).officialRoutes(token: "k60-preset-token")
+            XCTFail("half a topic list is not the list")
+        } catch {
+            XCTAssertFalse(error is CancellationError)
+        }
 
         let capped = K60PresetRecorder()
         capped.replies = [Data(#"{"code":200,"data":[]}"#.utf8), page(1, total: 10000), page(2, total: 10000), page(3, total: 10000), page(4, total: 10000), page(5, total: 10000)]

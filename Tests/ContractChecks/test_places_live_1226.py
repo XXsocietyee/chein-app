@@ -149,7 +149,7 @@ class OfficialRoutes(unittest.TestCase):
 
     def test_a_cut_off_pull_keeps_the_list(self):
         load = part(read(self.PAGE), "private func loadLive(refreshing:", "private var showsHunt")
-        self.assertIn('if liveRoutes == nil { mode = "loading" }', load)
+        self.assertIn('if liveRoutes == nil { mode = L03CutRead.mode(left: Task.isCancelled) }', load)
 
 
 class PlaceCard(unittest.TestCase):
