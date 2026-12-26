@@ -92,15 +92,20 @@ public struct RegistrationService {
         let parsed = try JSONSerialization.jsonObject(with: data)
         guard let object = parsed as? [String: Any] else { throw APIError.malformedResponse }
         let code = object["code"]
-        let accepted: Bool
+        let numeric: Int?
         if let number = code as? NSNumber {
-            accepted = number.intValue == 200
+            numeric = number.intValue
         } else if let number = code as? Int {
-            accepted = number == 200
+            numeric = number
         } else {
-            accepted = false
+            numeric = nil
         }
-        guard accepted else { throw APIError.malformedResponse }
+        guard let numeric else { throw APIError.malformedResponse }
+        // QA-1226 F5: a refusal keeps the server's code and sentence, as `execute` does.
+        guard numeric == 200 else {
+            throw RegistrationResponseFailure(code: numeric, message: object["msg"] as? String,
+                                              errorCode: object["errorCode"] as? String)
+        }
     }
 
     public func readStatus(registrationID: Int, token: String) async throws -> RegistrationStatusSnapshot {
@@ -114,6 +119,46 @@ public struct RegistrationService {
         let snapshot: RegistrationStatusSnapshot = try await execute(request)
         guard snapshot.registrationID == registrationID else { throw APIError.malformedResponse }
         return snapshot
+    }
+
+    /// QA-533 receipt read after a refused create: the player's own orders (`api/registration/list`, `owner_type=3`, the
+    /// same form as the order list; server `RegistrationQueryApplication.myRegistrationList` returns every status, unpaged,
+    /// with `requestId`). Returns the order this request wrote, or nil when the complete list has none. Any doubt throws.
+    public func ownRegistrationID(requestID: String, activityID: Int, accountID: Int, token: String) async throws -> Int? {
+        let wanted = requestID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !wanted.isEmpty, activityID > 0, accountID > 0, AuthRequestBuilder.isValidToken(token) else {
+            throw APIError.invalidRequest
+        }
+        let request = try AuthRequestBuilder.makeFormRequest(
+            url: configuration.baseURL.appendingPathComponent("api/registration/list"),
+            fields: ["owner_type": "3"], token: token
+        )
+        try Task.checkCancellation()
+        let (data, status) = try await transport.send(request)
+        try Task.checkCancellation()
+        guard (200..<300).contains(status) else { throw APIError.httpStatus(status) }
+        let table: OwnRegistrationTable
+        do { table = try JSONDecoder().decode(OwnRegistrationTable.self, from: data) } catch { throw APIError.malformedResponse }
+        guard table.code == 200, let rows = table.rows, table.total == rows.count,
+              rows.allSatisfy({ $0.memberId == accountID }) else { throw APIError.malformedResponse }
+        let matches: [OwnRegistrationRow] = rows.filter { $0.requestId?.trimmingCharacters(in: .whitespacesAndNewlines) == wanted }
+        guard matches.allSatisfy({ $0.id > 0 && $0.ownerType == 2 && $0.ownerId == activityID }) else {
+            throw APIError.malformedResponse
+        }
+        return matches.map(\.id).min()
+    }
+
+    private struct OwnRegistrationTable: Decodable {
+        let code: Int
+        let total: Int?
+        let rows: [OwnRegistrationRow]?
+    }
+    private struct OwnRegistrationRow: Decodable {
+        let id: Int
+        let memberId: Int?
+        let ownerType: Int?
+        let ownerId: Int?
+        let requestId: String?
     }
 
     private func jsonRequest<Value: Encodable>(_ path: String, value: Value, token: String) throws -> URLRequest {
