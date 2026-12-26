@@ -366,7 +366,7 @@ struct GrowthCenterPage: View {
                 action: CheinCopy(zh: "去探索", en: "Explore").text(lang)
             ) { bus.push(CheinLink.to("home"), lang: lang) }
         } else {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 3), spacing: CheinSpace.titleToContent - CheinRadius.xs / 4) {
+            LazyVGrid(columns: L16BadgeColumns.items(typeSize), spacing: CheinSpace.titleToContent - CheinRadius.xs / 4) {
                 ForEach(Array(featured.prefix(6).enumerated()), id: \.element.id) { index, badge in
                     badgeRow(badge, index: index)
                 }
@@ -666,7 +666,7 @@ struct LeaderboardPage: View {
     }
 
     private var metrics: some View {
-        HStack(spacing: CheinRadius.xs) {
+        L16StackRow(spacing: CheinRadius.xs) {
             L16GrowChip(title: CheinCopy(zh: "积分", en: "Points").text(lang), isOn: !growth) {
                 withAnimation(CheinMotion.push) { growth = false }
             }
@@ -678,7 +678,8 @@ struct LeaderboardPage: View {
 
     private var board: some View {
         let all = rows
-        let hasPodium = all.count >= 3
+        // Three columns break a name letter by letter at the accessibility sizes: every place is then a row.
+        let hasPodium = all.count >= 3 && !typeSize.isAccessibilitySize
         let podium = hasPodium ? [all[1], all[0], all[2]] : []
         let ranks = [2, 1, 3]
         return VStack(spacing: 0) {

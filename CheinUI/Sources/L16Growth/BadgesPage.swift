@@ -101,6 +101,7 @@ enum L16BadgeWallTab: Equatable {
 /// badges · /subpackageP3/pages/badge-wall/index/index — 收集册 with 勋章 / 邮票 / 藏品 tabs.
 struct BadgesPage: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var bus: L16Bus
     let state: String
@@ -249,7 +250,7 @@ struct BadgesPage: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, CheinSpace.side)
                         .accessibilityAddTraits(.isHeader)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 3), spacing: CheinSpace.titleToContent - CheinRadius.xs / 4) {
+                    LazyVGrid(columns: L16BadgeColumns.items(typeSize), spacing: CheinSpace.titleToContent - CheinRadius.xs / 4) {
                         ForEach(Array(group.items.enumerated()), id: \.element.id) { index, badge in
                             L16Arrive(index: start(of: groupIndex) + index) {
                                 medalButton(badge, index: start(of: groupIndex) + index)
@@ -301,7 +302,7 @@ struct BadgesPage: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: CheinSpace.rowHeight + CheinSpace.sectionTop + CheinRadius.xs)
+                    .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : CheinSpace.rowHeight + CheinSpace.sectionTop + CheinRadius.xs)
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .top)
             .contentShape(Rectangle())

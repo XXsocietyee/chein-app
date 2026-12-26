@@ -217,6 +217,16 @@ class LargestText(unittest.TestCase):
             with self.subTest(f"{name} {header}"):
                 self.assertIn(cap, block(read(name), header))
 
+    def test_badges_and_the_podium_leave_their_columns(self) -> None:
+        self.assertIn("count: size.isAccessibilitySize ? 1 : 3", read("L16BadgeWallKit.swift"))
+        for name in ("GrowthPages.swift", "BadgesPage.swift"):
+            self.assertIn("LazyVGrid(columns: L16BadgeColumns.items(typeSize)", read(name))
+        self.assertIn("all.count >= 3 && !typeSize.isAccessibilitySize", read("GrowthPages.swift"))
+
+    def test_segments_and_chips_stack(self) -> None:
+        self.assertIn("stacked ? AnyLayout(VStackLayout(spacing: 0))", block(read("L16G6Kit.swift"), "struct L16PillTabs: View"))
+        self.assertIn("L16StackRow(", block(read("GrowthPages.swift"), "private var metrics: some View"))
+
 
 if __name__ == "__main__":
     unittest.main()

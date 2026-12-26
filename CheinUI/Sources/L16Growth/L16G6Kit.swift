@@ -54,7 +54,24 @@ enum L16Ink {
     }
 }
 
-/// `.r5a .seg`: full-width segmented control; the raised thumb slides between equal columns.
+/// Parts beside each other; at the accessibility sizes under each other, so none is squeezed or broken inside a word.
+struct L16StackRow<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var alignment: VerticalAlignment = .center
+    var spacing: CGFloat = CheinSpace.side
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        (typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))) {
+            content()
+        }
+    }
+}
+
+/// `.r5a .seg`: full-width segmented control; the raised thumb slides between equal columns. At the accessibility sizes
+/// the segments stand under each other: a third of the width breaks 处理中 / In progress inside a word.
 struct L16PillTabs: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -65,10 +82,12 @@ struct L16PillTabs: View {
     @Namespace private var thumb
     @State private var taps = 0
 
-    private var reach: CGFloat { (CheinHit.minimum - L16Metric.segHeight) / 2 + L16Metric.segInset }
+    private var stacked: Bool { typeSize.isAccessibilitySize }
+    private var reach: CGFloat { stacked ? 0 : (CheinHit.minimum - L16Metric.segHeight) / 2 + L16Metric.segInset }
+    private var drawnHeight: CGFloat { stacked ? CheinHit.minimum : L16Metric.segHeight - L16Metric.segInset * 2 }
 
     var body: some View {
-        HStack(spacing: 0) {
+        (stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))) {
             ForEach(titles.indices, id: \.self) { i in
                 Button {
                     guard index != i else { return }
@@ -83,7 +102,7 @@ struct L16PillTabs: View {
                         .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.8)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, CheinRadius.xs / 2)
-                        .frame(maxWidth: .infinity, minHeight: L16Metric.segHeight - L16Metric.segInset * 2)
+                        .frame(maxWidth: .infinity, minHeight: drawnHeight)
                         .background {
                             if index == i {
                                 RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
