@@ -75,6 +75,16 @@ struct L10ReceivedInvite: Identifiable, Equatable {
         return copy.text(lang)
     }
 
+    /// The invitation's status after the server refused the join: full, ended and ticket answers stop offering 加入.
+    static func status(after result: L10TeamJoinResult) -> Status? {
+        switch result {
+        case .full: return .full
+        case .ended: return .expired
+        case .ticketRequired: return .ticket
+        default: return nil
+        }
+    }
+
     var rowSubtitle: String {
         [teamTitle, sessionText].compactMap { $0 }.joined(separator: " · ")
     }
