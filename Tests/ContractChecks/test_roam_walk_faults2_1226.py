@@ -67,5 +67,17 @@ class Places(unittest.TestCase):
         self.assertIn("controller?.consumeFirstShopDiscovery()", read(WALK))
 
 
+class SignInOverThePage(unittest.TestCase):
+    def test_start_reads_once_when_the_account_arrives(self):
+        page = read("CheinUI/Sources/L03RoamLive/RoamStartView.swift")
+        self.assertIn(".task { await readOnce() }", page)
+        self.assertIn(".cheinResumesAfterSignIn($signInResume) { _ in Task { await readOnce() } }", page)
+        once = part(page, "private func readOnce()", "/// Sign-in, the open local walk")
+        self.assertLess(once.index("!liveStarted else { return }"), once.index("liveStarted = true"))
+        self.assertLess(once.index("liveStarted = true"), once.index("await loadLive()"))
+        guest = part(page, "guard data.isSignedIn else {", 'mode = "signed-out"')
+        self.assertIn("signInResume = ", guest)
+
+
 if __name__ == "__main__":
     unittest.main()
