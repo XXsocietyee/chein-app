@@ -794,6 +794,12 @@ extension L08ClubsLive {
         }
         // The fresh read shows the state a lost like or repost left: its lock ends here.
         try? coordinator.releaseRepeatableLock(for: evidence)
+        // A lost edit or pin: the page read the posts again after it, and the person chose to save or pin once more.
+        // The fresh read above decides what is sent now, so nothing goes twice by itself.
+        if let pending: ClubCommunityPendingRecord = coordinator.pendingRecord(for: evidence),
+           L08PostWritePlan.personRetryKinds.contains(pending.operationKind) {
+            try? coordinator.releaseAfterPersonConfirmed(for: evidence)
+        }
         let write: ClubCommunityOperation
         switch operation(fresh) {
         case .already: return .done
@@ -838,6 +844,9 @@ enum L08PostWritePlan {
     case already
     /// The post changed since the page read it: nothing is sent.
     case changed
+
+    /// Lost writes (edit, pin) a person may send once more after the page read the posts again.
+    static let personRetryKinds: Set<String> = ["edit", "pin"]
 }
 
 // MARK: - club-detail post management (edit, pin as notice, delete, edit history)

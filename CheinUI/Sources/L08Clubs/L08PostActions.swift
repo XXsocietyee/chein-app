@@ -376,7 +376,7 @@ enum L08PostManageRules {
         guard let raw = message else { return fallback }
         let text: String = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         let hasHan: Bool = text.unicodeScalars.contains { (scalar: Unicode.Scalar) -> Bool in (0x4E00...0x9FFF).contains(scalar.value) }
-        guard hasHan, text.count <= 40, !text.contains("."), !text.contains("_") else { return fallback }
+        guard hasHan, text.count <= 80, !text.contains("."), !text.contains("_") else { return fallback }
         return CheinCopy(zh: text, en: fallback.en)
     }
 
