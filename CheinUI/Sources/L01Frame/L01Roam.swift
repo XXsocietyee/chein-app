@@ -850,7 +850,7 @@ private struct L01RoamStreakCard: View {
     private var todayIndex: Int {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
-        return (calendar.component(.weekday, from: Date()) + 5) % 7
+        return L01Week.index(ofWeekday: calendar.component(.weekday, from: Date()), lang)
     }
 
     private func on(_ index: Int) -> Bool {
@@ -861,7 +861,7 @@ private struct L01RoamStreakCard: View {
     var body: some View {
         let days = live == nil ? "6" : text(live?.streakDays)
         let level = live == nil ? "6" : text(live?.level)
-        let marks = lang == .en ? ["M", "T", "W", "T", "F", "S", "S"] : ["一", "二", "三", "四", "五", "六", "日"]
+        let marks = L01Week.marks(lang)
         let walked = (0..<7).filter(on).count
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             HStack(alignment: .top, spacing: CheinRadius.s) {

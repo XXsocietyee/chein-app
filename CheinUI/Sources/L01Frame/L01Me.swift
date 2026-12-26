@@ -778,7 +778,7 @@ struct L01MeLevelCard: View {
     }
 
     private var week: some View {
-        let marks = lang == .en ? ["M", "T", "W", "T", "F", "S", "S"] : ["一", "二", "三", "四", "五", "六", "日"]
+        let marks = L01Week.marks(lang)
         return HStack(spacing: CheinRadius.xs * 0.75) {
             ForEach(marks.indices, id: \.self) { i in
                 let on = i < min(7, L01Fixtures.streak)

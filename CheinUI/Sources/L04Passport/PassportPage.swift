@@ -421,11 +421,11 @@ struct PassportPage: View {
         return live.streakDays != nil || live.level != nil || live.experience != nil
     }
 
-    /// Monday = 0, in Asia/Shanghai like the server's day boundary.
+    /// First day of the shown week = 0, in Asia/Shanghai like the server's day boundary.
     private var todayIndex: Int {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
-        return (calendar.component(.weekday, from: Date()) + 5) % 7
+        return L04Week.index(ofWeekday: calendar.component(.weekday, from: Date()), lang)
     }
 
     private func dayOn(_ index: Int) -> Bool {
@@ -441,9 +441,7 @@ struct PassportPage: View {
     }
 
     private func weekday(_ index: Int) -> String {
-        let zh = ["一", "二", "三", "四", "五", "六", "日"]
-        let en = ["M", "T", "W", "T", "F", "S", "S"]
-        return lang == .en ? en[index] : zh[index]
+        L04Week.marks(lang)[index]
     }
 
     // MARK: mist
