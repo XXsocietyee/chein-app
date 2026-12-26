@@ -227,4 +227,28 @@ private final class SquareWorkspaceFakeHTTP: HTTPTransport {
         try await c.saveServer(draft); XCTAssertTrue(t.requests.isEmpty); XCTAssertEqual(c.local.first?.draft, draft)
     }
 
+    /// all-in 5 posts, QA-541 (F10): a refused edit stays marked as sent, so the same draft answers `.pending`; the
+    /// post's draft read again (what `L06MessagesLive.renewEditDraft` does) has a new id and can be prepared again.
+    func testRefusedEditCanBePreparedAgainFromAFreshDraft() async throws {
+        let t = SquareWorkspaceFakeHTTP()
+        let guideline = #"{"code":200,"data":{"id":4,"body":"fixture"}}"#
+        let post = #"{"code":200,"data":{"id":701,"authorId":81,"version":3,"lifecycle":"PUBLISHED","body":"before"}}"#
+        let refused = #"{"code":409,"msg":"旧草稿缺少完整幂等回执，请从草稿箱继续"}"#
+        t.responses = [post, guideline, post, guideline, post, #"{"code":200}"#, refused, post, guideline, post]
+        let s = try session(); var grants = SquareWorkspaceGrants(); grants.live = true; grants.legal = true
+        let c = SquareWorkspaceCoordinator(session: s, store: .init(storage: SquareWorkspaceMemoryStorage()), service: try api(t), grants: grants, currentSession: { s }, token: { "synthetic-token" })
+        var first = try await c.editableDraft(postID: 701, lane: .communityV1); first.body = "edited"
+        let review = try await c.prepare(first, lane: .communityV1)
+        do { try await c.confirm(review, unchangedDraft: first, acceptCurrentGuideline: true); XCTFail() } catch {
+            XCTAssertEqual(error as? SquareWorkspaceFailure, .rejected(409))
+        }
+        let sent = t.requests.count
+        do { _ = try await c.prepare(first, lane: .communityV1); XCTFail() } catch { XCTAssertEqual(error as? SquareWorkspaceFailure, .pending) }
+        XCTAssertEqual(t.requests.count, sent)
+        var fresh = try await c.editableDraft(postID: 701, lane: .communityV1); fresh.body = "edited"
+        XCTAssertNotEqual(fresh.id, first.id)
+        let again = try await c.prepare(fresh, lane: .communityV1)
+        XCTAssertEqual(again.draft.body, "edited")
+        XCTAssertEqual(t.requests.count, 10)
+    }
 }

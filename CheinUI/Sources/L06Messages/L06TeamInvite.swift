@@ -50,9 +50,13 @@ extension L06TeamInvite {
     }
 
     /// Seat faces, with the player's own face added once they joined (`seats(INV.st === 'joined' ? [ME.av] : [])`).
+    /// QA-550: the own seat is the token `mySeat`, drawn by `L06MeFace`, so a live invitation never shows the sample face.
     var seatPictures: [String] {
-        status == .joined ? memberPictures + ["avatar.jpg"] : memberPictures
+        status == .joined ? memberPictures + [Self.mySeat] : memberPictures
     }
+
+    /// The player's own seat among `seatPictures`: not a picture path.
+    static let mySeat = L06People.me
 
     var seatCount: Int {
         let base = max(joined ?? memberPictures.count, memberPictures.count)
@@ -295,11 +299,17 @@ struct L06InviteSeats: View {
         HStack(spacing: 8) {
             HStack(spacing: -6) {
                 ForEach(Array(faces.enumerated()), id: \.offset) { _, face in
-                    CheinPicture(face)
-                        .frame(width: size, height: size)
-                        .background(CheinPaper.card)
-                        .clipShape(Circle())
-                        .overlay(Circle().strokeBorder(CheinPaper.card, lineWidth: 1.5))
+                    Group {
+                        if face == L06TeamInvite.mySeat {
+                            L06MeFace(size: size)
+                        } else {
+                            CheinPicture(face)
+                                .frame(width: size, height: size)
+                                .background(CheinPaper.card)
+                                .clipShape(Circle())
+                        }
+                    }
+                    .overlay(Circle().strokeBorder(CheinPaper.card, lineWidth: 1.5))
                 }
                 ForEach(0..<open, id: \.self) { _ in
                     Circle()

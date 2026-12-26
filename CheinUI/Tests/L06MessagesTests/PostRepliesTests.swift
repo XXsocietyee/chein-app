@@ -332,3 +332,36 @@ struct L06LivePostPhotosTests {
         #expect(L06PostPhoto.remoteURL("fe-night.jpg") == nil)
     }
 }
+
+/// all-in 5 posts (QA-550): "me" is the account's own face. In a test run samples are allowed, so the sample face stays.
+@MainActor
+struct PostMyFaceTests {
+    @Test func theJoinedSeatIsMyOwnFaceNotAPicturePath() {
+        var invite = L06TeamInvite(id: "inv-9", teamID: 3, teamName: "三队", joined: 1, capacity: 4, memberPictures: ["a.webp"])
+        #expect(!invite.seatPictures.contains(L06TeamInvite.mySeat))
+        invite.status = .joined
+        #expect(invite.seatPictures == ["a.webp", L06TeamInvite.mySeat])
+        #expect(!invite.seatPictures.contains("avatar.jpg"))
+    }
+
+    @Test func theSampleFaceOnlyWhileSamplesAreAllowed() {
+        #expect(CheinData.samplesAllowed)
+        #expect(L06People.picture(L06People.me) == "avatar.jpg")
+        // Without a host there is no account picture address.
+        #expect(L06Me.pictureURL == nil)
+    }
+}
+
+/// all-in 5 posts: what post-detail keeps from a live read beyond `L06LivePost`.
+struct PostExtrasTests {
+    @Test func aThemeIdOfZeroIsNoTheme() {
+        let none = L06LivePostExtras(bookmarked: nil, followsAuthor: nil, topicID: 0)
+        #expect(none.topicID == nil)
+        #expect(none.bookmarked == nil)
+        let named = L06LivePostExtras(bookmarked: true, followsAuthor: false, topicID: 42, topicTitle: "外滩夜行")
+        #expect(named.topicID == 42)
+        #expect(named.bookmarked == true)
+        #expect(named.followsAuthor == false)
+        #expect(named.topicTitle == "外滩夜行")
+    }
+}
