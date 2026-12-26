@@ -19,10 +19,13 @@ struct PassportPage: View {
         _mode = State(initialValue: live && state == "normal" ? "loading" : state)
     }
 
-    /// `refreshing`: a pull to refresh; a failed read keeps the shown passport and says 加载失败 once.
+    /// The page reads again on every return. A failed read keeps the passport already shown (as 漫游记录 does); only a
+    /// pull (`refreshing`) says so.
     private func loadLive(refreshing: Bool = false) async {
         guard let data = l04Live(L04PassportData.self) else { return }
         guard data.l04SignedIn else {
+            // Another account may sign in from here: nothing of the last one stays.
+            live = nil
             mode = "signed-out"
             return
         }
@@ -37,8 +40,8 @@ struct PassportPage: View {
             live = L04LiveSummary(trips: 0, shops: 0, days: 0, kilometers: 0)
             withAnimation(CheinMotion.push) { mode = "normal" }
         case .failed:
-            if refreshing && live != nil && mode == "normal" {
-                session.say(L04Copy.refreshFailed)
+            if live != nil && mode == "normal" {
+                if refreshing { session.say(L04Copy.refreshFailed) }
             } else {
                 mode = "error"
             }
