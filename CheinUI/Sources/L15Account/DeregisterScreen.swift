@@ -753,7 +753,7 @@ struct DeregisterScreen: View {
 
     private var codeButton: String {
         if cooldown > 0 { return "\(cooldown)s" }
-        return hub.text(sent ? C("重新获取", "Resend code") : C("获取验证码", "Get verification code"))
+        return hub.text(sent ? C("重新获取", "Resend code") : C("获取验证码", "Get code"))
     }
 
     private func sendCode() {

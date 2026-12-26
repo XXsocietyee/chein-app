@@ -120,6 +120,13 @@ class OneWordPerTerm(unittest.TestCase):
         self.assertNotIn('C("重试", "Try again")', self.pages())
 
 
+    def test_verification_code(self) -> None:
+        # Get verification code also left the field beside it about 110 pt on a 320 pt page.
+        text = self.pages()
+        self.assertNotIn("Get verification code", text)
+        self.assertNotIn("Wrong or expired code", text)
+
+
 
 if __name__ == "__main__":
     unittest.main()
