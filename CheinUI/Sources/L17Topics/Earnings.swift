@@ -478,6 +478,8 @@ struct L17IncomeDetail: View {
     /// Live ledger (`L17TopicsData.l17Income`): rows of the current filter, the last page read and its phase.
     @State private var liveRows: [L17Income] = []
     @State private var livePage = 0
+    /// Raised when page 1 replaces the rows: a later page asked before that belongs to the old list.
+    @State private var liveList = 0
     @State private var liveHasMore = false
     @State private var livePhase = "loading"
     @Environment(\.cheinLang) private var lang
@@ -542,12 +544,20 @@ struct L17IncomeDetail: View {
             // again, and a later page with nothing new ends the list (as the old ledger, QA-150).
             var seen: Set<String> = page == 1 ? [] : Set(liveRows.map(\.id))
             let added: [L17Income] = rows.filter { (row: L17Income) -> Bool in seen.insert(row.id).inserted }
-            if page == 1 { liveRows = added } else { liveRows += added }
+            if page == 1 {
+                liveRows = added
+                liveList += 1
+            } else {
+                liveRows += added
+            }
             livePage = page
             liveHasMore = value.hasMore && !(page > 1 && !rows.isEmpty && added.isEmpty)
             livePhase = liveRows.isEmpty ? "empty" : "normal"
         case .empty:
-            if page == 1 { liveRows = [] }
+            if page == 1 {
+                liveRows = []
+                liveList += 1
+            }
             liveHasMore = false
             livePhase = liveRows.isEmpty ? "empty" : "normal"
         case .failed:
@@ -716,11 +726,12 @@ struct L17IncomeDetail: View {
         guard !loadingMore, let provider else { return }
         let requested = filter
         let next = livePage + 1
+        let list = liveList
         loadingMore = true
         Task { @MainActor in
             let result = await provider.l17Income(filter: liveFilter(requested), page: next)
             loadingMore = false
-            guard requested == filter else { return }
+            guard requested == filter, list == liveList else { return }
             if reduceMotion {
                 apply(result, page: next)
             } else {

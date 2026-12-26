@@ -18,6 +18,8 @@ struct L17TemplateDetail: View {
     @State private var ownRefused = false
     /// 复制为新模板 is on its way: one tap is one copy.
     @State private var copying = false
+    /// 下架 / 上架 / 删除 of my own template is on its way: no second one.
+    @State private var ownWriting = false
 
     init(session: Binding<L17Session>) {
         _session = session
@@ -150,8 +152,10 @@ struct L17TemplateDetail: View {
     }
 
     private func ownWrite(_ action: L17LiveProjectAction, done: CheinCopy, then: @escaping () -> Void) {
-        guard let provider = L17Live.provider else { return }
+        guard !ownWriting, let provider = L17Live.provider else { return }
+        ownWriting = true
         Task {
+            defer { ownWriting = false }
             switch await provider.l17ProjectAction(action) {
             case .done:
                 L17LiveCache.projects["template"] = nil
