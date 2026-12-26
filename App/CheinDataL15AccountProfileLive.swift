@@ -25,10 +25,14 @@ import SwiftUI
     private var uploadingPhotoID: String?
     /// A new participant whose answer never came: 重试保存 sends exactly this request again.
     private var openCreate: L15AOpenCreate?
+    /// A read that failed without a network path says so: 个人资料 and 参与人信息 have a page of their own for it.
+    private let path = L09DirectorPath()
 
     init(session: AppSession) {
         self.session = session
     }
+
+    private var readFailure: String { path.offline ? "offline" : "load" }
 
     var isSignedIn: Bool {
         guard let session else { return false }
@@ -202,7 +206,7 @@ import SwiftUI
             // This read shows the save whose answer never came: its photos are saved and wait no longer.
             retireMedia()
         }
-        guard fresh, let snapshot = coordinator.snapshot, snapshot.id == accountID else { return .failed(message: "load") }
+        guard fresh, let snapshot = coordinator.snapshot, snapshot.id == accountID else { return .failed(message: readFailure) }
         let phone: String
         switch snapshot.phoneDisplay {
         case .masked(let value): phone = value
@@ -630,7 +634,7 @@ import SwiftUI
         } catch {
             // Deleted on another device: 这位参与人已不存在, not a failure that 重新加载 could repair.
             if Self.isGone(error) { return .empty }
-            return .failed(message: "load")
+            return .failed(message: readFailure)
         }
     }
 

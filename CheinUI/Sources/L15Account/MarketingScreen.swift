@@ -112,7 +112,7 @@ struct MarketingScreen: View {
                 HStack(spacing: AccountMetrics.hair) {
                     // proto: 24 pt mark tile, 8 pt corners, var(--raised) fill, 8 pt before the name.
                     Text(merchant.mark)
-                        .font(.chein(.footnote, weight: .bold))
+                        .font(.chein(.subhead, weight: .bold))
                         // A mark like a seal: it stays inside its 24 pt tile; the name beside it is what VoiceOver reads.
                         .dynamicTypeSize(...DynamicTypeSize.xLarge)
                         .foregroundStyle(CheinColor.textPrimary)
