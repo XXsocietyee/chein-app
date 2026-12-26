@@ -6987,7 +6987,7 @@ extension TopicEditorScreen {
         case .sent(let outcome, let topicID):
             liveOutcome = outcome
             // Read after the send: a warning never holds it back.
-            if let topicID, let data = CheinData.resolve(L18PublishData.self) {
+            if let data = CheinData.resolve(L18PublishData.self) {
                 Task { @MainActor in
                     let notes = await data.l18SourceNotes(topicID: topicID)
                     if live == "review", liveOutcome == outcome { liveSourceNotes = notes }
