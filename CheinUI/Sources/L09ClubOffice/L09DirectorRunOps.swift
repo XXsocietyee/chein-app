@@ -340,6 +340,16 @@ enum L09DirRunPlan {
         }
     }
 
+    /// The line after a lost answer, once the read of the run came back: 已重新读取 only when that read succeeded.
+    /// `nil` read: none ran (another one was under way), so no read is claimed.
+    static func reread(_ read: L09DirRunRead?) -> (CheinCopy, CheinHaptic) {
+        switch read {
+        case nil: return (CheinCopy(zh: "结果未确认", en: "Outcome unknown"), .warning)
+        case .ready?, .unavailable?: return (CheinCopy(zh: "结果未确认，已重新读取", en: "Outcome unknown. Read again before retrying"), .warning)
+        case .failed?: return (CheinCopy(zh: "结果未确认，重新读取失败", en: "Outcome unknown. Couldn't read the run again"), .warning)
+        }
+    }
+
     /// The form's own line for a draft the provider could not send.
     static func invalidLine(_ invalid: L09DirRunInvalid) -> CheinCopy {
         switch invalid {

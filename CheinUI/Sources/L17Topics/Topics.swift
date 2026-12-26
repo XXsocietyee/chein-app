@@ -4321,7 +4321,7 @@ enum L17TopicLineupRules {
     static func refusal(_ server: String?, ours: CheinCopy) -> CheinCopy {
         let text: String = (server ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let chinese: Bool = text.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) }
-        guard chinese, text.count <= 40 else { return ours }
+        guard chinese, text.count <= 80 else { return ours }
         return CheinCopy(zh: text, en: ours.en)
     }
 
