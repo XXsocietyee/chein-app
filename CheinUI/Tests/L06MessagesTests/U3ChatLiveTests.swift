@@ -460,15 +460,46 @@ private func waitUntil(_ condition: () -> Bool) async {
 @Test func aFailedMessageCanBeSentAgainOrRemoved() async {
     let data = FakeChatData()
     data.latestPages = [page([])]
-    data.sendAnswers = [U3ChatLiveSend(clientID: "f1", result: .failed)]
+    data.sendAnswers = [U3ChatLiveSend(clientID: "f1", result: .failed, reason: "内容违规")]
     let (store, box) = await openStore(data)
     #expect(await store.send("x") == .failed)
+    #expect(store.refusal(store.pending[0].localID) == "内容违规")
     #expect(store.pending.map(\.state) == [.failed])
     #expect(box.messages.last?.failed == true)
     #expect(store.unconfirmed.isEmpty)
     store.discard(store.pending[0].localID)
     #expect(store.pending.isEmpty)
     #expect(box.messages.isEmpty)
+}
+
+/// QA-523: 重新发送 refused again shows its own reason; a retry that never reached the server keeps the last one.
+@MainActor
+@Test func aSecondRefusalShowsItsOwnReason() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    data.sendAnswers = [U3ChatLiveSend(clientID: "f1", result: .failed, reason: "内容审核服务繁忙，请稍后重试")]
+    data.retryAnswers = [U3ChatLiveSend(clientID: nil, result: .failed, reason: "内容违规"), U3ChatLiveSend(clientID: nil, result: .failed)]
+    let (store, _) = await openStore(data)
+    #expect(await store.send("x") == .failed)
+    let id = store.pending[0].localID
+    #expect(store.refusal(id) == "内容审核服务繁忙，请稍后重试")
+    await store.retry(id)
+    #expect(store.refusal(id) == "内容违规")
+    await store.retry(id)
+    #expect(store.refusal(id) == "内容违规")
+}
+
+/// QA-523: only a short Chinese sentence is shown; anything else leaves the page's own line.
+@MainActor
+@Test func aLongOrEnglishOrRawReasonIsNotShown() async {
+    for reason in [String(repeating: "长", count: 81), "Message refused", "发送失败 NullPointerException", "Error 500 失败", " "] {
+        let data = FakeChatData()
+        data.latestPages = [page([])]
+        data.sendAnswers = [U3ChatLiveSend(clientID: "f1", result: .failed, reason: reason)]
+        let (store, _) = await openStore(data)
+        #expect(await store.send("x") == .failed)
+        #expect(store.refusal(nil) == nil)
+    }
 }
 
 @MainActor

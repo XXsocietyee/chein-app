@@ -546,7 +546,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             return U3ChatLiveSend(clientID: nil, result: .failed)
         }
         _ = ledger.begin(owner: String(identity.accountID), conversation: String(id), id: clientID)
-        return U3ChatLiveSend(clientID: clientID, result: settle(sender, ok: ok, clientID: clientID, conversationID: id))
+        return U3ChatLiveSend(clientID: clientID, result: settle(sender, ok: ok, clientID: clientID, conversationID: id), reason: sender.refusal)
     }
 
     func retry(clientID: String, text: String, refused: Bool, conversationID id: Int) async -> U3ChatLiveSend {
@@ -573,7 +573,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         // The coordinator reads `api/im/send-receipt` first and posts the same client id again only on a miss.
         let ok = await sender.retry(conversationReady: true, expectedIdentity: identity)
         guard still(captured) else { return U3ChatLiveSend(clientID: nil, result: .notConfirmed) }
-        return U3ChatLiveSend(clientID: nil, result: settle(sender, ok: ok, clientID: clientID, conversationID: id))
+        return U3ChatLiveSend(clientID: nil, result: settle(sender, ok: ok, clientID: clientID, conversationID: id), reason: sender.refusal)
     }
 
     private func settle(_ sender: MessageActionCoordinator, ok: Bool, clientID: String, conversationID id: Int) -> U3ChatLiveSendResult {
@@ -974,7 +974,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             if message.card?.kind == .route { owner.finishRouteResult() }
             owner.finishStaticLocationResult()
             return U3ChatLiveSend(clientID: clientID, result: .sent(Self.message(message, accountID: accountID)))
-        case .rejected: return U3ChatLiveSend(clientID: clientID, result: .failed)
+        case .rejected: return U3ChatLiveSend(clientID: clientID, result: .failed, reason: owner.refusal)
         case .closed: return U3ChatLiveSend(clientID: clientID, result: .closed)
         default:
             // Submitting, unknown or anything else: no answer means not confirmed.

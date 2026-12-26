@@ -184,10 +184,13 @@ public struct U3ChatLiveSend: Sendable, Equatable {
     /// The client message id the engine keeps for a retry; nil when nothing left the device.
     public let clientID: String?
     public let result: U3ChatLiveSendResult
+    /// The server's own sentence for a refused message.
+    public let reason: String?
 
-    public init(clientID: String?, result: U3ChatLiveSendResult) {
+    public init(clientID: String?, result: U3ChatLiveSendResult, reason: String? = nil) {
         self.clientID = clientID
         self.result = result
+        self.reason = reason
     }
 }
 
@@ -703,6 +706,8 @@ final class U3ChatLiveStore: ObservableObject {
         let at: Date
         /// nil: a text message.
         var attachment: U3ChatLiveAttachment? = nil
+        /// The server's sentence when it refused this message.
+        var reason: String? = nil
     }
 
     let conversationID: Int
@@ -1145,7 +1150,7 @@ final class U3ChatLiveStore: ObservableObject {
         push()
         let answer = await withTimeout(localID) { await data.send(text: text, conversationID: self.conversationID) }
         guard current() else { return nil }
-        settle(localID, clientID: answer.clientID, result: answer.result)
+        settle(localID, clientID: answer.clientID, result: answer.result, reason: answer.reason)
         return answer.result
     }
 
@@ -1178,7 +1183,7 @@ final class U3ChatLiveStore: ObservableObject {
         push()
         let answer = await withTimeout(localID) { await data.send(attachment, conversationID: self.conversationID) }
         guard current() else { return nil }
-        settle(localID, clientID: answer.clientID, result: answer.result)
+        settle(localID, clientID: answer.clientID, result: answer.result, reason: answer.reason)
         return answer.result
     }
 
@@ -1210,7 +1215,7 @@ final class U3ChatLiveStore: ObservableObject {
             answer = await withTimeout(localID) { await data.send(text: row.text, conversationID: self.conversationID) }
         }
         guard current() else { return }
-        settle(localID, clientID: answer.clientID, result: answer.result, before: row.state)
+        settle(localID, clientID: answer.clientID, result: answer.result, reason: answer.reason, before: row.state)
     }
 
     /// Only a failed message can be taken off the screen; a not confirmed one may still arrive. (A failed picture is
@@ -1229,6 +1234,17 @@ final class U3ChatLiveStore: ObservableObject {
     }
 
     func sendState(_ localID: String) -> SendState? { pending.first { $0.localID == localID }?.state }
+
+    /// Why the server refused this message, in its own words, for the Chinese page. Nil without a short Chinese sentence:
+    /// a code, a raw error or an English text never shows.
+    func refusal(_ localID: String?) -> String? {
+        let row = localID == nil ? pending.last : pending.first { $0.localID == localID }
+        guard let row, row.state == .failed, let reason = row.reason?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+        let low = reason.lowercased()
+        guard reason.count <= 80, !low.contains("exception"), !low.contains("error"),
+              reason.unicodeScalars.contains(where: { (0x3400...0x4DBF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value) }) else { return nil }
+        return reason
+    }
 
     /// A failed row can go. For a refused attachment request the engine lets go of it first (`letGo`).
     func canDiscard(_ localID: String) -> Bool {
@@ -1276,8 +1292,13 @@ final class U3ChatLiveStore: ObservableObject {
     }
 
     /// `before`: the row's state before a retry. A retry never removes a row unless the server answered with it.
-    private func settle(_ localID: String, clientID: String?, result: U3ChatLiveSendResult, before: SendState? = nil) {
+    private func settle(_ localID: String, clientID: String?, result: U3ChatLiveSendResult, reason: String?, before: SendState? = nil) {
         guard let index = pending.firstIndex(where: { $0.localID == localID }) else { return }
+        // A retry that never reached the server brings no sentence: the last refusal still stands.
+        switch result {
+        case .failed, .busy: pending[index].reason = reason ?? pending[index].reason
+        case .sent, .notConfirmed, .closed: pending[index].reason = nil
+        }
         if let clientID { pending[index].clientID = clientID }
         switch result {
         case .sent(let message):

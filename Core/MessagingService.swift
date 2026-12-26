@@ -11,6 +11,9 @@ public struct MessagingReadFailure: Error, Equatable {
     public var isUnauthorized: Bool { httpStatus == 401 || code == 401 }
     public var isForbidden: Bool { httpStatus == 403 || code == 403 }
     public var isClosed: Bool { errorCode == "HANGOUT_CLOSED" }
+    /// QA-523: the server answered in its own envelope (HTTP 200) with another code than success. A lost answer or a
+    /// gateway error is not one.
+    public var isServerAnswer: Bool { httpStatus == nil && code != nil }
     public init(httpStatus: Int? = nil, code: Int? = nil, errorCode: String? = nil, message: String? = nil) {
         self.httpStatus = httpStatus; self.code = code
         self.errorCode = errorCode?.trimmingCharacters(in: .whitespacesAndNewlines); self.message = message

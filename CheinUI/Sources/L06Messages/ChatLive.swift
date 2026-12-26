@@ -382,7 +382,9 @@ extension L06ChatView {
     func reportSend(_ result: U3ChatLiveSendResult?) {
         switch result {
         case .busy?: session.toast("上一条消息还没有发出", "Your last message hasn't been sent yet", haptic: .warning)
-        case .failed?: session.toast("发送失败，点红色图标重试", "Couldn't send. Tap the red icon to retry.", haptic: .error)
+        case .failed?:
+            session.toast(CheinCopy(zh: live.refusal(nil) ?? "发送失败，点红色图标重试",
+                                    en: "Couldn't send. Tap the red icon to retry."), haptic: .error)
         case .notConfirmed?: session.toast(Self.unconfirmedLine, haptic: .warning)
         case .closed?: session.toast("聊天已结束，消息没有发出", "The chat has ended. The message wasn't sent", haptic: .error)
         case .sent?: session.bump(.light)
@@ -403,7 +405,7 @@ extension L06ChatView {
         let again = live.needsChoosingAgain(id)
             ? L06MenuItem("重新选择图片", "Choose again") { Task { @MainActor in reportPick(await live.chooseAgain(id)) } }
             : L06MenuItem("重新发送", "Resend") { Task { @MainActor in await live.retry(id) } }
-        session.showMenu(CheinCopy(zh: "这条消息没有发送成功", en: "This message wasn't sent"), items: [
+        session.showMenu(CheinCopy(zh: live.refusal(id) ?? "这条消息没有发送成功", en: "This message wasn't sent"), items: [
             again,
             L06MenuItem("删除", "Delete", destructive: true) {
                 if !live.discard(id) { session.toast("没有删除，请重试", "Couldn't delete it. Try again.", haptic: .error) }

@@ -10,7 +10,7 @@ import SwiftUI
 final class U3ChatLiveSample: U3ChatLiveData {
     static func shows(_ route: L06Route) -> Bool {
         guard CheinData.samplesAllowed else { return false }
-        return route.state == "live" && route.pageID == "im-chat"
+        return ["live", "live-refused"].contains(route.state) && route.pageID == "im-chat"
             || route.pageID == "channel-chat" && (route.state == "live" || route.state.hasPrefix("poll"))
     }
 
@@ -145,7 +145,10 @@ final class U3ChatLiveSample: U3ChatLiveData {
     func createPoll(question: String, options: [String], deadline: Date?, conversationID: Int) async -> U3ChatLiveOutcome { .unavailable }
     func pickPicture(conversationID: Int) async -> U3ChatLivePick { .cancelled }
     func routes(keyword: String, page: Int, conversationID: Int) async -> U3ChatLiveRoutePage? { nil }
-    func held(conversationID: Int) -> [U3ChatLiveHeld] { [] }
+    /// `im-chat@live-refused`: a message the server refused.
+    func held(conversationID: Int) -> [U3ChatLiveHeld] {
+        state == "live-refused" ? [U3ChatLiveHeld(clientID: "sample-refused", kind: .text("好的"), refused: true)] : []
+    }
     func letGo(clientID: String, conversationID: Int) -> Bool { false }
 }
 

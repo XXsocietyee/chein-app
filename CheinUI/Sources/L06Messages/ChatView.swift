@@ -713,7 +713,6 @@ struct L06ChatView: View {
         return HStack(alignment: mine ? .center : .top, spacing: mine ? 9 : 4) {
             if mine {
                 Spacer(minLength: CheinSpace.sectionTop)
-                sendState(bubble)
             } else {
                 profileFace(bubble, size: 34, label: name(bubble.author))
             }
@@ -725,6 +724,12 @@ struct L06ChatView: View {
                     quoteChip(replyTo)
                 }
                 pressable(bubble) { bubbleBody(bubble) }
+                    // QA-523: beside the bubble itself; the column around a short bubble is wider.
+                    .overlay(alignment: .leading) {
+                        if mine {
+                            sendState(bubble).alignmentGuide(.leading) { $0.width }
+                        }
+                    }
                 reactRow(bubble, room: false)
                 if mine, bubble.id == lastMineID, !bubble.sending, !bubble.failed {
                     L06Label(L06UnservedGate.showsReadMark(read: bubble.read) ? CheinCopy(zh: "已读", en: "Read") : CheinCopy(zh: "已送达", en: "Delivered"), style: .caption, color: L06ChatInk.muted)
