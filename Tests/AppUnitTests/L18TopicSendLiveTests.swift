@@ -1555,7 +1555,7 @@ private func topicThemePage(_ theme: String?) -> Data {
     var wire = topicThemeStored(stored)
     #expect(L18PublishLive.l18StoredTheme(wire).clearRule == L18TopicClearRule(all: false, count: 2))
     for page in [topicThemePage(nil), topicThemePage("{}"), Data(), topicThemePage(#"{"clearRule":{"all":false,"count":2}}"#)] {
-        L18PublishLive.l18ApplyTheme(&wire, page: page)
+        L18PublishLive.l18ApplyTheme(&wire, page: page, chapterIDs: [])
         #expect(wire.completionRules == nil)
         #expect(wire.preserved["completeRuleJson"] == .string(stored))
     }
@@ -1564,7 +1564,7 @@ private func topicThemePage(_ theme: String?) -> Data {
 @MainActor @Test func aChangedClearRuleKeepsTheStoredGridAndUnknownKeys() throws {
     let stored: String = #"{"bingo":{"enabled":true,"cells":[{"label":"a","couponId":3},{},{},{},{},{},{},{},{}]},"nodeCompletion":{"mode":"AT_LEAST","requiredCount":2},"later":1}"#
     var wire = topicThemeStored(stored)
-    L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"clearRule":{"all":true,"count":0}}"#))
+    L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"clearRule":{"all":true,"count":0}}"#), chapterIDs: [])
     let rules = try #require(wire.completionRules)
     let sent = try #require(try rules.serialized(matching: wire.preserved["completeRuleJson"])?.text)
     let object = try #require(try JSONDecoder().decode(ProjectEditJSON.self, from: Data(sent.utf8)).object)
@@ -1573,7 +1573,7 @@ private func topicThemePage(_ theme: String?) -> Data {
     #expect(object["bingo"]?.object?["cells"]?.array?.first?.object?["couponId"] == .number(3))
 
     var most = topicThemeStored(#"{"nodeCompletion":{"mode":"ALL"}}"#)
-    L18PublishLive.l18ApplyTheme(&most, page: topicThemePage(#"{"clearRule":{"all":false,"count":4}}"#))
+    L18PublishLive.l18ApplyTheme(&most, page: topicThemePage(#"{"clearRule":{"all":false,"count":4}}"#), chapterIDs: [])
     #expect(most.completionRules?.mode == "AT_LEAST")
     #expect(most.completionRules?.requiredCount == "4")
 }
@@ -1582,12 +1582,49 @@ private func topicThemePage(_ theme: String?) -> Data {
     let odd: String = #"{"nodeCompletion":{"mode":"SOME","requiredCount":2}}"#
     var wire = topicThemeStored(odd)
     #expect(L18PublishLive.l18StoredTheme(wire).clearRule == nil)
-    L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"clearRule":{"all":true,"count":0}}"#))
+    L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"clearRule":{"all":true,"count":0}}"#), chapterIDs: [])
     #expect(wire.completionRules == nil)
     #expect(wire.preserved["completeRuleJson"] == .string(odd))
     // Free explore is always 完成全部: a page value is not applied there.
     var free = topicThemeStored(#"{"nodeCompletion":{"mode":"ALL"}}"#)
     free.product = .freeExplore
-    L18PublishLive.l18ApplyTheme(&free, page: topicThemePage(#"{"clearRule":{"all":false,"count":2}}"#))
+    L18PublishLive.l18ApplyTheme(&free, page: topicThemePage(#"{"clearRule":{"all":false,"count":2}}"#), chapterIDs: [])
     #expect(free.completionRules == nil)
+}
+
+@MainActor @Test func aChangedPaletteKeepsTheRestOfTheStoredLook() throws {
+    let stored: String = #"{"map":{"pin":"x"},"params":{"climate":"SAND","edge":"FIXED"},"storyFont":"KAI","style":"SURVIVAL","textFx":"ink","times":["NIGHT"]}"#
+    var wire = topicSendStoredRoute()
+    wire.preserved["look"] = .string(stored)
+    #expect(L18PublishLive.l18StoredTheme(wire).look == L18TopicLook(style: "SURVIVAL", palette: "", weather: "SAND", times: ["NIGHT"]))
+    // Untouched, or set to the stored values: the stored string goes out as it is.
+    L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"look":{"style":"SURVIVAL","weather":"SAND","times":{"c1":"NIGHT"}}}"#), chapterIDs: ["c1", "c2"])
+    #expect(wire.preserved["look"] == .string(stored))
+    L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"look":{"palette":"BLUE","times":{"c2":"DAWN"}}}"#), chapterIDs: ["c1", "c2"])
+    let text = try #require(wire.preserved["look"]?.text)
+    let look = try #require(try JSONDecoder().decode(ProjectEditJSON.self, from: Data(text.utf8)).object)
+    #expect(look["palette"] == .string("BLUE"))
+    #expect(look["times"] == .array([.string("NIGHT"), .string("DAWN")]))
+    #expect(look["params"]?.object?["climate"] == .string("SAND"))
+    #expect(look["params"]?.object?["edge"] == .string("FIXED"))
+    #expect(look["storyFont"] == .string("KAI"))
+    #expect(look["textFx"] == .string("ink"))
+    #expect(look["map"] == .object(["pin": .string("x")]))
+}
+
+@MainActor @Test func aStoredLookThePageCannotShowIsNeverReplaced() {
+    for stored in [ProjectEditJSON.string(#"{"style":"NEON","palette":"BLUE"}"#), .string("not json"), .string(#"{"palette":"GOLD"}"#), .number(3)] {
+        var wire = topicSendStoredRoute()
+        wire.preserved["look"] = stored
+        #expect(L18PublishLive.l18StoredTheme(wire).look == nil)
+        L18PublishLive.l18ApplyTheme(&wire, page: topicThemePage(#"{"look":{"style":"PAPER","palette":"RED"}}"#), chapterIDs: [])
+        #expect(wire.preserved["look"] == stored)
+    }
+    // A 末世 weather the page has no choice for stays, while the palette may change.
+    var odd = topicSendStoredRoute()
+    odd.preserved["look"] = .string(#"{"params":{"climate":"FOG"},"style":"SURVIVAL"}"#)
+    #expect(L18PublishLive.l18StoredTheme(odd).look?.weather == nil)
+    L18PublishLive.l18ApplyTheme(&odd, page: topicThemePage(#"{"look":{"weather":"RAIN","palette":"RED"}}"#), chapterIDs: [])
+    #expect(odd.preserved["look"]?.text?.contains(#""climate":"FOG""#) == true)
+    #expect(odd.preserved["look"]?.text?.contains(#""palette":"RED""#) == true)
 }

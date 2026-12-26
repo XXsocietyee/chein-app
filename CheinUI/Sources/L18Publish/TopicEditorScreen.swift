@@ -1884,7 +1884,7 @@ struct TopicEditorScreen: View {
         case .mode: modeSheet
         case .cast: castSheet
         case .role: roleSheet
-        case .look: lookSheet
+        case .look: if liveSend != nil { liveLookSheet } else { lookSheet }
         case .chapter: chapterSheet
         case .node: nodeSheet
         case .games: gamesSheet
@@ -2185,7 +2185,14 @@ struct TopicEditorScreen: View {
                         .animation(CheinMotion.pop, value: form.coversH)
                     }
                 }
-                // 主题配乐, 画面风格, 伏笔 and 可玩时段 are samples with no field the page sends: not offered in a live build.
+                // 主题配乐, 伏笔 and 可玩时段 are samples with no field the page sends: not offered in a live build.
+                // 画面风格 is live (look) when the stored look is one the page can show.
+                if livePublish, let look = liveLook {
+                    group {
+                        navRow(icon: "sparkles", title: c("画面风格", "Visual style"), value: liveLookValue(look), valueSet: true) { openSheet(.look) }
+                    }
+                    .padding(.bottom, CheinSpace.titleToContent - 2)
+                }
                 if !livePublish {
                 group {
                     navRow(icon: "music.note", title: c("主题配乐", "Theme soundtrack"), value: show(form.audio.isEmpty ? "未上传" : form.audio), valueSet: !form.audio.isEmpty) { toggleAudio() }
@@ -4593,6 +4600,149 @@ struct TopicEditorScreen: View {
         guard let rule = liveClearRule else { return nil }
         if rule.all { return c("完成全部节点即通关", "Complete all nodes to clear") }
         return c("完成 \(rule.count) 个节点即通关", "Complete \(cheinCount(rule.count, "stop", "stops")) to clear")
+    }
+
+    private var liveLook: L18TopicLook? {
+        guard liveSend != nil else { return nil }
+        return L18TopicThemeRules.look(form.theme, stored: liveStored, chapterIDs: form.chapters.map(\.id))
+    }
+
+    private func liveStyleIndex(_ look: L18TopicLook) -> Int { L18TopicLook.styles.firstIndex(of: look.style) ?? 0 }
+
+    private func livePaletteIndex(_ look: L18TopicLook) -> Int? { L18TopicLook.palettes.firstIndex(of: look.palette) }
+
+    private func liveLookValue(_ look: L18TopicLook) -> CheinCopy {
+        let style: CheinCopy = styleName(liveStyleIndex(look))
+        guard let palette = livePaletteIndex(look) else { return style }
+        return c("\(style.zh) · \(Self.paletteNames[palette].0)", "\(style.en) · \(Self.paletteNames[palette].1)")
+    }
+
+    private static let weatherNames: [CheinCopy] = [
+        CheinCopy(zh: "晴", en: "Clear"), CheinCopy(zh: "雨", en: "Rain"), CheinCopy(zh: "暴风", en: "Storm"), CheinCopy(zh: "沙暴", en: "Sandstorm")
+    ]
+    private static let timeNames: [CheinCopy] = [
+        CheinCopy(zh: "清晨", en: "Dawn"), CheinCopy(zh: "正午", en: "Noon"), CheinCopy(zh: "黄昏", en: "Dusk"), CheinCopy(zh: "夜晚", en: "Night")
+    ]
+
+    private func liveTimeName(_ time: String) -> CheinCopy {
+        guard let index = L18TopicLook.times.firstIndex(of: time) else { return c("未设置", "Not set") }
+        return Self.timeNames[index]
+    }
+
+    private func liveSetLook(_ change: (inout L18TopicLookEdits) -> Void) {
+        lockOr {
+            var edits: L18TopicThemeEdits = form.theme ?? L18TopicThemeEdits()
+            var look: L18TopicLookEdits = edits.look ?? L18TopicLookEdits()
+            change(&look)
+            edits.look = look
+            withAnimation(CheinMotion.pop) { form.theme = edits }
+            markDirty()
+        }
+    }
+
+    private func liveMenuRow<Items: View>(icon: String?, title: CheinCopy, value: CheinCopy, @ViewBuilder items: () -> Items) -> some View {
+        Menu {
+            items()
+        } label: {
+            staticRow(icon: icon, title: title) {
+                L18Label(copy: value, style: .body, color: CheinColor.textPrimary, align: .trailing)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .menuIndicator(.hidden)
+        .tint(CheinColor.textPrimary)
+        .accessibilityLabel(c("\(title.zh)：\(value.zh)", "\(title.en): \(value.en)").text(lang))
+    }
+
+    /// Live 画面风格: style and palette; for 末世 its weather and each chapter's time of day.
+    private var liveLookSheet: some View {
+        let look: L18TopicLook = liveLook ?? .newRoute
+        let style: Int = liveStyleIndex(look)
+        let palette: Int? = livePaletteIndex(look)
+        return VStack(spacing: 0) {
+            sheetHead(c("画面风格", "Visual style"), onLeading: { dismissCover() }) {
+                confirmGlass { closeSheet() }
+            }
+            sheetScroll {
+                ZStack(alignment: .bottomLeading) {
+                    styleBackground(style)
+                    if let palette {
+                        Circle()
+                            .fill(Self.paletteColor[palette % Self.paletteColor.count])
+                            .frame(width: 22, height: 22)
+                            .padding(CheinRadius.m - 2)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    }
+                }
+                .frame(height: 120)
+                .clipShape(CheinRadius.continuous(CheinRadius.s))
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.titleToContent - 2)
+                .animation(CheinMotion.glass, value: style)
+                .accessibilityHidden(true)
+                labeled(c("风格", "Style")) {
+                    segment(Self.styleNames, selected: style, label: { c("选择\($0.zh)风格", "Choose the \($0.en) style") }) { pick in
+                        liveSetLook { $0.style = L18TopicLook.styles[pick] }
+                    }
+                }
+                labeled(c("配色", "Colors")) {
+                    HStack(spacing: CheinRadius.xs + 2) {
+                        ForEach(Self.paletteNames.indices, id: \.self) { index in
+                            Button {
+                                liveSetLook { $0.palette = L18TopicLook.palettes[index] }
+                            } label: {
+                                VStack(spacing: 4) {
+                                    CheinRadius.continuous(CheinRadius.m)
+                                        .fill(Self.paletteColor[index % Self.paletteColor.count])
+                                        .frame(width: 36, height: 36)
+                                        .overlay(CheinRadius.continuous(CheinRadius.m).strokeBorder(palette == index ? CheinColor.textPrimary : Color.clear, lineWidth: 2))
+                                    L18Label(copy: c(Self.paletteNames[index].0, Self.paletteNames[index].1), style: .caption, color: palette == index ? CheinColor.textPrimary : CheinColor.textSecondary, align: .center)
+                                }
+                                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                            }
+                            .buttonStyle(L18TopicEdPress(scale: 0.9))
+                            .accessibilityLabel(c("配色：\(Self.paletteNames[index].0)", "Colors: \(Self.paletteNames[index].1)").text(lang))
+                            .accessibilityAddTraits(palette == index ? .isSelected : [])
+                        }
+                    }
+                    .animation(CheinMotion.pop, value: palette)
+                    .cheinHaptic(.selection, trigger: palette)
+                }
+                if look.style == L18TopicLook.survival, look.weather != nil || look.times != nil {
+                    group {
+                        if let weather = look.weather {
+                            let index: Int = L18TopicLook.weathers.firstIndex(of: weather) ?? 0
+                            liveMenuRow(icon: "cloud.rain", title: c("天气", "Weather"), value: Self.weatherNames[index]) {
+                                ForEach(L18TopicLook.weathers.indices, id: \.self) { option in
+                                    Button(Self.weatherNames[option].text(lang)) {
+                                        liveSetLook { $0.weather = L18TopicLook.weathers[option] }
+                                    }
+                                }
+                            }
+                        }
+                        if let times = look.times {
+                            ForEach(Array(form.chapters.enumerated()), id: \.element.id) { index, chapter in
+                                if look.weather != nil || index > 0 { L18TopicEdSeparator() }
+                                liveMenuRow(icon: "clock", title: chTitle(chapter, index), value: liveTimeName(index < times.count ? times[index] : "")) {
+                                    ForEach(L18TopicLook.times.indices, id: \.self) { option in
+                                        Button(Self.timeNames[option].text(lang)) {
+                                            liveSetLook { $0.times = ($0.times ?? [:]).merging([chapter.id: L18TopicLook.times[option]]) { _, new in new } }
+                                        }
+                                    }
+                                    Button(c("未设置", "Not set").text(lang)) {
+                                        liveSetLook { $0.times = ($0.times ?? [:]).merging([chapter.id: ""]) { _, new in new } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .padding(.bottom, CheinRadius.s)
+                }
+            }
+        }
     }
 
     private func liveSetClear(_ rule: L18TopicClearRule) {

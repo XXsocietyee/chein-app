@@ -18,30 +18,77 @@ public struct L18TopicClearRule: Codable, Sendable, Equatable {
     public static let everyStop = L18TopicClearRule(all: true)
 }
 
+/// 画面风格 (`look`): style, palette, and for 末世 its weather and each chapter's time of day.
+public struct L18TopicLook: Codable, Sendable, Equatable {
+    /// In the page's order (星尘, 纸本, 末世, 城市).
+    public static let styles: [String] = ["STARDUST", "PAPER", "SURVIVAL", "CYBER"]
+    /// In the page's order (默认, 暖黄, 雾蓝, 素白, 绯红).
+    public static let palettes: [String] = ["DEFAULT", "YELLOW", "BLUE", "WHITE", "RED"]
+    public static let weathers: [String] = ["CLEAR", "RAIN", "STORM", "SAND"]
+    public static let times: [String] = ["DAWN", "NOON", "DUSK", "NIGHT"]
+    public static let survival = "SURVIVAL"
+    /// 末世's weather when its params are new.
+    public static let firstWeather = "RAIN"
+
+    public var style: String
+    /// "" when the route has none.
+    public var palette: String
+    /// 末世 only; nil when not 末世 or the stored value is not one the page can show.
+    public var weather: String?
+    /// Time of day per chapter position ("" none); nil when the stored list is not one the page can show.
+    public var times: [String]?
+
+    public init(style: String, palette: String, weather: String?, times: [String]?) {
+        self.style = style
+        self.palette = palette
+        self.weather = weather
+        self.times = times
+    }
+
+    public static let newRoute = L18TopicLook(style: "STARDUST", palette: "", weather: nil, times: [])
+}
+
+/// 画面风格 values the author set (nil = untouched). `times` is page chapter id → time ("" none).
+public struct L18TopicLookEdits: Codable, Sendable, Equatable {
+    public var style: String?
+    public var palette: String?
+    public var weather: String?
+    public var times: [String: String]?
+
+    public init(style: String? = nil, palette: String? = nil, weather: String? = nil, times: [String: String]? = nil) {
+        self.style = style
+        self.palette = palette
+        self.weather = weather
+        self.times = times
+    }
+}
+
 /// The theme values the author changed on the page. Kept inside the page form (`L18TopicForm.archive`).
 public struct L18TopicThemeEdits: Codable, Sendable, Equatable {
     public var clearRule: L18TopicClearRule?
+    public var look: L18TopicLookEdits?
 
-    public init(clearRule: L18TopicClearRule? = nil) {
+    public init(clearRule: L18TopicClearRule? = nil, look: L18TopicLookEdits? = nil) {
         self.clearRule = clearRule
+        self.look = look
     }
-
-    public var isEmpty: Bool { clearRule == nil }
 }
 
 /// What the page can show of the stored route's theme values. Nil: the stored value is not one the page can show,
 /// and its control is hidden (the stored value stays as it is).
 public struct L18TopicStoredTheme: Sendable, Equatable {
     public var clearRule: L18TopicClearRule?
+    public var look: L18TopicLook?
 
-    public init(clearRule: L18TopicClearRule?) {
+    public init(clearRule: L18TopicClearRule?, look: L18TopicLook? = nil) {
         self.clearRule = clearRule
+        self.look = look
     }
 
     /// A new route: the editor's own defaults.
-    public static let newRoute = L18TopicStoredTheme(clearRule: .everyStop)
+    public static let newRoute = L18TopicStoredTheme(clearRule: .everyStop, look: .newRoute)
     /// Nothing read: every control is hidden.
-    public static let unknown = L18TopicStoredTheme(clearRule: nil)
+    public static let unknown = L18TopicStoredTheme(clearRule: nil, look: nil)
 }
 
 enum L18TopicThemeRules {
@@ -56,4 +103,25 @@ enum L18TopicThemeRules {
 
     /// Switching to 至少完成: all stops but one, at least 1.
     static func firstCount(totalStops: Int) -> Int { max(1, totalStops - 1) }
+
+    /// The look the page shows: the author's choices over the stored look. Nil when the stored look can't be shown.
+    /// `chapterIDs` are the page's chapters in order (a stored time belongs to a chapter position).
+    static func look(_ edits: L18TopicThemeEdits?, stored: L18TopicStoredTheme, chapterIDs: [String]) -> L18TopicLook? {
+        guard let was = stored.look else { return nil }
+        let set: L18TopicLookEdits = edits?.look ?? L18TopicLookEdits()
+        let style: String = set.style ?? was.style
+        var out = L18TopicLook(style: style, palette: set.palette ?? was.palette, weather: nil, times: nil)
+        guard style == L18TopicLook.survival else { return out }
+        // A newly chosen 末世 starts from its own weather, as the send does.
+        let storedWeather: String? = style == was.style ? was.weather : L18TopicLook.firstWeather
+        out.weather = storedWeather == nil ? nil : (set.weather ?? storedWeather)
+        if let had = was.times {
+            var times: [String] = []
+            for (index, id) in chapterIDs.enumerated() {
+                times.append(set.times?[id] ?? (index < had.count ? had[index] : ""))
+            }
+            out.times = times
+        }
+        return out
+    }
 }

@@ -159,7 +159,7 @@ extension L18PublishLive {
             await l18ContinueIfAcknowledged(target)
             guard let baseline = target.snapshot, !target.isReadOnly, !target.isLocked else { return .failed }
             guard var wire = await l18Compose(draft, loaded: loaded, baseline: baseline, coordinator: target, session: session) else { return .failed }
-            Self.l18ApplyTheme(&wire, page: page)
+            Self.l18ApplyTheme(&wire, page: page, chapterIDs: draft.chapters.map(\.id))
             Self.l18Dates(&wire, keepRecruitDeadline: baseline.isServerDraft != true)
             wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
             l18KeepRows(&wire, topicID: topicID, session: session)
@@ -188,7 +188,7 @@ extension L18PublishLive {
         if editor.state == .acknowledged { _ = editor.startNextNewTopic() }
         guard let baseline = editor.snapshot else { return .failed }
         guard var wire = await l18Wire(draft, baseline: baseline, coordinator: editor, session: session) else { return .failed }
-        Self.l18ApplyTheme(&wire, page: page)
+        Self.l18ApplyTheme(&wire, page: page, chapterIDs: draft.chapters.map(\.id))
         Self.l18UseV2(&wire)
         Self.l18Dates(&wire)
         wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
@@ -258,7 +258,7 @@ extension L18PublishLive {
             guard var wire = await l18Wire(draft, baseline: baseline, coordinator: editor, session: session) else {
                 return .invalid(missing: [Self.l18Text("projectEdit.validation.references") ?? draft.name])
             }
-            Self.l18ApplyTheme(&wire, page: page)
+            Self.l18ApplyTheme(&wire, page: page, chapterIDs: draft.chapters.map(\.id))
             Self.l18UseV2(&wire)
             Self.l18Dates(&wire)
             wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
@@ -356,7 +356,7 @@ extension L18PublishLive {
             guard var wire = await l18Compose(draft, loaded: loaded, baseline: baseline, coordinator: target, session: session) else {
                 return .invalid(missing: [Self.l18Text("projectEdit.validation.references") ?? draft.name])
             }
-            Self.l18ApplyTheme(&wire, page: page)
+            Self.l18ApplyTheme(&wire, page: page, chapterIDs: draft.chapters.map(\.id))
             Self.l18Dates(&wire, keepRecruitDeadline: !isDraft)
             wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
             l18KeepRows(&wire, topicID: topicID, session: session)
@@ -939,7 +939,7 @@ extension L18PublishLive {
     func l18KeepPage(_ draft: L18TopicDraft, page: Data, onCloudDraft topicID: Int, written: Bool, session: AppSession) async {
         guard let target = await l18Target(session, topicID: topicID), let baseline = target.snapshot, !target.isLocked else { return }
         guard var wire = await l18Wire(draft, baseline: baseline, coordinator: target, session: session) else { return }
-        Self.l18ApplyTheme(&wire, page: page)
+        Self.l18ApplyTheme(&wire, page: page, chapterIDs: draft.chapters.map(\.id))
         l18Remember(draft, sent: wire, topicID: topicID, stored: baseline.draft, session: session, written: written)
         wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
         wire.preserved[Self.l18PageSavedKey] = .string("1")
@@ -1284,7 +1284,50 @@ extension L18PublishLive {
 
     /// The theme values the page can show of a stored route (a value it can't show is nil: the page hides its control).
     static func l18StoredTheme(_ wire: ProjectEditDraft) -> L18TopicStoredTheme {
-        L18TopicStoredTheme(clearRule: l18ClearRule(wire))
+        L18TopicStoredTheme(clearRule: l18ClearRule(wire), look: l18Look(wire.preserved))
+    }
+
+    /// 画面风格 as stored (`look`, a JSON string or object). Nil when it is not one the page can show: not an object, or a
+    /// style or palette the page has no choice for. A 末世 weather or a time list the page can't show is nil on its own.
+    static func l18Look(_ preserved: [String: ProjectEditJSON]) -> L18TopicLook? {
+        var object: [String: ProjectEditJSON] = [:]
+        switch preserved[ProjectEditLook.key] {
+        case .none, .some(.null):
+            break
+        case .some(.object(let stored)):
+            object = stored
+        case .some(.string(let raw)):
+            if !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                guard let decoded = try? JSONDecoder().decode(ProjectEditJSON.self, from: Data(raw.utf8)), let stored = decoded.object else { return nil }
+                object = stored
+            }
+        default:
+            return nil
+        }
+        var style = "STARDUST"
+        if let raw = object["style"] {
+            guard let text = raw.text?.uppercased(), L18TopicLook.styles.contains(text) else { return nil }
+            style = text
+        }
+        var palette = ""
+        if let raw = object["palette"] {
+            guard let text = raw.text?.uppercased(), text.isEmpty || L18TopicLook.palettes.contains(text) else { return nil }
+            palette = text
+        }
+        var look = L18TopicLook(style: style, palette: palette, weather: nil, times: nil)
+        guard style == L18TopicLook.survival else { return look }
+        if let raw = object["params"]?.object?["climate"] {
+            if let text = raw.text?.uppercased(), L18TopicLook.weathers.contains(text) { look.weather = text }
+        } else if object["params"] == nil || object["params"]?.object != nil {
+            look.weather = L18TopicLook.firstWeather
+        }
+        if let raw = object["times"] {
+            let texts: [String] = (raw.array ?? []).compactMap { $0.text?.uppercased() }
+            if raw.array?.count == texts.count, texts.allSatisfy({ $0.isEmpty || L18TopicLook.times.contains($0) }) { look.times = texts }
+        } else {
+            look.times = []
+        }
+        return look
     }
 
     /// 通关条件 as stored: nil when the stored rule is one the editor keeps unread (`readOnly`) or a free-explore route.
@@ -1300,13 +1343,43 @@ extension L18PublishLive {
     /// The theme values the author set on the page, onto `wire` (built on the stored route). A value the page did not
     /// set, one equal to the stored value, or a stored value the page can't show is left exactly as stored; everything
     /// else in the stored rule (its 宾果 grid, unknown keys) goes out unchanged.
-    static func l18ApplyTheme(_ wire: inout ProjectEditDraft, page: Data) {
+    static func l18ApplyTheme(_ wire: inout ProjectEditDraft, page: Data, chapterIDs: [String]) {
         let edits: L18TopicThemeEdits = L18TopicPage.themeEdits(page)
+        if let look = edits.look, l18Look(wire.preserved) != nil {
+            var preserved: [String: ProjectEditJSON] = wire.preserved
+            l18ApplyLook(look, to: &preserved, chapterIDs: chapterIDs)
+            wire.preserved[ProjectEditLook.key] = preserved[ProjectEditLook.key]
+        }
         if let rule = edits.clearRule, let was = l18ClearRule(wire), rule != was {
             var rules: ProjectEditCompletionRules = wire.completionRules ?? ProjectEditCompletionRules(raw: wire.preserved["completeRuleJson"])
             rules.mode = rule.all ? "ALL" : "AT_LEAST"
             if !rule.all { rules.requiredCount = String(rule.count) }
             wire.completionRules = rules
+        }
+    }
+
+    /// 画面风格 through the mini-program's own look writer (`ProjectEditLook`): a new style starts from its own params, as
+    /// on the MP. Each value is written only when it differs from the stored one; keys the page has no control for
+    /// (font, text effect, transition, map) stay as stored.
+    static func l18ApplyLook(_ look: L18TopicLookEdits, to preserved: inout [String: ProjectEditJSON], chapterIDs: [String]) {
+        guard let was = l18Look(preserved) else { return }
+        if let style = look.style, L18TopicLook.styles.contains(style), style != was.style {
+            ProjectEditLook.update(&preserved, style: style)
+        }
+        if let palette = look.palette, L18TopicLook.palettes.contains(palette), palette != was.palette {
+            ProjectEditLook.update(&preserved, palette: palette)
+        }
+        guard let now = l18Look(preserved), now.style == L18TopicLook.survival else { return }
+        let survival: ProjectEditLook.Style? = ProjectEditLook.styles.first { $0.value == L18TopicLook.survival }
+        if let weather = look.weather, L18TopicLook.weathers.contains(weather), let had = now.weather, weather != had,
+           let param = survival?.params.first(where: { $0.key == "climate" }) {
+            ProjectEditLook.update(&preserved, param: param, value: weather)
+        }
+        if let times = look.times, let had = now.times {
+            for (index, id) in chapterIDs.enumerated() where index < ProjectEditLook.maxTimes {
+                guard let time = times[id], time.isEmpty || L18TopicLook.times.contains(time) else { continue }
+                if time != (index < had.count ? had[index] : "") { ProjectEditLook.update(&preserved, chapter: index, time: time) }
+            }
         }
     }
 
