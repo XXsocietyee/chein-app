@@ -30,5 +30,13 @@ class TallSheets(unittest.TestCase):
         self.assertIn("L05AlbTallSheet(title:", source("JourneyXmas"))
 
 
+class BadgeSheet(unittest.TestCase):
+    def test_the_button_stands_at_the_lower_edge(self) -> None:
+        sheet = part(source("AlbumBadges"), "struct BadgeSheet: View", "struct Badge3DPage: View")
+        self.assertIn(".l05AlbSheetFoot { foot }", sheet)
+        content = sheet.split("private var content: some View", 1)[1]
+        self.assertNotIn("查看 3D 徽章", content)
+
+
 if __name__ == "__main__":
     unittest.main()

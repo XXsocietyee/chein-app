@@ -328,6 +328,7 @@ struct BadgeSheet: View {
             ScrollView {
                 content
             }
+            .l05AlbSheetFoot { foot }
             .background(CheinColor.sheet.ignoresSafeArea())
             .navigationTitle(badge.name.text(lang))
             .l05TitleMode(large: true)
@@ -338,6 +339,35 @@ struct BadgeSheet: View {
                     }
                     .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
                 }
+            }
+        }
+    }
+
+    /// 查看 3D 徽章 (去点亮 for a badge not lit yet), at the sheet's lower edge.
+    @ViewBuilder private var foot: some View {
+        if badge.locked {
+            L05AlbPillButton(title: CheinCopy(zh: "去点亮", en: "Light up")) {
+                close()
+                l05.open(CheinLink.to("roam-start"))
+            }
+        } else {
+            L05HitButton(haptic: .medium) {
+                l05.chooseBadge(safeIndex)
+                close()
+                l05.open(CheinLink.to("p3-badge-3d"))
+            } label: {
+                HStack(spacing: CheinRadius.xs / 2) {
+                    Text(CheinCopy(zh: "查看 3D 徽章", en: "View 3D badge").text(lang))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .accessibilityHidden(true)
+                }
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.primaryText)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.primaryFill, in: Capsule())
             }
         }
     }
@@ -359,11 +389,11 @@ struct BadgeSheet: View {
                 .overlay { Capsule().stroke(L05AlbRarity.color(badge), lineWidth: 1) }
                 .hueRotation(L05AlbRarity.hue(badge))
                 .padding(.top, CheinRadius.xs / 2)
-                .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+                .padding(.horizontal, CheinSpace.side)
             if !badge.detail.zh.isEmpty {
                 L05Text(copy: badge.detail, style: .body)
                     .padding(.top, CheinRadius.s)
-                    .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+                    .padding(.horizontal, CheinSpace.side)
             }
             VStack(spacing: 0) {
                 // At the accessibility sizes the date goes under its title.
@@ -392,35 +422,6 @@ struct BadgeSheet: View {
             .padding(.horizontal, CheinRadius.s + 2)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s + 2))
             .padding(.top, CheinRadius.s + 2)
-            .padding(.horizontal, CheinSpace.side)
-            Group {
-                if badge.locked {
-                    L05AlbPillButton(title: CheinCopy(zh: "去点亮", en: "Light up")) {
-                        close()
-                        l05.open(CheinLink.to("roam-start"))
-                    }
-                } else {
-                    L05HitButton(haptic: .medium) {
-                        l05.chooseBadge(safeIndex)
-                        close()
-                        l05.open(CheinLink.to("p3-badge-3d"))
-                    } label: {
-                        HStack(spacing: CheinRadius.xs / 2) {
-                            Text(CheinCopy(zh: "查看 3D 徽章", en: "View 3D badge").text(lang))
-                                .fixedSize(horizontal: false, vertical: true)
-                            Image(systemName: "chevron.right")
-                                .font(.chein(.footnote, weight: .semibold))
-                                .accessibilityHidden(true)
-                        }
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .background(CheinColor.primaryFill, in: Capsule())
-                    }
-                }
-            }
-            .padding(.top, CheinSpace.side)
             .padding(.horizontal, CheinSpace.side)
         }
         .padding(.bottom, CheinSpace.titleToContent)
