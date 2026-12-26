@@ -9,7 +9,7 @@ import L06Messages
 /// `squareReader` (SessionSquareBrowserView detail) and `squareWorkspace()` (SquareWorkspaceView).
 /// No new endpoints; every write goes through the existing SquareWorkspaceCoordinator.
 @MainActor
-final class L06MessagesLive: L06MessagesData, L06ViewerPicture {
+final class L06MessagesLive: L06MessagesData, L06ViewerPicture, L06PostExtraData {
     private weak var session: AppSession?
 
     // post-compose: the draft and review prepared for the current publish.
@@ -18,6 +18,12 @@ final class L06MessagesLive: L06MessagesData, L06ViewerPicture {
     private var composeReview: SquareWorkspaceReview?
     /// Drafts read for editing, by post id, so the edit keeps its version and lifecycle.
     private var editDrafts: [Int: SquareWorkspaceDraft] = [:]
+    /// post-detail: what the last read of a post carried beyond `L06LivePost` (bookmark, follow, the theme it names).
+    private var postExtras: [Int: L06LivePostExtras] = [:]
+    /// One bookmark write per post and one follow write per person while it runs.
+    private var bookmarking: Set<Int> = []
+    private var following: Set<Int> = []
+    private let socialOwner = UUID()
 
     init(session: AppSession) {
         self.session = session
@@ -117,6 +123,7 @@ final class L06MessagesLive: L06MessagesData, L06ViewerPicture {
             commentsFailed = true
         }
         let topic: String = post.clubName ?? post.referenceTitle ?? ""
+        postExtras[id] = Self.extras(post, viewer: viewer)
         let live = L06LivePost(id: post.id, authorID: post.memberID, authorName: post.nickname ?? "", verified: post.verified,
                                topic: topic, body: post.contents ?? "", when: post.createTime,
                                likes: post.likeCount, comments: post.commentCount, reposts: post.repostCount,
@@ -125,6 +132,86 @@ final class L06MessagesLive: L06MessagesData, L06ViewerPicture {
                                commentsOpen: post.lifecycle == "PUBLISHED" && post.commentPolicy != "OFF",
                                photos: post.images)
         return .loaded(L06LivePostDetail(post: live, comments: comments, commentsFailed: commentsFailed))
+    }
+
+    // MARK: post-detail: bookmark, follow, the theme a post names (all-in 5 posts)
+
+    func postExtras(id: Int) -> L06LivePostExtras? { postExtras[id] }
+
+    /// MP square/detail `favoriteClick`, as the old screen sends it (`SquareDetailView.bookmarkTapped`): the community
+    /// writer's BOOKMARK action on a versioned community post. An old-square post has no bookmark.
+    func setBookmark(postID: Int, on: Bool) async -> CheinSafetyResult {
+        guard postID > 0, let session else { return .failed(message: nil) }
+        guard session.account != nil else { return .signedOut }
+        guard postExtras[postID]?.bookmarked != nil else { return .failed(message: nil) }
+        guard bookmarking.insert(postID).inserted else { return .failed(message: nil) }
+        defer { bookmarking.remove(postID) }
+        let coordinator: SocialActionCoordinator = session.socialActionCoordinator
+        let target: SocialActionTarget = .post(postID)
+        let command: SocialActionCommand = .action(.bookmark, enabled: on)
+        guard coordinator.availability(for: command, target: target) == .approved else { return .failed(message: nil) }
+        let outcome = await coordinator.sendImmediately(command, target: target, ownerID: socialOwner)
+        let refusal: String? = outcome == .rejected ? coordinator.refusal(target: target, generation: command.requiredGeneration) : nil
+        return CheinCommunityLive.result(outcome, refusal: refusal)
+    }
+
+    /// MP square/detail follow (`api/user/follow/action`), through the same reviewed toggle as 个人主页
+    /// (`L15AccountProfileLive.setFollow`): read the person first, send only when the state differs, and take the
+    /// receipt's own `followed` as the answer.
+    func setFollow(memberID: Int, on: Bool) async -> CheinSafetyResult {
+        guard memberID > 0, let session else { return .failed(message: nil) }
+        guard let viewer = session.account?.id, viewer > 0 else { return .signedOut }
+        guard memberID != viewer else { return .failed(message: nil) }
+        let coordinator: SocialActionCoordinator = session.socialActionCoordinator
+        let target: SocialActionTarget = .member(memberID)
+        // An earlier follow of this person without an answer: nothing new is sent.
+        if coordinator.state(target: target) == .outcomeUnknown { return .unconfirmed }
+        guard following.insert(memberID).inserted else { return .failed(message: nil) }
+        defer { following.remove(memberID) }
+        let identity: SocialAccountIdentity = coordinator.identity
+        guard identity.accountID != nil else { return .signedOut }
+        let review: SocialActionReview
+        do {
+            review = try await coordinator.prepare(.toggleFollow, target: target, ownerID: socialOwner, expectedIdentity: identity)
+        } catch {
+            return coordinator.identity == identity ? .failed(message: nil) : .signedOut
+        }
+        if let current = review.snapshot.profile?.isFollowed, current == on {
+            coordinator.cancel(review)
+            return .done
+        }
+        guard coordinator.identity == identity else {
+            coordinator.cancel(review)
+            return .signedOut
+        }
+        await coordinator.confirm(review)
+        switch coordinator.state(target: target) {
+        case .acknowledged(let receipt):
+            if let followed = receipt.followed, followed != on { return .unconfirmed }
+            return .done
+        case .rejected:
+            return .failed(message: coordinator.refusal(target: target))
+        case .notSent:
+            return .failed(message: nil)
+        default:
+            return .unconfirmed
+        }
+    }
+
+    /// The bookmark only on a versioned community post (`SquareContentGeneration.showsBookmark`); the follow state only for
+    /// someone else's post; the theme the post names.
+    private static func extras(_ post: SquarePost, viewer: Int?) -> L06LivePostExtras {
+        let mine: Bool = viewer != nil && post.memberID == viewer
+        let follows: Bool? = mine ? nil : post.isFollowTheUser.map { $0 == 1 }
+        // `SquarePost.topicID`: `sportTopicId`, else a TOPIC reference (the list opens the theme from the same field).
+        let topicID: Int? = post.topicID.flatMap { $0 > 0 ? $0 : nil }
+        // The reference's title names the theme only for a TOPIC reference.
+        let named: Bool = post.referenceType?.uppercased() == "TOPIC"
+        let title: String? = named ? post.referenceTitle?.trimmingCharacters(in: .whitespacesAndNewlines) : nil
+        return L06LivePostExtras(bookmarked: post.generation.showsBookmark ? post.isBookmarked == 1 : nil,
+                                 followsAuthor: follows, topicID: topicID,
+                                 topicTitle: topicID == nil || title?.isEmpty != false ? nil : title,
+                                 topicCover: named ? post.referenceCover : nil)
     }
 
     private static func isOwn(_ comment: SquareComment, viewer: Int?) -> Bool {

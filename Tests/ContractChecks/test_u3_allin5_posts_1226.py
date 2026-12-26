@@ -17,7 +17,7 @@ def read(rel: str) -> str:
 def body(source: str, signature: str) -> str:
     """The text from `signature` up to the next declaration at the same indent."""
     start = source.index(signature)
-    indent = source[:start].rsplit("\n", 1)[-1]
+    indent = signature[: len(signature) - len(signature.lstrip(" "))] or source[:start].rsplit("\n", 1)[-1]
     rest = source[start + len(signature):]
     nxt = re.search(r"\n" + re.escape(indent) + r"(?:private |static |fileprivate |public |@MainActor|func |var |struct |enum |// MARK)", rest)
     return signature + (rest[: nxt.start()] if nxt else rest)
@@ -57,7 +57,7 @@ class MyOwnFace(unittest.TestCase):
 
     def test_host_gives_the_account_picture(self):
         live = read("App/CheinDataL06MessagesLive.swift")
-        self.assertIn("final class L06MessagesLive: L06MessagesData, L06ViewerPicture {", live)
+        self.assertIn("final class L06MessagesLive: L06MessagesData, L06ViewerPicture", live)
         self.assertIn("var viewerAvatarURL: String? {", live)
         self.assertIn("session?.account?.avatar", live)
 
@@ -83,6 +83,51 @@ class RefusedEditCanBeSentAgain(unittest.TestCase):
     def test_core_test_pins_the_basis(self):
         tests = read("Tests/CoreTests/SquareWorkspaceTests.swift")
         self.assertIn("func testRefusedEditCanBePreparedAgainFromAFreshDraft()", tests)
+
+
+class BookmarkFollowTheme(unittest.TestCase):
+    """(3) FN 33, 60, 123: bookmark on and off, follow the author, open the theme a post names."""
+
+    def setUp(self):
+        self.views = read("CheinUI/Sources/L06Messages/PostViews.swift")
+        self.live = read("App/CheinDataL06MessagesLive.swift")
+
+    def test_host_sends_the_old_screens_writes(self):
+        self.assertIn("L06ViewerPicture, L06PostExtraData {", self.live)
+        bookmark = body(self.live, "    func setBookmark(postID: Int, on: Bool) async -> CheinSafetyResult {")
+        self.assertIn(".action(.bookmark, enabled: on)", bookmark)
+        self.assertIn("bookmarking.insert(postID).inserted", bookmark)
+        self.assertIn("coordinator.refusal(target: target", bookmark)
+        self.assertIn("CheinCommunityLive.result(outcome, refusal: refusal)", bookmark)
+        follow = body(self.live, "    func setFollow(memberID: Int, on: Bool) async -> CheinSafetyResult {")
+        self.assertIn(".toggleFollow", follow)
+        self.assertIn("== .outcomeUnknown { return .unconfirmed }", follow)
+        self.assertIn("following.insert(memberID).inserted", follow)
+        self.assertIn("current == on", follow)
+        self.assertIn("return .failed(message: coordinator.refusal(target: target))", follow)
+        self.assertIn("default:\n            return .unconfirmed", follow)
+        extras = body(self.live, "    private static func extras(_ post: SquarePost, viewer: Int?) -> L06LivePostExtras {")
+        self.assertIn("post.generation.showsBookmark ? post.isBookmarked == 1 : nil", extras)
+        self.assertIn("post.topicID", extras)
+
+    def test_page_changes_only_after_done(self):
+        for name in ("    private func bookmarkLive() {", "    private func followLive() {"):
+            fn = body(self.views, name)
+            self.assertIn("if asksSignIn() { return }", fn)
+            self.assertIn("guard result == .done else {", fn)
+            self.assertIn("if result == .unconfirmed { await loadLive(id, keepShown: true) }", fn)
+            self.assertLess(fn.index("guard result == .done else {"), fn.rindex("= next"))
+        self.assertIn("if !item.mine, livePost == nil || liveFollowShown {", self.views)
+        toggle = body(self.views, "    private func toggleFollow() {")
+        self.assertIn("followLive()", toggle)
+        self.assertNotIn("liveInteractionBlocked", toggle)
+
+    def test_bookmark_in_both_menus_and_the_theme_card(self):
+        self.assertEqual(self.views.count("liveBookmarkItem,"), 2)
+        self.assertIn("livePost != nil ? liveBookmarkItem :", self.views)
+        card = body(self.views, "    private func livePlayCard(topicID: Int) -> some View {")
+        self.assertIn('session.go("topic-detail", context: ["topic": String(topicID)], zoom: true)', card)
+        self.assertIn("if livePost != nil, let topicID = liveExtras?.topicID {", self.views)
 
 
 if __name__ == "__main__":

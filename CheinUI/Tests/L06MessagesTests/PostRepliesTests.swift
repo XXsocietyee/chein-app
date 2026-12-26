@@ -351,3 +351,17 @@ struct PostMyFaceTests {
         #expect(L06Me.pictureURL == nil)
     }
 }
+
+/// all-in 5 posts: what post-detail keeps from a live read beyond `L06LivePost`.
+struct PostExtrasTests {
+    @Test func aThemeIdOfZeroIsNoTheme() {
+        let none = L06LivePostExtras(bookmarked: nil, followsAuthor: nil, topicID: 0)
+        #expect(none.topicID == nil)
+        #expect(none.bookmarked == nil)
+        let named = L06LivePostExtras(bookmarked: true, followsAuthor: false, topicID: 42, topicTitle: "外滩夜行")
+        #expect(named.topicID == 42)
+        #expect(named.bookmarked == true)
+        #expect(named.followsAuthor == false)
+        #expect(named.topicTitle == "外滩夜行")
+    }
+}
