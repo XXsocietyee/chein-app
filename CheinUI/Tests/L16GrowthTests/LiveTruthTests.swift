@@ -71,3 +71,13 @@ private func growth(badges: Int?, themes: Int?, points: Int? = 0, distance: Doub
     // The server sends no case number: the live answer names none.
     #expect(!ReportDetailPage.accepted(live: true).zh.contains("AP-"))
 }
+
+@Test @MainActor func aPageNobodyOwnsSaysItCannotOpen() {
+    let bus = L16Bus()
+    bus.push("l16-no-such-page", lang: .zh)
+    #expect(bus.pending == nil)
+    #expect(bus.pushToken == 0)
+    #expect(bus.toast == "暂时无法打开")
+    bus.push("l16-no-such-page", lang: .en)
+    #expect(bus.toast == "Can't open this yet")
+}

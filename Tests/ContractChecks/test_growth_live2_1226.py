@@ -1,4 +1,5 @@
 """Growth, invitation, role card and report appeal: the functions that were missing with live data (ui-1, 12-26)."""
+import re
 import unittest
 from pathlib import Path
 
@@ -144,6 +145,33 @@ class ReportAppeal(unittest.TestCase):
     def test_no_made_up_case_number(self) -> None:
         self.assertEqual(self.page.count("AP-0931"), 2)
         self.assertRegex(block(self.page, "static func accepted(live: Bool)"), r"live \? CheinCopy\(zh: \"平台会重新调查")
+
+
+class PagesThatCannotOpen(unittest.TestCase):
+    """A page the app cannot open is never said to be opened, and no button of the lane leads to one."""
+
+    def test_growth_says_it_cannot_open(self) -> None:
+        chrome = read(L16 / "L16Chrome.swift")
+        self.assertIn('static let cannotOpen = CheinCopy(zh: "暂时无法打开", en: "Can\'t open this yet")', chrome)
+        self.assertIn("say(L16Outside.cannotOpen, lang: lang)", chrome)
+        self.assertNotIn("已打开", chrome)
+
+    def test_every_page_a_growth_button_names_has_an_owner(self) -> None:
+        owned = {"member-profile"}  # CheinRoute.canOpen: the app's own page
+        for path in (ROOT / "CheinUI/Sources").glob("*/*.swift"):
+            owned |= set(re.findall(r'CheinPageSpec\(\s*id:\s*"([^"]+)"', read(path)))
+        # The two pushes without a literal: the cards of the collection, and the report page's 我的举报.
+        variables = {"BadgesPage.swift": "page", "ReportPages.swift": "CheinSafety.reportUnconfirmedPage"}
+        targets = set(re.findall(r'\bto: "([^"]+)"', read(L16 / "BadgesPage.swift"))) | {"report-list"}
+        self.assertEqual(targets, {"city-stamp", "roam-passport", "report-list"})
+        for path in sorted(L16.glob("*.swift")):
+            for name in re.findall(r"bus\.push\((?:CheinLink\.to\()?([^,)]+)", read(path)):
+                if name.startswith('"'):
+                    targets.add(name.strip('"'))
+                else:
+                    self.assertEqual(variables.get(path.name), name)
+        self.assertGreater(len(targets), 15)
+        self.assertEqual(sorted(targets - owned), [])
 
 
 if __name__ == "__main__":

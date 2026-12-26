@@ -46,28 +46,8 @@ enum L16Format {
 }
 
 enum L16Outside {
-    static func message(for pageID: String) -> CheinCopy {
-        switch pageID {
-        case "login":
-            CheinCopy(zh: "已打开登录", en: "Opened sign-in")
-        case "roam":
-            CheinCopy(zh: "已打开漫游", en: "Opened Roam")
-        case "play-session":
-            CheinCopy(zh: "已打开对局", en: "Opened the run")
-        case "play-hub":
-            CheinCopy(zh: "已打开玩法", en: "Opened games")
-        case "city-stamp":
-            CheinCopy(zh: "已打开邮票册", en: "Opened the stamp album")
-        case "roam-passport":
-            CheinCopy(zh: "已打开漫游护照", en: "Opened the roam passport")
-        case "user-profile":
-            CheinCopy(zh: "已打开个人主页", en: "Opened the profile")
-        case "points-history":
-            CheinCopy(zh: "已打开积分明细", en: "Opened points history")
-        default:
-            CheinCopy(zh: "已打开下一页", en: "Opened the next page")
-        }
-    }
+    /// A page the app cannot open says so; it never says it was opened.
+    static let cannotOpen = CheinCopy(zh: "暂时无法打开", en: "Can't open this yet")
 }
 
 struct L16Dest: Identifiable {
@@ -182,7 +162,7 @@ final class L16Bus: ObservableObject {
             pending = L16Dest(pageID: id, state: state, param: param, params: params)
             pushToken += 1
         } else {
-            say(L16Outside.message(for: id), lang: lang)
+            say(L16Outside.cannotOpen, lang: lang)
         }
     }
 
