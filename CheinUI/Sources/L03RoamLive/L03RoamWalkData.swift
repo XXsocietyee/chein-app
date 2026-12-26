@@ -121,6 +121,23 @@ public struct L03WalkRoute: Equatable, Sendable {
     public var line: [L03WalkPoint] { drawsLine ? stops.map { $0.point } : [] }
 }
 
+/// A shop this walk found for the first time (首次发现), after the server recorded the visit.
+public struct L03WalkDiscovery: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let name: String
+    /// The place's own picture (https); nil leaves it out.
+    public let cover: URL?
+    /// The shop gives a coupon for the visit: 领优惠券 opens the coupon wallet.
+    public let hasCoupon: Bool
+
+    public init(id: String, name: String, cover: URL?, hasCoupon: Bool) {
+        self.id = id
+        self.name = name
+        self.cover = cover?.scheme?.lowercased() == "https" ? cover : nil
+        self.hasCoupon = hasCoupon
+    }
+}
+
 /// The server settlement of a finished walk. Missing facts stay nil (never shown as 0).
 public struct L03WalkResult: Equatable, Sendable {
     /// `roam-record?ts=` of the archived record.
@@ -162,6 +179,8 @@ public struct L03WalkSnapshot: Equatable, Sendable {
     public var placesFailed: Bool
     /// The nearby places were read for this walk; before that an empty list says nothing about what is near.
     public var placesRead: Bool
+    /// 首次发现: shown once (`discoverySeen`).
+    public var discovery: L03WalkDiscovery?
     public var canRetryPlaces: Bool
     public var presenceAvailable: Bool
     public var presenceOn: Bool
@@ -192,7 +211,8 @@ public struct L03WalkSnapshot: Equatable, Sendable {
         pendingActions: Int = 0, canContinueUnstarted: Bool = false, busy: Bool = false,
         continuesInBackground: Bool = false, result: L03WalkResult? = nil, route: L03WalkRoute? = nil,
         canStop: Bool? = nil, endRequested: Bool = false, uploadOffline: Bool = false,
-        canEndClosed: Bool = false, placesRead: Bool = false
+        canEndClosed: Bool = false, placesRead: Bool = false,
+        discovery: L03WalkDiscovery? = nil
     ) {
         self.phase = phase
         self.issue = issue
@@ -205,6 +225,7 @@ public struct L03WalkSnapshot: Equatable, Sendable {
         self.places = places
         self.placesFailed = placesFailed
         self.placesRead = placesRead
+        self.discovery = discovery
         self.canRetryPlaces = canRetryPlaces
         self.presenceAvailable = presenceAvailable
         self.presenceOn = presenceOn
@@ -274,6 +295,8 @@ public protocol L03RoamWalkData: AnyObject {
     func endClosed()
     func retryPlaces() async
     func visit(placeID: String) async -> L03WalkVisitResult
+    /// 首次发现 was closed: it is not shown again.
+    func discoverySeen()
     /// Server-confirmed 附近的人 visibility for this walk; nil when the change was not saved.
     func setPresence(visible: Bool) async -> Bool?
 }
@@ -281,6 +304,7 @@ public protocol L03RoamWalkData: AnyObject {
 extension L03RoamWalkData {
     public func opened() {}
     public func endClosed() {}
+    public func discoverySeen() {}
     public func agreeAndResume(presence: Bool) async { await resume(presence: presence) }
     /// A walk source that keeps no route starts a free walk.
     public func start(presence: Bool, route: L03WalkRoute?) async { await start(presence: presence) }

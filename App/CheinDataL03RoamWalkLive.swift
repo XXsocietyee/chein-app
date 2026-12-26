@@ -202,8 +202,16 @@ import QuestifyCore
             endRequested: record?.finishRequested == true,
             uploadOffline: Self.issue(owner.uploadError) == .offline,
             canEndClosed: owner.canPutAwayClosedWalk,
-            placesRead: owner.nearbyWasRead
+            placesRead: owner.nearbyWasRead,
+            discovery: discovery(owner)
         )
+    }
+
+    /// The shop the recorder marks after a recorded visit to a place the server had not listed as found.
+    private func discovery(_ owner: RoamLiveSessionController) -> L03WalkDiscovery? {
+        guard owner.phase == .active || owner.phase == .paused, let place = owner.firstShopDiscovery else { return nil }
+        return L03WalkDiscovery(id: String(place.id), name: place.name, cover: place.coverImage.flatMap { URL(string: $0) },
+                                hasCoupon: (place.couponTemplateId ?? 0) > 0)
     }
 
     /// The route kept with this walk; nil when the recorder's walk is not the one it was started with.
@@ -450,6 +458,10 @@ import QuestifyCore
             return .tooFar(meters: owner.gapMeters(place, shop: shop))
         }
         return .failed
+    }
+
+    func discoverySeen() {
+        controller?.consumeFirstShopDiscovery()
     }
 
     func setPresence(visible: Bool) async -> Bool? {

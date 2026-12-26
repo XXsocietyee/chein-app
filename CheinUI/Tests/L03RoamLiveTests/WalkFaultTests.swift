@@ -60,6 +60,13 @@ private func paused(_ issue: L03WalkIssue) -> L03WalkSnapshot { L03WalkSnapshot(
     #expect(L03WalkPlacesRule.line(shop(nil)).zh == "商户")
 }
 
+/// 首次发现 shows only a safe picture of the place.
+@Test func aDiscoveryTakesOnlyASafePicture() {
+    #expect(L03WalkDiscovery(id: "7", name: "A", cover: URL(string: "https://example.com/a.jpg"), hasCoupon: true).cover != nil)
+    #expect(L03WalkDiscovery(id: "7", name: "A", cover: URL(string: "http://example.com/a.jpg"), hasCoupon: true).cover == nil)
+    #expect(L03WalkDiscovery(id: "7", name: "A", cover: URL(string: "a.jpg"), hasCoupon: false).cover == nil)
+}
+
 /// A walk whose end was confirmed is told apart from a paused one.
 @Test func anEndThatDidNotSettleIsMarked() {
     #expect(!L03WalkSnapshot(phase: .paused).endRequested)

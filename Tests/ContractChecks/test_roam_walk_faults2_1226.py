@@ -60,6 +60,12 @@ class Places(unittest.TestCase):
         self.assertIn("self.controller === owner", walk)
         self.assertIn('"api/roam/shop/visitors"', read("App/ReviewedPlayerWriteLeases.swift"))
 
+    def test_the_first_discovery_is_shown_once(self):
+        page = read(PAGE)
+        self.assertIn(".sheet(item: $discovery, onDismiss: { data.discoverySeen() })", page)
+        self.assertLess(page.index("if found.hasCoupon {"), page.index('CheinLink.to("coupon-wallet")'))
+        self.assertIn("controller?.consumeFirstShopDiscovery()", read(WALK))
+
 
 if __name__ == "__main__":
     unittest.main()

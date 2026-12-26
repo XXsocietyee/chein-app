@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinRoute
+import CheinAssets
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -55,6 +56,10 @@ enum L03WalkText {
         zh: "服务器无法继续这次漫游，本机未同步的足迹会清除。",
         en: "The server can't continue this roam. Footprints on this device that haven't synced will be removed."
     )
+    static let firstFind = CheinCopy(zh: "首次发现", en: "First discovery")
+    static let coupon = CheinCopy(zh: "领优惠券", en: "Get a coupon")
+    static let couponHint = CheinCopy(zh: "到店有礼", en: "In-store gift")
+    static let walkOn = CheinCopy(zh: "先继续走", en: "Keep walking")
     static let settled = CheinCopy(zh: "已结算", en: "Results in")
     static let xp = CheinCopy(zh: "经验", en: "XP")
     static let newTiles = CheinCopy(zh: "新地块", en: "New tiles")
@@ -188,6 +193,9 @@ struct L03WalkLivePage: View {
     @State private var placesShown = false
     /// The place whose pin was tapped: the sheet shows that one, 附近据点 shows all.
     @State private var pickedPlace: String?
+    @State private var discovery: L03WalkDiscovery?
+    /// 据点详情 was opened from the list: 首次发现 waits for the return to the walk.
+    @State private var openingDetail = false
     @State private var visiting: String?
     @State private var stampTaps = 0
     @State private var presenceBusy = false
@@ -235,7 +243,13 @@ struct L03WalkLivePage: View {
         .l03HideSystemBack()
         // Its own back leaves without a question (`leave()` = `chrome.pop()`), so the swipe may too.
         .cheinSystemSwipeBack(L03Back.swipe(isRoot: isRoot, pushed: pushed))
-        .sheet(isPresented: $placesShown) { placesSheet }
+        .sheet(isPresented: $placesShown, onDismiss: { showDiscovery() }) { placesSheet }
+        .sheet(item: $discovery, onDismiss: { data.discoverySeen() }) { found in discoverySheet(found) }
+        .onChange(of: snap.discovery) { _, found in
+            guard found != nil else { return }
+            // One sheet at a time: the list closes first and hands over in its `onDismiss`.
+            if placesShown { placesShown = false } else { showDiscovery() }
+        }
         .alert(L03Text.endTitle.text(lang), isPresented: $confirmingEnd) {
             Button(L03Text.end.text(lang), role: .destructive) {
                 Task { await data.finish() }
@@ -254,6 +268,8 @@ struct L03WalkLivePage: View {
         .onAppear {
             model.bind(data, foreground: scenePhase == .active)
             presenceWanted = model.snap.presenceOn
+            openingDetail = false
+            showDiscovery()
         }
         .onDisappear { model.unbind() }
         .onAppear { NotificationCenter.default.post(name: Notification.Name("chein.appUpdate.hold"), object: nil, userInfo: ["holder": "l03.walk", "on": true]) }
@@ -736,6 +752,59 @@ struct L03WalkLivePage: View {
         .cheinPresentation(.tall)
     }
 
+    // MARK: 首次发现
+
+    private func showDiscovery() {
+        guard discovery == nil, !openingDetail else { return }
+        discovery = snap.discovery
+    }
+
+    /// Approved state `reward` (xcx-roam-root.js): picture, name, 领优惠券, 先继续走. 领优惠券 only for a shop that gives one.
+    private func discoverySheet(_ found: L03WalkDiscovery) -> some View {
+        L03SheetNav {
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                if let cover = found.cover {
+                    CheinRemotePicture(url: cover) { _ in CheinColor.raised }
+                        .frame(height: 160)
+                        .frame(maxWidth: .infinity)
+                        .clipShape(CheinRadius.continuous(CheinRadius.m))
+                        .accessibilityHidden(true)
+                }
+                Text(found.name)
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                if found.hasCoupon {
+                    Button {
+                        discovery = nil
+                        chrome.go(CheinLink.to("coupon-wallet"))
+                    } label: {
+                        HStack(spacing: CheinRadius.s) {
+                            Text(L03WalkText.coupon.text(lang))
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                            Spacer(minLength: L03Measure.tight)
+                            Text(L03WalkText.couponHint.text(lang))
+                                .font(.chein(.footnote))
+                                .foregroundStyle(CheinColor.textSecondary)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .modifier(L03CardRow())
+                        .background(CheinColor.raised, in: CheinRadius.continuous(CheinRadius.m))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(L03PressStyle())
+                }
+                CheinButton(L03WalkText.walkOn.text(lang), kind: .secondary) { discovery = nil }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinRadius.s)
+            .l03SheetBody(L03WalkText.firstFind.text(lang)) { discovery = nil }
+        }
+        .cheinPresentation(.medium)
+    }
+
     private func placeRow(_ place: L03WalkPlace) -> some View {
         HStack(spacing: CheinRadius.s) {
             if let detail = place.detailID {
@@ -806,6 +875,7 @@ struct L03WalkLivePage: View {
 
     /// 据点详情 with the place's own id: its challenge, code and reviews are there.
     private func openDetail(_ id: String) {
+        openingDetail = true
         placesShown = false
         chrome.go(CheinLink.to("poi-detail"), params: ["id": id])
     }
