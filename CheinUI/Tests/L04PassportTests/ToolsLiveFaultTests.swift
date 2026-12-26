@@ -188,3 +188,11 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     #expect(page.contains("if shownTick == liveTick, mode == \"normal\", liveData?.l04SignedIn == true { return }"))
     #expect(page.contains("shownTick = liveTick"))
 }
+
+/// The date wheels: the chosen row lies in the middle at every text size, and at normal size nothing moved.
+@Test func chosenDateLiesInTheMiddleOfTheWheels() {
+    #expect(L04WheelBand.pad(row: 36) == 90)
+    for row: CGFloat in [36, 48, 64, 80] {
+        #expect(L04WheelBand.pad(row: row) * 2 + row == L04WheelBand.height)
+    }
+}

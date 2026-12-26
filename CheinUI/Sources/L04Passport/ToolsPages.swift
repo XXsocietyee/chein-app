@@ -3,9 +3,18 @@ import CheinDesign
 import CheinAssets
 import CheinRoute
 
+/// Two texts side by side; at the accessibility sizes one stands under the other, so neither is squeezed or cut.
+enum L04Pair {
+    static func layout(_ size: DynamicTypeSize, alignment: VerticalAlignment = .center, spacing: CGFloat? = nil) -> AnyLayout {
+        if size.isAccessibilitySize { return AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs)) }
+        return AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+    }
+}
+
 struct MonthlyPage: View {
     let state: String
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var session: L04Session
     @State private var mode: String
     @State private var month = 12
@@ -207,7 +216,8 @@ struct MonthlyPage: View {
                 .padding(.top, CheinRadius.xs / 2)
                 .padding(.bottom, CheinSpace.side)
             // `.§stats`: two equal columns (`flex: 1`) of 27 pt bold readings over 13 pt grey labels; no footnote.
-            HStack(alignment: .top, spacing: 0) {
+            let stats = L04Pair.layout(typeSize, alignment: .top, spacing: 0)
+            stats {
                 sideStat(counts[1], L04Copy.firstPlace)
                 sideStat(counts[2], L04Copy.fortune)
             }
@@ -256,52 +266,87 @@ struct MonthlyPage: View {
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinRadius.xs - 2)
-            let peak = weeks.max() ?? 0
-            HStack(alignment: .bottom, spacing: CheinRadius.xs) {
-                ForEach(weeks.indices, id: \.self) { index in
-                    let count = weeks[index]
-                    let on = selectedWeek == index || (peak > 0 && count == peak)
-                    L04Hit(haptic: .selection) {
-                        selectedWeek = index
-                        session.say(weekOutcome(index + 1, count))
-                    } label: {
-                        VStack(spacing: CheinRadius.xs - 2) {
-                            Text("\(count)")
-                                .font(.chein(.footnote, weight: .bold))
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .opacity(on ? 1 : 0)
-                            UnevenRoundedRectangle(
-                                topLeadingRadius: CheinRadius.xs / 2,
-                                bottomLeadingRadius: 0,
-                                bottomTrailingRadius: 0,
-                                topTrailingRadius: CheinRadius.xs / 2,
-                                style: .continuous
-                            )
-                                .fill(on ? CheinColor.primaryFill : CheinColor.primaryFill.opacity(0.55))
-                                // `.§bar` fills its week column (8 pt gutters), as in the reference.
-                                .frame(maxWidth: .infinity)
-                                .frame(height: barHeight(count, peak: peak))
-                            Text(weekName(index + 1).text(lang))
-                                .font(.chein(.caption))
-                                .foregroundStyle(CheinColor.textTertiary)
-                                .l04Wrap(.center)
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                        .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel(Text(weekOutcome(index + 1, count).text(lang)))
-                }
-            }
-            .padding(.top, CheinRadius.m - 2)
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinRadius.s)
-            .frame(minHeight: MonthlyChart.height)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            .padding(.horizontal, CheinSpace.side)
-            .animation(CheinMotion.push, value: kind)
-            .animation(CheinMotion.push, value: month)
-            .animation(CheinMotion.push, value: selectedWeek)
+            if typeSize.isAccessibilitySize { weekRows } else { bars }
         }
+    }
+
+    private var bars: some View {
+        let peak = weeks.max() ?? 0
+        return HStack(alignment: .bottom, spacing: CheinRadius.xs) {
+            ForEach(weeks.indices, id: \.self) { index in
+                let count = weeks[index]
+                let on = selectedWeek == index || (peak > 0 && count == peak)
+                L04Hit(haptic: .selection) {
+                    selectedWeek = index
+                    session.say(weekOutcome(index + 1, count))
+                } label: {
+                    VStack(spacing: CheinRadius.xs - 2) {
+                        Text("\(count)")
+                            .font(.chein(.footnote, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .opacity(on ? 1 : 0)
+                        UnevenRoundedRectangle(
+                            topLeadingRadius: CheinRadius.xs / 2,
+                            bottomLeadingRadius: 0,
+                            bottomTrailingRadius: 0,
+                            topTrailingRadius: CheinRadius.xs / 2,
+                            style: .continuous
+                        )
+                            .fill(on ? CheinColor.primaryFill : CheinColor.primaryFill.opacity(0.55))
+                            // `.§bar` fills its week column (8 pt gutters), as in the reference.
+                            .frame(maxWidth: .infinity)
+                            .frame(height: barHeight(count, peak: peak))
+                        Text(weekName(index + 1).text(lang))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .l04Wrap(.center)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text(weekOutcome(index + 1, count).text(lang)))
+                .accessibilityAddTraits(selectedWeek == index ? .isSelected : [])
+            }
+        }
+        .padding(.top, CheinRadius.m - 2)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinRadius.s)
+        .frame(minHeight: MonthlyChart.height)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
+        .animation(CheinMotion.push, value: kind)
+        .animation(CheinMotion.push, value: month)
+        .animation(CheinMotion.push, value: selectedWeek)
+    }
+
+    /// The largest text: a week's name is wider than its bar, so the weeks stand under each other.
+    private var weekRows: some View {
+        VStack(spacing: 0) {
+            ForEach(weeks.indices, id: \.self) { index in
+                L04Hit(haptic: .selection) {
+                    selectedWeek = index
+                    session.say(weekOutcome(index + 1, weeks[index]))
+                } label: {
+                    HStack(spacing: CheinRadius.s) {
+                        Text(weekName(index + 1).text(lang))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .l04Wrap()
+                        Spacer(minLength: CheinRadius.xs)
+                        Text("\(weeks[index])")
+                            .font(.chein(.subhead, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                    }
+                    .frame(minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text(weekOutcome(index + 1, weeks[index]).text(lang)))
+                .accessibilityAddTraits(selectedWeek == index ? .isSelected : [])
+            }
+        }
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
     }
 
     /// `.§bar` height: `count / max × 118`; an empty week keeps a hairline so the column still reads.
@@ -762,12 +807,13 @@ struct GoalsPage: View {
                     .foregroundStyle(CheinColor.textSecondary)
             }
             .foregroundStyle(CheinColor.textPrimary)
-            L04Bar(fraction: CGFloat(goal.progress) / CGFloat(goal.target))
+            L04Bar(fraction: CGFloat(goal.progress) / CGFloat(max(goal.target, 1)))
             Text(span(goal.start, goal.end).text(lang))
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textSecondary)
                 .l04Wrap()
-            HStack(spacing: CheinSpace.side) {
+            let buttons = L04Pair.layout(typeSize, spacing: CheinSpace.side)
+            buttons {
                 L04Hit(haptic: .selection) { mode = "normal" } label: {
                     Text(L04Copy.collapse.text(lang))
                         .font(.chein(.footnote, weight: .semibold))
@@ -929,6 +975,7 @@ struct GoalsPage: View {
                 .background(CheinColor.secondaryFill, in: Circle())
         }
         .accessibilityLabel(Text(label.text(lang)))
+        .accessibilityValue(Text("\(target)"))
     }
 
     private var header: some View {
@@ -952,12 +999,13 @@ struct GoalsPage: View {
             mode = "detail"
         } label: {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
-                HStack {
+                let head = L04Pair.layout(typeSize)
+                head {
                     Text(goalTitle(goal).text(lang))
                         .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .l04Wrap()
-                    Spacer(minLength: CheinSpace.side)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: CheinSpace.side) }
                     Text(goal.status.text(lang))
                         .font(.chein(.caption, weight: .semibold))
                         .foregroundStyle(goal.tone.color)
@@ -1289,6 +1337,8 @@ struct AnniversaryPage: View {
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .l04Shimmer()
+                    .accessibilityElement()
+                    .accessibilityLabel(Text(L04Copy.loading.text(lang)))
                 }
                 if mode == "normal", let liveItems {
                     ForEach(Array(liveItems.enumerated()), id: \.element.id) { index, item in
@@ -1422,6 +1472,8 @@ struct AnniversaryPage: View {
                     } label: {
                         L04AnnPill(title: L04Copy.viewRoute.text(lang))
                     }
+                    // Every card has the same button: VoiceOver says of which route it is.
+                    .accessibilityLabel(Text("\(L04Copy.viewRoute.text(lang)), \(title.text(lang))"))
                     .padding(.top, CheinRadius.xs * 3 / 4)
                 }
             }
@@ -1464,6 +1516,7 @@ struct AnniversaryPage: View {
 struct ExportPage: View {
     let state: String
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var session: L04Session
     @State private var mode: String
     @State private var range = 0
@@ -1658,15 +1711,19 @@ struct ExportPage: View {
     private func rangeRow(_ title: CheinCopy, value: String, action: @escaping () -> Void) -> some View {
         L04Hit(haptic: .selection, action: action) {
             HStack(spacing: CheinRadius.s) {
-                Text(title.text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
-                    .l04Wrap()
-                Spacer(minLength: CheinRadius.xs)
-                Text(verbatim: value)
-                    .font(.chein(.subhead))
-                    .monospacedDigit()
-                    .foregroundStyle(CheinColor.textSecondary)
+                let texts = L04Pair.layout(typeSize, spacing: CheinRadius.s)
+                texts {
+                    Text(title.text(lang))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
+                        .l04Wrap()
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.xs) }
+                    Text(verbatim: value)
+                        .font(.chein(.subhead))
+                        .monospacedDigit()
+                        .foregroundStyle(CheinColor.textSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
@@ -1718,13 +1775,14 @@ struct ExportPage: View {
 
     private var progressCard: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            HStack(alignment: .firstTextBaseline) {
+            let figures = L04Pair.layout(typeSize, alignment: .firstTextBaseline)
+            figures {
                 Text("\(percent)%")
                     .font(L04Font(.largeTitle, weight: .black, italic: true))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Counter(percent)
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 Text(readLabel(read, total).text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
@@ -1741,15 +1799,18 @@ struct ExportPage: View {
     }
 
     private var fileCard: some View {
-        HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
+        let card = L04Pair.layout(typeSize, spacing: CheinRadius.s + CheinRadius.xs / 4)
+        return card {
             Text(L04Copy.explorationLog.text(lang))
                 .font(.chein(.caption, weight: .bold))
                 .foregroundStyle(CheinColor.primaryText)
                 .l04Wrap(.center)
                 .padding(CheinRadius.xs / 2)
-                .frame(width: CheinSpace.cta - CheinRadius.xs)
+                // One character of the largest text is wider than the tile: there it takes the width it needs.
+                .frame(width: typeSize.isAccessibilitySize ? nil : CheinSpace.cta - CheinRadius.xs)
                 .frame(minHeight: CheinSpace.fieldHeight)
                 .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 Text(fileTitle(range).text(lang))
                     .font(.chein(.body, weight: .bold))
@@ -1759,11 +1820,13 @@ struct ExportPage: View {
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
             }
-            Spacer(minLength: 0)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var actions: some View {
@@ -1938,13 +2001,13 @@ struct L04DateSheet: View {
                     .frame(height: row)
                     .allowsHitTesting(false)
                 HStack(alignment: .top, spacing: 0) {
-                    L04Wheel(id: "y", values: Array(2023...2028), selection: $year, row: row, pad: pad) { value in
+                    L04Wheel(id: "y", name: L04Copy.c("年份", "Year"), values: Array(2023...2028), selection: $year, row: row, pad: pad) { value in
                         yearCopy(value).text(lang)
                     }
-                    L04Wheel(id: "m", values: Array(1...12), selection: $month, row: row, pad: pad) { value in
+                    L04Wheel(id: "m", name: L04Copy.c("月份", "Month"), values: Array(1...12), selection: $month, row: row, pad: pad) { value in
                         monthCopy(value).text(lang)
                     }
-                    L04Wheel(id: "d", values: Array(1...31), selection: $day, row: row, pad: pad) { value in
+                    L04Wheel(id: "d", name: L04Copy.c("日期", "Day"), values: Array(1...31), selection: $day, row: row, pad: pad) { value in
                         dayCopy(value).text(lang)
                     }
                 }
@@ -1961,7 +2024,7 @@ struct L04DateSheet: View {
                     )
                 )
             }
-            .frame(height: CheinSpace.rowHeight * 3 + CheinSpace.sectionTop)
+            .frame(height: L04WheelBand.height)
             .padding(.horizontal, CheinSpace.side)
         }
         .padding(.vertical, CheinSpace.side)
@@ -1971,7 +2034,7 @@ struct L04DateSheet: View {
 
     /// One wheel row grows with Dynamic Type (title3), so a large year or month is never cut.
     @ScaledMetric(relativeTo: .title3) private var row: CGFloat = CheinSpace.titleToContent + CheinRadius.s
-    private var pad: CGFloat { CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.xs / 2 }
+    private var pad: CGFloat { L04WheelBand.pad(row: row) }
 
     private var formatted: String {
         String(format: "%04d-%02d-%02d", year, month, min(day, maxDay))
@@ -2053,14 +2116,23 @@ struct L04DateSheet: View {
 
 }
 
+/// The three wheels of the date sheet: the space above the first value leaves the chosen one in the middle, under the
+/// lighter band, also when the rows have grown with the text.
+enum L04WheelBand {
+    static var height: CGFloat { CheinSpace.rowHeight * 3 + CheinSpace.sectionTop }
+    static func pad(row: CGFloat) -> CGFloat { max(0, (height - row) / 2) }
+}
+
 private struct L04Wheel: View {
     let id: String
+    let name: CheinCopy
     let values: [Int]
     @Binding var selection: Int
     let row: CGFloat
     let pad: CGFloat
     let label: (Int) -> String
     @State private var live = false
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -2071,7 +2143,9 @@ private struct L04Wheel: View {
                         Text(label(value))
                             .font(.chein(.title3))
                             .foregroundStyle(CheinColor.textPrimary)
-                            .l04Wrap(.center)
+                            // A row is one line high: a long month at the largest text gets smaller, never cut.
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.4)
                             .frame(maxWidth: .infinity)
                             .frame(height: row)
                             .id(value)
@@ -2103,7 +2177,8 @@ private struct L04Wheel: View {
                 if selection != next { selection = next }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(label(selection)))
+            .accessibilityLabel(Text(name.text(lang)))
+            .accessibilityValue(Text(label(selection)))
             .accessibilityAdjustableAction { direction in
                 guard let index = values.firstIndex(of: selection) else { return }
                 let nextIndex = direction == .increment ? index + 1 : index - 1
