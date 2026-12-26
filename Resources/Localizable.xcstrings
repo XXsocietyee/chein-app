@@ -12171,13 +12171,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Roles are assigned automatically by the server."
+            "value": "Roles are assigned automatically"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "角色由服务器自动分配。"
+            "value": "角色自动分配"
           }
         }
       }
@@ -12205,13 +12205,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Time's up. Refresh to see the latest status."
+            "value": "Time's up"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本局时间已到，请刷新确认服务器状态。"
+            "value": "本局时间已到"
           }
         }
       }
@@ -12222,13 +12222,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You are the leader and can assign available roles."
+            "value": "You assign the roles"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你是队长，可以分配可用角色。"
+            "value": "由你分配角色"
           }
         }
       }
@@ -12239,13 +12239,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The leader assigns roles. Other members’ roles are not shown here."
+            "value": "The leader assigns the roles"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "角色由队长分配；其他队员的角色不在此展示。"
+            "value": "角色由队长分配"
           }
         }
       }
@@ -12290,13 +12290,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server-recorded turns"
+            "value": "Turns done"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器已记录轮次"
+            "value": "已完成轮次"
           }
         }
       }
@@ -12596,13 +12596,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Required turns are recorded. The server still checks other game requirements."
+            "value": "All turns done"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所需轮次已记录，其他玩法条件仍以服务器为准。"
+            "value": "轮次已完成"
           }
         }
       }
@@ -12630,13 +12630,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team state is unavailable. Please refresh."
+            "value": "Team status is unavailable"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "多人状态暂不可用，请刷新。"
+            "value": "队伍状态暂不可用"
           }
         }
       }
@@ -253778,7 +253778,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Photo upload confirmed"
+            "value": "Photo uploaded"
           }
         },
         "zh-Hans": {
@@ -253880,13 +253880,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entering a code manually isn't a camera scan. The code is checked when you submit it."
+            "value": "The code is checked after you submit it"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "手动输入不等于相机扫描。提交后将核验任务码。"
+            "value": "提交后核验任务码"
           }
         }
       }
@@ -253931,13 +253931,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Whether your evidence is accepted is decided after you submit. Capturing it alone doesn't complete the task."
+            "value": "Evidence is checked after you submit it"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "凭证提交后才会判定是否有效。仅拍摄或获取凭证不代表任务完成。"
+            "value": "凭证提交后核验"
           }
         }
       }
@@ -281040,13 +281040,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirmed status"
+            "value": "Progress at this stop"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已确认状态"
+            "value": "本站进度"
           }
         }
       }
@@ -281088,13 +281088,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Continue to the base task"
+            "value": "Continue"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "继续基础任务"
+            "value": "继续"
           }
         }
       }
@@ -288941,13 +288941,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You're leading · tools are under More"
+            "value": "You're leading the team"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "队长带领中 · 工具在更多"
+            "value": "队长带领中"
           }
         }
       }
@@ -359092,13 +359092,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plan actions aren't open yet. View only for now."
+            "value": "View only"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "操作信息尚未更新，暂时仅供查看"
+            "value": "仅供查看"
           }
         }
       }
