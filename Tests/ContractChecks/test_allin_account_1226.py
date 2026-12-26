@@ -90,5 +90,13 @@ class ParticipantWrites(unittest.TestCase):
         self.assertIn("openCreate = nil", func_body(live, "private func outcome(of"))
 
 
+class ParticipantPages(unittest.TestCase):
+    def test_a_deleted_participant_is_not_a_network_error(self) -> None:
+        live = read(LIVE)
+        self.assertIn("if Self.isGone(error) { return .empty }", func_body(live, "func participant(id: String)"))
+        self.assertIn('case .empty:\n            // proto missing-param: 这位参与人已不存在.\n            phase = "missing-param"',
+                      read(L15 / "AddressScreens.swift"))
+
+
 if __name__ == "__main__":
     unittest.main()

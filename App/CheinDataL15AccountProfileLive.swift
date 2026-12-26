@@ -498,6 +498,8 @@ import SwiftUI
             let row: ProfileParticipant = try await reader.profileParticipant(id: value)
             return .loaded(Self.participant(row))
         } catch {
+            // Deleted on another device: 这位参与人已不存在, not a failure that 重新加载 could repair.
+            if Self.isGone(error) { return .empty }
             return .failed(message: "load")
         }
     }
@@ -584,6 +586,13 @@ import SwiftUI
     }
 
     // MARK: helpers
+
+    /// Only an explicit 404 (status or envelope code) says that the row is gone.
+    private static func isGone(_ error: Error) -> Bool {
+        if let failure = error as? ProfileReadFailure { return failure.httpStatus == 404 || failure.code == 404 }
+        if let api = error as? APIError { return api == .httpStatus(404) || api == .businessCode(404) }
+        return false
+    }
 
     private static func participant(_ row: ProfileParticipant) -> L15AParticipant {
         L15AParticipant(id: String(row.id), name: row.fullName, phone: row.mobilePhone)
