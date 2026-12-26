@@ -46,5 +46,28 @@ class GoalForm(unittest.TestCase):
         self.assertGreaterEqual(frame.count("signedOut()"), 2)
 
 
+class ColdStart(unittest.TestCase):
+    """漫游记录 and 漫游护照 read again when the account changes, and never show the account before."""
+
+    def test_the_read_follows_the_account(self) -> None:
+        for name in ("HistoryPage", "PassportPage"):
+            with self.subTest(name):
+                page = source(f"{L04}{name}.swift")
+                self.assertIn('.task(id: "\\(liveTick)-\\(accountEpoch)") { await loadLive() }', page)
+                self.assertIn("l04Live(L04PassportData.self)?.l04AccountEpoch ?? 0", page)
+                load = between(page, "private func loadLive(", "switch result {")
+                self.assertLess(load.index("readEpoch != epoch"), load.index("guard data.l04SignedIn"))
+                self.assertLess(load.index("await data.l04"), load.index("epoch != accountEpoch { return }"))
+
+    def test_late_answers_of_history_are_dropped(self) -> None:
+        page = source(L04 + "HistoryPage.swift")
+        for start, answer, use in (("private func loadLive(", "await data.l04Summary()", "summary = value"),
+                                   ("private func loadMoreLive(", "await data.l04MoreHistory(", "switch result {")):
+            body = page.split(start, 1)[1]
+            asked = body.index(answer)
+            fence = body.index("guard epoch == accountEpoch else { return }", asked)
+            self.assertLess(fence, body.index(use, asked))
+
+
 if __name__ == "__main__":
     unittest.main()
