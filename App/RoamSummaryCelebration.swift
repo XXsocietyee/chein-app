@@ -21,7 +21,9 @@ import SwiftUI
               let result = controller.settlement?.result else { return nil }
         // Distance comes from the archived record of this very walk; a missing or unreadable record is unknown, not 0.
         let kilometers = (try? history.history())?.first { $0.ts == reference.timestamp }?.distance
-        let route = controller.finishedRouteTrack ?? []
+        // The route can go on a picture that others see: the start and end stay out, as in the shared link.
+        // A track that cannot be cut is not drawn.
+        let route = RoamWalkShareTrim.trim(controller.finishedRouteTrack ?? [], percent: RoamWalkShareTrim.defaultPercent)?.track ?? []
         return CYRoamSummaryPayload(
             id: String(id),
             kilometers: kilometers,
