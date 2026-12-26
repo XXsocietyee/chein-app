@@ -52,6 +52,18 @@ class U3AllIn2OrderPages1226(unittest.TestCase):
         live = s.split('private var liveCode: some View {', 1)[1].split('private var liveCodeLine: CheinCopy {', 1)[0]
         self.assertIn('if !typeSize.isAccessibilitySize {', live)
 
+    def test_invoice_detail_status_and_timeline_fit_at_ax_sizes(self):
+        inv = read('CheinUI/Sources/L14Wallet/L14Invoices.swift')
+        detail = inv.split('struct L14InvoiceDetail: View {', 1)[1]
+        self.assertIn('@Environment(\\.dynamicTypeSize) private var typeSize', detail.split('var body: some View', 1)[0])
+        self.assertIn('AnyLayout(VStackLayout(alignment: .leading, spacing: 4))', detail)
+        self.assertIn('statusLayout {', detail)
+        rows = read('CheinUI/Sources/L14Wallet/L14Rows.swift')
+        timeline = rows.split('struct L14Timeline: View {', 1)[1].split('/// `R.note`', 1)[0]
+        self.assertIn('if typeSize.isAccessibilitySize, let meta = step.meta {', timeline)
+        self.assertIn('if !typeSize.isAccessibilitySize, let meta = step.meta {', timeline)
+        self.assertIn('.accessibilityValue(Text(stateWord(step.state).text(lang)))', timeline)
+
 
 if __name__ == '__main__':
     unittest.main()
