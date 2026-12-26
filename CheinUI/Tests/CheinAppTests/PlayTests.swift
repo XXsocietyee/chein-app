@@ -129,6 +129,14 @@ import Testing
     #expect(L13RootParams.filter("ticket-detail", pushed) == ["id": "992240"])
 }
 
+/// params-1226: 本场名册 keeps the date line of its session; every other office page keeps ids only. Made-up values.
+@Test func rosterKeepsTheDateOfItsSession() {
+    let pushed = ["clubId": "7", "activityId": "41", "when": "12月26日 19:30", "name": "x"]
+    #expect(L09RootParams.filter("club-event-ops", pushed) == ["clubId": "7", "activityId": "41", "when": "12月26日 19:30"])
+    #expect(L09RootParams.filter("club-customers", pushed) == ["clubId": "7", "activityId": "41"])
+    #expect(L09RootParams.filter("club-event-ops", ["clubId": "c1"]).isEmpty)
+}
+
 /// params-1226: 去申请 on an order opens the form with that order; an invoice link opens that invoice. Made-up ids.
 @Test func invoicePagesKeepTheirOrderAndInvoice() {
     let pushed = ["id": "8797", "order": "41", "title": "x"]

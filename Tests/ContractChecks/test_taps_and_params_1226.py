@@ -108,6 +108,12 @@ class RootParamTests(unittest.TestCase):
         self.assertIn('let order = route.params["order"]', read('CheinUI/Sources/L14Wallet/L14Live.swift'))
         self.assertIn('pageID == "invoice-detail" ? (params["id"] ?? fallbackID)', read('CheinUI/Sources/L14Wallet/L14Model.swift'))
 
+    def test_the_roster_keeps_the_date_of_its_session(self):
+        self.assertIn('guard id == "club-event-ops", let when = params["when"]', self.filter('L09RootParams'))
+        self.assertIn('params: L09RootParams.filter(id, params)', self.root)
+        self.assertIn('params["when"] = time', read('CheinUI/Sources/L08Clubs/L08DirectorEntry.swift'))
+        self.assertIn('let text = params["when"]', read('CheinUI/Sources/L09ClubOffice/EventOpsScreen.swift'))
+
 
 if __name__ == '__main__':
     unittest.main()

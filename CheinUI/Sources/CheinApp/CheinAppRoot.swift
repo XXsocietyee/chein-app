@@ -83,9 +83,9 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .messages: AnyView(L06MessagesScreen(pageID: id, state: state, params: params))
         case .discord: AnyView(L07DiscordRoot(pageID: id, state: state))
         case .clubs: AnyView(L08Screen(pageID: id, state: state, params: params))
-        // Office pages read the ids of their link (club, session, member, check-in), digits only.
+        // Office pages read the ids of their link (club, session, member, check-in), digits only (`L09RootParams`).
         case .clubOffice where L09ClubOffice.readsRouteIDs:
-            AnyView(L09ClubOffice.screen(id: id, state: state, params: L09ClubOffice.routeParams(params)))
+            AnyView(L09ClubOffice.screen(id: id, state: state, params: L09RootParams.filter(id, params)))
         case .clubOffice:
             // 队伍状态 reads the session the director opened; other office pages keep their own link handling.
             AnyView(L09ClubOffice.screen(id: id, state: state, params: id == "club-live-board" ? params.filter { $0.key == "activityId" } : id == "station-codes" ? params.filter { ["sessionId", "activityId"].contains($0.key) } : [:]))
@@ -242,6 +242,16 @@ enum L13RootParams {
         }
         guard ["ticket-detail", "order-detail", "refund"].contains(id) else { return [:] }
         return params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == "id" }
+    }
+}
+
+/// params-1226: the ids of an office page (`L09ClubOffice.routeParams`, digits only), and for the roster of one session its
+/// date line (`when`), which the club page hands over and club-event-ops shows. No link sends it.
+enum L09RootParams {
+    static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
+        let ids: [String: String] = L09ClubOffice.routeParams(params)
+        guard id == "club-event-ops", let when = params["when"], !when.isEmpty else { return ids }
+        return ids.merging(["when": when]) { kept, _ in kept }
     }
 }
 
