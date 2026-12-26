@@ -411,8 +411,10 @@ import XCTest
 
     func testSiriAndControlPagesWaitToo() {
         let inbox = QuestAppIntentInbox()
-        for (page, step) in [(QuestAppIntentPage.roam, NativeSessionLinkWait.Step.open), (.stories, .restore),
-                             (.passport, .restore), (.tickets, .restore), (.teams, .restore)] {
+        let pages: [(QuestAppIntentPage, NativeSessionLinkWait.Step)] = [
+            (.roam, .open), (.stories, .restore), (.passport, .restore), (.tickets, .restore), (.teams, .restore)
+        ]
+        for (page, step) in pages {
             inbox.post(page)
             let asked = inbox.take()
             XCTAssertEqual(asked?.request.page, page.pageID)
@@ -420,7 +422,7 @@ import XCTest
         }
         // A code the running app scanned opens at once.
         inbox.post(CheinOpenRequest(page: "activity-detail", params: ["id": "5"]))
-        XCTAssertEqual(inbox.take().map { NativeSessionLinkWait.step($0, restored: false, signedIn: false) }, .open)
+        XCTAssertEqual(inbox.take().map { NativeSessionLinkWait.step($0, restored: false, signedIn: false) }, NativeSessionLinkWait.Step.open)
     }
 }
 
