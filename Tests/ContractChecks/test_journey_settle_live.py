@@ -110,7 +110,7 @@ class JourneySettleLiveTests(unittest.TestCase):
         self.assertIn('busy: issuing) { share() }', page)
         self.assertIn('guard Self.shareStillWanted(', page)
         # No endless loading when the run cannot be opened.
-        self.assertIn('return openedEpoch == nil ? .loading : .failed', page)
+        self.assertIn('return openedEpoch == nil ? .loading : .unavailable', page)
         # English: results, never a checkout; place endings.
         for path in (PAGE, 'CheinUI/Sources/L05Journey/JourneySettle.swift', 'CheinUI/Sources/L05Journey/JourneyReport.swift'):
             body = code(path)
@@ -132,14 +132,35 @@ class JourneySettleLiveTests(unittest.TestCase):
         # The story card always has its line.
         self.assertIn('L05Text(copy: Self.storyText(content)', page)
 
+    def test_a_build_without_the_read_offers_no_retry(self):
+        self.assertIn('var l05ReadsRuns: Bool { journeySource() != nil }', code(ADAPTER))
+        box = code('CheinUI/Sources/L05Journey/Chrome.swift').split('struct L05Unavailable: View {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('此页面暂不可用', box)
+        self.assertNotIn('action', box)
+        for path in (PAGE, 'CheinUI/Sources/L05Journey/JourneySeatsLive.swift', 'CheinUI/Sources/L05Journey/JourneyPromo.swift',
+                     'CheinUI/Sources/L05Journey/JourneyXmas.swift'):
+            self.assertIn('L05Unavailable()', code(path), path)
+        # The report and the earnings say it before they ask for a sign-in.
+        report = code('CheinUI/Sources/L05Journey/JourneyReport.swift').split('private func loadLive() async {', 1)[1].split('\n    }', 1)[0]
+        self.assertLess(report.index('L05JourneyLive.runsClosed'), report.index('provider.journeyReportAccount else {'))
+        promo = code('CheinUI/Sources/L05Journey/JourneyPromo.swift').split('private func load() async {', 1)[1].split('\n    }', 1)[0]
+        self.assertLess(promo.index('L05JourneyLive.runsClosed'), promo.index('l05IsSignedIn'))
+
     def test_an_unfinished_run_is_read_again(self):
         page = code(PAGE)
         self.assertIn('L05SettleRankRefresh(on: Self.waitsForResult(live)) { await refreshResult() }', page)
         back = page.split('.onChange(of: scenePhase)', 1)[1].split('\n        }', 1)[0]
-        self.assertIn('if live == .notFinished { reload() }', back)
+        self.assertIn('if live == .notFinished { Task { await refreshResult() } }', back)
+        # A read again that fails keeps the page and says so once; it never becomes the error page.
+        self.assertIn('return Self.shown(run.l05Live, unfinished: unfinished)', page)
+        again = page.split('private func refreshResult() async {', 1)[1].split('\n    }', 1)[0]
+        self.assertIn('刷新失败，请重试', again)
+        self.assertLess(again.index('!Task.isCancelled, unfinished'), again.index('刷新失败'))
+        self.assertIn('unfinished = false', page.split('private func open(epoch: Int) {', 1)[1].split('\n    }', 1)[0])
         # Never a second read beside one on its way.
         pull = page.split('private func refreshResult() async {', 1)[1].split('\n    }', 1)[0]
-        self.assertIn('if run.l05Live == .notFinished { run.l05Load() }', pull)
+        # Also after a pull that failed: the page still shows 这一局还没结束 and can be pulled once more.
+        self.assertIn('if run.l05Live != .loading { run.l05Load() }', pull)
 
     def test_pull_to_refresh_only_on_the_board_and_an_unfinished_run(self):
         page = code(PAGE)

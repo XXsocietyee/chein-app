@@ -92,6 +92,46 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     #expect(seen.asked == 2)
 }
 
+/// allin3-02: the server's Chinese sentence stays on the Chinese page; the English page shows its own line.
+@Test func aRefusalSpeaksThePagesLanguage() {
+    #expect(L04ServerLine.copy("已有进行中的目标").zh == "已有进行中的目标")
+    #expect(L04ServerLine.copy("已有进行中的目标").en == "Not accepted")
+    #expect(L04ServerLine.copy("Dates are invalid").en == "Dates are invalid")
+    #expect(L04ServerLine.copy(" ").zh == "未通过")
+}
+
+/// allin3-02: a read that still runs for the account before is never the answer for the next one.
+@MainActor @Test func goalsReadIsNotSharedBetweenAccounts() async {
+    let reads = L04GoalsRead()
+    let seen = GoalsReadLog()
+    let first = Task { @MainActor in
+        await reads.value(account: 1) {
+            seen.asked += 1
+            try? await Task.sleep(for: .milliseconds(80))
+            return .failed(message: "before")
+        }
+    }
+    while seen.asked == 0 { await Task.yield() }
+    let next = await reads.value(account: 2) {
+        seen.asked += 1
+        return .empty
+    }
+    _ = await first.value
+    #expect(seen.asked == 2)
+    if case .empty = next {} else { Issue.record("the next account got the answer of the one before") }
+}
+
+/// allin3-02: every roam tool reads again when the signed-in account changes.
+@Test func theToolsReadAgainWhenTheAccountChanges() throws {
+    let pages = [("struct MonthlyPage", "struct GoalsPage"), ("struct GoalsPage", "struct AnniversaryPage"),
+                 ("struct AnniversaryPage", "struct ExportPage"), ("struct ExportPage", "private func readLabel(")]
+    for (start, end) in pages {
+        let page = try l04Source("ToolsPages.swift", from: start, to: end)
+        #expect(page.contains("private var accountEpoch: Int { liveData?.l04AccountEpoch ?? 0 }"))
+        #expect(page.contains(".onChange(of: accountEpoch)") || page.contains("-\\(accountEpoch)\")"))
+    }
+}
+
 /// 探索目标: the form opened during the first read stays open, over the player's own goals and never the prototype's.
 @Test func goalsFormStaysWhileTheListIsRead() throws {
     let page = try l04Source("ToolsPages.swift", from: "struct GoalsPage", to: "struct AnniversaryPage")
@@ -130,7 +170,7 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
 @Test func exportPreparesOnce() throws {
     let page = try l04Source("ToolsPages.swift", from: "struct ExportPage", to: "enum L04ExportFlow")
     let prepare = try l04Source("ToolsPages.swift", from: "private func prepareLive(", to: "private var percent: Int")
-    #expect(prepare.contains("guard preparing == false else { return }"))
+    #expect(prepare.contains("guard preparing == false, choosing else { return }"))
     #expect(prepare.contains("preparing = true"))
     #expect(prepare.contains("preparing = false"))
     #expect(page.components(separatedBy: ".disabled(preparing)").count == 3)
@@ -145,5 +185,54 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     #expect(L04ExportFlow.afterFailure("normal", total: 40) == "error")
     let page = try l04Source("ToolsPages.swift", from: "struct ExportPage", to: "enum L04ExportFlow")
     #expect(page.contains("if let data = liveData { prepareLive(data) } else { mode = \"normal\" }"))
-    #expect(page.contains("await Task { @MainActor in await data.l04ReadExport() }.value"))
+    #expect(page.contains("partRead ?? Task { @MainActor in await data.l04ReadExport() }"))
+}
+
+/// 导出: a page shown again while a part is read waits for that part; the answer is dropped only with a new 准备导出.
+@Test func exportReadsEachPartOnce() throws {
+    let read = try l04Source("ToolsPages.swift", from: "private func readForward()", to: "private func readLabel(")
+    let left = try #require(read.range(of: "if Task.isCancelled { return }"))
+    let taken = try #require(read.range(of: "partRead = nil"))
+    #expect(left.lowerBound < taken.lowerBound)
+    #expect(read.components(separatedBy: "l04ReadExport()").count == 2)
+    let prepare = try l04Source("ToolsPages.swift", from: "private func prepareLive(", to: "private var percent: Int")
+    #expect(prepare.contains("partRead = nil"))
+}
+
+/// 月度回顾: a next page that answers after another month or kind was chosen neither ends nor fails the list now shown.
+@Test func monthlyDropsAPageOfTheOtherList() throws {
+    let more = try l04Source("ToolsPages.swift", from: "private func loadMoreLive(", to: "private var monthBar: some View")
+    let fence = try #require(more.range(of: "guard liveMonth == key, kind == recapKind.rawValue, liveRecap?.nextBeforeID == before else { return }"))
+    let answer = try #require(more.range(of: "switch result {"))
+    #expect(fence.lowerBound < answer.lowerBound)
+}
+
+/// 探索目标: + and a card further down a long list bring the form and the open goal, which stand at the top, into sight.
+@Test func goalsGoToWhatWasOpened() throws {
+    let page = try l04Source("ToolsPages.swift", from: "struct GoalsPage", to: "struct AnniversaryPage")
+    #expect(page.contains(".modifier(L04ScrollTop(opened: opened))"))
+    #expect(page.contains(".id(L04ScrollTop.anchor)"))
+    #expect(page.contains("proxy.scrollTo(Self.anchor, anchor: .top)"))
+}
+
+/// 探索目标: the target goes from 1 to 100, as in the approved HTML.
+@Test func goalTargetGoesToOneHundred() {
+    #expect(L04GoalTarget.step(99, by: 1) == 100)
+    #expect(L04GoalTarget.step(100, by: 1) == 100)
+    #expect(L04GoalTarget.step(1, by: -1) == 1)
+}
+
+/// 那年今日: back from a route the memories read so far stay; only signed out, 换一天 or a refresh reads again.
+@Test func anniversaryKeepsItsListOnReturn() throws {
+    let page = try l04Source("ToolsPages.swift", from: "struct AnniversaryPage", to: "struct ExportPage")
+    #expect(page.contains("if shownTick == liveTick, mode == \"normal\", liveData?.l04SignedIn == true { return }"))
+    #expect(page.contains("shownTick = liveTick"))
+}
+
+/// The date wheels: the chosen row lies in the middle at every text size, and at normal size nothing moved.
+@Test func chosenDateLiesInTheMiddleOfTheWheels() {
+    #expect(L04WheelBand.pad(row: 36) == 90)
+    for row: CGFloat in [36, 48, 64, 80] {
+        #expect(L04WheelBand.pad(row: row) * 2 + row == L04WheelBand.height)
+    }
 }

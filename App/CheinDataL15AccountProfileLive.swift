@@ -145,6 +145,15 @@ import SwiftUI
         }
     }
 
+    /// The growth reads 我的 takes its level from (`L01FrameLive.l01Profile`), in the same order. Without them there is no
+    /// level: the profile's `levelId` counts something else.
+    func explorationLevel() async -> Int? {
+        guard let session, let owner = accountID else { return nil }
+        let reader = session.growthCenterReader
+        guard reader.isAuthenticated, let overview = try? await reader.overview(), accountID == owner else { return nil }
+        return GrowthCenterFormatting.nonnegative(overview.center.value?.level ?? overview.progress.value?.level)
+    }
+
     func selfPosts() async -> CheinLoad<[L15APost]> {
         guard let session, let owner = accountID else { return .failed(message: "signed-out") }
         let accountReader: SocialAccountSessionReader = session.socialAccountReader
@@ -186,7 +195,12 @@ import SwiftUI
         guard let session, accountID != nil else { return .failed(message: "signed-out") }
         let coordinator: ProfileEditCoordinator = session.profileEditCoordinator
         guard coordinator.isConfigured else { return .failed(message: "unavailable") }
+        let open: Bool = coordinator.isLocked
         let fresh: Bool = await coordinator.load()
+        if open, !coordinator.isLocked, coordinator.messageKey != "profile.edit.saveFailed" {
+            // This read shows the save whose answer never came: its photos are saved and wait no longer.
+            retireMedia()
+        }
         guard fresh, let snapshot = coordinator.snapshot, snapshot.id == accountID else { return .failed(message: "load") }
         let phone: String
         switch snapshot.phoneDisplay {
@@ -199,8 +213,12 @@ import SwiftUI
             return L15APreference(id: id, name: name)
         }
         // The server joins them with ";" (`ProfileCasePortfolio`): split by "," two pictures were one broken address.
-        let pictures: [String] = ProfileCasePortfolio(casePics: snapshot.casePics).images
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let pictures: [String] = Self.workPictures(snapshot)
+        if let model = media, mediaAccountID == accountID,
+           model.draft.casePictureSubset?.matches(source: snapshot.casePics) == false {
+            // The saved pictures changed since: the positions chosen before would name others.
+            model.draft.casePictureSubset = nil
+        }
         let value = L15AEditableProfile(
             name: snapshot.nickname,
             intro: snapshot.introduction,
@@ -208,9 +226,15 @@ import SwiftUI
             maskedPhone: phone,
             hasContactQR: !snapshot.wechat.trimmingCharacters(in: .whitespaces).isEmpty,
             workPictureURLs: pictures,
-            preferences: preferences
+            preferences: preferences,
+            contactQRURL: Self.trimmed(snapshot.wechat)
         )
         return .loaded(value)
+    }
+
+    private static func workPictures(_ snapshot: ProfileEditSnapshot) -> [String] {
+        ProfileCasePortfolio(casePics: snapshot.casePics).images
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
     }
 
     func preferenceOptions() async -> [L15APreference] {
@@ -227,12 +251,19 @@ import SwiftUI
         guard let session, accountID != nil else { return .signedOut }
         if session.profileEditCoordinator.isLocked {
             // 重试保存 after an unknown answer: only a fresh read can tell. If it shows the save, that one is done (with
-            // its photos), and what was typed since is saved now.
-            _ = await session.profileEditCoordinator.load()
+            // its photos), and what was typed since is saved now. If not, the waiting photos and removals go out again.
+            _ = await session.profileEditCoordinator.load(resendsPhotos: true)
             guard !session.profileEditCoordinator.isLocked else { return .unknown }
-            retireMedia()
+            if session.profileEditCoordinator.messageKey != "profile.edit.saveFailed" {
+                retireMedia()
+            } else if let model = media, !Self.stillFits(model.draft, session.profileEditCoordinator.snapshot) {
+                // The profile changed elsewhere: Core refuses these photos at every try, so the page asks for them again.
+                retireMedia()
+                return .notSent
+            }
         }
-        if let model = media, mediaAccountID == accountID, !model.draft.stagedUploads.isEmpty {
+        if let model = media, mediaAccountID == accountID,
+           !model.draft.stagedUploads.isEmpty || Self.removesPhotos(model.draft) {
             return await saveWithPhotos(model: model, name: name, intro: intro, preferenceIDs: preferenceIDs)
         }
         let coordinator: ProfileEditCoordinator = session.profileEditCoordinator
@@ -270,6 +301,40 @@ import SwiftUI
         default:
             return coordinator.isLocked ? .unknown : .notSent
         }
+    }
+
+    // MARK: 昵称
+
+    /// Core gives the reader only while the app holds a nickname read approval for this member.
+    var checksNicknames: Bool {
+        session?.profileNicknameReader?.isConfigured == true
+    }
+
+    func checkNickname(_ name: String) async -> L15ANicknameCheck {
+        guard let reader = session?.profileNicknameReader else { return .failed }
+        do {
+            switch try await reader.check(name) {
+            case .available: return .available
+            case .taken: return .taken
+            case .invalid: return .invalid
+            }
+        } catch {
+            return .failed
+        }
+    }
+
+    /// The server gives one name for each cursor; three make a batch, as in the old editor.
+    func nicknameSuggestions(for name: String, after cursor: Int?) async -> L15ANicknameSuggestions? {
+        guard let reader = session?.profileNicknameReader else { return nil }
+        var names: [String] = []
+        var next: Int? = cursor
+        for _ in 0..<3 {
+            guard let offer = try? await reader.suggest(name, cursor: next) else { break }
+            if !names.contains(offer.nickname) { names.append(offer.nickname) }
+            next = offer.cursor
+            if next == nil { break }
+        }
+        return names.isEmpty ? nil : L15ANicknameSuggestions(names: names, cursor: next)
     }
 
     // MARK: 头像 / 探索作品 / 联系二维码 uploads
@@ -396,7 +461,54 @@ import SwiftUI
         let avatar: Data? = draft.avatarReplacement.map { stagedPreviews[$0.id] ?? Data() }
         let works: [Data] = draft.addedCasePictures.map { stagedPreviews[$0.id] ?? Data() }
         let qr: Data? = draft.contactQRReplacement.map { stagedPreviews[$0.id] ?? Data() }
-        return L15AStagedPhotos(avatar: avatar, workPictures: works, contactQR: qr)
+        return L15AStagedPhotos(avatar: avatar, workPictures: works, contactQR: qr,
+                                keptWorkPictures: draft.casePictureSubset?.retainedIndices,
+                                removesContactQR: draft.removesContactQR)
+    }
+
+    private static func removesPhotos(_ draft: ProfileEditDraft) -> Bool {
+        draft.removesContactQR || draft.casePictureSubset != nil
+    }
+
+    /// The waiting photos and removals were made for this profile.
+    private static func stillFits(_ draft: ProfileEditDraft, _ snapshot: ProfileEditSnapshot?) -> Bool {
+        guard let snapshot else { return false }
+        let profile: String = ProfileAvatarExact.snapshot(snapshot)
+        return draft.stagedUploads.allSatisfy { $0.receipt.target.snapshotHash == profile }
+            && draft.casePictureSubset?.matches(source: snapshot.casePics) != false
+    }
+
+    func stageWorkPictures(shown: [String], keeping: [Int], uploads: [Int]) async -> L15AWriteResult {
+        await inOrder { await self.keepWorkPictures(shown: shown, keeping: keeping, uploads: uploads) }
+    }
+
+    private func keepWorkPictures(shown: [String], keeping: [Int], uploads: [Int]) async -> L15AWriteResult {
+        guard accountID != nil else { return .signedOut }
+        guard let model: ProfileEditModel = await mediaModel(), let snapshot = model.coordinator.snapshot,
+              Self.workPictures(snapshot) == shown,
+              let subset = try? ProfileCasePictureSubset(source: snapshot.casePics, retainedIndices: keeping) else { return .notSent }
+        let waiting: [ProfileAvatarReplacement] = model.draft.addedCasePictures
+        var next: ProfileEditDraft = model.draft
+        // An empty choice is a subset too: unlike `removesCasePictures` it stays bound to the pictures the player saw.
+        next.casePictureSubset = subset.hasChanges ? subset : nil
+        for (index, picture) in waiting.enumerated() where !uploads.contains(index) {
+            next = next.removingAddedCasePicture(id: picture.id)
+        }
+        model.draft = next
+        return .done
+    }
+
+    func stageContactQRRemoval() async -> L15AWriteResult {
+        await inOrder { await self.dropContactQR() }
+    }
+
+    private func dropContactQR() async -> L15AWriteResult {
+        guard accountID != nil else { return .signedOut }
+        guard let model: ProfileEditModel = await mediaModel(), let snapshot = model.coordinator.snapshot else { return .notSent }
+        var next: ProfileEditDraft = model.draft.removingContactQRReplacement()
+        next.removesContactQR = !snapshot.wechat.isEmpty
+        model.draft = next
+        return .done
     }
 
     func discardStagedPhotos() {
@@ -533,6 +645,9 @@ import SwiftUI
     private func sendParticipant(id: String?, name: String, phone: String) async -> L15AWriteResult {
         guard let session, accountID != nil else { return .signedOut }
         let coordinator: ParticipantMutationCoordinator = session.participantCoordinator
+        let owner = coordinator.identity
+        let settled: Bool = await settleLostWrite(coordinator)
+        guard coordinator.identity == owner else { return .signedOut }
         if id == nil, let open = openCreate, open.name == name, open.phone == phone,
            coordinator.canRetryOriginalCreate(open.original) {
             // 重试保存 after an unknown answer: the same request with its own id, so the server never adds two.
@@ -546,26 +661,48 @@ import SwiftUI
                 let detail: ProfileParticipant = try await session.participantReader.profileParticipant(id: value)
                 draft = ParticipantFormDraft(detail: detail)
             } catch {
+                if case .outcomeUnknown = coordinator.state { return .unknown }
                 return .notSent
             }
+            guard coordinator.identity == owner else { return .signedOut }
         } else {
             draft = ParticipantFormDraft()
         }
         draft.fullName = name
         draft.mobilePhone = phone
         if draft.validation != nil { return .rejected(message: nil) }
-        return await participantWrite(.save(draft))
+        return await participantWrite(.save(draft), settled: settled)
     }
 
     func deleteParticipant(id: String) async -> L15AWriteResult {
         guard session != nil, accountID != nil else { return .signedOut }
         guard let value = Int(id), value > 0 else { return .notSent }
-        return await toTheEnd { await self.participantWrite(.delete(id: value)) }
+        return await toTheEnd { await self.sendDelete(id: value) }
     }
 
-    private func participantWrite(_ mutation: ParticipantMutation) async -> L15AWriteResult {
+    private func sendDelete(id: Int) async -> L15AWriteResult {
         guard let session else { return .signedOut }
         let coordinator: ParticipantMutationCoordinator = session.participantCoordinator
+        let owner = coordinator.identity
+        let settled: Bool = await settleLostWrite(coordinator)
+        guard coordinator.identity == owner else { return .signedOut }
+        return await participantWrite(.delete(id: id), settled: settled)
+    }
+
+    /// An earlier participant write without an answer locks the account until the server's state was read. True when
+    /// this read settled it. If the lock stays, Core still lets only the same content go out again, under its first id.
+    private func settleLostWrite(_ coordinator: ParticipantMutationCoordinator) async -> Bool {
+        guard case .outcomeUnknown = coordinator.state else { return false }
+        _ = await coordinator.readBackUncertainOutcome()
+        if case .outcomeUnknown = coordinator.state { return false }
+        return true
+    }
+
+    private func participantWrite(_ mutation: ParticipantMutation, settled: Bool) async -> L15AWriteResult {
+        guard let session else { return .signedOut }
+        let coordinator: ParticipantMutationCoordinator = session.participantCoordinator
+        // 重试 of a write that did arrive: the read just showed it, so nothing goes out again.
+        if settled, coordinator.readShows(mutation) { return .done }
         guard let identity = coordinator.identity else { return .signedOut }
         let confirmation: ParticipantConfirmation
         do {

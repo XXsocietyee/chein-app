@@ -104,7 +104,7 @@ class StartAndMap(unittest.TestCase):
     def test_failed_reads_are_not_empty_lists(self):
         page = read("CheinUI/Sources/L03RoamLive/RoamMapView.swift")
         load = part(page, "private func loadLive()", "private var navBar")
-        self.assertLess(load.index("guard !Task.isCancelled else {"), load.index("routesFailed ="))
+        self.assertLess(load.index("guard !Task.isCancelled, seq == liveSeq else { return }"), load.index("routesFailed ="))
         # Its line promises saved content; the live page keeps none.
         self.assertNotIn('mode = "offline"', load)
         self.assertEqual(page.count("liveFailedRow(L03"), 2)

@@ -20,6 +20,14 @@ import SwiftUI
     @State private var submissionReadback: PlayPlayerSubmissionReadback?
     @State private var teamReadback: PlayPlayerTeamReadback?
     @State private var leaderboardReadback: PlayPlayerLeaderboardReadback?
+    /// The server's outcome word for a player; the wire value itself is never shown.
+    static func outcomeKey(_ outcome: String) -> LocalizedStringKey {
+        switch outcome {
+        case "APPLIED": return "sharedPlan.outcome.applied"
+        case "FAILED": return "sharedPlan.outcome.failed"
+        default: return "playx.phase.unknown"
+        }
+    }
     /// MP role icon map (NAVIGATOR / OBSERVER / RECORDER / NEGOTIATOR / DECODER), else a star.
     static func roleSymbol(_ code: String) -> String {
         switch code {
@@ -62,7 +70,7 @@ import SwiftUI
                     HStack(spacing: CYSpacing.md) {
                         Image(systemName: Self.roleSymbol(role["roleCode"].text ?? role["code"].text ?? ""))
                             .font(.title2).foregroundStyle(CYColor.brand).accessibilityHidden(true)
-                        if let name = role["roleName"].text ?? role["name"].text { Text(verbatim: name).cyText(.cardTitle) }
+                        if let name = role["roleName"].text ?? role["name"].text ?? PlayPlayerRoleName.display(role["roleCode"].text ?? role["code"].text, locale: locale) { Text(verbatim: name).cyText(.cardTitle) }
                     }
                     if let brief = role["summary"].text ?? role["publicBrief"].text, !brief.isEmpty { Text(verbatim: brief) }
                     else { Text("playx.player.role.fallback") }
@@ -133,7 +141,7 @@ import SwiftUI
                             Button("playx.player.revealFallback") { actionReview.prepare(.reveal(nodeID: node.id), ticket: ticket) }
                                 .disabled(!canAct)
                         }
-                        if let completion = node.completionStatus { Text(verbatim: completion).cyText(.bodyCompact) }
+                        if node.completionStatus == "COMPLETED" { Text("playx.phase.completed").cyText(.bodyCompact) }
                     }
                 }
                 if let ending = projection.story["ending"].object {
@@ -144,7 +152,7 @@ import SwiftUI
                 }
                 if let receipt = model.receipt {
                     Section("playx.player.receipt") {
-                        LabeledContent("playx.state") { Text(verbatim: receipt.outcome) }
+                        LabeledContent("playx.state") { Text(Self.outcomeKey(receipt.outcome)) }
                         if let answer = receipt.result["answerReveal"].text { Text(verbatim: answer) }
                     }
                 }
@@ -220,7 +228,8 @@ import SwiftUI
     @State private var answers: [String: String] = [:]
     @State private var shanghaiDrafts: [String: String] = [:]
     @State private var toast: String?
-    @State private var actionNotice: (id: String, copied: Bool)?
+    @State private var copiedOffer: String?
+    @State private var copyTick = 0
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -243,6 +252,7 @@ import SwiftUI
             .padding(.horizontal, CYSpacing.pageHorizontal)
             .padding(.vertical, CYSpacing.lg)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(CYColor.bgPage)
         .privacySensitive()
         .cyPageTitle("playx.circle.title")
@@ -308,7 +318,15 @@ import SwiftUI
     @ViewBuilder private var loadState: some View {
         let failed = model.phase == "failed"
         if failed, let issue = model.issue, issue == .unauthorized || Self.isRejection(issue) {
-            EmptyView()
+            // The issue view above carries the reason (and 登录); a refusal can be read again here.
+            if issue != .unauthorized {
+                Button {
+                    autoOpenAttempted = false
+                    Task { await loadAndOpen() }
+                } label: { G1TJ.text("g1tj.circle.reload") }
+                    .buttonStyle(.cySecondary(fullWidth: true))
+                    .accessibilityIdentifier("playx.circle.reloadRefused")
+            }
         } else if failed || model.offers.count < 3 {
             let title: LocalizedStringKey = !failed ? "g1tj.circle.supplyClosed"
                 : autoOpenAttempted && model.offers.count >= 3 ? "g1tj.circle.openFailed"
@@ -412,6 +430,7 @@ import SwiftUI
             offerAction(offer, id: id)
             if !recorded, !locked {
                 TextField("playx.circle.note", text: noteBinding(id), axis: .vertical)
+                    .frame(minHeight: CYSpacing.minTouchTarget)
                     .accessibilityIdentifier("playx.circle.note." + id)
                 Button {
                     send(.record(offerID: id, note: notes[id] ?? ""), success: "g1tj.circle.recorded")
@@ -473,15 +492,20 @@ import SwiftUI
 
     /// MP `supplyReviewText`: the merchant's confirmation day and the days left in the 30-day review window.
     private func reviewText(_ value: String?) -> Text {
-        guard let value, value.count >= 10 else { return Text("playx.circle.review.pending") }
-        let day = String(value.prefix(10))
+        guard let review = Self.review(value) else { return Text("playx.circle.review.pending") }
+        let day = LocaleDisplay.day(review.day, locale: locale, timeZone: BeijingServerTime.beijing)
+        return Text("playx.circle.review.date \(day) \(review.remaining)")
+    }
+
+    /// The confirmation day is a server day, so it is read, counted and shown in Beijing time on every phone.
+    static func review(_ value: String?, now: Date = Date()) -> (day: Date, remaining: Int)? {
+        guard let value, value.count >= 10 else { return nil }
         let parser = ISO8601DateFormatter()
         parser.formatOptions = [.withFullDate]
-        parser.timeZone = TimeZone.current
-        guard let date = parser.date(from: day) else { return Text("playx.circle.review.pending") }
-        let age = max(0, Int(Date().timeIntervalSince(date) / 86_400))
-        let remaining = max(0, 30 - age)
-        return Text("playx.circle.review.date \(LocaleDisplay.day(date, locale: locale)) \(remaining)")
+        parser.timeZone = BeijingServerTime.beijing
+        guard let day = parser.date(from: String(value.prefix(10))) else { return nil }
+        let age = max(0, Int(now.timeIntervalSince(day) / 86_400))
+        return (day, max(0, 30 - age))
     }
 
     private func actionLabel(_ offer: PlayWireValue) -> Text {
@@ -504,28 +528,23 @@ import SwiftUI
             Link(destination: url) { Label("playx.circle.actionButton.call", systemImage: "phone") }
                 .buttonStyle(.cySecondary(fullWidth: true))
                 .accessibilityIdentifier("playx.circle.action." + id)
+        } else if value.isEmpty {
+            // Nothing to copy: the fact stands here instead of a button that can only say so.
+            Text("playx.circle.action.missing").cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                .accessibilityIdentifier("playx.circle.action.missing." + id)
         } else {
             Button {
-                if value.isEmpty {
-                    actionNotice = (id, false)
-                } else {
-                    LocalPasteboard.copy(value)
-                    actionNotice = (id, true)
-                }
+                LocalPasteboard.copy(value)
+                copiedOffer = id
+                copyTick += 1
             } label: {
                 Label { actionButtonTitle(offer) } icon: { Image(systemName: "doc.on.doc") }
             }
             .buttonStyle(.cySecondary(fullWidth: true))
-            .sensoryFeedback(.success, trigger: actionNotice?.copied == true && actionNotice?.id == id)
+            .cyHaptic(.success, trigger: copyTick, where: { (_: Int, _: Int) in copiedOffer == id })
             .accessibilityIdentifier("playx.circle.action." + id)
-            if let notice = actionNotice, notice.id == id {
-                Group {
-                    if notice.copied {
-                        Text("playx.circle.action.copied") + Text(verbatim: " · ") + actionLabel(offer)
-                    } else {
-                        Text("playx.circle.action.missing")
-                    }
-                }
+            if copiedOffer == id {
+                (Text("playx.circle.action.copied") + Text(verbatim: " · ") + actionLabel(offer))
                 .cyText(.caption).foregroundStyle(CYColor.textSecondary)
             }
         }
@@ -573,6 +592,7 @@ import SwiftUI
                             .accessibilityIdentifier("playx.circle.answer." + stage)
                         } else {
                             TextField("playx.circle.answer", text: answerBinding(stage), axis: .vertical)
+                                .frame(minHeight: CYSpacing.minTouchTarget)
                                 .accessibilityIdentifier("playx.circle.answer." + stage)
                         }
                         if stage != "CITY_KEYWORDS", card.themeCode != "SHANGHAI" {
@@ -611,7 +631,7 @@ import SwiftUI
                         .accessibilityIdentifier("playx.circle.keyword." + row.code + "." + keyword)
                     }
                 }
-                .sensoryFeedback(.selection, trigger: shanghaiDrafts[row.code])
+                .cyHaptic(.selection, trigger: shanghaiDrafts[row.code])
             }
         }
         Button("playx.circle.saveKeywords") {

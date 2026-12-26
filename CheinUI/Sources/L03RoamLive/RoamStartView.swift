@@ -20,6 +20,8 @@ struct RoamStartPage: View {
     /// Live route choices: 自由漫游 + official routes (nil = sample data: previews, CheinHost, tests).
     @State private var liveChoices: [L03StartChoice]?
     @State private var liveStarted = false
+    /// The page shows 登录: the read runs once the account is there, also when sign-in was presented over the page.
+    @State private var signInResume: String?
     /// The route read failed: only 自由漫游 is left, and the page says so with 重试.
     @State private var routesFailed = false
     /// QA-154: the open walk's saved distance (live); the banner never shows the sample 1.4 km.
@@ -66,19 +68,25 @@ struct RoamStartPage: View {
             guard phase == .active, liveChoices != nil, mode != "loading", let data = L03Wire.data, data.isSignedIn else { return }
             showWalk(data)
         }
-        .task {
-            guard isLive, !liveStarted else { return }
-            liveStarted = true
-            await loadLive()
-        }
+        .task { await readOnce() }
+        // Neither `.task` nor `.onAppear` runs again after a sign-in presented over the page (QA-546).
+        .cheinResumesAfterSignIn($signInResume) { _ in Task { await readOnce() } }
+    }
+
+    /// Whoever comes first, the page's return or the new account, starts the read; the other finds it started.
+    private func readOnce() async {
+        guard isLive, !liveStarted else { return }
+        liveStarted = true
+        await loadLive()
     }
 
     /// Sign-in, the open local walk, location permission, then the official routes as choices.
     private func loadLive() async {
         guard let data = L03Wire.data else { return }
         guard data.isSignedIn else {
-            // Read again when this page is back from 登录.
+            // Read again when this page is back from 登录, or the account arrives while it shows.
             liveStarted = false
+            signInResume = "read"
             mode = "signed-out"
             return
         }

@@ -49,21 +49,43 @@ final class ProfileEditTests: XCTestCase {
         await coordinator.save(confirmation)
         XCTAssertEqual(coordinator.snapshot?.nickname, "Confirmed Name")
     }
+    /// Old name, kept for the CI lists. Since 12-26 a read of the server's state settles the write.
     @MainActor func testUnknownOutcomeRemainsLockedAcrossNavigationAndSameAccountEpoch() async throws {
         var session: ProfileEditSession? = try .init(accountID: 901, epoch: 1, token: "fixture")
         let coordinator = ProfileEditCoordinator(service: ProfileEditSyntheticService(scenario: .unknown), currentSession: { session })
         await coordinator.load(); await coordinator.prepare(.init(name: "New"))
         let confirmation = try XCTUnwrap(coordinator.confirmation)
         await coordinator.save(confirmation)
-        XCTAssertTrue(coordinator.isLocked)
-        coordinator.leaveScreen(); await coordinator.load()
-        XCTAssertTrue(coordinator.isLocked)
+        XCTAssertTrue(coordinator.isLocked); XCTAssertEqual(coordinator.messageKey, "profile.edit.unknown")
+        coordinator.leaveScreen()
         session = nil; coordinator.synchronizeSession()
         session = try .init(accountID: 901, epoch: 2, token: "new-fixture")
-        coordinator.synchronizeSession(); await coordinator.load()
+        coordinator.synchronizeSession()
         XCTAssertTrue(coordinator.isLocked)
         await coordinator.prepare(.init(name: "Another"))
         XCTAssertNil(coordinator.confirmation)
+        // The profile still shows the old name: not saved, and the player may save again.
+        await coordinator.load()
+        XCTAssertFalse(coordinator.isLocked); XCTAssertEqual(coordinator.messageKey, "profile.edit.saveFailed")
+        await coordinator.prepare(.init(name: "Another"))
+        XCTAssertNotNil(coordinator.confirmation)
+    }
+    /// Another sign-in reads while the old save is still out: that read must not settle it.
+    @MainActor func testAReadDuringTheSaveDoesNotSettleIt() async throws {
+        var session: ProfileEditSession? = try .init(accountID: 901, epoch: 1, token: "fixture")
+        let service = ProfileReadFailureRecoveryService(); service.unknownWrite = true
+        let coordinator = ProfileEditCoordinator(service: service, currentSession: { session })
+        await coordinator.load(); await coordinator.prepare(.init(name: "New"))
+        let review = try XCTUnwrap(coordinator.confirmation)
+        service.duringSave = {
+            session = try? .init(accountID: 901, epoch: 2, token: "new-fixture")
+            await coordinator.load()
+            XCTAssertTrue(coordinator.isLocked)
+        }
+        await coordinator.save(review)
+        XCTAssertTrue(coordinator.isLocked); XCTAssertEqual(service.saveCount, 1)
+        await coordinator.load()
+        XCTAssertFalse(coordinator.isLocked); XCTAssertEqual(coordinator.messageKey, "profile.edit.saved")
     }
     @MainActor func testRejectedWriteUnlocksButDoesNotClaimSaved() async throws {
         let session = try ProfileEditSession(accountID: 901, epoch: 1, token: "fixture")
@@ -166,6 +188,7 @@ final class ProfileEditTests: XCTestCase {
         XCTAssertFalse(subject.isLocked); XCTAssertEqual(subject.messageKey, "profile.edit.saved")
         XCTAssertNil(subject.remoteMessage); XCTAssertEqual(service.saveCount, 1)
     }
+    /// Old name, kept for the CI lists. Since 12-26 a read of the server's state settles the write.
     func testUnknownWriteReadbackFailureAndMatchingRetryNeverUnlockOrResend() async throws {
         let current = try session(), service = ProfileReadFailureRecoveryService()
         service.unknownWrite = true
@@ -180,8 +203,8 @@ final class ProfileEditTests: XCTestCase {
         XCTAssertTrue(subject.isLocked); XCTAssertEqual(subject.remoteMessage, explanation)
         service.readError = nil
         await subject.load()
-        XCTAssertTrue(subject.isLocked); XCTAssertNil(subject.remoteMessage)
-        XCTAssertEqual(subject.messageKey, "profile.edit.readbackUnconfirmed")
+        XCTAssertFalse(subject.isLocked); XCTAssertNil(subject.remoteMessage)
+        XCTAssertEqual(subject.messageKey, "profile.edit.saved")
         await subject.save(review)
         XCTAssertEqual(service.saveCount, 1)
     }
@@ -256,6 +279,7 @@ final class ProfileEditTests: XCTestCase {
     var afterSaveReadError: Error?
     var beforeRead: (() -> Void)?
     var unknownWrite = false
+    var duringSave: (@MainActor () async -> Void)?
     private(set) var saveCount = 0
     private var name = "Trail Friend"
     private var introduction = "Weekend walks"
@@ -270,6 +294,7 @@ final class ProfileEditTests: XCTestCase {
     func save(_ payload: ProfileEditPayload, token: String) async throws {
         saveCount += 1
         name = payload.name; introduction = payload.introduction; tagIds = payload.tagIds
+        await duringSave?()
         readError = afterSaveReadError
         if unknownWrite { throw ProfileEditWriteError.outcomeUnknown }
     }

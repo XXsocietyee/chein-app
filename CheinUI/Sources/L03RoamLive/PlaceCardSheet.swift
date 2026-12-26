@@ -158,18 +158,26 @@ public struct PlaceCardSheet: View {
             : AnyLayout(HStackLayout(spacing: PlaceCardMetric.buttonGap))
     }
 
+    private var routeActions: [CheinPopupAction] {
+        var actions = [CheinPopupAction(PlaceCardText.appleMaps.text(lang)) { openAppleMaps() }]
+        if amapInstalled, let url = place.amapURL {
+            actions.append(CheinPopupAction(PlaceCardText.amap.text(lang)) { openURL(url) })
+        }
+        return actions
+    }
+
     @ViewBuilder private var buttons: some View {
         stackLayout {
             Button { routeMenu = true } label: {
                 PlaceCardButtonLabel(symbol: "arrow.turn.up.right", title: PlaceCardText.route.text(lang), primary: true)
             }
-            .confirmationDialog(PlaceCardText.routeMenu.text(lang), isPresented: $routeMenu, titleVisibility: .hidden) {
-                Button(PlaceCardText.appleMaps.text(lang)) { openAppleMaps() }
-                if amapInstalled, let url = place.amapURL {
-                    Button(PlaceCardText.amap.text(lang)) { openURL(url) }
-                }
-                Button(PlaceCardText.cancel.text(lang), role: .cancel) {}
-            }
+            // The menu at the button shows no title; the list of the largest text covers the button, so it names itself.
+            .cheinActions(
+                typeSize.isAccessibilitySize ? PlaceCardText.routeMenu.text(lang) : nil,
+                isPresented: $routeMenu,
+                actions: routeActions,
+                cancel: PlaceCardText.cancel.text(lang)
+            )
             if let url = place.phoneURL {
                 Button { openURL(url) } label: {
                     PlaceCardButtonLabel(symbol: "phone", title: PlaceCardText.call.text(lang), primary: false)

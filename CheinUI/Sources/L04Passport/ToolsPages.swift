@@ -3,9 +3,33 @@ import CheinDesign
 import CheinAssets
 import CheinRoute
 
+/// Two texts side by side; at the accessibility sizes one stands under the other, so neither is squeezed or cut.
+enum L04Pair {
+    static func layout(_ size: DynamicTypeSize, alignment: VerticalAlignment = .center, spacing: CGFloat? = nil) -> AnyLayout {
+        if size.isAccessibilitySize { return AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs)) }
+        return AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+    }
+}
+
+/// What the app says of a failed request: its own text in the page's language, or the server's sentence, which is Chinese.
+/// The English page shows its own line for a Chinese one (as `L15ALive.serverCopy`); the Chinese page keeps it.
+enum L04ServerLine {
+    static let notAccepted = CheinCopy(zh: "未通过", en: "Not accepted")
+
+    static func copy(_ message: String, or own: CheinCopy = notAccepted) -> CheinCopy {
+        let sentence = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !sentence.isEmpty else { return own }
+        let chinese: Bool = sentence.unicodeScalars.contains { scalar in
+            (0x3400...0x4DBF).contains(scalar.value) || (0x4E00...0x9FFF).contains(scalar.value)
+        }
+        return CheinCopy(zh: sentence, en: chinese ? own.en : sentence)
+    }
+}
+
 struct MonthlyPage: View {
     let state: String
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var session: L04Session
     @State private var mode: String
     @State private var month = 12
@@ -24,6 +48,7 @@ struct MonthlyPage: View {
     }
 
     private var liveData: L04PassportData? { l04Live(L04PassportData.self) }
+    private var accountEpoch: Int { liveData?.l04AccountEpoch ?? 0 }
     private var liveMonth: String? {
         let index = 12 - month
         guard index >= 0, index < liveMonths.count else { return nil }
@@ -54,9 +79,11 @@ struct MonthlyPage: View {
         // The live months come first, so even the signed-out month bar never shows the prototype's months.
         if liveMonths.isEmpty { liveMonths = data.l04RecapMonths() }
         guard data.l04SignedIn else {
+            liveRecap = nil
             mode = "signed-out"
             return
         }
+        let epoch = accountEpoch
         guard let key = liveMonth, let recapKind = L04LiveRecapKind(rawValue: kind) else { return }
         // Native behaviour 7: a pull to refresh keeps the shown page while it reads and when the read fails.
         let keeps = refreshing && (mode == "normal" || mode == "empty" || mode == "pending")
@@ -65,7 +92,8 @@ struct MonthlyPage: View {
             mode = "loading"
         }
         let result: CheinLoad<L04LiveRecap> = await data.l04MonthlyRecap(month: key, kind: recapKind, beforeID: nil)
-        if Task.isCancelled { return }
+        // Cancelled, or an answer for the account before.
+        if Task.isCancelled || epoch != accountEpoch { return }
         switch result {
         case .loaded(let value):
             liveRecap = value
@@ -86,12 +114,15 @@ struct MonthlyPage: View {
         guard let current = liveRecap, let before = current.nextBeforeID, let key = liveMonth,
               let recapKind = L04LiveRecapKind(rawValue: kind) else { return }
         readingMore = true
+        let epoch = accountEpoch
         Task { @MainActor in
             let result: CheinLoad<L04LiveRecap> = await data.l04MonthlyRecap(month: key, kind: recapKind, beforeID: before)
             readingMore = false
+            // Another month, kind or a refresh came first: this page, its end and its failure belong to a list that is gone.
+            guard liveMonth == key, kind == recapKind.rawValue, liveRecap?.nextBeforeID == before else { return }
+            guard epoch == accountEpoch else { return }
             switch result {
             case .loaded(let next):
-                guard liveMonth == key, kind == recapKind.rawValue else { return }
                 liveRecap = current.appending(next)
                 extra = next.nextBeforeID == nil
             case .empty:
@@ -148,7 +179,8 @@ struct MonthlyPage: View {
         // On the page's own scroll view, so the date wheels in the sheet over it never start a refresh.
         .refreshable { if liveData != nil { await loadLive(refreshing: true) } }
         .l04Fill(CheinColor.ground)
-        .task(id: "\(month)-\(kind)-\(liveTick)") { await loadLive() }
+        // The saved sign-in came back after the page opened, or another account signed in: read again.
+        .task(id: "\(month)-\(kind)-\(liveTick)-\(accountEpoch)") { await loadLive() }
     }
 
     private var monthBar: some View {
@@ -206,7 +238,8 @@ struct MonthlyPage: View {
                 .padding(.top, CheinRadius.xs / 2)
                 .padding(.bottom, CheinSpace.side)
             // `.§stats`: two equal columns (`flex: 1`) of 27 pt bold readings over 13 pt grey labels; no footnote.
-            HStack(alignment: .top, spacing: 0) {
+            let stats = L04Pair.layout(typeSize, alignment: .top, spacing: 0)
+            stats {
                 sideStat(counts[1], L04Copy.firstPlace)
                 sideStat(counts[2], L04Copy.fortune)
             }
@@ -255,52 +288,87 @@ struct MonthlyPage: View {
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinRadius.xs - 2)
-            let peak = weeks.max() ?? 0
-            HStack(alignment: .bottom, spacing: CheinRadius.xs) {
-                ForEach(weeks.indices, id: \.self) { index in
-                    let count = weeks[index]
-                    let on = selectedWeek == index || (peak > 0 && count == peak)
-                    L04Hit(haptic: .selection) {
-                        selectedWeek = index
-                        session.say(weekOutcome(index + 1, count))
-                    } label: {
-                        VStack(spacing: CheinRadius.xs - 2) {
-                            Text("\(count)")
-                                .font(.chein(.footnote, weight: .bold))
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .opacity(on ? 1 : 0)
-                            UnevenRoundedRectangle(
-                                topLeadingRadius: CheinRadius.xs / 2,
-                                bottomLeadingRadius: 0,
-                                bottomTrailingRadius: 0,
-                                topTrailingRadius: CheinRadius.xs / 2,
-                                style: .continuous
-                            )
-                                .fill(on ? CheinColor.primaryFill : CheinColor.primaryFill.opacity(0.55))
-                                // `.§bar` fills its week column (8 pt gutters), as in the reference.
-                                .frame(maxWidth: .infinity)
-                                .frame(height: barHeight(count, peak: peak))
-                            Text(weekName(index + 1).text(lang))
-                                .font(.chein(.caption))
-                                .foregroundStyle(CheinColor.textTertiary)
-                                .l04Wrap(.center)
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                        .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel(Text(weekOutcome(index + 1, count).text(lang)))
-                }
-            }
-            .padding(.top, CheinRadius.m - 2)
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinRadius.s)
-            .frame(minHeight: MonthlyChart.height)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            .padding(.horizontal, CheinSpace.side)
-            .animation(CheinMotion.push, value: kind)
-            .animation(CheinMotion.push, value: month)
-            .animation(CheinMotion.push, value: selectedWeek)
+            if typeSize.isAccessibilitySize { weekRows } else { bars }
         }
+    }
+
+    private var bars: some View {
+        let peak = weeks.max() ?? 0
+        return HStack(alignment: .bottom, spacing: CheinRadius.xs) {
+            ForEach(weeks.indices, id: \.self) { index in
+                let count = weeks[index]
+                let on = selectedWeek == index || (peak > 0 && count == peak)
+                L04Hit(haptic: .selection) {
+                    selectedWeek = index
+                    session.say(weekOutcome(index + 1, count))
+                } label: {
+                    VStack(spacing: CheinRadius.xs - 2) {
+                        Text("\(count)")
+                            .font(.chein(.footnote, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .opacity(on ? 1 : 0)
+                        UnevenRoundedRectangle(
+                            topLeadingRadius: CheinRadius.xs / 2,
+                            bottomLeadingRadius: 0,
+                            bottomTrailingRadius: 0,
+                            topTrailingRadius: CheinRadius.xs / 2,
+                            style: .continuous
+                        )
+                            .fill(on ? CheinColor.primaryFill : CheinColor.primaryFill.opacity(0.55))
+                            // `.§bar` fills its week column (8 pt gutters), as in the reference.
+                            .frame(maxWidth: .infinity)
+                            .frame(height: barHeight(count, peak: peak))
+                        Text(weekName(index + 1).text(lang))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .l04Wrap(.center)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text(weekOutcome(index + 1, count).text(lang)))
+                .accessibilityAddTraits(selectedWeek == index ? .isSelected : [])
+            }
+        }
+        .padding(.top, CheinRadius.m - 2)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinRadius.s)
+        .frame(minHeight: MonthlyChart.height)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
+        .animation(CheinMotion.push, value: kind)
+        .animation(CheinMotion.push, value: month)
+        .animation(CheinMotion.push, value: selectedWeek)
+    }
+
+    /// The largest text: a week's name is wider than its bar, so the weeks stand under each other.
+    private var weekRows: some View {
+        VStack(spacing: 0) {
+            ForEach(weeks.indices, id: \.self) { index in
+                L04Hit(haptic: .selection) {
+                    selectedWeek = index
+                    session.say(weekOutcome(index + 1, weeks[index]))
+                } label: {
+                    HStack(spacing: CheinRadius.s) {
+                        Text(weekName(index + 1).text(lang))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .l04Wrap()
+                        Spacer(minLength: CheinRadius.xs)
+                        Text("\(weeks[index])")
+                            .font(.chein(.subhead, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                    }
+                    .frame(minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text(weekOutcome(index + 1, weeks[index]).text(lang)))
+                .accessibilityAddTraits(selectedWeek == index ? .isSelected : [])
+            }
+        }
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
     }
 
     /// `.§bar` height: `count / max × 118`; an empty week keeps a hairline so the column still reads.
@@ -522,6 +590,19 @@ struct GoalsPage: View {
     }
 
     private var liveData: L04PassportData? { l04Live(L04PassportData.self) }
+    private var accountEpoch: Int { liveData?.l04AccountEpoch ?? 0 }
+
+    /// The saved sign-in came back after the page opened, or another account signed in: nothing of the account before
+    /// stays, and the goals are read again.
+    private func accountChanged() {
+        liveGoals = nil
+        goals = []
+        selectedGoalID = nil
+        askCancel = false
+        dateField = nil
+        mode = "loading"
+        liveTick += 1
+    }
 
     private var periods: [(CheinCopy, String, String)] {
         let sample = L04Data.goalPeriods
@@ -551,12 +632,14 @@ struct GoalsPage: View {
             mode = "signed-out"
             return
         }
+        let epoch = accountEpoch
         livePeriods = data.l04GoalPeriods()
         // Native behaviour 7: a pull to refresh keeps the shown page while it reads and when the read fails.
         let keeps = refreshing && (mode == "normal" || mode == "empty" || mode == "pending")
         if liveGoals == nil && mode != "creating" { mode = "loading" }
-        let result: CheinLoad<[L04LiveGoal]> = await L04GoalsRead.shared.value { await data.l04Goals() }
-        if Task.isCancelled { return }
+        let result: CheinLoad<[L04LiveGoal]> = await L04GoalsRead.shared.value(account: epoch) { await data.l04Goals() }
+        // Cancelled, or an answer for the account before.
+        if Task.isCancelled || epoch != accountEpoch { return }
         // The form was opened while this read ran: the goals under it change, the form and what is typed stay.
         let editing = mode == "creating"
         switch result {
@@ -591,7 +674,7 @@ struct GoalsPage: View {
             mode = "signed-out"
         case .failed(let message):
             session.warn()
-            session.say(CheinCopy(zh: message, en: message))
+            session.say(L04ServerLine.copy(message))
             // 以原操作重试 was refused for good: with nothing pending the button would claim a retry that sends nothing.
             let settled = mode == "pending" && liveData?.l04GoalPending == false
             if mode == "detail" || settled { mode = "normal" }
@@ -618,6 +701,15 @@ struct GoalsPage: View {
         return mode != "loading" && mode != "error" && mode != "signed-out"
     }
 
+    /// What stands open over the list: the form, or one goal.
+    private var opened: String {
+        switch mode {
+        case "creating": return "creating"
+        case "detail": return "goal-\(selectedGoalID ?? "")"
+        default: return ""
+        }
+    }
+
     private var listed: [L04Goal] {
         // Reference tools-goals@error: the list stays empty under the banner.
         if mode == "empty" || mode == "loading" || mode == "signed-out" || mode == "error" { return [] }
@@ -629,6 +721,7 @@ struct GoalsPage: View {
             // The goals list runs on a 12pt rhythm (section head, cards, 读取更多), not 30pt section gaps.
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 L04Header(title: L04Copy.goals, titleSpacing: mode == "creating" ? 0 : CheinSpace.side)
+                    .id(L04ScrollTop.anchor)
                 if mode == "error" {
                     L04Banner(text: L04Copy.goalsListUnread, actionTitle: L04Copy.retry, busy: true) {
                         if liveData != nil { liveTick += 1 } else { mode = "normal" }
@@ -642,9 +735,11 @@ struct GoalsPage: View {
                         if let data = liveData {
                             guard retrying == false else { return }
                             retrying = true
+                            let epoch = accountEpoch
                             Task { @MainActor in
                                 let result: L04LiveWrite = await data.l04RetryGoal()
                                 retrying = false
+                                guard epoch == accountEpoch else { return }
                                 if result == .done { mode = "normal" }
                                 liveWrite(result, done: L04Copy.retriedOriginal)
                             }
@@ -695,6 +790,7 @@ struct GoalsPage: View {
         }
         // On the page's own scroll view, so the date wheels in the sheet over it never start a refresh.
         .refreshable { if liveData != nil { await loadLive(refreshing: true) } }
+        .modifier(L04ScrollTop(opened: opened))
         .l04Fill(CheinColor.ground)
         .overlay(alignment: .bottomTrailing) {
             // Signed out there is nothing to create a goal for (and no live periods): no 定一个新目标.
@@ -703,6 +799,7 @@ struct GoalsPage: View {
         .overlay { cancelLayer }
         .overlay { goalDateLayer }
         .animation(CheinMotion.pop, value: askCancel)
+        .onChange(of: accountEpoch) { _, _ in accountChanged() }
         .task(id: liveTick) { await loadLive() }
     }
 
@@ -750,12 +847,13 @@ struct GoalsPage: View {
                     .foregroundStyle(CheinColor.textSecondary)
             }
             .foregroundStyle(CheinColor.textPrimary)
-            L04Bar(fraction: CGFloat(goal.progress) / CGFloat(goal.target))
+            L04Bar(fraction: CGFloat(goal.progress) / CGFloat(max(goal.target, 1)))
             Text(span(goal.start, goal.end).text(lang))
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textSecondary)
                 .l04Wrap()
-            HStack(spacing: CheinSpace.side) {
+            let buttons = L04Pair.layout(typeSize, spacing: CheinSpace.side)
+            buttons {
                 L04Hit(haptic: .selection) { mode = "normal" } label: {
                     Text(L04Copy.collapse.text(lang))
                         .font(.chein(.footnote, weight: .semibold))
@@ -785,12 +883,14 @@ struct GoalsPage: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            HStack(spacing: 0) {
+            // The two measures stand under each other at the accessibility sizes: half the width breaks their words.
+            let tabs = L04Pair.layout(typeSize, spacing: 0)
+            tabs {
                 metricTab(L04Copy.distinctRoutes, on: routesMetric) { withAnimation(reduceMotion ? nil : CheinMotion.glass) { routesMetric = true } }
                 metricTab(L04Copy.daysExplored, on: routesMetric == false) { withAnimation(reduceMotion ? nil : CheinMotion.glass) { routesMetric = false } }
             }
             .padding(CheinRadius.xs / 2)
-            .background(CheinColor.surface, in: Capsule())
+            .background(CheinColor.surface, in: typeSize.isAccessibilitySize ? AnyShape(CheinRadius.continuous(CheinRadius.l)) : AnyShape(Capsule()))
             let stepper = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(spacing: CheinRadius.xs))
                 : AnyLayout(HStackLayout(spacing: 28))
@@ -909,7 +1009,7 @@ struct GoalsPage: View {
     }
 
     private func step(_ label: CheinCopy, _ delta: Int) -> some View {
-        L04Hit(haptic: .selection) { target = min(99, max(1, target + delta)) } label: {
+        L04Hit(haptic: .selection) { target = L04GoalTarget.step(target, by: delta) } label: {
             Text(delta < 0 ? "−" : "+")
                 .font(.chein(.title1))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -917,6 +1017,7 @@ struct GoalsPage: View {
                 .background(CheinColor.secondaryFill, in: Circle())
         }
         .accessibilityLabel(Text(label.text(lang)))
+        .accessibilityValue(Text("\(target)"))
     }
 
     private var header: some View {
@@ -940,12 +1041,13 @@ struct GoalsPage: View {
             mode = "detail"
         } label: {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
-                HStack {
+                let head = L04Pair.layout(typeSize)
+                head {
                     Text(goalTitle(goal).text(lang))
                         .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .l04Wrap()
-                    Spacer(minLength: CheinSpace.side)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: CheinSpace.side) }
                     Text(goal.status.text(lang))
                         .font(.chein(.caption, weight: .semibold))
                         .foregroundStyle(goal.tone.color)
@@ -995,9 +1097,11 @@ struct GoalsPage: View {
             guard let goal = selectedGoal, cancelling == false else { return }
             let id = goal.id
             cancelling = true
+            let epoch = accountEpoch
             Task { @MainActor in
                 let result: L04LiveWrite = await data.l04CancelGoal(id: id)
                 cancelling = false
+                guard epoch == accountEpoch else { return }
                 if result == .done { withAnimation(CheinMotion.push) { mode = "normal" } }
                 liveWrite(result, done: L04Copy.goalCancelled)
             }
@@ -1019,9 +1123,12 @@ struct GoalsPage: View {
             let goalTarget = target
             let start = startDate
             let end = endDate
+            let epoch = accountEpoch
             Task { @MainActor in
                 let result: L04LiveWrite = await data.l04CreateGoal(routes: routes, target: goalTarget, start: start, endExclusive: end)
                 creating = false
+                // Another account signed in meanwhile: the answer is not about its goals.
+                guard epoch == accountEpoch else { return }
                 if result == .done { mode = "normal" }
                 liveWrite(result, done: L04Copy.goalCreated)
             }
@@ -1040,21 +1147,46 @@ struct GoalsPage: View {
     }
 }
 
+/// The form and the open goal stand at the top of the page. Opened from a card or from + further down a long list they
+/// were out of sight, and the tap seemed to do nothing: the page goes to them.
+private struct L04ScrollTop: ViewModifier {
+    static let anchor = "l04-top"
+    let opened: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            content.onChange(of: opened) { _, now in
+                guard now.isEmpty == false else { return }
+                withAnimation(reduceMotion ? nil : CheinMotion.push) { proxy.scrollTo(Self.anchor, anchor: .top) }
+            }
+        }
+    }
+}
+
 /// The goals read outlives the page that asked for it. The app keeps one goals coordinator per account, and a read
 /// cancelled with its page left that coordinator loading for ever: the page then said 还没有探索目标 without asking the
-/// server, and no goal could be created. A page opened again while the read runs waits for the same answer.
+/// server, and no goal could be created. A page opened again while the read runs waits for the same answer; one opened
+/// for another account (`account`: the epoch of its page) never does.
 @MainActor final class L04GoalsRead {
     static let shared = L04GoalsRead()
     private var running: Task<CheinLoad<[L04LiveGoal]>, Never>?
+    private var account = 0
 
-    func value(_ read: @escaping @MainActor () async -> CheinLoad<[L04LiveGoal]>) async -> CheinLoad<[L04LiveGoal]> {
-        if let running { return await running.value }
+    func value(account: Int = 0, _ read: @escaping @MainActor () async -> CheinLoad<[L04LiveGoal]>) async -> CheinLoad<[L04LiveGoal]> {
+        if let running, self.account == account { return await running.value }
         let task = Task { @MainActor in await read() }
         running = task
+        self.account = account
         let result = await task.value
-        running = nil
+        if running == task { running = nil }
         return result
     }
+}
+
+/// `gStep` of the prototype and the server: 1 to 100.
+enum L04GoalTarget {
+    static func step(_ target: Int, by delta: Int) -> Int { min(100, max(1, target + delta)) }
 }
 
 /// Maps live goals onto the prototype goal cards.
@@ -1108,6 +1240,8 @@ struct AnniversaryPage: View {
     @State private var livePicked = false
     @State private var liveTick = 0
     @State private var liveReadingMore = false
+    /// The `liveTick` whose list is on the page.
+    @State private var shownTick: Int?
 
     init(state: String) {
         self.state = state
@@ -1126,6 +1260,7 @@ struct AnniversaryPage: View {
     }
 
     private var liveData: L04PassportData? { l04Live(L04PassportData.self) }
+    private var accountEpoch: Int { liveData?.l04AccountEpoch ?? 0 }
 
     private func loadLive(refreshing: Bool = false) async {
         guard let data = liveData else { return }
@@ -1133,18 +1268,21 @@ struct AnniversaryPage: View {
             mode = "signed-out"
             return
         }
+        let epoch = accountEpoch
         let pair = monthDay
         // Native behaviour 7: a pull to refresh keeps the shown page while it reads and when the read fails.
         let keeps = refreshing && (mode == "normal" || mode == "empty" || mode == "pending")
         if !keeps { mode = "loading" }
         let result: CheinLoad<L04LiveAnniversary> = await data.l04Anniversary(
             month: livePicked ? pair.0 : nil, day: livePicked ? pair.1 : nil, cursor: nil)
-        if Task.isCancelled { return }
+        // Cancelled, or an answer for the account before.
+        if Task.isCancelled || epoch != accountEpoch { return }
         switch result {
         case .loaded(let value):
             day = String(format: "%04d-%02d-%02d", value.referenceYear, value.month, value.day)
             liveItems = value.items
             liveCursor = value.nextCursor
+            shownTick = liveTick
             if value.items.isEmpty {
                 // A day with no memories is the prototype `empty` state, not a bare 读取更多.
                 mode = "empty"
@@ -1171,12 +1309,14 @@ struct AnniversaryPage: View {
         liveReadingMore = true
         let pair = monthDay
         let picked = livePicked
+        let epoch = accountEpoch
         Task { @MainActor in
             let result: CheinLoad<L04LiveAnniversary> = await data.l04Anniversary(
                 month: picked ? pair.0 : nil, day: picked ? pair.1 : nil, cursor: cursor)
             liveReadingMore = false
             // 换一天 or a refresh came first: this page belongs to a list that is no longer shown.
             guard liveCursor == cursor, livePicked == picked, monthDay == pair else { return }
+            guard epoch == accountEpoch else { return }
             switch result {
             case .loaded(let value):
                 let current = liveItems ?? []
@@ -1252,6 +1392,8 @@ struct AnniversaryPage: View {
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .l04Shimmer()
+                    .accessibilityElement()
+                    .accessibilityLabel(Text(L04Copy.loading.text(lang)))
                 }
                 if mode == "normal", let liveItems {
                     ForEach(Array(liveItems.enumerated()), id: \.element.id) { index, item in
@@ -1321,7 +1463,19 @@ struct AnniversaryPage: View {
                 }
             }
         }
-        .task(id: liveTick) { await loadLive() }
+        // The saved sign-in came back after the page opened, or another account signed in: read again.
+        .onChange(of: accountEpoch) { _, _ in
+            liveItems = nil
+            liveCursor = nil
+            shownTick = nil
+            mode = "loading"
+            liveTick += 1
+        }
+        .task(id: liveTick) {
+            // Back from 查看路线 the list stays, with every page read so far and the player's place in it.
+            if shownTick == liveTick, mode == "normal", liveData?.l04SignedIn == true { return }
+            await loadLive()
+        }
     }
 
     private var heading: String {
@@ -1381,6 +1535,8 @@ struct AnniversaryPage: View {
                     } label: {
                         L04AnnPill(title: L04Copy.viewRoute.text(lang))
                     }
+                    // Every card has the same button: VoiceOver says of which route it is.
+                    .accessibilityLabel(Text("\(L04Copy.viewRoute.text(lang)), \(title.text(lang))"))
                     .padding(.top, CheinRadius.xs * 3 / 4)
                 }
             }
@@ -1423,6 +1579,7 @@ struct AnniversaryPage: View {
 struct ExportPage: View {
     let state: String
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var session: L04Session
     @State private var mode: String
     @State private var range = 0
@@ -1437,6 +1594,8 @@ struct ExportPage: View {
     @State private var liveRanges: [L04LiveRange] = []
     /// 准备导出 was sent and has not answered: the range is fixed until it does, and no second request starts.
     @State private var preparing = false
+    /// The part being read. It outlives the page's own task: a page shown again while it runs waits for this answer.
+    @State private var partRead: Task<L04LiveExportStep, Never>?
 
     init(state: String) {
         self.state = state
@@ -1447,6 +1606,19 @@ struct ExportPage: View {
     }
 
     private var liveData: L04PassportData? { l04Live(L04PassportData.self) }
+    private var accountEpoch: Int { liveData?.l04AccountEpoch ?? 0 }
+
+    /// The saved sign-in came back after the page opened, or another account signed in: 准备导出 works again, and
+    /// nothing prepared for the account before stays.
+    private func accountChanged() {
+        partRead = nil
+        liveFile = nil
+        liveTotal = nil
+        read = 0
+        shareOpen = false
+        mode = "normal"
+        setUpLive()
+    }
     private var total: Int {
         if mode == "no-records" { return 0 }
         if liveData != nil { return liveTotal ?? 0 }
@@ -1514,12 +1686,13 @@ struct ExportPage: View {
             session.warn()
             mode = L04ExportFlow.afterFailure(mode, total: liveTotal)
             // The reason of a refused prepare (more than 366 days, for one): 重试 alone cannot tell it.
-            if mode == "error" { session.say(CheinCopy(zh: message, en: message)) }
+            if mode == "error" { session.say(L04ServerLine.copy(message)) }
         }
     }
 
     private func prepareLive(_ data: L04PassportData) {
-        guard preparing == false else { return }
+        // 重试 and 准备导出 each wait 0.9 s before they send: the later of the two finds the export prepared already.
+        guard preparing == false, choosing else { return }
         if endDate <= startDate {
             session.warn()
             session.say(L04Copy.endAfterStart)
@@ -1530,11 +1703,14 @@ struct ExportPage: View {
         read = 0
         liveTotal = nil
         liveFile = nil
+        partRead = nil
         let start = startDate
         let end = endDate
+        let epoch = accountEpoch
         Task { @MainActor in
             let step: L04LiveExportStep = await data.l04PrepareExport(start: start, endExclusive: end)
             preparing = false
+            guard epoch == accountEpoch else { return }
             apply(step)
         }
     }
@@ -1606,6 +1782,7 @@ struct ExportPage: View {
         .overlay { shareLayer }
         .task(id: mode) { await readForward() }
         .task { setUpLive() }
+        .onChange(of: accountEpoch) { _, _ in accountChanged() }
         .animation(CheinMotion.push, value: mode)
     }
 
@@ -1613,15 +1790,19 @@ struct ExportPage: View {
     private func rangeRow(_ title: CheinCopy, value: String, action: @escaping () -> Void) -> some View {
         L04Hit(haptic: .selection, action: action) {
             HStack(spacing: CheinRadius.s) {
-                Text(title.text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
-                    .l04Wrap()
-                Spacer(minLength: CheinRadius.xs)
-                Text(verbatim: value)
-                    .font(.chein(.subhead))
-                    .monospacedDigit()
-                    .foregroundStyle(CheinColor.textSecondary)
+                let texts = L04Pair.layout(typeSize, spacing: CheinRadius.s)
+                texts {
+                    Text(title.text(lang))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
+                        .l04Wrap()
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.xs) }
+                    Text(verbatim: value)
+                        .font(.chein(.subhead))
+                        .monospacedDigit()
+                        .foregroundStyle(CheinColor.textSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
@@ -1673,13 +1854,14 @@ struct ExportPage: View {
 
     private var progressCard: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            HStack(alignment: .firstTextBaseline) {
+            let figures = L04Pair.layout(typeSize, alignment: .firstTextBaseline)
+            figures {
                 Text("\(percent)%")
                     .font(L04Font(.largeTitle, weight: .black, italic: true))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Counter(percent)
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 Text(readLabel(read, total).text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
@@ -1696,15 +1878,18 @@ struct ExportPage: View {
     }
 
     private var fileCard: some View {
-        HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
+        let card = L04Pair.layout(typeSize, spacing: CheinRadius.s + CheinRadius.xs / 4)
+        return card {
             Text(L04Copy.explorationLog.text(lang))
                 .font(.chein(.caption, weight: .bold))
                 .foregroundStyle(CheinColor.primaryText)
                 .l04Wrap(.center)
                 .padding(CheinRadius.xs / 2)
-                .frame(width: CheinSpace.cta - CheinRadius.xs)
+                // One character of the largest text is wider than the tile: there it takes the width it needs.
+                .frame(width: typeSize.isAccessibilitySize ? nil : CheinSpace.cta - CheinRadius.xs)
                 .frame(minHeight: CheinSpace.fieldHeight)
                 .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 Text(fileTitle(range).text(lang))
                     .font(.chein(.body, weight: .bold))
@@ -1714,11 +1899,13 @@ struct ExportPage: View {
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
             }
-            Spacer(minLength: 0)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var actions: some View {
@@ -1774,9 +1961,13 @@ struct ExportPage: View {
             // Read chunk after chunk until the snapshot is complete or a step needs the player.
             while mode == "reading" {
                 // Not cancelled with the page: a cancelled part leaves the app's reader "reading" for good. The part is
-                // kept there, and the page goes on with the next one when it is shown again.
-                let step: L04LiveExportStep = await Task { @MainActor in await data.l04ReadExport() }.value
+                // kept there, and the page goes on with the next one when it is shown again. A page shown again before
+                // the answer takes that same answer: a second request would find the reader busy and end in 导出未完成.
+                let part = partRead ?? Task { @MainActor in await data.l04ReadExport() }
+                partRead = part
+                let step: L04LiveExportStep = await part.value
                 if Task.isCancelled { return }
+                partRead = nil
                 if case .prepared = step {
                     apply(step)
                     continue
@@ -1889,13 +2080,13 @@ struct L04DateSheet: View {
                     .frame(height: row)
                     .allowsHitTesting(false)
                 HStack(alignment: .top, spacing: 0) {
-                    L04Wheel(id: "y", values: Array(2023...2028), selection: $year, row: row, pad: pad) { value in
+                    L04Wheel(id: "y", name: L04Copy.c("年份", "Year"), values: Array(2023...2028), selection: $year, row: row, pad: pad) { value in
                         yearCopy(value).text(lang)
                     }
-                    L04Wheel(id: "m", values: Array(1...12), selection: $month, row: row, pad: pad) { value in
+                    L04Wheel(id: "m", name: L04Copy.c("月份", "Month"), values: Array(1...12), selection: $month, row: row, pad: pad) { value in
                         monthCopy(value).text(lang)
                     }
-                    L04Wheel(id: "d", values: Array(1...31), selection: $day, row: row, pad: pad) { value in
+                    L04Wheel(id: "d", name: L04Copy.c("日期", "Day"), values: Array(1...31), selection: $day, row: row, pad: pad) { value in
                         dayCopy(value).text(lang)
                     }
                 }
@@ -1912,7 +2103,7 @@ struct L04DateSheet: View {
                     )
                 )
             }
-            .frame(height: CheinSpace.rowHeight * 3 + CheinSpace.sectionTop)
+            .frame(height: L04WheelBand.height)
             .padding(.horizontal, CheinSpace.side)
         }
         .padding(.vertical, CheinSpace.side)
@@ -1922,7 +2113,7 @@ struct L04DateSheet: View {
 
     /// One wheel row grows with Dynamic Type (title3), so a large year or month is never cut.
     @ScaledMetric(relativeTo: .title3) private var row: CGFloat = CheinSpace.titleToContent + CheinRadius.s
-    private var pad: CGFloat { CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.xs / 2 }
+    private var pad: CGFloat { L04WheelBand.pad(row: row) }
 
     private var formatted: String {
         String(format: "%04d-%02d-%02d", year, month, min(day, maxDay))
@@ -2004,14 +2195,23 @@ struct L04DateSheet: View {
 
 }
 
+/// The three wheels of the date sheet: the space above the first value leaves the chosen one in the middle, under the
+/// lighter band, also when the rows have grown with the text.
+enum L04WheelBand {
+    static var height: CGFloat { CheinSpace.rowHeight * 3 + CheinSpace.sectionTop }
+    static func pad(row: CGFloat) -> CGFloat { max(0, (height - row) / 2) }
+}
+
 private struct L04Wheel: View {
     let id: String
+    let name: CheinCopy
     let values: [Int]
     @Binding var selection: Int
     let row: CGFloat
     let pad: CGFloat
     let label: (Int) -> String
     @State private var live = false
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -2022,7 +2222,9 @@ private struct L04Wheel: View {
                         Text(label(value))
                             .font(.chein(.title3))
                             .foregroundStyle(CheinColor.textPrimary)
-                            .l04Wrap(.center)
+                            // A row is one line high: a long month at the largest text gets smaller, never cut.
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.4)
                             .frame(maxWidth: .infinity)
                             .frame(height: row)
                             .id(value)
@@ -2054,7 +2256,8 @@ private struct L04Wheel: View {
                 if selection != next { selection = next }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(label(selection)))
+            .accessibilityLabel(Text(name.text(lang)))
+            .accessibilityValue(Text(label(selection)))
             .accessibilityAdjustableAction { direction in
                 guard let index = values.firstIndex(of: selection) else { return }
                 let nextIndex = direction == .increment ? index + 1 : index - 1
@@ -2188,12 +2391,14 @@ struct L04ShareSurface: View {
 /// `.§pill`: 32pt tall, 14pt in, 600 13px on 12% white — drawn inside a 44pt hit area.
 fileprivate struct L04AnnPill: View {
     let title: String
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Text(title)
             .font(.chein(.footnote, weight: .semibold))
             .foregroundStyle(CheinColor.textPrimary)
-            .lineLimit(1)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+            .multilineTextAlignment(.center)
             .padding(.horizontal, CheinRadius.s + CheinRadius.xs / 4)
             .frame(minHeight: CheinSpace.sectionTop + CheinRadius.xs / 4)
             .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())

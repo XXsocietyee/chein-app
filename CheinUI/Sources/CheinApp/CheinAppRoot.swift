@@ -83,9 +83,9 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .messages: AnyView(L06MessagesScreen(pageID: id, state: state, params: params))
         case .discord: AnyView(L07DiscordRoot(pageID: id, state: state))
         case .clubs: AnyView(L08Screen(pageID: id, state: state, params: params))
-        // Office pages read the ids of their link (club, session, member, check-in), digits only.
+        // Office pages read the ids of their link (club, session, member, check-in), digits only (`L09RootParams`).
         case .clubOffice where L09ClubOffice.readsRouteIDs:
-            AnyView(L09ClubOffice.screen(id: id, state: state, params: L09ClubOffice.routeParams(params)))
+            AnyView(L09ClubOffice.screen(id: id, state: state, params: L09RootParams.filter(id, params)))
         case .clubOffice:
             // 队伍状态 reads the session the director opened; other office pages keep their own link handling.
             AnyView(L09ClubOffice.screen(id: id, state: state, params: id == "club-live-board" ? params.filter { $0.key == "activityId" } : id == "station-codes" ? params.filter { ["sessionId", "activityId"].contains($0.key) } : [:]))
@@ -98,7 +98,7 @@ public enum CheinLane: String, CaseIterable, Sendable {
                 state: state,
                 params: L13RootParams.filter(id, params)
             ))
-        case .wallet: AnyView(L14Screen(pageID: id, state: state, lang: lang))
+        case .wallet: AnyView(L14Screen(pageID: id, state: state, lang: lang, params: L14RootParams.filter(id, params)))
         case .account: AnyView(L15AccountScreen(pageID: id, state: state, params: params, lang: lang))
         case .growth:
             // QA-256: a live profile's 举报 carries the server member id; the report page submits against it.
@@ -182,14 +182,19 @@ enum L20RootParams {
 
 /// Which push params reach an L10 page from the root router (links-next-1224): team-join's and my-teams' `code` (a
 /// team code: both pages look the invitation up and the player joins in its sheet; the app's link table hands a code
-/// over only in the form Core's join-code rule gives, the same check the page's live adapter makes), and the topic id
-/// of the two 项目 console pages the club office opens (#935). Every other L10 page gets no params.
+/// over only in the form Core's join-code rule gives, the same check the page's live adapter makes), the topic id
+/// of the two 项目 console pages the club office opens (#935), and params-1226: the team of team-detail and what
+/// team-create starts with. Every other L10 page gets no params.
 enum L10RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
         let keys: [String]
         switch id {
         case "team-join", "my-teams": keys = ["code"]
         case "club-topic-detail", "club-topic-story": keys = ["topicId"]
+        // The team a row of another lane opens (附近队伍, an invitation, 群资料), and the size and visibility 创建队伍 starts
+        // with; `L10TeamsRoot` reads both names.
+        case "team-detail": keys = ["teamId"]
+        case "team-create": keys = ["size", "inviteOnly"]
         default: return [:]
         }
         return params.filter { (entry: (key: String, value: String)) -> Bool in keys.contains(entry.key) }
@@ -197,13 +202,16 @@ enum L10RootParams {
 }
 
 /// Which push params reach an L04 page from the root router: citynode-code's `poiId` (as before) and roam-record's
-/// `ts` (std-roam-1223: 查看本次记录 at the end of a walk names the record; the live page reads it, `L04RecordData`).
+/// `ts` (std-roam-1223: 查看本次记录 at the end of a walk names the record; the live page reads it, `L04RecordData`),
+/// and city-stamp's place and kind.
 enum L04RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
         let keys: [String]
         switch id {
         case "citynode-code": keys = ["poiId"]
         case "roam-record": keys = ["ts"]
+        // params-1226: 写一张城市签 after a place challenge: the place's name stands on the stamp, `kind` names the page.
+        case "city-stamp": keys = ["kind", "place"]
         default: return [:]
         }
         return params.filter { (entry: (key: String, value: String)) -> Bool in keys.contains(entry.key) }
@@ -214,13 +222,18 @@ enum L04RootParams {
 /// desc), and the topic / node / partner ids the live merchant and pricing pages need (wave 3 L18-merchant).
 /// play-session's scope from the pushing lane (票夹 开始游戏: the vetted `topicId` / `activityId`). Without it the
 /// live play has nothing to read and shows 链接已失效. A `registrationId` (plain digits) comes along only with a scope:
-/// the finish page hands it to journey-report for its 同行席位 row; it never opens or selects a play.
+/// the finish page hands it to journey-report for its 同行席位 row, and a shop stop shows its code; it never opens or
+/// selects a play. An `inviteCode` (同行) comes along only with a topic; L19 checks its form and tries it once.
 enum L19RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
+        // params-1226: play-nav (samples only) draws the way `tn` names: the shop, the station, the team or the place.
+        if id == "play-nav" { return params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == "tn" } }
         guard id == "play-session" else { return [:] }
         let scope = params.filter { (entry: (key: String, value: String)) -> Bool in ["activityId", "topicId"].contains(entry.key) }
         guard !scope.isEmpty else { return [:] }
-        return scope.merging(L05SeatsAsk.params(params)) { kept, _ in kept }
+        var kept = scope.merging(L05SeatsAsk.params(params)) { first, _ in first }
+        if scope["topicId"] != nil, scope["activityId"] == nil, let code = params["inviteCode"] { kept["inviteCode"] = code }
+        return kept
     }
 }
 
@@ -238,6 +251,30 @@ enum L13RootParams {
     }
 }
 
+/// params-1226: the ids of an office page (`L09ClubOffice.routeParams`, digits only), and for the roster of one session its
+/// date line (`when`), which the club page hands over and club-event-ops shows. No link sends it.
+enum L09RootParams {
+    static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
+        let ids: [String: String] = L09ClubOffice.routeParams(params)
+        guard id == "club-event-ops", let when = params["when"], !when.isEmpty else { return ids }
+        return ids.merging(["when": when]) { kept, _ in kept }
+    }
+}
+
+/// params-1226: which push params reach an L14 page: the order 申请开票 starts with (order-detail › 去申请) and the invoice
+/// invoice-detail shows. Without them the form opened with nothing ticked and the invoice with 缺少参数.
+enum L14RootParams {
+    static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
+        let keys: [String]
+        switch id {
+        case "invoice-apply": keys = ["order"]
+        case "invoice-detail": keys = ["id"]
+        default: return [:]
+        }
+        return params.filter { (entry: (key: String, value: String)) -> Bool in keys.contains(entry.key) }
+    }
+}
+
 enum L18RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
         let keys: Set<String>
@@ -251,6 +288,8 @@ enum L18RootParams {
         case "template-editor": keys = ["id", "scope", "from", "copy", "game"]
         case "topic-merchant-info", "topic-merchant-apply", "topic-pricing-partner":
             keys = ["topicId", "topic", "id", "nodeId", "node", "toId", "toType", "registrationId"]
+        // params-1226: 定价 names its theme (`id` from 我的项目 and the club page, `topicId` from the mini-program link).
+        case "topic-pricing": keys = ["id", "topicId"]
         default: keys = []
         }
         return params.filter { (entry: (key: String, value: String)) -> Bool in keys.contains(entry.key) }

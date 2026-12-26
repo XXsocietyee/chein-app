@@ -46,28 +46,8 @@ enum L16Format {
 }
 
 enum L16Outside {
-    static func message(for pageID: String) -> CheinCopy {
-        switch pageID {
-        case "login":
-            CheinCopy(zh: "已打开登录", en: "Opened sign-in")
-        case "roam":
-            CheinCopy(zh: "已打开漫游", en: "Opened Roam")
-        case "play-session":
-            CheinCopy(zh: "已打开对局", en: "Opened the run")
-        case "play-hub":
-            CheinCopy(zh: "已打开玩法", en: "Opened games")
-        case "city-stamp":
-            CheinCopy(zh: "已打开邮票册", en: "Opened the stamp album")
-        case "roam-passport":
-            CheinCopy(zh: "已打开漫游护照", en: "Opened the roam passport")
-        case "user-profile":
-            CheinCopy(zh: "已打开个人主页", en: "Opened the profile")
-        case "points-history":
-            CheinCopy(zh: "已打开积分明细", en: "Opened points history")
-        default:
-            CheinCopy(zh: "已打开下一页", en: "Opened the next page")
-        }
-    }
+    /// A page the app cannot open says so; it never says it was opened.
+    static let cannotOpen = CheinCopy(zh: "暂时无法打开", en: "Can't open this yet")
 }
 
 struct L16Dest: Identifiable {
@@ -77,6 +57,14 @@ struct L16Dest: Identifiable {
     var param: String?
     /// QA-256: the server member a `report` page reports (from a live profile). A label in `param` never is one.
     var memberID: Int? = nil
+    /// Further ids for another lane's page (`play-session` reads `topicId`); empty hands `param` over as `id`.
+    var params: [String: String] = [:]
+
+    /// The theme a `character` page was opened with: digits only, else nil.
+    var characterTopic: String? {
+        guard pageID == "character", let raw = param, let topic = Int(raw), topic > 0, String(topic) == raw else { return nil }
+        return raw
+    }
 
     /// Only the host can supply the campaign, participation or appeal record.
     var growthSessionID: String? {
@@ -105,9 +93,10 @@ struct L16Dest: Identifiable {
     var liveTargetID: String? {
         switch pageID {
         case "video-bounty", "appeal", "badge-3d": pageID
-        // Role card and orient score are reached from a participation (topic + activity); the live entry is the
-        // native participation list, as the old bridge did (no participation id reaches this lane).
-        case "orient-score", "character": "participation-list"
+        // The role card belongs to a theme. Without its id, and for the orient score (topic + activity), the live entry
+        // is the native participation list, as the old bridge did.
+        case "character": characterTopic == nil ? "participation-list" : pageID
+        case "orient-score": "participation-list"
         case "collection-book": growthSessionID
         default: nil
         }
@@ -167,13 +156,13 @@ final class L16Bus: ObservableObject {
 
     func closeDialog() { dialog = nil }
 
-    func push(_ pageID: String, state: String = "normal", param: String? = nil, lang: CheinLang) {
+    func push(_ pageID: String, state: String = "normal", param: String? = nil, params: [String: String] = [:], lang: CheinLang) {
         let id = CheinLink.to(pageID)
         if L16Growth.pages.contains(where: { $0.id == id }) || CheinRoute.canOpen(id) {
-            pending = L16Dest(pageID: id, state: state, param: param)
+            pending = L16Dest(pageID: id, state: state, param: param, params: params)
             pushToken += 1
         } else {
-            say(L16Outside.message(for: id), lang: lang)
+            say(L16Outside.cannotOpen, lang: lang)
         }
     }
 
@@ -1369,15 +1358,18 @@ public struct L16Screen: View {
     public init(pageID: String, state: String = "normal", param: String? = nil, memberID: Int? = nil) {
         var shown = state
         var member = memberID
+        var subject = param
         #if DEBUG
         // `<page>@live` (CheinHost, previews): the page's live view with scripted answers (L16LiveSample.swift).
         if state == "live", CheinData.samplesAllowed {
             L16LiveSample.install()
             shown = "normal"
             if pageID == "report" { member = member ?? L16LiveSample.reportedMember }
+            if pageID == "character" { subject = subject ?? L16LiveSample.characterTopic }
+            if pageID == "report-detail" { subject = subject ?? L16LiveSample.decidedReport }
         }
         #endif
-        _stack = State(initialValue: [L16Dest(pageID: pageID, state: shown, param: param, memberID: member)])
+        _stack = State(initialValue: [L16Dest(pageID: pageID, state: shown, param: subject, memberID: member)])
     }
 
     public var body: some View {
@@ -1477,7 +1469,7 @@ public struct L16Screen: View {
     private func localPage(_ dest: L16Dest) -> some View {
         switch dest.pageID {
         case "character":
-            CharacterPage(state: dest.state)
+            CharacterPage(state: dest.state, topicID: dest.characterTopic)
         case "orient-score":
             OrientScorePage(state: dest.state)
         case "badges":
@@ -1501,7 +1493,7 @@ public struct L16Screen: View {
         case "invite":
             InvitePage(state: dest.state)
         default:
-            CheinRoutedPage(id: dest.pageID, state: dest.state, params: dest.param.map { ["id": $0] } ?? [:]) {
+            CheinRoutedPage(id: dest.pageID, state: dest.state, params: dest.params.isEmpty ? dest.param.map { ["id": $0] } ?? [:] : dest.params) {
                 L16Status(
                     symbol: "questionmark",
                     title: CheinCopy(zh: "页面未完成", en: "This page is not ready"),

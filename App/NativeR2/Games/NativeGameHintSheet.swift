@@ -23,6 +23,21 @@ import SwiftUI
     var body: some View {
         NavigationStack {
             List {
+                if model.readFailed {
+                    Section {
+                        CYSectionFailure(offline: true) {
+                            Text("cy.kit.offline.title")
+                        } actions: {
+                            Button("action.retry") {
+                                guard !model.busy else { return }
+                                Task { await model.load(); model.markSavedRequests() }
+                            }
+                            .disabled(model.busy)
+                            .accessibilityIdentifier("playHelp.offline.retry")
+                        }
+                        .accessibilityIdentifier("playHelp.offline")
+                    }
+                }
                 // MP play-help order: 本局剩余免费 N 次 · layer rows · notice · 分数明细 · 跳过，继续剧情 · 这一站有问题.
                 if !model.rows.isEmpty {
                     Section {
@@ -42,8 +57,8 @@ import SwiftUI
                 }
                 if let notice = model.notice {
                     Section {
-                        Label { noticeText(notice) } icon: { Image(systemName: "exclamationmark.triangle") }
-                            .foregroundStyle(CYColor.dangerText)
+                        Label { noticeText(notice) } icon: { Image(systemName: PlayHelpLadderPanel.isWaiting(notice) ? "clock" : "exclamationmark.triangle") }
+                            .foregroundStyle(PlayHelpLadderPanel.isWaiting(notice) ? CYColor.textSecondary : CYColor.dangerText)
                             .accessibilityIdentifier("playHelp.notice")
                     }
                 }
@@ -71,7 +86,9 @@ import SwiftUI
                 onPrimary: {
                     let level = confirmLevel
                     confirmLevel = nil
-                    if let level { use(level) }
+                    guard let level, let row = model.row(level) else { return }
+                    // r17 #9: a free ANSWER row confirmed its zero score; it still charges like every free unlock.
+                    if row.state == .free, !row.pending { startCharge(row) } else { use(level) }
                 },
                 onSecondary: { confirmLevel = nil }
             )
@@ -120,8 +137,8 @@ import SwiftUI
     }
 
     private func layerRow(_ row: PlayHelpRow) -> some View {
-        Button { tap(row) } label: {
-            VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 6) {
+            Button { tap(row) } label: {
                 LabeledContent {
                     if model.busyLevel == row.level {
                         ProgressView().accessibilityLabel(Text("playHelp.sending"))
@@ -131,8 +148,17 @@ import SwiftUI
                 } label: {
                     Text(LocalizedStringKey(row.typeLabelKey)).foregroundStyle(.primary)
                 }
-                // r17 #10 ladder v2: level and topic exactly as the server sends them.
-                if let tag = row.tag { Text(verbatim: tag).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("playHelp.tag.\(row.level)") }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            // 重看 on a row whose content is already shown has nothing to show: not an enabled button.
+            .disabled(!row.tappable || model.busy || PlayHelpLadderPanel.showsAlready(row))
+            .accessibilityIdentifier("playHelp.row.\(row.level)")
+            // The facts and the unlocked text stay outside the button, so a disabled row does not dim them.
+            Group {
+                // r17 #10 ladder v2: level and topic as the server sends them, on a Chinese page.
+                if let tag = PlayServerText.shown(row.tag, locale: locale) { Text(verbatim: tag).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("playHelp.tag.\(row.level)") }
                 if let content = row.content { contentView(content, type: row.contentType ?? row.type, level: row.level) }
                 if let charged = row.chargedPoints, charged > 0 {
                     Group {
@@ -143,13 +169,17 @@ import SwiftUI
                     .accessibilityIdentifier("playHelp.charged.\(row.level)")
                 }
                 if let problem = row.problem {
-                    problemText(problem).font(.footnote).foregroundStyle(CYColor.dangerText)
+                    problemText(problem).font(.footnote)
+                        .foregroundStyle(PlayHelpLadderPanel.isWaiting(problem) ? CYColor.textSecondary : CYColor.dangerText)
                         .accessibilityIdentifier("playHelp.problem.\(row.level)")
                 }
             }
         }
-        .disabled(!row.tappable || model.busy)
-        .accessibilityIdentifier("playHelp.row.\(row.level)")
+        // As on the stop page: VoiceOver reads an unlocked text once, when it arrives.
+        .onChange(of: row.content) { old, new in
+            guard old == nil, let new, !new.isEmpty, (row.contentType ?? row.type) != "IMAGE" else { return }
+            AccessibilityNotification.Announcement(new).post()
+        }
     }
 
     @ViewBuilder private func contentView(_ content: String, type: String, level: Int) -> some View {
@@ -176,17 +206,17 @@ import SwiftUI
         case .cost: return Text("playHelp.cost \(row.cost)")
         case .unavailable: return Text("playHelp.unavailable")
         // r17 #9: server sentence (「先试一次或 60 秒后」); older servers never send `.locked`.
-        case .locked: return row.lockText.map { Text(verbatim: $0) } ?? Text("playHelp.locked")
+        case .locked: return PlayServerText.shown(row.lockText, locale: locale).map { Text(verbatim: $0) } ?? Text("playHelp.locked")
         }
     }
 
     @ViewBuilder private func problemText(_ problem: PlayHelpRow.Problem) -> some View {
         switch problem {
         case .pending: Text("playHelp.pending")
-        case .pendingNote(let message): Text(verbatim: message)
+        case .pendingNote(let message): PlayServerReason.sentence(message, locale: locale).map { Text(verbatim: $0) } ?? Text("playHelp.pending")
         case .insufficient: Text("playHelp.insufficient")
         case .refused(let message):
-            if let message, !message.isEmpty { Text(verbatim: message) } else { Text("playHelp.refused") }
+            if let message = PlayServerReason.sentence(message, locale: locale) { Text(verbatim: message) } else { Text("playHelp.refused") }
         }
     }
 
@@ -195,9 +225,9 @@ import SwiftUI
         case .storageUnavailable: Text("playHelp.storageUnavailable")
         case .saveFailed: Text("playHelp.saveFailed")
         case .pending: Text("playHelp.pending")
-        case .pendingNote(let message): Text(verbatim: message)
+        case .pendingNote(let message): PlayServerReason.sentence(message, locale: locale).map { Text(verbatim: $0) } ?? Text("playHelp.pending")
         case .refused(let message):
-            if let message, !message.isEmpty { Text(verbatim: message) } else { Text("playHelp.skip.refused") }
+            if let message = PlayServerReason.sentence(message, locale: locale) { Text(verbatim: message) } else { Text("playHelp.skip.refused") }
         }
     }
 
@@ -221,12 +251,11 @@ import SwiftUI
         Section {
             DisclosureGroup(isExpanded: Binding(get: { model.receiptOpen }, set: { _ in Task { await model.toggleReceipt() } })) {
                 if model.receiptUnavailable {
-                    Text("playHelp.receipt.unavailable").font(.footnote).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("playHelp.receipt.unavailable")
+                    PlayHelpReceiptFailure(model: model)
                 } else if let lines = model.receipt {
                     PlayHelpReceiptLines(lines: lines)
                 } else {
-                    CYLoadingState()
+                    CYLoadingState("playHelp.receipt.loading")
                 }
             } label: {
                 Text("playHelp.receipt")
@@ -237,9 +266,17 @@ import SwiftUI
 
     private func tap(_ row: PlayHelpRow) {
         guard row.tappable, !model.busy else { return }
+        // MP play-help-panel.js:268 (L02-078): 「重看」 on a row that already shows its content sends nothing.
+        if PlayHelpLadderPanel.showsAlready(row) { return }
+        // r17 #9, as on the stop page: the answer first says "this stop scores 0", also when it is free.
+        if row.state == .free, !row.pending, row.isAnswer { confirmLevel = row.level; return }
         // MP wave2 play-help-panel.js:274-281: a free first unlock charges first; a paid one confirms its cost.
-        if row.state == .free, !row.pending { charge = PlayHintCharge(row: row, challenge: row.hintChallenge ?? model.hintChallenge); return }
+        if row.state == .free, !row.pending { startCharge(row); return }
         if row.needsConfirmation { confirmLevel = row.level } else { Task { await model.use(row.level) } }
+    }
+
+    private func startCharge(_ row: PlayHelpRow) {
+        charge = PlayHintCharge(row: row, challenge: row.hintChallenge ?? model.hintChallenge)
     }
 
     private func use(_ level: Int) {

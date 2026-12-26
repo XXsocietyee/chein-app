@@ -320,8 +320,9 @@ public protocol L01FrameData: AnyObject {
     /// 漫游护照 pane: server totals (`GET api/roam/passport/summary`, so they survive a reinstall) plus the growth
     /// center's streak, level and EXP.
     func l01Passport() async -> CheinLoad<L01LivePassport>
-    /// 首页 推荐主题 rail and 附近 list (home-feed reader sections).
-    func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]>
+    /// 首页 推荐主题 rail, 附近 list and its upcoming events (home-feed reader sections). `city`: the 首页 city in
+    /// Chinese without 市 ("上海"), nil while none is chosen or located.
+    func l01HomeSection(_ section: L01HomeSection, city: String?) async -> CheinLoad<[L01LiveHomeCard]>
     /// 首页 发现: one page of the 主题 (`activities: false`) or 活动 stream, 1-based.
     func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage>
     /// 首页 bell badge (unread inbox rows) and 我的票夹 (usable tickets).
@@ -340,6 +341,11 @@ public protocol L01FrameData: AnyObject {
     /// 主页 › 帖文: the signed-in player's own published posts (the reader of 个人主页's posts). `more: false` reads the
     /// first page again; `more: true` adds the next page to the rows already read. `rows` are every row read so far.
     func l01OwnPosts(more: Bool) async -> CheinLoad<L01LiveOwnPosts>
+    /// 主页 › 关于 › 邀请好友: true only where the server's player code may be asked for; otherwise the row is hidden.
+    var l01PlayerCodeOpen: Bool { get }
+    /// 我的玩家码: the code picture of the signed-in player and their invitation link. The server may make the code on the
+    /// first ask, so only the open sheet asks.
+    func l01PlayerCode() async -> CheinLoad<L01LivePlayerCode>
     /// False when the 帮助与反馈 page `route` ("report-list" / "appeal") cannot load; its entries are hidden.
     func l01HelpEntryOpen(_ route: String) -> Bool
     /// club-links-1224: false where a club can neither be created nor applied for (创建俱乐部 / 成为主理人), as in the
@@ -360,7 +366,7 @@ public extension L01FrameData {
     }
     func l01Profile() async -> CheinLoad<L01LiveProfile> { .failed(message: "") }
     func l01Passport() async -> CheinLoad<L01LivePassport> { .failed(message: "") }
-    func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]> { .failed(message: "") }
+    func l01HomeSection(_ section: L01HomeSection, city: String?) async -> CheinLoad<[L01LiveHomeCard]> { .failed(message: "") }
     func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage> { .failed(message: "") }
     func l01HomeCounts() async -> L01LiveHomeCounts { L01LiveHomeCounts(unread: nil, tickets: nil) }
     var l01HomeReady: Bool { true }
@@ -368,8 +374,22 @@ public extension L01FrameData {
     func l01StampTotal() async -> CheinLoad<Int> { .failed(message: "") }
     func l01StampSeals(limit: Int) async -> CheinLoad<L01LiveStampSeals> { .failed(message: "") }
     func l01OwnPosts(more: Bool) async -> CheinLoad<L01LiveOwnPosts> { .failed(message: "") }
+    var l01PlayerCodeOpen: Bool { false }
+    func l01PlayerCode() async -> CheinLoad<L01LivePlayerCode> { .failed(message: "") }
     func l01HelpEntryOpen(_ route: String) -> Bool { false }
     var l01ClubHostingOpen: Bool { true }
+}
+
+/// 我的玩家码 as the server issues it: a picture, no code to type.
+public struct L01LivePlayerCode: Sendable, Equatable {
+    public let pictureURL: String
+    /// Nil without a public share address: 发给好友 is hidden then.
+    public let inviteLink: String?
+
+    public init(pictureURL: String, inviteLink: String?) {
+        self.pictureURL = pictureURL
+        self.inviteLink = inviteLink
+    }
 }
 
 /// 首页 印章册: stamps the player really has (album rows, newest first) and the album total.
@@ -388,8 +408,10 @@ public struct L01LiveStampSeals: Sendable, Equatable {
 public enum L01HomeSection: String, Sendable, Equatable {
     /// 推荐主题 rail.
     case recommended
-    /// 附近 list.
+    /// 附近 list: themes of the 首页 city; none without a city.
     case nearby
+    /// Events that open soon: the last rows of the 附近 list (`hs.upcoming` in the approved page). Not tied to a city.
+    case upcoming
 }
 
 /// One 推荐主题 stamp, 附近 row or 发现 card on 首页, already in display text.

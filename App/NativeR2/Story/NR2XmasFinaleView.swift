@@ -147,20 +147,97 @@ import SwiftUI
     }
 }
 
-/// 我的圣诞卡 on this device (mini-program `xmas-cards.js`): one card per run, so reopening the finale keeps
-/// the same number and claim code.
-enum NR2XmasCardMemory {
-    private static let key = "cy_xmas_cards_v1"
-    static func card(runKey: String) -> (no: String, code: String, date: String)? {
-        guard let rows = UserDefaults.standard.array(forKey: key) as? [[String: String]],
-              let row = rows.first(where: { $0["runKey"] == runKey }),
-              let no = row["no"], let code = row["code"], let date = row["date"] else { return nil }
-        return (no, code, date)
+/// The run a Christmas card belongs to: the member (`PlayExperienceCoordinator.soundMember`), the topic and the session.
+struct NR2XmasCardRun: Hashable {
+    let member: String
+    let topicID: Int
+    /// nil when the route carries no session id.
+    let sessionID: Int?
+
+    /// nil without a member: nothing is kept for nobody.
+    init?(member: String?, topicID: Int?, sessionID: Int?) {
+        let id = member?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !id.isEmpty else { return nil }
+        self.member = id
+        self.topicID = topicID ?? 0
+        self.sessionID = sessionID.flatMap { $0 > 0 ? $0 : nil }
     }
-    static func save(runKey: String, finale: PlayXmasFinale) {
-        guard let no = finale.serial, let code = finale.code, card(runKey: runKey) == nil else { return }
-        var rows = (UserDefaults.standard.array(forKey: key) as? [[String: String]]) ?? []
-        rows.append(["runKey": runKey, "no": no, "code": code, "date": finale.date])
-        UserDefaults.standard.set(Array(rows.suffix(50)), forKey: key)
+
+    /// The run inside one member's box. With a session id it is also the key the shared box used.
+    var rowKey: String { "\(topicID):" + (sessionID.map(String.init) ?? "") }
+}
+
+/// 我的圣诞卡 on this device (mini-program `xmas-cards.js`): one card per member and run, so reopening the finale keeps
+/// the same number and claim code, and another member on this phone never sees them (QA1226 S-03).
+@MainActor final class NR2XmasCardMemory {
+    typealias Card = (no: String, code: String, date: String)
+    static let shared = NR2XmasCardMemory(defaults: .standard)
+
+    private static let prefix = "cy_xmas_cards_v2."
+    /// The box before 2026-12-26, shared by every member of the phone.
+    private static let sharedKey = "cy_xmas_cards_v1"
+    private static let limit = 50
+    private let defaults: UserDefaults
+    /// Cards already drawn but not saved yet: a redraw before `save` gets the same number.
+    private var drawn: [NR2XmasCardRun: Card] = [:]
+
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+    }
+
+    /// The card of this run. The first call makes the number; every later call returns the same one.
+    /// nil for 圣诞颂歌, which has no number.
+    func card(_ run: NR2XmasCardRun) -> Card? {
+        moveSharedRows(to: run)
+        if let kept = Self.card(in: rows(Self.prefix + run.member), rowKey: run.rowKey) { return kept }
+        guard !PlayXmasFinale.isCarol(run.topicID) else { return nil }
+        if let card = drawn[run] { return card }
+        let fresh = PlayXmasFinale.serial()
+        let card: Card = (no: fresh.no, code: fresh.code, date: PlayXmasFinale.dateLabel(Date()))
+        drawn[run] = card
+        return card
+    }
+
+    func save(_ run: NR2XmasCardRun, finale: PlayXmasFinale) {
+        guard let no = finale.serial, let code = finale.code else { return }
+        add(["runKey": run.rowKey, "no": no, "code": code, "date": finale.date], member: run.member)
+        drawn[run] = nil
+    }
+
+    /// The old shared box: this run's card moves to the member who opens it. Rows without a session id could be anyone's,
+    /// so they are dropped. Other runs wait for their own member.
+    private func moveSharedRows(to run: NR2XmasCardRun) {
+        let old = rows(Self.sharedKey)
+        guard !old.isEmpty else { return }
+        var left = old.filter { Self.hasSession($0["runKey"]) }
+        if run.sessionID != nil, let index = left.firstIndex(where: { $0["runKey"] == run.rowKey }) {
+            add(left[index], member: run.member)
+            left.removeAll { $0["runKey"] == run.rowKey }
+        }
+        guard left.count != old.count else { return }
+        if left.isEmpty { defaults.removeObject(forKey: Self.sharedKey) } else { defaults.set(left, forKey: Self.sharedKey) }
+    }
+
+    /// The first card of a run stays; a second one is ignored.
+    private func add(_ row: [String: String], member: String) {
+        var box = rows(Self.prefix + member)
+        guard !box.contains(where: { $0["runKey"] == row["runKey"] }) else { return }
+        box.append(row)
+        defaults.set(Array(box.suffix(Self.limit)), forKey: Self.prefix + member)
+    }
+
+    private func rows(_ key: String) -> [[String: String]] {
+        (defaults.array(forKey: key) as? [[String: String]]) ?? []
+    }
+
+    private static func card(in rows: [[String: String]], rowKey: String) -> Card? {
+        guard let row = rows.first(where: { $0["runKey"] == rowKey }),
+              let no = row["no"], let code = row["code"], let date = row["date"] else { return nil }
+        return (no: no, code: code, date: date)
+    }
+
+    private static func hasSession(_ rowKey: String?) -> Bool {
+        guard let last = rowKey?.split(separator: ":", omittingEmptySubsequences: false).last, let id = Int(last) else { return false }
+        return id > 0
     }
 }

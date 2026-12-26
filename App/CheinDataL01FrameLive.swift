@@ -506,9 +506,15 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         return try? await session.discoveryTopicTemplates()
     }
 
-    /// QA-206: 附近活动 shows the same nearby activities as 首页 (`homeFeedReader` .nearby, guests included); the public
-    /// activity list is the fallback only when that read is unavailable or fails. `nil` = both reads failed.
+    /// nearby-1226: with an area known (`session.roamArea`), 附近活动 reads the activities around it
+    /// (`api/roam/entry/nearby`, as the mini-program's roam tab does). Without an area, or when that read fails, QA-206:
+    /// the open activities of `homeFeedReader` .nearby (read without a city), guests included; the
+    /// public activity list is the last fallback. `nil` = every read failed.
     private func roamNearby(_ session: AppSession) async -> [L01LiveActivity]? {
+        let entry = session.roamEntryNearbyReader
+        if session.restorationFinished, session.roamArea != nil, entry.isConfigured, let rows = try? await entry.entryNearby() {
+            return Self.nearAreaActivities(rows)
+        }
         let reader = session.homeFeedReader
         if session.restorationFinished, reader.isConfigured, let items = try? await reader.section(.nearby) {
             return Self.roamActivities(items)
@@ -518,7 +524,7 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
             L01LiveActivity(
                 id: String(row.id),
                 title: row.name,
-                startDate: row.startDate ?? "",
+                startDate: Self.placeText(row.startDate, row.placeTime) ?? "",
                 place: L01FrameLive.nonempty(row.addressName) ?? L01FrameLive.nonempty(row.address) ?? "",
                 distanceMeters: row.distanceMeters,
                 coverURL: L01FrameLive.nonempty(row.imageURL),
@@ -527,7 +533,26 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         }
     }
 
-    /// QA-206: the 首页 附近 rail's activities as 附近活动 cards (topics stay on 首页), at most 6, first occurrence kept.
+    /// The activities around the area as 附近活动 cards, in the server's order, at most 6. Themes are left out, and what is
+    /// over by Core's rule (`RoamEntryActivityCard.ended`).
+    static func nearAreaActivities(_ rows: [RoamEntryActivity], now: Date = Date()) -> [L01LiveActivity] {
+        let open: [RoamEntryActivity] = rows.filter { row in
+            row.kind == "activity" && !RoamEntryActivityCard(activity: row, teams: [], now: now).ended
+        }
+        return open.prefix(6).map { row in
+            L01LiveActivity(
+                id: String(row.sourceID),
+                title: row.title,
+                startDate: row.startDate ?? "",
+                place: L01FrameLive.nonempty(row.addressName) ?? "",
+                distanceMeters: row.distance,
+                coverURL: L01FrameLive.nonempty(row.coverURL),
+                productType: row.productType
+            )
+        }
+    }
+
+    /// QA-206: the reader's nearby activities as 附近活动 cards (topics are left out), at most 6, first occurrence kept.
     static func roamActivities(_ items: [HomeFeedItem]) -> [L01LiveActivity] {
         var seen = Set<Int>()
         var rows: [L01LiveActivity] = []
@@ -536,7 +561,7 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
             rows.append(L01LiveActivity(
                 id: String(id),
                 title: item.name,
-                startDate: item.startDate ?? "",
+                startDate: Self.startText(item) ?? "",
                 place: L01FrameLive.nonempty(item.place) ?? "",
                 distanceMeters: item.distanceMeters,
                 coverURL: L01FrameLive.nonempty(item.imageURL),
@@ -549,13 +574,22 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
 
     // MARK: 首页 (rails, 发现 stream, bell + 票夹 counts)
 
-    func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]> {
+    /// `city` ("上海") goes with the read as MP `city_keyword`; the reader's protocol has no city, so it travels in
+    /// `HomeFeedService.homeCity`.
+    func l01HomeSection(_ section: L01HomeSection, city: String?) async -> CheinLoad<[L01LiveHomeCard]> {
         // QA-197: before the session has restored, a read is not authorised yet; that is "still loading", not a failure.
         if session?.restorationFinished == false { return .loading }
         guard let reader = session?.homeFeedReader, reader.isConfigured else { return .failed(message: "") }
-        let core: HomeFeedSection = section == .nearby ? .nearby : .recommended
+        // 附近 is the city's themes (as in the MP); without a city nothing is near. Open activities have 发现 › 活动.
+        if section == .nearby, city == nil { return .empty }
+        let core: HomeFeedSection
+        switch section {
+        case .recommended: core = .recommended
+        case .nearby: core = .nearby
+        case .upcoming: core = .upcoming
+        }
         do {
-            let items = try await reader.section(core)
+            let items = try await HomeFeedService.$homeCity.withValue(city) { try await reader.section(core) }
             var seen = Set<HomeFeedDestination>()
             let rows = items.filter { seen.insert($0.id).inserted }.map(L01FrameLive.homeCard)
             return rows.isEmpty ? .empty : .loaded(rows)
@@ -639,6 +673,17 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         return wallet.tickets.filter(\.isLeftToPlay).count
     }
 
+    /// The server's start text at the place; unchanged while the server names no zone (#1379).
+    static func placeText(_ raw: String?, _ place: PlaceTimeFields) -> String? {
+        CheinPlaceTime.wallText(utc: place.startAtUtc, chinaText: raw, timezone: place.timezone) ?? raw
+    }
+
+    /// The same for a feed row. A theme has no zone field: its text stays.
+    static func startText(_ item: HomeFeedItem) -> String? {
+        guard case .activity(let activity) = item else { return item.startDate }
+        return placeText(item.startDate, activity.placeTime)
+    }
+
     private static func homeCard(_ item: HomeFeedItem) -> L01LiveHomeCard {
         let isActivity: Bool
         let id: String
@@ -652,7 +697,7 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
             distance = meters < 1000 ? "\(Int(meters.rounded())) m" : String(format: "%.1f km", meters / 1000)
         }
         var time = ""
-        if let raw = item.startDate, !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if let raw = startText(item), !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             time = HomeFeedDate.display(raw, locale: Locale.current)
         }
         var price: Int?
@@ -743,7 +788,7 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
                     id: String(row.id),
                     title: L01FrameLive.nonempty(row.title) ?? "",
                     coverURL: L01FrameLive.nonempty(row.coverURL),
-                    startDate: L01FrameLive.nonempty(row.startDate),
+                    startDate: L01FrameLive.nonempty(Self.placeText(row.startDate, row.placeTime)),
                     amount: row.actualPaidAmount,
                     free: L13LiveMap.isFree(row),
                     status: status,
@@ -752,9 +797,9 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
             }
         }
         return .loaded(L01LiveProfile(
-            // QA-100: "Lv.N 城市探索者" is the exploration level the passport shows (growth center / progress, e.g. Lv.48);
-            // the account profile's level (Lv.4) is only a fallback when neither growth read answered.
-            level: GrowthCenterFormatting.nonnegative(center?.level ?? progress?.level ?? profile?.level),
+            // QA-100: "Lv.N 城市探索者" is the exploration level the passport shows (growth center / progress). The account
+            // profile's level counts something else: without a growth read there is no level, as on the own profile page.
+            level: GrowthCenterFormatting.nonnegative(center?.level ?? progress?.level),
             city: L01FrameLive.nonempty(profile?.city),
             following: GrowthCenterFormatting.nonnegative(profile?.following),
             followers: GrowthCenterFormatting.nonnegative(profile?.followers),
@@ -770,6 +815,20 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
             rankRead: read.growth?.rank.value != nil,
             aboutRead: profile != nil
         ))
+    }
+
+    /// `playerGapService` exists only with the reviewed player grant, which names `api/user/player-code`.
+    var l01PlayerCodeOpen: Bool { session?.playerGapService != nil }
+
+    func l01PlayerCode() async -> CheinLoad<L01LivePlayerCode> {
+        guard let session, let owner = session.account?.id, owner > 0, let service = session.playerGapService else {
+            return .failed(message: "")
+        }
+        let picture: URL? = await service.playerCode()
+        guard session.account?.id == owner, let picture else { return .failed(message: "") }
+        // The link of 成长 › 邀请 (`L16GrowthLive.inviteLink`): MP myinvite shares `/pages/index/index?inviter=<userId>`.
+        return .loaded(L01LivePlayerCode(pictureURL: picture.absoluteString,
+                                         inviteLink: CheinShareLink.link("pages/index/index?inviter=\(owner)")))
     }
 
     private func ownProfile(_ session: AppSession, owner: Int) async -> SocialPublicProfile? {

@@ -167,11 +167,15 @@ struct L03NearbyPlaceCard: View {
     let stage: String
     var game = false
     var hint = false
+    /// Live: what the place read said (nil for the sample and until the read answers).
+    var facts: L03NearbyPlaceFacts?
     var onStage: (String) -> Void
     var onGoHere: () -> Void
     var onStart: () -> Void
     /// 导航: the page closes the card and hands the place to `L03Chrome.maps` (the kit's map-app rows).
     var onNavigate: () -> Void
+    /// Live: 玩家评价 and a check-in that is not the challenge open the place page.
+    var onDetail: () -> Void = {}
     var say: (CheinCopy) -> Void
     var onClose: () -> Void
     @Environment(\.cheinLang) private var lang
@@ -196,7 +200,7 @@ struct L03NearbyPlaceCard: View {
     @ViewBuilder private var front: some View {
         // Reference roam-nearby@poi: the 里 里弄建筑 chip is the map pin's label behind the card, not part of the card.
         Button { onStage("poi-back") } label: {
-            L03Picture(place.image)
+            cover
                 .frame(maxWidth: .infinity)
                 .frame(height: 168)
                 .overlay {
@@ -215,11 +219,18 @@ struct L03NearbyPlaceCard: View {
         .buttonStyle(L03L03MapPressStyle())
         .accessibilityLabel(place.name.text(lang))
         .accessibilityHint(L03NearbyStateCopy.flip.text(lang))
-        Text(place.address.text(lang))
-            .font(.chein(.caption))
-            .foregroundStyle(CheinColor.textSecondary)
-            .l03Fit()
+        if !place.address.zh.isEmpty {
+            Text(place.address.text(lang))
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textSecondary)
+                .l03Fit()
+        }
         footer
+    }
+
+    /// A live place without a cover has a plain plate, never another picture.
+    @ViewBuilder private var cover: some View {
+        if place.image.isEmpty { CheinColor.raised } else { L03Picture(place.image) }
     }
 
     private var footer: some View {
@@ -249,15 +260,19 @@ struct L03NearbyPlaceCard: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .l03Fit()
                 .accessibilityAddTraits(.isHeader)
-            Text(place.address.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
+            if !place.address.zh.isEmpty {
+                Text(place.address.text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l03Fit()
+            }
+        }
+        if !place.desc.zh.isEmpty {
+            Text(place.desc.text(lang))
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
                 .l03Fit()
         }
-        Text(place.desc.text(lang))
-            .font(.chein(.body))
-            .foregroundStyle(CheinColor.textPrimary)
-            .l03Fit()
         if showsGame {
             gameBox
             Button {
@@ -269,27 +284,46 @@ struct L03NearbyPlaceCard: View {
             .buttonStyle(L03L03MapPressStyle())
         }
         VStack(spacing: 0) {
-            row(L03NearbyStateCopy.type.text(lang), place.tags.text(lang), strong: true)
-            row(L03NearbyStateCopy.address.text(lang), place.address.text(lang), strong: true)
+            if !place.tags.zh.isEmpty { row(L03NearbyStateCopy.type.text(lang), place.tags.text(lang), strong: true) }
+            if !place.address.zh.isEmpty { row(L03NearbyStateCopy.address.text(lang), place.address.text(lang), strong: true) }
         }
         if showsGame {
-            Text(L03NearbyStateCopy.reviews.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-                .l03Fit()
-                .padding(.top, CheinRadius.xs)
-            Text(L03NearbyStateCopy.noReviews.text(lang))
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textSecondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
+            if facts != nil {
+                // Live: the reviews, writing one and deleting one are on the place page.
+                Button(action: onDetail) {
+                    HStack(spacing: CheinRadius.s) {
+                        Text(L03NearbyStateCopy.reviews.text(lang))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .l03Fit()
+                        Spacer(minLength: CheinRadius.s)
+                        Image(systemName: "chevron.right")
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(L03L03MapPressStyle())
+            } else {
+                Text(L03NearbyStateCopy.reviews.text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l03Fit()
+                    .padding(.top, CheinRadius.xs)
+                Text(L03NearbyStateCopy.noReviews.text(lang))
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
             if hint || stage == "poi-hint" {
                 (Text(Image(systemName: "exclamationmark.triangle.fill")) + Text(" ") + Text(L03NearbyStateCopy.hint.text(lang)))
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l03Fit()
             }
-        } else {
+        } else if !place.sources.isEmpty {
             Button { onStage(stage == "poi-src" ? "poi-expand" : "poi-src") } label: {
                 Text((stage == "poi-src" ? L03NearbyStateCopy.sourcesHide : L03NearbyStateCopy.sourcesShow).text(lang))
                     .font(.chein(.footnote))
@@ -318,8 +352,11 @@ struct L03NearbyPlaceCard: View {
             }
         }
         if expanded {
-            CheinButton((showsGame ? L03NearbyStateCopy.startChallenge : L03NearbyStateCopy.goHere).text(lang)) {
-                if showsGame { onStart() } else { onGoHere() }
+            CheinButton((showsGame ? (facts?.button ?? L03NearbyStateCopy.startChallenge) : L03NearbyStateCopy.goHere).text(lang),
+                        enabled: !showsGame || facts?.start != .done) {
+                if !showsGame { onGoHere() }
+                else if let facts, facts.start != .challenge { onDetail() }
+                else { onStart() }
             }
             .padding(.top, L03Measure.tight)
             if showsGame {
@@ -336,11 +373,12 @@ struct L03NearbyPlaceCard: View {
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .l03Fit()
-            Text(L03NearbyStateCopy.challenge.text(lang))
+            Text(facts?.title ?? L03NearbyStateCopy.challenge.text(lang))
                 .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .l03Fit()
-            ForEach(Array(L03NearbyStateCopy.steps.enumerated()), id: \.offset) { _, step in
+            // Live: only what this place asks for, as on the place page.
+            ForEach(facts?.parts ?? L03NearbyStateCopy.steps, id: \.zh) { step in
                 Text(step.text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)

@@ -16,14 +16,26 @@ private final class ScriptedHome: L01FrameData {
     func l01Templates() async -> CheinLoad<L01LiveTemplates> { .empty }
     func l01Roam() async -> CheinLoad<L01LiveRoam> { .empty }
     func l01Month() async -> CheinLoad<L01LiveMonth> { .empty }
-    func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]> {
-        .loaded([L01LiveHomeCard(id: "1", isActivity: false, title: "老城")])
+    /// Answers per section; one that is not listed has one row.
+    var sections: [L01HomeSection: CheinLoad<[L01LiveHomeCard]>] = [:]
+    /// The city each section was read for ("recommended 上海").
+    var askedCities: [String] = []
+    func l01HomeSection(_ section: L01HomeSection, city: String?) async -> CheinLoad<[L01LiveHomeCard]> {
+        askedCities.append("\(section.rawValue) \(city ?? "-")")
+        return sections[section] ?? .loaded([L01LiveHomeCard(id: "1", isActivity: section == .upcoming, title: "老城")])
     }
     func l01HomeCounts() async -> L01LiveHomeCounts { counts }
+    /// Runs once while the next feed page is being read.
+    var duringFeed: (@MainActor () async -> Void)?
     func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage> {
         let key = (activities ? "a" : "t") + "\(page)"
         asked.append(key)
-        return feed[key] ?? .empty
+        let answer = feed[key] ?? .empty
+        if let act = duringFeed {
+            duringFeed = nil
+            await act()
+        }
+        return answer
     }
 }
 
@@ -91,6 +103,88 @@ private func page(_ ids: [String], more: Bool) -> CheinLoad<L01LiveHomePage> {
             #expect(data.asked == ["t1", "t2"])
             #expect(model.feeds[0].map(\.id) == ["1", "2"])
             #expect(model.content.unread == 0 && model.content.tickets == 1)
+        }
+    }
+
+    /// allin2-08: 活动 was never read when the pull failed: 重试, not a spinner without a read.
+    @Test func aFailedPullOfAnUnreadTabOffersARetry() async {
+        await scripted { data, model in
+            await model.load(city: nil, lang: .zh, owner: 7)
+            model.shownTab = 1
+            data.feed = ["a1": .failed(message: "")]
+            _ = await model.refresh(city: nil, lang: .zh, owner: 7)
+            #expect(model.feedFailed[1] && !model.feedRead[1])
+        }
+    }
+
+    /// allin2-08: back from an event while a pull still read 活动: its page is shown, nothing spins on.
+    @Test func comingBackDuringAPullKeepsThePageOfThePull() async {
+        await scripted { data, model in
+            await model.load(city: nil, lang: .zh, owner: 7)
+            model.shownTab = 1
+            data.feed = ["a1": page(["7"], more: false)]
+            data.duringFeed = { await model.appear(city: nil, lang: .zh, owner: 7) }
+            _ = await model.refresh(city: nil, lang: .zh, owner: 7)
+            #expect(model.feedRead[1])
+            #expect(model.feeds[1].map(\.id) == ["7"])
+        }
+    }
+
+    /// allin2-08: the sections are read for the chosen city, in Chinese in the English app too.
+    @Test func theSectionsAreReadForTheChosenCity() async {
+        await scripted { data, model in
+            await model.load(city: "上海市", lang: .en, owner: 7)
+            #expect(data.askedCities.contains("recommended 上海") && data.askedCities.contains("nearby 上海"))
+            #expect(model.content.pass.kicker == "Shanghai")
+            data.askedCities = []
+            await model.load(city: nil, lang: .zh, owner: 7)
+            #expect(data.askedCities.contains("recommended -"))
+        }
+    }
+
+    /// allin2-08: the upcoming events are the last rows of 附近, also when the city has no themes or none is chosen.
+    @Test func upcomingEventsCloseTheNearbyList() async {
+        await scripted { data, model in
+            await model.load(city: "上海市", lang: .zh, owner: 7)
+            #expect(model.content.nearbyRows.map(\.listID) == ["topic-1", "activity-1"])
+            data.sections = [.nearby: .empty]
+            await model.load(city: nil, lang: .zh, owner: 7)
+            #expect(model.content.nearbyRows.map(\.listID) == ["activity-1"])
+        }
+    }
+
+    /// allin2-08: one section failed: it is marked, the page stays, and its retry reads only that section.
+    @Test func aFailedSectionIsMarkedAndReadAgainAlone() async {
+        await scripted { data, model in
+            data.sections = [.recommended: .failed(message: ""), .upcoming: .empty]
+            await model.load(city: "上海市", lang: .zh, owner: 7)
+            #expect(model.phase == "normal")
+            #expect(model.sectionFailed == [.recommended])
+            data.sections = [:]
+            data.askedCities = []
+            await model.retrySections([.recommended])
+            #expect(data.askedCities == ["recommended 上海"])
+            #expect(model.sectionFailed.isEmpty && model.content.reco.map(\.id) == ["1"])
+        }
+    }
+
+    /// allin2-08: a pull keeps the rows of a section that failed and answers false, so the page says it once.
+    @Test func aPullKeepsTheRowsOfAFailedSectionAndSaysSo() async {
+        await scripted { data, model in
+            await model.load(city: "上海市", lang: .zh, owner: 7)
+            data.sections = [.nearby: .failed(message: "")]
+            let came = await model.refresh(city: "上海市", lang: .zh, owner: 7)
+            #expect(came == false)
+            #expect(model.sectionFailed.isEmpty && !model.content.nearby.isEmpty)
+        }
+    }
+
+    /// allin2-08: nothing came back and no city was asked for: the page's own error box, as before.
+    @Test func allSectionsFailedIsTheErrorBox() async {
+        await scripted { data, model in
+            data.sections = [.recommended: .failed(message: ""), .nearby: .empty, .upcoming: .failed(message: "")]
+            await model.load(city: nil, lang: .zh, owner: 7)
+            #expect(model.phase == "error")
         }
     }
 

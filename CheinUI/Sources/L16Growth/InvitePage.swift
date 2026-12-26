@@ -128,15 +128,44 @@ struct InvitePage: View {
 
     private static let title = CheinCopy(zh: "邀请记录", en: "Invite history")
 
-    /// trust.js `invite`: the bar carries only the title (`nav: { title: '邀请记录' }`); the page has no invite or
-    /// share button of its own.
+    /// The words of a shared invite link: the subject, then the line that stands next to the link.
+    static let shareTitle = CheinCopy(zh: "邀请好友", en: "Invite friends")
+    static let shareText = CheinCopy(zh: "城瘾 · 邀请你一起探索城市", en: "Chein · Come explore the city with me")
+
+    /// Only a read history offers the share (also an empty one: nobody has accepted yet).
+    static func sharesLink(_ phase: String) -> Bool { ["normal", "pending-sync", "empty"].contains(phase) }
+
+    /// The player's own invite link (L16GrowthData.inviteLink). The sample page has none and keeps the bar of trust.js
+    /// `invite`, which carries only the title.
+    private var shareLink: String? {
+        guard liveInvitees != nil, Self.sharesLink(phase), let link = L16Live.data?.inviteLink, !link.isEmpty else { return nil }
+        return link
+    }
+
     var body: some View {
-        L16Page(title: Self.title) { states }
+        page
             // Invitees come from the server: pull to read them again (what is shown stays while reading).
             .refreshable { if !loadingMore { await loadLive(refreshing: true) } }
             .task(id: liveTick) { await loadLive() }
             .animation(CheinMotion.push, value: more)
             .animation(CheinMotion.push, value: phase)
+    }
+
+    /// Without a link the bar has no trailing item at all (an empty one would still draw its glass).
+    @ViewBuilder
+    private var page: some View {
+        if let shareLink {
+            L16Page(title: Self.title, trail: {
+                CheinShareNow(title: Self.shareTitle.text(lang), text: Self.shareText.text(lang), link: shareLink) {
+                    // A plain bar symbol, as `L16ShareIconButton` draws it: the system draws the glass.
+                    Image(systemName: "square.and.arrow.up")
+                }
+                .foregroundStyle(CheinColor.textPrimary)
+                .accessibilityLabel(Text(Self.shareTitle.text(lang)))
+            }) { states }
+        } else {
+            L16Page(title: Self.title) { states }
+        }
     }
 
     @ViewBuilder

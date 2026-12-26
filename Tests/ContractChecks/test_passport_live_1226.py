@@ -89,6 +89,19 @@ class PassportLive1226(unittest.TestCase):
         paths = part(read("App/AppCompositionRoot.swift"), "static let writeApprovalPaths: Set<String> = [", "]")
         self.assertNotIn("roam/share/snapshot", paths)
 
+    def test_goals_are_read_to_the_end_and_never_empty_while_busy(self):
+        goals = part(self.adapter, "func l04Goals() async", "func l04GoalPeriods()")
+        self.assertIn("while coordinator.phase == .ready, coordinator.hasMore", goals)
+        self.assertLess(goals.index("guard coordinator.phase == .ready else"), goals.index("rows.isEmpty ? .empty"))
+        whole = part(self.adapter, "func l04Goals() async", "func l04ExportRanges()")
+        self.assertEqual(whole.count("return await goalsTurn {"), 4)
+        self.assertEqual(whole.count("goals(for: account)"), 4)
+
+    def test_a_cancelled_goal_or_export_request_ends(self):
+        core = read("Core/RoamPassportPrivateCoordinators.swift").split("final class RoamGoalsCoordinator", 1)[1]
+        self.assertNotIn("live(), !(error is CancellationError) else { return }", core)
+        self.assertEqual(core.count("roamReadWasCancelled(error)"), 5)
+
     def test_voiceover_says_the_short_line(self):
         host = part(read("CheinUI/Sources/L04Passport/L04Chrome.swift"), "struct L04Host: View", "struct L04Push:")
         self.assertIn("AccessibilityNotification.Announcement(toast.text(lang)).post()", host)

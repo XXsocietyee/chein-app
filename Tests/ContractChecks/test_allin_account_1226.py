@@ -86,7 +86,7 @@ class ParticipantWrites(unittest.TestCase):
         self.assertIn("await coordinator.retryOriginalCreate(open.original)", send)
         # Only for the text it was made from: other text is another person.
         self.assertIn("open.name == name, open.phone == phone", send)
-        self.assertLess(send.index("retryOriginalCreate"), send.index("participantWrite(.save(draft))"))
+        self.assertLess(send.index("retryOriginalCreate"), send.index("participantWrite(.save(draft)"))
         self.assertIn("openCreate = nil", func_body(live, "private func outcome(of"))
 
 
@@ -102,10 +102,11 @@ class OnlyAPageOnScreenClosesItself(unittest.TestCase):
     def test_a_late_answer_does_not_close_the_page_below(self) -> None:
         address = read(L15 / "AddressScreens.swift")
         save = func_body(address, "@MainActor private func liveSave()")
-        self.assertIn("if presence.onScreen { hub.back() }", save)
-        self.assertEqual(save.count("hub.back()"), 1)
+        self.assertEqual((save.count("finish()"), save.count("hub.back()")), (1, 0))
         remove = func_body(address, "private func remove()")
-        self.assertIn("if presence.onScreen { hub.back() }", remove)
+        self.assertIn("if result == .done {", remove)
+        self.assertEqual(remove[:remove.index("let id = existing?.id")].count("hub.back()"), 0)
+        self.assertIn("onScreen: presence.onScreen", func_body(address, "private func close()"))
         form = read(L15 / "ProfileEditScreen.swift")
         self.assertIn("if presence.onScreen, !hub.stack.isEmpty { hub.back(haptic: false) }", form)
         for text in (address, form):
@@ -113,7 +114,7 @@ class OnlyAPageOnScreenClosesItself(unittest.TestCase):
 
     def test_delete_is_sent_once(self) -> None:
         remove = func_body(read(L15 / "AddressScreens.swift"), "private func remove()")
-        self.assertIn("!removing, !saving else { return }", remove)
+        self.assertIn("!removing, !saving, !finished else { return }", remove)
         self.assertLess(remove.index("removing = true"), remove.index("data.deleteParticipant"))
         self.assertIn("removing = false", remove)
 
@@ -259,7 +260,7 @@ class OwnPostsAndUnblock(unittest.TestCase):
 class OpenSave(unittest.TestCase):
     def test_retry_reads_before_it_gives_up(self) -> None:
         send = func_body(read(LIVE), "private func sendProfile(")
-        self.assertRegex(send, r"isLocked \{[^}]*coordinator\.load\(\)|isLocked \{[^}]*profileEditCoordinator\.load\(\)")
+        self.assertRegex(send, r"isLocked \{[^}]*profileEditCoordinator\.load\(resendsPhotos: true\)")
         self.assertIn("else { return .unknown }", send)
 
 

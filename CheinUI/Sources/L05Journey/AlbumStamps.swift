@@ -4,6 +4,29 @@ import CheinRoute
 
 // p3-stamp-album (collage, fly-to-veil zoom, FAB) and p3-stamp-camera. Prototype: proto/pages/roam-journey/p3.js.
 
+/// How one live stamp save ended.
+public enum L05StampSaveAnswer: Sendable, Equatable {
+    case saved(id: Int)
+    /// The upload got no answer: nothing is in the album, the photo is kept.
+    case noAnswer
+    /// The create was sent and its answer is missing. The next save finishes it first, with the same key.
+    case unconfirmed
+    /// The server said no, with its sentence when it sent one.
+    case refused(message: String?)
+    case signedOut
+    /// This phone could not keep its own record of the save, or not use the photo.
+    case notStored
+    /// The camera write is not available for this account or deployment.
+    case unavailable
+}
+
+/// The app's `L05JourneyData` adds this: the album's own count, and a stamp save that says why it failed.
+@MainActor public protocol L05StampAlbumData: AnyObject {
+    /// `total` of the last album page the server sent (`l05Stamps`); nil before one and after a failed read.
+    var l05StampTotal: Int? { get }
+    func l05SaveStampAnswer(jpeg: Data, caption: String) async -> L05StampSaveAnswer
+}
+
 struct StampAlbumPage: View {
     @Binding var state: String
     @Environment(\.l05) private var l05
@@ -16,6 +39,8 @@ struct StampAlbumPage: View {
     @State private var livePage = 0
     @State private var liveHasMore = false
     @State private var liveIDs: Set<String> = []
+    /// How many stamps the album has by the server; the pages read so far can hold fewer.
+    @State private var liveTotal: Int?
     private static let pageSize = 50
 
     private var shown: String { L05AlbRead.shown(state, live: L05JourneyLive.data != nil, read: liveStamps != nil) }
@@ -69,6 +94,7 @@ struct StampAlbumPage: View {
             let stamps = value.stamps.enumerated().map { L05JourneyLive.stamp($0.element, index: $0.offset) }
             liveStamps = stamps
             liveIDs = Set(value.stamps.map { $0.id })
+            liveTotal = (data as? L05StampAlbumData)?.l05StampTotal
             livePage = first.page
             liveHasMore = value.hasMore
             state = stamps.isEmpty ? "empty" : "normal"
@@ -106,6 +132,7 @@ struct StampAlbumPage: View {
                 }
                 liveStamps = merged
                 liveIDs = seen
+                liveTotal = (data as? L05StampAlbumData)?.l05StampTotal
                 livePage = read.page
                 liveHasMore = value.hasMore
                 state = "normal"
@@ -163,6 +190,7 @@ struct StampAlbumPage: View {
             ScrollView {
                 L05AlbCollage(
                     stamps: liveStamps ?? [],
+                    total: L05AlbStampPages.count(read: (liveStamps ?? []).count, total: liveTotal),
                     state: state,
                     page: livePage,
                     hidden: openStamp?.id,
@@ -285,6 +313,9 @@ enum L05AlbStampPages {
     /// The most pages one read may skip, should a server answer the same page again and again.
     static let most = 20
 
+    /// The number over the collage: the server's, never fewer than the stamps shown under it.
+    static func count(read: Int, total: Int?) -> Int { max(read, total ?? read) }
+
     /// Reads `first`; a page whose stamps are all hidden is skipped while the server has more, so an album is never
     /// called empty (or ended) before its last page. `page` is the last page read.
     @MainActor static func read(
@@ -331,6 +362,8 @@ private struct L05AlbStampSkeleton: View {
 /// `rotate((i·37 % 21) − 10)`, 100 × 124 stamps; each rises in (rjin 0.6 s spring) with a 60 ms stagger.
 private struct L05AlbCollage: View {
     let stamps: [L05Stamp]
+    /// The number over the collage (`L05AlbStampPages.count`).
+    let total: Int
     let state: String
     /// The last page read: each one brings a new end of the collage, which asks for the next.
     let page: Int
@@ -349,11 +382,11 @@ private struct L05AlbCollage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
-                Text("\(stamps.count)")
+                Text("\(total)")
                     .font(.chein(.largeTitle, weight: .light))
                     .foregroundStyle(CheinColor.textPrimary)
                     .monospacedDigit()
-                L05Text(copy: CheinCopy(zh: "枚", en: stamps.count == 1 ? "stamp" : "stamps"), style: .footnote, color: CheinColor.textSecondary)
+                L05Text(copy: CheinCopy(zh: "枚", en: total == 1 ? "stamp" : "stamps"), style: .footnote, color: CheinColor.textSecondary)
             }
             .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
             .padding(.vertical, 6)
@@ -430,6 +463,8 @@ struct StampCameraPage: View {
     @State private var photo: L05JourneyShot?
     @State private var picking = false
     @State private var blocked: CheinCopy?
+    /// Live only: why the server refused the last save; nil says 网络异常.
+    @State private var refusal: CheinCopy?
 
     private var shot: Bool {
         switch state {
@@ -448,7 +483,7 @@ struct StampCameraPage: View {
         case "save-error":
             return (
                 CheinCopy(zh: "保存失败", en: "Couldn't save"),
-                CheinCopy(zh: "网络异常，照片已保留", en: "Network error. Your photo is kept.")
+                refusal ?? CheinCopy(zh: "网络异常，照片已保留", en: "Network error. Your photo is kept.")
             )
         case "save-blocked":
             return (
@@ -760,6 +795,23 @@ struct StampCameraPage: View {
         }
     }
 
+    /// The app says why a save failed; samples and tests only that it did.
+    @MainActor private static func save(_ jpeg: Data, with data: L05JourneyData) async -> L05StampSaveAnswer {
+        if let live = data as? L05StampAlbumData { return await live.l05SaveStampAnswer(jpeg: jpeg, caption: "") }
+        switch await data.l05SaveStamp(jpeg: jpeg, caption: "") {
+        case .saved(let id): return .saved(id: id)
+        case .failed: return .noAnswer
+        case .unavailable: return .unavailable
+        }
+    }
+
+    /// The server's sentence, or that the photo is still here when it sent none. The server writes Chinese only, so the
+    /// English page keeps its own line.
+    static func refusalLine(_ message: String?) -> CheinCopy {
+        let sentence = (message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return CheinCopy(zh: sentence.isEmpty ? "未通过，照片已保留" : sentence, en: "Not accepted. Your photo is kept.")
+    }
+
     private func armSave() {
         saveTask?.cancel()
         if let data = L05JourneyLive.data {
@@ -770,18 +822,29 @@ struct StampCameraPage: View {
                 return
             }
             liveSave.running = true
+            refusal = nil
             // Not held in `saveTask`: an upload cut off half-way stays unknown in the app's journal and locks the
             // stamp camera, so leaving the page lets it finish.
             Task { @MainActor in
-                let result = await data.l05SaveStamp(jpeg: photo.jpeg, caption: "")
+                let answer = await Self.save(photo.jpeg, with: data)
                 liveSave.running = false
-                switch result {
+                switch answer {
                 case .saved:
                     l05.notice(CheinCopy(zh: "已存入集邮册", en: "Saved to stamp album"))
                     // The player may have left already: then there is no page of ours to close.
                     if liveSave.onScreen { l05.back() } else { state = "normal" }
-                case .failed:
+                case .noAnswer:
                     state = "save-error"
+                case .unconfirmed:
+                    state = "pending"
+                case .refused(let message):
+                    refusal = Self.refusalLine(message)
+                    state = "save-error"
+                case .notStored:
+                    state = "save-blocked"
+                case .signedOut:
+                    blocked = CheinCopy(zh: "登录后使用集邮相机", en: "Sign in to use the stamp camera")
+                    state = "normal"
                 case .unavailable:
                     blocked = CheinCopy(zh: "集邮相机暂不可用", en: "Stamp camera isn't available right now")
                     state = "normal"

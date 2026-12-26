@@ -217,7 +217,7 @@ struct JourneyReportPage: View {
             return false
         }
     }
-    private static let blockingStates = ["loading", "missing-param", "signed-out", "gone", "no-permission", "error"]
+    private static let blockingStates = ["loading", "missing-param", "signed-out", "gone", "no-permission", "error", "unavailable"]
     /// Live: no report yet (or one of another account) reads as loading, never as an empty 通关 page.
     private var blockedState: String? {
         if Self.blockingStates.contains(state) { return state }
@@ -370,6 +370,12 @@ struct JourneyReportPage: View {
         guard let ask = JourneyReportAsk.from(params) else {
             live = JourneyReportLiveState(reload: live.reload)
             state = JourneyReportFailure.missing.rawValue
+            return
+        }
+        // Before the sign-in: nobody signs in for a page that cannot be read here.
+        guard !L05JourneyLive.runsClosed else {
+            live = JourneyReportLiveState(reload: live.reload)
+            state = JourneyReportFailure.unavailable.rawValue
             return
         }
         guard let account = provider.journeyReportAccount else {
@@ -533,6 +539,8 @@ struct JourneyReportPage: View {
             reportStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "战报暂未加载", en: "Recap hasn't loaded"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) {
                 if isLive { reloadLive() } else { state = "normal" }
             }
+        case "unavailable":
+            reportStatus(symbol: "lock", title: L05Unavailable.title)
         default:
             EmptyView()
         }

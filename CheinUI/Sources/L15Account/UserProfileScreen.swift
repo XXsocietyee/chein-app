@@ -14,6 +14,8 @@ struct UserProfileScreen: View {
     @State private var following = false
     /// Live own profile and posts (nil = sample data: previews, CheinHost, tests).
     @State private var liveSelf: L15ASelfProfile?
+    /// The exploration level, the one 我的 and the passport show; nil until it was read.
+    @State private var explorationLevel: Int?
     @State private var livePosts: [L15APost]?
     @State private var livePostsFailed = false
     @State private var reloadTick = 0
@@ -124,7 +126,11 @@ struct UserProfileScreen: View {
             }
         }
         .task(id: reloadTick) { await liveLoad() }
-        .refreshable { await liveLoad() }
+        .task(id: reloadTick) { await loadLevel() }
+        .refreshable {
+            await liveLoad()
+            await loadLevel()
+        }
         .cheinCover(isPresented: $showsWorks) {
             MemberWorksPager(urls: liveMember?.workPictureURLs ?? [])
         }
@@ -148,6 +154,13 @@ struct UserProfileScreen: View {
 
     /// Live data applies only to the viewer's own profile; another member's page keeps the sample.
     private var isLive: Bool { isSelf && L15ALive.data != nil }
+
+    /// A failed read keeps the level already shown.
+    @MainActor private func loadLevel() async {
+        guard isSelf, let data = L15ALive.data, data.isSignedIn else { return }
+        guard let level = await data.explorationLevel(), !Task.isCancelled else { return }
+        explorationLevel = level
+    }
 
     @MainActor private func liveLoad() async {
         if let id = liveMemberID, let member = memberData {
@@ -355,8 +368,9 @@ struct UserProfileScreen: View {
     }
 
     private var selfLevel: CheinCopy {
-        guard let liveSelf else { return C("Lv.1 城市探索者", "Lv.1 City Explorer") }
-        guard let level = liveSelf.level else { return C("城市探索者", "City Explorer") }
+        guard liveSelf != nil else { return C("Lv.1 城市探索者", "Lv.1 City Explorer") }
+        // Never the profile's own `level`: that is the account level, another number.
+        guard let level = explorationLevel else { return C("城市探索者", "City Explorer") }
         return C("Lv.\(level) 城市探索者", "Lv.\(level) City Explorer")
     }
 
@@ -776,13 +790,17 @@ struct UserProfileScreen: View {
                     MemberInfoRow(title: C("城市", "City"), value: C(city, city))
                 }
                 if !works.isEmpty {
-                    AccountRow(title: C("探索作品", "Showcase"), value: C("\(works.count) 张", "\(works.count) photos")) {
+                    AccountRow(title: C("探索作品", "Showcase"), value: Self.photoCount(works.count)) {
                         showsWorks = true
                     }
                 }
             }
             .padding(.top, CheinSpace.side)
         }
+    }
+
+    nonisolated static func photoCount(_ count: Int) -> CheinCopy {
+        C("\(count) 张", count == 1 ? "1 photo" : "\(count) photos")
     }
 
     private var selfIntro: String { liveSelf?.intro ?? hub.profile.intro }

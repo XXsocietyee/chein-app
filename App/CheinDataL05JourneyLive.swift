@@ -9,7 +9,7 @@ import L05Journey
 /// `PlayerJourneyPromoModel` (affiliate summary), `PlayerChristmasRoutes` / `XmasHuntHomeView`,
 /// `ProfileBadgesView`, `RoamStampAlbumView` / `RoamAlbumMetadataDestination`, `SessionRoamStampCameraView`
 /// and `SessionObjectCardsView` / `ObjectCardDetail` rename. No new endpoints; writes only through Core services.
-@MainActor @Observable final class L05JourneyLive: L05JourneyData {
+@MainActor @Observable final class L05JourneyLive: L05JourneyData, L05StampAlbumData {
     @ObservationIgnored private weak var session: AppSession?
     /// Observed by the open page: the account id changed (saved sign-in back, expired, another account).
     private(set) var l05AccountEpoch = 0
@@ -26,6 +26,8 @@ import L05Journey
     /// `NativeSessionLinkIntake`, when the account id changes (through `L05JourneyInviteLive.accountChanged`).
     static func accountChanged() {
         (CheinData.resolve(L05JourneyData.self) as? L05JourneyLive)?.l05AccountEpoch += 1
+        // The roam tools of the passport have the same cold start.
+        L04PassportLive.accountChanged()
     }
 
     // MARK: journey-promo
@@ -140,6 +142,8 @@ import L05Journey
 
     // MARK: p3-stamp-album
 
+    @ObservationIgnored private(set) var l05StampTotal: Int?
+
     func l05Stamps(page: Int, pageSize: Int) async -> CheinLoad<L05JourneyStampPageLive> {
         guard let session else { return .failed(message: "unavailable") }
         // Same album as the account passport pile: the metadata album when configured, else the roam album.
@@ -155,8 +159,10 @@ import L05Journey
         do {
             result = try await reader.album(page: max(page, 1), pageSize: max(pageSize, 1))
         } catch {
+            l05StampTotal = nil
             return .failed(message: Self.issue(error))
         }
+        l05StampTotal = result.total
         let origins = approvedImageOrigins(session)
         let stamps: [L05JourneyStampLive] = result.list.filter { $0.isVisible }.map { stamp in
             L05JourneyStampLive(id: String(stamp.id), picture: Self.approved(stamp.picUrl, origins: origins),
@@ -171,19 +177,37 @@ import L05Journey
     var l05StampCameraEnabled: Bool { session?.stampCameraEnabled ?? false }
 
     func l05SaveStamp(jpeg: Data, caption: String) async -> L05JourneyStampSaveResult {
-        guard let session, session.stampCameraEnabled,
-              let coordinator = session.makeRoamStampCaptureCoordinator() else { return .unavailable }
-        defer { if case .created = coordinator.phase {} else { coordinator.cancel() } }
+        switch await l05SaveStampAnswer(jpeg: jpeg, caption: caption) {
+        case .saved(let id): return .saved(id: id)
+        case .unavailable: return .unavailable
+        case .noAnswer, .unconfirmed, .refused, .signedOut, .notStored: return .failed
+        }
+    }
+
+    /// Through `RoamStampSaver`: a create without an answer is finished first with its kept key, then this photo is sent.
+    func l05SaveStampAnswer(jpeg: Data, caption: String) async -> L05StampSaveAnswer {
+        guard let session else { return .unavailable }
+        guard l05IsSignedIn else { return .signedOut }
+        guard session.stampCameraEnabled else { return .unavailable }
         // Same 4:5 crop, resize and metadata strip as the old camera (RoamStampPixelCrop).
-        guard let image = UIImage(data: jpeg), let selection = try? RoamStampPixelCrop.render(image) else { return .failed }
-        coordinator.captured(selection)
-        coordinator.updateCaption(caption)
-        guard coordinator.canUpload else { return .failed }
-        await coordinator.upload()
-        guard coordinator.phase == .awaitingCreate else { return .failed }
-        await coordinator.create()
-        if case .created(let id) = coordinator.phase { return .saved(id: id) }
-        return .failed
+        let account = session.account?.id
+        let refusal = RoamStampRefusal()
+        let outcome = await RoamStampSaver.shared.save(photo: jpeg, caption: caption, make: { [weak session] in
+            // Another account signed in while this save waited its turn: nothing is sent for it.
+            guard let session, session.account?.id == account else { return nil }
+            return refusal.keep(session.makeRoamStampCaptureCoordinator())
+        }, render: { data in
+            UIImage(data: data).flatMap { try? RoamStampPixelCrop.render($0) }
+        })
+        switch outcome {
+        case .saved(let id): return .saved(id: id)
+        case .unavailable: return .unavailable
+        case .noAnswer: return .noAnswer
+        case .unconfirmed: return .unconfirmed
+        case .refused(let message): return .refused(message: message ?? refusal.sentence)
+        case .signedOut: return .signedOut
+        case .notStored: return .notStored
+        }
     }
 
     // MARK: p3-object-cards
@@ -195,10 +219,8 @@ import L05Journey
         guard reader.isConfigured else { return .failed(message: "unavailable") }
         let cards: [ObjectCard]
         do {
-            cards = try await reader.list(category: Self.coreCategory(category)).cards
-        } catch let partial as ObjectCardTotalUnknown {
-            // A withheld total still lists the cards (not an empty album).
-            cards = partial.cards
+            // Every page of the category: the pile has no 读取更多, so the list must come whole.
+            cards = try await reader.everyCard(category: Self.coreCategory(category))
         } catch {
             return .failed(message: Self.issue(error))
         }

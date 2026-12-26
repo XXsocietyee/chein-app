@@ -52,6 +52,7 @@ struct L01ClubsPullScroll<Content: View>: View {
                         )
                     }
                 }
+                .overlay(alignment: .top) { spokenRefresh }
                 .padding(.bottom, CheinSpace.rowHeight * 2)
         }
         .coordinateSpace(name: "l01clubspull")
@@ -67,6 +68,19 @@ struct L01ClubsPullScroll<Content: View>: View {
         .overlay(alignment: .top) { indicator }
         .cheinHaptic(.light, trigger: armTicks)
         .cheinHaptic(.success, trigger: doneTicks)
+    }
+
+    /// VoiceOver, Switch Control and Voice Control cannot pull: the first element of the page refreshes instead. It draws
+    /// nothing and takes no touches.
+    private var spokenRefresh: some View {
+        Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: CheinRadius.xs)
+            .accessibilityElement()
+            .accessibilityLabel(Text(L01ClubsPullCopy.refresh.text(lang)))
+            .accessibilityValue(Text(spinning ? L01ClubsPullCopy.refreshing.text(lang) : ""))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { fire() }
     }
 
     private func track(_ y: CGFloat) {
@@ -92,6 +106,7 @@ struct L01ClubsPullScroll<Content: View>: View {
     }
 
     private func fire() {
+        guard !spinning else { return }
         spinning = true
         let started = Date()
         Task { @MainActor in
@@ -146,6 +161,7 @@ enum L01PullKeep {
 
 /// What VoiceOver says for the pull ring, in both languages.
 enum L01ClubsPullCopy {
+    static let refresh = CheinCopy(zh: "刷新", en: "Refresh")
     static let refreshing = CheinCopy(zh: "正在刷新", en: "Refreshing")
     static let pull = CheinCopy(zh: "下拉刷新", en: "Pull to refresh")
 }
@@ -171,6 +187,7 @@ struct L01ClubsSeal: View {
                     .rotationEffect(.degrees(-90 + angle))
                 Text("印")
                     .font(.chein(.footnote, weight: .heavy))
+                    .cheinBarText()
                     .foregroundStyle(CheinColor.textPrimary)
                     .opacity(Double(progress))
             }
