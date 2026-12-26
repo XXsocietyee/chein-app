@@ -24,6 +24,8 @@ enum L01FeedSize {
     static let burst: CGFloat = 86
     static let actPill: CGFloat = 32
     static let refreshDot: CGFloat = 26
+    /// `.state-box`: 28 pt margin and 28 pt padding over the tile, 30 of it in `L01ClubsStateBox`.
+    static let stateTop: CGFloat = 26
     // v36 .state-box increases the gap between title and compose row by 126 pt in both languages.
     static let refreshHeight: CGFloat = 126
 }
@@ -181,7 +183,7 @@ struct PostFeedPage: View {
         return card
     }
 
-    /// Reads the first page. A read that fails keeps the feed that is on screen (a pull says 帖文加载失败); a refused read
+    /// Reads the first page. A read that fails keeps the feed that is on screen (a pull says 动态加载失败); a refused read
     /// (signed out) always replaces it. `restart`: a pull, the feed begins again. Else (back from a page, the composer
     /// closed) the pages below stay, so the player finds the place again (`L01FeedPages`).
     @discardableResult
@@ -257,7 +259,7 @@ struct PostFeedPage: View {
     }
 
     var body: some View {
-        L01ClubsPullScroll(onRefresh: { await refresh() }, failure: CheinCopy(zh: "帖文加载失败", en: "Couldn't load posts")) {
+        L01ClubsPullScroll(onRefresh: { await refresh() }, failure: Self.failedTitle) {
             VStack(alignment: .leading, spacing: 0) {
                 L01RootChrome(title: CheinCopy(zh: "帖文", en: "Posts")) {
                     L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
@@ -268,26 +270,30 @@ struct PostFeedPage: View {
                 if signedOut {
                     L01ClubsSignedOut(
                         title: CheinCopy(zh: "登录后查看帖文", en: "Sign in to view posts"),
-                        detail: CheinCopy(zh: "登录后查看和发布帖文", en: "Sign in to view and publish posts")
+                        detail: CheinCopy(zh: "登录后查看和发布帖文", en: "Sign in to view and publish posts"),
+                        halo: true
                     )
+                    .padding(.top, L01FeedSize.stateTop - 3)
                 } else {
                     // threads.js: the feed opens straight on the compose row (no store card above it).
                     if shown == "refreshing" { refreshBanner }
+                    // `.lt` ends at 96.4 and `.th2-compose` starts at 116.4; the first post follows it without a gap.
                     L01FeedComposeRow()
-                        .padding(.top, CheinRadius.xs)
+                        .padding(.top, CheinRadius.xs * 2)
                     if shown == "loading" {
                         L01ClubsSkeleton(kind: .list)
                     } else if shown == "error" {
                         failed
                     } else if shown == "empty" && (session.publishedCards.isEmpty || live != nil) {
-                        L01TabState(
+                        L01ClubsStateBox(
                             symbol: "bubble.left",
                             title: CheinCopy(zh: "还没有帖文", en: "No posts yet"),
-                            actionTitle: CheinCopy(zh: "发帖", en: "Post")
+                            actionTitle: CheinCopy(zh: "发帖", en: "Post"),
+                            halo: true
                         ) { session.open("post-compose") }
+                        .padding(.top, L01FeedSize.stateTop)
                     } else {
                         feed
-                            .padding(.top, CheinRadius.xs)
                     }
                 }
             }
@@ -305,34 +311,28 @@ struct PostFeedPage: View {
         }
     }
 
-    /// A failed live read: one forward action, retry.
-    @ViewBuilder
+    static let failedTitle = CheinCopy(zh: "动态加载失败", en: "Couldn't load posts")
+
+    /// `ui.error` of threads.js: title, one line and 重试. A live read shows the server's own words when it sent some.
     private var failed: some View {
-        if live == nil {
-            // Prototype error state (threads.js): 加载失败 + the feed detail; 重试 settles back to normal.
-            L01TabState(
-                symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "动态加载失败", en: "Couldn't load posts"),
-                detail: CheinCopy(zh: "动态加载失败，请重试", en: "Posts didn't load. Try again."),
-                actionTitle: CheinCopy(zh: "重试", en: "Retry")
-            ) {
-                session.setState("post-feed", "normal")
-            }
-        } else {
-            liveFailed
+        L01ClubsStateBox(
+            symbol: "exclamationmark.triangle",
+            title: Self.failedTitle,
+            detail: Self.failedDetail(live),
+            actionTitle: CheinCopy(zh: "重试", en: "Retry"),
+            halo: true
+        ) {
+            if live == nil { session.setState("post-feed", "normal") } else { reloads += 1 }
         }
+        .padding(.top, L01FeedSize.stateTop)
     }
 
-    private var liveFailed: some View {
-        let message: String
-        if case .failed(let text)? = live { message = text } else { message = "" }
-        let copy = L01Live.failedCopy(message)
-        return L01TabState(
-            symbol: "wifi.exclamationmark",
-            title: CheinCopy(zh: "帖文加载失败", en: "Couldn't load posts"),
-            detail: CheinCopy(zh: copy.zh, en: copy.en),
-            actionTitle: CheinCopy(zh: "重试", en: "Retry")
-        ) { reloads += 1 }
+    static func failedDetail(_ live: CheinLoad<[L01LivePost]>?) -> CheinCopy {
+        if case .failed(let message)? = live {
+            let words = message.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !words.isEmpty { return CheinCopy(zh: words, en: words) }
+        }
+        return CheinCopy(zh: "动态加载失败，请重试", en: "Posts didn't load. Try again.")
     }
 
     /// The cards of the feed. Local drafts and sample posts have no verified account ownership.
@@ -399,7 +399,7 @@ struct PostFeedPage: View {
     private var refreshBanner: some View {
         L01HomeNotice(
             text: CheinCopy(zh: "正在更新帖文", en: "Updating posts"),
-            symbol: "arrow.triangle.2.circlepath",
+            symbol: nil,
             tone: CheinColor.textSecondary
         )
         .padding(.horizontal, CheinSpace.side)
@@ -449,7 +449,7 @@ private struct L01FeedComposeRow: View {
             HStack(alignment: .center, spacing: CheinRadius.s - 2) {
                 L01CurrentAvatar(size: L01FeedSize.avatar)
                     .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5))
-                VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                     L01Text(composeName)
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -529,8 +529,11 @@ private struct L01FeedBurstFrame {
 enum L01LivePostAction: Equatable {
     case copyLink, edit, delete, block, report
 
-    static func offered(mine: Bool, canCopyLink: Bool) -> [L01LivePostAction] {
-        (canCopyLink ? [.copyLink] : []) + (mine ? [.edit, .delete] : [.block, .report])
+    /// `canBlock`: the post names its author's member id; without one 屏蔽 could only end in a refusal.
+    static func offered(mine: Bool, canCopyLink: Bool, canBlock: Bool = true) -> [L01LivePostAction] {
+        let link: [L01LivePostAction] = canCopyLink ? [.copyLink] : []
+        if mine { return link + [.edit, .delete] }
+        return link + (canBlock ? [.block, .report] : [.report])
     }
 }
 
@@ -574,13 +577,7 @@ struct L01ThreadCard: View {
                 avatarColumn
                 VStack(alignment: .leading, spacing: 0) {
                     header
-                    Text(l01FeedRich(session.posts.edits[card.bBaseID] ?? card.body.text(lang)))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .lineSpacing(CheinRadius.xs / 2)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, CheinRadius.xs / 4)
+                    postText
                     media
                     attachment
                     actions
@@ -597,6 +594,23 @@ struct L01ThreadCard: View {
         .accessibilityElement(children: .contain)
         .cheinHaptic(.light, trigger: lightTicks)
         .modifier(L01FeedViewerCover(selection: $selection, pictures: pictures, share: shareTarget, onReport: viewerReport))
+    }
+
+    /// `.th2-tx`: 2 pt under the header; its 1.45 line height leaves 2 more over the first and under the last line.
+    /// A post with only pictures has no empty line.
+    @ViewBuilder
+    private var postText: some View {
+        let text = session.posts.edits[card.bBaseID] ?? card.body.text(lang)
+        if !text.isEmpty {
+            Text(l01FeedRich(text))
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textPrimary)
+                .lineSpacing(CheinRadius.xs / 2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, CheinRadius.xs / 2)
+                .padding(.bottom, CheinRadius.xs / 4)
+        }
     }
 
     // MARK: avatar + follow badge
@@ -730,7 +744,7 @@ struct L01ThreadCard: View {
             session.consumeTap { session.menu = card.liveID != nil ? liveMenu() : session.postMoreMenu() }
         } label: {
             L01AThreadsMark(size: 17)
-                .foregroundStyle(CheinColor.textTertiary)
+                .foregroundStyle(CheinColor.textSecondary)
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
@@ -1105,7 +1119,8 @@ struct L01ThreadCard: View {
     private func liveMenu() -> L01Menu {
         guard let id = card.liveID else { return L01Menu(items: []) }
         let link = CheinShareLink.link("pages/square/detail/index?id=\(id)")
-        let items: [L01MenuItem] = L01LivePostAction.offered(mine: card.mine, canCopyLink: link != nil).map { action in
+        let offered = L01LivePostAction.offered(mine: card.mine, canCopyLink: link != nil, canBlock: card.authorID != nil)
+        let items: [L01MenuItem] = offered.map { action in
             switch action {
             case .copyLink:
                 return L01MenuItem(symbol: "link", title: CheinCopy(zh: "复制链接", en: "Copy link")) { [session] in
@@ -1537,7 +1552,7 @@ private struct L01FeedViewer: View {
                         if let share {
                             // The post's share sheet would hold only 分享到… and 复制链接: the system sheet at once.
                             CheinShareNow(title: share.name, text: share.text, link: share.link) {
-                                Label(repostTitle, systemImage: "arrowshape.turn.up.right")
+                                Label(repostTitle, systemImage: "square.and.arrow.up")
                             }
                         }
                         if let code {
@@ -1565,8 +1580,8 @@ private struct L01FeedViewer: View {
             .opacity(fade)
             TabView(selection: $page) {
                 ForEach(pictures.indices, id: \.self) { i in
+                    // `.stage img`: from edge to edge.
                     L01LivePicture(path: pictures[i], mode: .fit)
-                        .padding(.horizontal, CheinSpace.side)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .contentShape(Rectangle())
                         .onTapGesture(perform: close)
@@ -1587,14 +1602,15 @@ private struct L01FeedViewer: View {
                 }
                 if let share {
                     CheinShareNow(title: share.name, text: share.text, link: share.link) {
-                        pillLabel(repostTitle, icon: "arrowshape.turn.up.right")
+                        pillLabel(repostTitle, icon: "square.and.arrow.up")
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(repostTitle))
                 }
             }
             .frame(minHeight: CheinHit.minimum)
-            .padding(.vertical, CheinSpace.side)
+            .padding(.top, CheinRadius.xs)
+            .padding(.bottom, CheinSpace.titleToContent)
             .opacity(fade)
         }
         .background(CheinColor.settingsGround.opacity(fade).ignoresSafeArea())
@@ -1627,13 +1643,15 @@ private struct L01FeedViewer: View {
         .accessibilityLabel(Text(title))
     }
 
+    /// `.foot .btn.secondary.small`: 13 pt in a 36 pt capsule, on a 44 pt target.
     private func pillLabel(_ title: String, icon: String) -> some View {
         Label(title, systemImage: icon)
-            .font(.chein(.subhead, weight: .semibold))
+            .font(.chein(.footnote, weight: .semibold))
             .foregroundStyle(CheinColor.textPrimary)
-            .padding(.horizontal, CheinSpace.side)
-            .frame(minHeight: CheinHit.minimum)
+            .padding(.horizontal, CheinRadius.s)
+            .frame(minHeight: 36)
             .background(CheinColor.secondaryFill, in: Capsule())
+            .frame(minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
     }
 
