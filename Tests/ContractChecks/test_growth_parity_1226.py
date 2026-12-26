@@ -116,5 +116,12 @@ class Complaint(unittest.TestCase):
         self.assertIn("message: controller.issueServerMessage)", read(LIVE))
 
 
+class NoChineseOnTheEnglishPage(unittest.TestCase):
+    def test_a_server_sentence_is_for_the_chinese_page(self) -> None:
+        body = block(read("L16LiveMap.swift"), "static func message(")
+        self.assertIn("chinese ? CheinCopy(zh: text, en: fallback.en) : same(text)", body)
+        self.assertIn("fallback: Self.notSent", read("ReportPages.swift"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -218,7 +218,12 @@ enum L16LiveMap {
 
     // MARK: messages
 
+    /// The server writes Chinese: its sentence stands on the Chinese page, and the English page keeps our line
+    /// (`CheinSafety.failureText` does the same). A sentence without Chinese characters is shown on both.
     static func message(_ raw: String, fallback: CheinCopy) -> CheinCopy {
-        raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? fallback : same(raw)
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return fallback }
+        let chinese = text.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) }
+        return chinese ? CheinCopy(zh: text, en: fallback.en) : same(text)
     }
 }

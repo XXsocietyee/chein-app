@@ -1683,8 +1683,9 @@ struct ReportDetailPage: View {
     /// A live appeal is on its way; and one whose answer never came (only the same one may go out again).
     @State private var sending = false
     @State private var unconfirmed = false
-    /// Why a live appeal was refused; empty: the page's own line.
-    @State private var refusal = CheinCopy(zh: "", en: "")
+    /// Why a live appeal was refused; without a reason the page's own line.
+    private static let notSent = CheinCopy(zh: "申诉没有提交成功，请稍后再试", en: "The appeal wasn't submitted. Try again later")
+    @State private var refusal = Self.notSent
 
     init(state: String, reportID: String?) {
         self.state = state
@@ -1859,7 +1860,7 @@ struct ReportDetailPage: View {
             }
         case .fail:
             L16RepSheet(title: CheinCopy(zh: "申诉没有提交成功", en: "The appeal wasn't submitted"), close: closeTop, fits: true) {
-                Text((refusal.zh.isEmpty ? CheinCopy(zh: "申诉没有提交成功，请稍后再试", en: "The appeal wasn't submitted. Try again later") : refusal).text(lang))
+                Text(refusal.text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1949,13 +1950,13 @@ struct ReportDetailPage: View {
                 covers = [.unknown]
             case .rejected(let message):
                 unconfirmed = false
-                refusal = L16LiveMap.message(message, fallback: CheinCopy(zh: "", en: ""))
+                refusal = L16LiveMap.message(message, fallback: Self.notSent)
                 covers = [.fail]
             case .signedOut:
                 refusal = CheinCopy(zh: "请先登录", en: "Sign in first")
                 covers = [.fail]
             case .unavailable:
-                refusal = CheinCopy(zh: "", en: "")
+                refusal = Self.notSent
                 covers = [.fail]
             }
             // What the server holds now: the stage 申诉中, or a decision that still stands.

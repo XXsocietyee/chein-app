@@ -105,3 +105,12 @@ private func growth(badges: Int?, themes: Int?, points: Int? = 0, distance: Doub
     #expect(nodes.map(\.note) == ["", "已联系活动方", "帖文已删除"])
     #expect(nodes[2].time.isEmpty)
 }
+
+@Test func theServersChineseSentenceStaysOffTheEnglishPage() {
+    let own = CheinCopy(zh: "投诉没有提交", en: "Complaint not submitted")
+    let refused = L16LiveMap.message(" 你对该主题已有处理中的投诉 ", fallback: own)
+    #expect(refused.zh == "你对该主题已有处理中的投诉")
+    #expect(refused.en == "Complaint not submitted")
+    #expect(L16LiveMap.message("Too short", fallback: own).en == "Too short")
+    #expect(L16LiveMap.message("", fallback: own) == own)
+}
