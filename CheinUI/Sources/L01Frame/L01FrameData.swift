@@ -491,12 +491,19 @@ public struct L01LiveProfile: Sendable, Equatable {
     public let stampBook: L01LiveStampBook?
     /// 印章: the account's stamp total (`L01FrameData.l01StampTotal`); nil when the album could not be read.
     public let stamps: Int?
+    /// The leaderboard answered: only then does a nil `pointsRank` mean 未上榜.
+    public let rankRead: Bool
+    /// The public profile answered: only then does an empty `intro` mean that none was written.
+    public let aboutRead: Bool
 
     public init(level: Int?, city: String?, following: Int?, followers: Int?, intro: String, joinDate: String?,
                 streakDays: Int?, experience: Int?, points: Int?, pointsRank: Int?, badgeCount: Int?,
-                orders: [L01LiveOrderCard]?, stampBook: L01LiveStampBook? = nil, stamps: Int? = nil) {
+                orders: [L01LiveOrderCard]?, stampBook: L01LiveStampBook? = nil, stamps: Int? = nil,
+                rankRead: Bool = true, aboutRead: Bool = true) {
         self.stampBook = stampBook
         self.stamps = stamps
+        self.rankRead = rankRead
+        self.aboutRead = aboutRead
         self.level = level
         self.city = city
         self.following = following

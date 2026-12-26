@@ -329,9 +329,9 @@ struct L01MeLive: View {
                 ) { session.open("points-history") }
                 L01MeTile(
                     title: CheinCopy(zh: "排行榜", en: "Leaderboard"),
-                    value: profile?.pointsRank.map { CheinCopy(zh: "第 \($0) 名", en: "#\($0)") } ?? CheinCopy(zh: "未上榜", en: "Not ranked"),
+                    value: L01MeFormat.rank(profile) ?? CheinCopy(zh: number(nil), en: number(nil)),
                     note: CheinCopy(zh: "积分排名", en: "Points rank"),
-                    spoken: profile?.pointsRank.map { CheinCopy(zh: "排行榜第 \($0) 名", en: "Leaderboard rank \($0)") } ?? CheinCopy(zh: "还没有上榜", en: "Not ranked yet")
+                    spoken: L01MeFormat.spokenRank(profile)
                 ) { session.open("leaderboard") }
             }
             .padding(.horizontal, CheinPaper.side)
@@ -385,9 +385,10 @@ struct L01MeLive: View {
     // MARK: 关于
 
     private var about: some View {
-        let intro = profile?.intro ?? ""
+        // Not read yet, or not readable: no claim that the player wrote none.
+        let intro = L01MeFormat.intro(profile)?.text(lang) ?? number(nil)
         return CheinPaperList(radius: CheinPaperMetric.a1Radius) {
-            CheinPaperA1Row(title: t("个人简介", "Bio"), sub: intro.isEmpty ? t("还没有填写简介", "No bio yet") : intro, dense: true,
+            CheinPaperA1Row(title: t("个人简介", "Bio"), sub: intro, dense: true,
                           action: { session.open("profile-edit") })
             // Decision 7: the profile's city is edited in 编辑资料 (the home city is chosen on 首页).
             CheinPaperA1Row(title: t("常驻城市", "Home city"), dense: true, divider: true, action: { session.open("profile-edit") }) {
@@ -403,6 +404,25 @@ struct L01MeLive: View {
 }
 
 enum L01MeFormat {
+    /// 第 N 名, or 未上榜 when the leaderboard answered without a rank. nil: it was not read, so nothing is claimed.
+    static func rank(_ profile: L01LiveProfile?) -> CheinCopy? {
+        guard let profile else { return nil }
+        if let rank = profile.pointsRank { return CheinCopy(zh: "第 \(rank) 名", en: "#\(rank)") }
+        return profile.rankRead ? CheinCopy(zh: "未上榜", en: "Not ranked") : nil
+    }
+
+    static func spokenRank(_ profile: L01LiveProfile?) -> CheinCopy {
+        if let rank = profile?.pointsRank { return CheinCopy(zh: "排行榜第 \(rank) 名", en: "Leaderboard rank \(rank)") }
+        return profile?.rankRead == true
+            ? CheinCopy(zh: "还没有上榜", en: "Not ranked yet") : CheinCopy(zh: "排行榜", en: "Leaderboard")
+    }
+
+    /// The bio, or 还没有填写简介 when the profile answered without one. nil: it was not read.
+    static func intro(_ profile: L01LiveProfile?) -> CheinCopy? {
+        guard let profile else { return nil }
+        if !profile.intro.isEmpty { return CheinCopy(zh: profile.intro, en: profile.intro) }
+        return profile.aboutRead ? CheinCopy(zh: "还没有填写简介", en: "No bio yet") : nil
+    }
     /// "2026-12-12…" → "12月12日" / "Dec 12".
     static func day(_ raw: String?, lang: CheinLang) -> String? {
         guard let raw, raw.count >= 10,

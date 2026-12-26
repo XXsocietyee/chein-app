@@ -499,7 +499,9 @@ final class L01FrameLive: L01FrameData {
             pointsRank: rank,
             badgeCount: lit,
             orders: orders,
-            stamps: stamps
+            stamps: stamps,
+            rankRead: read.growth?.rank.value != nil,
+            aboutRead: profile != nil
         ))
     }
 
