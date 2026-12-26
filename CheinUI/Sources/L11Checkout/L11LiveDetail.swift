@@ -375,6 +375,12 @@ struct L11LiveDetailPage: View {
         return L11LiveSignUpTitle.text(value.tickets).text(lang)
     }
 
+    /// QA-508: nobody has paid for a free event, so its button names no refund, like the form it opens.
+    private var hostCancelTitle: String {
+        if case .read(.loaded(let value)) = activity, value.isFree { return t("取消活动", "Cancel event") }
+        return t("取消活动并退款", "Cancel event and refund")
+    }
+
     @ViewBuilder
     private var actionDock: some View {
         switch action {
@@ -408,7 +414,7 @@ struct L11LiveDetailPage: View {
             // The form has its own button.
             if !cancelOpen {
                 L11Dock {
-                    L11Pill(title: t("取消活动并退款", "Cancel event and refund"), kind: .destructive, haptic: .light) { cancelOpen = true }
+                    L11Pill(title: hostCancelTitle, kind: .destructive, haptic: .light) { cancelOpen = true }
                         .accessibilityIdentifier("activity.hostCancel.footer")
                 }
             }
