@@ -92,5 +92,25 @@ class RepliesAfterTheFirstPage(unittest.TestCase):
         self.assertIn("guard page.hasMore else { return nil }", find)
 
 
+class NoDeleteForAnOwnOldSquarePost(unittest.TestCase):
+    """post-detail ⋯ on one's own old-square post (`generation=legacy`, from the Square feed) offered 删除, but
+    `CheinCommunityLive.delete` reads and deletes the versioned community post, so it could only fail. The old square's
+    `api/creativesquare/delete` is not in `ReleaseReviewedRouteAdmission`, so the entry is not drawn there."""
+
+    def test_the_entry_follows_the_generation(self):
+        source = read(L06 + "PostViews.swift")
+        rule = between(source, "private var offersPostDelete: Bool {", "}")
+        self.assertIn('livePost == nil || context["generation"] != "legacy"', rule)
+        menu = between(source, "private func navMore() {", "if livePost != nil {\n            stageMenu(nil, items: [")
+        self.assertIn("offersPostDelete ? deleteItem : nil", menu)
+        self.assertIn("deleteLive(liveID)", menu)
+
+    def test_the_host_still_deletes_only_versioned_posts(self):
+        delete = between(read("App/CheinDataCommunityLive.swift"), "func delete(postID: Int) async -> CheinSafetyResult {",
+                         "private func settleUnknownDelete(")
+        self.assertIn("generation: .communityV1", delete)
+        self.assertNotIn("api/creativesquare/delete", read("Core/ReleaseReviewedRouteAdmission.swift"))
+
+
 if __name__ == "__main__":
     unittest.main()

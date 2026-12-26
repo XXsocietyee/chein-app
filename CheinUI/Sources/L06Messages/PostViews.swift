@@ -2013,24 +2013,25 @@ struct PostDetailView: View {
     /// 删除; someone else's 保存 / 复制链接 / 不感兴趣 / 屏蔽 / 举报 (samples), live 复制链接 / 屏蔽 / 举报. No entry twice.
     private func navMore() {
         if post.mine {
+            let deleteItem: L06MenuItem = L06MenuItem("删除", "Delete", destructive: true) {
+                if let liveID, livePost != nil {
+                    stageAsk(CheinCopy(zh: "删除这条帖文？", en: "Delete this post?"), message: CheinCopy(zh: "删除后无法恢复，评论和点赞也会一起清除。", en: "This can't be undone. Comments and likes will be cleared too."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
+                        deleteLive(liveID)
+                    }
+                    return
+                }
+                stageAsk(CheinCopy(zh: "删除这条帖文？", en: "Delete this post?"), message: CheinCopy(zh: "删除后无法恢复，评论和点赞也会一起清除。", en: "This can't be undone. Comments and likes will be cleared too."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
+                    posts?.remove(id: postID)
+                    session.toast(L06PostComposeRules.deletedToast.zh, L06PostComposeRules.deletedToast.en)
+                    withAnimation(CheinMotion.push) { phase = "empty" }
+                }
+            }
             stageMenu(nil, items: [
                 L06MenuItem("编辑", "Edit") { open("post-compose", context: ["edit": postID]) },
                 canShare ? L06MenuItem("分享", "Share", action: { stageShare() }) : nil,
                 liveBookmarkItem,
                 session.copyLinkItem,
-                L06MenuItem("删除", "Delete", destructive: true) {
-                    if let liveID, livePost != nil {
-                        stageAsk(CheinCopy(zh: "删除这条帖文？", en: "Delete this post?"), message: CheinCopy(zh: "删除后无法恢复，评论和点赞也会一起清除。", en: "This can't be undone. Comments and likes will be cleared too."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
-                            deleteLive(liveID)
-                        }
-                        return
-                    }
-                    stageAsk(CheinCopy(zh: "删除这条帖文？", en: "Delete this post?"), message: CheinCopy(zh: "删除后无法恢复，评论和点赞也会一起清除。", en: "This can't be undone. Comments and likes will be cleared too."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
-                        posts?.remove(id: postID)
-                        session.toast(L06PostComposeRules.deletedToast.zh, L06PostComposeRules.deletedToast.en)
-                        withAnimation(CheinMotion.push) { phase = "empty" }
-                    }
-                }
+                offersPostDelete ? deleteItem : nil
             ].compactMap { $0 })
             return
         }
@@ -2050,6 +2051,13 @@ struct PostDetailView: View {
             L06MenuItem("屏蔽", "Block") { blockAuthor() },
             L06MenuItem("举报", "Report", destructive: true) { report(postTarget) }
         ].compactMap { $0 })
+    }
+
+    /// 删除 of one's own post. A live old-square post (`generation=legacy`) has none: `CheinCommunityData.delete` reads
+    /// and deletes the versioned community post with that id, so for an old-square post it could only fail, and the old
+    /// square's own `api/creativesquare/delete` is not admitted in Release.
+    private var offersPostDelete: Bool {
+        livePost == nil || context["generation"] != "legacy"
     }
 
     /// The viewer's ⋯ items. The viewer shows them itself, on the cover.
