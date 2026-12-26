@@ -420,13 +420,15 @@ struct RoamMapPage: View {
 
     @ViewBuilder private var banners: some View {
         if shown == "no-permission" {
-            HStack(spacing: CheinRadius.xs) {
-                // U10: a warning is the text colour, semibold, with the warning symbol (it was orange; grey read as a note).
-                Image(systemName: "exclamationmark.triangle.fill")
-                Text(L03Text.turnOnBlocks.text(lang))
-                    .font(.chein(.footnote, weight: .semibold))
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
+            L03AdaptiveRow(spacing: CheinRadius.xs) {
+                HStack(spacing: CheinRadius.xs) {
+                    // U10: a warning is the text colour, semibold, with the warning symbol (it was orange; grey read as a note).
+                    Image(systemName: "exclamationmark.triangle.fill")
+                    Text(L03Text.turnOnBlocks.text(lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 Button {
                     confirm = L03Confirm(title: L03Text.allowTitle, message: L03Text.allowCity, confirm: L03Text.allow, destructive: false) {
                         if let data = L03Wire.data {
@@ -921,5 +923,5 @@ enum L03RoamMapLive {
     static let placesFail = CheinCopy(zh: "据点加载失败，请检查网络或定位", en: "Couldn't load spots. Check your network or location")
     static let shop = CheinCopy(zh: "商户", en: "Shop")
     static let found = CheinCopy(zh: "已发现", en: "Found")
-    static let redeem = CheinCopy(zh: "待兑换", en: "To redeem")
+    static let redeem = CheinCopy(zh: "待兑换", en: "Ready to redeem")
 }

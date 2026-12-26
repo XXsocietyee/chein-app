@@ -177,6 +177,15 @@ enum L03LiveSampleData {
         ])
     }
 
+    func nearbyEvents(radiusMeters: Int) async -> CheinLoad<[L03LivePlace]> {
+        .loaded([
+            L03LivePlace(id: "61", name: "苏州河胶片计划", isShop: false, address: "外白渡桥 · 420 m", found: false, pendingRedeem: false,
+                         latitude: 31.24280, longitude: 121.48700, kind: .theme(free: true)),
+            L03LivePlace(id: "62", name: "外滩夜行", isShop: false, address: "外滩源 · 160 m", found: false, pendingRedeem: false,
+                         latitude: 31.24100, longitude: 121.48740, kind: .event)
+        ])
+    }
+
     func applyToTeam(id: String) async -> L03JoinResult { .failed(message: "") }
 }
 
