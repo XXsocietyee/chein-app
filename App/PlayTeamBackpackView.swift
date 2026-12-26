@@ -15,6 +15,8 @@ import SwiftUI
         guard let gap, let activityID = gap.activityID, let client = gap.client() else { read = .hidden; return }
         let next = await PlayTeamBackpackRead.read(client: client, activityID: activityID)
         guard !Task.isCancelled else { return }
+        // An open exchange sheet draws from the snapshot: a failed read leaves it there, and the sheet says why.
+        if case .failed = next, tradeForm != nil { return }
         read = next
     }
 
