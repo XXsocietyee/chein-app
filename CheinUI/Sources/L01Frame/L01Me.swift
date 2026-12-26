@@ -60,7 +60,9 @@ struct MeRoot: View {
                     ) { session.setState("me", "normal") }
                     .padding(.top, 40)
                 } else if let account = source.account {
+                    // Another account starts from nothing: no number, order or post of the one before.
                     L01MeLive(account: account, reload: reload)
+                        .id(account.id)
                 } else if state == "loading" {
                     L01MeA1Skeleton()
                 } else {

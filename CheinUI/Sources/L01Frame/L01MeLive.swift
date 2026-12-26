@@ -118,6 +118,8 @@ struct L01MeLive: View {
         if profile == nil { live = .loading }
         let result = await provider.l01Profile()
         guard !Task.isCancelled else { return }
+        // Back from a pushed page while offline: the shown profile stays (`L01MeReload.replaces`), as after a pull.
+        if profile != nil && !L01MeReload.replaces(result) { return }
         live = result
     }
 

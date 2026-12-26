@@ -17,6 +17,16 @@ class AllinHome(unittest.TestCase):
         gate = home.index("if L01Live.clubHostingOpen {")
         self.assertLess(gate, home.index('session.open("club-apply")'))
 
+    def test_me_starts_over_for_another_account(self):
+        me = frame("L01Me.swift")
+        self.assertRegex(me, r"L01MeLive\(account: account, reload: reload\)\s+\.id\(account\.id\)")
+
+    def test_me_keeps_the_shown_profile_when_a_later_read_fails(self):
+        live = frame("L01MeLive.swift")
+        load = live[live.index("private func load() async {"):live.index("private func refresh() async -> Bool {")]
+        self.assertIn("if profile != nil && !L01MeReload.replaces(result) { return }", load)
+        self.assertLess(load.index("L01MeReload.replaces(result)"), load.index("live = result"))
+
 
 if __name__ == "__main__":
     unittest.main()
