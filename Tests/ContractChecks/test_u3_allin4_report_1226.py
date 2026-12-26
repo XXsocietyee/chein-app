@@ -29,5 +29,13 @@ class U3AllIn4Report1226(unittest.TestCase):
         store = read('Core/SquareReportCaseStore.swift')
         self.assertIn('guard try original(target: target, identity: identity) == intent else { throw SquareReportFailure.unknown }', store)
 
+    def test_report_sheet_shows_the_sentence_only_on_a_chinese_page_and_offers_the_reasons_again(self):
+        view = read('App/SquareReportView.swift')
+        self.assertIn('context.coordinator.refusal(target: target, identity: review.snapshot.identity)', view)
+        self.assertIn('ChannelCopy.isChinese(locale)', view)
+        self.assertIn('!context.coordinator.isLocked(target: target, identity: review.snapshot.identity)', view)
+        self.assertNotIn('"网络异常，请重试", "Network error. Please try again.")\n        case .rejected', view)
+        self.assertIn('"举报结果未确认"', view)
+
 if __name__ == '__main__':
     unittest.main()
