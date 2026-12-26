@@ -218,4 +218,11 @@ check covers (see its docstring):
 
 Results on this branch (12-26):
 - `python3 -B -m unittest Tests.ContractChecks.test_english_gaps_1226 -v` → 7 tests, OK (≈21 s).
-- Neighbours: see the pull request body for the exact numbers of this run.
+- Neighbours: `test_english_gaps_1226`, `test_check_english_copy`, `test_localization_key_catalog_contract`,
+  `test_view_literal_localization`, `test_l20_live_english`, `test_u3_english_words_1224`,
+  `test_badge_category_words_1225`, `test_chein_host_usage_strings` → 25 tests, OK. `check_english_copy.py` → 0 problems
+  (with the stale-entry notes of S6); `tools/check_en_strings.py` → 3275 advisory length notes, 0 blocking.
+- Full contract ratchet (`python3 tools/ci/contract_ratchet.py 303`): before the new file ran 7425, failures 241, errors
+  62, failing 303 vs ratchet 303; after ran 7432 (+7 new, all passing), failures 241, errors 62, failing 303 vs ratchet
+  303, the same failing list. The ratchet passes but sits exactly at its limit.
+- `tools/check_locale_format.py` fails on this branch before and after (S4); it is not part of the ratchet run.
