@@ -115,9 +115,33 @@ struct L12Page: View {
             ParticipationListScreen(state: state, showsBack: showsBack)
         case "participation-detail":
             ParticipationDetailScreen(state: state, showsBack: showsBack, recordID: params["id"])
+        case L12OrientScore.pageID:
+            // A record's 定向成绩 carries the ids of the score read; the app draws that page. Without them the routed
+            // orient-score stays (L16 sends a live id-less entry to 我的参与).
+            if let page = L12OrientScore.page(params) {
+                page
+            } else {
+                L12HandoffScreen(pageID: "orient-score", state: state, params: [:], showsBack: showsBack)
+            }
         default:
             L12HandoffScreen(pageID: pageID, state: state, params: params, showsBack: showsBack)
         }
+    }
+}
+
+/// `orient-score` with the ids from a participation record (`L12LiveRecord.scoreParams`).
+enum L12OrientScore {
+    /// The lane's own stack entry: it never leaves the passes stack, so it is not the routed `orient-score` (L16).
+    static let pageID = "participation-score"
+
+    @MainActor static func page(_ params: [String: String]) -> AnyView? {
+        guard let topic = params["topicId"], let activity = params["activityId"], !topic.isEmpty, !activity.isEmpty,
+              let data = L12Live.data else { return nil }
+        return data.orientScorePage(topicID: topic, activityID: activity)
+    }
+
+    @MainActor static func canOpen(_ params: [String: String]) -> Bool {
+        page(params) != nil
     }
 }
 

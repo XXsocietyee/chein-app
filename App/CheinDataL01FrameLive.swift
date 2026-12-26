@@ -245,7 +245,7 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         return L01FeedRow(post: live, clubID: post.clubID, repostID: item.repostID, topicID: post.navigableTopicID,
                           topicTitle: nonempty(post.sportName), topicCover: nonempty(post.sportCover),
                           followsAuthor: post.followsAuthor, reposted: post.reposted, sortTime: sortTime,
-                          reposter: item.isRepost ? item.reposterName : nil)
+                          reposter: item.isRepost ? item.reposterName : nil, isTopicTemplate: post.isTopicTemplate)
     }
 
     /// One JSON write of a club post (`api/club/post/like`, `repost`, `repost/undo`) over the guarded transport; the

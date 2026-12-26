@@ -127,7 +127,12 @@ public struct L13Order: Identifiable, Sendable {
     /// Live only: the activity / topic cover (https). Nil in samples, which keep the bundled picture.
     var coverURL: String?
     /// Live only: the server's invoice status for this order. Nil derives it from the order status.
-    var invoice: L13InvoiceStatus?
+    public var invoice: L13InvoiceStatus?
+    /// Live only: the server's invoice request for this order (`invoiceApplicationId`, digits), set together with
+    /// `invoice`; 查看申请 opens it. Nil in samples and when the order has no request.
+    public var invoiceApplicationID: String? = nil
+    /// Live only: the issued invoice number (`invoiceNo`); nil hides the 发票号 row.
+    public var invoiceNo: String? = nil
     /// QA-385: `activityId` or `topicId` of the play 查看记录 opens (as `L13Ticket.play`); empty when it opens none.
     /// Live it is set only for a registered, paid, completed explore order with an owner (`ProfileOrderRecordSection`).
     var play: [String: String]
@@ -200,11 +205,15 @@ public struct L13OrderFacts: Sendable {
 
 public struct L13TeamRef: Sendable {
     let title: CheinCopy
+    /// `joinedCount/maxMembers`; empty when the server sent either as null (no value is drawn).
     let count: String
+    /// Live only: the team's id from `/api/team/my`; team-detail opens it. Nil in samples.
+    let teamID: String?
 
-    public init(title: CheinCopy, count: String) {
+    public init(title: CheinCopy, count: String, teamID: String? = nil) {
         self.title = title
         self.count = count
+        self.teamID = teamID
     }
 }
 

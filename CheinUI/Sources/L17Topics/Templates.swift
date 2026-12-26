@@ -1217,7 +1217,8 @@ struct L17TopicTemplateDetail: View {
         .onChange(of: session.menuTick) { _, _ in
             switch session.menuPick {
             case "td-share":
-                session.present(.share(shareLine))
+                // Release: only with the template's own link (`shareLink`); the row is not drawn without it.
+                if CheinData.samplesAllowed || shareLink != nil { session.present(.share(shareLine, link: shareLink)) }
             case "td-link":
                 // Previews only: the row is not in the Release / live menu (nothing is copied).
                 if CheinData.samplesAllowed { session.report(L17Copy("链接已复制", "Link copied")) }
@@ -1248,13 +1249,24 @@ struct L17TopicTemplateDetail: View {
         return "\(brand) · \(theme.title.text(lang))"
     }
 
+    /// The theme template's own link, in the form `PublicContentShareLink.topicTemplate(id:)` builds
+    /// (`pages/templatedetail/topic-detail/index?id=`, mini-program `onShareAppMessage`), on the app's share base. Live
+    /// server templates only, and only while a share base is set; nil leaves 分享主题模板 out.
+    private var shareLink: String? {
+        guard liveMode, let id = L17Live.themeServerID(themeKey) else { return nil }
+        return L17TplShareLink.topicTemplate(id: id)
+    }
+
+    /// Release: 分享主题模板 (dock and ⋯) only with the template's own link; previews keep the approved share.
+    private var showsShare: Bool { CheinData.samplesAllowed || shareLink != nil }
+
     /// proto zzz-r2-1219f-a.js topic-template-detail: stamp hero, three stats, 详情 / 能力 strip, panes, share + 用这个模板.
     private var content: some View {
         // A live theme docks 用这个模板 only while the app can send the copy (`L17ThemeUse`).
-        L17TplPage(title: theme.title, hasTrailing: CheinData.samplesAllowed, hasDock: L17ThemeUse.shows(live: liveMode), trailing: {
-            // Release: a theme template has no page of its own in the app's link router, so no 分享主题模板 and no
-            // report target: no ⋯. Previews keep the approved menu.
-            if CheinData.samplesAllowed {
+        L17TplPage(title: theme.title, hasTrailing: showsShare, hasDock: L17ThemeUse.shows(live: liveMode), trailing: {
+            // Release: the ⋯ holds 分享主题模板 alone, and only while the template has its own link (`shareLink`); no
+            // report target. Previews keep the approved menu.
+            if showsShare {
                 L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) {
                     session.present(.menu(L17Menu(id: "td-more", title: nil, items: L17Live.isLive ? [
                         L17MenuItem(id: "td-share", title: L17Copy("分享主题模板", "Share theme template"))
@@ -1298,10 +1310,11 @@ struct L17TopicTemplateDetail: View {
             Color.clear.frame(height: CheinSpace.titleToContent)
         } dock: {
             L17TplDock(L17Copy("用这个模板", "Use this template"), action: useTemplate) {
-                // Release: no link of its own (see the ⋯ above), so the dock has its main button alone.
-                if CheinData.samplesAllowed {
-                    L17TplDockShare(label: L17Copy("分享主题模板", "Share theme template")) {
-                        session.present(.share(shareLine))
+                // Release: only with the template's own link (see the ⋯ above), which opens the system share at once.
+                if showsShare {
+                    L17TplDockShare(label: L17Copy("分享主题模板", "Share theme template"),
+                                    share: CheinData.samplesAllowed ? nil : L17Share(text: shareLine, link: shareLink)) {
+                        session.present(.share(shareLine, link: shareLink))
                     }
                 }
             }

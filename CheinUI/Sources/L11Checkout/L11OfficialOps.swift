@@ -2,8 +2,14 @@ import CheinAssets
 import CheinDesign
 import CheinRoute
 import SwiftUI
+#if canImport(AVFoundation)
+import AVFoundation
+#endif
 #if canImport(UIKit)
 import UIKit
+#endif
+#if canImport(VisionKit) && os(iOS)
+import VisionKit
 #endif
 
 // MARK: - official-inbox (官方活动邀约) · official-mine (我发布的) · official-organizer (主办控制台)
@@ -1632,6 +1638,8 @@ struct OfficialOrganizerLiveView: View {
     @State private var notice: CheinCopy?
     @State private var attendBusy = false
     @State private var configOpen = false
+    /// The scan button (MP event-attendance `scan`): the system code scanner, over the page.
+    @State private var scanning = false
 
     private var eventID: Int? {
         guard let rawID, let value = Int(rawID), value > 0, String(value) == rawID else { return nil }
@@ -1674,6 +1682,14 @@ struct OfficialOrganizerLiveView: View {
         .background(CheinPaper.ground.ignoresSafeArea())
         .l11OpsNav(L11Official.title("official-organizer"), lang: lang, isRoot: store.path.isEmpty) { store.pop() }
         .l11Confirm($confirm, lang: lang)
+        #if os(iOS)
+        .fullScreenCover(isPresented: $scanning) {
+            L11CodeScanCover(lang: lang, onCode: { scanned($0) }, onClose: {
+                scanning = false
+                notice = L11CodeScanner.missedLine
+            })
+        }
+        #endif
     }
 
     private var locked: Bool { busy != nil || recovering || pending != nil || reading }
@@ -1926,8 +1942,10 @@ struct OfficialOrganizerLiveView: View {
                     CheinTextField(CheinCopy(zh: "完整签到码（不是号码布）", en: "Full check-in code (not the bib)").text(lang), text: $code,
                                    keyboard: .capitals, submitLabel: .done)
                         .disabled(attendBusy)
-                    CheinButton(CheinCopy(zh: "核验到场签到", en: "Verify check-in").text(lang), kind: .secondary, enabled: !attendBusy, haptic: .light) {
-                        askVerify()
+                    // MP event-attendance wxml:22: the scan button beside 核验到场签到; at the largest text the two stack.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: CheinRadius.s) { attendButtons }
+                        VStack(spacing: CheinRadius.s) { attendButtons }
                     }
                     if let notice {
                         Text(notice.text(lang)).font(.chein(.footnote)).foregroundStyle(CheinPaper.ink2).fixedSize(horizontal: false, vertical: true)
@@ -2102,6 +2120,34 @@ struct OfficialOrganizerLiveView: View {
                              action: CheinCopy(zh: "保存", en: "Save")) { attend(save: true) }
     }
 
+    @ViewBuilder private var attendButtons: some View {
+        CheinButton(L11CodeScanner.title.text(lang), kind: .secondary, enabled: !attendBusy, haptic: .light) {
+            startScan()
+        }
+        CheinButton(CheinCopy(zh: "核验到场签到", en: "Verify check-in").text(lang), kind: .secondary, enabled: !attendBusy, haptic: .light) {
+            askVerify()
+        }
+    }
+
+    /// MP event-attendance `scan` (index.js:165-168): never while a command is open; without a camera scanner the field
+    /// stays for typing.
+    private func startScan() {
+        guard !attendBusy, !scanning else { return }
+        Task { @MainActor in
+            let ready: Bool = await L11CodeScanner.askReady()
+            guard !attendBusy, !scanning else { return }
+            if ready { scanning = true } else { notice = L11CodeScanner.missedLine }
+        }
+    }
+
+    /// The scanned text fills the field as it is; nothing is sent until 核验到场签到 is tapped and confirmed.
+    private func scanned(_ text: String) {
+        scanning = false
+        guard !attendBusy else { return }
+        code = text
+        notice = L11CodeScanner.checkLine
+    }
+
     private func askVerify() {
         guard !attendBusy else { return }
         guard L11OrganizerRule.isFullCode(code) else {
@@ -2163,6 +2209,114 @@ struct OfficialOrganizerLiveView: View {
         openURL(url) { accepted in
             if !accepted {
                 notice = CheinCopy(zh: "拨号未完成。可重试或联系备用岗位；平台未受理救援请求。", en: "The call didn't start. Try again or call the backup. The platform hasn't taken a rescue request.")
+            }
+        }
+    }
+}
+
+// MARK: - 扫描候选码
+
+/// The system code scanner (VisionKit) for the organizer's check-in field. `isReady` is false without a camera scanner
+/// (simulator, older iPhones) or without camera access.
+enum L11CodeScanner {
+    @MainActor static var isReady: Bool {
+        #if canImport(VisionKit) && os(iOS)
+        return DataScannerViewController.isSupported && DataScannerViewController.isAvailable
+        #else
+        return false
+        #endif
+    }
+
+    /// Asks the system for the camera the first time (never at launch), then whether the scanner can run.
+    @MainActor static func askReady() async -> Bool {
+        #if canImport(VisionKit) && canImport(AVFoundation) && os(iOS)
+        guard DataScannerViewController.isSupported else { return false }
+        if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined {
+            guard await AVCaptureDevice.requestAccess(for: .video) else { return false }
+        }
+        #endif
+        return isReady
+    }
+
+    /// MP event-attendance wxml:22.
+    static let title = CheinCopy(zh: "扫描候选码", en: "Scan a code")
+    /// MP index.js:167 success line.
+    static let checkLine = CheinCopy(zh: "请核对候选码后点击核验", en: "Check the code, then tap Verify")
+    /// MP index.js:167 fail line.
+    static let missedLine = CheinCopy(zh: "未取得签到码，可手动输入后核验", en: "No code was read. Type it in, then verify.")
+}
+
+#if canImport(VisionKit) && os(iOS)
+struct L11CodeScannerView: UIViewControllerRepresentable {
+    let onCode: (String) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onCode: onCode) }
+
+    func makeUIViewController(context: Context) -> DataScannerViewController {
+        let controller = DataScannerViewController(
+            recognizedDataTypes: [.barcode(symbologies: [.qr])],
+            qualityLevel: .balanced,
+            recognizesMultipleItems: false,
+            isHighFrameRateTrackingEnabled: false,
+            isHighlightingEnabled: true
+        )
+        controller.delegate = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(_ controller: DataScannerViewController, context: Context) {
+        guard !context.coordinator.started else { return }
+        context.coordinator.started = true
+        try? controller.startScanning()
+    }
+
+    static func dismantleUIViewController(_ controller: DataScannerViewController, coordinator: Coordinator) {
+        controller.stopScanning()
+    }
+
+    final class Coordinator: NSObject, DataScannerViewControllerDelegate {
+        let onCode: (String) -> Void
+        var started = false
+        private var delivered = false
+        init(onCode: @escaping (String) -> Void) { self.onCode = onCode }
+
+        func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
+            guard !delivered else { return }
+            for item in addedItems {
+                if case .barcode(let code) = item, let value = code.payloadStringValue, !value.isEmpty {
+                    delivered = true
+                    onCode(value)
+                    return
+                }
+            }
+        }
+    }
+}
+#endif
+
+/// Full-screen scanner with 关闭 leading; one code closes it.
+struct L11CodeScanCover: View {
+    let lang: CheinLang
+    let onCode: (String) -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                #if canImport(VisionKit) && os(iOS)
+                L11CodeScannerView(onCode: onCode).ignoresSafeArea()
+                #else
+                CheinPaper.ground
+                #endif
+            }
+            .navigationTitle(L11CodeScanner.title.text(lang))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(CheinCopy(zh: "关闭", en: "Close").text(lang)) { onClose() }.foregroundStyle(CheinPaper.ink)
+                }
             }
         }
     }

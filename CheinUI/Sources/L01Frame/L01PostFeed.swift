@@ -676,6 +676,63 @@ enum L01LivePostAction: Equatable {
     }
 }
 
+/// One button of a play card's action row (`T.playCard` `.th2-play-acts`): the page it opens, and whether it is the bold one.
+struct L01PlayAct: Equatable {
+    let title: CheinCopy
+    let page: String
+    let params: [String: String]
+    let primary: Bool
+    /// 改编 of a live template post: the template copied first (`L01PostTemplateRemix`), not a page opened.
+    var remixTopic: Int? = nil
+}
+
+/// The answer to the feed card's 改编 (`L01PostTemplateRemix.remixTemplate`), as the app's 用这个模板 client gives it.
+public enum L01TemplateRemixResult: Sendable, Equatable {
+    /// The server made the draft (or this is the draft an earlier tap made): the editor opens on it.
+    case copied(topicID: Int)
+    /// Signed out: nothing was sent.
+    case signIn
+    /// The server refused; nothing was made. Its own sentence when it sent one.
+    case refused(message: String?)
+    /// Sent without a known answer: a draft may exist; the next tap asks with the same request id.
+    case unconfirmed
+    /// The same copy is still on its way: nothing more was sent.
+    case busy
+}
+
+/// 帖文 feed 改编 on a template post (MP post-card `remix` → `topic-template-remix.js`): the copy through the app's one
+/// 用这个模板 client (`POST api/template/topic-template/use`), offered by the community host.
+@MainActor
+public protocol L01PostTemplateRemix: AnyObject {
+    /// The app can send the copy; false: 改编 is not drawn.
+    var remixesTemplates: Bool { get }
+    func remixTemplate(topicID: Int) async -> L01TemplateRemixResult
+}
+
+/// What the card does with the answer to 改编: the editor on the draft, sign-in, or one line.
+enum L01TemplateRemixStep: Equatable {
+    case open([String: String])
+    case signIn
+    case say(CheinCopy)
+    case wait
+
+    static let refused = CheinCopy(zh: "没能使用这个模板，请稍后再试", en: "Couldn't use this template. Try again later")
+    static let unconfirmed = CheinCopy(zh: "结果未确认，再点一次查询", en: "Not confirmed. Tap again to check")
+
+    /// A refusal keeps the server's sentence on the Chinese page only (`CheinSafety.serverSentence`); English has our line.
+    static func of(_ result: L01TemplateRemixResult) -> L01TemplateRemixStep {
+        switch result {
+        case .copied(let topicID): return .open(["topicId": String(topicID)])
+        case .signIn: return .signIn
+        case .busy: return .wait
+        case .unconfirmed: return .say(unconfirmed)
+        case .refused(let message):
+            let sentence: String = CheinSafety.serverSentence(message) ?? refused.zh
+            return .say(CheinCopy(zh: sentence, en: refused.en))
+        }
+    }
+}
+
 struct L01ThreadCard: View {
     let card: L01Fixtures.FeedCard
     /// The live 帖文 row behind the card (nil for 我的 → 帖文 and sample cards).
@@ -699,6 +756,8 @@ struct L01ThreadCard: View {
     /// A live like the server confirmed: the new state and count.
     @State private var liveLike: (liked: Bool, likes: Int)?
     @State private var liking = false
+    /// 改编 is on its way (one copy per tap).
+    @State private var remixing = false
 
     private var liked: Bool {
         if card.liveID != nil { return liveLike?.liked ?? card.liveLiked }
@@ -1050,19 +1109,63 @@ struct L01ThreadCard: View {
         .accessibilityAddTraits(.isLink)
     }
 
-    /// `T.playCard`: theme/template header, then 试玩 · 看看模板 · 改编. A live post's theme (MP `onPostReference`) is
-    /// the header alone, with the theme's own cover, and opens that theme; the three sample actions have no live
-    /// counterpart on the card.
+    /// `T.playCard`: theme/template header, then 试玩 · 看看模板 · 改编. A live post's theme (MP `onPostReference`) has
+    /// the theme's own cover and opens that theme. Its 试玩 (MP post-card `play`) opens the same theme page: the app
+    /// starts a play only there, where that theme's sign-in, ticket and start rules are read. 看看模板 has no live
+    /// target for a theme id: not drawn.
+    /// A live theme's action row: 试玩 opens the theme page, where the play is started; 改编 (bold) only on a template
+    /// post while the app can send the copy.
+    static func livePlayActs(topicID: Int, remix: Bool) -> [L01PlayAct] {
+        let params: [String: String] = ["id": String(topicID)]
+        var acts: [L01PlayAct] = [L01PlayAct(title: CheinCopy(zh: "试玩", en: "Try it"), page: "topic-detail", params: params, primary: false)]
+        if remix {
+            acts.append(L01PlayAct(title: CheinCopy(zh: "改编", en: "Remix"), page: "publish-topic", params: [:], primary: true, remixTopic: topicID))
+        }
+        return acts
+    }
+
+    private var remixer: (any L01PostTemplateRemix)? {
+        guard card.liveID != nil else { return nil }
+        return CheinCommunity.data as? any L01PostTemplateRemix
+    }
+
+    /// 改编 only on a template post, and only while the app can send the copy.
+    private var offersRemix: Bool {
+        guard row?.isTopicTemplate == true, let writer = remixer else { return false }
+        return writer.remixesTemplates
+    }
+
+    /// 改编: one copy per tap while none is on its way; the editor opens on the server's draft only.
+    private func remixLive(_ topicID: Int) {
+        guard !remixing, !asksSignIn(), let writer = remixer else { return }
+        remixing = true
+        Task { @MainActor in
+            let result: L01TemplateRemixResult = await writer.remixTemplate(topicID: topicID)
+            remixing = false
+            switch L01TemplateRemixStep.of(result) {
+            case .open(let params): session.open("publish-topic", params: params)
+            case .signIn: session.open("login")
+            case .say(let line): session.toast(line)
+            case .wait: break
+            }
+        }
+    }
+
     private func playCard(_ play: L01Fixtures.FeedPlay) -> some View {
         let isTopic = play.kind.zh == "主题"
         let detail = isTopic ? "topic-detail" : "template-detail"
         let thumb = card.bPlayPicture ?? L01Pictures.cover("topic-anomaly-coordinate")
         let liveTopic: Int? = card.liveID == nil ? nil : row?.topicID
-        let acts: [(CheinCopy, String, Bool)] = [
-            (CheinCopy(zh: "试玩", en: "Try it"), detail, false),
-            (CheinCopy(zh: "看看模板", en: "Browse templates"), "template-detail", false),
-            (CheinCopy(zh: "改编", en: "Remix"), "publish-topic", true)
-        ]
+        var acts: [L01PlayAct] = []
+        if liveTopic == nil {
+            acts = [
+                L01PlayAct(title: CheinCopy(zh: "试玩", en: "Try it"), page: detail, params: [:], primary: false),
+                L01PlayAct(title: CheinCopy(zh: "看看模板", en: "Browse templates"), page: "template-detail", params: [:], primary: false),
+                L01PlayAct(title: CheinCopy(zh: "改编", en: "Remix"), page: "publish-topic", params: [:], primary: true)
+            ]
+        } else if let topic = liveTopic {
+            acts = Self.livePlayActs(topicID: topic, remix: offersRemix)
+        }
         return VStack(spacing: 0) {
             Button {
                 session.consumeTap {
@@ -1106,7 +1209,7 @@ struct L01ThreadCard: View {
             }
             .buttonStyle(L01FeedRowPress())
             .accessibilityAddTraits(liveTopic == nil ? [] : .isLink)
-            if liveTopic == nil {
+            if !acts.isEmpty {
                 L01ClubsHairline()
                 HStack(spacing: 0) {
                     ForEach(acts.indices, id: \.self) { i in
@@ -1117,10 +1220,16 @@ struct L01ThreadCard: View {
                                 .accessibilityHidden(true)
                         }
                         Button {
-                            session.consumeTap { session.open(acts[i].1) }
+                            session.consumeTap {
+                                if let template = acts[i].remixTopic {
+                                    remixLive(template)
+                                } else {
+                                    session.open(acts[i].page, params: acts[i].params)
+                                }
+                            }
                         } label: {
-                            Text(acts[i].0.text(lang))
-                                .font(.chein(.footnote, weight: acts[i].2 ? .bold : .semibold))
+                            Text(acts[i].title.text(lang))
+                                .font(.chein(.footnote, weight: acts[i].primary ? .bold : .semibold))
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .multilineTextAlignment(.center)
@@ -1972,11 +2081,15 @@ public struct L01FeedRow: Sendable, Equatable, Identifiable {
     public let followsAuthor: Bool?
     /// The viewer reposted this club post (MP `viewerReposted`).
     public let reposted: Bool
+    /// The theme is a play template (server `isTopicTemplate`, sent on club and old-square posts); only then the card
+    /// offers 改编.
+    public let isTopicTemplate: Bool
     /// The time the lanes are merged by (publish time, or the repost time of a repost entry), as the server sent it.
     public let sortTime: String
 
     public init(post: L01LivePost, clubID: Int? = nil, repostID: Int? = nil, topicID: Int? = nil, topicTitle: String? = nil,
-                topicCover: String? = nil, followsAuthor: Bool? = nil, reposted: Bool = false, sortTime: String? = nil, reposter: String? = nil) {
+                topicCover: String? = nil, followsAuthor: Bool? = nil, reposted: Bool = false, sortTime: String? = nil,
+                reposter: String? = nil, isTopicTemplate: Bool = false) {
         self.reposter = reposter
         self.post = post
         self.clubID = clubID.flatMap { $0 > 0 ? $0 : nil }
@@ -1987,6 +2100,7 @@ public struct L01FeedRow: Sendable, Equatable, Identifiable {
         self.followsAuthor = followsAuthor
         self.reposted = reposted
         self.sortTime = sortTime ?? post.createTime
+        self.isTopicTemplate = isTopicTemplate && self.topicID != nil
     }
 
     public var id: String {

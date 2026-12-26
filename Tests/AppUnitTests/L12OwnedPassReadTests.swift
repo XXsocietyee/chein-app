@@ -131,4 +131,15 @@ import L12Passes
         XCTAssertEqual(try code(open + #","firstSuccessfulScanAt":"2026-12-12 08:00:00"}"#), "inProgress")
         XCTAssertEqual(try code(open + #","firstSuccessfulScanAt":"2026-12-12 08:00:00","playStartedAt":"2026-12-12 09:00:00"}"#), "inProgress")
     }
+
+    /// market-gift 去玩 (14th group): only a redeem answer with exactly one `topicIds` entry names a theme.
+    func testRedeemAnswerNamesATopicOnlyForOneTopic() {
+        XCTAssertEqual(L12PassesLive.singleTopic(Data(#"{"topicIds":[42]}"#.utf8)), "42")
+        XCTAssertEqual(L12PassesLive.singleTopic(Data(#"{"topicIds":["42"]}"#.utf8)), "42")
+        XCTAssertNil(L12PassesLive.singleTopic(Data(#"{"topicIds":[42,43]}"#.utf8)))
+        XCTAssertNil(L12PassesLive.singleTopic(Data(#"{"topicIds":[]}"#.utf8)))
+        XCTAssertNil(L12PassesLive.singleTopic(Data(#"{"topicIds":[true]}"#.utf8)))
+        XCTAssertNil(L12PassesLive.singleTopic(Data(#"{"replayed":true}"#.utf8)))
+        XCTAssertNil(L12PassesLive.singleTopic(nil))
+    }
 }

@@ -50,9 +50,11 @@ NOT_READ = {
 PLAY = {'activityId', 'topicId', 'registrationId'}
 COMPUTED = {
     ('L01Frame/Session.swift', 'play-hub'): set(),
+    ('L01Frame/L01PostFeed.swift', 'publish-topic'): {'topicId'},  # `L01TemplateRemixStep`: the copy the server made
     ('L02Discover/L02SearchMapLive.swift', 'place-card'): {'name', 'lat', 'lng', 'addr', 'photo', 'poi'},
     ('L02Discover/L02SearchMapLive.swift', 'poi-detail'): {'merchantId'},
     ('L02Discover/Search.swift', 'poi-detail'): {'merchantId'},
+    ('L06Messages/PostViews.swift', 'publish-topic'): {'topicId'},  # `L06TemplateRemixStep`
     ('L08Clubs/ClubDetail.swift', 'club-governance'): {'clubId'},
     ('L08Clubs/ClubDetail.swift', 'club-settlement'): {'clubId'},
     ('L08Clubs/ClubDetail.swift', 'club-event-ops'): {'clubId', 'activityId', 'when'},

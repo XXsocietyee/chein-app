@@ -703,7 +703,10 @@ struct L13SheetHost: View {
             .frame(maxWidth: .infinity)
             ForEach([2, 3, 4], id: \.self) { count in
                 Button {
-                    session.go("team-create", params: ["size": String(count), "order": session.orderID])
+                    // 仅邀请可加入 goes along (`inviteOnly`, the key team-create reads); the live page forces it for
+                    // a session that has started, as MP `createActivityTeam` sends joinMode 1 then.
+                    session.go("team-create", params: ["size": String(count), "inviteOnly": session.inviteOnly ? "1" : "0",
+                                                       "order": session.orderID])
                 } label: {
                     HStack(spacing: CheinSpace.side) {
                         Image(systemName: "person.2")

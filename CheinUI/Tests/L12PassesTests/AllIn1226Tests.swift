@@ -142,6 +142,37 @@ private func allIn1226Record(state: String, kind: String = "activity", verified:
         #expect(mapped.stops.isEmpty)
     }
 
+    /// participation-detail 定向成绩 (14th group): a record opens orient-score only when it names the theme and the
+    /// activity of the score read; previews and tests register no score page, so no row is drawn there.
+    @Test func scoreLinkNeedsBothIdsAndAScorePage() {
+        #expect(allIn1226Record(state: "completed", kind: "topic").scoreParams == nil)
+        let topicOnly = L12LiveRecord(id: "9003", sourceID: "93", isTopic: true, name: "街头寻味猎人", state: "completed",
+                                      kind: "topic", date: "12.08", address: "", verified: nil, voucher: false, cover: "",
+                                      canCancel: false, scoreTopicID: "93")
+        #expect(topicOnly.scoreParams == nil)
+        let both = L12LiveRecord(id: "9003", sourceID: "93", isTopic: true, name: "街头寻味猎人", state: "completed",
+                                 kind: "topic", date: "12.08", address: "", verified: nil, voucher: false, cover: "",
+                                 canCancel: false, scoreTopicID: "93", scoreActivityID: "0")
+        #expect(both.scoreParams == ["topicId": "93", "activityId": "0"])
+        if L12Live.data == nil {
+            #expect(L12OrientScore.page(["topicId": "93", "activityId": "0"]) == nil)
+        }
+        #expect(L12OrientScore.page(["topicId": "93"]) == nil)
+    }
+
+    /// market-gift 查看 / 去玩 (14th group): the server's registration or theme id opens that page only as plain digits.
+    @Test func claimIdsArePlainDigitsOnly() {
+        #expect(L12Live.digits("4410") == "4410")
+        #expect(L12Live.digits(" 42 ") == "42")
+        #expect(L12Live.digits("0") == nil)
+        #expect(L12Live.digits("-3") == nil)
+        #expect(L12Live.digits("042") == nil)
+        #expect(L12Live.digits("1.5") == nil)
+        #expect(L12Live.digits("") == nil)
+        #expect(L12Live.digits(nil) == nil)
+        #expect(L12LiveClaim.claimedOpening(registrationID: "4410", topicID: nil) != .claimed)
+    }
+
     /// market / market-pass: a live product without a cash price shows its points, with neither it shows no made-up price.
     @Test func liveProductPriceFallsBackToPointsThenNothing() {
         let pointsOnly = L12Live.product(L12LiveProduct(
