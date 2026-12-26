@@ -3442,7 +3442,11 @@ struct ClubEditPage: View {
         )
         let result: L08WriteResult = await live.data.saveProfile(clubID: live.profile.clubID, form: form)
         guard ticket == token else { return }
-        saving = false
+        // Saved or not confirmed: the form takes no edit and no second save until the fresh read rebuilds it.
+        switch result {
+        case .done, .unknown: break
+        case .signedOut, .rejected, .notSent: saving = false
+        }
         switch result {
         case .done:
             withAnimation(CheinMotion.pop) { saveError = false }
