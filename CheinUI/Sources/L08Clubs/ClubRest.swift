@@ -892,7 +892,8 @@ struct ClubBadgesPage: View {
             }
             phase = "error"
         case .loading:
-            phase = "loading"
+            // Another read of this board is already running and will answer: badges on screen stay.
+            if liveBoard == nil { phase = "loading" }
         }
     }
 
