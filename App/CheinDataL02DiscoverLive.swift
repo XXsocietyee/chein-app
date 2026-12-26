@@ -131,22 +131,51 @@ import L02Discover
         guard core.canSearch else { return .failed(message: "needsKeyword") }
         do {
             try core.validate()
-            let value = try await reader.search(core)
-            if value.allFailed { return .failed(message: "unavailable") }
-            let rows = value.rows.map { row in
-                L02LiveResult(
-                    id: String(row.sourceID),
-                    type: row.kind.rawValue,
-                    title: row.title,
-                    detail: row.detail ?? "",
-                    tags: row.tags,
-                    cover: row.imageURL
-                )
+            // all-in 6 reasons: the live reader also says which lanes came back full (a next page may exist).
+            let value: GlobalSearchResults
+            var full: Set<GlobalSearchKind> = []
+            if let pages = reader as? PlayerContentSearchMapReader {
+                let paged = try await pages.searchWithPages(core)
+                value = paged.results
+                full = paged.fullKinds
+            } else {
+                value = try await reader.search(core)
             }
-            return .loaded(L02LiveResults(results: rows, clubDenied: value.deniedKinds.contains(.club)))
+            if value.allFailed { return .failed(message: "unavailable") }
+            let rows: [L02LiveResult] = value.rows.map { Self.result($0) }
+            return .loaded(L02LiveResults(results: rows, clubDenied: value.deniedKinds.contains(.club),
+                                          moreKinds: Set(full.map { $0.rawValue })))
         } catch {
             return .failed(message: Self.message(error))
         }
+    }
+
+    /// all-in 6 reasons (wish 3 of #1427): 加载更多 of one lane, the same search with `pageNum` N. A failed page keeps
+    /// the rows the page has and offers 重试本页 there.
+    func l02SearchMore(_ query: L02LiveSearchQuery, kind: String, page: Int) async -> CheinLoad<L02LiveResults> {
+        guard let pages = session?.searchMapReader as? PlayerContentSearchMapReader, pages.isConfigured else { return .failed(message: "notConfigured") }
+        guard let lane = GlobalSearchKind(rawValue: kind), lane == .topic || lane == .activity, page >= 2 else { return .failed(message: "notConfigured") }
+        let core = Self.query(query)
+        guard core.canSearch else { return .failed(message: "needsKeyword") }
+        do {
+            try core.validate()
+            let value = try await pages.searchPage(core, kind: lane, page: page)
+            let rows: [L02LiveResult] = value.rows.map { Self.result($0) }
+            return .loaded(L02LiveResults(results: rows, moreKinds: value.full ? [kind] : []))
+        } catch {
+            return .failed(message: Self.message(error))
+        }
+    }
+
+    private static func result(_ row: GlobalSearchRow) -> L02LiveResult {
+        L02LiveResult(
+            id: String(row.sourceID),
+            type: row.kind.rawValue,
+            title: row.title,
+            detail: row.detail ?? "",
+            tags: row.tags,
+            cover: row.imageURL
+        )
     }
 
     // MARK: 地图找活动
@@ -172,8 +201,19 @@ import L02Discover
             case .id(let id):
                 // u3-allin2-1226, MP pages/searchmap/index.js (L05-155): the 品类 of 商家发现 is a merchant industry
                 // id (type=MERCHANT). It filters the shops only and never goes into the activities' category_id.
-                let shops: CityNodeSearchResults = try await reader.citySearch(try Self.cityQuery(query, area: area, shopCategoryID: id))
-                result = try await Self.withActivities(of: city, nodes: shops, reader: reader)
+                let shopQuery: CityNodeSearchQuery = try Self.cityQuery(query, area: area, shopCategoryID: id)
+                if let pages = reader as? PlayerContentSearchMapReader {
+                    // all-in 6 reasons (7b of #1427): the activities without the shop id first (it selects the map
+                    // area), then the shop layer alone; the activity list is read once and never with that id.
+                    let activities: CityNodeSearchResults = try await Self.withActivities(of: city, nodes: nil, reader: reader)
+                    let shops: CityNodeSearchResults = try await pages.shopNodes(shopQuery)
+                    result = CityNodeSearchResults(activities: activities.activities, nodes: shops.nodes,
+                                                   activityFailure: activities.activityFailure, nodeFailure: shops.nodeFailure,
+                                                   activityPage: activities.activityPage)
+                } else {
+                    let shops: CityNodeSearchResults = try await reader.citySearch(shopQuery)
+                    result = try await Self.withActivities(of: city, nodes: shops, reader: reader)
+                }
             case .missing:
                 // No 品类 of that name on the server: no shop can be in it; the activities stay.
                 result = try await Self.withActivities(of: city, nodes: nil, reader: reader)
@@ -243,6 +283,52 @@ import L02Discover
             return .denied
         } catch {
             return TeamTrailForegroundRecorder.access.isGranted ? .failed : .denied
+        }
+    }
+
+    // MARK: city-picker 当前定位 (all-in 6 reasons)
+
+    /// The same read home makes (`HomeCityLocationConsentModel.userAsksToLocate`): signed in, compliance on, the latest
+    /// record. Opening city-picker is the player's own ask, so an earlier local 暂不 does not hide the card.
+    func l02HomeCityConsent() async -> L02HomeCityConsent {
+        guard let session, UsageConsentEnvironment.policy.granted,
+              let account = session.account, account.id > 0, session.token != nil,
+              session.composition.isAccountComplianceEnabled,
+              let coordinator = session.accountComplianceCoordinator else { return .off }
+        guard let baseline = try? await coordinator.latestHomeCityLocationConsent() else { return .off }
+        if HomeCityLocationConsentRecord.isRevoked(baseline) { return .off }
+        return HomeCityLocationConsentRecord.shouldAsk(baseline) ? .ask : .given
+    }
+
+    /// Home's 同意定位 (`HomeCityLocationConsentModel.agree`): the local 暂不 is cleared and the agreement recorded once.
+    func l02AgreeHomeCity() async -> Bool {
+        HomeCityLocationDeclineStore.saveLocationDeclined(false)
+        guard let session, let coordinator = session.accountComplianceCoordinator else { return false }
+        do {
+            _ = try await SessionOfflineSyncModel.shared.performWriteOptIn(session: session, routes: ["/api/compliance/consents"]) {
+                try await coordinator.recordHomeCityLocationAgree()
+            }
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    func l02DeclineHomeCity() {
+        HomeCityLocationDeclineStore.saveLocationDeclined(true)
+    }
+
+    /// Home's locate (`SessionHomeFeedView.relocateHomeCity`): one foreground fix (the tap is the permission ask),
+    /// matched on the device to the nearest supported city; the coordinate is never sent.
+    func l02LocateHomeCity() async -> L02HomeCityFix {
+        guard let session else { return .failed }
+        let capture = session.cityCaptureFix()
+        do {
+            let fix: RoamDeviceFix = try await capture()
+            guard let city = HomeCityCentre.nearest(to: fix.coordinate) else { return .outOfRange }
+            return .city(city)
+        } catch {
+            return (error as? RoamActionFailure) == .locationDenied ? .denied : .failed
         }
     }
 

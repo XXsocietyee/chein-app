@@ -55,6 +55,8 @@ struct PostComposeView: View {
     @State private var failed = false
     /// The lane's reason for the failure, shown in the failed line itself (发布失败：<reason>).
     @State private var failReason: String?
+    /// QA-541: the post did not go out and it was not the network (a refusal with the server's sentence, or another).
+    @State private var failKind: L06PostComposeFailure?
     /// A publish got no answer: this editor sends no second one (it would be a new post), it points to the Plaza.
     @State private var publishUnconfirmed = false
     /// The draft this editor came from (保存草稿 updates it; 不保存 and a published post remove it, and only it).
@@ -241,7 +243,7 @@ struct PostComposeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if layout.failed {
-                    U3PostFailedLine(reason: failReason) { publish() }
+                    U3PostFailedLine(reason: failReason, failure: failKind) { publish() }
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.top, 6)
                 }
@@ -489,6 +491,7 @@ struct PostComposeView: View {
     private func settlePick() {
         failed = false
         failReason = nil
+        failKind = nil
         status = nil
         draftsShown = false
     }
@@ -759,6 +762,7 @@ struct PostComposeView: View {
             if state == "failed" {
                 failed = true
                 failReason = nil
+                failKind = nil
             }
             // The open 草稿箱 (picture run states `drafts`: the two sample rows; `drafts-empty`: 还没有草稿).
             if state == "drafts" || state == "drafts-empty" {
@@ -810,6 +814,7 @@ struct PostComposeView: View {
         status = nil
         failed = false
         failReason = nil
+        failKind = nil
         extras = U3PostExtras()
         desk.detach()
         phase = "normal"
@@ -883,6 +888,7 @@ struct PostComposeView: View {
         typing = false
         failed = false
         failReason = nil
+        failKind = nil
         phase = "submitting"
         submission?.cancel()
         submission = Task { @MainActor in
@@ -905,6 +911,7 @@ struct PostComposeView: View {
         status = nil
         failed = false
         failReason = nil
+        failKind = nil
         let editID: Int? = editing ? route.params["edit"].flatMap { Int($0) } : nil
         let images = photos.map(\.upload)
         let visibility = liveVisibility
@@ -943,7 +950,8 @@ struct PostComposeView: View {
                 // threads.js failed line with 重试, in the page's own words (U3PostEditorLayout.failedText). The post
                 // stays in the editor.
                 failed = true
-                failReason = message.isEmpty ? nil : message
+                failKind = L06PostComposeFailure(message: message)
+                failReason = (message.isEmpty || failKind != nil) ? nil : message
                 status = nil
             }
         }
@@ -986,6 +994,7 @@ struct PostComposeView: View {
                 phase = "normal"
                 failed = false
                 failReason = nil
+                failKind = nil
                 publishUnconfirmed = true
                 status = Self.unconfirmedLine.text(lang)
             case .failed(let message):
@@ -993,7 +1002,8 @@ struct PostComposeView: View {
                 // threads.js failed line with 重试, in the page's own words (U3PostEditorLayout.failedText). The post
                 // stays in the editor.
                 failed = true
-                failReason = message.isEmpty ? nil : message
+                failKind = L06PostComposeFailure(message: message)
+                failReason = (message.isEmpty || failKind != nil) ? nil : message
                 status = nil
             }
         }

@@ -233,10 +233,10 @@ final class L06MessagesLive: L06MessagesData, L06ViewerPicture, L06PostExtraData
     }
 
     /// The old screen's 删除 on one's own comment (`SquareDetailView` comment row): a versioned community comment whose
-    /// target the deletion writer allows. An old-square comment (`POST api/comment/delete`) is not offered: no Release
-    /// gate of the App admits that request (GATE B2), so it could only fail.
+    /// target the deletion writer allows, or one's own old-square comment (`POST api/comment/delete`, multipart `id`,
+    /// admitted by `ReviewedProductionFormMutationRoute`; the server checks the owner again).
     private static func offersDelete(_ comment: SquareComment, post: SquarePost, deletion: SquareDeletionCoordinator) -> Bool {
-        if comment.generation == .legacySquare { return false }
+        if comment.generation == .legacySquare { return comment.lifecycle != "DELETED" }
         guard let target = SquareDeletionTarget(post: post, comment: comment) else { return false }
         return deletion.isAllowed(target)
     }
@@ -363,11 +363,17 @@ final class L06MessagesLive: L06MessagesData, L06ViewerPicture, L06PostExtraData
             case .invalid, .missingMediaProof: return .invalid
             case .disabled: return .unavailable
             case .sessionChanged: return .signedOut
-            default: return .failed(message: "")
+            // QA-541: not the network, so the editor does not say so.
+            default: return .failed(message: L06PostComposeFailure.other.message)
             }
         } catch {
-            return .failed(message: "")
+            return .failed(message: Self.composeFailureMessage(error))
         }
+    }
+
+    /// QA-541: an empty message is the network line of the editor; only a connection error gets it.
+    private static func composeFailureMessage(_ error: Error) -> String {
+        error is URLError ? "" : L06PostComposeFailure.other.message
     }
 
     func confirmPost(acceptGuideline: Bool) async -> L06PostComposeResult {
@@ -396,20 +402,24 @@ final class L06MessagesLive: L06MessagesData, L06ViewerPicture, L06PostExtraData
                 composeDraft = nil
                 return .unconfirmed
             // QA-541 (F10): the server refused (HTTP 200, another code), so this text was not published. The coordinator
-            // keeps the refused draft marked as sent, and every later prepare of that draft id answers `.pending`. An
-            // edit therefore reads its post again for a fresh draft (a new id, the server's current version), so 重试
-            // sends the edited text without closing the editor. A new post gets a new draft on every prepare already.
+            // keeps the server's sentence (`lastRefusal`) and no longer marks the refused draft as sent. An edit also
+            // reads its post again for a fresh draft (a new id, the server's current version), so 重试 sends the edited
+            // text without closing the editor. A new post gets a new draft on every prepare already.
             case .rejected:
                 composeDraft = nil
+                let sentence: String? = coordinator.lastRefusal
                 if let id = draft.postID {
                     await renewEditDraft(postID: id, lane: draft.sourceLane ?? .communityV1, coordinator: coordinator)
                 }
-                return .failed(message: "")
+                return .failed(message: L06PostComposeFailure.refused(sentence).message)
+            // Not the network either: an unreadable answer or a draft the server cannot take.
+            case .invalid, .missingMediaProof, .malformed:
+                return .failed(message: L06PostComposeFailure.other.message)
             default: return .failed(message: "")
             }
         } catch {
             composeReview = nil
-            return .failed(message: "")
+            return .failed(message: Self.composeFailureMessage(error))
         }
     }
 
