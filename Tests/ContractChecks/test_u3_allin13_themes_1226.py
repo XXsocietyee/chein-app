@@ -5,6 +5,8 @@
    report the page did not send, and my own template has none.
 2. my-templates 删除 of my own live template (mini-program myproject onConfirmDeleteTemplate, `api/template/delete`):
    one write per tap through the project writer; a server "done" or a re-read decides done / refused / not confirmed.
+3. template-detail 下架 / 重新上架 / 删除 of my own template: no raw server text on the English page, no "not
+   available yet" line; the rows are drawn only with the writer, and a re-read decides the result.
 """
 import pathlib
 import re
@@ -78,6 +80,24 @@ class MyTemplatesLiveDelete(unittest.TestCase):
     def test_sample_delete_unchanged_and_live_goes_to_the_server(self):
         delete = block(self.page, 'private func delete(_ target: L17MyTplTarget) {')
         self.assertIn('if target.row.live {\n            deleteLive(target.row)\n            return\n        }', delete)
+
+
+class OwnTemplateWrites(unittest.TestCase):
+    def setUp(self):
+        self.game = block(code('L17Topics/Templates.swift'), 'struct L17TemplateDetail: View {')
+
+    def test_no_raw_server_text_and_no_not_available_line(self):
+        write = block(self.game, 'private func ownWrite(_ action: L17LiveProjectAction, done: CheinCopy, then: @escaping () -> Void) {')
+        self.assertNotIn('暂不支持', write)
+        self.assertNotIn("isn't available yet", write)
+        self.assertNotIn('message.isEmpty ? "Couldn\'t finish. Please try again" : message', write)
+        self.assertIn('session.report(L17ProjWrite.verdict(result, reread: reread, done: done))', write)
+        self.assertIn('if reread == .arrived { then() }', write)
+
+    def test_write_rows_only_with_the_writer(self):
+        self.assertIn('private var ownWritesOffered: Bool { !L17Live.isLive || L17Live.projectWrites }', self.game)
+        self.assertIn('ownWritesOffered ? L17MenuItem(id: "tpl-delete"', self.game)
+        self.assertIn('!ownWritesOffered ? nil : L17MenuItem(id: session.pageState == "off-shelf" ? "tpl-relist"', self.game)
 
 
 if __name__ == '__main__':

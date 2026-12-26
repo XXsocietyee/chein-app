@@ -158,18 +158,30 @@ struct L17TemplateDetail: View {
         ownWriting = true
         Task {
             defer { ownWriting = false }
-            switch await provider.l17ProjectAction(action) {
-            case .done:
-                L17LiveCache.projects["template"] = nil
-                session.report(done)
-                then()
-            case .failed(let message):
-                session.report(L17Copy(message.isEmpty ? "操作失败，请重试" : message, message.isEmpty ? "Couldn't finish. Please try again" : message))
-            case .unavailable:
-                session.report(L17Copy("这个操作暂不支持，请稍后再试", "This action isn't available yet. Try again later"))
+            let result: L17LiveWriteResult = await provider.l17ProjectAction(action)
+            L17LiveCache.projects["template"] = nil
+            // Not a server "done": my list read again decides done, refused (the server's sentence on a Chinese page
+            // only) or not confirmed, as on 我的项目 (`L17ProjWrite`).
+            var reread: L17ProjWrite.Reread = .arrived
+            if case .done = result {} else {
+                let rows: [L17LiveProject]? = L17ProjWrite.reread(await provider.l17MyProjects(kind: "template"))
+                reread = L17ProjWrite.check(rows, prefix: Self.rereadPrefix(action), laneID: "live-template-\(ownRef?.id ?? 0)")
             }
+            session.report(L17ProjWrite.verdict(result, reread: reread, done: done))
+            if reread == .arrived { then() }
         }
     }
+
+    /// The `L17ProjWrite` prefix whose re-read shows that `action` arrived.
+    nonisolated static func rereadPrefix(_ action: L17LiveProjectAction) -> String {
+        switch action {
+        case .setTemplateLibrary(_, let published): return published ? "live-on-" : "confirm-off-"
+        default: return "confirm-delete-template-"
+        }
+    }
+
+    /// Live 下架 / 重新上架 / 删除 of my own template only while the app's project writer is on (else nothing is sent).
+    private var ownWritesOffered: Bool { !L17Live.isLive || L17Live.projectWrites }
 
     private var effectiveSize: DynamicTypeSize { max(typeSize, reading.size) }
     private var game: L17Game { L17Data.game(gameID) }
@@ -651,9 +663,9 @@ struct L17TemplateDetail: View {
                 let rows: [L17MenuItem?] = [
                     L17MenuItem(id: "tpl-edit", title: L17Copy("继续编辑", "Continue editing")),
                     copyOffered ? L17MenuItem(id: "tpl-copy", title: L17Copy("复制为新模板", "Copy as new template")) : nil,
-                    L17MenuItem(id: session.pageState == "off-shelf" ? "tpl-relist" : "tpl-unlist", title: session.pageState == "off-shelf" ? L17Copy("重新上架", "Relist") : L17Copy("下架", "Unpublish")),
+                    !ownWritesOffered ? nil : L17MenuItem(id: session.pageState == "off-shelf" ? "tpl-relist" : "tpl-unlist", title: session.pageState == "off-shelf" ? L17Copy("重新上架", "Relist") : L17Copy("下架", "Unpublish")),
                     showsShare ? L17MenuItem(id: "tpl-share", title: L17Copy("分享玩法", "Share game")) : nil,
-                    L17MenuItem(id: "tpl-delete", title: L17Copy("删除", "Delete"), destructive: true)
+                    ownWritesOffered ? L17MenuItem(id: "tpl-delete", title: L17Copy("删除", "Delete"), destructive: true) : nil
                 ]
                 session.present(.menu(L17Menu(id: "tpl-manage", title: game.title, items: rows.compactMap { $0 })))
             }

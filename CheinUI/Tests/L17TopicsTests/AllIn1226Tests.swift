@@ -324,3 +324,18 @@ private func allIn17Topic(id: Int, minutes: Int = 0, place: String = "", chapter
     #expect(!L17TemplateReport.offered(live: true, libraryID: "0", mine: false, hasProvider: true))
     #expect(!L17TemplateReport.offered(live: true, libraryID: "tpl-1", mine: false, hasProvider: true))
 }
+
+// themes 13: a write of my own template that the server did not answer "done" is decided by my list read again.
+@Test func ownTemplateWriteReadsBackTheMatchingState() {
+    #expect(L17TemplateDetail.rereadPrefix(.deleteTemplate(id: 5)) == "confirm-delete-template-")
+    #expect(L17TemplateDetail.rereadPrefix(.setTemplateLibrary(id: 5, published: true)) == "live-on-")
+    #expect(L17TemplateDetail.rereadPrefix(.setTemplateLibrary(id: 5, published: false)) == "confirm-off-")
+    let done = L17Copy("已删除", "Deleted")
+    // Lost answer, row gone: done. Refused, row still there: the server's Chinese sentence, our English line.
+    #expect(L17ProjWrite.verdict(.failed(message: ""), reread: .arrived, done: done) == done)
+    let refused = L17ProjWrite.verdict(.failed(message: "模板已被引用，无法删除"), reread: .unchanged, done: done)
+    #expect(refused.zh == "模板已被引用，无法删除")
+    #expect(refused.en == "Couldn't finish. Please try again")
+    // No list either: not confirmed, never failed or done.
+    #expect(L17ProjWrite.verdict(.failed(message: "timeout"), reread: .failed, done: done).en == "Result not confirmed")
+}
