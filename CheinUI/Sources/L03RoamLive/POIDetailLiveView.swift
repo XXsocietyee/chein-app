@@ -66,7 +66,7 @@ struct POIDetailLivePage: View {
     var body: some View {
         Group {
             if poiParam == nil && merchantParam == nil {
-                L03StateBox(symbol: "mappin", title: L03Text.missingNode.text(lang), actionTitle: L03Text.backMap.text(lang)) { back() }
+                L03StatePage { missingBox }
             } else if let shopOnly {
                 shopPage(shopOnly)
             } else {
@@ -76,25 +76,25 @@ struct POIDetailLivePage: View {
                 case .loaded(let place)?:
                     page(place)
                 case .notFound?:
-                    L03StateBox(symbol: "mappin", title: L03Text.missingNode.text(lang), actionTitle: L03Text.backMap.text(lang)) { back() }
+                    L03StatePage { missingBox }
                 case .unavailable?:
-                    L03StateBox(symbol: "lock", title: L03Text.offlineStop.text(lang), actionTitle: L03Text.backMap.text(lang)) { back() }
+                    L03StatePage {
+                        L03StateBox(symbol: "lock", title: L03Text.offlineStop.text(lang), actionTitle: L03Text.backMap.text(lang)) { back() }
+                    }
                 case .signedOut?:
-                    L03StateBox(symbol: "person", title: L03Text.signInTitle.text(lang), actionTitle: L03Text.signIn.text(lang)) {
-                        chrome.go(CheinLink.to("login"))
+                    L03StatePage {
+                        L03StateBox(symbol: "person", title: L03Text.signInTitle.text(lang), actionTitle: L03Text.signIn.text(lang)) {
+                            chrome.go(CheinLink.to("login"))
+                        }
                     }
                 case .failed?:
-                    L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.cantOpen.text(lang), detail: L03Text.cantOpenDetail.text(lang), actionTitle: L03Text.retry.text(lang), icon: false) {
-                        read = nil
-                        attempt += 1
-                    }
-                    .padding(.top, CheinSpace.rowHeight * 2)
+                    L03StatePage { failedBox }
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(L03Ambient())
-        .navigationTitle(L03Text.spot.text(lang))
+        .navigationTitle((read == .failed ? L03Text.nodeDetail : L03Text.spot).text(lang))
         .l03LargeNav()
         .l03Back(isRoot: isRoot)
         .toolbar {
@@ -121,6 +121,19 @@ struct POIDetailLivePage: View {
         .cheinCover(item: $viewer) { photo in
             L03LivePhotoView(url: photo.url)
         }
+    }
+
+    private var missingBox: some View {
+        L03StateBox(symbol: "mappin", title: L03Text.missingNode.text(lang), actionTitle: L03Text.backMap.text(lang)) { back() }
+    }
+
+    private var failedBox: some View {
+        L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.cantOpen.text(lang), detail: L03Text.cantOpenDetail.text(lang),
+                    actionTitle: L03Text.retry.text(lang), icon: false) {
+            read = nil
+            attempt += 1
+        }
+        .padding(.top, typeSize.isAccessibilitySize ? 0 : CheinSpace.rowHeight * 2)
     }
 
     // MARK: Reads
@@ -228,7 +241,7 @@ struct POIDetailLivePage: View {
                 if let text = place.description {
                     L03R4Section(title: L03Text.placeDetails.text(lang))
                     Text(text)
-                        .font(.chein(.body))
+                        .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textSecondary)
                         .l03Fit()
                         .padding(.horizontal, CheinSpace.side)
@@ -392,7 +405,7 @@ struct POIDetailLivePage: View {
 
     private func tile(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: 6) {
+            VStack(spacing: 4) {
                 L03Glyph(symbol, .subhead, weight: .semibold)
                     .foregroundStyle(CheinColor.accent)
                     .accessibilityHidden(true)
@@ -474,8 +487,8 @@ struct POIDetailLivePage: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(22))
-        .contentShape(CheinRadius.continuous(22))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .contentShape(CheinRadius.continuous(CheinRadius.card))
         return Group {
             if ready || done || pending {
                 Button {
@@ -537,14 +550,15 @@ struct POIDetailLivePage: View {
         if let story = value.story {
             L03R4Section(title: value.storyTitle ?? L03PartsCopy.brandStory.text(lang))
             Text(story)
-                .font(.chein(.body))
+                .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
                 .l03Fit()
                 .padding(.horizontal, CheinSpace.side)
         }
     }
 
-    /// `R4.list(…, { h: '店铺' })`: 招牌, 商家, 品类, 收费, 营业时间, 地址; each only when the read sent it.
+    /// `R4.list(…, { h: '店铺' })`: 招牌, 品类, 收费, 地址; each only when the read sent it. The hours stand under the name.
+    /// 商家 only where the shop has another name than the place in the title.
     private func merchantRows(_ value: L03LiveMerchant, place: L03LivePlaceDetail) -> [L03ShopRow] {
         var rows: [L03ShopRow] = []
         if let featured = value.featuredName {
@@ -557,19 +571,16 @@ struct POIDetailLivePage: View {
                 rows.append(.featured(featured, nil, nil))
             }
         }
-        if let name = value.name ?? place.merchantName {
+        if let name = value.name ?? place.merchantName, name != place.name {
             rows.append(.plain(L03POILiveCopy.merchant.text(lang), name))
         }
         if !value.categories.isEmpty {
             rows.append(.plain(L03Text.category.text(lang), value.categories.joined(separator: " · ")))
         }
         switch value.charge {
-        case .paid: rows.append(.plain(L03Text.fee.text(lang), L03PartsCopy.paid.text(lang)))
-        case .free: rows.append(.plain(L03Text.fee.text(lang), L03PartsCopy.free.text(lang)))
+        case .paid: rows.append(.plain(L03POICopy.fee.text(lang), L03PartsCopy.paid.text(lang)))
+        case .free: rows.append(.plain(L03POICopy.fee.text(lang), L03PartsCopy.free.text(lang)))
         case .unknown: break
-        }
-        if let hours = value.hours {
-            rows.append(.plain(L03PartsCopy.hours.text(lang), hours))
         }
         if let address = value.address ?? place.address {
             rows.append(.address(address))
@@ -595,13 +606,11 @@ struct POIDetailLivePage: View {
                 .accessibilityElement(children: .combine)
         case .address(let address):
             if place.located {
-                Button { directions(place) } label: {
-                    L03R4Row(title: L03Text.address.text(lang), subtitle: address, divider: divider)
-                }
+                Button { directions(place) } label: { addressRow(address, chevron: true, divider: divider) }
                 .buttonStyle(L03R4RowStyle())
                 .cheinMenuSource()
             } else {
-                L03R4Row(title: L03Text.address.text(lang), subtitle: address, chevron: false, divider: divider)
+                addressRow(address, chevron: false, divider: divider)
                     .accessibilityElement(children: .combine)
             }
         case .featured(let name, let hint, let target):
@@ -614,6 +623,15 @@ struct POIDetailLivePage: View {
                 L03R4Row(title: L03PartsCopy.featured.text(lang) + " · " + name, chevron: false, divider: divider)
                     .accessibilityElement(children: .combine)
             }
+        }
+    }
+
+    /// 地址 with the address at the right, as in the HTML; one that does not fit in the line stands under the word.
+    private func addressRow(_ address: String, chevron: Bool, divider: Bool) -> some View {
+        let title = L03POICopy.place.text(lang)
+        return ViewThatFits(in: .horizontal) {
+            L03R4Row(title: title, value: address, chevron: chevron, divider: divider)
+            L03R4Row(title: title, subtitle: address, chevron: chevron, divider: divider)
         }
     }
 
@@ -640,25 +658,25 @@ struct POIDetailLivePage: View {
                     .fixedSize(horizontal: false, vertical: true)
                 } else {
                     HStack(alignment: .top, spacing: CheinRadius.s) {
-                        dockButtons(place, challenge: challenge, done: done, pending: pending)
-                            .frame(maxWidth: .infinity)
+                        dockButtons(place, challenge: challenge, done: done, pending: pending, shared: true)
                     }
                 }
             }
         }
     }
 
-    @ViewBuilder private func dockButtons(_ place: L03LivePlaceDetail, challenge: Bool, done: Bool, pending: Bool) -> some View {
+    @ViewBuilder private func dockButtons(_ place: L03LivePlaceDetail, challenge: Bool, done: Bool, pending: Bool, shared: Bool = false) -> some View {
         if place.located {
             CheinButton(L03Text.navigate.text(lang), kind: challenge ? .secondary : .primary) { directions(place) }
                 .cheinMenuSource()
+                .modifier(L03DockShare(part: shared ? 1 : nil))
         }
         if challenge {
             CheinButton(done ? L03Text.challengeDone.text(lang) : pending ? L03Text.pending.text(lang) : L03Text.startChallenge.text(lang),
                         enabled: !done && !pending) {
                 openChallenge(place)
             }
-            .layoutPriority(1)
+            .modifier(L03DockShare(part: shared ? 1.4 : nil))
         }
     }
 
@@ -714,6 +732,21 @@ struct POIDetailLivePage: View {
         item.name = place.name
         item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
         #endif
+    }
+}
+
+/// `.r4-cta`: 导航 (flex 1) and 开始挑战 (flex 1.4) beside each other; nil keeps the full width.
+struct L03DockShare: ViewModifier {
+    let part: CGFloat?
+
+    func body(content: Content) -> some View {
+        if let part {
+            content.containerRelativeFrame(.horizontal) { width, _ in
+                (width - 2 * CheinSpace.side - CheinRadius.s) / 2.4 * part
+            }
+        } else {
+            content
+        }
     }
 }
 

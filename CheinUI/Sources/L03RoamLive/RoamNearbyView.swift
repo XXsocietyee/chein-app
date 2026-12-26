@@ -834,6 +834,7 @@ struct RoamNearbyPage: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)
             .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
+            .clipShape(CheinRadius.continuous(CheinRadius.l))
             .padding(.horizontal, CheinRadius.s)
             .padding(.bottom, CheinSpace.side)
     }

@@ -66,5 +66,31 @@ class PlaceCard(unittest.TestCase):
         self.assertIn("HStackLayout(spacing: 10)", row)
 
 
+class PlaceDetail(unittest.TestCase):
+    def setUp(self):
+        self.page = read("POIDetailLiveView.swift")
+
+    def test_the_two_dock_buttons_share_the_row_as_in_the_html(self):
+        dock = part(self.page, "private func dockButtons(", "// MARK: Observers")
+        self.assertIn("part: shared ? 1 : nil", dock)
+        self.assertIn("part: shared ? 1.4 : nil", dock)
+        self.assertNotIn("layoutPriority", dock)
+
+    def test_the_shop_list_repeats_neither_the_title_nor_the_hours(self):
+        rows = part(self.page, "private func merchantRows(", "private func shopGroup(")
+        self.assertIn("name != place.name", rows)
+        self.assertNotIn("value.hours", rows)
+        self.assertIn("L03POICopy.fee", rows)
+
+    def test_every_state_scrolls_and_the_failed_one_has_its_title(self):
+        states = part(self.page, "var body: some View", "// MARK: Reads")
+        self.assertEqual(states.count("L03StatePage {"), 5)
+        self.assertIn("read == .failed ? L03Text.nodeDetail : L03Text.spot", states)
+
+    def test_the_state_box_is_the_htmls(self):
+        box = part(read("L03Chrome.swift"), "struct L03StateBox: View", "struct L03StatePage")
+        self.assertIn("L03HaloTile(symbol: symbol)", box)
+
+
 if __name__ == "__main__":
     unittest.main()
