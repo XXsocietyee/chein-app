@@ -61,5 +61,12 @@ class CapsuleStyleTitles(unittest.TestCase):
         self.assertLess(style.index(".modifier(CheinCapsuleInset(base: 16))"), style.index(".background("))
 
 
+class DockButtonLines(unittest.TestCase):
+    """"Roam to verify arrival" and "Contact the Chein assistant" need three lines at the largest size."""
+
+    def test_no_line_limit_at_the_accessibility_sizes(self):
+        self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : 1)", part("CheinPaper.swift", "private struct CheinDockLines"))
+
+
 if __name__ == "__main__":
     unittest.main()

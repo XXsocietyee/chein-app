@@ -427,13 +427,13 @@ public struct CheinDockButtonStyle: ButtonStyle {
     }
 }
 
-/// One line; at accessibility sizes the label takes a second line before it is cut off.
+/// One line; at accessibility sizes the label takes the lines it needs and is never cut off.
 private struct CheinDockLines: ViewModifier {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     func body(content: Content) -> some View {
         content
-            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             .multilineTextAlignment(.center)
             .padding(.vertical, typeSize.isAccessibilitySize ? 8 : 0)
     }
