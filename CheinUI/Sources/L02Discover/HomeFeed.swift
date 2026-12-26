@@ -524,7 +524,7 @@ struct L02HomeFeed: View {
                 recoSection
                 nearSection
                 if !loading {
-                    seasonSection
+                    if !isLive || L02HFSeason.showing(Date()) { seasonSection }
                     makeSection
                 }
                 feedSection
@@ -1037,6 +1037,19 @@ struct L02HomeFeed: View {
 /// Copy used in more than one place on this page.
 fileprivate enum L02HFCopy {
     static let xmasDates = CheinCopy(zh: "12月20日 – 12月26日", en: "Dec 20 – Dec 26")
+}
+
+/// u3-allin2-1226: 季节限定 has no server source. The mini-program ends its own Christmas screen on a fixed day
+/// (utils/index/home-xmas.js `isXmasOn`, local day); here the card prints 12月20日 – 12月26日, so live it is drawn
+/// through 2026-12-26 on the phone's calendar and never after, so it never advertises a finished event.
+enum L02HFSeason {
+    static let lastDay = DateComponents(year: 2026, month: 12, day: 26)
+
+    static func showing(_ now: Date, calendar: Calendar = .current) -> Bool {
+        guard let last: Date = calendar.date(from: lastDay),
+              let end: Date = calendar.date(byAdding: .day, value: 1, to: last) else { return false }
+        return now < end
+    }
 }
 
 fileprivate enum L02HFSymbol {

@@ -81,5 +81,17 @@ class HomeFeedClubGate(unittest.TestCase):
         self.assertIn('static func clubHostingOpen(_ session: AppSession) -> Bool {', settings)
 
 
+class HomeFeedSeason(unittest.TestCase):
+    def test_live_season_ends_after_the_last_printed_day(self):
+        page = strip_comments(read(L02 / 'HomeFeed.swift'))
+        self.assertIn('static let xmasDates = CheinCopy(zh: "12月20日 – 12月26日"', page)
+        self.assertIn('static let lastDay = DateComponents(year: 2026, month: 12, day: 26)', page)
+        self.assertIn('if !isLive || L02HFSeason.showing(Date()) { seasonSection }', page)
+        self.assertEqual(page.count('seasonSection\n') + page.count('seasonSection }'), 1)
+        showing = between(page, 'static func showing(_ now: Date, calendar: Calendar = .current) -> Bool {', '\n    }\n')
+        self.assertIn('byAdding: .day, value: 1, to: last', showing)
+        self.assertIn('return now < end', showing)
+
+
 if __name__ == '__main__':
     unittest.main()
