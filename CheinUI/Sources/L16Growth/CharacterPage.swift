@@ -3,7 +3,7 @@ import CheinDesign
 import CheinRoute
 
 /// proto/pages/member/growth.js · `character` (/subpackageMember/character/index).
-/// Large title 我的角色卡, nav ⓘ → 角色卡是什么 sheet, a summary card per state, three attribute cards
+/// Large title 我的角色卡, nav ⓘ → 角色卡 sheet, a summary card per state, three attribute cards
 /// (bar / stars / number, each opens its own sheet), the momentum + traits card, and a busy 刷新角色卡 button.
 
 private struct L16CharAttr: Identifiable {
@@ -126,7 +126,7 @@ struct CharacterPage: View {
         case .loaded(let card):
             live = card
             phase = Self.phase(for: card)
-            if says { bus.say(CheinCopy(zh: "角色卡已刷新", en: "Role card refreshed"), lang: lang) }
+            if says { bus.say(CheinCopy(zh: "角色卡已刷新", en: "Card refreshed"), lang: lang) }
         case .empty:
             live = nil
             phase = "empty"
@@ -163,7 +163,7 @@ struct CharacterPage: View {
         return Self.readsLive ? [] : l16CharAttrs
     }
 
-    private var title: CheinCopy { CheinCopy(zh: "我的角色卡", en: "My role cards") }
+    private var title: CheinCopy { CheinCopy(zh: "我的角色卡", en: "My character") }
     private var template: Bool { phase == "template" }
     private var running: Bool { phase == "running" }
 
@@ -220,7 +220,7 @@ struct CharacterPage: View {
     private var refreshButton: some View {
         let title = CheinCopy(zh: "刷新角色卡", en: "Refresh card").text(lang)
         if Self.readsLive {
-            L16Link(title: title, centered: true) {
+            L16Link(title: title, centered: true, quiet: true) {
                 guard !refreshing else { return }
                 refreshing = true
                 Task { @MainActor in
@@ -232,7 +232,7 @@ struct CharacterPage: View {
             .l16LoadingValue(refreshing)
         } else {
             L16CharBusyButton(title: title, style: .link) {
-                bus.say(CheinCopy(zh: "角色卡已刷新", en: "Role card refreshed"), lang: lang)
+                bus.say(CheinCopy(zh: "角色卡已刷新", en: "Card refreshed"), lang: lang)
             }
         }
     }
@@ -254,9 +254,9 @@ struct CharacterPage: View {
         case "no-permission":
             return L16CharStatus(symbol: "lock", title: CheinCopy(zh: "无权查看角色卡", en: "You can’t view this card"), detail: CheinCopy(zh: "只能查看自己参与的主题", en: "Only themes you played"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true, action: reload)
         case "unavailable":
-            return L16CharStatus(symbol: "lock", title: CheinCopy(zh: "暂时无法查看该主题", en: "Can't view this theme right now"), detail: CheinCopy(zh: "主题已下架或暂停", en: "Theme unpublished or paused"))
+            return L16CharStatus(symbol: "lock", title: CheinCopy(zh: "主题已下架", en: "Theme unavailable"))
         case "upgrade":
-            return L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "需要更新 App", en: "Update required"))
+            return L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "请更新到最新版本", en: "Update the app"))
         case "error":
             return L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "加载失败", en: "Couldn't load"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true, action: reload)
         default:
@@ -453,33 +453,40 @@ struct CharacterPage: View {
 
     // MARK: sheets
 
+    /// `charHelp`: two rows of a tile and one line.
     private var helpSheet: some View {
-        L16Sheet(title: CheinCopy(zh: "角色卡是什么", en: "What is a role card"), fits: true, onConfirm: { sheet = nil }) {
-            Text(CheinCopy(zh: "部分主题会给你一张角色卡。属性会随你在城市里的选择变化，影响能解锁的支线与结局。", en: "Some themes give you a role card. Stats change with your choices in the city and affect which side quests and endings you can unlock.").text(lang))
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            CheinButton(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light) {
-                sheet = nil
+        L16Sheet(title: CheinCopy(zh: "角色卡", en: "Character card"), fits: true) {
+            VStack(spacing: 0) {
+                helpRow("bolt.fill", tint: CheinPaper.tintJade, CheinCopy(zh: "属性随你的选择变化", en: "Attributes change with your choices"))
+                L16Hairline(leading: 0)
+                helpRow("flag.fill", tint: CheinPaper.seal, CheinCopy(zh: "影响支线与结局", en: "They unlock branches and endings"))
             }
         }
     }
 
+    private func helpRow(_ symbol: String, tint: Color, _ line: CheinCopy) -> some View {
+        HStack(spacing: CheinSpace.bannerInset) {
+            L16TintTile(symbol: symbol, tint: tint)
+            Text(line.text(lang))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(minHeight: L16Metric.rowHeight)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// `attr`: the value as a figure, then 保留范围 and 作用 in one card (no 作用 when the server sends no words for it).
     private func attrSheet(_ attr: L16CharAttr) -> some View {
-        L16Sheet(title: attr.label, fits: true, onConfirm: { sheet = nil }) {
-            VStack(spacing: 0) {
-                L16CharKV(name: CheinCopy(zh: "当前", en: "Current").text(lang), value: "\(attr.value) / \(attr.max)")
-                L16CharKV(name: CheinCopy(zh: "保留范围", en: "Kept for").text(lang), value: attr.scope.text(lang))
-            }
-            if !attr.about.zh.isEmpty {
-                Text(attr.about.text(lang))
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            CheinButton(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light) {
-                sheet = nil
-            }
+        var rows: [(name: String, value: String)] = [(name: CheinCopy(zh: "保留范围", en: "Kept").text(lang), value: attr.scope.text(lang))]
+        if !attr.about.zh.isEmpty {
+            rows.append((name: CheinCopy(zh: "作用", en: "Effect").text(lang), value: attr.about.text(lang)))
+        }
+        return L16Sheet(title: attr.label, fits: true) {
+            L16StatGrid(stats: [L16Stat(value: "\(attr.value)", unit: "/ \(attr.max)", label: CheinCopy(zh: "当前", en: "Now").text(lang))])
+                .padding(.horizontal, -CheinSpace.side)
+            L16KVCard(rows: rows)
         }
     }
 }
