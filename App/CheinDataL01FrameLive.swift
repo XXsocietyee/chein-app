@@ -127,17 +127,23 @@ final class L01FrameLive: L01FrameData {
         let accountReader: SocialAccountSessionReader = session.socialAccountReader
         let squareReader = session.squareReader
         let controller: ProfileAuthorPostsRefreshController
-        if more, ownPostsFeedOwner == owner, let retained = ownPostsFeed {
+        if more, ownPostsFeedOwner == owner, let retained = ownPostsFeed, retained.pagination.hasLoadedPage {
             controller = retained
             await controller.loadMore(memberID: owner, accountReader: accountReader, squareReader: squareReader)
         } else {
-            ownPostsFeed?.retire()
             controller = ProfileAuthorPostsRefreshController()
-            ownPostsFeed = controller
-            ownPostsFeedOwner = owner
             await controller.refresh(memberID: owner, accountReader: accountReader, squareReader: squareReader)
+            // Only a first page that came back takes over: after a failed pull the shown list keeps its next page.
+            if controller.error == nil, controller.pagination.hasLoadedPage, session.account?.id == owner {
+                ownPostsFeed?.retire()
+                ownPostsFeed = controller
+                ownPostsFeedOwner = owner
+            }
         }
-        guard controller.error == nil, session.account?.id == owner else { return .failed(message: "") }
+        // No page (a read the session cut off leaves no error): not read, never 还没有帖文.
+        guard controller.error == nil, controller.pagination.hasLoadedPage, session.account?.id == owner else {
+            return .failed(message: "")
+        }
         let context = ProfileAuthorPostsContext(memberID: owner, accountReader: accountReader, squareReader: squareReader)
         let posts: [SquarePost] = controller.visibleRows(for: context)
         let rows = posts.map { L01FrameLive.livePost($0, viewer: owner) }

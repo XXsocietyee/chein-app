@@ -35,6 +35,8 @@ struct L01MeLive: View {
     @State private var ownPosts: CheinLoad<L01LiveOwnPosts>?
     @State private var ownPostsOwner: Int?
     @State private var readingMorePosts = false
+    /// The next page of own posts did not come: the list offers 重试 instead of ending as if there were no more.
+    @State private var morePostsFailed = false
     /// The local posts' revision the list was read at: publishing or deleting a post reads it again.
     @State private var ownPostsRevision = ""
 
@@ -140,7 +142,9 @@ struct L01MeLive: View {
             guard !Task.isCancelled else { return true }
             // A last post deleted elsewhere answers `.empty`: the list follows it.
             switch posts {
-            case .loaded, .empty: ownPosts = posts
+            case .loaded, .empty:
+                ownPosts = posts
+                morePostsFailed = false
             case .loading, .failed: break
             }
         }
@@ -154,6 +158,7 @@ struct L01MeLive: View {
             ownPosts = .failed(message: "")
             return
         }
+        morePostsFailed = false
         if case .loaded? = ownPosts {} else { ownPosts = .loading }
         let result = await provider.l01OwnPosts(more: false)
         guard !Task.isCancelled else {
@@ -167,9 +172,14 @@ struct L01MeLive: View {
     private func loadMorePosts() async {
         guard !readingMorePosts, let provider = L01Live.provider, case .loaded(let value)? = ownPosts, value.hasMore else { return }
         readingMorePosts = true
+        morePostsFailed = false
         defer { readingMorePosts = false }
         let result = await provider.l01OwnPosts(more: true)
-        guard !Task.isCancelled, case .loaded = result else { return }
+        guard !Task.isCancelled else { return }
+        guard case .loaded = result else {
+            morePostsFailed = true
+            return
+        }
         ownPosts = result
     }
 
@@ -351,7 +361,8 @@ struct L01MeLive: View {
         switch ownPosts {
         case .loaded(let value)?:
             let cards = value.rows.map(PostFeedPage.card)
-            VStack(alignment: .leading, spacing: 0) {
+            // Lazy: a plain stack puts every card on screen at once, so the last one asked for page after page.
+            LazyVStack(alignment: .leading, spacing: 0) {
                 CheinPaperHead(t("已发布", "Published"))
                     .padding(.top, 24)
                 ForEach(Array(cards.enumerated()), id: \.element.id) { i, card in
@@ -366,6 +377,16 @@ struct L01MeLive: View {
                     ProgressView()
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                         .accessibilityLabel(Text(t("正在加载更多帖文", "Loading more posts")))
+                } else if morePostsFailed {
+                    Button { Task { await loadMorePosts() } } label: {
+                        Text(t("加载失败，轻点重试", "Couldn't load. Tap to retry"))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinPaper.ink2)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(L01HomeFadeStyle())
                 }
             }
         case .empty?:

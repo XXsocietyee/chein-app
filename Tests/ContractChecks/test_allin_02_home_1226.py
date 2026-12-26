@@ -27,6 +27,20 @@ class AllinHome(unittest.TestCase):
         self.assertIn("if profile != nil && !L01MeReload.replaces(result) { return }", load)
         self.assertLess(load.index("L01MeReload.replaces(result)"), load.index("live = result"))
 
+    def test_own_posts_say_when_the_next_page_failed(self):
+        live = frame("L01MeLive.swift")
+        self.assertIn("LazyVStack(alignment: .leading, spacing: 0) {\n                CheinPaperHead(t(\"已发布\"", live)
+        more = live[live.index("private func loadMorePosts() async {"):live.index("private func number(")]
+        self.assertIn("morePostsFailed = true", more)
+        self.assertIn("} else if morePostsFailed {\n                    Button { Task { await loadMorePosts() } }", live)
+
+    def test_own_posts_never_call_a_cut_off_read_empty(self):
+        app = (ROOT / "App/CheinDataL01FrameLive.swift").read_text(encoding="utf-8")
+        own = app[app.index("func l01OwnPosts(more: Bool)"):app.index("// MARK: 模板")]
+        self.assertIn("controller.pagination.hasLoadedPage, session.account?.id == owner else {", own)
+        # The list on screen keeps its controller until a first page came back.
+        self.assertLess(own.index("await controller.refresh("), own.index("ownPostsFeed = controller"))
+
 
 if __name__ == "__main__":
     unittest.main()
