@@ -37,5 +37,17 @@ class TallSheetDock(unittest.TestCase):
         self.assertIn("visibleHeight = height", sheet)
 
 
+class ButtonStyleTarget(unittest.TestCase):
+    def test_the_target_is_44_points_without_taking_room(self):
+        area = part("CheinTapButton.swift", "struct CheinHitArea: Shape")
+        self.assertIn("max(0, (CheinHit.minimum - rect.width) / 2)", area)
+        self.assertIn("max(0, (CheinHit.minimum - rect.height) / 2)", area)
+        self.assertIn("rect.insetBy(dx: -dx, dy: -dy)", area)
+        body = part("CheinDefaultsKit.swift", "private struct CheinButtonBody: View")
+        self.assertIn(".contentShape(CheinHitArea())", body)
+        # The drawn size is what it was.
+        self.assertIn("minHeight: fullWidth ? fullHeight : nil", body)
+
+
 if __name__ == "__main__":
     unittest.main()

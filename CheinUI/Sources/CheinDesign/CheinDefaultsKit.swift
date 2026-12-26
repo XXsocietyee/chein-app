@@ -242,7 +242,8 @@ private struct CheinButtonBody: View {
             .padding(kind == .text && !fullWidth ? EdgeInsets() : padding)
             .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: fullWidth ? fullHeight : nil)
             .background(fill, in: Capsule(style: .continuous))
-            .contentShape(Capsule(style: .continuous))
+            // A button without a full width is drawn 20 to 34 pt tall: its target reaches past it, the layout stays.
+            .contentShape(CheinHitArea())
             // U10: disabled keeps the enabled colours and draws the whole button at `CheinButton.disabledOpacity`.
             .compositingGroup()
             .opacity(CheinButton.capsuleOpacity(isEnabled: isEnabled, isPressed: isPressed, pressed: 0.82))

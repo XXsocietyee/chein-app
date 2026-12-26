@@ -15,6 +15,16 @@ extension View {
     }
 }
 
+/// The touch target of a control drawn smaller than `CheinHit.minimum`: the same middle, at least 44 pt each way. It
+/// takes no room; a control that is large enough already keeps its own frame.
+struct CheinHitArea: Shape {
+    func path(in rect: CGRect) -> Path {
+        let dx = max(0, (CheinHit.minimum - rect.width) / 2)
+        let dy = max(0, (CheinHit.minimum - rect.height) / 2)
+        return Path(rect.insetBy(dx: -dx, dy: -dy))
+    }
+}
+
 private struct CheinBareButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
