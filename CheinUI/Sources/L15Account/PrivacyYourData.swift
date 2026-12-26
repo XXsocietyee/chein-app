@@ -86,12 +86,41 @@ public enum ConsentRecordOriginalRead: Sendable, Equatable {
     @Published var failed = false
     @Published var copyOffered = false
     @Published var consentOffered = false
-    /// Counts the changes the person made, so a read that began earlier does not put the old value back.
-    var changes = 0
+    /// Counts each change twice, when it goes out and when its answer is here, so a read that began before the answer
+    /// never puts the old value back.
+    private(set) var changes = 0
     var window = PrivacyUsageWindow()
 
     var showsUsage: Bool { if let usage, usage != .hidden { return true }; return false }
     var showsGroup: Bool { showsUsage || copyOffered || consentOffered }
+    /// The server has not answered yet: a spinner stands where the switch goes, so no position is claimed and no second
+    /// tap is possible. Signed out the choice is this phone's own and needs no answer.
+    var waiting: Bool { if saving, case .ready = usage { return true }; return false }
+
+    /// A change goes out. The value shown stays the confirmed one until `finish`.
+    func begin(_ next: Bool) {
+        saving = true
+        changes += 1
+        if case .onPhone = usage { usageOn = next }
+    }
+
+    /// The answer. False when the server does not hold what was asked for; the switch shows what it does hold.
+    @discardableResult
+    func finish(_ result: PrivacyUsageWrite, wanted: Bool) -> Bool {
+        saving = false
+        changes += 1
+        if case .saved(let on) = result {
+            if case .onPhone = usage { usage = .onPhone(on: on) } else { usage = .ready(on: on) }
+        }
+        if let usage {
+            switch usage {
+            case .ready(let on), .onPhone(let on): usageOn = on
+            case .hidden: break
+            }
+        }
+        failed = result != .saved(on: wanted)
+        return !failed
+    }
 
     /// `state` is the page's review state (proto usage-on, usage-failed, copy-off, consent-off, data-server-off, signed-out).
     func load(state: String) async {
@@ -129,6 +158,7 @@ public enum ConsentRecordOriginalRead: Sendable, Equatable {
 /// The group on 隐私与定位, between the location rows and 我的待审媒体. It draws what `model` holds; the page loads it.
 struct PrivacyYourDataGroup: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var hub: AccountHub
     @ObservedObject var model: PrivacyYourDataModel
     /// Review state of the page (proto states usage-on, usage-failed, copy-off, consent-off, data-server-off, signed-out).
@@ -160,68 +190,72 @@ struct PrivacyYourDataGroup: View {
     }
 
     private var usageRow: some View {
-        HStack(spacing: 12) {
+        // QA-387: stacked at accessibility sizes, as the other rows of the page.
+        AccountRowLayout.line(typeSize, spacing: 12).callAsFunction {
             Image(systemName: "chart.bar")
                 .font(.chein(.body, weight: .semibold))
+                .cheinBarText()
                 .foregroundStyle(Color.white)
                 .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
                 .background(PrivacyYourDataStyle.well, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
                 .accessibilityHidden(true)
-            // System switch (NATIVE-RULES §1: no custom switches); the label and its line are one element.
-            Toggle(isOn: Binding(get: { model.usageOn }, set: { set($0) })) {
-                VStack(alignment: .leading, spacing: AccountMetrics.hair) {
-                    Text(hub.text(C("使用数据", "Usage data")))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinPaper.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                    // What it is for, next to the switch that asks for it: the one line consent needs.
-                    Text(hub.text(C("用于改进服务和推荐", "Improves the app and suggestions")))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinPaper.ink2)
-                        .fixedSize(horizontal: false, vertical: true)
+            if model.waiting {
+                HStack(spacing: 12) {
+                    usageLabel
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    AccountSpinner(size: CheinRadius.m + 2)
+                        .frame(minWidth: CheinHit.minimum)
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityValue(Text(hub.text(C("正在保存", "Saving"))))
+            } else {
+                // System switch (NATIVE-RULES §1: no custom switches); the label and its line are one element.
+                Toggle(isOn: Binding(get: { model.usageOn }, set: { set($0) })) { usageLabel }
+                    .toggleStyle(.cheinSwitchOnly) // a consent: the switch alone toggles it
+                    .disabled(model.saving)
             }
-            .toggleStyle(.cheinSwitchOnly) // a consent: the switch alone toggles it
-            .disabled(model.saving)
         }
         .padding(.vertical, (62 - CheinHit.minimum) / 2)
         .frame(minHeight: 56)
         .padding(.horizontal, 18)
     }
 
-    private func set(_ next: Bool) {
-        guard !model.saving else { return }
-        let before = model.usageOn
-        guard model.window.admit(Date()) else {
-            model.failed = true; hub.pulse(.warning); return
-        }
-        withAnimation(reduceMotion ? nil : CheinMotion.pop) { model.usageOn = next }
-        hub.pulse(.selection)
-        guard let source = PrivacyYourDataResolver.source else {
-            if state == "usage-failed" { revert(to: before) }
-            return
-        }
-        model.saving = true
-        model.changes += 1
-        Task { @MainActor in
-            let result = await source.privacyUsageSet(next)
-            model.saving = false
-            switch result {
-            case .saved(let on):
-                model.failed = false
-                withAnimation(reduceMotion ? nil : CheinMotion.pop) { model.usageOn = on }
-            case .failed:
-                revert(to: before)
-            case .signInRequired:
-                revert(to: before)
-                hub.say(C("请先登录", "Sign in first"), haptic: .warning)
-            }
+    private var usageLabel: some View {
+        VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+            Text(hub.text(C("使用数据", "Usage data")))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            // What it is for, next to the switch that asks for it: the one line consent needs.
+            Text(hub.text(C("用于改进服务和推荐", "Improves the app and suggestions")))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinPaper.ink2)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private func revert(to value: Bool) {
-        withAnimation(reduceMotion ? nil : CheinMotion.pop) { model.usageOn = value; model.failed = true }
-        hub.pulse(.warning)
+    private func set(_ next: Bool) {
+        guard !model.saving else { return }
+        guard model.window.admit(Date()) else {
+            model.failed = true; hub.pulse(.warning); return
+        }
+        hub.pulse(.selection)
+        guard let source = PrivacyYourDataResolver.source else {
+            // Samples answer at once.
+            show(state == "usage-failed" ? .failed : .saved(on: next), wanted: next)
+            return
+        }
+        model.begin(next)
+        Task { @MainActor in
+            let result = await source.privacyUsageSet(next)
+            show(result, wanted: next)
+            if result == .signInRequired { hub.say(C("请先登录", "Sign in first"), haptic: .warning) }
+        }
+    }
+
+    private func show(_ result: PrivacyUsageWrite, wanted: Bool) {
+        withAnimation(reduceMotion ? nil : CheinMotion.pop) { _ = model.finish(result, wanted: wanted) }
+        if model.failed { hub.pulse(.warning) }
     }
 }
 

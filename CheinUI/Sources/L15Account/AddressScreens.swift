@@ -3,6 +3,7 @@ import CheinRoute
 import SwiftUI
 
 struct AddressListScreen: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var hub: AccountHub
     let state: String
     let params: [String: String]
@@ -157,7 +158,8 @@ struct AddressListScreen: View {
     }
 
     private func row(_ person: AccountAddress) -> some View {
-        HStack(spacing: 14) {
+        // At accessibility sizes 编辑 and 删除 stand under the name; beside it the name had two characters per line.
+        AccountRowLayout.line(typeSize, spacing: 14).callAsFunction {
             Button {
                 // Live, a row that is not being chosen opens 编辑: the tint alone did nothing.
                 if L15ALive.data != nil, !choosing {
@@ -200,34 +202,7 @@ struct AddressListScreen: View {
             .buttonStyle(LanePressStyle())
             // The picked row is more than its tint for VoiceOver.
             .accessibilityAddTraits(picked == person.id ? .isSelected : [])
-            Button {
-                hub.go(CheinLink.to("address-edit"), params: ["id": person.id])
-            } label: {
-                // `.r5-ed`: plain 500 15 pt accent text, 44 pt hit.
-                Text(hub.text(C("编辑", "Edit")))
-                    .font(.chein(.subhead, weight: .medium))
-                    .foregroundStyle(CheinPaper.accent)
-                    .fixedSize(horizontal: true, vertical: true)
-                    .padding(.horizontal, AccountMetrics.stackGap)
-                    .frame(minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(LanePressStyle())
-            .accessibilityLabel(Text("\(hub.text(C("编辑", "Edit"))) \(person.name)"))
-            Button {
-                delete(person)
-            } label: {
-                // proto .member-x: 30 pt circle at 8 % white, 14 pt glyph; 44 pt hit.
-                Image(systemName: "xmark")
-                    .font(.chein(.caption, weight: .bold))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-                    .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(LanePressStyle())
-            .accessibilityLabel(Text(hub.text(deleteName(person.name))))
+            HStack(spacing: 14) { rowActions(person) }
         }
         // `.r5a .member-row`: 64 pt rows, 14 / 18 padding.
         .padding(.vertical, AccountMetrics.hair)
@@ -236,6 +211,37 @@ struct AddressListScreen: View {
         .padding(.trailing, AccountMetrics.tight)
         .background(picked == person.id ? CheinColor.accent.opacity(0.14) : Color.clear)
         .animation(CheinMotion.glass, value: picked)
+    }
+
+    @ViewBuilder private func rowActions(_ person: AccountAddress) -> some View {
+        Button {
+            hub.go(CheinLink.to("address-edit"), params: ["id": person.id])
+        } label: {
+            // `.r5-ed`: plain 500 15 pt accent text, 44 pt hit.
+            Text(hub.text(C("编辑", "Edit")))
+                .font(.chein(.subhead, weight: .medium))
+                .foregroundStyle(CheinPaper.accent)
+                .fixedSize(horizontal: true, vertical: true)
+                .padding(.horizontal, AccountMetrics.stackGap)
+                .frame(minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(LanePressStyle())
+        .accessibilityLabel(Text("\(hub.text(C("编辑", "Edit"))) \(person.name)"))
+        Button {
+            delete(person)
+        } label: {
+            // proto .member-x: 30 pt circle at 8 % white, 14 pt glyph; 44 pt hit.
+            Image(systemName: "xmark")
+                .font(.chein(.caption, weight: .bold))
+                .foregroundStyle(CheinColor.textSecondary)
+                .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
+                .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(LanePressStyle())
+        .accessibilityLabel(Text(hub.text(deleteName(person.name))))
     }
 
     /// 报名页 ?mode=participant (and the older pick=1 link) hands the row back and closes.
@@ -297,6 +303,13 @@ struct AddressEditScreen: View {
     @State private var asksCountry = false
     @State private var seeded = false
     @State private var saving = false
+    /// Live 保存 is on its way. The save task starts again when the page comes back on screen; the write does not.
+    @State private var sending = false
+    /// The page stack when 保存 or 删除 was tapped, and whether this page has closed itself.
+    @State private var openedOn: [L15Route] = []
+    @State private var closed = false
+    /// The server saved or deleted: nothing more is sent from this form, also when another page covers it.
+    @State private var finished = false
     @State private var formNote: String?
     @State private var reloadTick = 0
     @State private var liveFailure: CheinCopy?
@@ -416,6 +429,13 @@ struct AddressEditScreen: View {
         .onAppear(perform: seed)
         .onAppear { presence.appeared() }
         .onDisappear { presence.left() }
+        // Answered while another page was on top: the form closes once it is back and that page's pop has ended.
+        .task {
+            guard finished else { return }
+            try? await Task.sleep(for: .seconds(AccountMetrics.busy))
+            guard !Task.isCancelled else { return }
+            close()
+        }
         .task(id: reloadTick) { await liveLoad() }
         .task(id: phase) {
             if phase == "submitting", state == "submitting" {
@@ -444,7 +464,7 @@ struct AddressEditScreen: View {
 
     /// proto `P.fk.dock`: one white primary, disabled (muted) until the form is valid, spinner while saving.
     @ViewBuilder private var saveBar: some View {
-        CheinCapsuleButton(hub.text(C("保存参与人信息", "Save participant info")), isLoading: phase == "submitting" || saving || held) {
+        CheinCapsuleButton(hub.text(C("保存参与人信息", "Save participant info")), isLoading: phase == "submitting" || saving || held || finished) {
             formNote = nil
             save()
         }
@@ -679,12 +699,14 @@ struct AddressEditScreen: View {
     }
 
     @MainActor private func liveSave() async {
-        guard let data = L15ALive.data else { return }
+        guard let data = L15ALive.data, !sending else { return }
+        sending = true
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let stored = phoneRegion.stored(phone)
         let id: String? = params["id"].flatMap { $0.isEmpty ? nil : $0 }
         liveFailure = nil
         let result: L15AWriteResult = await data.saveParticipant(id: id, name: trimmed, phone: stored)
+        sending = false
         saving = false
         if result == .done {
             if isDefault { for index in hub.addresses.indices { hub.addresses[index].isDefault = false } }
@@ -695,7 +717,7 @@ struct AddressEditScreen: View {
                 hub.addresses[index].isDefault = isDefault
             }
             hub.say(C("参与人信息已保存", "Participant info saved"))
-            if presence.onScreen { hub.back() }
+            finish()
         } else if !presence.onScreen {
             // The form is gone, so its failure card is too.
             hub.say(L15ALive.copy(result), haptic: .warning)
@@ -717,8 +739,26 @@ struct AddressEditScreen: View {
             phase = "invalid"
             return
         }
-        guard !saving, !removing else { return }
+        guard !saving, !removing, !finished else { return }
+        openedOn = hub.stack
         saving = true
+    }
+
+    private func finish() {
+        finished = true
+        close()
+    }
+
+    /// Closes this page once. A system back takes the page off `hub.stack` first and off the screen only when its
+    /// animation ends; an answer in between closed the participant list as well.
+    private func close() {
+        guard !closed, Self.closesItself(onScreen: presence.onScreen, opened: openedOn, now: hub.stack) else { return }
+        closed = true
+        hub.back()
+    }
+
+    static func closesItself(onScreen: Bool, opened: [L15Route], now: [L15Route]) -> Bool {
+        onScreen && opened == now
     }
 
     private func commitSave() {
@@ -736,17 +776,19 @@ struct AddressEditScreen: View {
             hub.addresses.append(AccountAddress(id: UUID().uuidString, name: trimmed, phone: digits, relation: relation, isDefault: isDefault))
         }
         hub.say(C("参与人信息已保存", "Participant info saved"))
-        hub.back()
+        saving = false
+        finish()
     }
 
     private func remove() {
         if let data = L15ALive.data {
-            guard let id = params["id"], !id.isEmpty, !removing, !saving else { return }
+            guard let id = params["id"], !id.isEmpty, !removing, !saving, !finished else { return }
             deck.dialog(
                 C("删除参与人信息？", "Delete participant info?"),
                 confirm: C("删除", "Delete"),
                 destructive: true
             ) {
+                openedOn = hub.stack
                 removing = true
                 Task { @MainActor in
                     let result: L15AWriteResult = await data.deleteParticipant(id: id)
@@ -754,7 +796,7 @@ struct AddressEditScreen: View {
                     if result == .done {
                         hub.addresses.removeAll { $0.id == id }
                         hub.say(C("已删除", "Deleted"))
-                        if presence.onScreen { hub.back() }
+                        finish()
                     } else {
                         hub.say(L15ALive.copy(result), haptic: .warning)
                     }

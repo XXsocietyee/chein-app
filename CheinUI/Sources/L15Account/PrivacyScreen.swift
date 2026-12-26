@@ -22,37 +22,43 @@ struct AccountDetailCell: View {
 
     var body: some View {
         Button(action: action) {
-            // QA-387: stacked at accessibility sizes.
-            AccountRowLayout.line(typeSize, spacing: CheinSpace.side).callAsFunction {
-                if let tint {
-                    Image(systemName: systemImage)
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(Color.white)
-                        .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
-                        .background(tint, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
-                        .accessibilityHidden(true)
-                } else {
-                    // Same rounded tile and the same grey as every other row of the list (pictures 27: `leadWell`).
-                    Image(systemName: systemImage)
-                        .font(.chein(.body, weight: .semibold))
-                        .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
-                        .background(CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
-                        .accessibilityHidden(true)
+            HStack(spacing: CheinSpace.side) {
+                // QA-387: stacked at accessibility sizes; the chevron stays at the trailing edge, as in `AccountRow`.
+                AccountRowLayout.line(typeSize, spacing: CheinSpace.side).callAsFunction {
+                    if let tint {
+                        Image(systemName: systemImage)
+                            .font(.chein(.body, weight: .semibold))
+                            .cheinBarText()
+                            .foregroundStyle(Color.white)
+                            .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
+                            .background(tint, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
+                            .accessibilityHidden(true)
+                    } else {
+                        // Same rounded tile and the same grey as every other row of the list (pictures 27: `leadWell`).
+                        Image(systemName: systemImage)
+                            .font(.chein(.body, weight: .semibold))
+                            .cheinBarText()
+                            .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
+                            .background(CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
+                            .accessibilityHidden(true)
+                    }
+                    VStack(alignment: .leading, spacing: 3) {
+                        AccountRowTitle(text: hub.text(title))
+                            .font(.chein(.body, weight: .semibold))
+                        Text(hub.text(subtitle))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
+                            .lineSpacing(2)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                VStack(alignment: .leading, spacing: 3) {
-                    AccountRowTitle(text: hub.text(title))
-                        .font(.chein(.body, weight: .semibold))
-                    Text(hub.text(subtitle))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
-                        .lineSpacing(2)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
                     .font(.chein(.caption))
+                    .cheinBarText()
                     .foregroundStyle(CheinColor.textSecondary)
                     .frame(width: CheinSpace.side - 2)
+                    .accessibilityHidden(true)
             }
             .foregroundStyle(CheinColor.textPrimary)
             .multilineTextAlignment(.leading)
@@ -228,6 +234,8 @@ struct PrivacyScreen: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(LanePressStyle())
+                    // The box before it says the same words and its state: VoiceOver reads one of the two.
+                    .accessibilityHidden(true)
                     Button { hub.go(CheinLink.to("legal"), params: ["type": "service"]) } label: {
                         Text(hub.text(C("《用户服务协议》", "“Terms of Service”")))
                             .font(.chein(.footnote, weight: .medium))
@@ -428,6 +436,7 @@ struct PrivacyScreen: View {
         AccountRowLayout.line(typeSize, spacing: 12).callAsFunction {
             Image(systemName: "person.2.fill")
                 .font(.chein(.body, weight: .semibold))
+                .cheinBarText()
                 .foregroundStyle(Color.white)
                 .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
                 .background(CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
@@ -532,6 +541,7 @@ struct PrivacyScreen: View {
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .accessibilityHidden(true)
+                    .cheinBarText()
                     .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
                     .background(CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
@@ -610,6 +620,7 @@ struct PrivacyScreen: View {
                     // The row text names the type (3D 模型 / 照片 / 音频).
                     Image(systemName: item.symbol)
                         .font(.chein(.title3))
+                        .cheinBarText()
                         .foregroundStyle(CheinColor.textSecondary)
                         .accessibilityHidden(true)
                 }
@@ -618,12 +629,13 @@ struct PrivacyScreen: View {
             .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
             .clipShape(CheinRadius.continuous(CheinRadius.xs))
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 4) {
+                // At accessibility sizes the status stands under the line; beside it both had a few characters per line.
+                AccountRowLayout.line(typeSize, spacing: 4).callAsFunction {
                     Text(hub.text(item.line))
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(hub.text(item.status))
                         .font(.chein(.caption, weight: .semibold))
                         .foregroundStyle(color)
@@ -632,6 +644,7 @@ struct PrivacyScreen: View {
                         .padding(.vertical, 4)
                         .background(color.opacity(0.14), in: Capsule())
                 }
+                .accessibilityElement(children: .combine)
                 if let reason = item.reason {
                     Text(hub.text(reason))
                         .font(.chein(.caption))
@@ -640,7 +653,7 @@ struct PrivacyScreen: View {
                 }
                 WrappingRow(spacing: AccountMetrics.stackGap) {
                     if !item.live {
-                    small(C("本人预览", "Your preview")) {
+                    small(C("本人预览", "Your preview"), of: item) {
                         if item.symbol == "cube" {
                             hub.say(C("已打开 3D 模型预览，可转动模型", "3D model preview opened — you can rotate it"), haptic: .light)
                         } else if let picture = item.picture {
@@ -651,7 +664,7 @@ struct PrivacyScreen: View {
                         }
                     }
                     }
-                    small(C("查询状态", "Check status"), busy: "status-\(item.id)") {
+                    small(C("查询状态", "Check status"), of: item, busy: "status-\(item.id)") {
                         if item.live {
                             checkLiveStatus(item.id)
                             return
@@ -661,7 +674,7 @@ struct PrivacyScreen: View {
                         }
                     }
                     if (item.tone == .failure || item.canResubmit) && !item.live {
-                        small(C("重新提审", "Resubmit for review"), busy: "resubmit-\(item.id)") {
+                        small(C("重新提审", "Resubmit for review"), of: item, busy: "resubmit-\(item.id)") {
                             afterSettle("resubmit-\(item.id)") {
                                 hub.say(C("已重新提交审核", "Resubmitted for review"))
                             }
@@ -669,7 +682,7 @@ struct PrivacyScreen: View {
                     }
                     // The sample row has no link to copy: previews only.
                     if item.tone == .success && !item.live && CheinData.samplesAllowed {
-                        small(C("复制已审链接", "Copy approved link")) {
+                        small(C("复制已审链接", "Copy approved link"), of: item) {
                             hub.say(C("已复制已审链接", "Copied approved link"))
                         }
                     }
@@ -683,8 +696,10 @@ struct PrivacyScreen: View {
         .padding(.vertical, AccountMetrics.tight)
     }
 
-    private func small(_ title: CheinCopy, busy: String? = nil, action: @escaping () -> Void) -> some View {
+    /// `item`: every row has the same buttons, so VoiceOver names the row with them.
+    private func small(_ title: CheinCopy, of item: MediaItem, busy: String? = nil, action: @escaping () -> Void) -> some View {
         let spinning = busy != nil && busyID == busy
+        let spoken = C("\(title.zh)，\(item.line.zh)", "\(title.en), \(item.line.en)")
         return Button(action: action) {
             HStack(spacing: AccountMetrics.hair) {
                 Text(hub.text(title))
@@ -701,6 +716,7 @@ struct PrivacyScreen: View {
         }
         .buttonStyle(LanePressStyle())
         .disabled(spinning)
+        .accessibilityLabel(Text(hub.text(spoken)))
     }
 
     /// proto data-busy: a 900 ms spinner (800 ms for 加载更早媒体), then the outcome.
@@ -873,17 +889,17 @@ extension MediaItem {
         switch row.kind {
         case .image: kind = C("图片", "Image"); symbol = "photo"
         case .audio: kind = C("音频", "Audio"); symbol = "waveform"
-        case .model: kind = C("模型", "Model"); symbol = "cube"
+        case .model: kind = C("3D 模型", "3D model"); symbol = "cube"
         case .other: kind = C("媒体", "Media"); symbol = "doc"
         }
         let date = row.date.isEmpty ? "" : " · \(row.date)"
         let status: CheinCopy
         let tone: Tone
         switch row.status {
-        case .reviewing: status = C("审核中", "Under review"); tone = .warning
+        case .reviewing: status = C("待审核", "Pending review"); tone = .warning
         case .rejected: status = C("未通过", "Didn't pass"); tone = .failure
         case .approved: status = C("已通过", "Approved"); tone = .success
-        case .unavailable: status = C("不可用", "Unavailable"); tone = .failure
+        case .unavailable: status = C("审核暂不可用", "Review unavailable"); tone = .muted
         }
         let reason: CheinCopy? = row.reason.flatMap { $0.isEmpty ? nil : C($0, $0) }
         self.init(

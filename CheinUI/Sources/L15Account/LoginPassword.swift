@@ -200,10 +200,9 @@ public struct L15LoginPasswordForm: View {
         .scrollDismissesKeyboard(.interactively)
     }
 
-    /// `138****0000` → `+86 138 **** 0000`, as the code step of the sign-in page writes a number.
-    static func shown(_ masked: String) -> String {
-        let parts = masked.split(separator: "*", omittingEmptySubsequences: true)
-        return "+86 " + (parts.count == 2 ? "\(parts[0]) **** \(parts[1])" : masked)
+    /// `138****0000` → `+86 138 **** 0000`, as the code step of the sign-in page writes a number; a US number gets +1.
+    static func shown(_ masked: String, market: String? = CheinRoutePrice.market()) -> String {
+        ParticipantPhone.shown(masked: masked, market: market)
     }
 
     /// The code field beside 获取验证码; one under the other at accessibility sizes.
