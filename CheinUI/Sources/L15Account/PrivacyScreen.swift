@@ -449,7 +449,8 @@ struct PrivacyScreen: View {
                 }
             }
         } label: {
-            HStack(spacing: AccountMetrics.tight) {
+            // QA-387: stacked at accessibility sizes, as the switch rows above it.
+            AccountRowLayout.line(typeSize, spacing: AccountMetrics.tight).callAsFunction {
                 // `M.rcell` without a tint: the neutral 40 pt rounded well.
                 Image(systemName: "point.topleft.down.curvedto.point.bottomright.up")
                     .font(.chein(.body, weight: .semibold))

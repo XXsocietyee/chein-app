@@ -240,5 +240,11 @@ class ChatRecordTimes(unittest.TestCase):
         self.assertNotIn("time: record.sourceTime)", live)
 
 
+class PrivacyLargestText(unittest.TestCase):
+    def test_the_roam_row_stacks_like_the_rows_above_it(self):
+        row = func_body(read(L15 / "PrivacyScreen.swift"), "private var roamRow: some View")
+        self.assertIn("AccountRowLayout.line(typeSize, spacing: AccountMetrics.tight).callAsFunction {", row)
+
+
 if __name__ == "__main__":
     unittest.main()
