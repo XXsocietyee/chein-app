@@ -27,5 +27,13 @@ class EnglishTests(unittest.TestCase):
         self.assertNotIn('exploration records', copy)
 
 
+class LargestTextTests(unittest.TestCase):
+    def test_streak_card_stacks_and_its_week_fits(self):
+        card = body(code(L04 + 'PassportPage.swift'), 'private var streak: some View {')
+        self.assertIn('L04Pair.layout(typeSize', card)
+        self.assertIn('if !typeSize.isAccessibilitySize { Spacer(minLength: 12) }', card)
+        self.assertLess(card.index('weekday(index)'), card.index('.cheinBarText()'))
+
+
 if __name__ == '__main__':
     unittest.main()

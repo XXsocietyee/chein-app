@@ -316,7 +316,9 @@ struct PassportPage: View {
 
     private var streak: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            HStack(alignment: .top, spacing: 0) {
+            // At the accessibility sizes the level stands under the streak: beside it both broke inside their words.
+            let head = L04Pair.layout(typeSize, alignment: .top, spacing: 0)
+            head {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     HStack(spacing: CheinRadius.xs) {
                         // `.ro-exp`: the prototype writes the flame as an emoji in the title.
@@ -335,8 +337,8 @@ struct PassportPage: View {
                             .l04Wrap()
                     }
                 }
-                Spacer(minLength: 12)
-                VStack(alignment: .trailing, spacing: CheinRadius.xs / 2) {
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 12) }
+                VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: CheinRadius.xs / 2) {
                     if let levelText {
                         Text(levelText.text(lang))
                             .font(.chein(.body, weight: .bold))
@@ -346,7 +348,7 @@ struct PassportPage: View {
                         Text(expText.text(lang))
                             .font(.chein(.caption))
                             .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
-                            .l04Wrap(.trailing)
+                            .l04Wrap(typeSize.isAccessibilitySize ? .leading : .trailing)
                     }
                 }
             }
@@ -365,6 +367,8 @@ struct PassportPage: View {
                             .accessibilityValue(Text(CheinMarkTone.label(on).text(lang)))
                     }
                 }
+                // Seven days share the width of the card: a larger letter than a bar's is wider than its day.
+                .cheinBarText()
                 .padding(.top, CheinRadius.xs / 4)
             }
         }
