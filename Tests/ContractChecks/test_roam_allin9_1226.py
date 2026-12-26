@@ -78,6 +78,15 @@ class LargestText(unittest.TestCase):
         stats = part(read("L03R4Kit.swift"), "Text(item.label)", ".frame(maxWidth: .infinity")
         self.assertNotIn("lineLimit", stats)
 
+    def test_the_held_button_wraps_instead_of_cutting_its_words(self):
+        button = part(read("L03Seal.swift"), "struct L03SealHoldButton: View", "private var press")
+        self.assertIn("ViewThatFits(in: .horizontal)", button)
+        self.assertNotIn("minimumScaleFactor", button)
+        self.assertNotIn("Capsule()", button)
+        for name in ("RoamWalkLiveView.swift", "RoamSessionView.swift"):
+            self.assertIn("L03OneTwoRow {", read(name))
+            self.assertNotIn("GeometryReader { row in", read(name))
+
 
 if __name__ == "__main__":
     unittest.main()

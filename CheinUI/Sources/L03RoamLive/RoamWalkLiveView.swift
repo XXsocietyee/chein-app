@@ -1004,14 +1004,10 @@ struct L03WalkLivePage: View {
                 putOff
             }
         } else {
-            GeometryReader { row in
-                let unit: CGFloat = max(0, row.size.width - 10) / 3
-                HStack(spacing: 10) {
-                    putOff.frame(width: unit)
-                    stamp.frame(width: unit * 2)
-                }
+            L03OneTwoRow {
+                putOff
+                stamp
             }
-            .frame(height: CheinSpace.cta)
         }
     }
 

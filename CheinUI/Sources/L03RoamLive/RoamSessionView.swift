@@ -609,19 +609,13 @@ struct RoamSessionPage: View {
                 }
             }
             // Prototype `.§arracts`: 稍后 flex 1, 打卡 flex 2, both 52 tall.
-            GeometryReader { row in
-                let unit: CGFloat = max(0, row.size.width - 10) / 3
-                HStack(spacing: 10) {
-                    CheinButton(L03Text.later.text(lang), kind: .secondary) {
-                        live.waiting = nil
-                        chrome.say(L03Text.laterToast, lang)
-                    }
-                    .frame(width: unit)
-                    L03SealHoldButton(title: L03Text.checkShort.text(lang), mark: false) { beginSeal(id) }
-                        .frame(width: unit * 2)
+            L03OneTwoRow {
+                CheinButton(L03Text.later.text(lang), kind: .secondary) {
+                    live.waiting = nil
+                    chrome.say(L03Text.laterToast, lang)
                 }
+                L03SealHoldButton(title: L03Text.checkShort.text(lang), mark: false) { beginSeal(id) }
             }
-            .frame(height: CheinSpace.cta)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
