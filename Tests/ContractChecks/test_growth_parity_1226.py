@@ -123,5 +123,28 @@ class NoChineseOnTheEnglishPage(unittest.TestCase):
         self.assertIn("fallback: Self.notSent", read("ReportPages.swift"))
 
 
+class ReportReasons(unittest.TestCase):
+    """The report sheet of the mini-program offers the server's reasons; each must reach its own policy code."""
+
+    LABELS = {
+        "现实人身危险或违法行为": "dangerous", "未成年人安全": "minorSafety", "自伤或自杀风险": "selfHarm", "色情低俗内容": "sexual",
+        "人身攻击或骚扰": "harassment", "仇恨或歧视": "hate", "诈骗": "fraud", "冒充他人": "impersonation", "虚假信息": "falseInformation",
+        "垃圾广告或站外导流": "spam", "隐私泄露": "privacy", "知识产权或内容盗用": "intellectualProperty", "其他": "other",
+    }
+
+    def test_a_live_report_offers_them_in_order(self) -> None:
+        data = read("L16Data.swift")
+        rows = data[data.index("static let serverReasons"):data.index("static let reportReasons")]
+        self.assertEqual(re.findall(r'\(CheinCopy\(zh: "([^"]+)"', rows), list(self.LABELS))
+        self.assertIn("liveTarget != nil ? L16Library.serverReasons : L16Library.reportReasons", read("ReportPages.swift"))
+
+    def test_each_reaches_its_own_code(self) -> None:
+        safety = (ROOT / "CheinUI/Sources/CheinRoute/CheinSafety.swift").read_text(encoding="utf-8")
+        rules = [(case, re.findall(r'"([^"]+)"', words)) for case, words in re.findall(r"\(\.(\w+), \[([^\]]+)\]\)", safety)]
+        for label, code in self.LABELS.items():
+            found = next((case for case, words in rules if any(word in label for word in words)), "other")
+            self.assertEqual(found, code, label)
+
+
 if __name__ == "__main__":
     unittest.main()

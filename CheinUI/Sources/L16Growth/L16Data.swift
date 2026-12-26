@@ -186,13 +186,34 @@ enum L16Library {
     static let weekMe = (rank: 8, points: 540)
     static let totalMe = (rank: 2, points: 11200)
 
+    private static let emergency = CheinCopy(zh: "如遇紧急危险，请先拨打当地报警电话，中国内地是 110。", en: "In an emergency, call the local number first: 110 in mainland China, 911 in the US.")
+    private static let none = CheinCopy(zh: "", en: "")
+
+    /// The server's reasons in its order (`CommunityReportPolicy`), as the mini-program offers them. A live report uses
+    /// these: `CheinReportReason.matching` gives each one its own code, so a danger is answered as one.
+    static let serverReasons: [(CheinCopy, CheinCopy, CheinCopy?)] = [
+        (CheinCopy(zh: "现实人身危险或违法行为", en: "Danger to a person or illegal acts"), none, emergency),
+        (CheinCopy(zh: "未成年人安全", en: "Safety of a minor"), none, emergency),
+        (CheinCopy(zh: "自伤或自杀风险", en: "Risk of self-harm or suicide"), none, emergency),
+        (CheinCopy(zh: "色情低俗内容", en: "Pornographic or vulgar content"), none, nil),
+        (CheinCopy(zh: "人身攻击或骚扰", en: "Personal attacks or harassment"), none, nil),
+        (CheinCopy(zh: "仇恨或歧视", en: "Hate or discrimination"), none, nil),
+        (CheinCopy(zh: "诈骗", en: "Fraud"), none, nil),
+        (CheinCopy(zh: "冒充他人", en: "Impersonation"), none, nil),
+        (CheinCopy(zh: "虚假信息", en: "False information"), none, nil),
+        (CheinCopy(zh: "垃圾广告或站外导流", en: "Spam or links to other platforms"), none, nil),
+        (CheinCopy(zh: "隐私泄露", en: "Privacy leak"), none, nil),
+        (CheinCopy(zh: "知识产权或内容盗用", en: "Copyright or stolen content"), none, nil),
+        (CheinCopy(zh: "其他", en: "Other"), none, nil),
+    ]
+
     static let reportReasons: [(CheinCopy, CheinCopy, CheinCopy?)] = [
         (CheinCopy(zh: "违法违规", en: "Illegal or non-compliant"), CheinCopy(zh: "涉及违法犯罪、违禁品等", en: "Involves illegal activity, prohibited items, etc."), nil),
         (CheinCopy(zh: "色情低俗", en: "Pornographic or vulgar"), CheinCopy(zh: "", en: ""), nil),
         (CheinCopy(zh: "欺诈或虚假信息", en: "Fraud or false information"), CheinCopy(zh: "虚假活动、诱导付款、冒充官方", en: "Fake events, payment scams, posing as official"), nil),
         (CheinCopy(zh: "骚扰或人身攻击", en: "Harassment or personal attacks"), CheinCopy(zh: "辱骂、威胁、恶意骚扰", en: "Abuse, threats, malicious harassment"), nil),
         (CheinCopy(zh: "侵犯权益", en: "Rights infringement"), CheinCopy(zh: "侵犯肖像、隐私、著作权", en: "Violates likeness, privacy or copyright"), nil),
-        (CheinCopy(zh: "危害人身安全", en: "Endangers personal safety"), CheinCopy(zh: "线下活动存在安全隐患", en: "Offline event poses a safety risk"), CheinCopy(zh: "如遇紧急危险，请先拨打当地报警电话，中国内地是 110。", en: "In an emergency, call the local number first: 110 in mainland China, 911 in the US.")),
+        (CheinCopy(zh: "危害人身安全", en: "Endangers personal safety"), CheinCopy(zh: "线下活动存在安全隐患", en: "Offline event poses a safety risk"), emergency),
         (CheinCopy(zh: "其他", en: "Other"), CheinCopy(zh: "", en: ""), nil),
     ]
 }

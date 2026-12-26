@@ -1006,7 +1006,12 @@ struct ReportPage: View {
     }
 
     private var chosen: (CheinCopy, CheinCopy, CheinCopy?)? {
-        L16Library.reportReasons.first { $0.0.zh == reason }
+        choices.first { $0.0.zh == reason }
+    }
+
+    /// A live report offers the server's reasons; the preview the approved page's.
+    private var choices: [(CheinCopy, CheinCopy, CheinCopy?)] {
+        liveTarget != nil ? L16Library.serverReasons : L16Library.reportReasons
     }
 
     private var formReady: Bool {
@@ -1156,9 +1161,9 @@ struct ReportPage: View {
                 .accessibilityHint(Text(lead.text(lang)))
             L16Arrive(index: 0) {
                 L16ListCard {
-                    ForEach(L16Library.reportReasons.indices, id: \.self) { i in
+                    ForEach(choices.indices, id: \.self) { i in
                         if i > 0 { L16Hairline() }
-                        reasonRow(L16Library.reportReasons[i])
+                        reasonRow(choices[i])
                     }
                 }
             }
@@ -1210,7 +1215,7 @@ struct ReportPage: View {
     }
 
     private var form: some View {
-        let current = chosen ?? L16Library.reportReasons[2]
+        let current = chosen ?? choices[2]
         let shown = formHint
         return VStack(alignment: .leading, spacing: 0) {
             reasonCell(current.0)
