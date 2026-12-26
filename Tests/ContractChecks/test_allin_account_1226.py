@@ -39,5 +39,13 @@ class FollowList(unittest.TestCase):
         self.assertIn("flow.canRetry ? flow.retry() : flow.more()", body)
 
 
+class Showcase(unittest.TestCase):
+    def test_pictures_are_split_as_the_server_joins_them(self) -> None:
+        self.assertIn('casePics.split(separator: ";"', read(ROOT / "Core" / "ProfileCasePortfolio.swift"))
+        live = read(LIVE)
+        self.assertIn("ProfileCasePortfolio(casePics: snapshot.casePics).images", live)
+        self.assertNotIn('casePics.split(separator: ",")', live)
+
+
 if __name__ == "__main__":
     unittest.main()

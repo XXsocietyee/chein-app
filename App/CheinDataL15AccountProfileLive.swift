@@ -175,7 +175,9 @@ import SwiftUI
             guard let name = snapshot.preferenceNames[id] else { return nil }
             return L15APreference(id: id, name: name)
         }
-        let pictures: [String] = snapshot.casePics.split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        // The server joins them with ";" (`ProfileCasePortfolio`): split by "," two pictures were one broken address.
+        let pictures: [String] = ProfileCasePortfolio(casePics: snapshot.casePics).images
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         let value = L15AEditableProfile(
             name: snapshot.nickname,
             intro: snapshot.introduction,
