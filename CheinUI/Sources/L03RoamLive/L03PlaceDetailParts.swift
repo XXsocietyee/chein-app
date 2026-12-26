@@ -306,8 +306,28 @@ public struct L03ExtrasSnapshot: Equatable, Sendable {
 
     open func load() {}
     open func publish(stars: Int, text: String) {}
+    /// The player's own review can be deleted here (`api/comment/delete`).
+    open var canDeleteReviews: Bool { false }
+    /// 删除我的评价: `.done` only when the server accepted it; the review is then gone from `snapshot`.
+    open func delete(_ review: L03LiveReview) async -> CheinSafetyResult { .failed(message: nil) }
     /// The review card (its ⋯ 屏蔽 / 举报 is the module's), hidden by the app when the author is blocked. The base keeps it.
     open func review(_ review: L03LiveReview, card: AnyView) -> AnyView { card }
+}
+
+/// 删除我的评价 on the live place page.
+enum L03OwnReview {
+    /// The trash stands only on the player's own review, with the server's id to delete.
+    static func deletable(_ review: L03LiveReview, viewerID: Int?, open: Bool) -> Bool {
+        guard open, let viewerID, viewerID > 0, review.memberID == viewerID else { return false }
+        return (Int(review.id) ?? 0) > 0
+    }
+
+    /// The line after it: 评价已删除 only when the server accepted it.
+    static func reply(_ result: CheinSafetyResult) -> CheinCopy {
+        guard result != .done else { return L03Text.deleted }
+        let text = CheinSafety.failureText(result)
+        return CheinCopy(zh: text.zh, en: text.en)
+    }
 }
 
 // MARK: The parts provider

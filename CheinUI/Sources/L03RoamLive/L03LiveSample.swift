@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import CheinDesign
 import CheinRoute
 
 /// Every live read of this lane goes through here: the provider the app registered, or (DEBUG only, the `@live`
@@ -51,6 +52,8 @@ enum L03LiveSampleStore {
             try? await Task.sleep(nanoseconds: 300_000_000)
             return true
         }) as PlaceCardFavouriteData)
+        // `roam-nearby@live`: only there, so the other `@live` pages keep reading as before.
+        if pageID == "roam-nearby" { L03LiveSampleStore.install(L03RoamLiveData.self, L03LiveSampleNearby() as L03RoamLiveData) }
         // 谁来过 answers well after the card is up: the row must load while it is still empty.
         L03LiveSampleStore.install(PlaceCardVisitorsData.self, PlaceCardVisitorsLive { _ in
             try? await Task.sleep(nanoseconds: 1_500_000_000)
@@ -113,6 +116,40 @@ enum L03LiveSampleData {
         (31.23525, 121.48533), (31.23610, 121.48590), (31.23755, 121.48640), (31.23890, 121.48662),
         (31.24030, 121.48690), (31.24140, 121.48610)
     ].map { L03WalkPoint(latitude: $0.0, longitude: $0.1) }
+}
+
+/// `roam-nearby@live`: one made-up team and public places around the Bund; the places answer after the team.
+@MainActor final class L03LiveSampleNearby: L03RoamLiveData {
+    var isSignedIn: Bool { true }
+    var locationAllowed: Bool { true }
+    func requestLocation() async -> Bool { true }
+    func officialRoutes() async -> CheinLoad<[L03LiveRoute]> { .empty }
+    func officialRoute(id: String) async -> CheinLoad<L03LiveRouteDetail> { .empty }
+    func recentRoams() async -> CheinLoad<[L03LivePast]> { .empty }
+    func walkStatus() -> L03LiveWalk { .none }
+    var areaLabel: String? { nil }
+    func nearbyGate() -> L03NearbyGate { .ready }
+
+    func nearbyTeams(radiusMeters: Int) async -> CheinLoad<L03LiveNearby> {
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        let team = L03LiveTeam(
+            id: "41", name: "外滩夜行", sub: CheinCopy(zh: "外滩源集合 · 3/4 人", en: "Meet at Rockbund · 3/4 people"), blurb: "",
+            faces: [], latitude: 31.24060, longitude: 121.48780, status: .open, activityID: nil, joined: 3, seats: 4
+        )
+        return .loaded(L03LiveNearby(latitude: 31.24050, longitude: 121.48620, radiusMeters: radiusMeters, teams: [team]))
+    }
+
+    func nearbyPlaces(radiusMeters: Int) async -> CheinLoad<[L03LivePlace]> {
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        return .loaded([
+            L03LivePlace(id: "3101", name: "外白渡桥", isShop: false, address: "黄浦路与大名路路口", found: false, pendingRedeem: false,
+                         latitude: 31.24310, longitude: 121.48660, tags: ["街巷漫步"], summary: "看苏州河汇入黄浦江的地方。"),
+            L03LivePlace(id: "3102", name: "苏州河书店", isShop: true, address: "北苏州路 470 号", found: false, pendingRedeem: false,
+                         latitude: 31.24205, longitude: 121.48455, tags: ["书店"], summary: "河边的老仓库改成的书店。")
+        ])
+    }
+
+    func applyToTeam(id: String) async -> L03JoinResult { .failed(message: "") }
 }
 
 /// A walk under way: 25 minutes, 1.8 km, three places around it (one in range).

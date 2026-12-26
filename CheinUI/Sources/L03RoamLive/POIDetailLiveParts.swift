@@ -371,6 +371,8 @@ struct L03LiveExtrasSection: View {
     @ObservedObject private var blocked = CheinBlocked.shared
     @State private var reporting: CheinReportTarget?
     @State private var blockTicks = 0
+    /// The review whose 删除 is on its way.
+    @State private var deleting: String?
     @State private var stars = 0
     @State private var text = ""
     @State private var sourcesOpen = false
@@ -448,6 +450,20 @@ struct L03LiveExtrasSection: View {
                 let result = await safety.block(memberID: author, name: name)
                 chrome.say(L03ReviewSafetyRule.blockReply(result), lang)
                 if result == .done { blockTicks += 1 }
+            }
+        })
+    }
+
+    /// 删除我的评价 asks first (HTML dialog); the line and the list follow the server's answer.
+    private func askDelete(_ review: L03LiveReview) {
+        guard deleting == nil else { return }
+        chrome.ask(L03Dialog(title: L03Text.deleteReview, message: nil, confirm: L03Text.delete, destructive: true) { [chrome, lang, extras] in
+            guard deleting == nil else { return }
+            deleting = review.id
+            Task { @MainActor in
+                let result = await extras.delete(review)
+                deleting = nil
+                chrome.say(L03OwnReview.reply(result), lang)
             }
         })
     }
@@ -543,6 +559,20 @@ struct L03LiveExtrasSection: View {
                 L03ReviewMore(review: review, actions: actions, onBlock: { askBlock(review) }, onReport: { report(review) })
                     .padding(.top, -12)
                     .padding(.trailing, -12)
+            }
+            if L03OwnReview.deletable(review, viewerID: CheinSafety.data?.viewerID, open: extras.canDeleteReviews) {
+                Button { askDelete(review) } label: {
+                    Image(systemName: "trash")
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L03PressStyle())
+                .disabled(deleting != nil)
+                .accessibilityLabel(L03POICopy.deleteMine.text(lang))
+                .padding(.top, -12)
+                .padding(.trailing, -12)
             }
         }
         .padding(.horizontal, 18)
