@@ -481,7 +481,9 @@ extension L06ChatView {
         session.ask(CheinCopy(zh: "隐藏这个会话？", en: "Hide this chat?"), message: CheinCopy(zh: "有新消息时会重新出现在消息列表。", en: "It will reappear in your message list when there's a new message."), confirm: CheinCopy(zh: "隐藏", en: "Hide")) {
             Task { @MainActor in
                 let outcome = await live.hide()
-                if outcome == .done { session.back() }
+                // LATE L06-1: the answer can come after the player left this chat and opened another one; only the
+                // chat that was hidden closes, never the one on screen now.
+                if outcome == .done && live.onScreen { session.back() }
                 liveOutcome(outcome, done: CheinCopy(zh: "已隐藏会话", en: "Chat hidden"), failed: CheinCopy(zh: "没有隐藏", en: "Couldn't hide"))
             }
         }

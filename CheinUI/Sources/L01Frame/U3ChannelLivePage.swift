@@ -328,9 +328,17 @@ struct U3ChannelLivePage: View {
         }
         guard entering == nil else { return }
         entering = club.id
+        // LATE L01-2: where the player is now. A late answer opens the chat only on this same page, never over the
+        // tab or page the player moved to while it was asked.
+        let root: String = session.rootID
+        let depth: [String] = session.stack
         Task { @MainActor in
             let id = await store.clubChat(club.id)
             entering = nil
+            guard session.rootID == root, session.stack == depth else {
+                if id != nil { await store.load(force: true) }
+                return
+            }
             guard let id else {
                 session.toast(Self.chatNotOpened)
                 return
