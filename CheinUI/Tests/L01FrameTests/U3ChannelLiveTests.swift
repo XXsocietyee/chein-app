@@ -1,6 +1,7 @@
 import CheinDesign
 import CheinRoute
 import Foundation
+import SwiftUI
 import Testing
 @testable import L01Frame
 
@@ -344,4 +345,160 @@ private final class ListOnly: U3ChannelLiveData {
     #expect(route(.system)["kind"] == "system")
     #expect(route(.direct)["kind"] == "direct")
     #expect(route(.merchant)["kind"] == "direct")
+}
+
+// MARK: - Collaboration invitations in 消息 (api/coop/list, zz-messages.js 'invite' / 'outvite')
+
+private func invite(_ id: Int, _ box: U3ChannelLiveInvite.Box = .received, partner: String = "", topic: String = "",
+                    status: Int? = 0, at: TimeInterval? = 0) -> U3ChannelLiveInvite {
+    U3ChannelLiveInvite(inviteID: id, box: box, partner: partner, topic: topic, status: U3ChannelLiveInvite.Status(code: status),
+                        at: at.map { Date(timeIntervalSince1970: $0) })
+}
+
+/// Lists, invitations and the app's invitation page are scripted.
+@MainActor
+private final class InviteSource: U3ChannelLiveData {
+    var isSignedIn = true
+    var accountKey = "1"
+    var chatList: U3ChannelLiveRead<[U3ChannelLiveChat]> = .loaded([chat(1, at: 50)])
+    var inviteList: U3ChannelLiveRead<[U3ChannelLiveInvite]> = .loaded([])
+    var pages = true
+    var opened: [String] = []
+    var beforeAnswer: (() -> Void)?
+
+    func clubs() async -> U3ChannelLiveRead<[U3ChannelLiveClub]> { .loaded([]) }
+    func chats() async -> U3ChannelLiveRead<[U3ChannelLiveChat]> { chatList }
+    func invites() async -> U3ChannelLiveRead<[U3ChannelLiveInvite]> {
+        let list = inviteList
+        await Task.yield()
+        beforeAnswer?()
+        return list
+    }
+    func invitePage(_ invite: U3ChannelLiveInvite) -> AnyView? {
+        guard pages else { return nil }
+        opened.append(invite.id)
+        return AnyView(EmptyView())
+    }
+    func markRead(chatID: Int) async -> Bool { false }
+    func setMuted(_ muted: Bool, chatID: Int) async -> Bool { false }
+    func remove(chatID: Int) async -> Bool { false }
+}
+
+@Suite struct U3ChannelLiveInviteRulesTests {
+    typealias Rules = U3ChannelLiveRules
+
+    @Test func theServersStatusCodesAndNothingElse() {
+        #expect(U3ChannelLiveInvite.Status(code: 0) == .pending)
+        #expect(U3ChannelLiveInvite.Status(code: 1) == .accepted)
+        #expect(U3ChannelLiveInvite.Status(code: 2) == .declined)
+        #expect(U3ChannelLiveInvite.Status(code: 3) == .canceled)
+        #expect(U3ChannelLiveInvite.Status(code: 4) == .replaced)
+        #expect(U3ChannelLiveInvite.Status(code: 5) == .expired)
+        #expect(U3ChannelLiveInvite.Status(code: 9) == nil)
+        #expect(U3ChannelLiveInvite.Status(code: nil) == nil)
+        #expect(U3ChannelLivePage.status(.pending) == .wait)
+        #expect(U3ChannelLivePage.status(.expired) == .expired)
+        #expect(U3ChannelLivePage.status(nil) == nil)
+    }
+
+    @Test func onlyRowsWithAnIDAndAPageNewestFirst() {
+        let list = [invite(1, at: 10), invite(0, at: 90), invite(2, .sent, at: 30), invite(1, at: 10), invite(3, at: nil)]
+        #expect(Rules.invites(list, canOpen: { _ in true }).map(\.id) == ["sent.2", "received.1", "received.3"])
+        #expect(Rules.invites(list, canOpen: { $0.box == .sent }).map(\.id) == ["sent.2"])
+        #expect(Rules.invites(list, canOpen: { _ in false }).isEmpty)
+        // The same id in both boxes is two rows.
+        #expect(Rules.invites([invite(5), invite(5, .sent)], canOpen: { _ in true }).count == 2)
+    }
+
+    @Test func theRowSaysWhoWhatAndWhichWay() {
+        let received = invite(1, partner: " 外滩夜行俱乐部 ", topic: "外滩夜行")
+        #expect(Rules.title(received) == CheinCopy(zh: "外滩夜行俱乐部", en: "外滩夜行俱乐部"))
+        #expect(Rules.line(received) == CheinCopy(zh: "邀请你合作 · 外滩夜行", en: "Invited you to collaborate · 外滩夜行"))
+        #expect(Rules.tag(received).zh == "邀请")
+        let sent = invite(2, .sent, topic: "苏州河胶片计划")
+        #expect(Rules.title(sent).zh == "苏州河胶片计划")
+        #expect(Rules.line(sent) == CheinCopy(zh: "合作邀请 · 苏州河胶片计划", en: "Collaboration invite · 苏州河胶片计划"))
+        #expect(Rules.tag(sent) == CheinCopy(zh: "已发送", en: "Sent"))
+        // Nothing from the server: our own words, never an invented name.
+        #expect(Rules.title(invite(3)) == CheinCopy(zh: "合作邀请", en: "Collaboration invite"))
+        #expect(Rules.line(invite(3)).zh == "邀请你合作")
+    }
+
+    @Test func searchReadsTheInvitation() {
+        let row = invite(1, partner: "外滩夜行俱乐部", topic: "胶片")
+        #expect(Rules.matches(row, "夜行"))
+        #expect(Rules.matches(row, "collaborate"))
+        #expect(!Rules.matches(row, "寻味"))
+        #expect(Rules.matches(row, " "))
+    }
+
+    @Test func chatsAndInvitationsShareOneTimeline() {
+        let entries = Rules.entries([chat(1, at: 50), chat(2, at: 10)], [invite(7, at: 30), invite(8, .sent, at: nil)])
+        #expect(entries.map(\.id) == ["c:1", "i:received.7", "c:2", "i:sent.8"])
+    }
+}
+
+@MainActor @Suite struct U3ChannelLiveInviteStoreTests {
+    private func make(_ setup: (InviteSource) -> Void = { _ in }) -> (U3ChannelLiveStore, InviteSource) {
+        let source = InviteSource()
+        setup(source)
+        let store = U3ChannelLiveStore()
+        store.source = { source }
+        return (store, source)
+    }
+
+    @Test func theServersRowsAreShownAndOpen() async {
+        let (store, source) = make { $0.inviteList = .loaded([invite(4, partner: "A", at: 9), invite(5, .sent, at: 20)]) }
+        #expect(await store.load())
+        #expect(store.invites.map(\.id) == ["sent.5", "received.4"])
+        #expect(store.invitePage(invite(4, partner: "A", at: 9)) != nil)
+        // A row that is not on the page opens nothing.
+        #expect(store.invitePage(invite(99)) == nil)
+        #expect(source.opened.contains("received.4"))
+    }
+
+    @Test func withoutTheAppsPageNoRow() async {
+        let (store, _) = make {
+            $0.inviteList = .loaded([invite(4)])
+            $0.pages = false
+        }
+        #expect(await store.load())
+        #expect(store.invites.isEmpty)
+    }
+
+    @Test func aFailedReadAddsNothingAndKeepsTheChats() async {
+        let (store, source) = make { $0.inviteList = .loaded([invite(4)]) }
+        #expect(await store.load())
+        source.inviteList = .failed
+        // The chats decide whether the page is current; the invitations say nothing.
+        #expect(await store.load())
+        #expect(store.chatsTrouble == nil)
+        #expect(store.invites.map(\.id) == ["received.4"])
+        source.inviteList = .loaded([])
+        #expect(await store.load())
+        #expect(store.invites.isEmpty)
+    }
+
+    @Test func anotherPersonGetsNoOldInvitations() async {
+        let (store, source) = make { $0.inviteList = .loaded([invite(4)]) }
+        #expect(await store.load())
+        source.accountKey = "2"
+        source.inviteList = .loaded([])
+        store.follow()
+        #expect(store.invites.isEmpty)
+        #expect(store.invitePage(invite(4)) == nil)
+        // An answer read for the first person and landing after the change is dropped.
+        let (late, lateSource) = make { $0.inviteList = .loaded([invite(6)]) }
+        lateSource.beforeAnswer = { lateSource.accountKey = "3" }
+        #expect(await !late.load())
+        #expect(late.invites.isEmpty)
+    }
+
+    @Test func aSourceWithoutInvitationsShowsNone() async {
+        let store = U3ChannelLiveStore()
+        let source = ListOnly()
+        store.source = { source }
+        #expect(await store.load())
+        #expect(store.invites.isEmpty)
+    }
 }
