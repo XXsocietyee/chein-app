@@ -480,7 +480,7 @@ struct HomePage: View {
                                     .font(.chein(.body, weight: .semibold))
                                     .foregroundStyle(CheinPaper.ink)
                                 if card.isActivity, !card.time.isEmpty {
-                                    CheinPaperDot(card.time, tint: CheinPaper.warn, font: .chein(.subhead))
+                                    CheinPaperDot(L01A1.time(card, lang), tint: CheinPaper.warn, font: .chein(.subhead))
                                 } else {
                                     Text(L01A1.kind(card, lang))
                                         .font(.chein(.subhead))
@@ -1202,12 +1202,17 @@ enum L01A1 {
         }
     }
 
+    /// The start time in the language on screen: 12月20日 19:30 / Dec 20, 19:30.
+    static func time(_ card: L01LiveHomeCard, _ lang: CheinLang) -> String {
+        L01Live.startCopy(card.time).text(lang)
+    }
+
     /// `.a1-tcard .m`: 城市 · N 个据点.
     static func meta(_ card: L01LiveHomeCard, _ lang: CheinLang) -> String {
         var parts: [String] = []
         if !card.place.isEmpty { parts.append(card.place) }
         if let stops = card.stops, stops > 0 { parts.append(CheinCopy(zh: "\(stops) 个据点", en: stops == 1 ? "1 stop" : "\(stops) stops").text(lang)) }
-        if !card.time.isEmpty { parts.append(card.time) }
+        if !card.time.isEmpty { parts.append(time(card, lang)) }
         return parts.joined(separator: " · ")
     }
 
@@ -1218,7 +1223,7 @@ enum L01A1 {
 
     /// `.a1-fcard .r` after the price: time (or 长期开放) · place.
     static func feedParts(_ card: L01LiveHomeCard, _ lang: CheinLang) -> [String] {
-        var parts = [card.time.isEmpty ? CheinCopy(zh: "长期开放", en: "Always open").text(lang) : card.time]
+        var parts = [card.time.isEmpty ? CheinCopy(zh: "长期开放", en: "Always open").text(lang) : time(card, lang)]
         if !card.place.isEmpty { parts.append(card.place) }
         return parts
     }

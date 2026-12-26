@@ -424,7 +424,8 @@ public struct L01LiveHomeCard: Sendable, Equatable, Identifiable {
     public let eyebrow: String
     /// Lowest price in yuan; nil unknown, 0 free.
     public let price: Int?
-    /// Start time display text; empty = long-term open.
+    /// Start time: the server's wall-clock text at the place, written by the page in the language on screen
+    /// (`L01Live.startCopy`), or a text ready to show. Empty = long-term open.
     public let time: String
     public let place: String
     public let coverURL: String?
@@ -633,6 +634,31 @@ enum L01Live {
     /// club-links-1224: 创建俱乐部 / 成为主理人 are offered (`L01FrameData.l01ClubHostingOpen`). Without a provider
     /// (previews, the review host) everything stays as drawn.
     @MainActor static var clubHostingOpen: Bool { provider?.l01ClubHostingOpen ?? true }
+
+    /// A server time ("2026-12-17 09:30:00", with `/` or `T` too, or only the day) as the approved pages write one:
+    /// 12月17日 09:30 / Dec 17, 09:30, with the year when it is not this one. Anything else is shown as sent.
+    static func startCopy(_ raw: String, thisYear: Int = CheinZone.calendar(CheinZone.player).component(.year, from: Date())) -> CheinCopy {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let sent = CheinCopy(zh: text, en: text)
+        let marks = Array(text)
+        guard marks.count == 10 || marks.count >= 16, marks[4] == "-" || marks[4] == "/", marks[7] == marks[4] else { return sent }
+        guard let year = Int(String(marks[0...3])), let month = Int(String(marks[5...6])), let day = Int(String(marks[8...9])),
+              (1...12).contains(month), (1...31).contains(day) else { return sent }
+        var clock = ""
+        if marks.count >= 16 {
+            guard marks[10] == " " || marks[10] == "T", marks[13] == ":",
+                  Int(String(marks[11...12])) != nil, Int(String(marks[14...15])) != nil else { return sent }
+            // An offset or `Z` after the clock names another zone: not a wall-clock text.
+            guard marks.dropFirst(16).allSatisfy({ $0 == ":" || $0 == "." || $0.isNumber }) else { return sent }
+            clock = String(marks[11...15])
+        }
+        let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        let other = year != thisYear
+        let dayZh = (other ? "\(year)年" : "") + "\(month)月\(day)日"
+        let dayEn = names[month - 1] + " \(day)" + (other ? ", \(year)" : "")
+        guard !clock.isEmpty else { return CheinCopy(zh: dayZh, en: dayEn) }
+        return CheinCopy(zh: dayZh + " " + clock, en: dayEn + ", " + clock)
+    }
 
     /// "2026-12-17 09:30:00" → "12-17 09:30"; anything else is shown as sent.
     static func shortTime(_ raw: String) -> String {

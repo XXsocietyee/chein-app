@@ -722,7 +722,10 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         }
         var time = ""
         if let raw = startText(item), !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            time = HomeFeedDate.display(raw, locale: Locale.current)
+            // The server's wall-clock text goes as it is: the page writes it in its language (`L01Live.startCopy`). Only an
+            // instant with its own zone is written here, in the app's language, not the phone's.
+            let locale = Locale(identifier: CheinNativeUI.currentLang == .en ? "en" : "zh-Hans")
+            time = HomeFeedDate.parse(raw) == nil ? raw : HomeFeedDate.display(raw, locale: locale)
         }
         var price: Int?
         if let amount = item.amount {

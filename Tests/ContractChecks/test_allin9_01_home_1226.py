@@ -1,0 +1,31 @@
+"""allin9-01 (12-26): English, large text and mini-program parity of 首页, 帖文, 登录 and the 漫游 root, held at the source."""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+FRAME = ROOT / "CheinUI/Sources/L01Frame"
+
+
+def frame(name):
+    return (FRAME / name).read_text(encoding="utf-8")
+
+
+def live():
+    return (ROOT / "App/CheinDataL01FrameLive.swift").read_text(encoding="utf-8")
+
+
+def part(text, start, end):
+    return text[text.index(start):text.index(end, text.index(start))]
+
+
+class Home(unittest.TestCase):
+    def test_no_card_shows_the_servers_time_text(self):
+        home = frame("L01HomeA1.swift")
+        self.assertNotIn("CheinPaperDot(card.time", home)
+        self.assertNotIn("parts.append(card.time)", home)
+        self.assertNotIn('"Always open").text(lang) : card.time', home)
+        self.assertNotIn("Locale.current", live())
+
+
+if __name__ == "__main__":
+    unittest.main()
