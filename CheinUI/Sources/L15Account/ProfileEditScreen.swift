@@ -2,6 +2,9 @@ import CheinAssets
 import CheinDesign
 import CheinRoute
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// The page's pictures as 保存 would leave them: the saved ones without those taken out, and the uploads waiting.
 enum ProfileStagedPictures {
@@ -599,11 +602,14 @@ struct ProfileEditScreen: View {
     }
 
     private func avatarSheet() {
-        if L15ALive.data != nil {
-            // Live: the system photo library → 裁剪 → upload, saved with 保存 (old editor: ProfileAvatarDraftSection).
+        if let data = L15ALive.data {
+            // Live: the camera or the system photo library → 裁剪 → upload, saved with 保存 (old editor: ProfileAvatarDraftSection).
             // One new avatar waits for 保存 at a time: a second one is refused until the first is saved or given up.
             let waiting: Bool = hub.profile.stagedAvatar != nil
             var items: [AccountAction] = []
+            if !waiting, data.avatarCameraOffered {
+                items.append(AccountAction(title: C("拍照", "Take photo")) { livePick(.avatar, camera: true) })
+            }
             if !waiting {
                 items.append(AccountAction(title: C("从相册选择", "Choose from Photos")) { livePick(.avatar) })
             }
@@ -775,13 +781,13 @@ struct ProfileEditScreen: View {
     }
     private func prefsSheet() { hub.present(PrefsSheet(), full: false) }
 
-    /// Live: pick from the photo library. The avatar goes on to 裁剪; 探索作品 and 联系二维码 upload as picked.
-    private func livePick(_ kind: L15AMediaKind) {
+    /// Live: pick from the photo library, or take the avatar with the camera. The avatar goes on to 裁剪; 探索作品 and 联系二维码 upload as picked.
+    private func livePick(_ kind: L15AMediaKind, camera: Bool = false) {
         guard let data = L15ALive.data, !sendingPhoto, phase != "submitting" else { return }
         sendingPhoto = true
         Task { @MainActor in
             defer { sendingPhoto = false }
-            let result: L15APickResult = await data.pickPhoto(kind: kind)
+            let result: L15APickResult = camera ? await data.takeAvatarPhoto() : await data.pickPhoto(kind: kind)
             switch result {
             case .picked(let photo):
                 if kind == .avatar {
@@ -802,10 +808,20 @@ struct ProfileEditScreen: View {
                 break
             case .signedOut:
                 hub.say(L15ALive.copy(.signedOut), haptic: .warning)
+            case .cameraOff:
+                hub.ask(C("去设置里开启相机？", "Turn on camera in Settings?"), confirm: C("打开设置", "Open Settings")) {
+                    openSettings()
+                }
             case .unavailable:
                 hub.say(L15APhotoCache.unavailable, haptic: .warning)
             }
         }
+    }
+
+    private func openSettings() {
+        #if canImport(UIKit)
+        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        #endif
     }
 
     private func liveDiscard() {

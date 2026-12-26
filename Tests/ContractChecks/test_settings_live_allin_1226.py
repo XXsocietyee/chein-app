@@ -196,7 +196,7 @@ class DeregisterPage(unittest.TestCase):
         self.assertLess(resumed.index("coordinator.state.step == .verify"), resumed.index("deregisterPageOpen = true"))
 
     def test_a_refused_try_drops_its_code(self):
-        self.assertRegex(self.page, r"formNote = hub\.text\(L15ALive\.serverCopy\(message, or: [^\n]*\)\)\s*dropCode\(\)")
+        self.assertRegex(self.page, r"formNote = hub\.text\((?:DeregisterRefusal\.copy\(message\) \?\? )?L15ALive\.serverCopy\(message, or: [^\n]*\)\)\s*dropCode\(\)")
 
     def test_a_lost_answer_is_looked_up(self):
         submit = func_body(self.live, "func deregisterSubmit(code: String)")

@@ -569,7 +569,7 @@ struct PrivacyScreen: View {
                 hub.say(C("开始漫游时会再次询问", "We'll ask again when you start Roam"), haptic: .light)
             } else {
                 deck.dialog(
-                    C("撤回漫游定位授权？", "Revoke Roam location access?"),
+                    C("撤回漫游定位授权？", "Withdraw Roam location access?"),
                     message: C("撤回后，漫游不再记录轨迹，已记录的轨迹仍保留在漫游护照里", "After withdrawing, Roam stops recording routes. Recorded routes stay in your roam passport"),
                     confirm: C("撤回", "Withdraw"),
                     destructive: true
@@ -953,6 +953,9 @@ private struct MediaItem: Identifiable {
 }
 
 extension MediaItem {
+    /// The automatic check's one sentence (`AppMediaAssetService.applyMachineResult`). A reviewer's own words stay as sent.
+    static let reasonEnglish: [String: String] = ["媒体未通过内容安全检测": "It didn't pass the content safety check"]
+
     init(live row: L15SettingsMedia) {
         let kind: CheinCopy
         let symbol: String
@@ -971,7 +974,7 @@ extension MediaItem {
         case .approved: status = C("已通过", "Approved"); tone = .success
         case .unavailable: status = C("审核暂不可用", "Review unavailable"); tone = .muted
         }
-        let reason: CheinCopy? = row.reason.flatMap { $0.isEmpty ? nil : C($0, $0) }
+        let reason: CheinCopy? = row.reason.flatMap { $0.isEmpty ? nil : C($0, Self.reasonEnglish[$0] ?? $0) }
         self.init(
             id: row.id,
             line: C("\(kind.zh)\(date)", "\(kind.en)\(date)"),
