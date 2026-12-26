@@ -437,6 +437,13 @@ public enum L09DirLivePlan {
         polls(desk) && !locked(write)
     }
 
+    /// A pull reads only when no write is on its way: while one is, the coordinator skips the read and answers at once,
+    /// and that answer would take the newer ticket and drop the write's own (the console would stay locked on 发送中).
+    /// The write's answer already carries the read that follows it.
+    static func pullReads(_ write: L09DirWrite) -> Bool {
+        write != .sending
+    }
+
     /// A failed refresh keeps the last confirmed console, except when the right or the session is gone: then the
     /// page shows that state (no permission, signed out).
     public static func keepLastDesk(shown: L09DirDesk?, next: L09DirLiveState) -> L09DirLiveState {

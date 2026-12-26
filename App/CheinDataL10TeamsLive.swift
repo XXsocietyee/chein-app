@@ -251,6 +251,16 @@ final class L10TeamsLive: L10TeamsData {
     }
 
     func joinTeam(teamID: Int, code: String) async -> L10TeamJoinResult {
+        // 收到的邀请 can hold several invitations; a later look-up replaced the held one: this code is read again first.
+        if joinCoordinator == nil || joinCode != code {
+            let again: L10InviteLookupResult = await lookUpInvite(code: code)
+            switch again {
+            case .found(let found) where found.teamID == teamID: break
+            case .signedOut: return .signedOut
+            case .failed: return .notSent
+            default: return .rejected(message: nil)
+            }
+        }
         guard let coordinator = joinCoordinator, joinCode == code else { return .rejected(message: nil) }
         guard coordinator.authenticated else { return .signedOut }
         coordinator.prepare(.join(teamID: teamID, inviteCode: code))
