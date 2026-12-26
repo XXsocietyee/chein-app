@@ -392,7 +392,7 @@ public struct L01LiveStampSeals: Sendable, Equatable {
 public enum L01HomeSection: String, Sendable, Equatable {
     /// 推荐主题 rail.
     case recommended
-    /// 附近 list: themes of the 首页 city; none without a city.
+    /// 附近 list: themes of the 首页 city (themes of every city when it has none); none without a city.
     case nearby
     /// Events that open soon: the last rows of the 附近 list (`hs.upcoming` in the approved page). Not tied to a city.
     case upcoming
