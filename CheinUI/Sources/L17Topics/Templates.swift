@@ -512,7 +512,7 @@ struct L17TemplateDetail: View {
                                 Text(scene.text(lang))
                                     .font(.chein(.subhead, weight: .medium))
                                     .foregroundStyle(CheinPaper.ink)
-                                    .lineLimit(1)
+                                    .l17OneLine()
                             }
                             .padding(.horizontal, 14)
                             .frame(minHeight: 34)
@@ -532,7 +532,7 @@ struct L17TemplateDetail: View {
                         Text(item.text(lang))
                             .font(.chein(.footnote, weight: .medium))
                             .foregroundStyle(CheinPaper.ink)
-                            .lineLimit(1)
+                            .l17OneLine()
                             .padding(.horizontal, CheinRadius.s)
                             .frame(minHeight: 30)
                             .background(CheinPaper.card, in: Capsule())
@@ -1571,7 +1571,7 @@ struct L17Flow: Layout {
             var x = bounds.minX
             for _ in 0..<row.count {
                 let subview = subviews[cursor]
-                let size = subview.sizeThatFits(.unspecified)
+                let size = measure(subview, width: bounds.width)
                 subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: size.width, height: size.height))
                 x += size.width + spacing
                 cursor += 1
@@ -1580,13 +1580,21 @@ struct L17Flow: Layout {
         }
     }
 
+    /// A chip at its own width, but never wider than the row: a longer one (English, largest text) wraps inside it
+    /// instead of running past the screen edge.
+    private func measure(_ subview: LayoutSubview, width: CGFloat) -> CGSize {
+        let ideal: CGSize = subview.sizeThatFits(.unspecified)
+        guard ideal.width > width else { return ideal }
+        return subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+    }
+
     private func rows(width: CGFloat, subviews: Subviews) -> [(count: Int, height: CGFloat)] {
         var rows: [(count: Int, height: CGFloat)] = []
         var count = 0
         var rowWidth: CGFloat = 0
         var rowHeight: CGFloat = 0
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            let size = measure(subview, width: width)
             let next = rowWidth == 0 ? size.width : rowWidth + spacing + size.width
             if count > 0, next > width {
                 rows.append((count, rowHeight))

@@ -9,6 +9,7 @@
    available yet" line; the rows are drawn only with the writer, and a re-read decides the result.
 4. English: a live template's player count ("1-4人") reads "1-4 players" on the English page.
 5. Purchase sheet at the largest text: refund rule and party size stack instead of three squeezed columns.
+6. template-detail 适用场景 / 所需物料 chips (`L17Flow`): never wider than the row; at the largest text they wrap.
 """
 import pathlib
 import re
@@ -117,6 +118,19 @@ class EnglishAndLargestText(unittest.TestCase):
         self.assertIn('AnyLayout(VStackLayout(alignment: .leading, spacing: 4))', footer)
         self.assertIn('if checkout.refund != nil && !stacked { Text(verbatim: "·").accessibilityHidden(true) }', footer)
         self.assertNotIn('HStack(spacing: 6) {', footer)
+
+
+class FlowChipsFitTheRow(unittest.TestCase):
+    def test_flow_caps_each_chip_at_the_row_width(self):
+        flow = block(code('L17Topics/Templates.swift'), 'struct L17Flow: Layout {')
+        self.assertNotIn('subview.sizeThatFits(.unspecified)\n', flow.replace('let ideal: CGSize = subview.sizeThatFits(.unspecified)\n', ''))
+        self.assertIn('return subview.sizeThatFits(ProposedViewSize(width: width, height: nil))', flow)
+        self.assertEqual(flow.count('measure(subview, width:'), 2)
+
+    def test_scene_and_material_chips_wrap_at_accessibility_sizes(self):
+        game = block(code('L17Topics/Templates.swift'), 'struct L17TemplateDetail: View {')
+        self.assertIn('Text(scene.text(lang))\n                                    .font(.chein(.subhead, weight: .medium))\n                                    .foregroundStyle(CheinPaper.ink)\n                                    .l17OneLine()', game)
+        self.assertIn('Text(item.text(lang))\n                            .font(.chein(.footnote, weight: .medium))\n                            .foregroundStyle(CheinPaper.ink)\n                            .l17OneLine()', game)
 
 
 if __name__ == '__main__':
