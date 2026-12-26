@@ -651,10 +651,13 @@ public struct L08LiveBadgeBoard: Sendable, Equatable {
     /// Create / grant are open (owner, write gate, request journal available, nothing unresolved).
     public let canManage: Bool
     public let badges: [L08LiveBadge]
-    /// A refresh failed after an earlier list, or an earlier request is still unresolved (shown above the list).
+    /// A refresh failed after an earlier list (shown above the list).
     public let notice: String?
+    /// The last create or grant has no confirmed result. `canManage` tells whether it still blocks the next one.
+    public let unconfirmed: Bool
 
-    public init(clubID: String, owner: Bool, canManage: Bool, badges: [L08LiveBadge], notice: String?) {
+    public init(clubID: String, owner: Bool, canManage: Bool, badges: [L08LiveBadge], notice: String?, unconfirmed: Bool = false) {
+        self.unconfirmed = unconfirmed
         self.clubID = clubID
         self.owner = owner
         self.canManage = canManage

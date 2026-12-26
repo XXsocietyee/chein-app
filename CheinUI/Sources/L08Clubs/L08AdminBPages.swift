@@ -26,6 +26,8 @@ struct L08LiveClubEdit: View {
     let data: L08ClubAdminData
     @State private var load: CheinLoad<L08EditProfile> = .loading
     @State private var attempt = 0
+    /// Reads that have answered. The form is rebuilt when a fresh profile is here, not when it is asked for.
+    @State private var landed = 0
 
     var body: some View {
         Group {
@@ -34,7 +36,7 @@ struct L08LiveClubEdit: View {
                 ClubEditPage(state: "loading")
             case .loaded(let profile):
                 ClubEditPage(state: "normal", live: L08EditLive(data: data, profile: profile, reload: { attempt += 1 }))
-                    .id("\(profile.clubID)-\(attempt)")
+                    .id("\(profile.clubID)-\(landed)")
             case .empty:
                 L08AdminStatePage(
                     title: CheinCopy(zh: "编辑资料", en: "Edit profile"),
@@ -70,7 +72,10 @@ struct L08LiveClubEdit: View {
             var keep = false
             if case .loaded = load { keep = attempt > 0 }
             if !keep { load = .loading }
-            load = await data.editProfile(clubID: clubID)
+            let fresh: CheinLoad<L08EditProfile> = await data.editProfile(clubID: clubID)
+            guard !Task.isCancelled else { return }
+            load = fresh
+            landed += 1
         }
     }
 }
