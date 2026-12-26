@@ -122,3 +122,16 @@ private func growth(badges: Int?, themes: Int?, points: Int? = 0, distance: Doub
     #expect(L16LiveMap.complaintStatus(nil).zh == "状态待确认")
     #expect(L16LiveMap.event("").zh == "未命名活动")
 }
+
+@Test @MainActor func onlyABadgeTheReadBeforeDidNotHaveIsNew() {
+    func record(_ codes: [String]) -> L16LiveGrowth {
+        let badges = codes.map { code in
+            L16LiveBadge(code: code, name: "n-" + code, nameEn: nil, iconURL: nil, earnedAt: "", about: nil, condition: nil, group: "")
+        }
+        return L16LiveGrowth(nickname: nil, avatarURL: nil, level: nil, experience: 0, points: 0, badgeCount: codes.count,
+                             completedTopics: 0, mileageKm: 0, streakDays: nil, pointsRank: nil, badges: badges)
+    }
+    #expect(GrowthCenterPage.newlyEarned(record(["a"]), since: nil).isEmpty)
+    #expect(GrowthCenterPage.newlyEarned(record(["a", "b"]), since: record(["a"])) == ["n-b"])
+    #expect(GrowthCenterPage.newlyEarned(record(["a"]), since: record(["a", "b"])).isEmpty)
+}

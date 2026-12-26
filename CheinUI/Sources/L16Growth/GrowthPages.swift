@@ -15,6 +15,8 @@ struct GrowthCenterPage: View {
     /// Live growth record (L16GrowthData); nil keeps the prototype sample.
     @State private var live: L16LiveGrowth?
     @State private var liveTick = 0
+    /// Badges earned since the read before (growthcenter/index.js `_trackNewlyUnlocked`); empty: nothing to celebrate.
+    @State private var newBadges: [String] = []
 
     private var stats: [(String, CheinCopy, String, String)] {
         guard let live else {
@@ -106,10 +108,10 @@ struct GrowthCenterPage: View {
                 }
                 .padding(.top, CheinSpace.side)
                 badgesBlock.l16GrowRise(2)
-                if phase == "celebrate" {
+                if phase == "celebrate" || !newBadges.isEmpty {
                     L16PopIn {
                         L16Banner(
-                            text: CheinCopy(zh: "新徽章「夜行者」已点亮！", en: "New badge earned: Night walker").text(lang),
+                            text: newBadgeLine.text(lang),
                             systemName: "sparkles",
                             tone: CheinColor.accent
                         )
@@ -122,7 +124,20 @@ struct GrowthCenterPage: View {
         }
     }
 
+    private var newBadgeLine: CheinCopy {
+        guard !newBadges.isEmpty else { return CheinCopy(zh: "新徽章「夜行者」已点亮！", en: "New badge earned: Night walker") }
+        let words = CheinCopy(zh: newBadges.joined(separator: "、"), en: newBadges.joined(separator: ", "))
+        return CheinCopy(zh: "新徽章已点亮：\(words.zh)", en: "New badge earned: \(words.en)")
+    }
+
     // MARK: live data
+
+    /// The names of the badges `next` has and the read before had not. A first read earns nothing.
+    static func newlyEarned(_ next: L16LiveGrowth, since last: L16LiveGrowth?) -> [String] {
+        guard let last else { return [] }
+        let had = Set(last.badges.map(\.code))
+        return next.badges.filter { !had.contains($0.code) }.map(\.name)
+    }
 
     private var liveNickname: String? {
         guard let name = live?.nickname, !name.isEmpty else { return nil }
@@ -144,6 +159,8 @@ struct GrowthCenterPage: View {
         guard !Task.isCancelled else { return }
         switch result {
         case .loaded(let value):
+            newBadges = Self.newlyEarned(value, since: live)
+            if !newBadges.isEmpty { burst += 1 }
             live = value
             // Points alone are progress too: the score is shown whenever the server sends one.
             phase = L16LiveMap.isNewPlayer(value) ? "empty" : "normal"

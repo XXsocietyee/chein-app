@@ -168,5 +168,18 @@ class ReportReasons(unittest.TestCase):
             self.assertEqual(found, code, label)
 
 
+class Growth(unittest.TestCase):
+    """growthcenter/index."""
+
+    def setUp(self) -> None:
+        page = read("GrowthPages.swift")
+        self.page = page[:page.index("struct LeaderboardPage: View")]
+
+    def test_a_badge_earned_since_the_last_read_is_named(self) -> None:
+        load = block(self.page, "private func loadLive(")
+        self.assertLess(load.index("newBadges = Self.newlyEarned(value, since: live)"), load.index("live = value"))
+        self.assertIn("newBadges.joined", block(self.page, "private var newBadgeLine: CheinCopy"))
+
+
 if __name__ == "__main__":
     unittest.main()
