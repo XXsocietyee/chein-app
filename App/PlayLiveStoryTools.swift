@@ -206,12 +206,20 @@ extension PlayLiveTools {
 @MainActor struct PlayLiveCastPage: View {
     let model: PlayExperienceCoordinator
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         let facts = CastRuntimeFacts(raw: model.castPayload)
         if let config = facts.config {
             CastPlaybillView(config: config, profile: facts.profile, routeName: model.snapshot?.result.topicName, reopened: true) { dismiss() }
                 .toolbarColorScheme(.dark, for: .navigationBar)
+        } else {
+            // The run was read again without a cast while the page was up.
+            CYEmptyState(systemImage: "person.2",
+                         verbatimTitle: CheinCopy(zh: "现在没有人物表", en: "No cast to show right now").text(lang))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(CYColor.bgPage)
+                .accessibilityIdentifier("play.live.cast.none")
         }
     }
 }

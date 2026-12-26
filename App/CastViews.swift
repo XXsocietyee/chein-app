@@ -366,11 +366,13 @@ struct CastRememberedLines: View {
     /// Opened again from the 人物表 menu: the button reads 「收起」 (MP cast-play.wxml:27).
     var reopened = false
     let start: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 if let routeName { Text(verbatim: routeName).font(.footnote).foregroundStyle(.secondary) }
-                Text("cast.playbill.title").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                // Opened from a 人物表 row, the page is headed with the words of that row.
+                Text(LocalizedStringKey(reopened ? "playTools.cast" : "cast.playbill.title")).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(config.cast) { member in row(name: member.name, identity: member.identity) }
                     Divider()
@@ -389,19 +391,18 @@ struct CastRememberedLines: View {
     @ViewBuilder private var playerRow: some View {
         let identity = profile?.resolvedIdentityTitle(in: config)
         if let name = profile?.name { row(name: name, identity: identity) }
-        else {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("cast.player.you").font(.body.weight(.semibold))
-                leader
-                if let identity { Text(verbatim: identity).foregroundStyle(.secondary) }
-            }
-        }
+        else { row(Text("cast.player.you"), identity: identity) }
     }
-    private func row(name: String, identity: String?) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(verbatim: name).font(.body.weight(.semibold))
-            leader
-            if let identity { Text(verbatim: identity).foregroundStyle(.secondary).multilineTextAlignment(.trailing) }
+    private func row(name: String, identity: String?) -> some View { row(Text(verbatim: name), identity: identity) }
+    /// At the accessibility sizes the identity goes under the name, without the dotted leader.
+    private func row(_ name: Text, identity: String?) -> some View {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+        return layout {
+            name.font(.body.weight(.semibold))
+            if !stacked { leader }
+            if let identity { Text(verbatim: identity).foregroundStyle(.secondary).multilineTextAlignment(stacked ? .leading : .trailing) }
         }
         .accessibilityElement(children: .combine)
     }
