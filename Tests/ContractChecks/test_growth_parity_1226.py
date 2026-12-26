@@ -205,5 +205,18 @@ class Invite(unittest.TestCase):
         self.assertIn("live.joinedAt.flatMap(L16ReportDate.moment)", read("L16LiveMap.swift"))
 
 
+class LargestText(unittest.TestCase):
+    """At the accessibility sizes and 320 pt nothing is cut, runs over its frame or breaks letter by letter."""
+
+    def test_marks_stay_inside_their_fixed_frames(self) -> None:
+        cap = ".dynamicTypeSize(...DynamicTypeSize.xxxLarge)"
+        for name, header in (("GrowthPages.swift", "private func face("), ("GrowthPages.swift", "private var avatar: some View"),
+                             ("InvitePage.swift", "private func face("), ("L16G6Kit.swift", "struct L16TintTile: View"),
+                             ("L16StateKit.swift", "struct L16StateTile: View"), ("L16BadgeWallKit.swift", "struct L16BadgeWallRing: View"),
+                             ("AppealPage.swift", "private func repRow("), ("BadgesPage.swift", "private struct L16Badge3DCoin: View, Animatable")):
+            with self.subTest(f"{name} {header}"):
+                self.assertIn(cap, block(read(name), header))
+
+
 if __name__ == "__main__":
     unittest.main()

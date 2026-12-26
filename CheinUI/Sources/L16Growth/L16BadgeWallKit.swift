@@ -184,6 +184,7 @@ struct L16BadgeWallRing: View {
                     .opacity(lit == 0 ? 0 : 1)
                 Text("\(lit)")
                     .font(.chein(.subhead, weight: .bold))
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the ring keeps its size; the count stands beside it
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
             }

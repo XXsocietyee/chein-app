@@ -449,6 +449,7 @@ struct L16TintTile: View {
     var body: some View {
         Image(systemName: symbol)
             .font(.chein(.body, weight: .semibold))
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the tile keeps its size
             .foregroundStyle(CheinColor.textPrimary)
             .frame(width: size, height: size)
             .background(tint, in: RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous))

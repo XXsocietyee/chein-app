@@ -204,6 +204,7 @@ struct GrowthCenterPage: View {
             CheinRemotePicture(url: live?.avatarURL.flatMap { $0.isEmpty ? nil : URL(string: $0) }) { _ in
                 Text(String(personName.prefix(1)))
                     .font(.chein(.title3, weight: .bold))
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the circle keeps its size
                     .foregroundStyle(L16Ink.avatarInk)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(L16Ink.avatar(String(personName.prefix(1)), mine: true))
@@ -773,6 +774,7 @@ struct LeaderboardPage: View {
         CheinRemotePicture(url: url.flatMap { URL(string: $0) }) { _ in
             Text(mark)
                 .font(font)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the circle keeps its size
                 .foregroundStyle(L16Ink.avatarInk)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(L16Ink.avatar(mark, mine: mine))

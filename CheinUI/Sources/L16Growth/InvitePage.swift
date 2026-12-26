@@ -288,6 +288,7 @@ struct InvitePage: View {
             CheinRemotePicture(url: person.avatarURL.flatMap { URL(string: $0) }) { _ in
                 Text(person.mark)
                     .font(.chein(size < L16Metric.tile ? .caption : .body, weight: .bold))
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the circle keeps its size
                     .foregroundStyle(L16Ink.avatarInk)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(L16Ink.avatar(person.mark))

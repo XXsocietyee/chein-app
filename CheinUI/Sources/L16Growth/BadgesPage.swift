@@ -682,6 +682,8 @@ private struct L16Badge3DCoin: View, Animatable {
                 .blendMode(.plusLighter)
                 .allowsHitTesting(false)
         }
+        // The coin keeps its size, so its words do too; name and day stand below it.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .frame(width: side, height: side)
         .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.25)
     }

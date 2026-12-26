@@ -239,6 +239,7 @@ struct AppealPage: View {
         HStack(alignment: .center, spacing: CheinRadius.m) {
             Image(systemName: symbol)
                 .font(.chein(.body, weight: .semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the circle keeps its size
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum - CheinRadius.xs / 2, height: CheinHit.minimum - CheinRadius.xs / 2)
                 .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
