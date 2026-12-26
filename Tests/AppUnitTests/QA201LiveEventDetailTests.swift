@@ -1,5 +1,6 @@
 import XCTest
 import SwiftUI
+import CheinDesign
 import CheinRoute
 import L11Checkout
 @testable import Questify
@@ -412,6 +413,23 @@ import L11Checkout
 
     private func officialEvent(_ fields: String = "") throws -> OfficialEvent {
         try JSONDecoder().decode(OfficialEvent.self, from: Data(#"{"id":71,"title":"寻灯","status":2\#(fields)}"#.utf8))
+    }
+
+    /// ui-3 all-in 14 official: 榜单 · 奖励 · 全城点亮 come only from the decoded answer; nothing configured draws nothing.
+    func testOfficialStandingsComeFromTheDecodedAnswer() throws {
+        let json = #"{"id":72,"title":"寻灯","status":2,"rewardJson":"{\"settleBadge\":true,\"settleXp\":\"80\",\"collectiveCouponId\":9}","collective":{"enabled":true,"current":128,"threshold":400,"pct":32},"leaderboard":{"enabled":true,"myRank":2,"final":false,"rows":[{"rank":1,"name":"北岛","done":4,"total":4},{"rank":2,"name":"","done":3,"total":4}]}}"#
+        let event = try JSONDecoder().decode(OfficialEvent.self, from: Data(json.utf8))
+        let value = L11OfficialOpsLive.standings(event)
+        XCTAssertEqual(value.board?.rows.map(\.rank), [1, 2])
+        XCTAssertEqual(value.board?.rows.first?.name, "北岛")
+        XCTAssertNil(value.board?.rows.last?.name)
+        XCTAssertEqual(value.board?.myRank, 2)
+        XCTAssertEqual(value.board.flatMap(L11OfficialStandingsCopy.chip)?.zh, "暂列第 2 名")
+        XCTAssertEqual(value.rewards, [.badge, .experience("80"), .collective(goalOn: true)])
+        XCTAssertEqual(value.collective, L11OfficialStandings.Collective(percent: 32, current: 128, threshold: 400, hasReward: true))
+
+        let plain = try JSONDecoder().decode(OfficialEvent.self, from: Data(#"{"id":73,"title":"旧活动","status":2,"leaderboard":{"enabled":false}}"#.utf8))
+        XCTAssertTrue(L11OfficialOpsLive.standings(plain).isEmpty)
     }
 
     func testOpenEventSignsUpOnceAndEndsSignedUp() async throws {
