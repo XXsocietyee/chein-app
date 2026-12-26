@@ -175,8 +175,10 @@ import SwiftUI
             await coordinator.adoptContractApply(nil, refusal: AccountDeleteRefusal.weChatAppFailedKey, intent: intent)
             return
         }
+        let credential = lane.token()
         let consented = await coordinator.prepareContractApplyConsent(recordNoticeConsent: recordNoticeConsent, expectedConsentVersion: expectedConsentVersion, intent: intent)
-        guard consented, let baseURL = lane.baseURL() else { return }
+        // Another account signed in while the agreement was recorded: nothing is sent.
+        guard consented, let baseURL = lane.baseURL(), credential != nil, lane.token() == credential else { return }
         if wxCode != nil, !stillOpen() {
             contractApplyRequestID = UUID().uuidString.lowercased()
             await coordinator.adoptContractApply(nil, refusal: AccountDeleteRefusal.weChatAppFailedKey, intent: intent)
@@ -184,7 +186,7 @@ import SwiftUI
         }
         do {
             let request = try AccountPublishMPContract.deregisterApplyRequest(baseURL: baseURL, requestID: contractApplyRequestID, smsCode: smsCode,
-                wxCode: wxCode, appleProof: appleProof, method: contractApplyMethod, token: lane.token())
+                wxCode: wxCode, appleProof: appleProof, method: contractApplyMethod, token: credential)
             let (data, _) = try await lane.send(request)
             let outcome = AccountPublishMPContract.deregisterApply(from: data)
             // st-account-delete: a DEREGISTER_APPLE_* / WECHAT_APP refusal also renews requestId (below); the next

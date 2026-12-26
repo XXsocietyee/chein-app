@@ -281,8 +281,11 @@ public struct L15SettingsPassport: Sendable, Equatable {
     public var stamps: Int?
     public var level: Int?
     public var avatarURL: String?
+    /// The account's own name, for a page the host's `cheinMe` does not reach (QA-587).
+    public var nickname: String?
 
-    public init(stamps: Int?, level: Int?, avatarURL: String?) {
+    public init(stamps: Int?, level: Int?, avatarURL: String?, nickname: String? = nil) {
+        self.nickname = nickname
         self.stamps = stamps
         self.level = level
         self.avatarURL = avatarURL
