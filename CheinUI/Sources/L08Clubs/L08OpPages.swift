@@ -45,14 +45,17 @@ struct ClubRolesPage: View {
 
     private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
 
-    init(state: String, clubID: String? = nil) {
+    /// `root`: opened by a link; its `activityId` param (a positive whole number) scopes the roles to one session, and
+    /// it reads no hand-over of the lane. Pushed pages: the route's param wins, then the hand-over (as club-notify).
+    init(state: String, clubID: String? = nil, root: Bool = false, params: [String: String] = [:]) {
         self.state = state
         self.clubID = clubID
         let live = CheinData.resolve(L08ClubsData.self) != nil
         _phase = State(initialValue: live ? "loading" : state)
-        _liveActivity = State(initialValue: L08OpLaunch.activityID)
+        _liveActivity = State(initialValue: L08Launch.pick("activityId", params: params, root: root,
+                                                           handOver: L08OpLaunch.activityID))
         // `params.member` from club-members › 权限 preselects 选择成员.
-        let pre = L08OpLaunch.member
+        let pre = root ? "" : L08OpLaunch.member
         _preName = State(initialValue: pre)
         let preID = live ? "" : (L08Data.people.first { $0.name.zh == pre && $0.role != "owner" }?.id ?? "")
         _memberID = State(initialValue: preID)
