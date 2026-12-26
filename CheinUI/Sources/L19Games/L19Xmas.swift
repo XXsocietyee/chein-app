@@ -1003,7 +1003,7 @@ struct L19XmasHunt: View {
         let head = String(stop.address.zh.prefix(20))
         let english: String
         if stop.address.zh.hasPrefix("尖沙咀河内道18号") {
-            english = "尖沙咀河内道18号 K11 Art Mall 地下Piazza"
+            english = "K11 Art Mall, 18 Hanoi Road, Tsim Sha Tsui"
         } else {
             english = stop.address.en
         }

@@ -10,11 +10,15 @@ import SwiftUI
 public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
     /// 暂停这一局 / 继续这一局.
     case run
+    /// 树册 of a Christmas hunt.
+    case treeBook
     case clues
     case backpack
     case teamBackpack
     case record
     case leaderboard
+    /// 圣诞卡 of a finished Christmas hunt: `L19FinishRecordView` draws its page in place.
+    case xmasCard
 
     /// The design's first group holds the run itself, the second one what the run gave the player.
     var leads: Bool { self == .run }
