@@ -182,8 +182,7 @@ struct L08DirectorPick: View {
                                 color: CheinPaper.ink2)
                         Spacer(minLength: CheinRadius.xs)
                         if busy { ProgressView() }
-                        CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang), kind: .secondary, enabled: !busy, haptic: .light) { onRetry() }
-                            .fixedSize()
+                        CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang), kind: .secondary, enabled: !busy, fitted: true, haptic: .light) { onRetry() }
                     }
                     .padding(.leading, CheinSpace.side)
                 }
