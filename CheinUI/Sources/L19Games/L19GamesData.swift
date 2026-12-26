@@ -369,6 +369,11 @@ public protocol L19GamesData: AnyObject {
     func l19ChooseFork(scope: L19PlayScope, stationID: Int, optionID: String) async -> L19StoryForkOutcome
     /// Settles or replays the frozen command after an unknown result: same key, never a new choice.
     func l19RetryFork(scope: L19PlayScope, stationID: Int) async -> L19StoryForkOutcome
+    /// The tools of this run in the order they are listed: only those the server or the run says exist. Read inside a
+    /// view's body, so an adapter that reads `@Observable` state redraws the list by itself. Empty draws no button.
+    func l19Tools(scope: L19PlayScope) -> [L19LiveTool]
+    /// A tool's own page, pushed in the tools sheet's stack; nil while the run cannot be opened.
+    func l19ToolPage(scope: L19PlayScope, tool: L19LiveToolID) -> AnyView?
 }
 
 extension L19GamesData {
@@ -380,4 +385,6 @@ extension L19GamesData {
     public func l19StoryFork(scope: L19PlayScope, stationID: Int) async -> CheinLoad<L19StoryForkRead> { .empty }
     public func l19ChooseFork(scope: L19PlayScope, stationID: Int, optionID: String) async -> L19StoryForkOutcome { .unavailable }
     public func l19RetryFork(scope: L19PlayScope, stationID: Int) async -> L19StoryForkOutcome { .unavailable }
+    public func l19Tools(scope: L19PlayScope) -> [L19LiveTool] { [] }
+    public func l19ToolPage(scope: L19PlayScope, tool: L19LiveToolID) -> AnyView? { nil }
 }

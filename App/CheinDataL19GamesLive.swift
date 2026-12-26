@@ -129,6 +129,16 @@ import QuestifyCore
         return AnyView(PlayLiveStationPage(session: session, scope: Self.core(scope), nodeID: stationID))
     }
 
+    // MARK: Tools (PlayLiveTools.swift: which exist for this run, and their pages)
+
+    func l19Tools(scope: L19PlayScope) -> [L19LiveTool] {
+        session.map { PlayLiveTools.of($0).tools(scope: Self.core(scope)) } ?? []
+    }
+
+    func l19ToolPage(scope: L19PlayScope, tool: L19LiveToolID) -> AnyView? {
+        session.flatMap { PlayLiveTools.of($0).page(tool, scope: Self.core(scope)) }
+    }
+
     // MARK: Fork (ui-1 play-story)
     //
     // The station page (`PlayLiveStationPage` → `PlayKitScreen.branchForm`) already sends `CHOOSE` through the station's

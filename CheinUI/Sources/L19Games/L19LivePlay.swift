@@ -18,6 +18,8 @@ struct L19LivePlay: View {
     @StateObject private var maps = L19LiveMapShots()
     /// How the open station (`model.liveStop`) is shown: the fork card, its sheet, or the station page after the card.
     @State private var stops = L19LiveStopFlow()
+    /// The tools sheet of the top bar (L19LiveTools.swift).
+    @State private var toolsOpen = false
 
     var body: some View {
         if let read = model.livePlay {
@@ -26,7 +28,8 @@ struct L19LivePlay: View {
                     // QA-097: while the run asks before leaving, the bar's Close (L19RunClose) is the only way out, so
                     // the page's own back steps aside (`cheinSystemBack` hides it, as on a pushed page).
                     // play-session.js `hud`: round back, centred title, the progress pill; pull to refresh reads again.
-                    L19LiveTopBar(title: read.barTitle, done: read.doneCount, total: read.stations.count, inBar: read.asksBeforeLeaving, back: { model.back() })
+                    L19LiveTopBar(title: read.barTitle, done: read.doneCount, total: read.stations.count, inBar: read.asksBeforeLeaving,
+                                  scope: read.scope, openTools: { toolsOpen = true }, back: { model.back() })
                         .environment(\.cheinSystemBack, read.asksBeforeLeaving ? true : systemBack)
                     L19LiveOpening(read: read, samplePicture: samplePicture)
                         .padding(.horizontal, CheinSpace.side)
@@ -84,6 +87,8 @@ struct L19LivePlay: View {
                         .presentationDragIndicator(.visible)
                 }
             }
+            // The tools of this run; closing the sheet reads the play again, as closing a stop does.
+            .modifier(L19LiveToolsPresentation(isPresented: $toolsOpen, scope: read.scope, title: read.title, closed: stopClosed))
             .onChange(of: model.liveStop, initial: true) { _, stop in stopChanged(stop) }
             // ui-1 play-chapter: the chapter page (cover, leading Close) and opening an unlocked chapter on a free page.
             .modifier(L19ChapterCover())

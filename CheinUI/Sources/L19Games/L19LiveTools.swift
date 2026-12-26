@@ -1,0 +1,202 @@
+import CheinDesign
+import CheinRoute
+import SwiftUI
+
+// The tools of a real play (proto/pages/gameplay/play-session.js, sheet `tools`): one round button in the top bar of
+// L19LivePlay opens a sheet with the tools the adapter returns for this run (`L19GamesData.l19Tools`). A row pushes the
+// tool's own page (`l19ToolPage`) in the sheet's stack. No tools, no button; this file knows no tool's content.
+
+/// The stable name of a tool. The adapter decides which exist for a run and in which order they stand.
+public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
+    /// 暂停这一局 / 继续这一局.
+    case run
+    case clues
+    case backpack
+    case teamBackpack
+    case record
+    case leaderboard
+
+    /// The design's first group holds the run itself, the second one what the run gave the player.
+    var leads: Bool { self == .run }
+}
+
+/// One row of the tools sheet.
+public struct L19LiveTool: Identifiable, Hashable, Sendable {
+    public let id: L19LiveToolID
+    public let title: CheinCopy
+    /// The second line; nil draws none.
+    public let subtitle: CheinCopy?
+    /// SF Symbol.
+    public let symbol: String
+
+    public init(id: L19LiveToolID, title: CheinCopy, subtitle: CheinCopy? = nil, symbol: String) {
+        self.id = id
+        self.title = title
+        self.subtitle = subtitle
+        self.symbol = symbol
+    }
+}
+
+enum L19LiveToolsCopy {
+    static let title = CheinCopy(zh: "游玩工具", en: "Tools")
+    static let none = CheinCopy(zh: "暂时没有可用的工具", en: "No tools available right now")
+}
+
+@MainActor
+enum L19LiveTools {
+    /// The run's tools now. Read inside a view's body, so a tool that appears or goes while the page is up redraws it.
+    static func tools(_ scope: L19PlayScope?) -> [L19LiveTool] {
+        guard let scope else { return [] }
+        return CheinData.resolve(L19GamesData.self)?.l19Tools(scope: scope) ?? []
+    }
+
+    static func page(_ scope: L19PlayScope, _ tool: L19LiveToolID) -> AnyView? {
+        CheinData.resolve(L19GamesData.self)?.l19ToolPage(scope: scope, tool: tool)
+    }
+}
+
+/// play-session.js `data-sheet="tools"`: the round ⋯ button. In the system bar the bar draws the circle.
+struct L19LiveToolsButton: View {
+    var inBar = false
+    let open: () -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        Button(action: open) {
+            Label(L19LiveToolsCopy.title.text(lang), systemImage: "ellipsis")
+                .labelStyle(.iconOnly)
+                .font(.chein(.body, weight: .semibold))
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .tint(CheinColor.textPrimary)
+        .background { if !inBar { Circle().fill(.ultraThinMaterial) } }
+        .accessibilityIdentifier("play.live.tools")
+    }
+}
+
+/// The tools sheet on the page that owns the button. Closing it (✕ or a swipe) calls `closed` once it is gone.
+struct L19LiveToolsPresentation: ViewModifier {
+    @Binding var isPresented: Bool
+    let scope: L19PlayScope
+    let title: String
+    let closed: () -> Void
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: $isPresented, onDismiss: closed) {
+            L19LiveToolsSheet(scope: scope, title: title) { isPresented = false }
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground { CheinPresentationSurface() }
+        }
+    }
+}
+
+/// The list, in its own stack: a row pushes its page, the system back returns here, ✕ leads (NATIVE-RULES R3).
+struct L19LiveToolsSheet: View {
+    let scope: L19PlayScope
+    /// The play's name (the design's sheet title).
+    let title: String
+    let close: () -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        let tools = L19LiveTools.tools(scope)
+        CheinNavigationRoot {
+            List {
+                group(tools.filter { $0.id.leads })
+                group(tools.filter { !$0.id.leads })
+            }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .overlay {
+                if tools.isEmpty {
+                    ContentUnavailableView(L19LiveToolsCopy.none.text(lang), systemImage: "ellipsis.circle")
+                }
+            }
+            .navigationTitle(title.isEmpty ? L19LiveToolsCopy.title.text(lang) : title)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { closeButton }
+            }
+            .navigationDestination(for: L19LiveToolID.self) { tool in
+                L19LiveToolPage(scope: scope, tool: tool)
+                    .environment(\.cheinPushedPage, true)
+            }
+            .accessibilityIdentifier("play.live.tools.sheet")
+        }
+        .cheinOwnsNavigation()
+    }
+
+    @ViewBuilder
+    private func group(_ tools: [L19LiveTool]) -> some View {
+        if !tools.isEmpty {
+            Section {
+                ForEach(tools) { tool in
+                    NavigationLink(value: tool.id) { L19LiveToolRow(tool: tool) }
+                        .accessibilityIdentifier("play.live.tool.\(tool.id.rawValue)")
+                }
+            }
+            .listRowBackground(CheinColor.raised)
+        }
+    }
+
+    @ViewBuilder private var closeButton: some View {
+        Group {
+            if #available(iOS 26.0, macOS 26.0, *) {
+                Button(role: .close, action: close)
+            } else {
+                Button(L19LiveCopy.close.text(lang), action: close)
+            }
+        }
+        .tint(CheinColor.textPrimary)
+    }
+}
+
+/// `ui.group` cell: icon, title and one quiet line; the chevron is the system's.
+struct L19LiveToolRow: View {
+    let tool: L19LiveTool
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                L19Text(text: tool.title.text(lang), style: .body, weight: .semibold)
+                if let subtitle = tool.subtitle?.text(lang), !subtitle.isEmpty {
+                    L19Text(text: subtitle, style: .footnote, color: CheinColor.textSecondary)
+                }
+            }
+        } icon: {
+            Image(systemName: tool.symbol)
+                .foregroundStyle(CheinColor.textPrimary)
+                .accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// One tool's page. The adapter has no page while the run itself cannot be opened: 加载失败 with another try.
+struct L19LiveToolPage: View {
+    let scope: L19PlayScope
+    let tool: L19LiveToolID
+    @Environment(\.cheinLang) private var lang
+    @State private var tries = 0
+
+    var body: some View {
+        Group {
+            if let page = L19LiveTools.page(scope, tool) {
+                page
+            } else {
+                ContentUnavailableView {
+                    Label(L19LiveCopy.errorTitle.text(lang), systemImage: "exclamationmark.triangle")
+                } actions: {
+                    CheinButton(L19Copy.reload.text(lang), kind: .secondary, haptic: .light, identifier: "play.live.tool.reload") { tries += 1 }
+                }
+            }
+        }
+        .id(tries)
+    }
+}
