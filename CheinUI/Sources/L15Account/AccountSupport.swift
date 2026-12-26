@@ -1762,7 +1762,7 @@ enum AccountLinks {
         "im-chat": C("聊天", "Chat"),
         "report": C("举报", "Report"),
         "club-apply": C("成为主理人", "Become a club host"),
-        "merchant-intro": C("成为商家", "Partner with Chein"),
+        "merchant-intro": C("成为商家", "Become a merchant"),
         "merchant-home": C("商家工作台", "Merchant dashboard"),
         "my-likes": C("我的收藏", "Saved"),
         "invite": C("邀请记录", "Invite history"),

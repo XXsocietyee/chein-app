@@ -682,7 +682,7 @@ private struct HowToSheet: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinSpace.side)
         .cheinSheetBody()
-        .cheinSheetBar(hub.text(C("城瘾玩法", "How Chein works")), close: dismiss)
+        .cheinSheetBar(hub.text(C("城瘾玩法", "How to play")), close: dismiss)
     }
 }
 
@@ -998,7 +998,7 @@ private struct GovernanceSheet: View {
                 rows = []
                 mode = "gov-signed-out"
             case .failed(let message):
-                if rows.isEmpty { mode = "gov-error" } else { hub.say(L15ALive.serverCopy(message, or: C("处置记录暂未取回", "Couldn't load post actions. Try again.")), haptic: .warning) }
+                if rows.isEmpty { mode = "gov-error" } else { hub.say(L15ALive.serverCopy(message, or: C("处置记录暂未取回", "Couldn't load moderation records")), haptic: .warning) }
             case .loaded(let records):
                 rows = records.map(GovRecord.init(live:))
                 mode = rows.isEmpty ? "gov-empty" : "list"
@@ -1331,7 +1331,7 @@ private struct PrivacyLocationSheet: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .cheinSheetBar(hub.text(C("隐私与定位", "Privacy and location")), close: dismiss)
+        .cheinSheetBar(hub.text(C("隐私与定位", "Privacy & location")), close: dismiss)
         .task {
             guard let data = L15SettingsSource.data, data.isSignedIn else { return }
             let settings: L15SettingsPrivacy = await data.privacySettings()

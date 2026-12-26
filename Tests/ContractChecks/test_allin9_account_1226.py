@@ -139,6 +139,13 @@ class OneWordPerTerm(unittest.TestCase):
         self.assertIn('C("已撤销注销申请", "Deletion request canceled")', read(L15 / "AddressScreens.swift"))
 
 
+    def test_a_settings_row_and_its_sheet_have_one_name(self) -> None:
+        text = self.pages()
+        for zh in ("隐私与定位", "城瘾玩法", "成为商家", "处置记录暂未取回"):
+            with self.subTest(zh):
+                self.assertEqual(len(set(re.findall(rf'C\("{zh}", "([^"]+)"\)', text))), 1)
+
+
 
 if __name__ == "__main__":
     unittest.main()
