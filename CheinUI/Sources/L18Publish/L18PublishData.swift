@@ -86,6 +86,9 @@ public protocol L18PublishData: AnyObject {
 
     // publish-topic saving and sending (types and defaults in L18TopicSend.swift).
 
+    /// After a send: how many files `publish-check` only warns about (no source on record). 0 when it can't be read.
+    func l18SourceNotes(topicID: Int) async -> Int
+
     /// Changes when the signed-in account changes (nil when signed out).
     var l18AccountKey: String? { get }
     /// `api/publisher/identity/status` for the signed-in account.
