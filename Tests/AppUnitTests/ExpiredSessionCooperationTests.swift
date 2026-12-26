@@ -163,6 +163,34 @@ private final class CooperationWire: HTTPTransport {
         }
     }
 
+    private enum Change: CaseIterable { case signOutThenOther, expiryThenOther, expiryThenSame }
+
+    private func run(_ change: Change, _ h: Harness) async {
+        if change == .signOutThenOther {
+            await h.session.logout()
+        } else {
+            h.wire.status = 401
+            await h.session.refreshOwnAccount()
+        }
+        XCTAssertNil(h.session.account)
+    }
+
+    /// What one member answered or chose is asked again of the next one; the same person after an expiry keeps it.
+    func testAnswersOfOneMemberNeverCountForTheNext() async throws {
+        let defaults = UserDefaults.standard, keys = DeletedAccountLocalData.memberAnswerKeys
+        XCTAssertTrue(keys.contains("roamLivePurposeAcceptedV1"))
+        addTeardownBlock { for key in keys { UserDefaults.standard.removeObject(forKey: key) } }
+        for change in Change.allCases {
+            let h = try await harness()
+            for key in keys { defaults.set("answered", forKey: key) }
+            await run(change, h)
+            let same = change == .expiryThenSame
+            await signIn(h, id: same ? 7 : 8)
+            for key in keys { XCTAssertEqual(defaults.object(forKey: key) != nil, same, "\(change) \(key)") }
+            await h.session.logout()
+        }
+    }
+
     func testDecliningGoesOnAsAGuestWithoutAnotherPrompt() async throws {
         let h = try await harness()
         var state = SessionExpiryPresentationState()

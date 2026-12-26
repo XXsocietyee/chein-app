@@ -14,6 +14,10 @@ enum DeletedAccountLocalData {
     /// at launch from phones that still hold it.
     static let sharedParticipantsKey = "cy.member.participants.v1"
 
+    /// What one member answered or chose, kept under one key for the whole phone. The next member is asked again.
+    /// - `roamLivePurposeAcceptedV1`: the location purpose of a walk (QA-536).
+    static let memberAnswerKeys = ["roamLivePurposeAcceptedV1"]
+
     /// The copies no other member may see: sign-out, account deletion and a changed member (`AppSession.forgetMember`).
     @MainActor static func clearCaches(defaults: UserDefaults = .standard) {
         MyDataCopyCleanup.purge()
@@ -22,6 +26,7 @@ enum DeletedAccountLocalData {
         QuestCertLabels.clearAll(defaults: defaults)
         LeadGroupOutboxStore.clearAll(defaults: defaults)
         defaults.removeObject(forKey: sharedParticipantsKey)
+        for key in memberAnswerKeys { defaults.removeObject(forKey: key) }
         NPCChatRecordsAsks.shared.reset(NPCChatRecordsAnswer(defaults: defaults))
     }
 
