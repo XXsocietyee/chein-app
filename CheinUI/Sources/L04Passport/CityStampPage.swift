@@ -43,6 +43,8 @@ struct CityStampPage: View {
     @State private var shot: L04Shot?
     @State private var cameraOpen = false
     @State private var stampID: Int?
+    /// Why there is no ticket, in the server's words.
+    @State private var emptyReason: String?
     @State private var ticket: L04LiveTicket?
     @State private var problem: CheinCopy?
     @State private var openedAt = Date()
@@ -465,7 +467,9 @@ struct CityStampPage: View {
                 .accessibilityLabel(Text(L04Copy.retake.text(lang)))
             }
             TextField(L04Copy.sampleHint.text(lang), text: $note, axis: .vertical)
-                .disabled(stampID != nil)
+                .disabled(mode == "sending")
+                // A line changed after a failed swap is a new stamp, as in the mini-program; the old one keeps its line.
+                .onChange(of: note) { _, _ in stampID = nil }
                 .font(.chein(.body, weight: .semibold))
                 // `.§note`: the line sits flush with the card's text column, one 36 pt line tall.
                 .frame(minHeight: CheinSpace.titleToContent + CheinRadius.s, alignment: .top)
@@ -565,7 +569,7 @@ struct CityStampPage: View {
                 printer
             }
             VStack(spacing: CheinSpace.side) {
-                Text(L04Copy.noTicket.text(lang))
+                Text(L04ServerLine.copy(emptyReason ?? "", or: L04Copy.noTicket).text(lang))
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Wrap(.center)
@@ -974,12 +978,13 @@ struct CityStampPage: View {
         case .ticket(let value):
             ticket = value
             mode = "print"
-        case .noTicket:
+        case .noTicket(let reason):
+            emptyReason = reason
             mode = "print-empty"
         case .signedOut:
             failLive(L04Copy.loginFirst)
-        case .failed:
-            failLive(L04Copy.swapFailed)
+        case .failed(let message):
+            failLive(L04ServerLine.copy(message, or: L04Copy.swapFailed))
         }
     }
 

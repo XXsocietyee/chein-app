@@ -913,7 +913,7 @@ struct LaneDanger {
                 C("之后需要注销可以再次申请", "You can apply to delete the account again later")
             ],
             confirm: C("撤销申请", "Cancel request"),
-            doneTitle: C("已撤销注销申请", "Deletion request withdrawn"),
+            doneTitle: C("已撤销注销申请", "Deletion request canceled"),
             doneLine: C("账号已恢复正常使用。", "Your account is back to normal."),
             failOnce: failOnce,
             irreversible: false,

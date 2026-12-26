@@ -35,6 +35,8 @@ struct RoamPage: View {
     /// A passport read runs with nothing shown yet (first read, 重试, just signed in).
     @State private var passportReading = false
     @State private var liveSignedIn = true
+    /// The walk on this phone is not finished; read with every read of the tab, so also when the map was closed.
+    @State private var walkUnfinished = false
     @State private var reloads = 0
     @State private var recoverBusy = false
 
@@ -74,18 +76,18 @@ struct RoamPage: View {
             } else {
                 place = item.place
             }
-            let when = L01Live.shortTime(item.startDate)
             var activity = L01Fixtures.Activity(
                 id: item.id,
                 title: CheinCopy(zh: item.title, en: item.title),
-                when: CheinCopy(zh: when, en: when),
+                when: L01Live.startCopy(item.startDate),
                 place: CheinCopy(zh: place, en: place)
             )
             activity.cover = .live(url: item.coverURL)
+            activity.isTopic = item.isTopic
             switch item.productType {
             case 1: activity.tag = CheinCopy(zh: "城市定向", en: "City Orienteering")
             case 2:
-                activity.tag = CheinCopy(zh: "自由探索", en: "Free explore")
+                activity.tag = CheinCopy(zh: "自由探索", en: "Free Explore")
                 activity.tagFree = true
             default: break
             }
@@ -102,6 +104,7 @@ struct RoamPage: View {
             return true
         }
         liveSignedIn = provider.l01IsSignedIn
+        walkUnfinished = provider.l01WalkUnfinished
         if live == nil { live = .loading }
         passportReading = liveSignedIn && livePassport == nil && !passportFailed
         let result = await provider.l01Roam()
@@ -517,7 +520,7 @@ struct RoamPage: View {
 
     /// ui-1 A1 `.tks`: the perforated ticket row (L01RoamTickets.swift). The two city games show in TestFlight builds only.
     private var modeCards: some View {
-        RoamTicketRow(state: shown)
+        RoamTicketRow(state: shown, walkUnfinished: live != nil && walkUnfinished, teams: liveRoam?.teams ?? 0)
     }
 
     /// `.xcx-peek-h`: 附近活动 / 本城推荐 tabs and the fold chevron.
@@ -594,7 +597,7 @@ struct RoamPage: View {
         ScrollView(.horizontal, showsIndicators: false) {
             bandRow {
                 ForEach(Array(activityCards.enumerated()), id: \.element.id) { index, activity in
-                    L01Hold(make: { session.cardHoldMenu(page: "activity-detail", params: ["id": activity.id]) }) {
+                    L01Hold(make: { session.cardHoldMenu(page: activity.page, params: ["id": activity.id]) }) {
                         Button {
                             session.consumeTap {
                                 taps += 1
@@ -602,7 +605,7 @@ struct RoamPage: View {
                                     // Sample cards: the prototype's `{ state: 'entry-activity' }` sheet.
                                     session.setState("roam", "entry-activity")
                                 } else {
-                                    session.open("activity-detail", params: ["id": activity.id])
+                                    session.open(activity.page, params: ["id": activity.id])
                                 }
                             }
                         } label: {
@@ -1032,16 +1035,17 @@ private enum L01RoamTone {
     static let free = CheinPaper.roamGreen
 }
 
-private enum L01RoamCopy {
+enum L01RoamCopy {
     static func caption(_ activity: L01Fixtures.Activity) -> CheinCopy {
         switch activity.id {
         case "a1": return CheinCopy(zh: "今晚 19:30 · 外滩 · 2.1 km", en: "Tonight 19:30 · The Bund · 2.1 km")
         case "a2": return CheinCopy(zh: "周六 14:00 · 武康路 · 3.4 km", en: "Sat 14:00 · Wukang Road · 3.4 km")
         case "a3": return CheinCopy(zh: "周日 10:00 · 豫园 · 5.0 km", en: "Sun 10:00 · Yu Garden · 5.0 km")
         default:
-            // `.xcx-ac small`: the meeting place (with distance); the start time only when no place was sent.
-            if !activity.place.zh.isEmpty { return activity.place }
-            return activity.when
+            // `.xcx-ac small`: start time · meeting place · distance. Two dates of one event differ in the time only
+            // (MP `sessionWhen`). What was not sent is left out.
+            let parts = [activity.when, activity.place].filter { !$0.zh.isEmpty }
+            return CheinCopy(zh: parts.map(\.zh).joined(separator: " · "), en: parts.map(\.en).joined(separator: " · "))
         }
     }
 }

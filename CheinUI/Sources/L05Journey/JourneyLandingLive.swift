@@ -154,7 +154,7 @@ struct JourneyLandingLivePage: View {
                     let rules = content.modes.first(where: { $0.key == content.activeMode })?.rules ?? []
                     ForEach(Array(rules.enumerated()), id: \.element.id) { index, rule in
                         L05InvRuleRow(rule: (Self.ruleTitle(rule.kind), rule.on), index: index, rises: rulePass > 0,
-                                      value: rule.count.map { CheinCopy(zh: $0, en: $0) })
+                                      value: Self.ruleValue(rule))
                     }
                 }
                 .id(rulePass)
@@ -188,6 +188,18 @@ struct JourneyLandingLivePage: View {
         case .progress: CheinCopy(zh: "进度", en: "Progress")
         case .score: CheinCopy(zh: "计分", en: "Scoring")
         case .team: CheinCopy(zh: "队伍", en: "Team")
+        }
+    }
+
+    /// The team count, or whose the hints, progress or score are (the mini-program's 各自 / 全队共享 / 全场共享): 关 would
+    /// say there are none.
+    static func ruleValue(_ rule: L05LandingRule) -> CheinCopy? {
+        if let count = rule.count { return CheinCopy(zh: count, en: count) }
+        switch rule.scope {
+        case .member?: return CheinCopy(zh: "各自", en: "Each player")
+        case .team?: return CheinCopy(zh: "全队共享", en: "Shared by the team")
+        case .world?: return CheinCopy(zh: "全场共享", en: "Shared by everyone")
+        case nil: return nil
         }
     }
 
@@ -414,13 +426,17 @@ struct L05LiveModePicker: View {
     let active: String?
     let onPick: (String) -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Two tiles a row; one at the accessibility sizes, where half the width breaks a mode's name inside its words.
+    static func columns(_ size: DynamicTypeSize) -> [GridItem] {
+        let gap: CGFloat = CheinRadius.xs + CheinRadius.xs / 4
+        return Array(repeating: GridItem(.flexible(), spacing: gap), count: size.isAccessibilitySize ? 1 : 2)
+    }
 
     var body: some View {
         LazyVGrid(
-            columns: [
-                GridItem(.flexible(), spacing: CheinRadius.xs + CheinRadius.xs / 4),
-                GridItem(.flexible(), spacing: CheinRadius.xs + CheinRadius.xs / 4)
-            ],
+            columns: Self.columns(typeSize),
             spacing: CheinRadius.xs + CheinRadius.xs / 4
         ) {
             ForEach(Array(modes.enumerated()), id: \.element.id) { index, mode in

@@ -402,7 +402,7 @@ private struct L01RoamMapSheet: View {
 
     private var topic: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L01Text(CheinCopy(zh: "自由探索", en: "Free explore"))
+            L01Text(CheinCopy(zh: "自由探索", en: "Free Explore"))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textPrimary)
             L01Text(CheinCopy(zh: "沿外滩把没走过的一段走完。", en: "Walk the stretch of the Bund you haven't covered yet."))

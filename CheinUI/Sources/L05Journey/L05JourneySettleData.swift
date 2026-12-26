@@ -95,12 +95,16 @@ public struct L05SettleContent: Sendable, Equatable {
     public var start: L05SettleStart?
     /// The cover of the route (https only); nil leaves the picture out of the ticket.
     public var coverURL: String?
+    /// The route's finish medal (https only) and its name; nil keeps the seal.
+    public var medalURL: String?
+    public var medalName: String?
     /// A share link can be issued for this run (the link itself comes only on tap).
     public var canShare: Bool
 
     public init(title: String? = nil, result: L05SettleResult? = nil, dateText: String? = nil, score: Int? = nil,
                 nodesText: String? = nil, rank: Int? = nil, assistedCount: Int = 0, flawless: Bool = false,
-                start: L05SettleStart? = nil, coverURL: String? = nil, canShare: Bool = false) {
+                start: L05SettleStart? = nil, coverURL: String? = nil, canShare: Bool = false,
+                medalURL: String? = nil, medalName: String? = nil) {
         self.title = title
         self.result = result
         self.dateText = dateText
@@ -112,6 +116,8 @@ public struct L05SettleContent: Sendable, Equatable {
         self.start = start
         self.coverURL = coverURL
         self.canShare = canShare
+        self.medalURL = medalURL
+        self.medalName = medalName
     }
 }
 
@@ -183,13 +189,18 @@ public struct L05SettleRank: Sendable, Equatable {
     public var scope: L05SettleRankKind?
     public var period: L05SettleRankPeriod
     public var phase: L05SettleRankPhase
+    /// My own place and 前 N% as the server counts them, also when my row is not among the ones it sent.
+    public var myPlace: Int?
+    public var topPercent: Int?
 
     public init(tabs: [L05SettleRankKind] = [], scope: L05SettleRankKind? = nil, period: L05SettleRankPeriod = .all,
-                phase: L05SettleRankPhase = .loading) {
+                phase: L05SettleRankPhase = .loading, myPlace: Int? = nil, topPercent: Int? = nil) {
         self.tabs = tabs
         self.scope = scope
         self.period = period
         self.phase = phase
+        self.myPlace = myPlace
+        self.topPercent = topPercent
     }
 
     /// 累计 / 本周 apply to 全体 only (the server has no period for a team board).

@@ -20,7 +20,7 @@ struct L05RankBoard: View {
             L05Status(
                 symbol: "medal",
                 title: CheinCopy(zh: "榜单还没有人", en: "Nobody on the leaderboard yet"),
-                detail: CheinCopy(zh: "完成这一局就能上榜", en: "Finish this round to make the leaderboard")
+                detail: CheinCopy(zh: "完成这一局就能上榜", en: "Finish this run to make the leaderboard")
             )
         } else {
             VStack(alignment: .leading, spacing: 0) {
@@ -528,7 +528,7 @@ struct JourneyReportPage: View {
         case "signed-out":
             reportStatus(symbol: "person.fill", title: CheinCopy(zh: "登录后查看战报", en: "Sign in to view the recap"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) { l05.open(CheinLink.to("login")) }
         case "gone":
-            reportStatus(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "这一局不存在或无权查看", en: "This game doesn't exist or you can't view it"))
+            reportStatus(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "这一局不存在或无权查看", en: "This run doesn't exist or you can't view it"))
         case "no-permission":
             reportStatus(symbol: "lock", title: CheinCopy(zh: "暂时不能查看", en: "Can't view right now"))
         case "error":
@@ -601,7 +601,9 @@ struct JourneyReportPage: View {
     /// 同行席位 (batch 28) only when the link names the registration and the live lobby can open it; it has no value
     /// (the report sends no seat count), as in the approved page.
     private func liveRows(_ report: JourneyReportLive) -> some View {
-        let rank = inProgress ? nil : JourneyReportLiveMapping.rank(report.rank)
+        // A finished run without a place still opens its board, as in the mini-program: 暂无名次.
+        let noPlace: CheinCopy? = rankAsk == nil ? nil : CheinCopy(zh: "暂无名次", en: "No rank yet")
+        let rank = inProgress ? nil : JourneyReportLiveMapping.rank(report.rank) ?? noPlace
         let penalty = JourneyReportLiveMapping.penalty(report.penaltyText)
         let backpack = legacy ? nil : JourneyReportLiveMapping.backpack(report.backpackItems)
         let memory = !legacy

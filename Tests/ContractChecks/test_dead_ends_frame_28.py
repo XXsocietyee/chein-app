@@ -121,7 +121,7 @@ class DeadEndsFrame28(unittest.TestCase):
 
     def test_xmas_codex_uses_the_live_count_or_no_number(self):
         xmas = read('CheinUI/Sources/L05Journey/JourneyXmas.swift')
-        self.assertIn('liveLit = value.cities.first(where: { $0.id == city.id })?.lit', xmas)
+        self.assertIn('liveLit = value.cities.first(where: { $0.id == city.id }).flatMap { $0.lit > 0 ? $0.lit : nil }', xmas)
         self.assertIn('L05JourneyLive.data == nil ? l05XmasSampleLit : liveLit', xmas)
         self.assertIn('L05XmsBookSheet(city: city, lit: litCount, perTree: L05JourneyLive.data == nil, say: say)', xmas)
         book = xmas[xmas.index('fileprivate struct L05XmsBookSheet'):]

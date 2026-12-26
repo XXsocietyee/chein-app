@@ -30,6 +30,16 @@ import L01Frame
         XCTAssertNil(rows.last?.distanceMeters)
     }
 
+    /// allin9-01: with no event near, the band shows public themes, which open a theme and claim no distance.
+    func testThemesFillTheBandWhenNothingIsNear() throws {
+        let topic = try JSONDecoder().decode(TopicSummary.self, from: Data(#"{"id":31,"name":"老城寻宝","productType":2}"#.utf8))
+        let activity = try JSONDecoder().decode(ActivitySummary.self, from: Data(#"{"id":32,"name":"夜行"}"#.utf8))
+        let rows = L01FrameLive.themeCards([.topic(topic), .activity(activity)])
+        XCTAssertEqual(rows.map(\.id), ["31"])
+        XCTAssertEqual(rows.first?.isTopic, true)
+        XCTAssertNil(rows.first?.distanceMeters)
+    }
+
     /// allin-02 (12-26): the bell on 首页 counts only conversations that 通知 lists.
     func testTheBellCountsOnlyConversationsWithARow() throws {
         let known = try JSONDecoder().decode(MessagingConversation.self, from: Data(#"{"conversationId":1,"type":1,"unread":3}"#.utf8))

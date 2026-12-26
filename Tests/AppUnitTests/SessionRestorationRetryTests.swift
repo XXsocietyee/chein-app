@@ -272,6 +272,16 @@ private final class RetrySavedSessionWire: HTTPTransport {
         XCTAssertEqual(h.session.account?.id, 7); XCTAssertEqual(h.vault.clears, 0)
     }
 
+    /// QA-599: "not now" from the server keeps the saved account on screen, like no answer; a refusal does not.
+    func testNotNowKeepsTheAccountShown() {
+        for error in [APIError.httpStatus(408), .httpStatus(409), .httpStatus(429), .businessCode(409), .httpStatus(503)] {
+            XCTAssertTrue(SessionRestorationRetryPolicy.keepsSignedIn(error), "\(error)")
+        }
+        for error in [APIError.unauthorized, .httpStatus(401), .httpStatus(403), .httpStatus(426), .httpStatus(400), .businessCode(401)] {
+            XCTAssertFalse(SessionRestorationRetryPolicy.keepsSignedIn(error), "\(error)")
+        }
+    }
+
     func testPolicyDoesNotTurnMalformedOrAuthorizationFailuresIntoRefresh() {
         XCTAssertTrue(SessionRestorationRetryPolicy.permits(URLError(.notConnectedToInternet)))
         XCTAssertTrue(SessionRestorationRetryPolicy.permits(CancellationError()))

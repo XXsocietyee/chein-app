@@ -22,6 +22,39 @@ struct L03SealRequest: Identifiable, Equatable {
     var label: String
 }
 
+/// `.§arracts`: the first view takes one part of the row, the second two; the row is as tall as the taller one.
+struct L03OneTwoRow: Layout {
+    var spacing: CGFloat = 10
+
+    private func width(_ index: Int, of total: CGFloat) -> CGFloat {
+        let unit: CGFloat = max(0, total - spacing) / 3
+        return index == 0 ? unit : unit * 2
+    }
+
+    private func height(_ total: CGFloat, _ subviews: Subviews) -> CGFloat {
+        var tallest: CGFloat = 0
+        for (index, view) in subviews.enumerated() {
+            let size: CGSize = view.sizeThatFits(ProposedViewSize(width: width(index, of: total), height: nil))
+            tallest = max(tallest, size.height)
+        }
+        return tallest
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let total: CGFloat = proposal.replacingUnspecifiedDimensions().width
+        return CGSize(width: total, height: height(total, subviews))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x: CGFloat = bounds.minX
+        for (index, view) in subviews.enumerated() {
+            let share: CGFloat = width(index, of: bounds.width)
+            view.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(width: share, height: bounds.height))
+            x += share + spacing
+        }
+    }
+}
+
 /// Press-and-hold check-in button. Early release cancels; a plain tap explains the hold.
 struct L03SealHoldButton: View {
     let title: String
@@ -42,36 +75,29 @@ struct L03SealHoldButton: View {
     private static let holdSeconds = 0.6
 
     var body: some View {
-        HStack(spacing: L03Measure.tight) {
-            if !plain && mark {
-                Image(systemName: "checkmark")
-                    .font(.chein(.body, weight: .semibold))
-            }
-            Text(title)
-                .font(.chein(.body, weight: .semibold))
-                .multilineTextAlignment(.center)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            if !plain {
-                HStack(spacing: L03Measure.tight / 2) {
-                    Circle()
-                        .stroke(CheinColor.primaryText.opacity(0.75), lineWidth: 2)
-                        .frame(width: CheinRadius.s + 2, height: CheinRadius.s + 2)
-                    Text(L03SealText.hold.text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+        // One line where it fits; English on a narrow phone and the largest text take the hold line under the title.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: L03Measure.tight) {
+                if !plain && mark {
+                    Image(systemName: "checkmark")
+                        .font(.chein(.body, weight: .semibold))
                 }
-                .opacity(0.85)
+                titleText.lineLimit(1)
+                if !plain { holdLine.lineLimit(1) }
+            }
+            VStack(spacing: 2) {
+                titleText.fixedSize(horizontal: false, vertical: true)
+                if !plain { holdLine.fixedSize(horizontal: false, vertical: true) }
             }
         }
         .foregroundStyle(CheinColor.primaryText)
+        .padding(.vertical, L03Measure.tight / 2)
         .padding(.horizontal, CheinSpace.side + L03Measure.tight / 2)
         .frame(maxWidth: compact ? nil : .infinity, minHeight: CheinSpace.cta)
         .background {
             ZStack {
-                Capsule().fill(CheinColor.primaryFill)
-                Capsule().fill(
+                shape.fill(CheinColor.primaryFill)
+                shape.fill(
                     AngularGradient(
                         stops: [
                             .init(color: CheinPaper.seal.opacity(0.55), location: 0),
@@ -85,11 +111,11 @@ struct L03SealHoldButton: View {
                 )
             }
         }
-        .overlay(Capsule().strokeBorder(CheinPaper.seal.opacity(plain && progress == 0 ? 0 : 0.55), lineWidth: 2))
-        .clipShape(Capsule())
+        .overlay(shape.strokeBorder(CheinPaper.seal.opacity(plain && progress == 0 ? 0 : 0.55), lineWidth: 2))
+        .clipShape(shape)
         .scaleEffect(holding ? 0.97 : 1)
         .animation(CheinMotion.press, value: holding)
-        .contentShape(Capsule())
+        .contentShape(shape)
         .gesture(press)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title + L03SealText.holdA11y.text(lang))
@@ -97,6 +123,26 @@ struct L03SealHoldButton: View {
         .accessibilityAction { onSealed() }
         .cheinHaptic(.light, trigger: startTaps)
         .onDisappear { ticker?.cancel() }
+    }
+
+    /// The capsule of the one-line button; its corners stay when the words need more lines, so no word is cut by them.
+    private var shape: RoundedRectangle { CheinRadius.continuous(CheinSpace.cta / 2) }
+
+    private var titleText: some View {
+        Text(title)
+            .font(.chein(.body, weight: .semibold))
+            .multilineTextAlignment(.center)
+    }
+
+    private var holdLine: some View {
+        HStack(spacing: L03Measure.tight / 2) {
+            Circle()
+                .stroke(CheinColor.primaryText.opacity(0.75), lineWidth: 2)
+                .frame(width: CheinRadius.s + 2, height: CheinRadius.s + 2)
+            Text(L03SealText.hold.text(lang))
+                .font(.chein(.footnote, weight: .semibold))
+        }
+        .opacity(0.85)
     }
 
     private var press: some Gesture {

@@ -440,14 +440,17 @@ public struct CheinPaperUnavailable: View {
                     .foregroundStyle(CheinPaper.ink2)
             }
             if let actionTitle, let action {
-                Button(actionTitle, action: action)
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinPaper.onPrimary)
-                    .padding(.horizontal, 20)
-                    .frame(minHeight: 44)
-                    .background(CheinPaper.primary, in: Capsule())
-                    .buttonStyle(.plain)
-                    .padding(.top, 12)
+                Button(action: action) {
+                    Text(actionTitle)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinPaper.onPrimary)
+                        .padding(.horizontal, 20)
+                        .frame(minHeight: 44)
+                        .background(CheinPaper.primary, in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 12)
             }
         }
         .multilineTextAlignment(.center)

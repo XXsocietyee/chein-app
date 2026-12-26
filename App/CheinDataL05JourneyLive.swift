@@ -272,7 +272,9 @@ import L05Journey
         case .electronics?: return "electronics"
         case .household?: return "daily"
         case .toys?: return "toys"
-        default: return "other"
+        case .other?: return "other"
+        // The server leaves an object it does not recognise without a category: it is not 其他.
+        default: return ""
         }
     }
 
@@ -313,7 +315,9 @@ import L05Journey
     }
 
     private static func approved(_ raw: String, origins: Set<String>) -> String {
-        guard let url = URL(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)),
+        // An http address of the own bucket is the same picture over https (as the upload answers are read).
+        let address = RetainedImageOrigin.secured(raw.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard let url = URL(string: address),
               RetainedImageOrigin.accepts(url, origins: origins) else { return "" }
         return url.absoluteString
     }

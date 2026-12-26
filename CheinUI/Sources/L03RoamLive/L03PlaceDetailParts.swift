@@ -375,16 +375,16 @@ enum L03PartsCopy {
     static let completed = CheinCopy(zh: "已完成", en: "Completed")
     static let notCompleted = CheinCopy(zh: "尚未完成", en: "Not completed")
     static let checkIn = CheinCopy(zh: "到店打卡", en: "Check in here")
-    static let checkInRedeem = CheinCopy(zh: "待核销", en: "Waiting for redemption")
+    static let checkInRedeem = CheinCopy(zh: "待核销", en: "Ready to redeem")
     static let checkInFooter = CheinCopy(zh: "打卡只在应用打开时获取一次当前位置，且需要在打卡范围内。", en: "Check-in reads your location once, only while the app is open. You must be within the check-in radius.")
     static let radius = CheinCopy(zh: "打卡半径", en: "Check-in radius")
     static let pendingTitle = CheinCopy(zh: "打卡结果待确认", en: "Check-in result pending")
     static let pendingMessage = CheinCopy(zh: "可查询当前结果，或重新到现场按当前任务核验；旧记录保留到确认完成。", en: "Check the current result, or verify again on site with the current task. The earlier record stays until the result is confirmed.")
     static let storageTitle = CheinCopy(zh: "打卡记录暂时无法读取或保存", en: "Check-in record can't be read or saved right now")
     static let storageMessage = CheinCopy(zh: "本地存储异常，暂不提交打卡。请恢复存储后查询当前状态。", en: "Local storage isn't working, so no check-in is sent. Check the current status once storage is back.")
-    static let notShown = CheinCopy(zh: "当前尚未显示完成或待核销，不能据此判断上次请求未执行。", en: "The place doesn't show as completed or awaiting redemption yet. That doesn't mean the last request wasn't applied.")
+    static let notShown = CheinCopy(zh: "当前尚未显示完成或待核销，不能据此判断上次请求未执行。", en: "The place doesn't show as completed or ready to redeem yet. That doesn't mean the last request wasn't applied.")
     static let unresolved = CheinCopy(zh: "当前结果还无法确认，请继续查询。", en: "The result can't be confirmed yet. Please check again.")
-    static let recoveredRedeem = CheinCopy(zh: "已确认当前待核销", en: "Confirmed: awaiting redemption")
+    static let recoveredRedeem = CheinCopy(zh: "已确认当前待核销", en: "Confirmed: ready to redeem")
     static let recoveredDone = CheinCopy(zh: "已确认当前已完成", en: "Confirmed: completed")
     static let deniedTitle = CheinCopy(zh: "定位未开启", en: "Location is off")
     static let deniedMessage = CheinCopy(zh: "到“设置”里允许定位，就能打卡。只有你点“打卡”时才会读取位置。", en: "Allow location in Settings to check in. We only read it when you tap Check in.")
@@ -413,13 +413,22 @@ enum L03PartsCopy {
     static let writeReview = CheinCopy(zh: "写评价", en: "Write a review")
     static let reviewPublished = CheinCopy(zh: "评价已发布", en: "Review published")
     static let quotes = CheinCopy(zh: "网上怎么说", en: "What people say online")
+    static let offline = CheinCopy(zh: "已下线 · 保留历史记录", en: "Offline · history kept")
     static let readSource = CheinCopy(zh: "查看原文", en: "Read source")
-    static let sourcesShow = CheinCopy(zh: "资料来源 展开", en: "Source (expand)")
-    static let sourcesHide = CheinCopy(zh: "资料来源 收起", en: "Source (collapse)")
-    static let challengeDoneToast = CheinCopy(zh: "地点挑战已完成", en: "Place challenge done")
+    static let sourcesShow = CheinCopy(zh: "资料来源 展开", en: "Sources · Show")
+    static let sourcesHide = CheinCopy(zh: "资料来源 收起", en: "Sources · Hide")
+    static let challengeDoneToast = CheinCopy(zh: "地点挑战已完成", en: "Place challenge completed")
 
     static func source(_ index: Int) -> CheinCopy {
         CheinCopy(zh: "来源 \(index)", en: "Source \(index)")
+    }
+
+    /// 4.8 分 · 12 条评价: nil without a rating, without the count only the rating.
+    static func score(_ rating: String?, count: Int?) -> CheinCopy? {
+        guard let rating else { return nil }
+        guard let count else { return CheinCopy(zh: "\(rating) 分", en: "★ \(rating)") }
+        let word: String = count == 1 ? "review" : "reviews"
+        return CheinCopy(zh: "\(rating) 分 · \(count) 条评价", en: "★ \(rating) · \(count) \(word)")
     }
 
     static func stars(_ count: Int) -> CheinCopy {
