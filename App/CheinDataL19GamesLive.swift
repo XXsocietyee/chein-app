@@ -22,6 +22,9 @@ import QuestifyCore
     /// The end of a run: ending, next route, post, play again (PlayLiveFinish.swift).
     let finish: PlayLiveFinish
 
+    /// games-1226 S: hints, report and a refused arrival on the stop sheet (PlayLiveStopHelp.swift).
+    private let stopHelp: PlayLiveStopHelp
+
     init(session: AppSession) {
         self.session = session
         finish = PlayLiveFinish(session: session)
@@ -31,6 +34,7 @@ import QuestifyCore
     func forgetForks(scope: L19PlayScope) {
         endedForks[scope] = nil
         openForks[scope] = nil
+        stopHelp = PlayLiveStopHelp(session: session)
     }
 
     var l19SignedIn: Bool { session?.isSignedIn ?? false }
@@ -136,6 +140,24 @@ import QuestifyCore
     func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? {
         guard let session, stationID > 0, session.playExperience(for: Self.core(scope)) != nil else { return nil }
         return AnyView(PlayLiveStationPage(session: session, scope: Self.core(scope), nodeID: stationID))
+    }
+
+    // MARK: Help on the stop sheet (games-1226 S)
+
+    func l19OffersHelp(scope: L19PlayScope, stationID: Int) async -> Bool {
+        await stopHelp.offersHelp(scope: Self.core(scope), nodeID: stationID)
+    }
+
+    func l19StopHelp(scope: L19PlayScope, stationID: Int, changed: @escaping () -> Void, close: @escaping () -> Void) -> AnyView? {
+        stopHelp.helpPage(scope: Self.core(scope), nodeID: stationID, changed: changed, close: close)
+    }
+
+    func l19RefusedArrival(scope: L19PlayScope, stationID: Int, ways: L19RefusedArrivalWays) -> AnyView? {
+        stopHelp.refusedArrival(scope: Self.core(scope), nodeID: stationID, ways: ways)
+    }
+
+    func l19ReportIssue(scope: L19PlayScope, stationID: Int, close: @escaping () -> Void) -> AnyView? {
+        stopHelp.reportSheet(scope: Self.core(scope), nodeID: stationID, close: close)
     }
 
     // MARK: Fork (ui-1 play-story)

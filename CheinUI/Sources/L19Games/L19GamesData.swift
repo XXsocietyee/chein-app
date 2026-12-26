@@ -381,6 +381,15 @@ public protocol L19GamesData: AnyObject {
     func l19ReplayOffer(scope: L19PlayScope) async -> L19ReplayOffer
     /// The existing replay request. `.started` only after the server's read names the new run.
     func l19Replay(scope: L19PlayScope) async -> L19ReplayOutcome
+    /// games-1226 S: the server offers its help ladder at this open stop, so the stop sheet shows 提示.
+    func l19OffersHelp(scope: L19PlayScope, stationID: Int) async -> Bool
+    /// The app's help ladder for the stop (hints, skip, answer, and the team's pool in a team run), as a sheet's page.
+    /// `changed` runs when the server took one of them; `close` closes the sheet.
+    func l19StopHelp(scope: L19PlayScope, stationID: Int, changed: @escaping () -> Void, close: @escaping () -> Void) -> AnyView?
+    /// What the player can do after a refused arrival at the stop (next step, replacement stop, appeal); nil without one.
+    func l19RefusedArrival(scope: L19PlayScope, stationID: Int, ways: L19RefusedArrivalWays) -> AnyView?
+    /// The app's report sheet for a problem at the stop.
+    func l19ReportIssue(scope: L19PlayScope, stationID: Int, close: @escaping () -> Void) -> AnyView?
 }
 
 /// What a finished run has to read again. Each part draws its row only when it is true.
@@ -445,6 +454,23 @@ public enum L19ReplayOutcome: Sendable, Equatable {
     case failed
 }
 
+/// The ways on that the stop sheet itself has, for `l19RefusedArrival`. A nil way draws no button.
+public struct L19RefusedArrivalWays {
+    /// A new arrival with a new location reading, as 我到了.
+    public let arriveAgain: (() -> Void)?
+    public let scan: (() -> Void)?
+    public let refresh: () -> Void
+    /// Opens the replacement stop the server approved.
+    public let openStation: (Int) -> Void
+
+    public init(arriveAgain: (() -> Void)?, scan: (() -> Void)?, refresh: @escaping () -> Void, openStation: @escaping (Int) -> Void) {
+        self.arriveAgain = arriveAgain
+        self.scan = scan
+        self.refresh = refresh
+        self.openStation = openStation
+    }
+}
+
 extension L19GamesData {
     public func l19StationPage(scope: L19PlayScope, stationID: Int) -> AnyView? { nil }
     public var l19AccountKey: String? { nil }
@@ -460,4 +486,8 @@ extension L19GamesData {
     public func l19FinishRoute(scope: L19PlayScope) async -> CheinLoad<L19FinishRoute> { .empty }
     public func l19ReplayOffer(scope: L19PlayScope) async -> L19ReplayOffer { .hidden }
     public func l19Replay(scope: L19PlayScope) async -> L19ReplayOutcome { .failed }
+    public func l19OffersHelp(scope: L19PlayScope, stationID: Int) async -> Bool { false }
+    public func l19StopHelp(scope: L19PlayScope, stationID: Int, changed: @escaping () -> Void, close: @escaping () -> Void) -> AnyView? { nil }
+    public func l19RefusedArrival(scope: L19PlayScope, stationID: Int, ways: L19RefusedArrivalWays) -> AnyView? { nil }
+    public func l19ReportIssue(scope: L19PlayScope, stationID: Int, close: @escaping () -> Void) -> AnyView? { nil }
 }
