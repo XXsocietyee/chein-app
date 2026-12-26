@@ -894,15 +894,15 @@ struct ProfileOrderTicketScheduleRows: View {
             Text("profileTicketSchedule.title").font(.body.weight(.medium))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("profile.order.ticketSchedule")
-            ProfileOrderTicketTimeRow(label: "profile.orders.start", value: schedule.start)
-            ProfileOrderTicketTimeRow(label: "profile.orders.end", value: schedule.end)
+            ProfileOrderTicketTimeRow(label: "profile.orders.start", value: schedule.start, placeZone: schedule.placeZone)
+            ProfileOrderTicketTimeRow(label: "profile.orders.end", value: schedule.end, placeZone: schedule.placeZone)
         } else {
             if schedule.start != .absent || schedule.end != .absent {
                 Text("profileTicketSchedule.ownerTimes").font(.footnote).foregroundStyle(.secondary)
                     .accessibilityIdentifier("profile.order.ownerSchedule")
             }
-            if schedule.start != .absent { ProfileOrderTicketTimeRow(label: "profile.orders.start", value: schedule.start) }
-            if schedule.end != .absent { ProfileOrderTicketTimeRow(label: "profile.orders.end", value: schedule.end) }
+            if schedule.start != .absent { ProfileOrderTicketTimeRow(label: "profile.orders.start", value: schedule.start, placeZone: schedule.placeZone) }
+            if schedule.end != .absent { ProfileOrderTicketTimeRow(label: "profile.orders.end", value: schedule.end, placeZone: schedule.placeZone) }
         }
     }
 }
@@ -910,7 +910,10 @@ struct ProfileOrderSchedulePresentation {
     let isTicket: Bool
     let start: ProfileOrderTicketTime
     let end: ProfileOrderTicketTime
+    /// The event's place zone when the server sends it; nil keeps the phone's zone, as before.
+    let placeZone: TimeZone?
     init(_ order: ProfileOrder) {
+        placeZone = PlaceTimeLive.zone(order.placeTime)
         if let schedule = order.ticketSchedule {
             isTicket = true; start = schedule.start; end = schedule.end
         } else {
@@ -925,10 +928,11 @@ struct ProfileOrderSchedulePresentation {
 struct ProfileOrderTicketTimeRow: View {
     let label: LocalizedStringKey
     let value: ProfileOrderTicketTime
+    var placeZone: TimeZone? = nil
     @Environment(\.timeZone) private var phoneTimeZone
     var body: some View {
         LabeledContent(label) {
-            if let display = value.display(phoneTimeZone: phoneTimeZone) {
+            if let display = value.display(phoneTimeZone: placeZone ?? phoneTimeZone) {
                 Text(verbatim: display).textSelection(.enabled).monospacedDigit()
             } else if case .source(let raw) = value {
                 VStack(alignment: .trailing, spacing: 4) {
@@ -1064,7 +1068,7 @@ private struct ProfileOrderRefundPolicyText: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let deadline = order.refundDeadlineDisplay?.trimmingCharacters(in: .whitespacesAndNewlines), !deadline.isEmpty {
-                Text(verbatim: deadline).foregroundStyle(.primary)
+                Text(verbatim: PlaceTimeLive.refundLine(deadline, order.placeTime) ?? deadline).foregroundStyle(.primary)
             } else {
                 Text(verbatim: c.t("支付成功后将按订单退款截止时间判断是否可原路退款。", "After payment, the order’s refund deadline decides whether it can be refunded to the original method."))
                     .foregroundStyle(.primary)
