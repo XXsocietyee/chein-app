@@ -47,5 +47,18 @@ class OtherPlayer(unittest.TestCase):
         self.assertEqual(head.count(".multilineTextAlignment(.center)"), 2)
 
 
+class FollowList(unittest.TestCase):
+    def setUp(self) -> None:
+        self.page = read(L15 / "FollowListScreen.swift")
+
+    def test_the_name_is_15_points(self) -> None:
+        row = between(self.page, "private func row(", "private func followButton(")
+        self.assertRegex(row, r"Text\(hub\.text\(person\.name\)\)\s*\.font\(\.chein\(\.subhead, weight: \.semibold\)\)")
+
+    def test_a_closed_list_has_a_way_back(self) -> None:
+        closed = between(self.page, 'phase == "unavailable" {', 'phase == "empty" {')
+        self.assertIn(") { hub.back() }", closed)
+
+
 if __name__ == "__main__":
     unittest.main()
