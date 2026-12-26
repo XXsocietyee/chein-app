@@ -104,9 +104,15 @@ public struct L11LiveTicket: Sendable, Equatable, Identifiable {
     public let left: Int?
     public let when: String?
     public let closed: Bool
+    /// The ticket's own text (`description`); nil draws nothing.
+    public let detail: String?
+    /// 报名截止 (`signupDeadline`), already worded for the page; nil draws nothing.
+    public let deadline: String?
 
-    public init(id: String, name: String, price: Double?, left: Int?, when: String?, closed: Bool) {
+    public init(id: String, name: String, price: Double?, left: Int?, when: String?, closed: Bool,
+                detail: String? = nil, deadline: String? = nil) {
         self.id = id; self.name = name; self.price = price; self.left = left; self.when = when; self.closed = closed
+        self.detail = detail; self.deadline = deadline
     }
 
     public var soldOut: Bool { left.map { $0 <= 0 } ?? false }

@@ -766,7 +766,9 @@ struct L11LiveActivityBody: View {
             CheinPaperSection(t("时间与地点", "When and where"))
             CheinPaperList {
                 if let date = activity.dateText {
-                    CheinPaperRow(date, chevron: false, titleWeight: .semibold) { CheinPaperLeadIcon("calendar") }
+                    // HTML :99: 报名截止 under the date; with several tickets each says its own in 票种.
+                    CheinPaperRow(date, subtitle: soleDeadline.map { (deadline: String) -> String in t("报名截止 \(deadline)", "Sign-up closes \(deadline)") },
+                                  chevron: false, titleWeight: .semibold) { CheinPaperLeadIcon("calendar") }
                 }
                 if let place = activity.place {
                     CheinPaperRow(place, subtitle: t("集合点", "Meeting point"), chevron: openPlace != nil,
@@ -787,13 +789,23 @@ struct L11LiveActivityBody: View {
         }
     }
 
+    /// The deadline of the only ticket, for the date row.
+    private var soleDeadline: String? {
+        activity.tickets.count == 1 ? activity.tickets.first?.deadline : nil
+    }
+
+    /// MP index.wxml:86-89: the session line, then the ticket's text and its 报名截止 (several tickets only; one ticket
+    /// says it under the date).
     private func ticketMeta(_ ticket: L11LiveTicket) -> String? {
         var parts: [String] = []
         if let when = ticket.when { parts.append(when) }
         if ticket.soldOut { parts.append(t("已售罄", "Sold out")) }
         else if let left = ticket.left { parts.append(t("剩余 \(left) 张", "Remaining \(left)")) }
         if ticket.closed && !ticket.soldOut { parts.append(t("报名已截止", "Sign-up closed")) }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        else if activity.tickets.count > 1, let deadline = ticket.deadline { parts.append(t("报名截止 \(deadline)", "Sign-up closes \(deadline)")) }
+        var lines: [String] = parts.isEmpty ? [] : [parts.joined(separator: " · ")]
+        if let detail = ticket.detail { lines.append(detail) }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 
     private func t(_ zh: String, _ en: String) -> String { L11TextPair.text(lang, zh: zh, en: en) }

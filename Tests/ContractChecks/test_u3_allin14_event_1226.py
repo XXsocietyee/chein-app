@@ -89,5 +89,15 @@ class CancelledTests(unittest.TestCase):
         self.assertIn('value: openOrders == nil ? nil : t("退款进度", "Refund"), action: openOrders)', detail)
 
 
+class TicketTests(unittest.TestCase):
+    def test_ticket_text_and_deadline_come_from_the_read(self):
+        live = read(LIVE)
+        self.assertIn("detail: nonempty(ticket.description)", live)
+        self.assertIn("deadline: dateRange(ticket.signupDeadline, nil, .china, locale: locale)", live)
+        detail = read(DETAIL)
+        self.assertIn('t("报名截止 \\(deadline)", "Sign-up closes \\(deadline)")', detail)
+        self.assertIn("if let detail = ticket.detail { lines.append(detail) }", detail)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -135,6 +135,20 @@ import L11Checkout
         XCTAssertNil(open.cancelReason)
     }
 
+    /// u3-allin14: a ticket's own text and 报名截止 reach the page; missing ones draw nothing.
+    func testTicketDescriptionAndDeadline() throws {
+        let json = activityJSON.replacingOccurrences(of: #""name":"标准票","#, with: #""name":"标准票","description":"含一杯热饮","#)
+        guard case .loaded(let value) = L11CheckoutLive.activityRead(try access(json), signedIn: false, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(value.tickets.first?.detail, "含一杯热饮")
+        XCTAssertTrue(value.tickets.first?.deadline?.contains("18:00") ?? false)
+        let bare = L11CheckoutLive.activityRead(try access(#"{"id":7,"name":"票","omsTicketList":[{"id":9,"name":"票"}]}"#),
+                                               signedIn: false, merchant: false, now: now, locale: zh)
+        guard case .loaded(let plain) = bare else { return XCTFail("Expected loaded") }
+        XCTAssertNil(plain.tickets.first?.detail)
+        XCTAssertNil(plain.tickets.first?.deadline)
+    }
+
     func testSignedInViewerGetsTheExistingSignUpFlowAndEndedOrFullAreHonest() throws {
         let open = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: true, merchant: false, now: now, locale: zh, paymentOpen: true)
         guard case .loaded(let value) = open else { return XCTFail("Expected loaded") }

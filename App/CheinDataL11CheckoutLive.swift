@@ -314,7 +314,9 @@ final class L11CheckoutLive: L11CheckoutData {
                     price: ticket.price.map { NSDecimalNumber(decimal: $0).doubleValue },
                     left: ticket.remainingInventory,
                     when: PlaceTimeLive.eventRange(PlaceTimeLive.fields(ticket.placeTime, parent: summary.placeTime), start: ticket.startTime, end: ticket.endTime, startUtc: ticket.placeTime.startAtUtc, endUtc: ticket.placeTime.endAtUtc, locale: locale) ?? dateRange(ticket.startTime, ticket.endTime, .event, locale: locale),
-                    closed: ticket.registrationClosed(at: now))
+                    closed: ticket.registrationClosed(at: now),
+                    detail: nonempty(ticket.description),
+                    deadline: dateRange(ticket.signupDeadline, nil, .china, locale: locale))
             },
             action: hostAction(detail, stage: stage, accountID: accountID, cancels: hostCancels && !merchant)
                 ?? activityAction(detail, stage: stage, signedIn: signedIn, merchant: merchant, now: now, paymentOpen: paymentOpen),
