@@ -4,6 +4,13 @@ Branch `qa/1226-dead-triggers`, cut from `origin/ui/batch-1222-b32` at `a38d51e5
 are for that commit. I found everything here by reading the code. I did not run the app (no device or simulator on this
 runner), so each finding traces the live wiring from the route to the trigger.
 
+## Refresh on batch 34 (2026-12-26, `c2c59fb381`)
+
+**Repaired:** F25, F28, F34 (`7081b8a7f2`, #1454) and F27, F33 (`d2549d7071`, #1326). Their lines left `KNOWN_OPEN`.
+**F29 was repaired and then broken again**: see F41 in [`qa-1226-dead-triggers-2.md`](qa-1226-dead-triggers-2.md).
+The other 33 findings are **open**: the check still finds each of them. Their severities are the ones of the second
+report.
+
 ## How these faults work (the QA-520 rule)
 
 In QA-520 (repaired in #1305, commit `532bfd25f`), the start button was published from `kickerSection.onAppear` /
@@ -201,7 +208,7 @@ P1 = the page or flow cannot be used, or data is lost. P2 = wrong, but there is 
   provider is set at `MPReviewedPageScreen.swift:1288`; the view is mounted at `RoamItemDetailView.swift:269`.
 - Repair: create the binding in `init` / the parent, or draw a placeholder.
 
-**F25. Map home: the 圣诞寻树 (Christmas hunt) entry card never appears.** (games / ui-1 home)
+**F25. Map home: the 圣诞寻树 (Christmas hunt) entry card never appears.** (games / ui-1 home) **[repaired by `7081b8a7f2` (#1454)]**
 - `App/MPGap/XmasHunt/XmasHuntEntry.swift:205`: `if live, let catalog`, where `live` starts false and only `.task`
   sets it. The 继续 (resume) row stays hidden too. Mounted at `NativeR2/MapHome/RoamMapHomeRoutes.swift:23`.
 - This is seasonal and the season is now (25 Dec).
@@ -213,18 +220,18 @@ P1 = the page or flow cannot be used, or data is lost. P2 = wrong, but there is 
   takes no space, so the text still reads).
 - Repair: draw a zero-height `Color.clear` while `.waiting` (outside a List that is safe here).
 
-**F27. Team route run: the TEAM theme backpack never appears.** (games)
+**F27. Team route run: the TEAM theme backpack never appears.** (games) **[repaired by `d2549d7071` (#1326)]**
 - `App/PlayTeamBackpackView.swift:19`: `read` starts `.hidden` (`EmptyView()`), so `.task { await reload() }` never runs
   and `active` never turns true. Mounted at `PlayThemeBackpackView.swift:66`. The personal backpack is shown instead
   of the team one.
 - Repair: start in a loading state with a row.
 
-**F28. Play page: 已完成章节 (finished chapters no longer in the route) never appear.** (games)
+**F28. Play page: 已完成章节 (finished chapters no longer in the route) never appear.** (games) **[repaired by `7081b8a7f2` (#1454)]**
 - `App/PlayCompletedHistorySection.swift:18`: `if !missing.isEmpty` with the history `.task`. Mounted at
   `PlayExperienceView.swift:922`.
 - Repair: read in the parent, or draw a placeholder.
 
-**F29. Play page (activity scope): the team trail / location-sharing block never appears.** (games)
+**F29. Play page (activity scope): the team trail / location-sharing block never appears.** (games) **[repaired by `7081b8a7f2`, open again: F41]**
 - `App/PlayerGapViews.swift:399`: `model` is created inside `.task(id: activityID)`, and the Group needs `model`. The
   start-sharing button, consent sheet and recorder never run. Mounted at `PlayExperienceView.swift:3143`.
 - Repair: create the model in the parent, or draw a placeholder.
@@ -244,11 +251,11 @@ P1 = the page or flow cannot be used, or data is lost. P2 = wrong, but there is 
 `App/DesignSystem/CYSquareRouteMapCard.swift:22`. In `.idle` without a snapshot URL the card is empty. Mounted at
 `SquareDetailView.swift:375` without a snapshot, so it is always empty.
 
-**F33. Theme records / Christmas finale: the 再玩一次 (replay) button never appears.** (games)
+**F33. Theme records / Christmas finale: the 再玩一次 (replay) button never appears.** (games) **[repaired by `d2549d7071` (#1326)]**
 `App/PlayThemePresentation.swift:198`. `allowed` starts false. Mounted at `PlayThemeRecordsView.swift:176` and
 `PlayExperienceView.swift:1759`.
 
-**F34. Play page: ambient egg bubbles never appear; ambient tracking never starts.** (games)
+**F34. Play page: ambient egg bubbles never appear; ambient tracking never starts.** (games) **[repaired by `7081b8a7f2` (#1454)]**
 `App/PlayJourneyContentViews.swift:292`. Both `.task`s (location track and 1 s tick) hang on `if let egg`. Mounted at
 `PlayExperienceView.swift:801`.
 

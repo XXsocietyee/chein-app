@@ -19,6 +19,8 @@ non-preview code:
   - assigns it (`.onRetry = …`), or calls a modifier method of the view that assigns it (`.onRetry(…)`).
 An optional closure is skipped when the view hides the control while it is nil (`if let onRetry`, `onRetry != nil`,
 `onRetry.map`, `guard let onRetry`).
+It is also skipped when the view only hands it on (`Inner(action: onRetry)`) to a scanned view that hides its own
+control while that parameter is nil.
 
 A finding is `path:line: Type.name is shown as a control, but no caller fills it in`. Escape hatch for a control that is
 meant to do nothing (a preview-only kit, a decorative row): `// noop-closure-ok: <reason>` on the declaration line or
@@ -201,8 +203,36 @@ def closure_props(view):
     return props, order
 
 
-def visible_use(view, name):
-    """Offset of a call of `name` inside a control of `view`, or None."""
+def callee_of(body, i):
+    """The name before the innermost `(` that is still open at `i` ('' when there is none)."""
+    depth = 0
+    for j in range(i - 1, -1, -1):
+        c = body[j]
+        if c in ")]}":
+            depth += 1
+        elif c in "([{":
+            if depth == 0:
+                m = re.search(r"(?<![\w.])([A-Za-z_]\w*)\s*$", body[:j]) if c == "(" else None
+                return m.group(1) if m else ""
+            depth -= 1
+    return ""
+
+
+def hiding_views(sources):
+    """{view name: {optional closure properties whose control the view hides while they are nil}}. A name that two views
+    share keeps only what both hide."""
+    out = {}
+    for src in sources:
+        for view in views_of(src):
+            props, _ = closure_props(view)
+            hidden = {n for n, _, optional in props if optional and gated(view, n)}
+            out[view.name] = out[view.name] & hidden if view.name in out else hidden
+    return out
+
+
+def visible_use(view, name, hiding=None):
+    """Offset of a call of `name` inside a control of `view`, or None. `hiding` (`hiding_views`) leaves out a plain
+    hand-over to a view that hides the control while the closure is nil."""
     body = view.body
     pat = re.compile(r"(?<![\w.])" + re.escape(name) + r"\s*(?:\?\s*)?\(|(?:action|perform)\s*:\s*" + re.escape(name) +
                      r"\b|\{\s*" + re.escape(name) + r"\s*\(?\)?\s*\}")
@@ -210,6 +240,9 @@ def visible_use(view, name):
         # the declaration itself, or a modifier method named like the property
         before = body[max(0, m.start() - 12):m.start()]
         if re.search(r"\bfunc\s*$", before) or re.search(r"\b(var|let)\s*$", before):
+            continue
+        label = re.match(r"(action|perform)\s*:", m.group(0))
+        if label and label.group(1) in (hiding or {}).get(callee_of(body, m.start()), ()):
             continue
         window = body[max(0, m.start() - 400):m.start() + 1]
         if CONTROL.search(window):
@@ -347,6 +380,7 @@ def scan(view_paths, search_paths, base=None):
             sources.append(Source(f, os.path.relpath(f, base or os.getcwd())))
     roots = [os.path.normpath(p) for p in view_paths]
     hits = []
+    hiding = hiding_views(sources)
     for src in sources:
         if not any(os.path.normpath(src.path).startswith(r) for r in roots):
             continue
@@ -356,7 +390,7 @@ def scan(view_paths, search_paths, base=None):
                 line = src.line_of(off)
                 if src.exempt(line):
                     continue
-                use = visible_use(view, name)
+                use = visible_use(view, name, hiding if optional else None)
                 if use is None:
                     continue
                 if optional and gated(view, name):

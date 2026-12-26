@@ -108,6 +108,20 @@ class CheckerUnitTests(unittest.TestCase):
             "struct Page: View { var body: some View { Row() } }\n")})
         self.assertEqual(hits, [("Row", "onTap")])
 
+    HANDED_ON = ("struct Outer: View {\n    var action: (() -> Void)? = nil\n"
+                 "    var body: some View { Inner(action: action) }\n}\n"
+                 "struct Page: View { var body: some View { Outer() } }\n")
+
+    def test_optional_handed_to_a_view_that_hides_its_control_is_not_found(self):
+        inner = ("struct Inner: View {\n    var action: (() -> Void)? = nil\n"
+                 "    var body: some View { if let action { Button(\"Go\", action: action) } }\n}\n")
+        self.assertEqual(self.run_on({"A.swift": inner + self.HANDED_ON}), [])
+
+    def test_optional_handed_to_a_view_that_shows_its_control_is_found(self):
+        inner = ("struct Inner: View {\n    var action: (() -> Void)? = nil\n"
+                 "    var body: some View { Button(\"Go\") { action?() } }\n}\n")
+        self.assertEqual(self.run_on({"A.swift": inner + self.HANDED_ON}), [("Outer", "action")])
+
     def test_modifier_method_fills(self):
         hits = self.run_on({"A.swift": (
             "struct Card: View {\n    private var onRetry: () -> Void = {}\n"

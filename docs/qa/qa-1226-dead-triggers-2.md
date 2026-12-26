@@ -7,6 +7,19 @@ reading the code. I did not run the app (no simulator on this runner). Which pag
 P1 = a page or flow cannot be used, data is lost, or the player is told something was saved that was not. P2 = wrong,
 but there is a way round. P3 = minor, and everything on screens with no tap path.
 
+## Refresh on batch 34 (2026-12-26, `c2c59fb381`)
+
+- **New finding: F41 (P2)**, below. A later change undid the repair of F29.
+- **`test_empty_host_triggers` fails on purpose** with one line, `App/PlayerGapViews.swift:551` (`TeamTrailRows`). It is
+  the part F41 is about, so it is not put on a list. Once F41 is repaired, the line belongs in `ALLOWED` if the rows
+  still draw nothing before the first read: their own triggers matter only while a row is shown.
+- **Repaired:** F25, F27, F28, F33, F34 (first report), F40 (`8f72c815c5`, #1444) and suspicion S9 (`c34dd9d83a`, #1454:
+  "saved" is said only when a running clock was saved). **Open:** the other 33 findings, S10.
+- **`check_unfilled_closures.py` was wrong in one case and is repaired.** It reported `L01RoamStateBox.action`
+  (`CheinUI/Sources/L01Frame/L01Roam.swift:1243`). That view only hands the closure to `L01TabState`, which draws no
+  button while it is nil, so there is no dead control. The checker now follows such a hand-over, for optional closures
+  and views it has read; two tests cover the hidden and the shown case. The tree still gives the 14 listed hits.
+
 ## Summary
 
 - **The first report's severities were too high.** Its 39 findings all sit in old `App/` screens. With the shipped
@@ -68,13 +81,13 @@ string another old screen names; those may not be a tap at all.
 | F22 place to-dos | P2 | P2 | as F9, inside `ProjectEditView` |
 | F23 unified search | P2 | P3 | hand-made link only (`pages/search2/result/index`) |
 | F24 POI extras | P2 | P3 | only through the city-orientation lobby (skipped game) |
-| F25 Christmas entry | P2 | P3 | none found (old map home not reached; native `journey-xmas` is live) |
+| F25 Christmas entry | P2 | P3 | **repaired** (`7081b8a7f2` (#1454)). none found (old map home not reached; native `journey-xmas` is live) |
 | F26 article images | P2 | P3 | none found |
-| F27 team backpack | P2 | P2 | door code (team play) › old play page › 背包 *(static)* |
-| F28 finished chapters | P2 | P2 | door code › old play page *(static)* |
-| F29 team trail | P2 | P2 | door code › old play page › 带队 block *(static)* |
+| F27 team backpack | P2 | P2 | **repaired** (`d2549d7071` (#1326)). door code (team play) › old play page › 背包 *(static)* |
+| F28 finished chapters | P2 | P2 | **repaired** (`7081b8a7f2` (#1454)). door code › old play page *(static)* |
+| F29 team trail | P2 | P2 | **open again: F41.** door code › old play page › 带队 block *(static)* |
 | F30 invoice row | P2 | P3 | none found (old `SettingsView` not reached; native settings has invoices) |
-| F31–F39 | P3 | P3 | F33, F34 door code › old play page; F39 door code › old 主题详情 (hidden on iOS anyway); F32 merchant profile › owner › post; F36, F37 hand-made link; F31, F35, F38 none found |
+| F31–F39 | P3 | P3 | F33 and F34 **repaired** (#1326, #1454). F33, F34 door code › old play page; F39 door code › old 主题详情 (hidden on iOS anyway); F32 merchant profile › owner › post; F36, F37 hand-made link; F31, F35, F38 none found |
 
 ## New findings (F40+)
 
@@ -84,11 +97,25 @@ None.
 
 ### P2
 
-None.
+**F41. Old play page: the team location block never appears, except in city orientation (F29 again).** (games)
+- `App/PlayLiveTeamTools.swift:77-80` and `:87-94`: `TeamTrailRunMap` starts the trail only when
+  `model.gameplayMode == .cityOrientation`, but `:83` hands its trail to the whole page in every mode. The page always
+  has the modifier (`App/PlayExperienceView.swift:544`).
+- `App/PlayerGapViews.swift:405-406`: `TeamTrailSection` shows a handed-over trail and starts none of its own. So on any
+  other event play nobody reads the trail, `host.model` stays nil and `TeamTrailRows` (`:551`) draws nothing.
+- Its own branch (`:408-411`) has the fault of F29 as well: `.task` hangs on rows that are empty until that task has run.
+  Only design fixtures reach it today.
+- History: repaired by `7081b8a7f2` with a placeholder row, undone by `95452e2897` (#1454) and `79189af928` (#1518).
+- Tap path: a venue door code of a team play › old play page › 带队 › team location (static, as F29). Way round: the native
+  play page, which starts its trail for every event (`PlayLiveTeamVisit`, `App/PlayLiveTeamTools.swift:52-59`).
+- What the player sees: no consent question, no 开始共享, no teammates.
+- Smallest repair: drop the `gameplayMode` condition in `TeamTrailRunMap.activityID`
+  (`test_games_live_team_1226.py` names that text and changes with it). Also put the `.task` of the section's own branch
+  on a view that is always there.
 
 ### P3
 
-**F40. Roam map: an unreadable roam history shows as "no recent roams".** (ui-1, roam)
+**F40. Roam map: an unreadable roam history shows as "no recent roams".** (ui-1, roam) **[repaired by `8f72c815c5` (#1444)]**
 - `CheinUI/Sources/L03RoamLive/RoamMapView.swift:208-213`: `livePast = []` for `.empty`, `.failed` and `.loading`
   alike. The page mode only looks at the routes read (`:216`).
 - The App side reads a local file (`App/CheinDataL03RoamLiveLive.swift:118-130`), so `.failed` is rare (an unreadable
@@ -99,7 +126,7 @@ None.
 
 ## Suspicions (not proven by reading)
 
-- **S9: play page, 保存并退出 (save and exit).** `App/CheinDataL19GamesLive.swift:49-53` returns `true` without pausing
+- **S9: play page, 保存并退出 (save and exit)** (**repaired** by `c34dd9d83a`, #1454). `App/CheinDataL19GamesLive.swift:49-53` returns `true` without pausing
   the run in three cases:
   - there is no play runtime for the scope;
   - the player cannot manage the run (`!runtime.canManageRun`, a team member who is not the leader);
