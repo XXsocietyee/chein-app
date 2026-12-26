@@ -216,8 +216,10 @@ struct L09DirMeetSection: View {
         return OfficeTallSheet(title: CheinCopy(zh: "修改集合时间", en: "Change meeting time")) {
             DatePicker(CheinCopy(zh: "集合日期", en: "Date").text(lang), selection: $draft, displayedComponents: .date)
                 .frame(minHeight: CheinHit.minimum)
+                .tint(CheinColor.textPrimary)
             DatePicker(CheinCopy(zh: "集合时间", en: "Time").text(lang), selection: $draft, displayedComponents: .hourAndMinute)
                 .frame(minHeight: CheinHit.minimum)
+                .tint(CheinColor.textPrimary)
             if zone.identifier != TimeZone.current.identifier {
                 OfficeText(copy: CheinCopy(zh: "当地时间 \(zone.identifier)", en: "Local time, \(zone.identifier)"),
                            style: .footnote, color: CheinColor.textSecondary)
