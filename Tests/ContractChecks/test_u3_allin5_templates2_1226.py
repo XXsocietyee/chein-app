@@ -36,5 +36,27 @@ class TemplateCopyDraftSender(unittest.TestCase):
         self.assertIn("return try await reads.send(request)", transport)
 
 
+class OwnTemplateOneWriteAtATime(unittest.TestCase):
+    """LATE L17-3: while 下架 / 删除 / a copy of my own template runs, ⋯ and 重新上架 opened again and their confirm did nothing."""
+
+    def setUp(self):
+        self.src = read("CheinUI/Sources/L17Topics/Templates.swift")
+
+    def test_busy_covers_writes_and_copies(self):
+        self.assertIn("private var ownBusy: Bool { ownWriting || copying }", self.src)
+        copy = body_between(self.src, "private func copyOwn() {", "nonisolated static func copyFailure")
+        self.assertIn("guard !ownBusy,", copy)
+        write = body_between(self.src, "private func ownWrite(", "private var effectiveSize")
+        self.assertIn("guard !ownBusy,", write)
+        self.assertIn("defer { ownWriting = false }", write)
+
+    def test_the_menu_and_the_relist_link_wait(self):
+        nav = body_between(self.src, "private var navRight: some View {", "} else {")
+        self.assertIn(".cheinMenuSource()", nav)
+        self.assertIn(".disabled(ownBusy)", nav)
+        status = body_between(self.src, "private var statusLine: some View {", 'session.pageState == "rejected"')
+        self.assertIn(".disabled(ownBusy)", status)
+
+
 if __name__ == "__main__":
     unittest.main()

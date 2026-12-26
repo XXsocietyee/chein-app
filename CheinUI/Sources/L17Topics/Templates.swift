@@ -124,7 +124,7 @@ struct L17TemplateDetail: View {
 
     /// 复制为新模板 of my own template: the copy Core makes (not an adoption); on success the editor on the new draft.
     private func copyOwn() {
-        guard !copying, let id = ownTemplateID, let provider = L17Live.provider else { return }
+        guard !ownBusy, let id = ownTemplateID, let provider = L17Live.provider else { return }
         copying = true
         Task {
             let result: L17TemplateCopyResult = await provider.l17CopyTemplate(id: id)
@@ -152,7 +152,7 @@ struct L17TemplateDetail: View {
     }
 
     private func ownWrite(_ action: L17LiveProjectAction, done: CheinCopy, then: @escaping () -> Void) {
-        guard !ownWriting, let provider = L17Live.provider else { return }
+        guard !ownBusy, let provider = L17Live.provider else { return }
         ownWriting = true
         Task {
             defer { ownWriting = false }
@@ -397,6 +397,7 @@ struct L17TemplateDetail: View {
     private var statusLine: some View {
         if mine, session.pageState == "off-shelf" {
             L17TplStatusLine(tint: CheinColor.warning, word: L17Copy("已下架", "Off the shelf"), link: L17Copy("重新上架", "Relist"), action: relist)
+                .disabled(ownBusy)
         } else if mine, session.pageState == "rejected" {
             // Live: the row knows only that review didn't pass; the sample's reason is not drawn as a real one.
             L17TplStatusLine(tint: CheinPaper.coral, diamond: true, word: L17Live.isLive ? L17Copy("未通过", "Not approved") : L17Copy("未通过 · 封面含第三方商标", "Not approved · cover has a trademark"), link: L17Copy("去修改", "Edit it")) {
@@ -618,6 +619,9 @@ struct L17TemplateDetail: View {
 
     /// 复制为新模板: previews always; live only for my own template that its read answered (not taken down, not refused,
     /// not in review) and while no copy is on its way.
+    /// A write or a copy of my own template is on its way: ⋯, 重新上架 and every own-template action wait for it.
+    private var ownBusy: Bool { ownWriting || copying }
+
     private var copyOffered: Bool {
         guard L17Live.isLive else { return true }
         return ownTemplateID != nil && session.pageState == "mine" && !ownRefused && !copying
@@ -638,6 +642,8 @@ struct L17TemplateDetail: View {
                 session.present(.menu(L17Menu(id: "tpl-manage", title: game.title, items: rows.compactMap { $0 })))
             }
             .cheinMenuSource()
+            // 下架 / 上架 / 删除 or a copy on its way: the menu waits for its answer (one write at a time, LATE L17-3).
+            .disabled(ownBusy)
         } else {
             // Live: no favourite write, template report target or per-template link in the contract, so the
             // local-only heart, 复制链接 and 举报 are hidden (分享玩法 uses the real share sheet).
