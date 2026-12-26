@@ -65,6 +65,8 @@ struct L16PillTabs: View {
     @Namespace private var thumb
     @State private var taps = 0
 
+    private var reach: CGFloat { (CheinHit.minimum - L16Metric.segHeight) / 2 + L16Metric.segInset }
+
     var body: some View {
         HStack(spacing: 0) {
             ForEach(titles.indices, id: \.self) { i in
@@ -90,7 +92,10 @@ struct L16PillTabs: View {
                                     .matchedGeometryEffect(id: "l16-pill-thumb", in: thumb)
                             }
                         }
+                        // The drawn segment is 32 pt high; the target reaches 44 pt, upwards and downwards only.
+                        .padding(.vertical, reach)
                         .contentShape(Rectangle())
+                        .padding(.vertical, -reach)
                 }
                 .buttonStyle(L16Press())
                 .accessibilityAddTraits(index == i ? [.isSelected, .isButton] : .isButton)
@@ -111,7 +116,8 @@ struct L16Kicker: View {
     var body: some View {
         Group {
             if let action {
-                Button(action: action) { label }
+                // The drawn line is 20 pt high; the target reaches 44 pt.
+                Button(action: action) { label.contentShape(Rectangle().inset(by: -CheinRadius.s)) }
                     .buttonStyle(L16Press())
             } else {
                 label
@@ -143,7 +149,8 @@ struct L16BigNumber: View {
                 .kerning(-2)
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.5)
+                // A seven-figure number at the largest text size on a 320 pt screen still shows every digit.
+                .minimumScaleFactor(0.3)
                 .contentTransition(.numericText())
             if let unit {
                 Text(unit)

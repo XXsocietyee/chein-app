@@ -3,6 +3,7 @@ import CheinDesign
 
 struct AppealPage: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var bus: L16Bus
     let state: String
     @State private var phase: String
@@ -111,25 +112,32 @@ struct AppealPage: View {
             } label: {
                 HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
                     L16TintTile(symbol: "exclamationmark.shield", tint: restricted ? CheinPaper.seal : CheinPaper.tintJade)
-                    Text(CheinCopy(zh: "账号信誉", en: "Account reputation").text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: CheinSpace.side)
-                    if knowsReputation {
-                        L16DotStatus(
-                            word: restricted ? CheinCopy(zh: "受限", en: "Restricted").text(lang) : CheinCopy(zh: "正常", en: "Normal").text(lang),
-                            tone: restricted ? CheinColor.destructive : CheinColor.success
-                        )
-                        .animation(CheinMotion.pop, value: restricted)
+                    // At the accessibility sizes the status stands under the title.
+                    (typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+                        : AnyLayout(HStackLayout(spacing: CheinSpace.side))) {
+                        Text(CheinCopy(zh: "账号信誉", en: "Account reputation").text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if knowsReputation {
+                            L16DotStatus(
+                                word: restricted ? CheinCopy(zh: "受限", en: "Restricted").text(lang) : CheinCopy(zh: "正常", en: "Normal").text(lang),
+                                tone: restricted ? CheinColor.destructive : CheinColor.success
+                            )
+                            .animation(CheinMotion.pop, value: restricted)
+                        }
                     }
                     Image(systemName: "chevron.right")
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textTertiary)
                         .accessibilityHidden(true)
                 }
-                .frame(minHeight: L16Metric.rowHeight)
                 .padding(.horizontal, L16Metric.rowInset)
+                .padding(.vertical, CheinRadius.s)
+                .frame(minHeight: L16Metric.rowHeight)
                 .contentShape(Rectangle())
             }
             .buttonStyle(L16ComplRowPress())

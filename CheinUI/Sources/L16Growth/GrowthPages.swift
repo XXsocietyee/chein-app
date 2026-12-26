@@ -797,18 +797,23 @@ struct LeaderboardPage: View {
                 .frame(width: L16Metric.tile, height: L16Metric.tile)
                 .background(L16Ink.avatar(mark, mine: mine), in: Circle())
                 .accessibilityHidden(true)
-            Text(name)
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let points {
-                Text("\(L16Format.grouped(points)) \(unit)")
-                    .font(.chein(.subhead, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.trailing)
+            // At the accessibility sizes the score stands under the name, so neither breaks letter by letter.
+            (typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 4))
+                : AnyLayout(HStackLayout(spacing: CheinRadius.s))) {
+                Text(name)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .contentTransition(.numericText())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let points {
+                    Text("\(L16Format.grouped(points)) \(unit)")
+                        .font(.chein(.subhead, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .multilineTextAlignment(.trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .contentTransition(.numericText())
+                }
             }
             if opens {
                 Image(systemName: "chevron.right")

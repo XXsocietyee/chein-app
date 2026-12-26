@@ -163,5 +163,22 @@ class Invite(unittest.TestCase):
         self.assertIn("CheinShareNow(title: Self.shareTitle.text(lang)", page)
 
 
+class LargestTextAndTargets(unittest.TestCase):
+    def test_rows_stack_at_the_largest_text(self) -> None:
+        for name, header in (("GrowthPages.swift", "private func rankLine("), ("InvitePage.swift", "private func personLine("),
+                             ("AppealPage.swift", "private var reputation: some View"), ("ReportPages.swift", "    private var detail: some View")):
+            with self.subTest(header):
+                self.assertRegex(block(read(name), header), r"typeSize\.isAccessibilitySize\s*\? AnyLayout\(VStackLayout")
+
+    def test_small_controls_have_44_point_targets(self) -> None:
+        kit = read("L16G6Kit.swift")
+        self.assertRegex(block(kit, "struct L16PillTabs: View"),
+                         r"\.padding\(\.vertical, reach\)\s*\.contentShape\(Rectangle\(\)\)\s*\.padding\(\.vertical, -reach\)")
+        self.assertIn("inset(by: -CheinRadius.s)", block(kit, "struct L16Kicker: View"))
+
+    def test_rows_do_not_move_with_reduce_motion(self) -> None:
+        self.assertIn("reduceMotion ? nil : CheinMotion.push", block(read("ReportPages.swift"), "private struct L16Settle: ViewModifier"))
+
+
 if __name__ == "__main__":
     unittest.main()

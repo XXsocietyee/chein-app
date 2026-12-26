@@ -5,6 +5,7 @@ import CheinRoute
 
 struct InvitePage: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var bus: L16Bus
     let state: String
     @State private var phase: String
@@ -388,22 +389,28 @@ struct InvitePage: View {
                 .background(CheinColor.secondaryFill)
                 .clipShape(Circle())
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                Text(shownName(person))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+            // At the accessibility sizes the reward stands under the name and status.
+            (typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+                : AnyLayout(HStackLayout(spacing: CheinRadius.s))) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                    Text(shownName(person))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    L16DotStatus(word: statusWord(person).text(lang), tone: mute ? CheinColor.warning : CheinColor.success)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(rewardWord(person))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(mute ? CheinColor.textTertiary : CheinColor.accent)
+                    .multilineTextAlignment(.trailing)
                     .fixedSize(horizontal: false, vertical: true)
-                L16DotStatus(word: statusWord(person).text(lang), tone: mute ? CheinColor.warning : CheinColor.success)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Text(rewardWord(person))
-                .font(.chein(.subhead, weight: .semibold))
-                .foregroundStyle(mute ? CheinColor.textTertiary : CheinColor.accent)
-                .multilineTextAlignment(.trailing)
-                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(minHeight: L16Metric.rowHeight)
         .padding(.horizontal, L16Metric.rowInset)
+        .padding(.vertical, CheinRadius.s)
+        .frame(minHeight: L16Metric.rowHeight)
     }
 
     /// `member-lnk` 加载更多 → 正在加载… → (once, sometimes) 没加载出来 · 重试.

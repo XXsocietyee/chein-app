@@ -56,14 +56,15 @@ struct L16HeadedSheet<Content: View>: View {
 
 /// A row or tile settles in the way `member-in` does.
 private struct L16Settle: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var on = false
 
     func body(content: Content) -> some View {
         content
-            .opacity(on ? 1 : 0)
-            .offset(y: on ? 0 : CheinRadius.xs)
-            .scaleEffect(on ? 1 : 0.98)
-            .animation(CheinMotion.push, value: on)
+            .opacity(on || reduceMotion ? 1 : 0)
+            .offset(y: on || reduceMotion ? 0 : CheinRadius.xs)
+            .scaleEffect(on || reduceMotion ? 1 : 0.98)
+            .animation(reduceMotion ? nil : CheinMotion.push, value: on)
             .onAppear { on = true }
     }
 }
@@ -1645,6 +1646,7 @@ private enum AppealSheet: Identifiable, Equatable {
 struct ReportDetailPage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var bus: L16Bus
     let state: String
     let reportID: String?
@@ -2051,7 +2053,10 @@ struct ReportDetailPage: View {
         return VStack(alignment: .leading, spacing: CheinRadius.s) {
             L16Arrive(index: 0) {
                 card {
-                    HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
+                    // At the accessibility sizes the stage stands under the head.
+                    (typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinRadius.s))) {
                         Text(report.heading(lang))
                             .font(.chein(.title3, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
