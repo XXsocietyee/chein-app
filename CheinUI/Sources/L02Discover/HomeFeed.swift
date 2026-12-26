@@ -797,7 +797,7 @@ struct L02HomeFeed: View {
     }
 
     private var makeRows: [CheinSealRowModel] {
-        var rows = [
+        var rows: [CheinSealRowModel] = [
             CheinSealRowModel(
                 id: "make.publish",
                 lead: .icon("doc.badge.plus", tint: CheinSealTone.seal),
@@ -806,14 +806,18 @@ struct L02HomeFeed: View {
             ) {
                 // `{ tab: 'publish' }`: the 发布 tab's root page is the template library (proto P.roots).
                 if let rootTab { rootTab("template", nil, nil) } else { session.open(CheinLink.to("template")) }
-            },
-            CheinSealRowModel(
+            }
+        ]
+        // u3-allin2-1226: live, 创建俱乐部 follows the club-hosting gate of Settings and the Clubs ＋ menu; samples keep it.
+        let clubOpen: Bool = L02Live.data?.l02ClubHostingOpen ?? true
+        if clubOpen {
+            rows.append(CheinSealRowModel(
                 id: "make.club",
                 lead: .icon("person.2.fill", tint: CheinSealTone.tileJade),
                 title: CheinCopy(zh: "创建俱乐部", en: "Start a club").text(lang),
                 subtitle: AnyView(Text(CheinCopy(zh: "带同好走城市", en: "Walk the city with your people").text(lang)))
-            ) { session.open(CheinLink.to("club-apply")) }
-        ]
+            ) { session.open(CheinLink.to("club-apply")) })
+        }
         if merchantAccess == .preview {
             rows.append(CheinSealRowModel(
                 id: "make.merchant",

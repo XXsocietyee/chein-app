@@ -304,12 +304,16 @@ public enum L02LiveLocate: Sendable, Equatable {
     var l02LocationAllowed: Bool { get }
     /// One foreground fix after a tap on 定位, through the app's permission flow. The fix is kept for the search only.
     func l02Locate() async -> L02LiveLocate
+    /// u3-allin2-1226: club hosting is open (the gate Settings and the Clubs ＋ menu use for club-apply); home-feed
+    /// draws 创建俱乐部 only then.
+    var l02ClubHostingOpen: Bool { get }
 }
 
 public extension L02DiscoverData {
     func l02SearchMapMore(_ query: L02LiveSearchQuery, page: Int) async -> CheinLoad<L02LiveMap> { .failed(message: "notConfigured") }
     var l02LocationAllowed: Bool { false }
     func l02Locate() async -> L02LiveLocate { .failed }
+    var l02ClubHostingOpen: Bool { false }
 }
 
 // MARK: - lane helpers

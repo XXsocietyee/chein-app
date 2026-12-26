@@ -116,6 +116,8 @@ final class U3DiscoverLiveSample: L02DiscoverData {
 
     var mode: U3DiscoverLive.Mode = .filled
     let l02SignedIn = true
+    /// A China account with player writes: club hosting is open, as on the live app.
+    let l02ClubHostingOpen = true
     private var history: [String] = ["武康路", "外滩夜行", "咖啡"]
 
     private static let categories: [L02LiveCategory] = [

@@ -61,5 +61,25 @@ class SquareHandsLivePostToPostDetail(unittest.TestCase):
         self.assertNotIn('post', kinds)
 
 
+class HomeFeedClubGate(unittest.TestCase):
+    def test_start_a_club_follows_the_settings_gate(self):
+        page = strip_comments(read(L02 / 'HomeFeed.swift'))
+        rows = between(page, 'private var makeRows: [CheinSealRowModel] {', '// MARK: - 发现')
+        gate = 'let clubOpen: Bool = L02Live.data?.l02ClubHostingOpen ?? true'
+        self.assertIn(gate, rows)
+        self.assertLess(rows.index('if clubOpen {'), rows.index('id: "make.club"'))
+        self.assertLess(rows.index(gate), rows.index('if clubOpen {'))
+
+    def test_protocol_default_is_closed_and_app_uses_the_l15_gate(self):
+        data = strip_comments(read(L02 / 'L02DiscoverData.swift'))
+        self.assertIn('var l02ClubHostingOpen: Bool { get }', between(data, 'public protocol L02DiscoverData', '\n}\n'))
+        self.assertIn('var l02ClubHostingOpen: Bool { false }', between(data, 'public extension L02DiscoverData {', '\n}\n'))
+        live = strip_comments(read(APP / 'CheinDataL02DiscoverLive.swift'))
+        body = between(live, 'var l02ClubHostingOpen: Bool {', '\n    }\n')
+        self.assertIn('return L15SettingsLive.clubHostingOpen(session)', body)
+        settings = strip_comments(read(APP / 'CheinDataL15SettingsLive.swift'))
+        self.assertIn('static func clubHostingOpen(_ session: AppSession) -> Bool {', settings)
+
+
 if __name__ == '__main__':
     unittest.main()

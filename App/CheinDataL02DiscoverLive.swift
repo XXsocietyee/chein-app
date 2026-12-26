@@ -18,6 +18,12 @@ import L02Discover
 
     var l02SignedIn: Bool { session?.account != nil }
 
+    /// The same gate as Settings and the Clubs ＋ menu (`L15SettingsLive.clubHostingOpen`).
+    var l02ClubHostingOpen: Bool {
+        guard let session else { return false }
+        return L15SettingsLive.clubHostingOpen(session)
+    }
+
     // MARK: 首页 rails + stream
 
     func l02HomeSection(_ section: L02LiveSection) async -> CheinLoad<[L02LiveCard]> {
