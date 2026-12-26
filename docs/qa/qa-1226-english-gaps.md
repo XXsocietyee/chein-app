@@ -3,6 +3,34 @@
 Branch `qa/1226-english-gaps`, cut from `origin/ui/batch-1222-b32`. Source reading only: no build, no simulator, no product
 server. App code and catalogs were not changed. Pictures: none (no page changed).
 
+## Refresh on batch 34 (2026-12-26, `c2c59fb381`)
+
+| Finding | Status | By |
+| --- | --- | --- |
+| H-U1-01 address +86 | **repaired** | `34ca3042b3` (#1444) |
+| H-U1-02 merchant sign-up only through WeChat | **repaired**: a US build says it is not open there | `5f0c0b1583` (#1515) |
+| H-U1-03 week strip | **repaired** | `0be6a86bd6` (#1446) |
+| H-U1-04 password page +86 | **repaired** | `7fec2b6866` (#1444) |
+| H-U1-05 "1 photos" | **repaired** | `09c875596b` (#1444) |
+| H-U3-04 "1 orders" | **repaired** | `e271cc9884` (#1465) |
+| H-U3-08 "2025/3/4" | **repaired** | `4c6aa043d0` (#1465) |
+| H-G3 K11 address | **repaired** | `5e2fe2f9c1` (#1454) |
+| H-U3-02 seat hand-over, mainland mobile only (P2) | open: `CheinUI/Sources/L05Journey/L05JourneySeatsData.swift:230` | |
+| H-U2-01 Chinese ID for theme publishing (P2) | open: `CheinUI/Sources/L18Publish/TopicEditorScreen.swift:1168-1181` | |
+| H-G4 two sheet titles (P2) | open: `CheinUI/Sources/L20Play/Hub.swift:318`, `Kits.swift:164` | |
+| H-U2-02, H-U2-03, H-U2-04, H-U3-05, H-U3-06, H-U3-07, H-G5, H-G6, H-G7 (P3) | open | |
+| H-U3-01, H-G1, H-G2 | samples only (see the lead's correction), unchanged | |
+
+S4 still holds: `tools/check_locale_format.py` fails with 10 files and the plural of H-G7. It is not part of the ratchet.
+
+**The check was wrong in one place and is repaired.** The ratchet on bare Chinese literals reported 11 files. All of
+them have English, in forms the scanner did not know: the English picked by a condition
+(`C("\(n) 张", n == 1 ? "1 photo" : …)`), the `else` of `if lang == .en { … }`, a `let zhName` with its `let enName`, and a
+word list that is only compared with. The scanner now knows these forms, and only when the English side has no Chinese
+in it. Eight words that are never shown (marks looked for in a server sentence, report reasons sent to the server) are in
+`BARE_ALLOWED` with the reason. A test covers the new forms and their faulty twins. The baseline went down from 582 in
+140 files to 544 in 128 files; no entry went up. No new finding.
+
 ## How the app picks language, bundle and market (read first)
 
 - **Language**: `Core/AppPreferences.swift`. A stored choice (`preferences.language`) wins; with none the phone decides

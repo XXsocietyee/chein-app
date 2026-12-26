@@ -20,7 +20,9 @@ What this file adds:
                            check_english_copy only looks for Han characters.
   4. new bare Chinese      a ratchet on Chinese literals in CheinUI/Sources (the live player/host UI) that are not one of
                            the bilingual forms above (not a zh:/en: pair, a `lang == .en ?` branch, a table key, a
-                           compared value, a catalog key, a seal glyph, preview or DEBUG code). Counts per file may only
+                           compared value, a catalog key, a seal glyph, preview or DEBUG code). A pair counts also when
+                           its English is chosen by a condition (`"\\(n) 张", n == 1 ? "1 photo" : …`), stands in the first
+                           branch of an `if lang == .en { … } else { … }`, or in the `en…` twin of a `let zh…`. Counts per file may only
                            go down (english-gaps-1226-baseline.json); a new file must have none.
 
 ALLOWED: right as it is, with the reason. KNOWN_OPEN: real gaps reported in docs/qa/qa-1226-english-gaps.md; delete the
@@ -353,6 +355,65 @@ KEY_PREFIX = re.compile(
 LANG_WORDS = re.compile(r'\blang\b|\benglish\b|\bisEnglish\b|\.en\b|\bzh\b|\bisChinese\b|\bchinese\b')
 
 
+# The English side of a pair picked by a condition: `"已关注" : "已取消关注", next ? "Following" : "Unfollowed"`.
+CHOSEN_ENGLISH = re.compile(r'\s*,\s*(?:en:\s*)?[^",?\n]{1,60}\?\s*"[^"\n\u3400-\u9fff]*"\s*:\s*"[^"\n\u3400-\u9fff]*"')
+# The last word of a list that is only compared with: `["审核中", "已结束"].contains(status)`.
+COMPARED_LIST = re.compile(r'\s*\]\s*\.contains\(')
+ENGLISH_BRANCH = re.compile(r'\bif\s+lang\s*==\s*\.en\s*\{')
+
+# (file, text): reason. Words that are never drawn: read in a server sentence, or sent to the server.
+BARE_ALLOWED = {
+    ('CheinUI/Sources/L09ClubOffice/CheckinScan.swift', '重复验票'): 'mark looked for in the server refusal, never shown',
+    ('CheinUI/Sources/L09ClubOffice/CheckinScan.swift', '超时'): 'mark looked for in the server refusal, never shown',
+    ('CheinUI/Sources/L09ClubOffice/CheckinScan.swift', '不属于'): 'mark looked for in the server refusal, never shown',
+    ('CheinUI/Sources/L09ClubOffice/CheckinScan.swift', '不支持'): 'mark looked for in the server refusal, never shown',
+    ('CheinUI/Sources/L17Topics/TopicReviews.swift', '垃圾广告'): 'report reason sent to the server; the menu row has its pair',
+    ('CheinUI/Sources/L17Topics/TopicReviews.swift', '不实内容'): 'report reason sent to the server; the menu row has its pair',
+    ('CheinUI/Sources/L17Topics/TopicReviews.swift', '辱骂攻击'): 'report reason sent to the server; the menu row has its pair',
+    ('CheinUI/Sources/L17Topics/TopicReviews.swift', '其他原因'): 'report reason sent to the server; the menu row has its pair',
+}
+
+
+def closing_brace(src, brace):
+    """Index of the `}` that closes `src[brace]`; braces inside string literals do not count."""
+    depth, i = 0, brace
+    while i < len(src):
+        if src[i] == '"':
+            try:
+                i = swift.read_string(src, i)[2]
+            except IndexError:
+                return len(src)
+            continue
+        depth += {'{': 1, '}': -1}.get(src[i], 0)
+        if depth == 0:
+            return i
+        i += 1
+    return len(src)
+
+
+def chinese_branches(src):
+    """Spans of the `else { … }` of every `if lang == .en { … }` whose English branch has words and no Chinese."""
+    spans = []
+    for match in ENGLISH_BRANCH.finditer(src):
+        end = closing_brace(src, match.end() - 1)
+        other = re.match(r'\}\s*else\s*\{', src[end:end + 40])
+        english = src[match.end():end]
+        if other and '"' in english and not HAN.search(english):
+            start = end + other.end()
+            spans.append((start, closing_brace(src, start - 1)))
+    return spans
+
+
+def english_twin(src, line, end):
+    """`let zhName = … "下一期"` with `let enName = … "Next edition"` in the three lines after it."""
+    name = re.match(r'\s*let zh([A-Z]\w*)\b', line)
+    if not name:
+        return False
+    following = '\n'.join(src[end:].split('\n')[1:4])
+    twin = re.search(r'^\s*let en' + name.group(1) + r'\b[^\n]*"[^\n]*$', following, re.M)
+    return bool(twin) and not HAN.search(twin.group())
+
+
 TABLE_ENTRY = re.compile(r'"((?:[^"\\\n]|\\.)*)"\s*:\s*"((?:[^"\\\n]|\\.)*)"')
 
 
@@ -369,6 +430,7 @@ def translated_texts(sources):
 def bare_chinese(src, translated=frozenset()):
     """Chinese literals in one blanked source that are none of the bilingual or non-shown forms."""
     lines = src.split('\n')
+    branches = chinese_branches(src)
     found = []
     for token in swift.TOKEN.finditer(src):
         if token.group().startswith('/'):
@@ -379,12 +441,16 @@ def bare_chinese(src, translated=frozenset()):
             continue
         if not HAN.search(text) or text in translated:
             continue
-        before, after = src[max(0, token.start() - 80):token.start()], src[end:end + 40]
+        before, after = src[max(0, token.start() - 80):token.start()], src[end:end + 160]
         line = lines[line_of(src, token.start()) - 1]
         if (re.search(r'(?:zh|zhHans|chinese)\s*:\s*$', before) or re.search(r'en\s*:\s*$', before)
                 or re.match(r'\s*,\s*(?:en:\s*)?#*"', after)            # ("中文", "English") helpers
                 or re.match(r'\s*(?:==|!=)', after) or re.search(r'(?:==|!=|case\s|hasPrefix\(|hasSuffix\(|contains\(|range\(of:\s*)$', before)
                 or re.match(r'\s*:\s*#*"', after)                        # ["中文": "English"] tables
+                or CHOSEN_ENGLISH.match(after)
+                or COMPARED_LIST.match(after)
+                or any(a <= token.start() < b for a, b in branches)
+                or english_twin(src, line, end)
                 or KEY_PREFIX.search(before)                             # a catalog key: checked by part 2
                 or LANG_WORDS.search(line)                               # a line that branches on the language
                 or len(text) == 1                                        # seal / avatar glyph
@@ -394,13 +460,16 @@ def bare_chinese(src, translated=frozenset()):
     return found
 
 
-def bare_counts():
+def bare_counts(allowed_seen=None):
     counts = {}
     sources = [(rel, src) for rel, src in swift_sources(['CheinUI/Sources'])
                if not rel.endswith('Catalog.swift')]  # page catalogues for the review host, not shown to players
     translated = translated_texts(sources)
     for rel, src in sources:
-        number = len(bare_chinese(src, translated))
+        texts = bare_chinese(src, translated)
+        if allowed_seen is not None:
+            allowed_seen.update((rel, text) for text in texts if (rel, text) in BARE_ALLOWED)
+        number = sum((rel, text) not in BARE_ALLOWED for text in texts)
         if number:
             counts[rel] = number
     return counts
@@ -447,10 +516,12 @@ class EnglishGaps1226(unittest.TestCase):
     def test_no_new_bare_chinese_literals_in_live_ui(self):
         with open(BASELINE, encoding='utf-8') as handle:
             baseline = json.load(handle)['files']
-        grown = [(rel, number, baseline.get(rel, 0)) for rel, number in sorted(bare_counts().items())
+        seen = set()
+        grown = [(rel, number, baseline.get(rel, 0)) for rel, number in sorted(bare_counts(seen).items())
                  if number > baseline.get(rel, 0)]
         self.assertEqual([], grown, 'new Chinese literals without English (file, now, baseline); give them a '
                          'zh/en pair or a catalog key:\n' + describe(grown))
+        self.assertEqual([], sorted(set(BARE_ALLOWED) - seen), 'BARE_ALLOWED entries no longer found: delete them')
 
     def test_scanners_see_a_gap(self):
         self.assertEqual({1: 'integer', 2: 'object'}, arguments('%1$lld/%#@x@', {'x': {'argNum': 2, 'formatSpecifier': '@'}}))
@@ -458,6 +529,18 @@ class EnglishGaps1226(unittest.TestCase):
         sample = swift.blank_comments('let a = "这句没有英文"\nlet b = CheinCopy(zh: "有", en: "Yes")\n'
                                       'Text(lang == .en ? "Hi" : "你好")\n')
         self.assertEqual(['这句没有英文'], bare_chinese(sample))
+        paired = swift.blank_comments(
+            'let a = C("\\(n) 张", n == 1 ? "1 photo" : "\\(n) photos")\n'
+            'toast(on ? "已开启" : "已关闭", on ? "On" : "Off")\n'
+            'if ["审核中", "已结束"].contains(status) { }\n'
+            'if lang == .en {\n  parts = ["Nearby"]\n} else {\n  parts = ["附近"]\n}\n'
+            'let zhName = name ?? "下一期"\nlet enName = name ?? "Next edition"\n')
+        self.assertEqual([], bare_chinese(paired))
+        gaps = swift.blank_comments(
+            'let a = C("\\(n) 张", n == 1 ? "一张" : "\\(n) photos")\n'
+            'if lang == .en {\n  parts = ["近处"]\n} else {\n  parts = ["附近"]\n}\n'
+            'let zhName = name ?? "下一期"\nlet other = 1\n')
+        self.assertEqual({'\\() 张', '近处', '附近', '下一期'}, set(bare_chinese(gaps)) - {'一张'})
         self.assertEqual('', without_previews('#Preview {\n  Text("中文")\n}\n').strip())
 
 
