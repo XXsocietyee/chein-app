@@ -33,5 +33,12 @@ class Words(unittest.TestCase):
             self.assertNotRegex(read(path), r'"[^"\n]*mobile number', path.name)
         self.assertIn('C("请输入 11 位手机号", "Enter an 11-digit phone number")', read(L15 / "ParticipantPhone.swift"))
 
+class WithdrawIsOneWord(unittest.TestCase):
+    def test_the_roam_question_and_its_button_say_withdraw(self):
+        page = read(L15 / "PrivacyScreen.swift")
+        self.assertIn('C("撤回漫游定位授权？", "Withdraw Roam location access?")', page)
+        for chinese, english in re.findall(r'C\("([^"]*撤回[^"]*)", "([^"]*)"\)', page):
+            self.assertNotRegex(english, r"(?i)revok", chinese)
+
 if __name__ == "__main__":
     unittest.main()

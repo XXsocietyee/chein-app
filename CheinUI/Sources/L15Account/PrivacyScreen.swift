@@ -569,7 +569,7 @@ struct PrivacyScreen: View {
                 hub.say(C("开始漫游时会再次询问", "We'll ask again when you start Roam"), haptic: .light)
             } else {
                 deck.dialog(
-                    C("撤回漫游定位授权？", "Revoke Roam location access?"),
+                    C("撤回漫游定位授权？", "Withdraw Roam location access?"),
                     message: C("撤回后，漫游不再记录轨迹，已记录的轨迹仍保留在漫游护照里", "After withdrawing, Roam stops recording routes. Recorded routes stay in your roam passport"),
                     confirm: C("撤回", "Withdraw"),
                     destructive: true
