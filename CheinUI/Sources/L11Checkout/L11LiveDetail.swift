@@ -527,6 +527,25 @@ struct L11LiveDetailPage: View {
     private func t(_ zh: String, _ en: String) -> String { L11TextPair.text(lang, zh: zh, en: en) }
 }
 
+/// QA-570: the server names an event's type in Chinese only. The English page shows the types it has a word for and
+/// leaves out the others; the Chinese page shows them as sent.
+enum L11LiveCategory {
+    static let english: [String: String] = [
+        "城市漫步": "City walk", "城市定向": "City Orienteering", "自由探索": "Free Explore", "展览": "Exhibition",
+        "咖啡": "Coffee", "餐饮": "Dining", "书店": "Bookstore", "文创": "Creative goods", "酒吧": "Bar",
+    ]
+
+    static func text(_ category: String?, _ lang: CheinLang) -> String? {
+        guard let category, lang == .en else { return category }
+        let words: [String] = category.components(separatedBy: " · ").compactMap { (word: String) -> String? in
+            if let known = english[word] { return known }
+            let han: Bool = word.unicodeScalars.contains { (0x3400...0x9FFF).contains($0.value) }
+            return han || word.isEmpty ? nil : word
+        }
+        return words.isEmpty ? nil : words.joined(separator: " · ")
+    }
+}
+
 enum L11LiveStageWord {
     static func word(_ stage: L11LiveStage, server: String?, lang: CheinLang) -> String {
         switch stage {
@@ -570,7 +589,7 @@ struct L11LiveActivityBody: View {
             L11PaperHero(picture: "", seal: L11LiveStageWord.seal(activity.name), title: activity.name, sub: activity.dateText,
                          coverURL: activity.coverURL) {
                 L11Kicker(status: L11LiveStageWord.word(activity.stage, server: activity.statusText, lang: lang),
-                          tone: L11LiveStageWord.tone(activity.stage), words: [activity.category].compactMap { $0 },
+                          tone: L11LiveStageWord.tone(activity.stage), words: [L11LiveCategory.text(activity.category, lang)].compactMap { $0 },
                           stacksAtAccessibilitySize: true)
             } meta: {
                 EmptyView()
@@ -713,7 +732,7 @@ struct L11LiveOfficialBody: View {
                          coverURL: event.coverURL) {
                 L11Kicker(status: showsSignedUp ? t("已报名", "Signed up") : L11LiveStageWord.word(event.stage, server: nil, lang: lang),
                           tone: showsSignedUp ? CheinPaper.coral : L11LiveStageWord.tone(event.stage),
-                          words: [t("城瘾官方", "Chein official")] + [event.category].compactMap { $0 },
+                          words: [t("城瘾官方", "Chein official")] + [L11LiveCategory.text(event.category, lang)].compactMap { $0 },
                           stacksAtAccessibilitySize: true)
             } meta: {
                 // HTML zzz-r2-1219f.js :196-197: kicker 状态 · 城瘾官方 · 分类; the date and the pin city in the meta row.

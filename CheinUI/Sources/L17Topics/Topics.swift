@@ -598,7 +598,7 @@ struct L17TopicDetail: View {
     private var topicLine: CheinCopy {
         let count = L17Data.chapters.count
         guard count > 0 else { return L17Copy("\(topic.city.zh) · \(topic.type.zh)", "\(topic.city.en) · \(topic.type.en)") }
-        return L17Copy("\(topic.city.zh) · \(topic.type.zh) · \(count) 章", "\(topic.city.en) · \(topic.type.en) · \(count) chapters")
+        return L17Copy("\(topic.city.zh) · \(topic.type.zh) · \(count) 章", "\(topic.city.en) · \(topic.type.en) · \(count) \(count == 1 ? "chapter" : "chapters")")
     }
 
     /// A live topic whose route has no chapters yet.
@@ -2253,7 +2253,7 @@ struct L17BuySheet: View {
         guard L17Live.isLive else { return [L17Copy("3 章", "3 chapters"), L17Copy("约 4 小时", "About 4 hours"), L17Copy("3.2 公里", "3.2 km"), L17Copy("中途可暂停", "Pause anytime")] }
         var out: [CheinCopy] = []
         let count = L17Data.chapters.count
-        if count > 0 { out.append(L17Copy("\(count) 章", "\(count) chapters")) }
+        if count > 0 { out.append(L17Copy("\(count) 章", "\(count) \(count == 1 ? "chapter" : "chapters")")) }
         if topic.hours > 0 { out.append(L17Copy("约 \(topic.hours) 小时", "About \(topic.hours) hours")) }
         return out
     }
@@ -2604,7 +2604,7 @@ struct L17CheckoutSheet: View {
                     VStack(alignment: .leading, spacing: 6) {
                         L17Text(topic.title, style: .title3, weight: .bold)
                         HStack(spacing: 6) {
-                            ForEach([topic.type, L17Copy("\(L17Data.chapters.count) 章", "\(L17Data.chapters.count) chapters"), topic.city], id: \.zh) { pill in
+                            ForEach([topic.type, L17Copy("\(L17Data.chapters.count) 章", "\(L17Data.chapters.count) \(L17Data.chapters.count == 1 ? "chapter" : "chapters")"), topic.city], id: \.zh) { pill in
                                 L17Text(pill, style: .caption)
                                     .padding(.horizontal, L17Metric.tight)
                                     .padding(.vertical, 2)
