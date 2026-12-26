@@ -361,3 +361,8 @@ private func allIn13Coupon(_ id: String, status: L13CouponState = .ready, notSta
     #expect(session.orders.map(\.id) == ["8101", "8102", "8103"])
     #expect(session.undo == nil)
 }
+
+@Test func anUnknownOrderStatusHasItsOwnWords() {
+    #expect(L13OrderStatus.unknown.text.zh == "状态待确认")
+    #expect(L13OrderStatus.unknown.text.zh != L13OrderStatus.inProgress.text.zh)
+}
