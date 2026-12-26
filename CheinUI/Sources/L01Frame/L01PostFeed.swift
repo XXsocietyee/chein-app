@@ -1764,6 +1764,7 @@ private struct L01FeedViewer: View {
     @State private var codes: [Int: String] = [:]
     @State private var saving = false
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dynamicTypeSize) private var typeSize
     @GestureState private var drag: CGFloat = 0
 
     init(pictures: [String], start: Int, share: L01ShareTarget?, close: @escaping () -> Void, report: (() -> Void)?) {
@@ -1842,7 +1843,7 @@ private struct L01FeedViewer: View {
             .offset(y: drag)
             .scaleEffect(reduce ? 1 : 1 - min(0.15, drag / 1600))
             .animation(drag == 0 && !reduce ? CheinMotion.swipeBackCancel : nil, value: drag)
-            HStack(spacing: CheinRadius.s) {
+            footLayout {
                 if let picture {
                     pill(saveTitle, icon: "square.and.arrow.down") { save(picture) }
                         .disabled(saving)
@@ -1876,6 +1877,11 @@ private struct L01FeedViewer: View {
                     }
                 }
         )
+    }
+
+    /// 保存图片 and 转发 side by side; under each other at the accessibility sizes, where the row is wider than the screen.
+    private var footLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: CheinRadius.s))
     }
 
     private var saveTitle: String { CheinCopy(zh: "保存图片", en: "Save image").text(lang) }

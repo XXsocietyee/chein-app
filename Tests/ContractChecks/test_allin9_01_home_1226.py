@@ -66,6 +66,11 @@ class Posts(unittest.TestCase):
         self.assertIn("private var stacksHeader: Bool { typeSize >= .xxLarge }", header)
         self.assertNotIn("isAccessibilitySize", header)
 
+    def test_the_buttons_of_the_photo_viewer_stack_at_the_largest_text(self):
+        viewer = part(frame("L01PostFeed.swift"), "private struct L01FeedViewer: View {", "// MARK: - 帖文 rows and pages")
+        self.assertIn("footLayout {", viewer)
+        self.assertIn("AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: CheinRadius.s))", viewer)
+
 
 class SignIn(unittest.TestCase):
     def test_the_terms_have_the_name_of_their_page(self):
