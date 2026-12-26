@@ -49,5 +49,17 @@ class ButtonStyleTarget(unittest.TestCase):
         self.assertIn("minHeight: fullWidth ? fullHeight : nil", body)
 
 
+class CapsuleStyleTitles(unittest.TestCase):
+    """As CheinCapsuleInset for the kit's capsule buttons: a black title outside the white capsule is not seen."""
+
+    def test_a_grown_title_stays_inside_the_round_ends(self):
+        body = part("CheinDefaultsKit.swift", "private struct CheinButtonBody: View")
+        self.assertIn("guard kind != .text, typeSize.isAccessibilitySize else { return 0 }", body)
+        self.assertIn("max(0, CheinFormMetrics.fieldInset - padding.leading)", body)
+        self.assertLess(body.index(".padding(.horizontal, roundEnds)"), body.index(".background(fill"))
+        style = part("CheinPlaySkin.swift", "public struct CheinPaperButtonStyle")
+        self.assertLess(style.index(".modifier(CheinCapsuleInset(base: 16))"), style.index(".background("))
+
+
 if __name__ == "__main__":
     unittest.main()

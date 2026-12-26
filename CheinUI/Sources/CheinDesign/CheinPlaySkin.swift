@@ -307,7 +307,7 @@ public struct CheinPaperButtonStyle: ButtonStyle {
         configuration.label
             .font(.chein(.body, weight: .semibold))
             .foregroundStyle(prominent ? CheinPaper.ground : CheinPaper.ink)
-            .padding(.horizontal, 16)
+            .modifier(CheinCapsuleInset(base: 16))
             .frame(maxWidth: .infinity, minHeight: 52)
             .background(prominent ? CheinPaper.cream : CheinPaper.fill, in: Capsule())
             .contentShape(Capsule())
