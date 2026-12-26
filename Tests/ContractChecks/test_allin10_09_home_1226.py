@@ -81,6 +81,13 @@ class SavedSignIn(unittest.TestCase):
         self.assertLess(load.index("await provider.l01Roam()"), load.index(late))
         self.assertLess(load.index(late), load.index("await provider.l01Passport()"))
 
+    def test_home_and_roam_wait_as_long_as_the_sign_in_read(self):
+        self.assertIn("configuration.timeoutIntervalForResource = 30", (ROOT / "Core/AuthService.swift").read_text(encoding="utf-8"))
+        self.assertIn("while !data.l01HomeReady, waits < 140 {", frame("L01HomeA1.swift"))
+        settled = part(live(), "private func settled<Value", "for _ in 0..<2 {")
+        self.assertIn("while !session.restorationFinished, waits < 350 {", settled)
+        self.assertIn("nanoseconds: 100_000_000)", settled)
+
 
 class Roam(unittest.TestCase):
     def test_events_that_were_not_read_are_not_none(self):

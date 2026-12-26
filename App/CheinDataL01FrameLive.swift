@@ -415,12 +415,12 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
     // MARK: 模板
 
     /// QA-569: a tab opened at launch asks before the saved sign-in is confirmed. The answer then belongs to a viewer who
-    /// is gone and is dropped, which is no failure to show. Waits for the restored session (at most 10 s, as 首页 does),
+    /// is gone and is dropped, which is no failure to show. Waits for the restored session (at most 35 s, as 首页 does),
     /// and reads again when the viewer changed during the read.
     private func settled<Value: Sendable>(_ read: @MainActor () async -> CheinLoad<Value>) async -> CheinLoad<Value> {
         guard let session else { return await read() }
         var waits = 0
-        while !session.restorationFinished, waits < 100 {
+        while !session.restorationFinished, waits < 350 {
             if Task.isCancelled { return .loading }
             waits += 1
             try? await Task.sleep(nanoseconds: 100_000_000)
