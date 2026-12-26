@@ -182,9 +182,11 @@ struct PrivacyYourDataGroup: View {
                 }
             }
             if model.failed {
-                AccountBanner(tone: .failure, text: C("使用数据设置未更新", "Usage data setting not updated"), actionTitle: C("重试", "Try again"), busy: model.saving) {
+                AccountBanner(tone: .plain, text: C("使用数据设置未更新", "Usage data setting not updated"), actionTitle: C("重试", "Try again"), busy: model.saving, glyph: "exclamationmark.triangle") {
                     set(!model.usageOn)
                 }
+                // `.pad > .banner`: 32 pt from the edge.
+                .padding(.horizontal, CheinSpace.side)
             }
         }
     }
@@ -215,7 +217,7 @@ struct PrivacyYourDataGroup: View {
                     .disabled(model.saving)
             }
         }
-        .padding(.vertical, (62 - CheinHit.minimum) / 2)
+        .padding(.vertical, (62 - CheinHit.minimum) / 2 + PrivacyMetrics.twoLine)
         .frame(minHeight: 56)
         .padding(.horizontal, 18)
     }

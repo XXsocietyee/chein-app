@@ -70,6 +70,22 @@ struct AccountDetailCell: View {
     }
 }
 
+/// 隐私保护 as the approved page renders it (402 pt wide).
+enum PrivacyMetrics {
+    /// A row with two lines is 70 pt high; the kit's switch row with two lines is 66.
+    static let twoLine: CGFloat = 2
+    /// The rows drawn here stand on 62 pt.
+    static let rowPad: CGFloat = 4
+    /// `.member-media .btn.small`: 36 pt capsules, 18 pt at the sides.
+    static let smallButton: CGFloat = 36
+    static let smallSide: CGFloat = 18
+    /// `.r5a .chip`: 26 pt high, 12 pt at the sides.
+    static let chipHeight: CGFloat = 26
+    static let chipSide: CGFloat = 12
+    /// `.member-cbox`: the 22 pt ring starts at the page margin, inside its 44 pt target.
+    static let ringInset: CGFloat = 11
+}
+
 struct PrivacyScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var hub: AccountHub
@@ -125,7 +141,7 @@ struct PrivacyScreen: View {
                         consentBody
                         if phase == "agree-error" {
                             AccountBanner(
-                                tone: .failure,
+                                tone: .plain,
                                 text: C("同意记录失败，请检查网络后重试", "Couldn't record your consent. Check your network and try again"),
                                 detail: C("保存失败，请重试", "Save failed. Please try again"),
                                 actionTitle: C("重试", "Retry"),
@@ -133,10 +149,11 @@ struct PrivacyScreen: View {
                             ) {
                                 withAnimation(CheinMotion.glass) { phase = "submitting" }
                             }
+                            .padding(.horizontal, CheinSpace.side)
                             .padding(.top, CheinRadius.xs)
                         }
-                        consentBar
-                            .padding(.top, CheinRadius.xs)
+                        // At the accessibility sizes the agreement and its buttons end the page, as on 账号注销.
+                        if typeSize.isAccessibilitySize { consentBar }
                     } else if phase == "signed-out" {
                         AccountStatus(
                             systemImage: "person",
@@ -154,6 +171,13 @@ struct PrivacyScreen: View {
                     } else if showsManage {
                         manageBody
                     }
+                }
+            }
+            // `.dock-legal`: the agreement and the two buttons stay at the bottom.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if consent && !typeSize.isAccessibilitySize {
+                    consentBar
+                        .cheinBottomFade(overlapping: CheinFormMetrics.buttonGap)
                 }
             }
         }
@@ -194,71 +218,76 @@ struct PrivacyScreen: View {
     }
 
     private var consentBody: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            AccountGroup(rise: 0) {
-                purpose(C("位置信息", "Location info"), C("首页城市、附近内容、到点打卡、现场玩法和漫游记录", "Home city, nearby results, check-ins, on-site play and roam records"), C("使用相关功能时才申请。漫游或城市定向进行中，锁屏后仍会记录；漫游暂停或结束、定向结束后停止。只有你开启共享，其他玩家才能看到你的位置。", "Requested when you use a related feature. A roam or City Orienteering game you started keeps recording with the screen locked, until you pause or finish the roam or the game ends. Other players see your location only if you turn on sharing."), C("已了解位置信息用途", "Got it: how location info is used"), "mappin.circle.fill")
-                purpose(C("相机与相册", "Camera and photos"), C("上传头像、探索作品和打卡照片", "Upload avatars, showcase and check-in photos"), C("只读取你选中的照片", "Reads only the photos you select"), C("已了解相机与相册用途", "Got it: how camera and photos are used"), "camera.fill")
-                purpose(C("手机号", "Phone number"), C("账号登录与活动联系", "Sign-in and event contact"), C("不会向其他玩家展示", "Won't be shown to other players"), C("已了解手机号用途", "Got it: how your phone number is used"), "iphone.gen3")
+        AccountGroup(rise: 0) {
+            purpose(C("位置信息", "Location info"), C("首页城市、附近内容、到点打卡、现场玩法和漫游记录", "Home city, nearby results, check-ins, on-site play and roam records"), C("使用相关功能时才申请。漫游或城市定向进行中，锁屏后仍会记录；漫游暂停或结束、定向结束后停止。只有你开启共享，其他玩家才能看到你的位置。", "Requested when you use a related feature. A roam or City Orienteering game you started keeps recording with the screen locked, until you pause or finish the roam or the game ends. Other players see your location only if you turn on sharing."), C("已了解位置信息用途", "Got it: how location info is used"), "mappin.circle.fill")
+            purpose(C("相机与相册", "Camera and photos"), C("上传头像、探索作品和打卡照片", "Upload avatars, showcase and check-in photos"), C("只读取你选中的照片", "Reads only the photos you select"), C("已了解相机与相册用途", "Got it: how camera and photos are used"), "camera.fill")
+            purpose(C("手机号", "Phone number"), C("账号登录与活动联系", "Sign-in and event contact"), C("不会向其他玩家展示", "Won't be shown to other players"), C("已了解手机号用途", "Got it: how your phone number is used"), "iphone.gen3")
+        }
+        .padding(.top, 4)
+    }
+
+    /// `.member-cbox`: the ring at the page margin, the sentence with its two links beside it.
+    private var agreementRow: some View {
+        HStack(alignment: .top, spacing: 0) {
+            Button {
+                toggleAgreement()
+            } label: {
+                // proto .member-cbox i: 22 pt ring at 35 % white; on = link-blue disc with a white tick.
+                ZStack {
+                    Circle()
+                        .stroke(CheinColor.textPrimary.opacity(agreed ? 0 : 0.35), lineWidth: 1.5)
+                    Circle()
+                        .fill(CheinColor.accent)
+                        .scaleEffect(agreed ? 1 : 0.4)
+                        .opacity(agreed ? 1 : 0)
+                    Image(systemName: "checkmark")
+                        .font(.chein(.caption, weight: .bold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .scaleEffect(agreed ? 1 : 0.4)
+                        .opacity(agreed ? 1 : 0)
+                }
+                .frame(width: CheinRadius.card, height: CheinRadius.card)
+                .animation(CheinMotion.pop, value: agreed)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
-            .padding(.top, 4)
-            HStack(alignment: .top, spacing: 0) {
-                Button {
-                    toggleAgreement()
-                } label: {
-                    // proto .member-cbox i: 22 pt ring at 35 % white; on = link-blue disc with a white tick.
-                    ZStack {
-                        Circle()
-                            .stroke(CheinColor.textPrimary.opacity(agreed ? 0 : 0.35), lineWidth: 1.5)
-                        Circle()
-                            .fill(CheinColor.accent)
-                            .scaleEffect(agreed ? 1 : 0.4)
-                            .opacity(agreed ? 1 : 0)
-                        Image(systemName: "checkmark")
-                            .font(.chein(.caption, weight: .bold))
-                            .foregroundStyle(CheinColor.primaryText)
-                            .scaleEffect(agreed ? 1 : 0.4)
-                            .opacity(agreed ? 1 : 0)
-                    }
-                    .frame(width: CheinRadius.card, height: CheinRadius.card)
-                    .animation(CheinMotion.pop, value: agreed)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            .buttonStyle(LanePressStyle())
+            .accessibilityLabel(Text(hub.text(C("我已阅读并同意", "I have read and agree"))))
+            .accessibilityAddTraits(agreed ? .isSelected : [])
+            WrappingRow(spacing: 4, rowSpacing: 0) {
+                Button(action: toggleAgreement) {
+                    Text(hub.text(C("我已阅读并同意", "I have read and agree")))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(LanePressStyle())
-                .accessibilityLabel(Text(hub.text(C("我已阅读并同意", "I have read and agree"))))
-                .accessibilityAddTraits(agreed ? .isSelected : [])
-                WrappingRow(spacing: 4, rowSpacing: 0) {
-                    Button(action: toggleAgreement) {
-                        Text(hub.text(C("我已阅读并同意", "I have read and agree")))
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(minHeight: CheinHit.minimum)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(LanePressStyle())
-                    // The box before it says the same words and its state: VoiceOver reads one of the two.
-                    .accessibilityHidden(true)
-                    Button { hub.go(CheinLink.to("legal"), params: ["type": "service"]) } label: {
-                        Text(hub.text(C("《用户服务协议》", "“Terms of Service”")))
-                            .font(.chein(.footnote, weight: .medium))
-                            .foregroundStyle(CheinColor.accent)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(minHeight: CheinHit.minimum, alignment: .leading)
-                    }
-                    .buttonStyle(LanePressStyle())
-                    Button(action: openGuide) {
-                        Text(hub.text(C("《隐私保护指引》", "“Privacy Guidelines”")))
-                            .font(.chein(.footnote, weight: .medium))
-                            .foregroundStyle(CheinColor.accent)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(minHeight: CheinHit.minimum, alignment: .leading)
-                    }
-                    .buttonStyle(LanePressStyle())
+                // The box before it says the same words and its state: VoiceOver reads one of the two.
+                .accessibilityHidden(true)
+                Button { hub.go(CheinLink.to("legal"), params: ["type": "service"]) } label: {
+                    Text(hub.text(C("《用户服务协议》", "“Terms of Service”")))
+                        .font(.chein(.caption))
+                        .underline()
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: CheinHit.minimum, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .buttonStyle(LanePressStyle())
+                Button(action: openGuide) {
+                    Text(hub.text(C("《隐私保护指引》", "“Privacy Guidelines”")))
+                        .font(.chein(.caption))
+                        .underline()
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                }
+                .buttonStyle(LanePressStyle())
             }
-            .padding(.horizontal, CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        // The ring starts at the page margin inside its 44 pt target.
+        .padding(.leading, -PrivacyMetrics.ringInset)
     }
 
     private func purpose(_ title: CheinCopy, _ sub: CheinCopy, _ detail: CheinCopy, _ outcome: CheinCopy, _ icon: String) -> some View {
@@ -299,7 +328,7 @@ struct PrivacyScreen: View {
                     AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("用当前位置确定首页城市", "Set your home city from your location"), systemImage: "mappin", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, reading: livePrivacyUnread, locked: savingHomeCity, save: homeCitySave)
                         .fontWeight(.medium)
                         .lineSpacing(3)
-                        .padding(.vertical, AccountMetrics.hair)
+                        .padding(.vertical, PrivacyMetrics.twoLine)
                         .disabled(!homeCityReady)
                 }
                 if showsNearbySwitch {
@@ -309,15 +338,15 @@ struct PrivacyScreen: View {
                         AccountToggleRow(title: C("附近的人位置分享", "Location sharing with people nearby"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Location sharing with people nearby off"), reading: livePrivacyUnread, locked: savingNearby, save: nearbySave)
                             .fontWeight(.medium)
                             .lineSpacing(3)
-                            .padding(.vertical, AccountMetrics.hair)
+                            .padding(.vertical, PrivacyMetrics.twoLine)
                             .disabled(!nearbyReady)
                     }
                 }
                 roamRow
-                    .padding(.vertical, AccountMetrics.hair)
+                    .padding(.vertical, PrivacyMetrics.rowPad)
             }
             if let locationError {
-                AccountBanner(tone: .failure, text: locationError, actionTitle: C("重试", "Retry"), busy: ["loc", "nearby", "roam"].contains(busyID ?? "")) {
+                AccountBanner(tone: .plain, text: locationError, actionTitle: C("重试", "Retry"), busy: ["loc", "nearby", "roam"].contains(busyID ?? ""), glyph: "exclamationmark.triangle") {
                     // Live: 重试 sends the change that failed once more; it never only hides the message.
                     if phase == "presence-error", L15SettingsSource.data != nil {
                         turnNearbyOff()
@@ -334,10 +363,12 @@ struct PrivacyScreen: View {
                         }
                     }
                 }
+                // `.pad > .banner`: 32 pt from the edge.
+                .padding(.horizontal, CheinSpace.side)
             }
-            // proto privacy `.group-foot`.
+            // proto privacy `.group-foot`: 16 pt under the rows, 8 under a message.
             AccountFoot(text: C("仅在你使用地图、打卡或轨迹时申请", "Asked only when you use maps, check-ins or tracks"))
-                .padding(.top, -CheinSpace.cardGap)
+                .padding(.top, locationError == nil ? -CheinSpace.cardGap : -CheinSpace.cardGap - AccountMetrics.hair)
             PrivacyYourDataGroup(model: yourData, state: phase)
             if showsMedia {
                 AccountSectionTitle(title: C("我的待审媒体", "My media pending review"))
@@ -346,41 +377,48 @@ struct PrivacyScreen: View {
             if !showsMedia {
                 EmptyView()
             } else if mediaPhase == "media-error" {
-                AccountBanner(
-                    tone: .failure,
-                    text: C("媒体列表加载失败，请重试", "Couldn't load your media. Try again"),
-                    actionTitle: C("刷新", "Refresh"),
-                    busy: busyID == "media"
-                ) {
-                    if L15SettingsSource.data != nil {
-                        reloadLiveMedia()
-                        return
+                // In the media card, as the HTML draws it.
+                AccountGroup(rise: 2) {
+                    AccountBanner(
+                        tone: .plain,
+                        text: C("媒体列表加载失败，请重试", "Couldn't load your media. Try again"),
+                        actionTitle: C("刷新", "Refresh"),
+                        busy: busyID == "media",
+                        glyph: "exclamationmark.triangle"
+                    ) {
+                        if L15SettingsSource.data != nil {
+                            reloadLiveMedia()
+                            return
+                        }
+                        afterSettle("media") {
+                            withAnimation(CheinMotion.pop) { phase = "normal" }
+                        }
                     }
-                    afterSettle("media") {
-                        withAnimation(CheinMotion.pop) { phase = "normal" }
-                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.vertical, AccountMetrics.tight)
                 }
             } else if mediaPhase == "media-denied" {
-                Text(hub.text(C("当前账号暂不能读取本人媒体，请刷新重试", "Can't show your media right now. Refresh to try again")))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity)
-                    .padding(CheinSpace.side)
+                mediaLine(C("当前账号暂不能读取本人媒体，请刷新重试", "Can't show your media right now. Refresh to try again"))
             } else if mediaPhase == "media-empty" {
-                AccountGroup {
-                    Text(hub.text(C("暂无已上传媒体", "No media uploaded")))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .multilineTextAlignment(.center)
+                mediaLine(C("暂无已上传媒体", "No media uploaded"))
+            } else if mediaPhase == "media-loading" {
+                AccountGroup(rise: 2) {
+                    AccountSpinner()
                         .frame(maxWidth: .infinity)
                         .padding(CheinSpace.side)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(hub.text(C("正在加载", "Loading"))))
             } else if !media.isEmpty {
                 // QA-477: the card comes with its rows. An empty card has no width, so it grew sideways and cut every status.
                 AccountGroup(rise: 2) {
                     ForEach(media) { item in
+                        if item.id != media.first?.id {
+                            // `.member-media + .member-media::before`: a hairline from the row's own margin.
+                            Rectangle().fill(CheinPaper.line).frame(height: AccountMetrics.rule / 2)
+                                .padding(.leading, CheinSpace.side)
+                                .accessibilityHidden(true)
+                        }
                         mediaRow(item)
                             .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
@@ -418,6 +456,19 @@ struct PrivacyScreen: View {
                 withdrawRow
             }
             .padding(.bottom, CheinSpace.sectionTop)
+        }
+    }
+
+    /// `.member-end` in the media card: one centred 12 pt line.
+    private func mediaLine(_ copy: CheinCopy) -> some View {
+        AccountGroup(rise: 2) {
+            Text(hub.text(copy))
+                .font(.chein(.caption))
+                .foregroundStyle(CheinPaper.ink3)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .padding(CheinSpace.side)
         }
     }
 
@@ -479,7 +530,7 @@ struct PrivacyScreen: View {
         }
         .frame(minHeight: CheinSpace.rowHeight)
         .padding(.horizontal, 18)
-        .padding(.vertical, AccountMetrics.hair)
+        .padding(.vertical, PrivacyMetrics.rowPad)
     }
 
     private func turnNearbyOff() {
@@ -602,8 +653,9 @@ struct PrivacyScreen: View {
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum - AccountMetrics.hair)
-                        .padding(.horizontal, CheinSpace.side)
+                        // `.btn.small`: 36 pt high, 18 pt at the sides; the whole row takes the tap.
+                        .frame(minHeight: PrivacyMetrics.smallButton)
+                        .padding(.horizontal, PrivacyMetrics.smallSide)
                         .background(CheinColor.secondaryFill, in: Capsule())
                 }
             }
@@ -644,7 +696,6 @@ struct PrivacyScreen: View {
     }
 
     private func mediaRow(_ item: MediaItem) -> some View {
-        let color = item.statusColor
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: AccountMetrics.tight))
             : AnyLayout(HStackLayout(spacing: AccountMetrics.tight))
@@ -668,17 +719,19 @@ struct PrivacyScreen: View {
                 // At accessibility sizes the status stands under the line; beside it both had a few characters per line.
                 AccountRowLayout.line(typeSize, spacing: 4).callAsFunction {
                     Text(hub.text(item.line))
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .font(.chein(.footnote, weight: .bold))
+                        .foregroundStyle(CheinPaper.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    // `.r5a .chip`: one neutral look for every status; the word tells them apart.
                     Text(hub.text(item.status))
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(color)
+                        .font(.chein(.caption, weight: .medium))
+                        .foregroundStyle(CheinPaper.ink)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, AccountMetrics.hair)
+                        .padding(.horizontal, PrivacyMetrics.chipSide)
                         .padding(.vertical, 4)
-                        .background(color.opacity(0.14), in: Capsule())
+                        .frame(minHeight: PrivacyMetrics.chipHeight)
+                        .background(CheinPaper.fill, in: Capsule())
                 }
                 .accessibilityElement(children: .combine)
                 if let reason = item.reason {
@@ -687,7 +740,8 @@ struct PrivacyScreen: View {
                         .foregroundStyle(CheinColor.destructive)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                WrappingRow(spacing: AccountMetrics.stackGap) {
+                // 36 pt capsules in 44 pt targets, so the lines need no room of their own between them.
+                WrappingRow(spacing: AccountMetrics.stackGap, rowSpacing: 0) {
                     if !item.live {
                     small(C("本人预览", "Your preview"), of: item) {
                         if item.symbol == "cube" {
@@ -739,16 +793,18 @@ struct PrivacyScreen: View {
         return Button(action: action) {
             HStack(spacing: AccountMetrics.hair) {
                 Text(hub.text(title))
-                    .font(.chein(.caption, weight: .semibold))
+                    .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 if spinning {
                     AccountSpinner(color: CheinColor.textPrimary, size: CheinRadius.s + 2)
                 }
             }
-            .frame(minHeight: CheinHit.minimum)
-            .padding(.horizontal, AccountMetrics.tight)
+            .padding(.horizontal, PrivacyMetrics.smallSide)
+            .frame(minHeight: PrivacyMetrics.smallButton)
             .background(CheinColor.secondaryFill, in: Capsule())
+            .frame(minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
         }
         .buttonStyle(LanePressStyle())
         .disabled(spinning)
@@ -768,52 +824,49 @@ struct PrivacyScreen: View {
         }
     }
 
+    /// `.dock-legal`: the agreement, 同意并继续, and 暂不同意 under it.
     private var consentBar: some View {
         let ready = agreed && phase != "submitting"
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: AccountMetrics.tight))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: CheinRadius.xs + 2))
-        return VStack(alignment: .leading, spacing: AccountMetrics.tight) {
-            layout {
-                Button {
-                    if phase == "submitting" { phase = "pending" }
-                    deck.dialog(
-                        C("暂不同意？", "Decline for now?"),
-                        message: C("不同意将无法使用定位、上传等功能，你可以稍后在设置中重新授权", "If you decline, location, upload and similar features won't work. You can re-authorize later in Settings"),
-                        confirm: C("暂不同意", "Not now")
-                    ) {
-                        L15SettingsSource.data?.privacyDecline()
-                        hub.back()
+        return VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            agreementRow
+            if phase == "submitting" {
+                AccountSpinner(color: CheinColor.primaryText, size: CheinRadius.m + 2)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .background(CheinColor.primaryFill.opacity(AccountMetrics.dim), in: Capsule())
+            } else {
+                CheinButton(hub.text(C("同意并继续", "Agree and continue"))) {
+                    guard phase == "pending" || phase == "agree-error" else { return }
+                    if agreed {
+                        consentNote = nil
+                        withAnimation(CheinMotion.glass) { phase = "submitting" }
+                    } else {
+                        consentNote = hub.text(C("请先阅读并同意《用户服务协议》和《隐私保护指引》", "Read and agree to the Terms of Service and the Privacy Guidelines first"))
+                        hub.pulse(.warning)
                     }
-                } label: {
-                    Text(hub.text(C("暂不同意", "Not now")))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .padding(.horizontal, AccountMetrics.tight)
-                        .background(CheinColor.secondaryFill, in: Capsule())
                 }
-                .buttonStyle(LanePressStyle())
-                if phase == "submitting" {
-                    AccountSpinner(color: CheinColor.primaryText, size: CheinRadius.m + 2)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .background(CheinColor.primaryFill.opacity(AccountMetrics.dim), in: Capsule())
-                } else {
-                    CheinButton(hub.text(C("同意并继续", "Agree and continue"))) {
-                        guard phase == "pending" || phase == "agree-error" else { return }
-                        if agreed {
-                            consentNote = nil
-                            withAnimation(CheinMotion.glass) { phase = "submitting" }
-                        } else {
-                            consentNote = hub.text(C("请先阅读并同意《用户服务协议》和《隐私保护指引》", "Read and agree to the Terms of Service and the Privacy Guidelines first"))
-                            hub.pulse(.warning)
-                        }
-                    }
-                    .opacity(ready ? 1 : AccountMetrics.dim)
-                }
+                .opacity(ready ? 1 : AccountMetrics.dim)
             }
+            Button {
+                if phase == "submitting" { phase = "pending" }
+                deck.dialog(
+                    C("暂不同意？", "Decline for now?"),
+                    message: C("不同意将无法使用定位、上传等功能，你可以稍后在设置中重新授权", "If you decline, location, upload and similar features won't work. You can re-authorize later in Settings"),
+                    confirm: C("暂不同意", "Not now")
+                ) {
+                    L15SettingsSource.data?.privacyDecline()
+                    hub.back()
+                }
+            } label: {
+                Text(hub.text(C("暂不同意", "Not now")))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .padding(.horizontal, AccountMetrics.tight)
+                    .background(CheinColor.secondaryFill, in: Capsule())
+            }
+            .buttonStyle(LanePressStyle())
             if let consentNote {
                 Text(consentNote)
                     .font(.chein(.footnote))
@@ -823,7 +876,8 @@ struct PrivacyScreen: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, AccountMetrics.tight)
+        .padding(.top, CheinFormMetrics.buttonGap)
+        .padding(.bottom, CheinFormMetrics.dockBottom)
     }
 
     private var locationError: CheinCopy? {
@@ -907,15 +961,6 @@ private struct MediaItem: Identifiable {
     var symbol = "waveform"
     /// 审核暂不可用 can be sent again, same as 未通过.
     var canResubmit = false
-
-    var statusColor: Color {
-        switch tone {
-        case .failure: return CheinColor.destructive
-        case .warning: return CheinColor.warning
-        case .success: return CheinColor.success
-        case .muted: return CheinColor.textSecondary
-        }
-    }
 }
 
 extension MediaItem {
@@ -1005,8 +1050,10 @@ extension PrivacyScreen {
         guard !Task.isCancelled else { return }
         // A switch that was saved while this read was on its way holds the newer value: read again.
         guard before == writes, !savingHomeCity, !savingNearby else {
-            if livePrivacy != nil { return }
-            return await loadLive()
+            guard livePrivacy != nil else { return await loadLive() }
+            // The media list still needs its own answer, or it would wait for ever.
+            if liveMediaState == .loading { await loadLiveMedia(data) }
+            return
         }
         livePrivacy = settings
         hub.homeCity = settings.homeCity ?? false
@@ -1064,7 +1111,8 @@ extension PrivacyScreen {
         switch liveMediaState {
         case .failed: return "media-error"
         case .empty: return "media-empty"
-        case .loading, .rows: return "normal"
+        case .loading: return "media-loading"
+        case .rows: return "normal"
         }
     }
 
