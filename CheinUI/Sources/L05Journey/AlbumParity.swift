@@ -30,25 +30,13 @@ enum L05AlbBadgeArt {
         return list[index]
     }
 
-    /// The mini-program's `CODE_TO_GLYPH` (badge-wall/index.js): the server sends no picture for these badges, the page
-    /// owns their pins. The files are drawn by the mini-program's enamel-pin.js, in the gold of the approved HTML.
-    static let pinNames: [String: String] = [
-        "FIRST_STEP": "arrival", "TOPIC_CLEAR": "route", "ID_CITY_PROPOSAL": "proposal", "ID_FOUNDING_CIRCLE": "founding",
-        "ID_JOINED_CIRCLE": "joined", "ID_GATHERING": "gathering", "ID_FOLLOWED_PATH": "followed",
-        "ID_NEW_COMPANION": "companion", "ID_CITY_ALLIANCE": "alliance", "ID_CITY_LIT": "citylit", "ID_ROAM_FIRST": "roam"
-    ]
-
     /// City medals show their template's picture or the letter disc, as in the mini-program.
     static func pin(_ badge: L05JourneyBadgeLive) -> String? {
         guard badge.family != .city else { return nil }
-        let place = badge.code.hasPrefix("ROAM_POI_") && !badge.code.dropFirst(9).isEmpty
-            && badge.code.dropFirst(9).allSatisfy { ("0"..."9").contains($0) }
-        guard let name = pinNames[badge.code] ?? (place ? "citylit" : nil) else { return nil }
-        return file(name, locked: badge.locked)
+        return CheinBadgePin.path(code: badge.code, locked: badge.locked)
     }
 
-    private static let folder = "roam-journey/pins/"
-    private static func file(_ name: String, locked: Bool) -> String { folder + name + (locked ? "-l" : "") + ".webp" }
+    private static let folder = CheinBadgePin.folder
 
     /// A locked pin is drawn as thin lines already; it is not dimmed again.
     static func isLineArt(_ path: String) -> Bool { path.hasPrefix(folder) && path.hasSuffix("-l.webp") }
@@ -58,7 +46,7 @@ enum L05AlbBadgeArt {
         guard L05JourneyLiveCache.badges.isEmpty, CheinData.samplesAllowed, L05Badges.all.indices.contains(index) else { return nil }
         let names = ["arrival", "route", "etch", "etch", "citylit", "roam", "followed", "companion"]
         guard names.indices.contains(index) else { return nil }
-        return names[index] == "etch" ? folder + "etch.jpg" : file(names[index], locked: L05Badges.all[index].locked)
+        return names[index] == "etch" ? folder + "etch.jpg" : CheinBadgePin.file(names[index], locked: L05Badges.all[index].locked)
     }
 }
 

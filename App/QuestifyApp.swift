@@ -336,6 +336,11 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
     }
 }
 
+private struct OwnFaceNeed: Equatable {
+    let revision: UInt64
+    let wanted: Bool
+}
+
 @MainActor struct NativeSessionRoot: View {
     @ObservedObject var session: AppSession
     let language: String
@@ -354,7 +359,8 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
         let scope = phase == .active ? NativeSessionAvatar.scope(session, visibility) : nil
         CheinAppRoot(lang: CheinNativeUI.lang(language),
                      account: session.account.map {
-                         CheinCurrentAccount(id: $0.id, nickname: $0.nickname, avatarData: avatar?.data(for: scope, session: session))
+                         CheinCurrentAccount(id: $0.id, nickname: $0.nickname, avatarData: avatar?.data(for: scope, session: session),
+                                             avatarURL: $0.avatar, nicknameKnown: session.ownFaceKnown)
                      },
                      open: open,
                      destination: { path in
@@ -390,6 +396,11 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
                 if signedOut { _ = QuestAppIntentInbox.shared.take() }
             }
             .task { await session.bootstrap() }
+            // QA-517: the own name and photo, once for each sign-in; asked again in front while they are still unknown.
+            .task(id: OwnFaceNeed(revision: session.ownFaceRevision, wanted: phase == .active && session.account != nil && !session.ownFaceKnown)) {
+                guard phase == .active, session.account != nil, !session.ownFaceKnown else { return }
+                await session.loadOwnFace()
+            }
             .onAppear { visibility.appear(active: phase == .active) }
             .onChange(of: phase) { _, next in
                 visibility.scene(active: next == .active)
