@@ -23,6 +23,7 @@ struct PlayThemeMusicKey: Equatable {
     var circleModel: PlayCircleCoordinator? = nil
     var openingModel: PlayOpeningCompletionCoordinator? = nil
     var finishRouteModel: PlayFinishRouteRecommendationCoordinator? = nil
+    /// The activity page behind the nearby route card (MP `finish-route-recommendation.js`).
     var finishRouteDestination: ((Int) -> AnyView)? = nil
     var themeRecordsModel: PlayThemeRecordsCoordinator? = nil
     var backpackModel: PlayThemeBackpackCoordinator? = nil
@@ -74,6 +75,8 @@ struct PlayThemeMusicKey: Equatable {
     /// U08-01: the finish-screen result word comes from the server battle report, not local completion.
     @State private var finishReport: (any JourneyReportBinding)?
     @State private var finishShownFor: String?
+    /// The run whose pages may be open; a read that names another run closes them.
+    @State private var openRunID: Int?
     @State private var gatherCurtainClosed = false
     /// MP index.js:10458 / 10471: the medal page covers the finish when the whole topic is done; 「查看记录」 reveals it.
     @State private var finishMedalDismissed = false
@@ -235,7 +238,7 @@ struct PlayThemeMusicKey: Equatable {
         // L33 (mp: pages/play loadData keeps the route on an offline refresh): the last good read stays, read-only, with a retry.
         .safeAreaInset(edge: .top) {
             if model.showsLastGoodRead {
-                OfflineCapsule(onRetry: { if model.phase != .submitting { Task { await model.load() } } })
+                PlayKeptReadNotice(model: model)
                     .padding(.horizontal, CYSpacing.lg).accessibilityIdentifier("playx.lastGoodRead")
             }
         }
@@ -249,7 +252,7 @@ struct PlayThemeMusicKey: Equatable {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $selectedNode) { id in
             nodeDestination(id, opensHelp: hintNode == id,
-                            openClues: (backpackModel != nil || teamBackpackModel != nil) ? { selectedNode = nil; showBackpack = true } : nil)
+                            openClues: hasBackpack ? { selectedNode = nil; showBackpack = true } : nil)
                 .cyPushedChrome(domain: screenDomain)
         }
         .onChange(of: selectedNode) { _, id in if id == nil { hintNode = nil } }
@@ -458,7 +461,8 @@ struct PlayThemeMusicKey: Equatable {
             PlayBackgroundMusic.shared.startTheme(rawURL: model.snapshot?.result.topicAudioURL, enabled: PlaySoundSettings.shared.musicOn,
                                                   approvedHosts: approvedArtworkHosts, owner: musicLifetime.id)
         }
-        .task(id: model.snapshot?.result.teamID ?? model.snapshot?.result.topicID) {
+        .task(id: model.phase == .loading ? nil : model.snapshot?.result.teamID ?? model.snapshot?.result.topicID) {
+            if model.isRereading { return }
             if let next = teamPoolModel?(0) {
                 next.onPoolUpdated = { _ in }
                 await next.load()
@@ -499,6 +503,8 @@ struct PlayThemeMusicKey: Equatable {
             guard model.gameplayMode == .cityOrientation, old == .active, new == .completed,
                   model.hasCurrentMediaSnapshot, finishShownFor != model.identity else { return }
             finishShownFor = model.identity
+            // The stop sheet stays open through the read: it says 已打卡 and its own button opens the result.
+            guard cityPunchNode == nil else { return }
             // QA-457: the last stop can be opened from the route map. A cover raised under that page waits for 返回, so the
             // map leaves first and the result follows once the pop has settled.
             guard showRouteMap else { finishScreen = true; return }
@@ -508,6 +514,11 @@ struct PlayThemeMusicKey: Equatable {
                 try? await Task.sleep(for: .milliseconds(450))
                 if model.identity == finished { finishScreen = true }
             }
+        }
+        .onChange(of: model.snapshot?.route?.sessionID, initial: true) { _, run in
+            guard let run else { return }
+            if let openRunID, openRunID != run { closeRunPages() }
+            openRunID = run
         }
         .onChange(of: finishScreen) { _, shown in
             // MP chapter finish (`index.js:9039`): re-read `sessStats` for the 本局成绩 rank.
@@ -545,6 +556,12 @@ struct PlayThemeMusicKey: Equatable {
         .onChange(of: model.clock.phase, initial: true) { _, phase in syncCityRunTracking(phase) }
     }
 
+    /// Another run took this one's place (再玩一次, or started elsewhere): nothing opened for the old run stays open.
+    private func closeRunPages() {
+        cityPunchNode = nil; cityHintNode = nil; cityEndDialog = false
+        selectedNode = nil; nr2ReaderChapter = nil; showRouteMap = false; showBackpack = false; showPlayTools = false
+        stageSettlement = nil; finishScreen = false; finishShownFor = nil
+    }
     private func syncCityRunTracking(_ phase: PlayRunClock.Phase) {
         guard NativeR2Flags.cityOrientation, model.gameplayMode == .cityOrientation else { return }
         cityLocation.setRunActive(phase == .running || phase == .paused)
@@ -649,7 +666,7 @@ struct PlayThemeMusicKey: Equatable {
     /// The run panel sections. `native` (NativeR2Flags.cityOrientation) leaves out the current-goal card and the
     /// station rows, which the native run sheet replaces with its next-stop and legs sections.
     @ViewBuilder private func orientationSections(native: Bool) -> some View {
-            if NativeR2Flags.storyFlow, model.hasCurrentMediaSnapshot, let snapshot = model.snapshot, !model.chapterStories.isEmpty {
+            if NativeR2Flags.storyFlow, model.hasDisplayableRun, let snapshot = model.snapshot, !model.chapterStories.isEmpty {
                 NR2StoryRouteSections(snapshot: snapshot, coverURL: themeFacts?.coverURL,
                                       aiGenerated: themeFacts?.aiGenerated == true,
                                       cast: castModel?.config?.cast ?? [],
@@ -723,7 +740,7 @@ struct PlayThemeMusicKey: Equatable {
                     if let note = snapshot.result.timeNote { Text(verbatim: note).foregroundStyle(palette.textSecondary) }
                 }
                 if !model.available { Text("playx.disabled").accessibilityIdentifier("playx.disabled") }
-                if model.phase == .loading {
+                if model.phase == .loading, model.snapshot == nil {
                     // design-r2-play P10 + P42: one indicator carrying the page's words; the leaf keeps its identifier.
                     CYSkeleton(label: "designR2Play.run.loading")
                         .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
@@ -745,7 +762,7 @@ struct PlayThemeMusicKey: Equatable {
                         .foregroundStyle(palette.textSecondary).accessibilityIdentifier("playCompat.refused")
                 }
                 PlayResyncAction(model: model)
-                if model.hasCurrentMediaSnapshot, let notice = model.routeNotice { PlayRouteNoticeRow(notice: notice) }
+                if model.hasDisplayableRun, let notice = model.routeNotice { PlayRouteNoticeRow(notice: notice) }
                 if model.remoteRunSaveFailed { Label("playx.run.saveFailed", systemImage: "exclamationmark.triangle.fill").font(CYTypography.caption).foregroundStyle(palette.warning) }
             }
             // pp6: the MP bottom-card slot (reward drop, then the 通关 banner) follows the progress header.
@@ -754,7 +771,7 @@ struct PlayThemeMusicKey: Equatable {
             // F-05: the ordered stops follow the progress header (Template 6), so every visible stop is
             // reachable in the half-height panel instead of sitting below records and downloads.
             if !native, let snapshot = model.snapshot { stationsSection(snapshot) }
-            if let compatibility = model.compatibility, model.hasCurrentMediaSnapshot {
+            if let compatibility = model.compatibility, model.hasDisplayableRun {
                 PlayCompatibilitySection(compatibility: compatibility)
             }
             if let runTeamPool, runTeamPool.isVisible {
@@ -914,7 +931,7 @@ struct PlayThemeMusicKey: Equatable {
                         }
                             .accessibilityIdentifier("playx.backpack.open")
                     }
-                    if let teamBackpackModel {
+                    if let teamBackpackModel, isTeamRun {
                         NavigationLink("play.teamBackpack.title") { PlayTeamBackpackView(model: teamBackpackModel).playPushedRuntime(pushedRuntime) }
                             .accessibilityIdentifier("play.teamBackpack.open")
                     }
@@ -1195,7 +1212,8 @@ struct PlayThemeMusicKey: Equatable {
         Binding(get: { cityRunSheet && !cityRunSheetBlocked }, set: { shown in if shown { cityRunSheet = true } })
     }
     @ViewBuilder private var cityOrientationNative: some View {
-        let routeOpen = !model.unresolved && model.interactionContext != nil
+        // The button stays while the run is read again; the route page waits for the new read itself.
+        let routeOpen = !model.unresolved && (model.interactionContext != nil || model.isRereading)
             && model.snapshot.flatMap { PlayRouteMapPresentation(snapshot: $0) } != nil
         CityOrientationRunView(
             model: model, location: cityLocation, teammates: cityTeams, sheetShown: cityRunSheetBinding,
@@ -1264,7 +1282,7 @@ struct PlayThemeMusicKey: Equatable {
                 List {
                     // pp6 (MP pages/play/index.wxml `.rdrop` / `.banner`): the bottom-card slot leads the run panel.
                     runBottomCardSections
-                    if model.hasCurrentMediaSnapshot, !model.unresolved, let snapshot = model.snapshot,
+                    if model.hasDisplayableRun, !model.unresolved, let snapshot = model.snapshot,
                        let id = PlayTaskSummaryPresentation(snapshot: snapshot).currentNodeID,
                        let node = snapshot.visibleNodes.first(where: { $0.id == id }) {
                         CityOrientationNextStopSection(
@@ -1304,6 +1322,12 @@ struct PlayThemeMusicKey: Equatable {
                 onFinish: { cityPunchNode = nil; finishScreen = true },
                 onEnableLocation: { Self.openLocationSettings() },
                 makeExternalMaps: makeExternalMaps, mediaScope: mediaScope)
+            // The sheet covers the page's own notice, so a failed read is said here too.
+            .safeAreaInset(edge: .top) {
+                if model.showsLastGoodRead {
+                    PlayKeptReadNotice(model: model).padding([.horizontal, .top], CYSpacing.lg)
+                }
+            }
             .nativeR2SheetBackdropSource()
         }
         .nativeR2SheetBackdrop(isPresented: cityPunchNode != nil && !headsUp.triggersPaused)
@@ -1373,7 +1397,7 @@ struct PlayThemeMusicKey: Equatable {
     }
     /// design-r2-play P1: metres to the current stop, so the paused peek leads with a real value instead of "—".
     private var cityNextStopMeters: Double? {
-        guard model.hasCurrentMediaSnapshot, !model.unresolved, let snapshot = model.snapshot,
+        guard model.hasDisplayableRun, !model.unresolved, let snapshot = model.snapshot,
               let id = PlayTaskSummaryPresentation(snapshot: snapshot).currentNodeID,
               let node = snapshot.visibleNodes.first(where: { $0.id == id }) else { return nil }
         return cityLocation.distance(toLatitude: node.latitude, longitude: node.longitude)
@@ -1441,7 +1465,10 @@ struct PlayThemeMusicKey: Equatable {
             castEnding: castModel?.config.map { AnyView(CastEndingSection(config: $0, result: CastEndingResult(raw: model.castPayload))) },
             journalRows: snapshot.map(PlayJournal.rows(in:)),
             journalAttributes: snapshot.map(PlayJournal.attributes(in:)) ?? [],
-            finishLoop: finishLoop, routeDestination: finishRouteDestination,
+            // The finish loop names a topic; `finishRouteDestination` takes the activity of the nearby route card.
+            finishLoop: finishLoop, routeDestination: { topicID in
+                AnyView(MPParityDestination(route: .screen(page: "pages/topic/index/index", query: ["id": String(topicID)])))
+            },
             onClose: { finishScreen = false })
     }
     /// Design pass roam (P8): the badge collection for the first badge this run awarded, through the same
@@ -1467,7 +1494,7 @@ struct PlayThemeMusicKey: Equatable {
     /// The one current stop of a live run, for the play HUD (401:4731). nil while branches are a choice, before the
     /// read is current, after the run ends, or when the run is unresolved: then the floating area is the run primary.
     private var hudStop: (node: PlayNode, snapshot: PlaySnapshot)? {
-        guard model.gameplayMode == .cityOrientation, model.hasCurrentMediaSnapshot, !model.unresolved,
+        guard model.gameplayMode == .cityOrientation, model.hasDisplayableRun, !model.unresolved,
               model.clock.phase != .ended, let snapshot = model.snapshot,
               let id = PlayTaskSummaryPresentation(snapshot: snapshot).currentNodeID,
               let node = snapshot.visibleNodes.first(where: { $0.id == id }) else { return nil }
@@ -1478,7 +1505,7 @@ struct PlayThemeMusicKey: Equatable {
             PlayHUDView(node: hud.node, snapshot: hud.snapshot, elapsedSeconds: model.clock.elapsedSeconds,
                         onOpenStop: { selectedNode = hud.node.id },
                         onHint: { hintNode = hud.node.id; selectedNode = hud.node.id },
-                        onBackpack: (backpackModel != nil || teamBackpackModel != nil) ? { showBackpack = true } : nil,
+                        onBackpack: hasBackpack ? { showBackpack = true } : nil,
                         primary: { compactRunPrimary },
                         team: {
                             if let scope = playChannelScope {
@@ -1495,7 +1522,7 @@ struct PlayThemeMusicKey: Equatable {
     /// 游玩工具 menu.
     private var readerHUDContext: PlayReaderHUDContext {
         var backpackPage: (() -> AnyView)?
-        if backpackModel != nil || teamBackpackModel != nil {
+        if hasBackpack {
             backpackPage = { AnyView(backpackDestination.playPushedRuntime(pushedRuntime).cyPushedChrome(domain: screenDomain)) }
         }
         return PlayReaderHUDContext(
@@ -1523,7 +1550,8 @@ struct PlayThemeMusicKey: Equatable {
         let topic = model.snapshot?.result.topicID ?? 0
         let activity: Int
         if case .activity(let id) = model.scope { activity = id } else { activity = 0 }
-        return "\(topic)|\(activity)|\(Self.d20AttributeCount(model.snapshot))"
+        // Every finished reload reads the attributes again, as when the reload cleared the page.
+        return "\(topic)|\(activity)|\(Self.d20AttributeCount(model.snapshot))|\(model.phase == .loading)"
     }
     private static func d20AttributeCount(_ snapshot: PlaySnapshot?) -> Int {
         guard let snapshot else { return 0 }
@@ -1537,6 +1565,7 @@ struct PlayThemeMusicKey: Equatable {
     }
     /// GET `/api/play/character`. A missed read stays 属性暂时没有读到; an empty card hides the line.
     private func refreshAttributeHUD() async {
+        if model.isRereading { return }
         guard Self.d20AttributeCount(model.snapshot) > 0,
               let topicID = model.snapshot?.result.topicID, topicID > 0,
               let make = characterReadback else {
@@ -1569,13 +1598,14 @@ struct PlayThemeMusicKey: Equatable {
             attributeHUD = .failed
         }
     }
+    /// The run is played by a team: only then does a team backpack exist.
+    private var isTeamRun: Bool { (model.snapshot?.result.teamID ?? 0) > 0 }
+    private var hasBackpack: Bool { backpackModel != nil || (teamBackpackModel != nil && isTeamRun) }
     @ViewBuilder private var backpackDestination: some View {
-        if let teamBackpackModel, model.snapshot?.result.teamID ?? 0 > 0 {
+        if let teamBackpackModel, isTeamRun {
             PlayTeamBackpackView(model: teamBackpackModel)
         } else if let backpackModel {
             PlayThemeBackpackView(model: backpackModel, externalGamesEnabled: ExternalGameSessionRead.externalGamesOpen(baseURL: externalGameSession?.baseURL))
-        } else if let teamBackpackModel {
-            PlayTeamBackpackView(model: teamBackpackModel)
         }
     }
     /// Elapsed clock plus route map and end as glass controls (max three with the toolbar refresh).
@@ -1723,7 +1753,7 @@ struct PlayThemeMusicKey: Equatable {
     }
     /// Chapters whose visible places are all done and unlocked (the same rule as the 旅程记录 stage rows).
     private var doneChapterIDs: Set<Int> {
-        guard let snapshot = model.snapshot, model.hasCurrentMediaSnapshot else { return [] }
+        guard let snapshot = model.snapshot, model.hasDisplayableRun else { return [] }
         return Set(snapshot.result.chapters.compactMap { chapter in
             let nodes = snapshot.visibleNodes.filter { $0.chapterID == chapter.id }
             return !nodes.isEmpty && nodes.allSatisfy({ snapshot.isDone($0) && !snapshot.isLocked($0) }) ? chapter.id : nil
@@ -1924,6 +1954,8 @@ private struct RecordedAdvancedRestoreKey: Equatable {
     var makeTeamPool: ((Int) -> TeamPoolHintModel?)? = nil
     /// Opens another stop from the outcome card ("Next stop"); nil hides that shortcut.
     var openNode: ((Int) -> Void)? = nil
+    /// Opens a replacement stop the server approved for a refused arrival, on a page that offers no other way to a next stop.
+    var openReplacement: ((Int) -> Void)? = nil
     /// Opened from 提示 on the play HUD: the hint ladder sheet comes up once the ladder has loaded (no ladder: the
     /// stop's own hint rows are on the page).
     var opensHelp = false
@@ -2169,7 +2201,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                         { _ = Task { await device.capture(.location, interaction: .init(context: context, current: { model.interactionContext })) } }
                     },
                     onRefresh: { Task { await model.load() } },
-                    onOpenNode: openNode)
+                    onOpenNode: openNode ?? openReplacement)
             }
             // WP-02: the original-run guard appeal for this stop (kept across visits by owner and session).
             PlayGuardAppealSection(scope: model.scope, nodeID: nodeID, reference: guardReference, host: guardAppeal)
@@ -2362,7 +2394,9 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             .nativeR2SheetBackdrop(isPresented: nr2Result != nil)
             .modifier(JourneyCheckReviewPresentation(model: journey))
             // The optional check initially renders no rows, so its probe belongs to this stable host.
-            .task(id: [model.identity, node.map { String($0.id) }, (model.snapshot?.route?.sessionID).map(String.init), (model.snapshot?.route?.version).map(String.init), reachedForCheck ? "arrived" : nil]) {
+            // A reload starts it again when its answer is there; until then the stop keeps what it has.
+            .task(id: [model.identity, node.map { String($0.id) }, (model.snapshot?.route?.sessionID).map(String.init), (model.snapshot?.route?.version).map(String.init), reachedForCheck ? "arrived" : nil, model.phase == .loading ? "reading" : nil]) {
+                if model.isRereading { return }
                 if let node {
                     await loadHelp(node: node)
                     if opensHelp, !helpOpenedOnce, helpEnabled { helpOpenedOnce = true; showHelpPanel = true }
@@ -2379,9 +2413,10 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 if node != nil { journey?.updateNodeDone(done) }
             }
             // games-1223 #2: the server check (no journey coordinator) loads here; the id changes when the binding arrives.
-            .task(id: PlayCheckRuntimeLoader.id(nodeID: nodeID, routeSessionID: model.snapshot?.route?.sessionID,
+            .task(id: PlayCheckRuntimeLoader.id(nodeID: nodeID, routeSessionID: model.phase == .loading ? nil : model.snapshot?.route?.sessionID,
                                                  arrived: reachedForCheck,
                                                  binding: journey == nil ? runtimeGap : nil)) {
+                if model.isRereading { return }
                 let loaded = await PlayCheckRuntimeLoader.load(binding: journey == nil ? runtimeGap : nil, nodeID: nodeID,
                     routeSessionID: model.snapshot?.route?.sessionID, nodeDone: nodeDone)
                 guard !Task.isCancelled else { return }
@@ -2543,7 +2578,8 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 }
             }
         }
-        if sensorMayStart, node.sensorType == "audio_clip",
+        // A stop that is done takes no new recording.
+        if sensorMayStart, !nodeDone, node.sensorType == "audio_clip",
            let audioConfig = try? PlayAudioClipConfiguration(raw: model.extras[nodeID]?.sensorConfig ?? .null) {
             NavigationLink("playx.audioClip.title") {
                 PlayInteractionBoundContent(context: model.interactionContext) { issuedContext in
@@ -3082,9 +3118,40 @@ struct PlayReviewRefusalRow: View {
                                                   table: PlayReviewRefusal.table, locale: locale))
     }
 }
+/// The run on screen is an earlier read: why, and a way to read it again. Nothing on it can be sent meanwhile.
+@MainActor struct PlayKeptReadNotice: View {
+    let model: PlayExperienceCoordinator
+    var body: some View {
+        if model.lastGoodReadOffline {
+            OfflineCapsule(onRetry: reload)
+        } else {
+            HStack(spacing: CYSpacing.md) {
+                Text("roamRetained.readOnly").cyText(.meta).foregroundStyle(CYColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button("action.retry", action: reload)
+                    .cyText(.meta, weight: .semibold).foregroundStyle(CYColor.textPrimary)
+                    .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                    .contentShape(Rectangle())
+            }
+            .padding(.horizontal, CYSpacing.md)
+            .background(CYColor.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+        }
+    }
+    private func reload() { if model.phase != .submitting { Task { await model.load() } } }
+}
 struct PlayExperienceIssueView: View {
     let issue: PlayExperienceError
     @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.locale) private var locale
+    /// The server writes its reasons in Chinese. A Chinese page shows them; any other page shows our own line for a reason
+    /// we know, and nil (the general line) for the rest.
+    static func reason(_ message: String?, locale: Locale) -> String? {
+        guard let safe = PlayerSafeMessage.display(message) else { return nil }
+        if LocaleDisplay.isChinese(locale) { return safe }
+        let own = BackendErrorCatalog.sentence(code: nil, message: safe, language: .en)
+        return own == BackendErrorCatalog.generic.en ? nil : own
+    }
     static func showsReference(_ issue: PlayExperienceError) -> Bool {
         switch issue {
         case .unknownResult, .malformed, .rejected: return true
@@ -3096,7 +3163,7 @@ struct PlayExperienceIssueView: View {
             if case .rejected(let code, let message) = issue {
                 Label("playx.rejected", systemImage: "exclamationmark.circle").cyText(.cardTitle)
                 // r17 L23 / c7-P2-2: raw server text only when it is a player-facing sentence.
-                if let safe = PlayerSafeMessage.display(message) {
+                if let safe = Self.reason(message, locale: locale) {
                     Text(verbatim: safe).fixedSize(horizontal: false, vertical: true)
                 } else { Text("playx.error").fixedSize(horizontal: false, vertical: true) }
             } else if issue == .unauthorized {
@@ -3864,10 +3931,13 @@ struct PlayLeadGatherAvatars: View {
     let nodeID: Int
     /// 重新加载 asks `session.playExperience(for:)` again (a new identity re-evaluates the page).
     @State private var reloads = 0
+    /// The approved replacement opened in place of `nodeID`; Close still leads back to the route.
+    @State private var replacementID: Int?
 
     var body: some View {
         Group {
             if let model = session.playExperience(for: scope) {
+                let nodeID = replacementID ?? self.nodeID
                 let configuration = try? PlayStillnessConfiguration(raw: model.extras[nodeID]?.sensorConfig ?? .null)
                 PlayExperienceNodeView(nodeID: nodeID, model: model,
                     device: session.playDevice(scope: scope, nodeID: nodeID, lifetime: model.makeInteractionLifetime()),
@@ -3881,7 +3951,9 @@ struct PlayLeadGatherAvatars: View {
                     makeAudio: session.platformConsumers.audioFactory, makeExternalMaps: session.platformConsumers.mapsFactory,
                     approvedArtworkHosts: session.playKitArtworkHosts, makeSensorProvider: session.playKitSensorFactory,
                     spatialApproval: session.playKitSpatialApproval,
-                    makeTeamPool: { session.teamPoolHint(topicID: model.snapshot?.result.topicID, nodeID: $0, runTeamID: model.snapshot?.result.teamID) })
+                    makeTeamPool: { session.teamPoolHint(topicID: model.snapshot?.result.topicID, nodeID: $0, runTeamID: model.snapshot?.result.teamID) },
+                    openReplacement: { replacementID = $0 })
+                    .id(nodeID)
                 // QA-410: the stop's 检定 reads the same play-scope binding as `SessionPlayRuntimeView` (nil until the topic is known).
                 .environment(\.playRuntimeGap, PlayRuntimeGapBridge.binding(session: session, scope: scope, topicID: model.snapshot?.result.topicID))
                 .task { if model.snapshot == nil { await model.load() } }
@@ -3892,6 +3964,7 @@ struct PlayLeadGatherAvatars: View {
             }
         }
         .id(reloads)
+        .onChange(of: nodeID) { _, _ in replacementID = nil }
         .environment(\.nativePlatformRuntime, session.nativePlatformRuntime)
         // QA-093: a page pushed over this station (特殊玩法) hosts its own sheets; covering this page must not cancel them.
         .modifier(PlayNativeDeviceSheets(provider: session.playNativeDeviceProvider, onLeave: { session.playNativeDeviceProvider.cancel() }))
