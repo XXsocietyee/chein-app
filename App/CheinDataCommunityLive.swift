@@ -90,12 +90,13 @@ final class CheinCommunityLive: CheinCommunityData {
               let target = SquareDeletionTarget(post: post, comment: comment) else { return .failed(message: nil) }
         let deletion = SquarePlayerDeletionHost.coordinator(session)
         guard deletion.isAllowed(target) else { return .failed(message: nil) }
+        await settleEarlierDelete(deletion, before: target)
         deletion.prepare(target)
         await deletion.confirm()
         switch deletion.phase {
         case .done(target): return .done
         case .rejected(target, let message): return .failed(message: message)
-        case .unknown(target): return .unconfirmed
+        case .unknown(target): return await settleUnknownCommentDelete(target, deletion: deletion)
         default: return .failed(message: nil)
         }
     }
@@ -112,6 +113,7 @@ final class CheinCommunityLive: CheinCommunityData {
         guard post.id == postID, post.memberID == viewer, let target = SquareDeletionTarget(post: post) else { return .failed(message: nil) }
         let deletion = SquarePlayerDeletionHost.coordinator(session)
         guard deletion.isAllowed(target) else { return .failed(message: nil) }
+        await settleEarlierDelete(deletion, before: target)
         deletion.prepare(target)
         await deletion.confirm()
         switch deletion.phase {
@@ -137,6 +139,35 @@ final class CheinCommunityLive: CheinCommunityData {
             guard gone else { return .unconfirmed }
             deletion.resolveUnknown(stillPresent: false)
             return .done
+        }
+    }
+
+    /// A comment delete with no answer, read back the same way: not in the replies any more (or the post is gone) confirms
+    /// it, still there frees the shared coordinator, a failed read keeps it unconfirmed.
+    private func settleUnknownCommentDelete(_ target: SquareDeletionTarget, deletion: SquareDeletionCoordinator) async -> CheinSafetyResult {
+        guard let session, case .comment(let postID, let commentID, _) = target else { return .unconfirmed }
+        do {
+            let found = try await Self.findComment(commentID, route: SquareContentRoute(id: postID, generation: .communityV1),
+                                                   reader: session.squareReader)
+            guard deletion.phase == .unknown(target) else { return .unconfirmed }
+            let present: Bool = found.map { $0.lifecycle != "DELETED" } ?? false
+            deletion.resolveUnknown(stillPresent: present)
+            return present ? .unconfirmed : .done
+        } catch {
+            let gone: Bool = (error as? SquareReadFailure) == .unavailable || (error as? APIError) == .httpStatus(404)
+            guard gone, deletion.phase == .unknown(target) else { return .unconfirmed }
+            deletion.resolveUnknown(stillPresent: false)
+            return .done
+        }
+    }
+
+    /// An earlier delete whose read back failed still holds the one coordinator, which would refuse every other delete
+    /// without a reason: it is read back once more before the next one.
+    private func settleEarlierDelete(_ deletion: SquareDeletionCoordinator, before target: SquareDeletionTarget) async {
+        guard case .unknown(let earlier) = deletion.phase, earlier != target else { return }
+        switch earlier {
+        case .post(let postID, _): _ = await settleUnknownDelete(postID: postID)
+        case .comment: _ = await settleUnknownCommentDelete(earlier, deletion: deletion)
         }
     }
 

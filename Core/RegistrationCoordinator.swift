@@ -186,14 +186,14 @@ public final class RegistrationCoordinator {
         return records[id]?[activityID]
     }
 
-    /// Another event may be chosen while every other record of this account is unknown (QA-533 (c)); a running create
-    /// or a received response still holds the focus, as before.
+    /// Only a running create holds the focus. Another event may be chosen while a record is unknown (QA-533 (c)) or its
+    /// response has arrived (review 12-26): each event keeps its own record, so a finished sign-up blocks only itself.
     private func holdsFocus(accountID id: Int, except activityID: Int) -> Bool {
         guard let byActivity = records[id] else { return false }
         return byActivity.contains { (entry: (key: Int, value: SubmittedRecord)) -> Bool in
             guard entry.key != activityID else { return false }
-            if case .outcomeUnknown = entry.value.state { return false }
-            return true
+            if case .submitting = entry.value.state { return true }
+            return false
         }
     }
 
