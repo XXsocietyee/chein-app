@@ -109,8 +109,9 @@ import UIKit
         return try? RoamPassportHome(records: records).stamps
     }
 
+    /// In the language chosen in the app, not the phone's (`cheinLiveText`), as the neighbouring adapters.
     private func text(_ key: String) -> String {
-        appLocalized(String.LocalizationValue(key), locale: .current)
+        cheinLiveText(String.LocalizationValue(key))
     }
 
     // MARK: 设置
@@ -742,7 +743,7 @@ extension L15SettingsLive {
         } catch SquareGovernanceFailure.unknown, SquareGovernanceFailure.outcomeLocked {
             return .unconfirmed(message: text("mpd.postGov.unconfirmed"))
         } catch SquareGovernanceFailure.appealRefused(let message) {
-            if let message, Locale.current.language.languageCode?.identifier == "zh" { return .failed(message: message) }
+            if let message, cheinLiveIsChinese { return .failed(message: message) }
             return .failed(message: text("mpd.postGov.submitFailed"))
         } catch {
             return .failed(message: text("mpd.postGov.submitFailed"))

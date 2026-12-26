@@ -81,5 +81,14 @@ class ServerSentence(unittest.TestCase):
         self.assertIn("case .server(let text): return L05ServerLine.copy(text, or: Self.rateDenied)", settle)
 
 
+class SettingsLanguage(unittest.TestCase):
+    def test_the_adapter_speaks_the_language_of_the_app(self) -> None:
+        text = source("App/CheinDataL15SettingsLive.swift")
+        self.assertIn("cheinLiveText(String.LocalizationValue(key))", between(text, "private func text(_ key: String)", "\n    }\n"))
+        self.assertIn("if let message, cheinLiveIsChinese { return .failed(message: message) }", text)
+        self.assertNotIn("Locale.current", text)
+        self.assertNotIn("locale: .current", text)
+
+
 if __name__ == "__main__":
     unittest.main()
