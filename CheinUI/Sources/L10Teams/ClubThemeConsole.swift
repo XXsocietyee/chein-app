@@ -193,6 +193,8 @@ enum L10ConsoleRules {
 
     @Published private(set) var phase: Phase = .loading
     @Published private(set) var trend: Trend = .loading
+    /// A pull failed over a page that is already shown: the page stays and says so.
+    @Published private(set) var refreshFailed = false
     private var current: L10ConsoleKey?
     /// Each read's ticket: a pull of the same key overtakes an older read of it.
     private var ticket = 0
@@ -206,19 +208,27 @@ enum L10ConsoleRules {
         if !sameTheme {
             phase = .loading
             trend = .loading
+            refreshFailed = false
         }
         let result: L10ThemeConsoleResult = await data.themeConsole(clubID: key.clubID, topicID: key.topicID)
         guard !Task.isCancelled, mine == ticket,
               L10ConsoleRules.accepts(key, current: current, account: data.themeConsoleAccount) else { return }
         switch result {
-        case .loaded(let console): phase = .loaded(console)
+        case .loaded(let console):
+            phase = .loaded(console)
+            refreshFailed = false
         case .refused:
             phase = .refused
             trend = .hidden
             return
         case .failed(let offline):
-            phase = .failed(offline: offline)
-            trend = .hidden
+            if case .loaded = phase {
+                refreshFailed = true
+                if trend == .loading { trend = .hidden }
+            } else {
+                phase = .failed(offline: offline)
+                trend = .hidden
+            }
             return
         }
         let answer: L10ThemeTrendResult = await data.themeSignupTrend(clubID: key.clubID, topicID: key.topicID)
@@ -227,7 +237,8 @@ enum L10ConsoleRules {
         switch answer {
         case .loaded(let days): trend = .loaded(days)
         case .unavailable, .refused: trend = .hidden
-        case .failed(let offline): trend = .failed(offline: offline)
+        case .failed(let offline):
+            if case .loaded = trend { refreshFailed = true } else { trend = .failed(offline: offline) }
         }
     }
 
@@ -311,6 +322,10 @@ struct ClubThemeConsoleView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, CheinSpace.side)
             .accessibilityAddTraits(.isHeader)
+        if model.refreshFailed {
+            L10InlineError(title: CheinCopy(zh: "刷新失败，请重试", en: "Couldn’t refresh"),
+                           action: CheinCopy(zh: "重试", en: "Retry"), onAction: { retry() })
+        }
         numbers(console)
         trendSection
         sessions(console)
@@ -380,7 +395,6 @@ struct ClubThemeConsoleView: View {
             } else {
                 L10TrendBars(days: days)
                     .padding(.horizontal, CheinSpace.side)
-                L10Foot(copy: CheinCopy(zh: "按服务器日期统计", en: "Counted by the server’s date"))
             }
         }
     }

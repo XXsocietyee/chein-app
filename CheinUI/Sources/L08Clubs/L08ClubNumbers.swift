@@ -107,20 +107,28 @@ enum L08ClubNumbersRules {
     }
 
     @Published private(set) var phase: Phase = .idle
+    /// A pull failed over numbers already shown: they stay, with a 刷新失败 cell.
+    @Published private(set) var refreshFailed = false
     private var current: L08ClubNumbersKey?
 
     func load(_ key: L08ClubNumbersKey, data: any L08ClubNumbersData) async {
         let sameClub: Bool = current?.account == key.account && current?.clubID == key.clubID
         current = key
         // A pull of the same club keeps its numbers until the answer; another club or account starts empty.
-        if !sameClub || !Self.hasNumbers(phase) { phase = .loading }
+        if !sameClub || !Self.hasNumbers(phase) {
+            phase = .loading
+            refreshFailed = false
+        }
         let result: L08ClubNumbersResult = await data.clubNumbers(clubID: key.clubID)
         guard !Task.isCancelled,
               L08ClubNumbersRules.accepts(key, current: current, account: data.clubNumbersAccount) else { return }
         switch result {
-        case .loaded(let numbers): phase = .loaded(numbers)
+        case .loaded(let numbers):
+            phase = .loaded(numbers)
+            refreshFailed = false
         case .refused: phase = .refused
-        case .failed(let offline): phase = .failed(offline: offline)
+        case .failed(let offline):
+            if Self.hasNumbers(phase) { refreshFailed = true } else { phase = .failed(offline: offline) }
         }
     }
 
@@ -157,11 +165,12 @@ struct L08ClubNumbersCells: View {
                 ForEach(L08ClubNumbersRules.cells(numbers)) { (cell: L08ClubNumberCell) in
                     numberCell(cell)
                 }
+                if model.refreshFailed { retryCell(title: CheinCopy(zh: "刷新失败", en: "Couldn’t refresh")) }
             case .refused:
                 note(CheinCopy(zh: "仅主理人可查看", en: "Owner only"),
                      spoken: CheinCopy(zh: "概况仅主理人可查看", en: "Only the owner can view the overview"))
             case .failed(let offline):
-                retryCell(offline: offline)
+                retryCell(title: offline ? CheinCopy(zh: "网络未连接", en: "No connection") : CheinCopy(zh: "加载失败", en: "Couldn’t load"))
             }
         }
         .task(id: key) {
@@ -199,11 +208,8 @@ struct L08ClubNumbersCells: View {
             .accessibilityLabel(Text(spoken.text(lang)))
     }
 
-    private func retryCell(offline: Bool) -> some View {
-        let title: CheinCopy = offline
-            ? CheinCopy(zh: "网络未连接", en: "No connection")
-            : CheinCopy(zh: "加载失败", en: "Couldn’t load")
-        return Button {
+    private func retryCell(title: CheinCopy) -> some View {
+        Button {
             retries &+= 1
         } label: {
             VStack(spacing: CheinSpace.cardGap) {

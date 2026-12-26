@@ -5799,6 +5799,13 @@ final class AppSession: ObservableObject {
     private let clubService: ClubService?
     private let clubOperationsService: ClubOperationsService?
     private let clubGovernanceService: ClubGovernanceService?
+    /// The sign-up trend read (`api/registration/count_by_date`, a reviewed live route): this account, this host,
+    /// this one path. The server decides who may see the numbers.
+    @MainActor private static func participationTrendApproval(configuration: APIConfiguration, session: ClubGovernanceSession) -> OperationEndpointApproval? {
+        guard let actor = session.identity.accountID else { return nil }
+        return try? OperationEndpointApproval(baseURL: configuration.baseURL, namespace: session.storageNamespace,
+                                              accountID: actor, paths: ["api/registration/count_by_date"])
+    }
     private var currentClubGovernanceSession: ClubGovernanceSession? {
         guard let account, let token else { return nil }
         return try? ClubGovernanceSession(accountID: account.id, epoch: gate.currentStamp, token: token, storageNamespace: storageScope?.service ?? "")
@@ -7220,7 +7227,8 @@ final class AppSession: ObservableObject {
             clubService=ClubService(configuration:configuration,transport:transport)
             clubManagementService=ClubManagementService(configuration:configuration,transport:transport)
             clubOperationsService=ClubOperationsService(configuration:configuration,transport:transport)
-            clubGovernanceService=ClubGovernanceService(configuration:configuration,transport:transport)
+            clubGovernanceService=ClubGovernanceService(configuration:configuration,transport:transport,
+                participationTrendApproval: { _, club in Self.participationTrendApproval(configuration: configuration, session: club) })
             let avatarDispatch: (any ProfileAvatarDispatching)? = composition.reviewed?.playerWritesEnabled == true
                 ? ReviewedProfileAvatarDispatch { try await transport.send($0) } : nil
             profileEditService=ProfileEditService(configuration:configuration,transport:transport,avatarTransport:avatarDispatch)

@@ -275,7 +275,9 @@ extension L17TopicsLive: L17TopicReviewsData, L17TopicStopMapData {
         let owner: ContextualReviewCoordinator = host.coordinator(.topic(topicID))
         guard owner.writer.isConfigured else { return .unavailable }
         guard let expected: ContextualReviewSession = owner.writer.session else { return .signIn }
-        guard owner.canSubmit else {
+        // After a lost answer the same button sends again under the first request id: never a second review.
+        let resends: Bool = owner.canResend
+        guard owner.canSubmit || resends else {
             switch owner.state {
             case .unknown: return .unconfirmed
             case .acknowledged: return .already
@@ -284,12 +286,13 @@ extension L17TopicsLive: L17TopicReviewsData, L17TopicStopMapData {
         }
         var draft = ContextualReviewDraft(rating: rating, contents: text)
         draft.imageURLs = Array(photos.prefix(9))
-        guard draft.isValid else { return .refused }
-        await owner.submit(draft, expected: expected)
+        guard draft.isValid else { return .refused(reason: nil) }
+        if resends { await owner.resend(draft, expected: expected) } else { await owner.submit(draft, expected: expected) }
         guard owner.writer.session == expected else { return .unconfirmed }
         switch owner.state {
-        case .acknowledged: return .posted
-        case .rejected, .notSent: return .refused
+        case .acknowledged: return owner.keptEarlierReview ? .already : .posted
+        case .rejected: return .refused(reason: owner.refusalMessage ?? "")
+        case .notSent: return .refused(reason: nil)
         case .unknown, .idle, .submitting: return .unconfirmed
         }
     }

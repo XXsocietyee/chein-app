@@ -41,7 +41,15 @@ public struct ContextualReviewDraft: Equatable {
             (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 || $0 == 95
         }
     }
-    static func makeRequestID() -> String { UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased() }
+    static func makeRequestID() -> String { requestID(for: UUID()) }
+    /// The request id of one durable submission: its operation id without dashes, so the journal needs no new field.
+    static func requestID(for operationID: UUID) -> String { operationID.uuidString.replacingOccurrences(of: "-", with: "").lowercased() }
+    static func operationID(for requestID: String) -> UUID? {
+        guard requestID.count == 32 else { return nil }
+        var text = requestID
+        for offset in [20, 16, 12, 8] { text.insert("-", at: text.index(text.startIndex, offsetBy: offset)) }
+        return UUID(uuidString: text)
+    }
 }
 public struct ContextualReviewSession: Equatable {
     public let identity: ProfileReadIdentity
@@ -63,7 +71,14 @@ public struct ContextualReviewSession: Equatable {
     }
 
 }
-public enum ContextualReviewFailure: Error, Equatable { case notSent, rejected(Int), unknown }
+public enum ContextualReviewFailure: Error, Equatable {
+    case notSent, rejected(Int), unknown
+    /// A definitive refusal with the server's own sentence.
+    case refused(Int, String)
+    /// The server answered with this member's stored review of the target, but not the text just sent: for a resend
+    /// under the same request_id, the first send had arrived.
+    case storedDifferently
+}
 @MainActor public protocol ContextualReviewWriting {
     var isConfigured: Bool { get }
     var requiresDurableJournal: Bool { get }
@@ -109,13 +124,20 @@ extension ContextualReviewWriting {
 public enum ContextualReviewState: Equatable { case idle, submitting, acknowledged, notSent, rejected, unknown }
 /// Retained by the session factory across sheet dismissals. Each draft carries one request_id (PG-006),
 /// reused when the same draft is sent again; unknown outcomes stay locked by account+realm+target
-/// and are never blindly retried.
+/// and are never blindly retried. Only the person's own `resend` ends such a lock: it reuses the first
+/// request_id (the server keeps one row per id), so it cannot post twice.
 @MainActor public final class ContextualReviewCoordinator {
     public let target: ContextualReviewTarget
     public let writer: any ContextualReviewWriting
     private struct Key: Hashable { let owner: String }
     private var states: [Key: ContextualReviewState] = [:]
     private var requestIDs: [Key: (draft: ContextualReviewDraft, id: String)] = [:]
+    /// The server's sentence of the last refusal, for the account it was said to.
+    private var refusals: [Key: String] = [:]
+    /// The last resend found the first review already stored with another text.
+    private var kept: Set<Key> = []
+    public var refusalMessage: String? { writer.session.flatMap { refusals[Key(owner: $0.replayOwnerKey)] } }
+    public var keptEarlierReview: Bool { writer.session.map { kept.contains(Key(owner: $0.replayOwnerKey)) } ?? false }
     private let journal: (any OperationPendingJournal)?
     private var targetKey: String { "contextual-review|\(target.ownerType)|\(target.ownerID)" }
     public var state: ContextualReviewState {
@@ -130,6 +152,19 @@ public enum ContextualReviewState: Equatable { case idle, submitting, acknowledg
         return states[key] ?? .idle
     }
     public var canSubmit: Bool { writer.isConfigured && (!writer.requiresDurableJournal || journal != nil) && writer.session != nil && ![.submitting, .unknown, .acknowledged].contains(state) }
+    /// An unconfirmed review can be sent again under its first request_id, also after a relaunch.
+    public var canResend: Bool {
+        guard writer.isConfigured, state == .unknown, let session = writer.session else { return false }
+        return heldRequestID(session) != nil
+    }
+    private func heldRequestID(_ session: ContextualReviewSession) -> String? {
+        if let journal {
+            guard let record = try? journal.pending(ownerKey: session.replayOwnerKey, targetKey: targetKey),
+                  record.acknowledgedSteps == 0 else { return nil }
+            return ContextualReviewDraft.requestID(for: record.operationID)
+        }
+        return writer.requiresDurableJournal ? nil : requestIDs[Key(owner: session.replayOwnerKey)]?.id
+    }
     public init(target: ContextualReviewTarget, writer: any ContextualReviewWriting, journal: (any OperationPendingJournal)? = nil) {
         self.target = target; self.writer = writer; self.journal = journal
     }
@@ -137,9 +172,25 @@ public enum ContextualReviewState: Equatable { case idle, submitting, acknowledg
         guard canSubmit, draft.isValid, writer.session == expected else { return }
         let key = Key(owner: expected.replayOwnerKey)
         let stamped = stamp(draft, key: key)
-        var record = OperationPendingRecord(ownerKey: expected.replayOwnerKey, targetKey: targetKey)
+        let operationID = stamped.requestID.flatMap { ContextualReviewDraft.operationID(for: $0) } ?? UUID()
+        let record = OperationPendingRecord(operationID: operationID, ownerKey: expected.replayOwnerKey, targetKey: targetKey)
         do { try journal?.write(record) } catch { states[key] = .notSent; return }
-        states[key] = .submitting
+        await dispatch(stamped, record: record, key: key, expected: expected, resending: false)
+    }
+    /// The person's own second send after an unconfirmed answer: same request_id, so the server answers with the
+    /// review it already has or stores this one.
+    public func resend(_ draft: ContextualReviewDraft, expected: ContextualReviewSession) async {
+        guard canResend, draft.isValid, writer.session == expected, let id = heldRequestID(expected),
+              let operationID = ContextualReviewDraft.operationID(for: id) else { return }
+        let key = Key(owner: expected.replayOwnerKey)
+        var stamped = draft; stamped.requestID = id
+        let record = OperationPendingRecord(operationID: operationID, ownerKey: expected.replayOwnerKey, targetKey: targetKey)
+        await dispatch(stamped, record: record, key: key, expected: expected, resending: true)
+    }
+    private func dispatch(_ stamped: ContextualReviewDraft, record held: OperationPendingRecord, key: Key,
+                          expected: ContextualReviewSession, resending: Bool) async {
+        var record = held
+        states[key] = .submitting; refusals[key] = nil; kept.remove(key)
         do {
             let authorization = ContextualOperationAuthorization(command: .review(target, stamped), owner: expected.replayOwnerKey) {
                 guard let journal = self.journal else { return false }
@@ -148,12 +199,30 @@ public enum ContextualReviewState: Equatable { case idle, submitting, acknowledg
             try await writer.submit(stamped, target: target, session: expected, authorization: authorization)
             states[key] = writer.session == expected && !Task.isCancelled ? .acknowledged : .unknown
         } catch let error as ContextualReviewFailure {
-            switch error { case .notSent: states[key] = .notSent; case .rejected: states[key] = .rejected; case .unknown: states[key] = .unknown }
+            switch error {
+            // A resend that never left says nothing about the first send: its lock and request_id stay.
+            case .notSent: states[key] = resending ? .unknown : .notSent
+            case .rejected(let code):
+                states[key] = resending && !Self.provesNotStored(code: code, message: nil) ? .unknown : .rejected
+            case .refused(let code, let message):
+                if resending, !Self.provesNotStored(code: code, message: message) { states[key] = .unknown }
+                else { states[key] = .rejected; refusals[key] = message }
+            case .storedDifferently:
+                states[key] = resending ? .acknowledged : .unknown
+                if resending { kept.insert(key) }
+            case .unknown: states[key] = .unknown
+            }
         } catch { states[key] = .unknown }
         do {
             if states[key] == .acknowledged { requestIDs[key] = nil; record.acknowledgedSteps = 1; try journal?.write(record) }
             else if states[key] == .notSent || states[key] == .rejected { try journal?.clear(record) }
         } catch { states[key] = .unknown }
+    }
+    /// Whether the answer to a resend also settles the first send. The server looks the id up before it checks the
+    /// text, so its business refusal does; "still being submitted" (the first request is running), a sign-in or a rate
+    /// refusal does not, and the id has to stay.
+    static func provesNotStored(code: Int, message: String?) -> Bool {
+        code == 500 && message?.contains("提交中") != true
     }
     /// Same rating and text under the same owner reuse the first request_id; an edited draft gets a new one.
     private func stamp(_ draft: ContextualReviewDraft, key: Key) -> ContextualReviewDraft {
