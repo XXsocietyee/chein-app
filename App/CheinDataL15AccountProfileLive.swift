@@ -25,10 +25,14 @@ import SwiftUI
     private var uploadingPhotoID: String?
     /// A new participant whose answer never came: 重试保存 sends exactly this request again.
     private var openCreate: L15AOpenCreate?
+    /// A read that failed without a network path says so: 个人资料 and 参与人信息 have a page of their own for it.
+    private let path = L09DirectorPath()
 
     init(session: AppSession) {
         self.session = session
     }
+
+    private var readFailure: String { path.offline ? "offline" : "load" }
 
     var isSignedIn: Bool {
         guard let session else { return false }
@@ -202,7 +206,7 @@ import SwiftUI
             // This read shows the save whose answer never came: its photos are saved and wait no longer.
             retireMedia()
         }
-        guard fresh, let snapshot = coordinator.snapshot, snapshot.id == accountID else { return .failed(message: "load") }
+        guard fresh, let snapshot = coordinator.snapshot, snapshot.id == accountID else { return .failed(message: readFailure) }
         let phone: String
         switch snapshot.phoneDisplay {
         case .masked(let value): phone = value
@@ -630,7 +634,7 @@ import SwiftUI
         } catch {
             // Deleted on another device: 这位参与人已不存在, not a failure that 重新加载 could repair.
             if Self.isGone(error) { return .empty }
-            return .failed(message: "load")
+            return .failed(message: readFailure)
         }
     }
 
@@ -920,6 +924,10 @@ private struct L15AOpenCreate {
     /// A refused read: sign-in asked, no such player, or a failure to retry. Only an explicit 404 (status, envelope code
     /// or `SocialAccountFailure`) or `memberUnavailable` means no such player. An answer that cannot be read
     /// (`malformedResponse`) is a failure: no backend contract says an unknown id comes back as success with empty data.
+    /// QA-596: for a closed, disabled or unknown member `ApiUmsMemberController.getPublicUserInfo` answers HTTP 200 with
+    /// code 500 and one fixed sentence, so that sentence is the only sign.
+    static let memberGone = "用户不存在或不可用"
+
     static func load(_ error: Error) -> L15AMemberLoad {
         if let api = error as? APIError {
             switch api {
@@ -931,6 +939,7 @@ private struct L15AOpenCreate {
         if let failure = error as? SocialAccountFailure {
             switch failure {
             case .memberUnavailable: return .notFound
+            case .rejected(_, memberGone): return .notFound
             case .rejected(let code, _): return code == 401 ? .signedOut : (code == 404 ? .notFound : .failed)
             }
         }

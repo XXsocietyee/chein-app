@@ -98,16 +98,20 @@ enum ProfilePhoneLink {
 /// 合并处理中: a plain status. Support has the case, so there is nothing to tap.
 struct AccountPhoneJoiningRow: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: CheinSpace.side) {
+        // Stacked at accessibility sizes, as the rows around it.
+        AccountRowLayout.line(typeSize, spacing: CheinSpace.side).callAsFunction {
             Text(hub.text(C("手机号", "Phone number")))
                 .font(.chein(.body, weight: .medium))
                 .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(hub.text(CheinPhoneLinkText.joining))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, AccountMetrics.tight)
         .padding(.horizontal, 18)

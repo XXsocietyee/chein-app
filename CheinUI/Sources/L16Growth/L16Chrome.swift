@@ -417,6 +417,8 @@ struct L16CompactButton: View {
 struct L16Link: View {
     let title: String
     var centered = false
+    /// `.g5-acts button`: a regular grey line instead of a semibold link.
+    var quiet = false
     let action: () -> Void
     @State private var taps = 0
 
@@ -426,8 +428,8 @@ struct L16Link: View {
             action()
         }) {
             Text(title)
-                .font(.chein(.subhead, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .font(.chein(.subhead, weight: quiet ? .regular : .semibold))
+                .foregroundStyle(quiet ? CheinColor.textSecondary : CheinColor.textPrimary)
                 .multilineTextAlignment(centered ? .center : .leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: centered ? .infinity : nil, minHeight: CheinHit.minimum, alignment: centered ? .center : .leading)

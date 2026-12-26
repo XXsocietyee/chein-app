@@ -178,6 +178,20 @@ public struct L15SettingsMedia: Sendable, Equatable, Identifiable {
     }
 }
 
+/// A small picture of the person's own photo. It lives in memory only and is asked for again after `until`.
+public struct L15SettingsMediaPicture: Sendable {
+    /// Sign-out or another account: every picture on screen goes at once.
+    public static let dropped = Notification.Name("chein.l15.mediaPicture.dropped")
+
+    public let data: Data
+    public let until: ContinuousClock.Instant
+
+    public init(data: Data, until: ContinuousClock.Instant) {
+        self.data = data
+        self.until = until
+    }
+}
+
 public struct L15SettingsMediaPage: Sendable, Equatable {
     public let items: [L15SettingsMedia]
     /// Pass back to read older rows; nil when there are none.
@@ -334,6 +348,8 @@ public struct L15SettingsPassport: Sendable, Equatable {
     /// 撤回漫游定位授权; true when the server confirmed and tracking stopped.
     func privacyWithdrawRoam() async -> Bool
     func privacyMedia(before cursor: String?) async -> CheinLoad<L15SettingsMediaPage>
+    /// The small picture of an own photo in that list; nil for every other type and for every failure.
+    func privacyMediaPicture(_ id: String) async -> L15SettingsMediaPicture?
     /// False when this account can't read its uploaded media at all; the page leaves the list out.
     var privacyMediaOffered: Bool { get }
 
@@ -378,6 +394,7 @@ public extension L15SettingsData {
     func settingsAboutNow() -> L15SettingsAbout? { nil }
     var settingsMarketingWritable: Bool { true }
     var privacyMediaOffered: Bool { true }
+    func privacyMediaPicture(_ id: String) async -> L15SettingsMediaPicture? { nil }
     func deregisterClosed() {}
     func deregisterResumed() -> Bool { false }
     func settingsHelpAvailable(_ route: String) -> Bool { true }

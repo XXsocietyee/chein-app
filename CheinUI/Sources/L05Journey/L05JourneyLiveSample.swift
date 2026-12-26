@@ -14,6 +14,9 @@ import Observation
     /// batch 28: journey-seats has one picture state per outcome the live page draws (`live`, `live-unknown`, …).
     static let seatStates: Set<String> = ["live", "live-unknown", "live-refused", "live-signed-out", "live-denied", "live-error", "live-missing"]
 
+    /// The lobby picture opens at its message, which stands below the fold (journey-seats only).
+    private(set) static var opensAtMessage = false
+
     /// Whether `state` asks for the live view of `pageID`.
     static func isLive(pageID: String, state: String) -> Bool {
         state == "live" || (pageID == "journey-seats" && seatStates.contains(state))
@@ -27,6 +30,7 @@ import Observation
     /// For `state == "live"` on one of `pages`: registers the scripted providers and answers the state the page
     /// opens in (`normal`), else returns `state` unchanged.
     static func start(pageID: String, state: String) -> String {
+        opensAtMessage = pageID == "journey-seats" && ["live-refused", "live-unknown"].contains(state)
         // batch 28: journey-settle has one picture per outcome (`live`, `live-rank`, `live-share`, `live-rate-failed`,
         // `live-signed-out`); the page keeps the state name so it opens on that step.
         if isSettleLive(pageID: pageID, state: state) {

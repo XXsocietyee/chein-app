@@ -141,7 +141,7 @@ struct JourneySettleLivePage: View {
                 }
             }
         }
-        .l05Toast($toast)
+        .l05Toast($toast, haptic: nil)
         .cheinHaptic(.selection, trigger: starTaps)
         .cheinHaptic(.selection, trigger: pickTaps)
         .cheinHaptic(.selection, trigger: toggleTaps)
@@ -287,7 +287,7 @@ struct JourneySettleLivePage: View {
         case .missing:
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) { l05.back() }
         case .signedOut:
-            L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看结算", en: "Log in to see your results"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { run?.l05SignIn() }
+            L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看结算", en: "Sign in to see your results"), actionTitle: CheinCopy(zh: "登录", en: "Sign in"), boxed: true) { run?.l05SignIn() }
         case .unavailable:
             L05Unavailable()
         case .notFinished:
@@ -332,9 +332,9 @@ struct JourneySettleLivePage: View {
     /// `已通关 · 12月10日`: each half only when the server sent it.
     static func kicker(_ content: L05SettleContent) -> CheinCopy {
         let result = resultCopy(content.result)
-        let date = JourneyReportLiveMapping.text(content.dateText)
-        let zh = [result?.zh, date].compactMap { $0 }.joined(separator: " · ")
-        let en = [result?.en, date].compactMap { $0 }.joined(separator: " · ")
+        let date = L05Day.copy(content.dateText)
+        let zh = [result?.zh, date?.zh].compactMap { $0 }.joined(separator: " · ")
+        let en = [result?.en, date?.en].compactMap { $0 }.joined(separator: " · ")
         return CheinCopy(zh: zh, en: en)
     }
 
@@ -349,7 +349,7 @@ struct JourneySettleLivePage: View {
         }
         if let place = content.rank, place > 0 {
             let open: (() -> Void)? = hasBoard ? { go(.rank) } : nil
-            items.append(L05RptStatItem(value: "\(place)", unit: CheinCopy(zh: "名", en: L05Ordinal.suffix(place)), label: CheinCopy(zh: "本关", en: "This level"), action: open))
+            items.append(L05RptStatItem(value: "\(place)", unit: CheinCopy(zh: "名", en: L05Ordinal.suffix(place)), label: CheinCopy(zh: "本关", en: "This round"), action: open))
         }
         return items
     }
@@ -380,7 +380,7 @@ struct JourneySettleLivePage: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 3) {
-                                L05Text(copy: CheinCopy(zh: "纪念票根", en: "Souvenir stub"), style: .body, weight: .medium, color: CheinPaper.ink)
+                                L05Text(copy: CheinCopy(zh: "纪念票根", en: "Keepsake stub"), style: .body, weight: .medium, color: CheinPaper.ink)
                                 L05Text(copy: CheinCopy(zh: "保存或分享", en: "Save or share"), style: .subhead, color: CheinPaper.ink2)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -397,7 +397,7 @@ struct JourneySettleLivePage: View {
                     }
                 } else {
                     // No cover picture: the icon tile of the rows below, so the titles stay in one line.
-                    L05RptPaperRow(lead: .icon("ticket"), title: CheinCopy(zh: "纪念票根", en: "Souvenir stub"),
+                    L05RptPaperRow(lead: .icon("ticket"), title: CheinCopy(zh: "纪念票根", en: "Keepsake stub"),
                                    subtitle: CheinCopy(zh: "保存或分享", en: "Save or share")) { go(.share) }
                 }
                 if hasBoard {
@@ -459,7 +459,7 @@ struct JourneySettleLivePage: View {
             L05SettleRankBoard(rank: rank, kept: keptEntries, onScope: { run?.l05SelectRankScope($0) },
                                onPeriod: { run?.l05SelectRankPeriod($0) }, onRetry: { run?.l05LoadRank() })
         }
-        .padding(CheinSpace.side)
+        .padding(CheinSpace.side + 2)
         .frame(maxWidth: .infinity, alignment: .top)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinRadius.s)
@@ -529,6 +529,8 @@ struct JourneySettleLivePage: View {
         VStack(spacing: 0) {
             if let rateNote {
                 L05NoteBanner(copy: rateNote)
+                    // `§msg` keeps the page's 16 px side, the column under it 24.
+                    .padding(.horizontal, CheinSpace.side - CheinSpace.titleToContent)
                     .padding(.bottom, CheinRadius.s)
             }
             L05Text(copy: CheinCopy(zh: "这一局怎么样？", en: "How was this game?"), style: .title2, weight: .heavy, align: .center)
@@ -668,7 +670,7 @@ struct JourneySettleLivePage: View {
                 .frame(width: CheinSpace.titleToContent - CheinRadius.xs / 2, height: CheinSpace.titleToContent - CheinRadius.xs / 2)
                 .animation(CheinMotion.press, value: spoiler)
                 .accessibilityHidden(true)
-                L05Text(copy: CheinCopy(zh: "含剧透内容（标记 [剧透] 折叠防误看）", en: "Contains spoilers (mark with [Spoiler] to fold and avoid accidents)"), style: .footnote, color: CheinColor.textSecondary)
+                L05Text(copy: CheinCopy(zh: "含剧透", en: "Contains spoilers"), style: .footnote, color: CheinColor.textSecondary)
             }
             .frame(minHeight: CheinSpace.hit)
             .contentShape(Rectangle())
@@ -783,7 +785,7 @@ struct JourneySettleLivePage: View {
             }
         } label: {
             HStack(spacing: CheinRadius.xs) {
-                L05Text(copy: CheinCopy(zh: "保存纪念海报", en: "Save commemorative poster"), style: .body, weight: .semibold, align: .center)
+                L05Text(copy: CheinCopy(zh: "保存纪念海报", en: "Save commemorative poster"), style: .subhead, align: .center)
                 if saving {
                     ProgressView().controlSize(.small).tint(CheinColor.textPrimary)
                 }
@@ -818,7 +820,10 @@ struct JourneySettleLivePage: View {
     @ViewBuilder
     private func shareSheet(_ content: L05SettleContent) -> some View {
         let name = Self.title(content).text(lang)
-        L05SettleShareTargets(name: name, link: issued, image: rendered(content)) { toast = $0 }
+        L05SettleShareTargets(name: name, link: issued, image: rendered(content)) {
+            toast = $0
+            successes += 1
+        }
             .onDisappear { issued = nil }
     }
 
@@ -864,7 +869,7 @@ struct JourneySettleLivePage: View {
         switch step {
         case .rank:
             L05RptCTA {
-                CheinButton(CheinCopy(zh: "评价与分享", en: "Reviews and sharing").text(lang)) { go(.rate) }
+                CheinButton(CheinCopy(zh: "评价与分享", en: "Rate and share").text(lang)) { go(.rate) }
                 L05LinkButton(title: CheinCopy(zh: "完成", en: "Done")) { l05.back() }
             }
         case .rate:
@@ -889,7 +894,7 @@ struct JourneySettleLivePage: View {
             L05RptCTA {
                 Button(CheinCopy(zh: "评价与分享", en: "Rate and share").text(lang)) { go(.rate) }
                     .buttonStyle(CheinPaperButtonStyle(prominent: true))
-                L05LinkButton(title: CheinCopy(zh: "完成", en: "Done")) { l05.back() }
+                L05LinkButton(title: CheinCopy(zh: "完成", en: "Done"), weight: .medium) { l05.back() }
             }
         }
     }
@@ -952,7 +957,7 @@ struct L05SettleTicket: View {
         var items: [CheinCopy] = []
         if let rank = JourneyReportLiveMapping.rank(content.rank) { items.append(rank) }
         if let score = content.score { items.append(CheinCopy(zh: "\(score) 分", en: "\(score) pts")) }
-        if let day = JourneyReportLiveMapping.copy(content.dateText) { items.append(day) }
+        if let day = L05Day.short(content.dateText) { items.append(day) }
         return items
     }
 
@@ -982,6 +987,8 @@ struct L05SettleTicket: View {
                 }
             }
             .padding(CheinRadius.s + 2)
+            // The ticket is a picture of a fixed width: above this place, score and day broke into single characters.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
         .frame(width: CheinSpace.rowHeight * 4 + CheinSpace.titleToContent + CheinRadius.xs)
         .background(L05RptPaper(warmth: 0.07))
@@ -1035,6 +1042,7 @@ struct L05SettleRankBoard: View {
     let onPeriod: (L05SettleRankPeriod) -> Void
     let onRetry: () -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var entries: [L05SettleRankEntry]? {
         if case .ready(let rows) = rank.phase { return rows }
@@ -1048,6 +1056,7 @@ struct L05SettleRankBoard: View {
                     get: { rank.scope.flatMap { rank.tabs.firstIndex(of: $0) } ?? 0 },
                     set: { index in if rank.tabs.indices.contains(index) { onScope(rank.tabs[index]) } }
                 ))
+                .padding(.horizontal, CheinSpace.side)
             }
             if rank.hasPeriod {
                 periodMenu
@@ -1153,6 +1162,7 @@ struct L05SettleRankBoard: View {
             if let me {
                 meRow(me)
                     .padding(.top, CheinRadius.s - 2)
+                    .padding(.horizontal, typeSize.isAccessibilitySize ? 0 : CheinSpace.side)
             }
         }
     }
@@ -1180,6 +1190,8 @@ struct L05SettleRankBoard: View {
             .padding(.vertical, CheinRadius.xs - 2)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .clipShape(CheinRadius.continuous(CheinRadius.card))
+            // The list stands 16 px inside the board's card; the largest text needs that room for the names.
+            .padding(.horizontal, typeSize.isAccessibilitySize ? 0 : CheinSpace.side)
         }
     }
 

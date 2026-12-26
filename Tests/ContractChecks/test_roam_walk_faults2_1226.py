@@ -33,7 +33,7 @@ class Recorder(unittest.TestCase):
         self.assertLess(away.index("guard canPutAwayClosedWalk"), away.index("journal.clear("))
         self.assertEqual(core.count("journal.clear("), 2)
         page = read(PAGE)
-        card = part(page, "case .recoveryRequired:", "case .active:")
+        card = part(page, "private var recoverCard", "private var cardActions")
         self.assertLess(card.index("if snap.canEndClosed {"), card.index("confirmingEndClosed = true"))
         self.assertEqual(page.count("data.endClosed()"), 1)  # only behind the question
 

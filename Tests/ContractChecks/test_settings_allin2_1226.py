@@ -145,7 +145,7 @@ class LargestTextAndVoiceOver(unittest.TestCase):
         chevron = cell[cell.index('Image(systemName: "chevron.right")'):]
         self.assertIn(".accessibilityHidden(true)", chevron)
         # The agreement is one box for VoiceOver, with its state; the two documents stay links of their own.
-        consent = func_body(self.privacy, "private var consentBody: some View")
+        consent = func_body(self.privacy, "private var agreementRow: some View")
         words = consent[consent.index("Button(action: toggleAgreement)"):consent.index('["type": "service"]')]
         self.assertIn(".accessibilityHidden(true)", words)
         self.assertIn(".accessibilityAddTraits(agreed ? .isSelected : [])", consent)

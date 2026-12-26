@@ -97,8 +97,8 @@ enum L04Copy {
     static let refreshFailed = c("刷新失败，请重试", "Couldn't refresh. Try again")
     static let historyFailed = c("漫游记录加载失败", "Couldn’t load roam history")
     static let partialBanner = c(
-        "漫游记录读取失败，当前仅显示已读取记录。点此重试",
-        "Couldn’t load roam history. Showing only what was loaded. Tap to retry"
+        "部分记录加载失败 · 轻点重试",
+        "Couldn't load some records · Tap to retry"
     )
     static let roamingNow = c("正在漫游中", "Roaming now")
     static let collectedAfter = c("结束后收录", "Collected after it ends")
@@ -189,6 +189,8 @@ enum L04Copy {
     static let filmPlan = c("苏州河胶片计划", "Suzhou Creek Film Project")
     static let oldTown = c("老城慢行", "Old town stroll")
     static let freeRoam = c("自由漫游", "Free roam")
+    /// A walk the server named no area for, as the rows of the approved 漫游记录.
+    static let cityRoam = c("城市漫游", "City roam")
     static let syncing = c("同步中", "Syncing")
     static let miniLoop = c("外滩源一小圈", "Rockbund mini loop")
     static let wukang = c("武康路慢走", "Wukang Road slow walk")
@@ -273,7 +275,6 @@ enum L04Copy {
     static let network = c("网络异常，请稍后重试", "Network error. Please try again later.")
     static let refreshNow = c("立即刷新", "Refresh now")
     static let codeRefreshed = c("已刷新核销码", "Redemption code refreshed")
-    static let loginCode = c("登录后出示核销码领券", "Sign in and show your redemption code to claim the coupon")
     static let codeWontOpen = c("这个核销码打不开", "This redemption code can't be opened")
     static func refreshIn(_ seconds: Int) -> CheinCopy {
         c("\(seconds)s 后自动刷新", "\(seconds)s until refresh")

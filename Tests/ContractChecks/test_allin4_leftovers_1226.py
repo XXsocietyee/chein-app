@@ -101,7 +101,9 @@ class LargestTextFrame(unittest.TestCase):
         name = between(pane, "private func tileName(", "static func tilePage(")
         large, usual = name.split("} else {", 1)
         self.assertIn(".fixedSize()", large)
-        self.assertIn(".frame(width: RoamTabTokens.tile, alignment: .leading)", usual)
+        # allin5: the tiles share the width, and the name is as wide as its tile.
+        self.assertIn(".frame(maxWidth: .infinity, alignment: .leading)", usual)
+        self.assertNotIn(".lineLimit(", usual)
 
     def test_ticket_row_is_not_lazy_and_words_fit(self) -> None:
         tickets = source(self.FRAME + "L01RoamTickets.swift")

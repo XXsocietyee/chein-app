@@ -78,7 +78,7 @@ class PrivacySwitchesWaitForTheRead(unittest.TestCase):
         self.assertIn("fileprivate var switchesReady: Bool { L15SettingsSource.data == nil || livePrivacy != nil }",
                       self.text)
         self.assertIn("homeCityReady: Bool { switchesReady && livePrivacy?.homeCityReadFailed != true }", self.text)
-        self.assertIn("nearbyReady: Bool { switchesReady && livePrivacy?.nearbyReadFailed != true }", self.text)
+        self.assertIn("nearbyReady: Bool { switchesReady && livePrivacy?.nearby != nil || L15SettingsSource.data == nil }", self.text)
         for title, ready in (('C("首页城市自动定位"', "homeCityReady"),
                              ('C("附近的人位置分享", "Location sharing with people nearby"), subtitle', "nearbyReady")):
             start = self.text.index("AccountToggleRow(title: " + title)
@@ -93,13 +93,14 @@ class PrivacySwitchesWaitForTheRead(unittest.TestCase):
         self.assertIn("if showsHomeCitySwitch {", self.text)
         self.assertIn("if showsNearbySwitch {", self.text)
         self.assertIn("livePrivacy.map { $0.homeCity != nil || $0.homeCityReadFailed } ?? true", self.text)
-        self.assertIn("livePrivacy.map { $0.nearby != nil || $0.nearbyReadFailed } ?? true", self.text)
+        # 12-26 (owner's review): Release refuses the read and 关闭 of 附近的人位置分享, so without an answer there is no row.
+        self.assertIn("showsNearbySwitch: Bool { L15SettingsSource.data == nil || livePrivacy?.nearby != nil }", self.text)
 
     def test_a_failed_read_keeps_the_switch_and_offers_a_new_read(self) -> None:
         load = func_body(self.text, "fileprivate func loadLive() async")
         # 12-26 (QA of 32, F4): the server's gate refuses the read of 附近的人位置分享, so that one is no error of the page.
         self.assertRegex(load, r'if settings\.homeCityReadFailed \{\s*phase = "location-read-error"')
-        self.assertRegex(self.text, r'if livePrivacy\?\.nearbyReadFailed == true \{\s*nearbyOffRow\s*\} else \{\s*AccountToggleRow\(')
+        self.assertNotIn("nearbyOffRow", self.text)
         self.assertIn('case "location-read-error":\n            return C("定位设置加载失败，请重试"', self.text)
         self.assertRegex(self.text, r'if phase == "location-read-error", L15SettingsSource\.data != nil \{\s*//[^\n]*\n\s*Task \{ @MainActor in await loadLive\(\) \}')
         model = read(L15 / "L15SettingsData.swift")

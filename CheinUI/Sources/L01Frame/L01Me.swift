@@ -596,9 +596,12 @@ struct L01MeTile: View {
                 L01Text(title)
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
+                // `.om-tile b`: 24 pt.
                 L01Text(value)
-                    .font(.chein(.title2, weight: .bold))
+                    .font(.cheinNumber(24, relativeTo: .title2))
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .foregroundStyle(CheinColor.textPrimary)
                 L01Text(note)
                     .font(.chein(.caption))

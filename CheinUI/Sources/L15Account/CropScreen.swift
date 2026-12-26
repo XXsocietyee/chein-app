@@ -104,7 +104,7 @@ struct CropScreen: View {
                     .padding(.top, max(0, CheinSpace.rowHeight - geo.frame(in: .global).minY))
                     .padding(.bottom, CheinRadius.s - 2)
                 stage
-                bar
+                bar(safeBottom: geo.safeAreaInsets.bottom)
                 }
                 // proto `.member-crop`: the photo editor sits on black, like the system crop.
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -198,12 +198,14 @@ struct CropScreen: View {
                             finish()
                         }
                     }
+                    .padding(.horizontal, CheinSpace.side)
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .padding(.bottom, CheinSpace.cta + CheinSpace.side)
                 }
                 zoomStepper
                     .frame(maxHeight: .infinity, alignment: .bottom)
-                    .padding(.bottom, CheinSpace.side)
+                    // `.zoom`: the 32 pt stepper ends 12 pt above the bar; its touch area is 6 pt larger.
+                    .padding(.bottom, Self.stepperBottom - Self.stepperTouch)
             }
             .frame(width: geo.size.width, height: geo.size.height)
             .onAppear { windowSide = side }
@@ -368,15 +370,23 @@ struct CropScreen: View {
             }
     }
 
+    private static let stepperBottom: CGFloat = 12
+    /// What the 44 pt touch area adds above and below the 32 pt stepper.
+    private static let stepperTouch: CGFloat = 6
+
     private var zoomStepper: some View {
         HStack(spacing: 0) {
             zoomButton("−", C("缩小", "Zoom out"), -1)
             Rectangle()
                 .fill(CheinColor.textTertiary.opacity(AccountMetrics.dim))
-                .frame(width: AccountMetrics.rule, height: CheinHit.minimum)
+                .frame(width: AccountMetrics.rule, height: CheinHit.minimum - Self.stepperTouch * 2)
             zoomButton("+", C("放大", "Zoom in"), 1)
         }
-        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+        .background {
+            CheinRadius.continuous(CheinRadius.xs)
+                .fill(CheinColor.secondaryFill)
+                .padding(.vertical, Self.stepperTouch)
+        }
     }
 
     private func zoomButton(_ symbol: String, _ label: CheinCopy, _ direction: CGFloat) -> some View {
@@ -392,7 +402,9 @@ struct CropScreen: View {
             hub.pulse(.selection)
         } label: {
             Text(symbol)
-                .font(.chein(.title2, weight: .semibold))
+                .font(.chein(.title3))
+                // The stepper keeps its height, so its signs stop growing inside it; VoiceOver has their names.
+                .cheinBarText()
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
@@ -401,11 +413,12 @@ struct CropScreen: View {
         .accessibilityLabel(Text(hub.text(label)))
     }
 
-    private var bar: some View {
+    /// `.member-crop .bar`: 22 pt sides, 16 pt above, 40 pt from the edge of the screen; the words have 10 pt around them.
+    private func bar(safeBottom: CGFloat) -> some View {
         let stacked = typeSize.isAccessibilitySize
         let layout = stacked
             ? AnyLayout(VStackLayout(spacing: CheinRadius.xs))
-            : AnyLayout(HStackLayout(spacing: CheinSpace.side))
+            : AnyLayout(HStackLayout(spacing: 0))
         return layout {
             Button {
                 if phase == "submitting" { phase = "normal" }
@@ -416,6 +429,7 @@ struct CropScreen: View {
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 10)
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     .contentShape(Rectangle())
             }
@@ -441,6 +455,7 @@ struct CropScreen: View {
                         .font(.chein(.body, weight: .semibold))
                         .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(CheinColor.textPrimary)
+                        .padding(.horizontal, 10)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         .contentShape(Rectangle())
                 }
@@ -463,9 +478,9 @@ struct CropScreen: View {
                 }
             }
         }
-        .padding(.horizontal, CheinRadius.card - CheinRadius.s + 2)
-        .padding(.top, CheinSpace.side - CheinRadius.s + 2)
-        .padding(.bottom, CheinSpace.titleToContent + CheinSpace.side)
+        .padding(.horizontal, 22)
+        .padding(.top, CheinSpace.side)
+        .padding(.bottom, max(6, 40 - safeBottom))
     }
 
     private var rightTitle: CheinCopy {
@@ -486,7 +501,7 @@ struct CropScreen: View {
             }
             .foregroundStyle(CheinColor.primaryText)
             .frame(minHeight: CheinHit.minimum)
-            .padding(.horizontal, CheinRadius.card)
+            .padding(.horizontal, 22)
             .background(CheinColor.primaryFill, in: Capsule())
         }
         .buttonStyle(AccountPressStyle())

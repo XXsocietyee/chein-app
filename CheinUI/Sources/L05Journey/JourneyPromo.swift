@@ -6,6 +6,8 @@ struct JourneyPromoPage: View {
     @Environment(\.l05) private var l05
     @State private var covers: [L05Cover] = []
     @State private var toast: CheinCopy?
+    @State private var successes = 0
+    @State private var warnings = 0
     /// Live summary (nil = prototype samples).
     @State private var summary: L05JourneyPromoLive?
     /// The invitation a live 有效 row shares: its title and its own link. Nil: the prototype share.
@@ -33,17 +35,25 @@ struct JourneyPromoPage: View {
         .overlay {
             L05SheetStack(covers: $covers) { _ in
                 if let sharing {
-                    L05ShareSheet(name: sharing.title, link: sharing.link) { toast = $0 }
+                    L05ShareSheet(name: sharing.title, link: sharing.link) { said($0) }
                 } else {
-                    L05ShareSheet { toast = $0 }
+                    L05ShareSheet { said($0) }
                 }
             }
         }
-        .l05Toast($toast)
+        .l05Toast($toast, haptic: nil)
+        .cheinHaptic(.success, trigger: successes)
+        .cheinHaptic(.warning, trigger: warnings)
         .task { await load() }
         .onChange(of: accountEpoch) { _, _ in
             Task { await load() }
         }
+    }
+
+    /// What the share sheet did (copied).
+    private func said(_ outcome: CheinCopy) {
+        toast = outcome
+        successes += 1
     }
 
     private var accountEpoch: Int { L05JourneyLive.data?.l05AccountEpoch ?? 0 }
@@ -66,6 +76,7 @@ struct JourneyPromoPage: View {
             let failed: String = L05JourneyLive.failedState(message)
             if failed == "error" {
                 toast = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
+                warnings += 1
             } else {
                 state = failed == "no-permission" ? "error" : failed
             }
@@ -132,6 +143,11 @@ struct JourneyPromoPage: View {
         }
     }
 
+    /// 12月20日 过期 / Expires Dec 20.
+    private static func expiry(_ raw: String?) -> CheinCopy? {
+        L05Day.copy(raw).map { CheinCopy(zh: $0.zh + " 过期", en: "Expires " + $0.en) }
+    }
+
     private static func countText(_ value: Int?) -> CheinCopy {
         guard let value else { return CheinCopy(zh: "未知", en: "Unknown") }
         return CheinCopy(zh: "\(value)", en: "\(value)")
@@ -181,7 +197,7 @@ struct JourneyPromoPage: View {
                     }
                     if let held = value.heldOrders {
                         L05Cell(
-                            title: CheinCopy(zh: "待核算", en: "Pending"),
+                            title: CheinCopy(zh: "待核算", en: "Awaiting calculation"),
                             value: CheinCopy(zh: "\(held) 笔待核算", en: "\(held) pending")
                         )
                     }
@@ -210,7 +226,7 @@ struct JourneyPromoPage: View {
                             let title: CheinCopy = link.title.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主题", en: "Theme")
                             L05Cell(
                                 title: title,
-                                subtitle: link.expires.map { CheinCopy(zh: "\($0) 到期", en: "Expires \($0)") },
+                                subtitle: Self.expiry(link.expires),
                                 value: CheinCopy(zh: "有效", en: "Valid"),
                                 chevron: true
                             ) {
@@ -221,13 +237,13 @@ struct JourneyPromoPage: View {
                             // No link of its own: the row shows its state only.
                             L05Cell(
                                 title: link.title.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主题", en: "Theme"),
-                                subtitle: link.expires.map { CheinCopy(zh: "\($0) 到期", en: "Expires \($0)") },
+                                subtitle: Self.expiry(link.expires),
                                 value: CheinCopy(zh: "有效", en: "Valid")
                             )
                         } else {
                             L05Cell(
                                 title: link.title.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主题", en: "Theme"),
-                                subtitle: link.expires.map { CheinCopy(zh: "\($0) 到期", en: "Expires \($0)") },
+                                subtitle: Self.expiry(link.expires),
                                 value: CheinCopy(zh: "已失效", en: "Expired")
                             )
                         }
@@ -280,7 +296,7 @@ struct JourneyPromoPage: View {
                     value: CheinCopy(zh: "¥ 12.00", en: "¥ 12.00"),
                     strong: true
                 )
-                L05Cell(title: CheinCopy(zh: "待核算", en: "Pending"), value: CheinCopy(zh: "¥ 8.00", en: "¥ 8.00"))
+                L05Cell(title: CheinCopy(zh: "待核算", en: "Awaiting calculation"), value: CheinCopy(zh: "¥ 8.00", en: "¥ 8.00"))
             }
             PromoGroupTitle(title: CheinCopy(zh: "成交", en: "Sales"))
             PromoGroup {
@@ -306,28 +322,28 @@ struct JourneyPromoPage: View {
     }
 }
 
-/// The promo list card: rows 8 pt apart inside a 6 pt inset (reference rows sit 70 pt apart).
+/// The promo list card (`.group{padding:6px 0}`); a row with a second line is 70 pt high by its own padding.
 private struct PromoGroup<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        VStack(spacing: CheinRadius.xs) { content() }
-            .padding(.vertical, CheinRadius.xs / 2 + 2)
+        VStack(spacing: 0) { content() }
+            .padding(.vertical, 6)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, CheinSpace.side)
     }
 }
 
-/// The promo group heading (成交 / 我的邀请链接): 15 pt semibold secondary, 30 pt above, aligned just inside the card.
+/// The promo group heading (成交 / 我的邀请链接): 15 pt semibold secondary, 30 pt above, 32 pt from the edge, 12 pt over its card.
 private struct PromoGroupTitle: View {
     let title: CheinCopy
 
     var body: some View {
         L05Text(copy: title, style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
+            .padding(.horizontal, CheinSpace.side * 2)
             .padding(.top, CheinSpace.sectionTop)
-            .padding(.bottom, CheinRadius.s + 2)
+            .padding(.bottom, CheinRadius.s)
             .accessibilityAddTraits(.isHeader)
     }
 }

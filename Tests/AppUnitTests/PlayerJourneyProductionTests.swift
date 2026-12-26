@@ -350,6 +350,23 @@ private final class ScriptedJourneyTransport: HTTPTransport, @unchecked Sendable
         XCTAssertEqual(L05SettleMapping.rank(state("503")).phase, .failed)
     }
 
+    func testAJourneySentenceIsSaidInTheLanguageOfThePage() {
+        let chinese = Locale(identifier: "zh-Hans"), english = Locale(identifier: "en")
+        // The model wrote it in Chinese, the page is English, and the other way round.
+        let keys: [String.LocalizationValue] = ["mp.seats.invite.failed", "mp.seats.cancel.failed"]
+        let refused = appLocalized("mp.seats.invite.failed", locale: chinese)
+        XCTAssertEqual(L05AppSentence.shown(refused, in: english, keys: keys), appLocalized("mp.seats.invite.failed", locale: english))
+        let withdrawn = appLocalized("mp.seats.cancel.failed", locale: english)
+        XCTAssertEqual(L05AppSentence.shown(withdrawn, in: chinese, keys: keys), appLocalized("mp.seats.cancel.failed", locale: chinese))
+        // A sentence of the server stays as it came.
+        XCTAssertEqual(L05AppSentence.shown("席位已满", in: english, keys: keys), "席位已满")
+        for locale in [chinese, english] {
+            XCTAssertEqual(L05SettleMapping.note(appLocalized("mp.settle.rate.netKept", locale: locale)), .kept)
+            XCTAssertEqual(L05SettleMapping.note(appLocalized("mp.settle.rate.unavailable", locale: locale)), .blocked)
+            XCTAssertEqual(L05SettleMapping.note(appLocalized("mp.settle.rate.failed", locale: locale)), .denied)
+        }
+    }
+
     func testTheRankMenuNeverTouchesABoardThatAnswered() {
         let quest = JourneyRankScope(kind: .quest, scopeID: "12")
         let team = JourneyRankScope(kind: .team, scopeID: "7")

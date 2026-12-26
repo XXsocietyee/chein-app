@@ -135,7 +135,7 @@ struct BadgeWallPage: View {
             }
         case "empty":
             ScrollView {
-                L05AlbFill(title: CheinCopy(zh: "还没有点亮勋章", en: "No badges lit up yet"), actionTitle: CheinCopy(zh: "去探索", en: "Explore")) {
+                L05AlbFill(title: CheinCopy(zh: "还没有点亮勋章", en: "No badges lit up yet"), share: L05AlbFill.underBar, actionTitle: CheinCopy(zh: "去探索", en: "Explore")) {
                     l05.open(CheinLink.to("roam-start"))
                 }
             }
@@ -190,7 +190,7 @@ private struct L05AlbBadgeWall: View {
                 .font(.chein(.caption, weight: .semibold))
                 .tracking(1)
                 .foregroundStyle(CheinColor.textTertiary)
-                .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+                .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinRadius.xs + 2)
                 .padding(.bottom, CheinRadius.xs / 2)
                 .accessibilityAddTraits(.isHeader)
@@ -212,9 +212,8 @@ private struct L05AlbBadgeWall: View {
             ringFace(on: on, dot: dot)
             if typeSize.isAccessibilitySize { ringTotal }
         }
-        .padding(.leading, CheinSpace.side + CheinRadius.xs / 2)
-        .padding(.top, CheinRadius.xs * 0.75)
-        .padding(.bottom, CheinRadius.xs)
+        // `.§ring` margins 6 / 8 fold into the segments' 14 above and the 10 of 已点亮 below.
+        .padding(.leading, CheinSpace.side)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(lang == .en ? "\(lit) of \(total) \(total == 1 ? "badge" : "badges") lit" : "已点亮 \(lit) 枚，共 \(total) 枚"))
     }
@@ -328,6 +327,7 @@ struct BadgeSheet: View {
             ScrollView {
                 content
             }
+            .l05AlbSheetFoot { foot }
             .background(CheinColor.sheet.ignoresSafeArea())
             .navigationTitle(badge.name.text(lang))
             .l05TitleMode(large: true)
@@ -338,6 +338,35 @@ struct BadgeSheet: View {
                     }
                     .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
                 }
+            }
+        }
+    }
+
+    /// 查看 3D 徽章 (去点亮 for a badge not lit yet), at the sheet's lower edge.
+    @ViewBuilder private var foot: some View {
+        if badge.locked {
+            L05AlbPillButton(title: CheinCopy(zh: "去点亮", en: "Light up")) {
+                close()
+                l05.open(CheinLink.to("roam-start"))
+            }
+        } else {
+            L05HitButton(haptic: .medium) {
+                l05.chooseBadge(safeIndex)
+                close()
+                l05.open(CheinLink.to("p3-badge-3d"))
+            } label: {
+                HStack(spacing: CheinRadius.xs / 2) {
+                    Text(CheinCopy(zh: "查看 3D 徽章", en: "View 3D badge").text(lang))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .accessibilityHidden(true)
+                }
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.primaryText)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.primaryFill, in: Capsule())
             }
         }
     }
@@ -359,11 +388,11 @@ struct BadgeSheet: View {
                 .overlay { Capsule().stroke(L05AlbRarity.color(badge), lineWidth: 1) }
                 .hueRotation(L05AlbRarity.hue(badge))
                 .padding(.top, CheinRadius.xs / 2)
-                .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+                .padding(.horizontal, CheinSpace.side)
             if !badge.detail.zh.isEmpty {
                 L05Text(copy: badge.detail, style: .body)
                     .padding(.top, CheinRadius.s)
-                    .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+                    .padding(.horizontal, CheinSpace.side)
             }
             VStack(spacing: 0) {
                 // At the accessibility sizes the date goes under its title.
@@ -392,35 +421,6 @@ struct BadgeSheet: View {
             .padding(.horizontal, CheinRadius.s + 2)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s + 2))
             .padding(.top, CheinRadius.s + 2)
-            .padding(.horizontal, CheinSpace.side)
-            Group {
-                if badge.locked {
-                    L05AlbPillButton(title: CheinCopy(zh: "去点亮", en: "Light up")) {
-                        close()
-                        l05.open(CheinLink.to("roam-start"))
-                    }
-                } else {
-                    L05HitButton(haptic: .medium) {
-                        l05.chooseBadge(safeIndex)
-                        close()
-                        l05.open(CheinLink.to("p3-badge-3d"))
-                    } label: {
-                        HStack(spacing: CheinRadius.xs / 2) {
-                            Text(CheinCopy(zh: "查看 3D 徽章", en: "View 3D badge").text(lang))
-                                .fixedSize(horizontal: false, vertical: true)
-                            Image(systemName: "chevron.right")
-                                .font(.chein(.footnote, weight: .semibold))
-                                .accessibilityHidden(true)
-                        }
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .background(CheinColor.primaryFill, in: Capsule())
-                    }
-                }
-            }
-            .padding(.top, CheinSpace.side)
             .padding(.horizontal, CheinSpace.side)
         }
         .padding(.bottom, CheinSpace.titleToContent)
@@ -488,6 +488,7 @@ struct Badge3DPage: View {
             ScrollView {
                 VStack(spacing: 0) {
                     L05AlbMedalStage(badge: badge, index: min(max(l05.badgeIndex, 0), L05Badges.current.count - 1), state: state)
+                        .padding(.top, CheinSpace.side)
                     L05Text(copy: badge.name, style: .title3, weight: .bold, align: .center)
                         .padding(.horizontal, CheinSpace.side)
                     L05Text(copy: badge.rarity, style: .subhead, color: CheinColor.textSecondary, align: .center)
@@ -499,7 +500,7 @@ struct Badge3DPage: View {
                         .padding(.bottom, CheinSpace.titleToContent)
                         .padding(.horizontal, CheinSpace.side)
                     if interactive {
-                        HStack(spacing: CheinRadius.s) {
+                        HStack(spacing: CheinRadius.xs + 2) {
                             L05HitButton(haptic: .medium) { share = true } label: {
                                 HStack(spacing: CheinRadius.xs) {
                                     Image(systemName: "square.and.arrow.up")
@@ -532,7 +533,7 @@ struct Badge3DPage: View {
         case "loading": CheinCopy(zh: "正在准备 3D 徽章…", en: "Preparing 3D badge…")
         case "fallback": CheinCopy(zh: "静态预览", en: "Static preview")
         case _ where systemReduce || state == "reduced":
-            CheinCopy(zh: "已减少动态效果，点一下翻面", en: "Reduced motion on. Tap to flip.")
+            CheinCopy(zh: "已减少动态效果", en: "Reduced motion on")
         default: CheinCopy(zh: "点一下转一圈，左右拖动", en: "Tap to spin once, drag left or right")
         }
     }

@@ -5,6 +5,7 @@ import CheinRoute
 
 struct InvitePage: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var bus: L16Bus
     let state: String
     @State private var phase: String
@@ -53,13 +54,13 @@ struct InvitePage: View {
         guard let liveInvitees = liveInvitees ?? (L16Live.data != nil ? [L16LiveInvitee]() : nil) else {
             return syncing
                 ? CheinCopy(zh: "已邀请 4 人", en: "4 invited")
-                : CheinCopy(zh: "已邀请 4 人 · 已到账 3 人", en: "4 invited · 3 rewarded")
+                : CheinCopy(zh: "已邀请 4 人 · 已到账 3 人", en: "4 invited · 3 paid")
         }
         let invited = liveTotal ?? liveInvitees.count
         let paid = livePaid?.people ?? liveEarned.count
         return syncing
             ? CheinCopy(zh: "已邀请 \(invited) 人", en: "\(invited) invited")
-            : CheinCopy(zh: "已邀请 \(invited) 人 · 已到账 \(paid) 人", en: "\(invited) invited · \(paid) rewarded")
+            : CheinCopy(zh: "已邀请 \(invited) 人 · 已到账 \(paid) 人", en: "\(invited) invited · \(paid) paid")
     }
 
     static func paid(_ page: L16LiveInvitePage) -> (people: Int, points: String)? {
@@ -216,11 +217,11 @@ struct InvitePage: View {
             if syncing {
                 Text(CheinCopy(zh: "待同步", en: "Syncing").text(lang))
                     .font(.chein(.largeTitle, weight: .heavy))
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.vertical, CheinRadius.xs)
             } else {
-                L16BigNumber(value: rewardTotal, unit: CheinCopy(zh: "积分", en: "pts").text(lang), size: 72)
+                L16BigNumber(value: rewardTotal, unit: CheinCopy(zh: "积分", en: "pts").text(lang), size: L16StateMetric.tile)
             }
             HStack(spacing: CheinRadius.s) {
                 HStack(spacing: -CheinRadius.xs) {
@@ -256,12 +257,13 @@ struct InvitePage: View {
         ]
         // The balance comes with the sample only; live pages reach it from the kicker (积分明细).
         if liveInvitees == nil, L16Live.data == nil {
-            stats.append(L16Stat(value: "1 280", label: CheinCopy(zh: "积分余额", en: "Balance").text(lang)))
+            stats.append(L16Stat(value: "1280", label: CheinCopy(zh: "积分余额", en: "Balance").text(lang)))
         }
         return stats
     }
 
-    private var faceSize: CGFloat { CheinSpace.titleToContent + CheinRadius.s }
+    /// `.r5-inv-av img` 30 pt.
+    private var faceSize: CGFloat { CheinSpace.sectionTop }
 
     private func faceTone(_ index: Int) -> Color {
         switch index % 4 {
@@ -296,8 +298,8 @@ struct InvitePage: View {
 
     /// trust.js `invStatus`: 已加入 · 奖励发放中 while syncing, 已加入 · 首购待完成, else 首购奖励已到账.
     private func statusWord(_ person: L16InvitePerson) -> CheinCopy {
-        if syncing || person.syncing { return CheinCopy(zh: "已加入 · 奖励发放中", en: "Joined · Reward on its way") }
-        if person.muted { return CheinCopy(zh: "已加入 · 首购待完成", en: "Joined · First purchase pending") }
+        if syncing || person.syncing { return CheinCopy(zh: "已加入 · 奖励发放中", en: "Joined · reward on its way") }
+        if person.muted { return CheinCopy(zh: "已加入 · 首购待完成", en: "Joined · first purchase pending") }
         return CheinCopy(zh: "首购奖励已到账", en: "First-purchase reward paid")
     }
 
@@ -335,7 +337,7 @@ struct InvitePage: View {
             HStack(alignment: .firstTextBaseline) {
                 if !month.label.zh.isEmpty {
                     Text(month.label.text(lang))
-                        .font(.chein(.title3, weight: .bold))
+                        .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .accessibilityAddTraits(.isHeader)
                 }
@@ -387,22 +389,28 @@ struct InvitePage: View {
                 .background(CheinColor.secondaryFill)
                 .clipShape(Circle())
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                Text(shownName(person))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+            // At the accessibility sizes the reward stands under the name and status.
+            (typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+                : AnyLayout(HStackLayout(spacing: CheinRadius.s))) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                    Text(shownName(person))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    L16DotStatus(word: statusWord(person).text(lang), tone: mute ? CheinColor.warning : CheinColor.success)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(rewardWord(person))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(mute ? CheinColor.textTertiary : CheinColor.accent)
+                    .multilineTextAlignment(.trailing)
                     .fixedSize(horizontal: false, vertical: true)
-                L16DotStatus(word: statusWord(person).text(lang), tone: mute ? CheinColor.warning : CheinColor.success)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Text(rewardWord(person))
-                .font(.chein(.subhead, weight: .semibold))
-                .foregroundStyle(mute ? CheinColor.textSecondary : CheinColor.accent)
-                .multilineTextAlignment(.trailing)
-                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(minHeight: L16Metric.rowHeight)
         .padding(.horizontal, L16Metric.rowInset)
+        .padding(.vertical, CheinRadius.s)
+        .frame(minHeight: L16Metric.rowHeight)
     }
 
     /// `member-lnk` 加载更多 → 正在加载… → (once, sometimes) 没加载出来 · 重试.
@@ -420,7 +428,7 @@ struct InvitePage: View {
                 Text(loadingMore
                     ? CheinCopy(zh: "正在加载…", en: "Loading…").text(lang)
                     : (failedOnce && !retried ? CheinCopy(zh: "加载失败 · 重试", en: "Couldn't load · Retry").text(lang) : CheinCopy(zh: "加载更多", en: "Load more").text(lang)))
-                    .font(.chein(.subhead, weight: .medium))
+                    .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
