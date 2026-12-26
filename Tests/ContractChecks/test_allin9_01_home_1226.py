@@ -62,5 +62,11 @@ class Posts(unittest.TestCase):
         self.assertLess(card.index("                    repostLine\n"), card.index("                    header\n"))
 
 
+class SignIn(unittest.TestCase):
+    def test_the_terms_have_the_name_of_their_page(self):
+        self.assertNotIn("User Agreement", frame("L01Login.swift"))
+        self.assertIn("[Terms of Service](chein-legal://terms)", frame("L01Login.swift"))
+
+
 if __name__ == "__main__":
     unittest.main()
