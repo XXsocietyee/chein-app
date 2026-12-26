@@ -109,6 +109,40 @@ Covered by real tests:
 - L03WalkRouteHandover and the walk rules (CheinUI L03 tests).
 - PR 1601: negative recap ids (RoamMonthlyRecapRestoredFlowTests) and RoamWalkShareTrim (RoamWalkShareTests). The trim applied to the history card itself has only a string check (`test_walk_picture_trim_1226.py`).
 
+### Area 4: clubs and deposits
+
+None of the PRs touches this area. Every new App live adapter is unexercised by tests: L08ClubAdminLive, the L08ClubsLive post extensions, L09 check-in scan, director run ops, L09 club numbers, and L10ThemeConsoleLive. `test_games_live_team_1226.py` is a string check.
+
+- **C1. Creating a club can drop the picked cover and logo and still report success** (build 34). CERTAIN, P2.
+  - Where: `App/CheinDataL08ClubAdminLive.swift:561-566`, with `CheinUI/Sources/L08Clubs/ClubForms.swift:2858-2867`.
+  - Case: if `draft.stageMedia(receipt)` throws (the receipt is no longer current), the code clears `createMedia` and returns `.notSent`. The form still shows the cover and logo. On the next tap `createClubWithPictures` sees empty `createMedia` and returns nil, so the form falls back to `data.createClub(draft)`. The club is created without its pictures and the screen says it worked.
+  - Tap path: 俱乐部 (Clubs) → 创建俱乐部 (Create club) → upload a cover → 创建 (Create), refused once, then 创建 again.
+  - Smallest repair: on a staging failure, keep `createMedia` and clear the form's tiles. Or return `.notSent` instead of nil whenever the form has pictures.
+- **C2. Retrying a lost delete says "not sent" although the post is gone.** LIKELY, P3.
+  - Where: `App/CheinDataL08ClubsLive.swift`, `postWrite` for `.delete`.
+  - Case: after a delete with no answer, the retry's evidence read no longer finds the post, so the result is `.notSent` (没有发出, not sent).
+  - Repair: for a delete, treat "absent on a fresh read" as `.done`.
+- **C3. A follow whose answer lands after an account change is shown as not sent.** CERTAIN, P3.
+  - Where: `App/CheinDataL08ClubsLive.swift`, `followPostAuthor`.
+  - Case: it returns `.notSent` although the request went out. Should be `.unknown`.
+- **C4. A busy theme-settings save flips back with no notice.** CERTAIN, P3.
+  - Where: `App/CheinDataL10PickupLive.swift`, `saveThemeSettings`.
+  - Case: the coordinator's `.busy` maps to `.notSent`, which `ClubThemeConsole` shows with no notice, so the switch silently flips back.
+  - Also: `.saved(Self.settings(confirmed) ?? settings)` reports the requested values as confirmed when the ack lacks them.
+- **C5. After an unclear director send, the page stays locked.** LIKELY, P3.
+  - Where: `CheinUI/Sources/L09ClubOffice/DirectorRunOps.swift`, `send` → `load()`.
+  - Case: `load()` returns early while a read runs, so `locked` stays set after `.unclear` until 重新读取 (Read again).
+
+Checked and fine: the deposit refund retry button (`ClubForms.swift:4268`) is gated by the money-write switch and has an in-flight guard.
+
+Covered by real tests:
+- L10TeamApplicantsSender (Fix1128bTeamRegCompositionTests).
+- NearbyTeam lock and HTTP write (NearbyTeamWithdrawalRaceTests, NearbyTeamHTTPWriteTests).
+- ClubCommunityCoordinator lock release (ClubCommunityPendingJournalTests).
+- Club role recovery (ClubRoleOriginalDispatchRestoreTests).
+- The Core client for `retryDepositRefund` (K60CoopDepositContractTests).
+- UI gates: L08PostTalkTests, CheckinScanTests, DirectorRunPlanTests, ThemeConsoleTests.
+
 ## Tests that never run
 
 1. **ios-ci.yml AppUnit shards run no real test.** `.github/workflows/ios-ci.yml:73-91` (the gate on PRs into `rc/**`) finds classes with `text.split()[1]`. For `final class X: XCTestCase` and `@MainActor final class X: XCTestCase` (951 of 952 declarations) that gives the word `class` or skips the line. Run against build 34 it prints: shard 0 `-only-testing:QuestifyAppUnitTests/ReviewedHookWiring2Base`, shard 1 `-only-testing:QuestifyAppUnitTests/class`, shards 2 and 3 exit with "shard N is empty". Result: on rc PRs, none of the 957 QuestifyAppUnitTests classes runs except one base class. The 4 Swift Testing files (for example `Tests/AppUnitTests/L18TopicSendLiveTests.swift`, `PlayerTimeZoneLiveTests.swift`) are never named either. CERTAIN. Repair: take the name as the token after `class`, accept leading attributes, or reuse `tools/check_test_shards.py` `test_classes()`. Owner: whoever owns CI (not a UI lead).
