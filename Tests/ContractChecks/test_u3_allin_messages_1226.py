@@ -91,7 +91,7 @@ class PostDeleteAndCommentLike(unittest.TestCase):
         self.assertIn("case .unknown(target): return await settleUnknownDelete(postID: postID)", delete)
         self.assertIn("deletion.resolveUnknown(stillPresent: true)", delete)
         self.assertIn("deletion.resolveUnknown(stillPresent: false)", delete)
-        self.assertEqual(delete.count("return .unconfirmed"), 3)
+        self.assertEqual(delete.count("return .unconfirmed"), 6)  # the post read back 3, the comment read back 3
 
     def test_one_post_delete_at_a_time(self):
         source = read(L06 + "PostViews.swift")
