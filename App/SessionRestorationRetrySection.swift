@@ -104,6 +104,15 @@ struct SessionRestorationRetryAlert: ViewModifier {
 extension AppSession {
     /// QA-174: the committed account's id + nickname, so a cold start without a connection stays signed in.
     var cachedSessionAccount: CachedSessionAccountStore? { storageScope.map { .init(defaults: sessionDefaults, namespace: $0.service) } }
+    /// Whose copies this phone still holds. An expired or refused sign-in keeps them (unsent work) for the same person, also
+    /// over a restart; `forgetMember` clears them when somebody else signs in. An id only, never a credential.
+    var lastMemberID: Int? {
+        get { storageScope.flatMap { sessionDefaults.object(forKey: $0.service + ".lastMember") as? Int } }
+        set {
+            guard let storageScope else { return }
+            sessionDefaults.set(newValue, forKey: storageScope.service + ".lastMember")
+        }
+    }
     /// QA-174: restored from the saved credential + cached account while offline; the profile is read again in the foreground.
     var accountRestoredOffline: Bool { cachedSessionAccount?.restoredOffline ?? false }
 }

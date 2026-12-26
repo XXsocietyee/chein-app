@@ -134,6 +134,34 @@ private final class CooperationWire: HTTPTransport {
         XCTAssertNotEqual(page(h), second)
     }
 
+    /// An expiry keeps what this phone holds for the member (unsent head counts, seen photos) until somebody else signs in,
+    /// also when the app was closed in between.
+    func testAnotherPersonAfterAnExpiryFindsNoCopiesOfTheFirst() async throws {
+        let counts = LeadGroupOutboxStore.prefix + "7.expired"
+        addTeardownBlock { UserDefaults.standard.removeObject(forKey: counts) }
+        for restarts in [false, true] {
+            let h = try await harness()
+            UserDefaults.standard.set(Data("{}".utf8), forKey: counts)
+            h.wire.status = 401
+            await h.session.refreshOwnAccount()
+            XCTAssertNil(h.session.account)
+            await signIn(h, id: 7)
+            XCTAssertNotNil(UserDefaults.standard.object(forKey: counts), "the same person keeps the unsent work")
+            h.wire.status = 401
+            await h.session.refreshOwnAccount()
+            var next = h
+            if restarts {
+                next = Harness(root: h.root, session: h.root.makeSession(), vault: h.vault, wire: h.wire)
+                await next.session.bootstrap()
+                XCTAssertNil(next.session.account)
+            }
+            await signIn(next, id: 8)
+            XCTAssertNil(UserDefaults.standard.object(forKey: counts), "restarts: \(restarts)")
+            await next.session.logout()
+            XCTAssertNil(next.session.lastMemberID)
+        }
+    }
+
     func testDecliningGoesOnAsAGuestWithoutAnotherPrompt() async throws {
         let h = try await harness()
         var state = SessionExpiryPresentationState()
