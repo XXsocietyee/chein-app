@@ -13,6 +13,8 @@ struct PassportPage: View {
     /// Server totals when the app registered `L04PassportData`; nil keeps the prototype readings.
     @State private var live: L04LiveSummary?
     @State private var liveTick = 0
+    /// The account (`l04AccountEpoch`) the totals belong to; nil until the first read.
+    @State private var readEpoch: Int?
 
     init(state: String) {
         // Live: the first frame is the loading state, never the prototype's numbers.
@@ -24,6 +26,11 @@ struct PassportPage: View {
     /// pull (`refreshing`) says so.
     private func loadLive(refreshing: Bool = false) async {
         guard let data = l04Live(L04PassportData.self) else { return }
+        let epoch = accountEpoch
+        if readEpoch != epoch {
+            live = nil
+            readEpoch = epoch
+        }
         guard data.l04SignedIn else {
             // Another account may sign in from here: nothing of the last one stays.
             live = nil
@@ -32,7 +39,8 @@ struct PassportPage: View {
         }
         if live == nil { mode = "loading" }
         let result: CheinLoad<L04LiveSummary> = await data.l04Summary()
-        if Task.isCancelled { return }
+        // Cancelled, or an answer for the account before.
+        if Task.isCancelled || epoch != accountEpoch { return }
         switch result {
         case .loaded(let value):
             live = value
@@ -60,6 +68,7 @@ struct PassportPage: View {
     }
 
     private var isLive: Bool { l04Live(L04PassportData.self) != nil }
+    private var accountEpoch: Int { l04Live(L04PassportData.self)?.l04AccountEpoch ?? 0 }
 
     var body: some View {
         ScrollView {
@@ -103,7 +112,8 @@ struct PassportPage: View {
             .padding(.bottom, 40)
         }
         .background(CheinAmbientGround())
-        .task(id: liveTick) { await loadLive() }
+        // Also when the account changes: opened before the saved sign-in is back, the page reads once it is.
+        .task(id: "\(liveTick)-\(accountEpoch)") { await loadLive() }
         // Native behaviour 7: live totals read again on a pull; previews have nothing to read.
         .refreshable { if isLive { await loadLive(refreshing: true) } }
     }
