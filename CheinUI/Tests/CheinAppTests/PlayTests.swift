@@ -75,6 +75,8 @@ import Testing
     #expect(L04RootParams.filter("roam-record", ["ts": "server:9001", "id": "1"]) == ["ts": "server:9001"])
     #expect(L04RootParams.filter("citynode-code", ["poiId": "3", "id": "1"]) == ["poiId": "3"])
     #expect(L04RootParams.filter("roam-passport", ["ts": "1"]).isEmpty)
+    // params-1226: the stamp written after a place challenge carries that place.
+    #expect(L04RootParams.filter("city-stamp", ["kind": "sign", "place": "河畔咖啡", "id": "1"]) == ["kind": "sign", "place": "河畔咖啡"])
 }
 
 /// std-poi-detail-1223: the place page's challenge card opens poi-challenge with the node; play-merchant keeps its id.

@@ -202,13 +202,15 @@ enum L10RootParams {
 }
 
 /// Which push params reach an L04 page from the root router: citynode-code's `poiId` (as before) and roam-record's
-/// `ts` (std-roam-1223: 查看本次记录 at the end of a walk names the record; the live page reads it, `L04RecordData`).
+/// `ts` (std-roam-1223: 查看本次记录 at the end of a walk names the record; the live page reads it, `L04RecordData`), and city-stamp's place and kind.
 enum L04RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
         let keys: [String]
         switch id {
         case "citynode-code": keys = ["poiId"]
         case "roam-record": keys = ["ts"]
+        // params-1226: 写一张城市签 after a place challenge: the place's name stands on the stamp, `kind` names the page.
+        case "city-stamp": keys = ["kind", "place"]
         default: return [:]
         }
         return params.filter { (entry: (key: String, value: String)) -> Bool in keys.contains(entry.key) }

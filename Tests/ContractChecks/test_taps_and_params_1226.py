@@ -92,6 +92,14 @@ class RootParamTests(unittest.TestCase):
         self.assertIn('case "topic-pricing": keys = ["id", "topicId"]', self.filter('L18RootParams'))
         self.assertIn('session.go("topic-pricing", params: ["id": project.id])', read('CheinUI/Sources/L17Topics/Projects.swift'))
 
+    def test_a_stamp_after_a_place_challenge_carries_the_place(self):
+        self.assertIn('case "city-stamp": keys = ["kind", "place"]', self.filter('L04RootParams'))
+        self.assertIn('session.open(CheinLink.to("city-stamp"), params: ["kind": "sign", "place": liveNode.name])', read('CheinUI/Sources/L20Play/Poi.swift'))
+        self.assertIn('params["place"]', read('CheinUI/Sources/L04Passport/CityStampPage.swift'))
+        # A link names no place: its text never stands on a stamp.
+        row = block(read('App/MPParityDeepLinkEntry.swift'), '"subpackageRoam/citystamp/index": Row(', '\n')
+        self.assertNotIn('param', row.replace('parent', ''))
+
 
 if __name__ == '__main__':
     unittest.main()

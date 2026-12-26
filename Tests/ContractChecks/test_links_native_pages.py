@@ -24,7 +24,7 @@ NO_PARAMS = {'L01Frame', 'L02Discover', 'L07Discord', 'L14Wallet'}
 # Filtered lanes: page id -> the keys its root filter lets through (checked against the source below).
 FILTERED = {
     'L03RoamLive': {'poi-detail': {'id', 'poiId', 'merchantId'}, 'roam-start': {'id'}, 'official-route': {'id'}},
-    'L04Passport': {'citynode-code': {'poiId'}, 'roam-record': {'ts'}},
+    'L04Passport': {'citynode-code': {'poiId'}, 'roam-record': {'ts'}, 'city-stamp': {'kind', 'place'}},
     'L10Teams': {'club-topic-detail': {'topicId'}, 'club-topic-story': {'topicId'}, 'team-join': {'code'}, 'my-teams': {'code'},
                  'team-detail': {'teamId'}, 'team-create': {'size', 'inviteOnly'}},
     'L13Orders': {'ticket-detail': {'id'}, 'order-detail': {'id'}, 'refund': {'id'}, 'ticket-wallet': {'focusId'}},
