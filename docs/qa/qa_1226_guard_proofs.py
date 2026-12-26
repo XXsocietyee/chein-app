@@ -23,6 +23,7 @@ PUB = "CheinUI/Sources/L18Publish/PublishActivityScreen.swift"
 KITS = "CheinUI/Sources/L20Play/Kits.swift"
 PLAY = "App/PlayExperienceView.swift"
 CLUB = "CheinUI/Sources/L08Clubs/ClubDetail.swift"
+ORDER = "CheinUI/Sources/L13Orders/OrderDetailView.swift"
 
 PROOFS = [
     ("QA-479", f"{L}.ThemeDraftsKeepTheirText.test_qa_479_an_own_draft_in_edit_mode_is_saved_not_sent_to_review",
@@ -96,6 +97,32 @@ PROOFS = [
      [("App/UGCSafetyComponents.swift", r"if let picked = selectedReason, !loaded\.reasons\.contains\(picked\) \{\n(\s*)selectedReason = nil", r"if selectedReason == nil {\n\1selectedReason = loaded.reasons.first", 1)]),
     ("QA-165", f"{F}.ClubChatAndReports.test_qa_165_no_report_reason_is_chosen_for_the_reporter",
      [("App/ReleaseReviewedRouteAdmission.swift".replace("App/", "Core/"), r"\n\s*\"POST /api/community-trust/reports/submit\",", "", 1)]),
+    ("QA-132", f"{P}.SamplesNeverStandInForTheRealOne.test_qa_132_the_registrant_phone_is_the_orders_own_or_hidden",
+     [(ORDER, r"let phone = shownFact\(order\.facts\?\.phone, nil\)", 'let phone = shownFact(order.facts?.phone, CheinCopy(zh: "138****0000", en: "138****0000"))', 1)]),
+    ("QA-024", f"{P}.SamplesNeverStandInForTheRealOne.test_qa_024_a_live_order_never_opens_the_sample_activity",
+     [(ORDER, r"(\n\s*)if session\.data == nil \{\n(\s*kv\(L13Copy\.nextSession[^\n]*\n)\s*\}", r"\1\2", 1)]),
+    ("QA-133", f"{P}.SamplesNeverStandInForTheRealOne.test_qa_133_the_invoice_mailbox_starts_empty_with_live_data",
+     [("CheinUI/Sources/L14Wallet/L14Model.swift", r"\n\s*if live != nil \{ email = \"\" \}", "", 1)]),
+    ("QA-154", f"{P}.SamplesNeverStandInForTheRealOne.test_qa_154_the_unfinished_walk_banner_shows_the_saved_distance",
+     [("CheinUI/Sources/L03RoamLive/RoamStartView.swift", r"\(isLive \? L03StartLive\.unfinished\(meters: liveWalkMeters\) : L03StartCopy\.unfinished\)", "L03StartCopy.unfinished", 1)]),
+    ("QA-016", f"{P}.SamplesNeverStandInForTheRealOne.test_qa_016_a_live_topic_offers_no_sample_sessions_or_prices",
+     [("CheinUI/Sources/L17Topics/Topics.swift", r"(var body: some View \{\n\s*)if liveTopic \{", r"\1if false {", 1)]),
+    ("QA-242", f"{P}.OwnNumbersAndRoles.test_qa_242_the_viewers_own_level_comes_from_the_home_source",
+     [("App/CheinDataL08ClubsLive.swift", r"role: role, level: level,", "role: role, level: member.displayedLevel ?? 0,", 1)]),
+    ("QA-243", f"{P}.OwnNumbersAndRoles.test_qa_243_the_contribution_board_reads_the_club_leaderboard",
+     [("CheinUI/Sources/L08Clubs/ClubDetail.swift", r"await liveData\.clubBoard\(clubID: live\.clubID, sort: sortIndex\)", ".failed(message: \"\")", 1)]),
+    ("QA-158", f"{P}.OwnNumbersAndRoles.test_qa_158_account_deletion_blocks_club_admins_at_every_step",
+     [("App/CheinDataL15SettingsLive.swift", r"\n\s*guard let detail = try\? await service\.detail\(id: club\.id, token: token\) else \{ continue \}\n[^\n]*\n", "\n", 1)]),
+    ("QA-158", f"{P}.OwnNumbersAndRoles.test_qa_158_account_deletion_blocks_club_admins_at_every_step",
+     [("App/CheinDataL15SettingsLive.swift", r"\[ComplianceStep\.notice, \.verify, \.review\]\.contains", "[ComplianceStep.notice].contains", 1)]),
+    ("QA-245", f"{P}.AmountsAndCounts.test_qa_245_an_unnamed_ticket_type_hides_its_row",
+     [(ORDER, r"if let ticketLine = order\.ticketTypeLine\(lang\) \{\n(\s*)kv\(L13Copy\.ticketType, ticketLine\)", r"do {\n\1kv(L13Copy.ticketType, L13Copy.times(order.qty, order.ticket.text(lang)).text(lang))", 1)]),
+    ("QA-255", f"{P}.AmountsAndCounts.test_qa_255_redeemed_coupon_times_stop_at_the_minute",
+     [("App/CheinDataL13OrdersLive.swift", r"let minute = raw\.count == 19 && raw\.dropFirst\(16\)\.first == \":\" \? String\(raw\.prefix\(16\)\) : raw", "let minute = raw", 1)]),
+    ("QA-183", f"{P}.AmountsAndCounts.test_qa_183_home_and_profile_count_the_stamp_album",
+     [("App/CheinDataL01FrameLive.swift", r"stamps: \{ await self\.stampTotal\(\) \}", "stamps: { nil }", 1)]),
+    ("QA-155", f"{P}.AmountsAndCounts.test_qa_155_the_export_counts_the_walks_the_history_lists",
+     [("App/CheinDataL04PassportLive.swift", r"if let passport, !passport\.isEmpty, \(serverRows \?\? 0\) < passport\.count", "if false, let passport, !passport.isEmpty", 1)]),
 ]
 
 
