@@ -77,13 +77,8 @@ struct RoamPassportPane: View {
                     .padding(.top, 14)
             }
             if loading {
-                totalsRow([
-                    Total(id: "trips", value: "00", label: CheinCopy(zh: "漫游", en: "Roam")),
-                    Total(id: "shops", value: "00", label: CheinCopy(zh: "探店", en: "Shop visits")),
-                    Total(id: "days", value: "00", label: CheinCopy(zh: "活跃日", en: "Active days")),
-                    Total(id: "km", value: "00.0", label: CheinCopy(zh: "公里", en: "km"))
-                ])
-                .redacted(reason: .placeholder)
+                // `tot(['—', '—', '—', '—'])`.
+                totalsRow(L01Fixtures.passportStats.map { Total(id: $0.id, value: "—", label: $0.label) })
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(CheinCopy(zh: "正在读取漫游护照", en: "Loading roam passport").text(lang)))
             } else {
@@ -99,6 +94,8 @@ struct RoamPassportPane: View {
                 tiles
             }
         }
+        // The tabs' 44 pt target stands 13 pt under their line at the usual sizes (`margin:-13px 0`).
+        .padding(.top, typeSize.isAccessibilitySize ? 0 : -RoamTabTokens.tabOverhang)
         .padding(.bottom, CheinSpace.rowHeight + CheinSpace.titleToContent)
         .task { await loadBook() }
         .cheinHaptic(.light, trigger: taps)
@@ -167,33 +164,56 @@ struct RoamPassportPane: View {
         .padding(.top, 16)
     }
 
-    /// `.tl3`: 漫游记录 / 集邮册 / 探索目标 as 122 pt picture tiles with the name under each.
-    private var tiles: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: 10) {
-                ForEach(L01Fixtures.passportTiles) { tile in
-                    Button {
-                        taps += 1
-                        session.open(Self.tilePage(tile.page, guest: guest))
-                    } label: {
-                        VStack(alignment: .leading, spacing: 6) {
+    /// `.u1-tl3`: 漫游记录 / 集邮册 / 探索目标, three picture tiles across the width with the name under each, so the
+    /// third is never cut at the edge. At the accessibility sizes a row that scrolls, for the names.
+    @ViewBuilder private var tiles: some View {
+        if typeSize.isAccessibilitySize {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 10) {
+                    ForEach(L01Fixtures.passportTiles) { tile in
+                        tileButton(tile) {
                             CheinPicture(Self.picture(tile.id))
                                 .frame(width: RoamTabTokens.tile, height: RoamTabTokens.tile)
-                                .background(RoamTabTokens.tileGround)
-                                .clipShape(RoundedRectangle(cornerRadius: RoamTabTokens.cardRadius, style: .continuous))
-                            tileName(tile.title)
-                                .font(.chein(.caption, weight: .semibold))
-                                .foregroundStyle(RoamTabTokens.ink)
                         }
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(L01PressStyle())
-                    .accessibilityLabel(Text(tile.title.text(lang)))
                 }
             }
+            .contentMargins(.horizontal, CheinSpace.side, for: .scrollContent)
+            .padding(.top, 16)
+        } else {
+            HStack(alignment: .top, spacing: 10) {
+                ForEach(L01Fixtures.passportTiles) { tile in
+                    tileButton(tile) {
+                        Color.clear
+                            .aspectRatio(1, contentMode: .fit)
+                            .overlay { CheinPicture(Self.picture(tile.id)) }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, 16)
         }
-        .contentMargins(.horizontal, CheinSpace.side, for: .scrollContent)
-        .padding(.top, 16)
+    }
+
+    private func tileButton<Art: View>(_ tile: L01Fixtures.PassTile, @ViewBuilder art: () -> Art) -> some View {
+        let picture = art()
+        return Button {
+            taps += 1
+            session.open(Self.tilePage(tile.page, guest: guest))
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                picture
+                    .background(RoamTabTokens.tileGround)
+                    .clipShape(RoundedRectangle(cornerRadius: RoamTabTokens.cardRadius, style: .continuous))
+                tileName(tile.title)
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(RoamTabTokens.ink)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L01PressStyle())
+        .accessibilityLabel(Text(tile.title.text(lang)))
     }
 
     /// The name under a tile. At the accessibility sizes the tile's width breaks its words, so it stands on one line and
@@ -205,7 +225,8 @@ struct RoamPassportPane: View {
                 .frame(minWidth: RoamTabTokens.tile, alignment: .leading)
         } else {
             L01Text(title)
-                .frame(width: RoamTabTokens.tile, alignment: .leading)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
