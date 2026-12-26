@@ -222,6 +222,19 @@ struct JourneySettleLiveTests {
         #expect(L05SettleTicket.storyText(L05SettleContent()) == CheinCopy(zh: "本局", en: "This run"))
     }
 
+    @Test func theTicketCarriesTheMedalAndTheClosingLine() {
+        let full = L05SettleContent(title: "外滩夜行", rank: 4, medalName: " 外滩守夜人 ", quote: "灯还亮着。")
+        #expect(L05SettleTicket.medalLine(full)?.zh == "外滩守夜人")
+        #expect(L05SettleTicket.quoteLine(full)?.zh == "“灯还亮着。”")
+        #expect(L05SettleTicket.storySpeech(full).zh == "外滩守夜人，我在外滩夜行拿了第 4 名，“灯还亮着。”")
+        // The mini-program cuts the name to 16 characters.
+        #expect(L05SettleTicket.medalLine(L05SettleContent(medalName: String(repeating: "印", count: 20)))?.zh.count == 16)
+        // Neither sent: neither drawn.
+        #expect(L05SettleTicket.medalLine(L05SettleContent(medalName: " ")) == nil)
+        #expect(L05SettleTicket.quoteLine(L05SettleContent()) == nil)
+        #expect(L05SettleTicket.storySpeech(L05SettleContent(title: "外滩夜行")).zh == "外滩夜行")
+    }
+
     @Test func englishPlaceEndings() {
         let cases: [(Int, String)] = [(1, "st"), (2, "nd"), (3, "rd"), (4, "th"), (11, "th"), (12, "th"), (13, "th"),
                                       (21, "st"), (22, "nd"), (23, "rd"), (101, "st"), (111, "th"), (112, "th")]

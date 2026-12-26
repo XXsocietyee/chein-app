@@ -98,5 +98,18 @@ class BoardTests(unittest.TestCase):
         self.assertIn('more = settle ? [] : menu.more', model)
 
 
+class TicketTests(unittest.TestCase):
+    def test_the_picture_carries_the_medal_and_the_closing_line(self):
+        self.assertIn('quote: report.endingQuote.flatMap { PostGameRunReport.shareQuote($0) }', code(SETTLE_LIVE))
+        page = code(SETTLE_PAGE)
+        # On screen, saved and shared: one ticket, always with the medal.
+        self.assertEqual(page.count('L05SettleTicket(content: content, cover: cover, medal: medal, story:'), 3)
+        ticket = page.split('struct L05SettleTicket: View {', 1)[1].split('\n}\n', 1)[0]
+        for card in ('private var postTicket: some View {', 'private var storyTicket: some View {'):
+            drawn = body(ticket, card)
+            self.assertIn('medalRow(', drawn, card)
+            self.assertIn('quoteRow(', drawn, card)
+
+
 if __name__ == '__main__':
     unittest.main()

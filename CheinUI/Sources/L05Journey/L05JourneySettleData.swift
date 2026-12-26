@@ -98,13 +98,15 @@ public struct L05SettleContent: Sendable, Equatable {
     /// The route's finish medal (https only) and its name; nil keeps the seal.
     public var medalURL: String?
     public var medalName: String?
+    /// The closing line of the route's story (the server sends it only after a pass); the ticket's quote.
+    public var quote: String?
     /// A share link can be issued for this run (the link itself comes only on tap).
     public var canShare: Bool
 
     public init(title: String? = nil, result: L05SettleResult? = nil, dateText: String? = nil, score: Int? = nil,
                 nodesText: String? = nil, rank: Int? = nil, assistedCount: Int = 0, flawless: Bool = false,
                 start: L05SettleStart? = nil, coverURL: String? = nil, canShare: Bool = false,
-                medalURL: String? = nil, medalName: String? = nil) {
+                medalURL: String? = nil, medalName: String? = nil, quote: String? = nil) {
         self.title = title
         self.result = result
         self.dateText = dateText
@@ -118,6 +120,7 @@ public struct L05SettleContent: Sendable, Equatable {
         self.canShare = canShare
         self.medalURL = medalURL
         self.medalName = medalName
+        self.quote = quote
     }
 }
 

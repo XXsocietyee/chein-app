@@ -427,7 +427,8 @@ import Observation
 
     private static let content = L05SettleContent(
         title: "外滩夜行", result: .cleared, dateText: "12月23日", score: 860, nodesText: "6/6", rank: 4,
-        assistedCount: 1, flawless: false, start: nil, coverURL: nil, canShare: true
+        assistedCount: 1, flawless: false, start: nil, coverURL: nil, canShare: true,
+        medalName: "外滩守夜人", quote: "钟声落下，灯还亮着。"
     )
 
     private static func board(_ kind: L05SettleRankKind) -> [L05SettleRankEntry] {
