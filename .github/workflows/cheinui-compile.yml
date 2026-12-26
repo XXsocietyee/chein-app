@@ -87,7 +87,7 @@ jobs:
     needs: [gate, static-checks]
     if: needs.gate.outputs.mac == 'true' && !inputs.linux_only
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 170 || 90 }}
+    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 280 || 90 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: { persist-credentials: false }
