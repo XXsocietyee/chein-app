@@ -64,11 +64,8 @@ class Row27PassPagesPullToRefresh(unittest.TestCase):
     def test_a_failed_quiet_read_keeps_the_page(self):
         for name in ("MarketScreen.swift", "MembershipScreen.swift", "LibraryScreen.swift"):
             text = read(L12 + name)
-            # The library keeps the server's refusal sentence, so its case binds the message.
-            start = "case .failed(let message):" if "case .failed(let message):" in text else "case .failed:"
-            failed = between(text, start, "case .loading:")
-            self.assertIn("if !(quiet && feed != nil) {", failed, name)
-            self.assertIn("live = \"error\"", failed, name)
+            failed = between(text, "case .failed:", "case .loading:")
+            self.assertIn("if !(quiet && feed != nil) { live = \"error\" }", failed, name)
             self.assertIn("return false", failed, name)
         library = read(L12 + "LibraryScreen.swift")
         self.assertIn("if !quiet { live = \"loading\" }", library)
