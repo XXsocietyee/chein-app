@@ -746,7 +746,16 @@ extension DeregisterScreen {
         guard !Task.isCancelled else { return }
         dropCode()
         apply(stage)
+        // QA-572: opening the page sends nothing, so a read that broke off says so (the page's own connection line) and
+        // not that an action did not finish. Every other reason stays, above all that an earlier request is unconfirmed.
+        if case .failed(let message) = stage, Self.brokenOff.contains(message) { liveError = nil }
     }
+
+    /// `compliance.failed`, the line App has for any request without an answer, in both languages.
+    private static let brokenOff: Set<String> = [
+        "操作未完成，请先查看状态再重试。",
+        "That didn't finish. Check the status before trying again."
+    ]
 
     /// Danger confirm for 撤销注销申请. Nil lets the done card stand in for the old toast.
     @MainActor fileprivate func performCancel() async -> CheinCopy? {
