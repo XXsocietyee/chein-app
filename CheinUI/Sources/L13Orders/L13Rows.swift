@@ -111,7 +111,7 @@ enum L13DotTone {
         case .notStarted, .nonRefundable: return (color: CheinPaper.gold, live: false)
         case .inProgress: return (color: CheinColor.success, live: true)
         case .completed: return (color: CheinColor.success, live: false)
-        case .refunded, .cancelled: return (color: CheinColor.textTertiary, live: false)
+        case .refunded, .cancelled, .unknown: return (color: CheinColor.textTertiary, live: false)
         }
     }
 

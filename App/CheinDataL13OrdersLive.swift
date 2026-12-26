@@ -549,8 +549,9 @@ enum L13LiveMap {
         case .completed: return .completed
         case .nonRefundable: return .nonRefundable
         case .notStarted: return .notStarted
-        // Unknown offers no write (the detail shows no cancel / refund for 进行中).
-        case .inProgress, .unknown: return .inProgress
+        case .inProgress: return .inProgress
+        // Unknown is never 进行中 and offers no write (order-detail draws no footer for it).
+        case .unknown: return .unknown
         }
     }
 

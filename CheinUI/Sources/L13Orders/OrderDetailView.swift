@@ -536,6 +536,8 @@ struct L13OrderDetailPage: View {
             return CheinCopy(zh: "开场前 24 小时内，不可自助退款", en: "Within 24 h of start — no self refund")
         case .manualRefund:
             return CheinCopy(zh: "客服核对中，结果发到站内消息", en: "Support is reviewing")
+        case .unknown:
+            return L13Copy.statusUnknownLine
         }
     }
 
@@ -1058,6 +1060,9 @@ struct L13OrderDetailPage: View {
             steps.append(L13TimelineStep(id: "done", title: status == .completed ? L13Copy.stepCompleted : L13Copy.stepPlaying, time: nil, phase: status == .completed ? .done : .current))
         case .notStarted, .nonRefundable:
             steps.append(L13TimelineStep(id: "show", title: L13Copy.stepMeetUp, time: nil, phase: .todo))
+        case .unknown:
+            // No step the server has not stated.
+            break
         }
         return steps
     }

@@ -97,5 +97,24 @@ class CancelUnpaidOrderTests(unittest.TestCase):
         self.assertIn('order.status == .pendingPayment', rule)
 
 
+class UnknownOrderStateTests(unittest.TestCase):
+    """(6) An order state the app cannot place is not called 进行中 and offers no write."""
+
+    def test_the_live_map_keeps_unknown_apart(self):
+        mapping = body(read(LIVE13), 'static func status(_ state: OrderLifecycleState) -> L13OrderStatus {', '\n    }\n')
+        self.assertIn('case .unknown: return .unknown', mapping)
+        self.assertNotIn('.inProgress, .unknown', mapping)
+
+    def test_the_page_draws_no_footer_and_no_invented_step(self):
+        detail = read(DETAIL)
+        footer = body(detail, 'private var footer: some View {', '\n    }\n')
+        self.assertNotIn('.unknown', footer)
+        self.assertIn('default:\n            EmptyView()', footer)
+        timeline = body(detail, 'private var liveTimeline: [L13TimelineStep] {', '\n    }\n')
+        self.assertIn('case .unknown:', timeline)
+        fixtures = read('CheinUI/Sources/L13Orders/Fixtures.swift')
+        self.assertIn('case .unknown: L13Copy.statusUnknown', fixtures)
+
+
 if __name__ == '__main__':
     unittest.main()

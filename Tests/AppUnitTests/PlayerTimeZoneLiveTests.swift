@@ -154,3 +154,10 @@ private func completionSnapshot(_ json: String) throws -> ExploreCompletionSnaps
     #expect(L13LiveMap.monthDayText(.text("bad"), zone: shanghai) == nil)
     #expect(L13LiveMap.monthDayText(nil, zone: shanghai) == nil)
 }
+
+@Test func anUnknownOrderStateIsNotInProgress() {
+    #expect(L13LiveMap.status(.unknown) == .unknown)
+    #expect(L13LiveMap.status(.inProgress) == .inProgress)
+    #expect(L13OrderStatus.unknown.text.zh == "状态待确认")
+    #expect(L13OrderStatus.unknown.text.zh != L13OrderStatus.inProgress.text.zh)
+}
