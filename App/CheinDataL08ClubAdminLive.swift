@@ -206,7 +206,8 @@ final class L08ClubAdminLive: L08ClubAdminData {
         } catch let failure as ClubWelcomeNoteFailure {
             switch failure {
             case .revoked: return .signedOut
-            case .rejected: return .rejected
+            // The welcome-note service keeps no server sentence for a refusal.
+            case .rejected: return .rejected(message: nil)
             case .unknown, .locked: return .unknown
             default: return service.pending(clubID: id, identity: identity) ? .unknown : .notSent
             }
@@ -238,7 +239,8 @@ final class L08ClubAdminLive: L08ClubAdminData {
         } catch let failure as ClubProfileMediaFailure {
             switch failure {
             case .notSent, .disabled, .stale, .invalid: return .notSent
-            case .rejected: return .rejected
+            // The upload service keeps no server sentence for a refusal.
+            case .rejected: return .rejected(message: nil)
             case .revoked: return .signedOut
             case .reviewPending: return .underReview
             case .locked, .unknown: return .unknown
@@ -521,7 +523,8 @@ final class L08ClubAdminLive: L08ClubAdminData {
         } catch let failure as ClubProfileMediaFailure {
             switch failure {
             case .notSent, .disabled, .stale, .invalid: return .notSent
-            case .rejected: return .rejected
+            // The upload service keeps no server sentence for a refusal.
+            case .rejected: return .rejected(message: nil)
             case .revoked: return .signedOut
             case .reviewPending: return .underReview
             case .locked, .unknown: return .unknown

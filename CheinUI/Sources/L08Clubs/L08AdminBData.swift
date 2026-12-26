@@ -150,7 +150,8 @@ public struct L08OpenSettings: Sendable, Equatable {
 public enum L08NoteResult: Sendable, Equatable {
     case saved(String)
     case signedOut
-    case rejected
+    /// Refused; `message` is the server's sentence when it sent one.
+    case rejected(message: String?)
     case notSent
     /// It may have been saved: the row is read again, nothing is sent again.
     case unknown
@@ -276,7 +277,8 @@ public enum L08ImageUploadResult: Sendable, Equatable {
     case signedOut
     /// The image could not be read or cropped, or uploads are not available.
     case unreadable
-    case rejected
+    /// Refused; `message` is the server's sentence when it sent one.
+    case rejected(message: String?)
     case notSent
     /// It may have reached the server; the same field stays locked (no blind re-upload).
     case unknown

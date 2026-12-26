@@ -2645,9 +2645,9 @@ struct ClubCreatePage: View {
         case .unreadable:
             failTicks += 1
             say(CheinCopy(zh: "这张照片无法使用，请换一张", en: "This photo can't be used. Try another one"))
-        case .rejected:
+        case .rejected(let message):
             failTicks += 1
-            say(CheinCopy(zh: "图片未通过检查，请换一张", en: "The image didn't pass the check. Try another one"))
+            say(L08LiveMap.refusal(message, fallback: CheinCopy(zh: "图片未通过检查，请换一张", en: "The image didn't pass the check. Try another one")))
         case .notSent:
             failTicks += 1
             say(CheinCopy(zh: "没有上传成功，请重试", en: "Upload didn't go through. Please retry"))
@@ -3615,9 +3615,10 @@ struct ClubEditPage: View {
             case .signedOut:
                 failTicks += 1
                 withAnimation(CheinMotion.pop) { noteError = CheinCopy(zh: "登录状态已变化，请重新登录", en: "Your sign-in changed. Please sign in again") }
-            case .rejected:
+            case .rejected(let message):
                 failTicks += 1
-                withAnimation(CheinMotion.pop) { noteError = CheinCopy(zh: "欢迎语没有更新", en: "The welcome note wasn't updated") }
+                let refused: CheinCopy = L08LiveMap.refusal(message, fallback: CheinCopy(zh: "欢迎语没有更新", en: "The welcome note wasn't updated"))
+                withAnimation(CheinMotion.pop) { noteError = refused }
             case .notSent:
                 failTicks += 1
                 withAnimation(CheinMotion.pop) { noteError = CheinCopy(zh: "没有保存成功，请重试", en: "Not saved. Please retry") }
@@ -3935,7 +3936,7 @@ struct ClubEditPage: View {
         case .rejected(let message):
             failTicks += 1
             withAnimation(CheinMotion.pop) { saveError = true }
-            if let message, !message.isEmpty { say(L08LiveMap.server(message, english: "Couldn't save. Try again")) }
+            say(L08LiveMap.refusal(message, fallback: CheinCopy(zh: "没有保存成功，请重试", en: "Couldn't save. Try again")))
         case .notSent:
             failTicks += 1
             withAnimation(CheinMotion.pop) { saveError = true }
@@ -3976,9 +3977,9 @@ struct ClubEditPage: View {
         case .unreadable:
             failTicks += 1
             say(CheinCopy(zh: "这张照片无法使用，请换一张", en: "This photo can't be used. Try another one"))
-        case .rejected:
+        case .rejected(let message):
             failTicks += 1
-            say(CheinCopy(zh: "图片未通过检查，请换一张", en: "The image didn't pass the check. Try another one"))
+            say(L08LiveMap.refusal(message, fallback: CheinCopy(zh: "图片未通过检查，请换一张", en: "The image didn't pass the check. Try another one")))
         case .notSent:
             failTicks += 1
             say(CheinCopy(zh: "没有上传成功，请重试", en: "Upload didn't go through. Please retry"))

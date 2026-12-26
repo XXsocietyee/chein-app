@@ -18,6 +18,18 @@ enum L08LiveMap {
         CheinCopy(zh: text, en: hasChinese(text) ? english : text)
     }
 
+    /// A refusal: the server's own short sentence on the Chinese page, `fallback` in English. A code, a key, a long
+    /// text or an empty one is never shown: then `fallback` on both pages.
+    static let refusalLimit: Int = 80
+
+    static func refusal(_ message: String?, fallback: CheinCopy) -> CheinCopy {
+        guard let raw = message else { return fallback }
+        let text: String = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasHan: Bool = text.unicodeScalars.contains { (scalar: Unicode.Scalar) -> Bool in (0x4E00...0x9FFF).contains(scalar.value) }
+        guard hasHan, text.count <= refusalLimit, !text.contains("."), !text.contains("_") else { return fallback }
+        return CheinCopy(zh: text, en: fallback.en)
+    }
+
     /// True when the text holds a CJK ideograph or CJK punctuation.
     static func hasChinese(_ text: String) -> Bool {
         text.unicodeScalars.contains { (scalar: Unicode.Scalar) -> Bool in
