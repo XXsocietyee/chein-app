@@ -403,6 +403,18 @@ private enum CheinHitMinimum {
         #expect(L02HFSeason.showing(day(12, 26, hour: 23, minute: 59), calendar: shanghai()))
     }
 
+    /// A live square post is handed to post-detail in the same frame: no extra push, so back leaves as before.
+    @Test func replaceFrameKeepsTheTokenAndTheDepth() {
+        let session = L02Session(pageID: "square", state: "loading")
+        let token = session.stack[0].token
+        session.replaceFrame("post-detail", params: ["id": "42", "generation": "legacy"])
+        #expect(session.stack.count == 1)
+        #expect(session.stack[0].token == token)
+        #expect(session.stack[0].id != "square")
+        #expect(session.stack[0].state == "normal")
+        #expect(session.stack[0].params == ["id": "42", "generation": "legacy"])
+    }
+
     @Test func seasonIsGoneTheDayAfter() {
         #expect(!L02HFSeason.showing(day(12, 27, hour: 0), calendar: shanghai()))
         #expect(!L02HFSeason.showing(day(1, 3, hour: 12, year: 2027), calendar: shanghai()))
