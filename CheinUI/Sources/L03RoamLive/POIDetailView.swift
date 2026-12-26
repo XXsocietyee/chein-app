@@ -20,6 +20,9 @@ enum L03POICopy {
     static let shop = CheinCopy(zh: "店铺", en: "Shop")
     static let signature = CheinCopy(zh: "招牌 · 手冲苏州河拼配", en: "Signature · Suzhou Creek pour-over")
     static let address = CheinCopy(zh: "南苏州路 1295 号", en: "1295 S Suzhou Rd")
+    /// The row names of the R4 list: 收费, 地址.
+    static let fee = CheinCopy(zh: "收费", en: "Payment")
+    static let place = CheinCopy(zh: "地址", en: "Address")
     static let reviewCount = CheinCopy(zh: "4.8 · 12 条", en: "4.8 · 12")
     static let allReviews = CheinCopy(zh: "全部评价", en: "All reviews")
     static let deleteMine = CheinCopy(zh: "删除我的评价", en: "Delete my review")
@@ -341,8 +344,8 @@ struct POIDetailPage: View {
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(22))
-            .contentShape(CheinRadius.continuous(22))
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .contentShape(CheinRadius.continuous(CheinRadius.card))
         }
         .buttonStyle(L03L03MapPressStyle())
         .padding(.horizontal, CheinSpace.side)
@@ -388,10 +391,10 @@ struct POIDetailPage: View {
             .buttonStyle(L03R4RowStyle())
             L03R4Row(title: L03Text.category.text(lang), value: CheinCopy(zh: "咖啡 · 轻食", en: "Coffee · Light bites").text(lang), chevron: false, divider: true)
                 .accessibilityElement(children: .combine)
-            L03R4Row(title: L03Text.fee.text(lang), value: L03Text.inStore.text(lang), chevron: false, divider: true)
+            L03R4Row(title: L03POICopy.fee.text(lang), value: L03Text.inStore.text(lang), chevron: false, divider: true)
                 .accessibilityElement(children: .combine)
             Button { maps(CheinCopy(zh: "导航到\(poi.name.zh)", en: "Directions to \(poi.name.en)"), tencent: true) } label: {
-                L03R4Row(title: L03Text.address.text(lang), value: L03POICopy.address.text(lang), divider: true)
+                L03R4Row(title: L03POICopy.place.text(lang), value: L03POICopy.address.text(lang), divider: true)
             }
             .buttonStyle(L03R4RowStyle())
             .cheinMenuSource()
