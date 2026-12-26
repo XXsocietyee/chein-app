@@ -7539,8 +7539,13 @@ final class AppSession: ObservableObject {
             try? await accountSessionService.logout(token:oldToken)
         }
     }
+    /// Sign-out / account switch: removes the delivered notifications and the badge of the member before
+    /// (`U3PushLocalClear.run()`). Only the app root sets it (`AppSessionContainer`), so tests never touch the system centre.
+    /// Not called at a cold start: restoring the saved sign-in does not forget the member, nor does a launch as guest.
+    var deliveredNotificationsClear: (@MainActor () async -> Void)?
     /// What this phone keeps for one member. Signing out and a changed member (phone linking, or another person after an expired sign-in) both call it, before `account` changes; add the next cache here.
     private func forgetMember() {
+        if let clear = deliveredNotificationsClear { Task { @MainActor in await clear() } }
         DeletedAccountLocalData.clearCaches(); ClubPinnedNoticeReads.clearAll(); clearLinkedMiniProgramAccountNote()
         retainedPersonalLocationShareHost?.prepareLogout(); nativeWeChatPaymentAdapter.cancelPending(); expiredPages.release()
         ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll()

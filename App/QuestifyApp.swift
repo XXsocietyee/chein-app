@@ -1,6 +1,7 @@
 import CheinApp
 import CheinRoute
 import CheinDesign
+import L02Discover
 import L15Account
 import SwiftUI
 
@@ -163,6 +164,10 @@ final class AppSessionContainer: ObservableObject {
         }
         #endif
         session=(composition ?? RegionalLaunchConfiguration.composition).makeSession()
+        #if os(iOS)
+        // Sign-out / account switch: the account before leaves no notification and no badge count behind (privacy).
+        if composition == nil { session?.deliveredNotificationsClear = { await U3PushLocalClear.run() } }
+        #endif
     }
 }
 
