@@ -103,7 +103,9 @@ struct L06PostFace: View {
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background(CheinPaper.card)
                 .clipShape(Circle())
-                .accessibilityLabel(Text(L06People.name(id).zh))
+                // QA-561: the face is one spoken element, also as the only content of a button.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text((name ?? L06People.name(id)).text(lang)))
         } else if let member = Self.member(id) {
             let shown = name?.text(lang).trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             ZStack {
@@ -115,6 +117,7 @@ struct L06PostFace: View {
                     .foregroundStyle(CheinColor.textPrimary)
             }
             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(shown))
         } else {
             L06Avatar(id: id)

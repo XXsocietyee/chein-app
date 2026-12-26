@@ -19,6 +19,7 @@ struct PostComposeView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isPresented) private var isPresented
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinMe) private var me
     @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.l06Presentation) private var presentation
@@ -267,16 +268,7 @@ struct PostComposeView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(CheinColor.ground.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            U3PostFoot(
-                layout: layout,
-                audience: audience,
-                count: text.count,
-                canPublish: canPublish,
-                busy: busy,
-                audienceShown: $audiencePicker,
-                audienceActions: audienceActions,
-                publish: { publish() }
-            )
+            foot(typeSize.isAccessibilitySize ? U3PostFoot.Part.send : .all)
         }
         .cheinSheet(item: $sheet) { item in
             editorSheet(item)
@@ -332,14 +324,34 @@ struct PostComposeView: View {
                 )
                 .padding(.top, 6)
             }
+            if typeSize.isAccessibilitySize, layout.options || layout.audience {
+                foot(.choices)
+                    .padding(.top, 6)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private func foot(_ part: U3PostFoot.Part) -> some View {
+        U3PostFoot(
+            part: part,
+            layout: layout,
+            audience: audience,
+            count: text.count,
+            canPublish: canPublish,
+            busy: busy,
+            audienceShown: $audiencePicker,
+            audienceActions: audienceActions,
+            publish: { publish() }
+        )
+    }
+
     /// The signed-in nickname; the sample 探索者 only on preview pages.
     private var identityName: String {
-        L06PostComposeRules.identityName(liveRegistered: liveRegistered, signedIn: signedIn, viewerName: liveData?.viewerName,
-                                         accountName: me?.nickname, preview: samples) ?? L06PostComposeRules.fallbackName
+        let name = L06PostComposeRules.identityName(liveRegistered: liveRegistered, signedIn: signedIn, viewerName: liveData?.viewerName,
+                                                    accountName: me?.nickname, preview: samples) ?? L06PostComposeRules.fallbackName
+        // QA-562: an account without a name is Chein player on the English page.
+        return name == L06PostComposeRules.fallbackName ? CheinCopy(zh: name, en: "Chein player").text(lang) : name
     }
 
     /// Inline body error: empty after the first blur (or the f-error fixture), or over the limit.
