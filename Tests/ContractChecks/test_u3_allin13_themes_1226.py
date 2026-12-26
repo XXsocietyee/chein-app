@@ -3,6 +3,8 @@
 1. template-detail 举报 (mini-program templatedetail.js reportTemplate, `POST api/template/report`): a live library
    template offers 举报 only with the app's report sheet behind it (`L17TemplateReportData`); it never confirms a
    report the page did not send, and my own template has none.
+2. my-templates 删除 of my own live template (mini-program myproject onConfirmDeleteTemplate, `api/template/delete`):
+   one write per tap through the project writer; a server "done" or a re-read decides done / refused / not confirmed.
 """
 import pathlib
 import re
@@ -54,6 +56,28 @@ class TemplateReport(unittest.TestCase):
     def test_more_button_drawn_for_share_or_report_only(self):
         self.assertIn('} else if reportOffered {\n                L17IconButton(name: "ellipsis"', self.game)
         self.assertIn('private var hasNavRight: Bool { mine || !L17Live.isLive || showsShare || reportOffered }', self.game)
+
+
+class MyTemplatesLiveDelete(unittest.TestCase):
+    def setUp(self):
+        self.page = block(code('L17Topics/MyTemplates.swift'), 'struct L17MyTemplates: View {')
+
+    def test_live_rows_offer_delete_only_with_the_writer(self):
+        self.assertIn('if !row.live || (row.serverID != nil && L17Live.projectWrites && liveDeleting == nil) {', self.page)
+
+    def test_one_write_and_the_reread_decides(self):
+        live = block(self.page, 'private func deleteLive(_ row: L17MyTplRow) {')
+        self.assertIn('guard liveDeleting == nil, let id = row.serverID, let provider else { return }', live)
+        self.assertIn('guard provider.l17SignedIn else {', live)
+        self.assertEqual(live.count('l17ProjectAction('), 1)
+        self.assertIn('.deleteTemplate(id: id)', live)
+        self.assertIn('reread = L17ProjWrite.check(rows, prefix: prefix, laneID: row.id)', live)
+        self.assertIn('session.report(L17ProjWrite.verdict(result, reread: reread, done: L17ProjWrite.doneCopy(prefix)))', live)
+        self.assertNotIn('已删除', live)
+
+    def test_sample_delete_unchanged_and_live_goes_to_the_server(self):
+        delete = block(self.page, 'private func delete(_ target: L17MyTplTarget) {')
+        self.assertIn('if target.row.live {\n            deleteLive(target.row)\n            return\n        }', delete)
 
 
 if __name__ == '__main__':
