@@ -921,7 +921,7 @@ struct GoalsPage: View {
     }
 
     private func step(_ label: CheinCopy, _ delta: Int) -> some View {
-        L04Hit(haptic: .selection) { target = min(99, max(1, target + delta)) } label: {
+        L04Hit(haptic: .selection) { target = L04GoalTarget.step(target, by: delta) } label: {
             Text(delta < 0 ? "−" : "+")
                 .font(.chein(.title1))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -1084,6 +1084,11 @@ private struct L04ScrollTop: ViewModifier {
         running = nil
         return result
     }
+}
+
+/// `gStep` of the prototype and the server: 1 to 100.
+enum L04GoalTarget {
+    static func step(_ target: Int, by delta: Int) -> Int { min(100, max(1, target + delta)) }
 }
 
 /// Maps live goals onto the prototype goal cards.

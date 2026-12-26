@@ -174,3 +174,10 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     #expect(page.contains(".id(L04ScrollTop.anchor)"))
     #expect(page.contains("proxy.scrollTo(Self.anchor, anchor: .top)"))
 }
+
+/// 探索目标: the target goes from 1 to 100, as in the approved HTML.
+@Test func goalTargetGoesToOneHundred() {
+    #expect(L04GoalTarget.step(99, by: 1) == 100)
+    #expect(L04GoalTarget.step(100, by: 1) == 100)
+    #expect(L04GoalTarget.step(1, by: -1) == 1)
+}
