@@ -64,5 +64,18 @@ class Leaderboard(unittest.TestCase):
         self.assertIn("myMemberID: mine)", read(LIVE))
 
 
+class ReportTimeline(unittest.TestCase):
+    """report-common/view.js `timelineNodes`."""
+
+    def test_no_event_and_no_note_is_dropped(self) -> None:
+        page = read("ReportPages.swift")
+        nodes = block(page, "static func liveNodes(")
+        self.assertIn('zh: "进度更新"', nodes)
+        self.assertIn("note: event.note ??", nodes)
+        self.assertNotIn("continue", nodes)
+        self.assertIn("Text(nodes[i].note)", block(page, "struct L16RepTimeline: View"))
+        self.assertNotIn('en: "Enter \\"', page)
+
+
 if __name__ == "__main__":
     unittest.main()

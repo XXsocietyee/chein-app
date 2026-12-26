@@ -182,7 +182,8 @@ public struct L16LiveCharacter: Sendable, Equatable {
 // MARK: reports
 
 public struct L16LiveReportEvent: Sendable, Equatable {
-    /// Server stage after this event (SUBMITTED / TRIAGED / INVESTIGATING / RESOLVED / CLOSED / APPEALED) or nil.
+    /// Server stage after this event (SUBMITTED / TRIAGED / INVESTIGATING / RESOLVED / CLOSED / APPEALED) or nil (an
+    /// update without a new stage).
     public let stageKey: String?
     public let note: String?
     public let time: String?

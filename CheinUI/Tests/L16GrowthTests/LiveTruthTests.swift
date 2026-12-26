@@ -93,3 +93,15 @@ private func growth(badges: Int?, themes: Int?, points: Int? = 0, distance: Doub
     #expect(ReportDetailPage.statusLine(live("INVESTIGATING", eta: nil), appealing: false).zh == "平台正在调查相关事实")
     #expect(ReportDetailPage.statusLine(live("RESOLVED", eta: "2026-12-12 18:00"), appealing: false).zh == "平台已给出处理结论")
 }
+
+@Test @MainActor func everyEventOfAReportShowsWithThePlatformsNote() {
+    let events = [
+        L16LiveReportEvent(stageKey: "SUBMITTED", note: nil, time: "2026-12-02 21:14"),
+        L16LiveReportEvent(stageKey: nil, note: "已联系活动方", time: "2026-12-03 09:00"),
+        L16LiveReportEvent(stageKey: "RESOLVED", note: "帖文已删除", time: nil),
+    ]
+    let nodes = ReportDetailPage.liveNodes(events, created: "2026-12-02 21:14", lang: .zh)
+    #expect(nodes.map(\.title) == ["举报已提交", "进度更新", "进入「已处理」"])
+    #expect(nodes.map(\.note) == ["", "已联系活动方", "帖文已删除"])
+    #expect(nodes[2].time.isEmpty)
+}

@@ -744,14 +744,21 @@ fileprivate struct L16RepTabs: View {
     }
 }
 
+/// One step of 处理进度: its title, its time, and the platform's own public note (report-common/view.js `desc`).
+struct L16RepNode: Equatable {
+    let title: String
+    let time: String
+    var note = ""
+}
+
 /// Prototype `R.tl`: a seal for every step that is done, an outlined square with a dot for the one that runs.
 fileprivate struct L16RepTimeline: View {
     @Environment(\.cheinLang) private var lang
-    let nodes: [(String, String)]
+    let nodes: [L16RepNode]
     /// The report has no conclusion yet: its last step is still running.
     let running: Bool
 
-    init(nodes: [(String, String)], running: Bool) {
+    init(nodes: [L16RepNode], running: Bool) {
         self.nodes = nodes
         self.running = running
     }
@@ -771,7 +778,7 @@ fileprivate struct L16RepTimeline: View {
                 }
                 .accessibilityHidden(true)
         } else {
-            L16SealTile(glyph: lang == .en ? "✓" : Self.glyph(i, title: nodes[i].0), size: tile)
+            L16SealTile(glyph: lang == .en ? "✓" : Self.glyph(i, title: nodes[i].title), size: tile)
         }
     }
 
@@ -793,14 +800,22 @@ fileprivate struct L16RepTimeline: View {
                     }
                     .frame(width: CheinSpace.titleToContent)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                        Text(nodes[i].0)
+                        Text(nodes[i].title)
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text(nodes[i].1)
-                            .font(.chein(.subhead))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                        if !nodes[i].time.isEmpty {
+                            Text(nodes[i].time)
+                                .font(.chein(.subhead))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        if !nodes[i].note.isEmpty {
+                            Text(nodes[i].note)
+                                .font(.chein(.subhead))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, current ? 0 : CheinSpace.side)
@@ -2149,34 +2164,42 @@ struct ReportDetailPage: View {
         .animation(reduceMotion ? nil : CheinMotion.pop, value: appealing)
     }
 
-    private var nodes: [(String, String)] {
-        if liveReport != nil {
-            var live: [(CheinCopy, String)] = [(CheinCopy(zh: "举报已提交", en: "Report submitted"), report.created)]
-            for event in liveTimeline {
-                guard let key = event.stageKey, key != "SUBMITTED" else { continue }
-                if key == "APPEALED" {
-                    live.append((CheinCopy(zh: "已提交申诉", en: "Appeal submitted"), event.time ?? ""))
-                    continue
-                }
-                let stage = L16LiveMap.stage(key).0
-                live.append((CheinCopy(zh: "进入「\(stage.zh)」", en: "Enter \"\(stage.en)\""), event.time ?? ""))
+    /// report-common/view.js `timelineNodes`: every event of the server with its note; one without a new stage is 进度更新.
+    static func liveNodes(_ timeline: [L16LiveReportEvent], created: String, lang: CheinLang) -> [L16RepNode] {
+        let first = timeline.first { $0.stageKey == "SUBMITTED" }
+        var nodes = [L16RepNode(title: CheinCopy(zh: "举报已提交", en: "Report submitted").text(lang), time: created, note: first?.note ?? "")]
+        for event in timeline where event.stageKey != "SUBMITTED" {
+            let title: CheinCopy
+            switch event.stageKey {
+            case nil: title = CheinCopy(zh: "进度更新", en: "Progress update")
+            case "APPEALED": title = CheinCopy(zh: "已提交申诉", en: "Appeal submitted")
+            case let key?: title = entered(L16LiveMap.stage(key).0)
             }
-            return live.map { ($0.0.text(lang), $0.1) }
+            nodes.append(L16RepNode(title: title.text(lang), time: event.time ?? "", note: event.note ?? ""))
         }
+        return nodes
+    }
+
+    static func entered(_ stage: CheinCopy) -> CheinCopy {
+        CheinCopy(zh: "进入「\(stage.zh)」", en: "Moved to “\(stage.en)”")
+    }
+
+    private var nodes: [L16RepNode] {
+        if liveReport != nil { return Self.liveNodes(liveTimeline, created: report.created, lang: lang) }
         var list: [(CheinCopy, String)] = [(CheinCopy(zh: "举报已提交", en: "Report submitted"), report.created)]
         if report.stage.zh == "已受理" || report.stage.zh == "调查中" || report.decided {
-            list.append((CheinCopy(zh: "进入「已受理」", en: "Enter \"Accepted\""), acceptedStamp(report.created)))
+            list.append((Self.entered(CheinCopy(zh: "已受理", en: "Accepted")), acceptedStamp(report.created)))
         }
         if report.stage.zh == "调查中" || report.decided {
-            list.append((CheinCopy(zh: "进入「调查中」", en: "Enter \"Under investigation\""), "2026-12-09 10:00"))
+            list.append((Self.entered(CheinCopy(zh: "调查中", en: "Under investigation")), "2026-12-09 10:00"))
         }
         if report.decided {
-            list.append((CheinCopy(zh: "进入「\(report.stage.zh)」", en: "Enter \"\(report.stage.en)\""), "2026-12-05 18:20"))
+            list.append((Self.entered(report.stage), "2026-12-05 18:20"))
         }
         if appealing {
             list.append((CheinCopy(zh: "已提交申诉", en: "Appeal submitted"), CheinCopy(zh: "刚刚", en: "Just now").text(lang)))
         }
-        return list.map { ($0.0.text(lang), $0.1) }
+        return list.map { L16RepNode(title: $0.0.text(lang), time: $0.1) }
     }
 
     private func acceptedStamp(_ created: String) -> String {
