@@ -34,6 +34,18 @@ class Start(unittest.TestCase):
         self.assertIn(".allowsHitTesting(!scene.fitsRoute)", surface)
 
 
+class CityMap(unittest.TestCase):
+    def test_a_player_sees_the_real_map_with_the_spots(self):
+        page = read(LANE + "RoamMapView.swift")
+        live = part(page, "@ViewBuilder private var cityMap", "L03Map(")
+        self.assertIn("if isLive, let surface = L03WalkWire.map {", live)
+        self.assertIn('CheinLink.to("poi-detail"), params: ["id": id]', live)
+        self.assertLess(live.index("locationAllowed == true"), live.index("await loadPlaces()"))
+        layers = part(page, "private var layersSheet", "private func layer(")
+        self.assertIn("if realMap {\n                layer(L03Text.fog", layers)
+        self.assertIn("if !realMap {\n                layer(L03Text.names", layers)
+
+
 class Walk(unittest.TestCase):
     def setUp(self):
         self.page = read(LANE + "RoamWalkLiveView.swift")

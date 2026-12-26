@@ -42,6 +42,9 @@ public struct L03MapFreeArea: Equatable, Sendable {
     /// and the list chip down to 164; the dock at the bottom; the side column from 138, four buttons.
     public static let walk = L03MapFreeArea(top: 164, bottom: 170, railWidth: 64, railTop: 138, railBottom: 344)
 
+    /// roam-map on the real map, beyond the system safe area: the same controls as `roamMap`.
+    public static let cityMap = L03MapFreeArea(top: 96, bottom: 250, railWidth: 64, railTop: 198, railBottom: 310)
+
     /// A map card with nothing over it (roam-start 220 pt, the results 330 pt).
     public static let card = L03MapFreeArea(top: 12, bottom: 12)
 }
