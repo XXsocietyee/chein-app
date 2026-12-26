@@ -91,6 +91,7 @@ struct L04SealRow: View {
     var tall = false
     var action: (() -> Void)? = nil
     @State private var taps = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
@@ -129,24 +130,19 @@ struct L04SealRow: View {
                 Text(verbatim: title)
                     .font(.chein(.body, weight: .medium))
                     .foregroundStyle(CheinPaper.ink)
-                    .lineLimit(2)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 if let sub, !sub.isEmpty {
                     Text(verbatim: sub)
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinPaper.ink2)
-                        .lineLimit(2)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 }
+                // As the kit's `CheinPaperA1Row`: beside the title there is no room for a value at accessibility sizes.
+                if typeSize.isAccessibilitySize { valueText }
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let value, !value.isEmpty {
-                Text(verbatim: value)
-                    .font(.chein(.subhead))
-                    .monospacedDigit()
-                    .foregroundStyle(CheinPaper.ink2)
-                    .lineLimit(1)
-                    .layoutPriority(1)
-            }
+            if !typeSize.isAccessibilitySize { valueText }
             if action != nil {
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
@@ -159,6 +155,17 @@ struct L04SealRow: View {
         .padding(.horizontal, 18)
         .frame(maxWidth: .infinity, minHeight: tall ? 72 : 60, alignment: .leading)
         .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var valueText: some View {
+        if let value, !value.isEmpty {
+            Text(verbatim: value)
+                .font(.chein(.subhead))
+                .monospacedDigit()
+                .foregroundStyle(CheinPaper.ink2)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .layoutPriority(1)
+        }
     }
 
     @ViewBuilder private var leadView: some View {

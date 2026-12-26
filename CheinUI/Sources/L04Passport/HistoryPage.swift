@@ -323,7 +323,8 @@ struct HistoryPage: View {
         ) {
             Text(verbatim: run.syncing ? L04Copy.syncing.text(lang) : "\(run.km) km · \(run.time)")
                 .monospacedDigit()
-                .lineLimit(1)
+                // At accessibility sizes the value stands under the date and may take two lines.
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
         }
         .accessibilityLabel(Text("\(run.dateCard.text(lang)) \(run.title.text(lang))"))
         .accessibilityValue(Text(run.syncing ? L04Copy.syncing.text(lang) : runSummary(run)))

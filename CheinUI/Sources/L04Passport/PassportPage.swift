@@ -8,6 +8,7 @@ import CheinRoute
 struct PassportPage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L04Session
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var mode: String
     /// Server totals when the app registered `L04PassportData`; nil keeps the prototype readings.
     @State private var live: L04LiveSummary?
@@ -284,14 +285,16 @@ struct PassportPage: View {
                 Text(title.text(lang))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .multilineTextAlignment(.leading)
                     .padding(.top, 10)
                 // Live: 官方线路 has no route count behind it, so its line is left out (no invented 6 条路线).
                 if !sub.zh.isEmpty {
                     Text(sub.text(lang))
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinPaper.ink2)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .multilineTextAlignment(.leading)
                 }
             }
             .frame(width: 200, alignment: .leading)
