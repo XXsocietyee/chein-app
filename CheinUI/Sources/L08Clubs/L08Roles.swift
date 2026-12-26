@@ -128,27 +128,31 @@ struct L08StageLine: View {
     }
 }
 
-/// Sheet 选择场次 (`data-ca="director"`): a game topic with several sessions; each opens `club-director`, or with
-/// `roster` its 本场名册 (`club-event-ops`).
+/// Sheet 选择场次 (`data-ca="director"`): a game topic with several sessions; each opens `club-director` or its
+/// 本场名册 (`club-event-ops`), as the page decides.
 /// `sessions` nil: the review host's two sample rows. Live: the server's rows, or 还没有场次 / 场次加载失败 · 重试.
 struct L08DirectorPick: View {
     var sessions: CheinLoad<[L08DirectorSession]>? = nil
     var onRetry: (() -> Void)? = nil
     /// 重试 is reading: shows it and takes no second tap.
     var busy = false
-    var roster = false
     /// Some theme could not be read: its sessions are missing from the list (部分场次加载失败 with 重试).
     var partlyFailed = false
+    var onClose: (() -> Void)? = nil
     let onPick: (_ activityID: String, _ state: String) -> Void
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             L08Text(copy: CheinCopy(zh: "选择场次", en: "Choose a session"), style: .title3, weight: .bold)
-                .frame(maxWidth: .infinity)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, onClose == nil ? 0 : CheinHit.minimum + CheinRadius.xs)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .overlay(alignment: .leading) {
+                    if let onClose { CheinGlassClose(action: onClose) }
+                }
             switch sessions {
             case .none:
-                caption
                 L08Group {
                     CheinRow(
                         CheinCopy(zh: "今天 14:00 · 已开始", en: "Today 14:00 · Started").text(lang),
@@ -164,7 +168,6 @@ struct L08DirectorPick: View {
                     }
                 }
             case .loaded(let rows)?:
-                if !roster { caption }
                 L08Group {
                     ForEach(rows) { row in
                         let line = L08DirectorEntry.subtitle(row)
@@ -180,7 +183,9 @@ struct L08DirectorPick: View {
                         Spacer(minLength: CheinRadius.xs)
                         if busy { ProgressView() }
                         CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang), kind: .secondary, enabled: !busy, haptic: .light) { onRetry() }
+                            .fixedSize()
                     }
+                    .padding(.leading, CheinSpace.side)
                 }
             case .empty?:
                 L08Text(copy: CheinCopy(zh: "还没有可管理的活动场次", en: "No sessions to manage yet"), style: .body, color: CheinPaper.ink2)
@@ -200,16 +205,6 @@ struct L08DirectorPick: View {
                 }
             }
         }
-    }
-
-    private var caption: some View {
-        L08Text(
-            copy: CheinCopy(zh: "这个主题有多场活动，选一场进入导演台", en: "This theme has several sessions. Pick one to open the director desk"),
-            style: .footnote,
-            color: CheinPaper.ink2
-        )
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
     }
 }
 

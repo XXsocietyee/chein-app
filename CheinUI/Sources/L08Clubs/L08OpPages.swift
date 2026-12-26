@@ -867,8 +867,11 @@ struct ClubGroupCodePage: View {
 
     private var card: some View {
         VStack(alignment: .center, spacing: CheinRadius.xs) {
-            L08Text(copy: name.zh.isEmpty ? CheinCopy(zh: "团核销码", en: "Group redemption code") : name, style: .body, weight: .bold)
-                .multilineTextAlignment(.center)
+            // The page title already says 团核销码: the card names the session, or nothing.
+            if !name.zh.isEmpty {
+                L08Text(copy: name, style: .body, weight: .bold)
+                    .multilineTextAlignment(.center)
+            }
             L08Text(copy: CheinCopy(zh: "合作商家扫码登记", en: "Partner merchants scan to register"), style: .footnote, color: CheinPaper.ink2)
                 .multilineTextAlignment(.center)
             if phase == "loading" {
