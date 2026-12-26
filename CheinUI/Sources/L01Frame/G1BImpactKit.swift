@@ -2,7 +2,7 @@ import CheinDesign
 import SwiftUI
 
 // G1B · direction A (R5 `00-r5a-kit.js`) pieces for impact-month, impact-memory, safety-share and privacy-nearby.
-// Prototype geometry: side margin 16 pt (UI standard), cards on `--card` (#231D17), 26 pt card radius (CheinRadius.l),
+// Prototype geometry: side margin 16 pt (UI standard), cards on `--card` (#231D17), 20 pt card radius as rendered (CheinRadius.card),
 // section titles 22 bold with a quiet trailing link, rows 68 pt with 44 pt media, 13 pt grey list foot,
 // one sticky white primary docked at the bottom.
 
@@ -11,6 +11,10 @@ enum G1BMetrics {
     static let row: CGFloat = 68
     /// `.r5-im` 44 × 44, 12 radius.
     static let media: CGFloat = 44
+    static let hairline: CGFloat = 0.5
+    /// `.r5-item + .r5-item::before`: 18 pt in, 74 pt where the row has media.
+    static let hairlineInset: CGFloat = 18
+    static let hairlineMediaInset: CGFloat = 74
     /// `.r5-sec` 32 above / 12 below.
     static let sectionTop: CGFloat = 32
     /// `.imp-bars` height and grid step.
@@ -85,26 +89,12 @@ struct G1BList<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(spacing: 0) {
-                if #available(iOS 18.0, *) {
-                    Group(subviews: content()) { rows in
-                        ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                            if index > 0 {
-                                Rectangle()
-                                    .fill(CheinColor.separator)
-                                    .frame(height: 0.5)
-                                    .padding(.leading, CheinSpace.side + 2)
-                            }
-                            row
-                        }
-                    }
-                } else {
-                    content()
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
-            .clipShape(CheinRadius.continuous(CheinRadius.l))
+            // Every row draws the hairline over itself (`G1BRow`); the first one stands above the edge and is cut off.
+            VStack(spacing: 0) { content() }
+                .padding(.top, -G1BMetrics.hairline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(CheinColor.surface)
+                .clipShape(CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, CheinSpace.side)
             if let foot {
                 L01Text(foot)
@@ -178,6 +168,13 @@ struct G1BRow<Lead: View>: View {
         .padding(.vertical, CheinRadius.s)
         .frame(maxWidth: .infinity, minHeight: G1BMetrics.row, alignment: .leading)
         .contentShape(Rectangle())
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(CheinColor.separator)
+                .frame(height: G1BMetrics.hairline)
+                .padding(.leading, Lead.self == EmptyView.self ? G1BMetrics.hairlineInset : G1BMetrics.hairlineMediaInset)
+                .accessibilityHidden(true)
+        }
         .accessibilityElement(children: .combine)
     }
 
@@ -307,7 +304,7 @@ struct G1BDailyChart: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
         .padding(.bottom, CheinRadius.s)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(CheinCopy(zh: "走了 \(walked) 天", en: "Walked on \(walked) \(walked == 1 ? "day" : "days")").text(lang)))

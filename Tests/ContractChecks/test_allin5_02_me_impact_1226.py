@@ -78,5 +78,30 @@ class Me(unittest.TestCase):
         self.assertNotIn("生成主页卡片", self.live)
 
 
+class ImpactMonth(unittest.TestCase):
+    def test_cards_have_the_rendered_corners(self) -> None:
+        self.assertNotIn("CheinRadius.continuous(CheinRadius.l)", read(L01 / "G1BImpactKit.swift"))
+
+    def test_the_hairline_starts_under_the_title_on_every_system(self) -> None:
+        kit = read(L01 / "G1BImpactKit.swift")
+        self.assertNotIn("#available(iOS 18", kit)
+        row = between(kit, "struct G1BRow<Lead: View>", "extension G1BRow")
+        self.assertIn("Lead.self == EmptyView.self ? G1BMetrics.hairlineInset : G1BMetrics.hairlineMediaInset", row)
+
+    def test_an_empty_month_as_drawn(self) -> None:
+        empty = between(read(L01 / "ImpactSafety.swift"), "private var emptyBody: some View", "// MARK: filled")
+        self.assertIn('CheinSeal("足", size: 64, off: true)', empty)
+        self.assertIn("kind: .secondary, tall: false", empty)
+
+    def test_no_day_count_from_a_part_of_the_month(self) -> None:
+        body = read(L01 / "L01ImpactMonthLive.swift")
+        self.assertRegex(body, r"if Self\.showsDays\(month\) \{\s*G1BDailyChart\(")
+        self.assertIn("{ !month.partial }", body)
+
+    def test_a_route_opens_the_history(self) -> None:
+        routes = between(read(L01 / "L01ImpactMonthLive.swift"), "private var routes: some View", "static func monthName")
+        self.assertIn('action: { session.open(CheinLink.to("roam-history")) }', routes)
+
+
 if __name__ == "__main__":
     unittest.main()

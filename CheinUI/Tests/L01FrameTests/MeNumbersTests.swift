@@ -26,6 +26,29 @@ import Testing
     }
 }
 
+/// allin5-02: the join date in words, as the approved page writes it; a month outside the year is no date.
+@Test func theJoinDateIsInWords() {
+    #expect(L01MeFormat.joined("2026-08-01", lang: .zh) == "2026 年 8 月")
+    #expect(L01MeFormat.joined("2026-08-01", lang: .en) == "Aug 2026")
+    #expect(L01MeFormat.joined("2026-13-01", lang: .en) == nil)
+}
+
+/// allin5-02: no link without a member id.
+@Test func aProfileLinkNeedsAMember() {
+    #expect(L01MeFormat.profileLink(0) == nil)
+    #expect(L01MeFormat.profileLink(-1) == nil)
+}
+
+/// allin5-02: the daily bars claim a number of days, so they need the whole month.
+@MainActor @Test func theDailyBarsNeedTheWholeMonth() {
+    func month(partial: Bool) -> L01LiveMonth {
+        L01LiveMonth(year: 2026, month: 12, today: 26, daysInMonth: 31, routes: 40, places: 60, stamps: 12,
+                     items: [], partial: partial)
+    }
+    #expect(L01ImpactMonthLiveBody.showsDays(month(partial: false)))
+    #expect(!L01ImpactMonthLiveBody.showsDays(month(partial: true)))
+}
+
 /// allin2-08: the player code is the server's picture or nothing, never the sample.
 @MainActor @Test func thePlayerCodeIsOnlyTheServersPicture() {
     let real = L01LivePlayerCode(pictureURL: "https://example.com/code.png", inviteLink: nil)
