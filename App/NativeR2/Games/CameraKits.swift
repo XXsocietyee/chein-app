@@ -334,7 +334,9 @@ private enum CameraScanPicture {
         #if targetEnvironment(simulator)
         return false
         #else
-        return DataScannerViewController.isSupported && DataScannerViewController.isAvailable
+        // `isAvailable` is false until the camera was allowed; `NativeQRScanner` asks for it itself.
+        return DataScannerViewController.isSupported
+            && (DataScannerViewController.isAvailable || AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined)
         #endif
     }
     private var code: String? {

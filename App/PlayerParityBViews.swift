@@ -311,6 +311,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
     @State private var note: LocalizedStringKey?
     @State private var serverNote: String?
     @State private var tone: CYStatusTone = .neutral
+    @Environment(\.locale) private var locale
 
     var body: some View {
         if service != nil {
@@ -329,7 +330,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
     private var color: Color { tone == .success ? CYColor.successText : (tone == .danger ? CYColor.dangerText : CYColor.textSecondary) }
 
     private func show(_ key: LocalizedStringKey?, server: String? = nil, tone: CYStatusTone) {
-        note = key; serverNote = server.flatMap { $0.isEmpty ? nil : $0 }; self.tone = tone
+        note = key; serverNote = PlayServerReason.sentence(server, locale: locale); self.tone = tone
     }
 
     private func verify(_ raw: String) async {

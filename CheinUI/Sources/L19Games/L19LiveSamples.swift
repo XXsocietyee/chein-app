@@ -137,7 +137,8 @@ enum L19LiveSamples {
             canSubmit: state != "live-readonly",
             submission: state == "live-pending" ? pendingID.map { L19Submission.pending(stationID: $0) } : nil,
             retryAllowed: state == "live-pending",
-            chapters: chapters
+            // Their line stands under the chapter's text: without it the line is on the first screen, where a picture shows it.
+            chapters: ["live-pending", "live-readonly"].contains(state) ? [] : chapters
         )
     }
 

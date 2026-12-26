@@ -512,6 +512,8 @@ public struct PlayLeadProgress: Equatable {
     public let total: Int?
     public let ended: Bool
     public let freeEntry: Bool
+    /// The run is led from the club's desk: the server refuses 解锁下一章 from the team's page.
+    public let directorRun: Bool
     /// MP `hud.topBanner` leadbar: a team in progress (status 2) or an ended session; a free-entry team only once ended.
     public var showsLeadBar: Bool { exists && (status == 2 || ended) && (!freeEntry || ended) }
     public struct SkipRequest: Equatable, Identifiable {
@@ -532,6 +534,7 @@ public struct PlayLeadProgress: Equatable {
         self.exists = exists; isLeader = raw["isLeader"].bool == true; leaderMemberID = raw["leaderMemberId"].integer
         status = raw["status"].integer; chapterName = raw["chapterName"].text; broadcast = raw["broadcast"].text
         total = raw["total"].integer; ended = raw["sessionEnded"].bool == true; freeEntry = raw["freeEntry"].bool == true
+        directorRun = raw["directorRun"].bool == true
         arrived = raw["arrived"].integer; meArrived = raw["meArrived"].bool == true || raw["meArrived"].integer == 1
         members = try (raw["members"].array ?? []).map { item in
             guard let id = item["memberId"].integer, id > 0 else { throw PlayExperienceError.malformed }

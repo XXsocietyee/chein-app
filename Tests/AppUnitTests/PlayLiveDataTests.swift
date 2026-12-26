@@ -48,6 +48,26 @@ import XCTest
         guard case .failed = await bench.live.l19Play(scope: scope) else { return XCTFail("a busy server is not a closed play") }
     }
 
+    /// The server's own refusal is code 500 with a sentence; without one, or with 401, the read is worth another try.
+    func testOnlyARefusalWithItsReasonIsFinal() {
+        func failed(_ code: Int, _ message: String?) -> Bool {
+            if case .failed = L19GamesLive.refused(code, message: message, scope: scope) { return true }
+            return false
+        }
+        XCTAssertFalse(failed(402, nil)); XCTAssertFalse(failed(500, "活动已暂停")); XCTAssertFalse(failed(404, nil))
+        XCTAssertTrue(failed(500, nil)); XCTAssertTrue(failed(401, "请先登录")); XCTAssertTrue(failed(503, "busy"))
+    }
+
+    func testACityRunWithoutANetworkSaysSo() async throws {
+        let bench = try await playLiveBench()
+        _ = try loadedPlay(await bench.live.l19Play(scope: scope))
+        bench.server.replies["play/nodes"] = .offline
+        let kept = try loadedPlay(await bench.live.l19Play(scope: scope))
+        XCTAssertTrue(kept.showsLastGoodRead)
+        let answer = await bench.live.l19Answer(scope: scope, stationID: 2, answer: "A")
+        XCTAssertEqual(answer, .unavailable(.network))
+    }
+
     func testATicketThatRanOutTakesTheRunFromThePage() async throws {
         let bench = try await playLiveBench()
         _ = try loadedPlay(await bench.live.l19Play(scope: scope))
@@ -316,10 +336,10 @@ import XCTest
          "chapters":[{"chapterId":11,"name":"One","description":"First text"},{"chapterId":12,"name":"Two","description":"Second text"},
                      {"chapterId":13,"name":"Three","description":"Third text","chapterLocked":true}]}
         """#.utf8))
-        let chapters = L19GamesLive.chapters(try PlaySnapshot(scope: core, result: result))
+        let chapters = PlayLiveChapters.read(try PlaySnapshot(scope: core, result: result), runtime: nil)
         XCTAssertEqual(chapters.map(\.number), [1, 2, 3])
         XCTAssertEqual(chapters.map(\.open), [true, false, false])
-        XCTAssertEqual(chapters.map(\.paragraphs), [["First text"], [], []])
+        XCTAssertTrue(chapters.allSatisfy { $0.story.isEmpty })
         XCTAssertEqual(chapters.map(\.title), ["One", "Two", "Three"])
     }
 

@@ -26,7 +26,7 @@ class PlayItemsTests(unittest.TestCase):
     def test_team_read_runs_on_the_list_not_on_an_empty_row(self):
         self.assertIn('.modifier(PlayTeamBackpackHost(page: team))', BAG)
         sections = TEAM.split('struct PlayTeamBackpackSections: View {', 1)[1].split('/// `coop-help` popup', 1)[0]
-        self.assertNotIn('.task', sections)
+        self.assertNotRegex(sections, r'\.task\b')
         self.assertNotIn('.cySheet(', sections)
 
     def test_backpack_draws_no_button_that_does_nothing(self):

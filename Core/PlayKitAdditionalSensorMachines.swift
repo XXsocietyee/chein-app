@@ -156,7 +156,7 @@ public struct PlayKitCompassRun: Equatable {
 }
 
 /// Continuous loudness uses the same live two-second baseline as quiet hold.
-/// Falling to or below the hot threshold clears the whole hold, never banks time.
+/// At or below the hot threshold the hold runs back twice as fast (MP shout), it is not cleared.
 public struct PlayKitShoutRun: Equatable {
     public enum Phase: String { case idle, calibrating, ready, running, measured, interrupted }
     public private(set) var phase = Phase.idle
@@ -190,8 +190,9 @@ public struct PlayKitShoutRun: Equatable {
         if let lastAt, timestamp - lastAt >= PlayKitSensorContinuity.audioMaximumGap { interrupt(); return }
         let previous = lastAt, wasLoud = loud
         lastAt = timestamp; level = peak; loud = peak > loudThreshold
-        if loud, wasLoud, let previous { heldSeconds = min(targetSeconds, heldSeconds + min(0.1, timestamp - previous)) }
-        else { heldSeconds = 0 }
+        let step = previous.map { min(0.1, timestamp - $0) } ?? 0
+        if loud, wasLoud { heldSeconds = min(targetSeconds, heldSeconds + step) }
+        else { heldSeconds = max(0, heldSeconds - 2 * step) }
         if heldSeconds >= targetSeconds { phase = .measured }
     }
     public mutating func interrupt() {

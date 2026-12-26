@@ -61,7 +61,7 @@ struct L19LivePlayGate: View {
             case "missing-param":
                 L19Mask(message: L19Copy.linkExpired.text(lang), primary: L19Copy.back.text(lang), primaryAction: { model.back() }, back: { model.back() })
             case "error":
-                // play-session.js `error`: the bar, 游戏没有加载出来, one short line, 重新加载 and 返回.
+                // play-session.js `error`: the bar, 游戏没有加载出来, one short line and 重新加载; the bar has the way back.
                 L19LiveErrorPage(title: model.livePlay?.title ?? "", reload: {
                     Task { await model.loadLivePlay() }
                 }, back: { model.back() })
