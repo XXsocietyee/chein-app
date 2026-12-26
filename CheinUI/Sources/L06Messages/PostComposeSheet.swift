@@ -95,6 +95,24 @@ struct PostComposeView: View {
     private var showsExtras: Bool { samples }
     private var layout: U3PostEditorLayout { .make(editing: editing, extras: showsExtras, failed: failed) }
 
+    /// post.js `cmpCancel`: 保存草稿 / 不保存. The draft stays reachable from 草稿箱. `editing` is read when the
+    /// list opens, so a later change of the page cannot turn 放弃 into 不保存.
+    private var discardActions: [CheinPopupAction] {
+        let editingNow: Bool = editing
+        var list: [CheinPopupAction] = []
+        if !editingNow {
+            list.append(CheinPopupAction(CheinCopy(zh: "保存草稿", en: "Save draft").text(lang)) {
+                if keepDraft() { closeComposer() }
+            })
+        }
+        let dropTitle: CheinCopy = editingNow ? CheinCopy(zh: "放弃", en: "Discard") : CheinCopy(zh: "不保存", en: "Don't save")
+        list.append(CheinPopupAction(dropTitle.text(lang), role: .destructive) {
+            if !editingNow { dropDraft() }
+            closeComposer()
+        })
+        return list
+    }
+
     var body: some View {
         CheinNavigationRoot {
             content
@@ -115,25 +133,14 @@ struct PostComposeView: View {
                             .disabled(busy && !uploading)
                             .accessibilityIdentifier("post-compose.cancel")
                             // The question opens at 取消 (anchored to its button, not the middle of the page).
-                            .confirmationDialog(
+                            // QA-564: the kit's list, a full-width sheet at the accessibility text sizes.
+                            .cheinActions(
                                 (editing ? CheinCopy(zh: "放弃这篇帖文？", en: "Discard this post?")
                                          : CheinCopy(zh: "要保存为草稿吗？", en: "Save as a draft?")).text(lang),
                                 isPresented: $confirmDiscard,
-                                titleVisibility: .visible
-                            ) {
-                                // post.js `cmpCancel`: 保存草稿 / 不保存. The draft stays reachable from 草稿箱.
-                                if !editing {
-                                    Button(CheinCopy(zh: "保存草稿", en: "Save draft").text(lang)) {
-                                        if keepDraft() { closeComposer() }
-                                    }
-                                    .accessibilityIdentifier("post-compose.save-draft")
-                                }
-                                Button((editing ? CheinCopy(zh: "放弃", en: "Discard") : CheinCopy(zh: "不保存", en: "Don't save")).text(lang), role: .destructive) {
-                                    if !editing { dropDraft() }
-                                    closeComposer()
-                                }
-                                Button(CheinCopy(zh: "继续编辑", en: "Keep editing").text(lang), role: .cancel) {}
-                            }
+                                actions: discardActions,
+                                cancel: CheinCopy(zh: "继续编辑", en: "Keep editing").text(lang)
+                            )
                     }
                     }
                     // threads.js `.th2-cbar .r`: 草稿箱 (not while editing) and ⋯ (only where it has entries).

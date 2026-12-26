@@ -336,7 +336,16 @@ struct L06ChatView: View {
         }
     }
 
-    var opensAtEnd: Bool { !(isSystem && !live.isOn || model.phase == "empty") }
+    var opensAtEnd: Bool {
+        Self.opensAtEnd(system: isSystem, live: live.isOn, phase: model.phase, empty: model.messages.isEmpty)
+    }
+
+    /// Where the list opens. QA-566: a chat without messages (a live room or chat reads as "normal") opens at the top,
+    /// so its welcome and 还没有消息 start whole under the title even when the largest text makes them taller than the page.
+    nonisolated static func opensAtEnd(system: Bool, live: Bool, phase: String, empty: Bool) -> Bool {
+        if empty { return false }
+        return !(system && !live || phase == "empty")
+    }
 
     var messageScroll: some View {
         ScrollViewReader { proxy in

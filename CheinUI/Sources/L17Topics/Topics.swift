@@ -2816,20 +2816,26 @@ struct L17CheckoutSheet: View {
             }
         }
         .navigationDestination(isPresented: $linking) { linkForm }
-        .confirmationDialog(supportTitle.text(lang), isPresented: $asksSupport, titleVisibility: .visible) {
-            // The in-app way on, as the phone link of 我的 offers it (L15Account ProfilePhoneLink): 投诉建议 opens the
-            // complaint page. No support number reaches this page, so 复制号码 stays in previews only.
-            Button(CheinPhoneLinkText.feedback.text(lang)) {
-                session.dismissSheets()
-                session.go(CheinLink.to("complaint"))
-            }
-            if CheinData.samplesAllowed {
-                Button(CheinPhoneLinkText.copyNumber.text(lang)) { session.report(CheinPhoneLinkText.copied) }
-            }
-        }
+        // QA-564: the kit's list, a full-width sheet at the accessibility text sizes.
+        .cheinActions(supportTitle.text(lang), isPresented: $asksSupport, actions: supportActions)
         #if DEBUG
         .onAppear(perform: seedLink)
         #endif
+    }
+
+    /// The in-app way on, as the phone link of 我的 offers it (L15Account ProfilePhoneLink): 投诉建议 opens the
+    /// complaint page. No support number reaches this page, so 复制号码 stays in previews only.
+    private var supportActions: [CheinPopupAction] {
+        var list: [CheinPopupAction] = [
+            CheinPopupAction(CheinPhoneLinkText.feedback.text(lang)) {
+                session.dismissSheets()
+                session.go(CheinLink.to("complaint"))
+            }
+        ]
+        if CheinData.samplesAllowed {
+            list.append(CheinPopupAction(CheinPhoneLinkText.copyNumber.text(lang)) { session.report(CheinPhoneLinkText.copied) })
+        }
+        return list
     }
 
     /// Without a number to call the title names no hours (ProfilePhoneLink: 联系我们).
