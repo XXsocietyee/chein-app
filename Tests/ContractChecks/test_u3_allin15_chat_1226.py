@@ -51,5 +51,21 @@ class CardButtonTests(unittest.TestCase):
         self.assertIn('session.go("coupon-wallet", zoom: true)', body(live, "func openTarget("))
 
 
+class NoticeOpenTests(unittest.TestCase):
+    """MP `onNoticeToggle`: a long notice opened in full stays open across the 8 s re-read."""
+
+    def test_push_keeps_opened_rows(self):
+        src = read(STORE)
+        self.assertIn("box.messages = Self.keepingOpened(bubbles(), from: box.messages)", body(src, "func push()"))
+        keep = body(src, "nonisolated static func keepingOpened(")
+        self.assertIn("row.expanded", keep)
+        self.assertIn("out[index].expanded = true", keep)
+
+    def test_row_folds_to_three_lines_until_opened(self):
+        row = body(read(VIEW), "func noticeRow(_ bubble: L06Bubble)")
+        self.assertIn("lines: bubble.expanded ? nil : 3", row)
+        self.assertIn("model.messages[index].expanded.toggle()", row)
+
+
 if __name__ == "__main__":
     unittest.main()

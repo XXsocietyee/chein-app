@@ -1926,11 +1926,23 @@ final class U3ChatLiveStore: ObservableObject {
         return CheinCopy(zh: "\(month)月\(day)日 \(time)", en: "\(names[max(0, min(11, month - 1))]) \(day) \(time)")
     }
 
+    /// A notice the player opened in full (MP `openNotices`) stays open when the rows are written again: every re-read
+    /// (8 s) rebuilt them, and the opened text folded back to three lines.
+    nonisolated static func keepingOpened(_ rows: [L06Bubble], from shown: [L06Bubble]) -> [L06Bubble] {
+        let opened: Set<String> = Set(shown.filter { (row: L06Bubble) -> Bool in row.expanded }.map { (row: L06Bubble) -> String in row.id })
+        guard !opened.isEmpty else { return rows }
+        var out: [L06Bubble] = rows
+        for index in out.indices where opened.contains(out[index].id) {
+            out[index].expanded = true
+        }
+        return out
+    }
+
     /// Writes the current values into the page's chat model.
     func push() {
         if kind == .direct, let read = data?.request(conversationID: conversationID) { request = read }
         guard let box else { return }
-        box.messages = bubbles()
+        box.messages = Self.keepingOpened(bubbles(), from: box.messages)
         box.phase = modelPhase
         box.liveName = title
         box.noMore = !hasMore

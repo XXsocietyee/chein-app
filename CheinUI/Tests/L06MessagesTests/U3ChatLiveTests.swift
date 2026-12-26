@@ -1685,3 +1685,25 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(L06ChatView.buttonTitle(buttons[0]) == CheinCopy(zh: "我的优惠券", en: "我的优惠券"))
     #expect(L06ChatView.buttonTitle(buttons[1]) == CheinCopy(zh: "查看详情", en: "View details"))
 }
+
+// allin15-chat (MP chat `onNoticeToggle` / `openNotices`): a long system notice opened in full stays open when the
+// page reads the newest messages again; the others stay folded.
+@MainActor
+@Test func anOpenedNoticeStaysOpenAcrossAReread() async {
+    let system = U3ChatLiveSender(id: 0, name: "", isMe: false)
+    let long = String(repeating: "活动规则有变化，请留意。", count: 12)
+    let data = FakeChatData()
+    data.latestPages = [page([text(1, long, from: system), text(2, "第二条", from: system, at: 60)])]
+    let (store, box) = await openStore(data, kind: .system)
+    #expect(box.messages.map(\.kind) == [.notice, .notice])
+    let first: String = box.messages[0].id
+    box.messages[0].expanded = true
+    data.latestPages = [page([text(1, long, from: system), text(2, "第二条", from: system, at: 60), text(3, "新通知", from: system, at: 120)])]
+    #expect(await store.refreshLatest())
+    #expect(box.messages.count == 3)
+    #expect(box.messages.first { $0.id == first }?.expanded == true)
+    #expect(box.messages.filter(\.expanded).count == 1)
+
+    let rows: [L06Bubble] = [L06Bubble(id: "a", author: "sys", kind: .notice, text: CheinCopy(zh: "x", en: "x"))]
+    #expect(U3ChatLiveStore.keepingOpened(rows, from: []) == rows)
+}
