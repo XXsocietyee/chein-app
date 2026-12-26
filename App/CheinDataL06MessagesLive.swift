@@ -284,6 +284,10 @@ final class L06MessagesLive: L06MessagesData {
             case .staleReview, .pending: return .stale
             case .disabled: return .unavailable
             case .sessionChanged: return .signedOut
+            // A publish with no answer (timeout, lost connection, unreadable read-back) may be out already.
+            case .unknown:
+                composeDraft = nil
+                return .unconfirmed
             default: return .failed(message: "")
             }
         } catch {

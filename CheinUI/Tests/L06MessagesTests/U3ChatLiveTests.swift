@@ -1466,3 +1466,16 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(L06ChatBarLine.limit(page: 0, buttons: 2) == L06ChatBarLine.limit(page: 375, buttons: 2))
     #expect(L06ChatBarLine.limit(page: 100, buttons: 3) == 44)
 }
+
+@MainActor
+@Test func aGroupChatReadAsClosedIsReadOnly() async {
+    // 12-26: a closed group kept its composer and 打个招呼, whose sends `send()` dropped without a word.
+    let data = FakeChatData()
+    data.row = U3ChatLiveConversation(id: 7, kind: .group, title: "夜行群", peerID: nil, muted: false)
+    data.latestPages = [.failed(.closed)]
+    let (store, box) = await openStore(data, kind: .group)
+    #expect(box.phase == "ended")
+    #expect(store.readOnlyLine == CheinCopy(zh: "聊天已结束，只能查看", en: "This chat has ended. Read only"))
+    #expect(await store.send("hi") == nil)
+    #expect(data.sentTexts.isEmpty)
+}

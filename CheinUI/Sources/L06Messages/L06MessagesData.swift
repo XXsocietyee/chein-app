@@ -263,6 +263,9 @@ public enum L06PostComposeResult: Sendable {
     case unavailable
     /// The post or guideline changed between review and confirm.
     case stale
+    /// The publish was sent and no answer came back: the post may be out. Never shown as failed, and no 重试
+    /// (a new attempt is a new post with a new request id).
+    case unconfirmed
     case failed(message: String)
 }
 

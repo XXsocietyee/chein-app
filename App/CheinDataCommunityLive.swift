@@ -112,7 +112,26 @@ final class CheinCommunityLive: CheinCommunityData {
         switch deletion.phase {
         case .done(target): return .done
         case .rejected(target, let message): return .failed(message: message)
+        case .unknown(target): return await settleUnknownDelete(postID: postID)
         default: return .failed(message: nil)
+        }
+    }
+
+    /// A delete with no answer: the post is read back as `SquareDetailView.verifyDeletion` does. Gone confirms it,
+    /// still there frees the lock (the same request id may be sent again), a failed read keeps it unconfirmed.
+    /// Never shown as done or failed without that read.
+    private func settleUnknownDelete(postID: Int) async -> CheinSafetyResult {
+        guard let session else { return .unconfirmed }
+        let deletion = SquarePlayerDeletionHost.coordinator(session)
+        do {
+            _ = try await session.squareReader.squareDetail(route: SquareContentRoute(id: postID, generation: .communityV1))
+            deletion.resolveUnknown(stillPresent: true)
+            return .unconfirmed
+        } catch {
+            let gone: Bool = (error as? SquareReadFailure) == .unavailable || (error as? APIError) == .httpStatus(404)
+            guard gone else { return .unconfirmed }
+            deletion.resolveUnknown(stillPresent: false)
+            return .done
         }
     }
 
