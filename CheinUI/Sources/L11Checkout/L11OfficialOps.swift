@@ -1883,9 +1883,9 @@ struct OfficialOrganizerLiveView: View {
             VStack(alignment: .leading, spacing: 8) {
                 if let attendance {
                     L11KVRow(title: CheinCopy(zh: "主办值班", en: "On duty").text(lang),
-                             value: attendance.duty.text(lang) + (attendance.dutyWindow.map { "\n" + $0 } ?? ""))
+                             value: attendance.duty.text(lang) + (attendance.dutyWindow.map { "\n" + window($0) } ?? ""))
                     L11KVRow(title: CheinCopy(zh: "签到窗口", en: "Window").text(lang),
-                             value: attendance.checkinWindow.map { $0 + CheinCopy(zh: "（北京时间）", en: " (Beijing time)").text(lang) }
+                             value: attendance.checkinWindow.map { window($0) + CheinCopy(zh: "（北京时间）", en: " (Beijing time)").text(lang) }
                                 ?? CheinCopy(zh: "尚未配置", en: "Not set").text(lang))
                     if !attendance.meetingName.isEmpty || !attendance.meetingAddress.isEmpty {
                         L11KVRow(title: CheinCopy(zh: "集合点", en: "Meeting point").text(lang),
@@ -1920,6 +1920,13 @@ struct OfficialOrganizerLiveView: View {
             }
             .padding(CheinSpace.side)
         }
+    }
+
+    /// A Beijing-time window comes as `start 至 end` (App/CheinDataLiveRegistry.swift); the English page reads `start to end`.
+    private func window(_ text: String) -> String {
+        guard lang == .en else { return text }
+        let joined = text.replacingOccurrences(of: " 至 ", with: " to ")
+        return joined.hasSuffix(" to ") ? String(joined.dropLast(4)) : joined
     }
 
     /// MP event-attendance organizer form: the twelve fields, the public confirmation, one save.
