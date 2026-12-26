@@ -1,4 +1,6 @@
+import CheinDesign
 import Testing
+import CheinRoute
 @testable import L17Topics
 
 enum L17TopicsContract {
@@ -94,4 +96,19 @@ enum L17TopicsContract {
     #expect(L17TemplateDetail.sourceParam(live: true, serverID: 12, gameID: "live-template-12", own: true) == nil)
     // Previews keep the shelf id.
     #expect(L17TemplateDetail.sourceParam(live: false, serverID: nil, gameID: "g2", own: false) == "g2")
+}
+
+@Test func topicReportSaysWhatTheServerAnswered() {
+    // Sent and accepted.
+    #expect(L17TdReportText.of(.done) == L17TdReportText.done)
+    // Sent, no answer: not confirmed, never failed or done.
+    #expect(L17TdReportText.of(.unconfirmed).zh == "暂时无法确认提交结果")
+    // Refused with a Chinese sentence: the Chinese page keeps it, the English page has our own line.
+    let refused: CheinCopy = L17TdReportText.of(.failed(message: "你已经举报过该内容"))
+    #expect(refused.zh == "你已经举报过该内容")
+    #expect(refused.en == L17TdReportText.refused.en)
+    // Refused with English or a raw error: our own line on both pages.
+    #expect(L17TdReportText.of(.failed(message: "Already reported")) == L17TdReportText.refused)
+    #expect(L17TdReportText.of(.failed(message: "java.lang.NullPointerException")) == L17TdReportText.refused)
+    #expect(L17TdReportText.of(.failed(message: nil)) == L17TdReportText.refused)
 }

@@ -517,7 +517,7 @@ struct L17TopicDetail: View {
         ]
         // Live: roam-map shows the city map, not this route, so 查看路线地图 is left out.
         if !liveMode { items.append(L17MenuItem(id: "tdt-map", title: L17Copy("查看路线地图", "View the route map"))) }
-        items.append(L17MenuItem(id: "tdt-report", title: L17Copy("举报", "Report"), destructive: true))
+        if reportOpen { items.append(L17MenuItem(id: "tdt-report", title: L17Copy("举报", "Report"), destructive: true)) }
         session.present(.menu(L17Menu(id: "tdt-more", title: nil, items: items)))
     }
 
@@ -536,8 +536,8 @@ struct L17TopicDetail: View {
             if liveMode { return reportTopic(Self.reportReasons[pick ?? ""] ?? "其他") }
             session.report(L17Copy("举报已提交，我们会尽快处理", "Report submitted. We'll handle it soon"))
         case "tdt-review-spam", "tdt-review-false", "tdt-review-abuse", "tdt-review-other":
-            // Reviews on a live topic are still the sample list, so there is nothing real to report.
-            if liveMode { return session.report(L17Copy("这里暂时还不能举报", "Reporting isn't available here yet")) }
+            // A live topic draws no reviews (they are samples), so no live review report can come here.
+            if liveMode { return }
             if pick == "tdt-review-other" { return session.go(CheinLink.to("report")) }
             session.report(L17Copy("已提交举报", "Report submitted"))
         case "tdt-report-other":
@@ -553,19 +553,16 @@ struct L17TopicDetail: View {
         "tdt-report-rights": "侵犯他人权益"
     ]
 
+    /// 举报 is drawn only where it sends: a sample, or a live topic with the app's report writer.
+    private var reportOpen: Bool { !liveMode || (L17Live.serverID(topicID) != nil && CheinSafety.data != nil) }
+
     /// `api/topic/report` with the picked reason; the server answers "already reported" itself.
     private func reportTopic(_ reason: String) {
-        guard let id = L17Live.serverID(topicID), let safety = CheinSafety.data else {
-            return session.report(L17Copy("这里暂时还不能举报", "Reporting isn't available here yet"))
-        }
+        guard let id = L17Live.serverID(topicID), let safety = CheinSafety.data else { return }
         Task { @MainActor in
-            let result = await safety.report(.topic(id: id), reason: reason, note: "")
-            if result == .done {
-                session.report(L17Copy("举报已提交，我们会尽快处理", "Report submitted. We'll handle it soon"))
-            } else {
-                let text = CheinSafety.failureText(result)
-                session.report(L17Copy(text.zh, text.en))
-            }
+            let result: CheinSafetyResult = await safety.report(.topic(id: id), reason: reason, note: "")
+            if result == .signedOut { return session.go(CheinLink.to("login")) }
+            session.report(L17TdReportText.of(result))
         }
     }
 
@@ -1487,16 +1484,18 @@ struct L17TopicDetail: View {
                 reviews
             }
             buyNote
-            Button(action: { session.present(.menu(reportMenu(page: true))) }) {
-                Text(L17Copy("举报", "Report").text(lang))
-                    .font(.chein(.footnote))
-                    .underline()
-                    .foregroundStyle(CheinPaper.ink3)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            if reportOpen {
+                Button(action: { session.present(.menu(reportMenu(page: true))) }) {
+                    Text(L17Copy("举报", "Report").text(lang))
+                        .font(.chein(.footnote))
+                        .underline()
+                        .foregroundStyle(CheinPaper.ink3)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(L17PressStyle())
+                .cheinMenuSource()
+                .padding(.top, 8)
             }
-            .buttonStyle(L17PressStyle())
-            .cheinMenuSource()
-            .padding(.top, 8)
         }
     }
 
@@ -2216,6 +2215,25 @@ fileprivate enum L17TdSampleRoute {
     #else
     static let km: [String: Double] = [:]
     #endif
+}
+
+/// What the page says after a live topic report: done, our line for no answer, and a refusal with the server's
+/// sentence on the Chinese page only (`L17Reason`); the English page always has our own line.
+enum L17TdReportText {
+    static let done = L17Copy("举报已提交，我们会尽快处理", "Report submitted. We'll handle it soon")
+    static let refused = L17Copy("没有提交成功，请稍后再试", "That didn't go through. Try again later.")
+    static let unconfirmed = L17Copy(CheinSafety.reportUnconfirmedTitle.zh, CheinSafety.reportUnconfirmedTitle.en)
+
+    static func of(_ result: CheinSafetyResult) -> CheinCopy {
+        switch result {
+        case .done: return done
+        case .unconfirmed: return unconfirmed
+        case .failed(let message):
+            let words: CheinCopy = L17Reason.words(message, else: refused)
+            return CheinCopy(zh: words.zh, en: refused.en)
+        case .signedOut: return L17Copy("请先登录", "Sign in first")
+        }
+    }
 }
 
 fileprivate func l17TdYuan(_ value: Double) -> String {
