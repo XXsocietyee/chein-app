@@ -59,6 +59,31 @@ class GamesLiveXmas1226(unittest.TestCase):
         self.assertGreater(len(english), 100)
         self.assertEqual([text for text in english if re.search(r'[\u4e00-\u9fff]', text)], [])
 
+    def test_the_practice_kits_and_the_hub_stay_previews(self):
+        # Their sheets keep prototype copy (\"1 stops left\"). If a live player ever reaches these pages, repair it first.
+        lane = 'CheinUI/Sources/L20Play/'
+        catalog = read(lane + 'Catalog.swift')
+        self.assertIn('static let previewOnly: Set<String> = ["play-kit",', catalog)
+        self.assertIn('return previewOnly.contains(pageID)', catalog)
+        self.assertIn('case "play-hub": return CheinData.samplesAllowed ? nil : "ticket-wallet"', catalog)
+        sources = {path.name: path.read_text(encoding='utf-8') for path in (ROOT / lane).glob('*.swift')}
+        everything = '\n'.join(sources.values())
+        self.assertEqual(len(re.findall(r'(?<!struct )\bKitHost\(id:', everything)), 1)
+        self.assertEqual(everything.count('trailing: .filter'), 1)
+        self.assertEqual(everything.count('session.sheet = .hubRules('), 1)
+        self.assertIn('session.sheet = .hubRules(', sources['Hub.swift'])
+
+    def test_the_sheet_titles_have_english(self):
+        lane = 'CheinUI/Sources/L20Play/'
+        models = read(lane + 'Models.swift')
+        order = models.split('static let order = [', 1)[1].split(']', 1)[0]
+        kinds = len(re.findall(r'"[^"]+"', order))
+        self.assertIn('"玩法 · %d 种": "' % kinds, read(lane + 'FidAEnglish.swift'))
+        games = re.findall(r'HubGame\(mode: "[^"]+", title: "([^"]+)"', models)
+        self.assertEqual(len(games), 3)
+        for game in games:
+            self.assertIn('"%s · 规则": "' % game, read(lane + 'FidDEnglish.swift'))
+
     def test_no_forbidden_word(self):
         self.assertNotIn('阿姨', self.xmas)
 
