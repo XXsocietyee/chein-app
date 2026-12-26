@@ -249,6 +249,12 @@ enum L16LiveMap {
 
     // MARK: messages
 
+    /// The line under a failed read: the server's sentence on the Chinese page, else (and in English) the page's own.
+    static func readFailure(_ message: String, own: CheinCopy) -> CheinCopy {
+        guard let sentence = CheinSafety.serverSentence(message) else { return own }
+        return CheinCopy(zh: sentence, en: own.en)
+    }
+
     /// The server writes Chinese: its sentence stands on the Chinese page, and the English page keeps our line
     /// (`CheinSafety.failureText` does the same). A sentence without Chinese characters is shown on both.
     static func message(_ raw: String, fallback: CheinCopy) -> CheinCopy {

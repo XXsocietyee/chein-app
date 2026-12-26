@@ -1545,6 +1545,8 @@ struct ReportListPage: View {
     /// Live reports (L16GrowthData); nil keeps the prototype sample. Shown 20 at a time, as the app list.
     @State private var liveReports: [L16Report]?
     @State private var liveShown = 20
+    /// Why the read failed: the server's reason, else the page's own line.
+    @State private var failure = L16Network.detail
     @State private var liveTick = 0
 
     init(state: String) {
@@ -1573,6 +1575,7 @@ struct ReportListPage: View {
                 bus.say(L16Network.refreshFailed, lang: lang)
                 return
             }
+            failure = L16LiveMap.readFailure(message, own: L16Network.detail)
             phase = message == "signed-out" || message == "not-open" ? message : "error"
         case .loading:
             break
@@ -1592,7 +1595,7 @@ struct ReportListPage: View {
                 case "not-open":
                     CheinUnavailable()
                 case "error":
-                    L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报记录加载失败", en: "Couldn't load report history"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
+                    L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报记录加载失败", en: "Couldn't load report history"), detail: failure, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
                         if L16Live.data != nil, state == "normal" { liveTick += 1; return }
                         withAnimation(reduceMotion ? nil : CheinMotion.push) { phase = "normal" }
                     }
@@ -1785,6 +1788,9 @@ struct ReportDetailPage: View {
     /// Why a live appeal was refused; without a reason the page's own line.
     private static let notSent = CheinCopy(zh: "申诉没有提交成功，请稍后再试", en: "The appeal wasn't submitted. Try again later")
     @State private var refusal = Self.notSent
+    /// Why the read failed: the server's reason, else the page's own line.
+    private static let notRead = CheinCopy(zh: "服务暂时不可用", en: "Service temporarily unavailable")
+    @State private var failure = Self.notRead
 
     init(state: String, reportID: String?) {
         self.state = state
@@ -1828,6 +1834,7 @@ struct ReportDetailPage: View {
                 if !quiet { bus.say(L16Network.refreshFailed, lang: lang) }
                 return
             }
+            failure = L16LiveMap.readFailure(message, own: Self.notRead)
             phase = message == "not-open" ? message : (message == "no-permission" || message == "signed-out" ? "no-permission" : "error")
         case .loading:
             break
@@ -1853,7 +1860,7 @@ struct ReportDetailPage: View {
                 case "not-open":
                     CheinUnavailable()
                 case "error":
-                    L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报进度加载失败", en: "Couldn't load report progress"), detail: CheinCopy(zh: "服务暂时不可用", en: "Service temporarily unavailable"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
+                    L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报进度加载失败", en: "Couldn't load report progress"), detail: failure, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
                         if Self.readsLive { liveTick += 1; return }
                         withAnimation(reduceMotion ? nil : CheinMotion.push) { phase = "normal" }
                     }

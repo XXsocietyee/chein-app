@@ -68,6 +68,21 @@ import FoundationNetworking
         XCTAssertNil(URLComponents(url: try XCTUnwrap(request.url), resolvingAgainstBaseURL: false)?.query)
         XCTAssertEqual(request.httpMethod, "GET"); XCTAssertNil(request.httpBody); XCTAssertFalse(request.httpShouldHandleCookies)
     }
+    func testAFailedDetailReadKeepsTheServersSentence() async throws {
+        for (status, code) in [(200, 500), (404, 404), (500, 500)] {
+            let f = try ReportProgressFixture(), original = try f.decode(ReportProgressFixture.row())
+            f.wire.status = status; f.wire.raw = Data("{\"code\":\(code),\"msg\":\"举报记录不存在\"}".utf8)
+            do { _ = try await f.reader.detail(for: original); XCTFail("\(status)") }
+            catch { XCTAssertEqual(error as? MemberReportProgressFailure, .unavailable) }
+            XCTAssertEqual(f.reader.failureMessage, "举报记录不存在", "HTTP \(status)")
+            // The next read that succeeds says nothing.
+            f.wire.status = 200; f.wire.raw = nil
+            _ = try await f.reader.detail(for: original); XCTAssertNil(f.reader.failureMessage)
+        }
+        let f = try ReportProgressFixture(), original = try f.decode(ReportProgressFixture.row())
+        f.wire.status = 502; f.wire.raw = Data("<html>bad gateway</html>".utf8)
+        do { _ = try await f.reader.detail(for: original); XCTFail() } catch { XCTAssertNil(f.reader.failureMessage) }
+    }
     func testLocalTwentyRowExpansionNeverCallsNetwork() async throws {
         let f = try ReportProgressFixture(caps: [.history]), flow = f.reader.makeCoordinator(), owner = flow.beginHistory()
         f.wire.payload = { _ in (1...45).map { ReportProgressFixture.row(id: Int64($0)) } }

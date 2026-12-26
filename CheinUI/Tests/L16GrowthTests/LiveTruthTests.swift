@@ -137,6 +137,16 @@ private func growth(badges: Int?, themes: Int?, points: Int? = 0, distance: Doub
     #expect(GrowthCenterPage.newlyEarned(record(["a"]), since: record(["a", "b"])).isEmpty)
 }
 
+@Test func aFailedReadSaysTheServersReasonInChineseOnly() {
+    let own = CheinCopy(zh: "服务暂时不可用", en: "Service temporarily unavailable")
+    let told = L16LiveMap.readFailure("举报记录不存在", own: own)
+    #expect(told.zh == "举报记录不存在" && told.en == own.en)
+    // Never a code, a state of the page or a technical line.
+    for message in ["", "500", "not-open", "Internal Server Error", "系统 Exception"] {
+        #expect(L16LiveMap.readFailure(message, own: own).zh == own.zh)
+    }
+}
+
 @Test @MainActor func anUnknownReportStaysUnknownUntilTheServerAnswers() {
     #expect(ReportPage.phase(after: .done, open: true) == "success")
     #expect(ReportPage.phase(after: .unconfirmed, open: false) == "unknown")

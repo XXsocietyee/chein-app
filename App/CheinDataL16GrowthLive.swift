@@ -339,10 +339,12 @@ import L16Growth
         return records
     }
 
-    private static func reportFailure(_ error: Error) -> String {
+    /// The page's state for a failed read, else the server's own sentence when a player may read it (report-detail
+    /// `errorSub`); empty without one.
+    private static func reportFailure(_ error: Error, reader: MemberReportProgressReader) -> String {
         if error as? APIError == .unauthorized { return "signed-out" }
         if error as? MemberReportProgressFailure == .denied { return "no-permission" }
-        return ""
+        return CheinSafety.serverSentence(reader.failureMessage) ?? ""
     }
 
     func reports() async -> CheinLoad<[L16LiveReport]> {
@@ -355,7 +357,7 @@ import L16Growth
         } catch is CancellationError {
             return Self.interrupted()
         } catch {
-            return .failed(message: Self.reportFailure(error))
+            return .failed(message: Self.reportFailure(error, reader: reader))
         }
     }
 
@@ -372,7 +374,7 @@ import L16Growth
         } catch is CancellationError {
             return Self.interrupted()
         } catch {
-            return .failed(message: Self.reportFailure(error))
+            return .failed(message: Self.reportFailure(error, reader: reader))
         }
     }
 

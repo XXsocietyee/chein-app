@@ -92,5 +92,22 @@ class CaseNumber(unittest.TestCase):
                       block(read(L16 / "ReportPages.swift"), "private func submitLive("))
 
 
+class FailedRead(unittest.TestCase):
+    """A failed read of the reports shows the server's reason in Chinese, the page's own line in English."""
+
+    def test_the_sentence_reaches_both_pages(self) -> None:
+        live = read(LIVE)
+        self.assertIn("CheinSafety.serverSentence(reader.failureMessage)", block(live, "private static func reportFailure("))
+        self.assertEqual(live.count("Self.reportFailure(error, reader: reader)"), 2)
+        page = read(L16 / "ReportPages.swift")
+        self.assertEqual(page.count("failure = L16LiveMap.readFailure(message, own:"), 2)
+        self.assertEqual(page.count("detail: failure, actionTitle"), 2)
+
+    def test_an_http_failure_keeps_it_too(self) -> None:
+        reader = read(ROOT / "Core/MemberReportProgressReader.swift")
+        status = block(reader, "guard (200..<300).contains(response.1) else")
+        self.assertIn("failureMessage = serverSentence(in: response.0)", status)
+
+
 if __name__ == "__main__":
     unittest.main()

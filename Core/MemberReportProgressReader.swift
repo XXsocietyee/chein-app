@@ -30,7 +30,7 @@ import FoundationNetworking
     public static let maximumBytes = 8_388_608
     public static let maximumRecords = 10_000
     public let approval: MemberReportProgressApproval
-    /// Non-empty server `msg` from the latest read whose business code was not 200, 0, 401, or 403.
+    /// Non-empty server `msg` from the latest read whose business code was not 200, 0, 401, or 403, whatever its HTTP status.
     /// Nil when that sentence was absent, so the page keeps its catalog subtitle.
     public private(set) var failureMessage: String?
     private let transport: any HTTPTransport
@@ -84,7 +84,10 @@ import FoundationNetworking
         try Task.checkCancellation()
         guard isCurrent else { throw MemberReportProgressFailure.stale }
         if response.1 == 401 || response.1 == 403 { throw denied() }
-        guard (200..<300).contains(response.1) else { throw MemberReportProgressFailure.unavailable }
+        guard (200..<300).contains(response.1) else {
+            if response.0.count <= Self.maximumBytes { failureMessage = serverSentence(in: response.0) }
+            throw MemberReportProgressFailure.unavailable
+        }
         guard response.0.count <= Self.maximumBytes else { throw MemberReportProgressFailure.oversized }
         guard let text = String(data: response.0, encoding: .utf8), (try? ContentDraftJSON.parse(text)) != nil,
               let status = try? JSONDecoder().decode(Status.self, from: response.0) else {
