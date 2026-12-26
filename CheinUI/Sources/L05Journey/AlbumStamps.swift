@@ -228,7 +228,7 @@ struct StampAlbumPage: View {
                         .rotationEffect(.degrees(-3))
                     L05Text(copy: stamp.place, style: .body, weight: .bold, align: .center)
                     L05Text(
-                        copy: CheinCopy(zh: "\(stamp.date) · 点任意处返回", en: "\(stamp.date) · Tap anywhere to go back"),
+                        copy: Self.veilLine(date: stamp.date),
                         style: .caption,
                         color: CheinColor.textSecondary,
                         align: .center
@@ -245,8 +245,8 @@ struct StampAlbumPage: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(Text(CheinCopy(
-                zh: "关闭邮票预览，\(stamp.place.zh)，\(stamp.date)",
-                en: "Close stamp preview, \(stamp.place.en), \(stamp.date)"
+                zh: "关闭邮票预览，\(stamp.place.zh)" + (stamp.date.isEmpty ? "" : "，\(stamp.date)"),
+                en: "Close stamp preview, \(stamp.place.en)" + (stamp.date.isEmpty ? "" : ", \(stamp.date)")
             ).text(lang)))
             .accessibilityAction { closeVeil() }
             .accessibilityAction(.escape) { closeVeil() }
@@ -254,6 +254,13 @@ struct StampAlbumPage: View {
                 Task { @MainActor in veilOn = true }
             }
         }
+    }
+
+    /// The line under the open stamp; a stamp without a date has no empty place before the dot.
+    static func veilLine(date: String) -> CheinCopy {
+        let back = CheinCopy(zh: "点任意处返回", en: "Tap anywhere to go back")
+        guard !date.isEmpty else { return back }
+        return CheinCopy(zh: "\(date) · \(back.zh)", en: "\(date) · \(back.en)")
     }
 
     private func present(_ stamp: L05Stamp) {
