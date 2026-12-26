@@ -184,13 +184,17 @@ public struct L13OrderFacts: Sendable {
     /// The server's `firstSuccessfulScanAt`, only when it is a real moment; nil: there was no scan (QA-584: a pass
     /// started with one tap has none).
     var firstScanAt: String?
+    /// QA-584: a self-play pass started with one tap (server `playStartedAt`, no scan). The timeline shows the started
+    /// step without a time; nothing about money reads it.
+    var playStarted: Bool
 
     public init(paidAt: String?, registrant: String?, phone: String?, signupDate: String?, redeemedAt: String?, validUntil: String?,
-                refundDeadline: String? = nil, firstScanAt: String? = nil) {
+                refundDeadline: String? = nil, playStarted: Bool = false, firstScanAt: String? = nil) {
         self.paidAt = paidAt; self.registrant = registrant; self.phone = phone
         self.signupDate = signupDate; self.redeemedAt = redeemedAt; self.validUntil = validUntil
         self.refundDeadline = refundDeadline
         self.firstScanAt = firstScanAt
+        self.playStarted = playStarted
     }
 }
 

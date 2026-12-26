@@ -67,7 +67,7 @@ class RemovePictures(unittest.TestCase):
 
     def test_a_removal_names_the_pictures_the_player_saw(self) -> None:
         keep = func_body(self.live, "private func keepWorkPictures(")
-        self.assertIn("Self.workPictures(snapshot) == shown", keep)
+        self.assertIn("Self.workPictures(snapshot).map(ProfileStoredMedia.stable) == shown.map(ProfileStoredMedia.stable)", keep)
         self.assertIn("ProfileCasePictureSubset(source: snapshot.casePics, retainedIndices: keeping)", keep)
         # Bound to the pictures seen; the clear-all flag of Core is not.
         self.assertNotIn("next.removesCasePictures", keep)

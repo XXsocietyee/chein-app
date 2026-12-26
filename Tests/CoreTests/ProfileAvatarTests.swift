@@ -132,6 +132,41 @@ import FoundationNetworking
 }
 
 @MainActor final class ProfileAvatarTests: XCTestCase {
+    /// QA-590: the server signs the kept pictures again on every read.
+    private static func signed(_ name: String, _ time: Int) -> String {
+        "https://avatar.invalid/\(name).jpg?Expires=\(time)&OSSAccessKeyId=fixture&Signature=s\(time)%3D"
+    }
+    func testASignedAddressIsComparedWithoutItsSignatureOnly() {
+        XCTAssertTrue(ProfileStoredMedia.same(Self.signed("a", 1), Self.signed("a", 2)))
+        XCTAssertTrue(ProfileStoredMedia.same(Self.signed("a", 1), "https://avatar.invalid/a.jpg"))
+        XCTAssertFalse(ProfileStoredMedia.same(Self.signed("a", 1), Self.signed("b", 1)))
+        XCTAssertFalse(ProfileStoredMedia.same("https://avatar.invalid/a.jpg?id=1", "https://avatar.invalid/a.jpg?id=2"))
+        XCTAssertTrue(ProfileStoredMedia.same(Self.signed("a", 1) + ";" + Self.signed("b", 1), Self.signed("a", 2) + ";" + Self.signed("b", 3)))
+        XCTAssertFalse(ProfileStoredMedia.same(Self.signed("a", 1) + ";" + Self.signed("b", 1), Self.signed("b", 1) + ";" + Self.signed("a", 1)))
+    }
+    func testAPhotoIsSavedWhenEveryReadSignsTheKeptPicturesAgain() async throws {
+        let h = try AvatarHarness(); var time = 1
+        func sign() { time += 1; h.plain.row["avatar"] = Self.signed("old", time); h.plain.row["casePics"] = Self.signed("work", time) }
+        h.plain.onRead = { sign() }
+        h.save.onStart = { [weak plain = h.plain] request in
+            try? plain?.apply(request)
+            plain?.onRead = { time += 1; plain?.row["avatar"] = Self.signed("next", time); plain?.row["casePics"] = Self.signed("work", time) }
+        }
+        h.upload.data = Data(#"{"code":200,"url":"https://avatar.invalid/next.jpg"}"#.utf8)
+        sign(); _ = try await h.staged()
+        await h.coordinator.load(); await h.coordinator.load()
+        await h.coordinator.prepare(h.draft, avatarValidity: .init { true })
+        let review = try XCTUnwrap(h.coordinator.confirmation)
+        await h.coordinator.save(review)
+        XCTAssertEqual(h.save.calls, 1); XCTAssertEqual(h.coordinator.messageKey, "profile.edit.saved"); XCTAssertFalse(h.coordinator.isLocked)
+    }
+    func testAnotherPictureOnTheServerStillStopsTheSave() async throws {
+        let h = try AvatarHarness(); h.plain.row["avatar"] = Self.signed("old", 1)
+        _ = try await h.staged(); await h.coordinator.load()
+        h.plain.row["avatar"] = Self.signed("other", 1)
+        await h.coordinator.prepare(h.draft, avatarValidity: .init { true })
+        XCTAssertNil(h.coordinator.confirmation); XCTAssertEqual(h.save.calls, 0)
+    }
     func testMissingApprovalOrTransportCannotFormScope() throws {
         let h = try AvatarHarness()
         let source = ProfileAvatarUploadClient(configuration: h.configuration)

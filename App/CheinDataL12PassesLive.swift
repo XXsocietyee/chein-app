@@ -471,7 +471,7 @@ final class L12PassesLive: L12PassesData {
             sourceID: record.sourceID.map { String($0) } ?? "",
             isTopic: record.isTopic,
             name: record.name ?? order.title ?? MPText.unknown,
-            state: record.isUnusedPass(now: now) ? "passReady" : code.rawValue,
+            state: recordStateCode(record, code: code, now: now),
             kind: kind,
             date: recordDates(order),
             address: record.address ?? "",
@@ -479,6 +479,21 @@ final class L12PassesLive: L12PassesData {
             voucher: order.registrationStatus == 2,
             cover: cover,
             canCancel: cancels)
+    }
+
+    /// One word per order state on order-list and participation-list (MP mycanyu and order both call
+    /// `summarizeOrderState`): where the order page has a finer word for a state (`L13LiveMap.statusTag`), the record
+    /// carries it too. Same rule as `ProfileOrder.historyTagKey`; anything else is the plain state.
+    static func recordStateCode(_ record: ParticipationRecord, code: OrderLifecycleState, now: Date) -> String {
+        if record.isUnusedPass(now: now) { return "passReady" }
+        switch record.history?.historyTagKey(now: now) {
+        case "orderLifecycle.state.passEnded"?: return "passEnded"
+        case "playerJourney.parity.state.activityCancelled"?: return "activityCancelled"
+        case "profile.orderParity.refundApplication.review"?: return "refundReview"
+        // QA-584: started with one tap; the order state stays `.notStarted`, so the record keeps its cancel row.
+        case "orderLifecycle.state.inProgress"? where code == .notStarted: return "playStarted"
+        default: return code.rawValue
+        }
     }
 
     /// The record's days at the event's place when the server sends its zone (`OrderPlaceTime`), else as sent.
