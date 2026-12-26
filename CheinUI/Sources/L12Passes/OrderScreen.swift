@@ -135,7 +135,8 @@ struct MarketPassOrderScreen: View {
     /// Without a `rejectReason` (null or blank) the live page reads the lane's own line, never an empty one.
     private var rejectLine: CheinCopy {
         guard let feed else { return L12Copy.alreadyPlayed }
-        return L12Live.reason(feed.rejectReason, fallback: L12Copy.refundDeclinedLine)
+        let reason: String? = feed.rejectReason
+        return L12Live.reason(reason, fallback: L12Copy.refundDeclinedLine)
     }
 
     private var name: String { feed?.name ?? L12Copy.memberName.text(lang) }

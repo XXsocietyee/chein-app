@@ -67,6 +67,8 @@ struct MarketLibraryScreen: View {
         guard !Task.isCancelled else { return true }
         // The tab changed during the read (a pull keeps running): its answer is for another tab, drop it.
         guard kind == libraryKind else { return true }
+        // The server's sentence of a refusal, for the error line; a quiet failure keeps the page and its themes.
+        if case .failed(let message) = result, !(quiet && feed != nil) { failure = message }
         switch result {
         case .loaded(let values):
             feed = values.map(L12Live.theme)
