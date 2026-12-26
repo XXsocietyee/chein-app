@@ -402,10 +402,12 @@ public struct CheinTextField<Trailing: View>: View {
                         text = ""
                     } label: {
                         CheinClearGlyph()
-                            .frame(minWidth: 30, minHeight: 30)
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    // The 44 pt target reaches past its 30 pt place in the row.
+                    .padding((30 - CheinHit.minimum) / 2)
                     .padding(.trailing, -6)
                     .padding(.top, multiline ? 14 : 0)
                     .accessibilityLabel(Text(CheinCopy(zh: "清除", en: "Clear").text(lang)))
@@ -557,10 +559,10 @@ public struct CheinFieldAction: View {
                 .padding(.horizontal, 14)
                 .frame(minHeight: 34)
                 .background(palette.secondaryButton, in: Capsule())
-                .contentShape(Capsule())
+                .frame(minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .frame(minHeight: CheinHit.minimum)
     }
 }
 

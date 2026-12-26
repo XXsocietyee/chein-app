@@ -55,5 +55,14 @@ class TextFieldLabel(unittest.TestCase):
                       part("CheinDesign/CheinFormKit.swift", "struct CheinFieldFill"))
 
 
+class FieldTargets(unittest.TestCase):
+    def test_clear_and_the_small_action_are_44_points(self):
+        field = part("CheinDesign/CheinFormKit.swift", "public struct CheinTextField<")
+        clear = field[field.index("CheinClearGlyph()"):]
+        self.assertIn("minWidth: CheinHit.minimum, minHeight: CheinHit.minimum", clear[:clear.index(".buttonStyle(")])
+        action = part("CheinDesign/CheinFormKit.swift", "public struct CheinFieldAction")
+        self.assertLess(action.index("minHeight: CheinHit.minimum"), action.index(".buttonStyle("))
+
+
 if __name__ == "__main__":
     unittest.main()
