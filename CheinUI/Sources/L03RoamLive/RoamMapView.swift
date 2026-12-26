@@ -40,7 +40,9 @@ struct RoamMapPage: View {
     @State private var confirm: L03Confirm?
     /// Live official routes / finished roams (nil = sample data: previews, CheinHost, tests).
     @State private var liveRoutes: [L03Official]?
-    @State private var liveTopics: Set<String> = []
+    /// Platform city topics (they open the topic page). Kept apart from the routes: both count their own ids, so a route
+    /// and a topic can carry the same number.
+    @State private var liveTopics: [L03Official] = []
     @State private var livePast: [L03Past]?
     @State private var liveSeq = 0
     /// A read that failed is said in its own list with 重试, never as "no routes" / "no roams".
@@ -215,9 +217,10 @@ struct RoamMapPage: View {
         routesFailed = L03StartLive.routesFailed(routeResult)
         switch routeResult {
         case .loaded(let rows):
-            liveTopics = Set(rows.filter { $0.isTopic }.map { $0.id })
-            liveRoutes = rows.map { L03Wire.official($0) }
+            liveTopics = rows.filter { $0.isTopic }.map { L03Wire.official($0) }
+            liveRoutes = rows.filter { !$0.isTopic }.map { L03Wire.official($0) }
         case .empty, .failed, .loading:
+            liveTopics = []
             liveRoutes = []
         }
         switch pastResult {
@@ -465,15 +468,25 @@ struct RoamMapPage: View {
                 .l03Fit()
         } else {
             segmentControl
-            VStack(spacing: largeText ? CheinSpace.cardGap : 6) {
-                segmentRows
+            if isLive && !largeText && rowCount > L03RoamMapLive.dockRows {
+                // The city's whole list: it scrolls inside the card, so the card never grows over the map and its bar.
+                ScrollView {
+                    VStack(spacing: 6) { segmentRows }
+                }
+                .frame(height: L03RoamMapLive.dockHeight)
+            } else {
+                VStack(spacing: largeText ? CheinSpace.cardGap : 6) {
+                    segmentRows
+                }
             }
         }
     }
 
+    private var rowCount: Int { segment == 0 ? routes.count + liveTopics.count : pasts.count }
+
     @ViewBuilder private var segmentRows: some View {
         if segment == 0 {
-            if isLive && routes.isEmpty {
+            if isLive && routes.isEmpty && liveTopics.isEmpty {
                 if routesFailed {
                     liveFailedRow(L03Text.routeFail.text(lang))
                 } else {
@@ -482,13 +495,15 @@ struct RoamMapPage: View {
             }
             ForEach(routes) { route in
                 Button {
-                    if liveTopics.contains(route.id) {
-                        chrome.go(CheinLink.to("topic-detail"), params: ["id": route.id])
-                    } else {
-                        chrome.routeID = route.id
-                        chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
-                    }
+                    chrome.routeID = route.id
+                    chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
                 } label: { routeRow(route) }
+                .buttonStyle(L03L03MapPressStyle())
+            }
+            ForEach(liveTopics) { topic in
+                Button {
+                    chrome.go(CheinLink.to("topic-detail"), params: ["id": topic.id])
+                } label: { routeRow(topic) }
                 .buttonStyle(L03L03MapPressStyle())
             }
         } else {
@@ -833,6 +848,9 @@ struct RoamMapPage: View {
 }
 
 enum L03RoamMapLive {
+    /// More rows than this scroll inside the dock card; the height shows that there are more below.
+    static let dockRows = 3
+    static let dockHeight: CGFloat = 176
     static let noPast = CheinCopy(zh: "还没有漫游记录", en: "No roams yet")
     static let pastFail = CheinCopy(zh: "漫游记录加载失败", en: "Couldn't load your roams")
     static let here = CheinCopy(zh: "当前位置", en: "Current area")

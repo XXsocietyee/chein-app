@@ -129,5 +129,19 @@ class LiveRoute(unittest.TestCase):
         self.assertIn("if read == nearbyRead {\n            nearbyCoordinator = coordinator", teams)
 
 
+class CityMap(unittest.TestCase):
+    def test_a_route_and_a_topic_may_share_a_number(self):
+        page = read(LANE + "RoamMapView.swift")
+        self.assertNotIn("liveTopics.contains(", page)
+        rows = part(page, "@ViewBuilder private var segmentRows", "private var segmentControl")
+        self.assertIn('ForEach(liveTopics) { topic in', rows)
+        self.assertIn('CheinLink.to("topic-detail"), params: ["id": topic.id]', rows)
+
+    def test_a_long_list_scrolls_inside_the_card(self):
+        dock = part(read(LANE + "RoamMapView.swift"), "private var dockContent", "private var rowCount")
+        self.assertIn("rowCount > L03RoamMapLive.dockRows", dock)
+        self.assertIn("ScrollView {", dock)
+
+
 if __name__ == "__main__":
     unittest.main()
