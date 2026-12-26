@@ -54,6 +54,20 @@ public enum L09ScanAnswer: Equatable, Sendable {
     case stale
 }
 
+/// The session a record belongs to. Reading a record grants neither: someone who only checks players in may not
+/// manage the session's leads or write to its members.
+public struct L09CheckinSession: Equatable, Sendable {
+    public let activityID: Int
+    public let managesLeads: Bool
+    public let notifiesMembers: Bool
+
+    public init(activityID: Int, managesLeads: Bool, notifiesMembers: Bool) {
+        self.activityID = activityID
+        self.managesLeads = managesLeads
+        self.notifiesMembers = notifiesMembers
+    }
+}
+
 /// Live scan for `club-checkin`.
 @MainActor public protocol L09CheckinScanData: AnyObject {
     /// A China host that admits the ticket scan, and a signed-in account. False hides 扫码签到.
@@ -63,8 +77,8 @@ public enum L09ScanAnswer: Equatable, Sendable {
     func l09ScanEngine() -> L09ScanEngine
     /// One check-in request for `code` (a theme ticket only), answered after the server's reply.
     func l09ScanTicket(_ code: String, clubID: Int, registrationID: Int) async -> L09ScanAnswer
-    /// The session (activity) of this registration, when the server names one; nil hides the session tools.
-    func l09CheckinSessionID(clubID: Int, registrationID: Int) async -> Int?
+    /// The session (activity) of this registration with what the viewer may do for it; nil hides the session tools.
+    func l09CheckinSession(clubID: Int, registrationID: Int) async -> L09CheckinSession?
     /// The roles and notice pages can act on one session (routes admitted on this host).
     var l09SessionToolsOpen: Bool { get }
 }

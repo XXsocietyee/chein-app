@@ -150,12 +150,17 @@ extension L09ClubOfficeLive: L09CheckinScanData {
         }
     }
 
-    func l09CheckinSessionID(clubID: Int, registrationID: Int) async -> Int? {
+    func l09CheckinSession(clubID: Int, registrationID: Int) async -> L09CheckinSession? {
         let scope: ClubGovernanceScope = ClubGovernanceScope(clubID: clubID, registrationID: registrationID)
         guard let snapshot = try? await l09GovernanceRead(.checkin, scope: scope) else { return nil }
         let activityID: Int? = snapshot.value["activityId"].int
-        guard let activityID, activityID > 0 else { return nil }
-        return activityID
+        guard let activityID, activityID > 0, let granted = snapshot.permissions else { return nil }
+        // The same grants the 角色 and 通知 pages ask for, for this one session.
+        let event: ClubGovernanceScope = ClubGovernanceScope(clubID: clubID, activityID: activityID)
+        let notify: ClubNotifyCapability = ClubNotifyCapability(permissions: granted, scope: event)
+        return L09CheckinSession(activityID: activityID,
+                                 managesLeads: granted.allows(ClubGovernanceRead.roles.permission, scope: event),
+                                 notifiesMembers: notify.canSendEventAudience)
     }
 
     /// Owner, co-owner, operator, or a lead / check-in role of one of the club's sessions.

@@ -33,7 +33,7 @@ struct CheckinScreen: View {
     @State private var signingIn = false
     /// 扫码签到 (CheckinScan.swift) and the session the record belongs to (本场带队 / 通知本场成员).
     @State private var scanning = false
-    @State private var sessionID: Int?
+    @State private var checkinSession: L09CheckinSession?
     /// Counts the reads that answered: a failed read again must not settle a scan with the old record.
     @State private var recordReads = 0
     @Environment(\.office) private var office
@@ -334,7 +334,7 @@ struct CheckinScreen: View {
         guard let live, let officeData = L09Live.data else { return }
         guard officeData.l09SignedIn else {
             scanning = false
-            sessionID = nil
+            checkinSession = nil
             state = "signed-out"
             return
         }
@@ -370,7 +370,7 @@ struct CheckinScreen: View {
             record = value
             recordReads += 1
             withAnimation(CheinMotion.glass) { state = "normal" }
-            if !quiet { sessionID = await L09CheckinScanLive.data?.l09CheckinSessionID(clubID: clubID, registrationID: registrationID) }
+            if !quiet { checkinSession = await L09CheckinScanLive.data?.l09CheckinSession(clubID: clubID, registrationID: registrationID) }
         case .failed(let message):
             if L09RefreshKeep.keepsPage(message, shown: record != nil) {
                 office.report(L09RefreshKeep.failed, .error)
@@ -663,19 +663,21 @@ struct CheckinScreen: View {
         return actions
     }
 
-    /// 扫码签到 for a live record that is neither refunded nor checked in; 本场带队 / 通知本场成员 when the record names its session. Hidden otherwise.
+    /// 扫码签到 for a live record that is neither refunded nor checked in; 本场带队 / 通知本场成员 when the record names its session and the viewer may do each. Hidden otherwise.
     private var scanActions: [(CheinCopy, () -> Void)] {
         guard let scan = L09CheckinScanLive.data, let record, let clubID = liveClubID else { return [] }
         var actions: [(CheinCopy, () -> Void)] = []
         if scan.l09ScanOpen, L09ScanRules.offersScan(refunded: record.refunded, statusCode: record.statusCode) {
             actions.append((CheinCopy(zh: "扫码签到", en: "Scan ticket"), { scanning = true }))
         }
-        if scan.l09SessionToolsOpen, let sessionID {
+        if scan.l09SessionToolsOpen, let open = checkinSession, open.managesLeads {
             actions.append((CheinCopy(zh: "本场带队", en: "Session leads"), {
-                office.open(L09CheckinSessionLinks.roles(clubID: clubID, activityID: sessionID))
+                office.open(L09CheckinSessionLinks.roles(clubID: clubID, activityID: open.activityID))
             }))
+        }
+        if scan.l09SessionToolsOpen, let open = checkinSession, open.notifiesMembers {
             actions.append((CheinCopy(zh: "通知本场成员", en: "Notify session members"), {
-                office.open(L09CheckinSessionLinks.notify(clubID: clubID, activityID: sessionID))
+                office.open(L09CheckinSessionLinks.notify(clubID: clubID, activityID: open.activityID))
             }))
         }
         return actions
