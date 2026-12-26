@@ -33,7 +33,9 @@ struct StampAlbumPage: View {
                 }
                 ZStack(alignment: .top) {
                     stateBody
-                        .id(state)
+                        // The collage is one view while the next page is read: a new identity per state threw the
+                        // player back to the first stamp.
+                        .id(showsCollage ? "collage" : state)
                         .transition(.opacity)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -159,6 +161,7 @@ struct StampAlbumPage: View {
                 L05AlbCollage(
                     stamps: liveStamps ?? [],
                     state: state,
+                    page: livePage,
                     hidden: openStamp?.id,
                     retry: retryPage,
                     fly: present,
@@ -296,6 +299,8 @@ private struct L05AlbStampSkeleton: View {
 private struct L05AlbCollage: View {
     let stamps: [L05Stamp]
     let state: String
+    /// The last page read: each one brings a new end of the collage, which asks for the next.
+    let page: Int
     let hidden: String?
     var retry: () -> Void
     var fly: (L05Stamp) -> Void
@@ -352,6 +357,7 @@ private struct L05AlbCollage: View {
             Color.clear
                 .frame(maxWidth: .infinity, minHeight: 1)
                 .onAppear { more() }
+                .id(page)
         } else if state == "next-page" {
             L05Text(copy: CheinCopy(zh: "正在读取下一页", en: "Loading next page"), style: .caption, color: CheinColor.textTertiary, align: .center)
                 .frame(maxWidth: .infinity)
