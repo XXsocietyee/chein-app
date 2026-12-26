@@ -208,7 +208,7 @@ class AvatarContracts(unittest.TestCase):
             for lang in ['en','zh-Hans']:self.assertTrue(item['localizations'][lang]['stringUnit']['value'])
     def test_negative_and_lifecycle_xctest_cases_are_authored(self):
         core=(ROOT/'Tests/CoreTests/ProfileAvatarTests.swift').read_text();app=(ROOT/'Tests/AppUnitTests/ProfileAvatarPresentationTests.swift').read_text()
-        self.assertEqual(len(re.findall(r'func test',core)),41);self.assertEqual(len(re.findall(r'func test',app)),8)
+        self.assertEqual(len(re.findall(r'func test',core)),48);self.assertEqual(len(re.findall(r'func test',app)),8)
         for name in ['testOwnerRetirementDuringTransportSuspensionPreventsUploadForward','testImageSaveOwnerChangeDuringFinalTransportSuspensionPreventsForward','testUnacknowledgedMatchingImageReadbackStaysLockedAcrossEpoch','testFailedStageReservationLeavesOriginalDraftAndReceiptUntouched']:
             self.assertIn(name,core)
         self.assertIn('testOwnerTeardownCallsRetirementAndRevokesExactScope',app)

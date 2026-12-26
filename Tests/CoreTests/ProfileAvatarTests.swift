@@ -97,12 +97,29 @@ import FoundationNetworking
         let scope = try XCTUnwrap(source.scope(session: session, editorID: UUID(), lifetimeID: UUID()))
         return try .init(scope: scope, snapshot: plain.snapshot(), draft: draft, draftRevision: revision)
     }
+    func mediaTarget() throws -> ProfileAvatarTarget {
+        let scope = try XCTUnwrap(source.scope(session: session, editorID: UUID(), lifetimeID: UUID()))
+        return try .init(mediaScope: scope, snapshot: plain.snapshot(), draft: draft, draftRevision: revision)
+    }
     func image(width: Int = 2, height: Int = 2) throws -> RetainedSelectedImage { try .init(jpeg: Data([255, 216, 255, 1, 2, 3]), width: width, height: height) }
     func flow(target: ProfileAvatarTarget? = nil, withJournal: Bool = true) throws -> ProfileAvatarFlow {
         try .init(target: target ?? self.target(), source: source, journal: withJournal ? journal : nil,
             currentSnapshot: { [unowned self] in try? plain.snapshot() }, currentDraft: { [unowned self] in draft },
             currentRevision: { [unowned self] in revision }, ownerCurrent: { [unowned self] in owner },
             apply: { [unowned self] in draft = draft.stagingAvatar($0); revision += 1 })
+    }
+    func stage(_ kind: ProfileMediaKind) async throws -> UUID {
+        let target = try mediaTarget()
+        var staged: UUID?
+        let flow = ProfileAvatarFlow(target: target, source: source, journal: journal,
+            currentSnapshot: { [unowned self] in try? plain.snapshot() }, currentDraft: { [unowned self] in draft },
+            currentRevision: { [unowned self] in revision }, ownerCurrent: { [unowned self] in owner }, kind: kind,
+            apply: { [unowned self] value in
+                staged = value.id
+                draft = kind == .contactQR ? draft.stagingContactQR(value) : draft.stagingCasePicture(value); revision += 1
+            })
+        flow.prepare(try image(width: 4)); await flow.confirm(try XCTUnwrap(flow.review)); flow.stage()
+        XCTAssertEqual(flow.state, .staged); flow.close(); return try XCTUnwrap(staged)
     }
     func uploaded() async throws -> ProfileAvatarFlow {
         let flow = try flow(); flow.prepare(try image()); let review = try XCTUnwrap(flow.review)
@@ -231,6 +248,30 @@ import FoundationNetworking
             XCTAssertEqual(try h.journal.entry(for: key)?.phase, .rejected); XCTAssertTrue(try h.flow().canSelect)
         }
     }
+    /// The player closed the editor after the upload without using the photo: that blocked every later one until a restart.
+    func testAnUploadedPhotoThatWasNotUsedBlocksNothing() async throws {
+        let h = try AvatarHarness(); let flow = try await h.uploaded(); let key = ProfileAvatarJournalKey(scope: flow.target.scope)
+        XCTAssertFalse(try h.flow().canSelect)
+        flow.close()
+        XCTAssertEqual(try h.journal.entry(for: key)?.phase, .rejected); XCTAssertTrue(try h.flow().canSelect)
+        _ = try await h.staged(); XCTAssertEqual(h.upload.forwarded.count, 2)
+    }
+    /// The draft got the photo but the journal did not record it: that photo stays unusable, the next one is free.
+    func testAPhotoWhoseStagingWasNotRecordedBlocksNothing() async throws {
+        let h = try AvatarHarness(); let flow = try await h.uploaded(); h.rejectPhase = .locallyStaged; flow.stage()
+        XCTAssertEqual(flow.state, .unknown); let lost = try XCTUnwrap(h.draft.avatarReplacement)
+        flow.close(); h.rejectPhase = nil
+        XCTAssertFalse(lost.permits(session: h.session, snapshot: try h.plain.snapshot()))
+        XCTAssertTrue(try h.flow(target: h.mediaTarget()).canSelect)
+    }
+    func testClosingAStagedOrUnansweredPhotoChangesNoEntry() async throws {
+        let h = try AvatarHarness(); let staged = try await h.uploaded(); staged.stage(); staged.close()
+        let key = ProfileAvatarJournalKey(scope: staged.target.scope)
+        XCTAssertEqual(try h.journal.entry(for: key)?.phase, .locallyStaged)
+        let other = try AvatarHarness(); other.upload.failAfterForward = true
+        let open = try other.flow(); open.prepare(try other.image()); await open.confirm(try XCTUnwrap(open.review)); open.close()
+        XCTAssertEqual(try other.journal.entry(for: key)?.phase, .pending)
+    }
     func testJournalEntryOfAnOlderVersionBlocksNothing() async throws {
         let h = try AvatarHarness(); h.upload.failAfterForward = true
         let flow = try h.flow(); flow.prepare(try h.image()); await flow.confirm(try XCTUnwrap(flow.review))
@@ -239,6 +280,49 @@ import FoundationNetworking
         var entry = try XCTUnwrap(object["entry"] as? [String: Any]); entry["launch"] = nil; entry["startedAt"] = nil
         object["entry"] = entry; h.storage[stored.key] = try JSONSerialization.data(withJSONObject: object)
         XCTAssertTrue(try h.flow().canSelect)
+    }
+    /// Every photo that waits for 保存 keeps its own entry: the second one made the first invalid, so no save went out.
+    func testPhotosThatWaitTogetherAreSavedTogether() async throws {
+        let h = try AvatarHarness(); let avatar = try await h.staged().id
+        let work = try await h.stage(.casePicture), code = try await h.stage(.contactQR)
+        XCTAssertEqual(h.draft.stagedUploads.map(\.id), [avatar, work, code])
+        await h.coordinator.load(); await h.coordinator.prepare(h.draft, avatarValidity: .init(current: { h.owner }))
+        await h.coordinator.save(try XCTUnwrap(h.coordinator.confirmation))
+        XCTAssertEqual(h.save.forwarded.count, 1); XCTAssertEqual(h.coordinator.messageKey, "profile.edit.saved")
+    }
+    func testAFailedUploadDoesNotInvalidateAWaitingPhoto() async throws {
+        let h = try AvatarHarness(); let avatar = try await h.staged()
+        h.upload.data = Data(#"{"code":413}"#.utf8); h.upload.status = 413
+        let flow = try h.flow(target: h.mediaTarget()); flow.prepare(try h.image()); await flow.confirm(try XCTUnwrap(flow.review))
+        XCTAssertEqual(flow.state, .failed)
+        XCTAssertTrue(avatar.permits(session: h.session, snapshot: try h.plain.snapshot()))
+    }
+    func testWaitingEntriesOutliveARestartAndTheOldStoredFormIsRead() async throws {
+        let h = try AvatarHarness(); let avatar = try await h.staged(), work = try await h.stage(.casePicture)
+        let key = ProfileAvatarJournalKey(scope: avatar.receipt.target.scope)
+        let restarted = StoredProfileAvatarJournal(read: { h.storage[$0] }, write: { h.storage[$1] = $0 }); restarted.launch = UUID()
+        for id in [avatar.id, work] { XCTAssertEqual(try restarted.entry(for: key, attemptID: id)?.phase, .locallyStaged) }
+        XCTAssertEqual(try restarted.entry(for: key, attemptID: avatar.id)?.selectedDigest, avatar.receipt.selectedDigest)
+        XCTAssertNil(try restarted.entry(for: key, attemptID: UUID()))
+        // The form of older versions: one entry and nothing beside it.
+        let stored = try XCTUnwrap(h.storage.first)
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: stored.value) as? [String: Any])
+        XCTAssertNotNil(object["staged"]); object["staged"] = nil
+        h.storage[stored.key] = try JSONSerialization.data(withJSONObject: object)
+        XCTAssertEqual(try restarted.entry(for: key, attemptID: work)?.phase, .locallyStaged)
+        XCTAssertNil(try restarted.entry(for: key, attemptID: avatar.id)); XCTAssertTrue(try h.flow(target: h.mediaTarget()).canSelect)
+    }
+    func testTheJournalDropsOnlyPhotosThatNoLongerWait() async throws {
+        let h = try AvatarHarness(); let first = try await h.staged()
+        let key = ProfileAvatarJournalKey(scope: first.receipt.target.scope), digest = first.receipt.selectedDigest
+        var second: UUID?
+        for _ in 0..<(StoredProfileAvatarJournal.stagedLimit + 4) {
+            let id = UUID(); second = second ?? id
+            try h.journal.begin(key: key, attemptID: id, targetID: UUID(), selectedDigest: digest, waiting: [first.id])
+            for phase in [ProfileAvatarJournalEntry.Phase.acknowledged, .stageReserved, .locallyStaged] { try h.journal.record(key: key, attemptID: id, phase: phase) }
+        }
+        XCTAssertNotNil(try h.journal.entry(for: key, attemptID: first.id))
+        XCTAssertNil(try h.journal.entry(for: key, attemptID: try XCTUnwrap(second)))
     }
     func testJournalReservationFailureNeverDispatches() async throws {
         let h = try AvatarHarness(); let flow = try h.flow(); flow.prepare(try h.image()); h.failWrite = true
@@ -385,6 +469,12 @@ import FoundationNetworking
         await h.coordinator.load(resendsPhotos: true)
         XCTAssertFalse(h.coordinator.isLocked); XCTAssertEqual(h.coordinator.messageKey, "profile.edit.saveFailed")
         XCTAssertEqual(h.save.forwarded.count, 1)
+        // The same uploaded photo goes out again, without a second upload.
+        h.save.failAfterForward = false; h.save.onStart = { [weak plain = h.plain] in try? plain?.apply($0) }
+        await h.coordinator.prepare(h.draft, avatarValidity: .init(current: { h.owner }))
+        await h.coordinator.save(try XCTUnwrap(h.coordinator.confirmation))
+        XCTAssertEqual(h.save.forwarded.count, 2); XCTAssertEqual(h.upload.forwarded.count, 1)
+        XCTAssertEqual(h.coordinator.messageKey, "profile.edit.saved")
     }
     func testOrdinaryTextSaveStillUsesOnlyOriginalTransportAndReconciliation() async throws {
         let h = try AvatarHarness(); await h.coordinator.load(); await h.coordinator.prepare(.init(name: "Other", introduction: "body"))
