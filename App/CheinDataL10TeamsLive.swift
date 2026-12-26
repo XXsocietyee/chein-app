@@ -540,6 +540,34 @@ final class L10TeamsLive: L10TeamsData {
         return result
     }
 
+    /// 举报队伍 (`TeamReportSubmission`, as the old team sheet): offered only where the route is admitted.
+    var reportsTeam: Bool {
+        guard let session, session.account != nil,
+              ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/team/report") else { return false }
+        return session.teamOrientBoardAccess?.enabled == true
+    }
+
+    func reportTeam(id: Int, reason: String) async -> L10TeamWriteResult {
+        let text: String = TeamReportRules.trimmedReason(reason)
+        guard id > 0, !text.isEmpty, text.count <= TeamReportRules.reasonLimit else { return .notSent }
+        guard isSignedIn else { return .signedOut }
+        guard reportsTeam, let session else { return .notSent }
+        let state: TeamReportState = await TeamReportSubmission.run(access: session.teamOrientBoardAccess, teamID: id, reason: text)
+        switch state {
+        case .submitted:
+            return .done
+        case .failed(let failure):
+            switch failure {
+            case .unauthorized: return .signedOut
+            case .rejected(let message): return .rejected(message: (message?.isEmpty ?? true) ? nil : message)
+            case .network: return .unknown
+            case .invalid, .unavailable: return .notSent
+            }
+        case .idle, .submitting, .unavailable:
+            return .notSent
+        }
+    }
+
     /// The leader's writes on the team the detail page read (same coordinator, so the server's preflight sees it).
     private func leaderWrite(id: Int, action: TeamAction) async -> L10TeamWriteResult {
         guard let held = detailCoordinator, held.teamID == id else { return .rejected(message: nil) }

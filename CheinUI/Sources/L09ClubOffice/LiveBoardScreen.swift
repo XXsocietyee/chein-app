@@ -862,7 +862,7 @@ struct L09LiveBoardTeamDetail: View {
         }
         .frame(width: 68, height: 68)
         .accessibilityElement()
-        .accessibilityLabel(Text(CheinCopy(zh: "完成 \(team.done) / \(total) 站", en: "\(team.done) of \(total) stops").text(lang)))
+        .accessibilityLabel(Text(CheinCopy(zh: "完成 \(team.done) / \(total) 站", en: "\(team.done) of \(cheinCount(total, "stop", "stops"))").text(lang)))
     }
 }
 

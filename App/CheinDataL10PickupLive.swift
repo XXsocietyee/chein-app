@@ -2,6 +2,7 @@ import Foundation
 import CheinDesign
 import CheinRoute
 import L10Teams
+import L18Publish
 
 /// Live 找队友 (pick-up teams) for the L10 lane over Core `ClubLoopClient`, behind the `pickupTeams` switch.
 /// Join retries after an unknown outcome reuse the same `requestId` (kept by the client per team).
@@ -122,7 +123,10 @@ enum L10PickupLiveRegistration {
                   Self.leads(permissions, scope: scope) else { return .refused }
             let stats: ClubGovernanceSnapshot = try await access.read(.topicStats, scope: scope, options: [:])
             guard access.identity == identity else { return .failed(offline: false) }
-            return .loaded(Self.console(topicID: topicID, overview: overview.value, stats: stats.value))
+            let owner: Bool = permissions.allows("OWNER", scope: scope)
+            let answers: Bool = permissions.allows(ClubGovernanceRead.nodeAnswer.permission, scope: scope)
+            return .loaded(Self.console(topicID: topicID, overview: overview.value, stats: stats.value,
+                                        owner: owner, seesAnswers: answers))
         } catch {
             return Self.consoleFailure(error)
         }
@@ -151,7 +155,212 @@ enum L10PickupLiveRegistration {
         }
     }
 
+    // MARK: customers, switches, story (the old console's topic-customers, topic-setting and node-answer reads)
+
+    /// Only parts whose routes the China build admits as live; editing only where the edit page reads live data.
+    var themeConsoleParts: Set<L10ThemePart> {
+        guard themeConsoleAvailable else { return [] }
+        var parts: Set<L10ThemePart> = []
+        if Self.admits(ClubGovernanceRead.topicCustomers.path) { parts.insert(.customers) }
+        if Self.admits(ClubGovernanceRead.topicSettings.path), Self.admits(ClubGovernanceMutation.saveTopicSettings.path) {
+            parts.insert(.settings)
+        }
+        if Self.admits(ClubGovernanceRead.topicOverview.path) { parts.insert(.story) }
+        if CheinData.resolve(L18PublishData.self) != nil { parts.insert(.edit) }
+        return parts
+    }
+
+    func themeCustomers(clubID: Int, topicID: Int, filter: L10ThemeCustomerFilter) async -> L10ThemeLoad<L10ThemeCustomers> {
+        guard let session, clubID > 0, topicID > 0, Self.admits(ClubGovernanceRead.topicCustomers.path) else { return .unavailable }
+        let access: ClubGovernanceSessionAccess = session.clubGovernanceAccess
+        guard let identity: ClubReadIdentity = access.identity, identity.isSignedIn else { return .refused(message: nil) }
+        let scope: ClubGovernanceScope = ClubGovernanceScope(clubID: clubID, topicID: topicID)
+        let options: [String: ClubGovernanceValue] = ["filter": .string(filter.rawValue)]
+        do {
+            let snapshot: ClubGovernanceSnapshot = try await access.read(.topicCustomers, scope: scope, options: options)
+            guard access.identity == identity else { return .failed(offline: false) }
+            return .loaded(Self.customers(snapshot.value))
+        } catch {
+            return Self.loadFailure(error)
+        }
+    }
+
+    func themeSettings(clubID: Int, topicID: Int) async -> L10ThemeLoad<L10ThemeSettings> {
+        guard let session, clubID > 0, topicID > 0, Self.admits(ClubGovernanceRead.topicSettings.path) else { return .unavailable }
+        let access: ClubGovernanceSessionAccess = session.clubGovernanceAccess
+        guard let identity: ClubReadIdentity = access.identity, identity.isSignedIn else { return .refused(message: nil) }
+        let scope: ClubGovernanceScope = ClubGovernanceScope(clubID: clubID, topicID: topicID)
+        do {
+            let snapshot: ClubGovernanceSnapshot = try await access.read(.topicSettings, scope: scope, options: [:])
+            guard access.identity == identity else { return .failed(offline: false) }
+            guard let settings: L10ThemeSettings = Self.settings(snapshot.value) else { return .failed(offline: false) }
+            return .loaded(settings)
+        } catch {
+            return Self.loadFailure(error)
+        }
+    }
+
+    /// The old inline switches' save: all three values to topic-setting/save through the reviewed coordinator.
+    func saveThemeSettings(clubID: Int, topicID: Int, settings: L10ThemeSettings) async -> L10ThemeSave {
+        guard let session, clubID > 0, topicID > 0, settings.canManage,
+              Self.admits(ClubGovernanceMutation.saveTopicSettings.path) else { return .notSent }
+        let scope: ClubGovernanceScope = ClubGovernanceScope(clubID: clubID, topicID: topicID)
+        let values: [String: ClubGovernanceValue] = [
+            "coopOpen": .bool(settings.coopOpen),
+            "pinned": .bool(settings.pinned),
+            "memberOnly": .bool(settings.memberOnly)
+        ]
+        let coordinator: ClubGovernanceCoordinator = session.clubGovernanceCoordinator
+        let command: ClubGovernanceCommand
+        do {
+            command = try ClubGovernanceCommand(operation: .saveTopicSettings, scope: scope, values: values)
+        } catch {
+            return .notSent
+        }
+        let review: ClubGovernanceReview
+        do {
+            review = try await coordinator.prepare(command)
+        } catch {
+            // Nothing was sent yet.
+            return Self.saveFailure(error, sent: false)
+        }
+        do {
+            let confirmed: ClubGovernanceValue = try await coordinator.confirm(review)
+            return .saved(Self.settings(confirmed) ?? settings)
+        } catch {
+            return Self.saveFailure(error, sent: true)
+        }
+    }
+
+    func themeStory(clubID: Int, topicID: Int) async -> L10ThemeLoad<L10ThemeStory> {
+        guard let session, clubID > 0, topicID > 0, Self.admits(ClubGovernanceRead.topicOverview.path) else { return .unavailable }
+        let access: ClubGovernanceSessionAccess = session.clubGovernanceAccess
+        guard let identity: ClubReadIdentity = access.identity, identity.isSignedIn else { return .refused(message: nil) }
+        let scope: ClubGovernanceScope = ClubGovernanceScope(clubID: clubID, topicID: topicID)
+        do {
+            let snapshot: ClubGovernanceSnapshot = try await access.read(.topicOverview, scope: scope, options: [:])
+            guard access.identity == identity else { return .failed(offline: false) }
+            // The reader is for the theme's managers only, as the console.
+            guard let permissions: ClubGovernancePermissions = snapshot.permissions,
+                  Self.leads(permissions, scope: scope) else { return .refused(message: nil) }
+            let presentation: ClubStoryPresentation = try ClubStoryPresentation(snapshot: snapshot)
+            let answers: Bool = permissions.allows(ClubGovernanceRead.nodeAnswer.permission, scope: scope)
+                && Self.admits(ClubGovernanceRead.nodeAnswer.path)
+            return .loaded(Self.story(presentation, seesAnswers: answers))
+        } catch {
+            return Self.loadFailure(error)
+        }
+    }
+
+    func themeNodeAnswer(clubID: Int, topicID: Int, nodeID: Int) async -> L10ThemeLoad<L10NodeAnswer> {
+        guard let session, clubID > 0, topicID > 0, nodeID > 0, Self.admits(ClubGovernanceRead.nodeAnswer.path) else { return .unavailable }
+        let access: ClubGovernanceSessionAccess = session.clubGovernanceAccess
+        guard let identity: ClubReadIdentity = access.identity, identity.isSignedIn else { return .refused(message: nil) }
+        let scope: ClubGovernanceScope = ClubGovernanceScope(clubID: clubID, topicID: topicID, nodeID: nodeID)
+        do {
+            let snapshot: ClubGovernanceSnapshot = try await access.read(.nodeAnswer, scope: scope, options: [:])
+            guard access.identity == identity else { return .failed(offline: false) }
+            // A host's grant only: without it nothing of the answer is passed on.
+            guard snapshot.permissions?.allows(ClubGovernanceRead.nodeAnswer.permission, scope: scope) == true else {
+                return .refused(message: nil)
+            }
+            let value: ClubGovernanceValue = snapshot.value
+            let hints: [String] = (value["hints"].array ?? []).compactMap { (hint: ClubGovernanceValue) -> String? in Self.text(hint) }
+            return .loaded(L10NodeAnswer(question: Self.text(value["question"]), answer: Self.text(value["answerReveal"]),
+                                         hints: hints, feedback: Self.text(value["feedbackText"])))
+        } catch {
+            return Self.loadFailure(error)
+        }
+    }
+
     // MARK: mapping
+
+    private static func admits(_ path: String) -> Bool {
+        ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + path)
+    }
+
+    private static func text(_ value: ClubGovernanceValue) -> String? {
+        guard let raw: String = value.string else { return nil }
+        let trimmed: String = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty || trimmed == "—" ? nil : trimmed
+    }
+
+    private static func customers(_ value: ClubGovernanceValue) -> L10ThemeCustomers {
+        let rows: [ClubGovernanceValue] = value["sessions"].array ?? []
+        var sessions: [L10ThemeCustomerSession] = []
+        for (index, session) in rows.enumerated() {
+            let people: [ClubGovernanceValue] = session["rows"].array ?? []
+            var customers: [L10ThemeCustomer] = []
+            for (place, row) in people.enumerated() {
+                // A number only for a viewer the server lets call: a masked or withheld number is not shown.
+                let callable: Bool = row["phoneCallable"] == .bool(true)
+                let phone: String? = callable ? ClubPhoneCall.callableNumber(row["phoneText"].string) : nil
+                let rowID: Int? = row["registrationId"].int ?? row["memberId"].int ?? row["id"].int
+                let id: String = rowID.map { (raw: Int) -> String in "r\(raw)" } ?? "s\(index)-\(place)"
+                customers.append(L10ThemeCustomer(id: id, name: Self.text(row["displayName"]) ?? "", phone: phone,
+                                                  status: Self.text(row["statusText"]), checkedAt: Self.text(row["timeText"])))
+            }
+            let title: String? = Self.text(session["timeText"]) ?? Self.text(session["name"])
+            let sessionID: String = session["activityId"].int.map { (raw: Int) -> String in "a\(raw)" } ?? "i\(index)"
+            sessions.append(L10ThemeCustomerSession(id: sessionID, title: title, customers: customers))
+        }
+        return L10ThemeCustomers(sold: Self.count(value["soldCount"]), pending: Self.count(value["pendingCount"]),
+                                 verified: Self.count(value["verifiedCount"]), sessions: sessions)
+    }
+
+    private static func settings(_ value: ClubGovernanceValue) -> L10ThemeSettings? {
+        guard let pinned: Bool = value["pinned"].bool, let memberOnly: Bool = value["memberOnly"].bool,
+              let coop: Bool = value["coopOpen"].bool else { return nil }
+        return L10ThemeSettings(pinned: pinned, memberOnly: memberOnly, coopOpen: coop, canManage: value["canManage"].bool == true)
+    }
+
+    private static func story(_ presentation: ClubStoryPresentation, seesAnswers: Bool) -> L10ThemeStory {
+        let chapters: [L10StoryChapter] = presentation.chapters.map { (chapter: ClubStoryChapter) -> L10StoryChapter in
+            let stops: [L10StoryStop] = chapter.stops.map { (stop: ClubStoryStop) -> L10StoryStop in
+                L10StoryStop(id: stop.id, seq: stop.sequence, name: stop.name, address: stop.address, hours: stop.businessTime,
+                             walkMinutes: stop.estimatedWalkingMinutes, latitude: stop.latitude, longitude: stop.longitude)
+            }
+            let plays: [L10StoryPlay] = chapter.gameplay.map { (play: ClubStoryGameplay) -> L10StoryPlay in
+                let node: Int? = seesAnswers && play.isAnswerable ? play.nodeID : nil
+                return L10StoryPlay(id: play.id, title: play.title, stopName: play.nodeName,
+                                    method: play.validationMethodLabel, answerNodeID: node)
+            }
+            return L10StoryChapter(id: chapter.id, name: chapter.name, detail: chapter.description, stops: stops, plays: plays)
+        }
+        return L10ThemeStory(chapters: chapters, seesAnswers: seesAnswers)
+    }
+
+    private static func loadFailure<Value: Equatable & Sendable>(_ error: Error) -> L10ThemeLoad<Value> {
+        if error is URLError { return .failed(offline: true) }
+        if let failure = error as? ClubGovernanceFailure {
+            switch failure {
+            case .notConfigured: return .unavailable
+            case .forbidden, .signedOut: return .refused(message: nil)
+            case .rejected(_, let message): return .refused(message: message)
+            default: return .failed(offline: false)
+            }
+        }
+        if let api = error as? APIError, api == .unauthorized { return .refused(message: nil) }
+        return .failed(offline: false)
+    }
+
+    /// After the request went out, a lost answer is an unclear outcome, never a failure.
+    private static func saveFailure(_ error: Error, sent: Bool) -> L10ThemeSave {
+        if let url = error as? URLError {
+            if !sent || url.code == .notConnectedToInternet { return .failed(offline: true) }
+            return .unknown
+        }
+        if let failure = error as? ClubGovernanceFailure {
+            switch failure {
+            case .outcomeLocked, .unknown: return .unknown
+            case .busy: return .notSent
+            case .rejected(_, let message), .conflict(let message): return .refused(message: message)
+            case .forbidden, .signedOut: return .refused(message: nil)
+            default: return sent ? .unknown : .failed(offline: false)
+            }
+        }
+        return sent ? .unknown : .failed(offline: false)
+    }
 
     private static func leads(_ permissions: ClubGovernancePermissions, scope: ClubGovernanceScope) -> Bool {
         if permissions.allows("club:activity:read", scope: scope) { return true }
@@ -160,7 +369,8 @@ enum L10PickupLiveRegistration {
         }
     }
 
-    private static func console(topicID: Int, overview: ClubGovernanceValue, stats: ClubGovernanceValue) -> L10ThemeConsole {
+    private static func console(topicID: Int, overview: ClubGovernanceValue, stats: ClubGovernanceValue,
+                                owner: Bool, seesAnswers: Bool) -> L10ThemeConsole {
         let rawName: String = overview["name"].string ?? overview["title"].string ?? ""
         let timezone: String? = overview["timezone"].string
         let rows: [ClubGovernanceValue] = overview["activityList"].array ?? []
@@ -178,7 +388,7 @@ enum L10PickupLiveRegistration {
             waitingCheckin: Self.count(stats["pendingVerifyCount"]),
             checkedByMe: Self.count(stats["verifiedByMeCount"]))
         return L10ThemeConsole(topicID: topicID, name: rawName.trimmingCharacters(in: .whitespacesAndNewlines),
-                               numbers: numbers, sessions: sessions)
+                               numbers: numbers, sessions: sessions, owner: owner, seesAnswers: seesAnswers)
     }
 
     /// `ClubTopicPlaceTime.start` gives either the two parts or one `yyyy-MM-dd HH:mm` text: always two parts here.
