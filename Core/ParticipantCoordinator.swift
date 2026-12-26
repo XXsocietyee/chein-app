@@ -259,7 +259,8 @@ public final class ParticipantMutationCoordinator {
         }
         do { try persistBeforeDispatch(confirmation) }
         catch {
-            records[account]?.state = records[account]?.pending == nil ? .notSent : .outcomeUnknown(.transport)
+            let neverSent = records[account]?.pending == nil
+            records[account]?.state = neverSent ? .notSent : .outcomeUnknown(.transport)
             synchronizeSession()
             return .blocked(.unavailable)
         }
