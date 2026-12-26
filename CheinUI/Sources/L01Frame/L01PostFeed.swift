@@ -529,8 +529,11 @@ private struct L01FeedBurstFrame {
 enum L01LivePostAction: Equatable {
     case copyLink, edit, delete, block, report
 
-    static func offered(mine: Bool, canCopyLink: Bool) -> [L01LivePostAction] {
-        (canCopyLink ? [.copyLink] : []) + (mine ? [.edit, .delete] : [.block, .report])
+    /// `canBlock`: the post names its author's member id; without one 屏蔽 could only end in a refusal.
+    static func offered(mine: Bool, canCopyLink: Bool, canBlock: Bool = true) -> [L01LivePostAction] {
+        let link: [L01LivePostAction] = canCopyLink ? [.copyLink] : []
+        if mine { return link + [.edit, .delete] }
+        return link + (canBlock ? [.block, .report] : [.report])
     }
 }
 
@@ -1116,7 +1119,8 @@ struct L01ThreadCard: View {
     private func liveMenu() -> L01Menu {
         guard let id = card.liveID else { return L01Menu(items: []) }
         let link = CheinShareLink.link("pages/square/detail/index?id=\(id)")
-        let items: [L01MenuItem] = L01LivePostAction.offered(mine: card.mine, canCopyLink: link != nil).map { action in
+        let offered = L01LivePostAction.offered(mine: card.mine, canCopyLink: link != nil, canBlock: card.authorID != nil)
+        let items: [L01MenuItem] = offered.map { action in
             switch action {
             case .copyLink:
                 return L01MenuItem(symbol: "link", title: CheinCopy(zh: "复制链接", en: "Copy link")) { [session] in
@@ -1548,7 +1552,7 @@ private struct L01FeedViewer: View {
                         if let share {
                             // The post's share sheet would hold only 分享到… and 复制链接: the system sheet at once.
                             CheinShareNow(title: share.name, text: share.text, link: share.link) {
-                                Label(repostTitle, systemImage: "arrowshape.turn.up.right")
+                                Label(repostTitle, systemImage: "square.and.arrow.up")
                             }
                         }
                         if let code {
@@ -1576,8 +1580,8 @@ private struct L01FeedViewer: View {
             .opacity(fade)
             TabView(selection: $page) {
                 ForEach(pictures.indices, id: \.self) { i in
+                    // `.stage img`: from edge to edge.
                     L01LivePicture(path: pictures[i], mode: .fit)
-                        .padding(.horizontal, CheinSpace.side)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .contentShape(Rectangle())
                         .onTapGesture(perform: close)
@@ -1598,14 +1602,15 @@ private struct L01FeedViewer: View {
                 }
                 if let share {
                     CheinShareNow(title: share.name, text: share.text, link: share.link) {
-                        pillLabel(repostTitle, icon: "arrowshape.turn.up.right")
+                        pillLabel(repostTitle, icon: "square.and.arrow.up")
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(repostTitle))
                 }
             }
             .frame(minHeight: CheinHit.minimum)
-            .padding(.vertical, CheinSpace.side)
+            .padding(.top, CheinRadius.xs)
+            .padding(.bottom, CheinSpace.titleToContent)
             .opacity(fade)
         }
         .background(CheinColor.settingsGround.opacity(fade).ignoresSafeArea())
@@ -1638,13 +1643,15 @@ private struct L01FeedViewer: View {
         .accessibilityLabel(Text(title))
     }
 
+    /// `.foot .btn.secondary.small`: 13 pt in a 36 pt capsule, on a 44 pt target.
     private func pillLabel(_ title: String, icon: String) -> some View {
         Label(title, systemImage: icon)
-            .font(.chein(.subhead, weight: .semibold))
+            .font(.chein(.footnote, weight: .semibold))
             .foregroundStyle(CheinColor.textPrimary)
-            .padding(.horizontal, CheinSpace.side)
-            .frame(minHeight: CheinHit.minimum)
+            .padding(.horizontal, CheinRadius.s)
+            .frame(minHeight: 36)
             .background(CheinColor.secondaryFill, in: Capsule())
+            .frame(minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
     }
 

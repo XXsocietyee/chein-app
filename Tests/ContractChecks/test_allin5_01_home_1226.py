@@ -66,6 +66,15 @@ class Posts(unittest.TestCase):
         text = part("L01PostFeed.swift", "private var postText", "// MARK: avatar")
         self.assertIn("if !text.isEmpty {", text)
 
+    def test_block_is_offered_only_for_a_known_author(self):
+        menu = part("L01PostFeed.swift", "private func liveMenu()", "private func startReport(")
+        self.assertIn("canBlock: card.authorID != nil)", menu)
+
+    def test_the_photo_viewer_draws_the_picture_from_edge_to_edge(self):
+        viewer = part("L01PostFeed.swift", "private struct L01FeedViewer: View", "private var saveTitle")
+        stage = viewer[viewer.index("mode: .fit)"):viewer.index(".tag(i)")]
+        self.assertNotIn(".padding(", stage)
+
     def test_the_mark_of_the_tab_has_the_size_of_the_other_icons(self):
         self.assertIn("L01AThreadsMark(size: 25)", (FRAME / "L01Dock.swift").read_text(encoding="utf-8"))
 
