@@ -852,9 +852,13 @@ struct L01ThreadCard: View {
 
     // MARK: header
 
+    /// Name, club, time and the button share 208 pt on a 320 pt screen. From xxLarge on "yesterday" alone takes 76 of
+    /// them and broke inside the word, so the parts stand under each other there.
+    private var stacksHeader: Bool { typeSize >= .xxLarge }
+
     @ViewBuilder
     private var header: some View {
-        if typeSize.isAccessibilitySize {
+        if stacksHeader {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) { headerAuthor }
                 if card.topic != nil {
@@ -908,7 +912,7 @@ struct L01ThreadCard: View {
         L01Text(card.when)
             .font(.chein(.footnote))
             .foregroundStyle(CheinColor.textTertiary)
-            .padding(.leading, typeSize.isAccessibilitySize ? 0 : CheinRadius.xs / 2)
+            .padding(.leading, stacksHeader ? 0 : CheinRadius.xs / 2)
         Spacer(minLength: 0)
         // threads.js `.th2-hd .mk`: outside a club the more-button shows the 帖文 mark (`sv('mark', 17)`), not dots.
         Button {
@@ -922,8 +926,8 @@ struct L01ThreadCard: View {
         .buttonStyle(L01PressStyle(scale: 0.9))
         .cheinMenuSource()
         .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
-        .padding(.vertical, typeSize.isAccessibilitySize ? 0 : -CheinRadius.s)
-        .padding(.trailing, typeSize.isAccessibilitySize ? 0 : -CheinRadius.s + CheinRadius.xs / 4)
+        .padding(.vertical, stacksHeader ? 0 : -CheinRadius.s)
+        .padding(.trailing, stacksHeader ? 0 : -CheinRadius.s + CheinRadius.xs / 4)
     }
 
     // MARK: media

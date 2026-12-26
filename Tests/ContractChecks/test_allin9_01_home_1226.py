@@ -61,6 +61,11 @@ class Posts(unittest.TestCase):
         card = part(frame("L01PostFeed.swift"), "struct L01ThreadCard: View {", "// MARK: avatar + follow badge")
         self.assertLess(card.index("                repostLine\n"), card.index("                    avatarColumn\n"))
 
+    def test_the_header_of_a_post_stacks_before_its_words_break(self):
+        header = part(frame("L01PostFeed.swift"), "// MARK: header", "// MARK: media")
+        self.assertIn("private var stacksHeader: Bool { typeSize >= .xxLarge }", header)
+        self.assertNotIn("isAccessibilitySize", header)
+
 
 class SignIn(unittest.TestCase):
     def test_the_terms_have_the_name_of_their_page(self):
