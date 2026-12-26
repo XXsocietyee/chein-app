@@ -249,6 +249,9 @@ public struct ProjectEditDraft: Codable, Equatable {
     public var clubID: Int?
     public var publishToCreative = true
     public var openMerchantPool = false
+    /// The stored `merchantStatus` when it is neither 0 nor 1 (nil for 0, 1, null or none). While `openMerchantPool`
+    /// stays off it goes back exactly as stored, never read as off.
+    public var storedMerchantStatus: ProjectEditJSON?
     public var owner: ProjectEditOwner = .personal
     public var completionRules: ProjectEditCompletionRules?
     public var baseRevision = ""

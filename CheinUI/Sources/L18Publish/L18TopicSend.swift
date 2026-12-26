@@ -229,6 +229,10 @@ enum L18TopicSend {
         return L18TopicPass.country(placeCodes: codes, storefront: storefront)
     }
 
+    /// 发布到创意广场 is offered only where a send carries it. A live publish always creates a cloud draft first, and the
+    /// server posts to the plaza at a plain create only: no live send carries it, so a live page has no switch.
+    static func offersCreativePlaza(live: Bool) -> Bool { !live }
+
     /// The words after 保存草稿: they say where the draft is now, never the cloud when only the device has it.
     static func savedWords(_ place: L18TopicDraftPlace) -> CheinCopy {
         switch place {

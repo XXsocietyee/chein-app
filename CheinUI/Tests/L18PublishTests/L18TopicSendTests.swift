@@ -556,3 +556,20 @@ private func topicSendDraft(price: String = "39") -> L18TopicDraft {
     #expect(L18TopicPage.routeID(olderPage) == nil)
     #expect(L18TopicForm.restore(olderPage)?.name == "钟楼线")
 }
+
+/// 发布到创意广场: no live send carries it, so a live page shows no switch.
+@Test func aLivePageHasNoPlazaSwitch() {
+    #expect(L18TopicSend.offersCreativePlaza(live: true) == false)
+    #expect(L18TopicSend.offersCreativePlaza(live: false) == true)
+}
+
+/// A refusal's own sentence shows whole up to 80 characters; a longer one gives our general line, never a cut one.
+@Test func aRefusalShowsWholeUpToEightyCharacters() {
+    let general = CheinCopy(zh: "未能保存到访方式", en: "Visit method not saved")
+    let seventy: String = String(repeating: "该", count: 70)
+    #expect(L18Reason.words(seventy, else: general).zh == seventy)
+    let eighty: String = String(repeating: "该", count: 80)
+    #expect(L18Reason.words(eighty, else: general).zh == eighty)
+    let longer: String = String(repeating: "该", count: 81)
+    #expect(L18Reason.words(longer, else: general) == general)
+}

@@ -2265,7 +2265,7 @@ struct TopicEditorScreen: View {
                     liveClearSection(rule)
                 }
                 group {
-                    if !livePublish {
+                    if L18TopicSend.offersCreativePlaza(live: livePublish) {
                         toggleRow("square.and.arrow.up", c("发布到创意广场", "Publish to Creative Plaza"), isOn: squareBinding)
                         L18TopicEdSeparator()
                     }
@@ -4879,8 +4879,7 @@ struct TopicEditorScreen: View {
                     }
                     report(c("到访方式已保存", "Visit method saved"))
                 case .refused(let message):
-                    let line: String = String((message ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
-                    report(c(line.isEmpty ? "未能保存到访方式" : line, "Visit method not saved"))
+                    report(L18Reason.words(message, else: c("未能保存到访方式", "Visit method not saved")))
                 case .needsPlace:
                     report(c("该节点没有坐标，不能使用 GPS", "This stop has no location for GPS"))
                 case .unconfirmed(let rows):

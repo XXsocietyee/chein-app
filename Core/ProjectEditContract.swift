@@ -37,9 +37,10 @@ public enum ProjectEditContract {
         if let end = ProjectEditValidation.dateTime(draft.endDate, endOfDay: true) { payload["endDate"] = .string(end) }
         payload["productType"] = .number(Decimal(draft.product.rawValue))
         payload["collaboratorIds"] = .array(draft.collaboratorIDs.map { .number(Decimal($0)) })
-        payload["openMerchantPool"] = .number(draft.openMerchantPool ? 1 : 0)
+        payload["openMerchantPool"] = merchantPoolWire(draft)
         payload["openClubPool"] = try ProjectClubLead.wireValue(draft)
-        // Editing never republishes to Creative Square, even after local restore.
+        // Editing never republishes to Creative Square, even after local restore. Only a plain create sends 1: the
+        // server posts to the plaza at its create alone (a saved draft's later publish never reads the value).
         payload["publishToCreative"] = .number(intent != .saveCloudDraft && topicID == nil && draft.publishToCreative ? 1 : 0)
         if intent == .saveCloudDraft { payload["saveDraft"] = .number(1) }
         if intent == .submitServerDraft { payload["saveDraft"] = .number(0) }
@@ -88,6 +89,11 @@ public enum ProjectEditContract {
         })
         try ProjectEditStoryContract.validatePayload(payload, baseline: baseline)
         return payload
+    }
+    /// 1 when on; off sends a stored status that is neither 0 nor 1 back as it is, else 0.
+    public static func merchantPoolWire(_ draft: ProjectEditDraft) -> ProjectEditJSON {
+        if draft.openMerchantPool { return .number(1) }
+        return draft.storedMerchantStatus ?? .number(0)
     }
     /// Object values become a JSON string. Strings pass through. Null and absence omit the key.
     private static func carriedJSONString(_ value: ProjectEditJSON?) throws -> ProjectEditJSON? {
@@ -152,6 +158,9 @@ public enum ProjectEditContract {
         d.startDate = s(topic, "startDate"); d.endDate = s(topic, "endDate"); d.recruitDeadline = s(topic, "recruitDeadline")
         d.imgUrl = s(topic, "imgUrl"); d.imgArr = s(topic, "imgArr"); d.publishToCreative = false
         d.openMerchantPool = topic["merchantStatus"]?.integer == 1; d.clubID = topic["clubId"]?.integer
+        if let merchant: ProjectEditJSON = topic["merchantStatus"], merchant != .null, merchant.integer != 0, merchant.integer != 1 {
+            d.storedMerchantStatus = merchant
+        }
         // Authoritative readback replaces the new-draft default. Missing/null,
         // explicit zero and future wire types must not be silently opted in.
         d.preserved["openClubPool"] = topic["openClubPool"]
