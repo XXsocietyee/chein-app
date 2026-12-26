@@ -849,15 +849,15 @@ struct RegistrationSheetView: View {
         }
     }
 
-    /// u3-allin 1226: a server sentence as the sheet may show it. The Chinese page shows it only when it is a short
-    /// Chinese sentence without exception / error (`L11ServerSentence`); the English page only a sentence the app
-    /// translates. Nil: the caller's own line.
     /// The kept waitlist refusal (`RegistrationUIFlow.waitlistRefusal`, already a short Chinese sentence): as is on
     /// the Chinese page, our own line on the English page. Nil without a refusal.
     static func waitlistRefusalLine(_ refusal: String?, _ copy: CoreLoopCopy) -> String? {
         guard let sentence = L11ServerSentence.usable(refusal) else { return nil }
         return copy.isChinese ? sentence : "The waitlist didn’t accept this. Try again later."
     }
+    /// u3-allin 1226: a server sentence as the sheet may show it. The Chinese page shows it only when it is a short
+    /// Chinese sentence without exception / error (`L11ServerSentence`); the English page only a sentence the app
+    /// translates. Nil: the caller's own line.
     static func serverLine(_ message: String?, _ copy: CoreLoopCopy) -> String? {
         guard let sentence = L11ServerSentence.usable(message) else { return nil }
         let shown = copy.tr(sentence)
@@ -1287,7 +1287,8 @@ struct RegistrationSheetView: View {
             }
         }
         if let conflict = flow.createConflictMessage?.trimmingCharacters(in: .whitespacesAndNewlines), !conflict.isEmpty {
-            return RegistrationSubmitFailure(quoteRefusal: false, subtitle: conflict)
+            // ui-3 12-26: the conflict line follows the same sentence rule (`serverLine`).
+            return RegistrationSubmitFailure(quoteRefusal: false, subtitle: Self.serverLine(conflict, CoreLoopCopy(locale: locale)))
         }
         // QA-533 (d): a refused create keeps the server's sentence (as `serverLine` allows it): freed (暂不可报名), led to
         // its order, or still unknown (这次报名还没完成).
@@ -1520,7 +1521,7 @@ struct RegistrationSheetView: View {
                 } else {
                     if flow.isReadingWaitlist || flow.isMutatingWaitlist { RegistrationPaperBusy("registration.waitlist.loading") }
                     if flow.waitlistOutcomeUnknown { Text("registration.waitlist.unknown").foregroundStyle(.secondary) }
-                    if let refusal = Self.waitlistRefusalLine(flow.waitlistRefusal, CoreLoopCopy(locale: locale)) {
+                    if let refusal = Self.waitlistRefusalLine(flow.shownWaitlistRefusal, CoreLoopCopy(locale: locale)) {
                         // #1325: the server refused the join or the cancel (nothing changed); its short Chinese
                         // sentence above the state that the read after it shows.
                         L11LiveLineRow(refusal, symbol: "exclamationmark.triangle", separator: false)
@@ -2286,7 +2287,7 @@ private struct RegistrationOperationSections: View {
         switch flow.creationState {
         case .idle:
             // R11-PC-C-2: MP baoming.js:1495 app.tips(CONFLICT_TEXT[conflict]); the quote above is already new.
-            if let conflict = flow.createConflictMessage {
+            if let conflict = flow.createConflictMessage.flatMap({ RegistrationSheetView.serverLine($0, CoreLoopCopy(locale: locale)) }) {
                 Section {
                     Label(conflict, systemImage: "arrow.clockwise.circle")
                         .foregroundStyle(CheinPaper.ink2)
