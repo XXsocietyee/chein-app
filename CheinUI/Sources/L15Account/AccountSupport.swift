@@ -588,7 +588,7 @@ struct AccountChromeModifier: ViewModifier {
             .overlay { dialogLayer }
             .overlay { actionLayer }
             .overlay(alignment: .top) { toastLayer }
-            .onAppear { hub.frameOpen = frameOpen.map { open in { id in MainActor.assumeIsolated { open(id) } } } }
+            .onAppear { hub.frameOpen = frameOpen.map { open in { (id: String) in MainActor.assumeIsolated { open(id) } } } }
             .cheinHaptic(hub.haptic, trigger: hub.hapticTick)
             .animation(CheinMotion.sheet, value: hub.toast)
             .task(id: hub.toast) {

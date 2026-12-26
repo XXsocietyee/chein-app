@@ -1181,28 +1181,28 @@ private struct PrivacyLocationSheet: View {
                     hub.go(CheinLink.to("privacy"))
                 }
                 if managesAccount {
-                VStack(alignment: .leading, spacing: AccountMetrics.hair) {
-                    Text(hub.text(C("附近的人位置分享", "Location sharing with people nearby")))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    Text(hub.text(C("关闭后他人看不到你的位置", "When off, others can't see your location")))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.horizontal, CheinSpace.side)
-                sheetButton(C("关闭附近的人位置分享", "Turn off location sharing with people nearby"), id: "presence") {
-                    closePresence()
-                }
-                if presenceError {
-                    AccountBanner(
-                        tone: .failure,
-                        text: C("附近的人位置分享未能关闭，请重试", "Couldn't turn off location sharing with people nearby. Try again"),
-                        actionTitle: C("重试", "Retry"),
-                        busy: busy == "presence-retry"
-                    ) {
+                    VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+                        Text(hub.text(C("附近的人位置分享", "Location sharing with people nearby")))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                        Text(hub.text(C("关闭后他人看不到你的位置", "When off, others can't see your location")))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    sheetButton(C("关闭附近的人位置分享", "Turn off location sharing with people nearby"), id: "presence") {
                         closePresence()
                     }
+                    if presenceError {
+                        AccountBanner(
+                            tone: .failure,
+                            text: C("附近的人位置分享未能关闭，请重试", "Couldn't turn off location sharing with people nearby. Try again"),
+                            actionTitle: C("重试", "Retry"),
+                            busy: busy == "presence-retry"
+                        ) {
+                            closePresence()
+                        }
                 }
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
                     Text(hub.text(C("漫游定位", "Roam location")))
