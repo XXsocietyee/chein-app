@@ -27,6 +27,8 @@ struct L06Bubble: Identifiable, Equatable {
     var cover: URL? = nil
     /// `.invite` bubbles: the team invitation the message carries (zz-invite-1219d.js `type: 'invite'`).
     var invite: L06TeamInvite? = nil
+    /// A live system card: the page its server id names (`U3ChatLiveCard.target`).
+    var opens: U3ChatLiveTarget? = nil
 }
 
 /// im-chat (`kind: .direct`) and channel-chat (`kind: .room`) — proto/pages/channel/chat.js on the chat engine in
@@ -672,7 +674,7 @@ struct L06ChatView: View {
                 if parts.count > 1 {
                     L06Label(parts[1], style: .footnote, color: L06ChatInk.secondary)
                 }
-                if !live.isOn || bubble.topicID != nil {
+                if !live.isOn || bubble.topicID != nil || bubble.opens != nil {
                     CheinButton(CheinCopy(zh: "查看详情", en: "View details").text(lang), kind: .secondary, haptic: .selection) {
                         openCard(bubble)
                     }

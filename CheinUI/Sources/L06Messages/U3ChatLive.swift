@@ -76,6 +76,14 @@ public struct U3ChatLiveSender: Sendable, Equatable {
 /// A place card carries its name and address only, never a point: location cards are GCJ-02 unless they say
 /// `coordSystem: WGS84` (the mini-program stores GCJ-02 without a label), and this page draws no map from them;
 /// 导航过去 hands Maps the name and address as a search.
+/// The page a system notice or card names by its server id (server-notices-1226). Nothing else opens from a card.
+public enum U3ChatLiveTarget: Sendable, Equatable {
+    case activity(Int)
+    case topic(Int)
+    case post(Int)
+    case ticketWallet
+}
+
 public struct U3ChatLiveCard: Sendable, Equatable {
     public enum Kind: Sendable, Equatable { case route, signup, place, other }
 
@@ -86,14 +94,23 @@ public struct U3ChatLiveCard: Sendable, Equatable {
     /// A route's cover and number of stops, as the message carries them; nil without them.
     public let cover: URL?
     public let stops: Int?
+    /// A notice's own page (event, theme, post, ticket wallet); nil when the server sent no usable id.
+    public let target: U3ChatLiveTarget?
+    /// What to do next and the task number of a review or takedown card (server `result.followUp`, `result.taskId`).
+    public let followUp: String?
+    public let taskNumber: Int?
 
-    public init(kind: Kind, title: String, lines: [String], topicID: Int?, cover: URL? = nil, stops: Int? = nil) {
+    public init(kind: Kind, title: String, lines: [String], topicID: Int?, cover: URL? = nil, stops: Int? = nil,
+                target: U3ChatLiveTarget? = nil, followUp: String? = nil, taskNumber: Int? = nil) {
         self.kind = kind
         self.title = title
         self.lines = lines
         self.topicID = topicID
         self.cover = cover
         self.stops = stops
+        self.target = target
+        self.followUp = followUp
+        self.taskNumber = taskNumber
     }
 }
 
@@ -1642,7 +1659,18 @@ final class U3ChatLiveStore: ObservableObject {
             case .place:
                 return L06Bubble(id: id, author: writer, kind: .location, text: title, detail: detail)
             case .signup, .other:
-                return L06Bubble(id: id, author: writer, kind: .card, text: title, detail: detail, topicID: card.topicID.map(String.init))
+                var bubble = L06Bubble(id: id, author: writer, kind: .card, text: title, detail: detail, topicID: card.topicID.map(String.init))
+                bubble.opens = card.target
+                // Row 7 of server-notices-1226: the card row's own second line says what to do next and the task number.
+                if let next = nextStep(card) {
+                    // The row splits its detail at the first line break, so the server's own text keeps none.
+                    bubble.detail = detail.map { (own: CheinCopy) -> CheinCopy in
+                        let zh: String = own.zh.replacingOccurrences(of: "\n", with: " ")
+                        let en: String = own.en.replacingOccurrences(of: "\n", with: " ")
+                        return CheinCopy(zh: zh + "\n" + next.zh, en: en + "\n" + next.en)
+                    } ?? next
+                }
+                return bubble
             }
         case .poll(let question):
             let who = message.sender.isMe ? "你" : (message.sender.name.isEmpty ? "有人" : message.sender.name)
@@ -1655,6 +1683,19 @@ final class U3ChatLiveStore: ObservableObject {
         case .unsupported:
             return L06Bubble(id: id, author: writer, kind: .system, text: CheinCopy(zh: "请更新后查看这条消息", en: "Update the app to see this message"))
         }
+    }
+
+    /// The server's follow-up sentence and the task number it asks for, on one line; nil without either.
+    nonisolated static func nextStep(_ card: U3ChatLiveCard) -> CheinCopy? {
+        let follow: String = card.followUp?.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "\n", with: " ") ?? ""
+        let number: Int? = card.taskNumber.flatMap { $0 > 0 ? $0 : nil }
+        guard !follow.isEmpty || number != nil else { return nil }
+        let zhTask: String = number.map { "任务编号 \($0)" } ?? ""
+        let enTask: String = number.map { "Task no. \($0)" } ?? ""
+        let zh: String = [follow, zhTask].filter { !$0.isEmpty }.joined(separator: " ")
+        let en: String = [follow, enTask].filter { !$0.isEmpty }.joined(separator: " ")
+        return CheinCopy(zh: zh, en: en)
     }
 
     /// A card the server sends without a title says what it is (QA-472). A sign-up to a theme carries only the theme's id;

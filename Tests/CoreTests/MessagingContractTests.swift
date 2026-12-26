@@ -122,6 +122,20 @@ final class MessagingContractTests: XCTestCase {
         XCTAssertNil(actionOnly.topicID)
         XCTAssertNil(actionOnly.broadcastID)
     }
+    /// server-notices-1226 row 3: InAppNotifyChannel's team card names its team; follow-up and task number are kept (row 7).
+    func testTeamStatusCardNamesItsTeamAndReviewCardKeepsItsFollowUp() throws {
+        let team = try XCTUnwrap(MessagingCard.parse(#"{"cardType":"teamStatus","teamTitle":"夜行队","statusText":"收到新的入队申请"}"#, fallbackTitle: "收到新的入队申请"))
+        XCTAssertEqual(team.kind, .generic)
+        XCTAssertEqual(team.title, "收到新的入队申请")
+        XCTAssertEqual(team.subtitle, "夜行队")
+        let own = try XCTUnwrap(MessagingCard.parse(#"{"cardType":"teamStatus","sub":"Own line","teamTitle":"夜行队"}"#, fallbackTitle: "x"))
+        XCTAssertEqual(own.subtitle, "Own line")
+        let other = try XCTUnwrap(MessagingCard.parse(#"{"title":"T","teamTitle":"夜行队"}"#, fallbackTitle: nil))
+        XCTAssertNil(other.subtitle)
+        let review = try XCTUnwrap(MessagingCard.parse(#"{"title":"审核未通过","sub":"s","result":{"taskId":77,"followUp":"请通过客服提供审核任务编号补充材料。"}}"#, fallbackTitle: nil))
+        XCTAssertEqual(review.result?.taskID, "77")
+        XCTAssertEqual(review.result?.followUp, "请通过客服提供审核任务编号补充材料。")
+    }
     func testBroadcastClickUsesTheInAppCardId() throws {
         let card = try XCTUnwrap(MessagingCard.parse(#"{"cardType":"generic","bcId":"91","title":"Notice"}"#, fallbackTitle: nil))
         XCTAssertEqual(card.broadcastID, 91)
