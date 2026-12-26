@@ -32,6 +32,52 @@ Covered by real tests:
 
 String checks only, not coverage: `releaseRefusedRefund`, `keptOwner`, `promoRefusal`, `catalogFailed`, `characterCardTopic`, PlayLiveShopStop.
 
+### Area 2: joining, leaving and tickets
+
+Release wiring: AppSession passes `registrationApproval = nil`, so the coordinator talks straight to RegistrationService. The journal path in RegistrationProduction is dormant in release.
+
+- **J1. After one successful sign-up, every other event's sign-up is blocked until the app restarts.** P1, LIKELY as a fault: the behaviour is certain, the intent is a product question.
+  - Where: `Core/RegistrationCoordinator.swift:191-199` (`holdsFocus`), `:201` (`focus`), `:254-262` (`select`).
+  - Case: a `.responseReceived` record holds the focus. Nothing removes it on success: the only `records[..] = nil` lines are 358, 400 and 436, all on refusal or recheck paths. The coordinator is one lazy instance per AppSession (`App/AppSession.swift:1195`) and survives `setAccount`. So `focus(B)` returns early, `select(B)` gives `.blocked(.intentAlreadySubmitted)`, and the flow's `retainedForAnotherActivity` is true. Another event's sheet then says the other sign-up is not finished and shows no confirm button.
+  - History: build 32 had one record per account, so it blocked the same way. Build 34 rewrote this per event and kept the success hold on purpose (comment: "as before"). `Tests/CoreTests/RegistrationCoordinatorTests.swift:802-803` asserts the block.
+  - Tap path: 发现 (Discover) or 首页 (Home) → an event → event detail (`App/ActivityDetailView.swift:342`, `App/CheinDataL11CheckoutLive.swift:163`, the theme sign-up at `App/CheinDataL17TopicsLive.swift:1265`) → 报名 (Sign up) → success. Then open a second event → 报名.
+  - Smallest repair: in `holdsFocus`, let only `.submitting` hold the focus, or drop the record once the response has been shown. Then change the test to expect `.applied` for a second event after a success.
+- **J2. A refused create can leave the event locked for the session.** LIKELY, P2.
+  - Where: `Core/RegistrationService.swift:144-147` (`ownRegistrationID`).
+  - Case: after a refusal the app reads the player's own orders. If any row of the same event has no `requestId` (an old mini-program order, or a cancelled one), the read throws `malformedResponse` on purpose. The sign-up stays unknown, and 核对 (Check, `recheckRefusedCreate`) fails the same way every time.
+  - Same tap path as J1, with the 报名 refused.
+  - Repair: ignore cancelled or closed rows and rows created before this request, or get the server to promise `requestId` on every row.
+- **J3. Closing the sheet during the post-refusal read loses the 核对 button.** LIKELY, P3.
+  - Where: `Core/RegistrationCoordinator.swift:385-394`.
+  - Case: if the sheet closes during that read (`cancelPendingOperations`) or the account changes, the record becomes `.outcomeUnknown(.cancelledLocally)`. `canRecheckRefusedCreate` (:409) needs the `.business` reason, so 核对 never shows and the event stays locked for the session.
+  - Repair: set the business-unknown state before the read, and fence on the request id.
+- **J4. A failed read after a waitlist join is shown as a refusal.** LIKELY, P3.
+  - Where: `Core/RegistrationUIFlow.swift:605` with `Core/RegistrationWaitlistLeaseService.swift:70`.
+  - Case: a refusal from the read that follows a successful join lands in the "server refused, nothing changed" branch, so the player may be told they were refused while they are in the queue. `isServerFault` codes are shown as plain refusals too.
+  - Repair: take the refusal branch only for the write's own failure, and send server faults to the unknown path.
+- **J5. Joining from an invite says "network" when nothing was sent, and the code is gone.** LIKELY, P3.
+  - Where: `App/CheinDataL19PlayInviteLive.swift:24-27` (new).
+  - Case: when `circle.open`'s guard fails (a stale coordinator after an account switch), the page shows 网络不稳 (unstable network) and the code has already been cleared, so the invite cannot be tried again.
+  - Repair: map stale or idle to signedOut/notOpen, and keep the code when nothing was sent.
+- **J6. A dismiss while a pushed page covers the sheet skips cleanup.** LIKELY, P3.
+  - Where: `App/RegistrationSheetView.swift:2719` (`keptOpen`).
+  - Case: if the sheet is dismissed while one of its pushed pages covers it, `flow.leave()` never runs. Pending reads are not invalidated, and the typed name and phone stay in the flow.
+
+Covered by real tests:
+- RegistrationResponseFailure decoding and the QA-533 cases (RegistrationCoordinatorTests).
+- `ownRegistrationID` form, match and doubt (RegistrationServiceTests, RegistrationProductionTests).
+- Waitlist refusal text (RegistrationWaitlistFlowTests).
+- ParticipantMutationCoordinator (ParticipantCoordinatorTests).
+- JourneySeatsLivePage (JourneySeatsLiveTests).
+- `joinInviteOnce` with a fake (L19PlayEntryTests).
+
+String checks only:
+- `test_journey_seats_live.py` (`unclearSeat`, `keepRequests`).
+- `test_journey_live_account_1226.py` (`keepClaims`, `accountArrived`).
+- `test_u3_allin10/11_signup_1226.py` (`keptOpen`).
+- `test_games_live_shop_invite_1226.py` (L19PlayInviteLive).
+- `test_u3_allin4_signuplock_1226.py`.
+
 ## Tests that never run
 
 1. **ios-ci.yml AppUnit shards run no real test.** `.github/workflows/ios-ci.yml:73-91` (the gate on PRs into `rc/**`) finds classes with `text.split()[1]`. For `final class X: XCTestCase` and `@MainActor final class X: XCTestCase` (951 of 952 declarations) that gives the word `class` or skips the line. Run against build 34 it prints: shard 0 `-only-testing:QuestifyAppUnitTests/ReviewedHookWiring2Base`, shard 1 `-only-testing:QuestifyAppUnitTests/class`, shards 2 and 3 exit with "shard N is empty". Result: on rc PRs, none of the 957 QuestifyAppUnitTests classes runs except one base class. The 4 Swift Testing files (for example `Tests/AppUnitTests/L18TopicSendLiveTests.swift`, `PlayerTimeZoneLiveTests.swift`) are never named either. CERTAIN. Repair: take the name as the token after `class`, accept leading attributes, or reuse `tools/check_test_shards.py` `test_classes()`. Owner: whoever owns CI (not a UI lead).
