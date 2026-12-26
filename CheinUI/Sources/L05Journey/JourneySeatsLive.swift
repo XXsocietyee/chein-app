@@ -434,8 +434,13 @@ struct JourneySeatsLivePage: View {
         if content.unconfirmed {
             return CheinCopy(zh: "结果还没确认，请稍后查询", en: "The result isn't confirmed yet. Check again shortly.")
         }
-        if let error = content.actionError { return CheinCopy(zh: error, en: error) }
+        if let error = content.actionError { return refusal(error) }
         return nil
+    }
+
+    /// An invitation or a withdrawal the server refused, in its words; the English page has its own line.
+    static func refusal(_ message: String) -> CheinCopy {
+        L05ServerLine.copy(message, or: CheinCopy(zh: "未通过", en: "Not accepted"))
     }
 
     static func kindLabel(_ kind: L05SeatKind) -> CheinCopy {
@@ -765,7 +770,7 @@ struct L05SeatsInviteSheet: View {
                         _ = L05SeatsTap.write(&gate, lobby) { $0.l05Invite() }
                     }
                 } else if let error = content.actionError {
-                    L05NoteBanner(copy: CheinCopy(zh: error, en: error))
+                    L05NoteBanner(copy: JourneySeatsLivePage.refusal(error))
                 } else {
                     HStack(spacing: CheinRadius.xs) {
                         ProgressView().controlSize(.small)
@@ -911,8 +916,7 @@ struct L05SeatsTransferSheet: View {
             case .failed(let message):
                 pending = false
                 warned += 1
-                let text = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                let line = text.isEmpty ? CheinCopy(zh: "转赠失败", en: "Couldn't transfer") : CheinCopy(zh: text, en: text)
+                let line = L05ServerLine.copy(message, or: CheinCopy(zh: "转赠失败", en: "Couldn't transfer"))
                 failure = line
                 onRefused(line)
             }

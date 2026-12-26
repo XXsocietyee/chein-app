@@ -150,23 +150,22 @@ struct G1BRow<Lead: View>: View {
                 L01Text(title)
                     .font(.chein(.body, weight: destructive ? .regular : .semibold))
                     .foregroundStyle(destructive ? CheinColor.destructive : CheinColor.textPrimary)
-                    .lineLimit(2)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 if let subtitle {
-                    // `.r5-row .s`: one line, ellipsis (reference); accessibility sizes reflow.
+                    // `.r5-row .s`: one line, ellipsis (reference); accessibility sizes reflow, whole.
                     L01Text(subtitle)
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textSecondary)
-                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 }
+                // Beside the title the value would leave it a column that breaks its words.
+                if typeSize.isAccessibilitySize, let value { valueText(value) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let value {
-                L01Text(value)
-                    .font(.chein(.subhead, weight: .semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(CheinColor.textSecondary)
+            if !typeSize.isAccessibilitySize, let value {
+                valueText(value)
                     .multilineTextAlignment(.trailing)
-                    .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
+                    .fixedSize(horizontal: true, vertical: false)
             }
             if tappable && chevron {
                 Image(systemName: "chevron.right")
@@ -180,6 +179,13 @@ struct G1BRow<Lead: View>: View {
         .frame(maxWidth: .infinity, minHeight: G1BMetrics.row, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private func valueText(_ value: CheinCopy) -> some View {
+        L01Text(value)
+            .font(.chein(.subhead, weight: .semibold))
+            .monospacedDigit()
+            .foregroundStyle(CheinColor.textSecondary)
     }
 }
 

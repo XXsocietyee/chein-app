@@ -20,8 +20,18 @@ private final class ScriptedHome: L01FrameData {
     var sections: [L01HomeSection: CheinLoad<[L01LiveHomeCard]>] = [:]
     /// The city each section was read for ("recommended 上海").
     var askedCities: [String] = []
+    /// Answers for one section of one city ("recommended 上海"); they come before `sections`.
+    var cityAnswers: [String: CheinLoad<[L01LiveHomeCard]>] = [:]
+    /// Runs once while that section of that city is being read.
+    var duringSection: [String: @MainActor () async -> Void] = [:]
+    /// Reads that a test runs side by side.
+    var loading: Task<Bool?, Never>?
+    var retrying: Task<Void, Never>?
     func l01HomeSection(_ section: L01HomeSection, city: String?) async -> CheinLoad<[L01LiveHomeCard]> {
-        askedCities.append("\(section.rawValue) \(city ?? "-")")
+        let key = "\(section.rawValue) \(city ?? "-")"
+        askedCities.append(key)
+        if let act = duringSection.removeValue(forKey: key) { await act() }
+        if let answer = cityAnswers[key] { return answer }
         return sections[section] ?? .loaded([L01LiveHomeCard(id: "1", isActivity: section == .upcoming, title: "老城")])
     }
     func l01HomeCounts() async -> L01LiveHomeCounts { counts }
@@ -176,6 +186,47 @@ private func page(_ ids: [String], more: Bool) -> CheinLoad<L01LiveHomePage> {
             let came = await model.refresh(city: "上海市", lang: .zh, owner: 7)
             #expect(came == false)
             #expect(model.sectionFailed.isEmpty && !model.content.nearby.isEmpty)
+        }
+    }
+
+    /// allin4-01: a pull while the new city's first read is on its way: a section of the new city that failed says so and
+    /// never keeps the rows of the city before.
+    @Test func aPullForAnotherCityNeverKeepsTheRowsOfTheOneBefore() async {
+        await scripted { data, model in
+            await model.load(city: "上海市", lang: .zh, owner: 7)
+            #expect(!model.content.nearby.isEmpty)
+            data.cityAnswers = ["nearby 杭州": .failed(message: "")]
+            _ = await model.refresh(city: "杭州市", lang: .zh, owner: 7)
+            #expect(model.content.nearby.isEmpty)
+            #expect(model.sectionFailed == [.nearby])
+        }
+    }
+
+    /// allin4-01: a retry for the city before, begun while the new city loads and answered after it, is dropped.
+    @Test func aLateRetryOfTheCityBeforeIsDropped() async {
+        await scripted { data, model in
+            data.cityAnswers = ["recommended 上海": .failed(message: "")]
+            await model.load(city: "上海市", lang: .zh, owner: 7)
+            #expect(model.sectionFailed == [.recommended])
+            data.cityAnswers = [
+                "recommended 上海": .loaded([L01LiveHomeCard(id: "21", isActivity: false, title: "外滩")]),
+                "recommended 杭州": .loaded([L01LiveHomeCard(id: "571", isActivity: false, title: "西湖")])
+            ]
+            data.askedCities = []
+            data.duringSection["recommended 杭州"] = {
+                data.retrying = Task { await model.retrySections([.recommended]) }
+                var turns = 0
+                while !data.askedCities.contains("recommended 上海"), turns < 1000 {
+                    turns += 1
+                    await Task.yield()
+                }
+            }
+            data.duringSection["recommended 上海"] = { _ = await data.loading?.value }
+            data.loading = Task { await model.load(city: "杭州市", lang: .zh, owner: 7) }
+            _ = await data.loading?.value
+            await data.retrying?.value
+            #expect(data.askedCities.contains("recommended 上海"))
+            #expect(model.content.reco.map(\.id) == ["571"])
         }
     }
 

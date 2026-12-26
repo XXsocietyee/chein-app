@@ -128,6 +128,7 @@ struct RoamTicketRow: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var current: String?
     @State private var atEnd = false
     @State private var taps = 0
@@ -174,17 +175,15 @@ struct RoamTicketRow: View {
         let list = shownTickets
         VStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: RoamTabTokens.ticketGap) {
-                    ForEach(list) { ticket in
-                        Button { open(ticket) } label: { RoamTicketCard(ticket: ticket) }
-                            .buttonStyle(L01PressStyle())
-                            .accessibilityIdentifier(ticket.identifier)
-                            .accessibilityLabel(Text(label(ticket)))
-                            .accessibilityHint(Text(CheinCopy(zh: "第 \(ticket.number) 张，共 \(list.count) 张", en: "Ticket \(ticket.number) of \(list.count)").text(lang)))
-                            .id(ticket.id)
-                    }
+                if typeSize.isAccessibilitySize {
+                    // Tickets grow to different heights there. A lazy row is only as tall as the tickets it has drawn,
+                    // so a taller one further on would be cut.
+                    HStack(alignment: .top, spacing: RoamTabTokens.ticketGap) { ticketButtons(list) }
+                        .scrollTargetLayout()
+                } else {
+                    LazyHStack(alignment: .top, spacing: RoamTabTokens.ticketGap) { ticketButtons(list) }
+                        .scrollTargetLayout()
                 }
-                .scrollTargetLayout()
             }
             .contentMargins(.horizontal, CheinSpace.side, for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
@@ -212,6 +211,17 @@ struct RoamTicketRow: View {
         .cheinHaptic(.light, trigger: taps)
         // A tap on the other game's ticket asks first (as 关于); today's call keeps the zoom from the card.
         .modifier(CheinPausedGameSwitch(opening: $openingGame, lang: lang) { session.open($0) })
+    }
+
+    private func ticketButtons(_ list: [RoamTicket]) -> some View {
+        ForEach(list) { ticket in
+            Button { open(ticket) } label: { RoamTicketCard(ticket: ticket) }
+                .buttonStyle(L01PressStyle())
+                .accessibilityIdentifier(ticket.identifier)
+                .accessibilityLabel(Text(label(ticket)))
+                .accessibilityHint(Text(CheinCopy(zh: "第 \(ticket.number) 张，共 \(list.count) 张", en: "Ticket \(ticket.number) of \(list.count)").text(lang)))
+                .id(ticket.id)
+        }
     }
 
     private func applyFocus() {
@@ -262,6 +272,11 @@ private struct RoamTicketEndWatch: ViewModifier {
 struct RoamTicketCard: View {
     let ticket: RoamTicket
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// At the accessibility sizes the ticket is wider and its words stop at the second of them: "Orienteering" fits
+    /// beside the stub then, and the ticket still fits the narrowest phone.
+    private var width: CGFloat { typeSize.isAccessibilitySize ? 320 : RoamTabTokens.ticketWidth }
 
     private var cover: String? {
         switch ticket.kind {
@@ -284,7 +299,7 @@ struct RoamTicketCard: View {
             stub
             details
         }
-        .frame(width: RoamTabTokens.ticketWidth)
+        .frame(width: width)
         .frame(minHeight: RoamTabTokens.ticketHeight)
         .fixedSize(horizontal: false, vertical: true)
         .background(RoamTabTokens.ink)
@@ -318,6 +333,8 @@ struct RoamTicketCard: View {
                 .tracking(0.4)
                 .foregroundStyle(RoamTabTokens.ink)
                 .shadow(color: RoamTabTokens.ground.opacity(0.7), radius: 1.5, y: 1)
+                // The number stands in the 92 pt stub; larger it is cut there.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .padding(.leading, 9)
                 .padding(.bottom, 6)
                 .accessibilityHidden(true)
@@ -340,6 +357,7 @@ struct RoamTicketCard: View {
                     .foregroundStyle(RoamTabTokens.ticketMute)
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .multilineTextAlignment(.leading)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

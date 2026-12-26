@@ -603,7 +603,8 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         // QA-197: before the session has restored, a read is not authorised yet; that is "still loading", not a failure.
         if session?.restorationFinished == false { return .loading }
         guard let reader = session?.homeFeedReader, reader.isConfigured else { return .failed(message: "") }
-        // 附近 is the city's themes (as in the MP); without a city nothing is near. Open activities have 发现 › 活动.
+        // 附近 is the city's themes (as in the MP; Core reads every city's when it has none); without a city nothing is near.
+        // Open activities have 发现 › 活动.
         if section == .nearby, city == nil { return .empty }
         let core: HomeFeedSection
         switch section {
