@@ -96,6 +96,7 @@ import SwiftUI
 /// Interactive audio-clip sensor recorder view for `node.sensorType == "audio_clip"`.
 @MainActor struct PlayAudioClipStreamView: View {
     @State private var model: PlayAudioClipModel
+    @Environment(\.openURL) private var openURL
     let canWrite: Bool
     let uploadAudio: (Data, String) async throws -> String
     let onSubmit: ([String: PlayWireValue]) -> Void
@@ -118,11 +119,11 @@ import SwiftUI
                 Text("playx.audioClip.title").cyText(.label).foregroundStyle(CYDS.Tone.text2)
                 CYGroupedCard {
                     LabeledContent("playx.audioClip.minimum") {
-                        Text(verbatim: "\(model.configuration.minDurationSeconds) s")
+                        Text(Duration.seconds(model.configuration.minDurationSeconds), format: .units(allowed: [.minutes, .seconds], width: .wide))
                     }
                     .accessibilityIdentifier("playx.audioClip.minimum")
                     LabeledContent("playx.audioClip.elapsed") {
-                        Text(verbatim: "\(model.elapsedSeconds) s")
+                        Text(Duration.seconds(model.elapsedSeconds), format: .units(allowed: [.minutes, .seconds], width: .wide))
                     }
                     .accessibilityIdentifier("playx.audioClip.elapsed")
                     CYStatusChip(
@@ -132,7 +133,18 @@ import SwiftUI
                     )
                     .accessibilityIdentifier("playx.audioClip.phase")
                 }
-                if model.phase == .failed {
+                if model.phase == .failed, Self.microphoneOff {
+                    // A refused microphone is not a recording that went wrong: only Settings can change it.
+                    Text("playkit.sensor.micDenied")
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("playx.audioClip.micDenied")
+                    if let settings = URL(string: UIApplication.openSettingsURLString) {
+                        Button("playkit.media.openSettings") { openURL(settings) }
+                            .buttonStyle(CYDSButtonStyle(kind: .secondary))
+                            .accessibilityIdentifier("playx.audioClip.settings")
+                    }
+                } else if model.phase == .failed {
                     Text(LocalizedStringKey(Self.retryKey(failureReason: model.failureReason)))
                         .cyText(.meta)
                         .foregroundStyle(CYDS.Tone.text2)
@@ -196,6 +208,8 @@ import SwiftUI
         }
         .onDisappear { model.reset() }
     }
+
+    private static var microphoneOff: Bool { AVAudioApplication.shared.recordPermission == .denied }
 
     /// Games lead 12-24: a too-short and an interrupted recording each say so in a short line; any other failure keeps
     /// the general line.
