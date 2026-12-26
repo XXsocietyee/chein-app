@@ -171,5 +171,27 @@ class IslandWithoutWindow(unittest.TestCase):
         self.assertIn('QuestLiveActivityCenter.shared.storyAudio(title: title, isPlaying: playing)', bridge)
 
 
+class LiveActivityTokensStayOut(unittest.TestCase):
+    """(5) The token route passes no Release gate in 1.0: no registration, and nothing waits for ever."""
+
+    def test_the_route_stands_in_no_release_gate(self):
+        for path in ('Core/ChinaReviewedRouteCapability.swift', 'Core/ReleaseReviewedRouteAdmission.swift',
+                     'App/ReviewedProductionRoutes.swift'):
+            self.assertNotIn('live-activity', read(path))
+
+    def test_no_root_installs_the_registration(self):
+        for path in ('App/QuestifyApp.swift', 'App/NativeSessionServices.swift'):
+            self.assertNotIn('questPlanTokenRegistration(', code_only(read(path)))
+            self.assertNotIn('setRegistrar(', code_only(read(path)))
+
+    def test_a_token_without_a_sender_is_dropped(self):
+        center = code_only(read('App/QuestPlanActivityCenter.swift'))
+        self.assertIn('static let tokenRegistrationAdmitted = false', center)
+        deliver = body_of(center, 'private func deliver(_ request: QuestPlanActivityTokenRequest)')
+        guard_at = deliver.index('guard Self.tokenRegistrationAdmitted else { return }')
+        self.assertLess(guard_at, deliver.index('queued.append(request)'))
+        self.assertLess(deliver.index('guard let registrar else {'), guard_at)
+
+
 if __name__ == '__main__':
     unittest.main()
