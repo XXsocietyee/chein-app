@@ -67,5 +67,24 @@ class NoticeOpenTests(unittest.TestCase):
         self.assertIn("model.messages[index].expanded.toggle()", row)
 
 
+class RetryAnswerTests(unittest.TestCase):
+    """重新发送 / 再查一次 say the server's answer; this row's refusal on the Chinese page, our line in English."""
+
+    def test_store_returns_the_retry_answer(self):
+        src = body(read(STORE), "func retry(_ localID: String) async -> U3ChatLiveSendResult?")
+        self.assertIn("guard !inFlight.contains(localID) else { return nil }", src)
+        self.assertIn("guard current() else { return nil }", src)
+        self.assertIn("return answer.result", src)
+
+    def test_page_reports_each_retry(self):
+        live = read(LIVE)
+        self.assertEqual(live.count("let answer = await live.retry(id); reportRetry(id, answer)"), 2)
+        self.assertNotIn("in await live.retry(id) }", live)
+        report = body(live, "func reportRetry(")
+        self.assertIn("live.refusal(id)", report)
+        self.assertIn('en: "Couldn\'t send. Tap the red icon to retry."', report)
+        self.assertIn("reportSend(result)", report)
+
+
 if __name__ == "__main__":
     unittest.main()

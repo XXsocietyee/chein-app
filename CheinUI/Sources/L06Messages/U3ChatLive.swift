@@ -1331,10 +1331,12 @@ final class U3ChatLiveStore: ObservableObject {
     }
 
     /// A not confirmed or failed message, sent again with the same client message id (the engine checks first).
-    func retry(_ localID: String) async {
-        guard let data, let index = pending.firstIndex(where: { $0.localID == localID }), pending[index].state != .sending, current() else { return }
+    /// Returns the server's answer for the page to say; nil when nothing was sent (or the account changed meanwhile).
+    @discardableResult
+    func retry(_ localID: String) async -> U3ChatLiveSendResult? {
+        guard let data, let index = pending.firstIndex(where: { $0.localID == localID }), pending[index].state != .sending, current() else { return nil }
         // The first request (or an earlier retry) is still running: it decides. The row stays as it is.
-        guard !inFlight.contains(localID) else { return }
+        guard !inFlight.contains(localID) else { return nil }
         let row = pending[index]
         pending[index].state = .sending
         push()
@@ -1357,8 +1359,9 @@ final class U3ChatLiveStore: ObservableObject {
             // Nothing left the device the first time: this is the first real send.
             answer = await withTimeout(localID) { await data.send(text: row.text, conversationID: self.conversationID) }
         }
-        guard current() else { return }
+        guard current() else { return nil }
         settle(localID, clientID: answer.clientID, result: answer.result, reason: answer.reason, before: row.state)
+        return answer.result
     }
 
     /// Only a failed message can be taken off the screen; a not confirmed one may still arrive. (A failed picture is

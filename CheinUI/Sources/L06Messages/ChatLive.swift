@@ -482,19 +482,30 @@ extension L06ChatView {
         }
     }
 
+    /// The answer to 重新发送 / 再查一次, which said nothing before: a refused retry turned the row red again without a
+    /// word, a closed chat or an engine still busy looked like a tap that did nothing. A refusal names this row's reason.
+    func reportRetry(_ id: String, _ result: U3ChatLiveSendResult?) {
+        if case .failed? = result {
+            session.toast(CheinCopy(zh: live.refusal(id) ?? "发送失败，点红色图标重试",
+                                    en: "Couldn't send. Tap the red icon to retry."), haptic: .error)
+            return
+        }
+        reportSend(result)
+    }
+
     /// Failed: send again, or choose the picture again when its upload failed (the engine uploads only what its picker
     /// returned). Not confirmed: check only; it may already be on the server, so it cannot be deleted here.
     func resendLive(_ id: String) {
         guard let state = live.sendState(id), state != .sending else { return }
         if state == .notConfirmed {
             session.showMenu(CheinCopy(zh: "还没确认这条消息是否发出", en: "Not confirmed yet"), items: [
-                L06MenuItem("再查一次", "Check again") { Task { @MainActor in await live.retry(id) } }
+                L06MenuItem("再查一次", "Check again") { Task { @MainActor in let answer = await live.retry(id); reportRetry(id, answer) } }
             ])
             return
         }
         let again = live.needsChoosingAgain(id)
             ? L06MenuItem("重新选择图片", "Choose again") { Task { @MainActor in reportPick(await live.chooseAgain(id)) } }
-            : L06MenuItem("重新发送", "Resend") { Task { @MainActor in await live.retry(id) } }
+            : L06MenuItem("重新发送", "Resend") { Task { @MainActor in let answer = await live.retry(id); reportRetry(id, answer) } }
         session.showMenu(CheinCopy(zh: live.refusal(id) ?? "这条消息没有发送成功", en: "This message wasn't sent"), items: [
             again,
             L06MenuItem("删除", "Delete", destructive: true) {

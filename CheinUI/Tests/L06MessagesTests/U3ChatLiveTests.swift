@@ -1707,3 +1707,35 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     let rows: [L06Bubble] = [L06Bubble(id: "a", author: "sys", kind: .notice, text: CheinCopy(zh: "x", en: "x"))]
     #expect(U3ChatLiveStore.keepingOpened(rows, from: []) == rows)
 }
+
+// allin15-chat: 重新发送 and 再查一次 hand the server's answer back, so the page says it; a send whose account changes
+// before the answer says nothing and leaves no row behind.
+@MainActor
+@Test func aRetryReturnsItsAnswerAndAnAccountChangeEndsASend() async {
+    let data = FakeChatData()
+    data.latestPages = [page([])]
+    data.sendAnswers = [U3ChatLiveSend(clientID: "r1", result: .failed, reason: "内容违规")]
+    data.retryAnswers = [U3ChatLiveSend(clientID: nil, result: .failed, reason: "发送太频繁"),
+                         U3ChatLiveSend(clientID: nil, result: .notConfirmed),
+                         U3ChatLiveSend(clientID: nil, result: .sent(text(12, "x", from: me)))]
+    let (store, _) = await openStore(data)
+    #expect(await store.send("x") == .failed)
+    let id = store.pending[0].localID
+    #expect(await store.retry(id) == .failed)
+    #expect(store.refusal(id) == "发送太频繁")
+    #expect(await store.retry(id) == .notConfirmed)
+    #expect(await store.retry(id) == .sent(text(12, "x", from: me)))
+    #expect(await store.retry("live-local-none") == nil)
+
+    let other = FakeChatData()
+    other.latestPages = [page([])]
+    other.holdSend = true
+    let (second, box) = await openStore(other)
+    let sending = Task { @MainActor in await second.send("在吗") }
+    await waitUntil { second.pending.first?.state == .sending }
+    other.accountKey = "a2"
+    other.release(U3ChatLiveSend(clientID: "late", result: .sent(text(13, "在吗", from: me))))
+    #expect(await sending.value == nil)
+    #expect(second.pending.isEmpty)
+    #expect(box.messages.isEmpty)
+}
