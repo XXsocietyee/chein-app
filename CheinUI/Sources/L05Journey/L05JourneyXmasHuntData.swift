@@ -20,6 +20,12 @@ enum L05XmasWays {
         route.topicID.flatMap { L05LandingIDs.plain($0) ? "topic-detail?id=" + $0 : nil }
     }
 
+    /// A tap on a city: its first published topic. The mini-program opens the topic of the first route; a city whose
+    /// first topic is not published opens the next one that is. Nil: none is published.
+    static func topic(of city: L05City) -> String? {
+        city.routes.lazy.compactMap { topic($0) }.first
+    }
+
     /// 继续: the paused play of a route.
     static func play(_ route: L05Route) -> String? {
         route.topicID.flatMap { L05LandingIDs.plain($0) ? "play-session?topicId=" + $0 : nil }

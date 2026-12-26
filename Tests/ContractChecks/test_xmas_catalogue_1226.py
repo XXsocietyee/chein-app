@@ -124,6 +124,17 @@ class Source(unittest.TestCase):
         rule = ENTRY.split('static func keepsTopics(', 1)[1].split('\n    }\n', 1)[0]
         self.assertIn('remote.route(topicID: topic)?.city.id == city.id', rule)
 
+    def test_a_city_opens_its_topic_without_a_route_choice(self):
+        page = (ROOT / 'CheinUI/Sources/L05Journey/JourneyXmas.swift').read_text(encoding='utf-8')
+        card = page.split('private func cityCard(', 1)[1].split('} label: {', 1)[0]
+        self.assertIn('openCity(city.id)', card)
+        self.assertNotIn('journey-xmas-city', card)
+        tap = page.split('private func openCity(', 1)[1].split('\n    }\n', 1)[0]
+        self.assertLess(tap.index('guard !Task.isCancelled'), tap.index('l05.open(topic ??'))
+        home = ENTRY.split('struct XmasHuntHomeView', 1)[1]
+        self.assertIn('picked.routes.first?.topicId', home)
+        self.assertIn('.navigationDestination(item: $openTopic)', home)
+
     def test_the_hunt_is_on_only_with_a_published_topic(self):
         self.assertIn('Set(bundled()?.topicIDs ?? [])', ENTRY)
         live = (ROOT / 'App/CheinDataL05JourneyLive.swift').read_text(encoding='utf-8')

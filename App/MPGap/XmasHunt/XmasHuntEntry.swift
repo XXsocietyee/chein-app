@@ -6,9 +6,9 @@ import QuestifyCore
 
 // 圣诞寻树 entry (wave-2 default: same place as the mini-program — the 官方线路 list — plus a 继续 row).
 // MP `subpackageRoam/official-routes` folds the 17 topics into ONE 圣诞寻树 card that appears once any of them is
-// published; the card opens the city list (`subpackageJourney/pages/xmas`), whose top row 继续 goes back to the last
-// run. Here: `XmasHuntEntrySection` in `RoamMapHomeRoutesList` → `XmasHuntHomeView` (cities → route map) → the
-// route's `TopicDetailView` (bought for ¥9.9 and played there).
+// published; the card opens the city list (`subpackageJourney/pages/xmas`), where a city opens its topic at once.
+// Here: `XmasHuntEntrySection` in `RoamMapHomeRoutesList` → `XmasHuntHomeView` (cities) → the city's
+// `TopicDetailView` (bought and played there).
 
 // MARK: - Map datum
 
@@ -273,23 +273,26 @@ struct XmasHuntEntrySection<Value: Hashable>: View {
     }
 }
 
-/// Cities → route map → the route's topic. 我的圣诞卡 opens over it.
+/// Cities → the city's topic (MP `soloRouteUrl`: the topic of its first route). A city without a topic id shows its
+/// route map. 我的圣诞卡 opens over it.
 struct XmasHuntHomeView: View {
     let account: String
     let topicDestination: (Int) -> AnyView
     @State private var catalog: XmasHuntCatalog? = XmasHuntCatalogSource.bundled()
     @State private var city: XmasCity?
+    @State private var openTopic: Int?
     @State private var showsCards = false
 
     var body: some View {
         Group {
             if let catalog {
                 XmasCityListView(catalog: catalog, cardCount: XmasCardStore(account: account).all().count,
-                                 onMyCards: { showsCards = true }) { city = $0 }
+                                 onMyCards: { showsCards = true }) { openCity($0) }
             } else {
                 CYEmptyState(systemImage: "tree", "xmasHunt.unavailable")
             }
         }
+        .navigationDestination(item: $openTopic) { id in topicDestination(id) }
         .navigationDestination(item: $city) { city in
             PlayXmasRoutePicker(city: city, topicDestination: topicDestination,
                                 onChoose: { route in route.topicId.map { XmasResumeStore(account: account).note(topicID: $0) } })
@@ -306,5 +309,14 @@ struct XmasHuntHomeView: View {
             if let remote = await XmasHuntCatalogSource.load(), remote != catalog { catalog = remote }
         }
         .accessibilityIdentifier("xmasHunt.home")
+    }
+
+    private func openCity(_ picked: XmasCity) {
+        guard let topic = picked.routes.first?.topicId else {
+            city = picked
+            return
+        }
+        XmasResumeStore(account: account).note(topicID: topic)
+        openTopic = topic
     }
 }
