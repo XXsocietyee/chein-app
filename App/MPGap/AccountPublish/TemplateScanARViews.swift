@@ -460,11 +460,11 @@ struct TemplateScanSheetSession: Identifiable {
 
 // MARK: - Upload consent (privacy gate)
 
-/// Shown once before the first creator upload from this device: what leaves the phone and who sees it.
+/// Shown once per member before the first creator upload from this device: what leaves the phone and who sees it.
 private struct TemplateScanUploadConsent: ViewModifier {
     @Binding var isPresented: Bool
     let proceed: () -> Void
-    @AppStorage("cy_scan_media_upload_consent") private var agreed = false
+    @AppStorage(DeletedAccountLocalData.scanUploadConsentKey) private var agreed = false
 
     func body(content: Content) -> some View {
         content.cyDialogSheet(Text("scanAR.consent.title"), isPresented: $isPresented) {
@@ -483,7 +483,7 @@ private extension View {
 }
 
 private enum TemplateScanConsent {
-    static var agreed: Bool { UserDefaults.standard.bool(forKey: "cy_scan_media_upload_consent") }
+    static var agreed: Bool { UserDefaults.standard.bool(forKey: DeletedAccountLocalData.scanUploadConsentKey) }
 }
 
 // MARK: - Image (显形图 / 识别图 / 图片)

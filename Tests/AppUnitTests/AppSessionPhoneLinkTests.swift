@@ -105,6 +105,7 @@ private final class PhoneLinkWire: HTTPTransport {
         PlayNodesFileCache.shared.write(.object(["a": .bool(true)]), key: run)
         UserDefaults.standard.set(Data("{}".utf8), forKey: titles)
         UserDefaults.standard.set(Data("{}".utf8), forKey: counts)
+        UserDefaults.standard.set(true, forKey: DeletedAccountLocalData.scanUploadConsentKey)
         session.pendingDeepLink = .roamGo
         return {
             var left: [String] = []
@@ -112,6 +113,7 @@ private final class PhoneLinkWire: HTTPTransport {
             if PlayNodesFileCache.shared.read(key: run) != nil { left.append("offline play") }
             if UserDefaults.standard.object(forKey: titles) != nil { left.append("ticket titles") }
             if UserDefaults.standard.object(forKey: counts) != nil { left.append("head counts") }
+            if UserDefaults.standard.bool(forKey: DeletedAccountLocalData.scanUploadConsentKey) { left.append("upload consent") }
             if session.pendingDeepLink != nil { left.append("link") }
             return left
         }
