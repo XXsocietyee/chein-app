@@ -271127,6 +271127,23 @@
         }
       }
     },
+    "playkit.scratch.notSubmitted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scratched open. Not submitted yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已刮开，还没提交"
+          }
+        }
+      }
+    },
     "playkit.scratch.peek": {
       "extractionState": "manual",
       "localizations": {
@@ -295001,6 +295018,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "计时将停止，未完成的任务不会算作完成。"
+          }
+        }
+      }
+    },
+    "playx.run.end.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The run didn't end. Refresh and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有结束，刷新后再试"
           }
         }
       }

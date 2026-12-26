@@ -22,7 +22,7 @@ enum NativeGameKits {
     static let childKinds: Set<PlayKitScreenKind> = [.reaction, .countdown, .stopwatch, .typeIn, .ballShake, .quietHold, .compass, .shout,
                                                      .jigsaw, .scratchCard, .compare, .barter, .mixer]
     /// G1-playkit-c: kits whose MP component writes straight from the tap (`nativeWriteDirect`, no confirm sheet).
-    static let directWriteKinds: Set<PlayKitScreenKind> = [.qa, .typeIn, .reaction, .stopwatch, .quietHold, .shout,
+    static let directWriteKinds: Set<PlayKitScreenKind> = [.qa, .typeIn, .reaction, .stopwatch, .countdown, .quietHold, .shout,
                                                            .scan, .random, .sort, .slowTask]
     /// Kits whose server reply to a wrong typed answer shows under the controls.
     static let wrongReplyKinds: Set<PlayKitScreenKind> = [.qa, .typeIn]

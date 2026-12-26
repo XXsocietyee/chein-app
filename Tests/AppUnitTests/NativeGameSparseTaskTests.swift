@@ -144,17 +144,34 @@ import XCTest
         XCTAssertEqual(page(model, .dailySign, Draft(step: 1)).nativeBottomAction?.enabled, true)
     }
 
-    /// A usable claim button must send something the input contract accepts.
+    /// A usable claim button must send something the input contract accepts: exactly 0 days. Anything else is not ready.
     func testSlowTaskClaimIsAcceptedWhenTheButtonIsUsable() async throws {
-        for (json, broken) in [(#"{"started":true,"daysLeft":0}"#, false), (#"{"started":true}"#, true)] {
+        for (json, ready) in [(#"{"started":true,"daysLeft":0}"#, true), (#"{"started":true,"daysLeft":2}"#, false),
+                              (#"{"started":true}"#, false), (#"{"started":true,"daysLeft":-1}"#, false)] {
             let screen = page(try await makeModel(.slowTask, json), .slowTask)
             let button = try XCTUnwrap(screen.nativeBottomAction, json)
-            XCTAssertEqual(button.identifier, "playkit.slowTask.claim", json)
-            let agrees = { XCTAssertEqual(button.enabled, screen.nativeValid("CLAIM_SLOW_TASK", [:]), json) }
-            if broken {
-                XCTExpectFailure("Without daysLeft the kit reads 0 and offers the claim, the contract refuses it: no way on", failingBlock: agrees)
-            } else { agrees() }
+            XCTAssertEqual(button.identifier, ready ? "playkit.slowTask.claim" : "playkit.slowTask.wait", json)
+            XCTAssertEqual(button.title, Text(ready ? "playkit.slow.unlockLabel" : "playkit.slow.waitCta"), json)
+            XCTAssertEqual(button.enabled, ready, json)
+            XCTAssertEqual(button.enabled, screen.nativeValid("CLAIM_SLOW_TASK", [:]), json)
         }
+    }
+
+    // MARK: A task that cannot be drawn offers the page's reload
+
+    func testEstimateWithoutARangeOffersTheReload() async throws {
+        for json in ["{}", #"{"min":0}"#, #"{"max":10}"#] { try await assertReload(.estimate, json, id: "playkit.estimate.loadFailed.reload") }
+    }
+
+    /// No picture, and a picture from a host that is not approved.
+    func testHiddenObjectWithoutAUsablePictureOffersTheReload() async throws {
+        for json in [#"{"total":1}"#, #"{"total":1,"imageUrl":"https://example.test/a.jpg"}"#] {
+            try await assertReload(.hiddenObject, json, id: "playkit.hidden.noPicture.reload")
+        }
+    }
+
+    func testMixerWithoutTracksOffersTheReload() async throws {
+        try await assertReload(.mixer, "{}", id: "playkit.mixer.loadFailed.reload")
     }
 
     // MARK: Kits that publish their button
@@ -177,14 +194,15 @@ import XCTest
         assertNoButton(try await scratch(revealed: true))
     }
 
-    /// The reveal opens a review the player can cancel; the card must then still be able to send it.
+    /// The reveal opens a review the player can cancel; until the server has it (`revealed`) the button sends it again.
     func testScratchCardKeepsItsButtonUntilTheRevealIsAccepted() async throws {
         var reviews = 0
         let all = try await scratch(revealed: false, review: { reviews += 1 }, then: { $0?.action() })
         XCTAssertEqual(reviews, 1)
-        XCTExpectFailure("The kit hides its button on the tap, before the server has the reveal: after a cancel nothing can send it") {
-            XCTAssertEqual(all.last??.identifier, "playkit.scratchCard.revealDirect")
-        }
+        assertButton(all, id: "playkit.scratchCard.revealDirect", title: Text("playkit.review"), enabled: true)
+        let again = try XCTUnwrap(all.last ?? nil)
+        again.action()
+        XCTAssertEqual(reviews, 2)
     }
 
     func testComparePublishesItsButton() async throws {
@@ -209,7 +227,9 @@ import XCTest
         }
         let title = Text("playkit.barter.submit")
         assertButton(try await kit("{}"), id: "playkit.submit.barter", title: title, enabled: false)
-        assertButton(try await kit(#"{"attempts":1,"passed":false,"lastOrder":["o"]}"#), id: "playkit.submit.barter", title: title, enabled: true)
+        let refused = try await kit(#"{"attempts":1,"passed":false,"lastOrder":["o"]}"#)
+        assertButton(refused, id: "playkit.submit.barter", title: title, enabled: true)
+        XCTAssertEqual(refused.first??.enabled, true, "the last judged plan is there from the first drawing")
         assertNoButton(try await kit(#"{"passed":true,"finished":true}"#))
     }
 
@@ -220,11 +240,9 @@ import XCTest
                                                            requestReview: { _, _, _ in }, publish: $0) }
         }
         let open = try await kit("{}"), refused = try await kit(#"{"attempts":1,"passed":false,"lastTrackId":"a"}"#)
-        // Not strict: read from the code only, never seen to fail on a device or in a run.
-        XCTExpectFailure("The tracks are loaded by onAppear on a section that has no row until they are loaded (as in QA-520)", strict: false) {
-            assertButton(open, id: "playkit.submit.mixer", title: Text("playkit.mixer.submit"), enabled: false)
-            assertButton(refused, id: "playkit.submit.mixer", title: Text("playkit.mixer.submit"), enabled: true)
-        }
+        assertButton(open, id: "playkit.submit.mixer", title: Text("playkit.mixer.submit"), enabled: false)
+        assertButton(refused, id: "playkit.submit.mixer", title: Text("playkit.mixer.submit"), enabled: true)
+        XCTAssertEqual(refused.first??.enabled, true, "the last picked track is there from the first drawing")
         assertNoButton(try await kit(#"{"passed":true,"finished":true}"#))
     }
 
@@ -280,17 +298,51 @@ import XCTest
         window.rootViewController = nil
         return all
     }
+    /// Mounts the whole page, taps the reload the kit shows and expects one read of the game, nothing else.
+    private func assertReload(_ kind: PlayKitScreenKind, _ json: String, id: String, line: UInt = #line) async throws {
+        let transport = PlayRecoveryRecordingTransport()
+        let model = try await makeModel(kind, json, transport: transport)
+        let screen = page(model, kind), sent = transport.requests.count
+        XCTAssertNil(screen.nativeBottomAction, json, line: line)
+        HostedAccessibilityRuntime.enable()
+        let window = hostedSceneWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        defer { window.isHidden = true; window.rootViewController = nil }
+        hostedMount(window, root: NavigationStack { screen })
+        await hostedWait { find(id, in: window) != nil }
+        let button = try XCTUnwrap(find(id, in: window), "\(kind.rawValue) \(json) \(hostedDiagnostics())", line: line)
+        if let control = button as? UIControl { control.sendActions(for: .touchUpInside) }
+        else { XCTAssertTrue(button.accessibilityActivate(), line: line) }
+        await hostedWait { transport.requests.count > sent }
+        XCTAssertEqual(transport.requests.dropFirst(sent).map { $0.url?.path }, ["/api/play/advanced/state"], json, line: line)
+    }
+    private func find(_ id: String, in window: UIWindow) -> NSObject? {
+        var seen = Set<ObjectIdentifier>()
+        return find(id, from: window, seen: &seen)
+    }
+    private func find(_ id: String, from node: NSObject, seen: inout Set<ObjectIdentifier>) -> NSObject? {
+        guard seen.insert(ObjectIdentifier(node)).inserted, !hostedHiddenView(node) else { return nil }
+        if (node as? UIAccessibilityIdentification)?.accessibilityIdentifier == id { return node }
+        var children: [NSObject] = (node as? UIView)?.subviews ?? []
+        children += (node.accessibilityElements ?? []).compactMap { $0 as? NSObject }
+        let count = node.accessibilityElementCount()
+        if count > 0, count < 1000 { children += (0..<count).compactMap { node.accessibilityElement(at: $0) as? NSObject } }
+        for child in children { if let match = find(id, from: child, seen: &seen) { return match } }
+        return nil
+    }
     private func page(_ model: PlayAdvancedCoordinator, _ kind: PlayKitScreenKind, _ draft: Draft = Draft(), inline: Bool = false) -> PlayKitScreen {
         PlayKitScreen(model: model, kind: kind, presentation: inline ? .inline : .navigation, text: draft.text, selected: draft.selected,
                       answers: draft.answers, profileStep: draft.step, nativePlacement: draft.placement)
     }
     /// A running game whose only kit is `json`, answered by the recording transport (no network).
-    private func makeModel(_ kind: PlayKitScreenKind, _ json: String, adding receipt: String = "{}") async throws -> PlayAdvancedCoordinator {
+    private func makeModel(_ kind: PlayKitScreenKind, _ json: String, adding receipt: String = "{}",
+                           transport given: PlayRecoveryRecordingTransport? = nil) async throws -> PlayAdvancedCoordinator {
         let segment = merged(try wire(json), try wire(receipt))
         let state: PlayWireValue = .object(["sessionId": .int(601), "activityId": .int(41), "topicId": .int(71), "nodeId": .int(701), "version": .int(2),
                                             "status": .string("RUNNING"), "playKit": .object([kind.rawValue: segment])])
-        let transport = PlayRecoveryRecordingTransport()
-        transport.responses["/api/play/advanced/start"] = .reply(try JSONEncoder().encode(PlayWireValue.object(["code": .int(200), "data": state])), 200)
+        let transport = given ?? PlayRecoveryRecordingTransport()
+        let reply = PlayRecoveryRecordingTransport.Response.reply(try JSONEncoder().encode(PlayWireValue.object(["code": .int(200), "data": state])), 200)
+        transport.responses["/api/play/advanced/start"] = reply
+        transport.responses["/api/play/advanced/state"] = reply
         let session = try PlayExperienceSession(accountID: 7, epoch: 1, namespace: "synthetic", token: "synthetic")
         let model = PlayAdvancedCoordinator(activityID: 41, topicID: 71, nodeID: 701,
             service: PlayExperienceService(configuration: try APIConfiguration(baseURL: URL(string: "https://example.test")!), transport: transport,

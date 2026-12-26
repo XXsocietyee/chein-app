@@ -624,8 +624,9 @@ extension PlayKitScreen {
         return value.isEmpty ? nil : value
     }
 
-    /// MP `playkit-view.js:767`: a missing or negative `daysLeft` is 0 (ready to claim).
-    var nativeSlowDaysLeft: Int { max(0, raw["daysLeft"].integer ?? 0) }
+    /// The server's day count; nil when it sent none (or a negative one). The claim is only accepted at exactly 0
+    /// (`PlayKitInputContract`), so without a count the task is not ready.
+    var nativeSlowDaysLeft: Int? { raw["daysLeft"].integer.flatMap { $0 >= 0 ? $0 : nil } }
 
     @ViewBuilder var nativeSlowTask: some View {
         let claimed = raw["claimed"].bool == true
@@ -648,10 +649,12 @@ extension PlayKitScreen {
                             .accessibilityIdentifier("playkit.slowTask.unlockText")
                     }
                 } else if raw["started"].bool == true {
-                    if nativeSlowDaysLeft > 0 {
-                        Label { Text("playkitLegacy.slow.daysLeftCount \(nativeSlowDaysLeft)") } icon: { Image(systemName: "clock") }
-                            .font(.title2).monospacedDigit()
-                            .accessibilityIdentifier("playkit.slowTask.daysLeft")
+                    if nativeSlowDaysLeft != 0 {
+                        if let days = nativeSlowDaysLeft {
+                            Label { Text("playkitLegacy.slow.daysLeftCount \(days)") } icon: { Image(systemName: "clock") }
+                                .font(.title2).monospacedDigit()
+                                .accessibilityIdentifier("playkit.slowTask.daysLeft")
+                        }
                         Text(verbatim: slowText("waitHint") ?? appLocalized("playkit.slow.waitHint", locale: Locale.current))
                             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     } else {
@@ -669,13 +672,13 @@ extension PlayKitScreen {
     var nativeSlowTaskSubmit: NativeGameSubmit? {
         // MP footer: `wx:elif="{{daysLeft > 0}}"` keeps the disabled 明天再来 even after a claim while days remain.
         if raw["claimed"].bool == true {
-            guard raw["started"].bool == true, nativeSlowDaysLeft > 0 else { return nil }
+            guard raw["started"].bool == true, (nativeSlowDaysLeft ?? 0) > 0 else { return nil }
             return nativeSubmit("CLAIM_SLOW_TASK", [:], valid: false, title: Text("playkit.slow.waitCta"),
                                 identifier: "playkit.slowTask.wait")
         }
         if raw["started"].bool == true {
             // MP: while days remain the footer keeps a disabled 明天再来 button instead of disappearing.
-            if nativeSlowDaysLeft > 0 {
+            if nativeSlowDaysLeft != 0 {
                 return nativeSubmit("CLAIM_SLOW_TASK", [:], valid: false, title: Text("playkit.slow.waitCta"),
                                     identifier: "playkit.slowTask.wait")
             }

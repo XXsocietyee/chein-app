@@ -122,6 +122,9 @@ struct PlayThemeMusicKey: Equatable {
     /// P-056: the stop whose hint ladder is open over the run map.
     @State private var cityHintNode: CityOrientationHintTarget?
     @State private var cityEndDialog = false
+    /// 结束 did not go through.
+    @State private var runEndLine: String?
+    @State private var endingRun = false
     /// Native r2 route page: the chapter whose reader is pushed (Continue or a chapter row).
     @State private var nr2ReaderChapter: Int?
     /// G11 §6.10: fires the edge glow in the route's look colour when a station is completed.
@@ -1289,6 +1292,7 @@ struct PlayThemeMusicKey: Equatable {
                 .accessibilityIdentifier("playx.overview")
             }
         }
+        .cyToast(verbatimMessage: $runEndLine)
         .environment(\.cityOrientationTeamsSink, { teams in cityTeams = teams })
         // r17-L16 heads-up layer: arrival punches stay closed while the passenger check pauses triggers.
         .onChange(of: headsUp.triggersPaused) { _, _ in cityPunchNode = nil }
@@ -1350,8 +1354,21 @@ struct PlayThemeMusicKey: Equatable {
     /// MP `_finishRun` (index.js:1596-1600): ending the run hands over to the finish screen. The finish view already
     /// words a run that is not all done (`finishResultKey`).
     private func endRunAndOpenFinish() async {
+        // A second hold while the first one is still saving says nothing: the first one answers.
+        guard !endingRun else { return }
+        endingRun = true; defer { endingRun = false }
+        let owner = model.identity
         await model.endRun(now: ProcessInfo.processInfo.systemUptime, savedAt: Self.milliseconds)
-        guard model.clock.phase == .ended, model.hasCurrentMediaSnapshot else { return }
+        // Signed out meanwhile, or another run is on screen: this answer belongs to nobody here.
+        guard model.identity == owner else { return }
+        guard model.clock.phase == .ended else {
+            // Offline, or another run record is still being saved: the run goes on, and the page says so.
+            let line = appLocalized("playx.run.end.failed", locale: locale)
+            runEndLine = line
+            PlayStationAnnouncement.post(line)
+            return
+        }
+        guard model.hasCurrentMediaSnapshot else { return }
         finishShownFor = model.identity; finishScreen = true
     }
     /// design-r2-play P1: metres to the current stop, so the paused peek leads with a real value instead of "—".
@@ -1445,6 +1462,7 @@ struct PlayThemeMusicKey: Equatable {
     private var orientationContent: some View {
         CYMapScaffold(detent: .medium, map: { PlayStoryMapGround(snapshot: model.snapshot).ignoresSafeArea() }, controls: { runHeader }, floating: { runFloating },
                       panel: { orientationList })
+        .cyToast(verbatimMessage: $runEndLine)
     }
     /// The one current stop of a live run, for the play HUD (401:4731). nil while branches are a choice, before the
     /// read is current, after the run ends, or when the run is unresolved: then the floating area is the run primary.
@@ -1951,7 +1969,8 @@ private struct RecordedAdvancedRestoreKey: Equatable {
     @State private var rejectionText: String?
     /// 「我已到达」 on the existing completion channel. One when-in-use fix; no continuous roam.
     @State private var arrival: PlayArrivalService?
-    @State private var continuedWithoutPhoto = false
+    /// The running question whether this stop wants a check.
+    @State private var checkAsk = PlayCheckAsk()
     // games-1223 #2/#4: the server check and the guard appeal draw no row until they load, so their loaders (and the
     // appeal's compose sheet) live on this view's stable list host, not on the rows.
     @Environment(\.playRuntimeGap) private var runtimeGap
@@ -2206,7 +2225,15 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 showReview = false
                 guard let review else { return }
                 self.review = nil // Consume before adaptive dismissal
-                Task { await model.submit(review) }
+                Task {
+                    await model.submit(review)
+                    // A review that no longer fits the run sends nothing and would keep 提交 closed: it opens again.
+                    if model.phase == .reviewing { model.cancelReview() }
+                    if let line = PlayUnsentLine.text(model.submitUnsent, locale: locale) {
+                        nodeToastMessage = line
+                        PlayStationAnnouncement.post(line)
+                    }
+                }
             }
         )
     }
@@ -2339,8 +2366,12 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 if let node {
                     await loadHelp(node: node)
                     if opensHelp, !helpOpenedOnce, helpEnabled { helpOpenedOnce = true; showHelpPanel = true }
-                    await journey?.probe(nodeDone: model.snapshot?.isDone(node) == true, arrived: reachedForCheck)
-                    guard !Task.isCancelled, self.node?.id == node.id, model.hasCurrentMediaSnapshot else { journey?.roleContent.close(); return }
+                    // A new route version starts this task again and cancels this one; the question itself goes on (`PlayCheckAsk`).
+                    await checkAsk.ask(for: journey, arrived: reachedForCheck) {
+                        await journey?.probe(nodeDone: model.snapshot?.isDone(node) == true, arrived: reachedForCheck)
+                    }
+                    guard !Task.isCancelled else { return } // The next task, or leaving the page, looks after the role content.
+                    guard self.node?.id == node.id, model.hasCurrentMediaSnapshot else { journey?.roleContent.close(); return }
                     await journey?.roleContent.load(expectedRunID: model.snapshot?.route?.sessionID, minimumStateVersion: model.snapshot?.route?.version)
                 } else { journey?.roleContent.close() }
             }
@@ -2409,6 +2440,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                                     .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: 0)
                             }
+                            .frame(minHeight: CYSpacing.minTouchTarget)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -2425,6 +2457,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                         .autocorrectionDisabled(true)
                         .textInputAutocapitalization(.never)
                         .onSubmit { submitFromKeyboard(context: context) }
+                        .frame(minHeight: CYSpacing.minTouchTarget)
                         .accessibilityIdentifier("playx.answer.field")
                 }
                 // kits.js `hintRow`: 要个提示 inside the task, directly under the answer; the ladder sheet stays.
@@ -2632,16 +2665,8 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 Text(LocalizedStringKey(mode.titleKey)).cyText(.bodyCompact).accessibilityIdentifier("playx.completion.mode")
             }
             // Without the kit runtime nothing could be recorded: no 不拍照，继续 that sends nothing.
-            if model.extras[node.id]?.photoCheckMode == "RECORD", advanced != nil {
-                Button("playkit.photo.continueWithout") {
-                    if case .success(let submission) = PlayPhotoRecordSubmission.validate(mode: "RECORD", imageURL: nil, textConfirmed: true, submitPhotoCheck: false) {
-                        continuedWithoutPhoto = true
-                        if let advanced { Task { await PlayKitInputContract.postRecord(submission, through: advanced) } }
-                    }
-                }
-                .cyText(.body)
-                .disabled(continuedWithoutPhoto)
-                .accessibilityIdentifier("playkit.photo.continueWithout")
+            if model.extras[node.id]?.photoCheckMode == "RECORD", let advanced {
+                PlayContinueWithoutPhoto(advanced: advanced)
             }
             if node.validationMethod == 2, let requirement = node.photoRequirement, !requirement.isEmpty {
                 Text(verbatim: requirement)
@@ -2767,6 +2792,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                     Text("playx.hints.requestCount \(max(1, extra.usedHints.count)) \(count)")
                 }
             }
+            .frame(minHeight: CYSpacing.minTouchTarget)
             .disabled(!model.canWrite || (extra.puzzleScoring != true && extra.hintCost == nil))
             .accessibilityIdentifier("playx.hints.request")
             // K40 J-09b: the legacy ladder's 揭晓答案. The server help ladder (ANSWER → help/use) replaces this
@@ -2781,6 +2807,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 } label: {
                     Text("playx.hints.revealGiveUp")
                 }
+                .frame(minHeight: CYSpacing.minTouchTarget)
                 .disabled(!model.canWrite)
                 .accessibilityIdentifier("playx.hints.reveal")
             }
@@ -2890,6 +2917,111 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             refusal = reason
             nodeToastMessage = PlayReviewRefusalRow.text(reason, locale: locale)
         }
+    }
+}
+
+/// The question whether a stop wants a check (QA-482), kept apart from the page's task. That task starts again whenever
+/// the route version changes, and the coordinator counts a question as asked when it starts: a cancelled request left the
+/// stop without its check until the page was opened again. Here a question in flight is waited for, not asked again;
+/// only the arrival replaces it, because the server offers no check before.
+@MainActor final class PlayCheckAsk {
+    private struct Running { let id: UUID; let owner: ObjectIdentifier; let arrived: Bool; let request: Task<Void, Never> }
+    private var running: Running?
+
+    func ask(for check: AnyObject?, arrived: Bool, _ probe: @escaping @MainActor () async -> Void) async {
+        guard let check else { return }
+        let owner = ObjectIdentifier(check)
+        while let current = running, current.owner == owner, current.arrived || !arrived {
+            await current.request.value
+            if running?.id == current.id { running = nil }
+        }
+        // Only the newest page task asks; an answered question is not repeated by the coordinator.
+        guard !Task.isCancelled else { return }
+        running?.request.cancel()
+        let next = Running(id: UUID(), owner: owner, arrived: arrived, request: Task { await probe() })
+        running = next
+        await next.request.value
+        if running?.id == next.id { running = nil }
+    }
+}
+
+/// What the stop page says when a confirmed submission never left the phone. Nil: it went out, or the page says why already.
+enum PlayUnsentLine {
+    static func text(_ unsent: PlayExperienceError?, locale: Locale) -> String? {
+        switch unsent {
+        case nil, .unauthorized?, .rejected?: return nil
+        case .unknownResult?, .malformed?: return appLocalized("playkit.error.network", locale: locale)
+        // The only input checked this late is the position (`PlayExperienceCoordinator.submit`).
+        case .invalidAction?:
+            return String(localized: LocalizedStringResource("location.unusable", table: "PlayRecovery", locale: locale))
+        default: return appLocalized("orientScore.notice.notSent", locale: locale)
+        }
+    }
+}
+
+/// 不拍照，继续 on the stop page: the same record the photo page sends. It reads the game's own state, so it shows 没拍照，已继续
+/// only after the server recorded it, and an open request is checked and then repeated with its own key.
+@MainActor struct PlayContinueWithoutPhoto: View {
+    enum Step: Equatable { case hidden, offer, sending, check, retry, refused, done }
+    let advanced: PlayAdvancedCoordinator
+    @State private var asked = false
+
+    /// `own`: the open request is this one. `asked`: this page sent it.
+    static func step(phase: String, canInteract: Bool, own: Bool, asked: Bool, recorded: Bool) -> Step {
+        if recorded { return .done }
+        if own {
+            switch phase {
+            case "unknown": return .check
+            case "retryable": return .retry
+            case "submitting", "loading": return .sending
+            default: return .hidden // Signed out or the run changed: the page above says so.
+            }
+        }
+        if canInteract { return .offer }
+        guard asked else { return .hidden }
+        return phase == "submitting" || phase == "loading" ? .sending : phase == "rejected" ? .refused : .hidden
+    }
+
+    private var step: Step {
+        Self.step(phase: advanced.phase, canInteract: advanced.canInteract,
+                  own: advanced.pending?.action == PlayKitInputContract.recordAction, asked: asked,
+                  recorded: advanced.state?.playKit["photoCheck"]["passed"].bool == true)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            switch step {
+            case .hidden: EmptyView()
+            case .offer, .sending:
+                button("playkit.photo.continueWithout", identifier: "playkit.photo.continueWithout") {
+                    guard case .success(let submission) = PlayPhotoRecordSubmission.validate(mode: "RECORD", imageURL: nil, textConfirmed: true, submitPhotoCheck: false) else { return }
+                    asked = true
+                    Task { await PlayKitInputContract.postRecord(submission, through: advanced) }
+                }
+                .disabled(step == .sending)
+                if step == .sending { ProgressView().accessibilityLabel(Text("playx.phase.submitting")) }
+            case .check:
+                Text("playkit.pendingBoundary").cyText(.bodyCompact)
+                button("playkit.reconcile", identifier: "playkit.photo.continueWithout.check") { Task { await advanced.recover() } }
+            case .retry:
+                Text("playkit.pendingBoundary").cyText(.bodyCompact)
+                button("playkit.retryExact", identifier: "playkit.photo.continueWithout.retry") { Task { await advanced.retryExact() } }
+            case .refused:
+                if let issue = advanced.issue { PlayExperienceIssueView(issue: issue) }
+                button("playx.refresh", identifier: "playkit.photo.continueWithout.refresh") { Task { await advanced.refreshAuthoritative() } }
+            case .done:
+                let without = advanced.state?.playKit["photoCheck"]["textConfirmed"].bool == true
+                Label(LocalizedStringKey(without ? "playkit.photo.verdict.textConfirmed" : "playkit.photo.verdict.recorded"), systemImage: "checkmark.circle").cyText(.body)
+                    .accessibilityIdentifier("playkit.photo.continueWithout.done")
+            }
+        }
+    }
+
+    /// Its own button style: with the automatic one a tap anywhere on the list row pressed it.
+    private func button(_ title: LocalizedStringKey, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.cy(.secondary))
+            .accessibilityIdentifier(identifier)
     }
 }
 

@@ -43,7 +43,8 @@ extension PlayKitScreen {
         case .mixer:
             NativeGameMixerKit(segment: raw, enabled: enabled, busy: model.phase == "submitting", mediaScope: mediaScope,
                 cooldownLeft: cooldownBlocksSubmit ? cooldown.left : 0,
-                makeAudio: makeAudio, onDirty: { dirty = true }, requestReview: nativePrepare, publish: { nativeChildSubmit = $0 })
+                makeAudio: makeAudio, onDirty: { dirty = true }, requestReview: nativePrepare, publish: { nativeChildSubmit = $0 },
+                reload: nativeReload)
                 .id(childReset)
         default: EmptyView()
         }
@@ -334,9 +335,13 @@ enum NativeScratchQuarter {
     }
 
     private var threshold: Double { CYScratchProgressTracker.clampThreshold(segment["threshold"].double) }
+    /// The cover is off: the server has the reveal, or the player scratched it here.
     private var isRevealed: Bool { revealed || tracker.revealed }
+    /// Scratched here, not with the server and nothing on its way (cancelled or failed): the button sends it again.
+    private var unsent: Bool { tracker.revealed && !revealed && enabled && !busy }
+    private var openText: LocalizedStringKey { unsent ? "playkit.scratch.notSubmitted" : "playkit.scratch.revealedPlaceholder" }
     private var coverLabel: String? { segment["coverLabel"].text.flatMap { $0.isEmpty ? nil : $0 } }
-    private var publishKey: String { "\(enabled)|\(busy)|\(isRevealed)" }
+    private var publishKey: String { "\(enabled)|\(busy)|\(revealed)|\(tracker.revealed)" }
 
     /// Brushed iridescent pearl-silver / champagne-gold metallic foil palette using DesignSystem tokens.
     private static var foilStops: [Gradient.Stop] {
@@ -399,7 +404,7 @@ enum NativeScratchQuarter {
             .listRowBackground(Color.clear)
             .animation(reduceMotion ? nil : .smooth, value: isRevealed)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(isRevealed ? Text("playkit.scratch.revealedPlaceholder")
+            .accessibilityLabel(isRevealed ? Text(openText)
                                 : Text(verbatim: coverLabel ?? appLocalized("playkit.scratch.coverPrompt", locale: .current)))
             .accessibilityIdentifier("playkit.scratchCard.surface")
         }
@@ -414,8 +419,9 @@ enum NativeScratchQuarter {
             if let prizeText = segment["prizeText"].text, !prizeText.isEmpty {
                 Text(verbatim: prizeText).font(.title3.bold()).multilineTextAlignment(.center)
                     .accessibilityIdentifier("playkit.scratchCard.prize")
+                if unsent { Text(openText).font(.footnote).foregroundStyle(.secondary) }
             } else {
-                Text("playkit.scratch.revealedPlaceholder").foregroundStyle(.secondary)
+                Text(openText).foregroundStyle(.secondary)
                     .accessibilityIdentifier("playkit.scratchCard.placeholder")
             }
             if let url = segment["revealImageUrl"].text, !url.isEmpty {
@@ -551,13 +557,13 @@ enum NativeScratchQuarter {
     }
 
     private var primaryAction: NativeGameSubmit? {
-        guard !isRevealed else { return nil }
-        return NativeGameSubmit(title: Text("playkit.scratch.revealDirect"), enabled: enabled, busy: busy,
+        // Only the server's receipt ends the card; until then the same reveal can be sent (again).
+        guard !revealed else { return nil }
+        return NativeGameSubmit(title: Text(tracker.revealed ? "playkit.review" : "playkit.scratch.revealDirect"), enabled: enabled, busy: busy,
                                 identifier: "playkit.scratchCard.revealDirect",
                                 action: {
-                                    if tracker.revealAll() {
-                                        requestReview("SUBMIT_SCRATCH_CARD", ["progress": .number(1.0)], {})
-                                    }
+                                    if !tracker.revealed { _ = tracker.revealAll() }
+                                    requestReview("SUBMIT_SCRATCH_CARD", ["progress": .number(max(threshold, tracker.progress))], {})
                                 })
     }
 }
