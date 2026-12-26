@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Personal backpack keeps the existing read projection and adds explicit native review.
 /// TEAM, trade, plans and chapter actions remain outside this page. ZEROHP-r11-1: the SOLO ZERO_HP_SYNC is here.
@@ -11,6 +12,10 @@ import SwiftUI
     var externalGamesEnabled: Bool = false
     /// G8 tools_popups #33 (MP theme-backpack.wxml:32 查看本局结果 when `themeBag.result`): the run's result page. Nil hides it.
     var resultDestination: (() -> AnyView)? = nil
+    /// Opens a stop on the play page (its `selectedNode`). Nil draws no 打开任务 button.
+    var openStop: ((Int) -> Void)? = nil
+    /// The play page's picture reader (approved hosts only). Nil shows how many pictures a clue has.
+    var imageReader: (any RetainedPublicImageReading)? = nil
     @State private var tab = Tab.items
     @State private var defaultExternalGameStore = ExternalGameStore()
     @Environment(\.locale) private var locale
@@ -68,7 +73,7 @@ import SwiftUI
             }
             if !team.active, let actions = model.actions { actionStatus(actions) }
             if !team.active, let bag = model.displayedBackpack { content(bag) }
-            PlayTeamBackpackSections(page: team, hidesFailure: personalFailed || model.displayedBackpack?.isTeam != true)
+            PlayTeamBackpackSections(page: team, hidesFailure: personalFailed || model.displayedBackpack?.isTeam != true, imageReader: imageReader)
         }.cyGroupedSurface()
         .modifier(PlayTeamBackpackHost(page: team))
         .cyMotion(.smooth, value: model.phase)
@@ -99,6 +104,10 @@ import SwiftUI
         }
         .cySheet(item: $selection, onDismiss: { discardQuantities = [:]; actionError = nil }) { choice in
             actionReview(choice)
+                .cyDomainSheet(detents: [.half, .full])
+        }
+        .cySheet(item: taskChoice) { choice in
+            PlayThemeTaskChoiceSheet(choice: choice, offered: (gameplay ?? liveGameplay)?.actionRows.contains(choice.row) == true) { confirmChoice($0) }
                 .cyDomainSheet(detents: [.half, .full])
         }
         .cySheet(item: $inspectedItem) { item in
@@ -246,11 +255,7 @@ import SwiftUI
                     if clue.content == nil, !clue.blocks.contains(where: { $0.text != nil || $0.imageCount > 0 }) {
                         Text(copy("暂无可显示的内容", "Nothing to show yet")).cyText(.meta).foregroundStyle(.secondary)
                     }
-                    ForEach(Array(clue.blocks.enumerated()), id: \.offset) { _, block in
-                        if let source = block.source { Text(verbatim: source).cyText(.meta).foregroundStyle(.secondary) }
-                        if let text = block.text { Text(verbatim: text).textSelection(.enabled) }
-                        if block.imageCount > 0 { Text("playx.backpack.clueImages \(block.imageCount)").cyText(.meta) }
-                    }
+                    PlayClueBlocks(blocks: clue.blocks, reader: imageReader)
                 }
                 .accessibilityIdentifier("playx.backpack.clue")
             }
@@ -285,12 +290,53 @@ import SwiftUI
         }
     }
 
-    /// The task actions this page can carry out. Opening the task's stop, and choosing a cost or an outcome, have no
-    /// screen here yet: `tapGameplayAction` only notes them, so no button is drawn for them.
-    static func runsHere(_ row: PlayThemeGameplayActionRow) -> Bool {
-        if ["OPEN_QUEST", "OPEN_OPERATION"].contains(row.operation) { return false }
-        if row.operation == "QUEST_RESOLVE", !row.choices.isEmpty { return false }
-        return row.frozenIndex >= 0 || row.costOptions.isEmpty
+    /// A row whose action only opens the task's stop. It is never sent to the server.
+    static func opensStop(_ row: PlayThemeGameplayActionRow) -> Bool { ["OPEN_QUEST", "OPEN_OPERATION"].contains(row.operation) }
+
+    /// The task actions this page can carry out. A stop opens only when the host passed `openStop` and the row names one.
+    static func runsHere(_ row: PlayThemeGameplayActionRow, opensStops: Bool) -> Bool {
+        opensStop(row) ? opensStops && row.nodeId != nil : true
+    }
+
+    private var taskChoice: Binding<PlayThemeTaskChoice?> {
+        Binding(get: { (gameplay ?? liveGameplay).flatMap { PlayThemeTaskChoice(waitingOn: $0) } }, set: { value in
+            guard value == nil, let gameplay = gameplay ?? liveGameplay else { return }
+            gameplay.questChoice = nil; gameplay.costChoice = nil
+        })
+    }
+
+    private func tapTask(_ row: PlayThemeGameplayActionRow, index: Int, gameplay: PlayThemeGameplayCoordinator) {
+        if Self.opensStop(row) {
+            if let nodeID = row.nodeId { openStop?(nodeID) }
+            return
+        }
+        // An unconfirmed command is sent again as it was, so no new choice is asked for.
+        guard gameplayFlow.pendingCommand == nil else {
+            Task { await gameplayFlow.retry(client: runtimeGap?.client()) { await taskApplied($0, gameplay: gameplay) } }
+            return
+        }
+        let tap = gameplay.tapGameplayAction(index: index)
+        guard let operation = tap.immediateOperation, let content = tap.contentId else { return }
+        startTask(.init(operation: operation, contentID: content, costOption: tap.costOption, choiceKey: tap.choiceKey), gameplay: gameplay)
+    }
+
+    private func confirmChoice(_ key: String) {
+        guard let gameplay = gameplay ?? liveGameplay, let command = PlayThemeTaskChoice.confirm(key, on: gameplay) else { return }
+        startTask(command, gameplay: gameplay)
+    }
+
+    private func startTask(_ command: PlayThemeTaskChoice.Command, gameplay: PlayThemeGameplayCoordinator) {
+        Task {
+            await gameplayFlow.start(operation: command.operation, contentID: command.contentID, costOption: command.costOption,
+                                     choiceKey: command.choiceKey, view: gameplay.rawView, client: runtimeGap?.client(),
+                                     applied: { await taskApplied($0, gameplay: gameplay) })
+        }
+    }
+
+    private func taskApplied(_ receipt: PlayWireValue, gameplay: PlayThemeGameplayCoordinator) async {
+        gameplay.applyView(receipt)
+        await model.refresh()
+        await syncLiveGameplay()
     }
 
     @ViewBuilder private func gameTabContent(_ gameplay: PlayThemeGameplayCoordinator) -> some View {
@@ -336,15 +382,10 @@ import SwiftUI
                         }
                         if !row.proofText.isEmpty { Text(verbatim: row.proofText).cyText(.caption).foregroundStyle(.secondary) }
                         if !row.chargeNote.isEmpty { Text(verbatim: row.chargeNote).cyText(.caption).foregroundStyle(.secondary) }
-                        if Self.runsHere(row) {
-                            Button(row.actionLabel) {
-                                let tap = gameplay.tapGameplayAction(index: idx)
-                                if let operation = tap.immediateOperation, let content = tap.contentId, self.gameplay == nil {
-                                    Task { await gameplayFlow.start(operation: operation, contentID: content, costOption: tap.costOption,
-                                        choiceKey: tap.choiceKey, view: gameplay.rawView, client: runtimeGap?.client(),
-                                        applied: { receipt in gameplay.applyView(receipt); await model.refresh(); await syncLiveGameplay() }) }
-                                }
-                            }
+                        if Self.runsHere(row, opensStops: openStop != nil) {
+                            Button(row.actionLabel) { tapTask(row, index: idx, gameplay: gameplay) }
+                            .frame(minHeight: CYSpacing.minTouchTarget)
+                            .accessibilityIdentifier("playx.backpack.task.\(row.id)")
                             .disabled(!row.enabled || gameplayFlow.busy)
                             .accessibilityLabel(Text(verbatim: appJoinedPair(row.actionLabel, row.title, locale: locale)))
                         }
@@ -357,8 +398,8 @@ import SwiftUI
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier("playx.backpack.noTasks")
         }
-        if self.gameplay == nil { PlayThemeGameplayFlowSection(flow: gameplayFlow, view: gameplay.rawView, client: { runtimeGap?.client() },
-            applied: { receipt in gameplay.applyView(receipt); await model.refresh(); await syncLiveGameplay() }) }
+        PlayThemeGameplayFlowSection(flow: gameplayFlow, view: gameplay.rawView, client: { runtimeGap?.client() },
+                                     applied: { await taskApplied($0, gameplay: gameplay) })
         if !gameplay.plans.isEmpty {
             Section(copy("共同计划", "Shared Plans")) {
                 ForEach(gameplay.plans) { plan in
@@ -713,6 +754,220 @@ import SwiftUI
         case .text(let text): return Text(verbatim: text)
         case .carried: return Text("playx.backpack.carriedSupply")
         }
+    }
+}
+
+/// A task that waits for the player's choice of outcome (`questChoice`) or cost (`costChoice`), as the server sent them.
+struct PlayThemeTaskChoice: Identifiable, Equatable {
+    struct Option: Identifiable, Equatable {
+        let id: Int
+        let key: String
+        let title: String
+        let details: [String]
+        let enabled: Bool
+    }
+    struct Command: Equatable {
+        let operation: String
+        let contentID: String
+        let costOption: Int?
+        let choiceKey: String?
+    }
+    let row: PlayThemeGameplayActionRow
+    let options: [Option]
+    let selected: String
+    let isOutcome: Bool
+    var id: String { row.id }
+
+    @MainActor init?(waitingOn gameplay: PlayThemeGameplayCoordinator) {
+        if let quest = gameplay.questChoice {
+            row = quest.row; selected = quest.selected; isOutcome = true
+            options = quest.row.choices.enumerated().map { index, item in
+                Option(id: index, key: item.choiceKey, title: item.label, details: [item.description, item.costText].filter { !$0.isEmpty },
+                       enabled: item.enabled && !item.choiceKey.isEmpty)
+            }
+        } else if let cost = gameplay.costChoice {
+            row = cost.row; selected = String(cost.selected); isOutcome = false
+            options = cost.row.costOptions.map { item in
+                Option(id: item.index, key: String(item.index), title: item.label,
+                       details: [item.amountText, item.affordable ? "" : item.shortfallText].filter { !$0.isEmpty }, enabled: item.affordable)
+            }
+        } else { return nil }
+    }
+
+    /// Takes the waiting choice off the coordinator once: a second tap finds nothing to send.
+    @MainActor static func confirm(_ key: String, on gameplay: PlayThemeGameplayCoordinator) -> Command? {
+        guard let choice = PlayThemeTaskChoice(waitingOn: gameplay), gameplay.actionRows.contains(choice.row),
+              choice.options.contains(where: { $0.key == key && $0.enabled }) else { return nil }
+        if choice.isOutcome {
+            gameplay.selectQuestChoice(key)
+            return gameplay.confirmQuestChoice().map { Command(operation: $0.operation, contentID: $0.contentId, costOption: nil, choiceKey: $0.choiceKey) }
+        }
+        guard let index = Int(key) else { return nil }
+        gameplay.selectCostOption(index)
+        return gameplay.confirmCostChoice().map { Command(operation: $0.operation, contentID: $0.contentId, costOption: $0.costOption, choiceKey: nil) }
+    }
+}
+
+@MainActor private struct PlayThemeTaskChoiceSheet: View {
+    let choice: PlayThemeTaskChoice
+    /// False once a newer read changed the task under the open sheet.
+    let offered: Bool
+    let confirm: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var selected: String
+
+    init(choice: PlayThemeTaskChoice, offered: Bool, confirm: @escaping (String) -> Void) {
+        self.choice = choice; self.offered = offered; self.confirm = confirm
+        _selected = State(initialValue: choice.selected)
+    }
+
+    private var canConfirm: Bool { offered && choice.options.contains { $0.key == selected && $0.enabled } }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: CYDS.Space.section) {
+                    Text(verbatim: choice.row.title).cyText(.cardTitle).accessibilityAddTraits(.isHeader)
+                    LiquidFormSection { ForEach(choice.options) { optionRow($0) } }
+                    if !offered {
+                        Text("playx.backpack.choice.changed").foregroundStyle(CYColor.dangerText)
+                            .accessibilityIdentifier("playx.backpack.choice.changed")
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x4)
+            }
+            .cyLiquidCanvas()
+            .cyBottomCTA {
+                Button("playx.backpack.choice.confirm") { confirm(selected) }
+                    .buttonStyle(CYDSButtonStyle(kind: .primary))
+                    .disabled(!canConfirm)
+                    .accessibilityIdentifier("playx.backpack.choice.confirm")
+            }
+            .navigationTitle(Text(choice.isOutcome ? "playx.backpack.choice.outcome" : "playx.backpack.choice.cost"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("action.cancel") { dismiss() }.accessibilityIdentifier("playx.backpack.choice.cancel")
+                }
+            }
+        }
+    }
+
+    private func optionRow(_ option: PlayThemeTaskChoice.Option) -> some View {
+        let isSelected = option.enabled && option.key == selected
+        return Button { selected = option.key } label: {
+            HStack(spacing: CYSpacing.sm) {
+                VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                    Text(verbatim: option.title).cyText(.bodyMedium)
+                    ForEach(Array(option.details.enumerated()), id: \.offset) { _, line in
+                        Text(verbatim: line).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle").accessibilityHidden(true)
+            }
+            .foregroundStyle(option.enabled ? CYColor.textPrimary : CYColor.textTertiary)
+            .frame(minHeight: CYSpacing.minTouchTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!option.enabled || !offered)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("playx.backpack.choice.\(option.id)")
+    }
+}
+
+/// The texts and pictures of a clue, on the personal and the team backpack.
+@MainActor struct PlayClueBlocks: View {
+    let blocks: [PlayThemeBackpack.Clue.Block]
+    let reader: (any RetainedPublicImageReading)?
+    var body: some View {
+        ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
+            if let source = block.source { Text(verbatim: source).cyText(.meta).foregroundStyle(.secondary) }
+            if let text = block.text { Text(verbatim: text).textSelection(.enabled) }
+            if !block.images.isEmpty {
+                if let reader, reader.enabled { PlayCluePictures(sources: block.images, reader: reader) }
+                else { Text("playx.backpack.clueImages \(block.imageCount)").cyText(.meta) }
+            }
+        }
+    }
+}
+
+@MainActor private struct PlayCluePictures: View {
+    let sources: [String]
+    let reader: any RetainedPublicImageReading
+    @State private var opened: Opened?
+    private struct Opened: Identifiable { let id: Int }
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: CYSpacing.sm)], spacing: CYSpacing.sm) {
+            ForEach(Array(sources.enumerated()), id: \.offset) { index, raw in
+                PlayCluePicture(raw: raw, position: Text("carousel.position \(index + 1) \(sources.count)"), reader: reader) { opened = Opened(id: index) }
+            }
+        }
+        .cyFullScreenCover(item: $opened) { picture in
+            NativeMediaGallery(snapshot: .init(sources: sources, selectedIndex: picture.id), titleKey: "playx.backpack.tab.clues", reader: reader)
+        }
+    }
+}
+
+@MainActor private struct PlayCluePicture: View {
+    let raw: String
+    let position: Text
+    let reader: any RetainedPublicImageReading
+    let open: () -> Void
+    @State private var image: UIImage?
+    @State private var loadedRaw: String?
+    @State private var failed = false
+    @State private var attempt = 0
+    private struct Request: Hashable { let raw: String; let attempt: Int }
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous).fill(CYColor.bgElevated)
+            if let image, loadedRaw == raw {
+                Button(action: open) {
+                    Image(uiImage: image).resizable().scaledToFit()
+                        .frame(maxWidth: .infinity, minHeight: 96, maxHeight: 160).contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text("media.destination.openImage"))
+                .accessibilityValue(position)
+                .accessibilityIdentifier("playx.backpack.cluePicture")
+            } else if failed {
+                Button { attempt += 1 } label: {
+                    VStack(spacing: CYSpacing.xs) {
+                        Image(systemName: "photo").accessibilityHidden(true)
+                        Text("media.destination.failed")
+                        Text("action.retry").underline()
+                    }
+                    .cyText(.meta).foregroundStyle(CYColor.textSecondary).multilineTextAlignment(.center)
+                    .padding(CYSpacing.xs)
+                    .frame(maxWidth: .infinity, minHeight: 96).contentShape(Rectangle())
+                }
+                .accessibilityValue(position)
+                .accessibilityIdentifier("playx.backpack.cluePicture.retry")
+            } else {
+                ProgressView().accessibilityLabel(Text("square.imageLoading"))
+            }
+        }
+        // Each picture takes its own tap; a List would give the whole row to the first button.
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, minHeight: 96)
+        .clipShape(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+        .task(id: Request(raw: raw, attempt: attempt)) { await load() }
+    }
+
+    private func load() async {
+        if image != nil, loadedRaw == raw { return }
+        image = nil; failed = false
+        guard let url = URL(string: raw) else { failed = true; return }
+        do {
+            let clean = try RetainedImageSanitizer.sanitize(try await reader.image(url: url))
+            try Task.checkCancellation()
+            guard let decoded = UIImage(data: clean.jpeg) else { failed = true; return }
+            loadedRaw = raw; image = decoded
+        } catch { if !Task.isCancelled { failed = true } }
     }
 }
 
