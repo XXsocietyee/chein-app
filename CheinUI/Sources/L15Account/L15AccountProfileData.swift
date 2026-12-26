@@ -156,6 +156,26 @@ public enum L15AWriteResult: Sendable, Equatable {
     case unknown
 }
 
+/// What the server says about a nickname before it is saved.
+public enum L15ANicknameCheck: Sendable, Equatable {
+    case available
+    case taken
+    case invalid
+    /// No answer: nothing is known about the name.
+    case failed
+}
+
+/// Free nicknames the server offers; `cursor` asks for the next ones.
+public struct L15ANicknameSuggestions: Sendable, Equatable {
+    public var names: [String]
+    public var cursor: Int?
+
+    public init(names: [String], cursor: Int?) {
+        self.names = names
+        self.cursor = cursor
+    }
+}
+
 /// Which profile picture a photo replaces or adds (头像 / 探索作品 / 联系二维码).
 public enum L15AMediaKind: String, Sendable, Equatable {
     case avatar
@@ -260,6 +280,12 @@ public struct L15AStagedPhotos: Sendable, Equatable {
     /// No 联系二维码 after the next 保存: neither the saved one nor an upload waiting.
     func stageContactQRRemoval() async -> L15AWriteResult
 
+    /// Whether nicknames can be checked in this session. False: no check and no suggestions are shown.
+    var checksNicknames: Bool { get }
+    func checkNickname(_ name: String) async -> L15ANicknameCheck
+    /// Free names like `name`; nil when none came.
+    func nicknameSuggestions(for name: String, after cursor: Int?) async -> L15ANicknameSuggestions?
+
     /// `preferenceIDs == nil` keeps the stored preferences unchanged. Staged photos are saved with it.
     func saveProfile(name: String, intro: String, preferenceIDs: [Int]?) async -> L15AWriteResult
 
@@ -276,6 +302,9 @@ public struct L15AStagedPhotos: Sendable, Equatable {
 }
 
 public extension L15AccountProfileData {
+    var checksNicknames: Bool { false }
+    func checkNickname(_ name: String) async -> L15ANicknameCheck { .failed }
+    func nicknameSuggestions(for name: String, after cursor: Int?) async -> L15ANicknameSuggestions? { nil }
     func stageWorkPictures(shown: [String], keeping: [Int], uploads: [Int]) async -> L15AWriteResult { .notSent }
     func stageContactQRRemoval() async -> L15AWriteResult { .notSent }
     func phoneLinkOffered() async -> Bool { false }

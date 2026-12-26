@@ -283,6 +283,40 @@ import SwiftUI
         }
     }
 
+    // MARK: 昵称
+
+    /// Core gives the reader only while the app holds a nickname read approval for this member.
+    var checksNicknames: Bool {
+        session?.profileNicknameReader?.isConfigured == true
+    }
+
+    func checkNickname(_ name: String) async -> L15ANicknameCheck {
+        guard let reader = session?.profileNicknameReader else { return .failed }
+        do {
+            switch try await reader.check(name) {
+            case .available: return .available
+            case .taken: return .taken
+            case .invalid: return .invalid
+            }
+        } catch {
+            return .failed
+        }
+    }
+
+    /// The server gives one name for each cursor; three make a batch, as in the old editor.
+    func nicknameSuggestions(for name: String, after cursor: Int?) async -> L15ANicknameSuggestions? {
+        guard let reader = session?.profileNicknameReader else { return nil }
+        var names: [String] = []
+        var next: Int? = cursor
+        for _ in 0..<3 {
+            guard let offer = try? await reader.suggest(name, cursor: next) else { break }
+            if !names.contains(offer.nickname) { names.append(offer.nickname) }
+            next = offer.cursor
+            if next == nil { break }
+        }
+        return names.isEmpty ? nil : L15ANicknameSuggestions(names: names, cursor: next)
+    }
+
     // MARK: 头像 / 探索作品 / 联系二维码 uploads
 
     func pickPhoto(kind: L15AMediaKind) async -> L15APickResult {

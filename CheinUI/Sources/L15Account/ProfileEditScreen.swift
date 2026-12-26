@@ -1564,6 +1564,7 @@ private struct ProfileLine: View {
 struct ProfileKitForm: View {
     @EnvironmentObject private var hub: AccountHub
     @StateObject private var presence = AccountPagePresence()
+    @StateObject private var checker = NicknameChecker()
     let state: String
     let params: [String: String]
     @State private var nick = ""
@@ -1618,12 +1619,50 @@ struct ProfileKitForm: View {
     private var nickError: CheinCopy? {
         if let takenName, takenName == trimmed { return refusal }
         guard !trimmed.isEmpty else { return nil }
-        if trimmed.contains(where: { "<>{}\\".contains($0) }) {
+        if usesRefusedSigns {
             return C("昵称只能用文字、数字和 _ # - . · 空格", "Nicknames can only use letters, numbers, _ # - . · and spaces")
         }
-        // Live: the server decides whether a nickname is taken when 保存 is tapped.
+        switch checked {
+        case .taken: return Self.takenCopy
+        case .invalid: return L15ALive.copy(.nameRefused(taken: false, message: nil))
+        case .idle, .checking, .available, .failed: break
+        }
+        // Live: the server's check above, and its last word when 保存 is tapped.
         if L15ALive.data == nil, AccountSample.takenNicknames.contains(trimmed), trimmed != original { return Self.takenCopy }
         return nil
+    }
+
+    private var usesRefusedSigns: Bool {
+        trimmed.contains(where: { "<>{}\\".contains($0) })
+    }
+
+    /// What the server said about the name in the field.
+    private var checked: NicknameChecker.State {
+        checker.name == trimmed ? checker.state : .idle
+    }
+
+    private var nicknameReads: NicknameChecker.Reads? {
+        guard let data = L15ALive.data, data.checksNicknames else { return nil }
+        return NicknameChecker.Reads(
+            check: { await data.checkNickname($0) },
+            suggest: { await data.nicknameSuggestions(for: $0, after: $1) }
+        )
+    }
+
+    private func checkNickname() {
+        let asks: Bool = trimmed != original && trimmed.count >= 2 && trimmed.count <= nickCap && !usesRefusedSigns
+        checker.typed(trimmed, reads: asks ? nicknameReads : nil)
+    }
+
+    /// No server rule stands behind the HTML's 30 天内可修改 3 次: live leaves it out.
+    private var nickHelp: String? {
+        guard L15ALive.data != nil else { return hub.text(C("30 天内可修改 3 次", "You can change it 3 times in 30 days")) }
+        switch checked {
+        case .checking: return hub.text(C("正在检查昵称是否可用…", "Checking the nickname…"))
+        case .available: return hub.text(C("这个昵称可以用", "This nickname is available"))
+        case .failed: return hub.text(C("暂时没查到昵称是否可用，可以重试或直接保存", "Couldn't check the nickname — retry or just save"))
+        case .idle, .taken, .invalid: return nil
+        }
     }
 
     private var ready: Bool {
@@ -1653,6 +1692,8 @@ struct ProfileKitForm: View {
         .onAppear(perform: seed)
         .onAppear { presence.appeared() }
         .onDisappear { presence.left() }
+        .onDisappear { checker.stop() }
+        .onChange(of: trimmed) { _, _ in checkNickname() }
         .task { await liveLoad() }
         .cheinSheet(isPresented: $citySheet, kind: .tall) {
             CheinSearchSheet(
@@ -1670,8 +1711,7 @@ struct ProfileKitForm: View {
         CheinTextField(
             hub.text(C("昵称", "Nickname")),
             text: $nick,
-            // No server rule stands behind the HTML's 30 天内可修改 3 次: live leaves it out.
-            helper: L15ALive.data == nil ? hub.text(C("30 天内可修改 3 次", "You can change it 3 times in 30 days")) : nil,
+            helper: nickHelp,
             limit: nickCap,
             rule: CheinFieldRule(minLength: 2, maxLength: nickCap),
             error: nickError.map(hub.text),
@@ -1679,6 +1719,18 @@ struct ProfileKitForm: View {
             focus: $nickFocus,
             onSubmit: { bioFocus = true }
         )
+        if checked == .failed {
+            Button { checker.recheck(reads: nicknameReads) } label: {
+                Text(hub.text(C("重新检查", "Recheck")))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(AccountPressStyle())
+        } else if checked == .taken, !checker.suggestions.isEmpty {
+            nicknameSuggestions
+        }
         CheinTextField(
             hub.text(C("个人介绍（选填）", "Bio (optional)")),
             text: $bio,
@@ -1700,6 +1752,43 @@ struct ProfileKitForm: View {
                 bioFocus = false
                 citySheet = true
             }
+        }
+    }
+
+    /// proto account.js M.inp.nick: a taken name brings free ones; 换一批 asks for others.
+    private var nicknameSuggestions: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(hub.text(C("可以用这些昵称", "You can use these nicknames")))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: CheinSpace.side)
+                Button {
+                    hub.pulse(.selection)
+                    Task { @MainActor in
+                        if await checker.more(reads: nicknameReads) { return }
+                        hub.say(C("加载失败，请稍后重试", "Couldn't load. Try again in a moment"), haptic: .warning)
+                    }
+                } label: {
+                    Text(hub.text(C("换一批", "Shuffle")))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(AccountPressStyle())
+                .disabled(checker.suggesting)
+                .opacity(checker.suggesting ? 0.38 : 1)
+            }
+            FlowChips(titles: checker.suggestions) { pick in
+                // The server's names may be longer than the counter; one it offers is never cut.
+                nickCap = max(nickCap, pick.count)
+                checker.picked(pick)
+                nick = pick
+                hub.pulse(.selection)
+            }
+            .padding(.horizontal, -CheinSpace.side)
         }
     }
 
@@ -1807,6 +1896,7 @@ struct ProfileKitForm: View {
     private func refuse(_ name: String, because reason: CheinCopy) {
         refusal = reason
         takenName = name
+        if reason == Self.takenCopy { checker.refused(name, reads: nicknameReads) }
         hub.pulse(.error)
     }
 

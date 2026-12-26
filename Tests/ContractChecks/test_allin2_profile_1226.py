@@ -105,5 +105,37 @@ class PhotosGivenUp(unittest.TestCase):
         self.assertIn("if staged.avatar != nil { hub.profile.avatarReview = true }", form)
 
 
+class NicknameCheck(unittest.TestCase):
+    def setUp(self) -> None:
+        self.page = read(L15 / "ProfileEditScreen.swift")
+        self.form = self.page[self.page.index("struct ProfileKitForm: View"):]
+
+    def test_the_form_asks_while_the_player_types(self) -> None:
+        self.assertIn(".onChange(of: trimmed) { _, _ in checkNickname() }", self.form)
+        self.assertIn("trimmed != original", func_body(self.form, "private func checkNickname()"))
+        self.assertIn('C("换一批", "Shuffle")', func_body(self.form, "private var nicknameSuggestions: some View"))
+
+    def test_an_old_answer_is_dropped(self) -> None:
+        model = read(L15 / "NicknameChecker.swift")
+        ask = func_body(model, "private func ask(")
+        self.assertEqual(ask.count("self.run == asked else { return }"), 2)
+        self.assertLess(ask.index("Task.sleep(for: pause)"), ask.index("await reads.check(text)"))
+        self.assertIn("run += 1", func_body(model, "private func restart("))
+
+    def test_a_failed_check_does_not_block_the_save(self) -> None:
+        error = func_body(self.form, "private var nickError: CheinCopy?")
+        self.assertIn("case .idle, .checking, .available, .failed: break", error)
+        ready = func_body(self.form, "private var ready: Bool")
+        self.assertNotIn("checker", ready)
+        self.assertNotIn("checked", ready)
+
+    def test_the_answers_come_from_the_core_reader_only(self) -> None:
+        live = read(LIVE)
+        self.assertIn("session?.profileNicknameReader?.isConfigured == true", func_body(live, "var checksNicknames: Bool"))
+        # The page never lends itself the read approval.
+        self.assertNotIn("ProfileNicknameReadApproval(", live)
+        self.assertIn("data.checksNicknames else { return nil }", func_body(self.form, "private var nicknameReads"))
+
+
 if __name__ == "__main__":
     unittest.main()
