@@ -116,5 +116,26 @@ class UnknownOrderStateTests(unittest.TestCase):
         self.assertIn('case .unknown: L13Copy.statusUnknown', fixtures)
 
 
+class LateAnswersTests(unittest.TestCase):
+    """(7) LATE L13-1 and L14-1."""
+
+    def test_entry_code_read_checks_for_cancel_before_any_toast(self):
+        source = read('CheinUI/Sources/L13Orders/TicketViews.swift')
+        issue = body(source, 'private func issueLive(announce: Bool = false) async {', '\n    }\n')
+        after = issue[issue.index('let result = await data.entryCode(ticketID: ticket.id)'):]
+        self.assertTrue(after.split('\n', 2)[2].strip().startswith('guard !Task.isCancelled else { return }'))
+        self.assertLess(after.index('guard !Task.isCancelled'), after.index('session.toast'))
+
+    def test_load_more_during_a_page_read_is_no_failure(self):
+        live = read('App/CheinDataL14WalletLive.swift')
+        fn = body(live, 'func l14Withdrawals(more: Bool) async -> CheinLoad<L14WalletWithdrawalPage> {', '\n    }\n')
+        more = fn[fn.index('if more {'):fn.index('} else {')]
+        self.assertEqual(more.count('if coordinator.phase == .loading { return .loading }'), 2)
+        self.assertLess(more.index('return .loading'), more.index('await coordinator.loadMore()'))
+        page = read('CheinUI/Sources/L14Wallet/L14Live.swift')
+        load_more = body(page, 'private func l14LoadMoreWithdrawals() async {', '\n    }\n')
+        self.assertIn('case .loading:\n            break', load_more)
+
+
 if __name__ == '__main__':
     unittest.main()
