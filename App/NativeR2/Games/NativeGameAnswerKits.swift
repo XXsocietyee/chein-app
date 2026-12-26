@@ -93,7 +93,7 @@ extension PlayKitScreen {
             }
         } else if raw["letterPool"] != .null {
             Section {
-                PlayKitQuestionLetterPoolView(segment: raw, revision: runtimeIdentity, enabled: enabled,
+                PlayKitQuestionLetterPoolView(segment: raw, revision: runtimeIdentity, enabled: enabled, submitBlocked: cooldownBlocksSubmit,
                     onDirty: { dirty = true }, requestReview: nativePrepare)
                     .id(childReset)
             }

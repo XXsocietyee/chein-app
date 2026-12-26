@@ -57,6 +57,7 @@ enum L19LiveMetric {
 extension L19LiveCopy {
     static let goOn = CheinCopy(zh: "继续", en: "Continue")
     static let errorTitle = CheinCopy(zh: "加载失败", en: "Couldn't load")
+    static let runErrorTitle = CheinCopy(zh: "本局加载失败", en: "Couldn't load this run")
     static let progress = CheinCopy(zh: "已点亮", en: "Lit")
     static let solved = CheinCopy(zh: "解开", en: "Solved")
     static let assisted = CheinCopy(zh: "提示完成", en: "With a hint")
@@ -498,14 +499,11 @@ struct L19LiveErrorPage: View {
                 VStack(spacing: L19StateMetric.gap) {
                     L19StateGlyph(icon: "exclamationmark.triangle")
                         .padding(.bottom, L19StateMetric.glyphBottom)
-                    L19Text(text: L19LiveCopy.errorTitle.text(lang), style: .title3, weight: .bold, align: .center)
+                    L19Text(text: L19LiveCopy.runErrorTitle.text(lang), style: .title3, weight: .bold, align: .center)
                         .accessibilityAddTraits(.isHeader)
                     L19Text(text: L19LiveCopy.failed.text(lang), style: .subhead, color: CheinColor.textSecondary, align: .center)
-                    VStack(spacing: CheinSpace.side) {
-                        CheinButton(L19Copy.reload.text(lang), haptic: .light, identifier: "play.live.reload", action: reload)
-                        CheinButton(L19Copy.back.text(lang), kind: .secondary, haptic: .light, action: back)
-                    }
-                    .padding(.top, L19StateMetric.actionTop)
+                    CheinButton(L19Copy.reload.text(lang), haptic: .light, identifier: "play.live.reload", action: reload)
+                        .padding(.top, L19StateMetric.actionTop)
                 }
                 .padding(.horizontal, L19StateMetric.side)
                 .padding(.top, L19StateMetric.top)

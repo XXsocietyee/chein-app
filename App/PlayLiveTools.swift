@@ -32,7 +32,7 @@ import QuestifyCore
         guard let snapshot = run.runtime?.snapshot else { return run.lastTools }
         run.look(session: session, snapshot: snapshot)
         let rows: [L19LiveTool?] = [
-            runTool(run), journalTool(snapshot), entryCodeTool(), leadTool(run), teamTool(run), trailTool(run), treeBookTool(snapshot), castTool(run), cluesTool(run), casebookTool(run),
+            runTool(run), journalTool(snapshot), entryCodeTool(), leadTool(run), teamTool(run), trailTool(run), treeBookTool(snapshot), castTool(run), cluesTool(run), thoughtsTool(run), casebookTool(run),
             journeyRewardsTool(run), backpackTool(run), storyTasksTool(run), teamBackpackTool(run), tradeTool(run), plansTool(run),
             characterTool(session, run), lifeTagsTool(run), recordTool(run), scoreTool(run, snapshot), leaderboardTool(run), contactTool(run), xmasCardTool(run, snapshot),
             reminderTool(snapshot)
@@ -51,6 +51,7 @@ import QuestifyCore
         case .cast: page = AnyView(PlayLiveCastPage(model: runtime))
         case .reminder: page = nil
         case .clues: page = cluesPage(session, run, runtime)
+        case .thoughts: page = AnyView(PlayLiveThoughtsPage(model: runtime))
         case .casebook: page = casebookPage(session, run)
         case .journeyRewards: page = journeyRewardsPage(session, run, runtime)
         case .backpack: page = backpackPage(session, run, tab: .items)
@@ -59,7 +60,7 @@ import QuestifyCore
         case .lead: page = leadPage(session, runtime)
         case .trail: page = trailPage(run)
         case .treeBook: page = treeBookPage(runtime)
-        case .teamBackpack: page = teamBackpackPage(run)
+        case .teamBackpack: page = teamBackpackPage(session, run)
         case .trade: page = tradePage(session, run)
         case .plans: page = plansPage(session, run, runtime)
         case .character: page = characterPage(session, run)
@@ -128,7 +129,7 @@ import QuestifyCore
     private func leadTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
         guard case .activity = run.scope, run.runtime?.lead?.isLeader == true else { return nil }
         return L19LiveTool(id: .lead, title: PlayLiveTeamWords.lead,
-                           subtitle: CheinCopy(zh: "开始、放行、验票和结算", en: "Start, release, scan tickets, settle"), symbol: "flag")
+                           subtitle: PlayLiveTeamWords.waiting(run.runtime?.lead?.skipRequests.count ?? 0) ?? CheinCopy(zh: "开始、放行、验票和结算", en: "Start, release, scan tickets, settle"), symbol: "flag")
     }
 
     private func leadPage(_ session: AppSession, _ runtime: PlayExperienceCoordinator) -> AnyView? {
@@ -205,11 +206,13 @@ import QuestifyCore
     /// As the old 游玩工具 row: only while the server's theme state has a session.
     private func backpackTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
         guard let bag = run.backpack?.displayedBackpack, bag.sessionID != nil else { return nil }
-        let zh = PlayToolsFacts.backpackSubtitle(bag, locale: Locale(identifier: "zh-Hans"))
-        let en = PlayToolsFacts.backpackSubtitle(bag, locale: Locale(identifier: "en"))
-        var subtitle: CheinCopy?
-        if let zh, let en { subtitle = CheinCopy(zh: zh, en: en) }
-        return L19LiveTool(id: .backpack, title: Self.words("playx.backpack.title"), subtitle: subtitle, symbol: "backpack")
+        return L19LiveTool(id: .backpack, title: Self.words("playx.backpack.title"), subtitle: Self.contents(bag), symbol: "backpack")
+    }
+
+    private static func contents(_ bag: PlayThemeBackpack) -> CheinCopy? {
+        guard let zh = PlayToolsFacts.backpackSubtitle(bag, locale: Locale(identifier: "zh-Hans")),
+              let en = PlayToolsFacts.backpackSubtitle(bag, locale: Locale(identifier: "en")) else { return nil }
+        return CheinCopy(zh: zh, en: en)
     }
 
     private func backpackPage(_ session: AppSession, _ run: PlayLiveToolsRun, tab: PlayThemeBackpackView.Tab) -> AnyView? {
@@ -220,14 +223,18 @@ import QuestifyCore
 
     // MARK: 团队背包
 
-    /// Only a team's run, and only after the server gave this activity's team backpack once.
+    /// Only a team's run, and only after the server gave this activity's team backpack once. A team has no backpack of one
+    /// player (`api/play/theme/state` refuses it), so this page also holds the team's values, tasks, hints and clues.
     private func teamBackpackTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
         guard run.hasTeamBackpack else { return nil }
-        return L19LiveTool(id: .teamBackpack, title: Self.words("play.teamBackpack.title"), symbol: "person.2")
+        return L19LiveTool(id: .teamBackpack, title: Self.words("play.teamBackpack.title"),
+                           subtitle: run.exchange.teamBag.flatMap { Self.contents($0) }, symbol: "person.2")
     }
 
-    private func teamBackpackPage(_ run: PlayLiveToolsRun) -> AnyView? {
-        run.teamBackpack.map { AnyView(PlayTeamBackpackView(model: $0)) }
+    private func teamBackpackPage(_ session: AppSession, _ run: PlayLiveToolsRun) -> AnyView? {
+        run.teamBackpack.map {
+            AnyView(PlayTeamBackpackView(model: $0, page: run.exchange.team, imageReader: session.journeyNarrativeImageReader))
+        }
     }
 
     // MARK: 我的游玩记录
@@ -257,8 +264,10 @@ import QuestifyCore
                            subtitle: run.tags.hasTags ? Self.words("playx.os.tags") : nil, symbol: "tag")
     }
 
+    /// Free exploration has no board (MP index.wxml `mode!=2`).
     private func leaderboardTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
         guard run.hasBoard else { return nil }
+        guard run.runtime?.gameplayMode != .freeExploration else { return nil }
         return L19LiveTool(id: .leaderboard, title: Self.words("playx.leaderboard"), symbol: "list.number")
     }
 
@@ -316,6 +325,7 @@ import QuestifyCore
     /// The team backpack exists once a read of it succeeded; a later failed read keeps the row, and the page says so.
     var hasTeamBackpack: Bool {
         guard let teamBackpack else { return false }
+        if exchange.teamBag != nil { return true }
         if teamBackpack.phase == .ready || teamBackpack.phase == .empty { teamAnswered = true }
         return teamAnswered
     }
@@ -335,7 +345,8 @@ import QuestifyCore
                                       provider: session.playThemeAuxiliaryProvider)
         records = models.records
         backpack = models.backpack
-        if case .activity(let activityID) = scope, (snapshot.result.teamID ?? 0) > 0 {
+        // `play/nodes` does not name the team; the run's own team read does (`exchange.team`).
+        if case .activity(let activityID) = scope, (snapshot.result.teamID ?? 0) > 0 || exchange.teamBag != nil {
             if teamBackpack == nil { teamBackpack = session.playTeamBackpack(activityID: activityID) }
         } else {
             teamBackpack = nil

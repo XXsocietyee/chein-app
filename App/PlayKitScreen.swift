@@ -119,7 +119,11 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
                 if phase == .background || device?.isAuthorizing != true { device?.cancel() }
                 // Specialized children own interruption semantics. Destroying a sensor
                 // child on OS-permission inactivity would cancel its first-use grant.
-                if phase == .background { childReset = UUID(); cooldown.clear() }
+                if phase == .background {
+                    // MP playkit-countdown goes on by the wall clock behind a locked phone or a call; a new kit would lose it.
+                    if kind != .countdown { childReset = UUID() }
+                    cooldown.clear()
+                }
             }
         }
         .onDisappear { clearTransient() }

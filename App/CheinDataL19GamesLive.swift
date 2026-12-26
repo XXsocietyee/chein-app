@@ -111,10 +111,12 @@ import QuestifyCore
         }
     }
 
-    /// The server answered and said no. 402 asks for a ticket (MP pages/play `needPass`), a busy server is worth another
-    /// try, and anything else shows its own reason; none of them is an expired link.
+    /// The server answered and said no. 402 asks for a ticket (MP pages/play `needPass`). A busy server, a sign-in that
+    /// ran out and a 500 without a sentence are worth another try. The server also refuses for its own reasons with 500
+    /// and a sentence (活动已暂停): that, and anything else, shows the reason. None of them is an expired link.
     static func refused(_ code: Int, message: String?, scope: L19PlayScope) -> CheinLoad<L19PlayRead> {
-        if [408, 429, 502, 503, 504].contains(code) { return .failed(message: "") }
+        if [401, 408, 429].contains(code) || code > 500 { return .failed(message: "") }
+        if code == 500, PlayerSafeMessage.display(message) == nil { return .failed(message: "") }
         let chinese = AppLanguage.interfaceIsChinese(.current)
         let own = chinese ? "暂时无法打开这个玩法" : "This play can't be opened right now"
         return .loaded(L19PlayRead(scope: scope, title: "", summary: "", mode: .unknown,
@@ -279,7 +281,7 @@ import QuestifyCore
         guard let advanced = forkRuntime(scope, stationID: stationID) else { return .unavailable }
         if advanced.phase == "unknown" { await advanced.recover() }
         if advanced.phase == "retryable" { await advanced.retryExact() }
-        return await Self.forkOutcome(advanced, sent: advanced.pending == nil && advanced.phase == "ready")
+        return await Self.forkOutcome(advanced, sent: advanced.pending == nil && advanced.phase == "ready" && !advanced.wasRefused)
     }
 
     /// The station's retained playkit coordinator, exactly as `PlayLiveStationPage` asks for it.

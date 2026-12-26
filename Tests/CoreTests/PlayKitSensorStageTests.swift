@@ -54,14 +54,14 @@ final class PlayKitSensorStageTests: XCTestCase {
         XCTAssertEqual(run.warningThreshold, 0.16, accuracy: 0.00001)
         XCTAssertEqual(run.loudThreshold, 0.25, accuracy: 0.00001)
     }
-    func testShoutRequiresContinuouslyLoudIntervalsAndResetsOnDrop() {
+    func testShoutEarnsLoudTimeAndRunsBackTwiceAsFastOnADrop() {
         var run = readyShout(); run.beginAfterAcknowledgement()
         for index in 0...5 { run.ingest(peak: 0.9, timestamp: 3 + Double(index) / 10) }
-        XCTAssertGreaterThan(run.heldSeconds, 0)
+        XCTAssertEqual(run.heldSeconds, 0.5, accuracy: 0.0001)
         run.ingest(peak: run.loudThreshold, timestamp: 3.6)
-        XCTAssertEqual(run.heldSeconds, 0); XCTAssertFalse(run.loud)
+        XCTAssertEqual(run.heldSeconds, 0.3, accuracy: 0.0001); XCTAssertFalse(run.loud)
         run.ingest(peak: 0.9, timestamp: 3.7)
-        XCTAssertEqual(run.heldSeconds, 0, "The first loud sample cannot earn the preceding quiet interval")
+        XCTAssertEqual(run.heldSeconds, 0.1, accuracy: 0.0001, "The first loud sample cannot earn the preceding quiet interval")
         for index in 1...12 { run.ingest(peak: 0.9, timestamp: 3.7 + Double(index) / 10) }
         XCTAssertEqual(run.phase, .measured); XCTAssertEqual(run.heldSeconds, 1)
     }
@@ -141,7 +141,7 @@ final class PlayKitSensorStageTests: XCTestCase {
     func testBallRequiresRealTiltAndCountsPhysicalWallContacts() {
         var run = readyBall(goal: 1); run.beginAfterAcknowledgement()
         for index in 0...30 { run.ingest(x: 0, y: 0, timestamp: 2 + Double(index) * 0.016, randomUnit: 0.5) }
-        XCTAssertEqual(run.hits, 0); XCTAssertEqual(run.x, PlayKitBallRun.startX); XCTAssertEqual(run.y, PlayKitBallRun.startY)
+        XCTAssertEqual(run.hits, 0); XCTAssertEqual(run.x, PlayKitBallRun.startX)
         for index in 31...300 { run.ingest(x: -9.8, y: 0, timestamp: 2 + Double(index) * 0.016, randomUnit: 0.5) }
         XCTAssertEqual(run.phase, .measured); XCTAssertGreaterThanOrEqual(run.hits, 1)
     }

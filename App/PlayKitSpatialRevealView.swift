@@ -99,7 +99,7 @@ enum PlayKitSpatialOffer: Equatable {
         }) { item in
             PlayKitSpatialSurfaceHost(prepared: item, reduceMotion: reduceMotion, close: { prepared = nil }, fallback: {
                 prepared = nil; failedThisVisit = true; issue = .interrupted
-            }, onPlaced: { placedInSession = true }, choosePicture: { prepared = nil }).privacySensitive()
+            }, onPlaced: { placedInSession = true }, choosePicture: { prepared = nil }, interrupted: { prepared = nil }).privacySensitive()
         }
         .onChange(of: identity) { _, _ in cancel(); failedThisVisit = false; issue = nil }
         .onChange(of: active) { _, value in if !value { cancel() } }
@@ -181,13 +181,15 @@ enum PlayKitSpatialOffer: Equatable {
     var onPlaced: (() -> Void)? = nil
     /// 改成叠图 is the player's choice, not a failure: back to the picture, and AR can be opened again. Nil uses `fallback`.
     var choosePicture: (() -> Void)? = nil
+    /// A call or the app switcher stopped the camera. That is no failure either: AR can be opened again. Nil uses `fallback`.
+    var interrupted: (() -> Void)? = nil
     @State private var phase = PlayKitSpatialPlacement.Phase.searching
     @State private var coaching = true
     @State private var limited: String?
     var body: some View {
         ZStack {
             PlayKitARSurface(prepared: prepared, reduceMotion: reduceMotion, onPhase: { phase = $0 },
-                             onCoaching: { coaching = $0 }, onLimited: { limited = $0 }, onFailure: fallback)
+                             onCoaching: { coaching = $0 }, onLimited: { limited = $0 }, onFailure: fallback, onInterrupted: interrupted ?? fallback)
                 .ignoresSafeArea()
             VStack(spacing: CYDS.Space.x3) {
                 topBar
@@ -294,8 +296,10 @@ enum PlayKitSpatialOffer: Equatable {
     let onCoaching: (Bool) -> Void
     let onLimited: (String?) -> Void
     let onFailure: () -> Void
+    let onInterrupted: () -> Void
     func makeCoordinator() -> Coordinator {
-        Coordinator(prepared: prepared, reduceMotion: reduceMotion, onPhase: onPhase, onCoaching: onCoaching, onLimited: onLimited, onFailure: onFailure)
+        Coordinator(prepared: prepared, reduceMotion: reduceMotion, onPhase: onPhase, onCoaching: onCoaching, onLimited: onLimited,
+                    onFailure: onFailure, onInterrupted: onInterrupted)
     }
     func makeUIView(context: Context) -> ARView {
         let view = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
@@ -346,13 +350,15 @@ enum PlayKitSpatialOffer: Equatable {
         let onCoaching: (Bool) -> Void
         let onLimited: (String?) -> Void
         let onFailure: () -> Void
+        let onInterrupted: () -> Void
         var placement = PlayKitSpatialPlacement(); var content: AnchorEntity?; var stopped = false
         var facing: Cancellable?
         private var shown: Entity?; private var rest: Transform?
         init(prepared: PlayKitSpatialRevealButton.Prepared, reduceMotion: Bool, onPhase: @escaping (PlayKitSpatialPlacement.Phase) -> Void,
-             onCoaching: @escaping (Bool) -> Void, onLimited: @escaping (String?) -> Void, onFailure: @escaping () -> Void) {
+             onCoaching: @escaping (Bool) -> Void, onLimited: @escaping (String?) -> Void, onFailure: @escaping () -> Void,
+             onInterrupted: @escaping () -> Void) {
             self.prepared = prepared; self.reduceMotion = reduceMotion; self.onPhase = onPhase
-            self.onCoaching = onCoaching; self.onLimited = onLimited; self.onFailure = onFailure
+            self.onCoaching = onCoaching; self.onLimited = onLimited; self.onFailure = onFailure; self.onInterrupted = onInterrupted
         }
         @objc func tap(_ gesture: UITapGestureRecognizer) {
             guard !stopped, prepared.request.mode == .plane, let view else { return }
@@ -393,7 +399,7 @@ enum PlayKitSpatialOffer: Equatable {
             Task { @MainActor [weak self] in guard let self, !self.stopped else { return }; self.placement.fail(); self.onFailure() }
         }
         nonisolated func sessionWasInterrupted(_ session: ARSession) {
-            Task { @MainActor [weak self] in guard let self, !self.stopped else { return }; self.placement.fail(); self.onFailure() }
+            Task { @MainActor [weak self] in guard let self, !self.stopped else { return }; self.placement.fail(); self.onInterrupted() }
         }
         nonisolated func coachingOverlayViewWillActivate(_ coachingOverlayView: ARCoachingOverlayView) {
             Task { @MainActor [weak self] in self?.onCoaching(true) }

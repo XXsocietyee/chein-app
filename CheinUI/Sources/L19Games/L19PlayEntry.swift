@@ -58,7 +58,7 @@ enum L19InviteCopy {
     static let refused = CheinCopy(zh: "邀请无法使用，可照常游玩", en: "This invite can't be used. You can still play")
     static let unconfirmed = CheinCopy(zh: "未确认是否加入同行，可照常游玩", en: "Joining isn't confirmed. You can still play")
     static let notOpen = CheinCopy(zh: "这个玩法暂不支持同行，可照常游玩", en: "Group play isn't open here. You can still play")
-    static let failed = CheinCopy(zh: "网络不稳，未能加入同行，可照常游玩", en: "Connection problem, so you didn't join. You can still play")
+    static let failed = CheinCopy(zh: "未能加入同行，可照常游玩", en: "You didn't join the group. You can still play")
 
     static func line(_ outcome: L19InviteOutcome) -> CheinCopy {
         switch outcome {

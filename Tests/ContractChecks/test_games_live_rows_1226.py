@@ -30,11 +30,35 @@ class LiveToolRows(unittest.TestCase):
                 self.assertNotIn(word, source, path)
 
 
-    def test_no_play_page_starts_a_track(self):
-        for path in ('App/PlayExperienceView.swift', 'App/PlayAdvancedView.swift', 'App/ChapterStoryView.swift'):
-            source = read(path)
-            self.assertNotIn('.startTheme(', source, path)
-            self.assertNotIn('.syncStation(', source, path)
+    def test_the_unused_background_music_is_gone(self):
+        self.assertFalse((ROOT / 'App/PlayBackgroundMusic.swift').exists())
+        self.assertNotIn('PlayBackgroundMusic', read('Questify.xcodeproj/project.pbxproj'))
+        self.assertNotIn('"playTools.pref.bgm"', read('Resources/Localizable.xcstrings'))
+        gone = ('PlayBackgroundMusic', 'PlayThemeMusicKey', 'bgmEnabled', 'musicBinding', 'showsMusic', 'AVPlayerLooper')
+        for path in sorted((ROOT / 'App').rglob('*.swift')):
+            source = path.read_text(encoding='utf-8')
+            for word in gone:
+                self.assertNotIn(word, source, path.name)
+        sheets = read('CheinUI/Sources/L19Games/L19Sheets.swift')
+        for word in ('toggleMusic', 'toggleAmbient', 'L19Copy.music', 'themeSong'):
+            self.assertNotIn(word, sheets)
+
+    def test_media_the_player_starts_is_kept(self):
+        # The voice preference and the story narrator lived in the removed file.
+        self.assertIn('App/PlaySoundSettings.swift', read('Questify.xcodeproj/project.pbxproj'))
+        sound = read('App/PlaySoundSettings.swift')
+        self.assertIn('final class PlaySoundSettings', sound)
+        self.assertIn('final class PlayStoryNarrator', sound)
+        # A line being read still lowers the chapter clip.
+        self.assertIn('duck: { [weak self] in self?.ducked = $0 }', sound)
+        self.assertIn('ducked: narrator?.ducked ?? false', read('App/ChapterStoryView.swift'))
+        # The chapter film keeps its approved-host rule, its muted start and its stop on leaving.
+        film = read('App/ChapterVideoCover.swift')
+        for line in ('private static func playableURL(', 'approvedHosts.contains(host)', 'next.isMuted = true',
+                     'player?.isMuted = muted', '.onDisappear { player?.pause() }'):
+            self.assertIn(line, film)
+        # The chapter recording still stops when its row leaves the page.
+        self.assertIn('.onDisappear { review = false; model.dispose() }', read('App/PlatformConsumerViews.swift'))
 
 
 if __name__ == '__main__':

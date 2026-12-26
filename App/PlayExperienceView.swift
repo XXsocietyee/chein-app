@@ -6,12 +6,6 @@ import CoreLocation
 
 /// Integration entry for migrated runtime. Factories are scope-specific, optional, and
 /// never create provider/network permissions as a side effect of opening the screen.
-/// PLAY-r11-1: restart key for the theme music task.
-struct PlayThemeMusicKey: Equatable {
-    let url: String?
-    let enabled: Bool
-}
-
 @MainActor struct PlayExperienceView: View {
     @Bindable var model: PlayExperienceCoordinator
     var deviceModel: ((Int) -> PlayDeviceCaptureCoordinator)? = nil
@@ -104,7 +98,6 @@ struct PlayThemeMusicKey: Equatable {
     @Environment(\.playOrientBoardLoader) private var orientBoardLoader
     /// QA-410: the run values this page has, handed to each page it pushes (a push does not inherit them).
     @Environment(\.playPushedRuntime) private var pushedRuntime
-    @AppStorage(PlatformBGMPreference.storageKey) private var playBGMOn = PlatformBGMPreference.defaultValue
     @AppStorage(PlatformNarrationAutoplayPreference.storageKey) private var playNarrationOn = PlatformNarrationAutoplayPreference.defaultValue
     @AppStorage(PlayReducedMotionPreference.storageKey) private var playReducedMotion = false
     @State private var showSupportContact = false
@@ -1023,7 +1016,6 @@ struct PlayThemeMusicKey: Equatable {
             chapterCount: model.snapshot?.result.chapters.count ?? 0,
             completedCount: counts.done,
             remainingGamesCount: counts.remainingGames,
-            bgmEnabled: PlaySoundSettings.shared.musicBinding,
             narrationAutoplay: PlaySoundSettings.shared.voiceBinding,
             reduceMotionOverride: playReducedMotionBinding,
             onUnlockNextChapter: { showPlayTools = false; toolsLeadIntent = .unlock },
@@ -1053,7 +1045,6 @@ struct PlayThemeMusicKey: Equatable {
             onTeamBroadcast: teamBroadcast
         )
         .configured { sheet in
-            sheet.showsMusic = PlayToolsFacts.musicAvailable(model.snapshot)
             if castModel?.config != nil {
                 // MP 游玩工具 人物表 (`openCastBill`): the sheet closes first, then the roster opens.
                 sheet.openCastBill = {

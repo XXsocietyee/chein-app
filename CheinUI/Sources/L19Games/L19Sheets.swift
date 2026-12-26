@@ -63,7 +63,7 @@ struct L19SheetHost: View {
         case .clues: return L19Copy.clues.text(lang)
         case .peers: return L19Copy.samePath.text(lang)
         case .record: return L19Copy.record.text(lang)
-        case .music: return L19Copy.music.text(lang)
+        case .music: return ""
         case .evidence: return L19Copy.evidence.text(lang)
         case .lightbox: return L19Copy.lightbox.text(lang)
         case .mappop: return L19Copy.mapWord.text(lang)
@@ -95,7 +95,7 @@ struct L19SheetHost: View {
         case .clues: clues
         case .peers: peers
         case .record: record
-        case .music: music
+        case .music: EmptyView()
         case .evidence: evidence
         case .lightbox: lightbox
         case .mappop: mappop
@@ -425,30 +425,6 @@ struct L19SheetHost: View {
         }
     }
 
-    private var music: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L19Card {
-                L19Text(text: "\(model.theme.name.text(lang)) · \(L19Copy.themeSong.text(lang))", style: .body, weight: .bold)
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(CheinPaper.fill)
-                        Capsule().fill(CheinPaper.ink).frame(width: geo.size.width / 3)
-                    }
-                }
-                .frame(height: CheinSpace.side)
-                Button { model.toggleMusic() } label: {
-                    Text(model.musicOn ? L19Copy.nowPlaying.text(lang) : L19Copy.playVoice.text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinPaper.ink)
-                        .frame(minHeight: CheinHit.minimum)
-                }
-                .buttonStyle(L19PressStyle())
-            }
-            toggleRow(L19Copy.ambient.text(lang), "", model.ambientOn) { model.toggleAmbient() }
-            toggleRow(L19Copy.narration.text(lang), "", model.narration) { model.narratorLang = lang; model.toggleNarration() }
-        }
-    }
-
     private var evidence: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             CheinRadius.continuous(CheinRadius.m).fill(CheinPaper.raised).frame(height: CheinSpace.rowHeight * 3)
@@ -530,22 +506,6 @@ struct L19SheetHost: View {
             }
             arrival
         }
-    }
-
-    private func toggleRow(_ title: String, _ detail: String, _ isOn: Bool, action: @escaping () -> Void) -> some View {
-        HStack(spacing: CheinSpace.side) {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L19Text(text: title, style: .body, weight: .semibold)
-                if !detail.isEmpty { L19Text(text: detail, style: .footnote, color: CheinPaper.ink2) }
-            }
-            Toggle("", isOn: Binding(get: { isOn }, set: { _ in action() }))
-                .labelsHidden()
-                .toggleStyle(CheinToggleStyle())
-                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .frame(minHeight: CheinSpace.rowHeight)
-        .background(CheinPaper.raised, in: CheinRadius.continuous(CheinRadius.m))
     }
 
     private func row(_ key: String, _ value: String) -> some View {

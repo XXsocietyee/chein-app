@@ -1,7 +1,9 @@
 import SwiftUI
 import AVFoundation
 import CoreMotion
+import PhotosUI
 import UIKit
+import Vision
 import VisionKit
 
 // Native r2 games-b, Template 4: Camera.
@@ -295,6 +297,16 @@ import VisionKit
 
 // MARK: - Scan
 
+/// The first QR code in a picture the player chose. Read on the phone; the picture is neither kept nor sent.
+private enum CameraScanPicture {
+    static func code(in data: Data) -> String? {
+        let request = VNDetectBarcodesRequest()
+        request.symbologies = [.qr]
+        guard (try? VNImageRequestHandler(data: data).perform([request])) != nil else { return nil }
+        return request.results?.compactMap(\.payloadStringValue).first { !$0.isEmpty }
+    }
+}
+
 /// Live VisionKit scanning when the device supports it; otherwise the existing still photo
 /// plus Vision barcode path in `PlayDeviceCaptureCoordinator.capture(.scan)`.
 /// Either way the code goes to the same `SUBMIT_SCAN` review.
@@ -310,6 +322,10 @@ import VisionKit
     @State private var pendingScan = false
     @State private var scanning = false
     @State private var liveCode: (identity: String, code: String)?
+    /// MP `wx.scanCode({ onlyFromCamera: false })`: a picture of the code does too, also without the camera.
+    @State private var choosingPicture = false
+    @State private var picture: PhotosPickerItem?
+    @State private var pictureHasNoCode = false
     @State private var capturedIdentity: String?
     @State private var mounted = false
     @Environment(\.openURL) private var openURL
@@ -318,7 +334,9 @@ import VisionKit
         #if targetEnvironment(simulator)
         return false
         #else
-        return DataScannerViewController.isSupported && DataScannerViewController.isAvailable
+        // `isAvailable` is false until the camera was allowed; `NativeQRScanner` asks for it itself.
+        return DataScannerViewController.isSupported
+            && (DataScannerViewController.isAvailable || AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined)
         #endif
     }
     private var code: String? {
@@ -353,6 +371,13 @@ import VisionKit
                 CameraScanViewfinder()
                 // One white primary at a time: 扫码 until a code is captured, then 提交 below.
                 scanButton.buttonStyle(.cy(code == nil ? .primary : .secondary))
+                Button("playkitCamera.choosePhoto") { pictureHasNoCode = false; choosingPicture = true }
+                    .buttonStyle(.cy(.text))
+                    .disabled(!enabled || model.busy)
+                    .accessibilityIdentifier("playkit.scan.fromLibrary")
+                if pictureHasNoCode {
+                    Text("playkit.scan.noCode").foregroundStyle(.secondary).accessibilityIdentifier("playkit.scan.noCode")
+                }
                 if !liveScannerAvailable, !model.supports(.scan) { noCameraWayOn }
                 if model.busy { ProgressView("playkit.scan.working") }
                 if let code {
@@ -380,6 +405,12 @@ import VisionKit
             .cyHaptic(.success, trigger: code, where: CYHapticTransition.isSet)
             // MP `onScan`: the scanned code goes straight to SUBMIT_SCAN; the button below stays for a second try.
             .onChange(of: code) { _, next in if let next, mounted, enabled { onCode(next) } }
+            .photosPicker(isPresented: $choosingPicture, selection: $picture, matching: .images)
+            .onChange(of: picture) { _, item in
+                guard let item else { return }
+                picture = nil
+                readPicture(item)
+            }
             .cyFullScreenGlassCover(isPresented: $scanning) {
                 NativeQRScanner { scanned in
                     guard mounted, enabled else { return }
@@ -414,8 +445,20 @@ import VisionKit
                 onSecondary: { purpose = false }
             )
             .onAppear { mounted = true; model.cancel() }
-            .onChange(of: identity) { _, _ in capturedIdentity = nil; liveCode = nil; purpose = false; scanning = false; model.cancel() }
+            .onChange(of: identity) { _, _ in capturedIdentity = nil; liveCode = nil; purpose = false; scanning = false; pictureHasNoCode = false; model.cancel() }
             .onDisappear { mounted = false; capturedIdentity = nil; liveCode = nil; model.cancel() }
+        }
+    }
+    /// The code keeps the stop it was read for (`liveCode.identity`), like a scanned one.
+    private func readPicture(_ item: PhotosPickerItem) {
+        let expected = identity
+        Task {
+            let data = try? await item.loadTransferable(type: Data.self)
+            let read = await Task.detached { data.flatMap { CameraScanPicture.code(in: $0) } }.value
+            guard mounted else { return }
+            guard let found = read else { pictureHasNoCode = true; return }
+            liveCode = (expected, found)
+            onDirty()
         }
     }
 }

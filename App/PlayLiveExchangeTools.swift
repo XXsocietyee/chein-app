@@ -91,6 +91,9 @@ extension PlayLiveTools {
     @ObservationIgnored private var tradeSeen = false
     @ObservationIgnored private var plansSeen = false
 
+    /// The team's things of this run. Nil for a run that is not a team's; a failed read keeps the last one.
+    var teamBag: PlayThemeBackpack? { if case .loaded(let snapshot) = team.read { return snapshot.backpack }; return nil }
+
     /// A failed read keeps the row, and the page says what failed.
     var hasTrade: Bool {
         switch team.read {
@@ -125,6 +128,9 @@ extension PlayLiveTools {
         // As `PlayContactReader`: one read per current stop. Without a number it is asked again with the next read.
         if stop != contactStop || contact == nil { Task { await readContact(gap, stop: stop) } }
         if case .activity(let activityID) = scope {
+            team.stops = snapshot.visibleNodes.compactMap { (node: PlayNode) -> PlayThemeRouteNodeRef? in
+                node.playerName.map { PlayThemeRouteNodeRef(nodeId: node.id, name: $0) }
+            }
             Task {
                 await team.reload(gap)
                 guard case .loaded(let snapshot) = team.read, Self.sharesPlans(snapshot) else { return }

@@ -17,6 +17,7 @@ private func tailText(_ key: String) -> String { String(localized: String.Locali
     let context: PlayInteractionContext?
     @State private var confirmUnlock = false
     @State private var releasing: PlayLeadProgress.SkipRequest?
+    @Environment(\.locale) private var locale
 
     var body: some View {
         let pending = model.pendingUnlock
@@ -28,7 +29,7 @@ private func tailText(_ key: String) -> String { String(localized: String.Locali
                 .disabled(model.leadToolBusy)
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier("playx.lead.unlock.check")
-            } else {
+            } else if !lead.directorRun {
                 CYPillButton("lead.unlock", style: .secondary, systemImage: "lock.open", tableName: tailTable) {
                     if pending != nil { Task { await model.unlockChapter(context: context) } } else { confirmUnlock = true }
                 }
@@ -66,7 +67,7 @@ private func tailText(_ key: String) -> String { String(localized: String.Locali
     @ViewBuilder private func noticeRow(_ notice: PlayExperienceCoordinator.LeadNotice) -> some View {
         switch notice {
         case .server(let message):
-            if let message, !message.isEmpty { Text(verbatim: message) } else { Text("lead.notice.retryLater", tableName: tailTable) }
+            if let line = PlayServerReason.sentence(message, locale: locale) { Text(verbatim: line) } else { Text("lead.notice.retryLater", tableName: tailTable) }
         case .unlockApplied: Text("lead.notice.unlockApplied", tableName: tailTable)
         case .unlockPending: Text("lead.notice.unlockPending", tableName: tailTable).accessibilityIdentifier("playx.lead.unlock.pending")
         case .noNextChapter: Text("lead.notice.noNextChapter", tableName: tailTable)

@@ -52,7 +52,7 @@ public struct PlayKitReactionRun: Equatable {
     }
     public mutating func arm(now: TimeInterval, randomUnit: Double) {
         guard [.idle, .early, .betweenRounds].contains(phase), now.isFinite, randomUnit.isFinite else { return }
-        waitUntil = now + (1.4 + min(1, max(0, randomUnit)) * 2.8); signalAt = nil; phase = .waiting
+        waitUntil = now + (0.9 + min(1, max(0, randomUnit)) * 1.8); signalAt = nil; phase = .waiting
     }
     public mutating func tick(now: TimeInterval) {
         guard phase == .waiting, let waitUntil, now.isFinite, now >= waitUntil else { return }
@@ -153,14 +153,18 @@ public struct PlayKitBallRun: Equatable {
     public private(set) var hits = 0
     public private(set) var elapsedSeconds = 0.0
     public let goal: Int; public let limitSeconds: Double
-    private var zeroX = 0.0, zeroY = 0.0, vx = 0.0, vy = 0.0
+    private var zeroX = 0.0, zeroY = 0.0, vx = 0.0, vy = 0.0, pullX = 0.0, pullY = 0.0
+    private var lastHitAt: TimeInterval?
+    /// MP ballshake: 25° is full tilt, the pull follows it by 6 % a frame; its lengths are for a 320 wide field.
+    private static let fullTilt = 0.42261826, follow = 0.06, pull = 0.6, gravity = 0.05, friction = 0.99, bounce = 0.7
+    private static let hitGap: TimeInterval = 0.25, hitSpeed = 1.5, fieldScale = PlayKitBallRun.width / 320
     private var samples: [(Double, Double)] = []
     private var firstAt: TimeInterval?, lastAt: TimeInterval?, runAt: TimeInterval?
     public init(goal: Int, limitSeconds: Double) { self.goal = min(100_000, max(1, goal)); self.limitSeconds = min(3600, max(0, limitSeconds.isFinite ? limitSeconds : 0)) }
     public static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.phase == rhs.phase && lhs.x == rhs.x && lhs.y == rhs.y && lhs.hits == rhs.hits && lhs.elapsedSeconds == rhs.elapsedSeconds && lhs.goal == rhs.goal && lhs.limitSeconds == rhs.limitSeconds
     }
-    public mutating func calibrate() { phase = .calibrating; samples = []; firstAt = nil; lastAt = nil; hits = 0; x = Self.startX; y = Self.startY; vx = 0; vy = 0; lastKickAt = nil; lastEdge = nil }
+    public mutating func calibrate() { phase = .calibrating; samples = []; firstAt = nil; lastAt = nil; hits = 0; x = Self.startX; y = Self.startY; vx = 0; vy = 0; pullX = 0; pullY = 0; lastHitAt = nil; lastKickAt = nil; lastEdge = nil }
     public mutating func beginAfterAcknowledgement() { guard phase == .ready else { return }; phase = .running; lastAt = nil; runAt = nil; elapsedSeconds = 0 }
     public mutating func ingest(x ax: Double, y ay: Double, timestamp: TimeInterval, randomUnit: Double) {
         guard [.calibrating, .running].contains(phase), [ax, ay, timestamp, randomUnit].allSatisfy(\.isFinite), timestamp >= 0 else { return }
@@ -180,19 +184,22 @@ public struct PlayKitBallRun: Equatable {
         guard let previous, let runAt else { return }
         guard timestamp - previous <= PlayKitSensorContinuity.maximumGap(for: .acceleration) else { interrupt(); return }
         elapsedSeconds = timestamp - runAt
-        let frames = min(3, (timestamp - previous) / 0.016)
-        // MP `GRAVITY = 0.05` px/frame² per g; the provider reports m/s², so convert back to g.
-        let gx = (ax - zeroX) / 9.80665, gy = (ay - zeroY) / 9.80665
-        vx = (vx - gx * 0.05 * frames) * pow(0.999, frames)
-        vy = (vy + gy * 0.05 * frames) * pow(0.999, frames)
+        let frames = min(3, (timestamp - previous) * 60), scale = Self.fieldScale
+        // The provider reports m/s²; full tilt is measured in g.
+        let tiltX = min(1, max(-1, (zeroX - ax) / 9.80665 / Self.fullTilt)), tiltY = min(1, max(-1, (ay - zeroY) / 9.80665 / Self.fullTilt))
+        let ease = 1 - pow(1 - Self.follow, frames), slow = pow(Self.friction, frames)
+        pullX += (tiltX - pullX) * ease; pullY += (tiltY - pullY) * ease
+        vx = (vx + pullX * Self.pull * scale * frames) * slow
+        vy = (vy + (pullY * Self.pull + Self.gravity) * scale * frames) * slow
         x += vx * frames; y += vy * frames
-        let jitter = (min(1, max(0, randomUnit)) - 0.5) * 0.5
-        // MP counts at most one contact per frame, so a corner is one hit, not two.
         var touched: String?
         let r = Self.radius
-        if x < r || x > Self.width - r { touched = x < r ? "left" : "right"; x = min(Self.width - r, max(r, x)); vx = -vx * 0.98 + jitter }
-        if y < r || y > Self.height - r { touched = y < r ? "top" : "bottom"; y = min(Self.height - r, max(r, y)); vy = -vy * 0.98 - jitter }
-        if let touched { hits += 1; lastEdge = touched }
+        if x < r || x > Self.width - r { touched = x < r ? "left" : "right"; x = min(Self.width - r, max(r, x)); vx *= -Self.bounce }
+        if y < r || y > Self.height - r { touched = y < r ? "top" : "bottom"; y = min(Self.height - r, max(r, y)); vy *= -Self.bounce }
+        // One contact a quarter second, and only a real bounce: a ball lying at an edge counts nothing.
+        if let touched, timestamp - (lastHitAt ?? -1) > Self.hitGap, (vx * vx + vy * vy).squareRoot() > Self.hitSpeed * scale {
+            hits += 1; lastEdge = touched; lastHitAt = timestamp
+        }
         if hits >= goal || (limitSeconds > 0 && elapsedSeconds >= limitSeconds) { phase = .measured }
     }
     public mutating func interrupt() { if phase != .measured { phase = .interrupted; samples = []; firstAt = nil; lastAt = nil; runAt = nil; hits = 0 } }

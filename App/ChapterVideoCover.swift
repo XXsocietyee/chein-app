@@ -14,10 +14,19 @@ struct ChapterVideoItem: Identifiable, Equatable {
     let poster: URL
     /// Approved author-media hosts only; http upgrades to https (MP `secureOwnMedia`).
     static func make(chapterID: Int, video: String?, poster: String?, approvedHosts: Set<String>) -> ChapterVideoItem? {
-        guard let video = PlayBackgroundMusic.playableURL(video, approvedHosts: approvedHosts),
-              let poster = PlayBackgroundMusic.playableURL(poster, approvedHosts: approvedHosts) else { return nil }
+        guard let video = playableURL(video, approvedHosts: approvedHosts),
+              let poster = playableURL(poster, approvedHosts: approvedHosts) else { return nil }
         var file = URLComponents(url: video, resolvingAgainstBaseURL: false); file?.query = nil
         return ChapterVideoItem(id: "\(chapterID)|\(file?.url?.absoluteString ?? video.absoluteString)", video: video, poster: poster)
+    }
+    /// MP `secureOwnMedia`: author media upgrades to https; anything else is not played.
+    private static func playableURL(_ raw: String?, approvedHosts: Set<String>) -> URL? {
+        guard var text = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        if text.lowercased().hasPrefix("http://") { text = "https://" + text.dropFirst("http://".count) }
+        guard let url = URL(string: text), url.scheme?.lowercased() == "https", url.host?.isEmpty == false,
+              url.user == nil, url.password == nil,
+              let host = url.host?.lowercased(), approvedHosts.contains(host) else { return nil }
+        return url
     }
 }
 
@@ -28,8 +37,7 @@ struct ChapterVideoItem: Identifiable, Equatable {
 }
 
 /// Full-screen muted autoplay with 跳过 and 开声音 / 关声音. Closes on end, on a playback error, or when the film is
-/// not ready 5 s after opening (MP `_armChapterVideoTimeout`). Muted playback leaves music and narration alone; sound on
-/// ducks the play music until the film closes.
+/// not ready 5 s after opening (MP `_armChapterVideoTimeout`). Muted playback leaves narration alone.
 @MainActor struct ChapterVideoCover: View {
     let item: ChapterVideoItem
     let onClose: () -> Void
@@ -61,17 +69,13 @@ struct ChapterVideoItem: Identifiable, Equatable {
                    systemImage: muted ? "speaker.slash" : "speaker.wave.2") {
                 muted.toggle()
                 player?.isMuted = muted
-                PlayBackgroundMusic.shared.duck("chapterVideo", !muted)
             }
             .buttonStyle(.cyGlassIcon)
             .padding()
             .accessibilityIdentifier("chapterVideo.sound")
         }
         .onAppear(perform: start)
-        .onDisappear {
-            player?.pause()
-            PlayBackgroundMusic.shared.duck("chapterVideo", false)
-        }
+        .onDisappear { player?.pause() }
         .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification)) { note in
             if let item = note.object as? AVPlayerItem, item === player?.currentItem { close() }
         }
@@ -100,7 +104,6 @@ struct ChapterVideoItem: Identifiable, Equatable {
 
     private func close() {
         player?.pause()
-        PlayBackgroundMusic.shared.duck("chapterVideo", false)
         onClose()
     }
 }

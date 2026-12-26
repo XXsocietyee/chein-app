@@ -404,6 +404,9 @@ public struct PlayExperienceService {
             throw PlayPhotoModelConsentRefusal(code: code, message: envelope?["msg"].text,
                                                notExecuted: envelope?["data"]["intentNotExecuted"].bool == true)
         }
+        // The receipt of an advanced action that the server's ledger does not hold (`data.intentNotExecuted`).
+        if code == 404, configuration.baseURL.appendingPathComponent("api/play/advanced/receipt") == route.url,
+           envelope?["data"]["intentNotExecuted"].bool == true { throw PlayAdvancedNotExecuted() }
         guard code == 200 else {
             if keepsRefusalReason { throw PlayDirectorRefusal(code: code, message: envelope?["msg"].text, reasonCode: envelope?["data"]["reasonCode"].text) }
             throw PlayExperienceError.rejected(code, envelope?["msg"].text)

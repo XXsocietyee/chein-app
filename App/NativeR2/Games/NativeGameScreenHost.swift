@@ -474,6 +474,8 @@ extension PlayKitScreen {
         case .qa, .predict, .estimate, .pricePair, .diyName, .typeIn: return []
         case .note: return ["prompt"]
         case .profile: return ["lead"]
+        // MP playkit-hidden: the hint only after the third miss.
+        case .hiddenObject: return (raw["missCount"].integer ?? 0) >= 3 ? ["lead", "prompt", "hint", "sub"] : ["lead", "prompt", "sub"]
         default: return ["lead", "prompt", "hint", "sub"]
         }
     }
@@ -488,7 +490,8 @@ extension PlayKitScreen {
         if accusationProjection != nil || [PlayKitScreenKind.compare, .blindTaste, .coinFlip].contains(kind) { return hud }
         // QA-452: the task is done (also 不拍照继续, which the server counts as a try): no tries left to show.
         if model.state?.readyForBase == true { return hud }
-        let used = raw["attempts"].integer ?? raw["tries"].integer
+        // The hidden object counts its misses in `missCount`.
+        let used = raw["attempts"].integer ?? raw["tries"].integer ?? raw["missCount"].integer
         // MP `playkit/index.wxml` feeds no `max-tries` to cy-playkit-sort, so sort shows no 还能错 pill.
         // MP stopwatch: `tries` is the cap (cy-play-stage tries / used = attempts), not a used count.
         let stopwatchCap = kind == .stopwatch ? raw["tries"].integer : nil
@@ -609,7 +612,8 @@ extension PlayKitScreen {
     // MARK: Terminal (MP `components/playkit` terminal-result)
 
     var nativeTerminal: PlayKitTerminalProjection? {
-        guard model.isCurrent, let state = model.state else { return nil }
+        // Once the server gave the accusation a result, its own ending shows (MP playkit-view.js `accusation.outcome`).
+        guard model.isCurrent, accusationProjection?.outcome == nil, let state = model.state else { return nil }
         return PlayKitTerminalProjection(state: state)
     }
 

@@ -33,7 +33,9 @@ enum KitSensors {
 
     @MainActor static var scannerAvailable: Bool {
         #if os(iOS)
-        return DataScannerViewController.isSupported && DataScannerViewController.isAvailable
+        // `isAvailable` is false until the camera was allowed; the kit asks for it before it scans.
+        return DataScannerViewController.isSupported
+            && (DataScannerViewController.isAvailable || AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined)
         #else
         return false
         #endif

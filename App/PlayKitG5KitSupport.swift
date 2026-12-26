@@ -27,7 +27,9 @@ extension PlayKitScreen {
         if passed || committed { cooldown.clear(); return }
         guard PlayKitMistakeCooldownSource.isNewMistake(previousAttempts: cooldownSeenAttempts, attempts: attempts,
                                                         passed: passed, finished: finished) else { return }
-        cooldown.start(PlayKitMistakeCooldownSource.seconds(segment: raw, playKit: model.state?.playKit ?? .null))
+        // MP playkit-qa: a question's wait grows with each mistake, 2 to 30 seconds.
+        let base = PlayKitMistakeCooldownSource.seconds(segment: raw, playKit: model.state?.playKit ?? .null)
+        cooldown.start(kind == .qa && base > 0 ? max(2, min(30, base * max(1, attempts ?? 1))) : base)
         // MP playkit-qa settle(): a wrong multi pick turns the ticked rows into the red wrong marks; nothing stays ticked.
         if qaMultiPick { selected = [] }
     }
