@@ -204,16 +204,16 @@ import FoundationNetworking
         XCTAssertEqual(s.flow.badges.count, 1)
     }
 
-    func testLiveBadgeRoutesStayWiredAndReceiptStaysHidden() {
+    func testLiveBadgeRoutesAndTheOriginalReceiptStayWired() {
         XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/club/badge/list"), .liveInProduction)
         XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/club/badge/create"), .liveInProduction)
         XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/club/badge/grant"), .liveInProduction)
-        // 2026-11-13 backend-final-gaps: served on TEST r2; the app feature is still not wired (listed for follow-up).
-        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/club/badge/original-receipt"), .missing)  // G7-routes: no backend controller (docs/parity-g7/routes.md)
+        // Server #985 (12-26): the original result of a create or grant can be read back.
+        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/club/badge/original-receipt"), .liveInProduction)
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/club/badge/list"))
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/club/badge/create"))
         XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/club/badge/grant"))
-        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/club/badge/original-receipt"))
+        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/club/badge/original-receipt"))
     }
 
     func testPlayerFirstLaunchDoesNotSurfaceBadgeManagement() throws {
