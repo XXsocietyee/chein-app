@@ -37,6 +37,23 @@ class GamesLiveTeam1226(unittest.TestCase):
             self.assertIn('struct ' + view, read(home))
         self.assertNotIn('performLead', page)
 
+    def test_lead_is_the_old_lead_section_for_the_player_the_server_names(self):
+        self.assertIn('run.runtime?.lead?.isLeader == true else { return nil }', func(self.tools, 'leadTool'))
+        page = struct(self.team, 'PlayLiveLeadPage')
+        self.assertIn('PlayLeadSection(model: model)', page)
+        for word in ['performLead(', 'unlockChapter(', 'releaseStation(', 'PlaySystemConfirm(']:
+            self.assertNotIn(word, self.team, word)
+        section = struct(read('App/PlayExperienceView.swift'), 'PlayLeadSection')
+        for word in ['actionButton(context: context, .start)', 'actionButton(context: context, .arrive)', 'actionButton(context: context, .settle)',
+                     'PlayLeadChapterTools(', 'LeadMemberTicketScanButton(', 'PlayLeadGroupCodePage(', 'model.leaderOutcomeUnknown',
+                     '.modifier(PlaySystemConfirm(']:
+            self.assertIn(word, section, word)
+
+    def test_a_refused_command_shows_no_code(self):
+        refused = func(self.team, 'refused')
+        self.assertIn('case .rejected(_, let message) = issue, let line = PlayerSafeMessage.display(message)', refused)
+        self.assertNotIn('RequestReferenceRow', self.team)
+
     def test_the_run_reads_the_team_as_the_play_page_does(self):
         reads, old = struct(self.team, 'PlayLiveTeamReads'), read('App/PlayExperienceView.swift')
         for word in ['.task(id: model.interactionContext) { await model.probeLead(context: model.interactionContext) }',

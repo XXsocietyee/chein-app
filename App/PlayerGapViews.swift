@@ -368,12 +368,23 @@ struct TeamInviteQRSection: View {
     }
 }
 
+private struct TeamTrailHeldByPageKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// The page itself holds the team trail and shows it in its own place, so a section on that page neither draws nor
+    /// runs a second one.
+    var teamTrailHeldByPage: Bool {
+        get { self[TeamTrailHeldByPageKey.self] }
+        set { self[TeamTrailHeldByPageKey.self] = newValue }
+    }
+}
+
 /// Round 9 m2 #2, narrowed: teammates only (never other teams on the activity). Consent first; polling only
 /// while the player shares, the app is foreground, and location is already granted. Each sync uploads at most
 /// one coarse 500 m area, and only while a teammate also shares.
 struct TeamTrailSection: View {
     @Environment(\.playerGapService) private var service
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.teamTrailHeldByPage) private var heldByPage
     let activityID: Int
     /// Count of done nodes on the run (`team-trail.js` `done()`).
     var done: () -> Int = { 0 }
@@ -437,7 +448,7 @@ struct TeamTrailSection: View {
             }
         }
         .task(id: activityID) {
-            guard activityID > 0, let service = service else { model = nil; return }
+            guard !heldByPage, activityID > 0, let service = service else { model = nil; return }
             let trail = TeamTrailModel(service: service, activityID: activityID, access: { TeamTrailForegroundRecorder.access })
             model = trail
             await trail.load()

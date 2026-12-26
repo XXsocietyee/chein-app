@@ -11,6 +11,7 @@ public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
     /// 暂停这一局 / 继续这一局.
     case run
     case team
+    case lead
     case clues
     case backpack
     case teamBackpack

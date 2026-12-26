@@ -31,7 +31,7 @@ import QuestifyCore
         // The play is being read again (or that read failed): the page keeps what it shows, and so does the menu.
         guard let snapshot = run.runtime?.snapshot else { return run.lastTools }
         run.look(session: session, snapshot: snapshot)
-        run.lastTools = [runTool(run), teamTool(run), cluesTool(run), backpackTool(run), teamBackpackTool(run), recordTool(run), leaderboardTool(run)]
+        run.lastTools = [runTool(run), leadTool(run), teamTool(run), cluesTool(run), backpackTool(run), teamBackpackTool(run), recordTool(run), leaderboardTool(run)]
             .compactMap { $0 }
         return run.lastTools
     }
@@ -42,6 +42,7 @@ import QuestifyCore
         switch tool {
         case .run: page = runPage(runtime)
         case .team: page = teamPage(session, run, runtime)
+        case .lead: page = leadPage(session, runtime)
         case .clues: page = cluesPage(run, runtime)
         case .backpack: page = backpackPage(session, run)
         case .teamBackpack: page = teamBackpackPage(run)
@@ -98,6 +99,19 @@ import QuestifyCore
         guard case .activity(let activityID) = run.scope else { return nil }
         return AnyView(PlayLiveTeamPage(model: runtime, activityID: activityID)
             .environment(\.playerGapService, session.playerGapService))
+    }
+
+    // MARK: 带队 (PlayLiveTeamTools.swift)
+
+    /// Only while the server says this player leads: also before the team exists, for 开始行程.
+    private func leadTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
+        guard case .activity = run.scope, run.runtime?.lead?.isLeader == true else { return nil }
+        return L19LiveTool(id: .lead, title: CheinCopy(zh: "带队", en: "Lead"),
+                           subtitle: CheinCopy(zh: "开始、放行、验票和结算", en: "Start, release, scan tickets, settle"), symbol: "flag")
+    }
+
+    private func leadPage(_ session: AppSession, _ runtime: PlayExperienceCoordinator) -> AnyView? {
+        AnyView(PlayLiveLeadPage(model: runtime).environment(\.playerGapService, session.playerGapService))
     }
 
     // MARK: 本局线索 (线索册: collected clues and evidence cards)

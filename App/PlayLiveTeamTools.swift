@@ -119,3 +119,48 @@ enum PlayLiveTeamWords {
         return CheinCopy(zh: "队长 · \(arrived.zh)", en: "Leader · \(arrived.en)").text(lang)
     }
 }
+
+/// 带队: the lead section of the old play page as it stands (start, arrive, unlock a chapter, scan a ticket, release a
+/// station, settle, the group code), with its review questions and its handling of an unknown result.
+@MainActor struct PlayLiveLeadPage: View {
+    let model: PlayExperienceCoordinator
+    @Environment(\.cheinLang) private var lang
+
+    private var busy: Bool { model.phase == .submitting || model.leadToolBusy }
+
+    var body: some View {
+        List {
+            if model.phase == .failed, let issue = model.issue { refused(issue) }
+            PlayLeadSection(model: model)
+        }
+        // The team trail belongs to the page behind this sheet (`PlayLiveTeamHost`), not to a row of this list.
+        .environment(\.teamTrailHeldByPage, true)
+        .scrollContentBackground(.hidden)
+        .background(CYColor.bgPage)
+        .navigationTitle(Text(verbatim: CheinCopy(zh: "带队", en: "Lead").text(lang)))
+        .navigationBarTitleDisplayMode(.inline)
+        // Closing the sheet reads the play again; a command on its way ends first.
+        .interactiveDismissDisabled(busy)
+        .accessibilityIdentifier("play.live.lead")
+    }
+
+    /// A refused command leaves the run to be read again before the next one. The server's sentence only when it is one
+    /// for players (`PlayerSafeMessage`), never a code.
+    private func refused(_ issue: PlayExperienceError) -> some View {
+        Section {
+            Group {
+                if case .rejected(_, let message) = issue, let line = PlayerSafeMessage.display(message) {
+                    Text(verbatim: line)
+                } else {
+                    Text("playx.error")
+                }
+            }
+            .foregroundStyle(CYColor.dangerText)
+            .accessibilityIdentifier("play.live.lead.refused")
+            Button { Task { await model.load() } } label: {
+                Label("playx.refresh", systemImage: "arrow.clockwise").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+            }
+            .accessibilityIdentifier("play.live.lead.reload")
+        }
+    }
+}
