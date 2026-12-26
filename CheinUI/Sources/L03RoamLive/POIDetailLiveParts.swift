@@ -181,19 +181,19 @@ struct L03LiveProgressSection: View {
             errorRow(L03PartsCopy.locationUnavailable.text(lang), action: L03Text.retry.text(lang)) { again() }
         case .rejected(let message) where rule.method == .code:
             // The server refused the scanned code: sending the same code again cannot help, so scan again.
-            errorRow(message, action: L03CaptureCopy.scanAgain.text(lang)) {
+            errorRow(L03ServerLine.shown(message, lang, own: L03ServerLine.refused), action: L03CaptureCopy.scanAgain.text(lang)) {
                 rearm()
                 open(.scanner)
             }
         case .photoRejected(let message) where needsPhoto && progress.photoAvailable:
             // The kept photo was refused: sending it again cannot help, so it is dropped and taken again.
-            errorRow(message, action: L03CaptureCopy.retake.text(lang)) {
+            errorRow(L03ServerLine.shown(message, lang, own: L03ServerLine.refused), action: L03CaptureCopy.retake.text(lang)) {
                 rearm()
                 photo = ""
                 open(.photo)
             }
         case .rejected(let message), .photoRejected(let message):
-            errorRow(message, action: L03Text.retry.text(lang)) { again() }
+            errorRow(L03ServerLine.shown(message, lang, own: L03ServerLine.refused), action: L03Text.retry.text(lang)) { again() }
         case .network:
             errorRow(L03PartsCopy.actionFailed.text(lang), action: L03Text.retry.text(lang)) { again() }
         case .signIn:
@@ -675,7 +675,7 @@ struct L03LiveExtrasSection: View {
                     }
                 }
             if let error = extras.snapshot?.error {
-                Text(error)
+                Text(L03ServerLine.shown(error, lang, own: L03Text.reviewFail))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.destructive)
                     .l03Fit()

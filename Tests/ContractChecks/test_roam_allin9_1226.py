@@ -124,5 +124,18 @@ class LargestText(unittest.TestCase):
         self.assertNotIn("Spacer(", row)
 
 
+class ServerWords(unittest.TestCase):
+    def test_an_english_page_keeps_its_own_line(self):
+        rule = part(read("L03PlaceSafety.swift"), "enum L03ServerLine", "enum L03SafetyCopy")
+        self.assertIn("guard lang == .en else { return message }", rule)
+        self.assertIn("return han ? nil : message", rule)
+        nearby = read("RoamNearbyView.swift")
+        self.assertEqual(nearby.count("chrome.say(L03ServerLine.shown(message, lang, own:"), 2)
+        self.assertIn("failureReason = L03ServerLine.shown(message, lang)", nearby)
+        place = read("POIDetailLiveParts.swift")
+        self.assertNotIn("errorRow(message,", place)
+        self.assertNotIn("Text(error)", place)
+
+
 if __name__ == "__main__":
     unittest.main()

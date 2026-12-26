@@ -193,3 +193,13 @@ private func livePlace(_ id: String, shop: Bool = false, tags: [String] = [], at
     #expect(L03OfficialFixture.kickerLine("上海", .zh) == "官方线路 · 上海")
     #expect(L03OfficialFixture.kickerLine("", .en) == "Official route")
 }
+
+// MARK: ui-1 allin9-02, 12-26
+
+@Test func anEnglishPageShowsNoChineseServerLine() {
+    #expect(L03ServerLine.shown("队伍已满员", .zh) == "队伍已满员")
+    #expect(L03ServerLine.shown("队伍已满员", .en) == nil)
+    #expect(L03ServerLine.shown("Team is full", .en) == "Team is full")
+    #expect(L03ServerLine.shown("  ", .zh) == nil)
+    #expect(L03ServerLine.shown("队伍已满员", .en, own: L03NearbyLive.applyFailed) == L03NearbyLive.applyFailed.en)
+}

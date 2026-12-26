@@ -393,7 +393,7 @@ struct RoamNearbyPage: View {
         case .failed(let message):
             // QA-172: the reason the read did not run or failed (sign-in, account, availability), never a silent failure.
             // QA-194: it is the error box's detail line, not a toast laid over the box.
-            failureReason = message.isEmpty ? nil : message
+            failureReason = L03ServerLine.shown(message, lang)
             mode = "error"
             return
         }
@@ -449,7 +449,7 @@ struct RoamNearbyPage: View {
                 sheet = nil
                 chrome.go(CheinLink.to("login"))
             case .failed(let message):
-                chrome.say(message.isEmpty ? L03NearbyLive.applyFailed.text(lang) : message)
+                chrome.say(L03ServerLine.shown(message, lang, own: L03NearbyLive.applyFailed))
             }
         }
     }
@@ -1293,7 +1293,7 @@ struct RoamNearbyPage: View {
                 sheet = nil
                 chrome.go(CheinLink.to("login"))
             case .failed(let message):
-                chrome.say(message.isEmpty ? L03NearbyLive.withdrawFailed.text(lang) : message)
+                chrome.say(L03ServerLine.shown(message, lang, own: L03NearbyLive.withdrawFailed))
             }
         }
     }

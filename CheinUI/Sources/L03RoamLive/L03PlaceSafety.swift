@@ -63,6 +63,26 @@ enum L03ReviewSafetyRule {
     }
 }
 
+/// A sentence the server sent (it writes Chinese only): an English page keeps the page's own line.
+enum L03ServerLine {
+    static func shown(_ message: String?, _ lang: CheinLang) -> String? {
+        guard let message = message?.trimmingCharacters(in: .whitespacesAndNewlines), !message.isEmpty else { return nil }
+        guard lang == .en else { return message }
+        let han = message.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) }
+        return han ? nil : message
+    }
+
+    static func shown(_ message: String?, _ lang: CheinLang, own: CheinCopy) -> String {
+        shown(message, lang) ?? own.text(lang)
+    }
+
+    /// The page's own line for a refusal without a readable reason.
+    static var refused: CheinCopy {
+        let text = CheinSafety.failureText(.failed(message: nil))
+        return CheinCopy(zh: text.zh, en: text.en)
+    }
+}
+
 /// Words of posts and comments (L01PostFeed, L06Messages PostViews and PeopleKit), kept word for word.
 enum L03SafetyCopy {
     static let block = CheinCopy(zh: "屏蔽", en: "Block")
