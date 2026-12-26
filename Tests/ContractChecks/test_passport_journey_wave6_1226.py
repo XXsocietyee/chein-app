@@ -80,6 +80,12 @@ class ParityTests(unittest.TestCase):
     def test_a_walk_of_another_phone_is_a_platform_record(self):
         self.assertIn('(platform ? L04Copy.platformOnly : L04Copy.noTrack)', code(L04 + 'L04RecordLive.swift'))
 
+    def test_recap_reaches_every_month_and_counts_weeks_over_pages(self):
+        months = body(code('App/CheinDataL04PassportLive.swift'), 'func l04RecapMonths() -> [String] {')
+        self.assertIn('through: 2000 * 12, by: -1', months)
+        data = code(L04 + 'L04PassportData.swift')
+        self.assertIn('merged.nextBeforeID == nil, merged.weeks.isEmpty', data)
+
 
 if __name__ == '__main__':
     unittest.main()

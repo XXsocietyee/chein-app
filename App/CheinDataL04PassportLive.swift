@@ -195,11 +195,13 @@ import L04Passport
     // MARK: 月度回顾
 
     func l04RecapMonths() -> [String] {
+        // Every month the read accepts (from 2000), newest first: the mini-program's 上个月 has no end either.
         let current = RoamShanghaiCalendar.month(now: Date())
-        var months: [String] = [current]
-        if let previous = RoamShanghaiCalendar.shift(current, by: -1) { months.append(previous) }
-        if let earlier = RoamShanghaiCalendar.shift(current, by: -2) { months.append(earlier) }
-        return months
+        guard let (year, month) = RoamShanghaiCalendar.parseMonth(current), year >= 2000 else { return [current] }
+        let newest = year * 12 + month - 1
+        return stride(from: newest, through: 2000 * 12, by: -1).map { index in
+            String(format: "%04d-%02d", index / 12, index % 12 + 1)
+        }
     }
 
     func l04MonthlyRecap(month: String, kind: L04LiveRecapKind, beforeID: String?) async -> CheinLoad<L04LiveRecap> {

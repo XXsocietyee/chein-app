@@ -209,13 +209,27 @@ public struct L04LiveRecap: Sendable, Equatable {
         self.nextBeforeID = nextBeforeID
     }
 
+    /// The five week columns of a month read to its end over several pages (days 1–7, 8–14 … 29–31), as the mini-program
+    /// counts them; empty when a day cannot be read, so no record is left out silently.
+    static func weekCounts(_ rows: [L04LiveRecapRow]) -> [Int] {
+        var weeks = [0, 0, 0, 0, 0]
+        for row in rows {
+            let parts = row.day.split(separator: "-")
+            guard parts.count == 3, let day = Int(parts[2]), (1...31).contains(day) else { return [] }
+            weeks[(day - 1) / 7] += 1
+        }
+        return rows.isEmpty ? [] : weeks
+    }
+
     /// 读取更多: the next page appended without repeating a record already listed (a page boundary that moved
-    /// between reads must not show the same route twice). Counts and weeks stay the server's; the cursor moves on.
+    /// between reads must not show the same route twice). Counts stay the server's, the weeks
+    /// are counted once the last page is there; the cursor moves on.
     public func appending(_ next: L04LiveRecap) -> L04LiveRecap {
         var seen = Set(rows.map(\.id))
         var merged = self
         merged.rows = rows + next.rows.filter { seen.insert($0.id).inserted }
         merged.nextBeforeID = next.nextBeforeID
+        if merged.nextBeforeID == nil, merged.weeks.isEmpty { merged.weeks = Self.weekCounts(merged.rows) }
         return merged
     }
 }
