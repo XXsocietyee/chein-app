@@ -64,6 +64,10 @@ class PassportLive1226(unittest.TestCase):
         self.assertIn(".disabled(imageOnly != nil || busy)", part(self.share, "private var trim:", "private var trimLabel"))
         self.assertIn(".disabled(busy)", part(self.share, "private var audiencePicker:", "private var note:"))
 
+    def test_voiceover_says_the_short_line(self):
+        host = part(read("CheinUI/Sources/L04Passport/L04Chrome.swift"), "struct L04Host: View", "struct L04Push:")
+        self.assertIn("AccessibilityNotification.Announcement(toast.text(lang)).post()", host)
+
     def test_the_largest_text_is_not_cut(self):
         wraps = "typeSize.isAccessibilitySize ? nil : "
         row = part(read("CheinUI/Sources/L04Passport/L04SealKit.swift"), "struct L04SealRow", "struct L04SealList")
