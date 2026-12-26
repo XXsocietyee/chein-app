@@ -34,7 +34,7 @@ import QuestifyCore
         let rows: [L19LiveTool?] = [
             runTool(run), leadTool(run), teamTool(run), trailTool(run), treeBookTool(snapshot), cluesTool(run), casebookTool(run),
             journeyRewardsTool(run), backpackTool(run), storyTasksTool(run), teamBackpackTool(run), tradeTool(run), plansTool(run),
-            characterTool(session, run), recordTool(run), leaderboardTool(run), contactTool(run), xmasCardTool(snapshot)
+            characterTool(session, run), recordTool(run), leaderboardTool(run), contactTool(run), xmasCardTool(run, snapshot)
         ]
         run.lastTools = rows.compactMap { $0 }
         return run.lastTools
@@ -158,13 +158,13 @@ import QuestifyCore
     // MARK: 圣诞卡 (PlayLiveXmasTools.swift)
 
     /// Only a finished hunt. The live page then shows the finish page, which draws `xmasCardPage` itself.
-    private func xmasCardTool(_ snapshot: PlaySnapshot) -> L19LiveTool? {
-        guard PlayLiveXmasHunt.finale(snapshot) != nil else { return nil }
+    private func xmasCardTool(_ run: PlayLiveToolsRun, _ snapshot: PlaySnapshot) -> L19LiveTool? {
+        guard PlayLiveXmasHunt.finale(snapshot, member: run.runtime?.soundMember) != nil else { return nil }
         return L19LiveTool(id: .xmasCard, title: PlayLiveXmasWords.card, subtitle: PlayLiveXmasWords.cardDetail, symbol: "gift")
     }
 
     private func xmasCardPage(_ runtime: PlayExperienceCoordinator) -> AnyView? {
-        guard let snapshot = runtime.snapshot, PlayLiveXmasHunt.finale(snapshot) != nil else { return nil }
+        guard let snapshot = runtime.snapshot, PlayLiveXmasHunt.finale(snapshot, member: runtime.soundMember) != nil else { return nil }
         return AnyView(PlayLiveXmasCardRow(model: runtime))
     }
 

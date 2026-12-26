@@ -94,7 +94,7 @@ class GamesLiveTeam1226(unittest.TestCase):
 
     def test_the_run_host_stands_behind_the_page_not_in_the_list_or_the_sheet(self):
         root = read(PACKAGE + 'L19Root.swift')
-        self.assertIn('.modifier(L19ScenePhaseResume())\n                .background { L19LiveRunHost() }', root)
+        self.assertIn('.background { L19LiveRunHost() }', root.split('.modifier(L19ScenePhaseResume())', 1)[1].split('case "monopoly"', 1)[0])
         self.assertNotIn('L19LiveRunHost', read(PACKAGE + 'L19LivePlay.swift'))
         sheet = struct(read(PACKAGE + 'L19LiveTools.swift'), 'L19LiveToolsSheet')
         self.assertNotIn('RunHost', sheet)

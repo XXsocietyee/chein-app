@@ -186,19 +186,19 @@ enum PlayLiveXmasHunt {
 
 extension PlayLiveXmasHunt {
     /// The finale of a completed hunt run, as `PlayExperienceView.xmasFinale` makes it, from the stops the player saw.
-    /// The key and the stored number are the older page's own, so a run keeps one card on both pages.
-    static func finale(_ snapshot: PlaySnapshot) -> PlayLiveXmasFinale? {
-        guard isOn(snapshot), snapshot.availability == .completed else { return nil }
+    /// The member's box and the stored number are the older page's own, so a run keeps one card on both pages.
+    @MainActor static func finale(_ snapshot: PlaySnapshot, member: String?) -> PlayLiveXmasFinale? {
         let result = snapshot.result
-        let runKey = "\(result.topicID ?? 0):\(snapshot.route?.sessionID.map { "\($0)" } ?? "")"
-        return PlayLiveXmasFinale(id: runKey, finale: PlayXmasFinale.make(
-            topicID: result.topicID, topicName: result.topicName, nodes: snapshot.visibleNodes, stored: NR2XmasCardMemory.card(runKey: runKey)))
+        guard isOn(snapshot), snapshot.availability == .completed,
+              let run = NR2XmasCardRun(member: member, topicID: result.topicID, sessionID: snapshot.route?.sessionID) else { return nil }
+        return PlayLiveXmasFinale(id: run, finale: PlayXmasFinale.make(
+            topicID: result.topicID, topicName: result.topicName, nodes: snapshot.visibleNodes, stored: NR2XmasCardMemory.shared.card(run)))
     }
 }
 
 struct PlayLiveXmasFinale: Identifiable {
-    /// The run's key in `NR2XmasCardMemory`.
-    let id: String
+    /// The member's run in `NR2XmasCardMemory`.
+    let id: NR2XmasCardRun
     let finale: PlayXmasFinale
 }
 
@@ -221,8 +221,8 @@ struct PlayLiveXmasFinale: Identifiable {
 
     /// Made once per tap and kept before it shows, so the number and the claim code never change under the player.
     private func open() {
-        guard let run = model.snapshot.flatMap(PlayLiveXmasHunt.finale) else { return }
-        NR2XmasCardMemory.save(runKey: run.id, finale: run.finale)
+        guard let run = model.snapshot.flatMap({ PlayLiveXmasHunt.finale($0, member: model.soundMember) }) else { return }
+        NR2XmasCardMemory.shared.save(run.id, finale: run.finale)
         shown = run
     }
 
