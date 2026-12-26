@@ -87,6 +87,14 @@ import XCTest
         XCTAssertEqual(unknownCount, 1)
     }
 
+    func testTheReasonIsCutAtTheLengthTheServerCounts() {
+        XCTAssertEqual(OrientScoreReviewText.clamped("漏记了"), "漏记了")
+        XCTAssertEqual(OrientScoreReviewText.clamped(String(repeating: "a", count: 501)).utf16.count, 500)
+        let emoji = OrientScoreReviewText.clamped("a" + String(repeating: "😀", count: 300))
+        XCTAssertEqual(emoji.utf16.count, 499)
+        XCTAssertEqual(emoji.last, "😀")
+    }
+
     func testCancelReturnsToIdleWithoutSending() async {
         let recorder = Recorder()
         let m = model(recorder)
