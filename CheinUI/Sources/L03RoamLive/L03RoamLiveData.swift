@@ -42,6 +42,10 @@ enum L03OfficialHunt {
         let rows: [L03LiveRoute]
         /// Nothing at all to show: the page's empty state.
         var isEmpty: Bool { !showsHunt && rows.isEmpty }
+        /// Platform city topics: they open `topic-detail`.
+        var topics: [L03LiveRoute] { rows.filter { $0.isTopic } }
+        /// City routes: they open `official-route`.
+        var routes: [L03LiveRoute] { rows.filter { !$0.isTopic } }
     }
 
     static func plan(_ rows: [L03LiveRoute]) -> Plan {
@@ -160,8 +164,11 @@ public struct L03LiveTeam: Identifiable, Equatable, Sendable {
     /// The activity the team plays (`activityId` of `/api/team/nearby`); nil when the server sends none or 0.
     /// 去买这场的票 / 去买票 open `activity-detail` with it and are left out without it.
     public let activityID: String?
+    /// Members and seats as the server counts them (`joinedCount`, `maxMembers`); nil when it sends none.
+    public let joined: Int?
+    public let seats: Int?
 
-    public init(id: String, name: String, sub: CheinCopy, blurb: String, faces: [String], latitude: Double?, longitude: Double?, status: L03LiveTeamStatus, activityID: String? = nil) {
+    public init(id: String, name: String, sub: CheinCopy, blurb: String, faces: [String], latitude: Double?, longitude: Double?, status: L03LiveTeamStatus, activityID: String? = nil, joined: Int? = nil, seats: Int? = nil) {
         self.id = id
         self.name = name
         self.sub = sub
@@ -174,6 +181,8 @@ public struct L03LiveTeam: Identifiable, Equatable, Sendable {
             let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty || trimmed == "0" ? nil : trimmed
         }
+        self.joined = joined.flatMap { $0 > 0 ? $0 : nil }
+        self.seats = seats.flatMap { $0 > 0 ? $0 : nil }
     }
 }
 
@@ -249,6 +258,8 @@ public protocol L03RoamLiveData: AnyObject {
     func nearbyGate() -> L03NearbyGate
     func nearbyTeams(radiusMeters: Int) async -> CheinLoad<L03LiveNearby>
     func applyToTeam(id: String) async -> L03JoinResult
+    /// 提交申请 with 给队长的话 (`message` of `api/team/apply`, at most 200 characters; empty for none).
+    func applyToTeam(id: String, note: String) async -> L03JoinResult
     /// True when `withdrawApplication` reaches the server; false hides 撤回申请 (the pending note stays).
     var canWithdrawApplications: Bool { get }
     /// 撤回申请 for a pending application to team `teamID`.
@@ -338,6 +349,8 @@ struct L03Picture: View {
 
 extension L03RoamLiveData {
     public func unfinishedWalkMeters() -> Double? { nil }
+    /// A provider without notes sends the plain application.
+    public func applyToTeam(id: String, note: String) async -> L03JoinResult { await applyToTeam(id: id) }
     public var canWithdrawApplications: Bool { false }
     public func withdrawApplication(teamID: String) async -> L03WithdrawResult { .failed(message: "") }
 }

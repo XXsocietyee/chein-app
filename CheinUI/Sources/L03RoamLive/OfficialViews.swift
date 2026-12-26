@@ -10,10 +10,11 @@ struct OfficialRoutesPage: View {
     @Environment(\.cheinLang) private var lang
     @State private var mode: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Live routes (nil = sample data: previews, CheinHost, tests).
+    /// Live city routes (nil = sample data: previews, CheinHost, tests).
     @State private var liveRoutes: [L03Official]?
-    /// Live ids that are platform city topics (they open the topic page).
-    @State private var liveTopics: Set<String> = []
+    /// Live platform city topics (they open the topic page). Kept apart from the routes: both count their own ids, so a
+    /// route and a topic can carry the same number.
+    @State private var liveTopics: [L03Official] = []
     /// Live: the server lists a 圣诞寻树 topic (`L03OfficialHunt`). Samples always draw the stamp, as the HTML does.
     @State private var liveHunt = false
     @State private var liveSeq = 0
@@ -70,12 +71,13 @@ struct OfficialRoutesPage: View {
         guard seq == liveSeq else { return }
         switch result {
         case .loading:
-            mode = "loading"
+            // A pull that was cut off keeps the list: with routes on screen nothing would read them again.
+            if liveRoutes == nil { mode = "loading" }
         case .loaded(let rows):
             let plan = L03OfficialHunt.plan(rows)
             liveHunt = plan.showsHunt
-            liveTopics = Set(plan.rows.filter { $0.isTopic }.map { $0.id })
-            liveRoutes = plan.rows.map { L03Wire.official($0) }
+            liveTopics = plan.topics.map { L03Wire.official($0) }
+            liveRoutes = plan.routes.map { L03Wire.official($0) }
             mode = plan.isEmpty ? "empty" : "normal"
         case .empty:
             liveHunt = false
@@ -97,10 +99,7 @@ struct OfficialRoutesPage: View {
 
     /// Platform city topics (open `topic-detail`) and city routes (open `official-route`).
     private var topics: [L03Official] {
-        liveRoutes == nil ? L03OfficialFixture.topics : routes.filter { liveTopics.contains($0.id) }
-    }
-    private var presets: [L03Official] {
-        liveRoutes == nil ? routes : routes.filter { !liveTopics.contains($0.id) }
+        liveRoutes == nil ? L03OfficialFixture.topics : liveTopics
     }
 
     /// R4 rebuild: perforated stamp carousel (圣诞寻树 + the first three topics), 城市线路 seal list, 更多主题 list.
@@ -108,10 +107,10 @@ struct OfficialRoutesPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if showsHunt || !topics.isEmpty { stamps }
-                if !presets.isEmpty {
+                if !routes.isEmpty {
                     L03R4Header(text: L03OfficialFixture.cityRoutes.text(lang))
                     L03R4Group {
-                        ForEach(Array(presets.enumerated()), id: \.element.id) { index, route in
+                        ForEach(Array(routes.enumerated()), id: \.element.id) { index, route in
                             Button { open(route) } label: {
                                 L03R4Row(
                                     lead: .seal(L03OfficialFixture.glyph(route), .todo),
@@ -198,12 +197,8 @@ struct OfficialRoutesPage: View {
     }
 
     private func open(_ route: L03Official) {
-        if liveTopics.contains(route.id) {
-            openTopic(route)
-        } else {
-            chrome.routeID = route.id
-            chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
-        }
+        chrome.routeID = route.id
+        chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
     }
 
     private func openTopic(_ route: L03Official) {

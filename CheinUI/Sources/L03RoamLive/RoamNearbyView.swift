@@ -16,6 +16,13 @@ enum NearbySheet: Identifiable {
         case .fail(let id): "fail-\(id)"
         }
     }
+    /// The team a team or apply sheet draws from the read.
+    var teamID: String? {
+        switch self {
+        case .team(let id), .apply(let id): id
+        case .range, .style, .pin, .fail: nil
+        }
+    }
 }
 
 struct RoamNearbyPage: View {
@@ -26,6 +33,7 @@ struct RoamNearbyPage: View {
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @State private var mode: String?
     @State private var filter = 0
     @State private var range = 1
@@ -156,7 +164,9 @@ struct RoamNearbyPage: View {
                             confirm = L03Confirm(title: L03Text.allowTitle, message: nil, confirm: L03Text.allow, destructive: false) {
                                 if let data = L03Wire.data {
                                     Task {
-                                        if await data.requestLocation() { await loadLive() }
+                                        // Allowed but without a fix: the read has its own fallback point and says so.
+                                        let located = await data.requestLocation()
+                                        if located || data.locationAllowed { await loadLive() }
                                     }
                                 } else {
                                     mode = "normal"
@@ -200,6 +210,9 @@ struct RoamNearbyPage: View {
                         // `.xcxn-corners` + `.xcxn-strip`: range / style / my teams over the result strip.
                         corners
                         strip
+                    } else if isLive && shown == "no-permission" {
+                        // Live: nothing was read yet, so no dock with an empty list; the banner above has the one action.
+                        EmptyView()
                     } else if usesStatusCard {
                         // QA-194: a status box (重试 / 登录 / 返回) is sized to its content, so its pill is never cut off
                         // by the 40 % dock once the failure reason adds a line; it scrolls only if it can't fit at all.
@@ -288,10 +301,18 @@ struct RoamNearbyPage: View {
             zoomTarget = nil
         }
         .task {
-            guard isLive, !liveStarted else { return }
+            // Runs again when the page comes back on screen: a read that was cut off by leaving, and the sign-in box
+            // after 登录, are read then.
+            guard isLive, let data = L03Wire.data else { return }
+            guard !liveStarted || L03NearbyRule.readsOnReturn(mode: mode, signedIn: data.isSignedIn) else { return }
             liveStarted = true
             if state == "leader" || state == "leader-empty" { return }
             await loadLive()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Back from Settings with the location allowed.
+            guard phase == .active, isLive, mode == "no-permission", L03Wire.data?.locationAllowed == true else { return }
+            Task { await loadLive() }
         }
     }
 
@@ -321,6 +342,8 @@ struct RoamNearbyPage: View {
         case .loaded(let value):
             live = value
             mode = value.teams.isEmpty ? "empty" : "normal"
+            // The team of the open sheet is no longer in the answer: an empty sheet would stay behind.
+            if let id = sheet?.teamID, liveTeam(id) == nil { sheet = nil }
             if let hint = value.locationHint, !hint.isEmpty { chrome.say(hint) }
         case .empty:
             live = nil
@@ -339,9 +362,11 @@ struct RoamNearbyPage: View {
             sheet = .fail(team.id)
             return
         }
+        guard !joining else { return }
         joining = true
+        let note = applyNote.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
-            let result: L03JoinResult = await data.applyToTeam(id: team.id)
+            let result: L03JoinResult = await data.applyToTeam(id: team.id, note: note)
             joining = false
             switch result {
             case .applied:
@@ -463,6 +488,8 @@ struct RoamNearbyPage: View {
         .padding(2)
         .background(CheinColor.ground.opacity(0.92), in: Capsule())
         .frame(minHeight: CheinHit.minimum)
+        // Live: without an answer there is nothing to show as a list or on the map.
+        .disabled(isLive && !L03NearbyRule.answered(mode: mode))
     }
 
     private func modeButton(symbol: String, label: CheinCopy, on: Bool, action: @escaping () -> Void) -> some View {
@@ -532,7 +559,8 @@ struct RoamNearbyPage: View {
     }
 
     private var stripHeader: String {
-        if shown == "loading" { return L03NearbyCopy.nearby.text(lang) }
+        // Live: a failed read has no count (`附近 · 0 个节点` said the area was empty).
+        if shown == "loading" || (isLive && !L03NearbyRule.answered(mode: mode)) { return L03NearbyCopy.nearby.text(lang) }
         let count = stripTeams.count
         if count == 0 { return L03NearbyCopy.zeroNodes.text(lang) }
         return lang == .en ? "Nearby · \(count) \(count == 1 ? "team" : "teams")" : "附近 · \(count) 支队伍"
@@ -922,7 +950,8 @@ struct RoamNearbyPage: View {
         let mode = joinMode(team)
         return L03NearbyTeamSheet(
             title: isLive ? team.name.text(lang) : (L03NearbyStateCopy.sampleNames[team.id] ?? team.name).text(lang),
-            faces: (0..<team.faces).map { facePath(team, $0) },
+            // Live: the members' own pictures only; the sample faces are for previews.
+            faces: isLive ? (liveTeam(team.id)?.faces ?? []) : (0..<team.faces).map { facePath($0) },
             members: isLive ? team.sub.text(lang) : (L03NearbyStateCopy.sampleMembers[team.id] ?? team.sub).text(lang),
             mode: mode,
             busy: joining || withdrawing,
@@ -1217,9 +1246,9 @@ struct RoamNearbyPage: View {
         }
     }
 
-    private func facePath(_ team: L03Team, _ index: Int) -> String {
-        if let faces = liveTeam(team.id)?.faces, index < faces.count { return faces[index] }
-        return L03Data.memoji[index % L03Data.memoji.count]
+    /// Sample teams only.
+    private func facePath(_ index: Int) -> String {
+        L03Data.memoji[index % L03Data.memoji.count]
     }
 
     private func pickSheet(_ title: String, options: [CheinCopy], selected: Int, choose: @escaping (Int) -> Void) -> some View {
@@ -1283,6 +1312,24 @@ fileprivate struct L03NearbyCard: ViewModifier {
     }
 }
 
+/// What the live page does in its states, apart from the view so a test can pin it.
+enum L03NearbyRule {
+    /// The read has answered (with teams or none): only then may the page say how many there are.
+    static func answered(mode: String?) -> Bool {
+        guard let mode else { return false }
+        return !["loading", "error", "signed-out", "no-permission", "denied"].contains(mode)
+    }
+
+    /// Coming back on screen: a read that was cut off never answers, and after 登录 the sign-in box is out of date.
+    static func readsOnReturn(mode: String?, signedIn: Bool) -> Bool {
+        switch mode {
+        case "loading": return true
+        case "signed-out": return signedIn
+        default: return false
+        }
+    }
+}
+
 /// Live nearby mapping: lat/lng → the lane's normalized map drawing, around the viewer's dot.
 enum L03NearbyLive {
     static let needsTicket = CheinCopy(zh: "需要先购票才能申请加入", en: "Get a ticket first to request to join")
@@ -1314,11 +1361,12 @@ enum L03NearbyLive {
             id: team.id,
             name: CheinCopy(zh: team.name, en: team.name),
             sub: team.sub,
-            faces: max(1, min(3, team.faces.count)),
+            faces: team.joined ?? 0,
             x: point.0,
             y: point.1,
             blurb: CheinCopy(zh: team.blurb, en: team.blurb),
-            cover: team.faces.first ?? ""
+            cover: team.faces.first ?? "",
+            capacity: team.joined == nil ? nil : team.seats
         )
     }
 
@@ -1390,7 +1438,14 @@ struct L03NearbyMap: View, Equatable {
                             Circle()
                                 .fill(CheinColor.accent.opacity(0.25))
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                            Text("\(team.faces)")
+                            Group {
+                                if team.faces > 0 {
+                                    Text("\(team.faces)")
+                                } else {
+                                    // The server named no count: the team mark, never a made-up number.
+                                    Image(systemName: "person.2.fill")
+                                }
+                            }
                                 .font(.chein(.footnote, weight: .bold))
                                 .foregroundStyle(CheinColor.primaryText)
                                 .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)

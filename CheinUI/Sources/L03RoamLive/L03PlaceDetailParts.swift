@@ -150,6 +150,14 @@ public struct L03CheckInEvidence: Equatable, Sendable {
 
 public enum L03CheckInFailure: Equatable, Sendable {
     case locationDenied, locationUnavailable, rejected(String), network, signIn
+    /// The server refused the uploaded photo (its words): only a new photo can help.
+    case photoRejected(String)
+}
+
+/// Sending a failed check-in again.
+enum L03CheckInAgain {
+    /// An open attempt (the pending journal) takes only a 重新核验; a fresh check-in would be refused without a word.
+    static func reusesOpenAttempt(_ snapshot: L03ProgressSnapshot) -> Bool { snapshot.pending }
 }
 
 public enum L03CheckInReceipt: Equatable, Sendable {

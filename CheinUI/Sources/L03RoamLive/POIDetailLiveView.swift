@@ -32,6 +32,8 @@ struct POIDetailLivePage: View {
     @State private var extras: L03PlaceExtras?
     /// The node the parts were made for, so a reread of the same node keeps them.
     @State private var partsFor: Int?
+    /// The account the parts were made for: signing in from 我的进度 as someone else makes them anew.
+    @State private var partsViewer: Int?
     @State private var viewer: L03LivePhoto?
     @State private var writing = false
     @State private var rereading = false
@@ -149,9 +151,14 @@ struct POIDetailLivePage: View {
         guard let target else { return }
         let result = await data.place(id: target)
         guard !Task.isCancelled else { return }
+        // The read runs again when the page comes back on screen: without an answer the place it shows stays.
+        if case .failed = result, loadedPlace != nil { return }
         if case .loaded(let place) = result {
+            let finishedNow = place.completed && loadedPlace?.completed == false
             saved = place.favourited
             adoptParts(place)
+            // Finished in poi-challenge meanwhile: 评价 is offered from the parts' own read.
+            if finishedNow { extras?.load() }
         }
         read = result
     }
@@ -174,9 +181,11 @@ struct POIDetailLivePage: View {
     }
 
     private func adoptParts(_ place: L03LivePlaceDetail) {
-        guard partsFor != place.id else { return }
+        let viewer = CheinSafety.data?.viewerID
+        guard partsFor != place.id || partsViewer != viewer else { return }
+        if partsFor != place.id { merchant = nil }
         partsFor = place.id
-        merchant = nil
+        partsViewer = viewer
         progress = place.published ? parts?.progress(poiID: place.id) : nil
         let made = parts?.extras(poiID: place.id)
         extras = made
@@ -188,9 +197,11 @@ struct POIDetailLivePage: View {
             merchant = nil
             return
         }
-        merchant = nil
+        // Coming back to the page keeps the shop on screen while it is read again, and without an answer.
+        if loadedMerchant?.id != id { merchant = nil }
         let result = await parts.merchant(id: id)
         guard !Task.isCancelled else { return }
+        if result == .failed, loadedMerchant?.id == id { return }
         merchant = result
     }
 
@@ -225,7 +236,8 @@ struct POIDetailLivePage: View {
                 if let progress {
                     L03LiveProgressSection(
                         progress: progress, place: place, codeOpen: parts?.codeOpen ?? false,
-                        rereading: rereading, reverifyTick: reverifyTick, reread: { reread() }
+                        rereading: rereading, reverifyTick: reverifyTick, reread: { reread() },
+                        finished: { extras?.load() }
                     )
                 } else if parts?.codeOpen == true, place.published {
                     // Signed in without check-in writes: the code still opens on its own.
