@@ -71,6 +71,19 @@ private func lobby(_ edit: (inout L05SeatsContent) -> Void = { _ in }) -> L05Sea
     #expect(JourneySeatsLivePage.note(L05SeatsContent()) == nil)
 }
 
+@MainActor @Test func aRefusalDoesNotStopTheNextInvitation() {
+    func asks(_ edit: (inout L05SeatsContent) -> Void) -> Bool {
+        guard case .ready(let content) = lobby(edit) else { return false }
+        return JourneySeatsLivePage.asksForLink(content)
+    }
+    #expect(asks { _ in })
+    // 撤销失败 or 邀请失败 on the page: + asks again.
+    #expect(asks { $0.actionError = "撤销失败" })
+    // A held link is shared, an unclear invitation only looked up (查询结果).
+    #expect(!asks { $0.hasInviteLink = true })
+    #expect(!asks { $0.unconfirmed = true })
+}
+
 @MainActor @Test func aFailedRefreshKeepsTheLobby() {
     #expect(JourneySeatsLivePage.keepsContent(.failed))
     // A read on its way keeps it too (the next pull after a failed one).

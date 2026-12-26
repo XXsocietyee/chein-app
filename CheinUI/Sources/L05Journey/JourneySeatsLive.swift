@@ -245,11 +245,17 @@ struct JourneySeatsLivePage: View {
             return
         }
         guard content.canInvite else { return }
-        if !content.hasInviteLink && !content.unconfirmed && content.actionError == nil {
+        if Self.asksForLink(content) {
             _ = L05SeatsTap.write(&gate, lobby) { $0.l05Invite() }
         }
         guard !covers.contains(where: { $0.kind == "invite" }) else { return }
         covers.append(L05Cover(kind: "invite", full: false, title: CheinCopy(zh: "邀请同行", en: "Invite a companion")))
+    }
+
+    /// + asks the server for a link when none is held. A line left from a refused invitation or withdrawal does not
+    /// stop it (the write clears the line first); an unclear invitation is asked again only by 查询结果.
+    static func asksForLink(_ content: L05SeatsContent) -> Bool {
+        !content.hasInviteLink && !content.unconfirmed
     }
 
     private func askWithdraw(_ row: L05SeatInvited) {
