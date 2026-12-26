@@ -643,6 +643,39 @@ import L11Checkout
         XCTAssertNil(RegistrationSheetView.serverLine("  ", zhCopy))
     }
 
+    /// u3 allin2 signupsheet: the kept waitlist refusal, as is on the Chinese page, our own line on English.
+    func testWaitlistRefusalLineIsChineseOnlyAndEnglishHasItsOwn() {
+        let zhCopy = CoreLoopCopy(locale: Locale(identifier: "zh-Hans"))
+        let enCopy = CoreLoopCopy(locale: Locale(identifier: "en"))
+        XCTAssertEqual(RegistrationSheetView.waitlistRefusalLine("当前仍有名额，请直接报名", zhCopy), "当前仍有名额，请直接报名")
+        XCTAssertEqual(RegistrationSheetView.waitlistRefusalLine("当前仍有名额，请直接报名", enCopy),
+                       "The waitlist didn’t accept this. Try again later.")
+        XCTAssertNil(RegistrationSheetView.waitlistRefusalLine(nil, zhCopy))
+        XCTAssertNil(RegistrationSheetView.waitlistRefusalLine(nil, enCopy))
+    }
+
+    /// u3 allin2 signupsheet: a paused official event has our own English line and the MP fallback in Chinese;
+    /// a blocked recruitment shows only a short Chinese reason, only on the Chinese page.
+    func testOfficialStatusNoteFollowsTheSentenceRule() throws {
+        let en = Locale(identifier: "en")
+        func event(_ fields: String) throws -> OfficialEvent {
+            try JSONDecoder().decode(OfficialEvent.self, from: Data(#"{"id":71,"title":"寻灯","status":2\#(fields)}"#.utf8))
+        }
+        let paused = try event(#","paused":true,"pausedReason":"场地临时检修""#)
+        XCTAssertEqual(L11CheckoutLive.official(paused, signedIn: true, merchant: false, canSignUp: true, locale: zh).notice, "场地临时检修")
+        XCTAssertEqual(L11CheckoutLive.official(paused, signedIn: true, merchant: false, canSignUp: true, locale: en).notice,
+                       "This event is paused for now.")
+        let pausedBare = try event(#","paused":true"#)
+        XCTAssertEqual(L11CheckoutLive.official(pausedBare, signedIn: true, merchant: false, canSignUp: true, locale: zh).notice,
+                       "活动暂时暂停，等待运营处理后恢复")
+        let blocked = try event(#","recruitmentBlocked":true,"recruitmentBlockedReason":"关键承接方缺失，待补位""#)
+        XCTAssertEqual(L11CheckoutLive.official(blocked, signedIn: true, merchant: false, canSignUp: true, locale: zh).notice,
+                       "关键承接方缺失，待补位")
+        XCTAssertNil(L11CheckoutLive.official(blocked, signedIn: true, merchant: false, canSignUp: true, locale: en).notice)
+        let blockedRaw = try event(#","recruitmentBlocked":true,"recruitmentBlockedReason":"NullPointerException""#)
+        XCTAssertNil(L11CheckoutLive.official(blockedRaw, signedIn: true, merchant: false, canSignUp: true, locale: zh).notice)
+    }
+
     /// u3-allin 1226: a gate without a club id keeps none, so the page offers 看看其他活动 instead of 查看俱乐部.
     func testGateWithoutClubIDOpensNoClub() throws {
         let gate = L11CheckoutLive.activityRead(try access(#"{"gate":true,"message":"加入后查看"}"#),
