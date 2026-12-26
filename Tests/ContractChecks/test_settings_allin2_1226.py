@@ -37,7 +37,7 @@ class AddressEditClosesOnce(unittest.TestCase):
         self.assertLess(remove.index("openedOn = hub.stack"), remove.index("data.deleteParticipant"))
         for name in ("@MainActor private func liveSave() async", "private func commitSave()"):
             body = func_body(self.edit, name)
-            self.assertIn("close()", body)
+            self.assertIn("finish()", body)
             self.assertNotIn("hub.back()", body)
 
     def test_one_save_is_sent_when_the_page_comes_back_on_screen(self):
@@ -45,7 +45,31 @@ class AddressEditClosesOnce(unittest.TestCase):
         self.assertIn("let data = L15ALive.data, !sending else { return }", live)
         self.assertLess(live.index("sending = true"), live.index("await data.saveParticipant"))
         self.assertLess(live.index("await data.saveParticipant"), live.index("sending = false"))
-        self.assertIn("!closed else { return }", func_body(self.edit, "private func save()"))
+
+    def test_a_finished_create_is_never_sent_again(self):
+        # Answered under another page, the filled form stayed open and the next tap added the participant twice.
+        finish = func_body(self.edit, "private func finish()")
+        self.assertLess(finish.index("finished = true"), finish.index("close()"))
+        for name in ("private func save()", "private func remove()"):
+            self.assertIn("!finished else { return }", func_body(self.edit, name))
+        self.assertEqual(self.edit.count("finished = "), 2)  # never set back
+        back = func_body(self.edit, "        .task {\n            guard finished else { return }")
+        self.assertLess(back.index("guard !Task.isCancelled"), back.index("close()"))
+
+
+class USNumbers(unittest.TestCase):
+    def test_the_password_page_takes_the_dial_code_from_the_number(self):
+        form = read(L15 / "LoginPassword.swift")
+        self.assertNotIn('"+86 "', form)
+        self.assertIn("ParticipantPhone.shown(masked: masked, market: market)", form)
+
+    def test_a_us_participant_reaches_the_request(self):
+        """QA-543. The form stores +1 and ten digits, the draft and the route accept it, and the form body is multipart,
+        so the plus sign is sent as it is."""
+        draft = read(ROOT / "Core/ParticipantForm.swift")
+        self.assertIn("if PhoneCountryCode.isValidUnitedStatesWire(phone) { return nil }", draft)
+        self.assertIn("draft.validation == nil", read(ROOT / "Core/ProfileParticipantTransport.swift"))
+        self.assertIn("multipart/form-data", read(ROOT / "Core/ProfileParticipantTransport.swift"))
 
 
 class UsageSwitch(unittest.TestCase):

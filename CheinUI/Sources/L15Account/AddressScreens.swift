@@ -308,6 +308,8 @@ struct AddressEditScreen: View {
     /// The page stack when 保存 or 删除 was tapped, and whether this page has closed itself.
     @State private var openedOn: [L15Route] = []
     @State private var closed = false
+    /// The server saved or deleted: nothing more is sent from this form, also when another page covers it.
+    @State private var finished = false
     @State private var formNote: String?
     @State private var reloadTick = 0
     @State private var liveFailure: CheinCopy?
@@ -427,6 +429,13 @@ struct AddressEditScreen: View {
         .onAppear(perform: seed)
         .onAppear { presence.appeared() }
         .onDisappear { presence.left() }
+        // Answered while another page was on top: the form closes once it is back and that page's pop has ended.
+        .task {
+            guard finished else { return }
+            try? await Task.sleep(for: .seconds(AccountMetrics.busy))
+            guard !Task.isCancelled else { return }
+            close()
+        }
         .task(id: reloadTick) { await liveLoad() }
         .task(id: phase) {
             if phase == "submitting", state == "submitting" {
@@ -455,7 +464,7 @@ struct AddressEditScreen: View {
 
     /// proto `P.fk.dock`: one white primary, disabled (muted) until the form is valid, spinner while saving.
     @ViewBuilder private var saveBar: some View {
-        CheinCapsuleButton(hub.text(C("保存参与人信息", "Save participant info")), isLoading: phase == "submitting" || saving || held) {
+        CheinCapsuleButton(hub.text(C("保存参与人信息", "Save participant info")), isLoading: phase == "submitting" || saving || held || finished) {
             formNote = nil
             save()
         }
@@ -708,7 +717,7 @@ struct AddressEditScreen: View {
                 hub.addresses[index].isDefault = isDefault
             }
             hub.say(C("参与人信息已保存", "Participant info saved"))
-            close()
+            finish()
         } else if !presence.onScreen {
             // The form is gone, so its failure card is too.
             hub.say(L15ALive.copy(result), haptic: .warning)
@@ -730,9 +739,14 @@ struct AddressEditScreen: View {
             phase = "invalid"
             return
         }
-        guard !saving, !removing, !closed else { return }
+        guard !saving, !removing, !finished else { return }
         openedOn = hub.stack
         saving = true
+    }
+
+    private func finish() {
+        finished = true
+        close()
     }
 
     /// Closes this page once. A system back takes the page off `hub.stack` first and off the screen only when its
@@ -763,12 +777,12 @@ struct AddressEditScreen: View {
         }
         hub.say(C("参与人信息已保存", "Participant info saved"))
         saving = false
-        close()
+        finish()
     }
 
     private func remove() {
         if let data = L15ALive.data {
-            guard let id = params["id"], !id.isEmpty, !removing, !saving, !closed else { return }
+            guard let id = params["id"], !id.isEmpty, !removing, !saving, !finished else { return }
             deck.dialog(
                 C("删除参与人信息？", "Delete participant info?"),
                 confirm: C("删除", "Delete"),
@@ -782,7 +796,7 @@ struct AddressEditScreen: View {
                     if result == .done {
                         hub.addresses.removeAll { $0.id == id }
                         hub.say(C("已删除", "Deleted"))
-                        close()
+                        finish()
                     } else {
                         hub.say(L15ALive.copy(result), haptic: .warning)
                     }

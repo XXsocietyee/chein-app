@@ -102,7 +102,7 @@ class OnlyAPageOnScreenClosesItself(unittest.TestCase):
     def test_a_late_answer_does_not_close_the_page_below(self) -> None:
         address = read(L15 / "AddressScreens.swift")
         save = func_body(address, "@MainActor private func liveSave()")
-        self.assertEqual((save.count("close()"), save.count("hub.back()")), (1, 0))
+        self.assertEqual((save.count("finish()"), save.count("hub.back()")), (1, 0))
         remove = func_body(address, "private func remove()")
         self.assertIn("if result == .done {", remove)
         self.assertEqual(remove[:remove.index("let id = existing?.id")].count("hub.back()"), 0)
@@ -114,7 +114,7 @@ class OnlyAPageOnScreenClosesItself(unittest.TestCase):
 
     def test_delete_is_sent_once(self) -> None:
         remove = func_body(read(L15 / "AddressScreens.swift"), "private func remove()")
-        self.assertIn("!removing, !saving, !closed else { return }", remove)
+        self.assertIn("!removing, !saving, !finished else { return }", remove)
         self.assertLess(remove.index("removing = true"), remove.index("data.deleteParticipant"))
         self.assertIn("removing = false", remove)
 
