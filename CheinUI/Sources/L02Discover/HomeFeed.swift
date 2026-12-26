@@ -195,8 +195,12 @@ struct L02HomeFeed: View {
         if isLive {
             if live == "normal" { mode = "refreshing" }
             await loadLive()
-            session.say(CheinCopy(zh: "已刷新", en: "Up to date"), lang)
-            settleTicks += 1
+            // u3-allin-1226: 已刷新 and the success tap only when every read answered; a failed read shows its own
+            // error box or section retry row instead of a toast that says it worked.
+            if liveFailed.isEmpty && mode != "error" {
+                session.say(CheinCopy(zh: "已刷新", en: "Up to date"), lang)
+                settleTicks += 1
+            }
             return
         }
         session.say(CheinCopy(zh: "已刷新", en: "Up to date"), lang)
