@@ -537,6 +537,9 @@ enum NotificationTapPage {
     static func page(path: String, query: [String: String], content: Bool) -> CheinOpenRequest? {
         // MP tabBar pages switch tabs.
         if let tab = HomeLanding.tabRoots[path] { return CheinOpenRequest(page: tabPage(tab)) }
+        // waysin-1226: the club's 带票分享 theme card opens the native topic-detail; its club source is kept for the
+        // sign-up's order body (MP utils/ticket-source.js), not carried as a page param.
+        if path == TopicClubShareLink.page, let request = clubTicketTopic(query) { return request }
         // Activity, club, topic, post and template pages: the same pages and `id` as their chein:// links.
         if content, let kind = NativeContentTarget.Kind.allCases.first(where: { $0.inboundPathMatches(path) }),
            let id = digits(query["id"]).flatMap({ Int($0) }), let target = NativeContentTarget(kind: kind, id: id),
@@ -548,6 +551,26 @@ enum NotificationTapPage {
         if path == circlePage { return circle(query) }
         if let row = rows[path] { return request(row, query: query) }
         return nil
+    }
+
+    /// `pages/topic/index/index?id=&sourceClubId=[&clubCode=]` (MP club/detail 带票分享): the native topic-detail of
+    /// `id`, with the source kept in `TopicTicketSourceHandoff`. Nil for any other key (`via`, `ref` keep the reviewed
+    /// page), a broken id or club, or a code the server would refuse (MP: a code over 64 drops the whole source).
+    static func clubTicketTopic(_ query: [String: String]) -> CheinOpenRequest? {
+        guard query["sourceClubId"] != nil,
+              Set(query.keys).isSubset(of: ["id", "sourceClubId", "clubCode"]),
+              let topic = digits(query["id"]).flatMap({ Int($0) }),
+              let club = digits(query["sourceClubId"]).flatMap({ Int($0) }) else { return nil }
+        let raw: String = (query["clubCode"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        var code: String? = nil
+        if !raw.isEmpty {
+            guard raw.unicodeScalars.count <= 64,
+                  raw.unicodeScalars.allSatisfy({ $0.value >= 32 && $0.value != 127 }) else { return nil }
+            code = raw
+        }
+        TopicTicketSourceHandoff.shared.keep(TopicClubShareLink(topicID: topic, sourceClubId: club, clubCode: code))
+        guard let target = NativeContentTarget(kind: .topic, id: topic) else { return nil }
+        return NativeSessionLinkPage.request(target)
     }
 
     static func request(pagePath raw: String) -> CheinOpenRequest {
@@ -721,4 +744,38 @@ enum NotificationTapPage {
 
 private extension NativeContentTarget.Kind {
     func inboundPathMatches(_ path: String) -> Bool { sourcePath == "/" + path }
+}
+
+/// waysin-1226, MP utils/ticket-source.js: the club source of a 带票分享 link, kept until the theme's sign-up builds its
+/// order body (`sourceClubId`, `sourceChannelCode`). It is bound to the account that first signs up with it and never
+/// used by another one; a second club for the same theme drops the source (MP rule 4: no arbitration, the platform).
+/// The server checks the source when the order is paid, so a kept source never decides anything by itself.
+final class TopicTicketSourceHandoff: @unchecked Sendable {
+    static let shared = TopicTicketSourceHandoff()
+    private let lock = NSLock()
+    private var kept: [Int: TopicClubShareLink] = [:]
+    private var owners: [Int: Int] = [:]
+    private var disputed: Set<Int> = []
+
+    func keep(_ link: TopicClubShareLink) {
+        lock.lock(); defer { lock.unlock() }
+        let topic: Int = link.topicID
+        guard !disputed.contains(topic) else { return }
+        if let earlier = kept[topic], earlier.sourceClubId != link.sourceClubId {
+            kept[topic] = nil
+            owners[topic] = nil
+            disputed.insert(topic)
+            return
+        }
+        kept[topic] = link
+    }
+
+    /// The source of this theme for this account: claimed by the first account that asks, nil for any other.
+    func source(topicID: Int, accountID: Int?) -> TopicClubShareLink? {
+        lock.lock(); defer { lock.unlock() }
+        guard let accountID, accountID > 0, let link = kept[topicID] else { return nil }
+        if let owner = owners[topicID] { return owner == accountID ? link : nil }
+        owners[topicID] = accountID
+        return link
+    }
 }
