@@ -26,6 +26,8 @@ struct MeRoot: View {
     @State private var sink: CGFloat = 0
     @State private var backdropSheet = false
     @State private var reload = L01MeReload()
+    /// The app still confirms the saved sign-in: nobody is signed out yet, so the page loads instead of asking to sign in.
+    @State private var confirming = L01Live.provider?.l01HomeReady == false
     /// zz-bg.js `P.data.userBg`: empty = the default profile-hero.jpg.
     @AppStorage(L01Pictures.bUserBgKey) private var ownBackdrop: String = ""
 
@@ -45,7 +47,9 @@ struct MeRoot: View {
                             .background(.ultraThinMaterial, in: Circle())
                     }
                 }
-                if source.profileState(state) == "signed-out" {
+                if source == .signedOut && confirming {
+                    L01MeA1Skeleton()
+                } else if source.profileState(state) == "signed-out" {
                     L01TabState(
                         symbol: "person.fill",
                         title: CheinCopy(zh: "登录后查看主页", en: "Sign in to see your profile"),
@@ -112,6 +116,7 @@ struct MeRoot: View {
         }
         // Native behaviour 7: the signed-in profile reads again; the review host keeps its own pull (`L01TplPullRefresh`).
         .modifier(L01MeLiveRefresh(enabled: source != .preview && source.account != nil) { await pullRefresh() })
+        .task { await waitForSignIn() }
         // Direction A 朱印: the plain paper-dark ground (`.amb{display:none}` on the a1 pages).
         .background(CheinPaper.ground.ignoresSafeArea())
         .cheinSheet(isPresented: $backdropSheet, kind: .tall) {
@@ -122,6 +127,18 @@ struct MeRoot: View {
     }
 
     private func t(_ zh: String, _ en: String) -> String { CheinCopy(zh: zh, en: en).text(lang) }
+
+    /// Until the saved sign-in is confirmed or refused (`l01HomeReady`, as 首页 waits). That read ends after 30 s; the page
+    /// never waits longer than 35.
+    private func waitForSignIn() async {
+        var waits = 0
+        while confirming, L01Live.provider?.l01HomeReady == false, waits < 140 {
+            waits += 1
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            if Task.isCancelled { return }
+        }
+        confirming = false
+    }
 
     private func pullRefresh() async {
         guard let action = reload.action else { return }

@@ -62,5 +62,16 @@ class Posts(unittest.TestCase):
         self.assertIn('if rootID == "post-feed" && !postWritingClosed {', scroll)
 
 
+class SavedSignIn(unittest.TestCase):
+    """A slow server at the first start: a saved sign-in that is still being confirmed is not a signed-out player."""
+
+    def test_me_loads_instead_of_asking_to_sign_in(self):
+        me = part(frame("L01Me.swift"), "struct MeRoot: View {", "// MARK: header (L01MeA1Header)")
+        self.assertLess(me.index("if source == .signedOut && confirming {"), me.index('source.profileState(state) == "signed-out"'))
+        wait = part(me, "private func waitForSignIn() async {", "private func pullRefresh()")
+        self.assertIn("waits < 140", wait)
+        self.assertIn("        confirming = false\n", wait)
+
+
 if __name__ == "__main__":
     unittest.main()
