@@ -123,8 +123,7 @@ public struct CheinPaperGlassStyle: ButtonStyle {
                     .contentShape(Capsule())
             }
         }
-        .scaleEffect(configuration.isPressed ? 0.94 : 1)
-        .animation(CheinMotion.press, value: configuration.isPressed)
+        .modifier(CheinPressScale(isPressed: configuration.isPressed, scale: 0.94))
         .modifier(CheinDisabledLook())
     }
 }
@@ -184,7 +183,7 @@ public struct CheinPaperSegmented: View {
                         ScrollView(.horizontal, showsIndicators: false) { segments(whole: true) }
                             .onAppear { proxy.scrollTo(selected, anchor: .center) }
                             .onChange(of: selected) { _, index in
-                                withAnimation(CheinMotion.glass) { proxy.scrollTo(index, anchor: .center) }
+                                withAnimation(reduceMotion ? nil : CheinMotion.glass) { proxy.scrollTo(index, anchor: .center) }
                             }
                     }
                 }
@@ -232,9 +231,12 @@ public struct CheinPaperSegmented: View {
                             .matchedGeometryEffect(id: "chein.paper.segmented.thumb", in: thumb)
                     }
                 }
+                .padding(.vertical, CheinPaperSegmentedMetric.overhang)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // The 44 pt target reaches past the drawn segment; the track keeps its height.
+        .padding(.vertical, -CheinPaperSegmentedMetric.overhang)
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : [.isButton])
         .accessibilityShowsLargeContentViewer { Text(titles[index]) }
     }
@@ -249,6 +251,8 @@ public enum CheinPaperSegmentedMetric {
     public static let trackRadius: CGFloat = 10
     public static let segment: CGFloat = 32
     public static let thumbRadius: CGFloat = 8
+    /// What the touch target reaches above and below a segment.
+    static let overhang: CGFloat = (CheinHit.minimum - segment) / 2
 }
 
 private struct CheinPaperSegmentedPreview: View {
@@ -418,8 +422,7 @@ public struct CheinDockButtonStyle: ButtonStyle {
                 }
             }
             .contentShape(kind == .primary ? AnyShape(Capsule()) : AnyShape(Circle()))
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(CheinMotion.press, value: configuration.isPressed)
+            .modifier(CheinPressScale(isPressed: configuration.isPressed, scale: 0.96))
             .modifier(CheinDisabledLook())
     }
 }
@@ -444,6 +447,7 @@ public struct CheinPaperSection<Trailing: View>: View {
     private let top: CGFloat
     private let side: CGFloat
     private let trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(_ title: String, top: CGFloat = 30, side: CGFloat = CheinPaperMetric.side, @ViewBuilder trailing: () -> Trailing) {
         self.title = title
@@ -453,15 +457,16 @@ public struct CheinPaperSection<Trailing: View>: View {
     }
 
     public var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        CheinLargeText.line(typeSize, alignment: .firstTextBaseline, spacing: 12) {
             Text(title)
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinPaper.ink)
                 .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 12)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 12) }
             trailing
                 .font(.chein(.subhead, weight: .medium))
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, side)
         .padding(.top, top)
         .padding(.bottom, 12)
@@ -559,6 +564,7 @@ public struct CheinPaperRow<Lead: View, Trailing: View>: View {
     private let action: (() -> Void)?
     private let lead: Lead
     private let trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(
         _ title: String,
@@ -596,9 +602,12 @@ public struct CheinPaperRow<Lead: View, Trailing: View>: View {
                         .foregroundStyle(CheinPaper.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                // Beside the title there is no room for a value at accessibility sizes.
+                if typeSize.isAccessibilitySize { trailing }
             }
+            .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            trailing
+            if !typeSize.isAccessibilitySize { trailing }
             if chevron {
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
@@ -647,6 +656,7 @@ public struct CheinPaperDot: View {
     private let color: Color
     private let font: Font
     private let singleLine: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// `.r2-dot`: 13 pt medium word on one line.
     public init(_ text: String, color: Color = CheinPaper.jade, style: CheinTextStyle = .footnote) {
         self.text = text
@@ -667,7 +677,7 @@ public struct CheinPaperDot: View {
             Text(text)
                 .font(font)
                 .foregroundStyle(CheinPaper.ink2)
-                .lineLimit(singleLine ? 1 : nil)
+                .lineLimit(singleLine && !typeSize.isAccessibilitySize ? 1 : nil)
         }
         .accessibilityElement(children: .combine)
     }
@@ -702,6 +712,7 @@ public struct CheinPaperChip: View {
     private let symbol: String?
     private let isOn: Bool
     private let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(_ title: String, symbol: String? = nil, isOn: Bool = false, action: @escaping () -> Void) {
         self.title = title
@@ -721,7 +732,7 @@ public struct CheinPaperChip: View {
                 }
                 Text(title)
                     .font(.chein(.subhead, weight: .medium))
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             }
             .foregroundStyle(isOn ? CheinPaper.onPrimary : CheinPaper.ink)
             .padding(.horizontal, 14)
@@ -784,8 +795,7 @@ public struct CheinPaperTintedButtonStyle: ButtonStyle {
             .frame(minHeight: CheinHit.minimum)
             .background(CheinPaper.accent.opacity(0.16), in: Capsule())
             .contentShape(Capsule())
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(CheinMotion.press, value: configuration.isPressed)
+            .modifier(CheinPressScale(isPressed: configuration.isPressed, scale: 0.96))
             .modifier(CheinDisabledLook())
     }
 }
@@ -842,11 +852,11 @@ public struct CheinPaperCircleStyle: ButtonStyle {
         configuration.label
             .font(.chein(.body, weight: .semibold))
             .foregroundStyle(ink)
+            .cheinBarText()
             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
             .background { Circle().fill(.ultraThinMaterial).overlay(Circle().fill(fill)) }
             .contentShape(Circle())
-            .scaleEffect(configuration.isPressed ? 0.94 : 1)
-            .animation(CheinMotion.press, value: configuration.isPressed)
+            .modifier(CheinPressScale(isPressed: configuration.isPressed, scale: 0.94))
             .modifier(CheinDisabledLook())
     }
 }

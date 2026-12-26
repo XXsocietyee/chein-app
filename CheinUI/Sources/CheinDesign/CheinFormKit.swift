@@ -56,7 +56,7 @@ public struct CheinFieldRule: Sendable {
 
         fileprivate var message: CheinCopy {
             switch self {
-            case .mobile: CheinCopy(zh: "请输入 11 位手机号", en: "Enter an 11-digit mobile number")
+            case .mobile: CheinCopy(zh: "请输入 11 位手机号", en: "Enter an 11-digit phone number")
             case .digits: CheinCopy(zh: "只能填数字", en: "Digits only")
             case .amount: CheinCopy(zh: "金额格式不对", en: "Check the amount")
             case .taxID: CheinCopy(zh: "税号为 15–20 位数字或大写字母", en: "Tax ID is 15–20 digits or capital letters")
@@ -206,6 +206,7 @@ struct CheinFieldFill: ViewModifier {
     let focused: Bool
     let error: Bool
     let multiline: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
     var onTap: (() -> Void)?
 
     func body(content: Content) -> some View {
@@ -220,15 +221,14 @@ struct CheinFieldFill: ViewModifier {
         .animation(CheinMotion.glass, value: error)
     }
 
-    private var shape: AnyShape {
-        multiline ? AnyShape(CheinRadius.continuous(CheinRadius.fieldArea)) : AnyShape(Capsule(style: .continuous))
-    }
+    private var shape: AnyShape { CheinLargeText.fieldShape(typeSize, multiline: multiline) }
 }
 
 /// Helper / counter / error row under a field (`.fk-h`, `.fk-m`).
 public struct CheinFieldFooter: View {
     @Environment(\.cheinPalette) private var palette
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let helper: String?
     private let error: String?
     private let count: Int?
@@ -245,7 +245,7 @@ public struct CheinFieldFooter: View {
 
     public var body: some View {
         if !isEmpty {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
+            CheinLargeText.line(typeSize, alignment: .firstTextBaseline, spacing: 12) {
                 if let error, !error.isEmpty {
                     Label {
                         Text(error)
@@ -258,7 +258,7 @@ public struct CheinFieldFooter: View {
                 } else if let helper, !helper.isEmpty {
                     Text(helper).foregroundStyle(palette.textSecondary)
                 }
-                Spacer(minLength: 0)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 if let limit {
                     Text(verbatim: "\(count ?? 0)/\(limit)")
                         .monospacedDigit()
@@ -295,6 +295,7 @@ public struct CheinTextField<Trailing: View>: View {
     @Environment(\.cheinPalette) private var palette
     @Environment(\.cheinLang) private var lang
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let label: String
     @Binding private var text: String
@@ -314,6 +315,8 @@ public struct CheinTextField<Trailing: View>: View {
 
     @FocusState private var ownFocus: Bool
     @State private var touched = false
+    /// The floated label as drawn, which takes several lines at the accessibility sizes.
+    @State private var labelHeight: CGFloat = 0
 
     public init(
         _ label: String,
@@ -362,56 +365,69 @@ public struct CheinTextField<Trailing: View>: View {
     /// Where the value starts. The fixed distance fits the usual sizes; at the accessibility sizes the label is taller
     /// than that and lay under the value, so there the value starts below the grown label.
     private var valueStart: CGFloat {
+        if typeSize.isAccessibilitySize, floated, labelHeight > labelLine { return CheinFormMetrics.labelTop + labelHeight }
         if typeSize.isAccessibilitySize { return CheinFormMetrics.labelTop + labelLine }
         return multiline ? 32 : CheinFormMetrics.valueTop + 7
+    }
+
+    /// Beside a small action (粘贴) the accessibility sizes leave the value no room, so the action stands under it.
+    private var actionBelow: Bool {
+        typeSize.isAccessibilitySize && Trailing.self == Optional<CheinFieldAction>.self
     }
 
     private var inset: CGFloat { compact ? CheinFormMetrics.splitInset : CheinFormMetrics.fieldInset }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: CheinFormMetrics.helperGap) {
-            HStack(alignment: multiline ? .top : .center, spacing: 10) {
-                ZStack(alignment: floated || multiline ? .topLeading : .leading) {
-                    Text(label)
-                        .font(floated ? .chein(.footnote) : .chein(.body))
-                        .foregroundStyle(shownError != nil ? palette.destructive : palette.textSecondary)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, floated ? CheinFormMetrics.labelTop : (multiline ? 19 : 0))
-                        .accessibilityHidden(true)
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        if let prefix, floated {
-                            Text(prefix)
-                                .font(.chein(.body, weight: keyboard == .decimal ? .semibold : .regular))
-                                .foregroundStyle(palette.textPrimary)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: multiline ? .top : .center, spacing: 10) {
+                    ZStack(alignment: floated || multiline ? .topLeading : .leading) {
+                        Text(label)
+                            .font(floated ? .chein(.footnote) : .chein(.body))
+                            .foregroundStyle(shownError != nil ? palette.destructive : palette.textSecondary)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if typeSize.isAccessibilitySize { labelHeight = $0 } }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, floated ? CheinFormMetrics.labelTop : (multiline ? 19 : 0))
+                            .accessibilityHidden(true)
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            if let prefix, floated {
+                                Text(prefix)
+                                    .font(.chein(.body, weight: keyboard == .decimal ? .semibold : .regular))
+                                    .foregroundStyle(palette.textPrimary)
+                            }
+                            input
                         }
-                        input
+                        .padding(.top, valueStart)
+                        .padding(.bottom, multiline ? 14 : 11)
+                        .opacity(floated ? 1 : 0.011)
                     }
-                    .padding(.top, valueStart)
-                    .padding(.bottom, multiline ? 14 : 11)
-                    .opacity(floated ? 1 : 0.011)
-                }
-                .frame(minHeight: CheinFormMetrics.fieldHeight, alignment: floated || multiline ? .topLeading : .leading)
-                // A password field has its show / hide button in this place.
-                if isFocused, !text.isEmpty, isEnabled, !keyboard.isPassword {
-                    Button {
-                        text = ""
-                    } label: {
-                        CheinClearGlyph()
-                            .frame(minWidth: 30, minHeight: 30)
-                            .contentShape(Rectangle())
+                    .frame(minHeight: CheinFormMetrics.fieldHeight, alignment: floated || multiline ? .topLeading : .leading)
+                    // A password field has its show / hide button in this place.
+                    if isFocused, !text.isEmpty, isEnabled, !keyboard.isPassword {
+                        Button {
+                            text = ""
+                        } label: {
+                            CheinClearGlyph()
+                                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        // The 44 pt target reaches past its 30 pt place in the row.
+                        .padding((30 - CheinHit.minimum) / 2)
+                        .padding(.trailing, -6)
+                        .padding(.top, multiline ? 14 : 0)
+                        .accessibilityLabel(Text(CheinCopy(zh: "清除", en: "Clear").text(lang)))
+                        .transition(.opacity)
                     }
-                    .buttonStyle(.plain)
-                    .padding(.trailing, -6)
-                    .padding(.top, multiline ? 14 : 0)
-                    .accessibilityLabel(Text(CheinCopy(zh: "清除", en: "Clear").text(lang)))
-                    .transition(.opacity)
+                    if !actionBelow { trailing }
                 }
-                trailing
+                if actionBelow { trailing.padding(.bottom, 11) }
             }
             .padding(.horizontal, inset)
             .modifier(CheinFieldFill(focused: isFocused, error: shownError != nil, multiline: multiline, onTap: { focus.wrappedValue = true }))
-            .animation(CheinMotion.sheet, value: floated)
+            .animation(reduceMotion ? nil : CheinMotion.sheet, value: floated)
             .animation(CheinMotion.glass, value: isFocused && !text.isEmpty)
             .accessibilityElement(children: .contain)
 
@@ -553,10 +569,10 @@ public struct CheinFieldAction: View {
                 .padding(.horizontal, 14)
                 .frame(minHeight: 34)
                 .background(palette.secondaryButton, in: Capsule())
-                .contentShape(Capsule())
+                .frame(minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .frame(minHeight: CheinHit.minimum)
     }
 }
 
@@ -578,6 +594,7 @@ public struct CheinPickerOption: Identifiable, Hashable, Sendable {
 public struct CheinPickerField: View {
     @Environment(\.cheinPalette) private var palette
     @Environment(\.cheinSheetDepth) private var depth
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let label: String
     private let value: String?
     private let code: String?
@@ -611,14 +628,12 @@ public struct CheinPickerField: View {
                                 .font(.chein(.body))
                                 .foregroundStyle(palette.textPrimary)
                         }
+                        if typeSize.isAccessibilitySize { codeText }
                     }
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    if let code, filled {
-                        Text(code)
-                            .font(.chein(.subhead))
-                            .foregroundStyle(palette.textSecondary)
-                    }
+                    if !typeSize.isAccessibilitySize { codeText }
                     Image(systemName: "chevron.right")
                         .font(.chein(.caption, weight: .semibold))
                         .foregroundStyle(palette.textTertiary)
@@ -627,25 +642,34 @@ public struct CheinPickerField: View {
                 .padding(.horizontal, compact ? CheinFormMetrics.splitInset : CheinFormMetrics.fieldInset)
                 .padding(.vertical, 8)
                 .frame(minHeight: CheinFormMetrics.fieldHeight)
-                .background(error != nil ? palette.fieldError : palette.fieldRest(inSheet: depth > 0), in: Capsule(style: .continuous))
-                .contentShape(Capsule(style: .continuous))
+                .background(error != nil ? palette.fieldError : palette.fieldRest(inSheet: depth > 0), in: CheinLargeText.fieldShape(typeSize))
+                .contentShape(CheinLargeText.fieldShape(typeSize))
             }
             .buttonStyle(CheinFieldPressStyle())
             .accessibilityLabel(Text(label))
-            .accessibilityValue(Text(value ?? ""))
+            .accessibilityValue(Text([value, filled ? code : nil].compactMap { $0 }.joined(separator: ", ")))
             .accessibilityAddTraits(.isButton)
             CheinFieldFooter(helper: helper, error: error)
+        }
+    }
+
+    @ViewBuilder private var codeText: some View {
+        if let code, filled {
+            Text(code)
+                .font(.chein(.subhead))
+                .foregroundStyle(palette.textSecondary)
         }
     }
 }
 
 private struct CheinFieldPressStyle: ButtonStyle {
     @Environment(\.cheinPalette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .overlay {
-                Capsule(style: .continuous)
+                CheinLargeText.fieldShape(typeSize)
                     .fill(palette.textPrimary.opacity(configuration.isPressed ? 0.06 : 0))
                     .allowsHitTesting(false)
             }
@@ -659,6 +683,7 @@ public struct CheinSearchSheet: View {
     @Environment(\.cheinPalette) private var palette
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let title: String
     private let options: [CheinPickerOption]
     private let selectedID: String?
@@ -740,15 +765,18 @@ public struct CheinSearchSheet: View {
             dismiss()
         } label: {
             HStack(spacing: 12) {
-                Text(option.title)
-                    .font(.chein(.body))
-                    .foregroundStyle(palette.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if let code = option.code {
-                    Text(code)
-                        .font(.chein(.subhead))
-                        .monospacedDigit()
-                        .foregroundStyle(palette.textSecondary)
+                CheinLargeText.line(typeSize, spacing: 12) {
+                    Text(option.title)
+                        .font(.chein(.body))
+                        .foregroundStyle(palette.textPrimary)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let code = option.code {
+                        Text(code)
+                            .font(.chein(.subhead))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.textSecondary)
+                    }
                 }
                 Image(systemName: "checkmark")
                     .font(.chein(.subhead, weight: .semibold))
@@ -956,6 +984,7 @@ public struct CheinOneTimeCode: View {
 public struct CheinResendRow: View {
     @Environment(\.cheinPalette) private var palette
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let hint: String?
     private let seconds: Int
     private let remaining: Int?
@@ -992,9 +1021,9 @@ public struct CheinResendRow: View {
     }
 
     private func row(left: Int) -> some View {
-        HStack {
+        CheinLargeText.line(typeSize, stacked: 0) {
             if let hint { Text(hint).foregroundStyle(palette.textSecondary) }
-            Spacer(minLength: 8)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
             Button {
                 if remaining == nil { deadline = Date().addingTimeInterval(TimeInterval(seconds)) }
                 onResend()
@@ -1015,6 +1044,7 @@ public struct CheinResendRow: View {
             .disabled(left > 0 || isSending)
         }
         .font(.chein(.subhead))
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 4)
     }
 
@@ -1041,6 +1071,7 @@ public struct CheinHelpButton: View {
 public struct CheinToggleField: View {
     @Environment(\.cheinPalette) private var palette
     @Environment(\.cheinSheetDepth) private var depth
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let title: String
     private let subtitle: String?
     @Binding private var isOn: Bool
@@ -1065,7 +1096,7 @@ public struct CheinToggleField: View {
         .padding(.trailing, 12)
         .padding(.vertical, 8)
         .frame(minHeight: CheinFormMetrics.fieldHeight)
-        .background(palette.fieldRest(inSheet: depth > 0), in: Capsule(style: .continuous))
+        .background(palette.fieldRest(inSheet: depth > 0), in: CheinLargeText.fieldShape(typeSize))
         .cheinHaptic(.selection, trigger: isOn)
     }
 }
@@ -1150,6 +1181,8 @@ public struct CheinCapsuleButton: View {
                     Text(title)
                 }
                 .font(.chein(.body, weight: .semibold))
+                .multilineTextAlignment(.center)
+                .modifier(CheinCapsuleInset())
                 .opacity(isLoading ? 0 : 1)
                 if isLoading {
                     ProgressView()
@@ -1180,8 +1213,7 @@ public struct CheinCapsuleButton: View {
 private struct CheinCapsulePressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(CheinMotion.press, value: configuration.isPressed)
+            .modifier(CheinPressScale(isPressed: configuration.isPressed, scale: 0.97))
     }
 }
 
@@ -1775,6 +1807,7 @@ extension View {
 private struct CheinConfirmCardModifier: ViewModifier {
     @Environment(\.cheinPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Binding var isPresented: Bool
     let spec: CheinConfirmSpec
@@ -1789,11 +1822,23 @@ private struct CheinConfirmCardModifier: ViewModifier {
                         .onTapGesture { isPresented = false }
                         .accessibilityHidden(true)
                         .transition(.opacity)
-                    card
+                    fittedCard
                         .transition(reduceMotion ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
                 }
             }
             .animation(CheinMotion.pop, value: isPresented)
+        }
+    }
+
+    /// At the accessibility sizes the card may be taller than the page: then it scrolls.
+    @ViewBuilder private var fittedCard: some View {
+        if typeSize.isAccessibilitySize {
+            ViewThatFits(in: .vertical) {
+                card
+                ScrollView { card }
+            }
+        } else {
+            card
         }
     }
 
@@ -1802,20 +1847,20 @@ private struct CheinConfirmCardModifier: ViewModifier {
             Text(spec.title)
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(palette.textSecondary)
-            HStack(spacing: 10) {
+            CheinLargeText.line(typeSize, spacing: 10) {
                 if let badge = spec.badge {
                     Text(badge)
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(palette.textSecondary)
                         .frame(minWidth: 28, minHeight: 28)
-                        .background(palette.secondaryButton, in: Circle())
+                        .background(palette.secondaryButton, in: typeSize.isAccessibilitySize ? AnyShape(Capsule()) : AnyShape(Circle()))
                 }
                 Text(spec.value)
                     .font(.chein(.title1, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(palette.textPrimary)
                     .minimumScaleFactor(0.6)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             }
             .padding(.top, 4)
             .padding(.bottom, 2)
@@ -1867,12 +1912,28 @@ extension View {
 private struct CheinInfoSheetBody: View {
     @Environment(\.cheinPalette) private var palette
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: String
     let message: String
     let button: String
     @State private var height: CGFloat = 240
 
     var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                // The words may be taller than the screen; the button stays within reach.
+                ScrollView { content }.scrollBounceBehavior(.basedOnSize)
+            } else {
+                content
+            }
+        }
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(CheinRadius.sheet)
+        .presentationBackground(palette.surface)
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
                 .font(.chein(.title2, weight: .bold))
@@ -1890,10 +1951,6 @@ private struct CheinInfoSheetBody: View {
         .padding(.bottom, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-        .presentationDetents([.height(height)])
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(CheinRadius.sheet)
-        .presentationBackground(palette.surface)
     }
 }
 
@@ -2046,6 +2103,7 @@ public struct CheinConsentPage: View {
                     HStack(alignment: .top, spacing: 14) {
                         Image(systemName: item.systemImage)
                             .font(.chein(.subhead, weight: .semibold))
+                            .cheinBarText()
                             .foregroundStyle(Color.white)
                             .frame(width: 30, height: 30)
                             .background(item.tint, in: CheinRadius.continuous(CheinRadius.xs))
