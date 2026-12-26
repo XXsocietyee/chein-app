@@ -127,9 +127,10 @@ enum L03WalkRouteRule {
 }
 
 /// Which reason the walk page shows above its card. The recorder keeps its last error after the walk goes on, so a walk
-/// under way shows none; the location card already says why the start was refused.
+/// under way shows only that its tiles wait for the connection; the location card already says why the start was refused.
 enum L03WalkNoticeRule {
     static func shown(_ snap: L03WalkSnapshot) -> L03WalkIssue {
+        if snap.phase == .active, snap.uploadOffline { return .offline }
         switch snap.issue {
         case .offline, .foregroundRequired, .consentRequired:
             return snap.phase == .active ? .none : snap.issue

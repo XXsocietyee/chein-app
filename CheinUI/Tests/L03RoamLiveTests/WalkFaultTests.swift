@@ -25,6 +25,12 @@ private func paused(_ issue: L03WalkIssue) -> L03WalkSnapshot { L03WalkSnapshot(
     #expect(L03WalkNoticeRule.shown(paused(.other)) == L03WalkIssue.none)
 }
 
+/// Without a connection the walk goes on, and the page says that its tiles wait on this phone.
+@Test func aWalkWithoutAConnectionSaysSoAndGoesOn() {
+    #expect(L03WalkNoticeRule.shown(L03WalkSnapshot(phase: .active, uploadOffline: true)) == .offline)
+    #expect(L03WalkNoticeRule.shown(L03WalkSnapshot(phase: .paused, uploadOffline: true)) == L03WalkIssue.none)
+}
+
 /// A walk whose end was confirmed is told apart from a paused one.
 @Test func anEndThatDidNotSettleIsMarked() {
     #expect(!L03WalkSnapshot(phase: .paused).endRequested)

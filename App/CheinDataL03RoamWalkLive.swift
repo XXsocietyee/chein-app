@@ -171,7 +171,8 @@ import QuestifyCore
             result: result(owner),
             route: followedRoute(owner),
             canStop: owner.canStop,
-            endRequested: record?.finishRequested == true
+            endRequested: record?.finishRequested == true,
+            uploadOffline: Self.issue(owner.uploadError) == .offline
         )
     }
 

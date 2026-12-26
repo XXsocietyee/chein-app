@@ -33,6 +33,7 @@ import FoundationNetworking
     var isAvailable = true, presenceAvailable = true
     var reveals = 0, finishes = 0, discoveries = 0, visits = 0, heartbeats = 0, reads = 0
     var failReveal = false, failFinish = false, failDiscover = false, omitShopReceipt = false
+    var revealFailure: Error = APIError.httpStatus(503)
     var onReveal: (() -> Void)?
     var factState = "ACTIVE"
     var returnedKey = String(repeating: "a", count: 32)
@@ -49,7 +50,7 @@ import FoundationNetworking
     init(_ identity: RoamExperienceIdentity) { self.identity = identity }
     func decode<T: Decodable>(_ type: T.Type, _ value: String) throws -> T { try JSONDecoder().decode(type, from: Data(value.utf8)) }
     func reveal(sessionID: Int?, clientSessionKey: String, tiles: [String]) async throws -> RoamLiveRevealReceipt {
-        reveals += 1; lastTiles = tiles; onReveal?(); if failReveal { throw APIError.httpStatus(503) }
+        reveals += 1; lastTiles = tiles; onReveal?(); if failReveal { throw revealFailure }
         return try decode(RoamLiveRevealReceipt.self, #"{"sessionId":"12","newlyRevealed":0}"#)
     }
     func fact(key: String) async throws -> RoamSessionFact {
@@ -1640,5 +1641,60 @@ private final class LiveTransport: HTTPTransport {
         XCTAssertFalse(gate.missed(at: 10)); XCTAssertFalse(gate.missed(at: 69.9)); XCTAssertTrue(gate.missed(at: 70))
         gate.accepted(); XCTAssertNil(gate.firstMissAt); XCTAssertFalse(gate.missed(at: 71))
         var strict = RoamLiveSampleGate(); XCTAssertTrue(strict.missed(at: 1, window: 0))
+    }
+}
+
+/// A walk without a connection goes on: its tiles wait in the record and are sent again (12-26).
+@MainActor final class RoamLiveUploadRetryTests: XCTestCase {
+    private var moment = Date(timeIntervalSince1970: 1_790_932_200)
+    private let key = String(repeating: "a", count: 32)
+    private func fixture() throws -> (RoamLiveSessionController, LiveService, LiveLocation, LiveStorage, RoamHistoryScope) {
+        let scope = try RoamHistoryScope(market: "cn", deployment: XCTUnwrap(URL(string: "https://example.com/api/")), accountID: 7)
+        let service = LiveService(RoamExperienceIdentity(scope: scope, epoch: 1)), location = LiveLocation(moment), storage = LiveStorage()
+        let history = RoamHistoryStore(storage: storage, currentScope: { scope })
+        let owner = RoamLiveSessionController(service: service, location: location, journal: RoamLiveJournal(storage: storage), history: history,
+                                              now: { self.moment }, key: { self.key })
+        owner.prepare(); return (owner, service, location, storage, scope)
+    }
+    /// 15 s later, `index` × 100 m north of the start (two steps always reach a new tile).
+    private func walk(_ owner: RoamLiveSessionController, _ location: LiveLocation, to index: Int) async throws {
+        moment = moment.addingTimeInterval(15)
+        location.value = try RoamDeviceFix(coordinate: XCTUnwrap(RoamCoordinate(latitude: 31.2 + Double(index) * 0.0009, longitude: 121.4)),
+                                           accuracyMeters: 10, measuredAt: moment, datum: .gcj02)
+        await owner.pulse()
+    }
+    func testAnUnansweredUploadKeepsTheWalkAndGoesAgain() async throws {
+        let failures: [Error] = [APIError.httpStatus(503), URLError(.notConnectedToInternet)]
+        for failure in failures {
+            let (owner, service, location, storage, scope) = try fixture()
+            await owner.start(purposeAccepted: true); XCTAssertEqual(service.reveals, 1)
+            service.failReveal = true; service.revealFailure = failure
+            try await walk(owner, location, to: 1); try await walk(owner, location, to: 2)
+            XCTAssertEqual(owner.phase, .active); XCTAssertNil(owner.error); XCTAssertNotNil(owner.uploadError)
+            let saved = try XCTUnwrap(RoamLiveJournal(storage: storage).read(scope: scope))
+            XCTAssertFalse(saved.pendingTiles.isEmpty); XCTAssertNil(saved.pendingWrite)
+            XCTAssertEqual(location.stops, 0)
+            let sent = service.reveals
+            service.failReveal = false
+            try await walk(owner, location, to: 2) // standing still: the tiles go again anyway
+            XCTAssertEqual(service.reveals, sent + 1); XCTAssertEqual(service.lastTiles, saved.pendingTiles)
+            XCTAssertNil(owner.uploadError); XCTAssertEqual(owner.record?.pendingTiles, [])
+            await owner.finish(); XCTAssertEqual(owner.phase, .finished)
+        }
+    }
+    func testAFailedUploadIsNotSentAgainAtOnce() async throws {
+        let (owner, service, location, _, _) = try fixture(); await owner.start(purposeAccepted: true)
+        service.failReveal = true
+        try await walk(owner, location, to: 1); try await walk(owner, location, to: 2)
+        let sent = service.reveals
+        moment = moment.addingTimeInterval(3); await owner.pulse()
+        XCTAssertEqual(service.reveals, sent); XCTAssertEqual(owner.phase, .active)
+    }
+    func testARefusedUploadStillStopsTheWalk() async throws {
+        let (owner, service, location, _, _) = try fixture(); await owner.start(purposeAccepted: true)
+        service.failReveal = true; service.revealFailure = APIError.businessCode(403)
+        try await walk(owner, location, to: 1); try await walk(owner, location, to: 2)
+        XCTAssertEqual(owner.phase, .recoveryRequired); XCTAssertNil(owner.uploadError)
+        XCTAssertEqual(owner.record?.pendingWrite, .reveal)
     }
 }

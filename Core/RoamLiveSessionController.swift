@@ -41,6 +41,8 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
     public private(set) var track: [RoamHistoryPoint] = []
     public private(set) var lastFix: RoamDeviceFix?
     public private(set) var error: Error?
+    /// The last tile upload of a walk under way got no answer. The walk goes on; the tiles wait in the record and go again.
+    public private(set) var uploadError: Error?
     public private(set) var presenceError = false
     public private(set) var presenceEnabled = false
     /// ROAM-r11-7: the shop this walk just found for the first time; the screen clears it after showing the card.
@@ -157,6 +159,7 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
     /// First-seen collection times for tiles of the current walk. Memory only; never written to the journal.
     private var tileSeenAt: [String: Int64] = [:]
     private var lastReveal: Date?
+    private var revealFailedAt: Date?
     /// QA-108: a missed sample (poor/stale fix, provider timeout) is skipped; the walk pauses only once no fix was
     /// accepted for `sampleMissWindow` seconds. The distance anchor survives a skipped sample.
     public var sampleMissWindow: TimeInterval = RoamLiveSampleGate.defaultWindow
@@ -239,6 +242,7 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
         guard phase == .finished, !busy, record == nil else { return }
         capturedFinishedRoute = nil; completedHistory = nil; settlement = nil; firstShopDiscovery = nil
         localElapsed = nil; tileSeenAt = [:]; origin = nil; lastReveal = nil; lastPresence = nil; lastPlaces = nil
+        forgetUploadFailure()
         placesReadError = nil; registeredShopsReadError = nil
         phase = .unavailable
         prepare()
@@ -259,7 +263,7 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
             try checkForeground(); guard let location, let identity = boundIdentity else { throw RoamLiveFailure.unavailable }
             phase = .acquiring; error = nil; changed()
             let fix = try await firstAcceptedFix(location, token: token)
-            tileSeenAt = [:]; sampleGate.reset()
+            tileSeenAt = [:]; sampleGate.reset(); forgetUploadFailure()
             let draft = RoamLiveRecord(scope: identity.scope, clientSessionKey: key(), startedAt: now())
             try journal.write(draft); record = draft
             presenceEnabled = presenceAccepted && presenceAvailable
@@ -287,8 +291,10 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
                 throw error
             }
             sampleGate.accepted()
-            guard try accumulate(fix) else { return }
-            if lastReveal == nil || now().timeIntervalSince(lastReveal!) >= 10 || (record?.pendingTiles.count ?? 0) >= 50 { try await flushReveal(token) }
+            let moved = try accumulate(fix)
+            // Tiles that wait for the network also go again while the player stands still.
+            if moved || uploadError != nil, revealIsDue { try await revealWhileWalking(token) }
+            guard moved else { return }
             if lastPlaces == nil || now().timeIntervalSince(lastPlaces!) >= 30 { try await refreshPlaces(fix, token: token) }
             if presenceEnabled, let id = record?.sessionID, lastPresence == nil || now().timeIntervalSince(lastPresence!) >= 30 {
                 lastPresence = now()
@@ -602,6 +608,27 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
             for gy in Int(floor((y - 55) / 60))...Int(floor((y + 55) / 60)) where abs(gx * 60) <= 600 && abs(gy * 60) <= 600 { grid.insert("\(gx),\(gy)") }
         }
     }
+    private var revealIsDue: Bool {
+        if let revealFailedAt { return now().timeIntervalSince(revealFailedAt) >= 10 }
+        guard let lastReveal else { return true }
+        return now().timeIntervalSince(lastReveal) >= 10 || (record?.pendingTiles.count ?? 0) >= 50
+    }
+    /// A lost connection or a busy server does not end the walk. The keyed reveal is idempotent, so its batch stays in
+    /// `pendingTiles` and is sent again; a refusal, a lost account or an unsaved journal still stops the walk.
+    private func revealWhileWalking(_ token: UUID) async throws {
+        do { try await flushReveal(token) }
+        catch where Self.isUploadRetryable(error) {
+            try check(token)
+            guard var draft = record, draft.sessionID != nil, draft.pendingWrite == .reveal else { throw error }
+            draft.pendingWrite = nil; try persist(draft)
+            revealFailedAt = now(); uploadError = error
+        }
+    }
+    private static func isUploadRetryable(_ error: Error) -> Bool {
+        if case .httpStatus(let status)? = error as? APIError { return status == 408 || status == 429 || (500...599).contains(status) }
+        return HTTPRequestRetrySupport.isTransientTransportError(error)
+    }
+    private func forgetUploadFailure() { revealFailedAt = nil; uploadError = nil }
     private func flushReveal(_ token: UUID) async throws {
         guard var draft = record, !draft.pendingTiles.isEmpty else { return }
         guard draft.pendingWrite == nil else { throw RoamLiveFailure.recoveryRequired }
@@ -611,7 +638,7 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
         try check(token)
         guard draft.sessionID == nil || receipt.sessionId == draft.sessionID else { throw APIError.malformedResponse }
         draft.sessionID = receipt.sessionId; draft.pendingTiles.removeFirst(batch.count); draft.pendingWrite = nil
-        try persist(draft); lastReveal = now()
+        try persist(draft); lastReveal = now(); forgetUploadFailure()
     }
     private func refreshPlaces(_ fix: RoamDeviceFix, token: UUID) async throws {
         do { let values = try await requireService().places(fix: fix); try check(token); places = values; lastPlaces = now(); placesReadError = nil }
@@ -644,6 +671,7 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
         try history.prependSettled(archived, fact: fact)
         try journal.clear(scope: record.scope)
         completedHistory = .init(timestamp: archived.ts, serverSessionID: id)
+        forgetUploadFailure()
         self.record = nil; phase = .finished; error = nil; lastFix = nil; previousFix = nil; track = []; places = []; registeredShops = []; grid = []; presenceEnabled = false
         // Publishing this optional memory never changes settlement or persistence success.
         if let identity = routeIdentity, routeOperation != nil, operation == routeOperation,
@@ -685,7 +713,7 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
         placesReadError = nil; registeredShopsReadError = nil
         completedHistory = nil
         generation += 1; operation = nil; busy = false; location?.stop(); record = nil; settlement = nil; places = []; registeredShops = []; track = []
-        tileSeenAt = [:]
+        tileSeenAt = [:]; forgetUploadFailure()
         lastFix = nil; previousFix = nil; origin = nil; grid = []; boundIdentity = nil; presenceEnabled = false; error = nil; phase = .unavailable; changed()
     }
     private func changed() { onChange?(); publishLiveActivity() }
