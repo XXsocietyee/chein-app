@@ -25,6 +25,13 @@ private let nextMorning = Date(timeIntervalSince1970: 1_797_084_000)
     #expect(L02NoticeTime.parse("2026-12-12 08:40:00") == sentInTheEvening)
 }
 
+/// u3-allin5-1226: a notice of an earlier year reads 2025/3/4 on a Chinese page and Mar 4, 2025 on an English one.
+@Test func noticeTimeOfAnEarlierYearIsWrittenPerLanguage() {
+    let earlier = Date(timeIntervalSince1970: 1_741_053_600) // 2025-03-04 02:00 UTC
+    #expect(L02NoticeTime.text(earlier, english: false, now: nextMorning, zone: shanghai) == "2025/3/4")
+    #expect(L02NoticeTime.text(earlier, english: true, now: nextMorning, zone: shanghai) == "Mar 4, 2025")
+}
+
 @Test func orderTimesInNewYorkAreTheEveningBefore() {
     #expect(L13LiveMap.playerTime("2026-12-12 08:40:00", zone: newYork) == "2026-12-11 19:40:00")
     #expect(L13LiveMap.playerTime("2026-12-12 08:40:00", zone: shanghai) == "2026-12-12 08:40:00")

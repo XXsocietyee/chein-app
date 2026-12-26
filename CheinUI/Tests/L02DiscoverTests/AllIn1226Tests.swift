@@ -269,4 +269,22 @@ import Testing
         #expect(L02Format.social(1_500_000, lang: .zh) == "150万")
         #expect(L02Format.social(1_500_000, lang: .en) == "1.5M")
     }
+
+    // MARK: u3-allin5 discover2 (12-26)
+
+    /// LATE L02-1: a row deleted on notifications stays out of a reload in the undo window, and 撤销 after
+    /// such a reload brings it back once, not twice.
+    @Test func deletedNoticeStaysOutOfAReloadAndUndoRestoresItOnce() {
+        let session = L02Session(pageID: "notifications", state: "normal")
+        let kept = Self.notice("a", unread: false)
+        let gone = Self.notice("b", unread: true)
+        session.notices = [kept]
+        session.pendingNoticeHides.insert("b")
+        session.notices = session.liveNotices([kept, gone])
+        #expect(session.notices.map(\.id) == ["a"])
+        session.restoreNotice(gone, at: 1)
+        session.restoreNotice(gone, at: 1)
+        #expect(session.notices.map(\.id) == ["a", "b"])
+        #expect(session.pendingNoticeHides.isEmpty)
+    }
 }
