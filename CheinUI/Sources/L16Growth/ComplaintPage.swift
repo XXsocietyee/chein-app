@@ -176,7 +176,8 @@ struct ComplaintPage: View {
                 }
             case "no-permission":
                 L16ComplStateBox(symbol: "lock", title: CheinCopy(zh: "当前身份不能发起投诉", en: "Your current role can't file complaints"), detail: CheinCopy(zh: "商家身份请在商家后台联系平台", en: "Merchants: contact us in the merchant portal"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
-                    phase = "normal"
+                    // Live: read again; the form without the server's events could never be sent.
+                    if L16Live.data != nil, state == "normal" { liveTick += 1 } else { phase = "normal" }
                 }
             case "loading":
                 L16ComplSkeleton(kind: .blocks(4, CheinSpace.rowHeight + CheinRadius.xs))

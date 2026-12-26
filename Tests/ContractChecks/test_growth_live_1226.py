@@ -37,5 +37,14 @@ class InterruptedReads(unittest.TestCase):
         self.assertIn('cancelled ? .loading : .failed(message: "")', body)
 
 
+class Complaint(unittest.TestCase):
+    def setUp(self) -> None:
+        self.page = read(L16 / "ComplaintPage.swift")
+
+    def test_a_refused_read_is_tried_again(self) -> None:
+        refused = self.page[self.page.index('case "no-permission":'):self.page.index('case "loading":\n')]
+        self.assertIn("liveTick += 1", refused)
+
+
 if __name__ == "__main__":
     unittest.main()
