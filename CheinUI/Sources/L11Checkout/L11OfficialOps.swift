@@ -213,13 +213,15 @@ private struct L11OpsSync: View {
 private struct L11OpsError: View {
     @Environment(\.cheinLang) private var lang
     let title: CheinCopy
+    /// The live page's line (the server's short Chinese sentence or our own); the pictures keep 检查网络后重试.
+    var detail: CheinCopy? = nil
     let retry: () -> Void
 
     var body: some View {
         L11Status(
             systemImage: "wifi.slash",
             title: title.text(lang),
-            detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again").text(lang),
+            detail: (detail ?? CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again")).text(lang),
             actionTitle: CheinCopy(zh: "重试", en: "Try again").text(lang),
             action: retry
         )
@@ -242,9 +244,9 @@ private struct L11OpsNoAccess: View {
 
 // MARK: - official-inbox
 
-private struct L11Duty: Identifiable {
-    enum Role { case organizer, coOrganizer, fulfillment }
-    enum Status { case invited, accepted, active }
+struct L11Duty: Identifiable {
+    enum Role { case organizer, coOrganizer, fulfillment, club, sponsor, promotion, unknown }
+    enum Status { case invited, accepted, active, unknown }
 
     let id: String
     let title: CheinCopy
@@ -256,12 +258,18 @@ private struct L11Duty: Identifiable {
     let capacity: String?
     let summary: CheinCopy?
     let paused: Bool
+    /// The server row of a live card; nil on the pictures.
+    var live: L11OpsInvite? = nil
 
-    var roleLabel: CheinCopy {
+    var roleLabel: CheinCopy? {
         switch role {
-        case .organizer: CheinCopy(zh: "主办方", en: "Organizer")
-        case .coOrganizer: CheinCopy(zh: "协办方", en: "Co-organizer")
-        case .fulfillment: CheinCopy(zh: "商家履约", en: "Merchant fulfilment")
+        case .organizer: return CheinCopy(zh: "主办方", en: "Organizer")
+        case .coOrganizer: return CheinCopy(zh: "协办方", en: "Co-organizer")
+        case .fulfillment: return CheinCopy(zh: "商家履约", en: "Merchant fulfilment")
+        case .club: return CheinCopy(zh: "俱乐部履约", en: "Club fulfilment")
+        case .sponsor: return CheinCopy(zh: "支持方", en: "Sponsor")
+        case .promotion: return CheinCopy(zh: "推广伙伴", en: "Promotion partner")
+        case .unknown: return nil
         }
     }
 
@@ -270,6 +278,10 @@ private struct L11Duty: Identifiable {
         case .organizer: "主"
         case .coOrganizer: "协"
         case .fulfillment: "商"
+        case .club: "俱"
+        case .sponsor: "支"
+        case .promotion: "推"
+        case .unknown: "约"
         }
     }
 
@@ -278,8 +290,21 @@ private struct L11Duty: Identifiable {
         case .invited: (CheinCopy(zh: "待你确认", en: "Needs you"), CheinPaper.warn)
         case .accepted: (CheinCopy(zh: "已接受", en: "Accepted"), CheinPaper.jade)
         case .active: (CheinCopy(zh: "履约中", en: "Active"), CheinPaper.roamGreen)
+        case .unknown: (CheinCopy(zh: "状态待确认", en: "Status pending"), CheinPaper.ink3)
         }
     }
+
+    /// The replies this card offers: the server's for a live row, the picture rule otherwise.
+    func offers(_ action: L11OpsResponse) -> Bool {
+        if let live { return live.actions.contains(action) }
+        switch action {
+        case .accept, .decline: return status == .invited
+        case .withdraw: return status != .invited && role != .organizer
+        }
+    }
+
+    /// 转交主办需先邀请对方接受: the server's accepted organizer, or the organizer of a picture.
+    var transferNotice: Bool { live.map(\.transferNotice) ?? (role == .organizer) }
 
     static let fixtures: [L11Duty] = [
         L11Duty(id: "p1", title: CheinCopy(zh: "外滩夜行档案", en: "Bund Night Files"), city: CheinCopy(zh: "上海", en: "Shanghai"),
@@ -297,15 +322,63 @@ private struct L11Duty: Identifiable {
     ]
 }
 
+extension L11Duty {
+    /// A live card from the server row (mini-program official-inbox `fetch`: 未命名官方活动, 全国, the scope labels).
+    init(live row: L11OpsInvite) {
+        let role: Role
+        switch row.role {
+        case .organizer: role = .organizer
+        case .coOrganizer: role = .coOrganizer
+        case .fulfillmentMerchant: role = .fulfillment
+        case .fulfillmentClub: role = .club
+        case .sponsor: role = .sponsor
+        case .promotion: role = .promotion
+        case .unknown: role = .unknown
+        }
+        let status: Status
+        switch row.status {
+        case .invited: status = .invited
+        case .accepted: status = .accepted
+        case .active: status = .active
+        case .unknown: status = .unknown
+        }
+        let scope: CheinCopy
+        switch row.scope {
+        case .event: scope = CheinCopy(zh: "本场整体职责", en: "Whole-event duty")
+        case .node: scope = CheinCopy(zh: "指定节点职责", en: "Assigned stops")
+        case .route: scope = CheinCopy(zh: "指定路线职责", en: "Assigned route")
+        case .chapter: scope = CheinCopy(zh: "指定章节职责", en: "Assigned chapter")
+        case .other: scope = CheinCopy(zh: "指定范围职责", en: "Assigned scope")
+        }
+        let title = row.eventTitle.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "未命名官方活动", en: "Untitled official event")
+        let city = row.city.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "全国", en: "Nationwide")
+        self.init(id: String(row.id), title: title, city: city, role: role, status: status, scope: scope,
+                  window: CheinCopy(zh: row.window.zh, en: row.window.en), capacity: row.capacity.map { String($0) },
+                  summary: row.summary.map { CheinCopy(zh: $0, en: $0) }, paused: row.paused, live: row)
+    }
+}
+
 struct OfficialInboxView: View {
     let store: L11Store
     let state: String
     @Environment(\.cheinLang) private var lang
+    @Environment(\.l11OfficialOps) private var live
     @State private var shown = ""
     @State private var confirm: L11Confirm?
     @State private var busy: String?
+    // Live page (`L11OfficialOpsData`): the server rows, the page phase and each card's last reply.
+    @State private var liveRows: [L11OpsInvite] = []
+    @State private var livePhase = "loading"
+    @State private var liveError: String?
+    @State private var reading = false
+    @State private var replies: [Int: L11OpsReplyState] = [:]
+    @State private var expected: L11OpsExpected?
+    @State private var lastAction: [Int: L11OpsResponse] = [:]
 
-    private var current: String { shown.isEmpty ? state : shown }
+    private var current: String {
+        if live != nil { return reading && !liveRows.isEmpty ? "refreshing" : livePhase }
+        return shown.isEmpty ? state : shown
+    }
 
     var body: some View {
         ScrollView {
@@ -314,9 +387,11 @@ struct OfficialInboxView: View {
                 case "loading":
                     L11Skeleton(kind: .list)
                 case "error":
-                    L11OpsError(title: CheinCopy(zh: "邀约加载失败", en: "Couldn’t load invitations")) { shown = "normal" }
+                    L11OpsError(title: CheinCopy(zh: "邀约加载失败", en: "Couldn’t load invitations"), detail: errorDetail) { retryLoad() }
                 case "empty":
                     L11Status(seal: "约", title: CheinCopy(zh: "暂无待处理的活动职责", en: "No event roles to handle").text(lang))
+                case "no-access":
+                    L11OpsNoAccess(title: L11Official.title("official-inbox"))
                 case "signed-out":
                     L11Status(systemImage: "person.fill", title: CheinCopy(zh: "登录后查看", en: "Sign in to continue").text(lang),
                               actionTitle: CheinCopy(zh: "登录", en: "Sign in").text(lang)) { store.go("login") }
@@ -328,26 +403,85 @@ struct OfficialInboxView: View {
             .padding(.top, 4)
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .refreshable { shown = "normal" }
+        .refreshable {
+            if live != nil { await load() } else { shown = "normal" }
+        }
+        .task { await load() }
+        .onAppear {
+            // Back from 登录: the page reads again (mini-program onShow).
+            if live != nil, livePhase == "signed-out", live?.isSignedIn == true { Task { await load() } }
+        }
         .background(CheinPaper.ground.ignoresSafeArea())
         .l11OpsNav(L11Official.title("official-inbox"), lang: lang, isRoot: store.path.isEmpty) { store.pop() }
         .l11Confirm($confirm, lang: lang)
     }
 
+    private var errorDetail: CheinCopy? {
+        guard live != nil else { return nil }
+        let line = L11ServerSentence.shown(liveError, lang, zh: "网络异常，请重试", en: "Network error. Please try again")
+        return CheinCopy(zh: line, en: line)
+    }
+
     private var duties: [L11Duty] {
-        current == "submitting" || current == "action-error" ? Array(L11Duty.fixtures.prefix(1)) : L11Duty.fixtures
+        if live != nil { return liveRows.map { L11Duty(live: $0) } }
+        return current == "submitting" || current == "action-error" ? Array(L11Duty.fixtures.prefix(1)) : L11Duty.fixtures
+    }
+
+    private func retryLoad() {
+        if live != nil { Task { await load() } } else { shown = "normal" }
+    }
+
+    /// `GET api/official/v2/party-inbox`. A failed read keeps the rows already shown (mini-program `hasSnapshot`).
+    @MainActor private func load() async {
+        guard let live, !reading else { return }
+        guard live.isSignedIn else { livePhase = "signed-out"; return }
+        if liveRows.isEmpty { livePhase = "loading" }
+        reading = true
+        let read = await live.invites()
+        reading = false
+        switch read {
+        case .loaded(let rows):
+            liveRows = rows
+            livePhase = rows.isEmpty ? "empty" : "normal"
+            let ids = Set(rows.map(\.id))
+            // A reply that was not confirmed stays on its card until a read shows its effect.
+            replies = replies.filter { entry in
+                guard ids.contains(entry.key), entry.value == .unconfirmed, let action = lastAction[entry.key] else { return false }
+                return !L11OpsReplyRule.settled(rows, id: entry.key, action: action)
+            }
+            if let wanted = expected {
+                expected = nil
+                if !L11OpsReplyRule.settled(rows, id: wanted.id, action: wanted.action) {
+                    store.toast(CheinCopy(zh: "已提交，稍后下拉刷新查看状态", en: "Sent. Pull to refresh for the latest status").text(lang))
+                }
+            }
+        case .signedOut:
+            livePhase = "signed-out"
+        case .noAccess:
+            livePhase = "no-access"
+        case .failed(let sentence):
+            if liveRows.isEmpty {
+                liveError = sentence
+                livePhase = "error"
+            } else {
+                store.toast(L11ServerSentence.shown(sentence, lang, zh: "邀约加载失败", en: "Couldn’t load invitations"), haptic: .warning)
+            }
+        }
     }
 
     private func card(_ duty: L11Duty) -> some View {
         let submitting = (current == "submitting" && duty.id == "p1") || busy == duty.id
-        let failed = current == "action-error" && duty.id == "p1"
+        let reply = duty.live.flatMap { replies[$0.id] }
+        let failed = (current == "action-error" && duty.id == "p1") || reply != nil
+        // While a reply runs or the list is read again no other reply starts (mini-program `actionBusyPartyKey || refreshing`).
+        let locked = submitting || busy != nil || reading || reply == .unconfirmed
         return L11OpsCard {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top, spacing: CheinRadius.s) {
                     CheinSeal(duty.glyph, size: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(duty.title.text(lang)).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinPaper.ink)
-                        Text(verbatim: "\(duty.city.text(lang)) · \(duty.roleLabel.text(lang))")
+                        Text(verbatim: metaLine(duty))
                             .font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -363,23 +497,26 @@ struct OfficialInboxView: View {
                     if let summary = duty.summary {
                         Text(summary.text(lang)).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2).fixedSize(horizontal: false, vertical: true)
                     }
-                    if duty.role == .organizer {
+                    if duty.transferNotice {
                         Text(CheinCopy(zh: "转交主办需先邀请对方接受", en: "To hand over, invite the new host first").text(lang))
                             .font(.chein(.footnote)).foregroundStyle(CheinPaper.ink3)
                     }
                     if failed {
-                        L11OpsBanner(title: CheinCopy(zh: "这次操作没有完成", en: "That didn't go through"),
-                                     detail: CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again")) { ask(.accept, duty) }
+                        replyBanner(duty, reply)
                     }
                 }
                 .padding(.leading, 52)
                 .padding(.top, CheinRadius.s)
-                if duty.status == .invited {
+                if duty.offers(.accept) || duty.offers(.decline) {
                     HStack(spacing: CheinRadius.s) {
-                        pill(submitting ? CheinCopy(zh: "正在拒绝…", en: "Declining…") : CheinCopy(zh: "拒绝", en: "Decline"),
-                             fill: CheinPaper.danger.opacity(0.22), ink: CheinPaper.danger, enabled: !submitting) { ask(.decline, duty) }
-                        pill(submitting ? CheinCopy(zh: "正在接受…", en: "Accepting…") : CheinCopy(zh: "接受职责", en: "Accept duty"),
-                             fill: CheinPaper.primary, ink: CheinPaper.onPrimary, enabled: !submitting) { ask(.accept, duty) }
+                        if duty.offers(.decline) {
+                            pill(submitting ? CheinCopy(zh: "正在拒绝…", en: "Declining…") : CheinCopy(zh: "拒绝", en: "Decline"),
+                                 fill: CheinPaper.danger.opacity(0.22), ink: CheinPaper.danger, enabled: !locked) { ask(.decline, duty) }
+                        }
+                        if duty.offers(.accept) {
+                            pill(submitting ? CheinCopy(zh: "正在接受…", en: "Accepting…") : CheinCopy(zh: "接受职责", en: "Accept duty"),
+                                 fill: CheinPaper.primary, ink: CheinPaper.onPrimary, enabled: !locked) { ask(.accept, duty) }
+                        }
                     }
                     .padding(.top, CheinSpace.side)
                     if submitting {
@@ -390,18 +527,46 @@ struct OfficialInboxView: View {
                 }
             }
             .padding(CheinSpace.side)
-            if duty.status != .invited && duty.role != .organizer {
-                L11OpsCardAction(title: CheinCopy(zh: "退出本场职责", en: "Leave this duty"), tint: CheinPaper.danger) { ask(.withdraw, duty) }
+            if duty.offers(.withdraw) {
+                L11OpsCardAction(title: CheinCopy(zh: "退出本场职责", en: "Leave this duty"), tint: CheinPaper.danger,
+                                 enabled: !locked, busy: submitting) { ask(.withdraw, duty) }
             }
         }
         .contextMenu {
-            if duty.status != .invited && duty.role != .organizer {
+            if duty.offers(.withdraw) && !locked {
                 Button(role: .destructive) { ask(.withdraw, duty) } label: {
                     Label(CheinCopy(zh: "退出本场职责", en: "Leave this duty").text(lang), systemImage: "rectangle.portrait.and.arrow.right")
                 }
             }
         }
     }
+
+    private func metaLine(_ duty: L11Duty) -> String {
+        guard let role = duty.roleLabel else { return duty.city.text(lang) }
+        return "\(duty.city.text(lang)) · \(role.text(lang))"
+    }
+
+    /// The line under a card after its reply: not sent (重试), refused (the server's sentence, 重试), or not confirmed.
+    @ViewBuilder
+    private func replyBanner(_ duty: L11Duty, _ reply: L11OpsReplyState?) -> some View {
+        switch reply {
+        case .unconfirmed?:
+            L11OpsBanner(title: CheinCopy(zh: "结果待确认", en: "Not confirmed yet"),
+                         detail: CheinCopy(zh: "已提交，稍后下拉刷新查看状态", en: "Sent. Pull to refresh for the latest status"))
+        case .refused(let sentence)?:
+            let line = L11ServerSentence.shown(sentence, lang, zh: "操作未完成", en: "The server didn't accept this")
+            // The card's own buttons stay, so the player may try again; no 重试 that repeats a refused request blindly.
+            L11OpsBanner(title: CheinCopy(zh: "这次操作没有完成", en: "That didn't go through"),
+                         detail: CheinCopy(zh: line, en: line))
+        case .failed(let action)?:
+            L11OpsBanner(title: CheinCopy(zh: "这次操作没有完成", en: "That didn't go through"),
+                         detail: CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again")) { send(action, duty) }
+        case nil:
+            L11OpsBanner(title: CheinCopy(zh: "这次操作没有完成", en: "That didn't go through"),
+                         detail: CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again")) { ask(.accept, duty) }
+        }
+    }
+
 
     private func kv(_ label: CheinCopy, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
@@ -428,7 +593,17 @@ struct OfficialInboxView: View {
         .opacity(enabled ? 1 : CheinButton.disabledOpacity)
     }
 
-    private enum Action { case accept, decline, withdraw }
+    private enum Action {
+        case accept, decline, withdraw
+
+        var response: L11OpsResponse {
+            switch self {
+            case .accept: .accept
+            case .decline: .decline
+            case .withdraw: .withdraw
+            }
+        }
+    }
 
     private func ask(_ action: Action, _ duty: L11Duty) {
         let organizer = duty.role == .organizer
@@ -452,6 +627,10 @@ struct OfficialInboxView: View {
         confirm = L11Confirm(title: title, message: message,
                              action: accept ? CheinCopy(zh: "确认接受", en: "Accept") : CheinCopy(zh: "确认", en: "Confirm"),
                              destructive: !accept) {
+            if live != nil {
+                send(action.response, duty)
+                return
+            }
             busy = duty.id
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(700))
@@ -461,6 +640,36 @@ struct OfficialInboxView: View {
             }
         }
     }
+
+    /// One reply, one request. Applied: 已接受 / 已更新 and the inbox is read again; the next read must show the change.
+    private func send(_ action: L11OpsResponse, _ duty: L11Duty) {
+        guard let live, let row = duty.live, busy == nil, !reading, replies[row.id] != .unconfirmed else { return }
+        busy = duty.id
+        replies[row.id] = nil
+        lastAction[row.id] = action
+        Task { @MainActor in
+            let write = await live.respond(row, action)
+            busy = nil
+            switch write {
+            case .done:
+                let accepted = action == .accept
+                store.toast(accepted ? CheinCopy(zh: "已接受", en: "Accepted").text(lang) : CheinCopy(zh: "已更新", en: "Updated").text(lang), haptic: .success)
+                expected = L11OpsExpected(id: row.id, action: action)
+                await load()
+            case .signedOut:
+                livePhase = "signed-out"
+            case .refused, .notSent, .unconfirmed:
+                replies[row.id] = L11OpsReplyRule.state(after: write, action: action)
+                store.pulse(.warning)
+            }
+        }
+    }
+}
+
+/// The reply whose effect the next inbox read must show.
+struct L11OpsExpected: Equatable {
+    let id: Int
+    let action: L11OpsResponse
 }
 
 // MARK: - official-mine
@@ -496,8 +705,20 @@ struct OfficialMineView: View {
     @State private var shown = ""
     @State private var confirm: L11Confirm?
     @State private var reach: L11Broadcast.ID?
+    // Live page (`L11OfficialOpsData.published`): the server's record and each notice's reach read.
+    @Environment(\.l11OfficialOps) private var live
+    @State private var livePhase = "loading"
+    @State private var record: L11OpsPublished?
+    @State private var liveError: String?
+    @State private var reading = false
+    @State private var reachLines: [Int: L11LiveCopy] = [:]
+    @State private var reachFailures: [Int: String] = [:]
+    @State private var reachReading: Set<Int> = []
 
-    private var current: String { shown.isEmpty ? state : shown }
+    private var current: String {
+        if live != nil { return reading && record != nil ? "refreshing" : livePhase }
+        return shown.isEmpty ? state : shown
+    }
     private var emptyLists: Bool { current == "empty" }
 
     var body: some View {
@@ -509,24 +730,163 @@ struct OfficialMineView: View {
                 case "no-permission":
                     L11OpsNoAccess(title: CheinCopy(zh: "无官方发布权限", en: "No official publishing access"))
                 case "error":
-                    L11OpsError(title: CheinCopy(zh: "发布记录加载失败", en: "Couldn’t load your posts")) { shown = "normal" }
+                    L11OpsError(title: CheinCopy(zh: "发布记录加载失败", en: "Couldn’t load your posts"), detail: errorDetail) {
+                        if live != nil { Task { await load() } } else { shown = "normal" }
+                    }
+                case "signed-out":
+                    L11Status(systemImage: "person.fill", title: CheinCopy(zh: "登录后查看", en: "Sign in to continue").text(lang),
+                              actionTitle: CheinCopy(zh: "登录", en: "Sign in").text(lang)) { store.go("login") }
                 case "empty":
                     L11Status(seal: "发", title: CheinCopy(zh: "还没有发布记录", en: "Nothing published yet").text(lang),
                               actionTitle: CheinCopy(zh: "发布活动", en: "Publish an event").text(lang)) { store.go("publish-activity") }
                 default:
                     if current == "refreshing" { L11OpsSync(copy: CheinCopy(zh: "正在更新发布记录…", en: "Updating your publishing…")) }
-                    events
-                    broadcasts
+                    if let record, live != nil {
+                        liveEvents(record.events)
+                        liveNotices(record.notices)
+                    } else {
+                        events
+                        broadcasts
+                    }
                 }
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .refreshable { shown = "normal" }
+        .refreshable {
+            if live != nil { await load() } else { shown = "normal" }
+        }
+        .task { await load() }
+        .onAppear {
+            // Back from 登录: the page reads again (mini-program onShow).
+            if live != nil, livePhase == "signed-out", live?.isSignedIn == true { Task { await load() } }
+        }
         .background(CheinPaper.ground.ignoresSafeArea())
         .l11OpsNav(L11Official.title("official-mine"), lang: lang, isRoot: store.path.isEmpty) { store.pop() }
         .l11Confirm($confirm, lang: lang)
         .sheet(item: Binding(get: { reach.map { L11ReachID(id: $0) } }, set: { reach = $0?.id })) { item in
             reachSheet(L11Broadcast.fixtures.first { $0.id == item.id } ?? L11Broadcast.fixtures[0])
+        }
+    }
+
+    private var errorDetail: CheinCopy? {
+        guard live != nil else { return nil }
+        let line = L11ServerSentence.shown(liveError, lang, zh: "网络异常，请重试", en: "Network error. Please try again")
+        return CheinCopy(zh: line, en: line)
+    }
+
+    /// `GET api/official/my-published`. A failed read keeps what is shown (mini-program `hasLoaded`); the server's
+    /// refusal (无官方发布权限) is its own state.
+    @MainActor private func load() async {
+        guard let live, !reading else { return }
+        guard live.isSignedIn else { livePhase = "signed-out"; return }
+        if record == nil { livePhase = "loading" }
+        reading = true
+        let read = await live.published()
+        reading = false
+        switch read {
+        case .loaded(let value):
+            record = value
+            livePhase = "normal"
+            reachLines = [:]
+            reachFailures = [:]
+        case .signedOut:
+            livePhase = "signed-out"
+        case .noAccess:
+            livePhase = "no-permission"
+        case .failed(let sentence):
+            if record == nil {
+                liveError = sentence
+                livePhase = "error"
+            } else {
+                store.toast(L11ServerSentence.shown(sentence, lang, zh: "发布记录加载失败", en: "Couldn’t load your posts"), haptic: .warning)
+            }
+        }
+    }
+
+    /// 我发起的活动: a row opens the event's live page (mini-program `openEvent`).
+    @ViewBuilder private func liveEvents(_ rows: [L11OpsPublished.Event]) -> some View {
+        L11OpsHeader(title: CheinCopy(zh: "我发起的活动", en: "Events I started"), trailing: String(rows.count))
+        if rows.isEmpty {
+            CheinPaperUnavailable(symbol: "calendar", title: CheinCopy(zh: "还没发过活动", en: "No events yet").text(lang))
+        } else {
+            L11OpsCard {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, event in
+                    CheinPaperRow(event.title, subtitle: event.meta.text(lang), separator: index == 0 ? nil : 72,
+                                  action: { store.go("official-detail", params: ["id": String(event.id)]) },
+                                  lead: { CheinPaperLeadIcon("calendar", tint: CheinPaper.ink, size: 44) }) {
+                        CheinPaperDot(event.status.text(lang), color: CheinPaper.ink3)
+                    }
+                }
+            }
+        }
+    }
+
+    /// 我发的通知: the list's reach line; 全部触达数据 reads the notice's stats and shows them in place (`openBroadcastStats`).
+    @ViewBuilder private func liveNotices(_ rows: [L11OpsPublished.Notice]) -> some View {
+        L11OpsHeader(title: CheinCopy(zh: "我发的通知", en: "Notices I sent"), trailing: String(rows.count))
+        if rows.isEmpty {
+            CheinPaperUnavailable(symbol: "bell", title: CheinCopy(zh: "还没发过通知", en: "No notices yet").text(lang))
+        } else {
+            VStack(spacing: CheinRadius.s) {
+                ForEach(rows) { notice in liveNoticeCard(notice) }
+            }
+        }
+    }
+
+    private func liveNoticeCard(_ notice: L11OpsPublished.Notice) -> some View {
+        let busy = reachReading.contains(notice.id)
+        return L11OpsCard {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                HStack(alignment: .top, spacing: CheinRadius.s) {
+                    CheinPaperLeadIcon("megaphone.fill", tint: CheinPaper.ink, size: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: notice.title).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinPaper.ink)
+                        Text(notice.line.text(lang)).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    CheinPaperDot(notice.status.text(lang), color: notice.sent ? CheinPaper.jade : CheinPaper.warn)
+                }
+                Text(verbatim: reachLine(notice, busy: busy)).font(.chein(.footnote)).foregroundStyle(CheinPaper.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button { readReach(notice.id) } label: {
+                    Label(CheinCopy(zh: "全部触达数据", en: "All reach data").text(lang), systemImage: "info.circle")
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinPaper.ink2)
+                        .frame(minHeight: 32)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(CheinPressStyle(.row))
+                .disabled(busy)
+            }
+            .padding(CheinSpace.side)
+        }
+    }
+
+    private func reachLine(_ notice: L11OpsPublished.Notice, busy: Bool) -> String {
+        if busy { return CheinCopy(zh: "正在读取复盘…", en: "Reading the reach…").text(lang) }
+        if let failure = reachFailures[notice.id] { return failure }
+        return (reachLines[notice.id] ?? notice.reach).text(lang)
+    }
+
+    /// One read per tap; a failed read says so with the server's sentence when it may be shown, and a tap reads again.
+    private func readReach(_ id: Int) {
+        guard let live, !reachReading.contains(id) else { return }
+        reachReading.insert(id)
+        reachFailures[id] = nil
+        Task { @MainActor in
+            let read = await live.noticeReach(id: id)
+            reachReading.remove(id)
+            switch read {
+            case .loaded(let line):
+                reachLines[id] = line
+            case .signedOut:
+                livePhase = "signed-out"
+            case .noAccess:
+                reachFailures[id] = CheinCopy(zh: "复盘没读到，点一下重试", en: "Couldn’t read the reach. Tap to try again").text(lang)
+            case .failed(let sentence):
+                let head = L11ServerSentence.shown(sentence, lang, zh: "复盘没读到", en: "Couldn’t read the reach")
+                reachFailures[id] = head + CheinCopy(zh: "，点一下重试", en: ". Tap to try again").text(lang)
+            }
         }
     }
 
