@@ -48,13 +48,31 @@ import QuestifyCore
 
     private var signedIn: Bool { session?.account != nil }
 
-    /// The session's one retained walk recorder (shared with the old walk screen while it still exists).
+    /// The session's one retained walk recorder (shared with the old walk screen while it still exists). Asked for each
+    /// time: the session drops its recorder when the account, its token or its role changes, and the dropped one stays
+    /// unavailable for good, so a kept copy would answer 漫游暂不可用 to the next account until the app is closed.
     private func recorder() -> RoamLiveSessionController? {
-        if let controller { return controller }
         guard let session, signedIn else { return nil }
-        let made: RoamLiveSessionController = session.makeRoamLiveSessionController()
-        controller = made
-        return made
+        let current: RoamLiveSessionController = session.makeRoamLiveSessionController()
+        guard current !== controller else { return current }
+        controller?.onChange = nil
+        controller = current
+        forgetWalk()
+        if observer != nil {
+            // The walk page is open: bind the new recorder as `appear` does.
+            current.prepare()
+            current.onChange = { [weak self] in self?.changed() }
+        }
+        return current
+    }
+
+    /// What this adapter remembers of one walk (never shown for the next walk or another account).
+    private func forgetWalk() {
+        shownSession = nil
+        followed = nil
+        startedKey = nil
+        lastDistanceMeters = 0
+        lastPlaceCount = 0
     }
 
     var purposeAccepted: Bool { UserDefaults.standard.bool(forKey: Self.purposeKey) }
@@ -66,16 +84,13 @@ import QuestifyCore
               let shown = shownSession, shown == owner.completedHistory?.serverSessionID else { return }
         owner.startOver()
         guard owner.phase != .finished else { return }
-        shownSession = nil
-        followed = nil
-        startedKey = nil
-        lastDistanceMeters = 0
-        lastPlaceCount = 0
+        forgetWalk()
     }
 
     func appear(foreground: Bool, onChange: @escaping @MainActor () -> Void) {
+        let current: RoamLiveSessionController? = recorder()
         observer = onChange
-        guard let owner = recorder() else { onChange(); return }
+        guard let owner = current else { onChange(); return }
         owner.onChange = { [weak self] in self?.changed() }
         ActiveSessionStore.shared.setRoamScreenVisible(true)
         L03FogMemoryLive.shared.load(session: session) // ui-1 fog-memory: earlier walks, background read
