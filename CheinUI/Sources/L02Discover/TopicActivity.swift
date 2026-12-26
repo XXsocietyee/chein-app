@@ -138,7 +138,14 @@ struct L02TopicList: View {
         guard let data = L02Live.data else { return }
         guard case .loaded(let entry) = await data.l02SearchEntry(), !Task.isCancelled else { return }
         let names = entry.categories.map { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        withAnimation(CheinMotion.push) { liveChips = names }
+        // u3-allin15: the chip is an index; the server's row can land after a chip of the first page was picked, so
+        // the picked category is found again by name (gone: 全部), never another category at the same place.
+        let before: [String] = chipList.map { $0.zh }
+        let picked: String = chip < before.count ? before[chip] : ""
+        withAnimation(CheinMotion.push) {
+            liveChips = names
+            chip = L02TopicChips.index(of: picked, in: chipList.map { $0.zh })
+        }
     }
 
     /// Live pull-to-refresh: the 更新中… pill while the first page is read again.
@@ -452,6 +459,15 @@ private struct L02TAPaperRowStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(configuration.isPressed ? CheinPaper.press : Color.clear)
+    }
+}
+
+/// u3-allin15: the topic-list chip row is replaced by the server's categories while the page is open.
+enum L02TopicChips {
+    /// The index of the chip named `picked` in the new row; 全部 (0) when it is gone or none was picked.
+    static func index(of picked: String, in names: [String]) -> Int {
+        guard !picked.isEmpty, let found = names.firstIndex(of: picked) else { return 0 }
+        return found
     }
 }
 
