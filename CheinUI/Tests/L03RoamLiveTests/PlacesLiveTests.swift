@@ -247,3 +247,10 @@ private func livePlace(_ id: String, shop: Bool = false, tags: [String] = [], at
     #expect(L03NearbyPlaceFacts.line(nil, visited: true, lang: .zh) == "到过")
     #expect(L03NearbyPlaceFacts.line(nil, visited: false, lang: .zh).isEmpty)
 }
+
+/// `api/team/report` takes one text of at most 200 characters.
+@Test func aTeamReportFitsTheServer() {
+    #expect(L03TeamReport.text("其他", note: "") == "其他")
+    #expect(L03TeamReport.text("其他", note: "队名不当") == "其他：队名不当")
+    #expect(L03TeamReport.text("其他", note: String(repeating: "长", count: 300)).count == 200)
+}

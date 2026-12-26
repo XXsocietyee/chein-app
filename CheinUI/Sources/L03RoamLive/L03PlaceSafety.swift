@@ -83,6 +83,16 @@ enum L03ServerLine {
     }
 }
 
+/// The one text of a team report: the reason, then the note, at most 200 characters (`TeamReportRules.reasonLimit`).
+enum L03TeamReport {
+    static let limit = 200
+
+    static func text(_ reason: String, note: String) -> String {
+        let whole: String = note.isEmpty ? reason : reason + "：" + note
+        return String(whole.prefix(limit))
+    }
+}
+
 /// Words of posts and comments (L01PostFeed, L06Messages PostViews and PeopleKit), kept word for word.
 enum L03SafetyCopy {
     static let block = CheinCopy(zh: "屏蔽", en: "Block")
@@ -153,7 +163,9 @@ struct L03ReviewMore: View {
 /// refusal stays in the sheet with the reason kept. Hosted by the page's sheet stack (`L03SheetHost`, tall).
 @MainActor
 struct L03ReviewReportSheet: View {
-    let target: CheinReportTarget
+    let title: CheinCopy
+    /// Sends the picked reason and the note.
+    let send: @MainActor (String, String) async -> CheinSafetyResult
     /// Closes the sheet; the line is the page's notice after it (the thanks, or nil when the player closed it).
     let finished: (CheinCopy?) -> Void
     @Environment(\.cheinLang) private var lang
@@ -163,6 +175,25 @@ struct L03ReviewReportSheet: View {
     @State private var failure: CheinCopy?
     @State private var pickTicks = 0
     @State private var failTicks = 0
+
+    /// 举报评价 through the kit's safety provider.
+    init(target: CheinReportTarget, finished: @escaping (CheinCopy?) -> Void) {
+        title = L03SafetyCopy.reportTitle
+        send = { reason, note in
+            guard let safety = CheinSafety.data else { return .failed(message: nil) }
+            return await safety.report(target, reason: reason, note: note)
+        }
+        self.finished = finished
+    }
+
+    /// 举报队伍 through the page's own data; the server takes one text.
+    init(teamID: String, data: L03RoamLiveData, finished: @escaping (CheinCopy?) -> Void) {
+        title = L03Text.reportTeam
+        send = { reason, note in
+            await data.reportTeam(id: teamID, reason: L03TeamReport.text(reason, note: note))
+        }
+        self.finished = finished
+    }
 
     var body: some View {
         ScrollView {
@@ -221,23 +252,18 @@ struct L03ReviewReportSheet: View {
             .padding(.vertical, CheinSpace.side)
         }
         .scrollDismissesKeyboard(.interactively)
-        .l03SheetBody(L03SafetyCopy.reportTitle.text(lang)) { finished(nil) }
+        .l03SheetBody(title.text(lang)) { finished(nil) }
         .cheinHaptic(.selection, trigger: pickTicks)
         .cheinHaptic(.warning, trigger: failTicks)
     }
 
     private func submit() {
         guard !busy, let index = pick, L03SafetyCopy.reasons.indices.contains(index) else { return }
-        guard let safety = CheinSafety.data else {
-            failure = L03ReviewSafetyRule.reportReply(.failed(message: nil))
-            failTicks += 1
-            return
-        }
         busy = true
         let reason = L03SafetyCopy.reasons[index].title.zh
         let detail = note.trimmingCharacters(in: .whitespacesAndNewlines)
         Task { @MainActor in
-            let result = await safety.report(target, reason: reason, note: detail)
+            let result = await send(reason, detail)
             busy = false
             if L03ReviewSafetyRule.reportCloses(result) {
                 finished(L03ReviewSafetyRule.reportReply(result))

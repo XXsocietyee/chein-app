@@ -5,7 +5,7 @@ import CheinRoute
 import MapKit
 
 enum NearbySheet: Identifiable {
-    case team(String), range, style, pin(String), apply(String), fail(String)
+    case team(String), range, style, pin(String), apply(String), fail(String), report(String)
     var id: String {
         switch self {
         case .team(let id): "team-\(id)"
@@ -14,13 +14,14 @@ enum NearbySheet: Identifiable {
         case .pin(let id): "pin-\(id)"
         case .apply(let id): "apply-\(id)"
         case .fail(let id): "fail-\(id)"
+        case .report(let id): "report-\(id)"
         }
     }
     /// The team a team or apply sheet draws from the read.
     var teamID: String? {
         switch self {
         case .team(let id), .apply(let id): id
-        case .range, .style, .pin, .fail: nil
+        case .range, .style, .pin, .fail, .report: nil
         }
     }
 }
@@ -280,8 +281,8 @@ struct RoamNearbyPage: View {
         .l03HideSystemBack()
         .cheinSystemSwipeBack(L03Back.swipe(isRoot: isRoot, pushed: pushed))
         .overlay {
-            // Team, fail and picker sheets open at medium; the apply form is tall.
-            L03SheetStack(items: sheet.map { [$0] } ?? [], tall: { $0.id.hasPrefix("apply") }, onPop: { sheet = nil }) { item in
+            // Team, fail and picker sheets open at medium; the apply form and the report are tall.
+            L03SheetStack(items: sheet.map { [$0] } ?? [], tall: { $0.id.hasPrefix("apply") || $0.id.hasPrefix("report") }, onPop: { sheet = nil }) { item in
                 sheetBody(item)
             } above: {
                 if let menu {
@@ -1239,6 +1240,13 @@ struct RoamNearbyPage: View {
             if let team = teams.first(where: { $0.id == id }) ?? (isLive ? nil : L03Data.teams.first) {
                 applySheet(team)
             }
+        case .report(let id):
+            if let data = L03Wire.data {
+                L03ReviewReportSheet(teamID: id, data: data) { line in
+                    sheet = nil
+                    if let line { chrome.say(line, lang) }
+                }
+            }
         case .fail(let teamID):
             // 去买票 opens the team's activity; a live team without an activity id has no 去买票.
             let activity: String? = ticketActivity(teamID)
@@ -1263,11 +1271,15 @@ struct RoamNearbyPage: View {
             canWithdraw: !isLive || (L03Wire.data?.canWithdrawApplications ?? false),
             // 去买这场的票 needs the team's activity id (`L03LiveTeam.activityID`); without one it is left out.
             canBuyTicket: ticketActivity(team.id) != nil,
-            // The report page takes no team: live it would end in "no target".
-            canReport: !isLive,
+            // Live: 举报队伍 sends the team itself; not on the player's own team, as in the mini-program.
+            canReport: !isLive || ((L03Wire.data?.canReportTeams ?? false) && liveTeam(team.id)?.status != .leader),
             onPrimary: { joinPrimary(team, mode: mode) },
             onWithdraw: { withdraw(team) },
             onReport: {
+                if isLive {
+                    sheet = .report(team.id)
+                    return
+                }
                 sheet = nil
                 chrome.go(CheinLink.to("report"))
             },

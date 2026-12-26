@@ -293,6 +293,10 @@ public protocol L03RoamLiveData: AnyObject {
     var canWithdrawApplications: Bool { get }
     /// 撤回申请 for a pending application to team `teamID`.
     func withdrawApplication(teamID: String) async -> L03WithdrawResult
+    /// True when `reportTeam` reaches the server; false hides 举报队伍.
+    var canReportTeams: Bool { get }
+    /// 举报队伍 (`api/team/report`): `reason` is the reason the player picked with their note, at most 200 characters.
+    func reportTeam(id: String, reason: String) async -> CheinSafetyResult
 }
 
 // MARK: - Page helpers
@@ -391,4 +395,6 @@ extension L03RoamLiveData {
     public func applyToTeam(id: String, note: String) async -> L03JoinResult { await applyToTeam(id: id) }
     public var canWithdrawApplications: Bool { false }
     public func withdrawApplication(teamID: String) async -> L03WithdrawResult { .failed(message: "") }
+    public var canReportTeams: Bool { false }
+    public func reportTeam(id: String, reason: String) async -> CheinSafetyResult { .failed(message: nil) }
 }

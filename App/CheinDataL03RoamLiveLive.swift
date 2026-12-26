@@ -374,6 +374,23 @@ import QuestifyCore
         }
     }
 
+    var canReportTeams: Bool { session?.teamOrientBoardAccess?.enabled == true }
+
+    /// 举报队伍: `POST api/team/report`, the call of the old nearby card (`TeamReportReasonSheet`). A lost answer is not a
+    /// refusal: the report may have arrived.
+    func reportTeam(id: String, reason: String) async -> CheinSafetyResult {
+        guard let session, session.account != nil else { return .signedOut }
+        guard let team = Int(id), team > 0 else { return .failed(message: nil) }
+        let state: TeamReportState = await TeamReportSubmission.run(access: session.teamOrientBoardAccess, teamID: team, reason: reason)
+        switch state {
+        case .submitted: return .done
+        case .failed(.unauthorized): return .signedOut
+        case .failed(.rejected(let message)): return .failed(message: message)
+        case .failed(.network): return .unconfirmed
+        case .failed(.invalid), .failed(.unavailable), .unavailable, .idle, .submitting: return .failed(message: nil)
+        }
+    }
+
     /// Sent, but no answer came: the page says so (`nearby.unknown`) instead of 申请发送失败 / 撤回失败. Empty when the
     /// outcome is known.
     private func unconfirmed(_ coordinator: NearbyTeamCoordinator) -> String {

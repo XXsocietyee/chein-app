@@ -177,6 +177,19 @@ class NearbyParity(unittest.TestCase):
         app = (ROOT / "App/CheinDataL03RoamLiveLive.swift").read_text(encoding="utf-8")
         self.assertIn("ratingCount: node.ratingCount", app)
 
+    def test_a_live_team_can_be_reported(self):
+        app = (ROOT / "App/CheinDataL03RoamLiveLive.swift").read_text(encoding="utf-8")
+        send = part(app, "func reportTeam(", "private func unconfirmed(")
+        self.assertIn("TeamReportSubmission.run(access: session.teamOrientBoardAccess", send)
+        # A lost answer is neither thanked for nor called refused.
+        self.assertIn("case .failed(.network): return .unconfirmed", send)
+        self.assertEqual(send.count("return .done"), 1)
+        page = read("RoamNearbyView.swift")
+        self.assertIn("sheet = .report(team.id)", page)
+        self.assertIn("status != .leader", page)
+        routes = (ROOT / "Core/ChinaReviewedRouteCapability.swift").read_text(encoding="utf-8")
+        self.assertIn('"/api/team/report": .liveInProduction', routes)
+
 
 if __name__ == "__main__":
     unittest.main()

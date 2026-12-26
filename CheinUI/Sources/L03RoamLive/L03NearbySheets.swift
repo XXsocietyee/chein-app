@@ -45,7 +45,7 @@ struct L03NearbyTeamSheet: View {
     var canWithdraw = true
     /// False when the team names no activity (the live nearby read has none): 去买这场的票 has nowhere to go and is left out.
     var canBuyTicket = true
-    /// False hides 举报队伍 (live: the report page confirms members only and takes no team).
+    /// False hides 举报队伍 (live: no report call, or the player leads the team).
     var canReport = true
     var onPrimary: () -> Void
     var onWithdraw: () -> Void
