@@ -188,10 +188,14 @@ struct ObjectCardsPage: View {
         case "error":
             ScrollView {
                 // `.fill` keeps the halo tile: the p3-object-cards@error reference shows it above the going-back line.
+                // The live page never goes back by itself, so it does not say so: it offers 重试 for the same category.
+                let live = L05JourneyLive.data != nil
                 L05Status(
                     symbol: "exclamationmark.triangle.fill",
                     title: CheinCopy(zh: "藏品册无法打开", en: "Couldn’t open the collection"),
-                    detail: CheinCopy(zh: "正在返回…", en: "Going back…"),
+                    detail: live ? nil : CheinCopy(zh: "正在返回…", en: "Going back…"),
+                    actionTitle: live ? CheinCopy(zh: "重试", en: "Retry") : nil,
+                    action: live ? { Task { await load() } } : nil,
                     boxed: true
                 )
             }
