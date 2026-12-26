@@ -40,5 +40,22 @@ class WaitingPhotos(unittest.TestCase):
         self.assertIn('value.version == 1', body(self.journal, 'private func stored('))
 
 
+class UnsavedPhotosGoOutAgain(unittest.TestCase):
+    live = read('App/CheinDataL15AccountProfileLive.swift')
+
+    def test_only_a_save_that_is_not_there_keeps_the_photos(self):
+        send = body(self.live, 'private func sendProfile(')
+        self.assertIn('load(resendsPhotos: true)', send)
+        self.assertIn('messageKey != "profile.edit.saveFailed" {\n                retireMedia()', send)
+        self.assertLess(send.index('load(resendsPhotos: true)'), send.index('saveWithPhotos('))
+
+    def test_photos_of_another_profile_are_given_up_and_said_so(self):
+        send = body(self.live, 'private func sendProfile(')
+        self.assertIn('retireMedia()\n                return .notSent', send)
+        fits = body(self.live, 'private static func stillFits(')
+        self.assertIn('$0.receipt.target.snapshotHash == profile', fits)
+        self.assertIn('casePictureSubset?.matches(source: snapshot.casePics) != false', fits)
+
+
 if __name__ == '__main__':
     unittest.main()

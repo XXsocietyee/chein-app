@@ -260,7 +260,7 @@ class OwnPostsAndUnblock(unittest.TestCase):
 class OpenSave(unittest.TestCase):
     def test_retry_reads_before_it_gives_up(self) -> None:
         send = func_body(read(LIVE), "private func sendProfile(")
-        self.assertRegex(send, r"isLocked \{[^}]*coordinator\.load\(\)|isLocked \{[^}]*profileEditCoordinator\.load\(\)")
+        self.assertRegex(send, r"isLocked \{[^}]*profileEditCoordinator\.load\(resendsPhotos: true\)")
         self.assertIn("else { return .unknown }", send)
 
 

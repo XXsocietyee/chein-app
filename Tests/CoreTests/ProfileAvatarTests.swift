@@ -445,6 +445,12 @@ import FoundationNetworking
         await h.coordinator.load(resendsPhotos: true)
         XCTAssertFalse(h.coordinator.isLocked); XCTAssertEqual(h.coordinator.messageKey, "profile.edit.saveFailed")
         XCTAssertEqual(h.save.forwarded.count, 1)
+        // The same uploaded photo goes out again, without a second upload.
+        h.save.failAfterForward = false; h.save.onStart = { [weak plain = h.plain] in try? plain?.apply($0) }
+        await h.coordinator.prepare(h.draft, avatarValidity: .init(current: { h.owner }))
+        await h.coordinator.save(try XCTUnwrap(h.coordinator.confirmation))
+        XCTAssertEqual(h.save.forwarded.count, 2); XCTAssertEqual(h.upload.forwarded.count, 1)
+        XCTAssertEqual(h.coordinator.messageKey, "profile.edit.saved")
     }
     func testOrdinaryTextSaveStillUsesOnlyOriginalTransportAndReconciliation() async throws {
         let h = try AvatarHarness(); await h.coordinator.load(); await h.coordinator.prepare(.init(name: "Other", introduction: "body"))

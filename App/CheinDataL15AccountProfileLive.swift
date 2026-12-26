@@ -246,10 +246,16 @@ import SwiftUI
         guard let session, accountID != nil else { return .signedOut }
         if session.profileEditCoordinator.isLocked {
             // 重试保存 after an unknown answer: only a fresh read can tell. If it shows the save, that one is done (with
-            // its photos), and what was typed since is saved now.
-            _ = await session.profileEditCoordinator.load()
+            // its photos), and what was typed since is saved now. If not, the waiting photos and removals go out again.
+            _ = await session.profileEditCoordinator.load(resendsPhotos: true)
             guard !session.profileEditCoordinator.isLocked else { return .unknown }
-            retireMedia()
+            if session.profileEditCoordinator.messageKey != "profile.edit.saveFailed" {
+                retireMedia()
+            } else if let model = media, !Self.stillFits(model.draft, session.profileEditCoordinator.snapshot) {
+                // The profile changed elsewhere: Core refuses these photos at every try, so the page asks for them again.
+                retireMedia()
+                return .notSent
+            }
         }
         if let model = media, mediaAccountID == accountID,
            !model.draft.stagedUploads.isEmpty || Self.removesPhotos(model.draft) {
@@ -457,6 +463,14 @@ import SwiftUI
 
     private static func removesPhotos(_ draft: ProfileEditDraft) -> Bool {
         draft.removesContactQR || draft.casePictureSubset != nil
+    }
+
+    /// The waiting photos and removals were made for this profile.
+    private static func stillFits(_ draft: ProfileEditDraft, _ snapshot: ProfileEditSnapshot?) -> Bool {
+        guard let snapshot else { return false }
+        let profile: String = ProfileAvatarExact.snapshot(snapshot)
+        return draft.stagedUploads.allSatisfy { $0.receipt.target.snapshotHash == profile }
+            && draft.casePictureSubset?.matches(source: snapshot.casePics) != false
     }
 
     func stageWorkPictures(shown: [String], keeping: [Int], uploads: [Int]) async -> L15AWriteResult {
