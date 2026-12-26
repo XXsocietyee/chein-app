@@ -3,14 +3,14 @@
 Base: `origin/ui/u3-base7-1226` at 8b2835a2a. Suite run the way `tools/ci/contract_ratchet.py` runs it (unittest discover of `Tests/ContractChecks`, cwd = repo root): ran 7718, failures 241, errors 62, skipped 56: **303 failing**, equal to the ratchet (303).
 Read-only audit: no Swift file and no test was changed.
 
-Status: **in progress**, 240 of 303 classified.
+Status: **in progress**, 278 of 303 classified.
 
 ## 1. Real faults
 
 | # | grade | what is lost | file:line today | failing test | lead | smallest repair | reached in Release 1.0 |
 |---|---|---|---|---|---|---|---|
 | 75 | P1 | Orphaned Live Activities never ended, plan activity/City island never start; system age check (CheinAgeGateLive.swift:74), personal location share host, data-safety server read and game session wait forever. | `App/ColdStartAfterFirstFrame.swift:36; App/QuestifyApp.swift:47` | `test_k50_r05_cold_start.test_deferred_symbols_are_off_app_init` | ui-1 | Add .modifier(ColdStartDeferredLaunch()) to the WindowGroup root in QuestifyApp.body. | yes: every Release launch (removed from app root in 2e431d2a3) |
-| 193 | P3 | Author cannot remove a story block (paragraph, dialogue, image, branch, divider) once added in the old App theme editor. | `App/ProjectEditDetailForms.swift:681` | `test_project_edit_rich_story.test_existing_ui_hosts_new_forms_and_review` | ui-2 | Add a delete row action per story block that removes the block (and its node for .node via cityRemoval.interceptStory) like the old onDelete. | partly: App ProjectEditView only via chein://mp/pages/publish/fabu deep link; signed-in project-edit opens native L18 TopicEditorScreen |
+| 193 | P3 | An author cannot remove an image, branch, divider or rich story block once added in the old App theme editor. | `App/ProjectEditDetailForms.swift:681` | `test_project_edit_rich_story.test_existing_ui_hosts_new_forms_and_review` | ui-2 | Add a delete row action per story block that removes it (node blocks via cityRemoval.interceptStory), as the old onDelete did. | partly: App ProjectEditView only via chein://mp/pages/publish/fabu deep link; signed-in project-edit opens native L18 TopicEditorScreen |
 
 ## 2. Defined but never applied (whole-repo sweep, with or without a failing test)
 
@@ -192,11 +192,48 @@ Pending.
 | 231 | `test_search_map_contracts.test_no_location_permission_or_provider_actions` | Only hit: GlobalSearchView map explorer opens Apple Maps via maps://?ll= on tap (887a4ecfc), the same allowed pattern as MapSearchPlayerViews; no location permission. | `App/GlobalSearchView.swift:581` |
 | 232 | `test_search_map_contracts.test_standalone_structural_checks` | Checker fails only on literal-key rule: searchMap.searchField is an identifier: argument, searchMap.unified.failed is bilingual in Localizable.xcstrings. No missing copy. | `App/GlobalSearchView.swift:333` |
 | 234 | `test_social_account_contracts.test_bilingual_keys_fixture_isolation_and_real_guide_tab_mapping` | 4 more social.* keys since the 130 pin, all bilingual and non-empty. The guide-tab mapping it also checks lived in the old Questify root, retired in b5040145e. | `Resources/Localizable.xcstrings:1` |
+| 235 | `test_square_detail_page_ready.test_note_lists_missing_keys_and_leaves_the_view_alone` | Asserts some copy is still absent; 更多操作 now exists under unrelated keys club.channel.moreActions / playGuide.menu.more, not a square-detail change. Note-only test. | `Resources/Localizable.xcstrings:1` |
+| 237 | `test_square_journey_chat_integration.test_normal_square_route_observes_session` | PR #179 (be3b3ed6c) took the square browser off the old home (not in live MP home); square is a native CheinUI page when signed in (nativeWhenLive). Session wiring in SessionSquareBrowserView kept. | `CheinUI/Sources/CheinRoute/CheinRoute.swift:176` |
+| 238 | `test_square_journey_chat_integration.test_real_bilingual_catalog_contains_all_packet_entries` | Catalog values were reworded on purpose in the plain-words passes (859729b4f), e.g. 已有上传回执 -> 已上传, 结算 -> 判定; frozen packet copies not updated. Still bilingual. | `Resources/Localizable.xcstrings:1` |
+| 239 | `test_square_report_contracts.test_reason_keyboard_cancel_localizations_and_synthetic_capture_hooks` | Report flow redesigned to the live MP flow on purpose (e8673c4a4): confirm first, then server reasons, submit, one result toast; resets on identity change; report still sent. | `App/SquareReportView.swift:157` |
+| 240 | `test_subpackage_member_invoice_titles_index.test_missing_keys_are_listed_and_existing_title_keys_stay_translated` | Empty state moved from ContentUnavailableView to design-system CYEmptyState with the same noTitles key and InvoiceLaunchUI table; signed-in invoice-titles is native anyway. | `App/InvoiceLaunchTitlesView.swift:44` |
+| 241 | `test_team_contracts.test_all_team_localizations_exist_in_both_languages` | Flagged keys (team.invitePill.*, team.leaveInsteadHint) are bilingual in Localizable.xcstrings, just not in the frozen fragment; team.signedOut is an accessibility id. | `App/TeamInvitePill.swift:204` |
+| 242 | `test_team_contracts.test_no_invitation_sharing_or_financial_operations` | Second copy is the invite pill added on purpose (PR #84, 93be2c116) copying the owner's already shown code on tap; no share, refund or purchase call. Signed-in my-teams is native. | `App/TeamInvitePill.swift:256` |
+| 243 | `test_team_create_size_refresh.test_new_eligibility_preserves_valid_choice_and_only_uses_existing_sizes` | PR #203 (29fc4acaa) matched the MP order size sheet: no preselected size; a size no longer offered is cleared (not swapped to first). Only existing sizes are listed. | `App/TeamCreateView.swift:46` |
+| 244 | `test_team_create_size_refresh.test_review_remains_locked_for_unmatched_draft_capacity` | Confirm is disabled without a chosen size or while running; submit() re-checks context.sizes.contains(size) and actionLocked before preparing. Same lock, new layout (PR #203). | `App/TeamCreateView.swift:128` |
+| 245 | `test_team_invitation_expiry_label.test_only_expiry_semantics_in_wallet_team_detail` | b7493baa0 made the wallet team screen open the shared TeamDetailView directly (MP goMyTeam); its own expiry row went. MP-parity detail shows expireTime as the start line. | `App/TicketWalletTeamView.swift:290` |
+| 246 | `test_team_owned_read_provenance.test_home_list_and_nearby_entry_use_current_identity_projection` | Team list still renders only the current-identity projection: ForEach(Array(model.coordinator.currentTeams.enumerated())) for row dividers; nearby entry and empty gate unchanged. | `App/TeamHomeView.swift:77` |
 | 247 | `test_template_authoring_contracts.test_bilingual_catalog_and_literal_ui_keys` | Unlisted keys (templateAuthor.bingoSettings, participation, emptyModules, addModule, barter.addItem) are accessibilityIdentifier ids, not UI strings; test's id allowlist is stale. | `App/TemplateAuthoringView.swift:1589` |
 | 248 | `test_template_authoring_contracts.test_production_factory_stays_disabled_and_scoped` | Second --ui-template-authoring switch was the old Questify root branch, retired on purpose in 2e431d2a3; one DEBUG fixture check remains. Other factory asserts pass. | `App/QuestifyApp.swift:128` |
 | 249 | `test_template_authoring_repair.test_all_new_labels_are_bilingual` | 'templateAuthor.validation.advanced' is a hasPrefix filter over issue keys, not a displayed label; no label lacks a translation. | `Core/TemplateExternalGameImport.swift:103` |
 | 250 | `test_template_configured_rehearsal_preview.test_normal_legacy_question_route_reuses_complete_attempt_page` | Legacy question button now uses a label closure (Button(action:){Text("templateLegacyQuiz.title")}); same action and title. | `App/TemplateConfiguredRehearsalPreview.swift:273` |
 | 251 | `test_template_configured_rehearsal_preview.test_stable_sheet_owner_and_observed_lazy_buttons` | A .background(...) was added before .onAppear { controller.viewAppeared }; the appear hook is still applied to the shell. | `App/TemplateConfiguredRehearsalPreview.swift:194` |
+| 252 | `test_template_hotspot_placement.test_localization_and_registration_fragments` | The 6 'missing' templateHotspots.* keys are authored bilingually in the main Localizable.xcstrings instead of the side fragment the test reads. | `Resources/Localizable.xcstrings (templateHotspots.notLoaded etc.); used App/TemplateCreatorConfigurationView.swift:1127` |
+| 253 | `test_template_hotspot_placement.test_top_level_entry_and_supported_only_field_delegation` | Separate TemplateHotspotPlacementView entry was replaced (58883aaa3, MP parity) by inline TemplateHiddenObjectScene; hotspots field still filtered from generic fields. | `App/TemplateCreatorConfigurationView.swift:95` |
+| 254 | `test_template_image_crop.test_bounded_local_host_has_no_upload_or_target_mutation` | TemplateImageCrop is deliberately reused for the cover crop sheet in ProjectEditView; test's allowlist of users is stale. No upload added in crop files. | `App/ProjectEditView.swift:404` |
+| 255 | `test_template_intro_experience.test_begin_and_skip_share_real_exit_without_data_gate` | Begin button now Button(action:{ goCreate() }) with extra openedCreate in .disabled; still exactly one primary begin action, no data gate. | `App/TemplateAuthoringIntroExperience.swift:189` |
+| 256 | `test_template_legacy_hints.test_new_bindings_are_fenced_before_mutation_and_commit_immediately` | Method picker now calls model.selectCatalogMethod, which writes through the same fenced legacyHintMethodBinding().wrappedValue. | `App/TemplateAuthoringView.swift:108` |
+| 257 | `test_template_metadata_selectors.test_ui_is_mounted_in_production_and_fixture_reads_are_separate` | Category selector moved (cc7ae6f60, MP 1:1) from TemplateAuthoringMetadataFields to TemplateCategoryInlineSheet with the same metadataReader. | `App/TemplateAuthoringView.swift:834` |
+| 258 | `test_template_narration_audio_clear.test_existing_voice_module_has_one_explicit_guarded_clear_action` | Section("templateAuthor.voice") became a card with Text header; guarded clear button with same action, disabled gate and identifier is inside if voiceEnabled. | `App/TemplateAuthoringDetailForms.swift:358` |
+| 259 | `test_template_narration_audio_preview.test_existing_voice_module_mounts_preview_and_preserves_clear` | Same restyle: voice card still mounts TemplateNarrationAudioPreviewEntry(model:) and the clear action; only the Section( marker the test splits on is gone. | `App/TemplateAuthoringDetailForms.swift:362` |
+| 260 | `test_template_photo_frame.test_exact_frame_entry_and_generic_legacy_fallback` | Frame editor entry now NavigationLink { TemplatePhotoFrameEditor(model:) } label: {...}; same gate on frameUrl/photoCheck, only the one-line form changed. | `App/TemplateCreatorConfigurationView.swift:252` |
+| 261 | `test_template_picture_choices.test_precise_destination_keeps_generic_fallback` | Generic row fallback still opens TemplateCreatorFieldsView(... path: path + [.index(index)]) but inside a styled container, not bare Form { }. | `App/TemplateCreatorConfigurationView.swift:419` |
+| 262 | `test_template_prediction_plan.test_real_draft_entry_and_existing_hotspot_retained` | Field filter rewritten as separate if-lines (hotspots, prediction managed fields) in configurationFields; prediction editor still mounted via NavigationLink. | `App/TemplateCreatorConfigurationView.swift:14` |
+| 263 | `test_template_reward_kinds.test_all_three_types_offer_enable_edit_disable_in_the_existing_reward_section` | Reward Section became a card (Text header); coupon/feedback/medal toggles, fields and clear action are all still in the reward module. | `App/TemplateAuthoringDetailForms.swift:232` |
+| 264 | `test_template_reward_kinds.test_feedback_row_only_for_templates_that_already_have_text` | Same restyle; feedback row is still gated by if rewards.isEnabled(.feedback) before its toggle. | `App/TemplateAuthoringDetailForms.swift:239` |
+| 265 | `test_template_reward_medal_clear.test_clear_action_is_in_the_existing_reward_module` | Same restyle; one templateReward.clearMedal button with guarded action/disabled/identifier inside if rewardEnabled. | `App/TemplateAuthoringDetailForms.swift:261` |
+| 266 | `test_template_rule_editor.test_editor_is_mounted_instead_of_unrestricted_text_field` | Old App editor dropped TemplateAuthoringRuleFields in cc7ae6f60; 1.0 template-editor is native (nativeWhenLive) and edits 玩法规则 there. No free text field reinstated. | `CheinUI/Sources/L18Publish/TemplateEditorScreen.swift:584` |
+| 267 | `test_template_saved_library_flow.test_normal_root_is_one_additive_observation_and_node_branch_is_excluded` | Return button is the same Button { onSavedDraft(saved) } with a multi-line styled label; exact one-line string no longer matches. | `App/TemplateAuthoringView.swift:653` |
+| 268 | `test_template_scan_response.test_mount_filters_only_managed_fields_and_preserves_hotspot` | Scan editor still filters managedFields; usesHotspotPlacement/TemplateHotspotPlacementView were replaced on purpose by inline TemplateHiddenObjectScene (58883aaa3). | `App/TemplateCreatorConfigurationView.swift:86` |
+| 269 | `test_template_venue_selection.test_ordinary_editor_uses_selector_instead_of_unscoped_text_binding` | Venue moved (cc7ae6f60, MP 1:1) from TemplateAuthoringVenueField to a 商铺类型 row opening venuePickerSheet with TemplateVenuePreset; no free usageLocation text field. | `App/TemplateAuthoringView.swift:1217` |
+| 271 | `test_ticket_wallet_read_lifetime.test_refresh_stays_inside_the_current_read_permit` | Wallet .refreshable now calls refreshWallet(), which does the same permit check: let current = model.presentation; accepts(current...); model.refresh(presentation: current...). | `App/TicketWalletView.swift:227` |
+| 272 | `test_ticket_wallet_team.test_existing_host_factory_only_flows_to_fresh_ticket_section` | Wallet still passes makeTeamCoordinator to the detail; call gained heroNamespace/heroID args so the exact trailing ')' string no longer matches. | `App/TicketWalletView.swift:145` |
+| 273 | `test_ticket_wallet_team.test_localizations_cover_new_literal_keys_bilingually` | Every ticketTeam key rendered is catalogued; the fragment just holds 8 keys the redesigned team view no longer shows (extra, unused strings). | `App/TicketWalletTeamView.swift:305` |
+| 274 | `test_topic_creator_attribution.test_person_label_is_omitted_while_club_and_existing_routes_remain` | Publisher destination is still applied, now as a multi-line if let publisherDestination { publisherDestination(value) } block after the detail redesign (cd5a5c63a). | `App/TopicDetailView.swift:1019` |
+| 275 | `test_topic_reviews.test_summary_uses_loaded_detail_and_keeps_existing_composer_and_scope` | TopicReviewsContent was inlined (ca5d68c11, MP card layout) into reviewsSectionCard: score, bars, list, tappable empty 写评价 card; composer still at :190. | `App/TopicDetailView.swift:1519` |
+| 276 | `test_topic_template_name_search.test_one_capsule_opens_global_search_without_a_local_field_or_post` | filterChip func the test splits on was removed, so the 'entrance' slice runs to EOF and catches the legit shelf load at :984; the search capsule itself sends no request. | `App/DiscoveryTemplateBrowserView.swift:177` |
+| 277 | `test_u3_dead_ends_b_1224.test_join_club_opens_the_organisers_club_or_is_not_drawn` | Next-block condition widened to also show for completion (next edition); join club still opens club-detail with the live club id, or club-apply in sample. | `CheinUI/Sources/L13Orders/OrderDetailView.swift:909` |
+| 278 | `test_ugc_1_2_completeness.test_blocked_content_filtering_and_safety_menus_wired_across_surfaces` | ugcSafetyContext injection moved from QuestifyApp to NativeSessionServices (applied on NativeSessionRoot); profile block/report now in the ⋯ menu instead of UGCProfileSafetyActionsSection. | `App/NativeSessionServices.swift:118; App/SocialPublicProfileView.swift:30` |
 
 ## 4. Closed in 1.0
 
@@ -261,6 +298,7 @@ Pending.
 | 217 | `test_roam_experience_contracts.test_fixture_excludes_production_session_and_has_no_remote_assets` | DEBUG-only roam fixture; RoamExperienceFixtureHostView.selected still skips session under #if DEBUG; root mount removed in 2e431d2a3 (old root retired). | `App/QuestifyApp.swift:136` |
 | 233 | `test_second_registration_w10.test_fixture_is_debug_only_and_marked_test` | Checks a DEBUG fixture inside App/SecondRegistrationStatsView.swift, deleted with the old Questify screens (b5040145e, owner-approved 12-16); nothing references it now. | `App/QuestifyApp.swift:39` |
 | 236 | `test_square_journey_chat_integration.test_new_debug_fixtures_bypass_production_session` | DEBUG-only square/shop fixtures; still bypass session under #if DEBUG; second (root mount) mention removed in 2e431d2a3 (old Questify root retired). | `App/QuestifyApp.swift:124` |
+| 270 | `test_three_document_master_crosswalk.test_batch9_to_batch11_views_use_text_verbatim_without_bare_localized_text` | Internal diagnostic section views (UITestShardDiagnosticsSectionView etc.) were deleted with the retired Questify screens (b5040145e, owner-approved 12-16); not in 1.0. | `App/QuestifyApp.swift:36` |
 
 ## 5. Environment only
 
@@ -279,44 +317,6 @@ Pending.
 
 | # | test |
 |---|---|
-| 235 | `test_square_detail_page_ready.test_note_lists_missing_keys_and_leaves_the_view_alone` |
-| 237 | `test_square_journey_chat_integration.test_normal_square_route_observes_session` |
-| 238 | `test_square_journey_chat_integration.test_real_bilingual_catalog_contains_all_packet_entries` |
-| 239 | `test_square_report_contracts.test_reason_keyboard_cancel_localizations_and_synthetic_capture_hooks` |
-| 240 | `test_subpackage_member_invoice_titles_index.test_missing_keys_are_listed_and_existing_title_keys_stay_translated` |
-| 241 | `test_team_contracts.test_all_team_localizations_exist_in_both_languages` |
-| 242 | `test_team_contracts.test_no_invitation_sharing_or_financial_operations` |
-| 243 | `test_team_create_size_refresh.test_new_eligibility_preserves_valid_choice_and_only_uses_existing_sizes` |
-| 244 | `test_team_create_size_refresh.test_review_remains_locked_for_unmatched_draft_capacity` |
-| 245 | `test_team_invitation_expiry_label.test_only_expiry_semantics_in_wallet_team_detail` |
-| 246 | `test_team_owned_read_provenance.test_home_list_and_nearby_entry_use_current_identity_projection` |
-| 252 | `test_template_hotspot_placement.test_localization_and_registration_fragments` |
-| 253 | `test_template_hotspot_placement.test_top_level_entry_and_supported_only_field_delegation` |
-| 254 | `test_template_image_crop.test_bounded_local_host_has_no_upload_or_target_mutation` |
-| 255 | `test_template_intro_experience.test_begin_and_skip_share_real_exit_without_data_gate` |
-| 256 | `test_template_legacy_hints.test_new_bindings_are_fenced_before_mutation_and_commit_immediately` |
-| 257 | `test_template_metadata_selectors.test_ui_is_mounted_in_production_and_fixture_reads_are_separate` |
-| 258 | `test_template_narration_audio_clear.test_existing_voice_module_has_one_explicit_guarded_clear_action` |
-| 259 | `test_template_narration_audio_preview.test_existing_voice_module_mounts_preview_and_preserves_clear` |
-| 260 | `test_template_photo_frame.test_exact_frame_entry_and_generic_legacy_fallback` |
-| 261 | `test_template_picture_choices.test_precise_destination_keeps_generic_fallback` |
-| 262 | `test_template_prediction_plan.test_real_draft_entry_and_existing_hotspot_retained` |
-| 263 | `test_template_reward_kinds.test_all_three_types_offer_enable_edit_disable_in_the_existing_reward_section` |
-| 264 | `test_template_reward_kinds.test_feedback_row_only_for_templates_that_already_have_text` |
-| 265 | `test_template_reward_medal_clear.test_clear_action_is_in_the_existing_reward_module` |
-| 266 | `test_template_rule_editor.test_editor_is_mounted_instead_of_unrestricted_text_field` |
-| 267 | `test_template_saved_library_flow.test_normal_root_is_one_additive_observation_and_node_branch_is_excluded` |
-| 268 | `test_template_scan_response.test_mount_filters_only_managed_fields_and_preserves_hotspot` |
-| 269 | `test_template_venue_selection.test_ordinary_editor_uses_selector_instead_of_unscoped_text_binding` |
-| 270 | `test_three_document_master_crosswalk.test_batch9_to_batch11_views_use_text_verbatim_without_bare_localized_text` |
-| 271 | `test_ticket_wallet_read_lifetime.test_refresh_stays_inside_the_current_read_permit` |
-| 272 | `test_ticket_wallet_team.test_existing_host_factory_only_flows_to_fresh_ticket_section` |
-| 273 | `test_ticket_wallet_team.test_localizations_cover_new_literal_keys_bilingually` |
-| 274 | `test_topic_creator_attribution.test_person_label_is_omitted_while_club_and_existing_routes_remain` |
-| 275 | `test_topic_reviews.test_summary_uses_loaded_detail_and_keeps_existing_composer_and_scope` |
-| 276 | `test_topic_template_name_search.test_one_capsule_opens_global_search_without_a_local_field_or_post` |
-| 277 | `test_u3_dead_ends_b_1224.test_join_club_opens_the_organisers_club_or_is_not_drawn` |
-| 278 | `test_ugc_1_2_completeness.test_blocked_content_filtering_and_safety_menus_wired_across_surfaces` |
 | 279 | `test_w2_04_member_tools.test_page_specific_failure_and_empty_states` |
 | 280 | `test_w2_04_orders.test_detail_source_sections_are_read_only_and_ordered` |
 | 281 | `test_w2_04_orders.test_detail_state_card_and_sections` |
@@ -348,11 +348,11 @@ Pending.
 | class | tests |
 |---|---|
 | Real fault | 2 |
-| Outdated | 177 |
-| Closed | 59 |
+| Outdated | 214 |
+| Closed | 60 |
 | Environment | 2 |
 | Unsure | 0 |
-| Not yet classified | 63 |
+| Not yet classified | 25 |
 | **Total** | **303** (failing: 303) |
 
 Real faults by grade: P1 1, P2 0, P3 1.
