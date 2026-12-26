@@ -4,6 +4,9 @@ import SwiftUI
 @MainActor struct NativeRouteErrorView: View {
     let failure: NativeRouteFailure
     let goHome: () -> Void
+    /// QA-554: a code with only a shop's own number: 搜索 is the way on, 首页 stays below it.
+    var searchShop: (() -> Void)? = nil
+    @Environment(\.locale) private var locale
     var body: some View {
         ContentUnavailableView {
             Label("nativeNav.error.title", systemImage: "questionmark.folder")
@@ -11,12 +14,19 @@ import SwiftUI
             if failure == .legacyTeamLink {
                 Text("team.page.legacyLink").font(.headline)
                 Text("team.page.legacyLink.detail")
+            } else if searchShop != nil {
+                Text(MemberPopupCopy.text("无法识别此店铺，请按店名搜索。", "This code doesn’t identify the shop. Search by name instead.", locale: locale))
             } else {
                 Text(failure == .cannotOpen ? "nativeNav.error.cannotOpen" : "nativeNav.error.detail")
             }
         } actions: {
+            if let searchShop {
+                Button(MemberPopupCopy.text("搜索店铺", "Search shops", locale: locale), action: searchShop)
+                    .buttonStyle(.cy(.primary, fullWidth: false)).controlSize(.large)
+                    .accessibilityIdentifier("nativeNav.error.search")
+            }
             Button("homeFeed.title", action: goHome)
-                .buttonStyle(.cy(.primary, fullWidth: false)).controlSize(.large)
+                .buttonStyle(.cy(searchShop == nil ? .primary : .secondary, fullWidth: false)).controlSize(.large)
                 .accessibilityIdentifier("nativeNav.error.home")
         }.navigationTitle("nativeNav.error.title").navigationBarTitleDisplayMode(.inline)
             .accessibilityElement(children: .contain).accessibilityIdentifier("nativeNav.error")

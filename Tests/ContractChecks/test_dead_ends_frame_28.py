@@ -141,6 +141,14 @@ class DeadEndsFrame28(unittest.TestCase):
             head = between(source, page, 'var body: some View {')
             self.assertIn('_live = State(initialValue: L01Live.firstFrame(state))', head, path)
 
+    def test_shop_number_code_offers_the_search(self):
+        landing = read('App/NativeEntryLandingView.swift')
+        shop = between(landing, 'case .publicMerchant(.legacyMerchantRowID):', 'case .content(let target):')
+        self.assertIn('QuestAppIntentInbox.shared.post(CheinOpenRequest(page: "search"))', shop)
+        view = between(read('App/NativeNavigationCompletionViews.swift'), 'struct NativeRouteErrorView', '.navigationTitle(')
+        self.assertIn('if let searchShop {', view)
+        self.assertIn('Button("homeFeed.title", action: goHome)', view)
+
 
 if __name__ == '__main__':
     unittest.main()
