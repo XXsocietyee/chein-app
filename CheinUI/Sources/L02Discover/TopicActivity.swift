@@ -488,6 +488,7 @@ struct L02ActivityList: View {
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var tab = 0
     @State private var query = ""
     @FocusState private var searching: Bool
@@ -803,7 +804,7 @@ struct L02ActivityList: View {
         .buttonStyle(L02PressStyle(scale: 0.97))
         .accessibilityIdentifier("activity.card")
         .accessibilityLabel(Text(CheinCopy(zh: "查看活动 \(event.title.zh)", en: "View event \(event.title.en)").text(lang)))
-        .accessibilityValue(Text("\(event.status.text(lang))，\(meta(event))"))
+        .accessibilityValue(Text("\(event.status.text(lang))\(lang == .en ? ", " : "，")\(meta(event))"))
     }
 
     private func eventCover(_ event: L02Event) -> some View {
@@ -825,8 +826,12 @@ struct L02ActivityList: View {
     }
 
     private func eventBody(_ event: L02Event) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+        // u3-allin15: at the largest sizes the status goes under the title, so a long English title keeps the width.
+        let head: AnyLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinRadius.xs))
+        return VStack(alignment: .leading, spacing: 0) {
+            head {
                 Text(event.title.text(lang))
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinPaper.ink)
@@ -856,7 +861,7 @@ struct L02ActivityList: View {
                     Text(CheinCopy(zh: "全城点亮 \(event.pct)%", en: "City lit \(event.pct)%").text(lang))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinPaper.ink2)
-                        .fixedSize()
+                        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
                 }
                 .padding(.top, 12)
                 .accessibilityElement(children: .combine)
