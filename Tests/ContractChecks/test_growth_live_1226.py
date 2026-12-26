@@ -1,0 +1,41 @@
+"""Live reads and writes of the growth, invitation, report, appeal and complaint pages (ui-1, 12-26)."""
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+L16 = ROOT / "CheinUI/Sources/L16Growth"
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def block(text: str, header: str) -> str:
+    """From `header` to the brace that closes its body."""
+    start = text.index(header)
+    depth = 0
+    for index in range(text.index("{", start), len(text)):
+        depth += {"{": 1, "}": -1}.get(text[index], 0)
+        if depth == 0:
+            return text[start:index + 1]
+    raise AssertionError(f"no end for {header}")
+
+
+class InterruptedReads(unittest.TestCase):
+    """A read cut off by a new token or approval ends as a failure with a retry, never as an endless 正在加载."""
+
+    def setUp(self) -> None:
+        self.live = read(ROOT / "App/CheinDataL16GrowthLive.swift")
+
+    def test_no_adapter_read_answers_loading_by_itself(self) -> None:
+        self.assertNotIn("return .loading", self.live)
+        self.assertEqual(self.live.count("catch is CancellationError {\n            return Self.interrupted()"), 7)
+
+    def test_only_a_page_that_left_gets_loading(self) -> None:
+        body = block(self.live, "static func interrupted<Value: Sendable>")
+        self.assertIn('cancelled ? .loading : .failed(message: "")', body)
+
+
+if __name__ == "__main__":
+    unittest.main()

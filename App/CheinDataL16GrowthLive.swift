@@ -26,6 +26,13 @@ import L16Growth
 
     var isSignedIn: Bool { session?.account != nil }
 
+    /// A read that ended without an answer. The page left it: nothing to show (`.loading`, the page has gone). The
+    /// session changed under it (a new token or approval) while the page still waits: a failure with its retry, never
+    /// a page that loads for ever.
+    static func interrupted<Value: Sendable>(cancelled: Bool = Task.isCancelled) -> CheinLoad<Value> {
+        cancelled ? .loading : .failed(message: "")
+    }
+
     // MARK: growth
 
     private static func badgeDay(_ raw: String?) -> String? {
@@ -83,7 +90,7 @@ import L16Growth
             )
             return .loaded(value)
         } catch is CancellationError {
-            return .loading
+            return Self.interrupted()
         } catch {
             return .failed(message: Self.growthFailure(error))
         }
@@ -107,7 +114,7 @@ import L16Growth
             if rows.isEmpty { return .empty }
             return .loaded(L16LiveBoard(rows: rows, myRank: board.me.rank, myPoints: board.me.score))
         } catch is CancellationError {
-            return .loading
+            return Self.interrupted()
         } catch {
             return .failed(message: Self.growthFailure(error))
         }
@@ -147,7 +154,7 @@ import L16Growth
             }
             return .loaded(L16LiveBadgeWall(badges: badges, partial: wall.isPartial))
         } catch is CancellationError {
-            return .loading
+            return Self.interrupted()
         } catch {
             return .failed(message: ProfileReadIssueCopy.kind(of: error) == .signIn ? "signed-out" : "")
         }
@@ -190,7 +197,7 @@ import L16Growth
             return .loaded(L16LiveInvitePage(invitees: invitees, total: history.page.total, hasMore: hasMore,
                                              rewardsReady: history.rewardsReady))
         } catch is CancellationError {
-            return .loading
+            return Self.interrupted()
         } catch {
             return .failed(message: error as? APIError == .unauthorized ? "signed-out" : "")
         }
@@ -249,7 +256,7 @@ import L16Growth
             if records.isEmpty { return .empty }
             return .loaded(records.map { liveReport($0, reason: reportLabels[$0.id]) })
         } catch is CancellationError {
-            return .loading
+            return Self.interrupted()
         } catch {
             return .failed(message: Self.reportFailure(error))
         }
@@ -266,7 +273,7 @@ import L16Growth
             if reader.allows(.detail) { record = try await reader.detail(for: original) }
             return .loaded(liveReport(record, reason: reportLabels[key]))
         } catch is CancellationError {
-            return .loading
+            return Self.interrupted()
         } catch {
             return .failed(message: Self.reportFailure(error))
         }
@@ -298,7 +305,7 @@ import L16Growth
             }
             return .loaded(L16LiveAppeals(items: items, restricted: restricted))
         } catch is CancellationError {
-            return .loading
+            return Self.interrupted()
         } catch {
             return .failed(message: error as? APIError == .unauthorized ? "signed-out" : "")
         }
