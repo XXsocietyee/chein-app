@@ -330,18 +330,21 @@ struct PrivacyScreen: View {
                         .fontWeight(.medium)
                         .lineSpacing(3)
                         .padding(.vertical, PrivacyMetrics.twoLine)
+                        .l15SpokenSwitch(
+                            C("首页城市自动定位", "Home city auto-location"), hint: C("用当前位置确定首页城市", "Set your home city from your location"),
+                            isOn: livePrivacyUnread || savingHomeCity ? nil : hub.homeCity,
+                            waiting: savingHomeCity ? L15SpokenSwitch.saving : L15SpokenSwitch.loading, lang: hub.lang, set: speakHomeCity)
                         .disabled(!homeCityReady)
                 }
                 if showsNearbySwitch {
-                    if livePrivacy?.nearbyReadFailed == true {
-                        nearbyOffRow
-                    } else {
-                        AccountToggleRow(title: C("附近的人位置分享", "Location sharing with people nearby"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Location sharing with people nearby off"), reading: livePrivacyUnread, locked: savingNearby, save: nearbySave)
-                            .fontWeight(.medium)
-                            .lineSpacing(3)
-                            .padding(.vertical, PrivacyMetrics.twoLine)
-                            .disabled(!nearbyReady)
-                    }
+                    AccountToggleRow(title: C("附近的人位置分享", "Location sharing with people nearby"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Location sharing with people nearby off"), reading: livePrivacyUnread, locked: savingNearby, save: nearbySave)
+                        .fontWeight(.medium)
+                        .lineSpacing(3)
+                        .padding(.vertical, PrivacyMetrics.twoLine)
+                        .l15SpokenSwitch(
+                            C("附近的人位置分享", "Location sharing with people nearby"), hint: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"),
+                            isOn: savingNearby ? nil : hub.nearby, waiting: L15SpokenSwitch.saving, lang: hub.lang, set: speakNearby)
+                        .disabled(!nearbyReady)
                 }
                 roamRow
                     .padding(.vertical, PrivacyMetrics.rowPad)
@@ -372,7 +375,7 @@ struct PrivacyScreen: View {
                 .padding(.top, locationError == nil ? -CheinSpace.cardGap : -CheinSpace.cardGap - AccountMetrics.hair)
             PrivacyYourDataGroup(model: yourData, state: phase)
             if showsMedia {
-                AccountSectionTitle(title: C("我的待审媒体", "My media pending review"))
+                AccountSectionTitle(title: C("我的照片审核", "Photo review"))
                     .padding(.vertical, -CheinSpace.cardGap)
             }
             if !showsMedia {
@@ -487,51 +490,6 @@ struct PrivacyScreen: View {
                 hub.back()
             }
         }
-    }
-
-    /// Live, when the server's value can't be read for a player with an earlier roam: no switch position is claimed, and the
-    /// way to stop being visible stays. It only ever turns sharing off.
-    private var nearbyOffRow: some View {
-        AccountRowLayout.line(typeSize, spacing: 12).callAsFunction {
-            Image(systemName: "person.2.fill")
-                .font(.chein(.body, weight: .semibold))
-                .cheinBarText()
-                .foregroundStyle(Color.white)
-                .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
-                .background(CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: AccountMetrics.hair) {
-                Text(hub.text(C("附近的人位置分享", "Location sharing with people nearby")))
-                    .font(.chein(.body, weight: .medium))
-                    .foregroundStyle(CheinPaper.ink)
-                Text(hub.text(C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you")))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinPaper.ink2)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Button(action: turnNearbyOff) {
-                Group {
-                    if busyID == "nearby" {
-                        AccountSpinner(color: CheinColor.textPrimary, size: CheinRadius.m)
-                    } else {
-                        Text(hub.text(C("关闭", "Turn off")))
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                .padding(.horizontal, CheinSpace.side)
-                .background(CheinColor.secondaryFill, in: Capsule())
-            }
-            .buttonStyle(LanePressStyle())
-            .disabled(busyID != nil)
-            .accessibilityLabel(Text(hub.text(C("关闭附近的人位置分享", "Turn off location sharing with people nearby"))))
-        }
-        .frame(minHeight: CheinSpace.rowHeight)
-        .padding(.horizontal, 18)
-        .padding(.vertical, PrivacyMetrics.rowPad)
     }
 
     private func turnNearbyOff() {
@@ -735,7 +693,8 @@ struct PrivacyScreen: View {
                         .background(CheinPaper.fill, in: Capsule())
                 }
                 .accessibilityElement(children: .combine)
-                if let reason = item.reason {
+                // Why it was refused; no other status has a reason to show.
+                if item.tone == .failure, let reason = item.reason {
                     Text(hub.text(reason))
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.destructive)
@@ -755,13 +714,16 @@ struct PrivacyScreen: View {
                         }
                     }
                     }
-                    small(C("查询状态", "Check status"), of: item, busy: "status-\(item.id)") {
-                        if item.live {
-                            checkLiveStatus(item.id)
-                            return
-                        }
-                        afterSettle("status-\(item.id)") {
-                            hub.say(item.statusToast)
+                    // Only a waiting row can still change.
+                    if item.tone == .warning {
+                        small(C("查询状态", "Check status"), of: item, busy: "status-\(item.id)") {
+                            if item.live {
+                                checkLiveStatus(item.id)
+                                return
+                            }
+                            afterSettle("status-\(item.id)") {
+                                hub.say(item.statusToast)
+                            }
                         }
                     }
                     if (item.tone == .failure || item.canResubmit) && !item.live {
@@ -918,6 +880,27 @@ struct PrivacyScreen: View {
         }
     }
 
+    /// VoiceOver's switch: the same steps as a tap on the row.
+    private func speakHomeCity(_ on: Bool) {
+        guard homeCityReady, !savingHomeCity, on != hub.homeCity else { return }
+        if on { askHomeCity(); return }
+        homeCityBinding.wrappedValue = false
+        Task { @MainActor in
+            if savesLive { guard await saveHomeCity(false) else { return } }
+            hub.say(C("已关闭首页城市自动定位", "Auto-location for home city turned off"), haptic: .selection)
+        }
+    }
+
+    private func speakNearby(_ on: Bool) {
+        guard nearbyReady, !savingNearby, on != hub.nearby else { return }
+        nearbyBinding.wrappedValue = on
+        guard !on else { return }
+        Task { @MainActor in
+            if savesLive { guard await saveNearbyOff() else { return } }
+            hub.say(C("已关闭附近的人位置分享", "Location sharing with people nearby off"), haptic: .selection)
+        }
+    }
+
     /// iPhone 设置 › 城瘾 itself, as the notification settings page does (SavedNotify.swift).
     private func openSystemSettings() {
         #if canImport(UIKit)
@@ -943,7 +926,7 @@ struct PrivacyScreen: View {
     }
 }
 
-/// The live answer for 我的待审媒体.
+/// The live answer for 我的照片审核.
 enum PrivacyMediaState: Equatable {
     case loading, rows, empty, failed
 }
@@ -1063,7 +1046,7 @@ extension PrivacyScreen {
         withAnimation(CheinMotion.pop) {
             phase = "normal"
             // The home city could not be read: its switch stays, disabled, and the page offers 重试. An unread 附近的人位置分享
-            // is no error of the page: its row keeps 关闭 (`nearbyOffRow`).
+            // is no error of the page: it has no row (`showsNearbySwitch`).
             if settings.homeCityReadFailed {
                 phase = "location-read-error"
             }
@@ -1071,7 +1054,7 @@ extension PrivacyScreen {
         await loadLiveMedia(data)
     }
 
-    /// 我的待审媒体. A failure is told in the media list itself, with 刷新; the switches above keep their own message.
+    /// 我的照片审核. A failure is told in the media list itself, with 刷新; the switches above keep their own message.
     fileprivate func loadLiveMedia(_ data: L15SettingsData) async {
         guard data.privacyMediaOffered else { return }
         let page: CheinLoad<L15SettingsMediaPage> = await data.privacyMedia(before: nil)
@@ -1207,14 +1190,15 @@ extension PrivacyScreen {
 
     fileprivate var homeCityReady: Bool { switchesReady && livePrivacy?.homeCityReadFailed != true }
 
-    fileprivate var nearbyReady: Bool { switchesReady && livePrivacy?.nearbyReadFailed != true }
+    fileprivate var nearbyReady: Bool { switchesReady && livePrivacy?.nearby != nil || L15SettingsSource.data == nil }
 
     /// Live: with nothing to read (no account record) no switch claims to work and the group closes up. A failed read
     /// keeps the switch, disabled, under the page's error with 重试.
     fileprivate var showsHomeCitySwitch: Bool { livePrivacy.map { $0.homeCity != nil || $0.homeCityReadFailed } ?? true }
 
-    /// Live: without a roam session there is no 附近的人 sharing to read or turn off, so no switch; a failed read keeps it.
-    fileprivate var showsNearbySwitch: Bool { livePrivacy.map { $0.nearby != nil || $0.nearbyReadFailed } ?? true }
+    /// Live: only once the server answered the read. Release admits neither the read nor 关闭 (`roamPresenceDisableAllowed`),
+    /// and nothing there turns sharing on, so a row without an answer could only fail.
+    fileprivate var showsNearbySwitch: Bool { L15SettingsSource.data == nil || livePrivacy?.nearby != nil }
 
 
     /// True when the server saved `on`; otherwise the switch shows what the server holds (or goes back) and the page errors.

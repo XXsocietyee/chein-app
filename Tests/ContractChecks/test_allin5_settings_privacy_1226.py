@@ -169,5 +169,43 @@ class Deregister(unittest.TestCase):
         self.assertEqual(re.findall(r"AccountBanner\(\s*tone: \.failure", self.page), [])
 
 
+class OwnersReview(unittest.TestCase):
+    """Comment of the owner on #1499, 12-26."""
+
+    def setUp(self):
+        self.page = read("PrivacyScreen.swift")
+        self.your_data = read("PrivacyYourData.swift")
+
+    def test_no_nearby_row_that_release_can_only_refuse(self):
+        leases = (ROOT / "App/ReviewedPlayerWriteLeases.swift").read_text(encoding="utf-8")
+        allowed = func_body(leases, "private static func roamPresenceDisableAllowed(")
+        extra = leases[leases.index("static let roamExtraPaths: Set<String> = ["):]
+        refused = 'contains("api/roam/session/records")' in allowed and "session/records" not in extra[:extra.index("]")]
+        self.assertTrue(refused, "Release admits 关闭 now: the row may show without an answer to the read")
+        self.assertIn("showsNearbySwitch: Bool { L15SettingsSource.data == nil || livePrivacy?.nearby != nil }", self.page)
+        sheet = read("SettingsScreen.swift")
+        sheet = sheet[sheet.index("private struct PrivacyLocationSheet"):]
+        self.assertLess(sheet.index("if nearbyOffered {"), sheet.index("closePresence()"))
+        self.assertIn("nearbyOffered = settings.nearby != nil", sheet)
+
+    def test_the_photo_section(self):
+        self.assertIn('C("我的照片审核", "Photo review")', self.page)
+        self.assertNotIn("我的待审媒体", self.page)
+        row = func_body(self.page, "private func mediaRow(")
+        self.assertRegex(row, r'if item\.tone == \.warning \{\s*small\(C\("查询状态"')
+        self.assertIn("if item.tone == .failure, let reason = item.reason {", row)
+
+    def test_every_switch_of_the_page_has_a_name_and_a_state(self):
+        self.assertEqual(self.page.count(".l15SpokenSwitch("), self.page.count("AccountToggleRow(title:"))
+        self.assertEqual(self.your_data.count(".l15SpokenSwitch("), 1)
+        spoken = read("L15SettingsSpokenSwitch.swift")
+        self.assertIn("Text(title.text(lang))", spoken)
+        self.assertIn("L15SpokenSwitch.on : L15SpokenSwitch.off", spoken)
+
+    def test_the_symbol_of_usage_data_is_drawn_into_a_fixed_box(self):
+        row = func_body(self.your_data, "private var usageRow: some View")
+        self.assertLess(row.index(".resizable()"), row.index("PrivacyYourDataStyle.symbol, height: PrivacyYourDataStyle.symbol"))
+
+
 if __name__ == "__main__":
     unittest.main()

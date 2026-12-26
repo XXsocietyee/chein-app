@@ -1243,6 +1243,8 @@ private struct PrivacyLocationSheet: View {
     @State private var presenceError: Bool
     @State private var roamError: Bool
     @State private var busy: String?
+    /// Live: the server answered the read of 附近的人位置分享. Without an answer 关闭 could only fail, so it is not offered.
+    @State private var nearbyOffered = L15SettingsSource.data == nil
 
     init(failed: Bool) {
         _presenceError = State(initialValue: failed)
@@ -1282,23 +1284,25 @@ private struct PrivacyLocationSheet: View {
                     hub.go(CheinLink.to("privacy"))
                 }
                 if managesAccount {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(hub.text(C("附近的人位置分享", "Location sharing with people nearby")))
-                            .font(.chein(.footnote, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityAddTraits(.isHeader)
-                        Text(hub.text(C("关闭后他人看不到你的位置", "When off, others can't see your location")))
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textTertiary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                    sheetButton(C("关闭附近的人位置分享", "Turn off location sharing with people nearby"), id: "presence") {
-                        closePresence()
-                    }
-                    if presenceError {
-                        hint(C("附近的人位置分享未能关闭，请重试", "Couldn't turn off location sharing with people nearby. Try again"), color: CheinColor.destructive)
+                    if nearbyOffered {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(hub.text(C("附近的人位置分享", "Location sharing with people nearby")))
+                                .font(.chein(.footnote, weight: .bold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityAddTraits(.isHeader)
+                            Text(hub.text(C("关闭后他人看不到你的位置", "When off, others can't see your location")))
+                                .font(.chein(.caption))
+                                .foregroundStyle(CheinColor.textTertiary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.horizontal, CheinSpace.side)
+                        sheetButton(C("关闭附近的人位置分享", "Turn off location sharing with people nearby"), id: "presence") {
+                            closePresence()
+                        }
+                        if presenceError {
+                            hint(C("附近的人位置分享未能关闭，请重试", "Couldn't turn off location sharing with people nearby. Try again"), color: CheinColor.destructive)
+                        }
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(hub.text(C("漫游定位", "Roam location")))
@@ -1326,6 +1330,12 @@ private struct PrivacyLocationSheet: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .cheinSheetBar(hub.text(C("隐私与定位", "Privacy and location")), close: dismiss)
+        .task {
+            guard let data = L15SettingsSource.data, data.isSignedIn else { return }
+            let settings: L15SettingsPrivacy = await data.privacySettings()
+            guard !Task.isCancelled else { return }
+            withAnimation(CheinMotion.pop) { nearbyOffered = settings.nearby != nil }
+        }
     }
 
     /// Both switches belong to the account on the server. A guest has none, so 关闭 and 撤回 could only fail.

@@ -155,7 +155,7 @@ public enum ConsentRecordOriginalRead: Sendable, Equatable {
     }
 }
 
-/// The group on 隐私与定位, between the location rows and 我的待审媒体. It draws what `model` holds; the page loads it.
+/// The group on 隐私与定位, between the location rows and 我的照片审核. It draws what `model` holds; the page loads it.
 struct PrivacyYourDataGroup: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -194,9 +194,13 @@ struct PrivacyYourDataGroup: View {
     private var usageRow: some View {
         // QA-387: stacked at accessibility sizes, as the other rows of the page.
         AccountRowLayout.line(typeSize, spacing: 12).callAsFunction {
+            // Drawn into a 20 pt box: it stays inside its tile at every text size.
             Image(systemName: "chart.bar")
+                .resizable()
+                .scaledToFit()
                 .font(.chein(.body, weight: .semibold))
                 .cheinBarText()
+                .frame(width: PrivacyYourDataStyle.symbol, height: PrivacyYourDataStyle.symbol)
                 .foregroundStyle(Color.white)
                 .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
                 .background(PrivacyYourDataStyle.well, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
@@ -220,6 +224,8 @@ struct PrivacyYourDataGroup: View {
         .padding(.vertical, (62 - CheinHit.minimum) / 2 + PrivacyMetrics.twoLine)
         .frame(minHeight: 56)
         .padding(.horizontal, 18)
+        .l15SpokenSwitch(C("使用数据", "Usage data"), hint: C("用于改进服务和推荐", "Improves the app and suggestions"),
+                         isOn: model.waiting ? nil : model.usageOn, waiting: L15SpokenSwitch.saving, lang: hub.lang) { set($0) }
     }
 
     private var usageLabel: some View {
@@ -275,4 +281,5 @@ struct PrivacyUsageWindow: Equatable {
 enum PrivacyYourDataStyle {
     /// The approved page's own tile for a row without a colour, as on 漫游定位.
     static var well: Color { CheinPaper.leadWell }
+    static let symbol: CGFloat = 20
 }
