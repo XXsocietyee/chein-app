@@ -492,49 +492,42 @@ final class L10TeamsLive: L10TeamsData {
         await leaderWrite(id: teamID, action: .changeJoinMode(teamID: teamID, mode: on ? .publicApplication : .invitation))
     }
 
-    /// 入队申请 through the existing session lane (`AccountPublishContractLane`, the same request as the map half-sheet).
-    /// Offered only where both routes are admitted (`/api/team/applications`, `/api/team/command`): the China reviewed
-    /// deployment; the US build has no host, so the lane is not installed there and the block stays out.
-    private static var applicantsAdmitted: Bool {
-        AccountPublishContractLane.isInstalled
-            && ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/team/applications")
-            && ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/team/command")
+    /// 入队申请: `/api/team/applications` and `/api/team/command`, sent by this page's own `L10TeamApplicantsSender`.
+    /// Offered only where the reviewed China deployment takes player writes; the US build has no host for them, so the
+    /// block stays out there.
+    private var applicantsSender: L10TeamApplicantsSender? {
+        guard let session, L15SettingsLive.clubHostingOpen(session),
+              ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/team/applications"),
+              ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/team/command"),
+              let account = session.account?.id, let baseURL = session.regionalConfiguration?.apiConfiguration?.baseURL,
+              let token = session.token, AuthRequestBuilder.isValidToken(token) else { return nil }
+        return L10TeamApplicantsSender(baseURL: baseURL, token: token, accountID: account, transport: session.runtimeHTTPTransport)
     }
 
+    /// The request id of an answer whose result was lost: the same answer again is the same request for the server.
+    private var openAnswers: [L10TeamApplicantAnswer: String] = [:]
+
     func teamApplicants(teamID: Int) async -> CheinLoad<[L10TeamApplicantData]>? {
-        guard Self.applicantsAdmitted, teamID > 0 else { return nil }
-        switch await AccountPublishContractLane.teamApplicants(teamID: teamID) {
-        case .unavailable:
-            return nil
-        case .failed:
-            return .failed(message: "")
-        case .rows(let rows):
-            let items: [L10TeamApplicantData] = rows.map { (row: TeamApplicantItem) -> L10TeamApplicantData in
-                L10TeamApplicantData(id: row.id, name: row.nickname, avatar: row.avatarURL.flatMap { URL(string: $0) },
-                                     message: row.message, appliedAt: row.appliedAt)
-            }
-            return items.isEmpty ? .empty : .loaded(items)
+        guard teamID > 0, let sender = applicantsSender else { return nil }
+        guard let rows = await sender.applicants(teamID: teamID) else { return .failed(message: "") }
+        let items: [L10TeamApplicantData] = rows.map { (row: NearbyApplicant) -> L10TeamApplicantData in
+            L10TeamApplicantData(id: row.memberID.rawValue, name: row.name.isEmpty ? appLocalized("team.member.unnamed", locale: .current) : row.name,
+                                 avatar: row.avatar.isEmpty ? nil : URL(string: row.avatar),
+                                 message: row.message.isEmpty ? nil : row.message, appliedAt: row.appliedAt?.date(timeZone: CheinZone.beijing))
         }
+        return items.isEmpty ? .empty : .loaded(items)
     }
 
     func handleApplicant(teamID: Int, memberID: Int, approve: Bool) async -> L10TeamWriteResult {
-        guard Self.applicantsAdmitted, teamID > 0, memberID > 0 else { return .notSent }
-        switch await AccountPublishContractLane.handleApplicant(memberID: String(memberID), teamID: String(teamID), approved: approve) {
-        case .unavailable:
-            return .notSent
-        case .failed:
-            // Sent or not, the answer was lost: the row stays with 结果待确认 and the list is read again.
-            return .unknown
-        case .sent(let receipt):
-            guard let receipt else { return .unknown }
-            switch receipt.state {
-            case "APPLIED": return .done
-            case "REJECTED":
-                return .rejected(message: receipt.message.isEmpty ? nil : receipt.message,
-                                 code: receipt.errorCode.isEmpty ? nil : receipt.errorCode)
-            default: return .unknown
-            }
-        }
+        guard teamID > 0, memberID > 0 else { return .notSent }
+        guard isSignedIn else { return .signedOut }
+        guard let sender = applicantsSender else { return .notSent }
+        let answer = L10TeamApplicantAnswer(accountID: sender.accountID, teamID: teamID, memberID: memberID, approve: approve)
+        let requestID: String = openAnswers[answer] ?? L10TeamApplicantsSender.newRequestID()
+        openAnswers[answer] = requestID
+        let result: L10TeamWriteResult = await sender.send(answer, requestID: requestID)
+        if result != .unknown { openAnswers[answer] = nil }
+        return result
     }
 
     /// The leader's writes on the team the detail page read (same coordinator, so the server's preflight sees it).
@@ -631,5 +624,64 @@ enum L10LiveSimulated {
         #else
         return false
         #endif
+    }
+}
+
+/// One 同意 / 拒绝 of a leader.
+struct L10TeamApplicantAnswer: Hashable {
+    let accountID: Int
+    let teamID: Int
+    let memberID: Int
+    let approve: Bool
+}
+
+/// The two requests of 入队申请 on 队伍详情 (MP pages/team/detail/index.js:340-376).
+@MainActor struct L10TeamApplicantsSender {
+    let baseURL: URL
+    let token: String
+    let accountID: Int
+    let transport: any HTTPTransport
+
+    static func newRequestID() -> String { UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased() }
+
+    /// nil: not read (the page shows 加载失败, never 暂无申请).
+    func applicants(teamID: Int) async -> [NearbyApplicant]? {
+        var request = URLRequest(url: baseURL.appendingPathComponent("api/team/applications"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(token, forHTTPHeaderField: "Authorization")
+        guard let body = try? JSONSerialization.data(withJSONObject: ["teamId": teamID], options: .sortedKeys) else { return nil }
+        request.httpBody = body
+        guard let (data, status) = try? await transport.send(request), (200..<300).contains(status),
+              let answer = try? JSONDecoder().decode(Rows.self, from: data) else { return nil }
+        return answer.rows
+    }
+
+    /// `.unknown`: the answer was lost, or it says neither applied nor refused.
+    func send(_ answer: L10TeamApplicantAnswer, requestID: String) async -> L10TeamWriteResult {
+        guard let request = try? AccountPublishMPContract.teamHandleRequest(
+            baseURL: baseURL, memberID: String(answer.memberID), approved: answer.approve, targetID: String(answer.teamID),
+            requestID: requestID, token: token) else { return .notSent }
+        guard let (data, status) = try? await transport.send(request) else { return .unknown }
+        if status == 401 { return .signedOut }
+        guard (200..<300).contains(status), let receipt = AccountPublishMPContract.teamHandleReceipt(from: data) else { return .unknown }
+        switch receipt.state {
+        case "APPLIED": return .done
+        case "REJECTED": return .rejected(message: receipt.message.isEmpty ? nil : receipt.message,
+                                          code: receipt.errorCode.isEmpty ? nil : receipt.errorCode)
+        default: return .unknown
+        }
+    }
+
+    private struct Rows: Decodable {
+        let rows: [NearbyApplicant]
+        enum CodingKeys: String, CodingKey { case code, data }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            let code: Int? = (try? c.decode(Int.self, forKey: .code)) ?? (try? c.decode(String.self, forKey: .code)).flatMap { Int($0) }
+            guard code == 200 else { throw APIError.invalidRequest }
+            rows = try c.decode([NearbyApplicant].self, forKey: .data)
+        }
     }
 }
