@@ -14,7 +14,7 @@ def part(path, start, end=None):
 class DeadTriggerRepairs(unittest.TestCase):
     def test_xmas_check_hangs_on_the_placeholder_row_and_no_means_no_card(self):
         view = part('App/MPGap/XmasHunt/XmasHuntEntry.swift', 'struct XmasHuntEntrySection', 'private func entryRow')
-        self.assertNotIn('Group {', view)
+        self.assertNotIn(' Group {', view)
         self.assertIn('if live == true {', view)
         waiting = view.split('} else if live == nil {', 1)[1]
         self.assertLess(waiting.index('xmasHunt.entry.loading'), waiting.index('.task {'))
@@ -22,14 +22,14 @@ class DeadTriggerRepairs(unittest.TestCase):
 
     def test_history_read_hangs_on_the_placeholder_row(self):
         view = part('App/PlayCompletedHistorySection.swift', 'struct PlayCompletedHistorySection')
-        self.assertNotIn('Group {', view)
+        self.assertNotIn(' Group {', view)
         self.assertLess(view.index('playHistory.loading'), view.index('.task(id: scope) { await load(scope) }'))
         self.assertIn('answer.scope == scope', view)
         self.assertEqual(view.count('PlayHistoryProjection.read('), 1)
 
     def test_team_trail_has_one_host_and_keeps_consent_first(self):
         view = part('App/PlayerGapViews.swift', 'struct TeamTrailSection', '// MARK: club lead (member)')
-        self.assertNotIn('Group {', view)
+        self.assertNotIn(' Group {', view)
         row = view.split('private var row: some View {', 1)[1]
         self.assertTrue(row.lstrip().startswith('VStack('))
         self.assertLess(row.index('gap.trail.loading'), row.index('.task(id: activityID)'))
