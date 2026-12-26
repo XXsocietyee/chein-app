@@ -203,3 +203,11 @@ private func livePlace(_ id: String, shop: Bool = false, tags: [String] = [], at
     #expect(L03ServerLine.shown("  ", .zh) == nil)
     #expect(L03ServerLine.shown("队伍已满员", .en, own: L03NearbyLive.applyFailed) == L03NearbyLive.applyFailed.en)
 }
+
+/// 商家 has the kinds of the read shops under it, as 地点玩法 has those of the places.
+@Test func nearbyShopsAreFilteredByKind() {
+    let rows = [livePlace("1", tags: ["里弄建筑"]), livePlace("2", shop: true, tags: ["咖啡"]), livePlace("3", shop: true, tags: ["书店", "咖啡"])]
+    #expect(L03NearbyPlaces.tags(rows, shops: true) == ["咖啡", "书店"])
+    #expect(L03NearbyPlaces.shown(rows, filter: 3, tag: "书店").map(\.id) == ["3"])
+    #expect(L03NearbyPlaces.shown(rows, filter: 3, tag: "").map(\.id) == ["2", "3"])
+}

@@ -137,5 +137,16 @@ class ServerWords(unittest.TestCase):
         self.assertNotIn("Text(error)", place)
 
 
+class NearbyParity(unittest.TestCase):
+    """Mini-program `subpackageRoam/nearby` (index.js, map-layers.js)."""
+
+    def test_the_shops_have_their_kinds_too(self):
+        rule = read("L03NearbyPlaceLive.swift")
+        self.assertIn("$0.isShop && (tag.isEmpty || $0.tags.contains(tag))", rule)
+        self.assertIn("kindLimit = 12", rule)
+        page = read("RoamNearbyView.swift")
+        self.assertIn("menuChip(shopChip, index: 3, options: shopOptions, counts: shopCounts)", page)
+
+
 if __name__ == "__main__":
     unittest.main()

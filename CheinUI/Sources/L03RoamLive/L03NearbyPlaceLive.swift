@@ -11,23 +11,26 @@ extension L03LivePlace {
 }
 
 enum L03NearbyPlaces {
-    /// The chips: 0 全部, 1 主题队伍, 2 地点玩法 (with a tag of the read, or all), 3 商家.
+    /// The chips: 0 全部, 1 主题队伍, 2 地点玩法 and 3 商家 (each with a kind of the read, or all).
     static func shown(_ places: [L03LivePlace], filter: Int, tag: String) -> [L03LivePlace] {
         switch filter {
         case 0: return places
         case 2: return places.filter { !$0.isShop && (tag.isEmpty || $0.tags.contains(tag)) }
-        case 3: return places.filter { $0.isShop }
+        case 3: return places.filter { $0.isShop && (tag.isEmpty || $0.tags.contains(tag)) }
         default: return []
         }
     }
 
-    /// The options under 地点玩法: the server's own words, each once, in the order they come.
-    static func tags(_ places: [L03LivePlace]) -> [String] {
+    /// The mini-program lists at most twelve kinds under a chip.
+    static let kindLimit = 12
+
+    /// The options under 地点玩法 or 商家: the server's own words, each once, in the order they come.
+    static func tags(_ places: [L03LivePlace], shops: Bool = false) -> [String] {
         var out: [String] = []
-        for place in places where !place.isShop {
+        for place in places where place.isShop == shops {
             for tag in place.tags where !out.contains(tag) { out.append(tag) }
         }
-        return out
+        return Array(out.prefix(kindLimit))
     }
 
     /// Nearest first; places without a point last, in the server's order.

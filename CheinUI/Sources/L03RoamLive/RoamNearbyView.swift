@@ -79,7 +79,7 @@ struct RoamNearbyPage: View {
     @State private var livePlaces: CheinLoad<[L03LivePlace]>?
     /// The place page or the challenge was opened from a card: the places are read again when this page is back.
     @State private var placesStale = false
-    /// The picked option of 地点玩法 (a tag of the read; empty = 全部地点).
+    /// The picked option of 地点玩法 or 商家 (a kind of the read; empty = all).
     @State private var placeTag = ""
     /// The live place of the open card, and what its own read said.
     @State private var picked: L03LivePlace?
@@ -415,7 +415,7 @@ struct RoamNearbyPage: View {
             placesStale = false
             livePlaces = .loaded(L03NearbyPlaces.nearestFirst(rows, latitude: nearbyArea.latitude, longitude: nearbyArea.longitude))
             // The picked option is no longer in the answer.
-            if !placeTag.isEmpty, !L03NearbyPlaces.tags(rows).contains(placeTag) { placeTag = "" }
+            if !placeTag.isEmpty, !L03NearbyPlaces.tags(rows, shops: filter == 3).contains(placeTag) { placeTag = "" }
         case .empty:
             placesStale = false
             livePlaces = .empty
@@ -479,7 +479,9 @@ struct RoamNearbyPage: View {
                     menuChip(placeChip, index: 2, options: placeOptions, counts: placeCounts) { index in
                         placeTag = isLive && index > 0 ? placeOptions[index].zh : ""
                     }
-                    menuChip(L03NearbyCopy.shops.text(lang), index: 3, options: [L03NearbyCopy.allShops], counts: shopCounts)
+                    menuChip(shopChip, index: 3, options: shopOptions, counts: shopCounts) { index in
+                        placeTag = isLive && index > 0 ? shopOptions[index].zh : ""
+                    }
                 }
             }
             // Pictures 27: the chips are clipped at the switch, so at larger text they scroll and never run under it.
@@ -522,7 +524,15 @@ struct RoamNearbyPage: View {
 
     private var shopCounts: [Int] {
         guard isLive else { return [0] }
-        return placesAnswered ? [L03NearbyPlaces.shown(places, filter: 3, tag: "").count] : []
+        guard placesAnswered else { return [] }
+        let all = L03NearbyPlaces.shown(places, filter: 3, tag: "").count
+        return [all] + L03NearbyPlaces.tags(places, shops: true).map { L03NearbyPlaces.shown(places, filter: 3, tag: $0).count }
+    }
+
+    /// 全部商家 and the read shops' own kinds.
+    private var shopOptions: [CheinCopy] {
+        guard isLive else { return [L03NearbyCopy.allShops] }
+        return [L03NearbyCopy.allShops] + L03NearbyPlaces.tags(places, shops: true).map { CheinCopy(zh: $0, en: $0) }
     }
 
     private var placesAnswered: Bool { livePlaces != nil && !placesFailed }
@@ -530,6 +540,11 @@ struct RoamNearbyPage: View {
     /// 地点玩法, or the picked kind.
     private var placeChip: String {
         filter == 2 && !placeTag.isEmpty ? placeTag : L03Text.placeGame.text(lang)
+    }
+
+    /// 商家, or the picked kind.
+    private var shopChip: String {
+        filter == 3 && !placeTag.isEmpty ? placeTag : L03NearbyCopy.shops.text(lang)
     }
 
     /// The two dropdown chips are system menus (prototype `.xcxn-mdd` listbox).
