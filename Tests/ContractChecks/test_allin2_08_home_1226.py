@@ -27,6 +27,11 @@ class AllinHomeSecondPass(unittest.TestCase):
         pull = part(frame("L01MeLive.swift"), "private func refresh() async -> Bool {", "private func loadPosts()")
         self.assertIn("case .failed: return false", pull)
 
+    def test_a_tab_never_spins_without_a_read(self):
+        feed = part(frame("L01HomeA1.swift"), "private func refreshFeed(", "func retryFeed(")
+        self.assertIn("if !feedRead[tab] { feedFailed[tab] = true }\n            return", feed)
+        self.assertNotIn("generation", feed)
+
 
 if __name__ == "__main__":
     unittest.main()

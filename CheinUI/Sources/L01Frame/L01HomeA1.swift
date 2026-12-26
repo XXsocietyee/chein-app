@@ -744,7 +744,7 @@ final class L01HomeModel {
             var sealsFailed = false
             if case .failed = sealsLoad { sealsFailed = true }
             content = L01HomeContent.refreshed(content, with: next, reco: recoLoad, nearby: nearLoad, passFailed: sealsFailed)
-            if !keepFeed { await refreshFeed(data: data, generation: mine) }
+            if !keepFeed { await refreshFeed(data: data) }
             return true
         }
         content = next
@@ -770,7 +770,7 @@ final class L01HomeModel {
     /// The first page of the feed shown when this part starts; a page that did not come back keeps the cards on
     /// screen. The other tab keeps its cards and is only marked stale: it reads again when it is next shown, or at
     /// once when the player switched to it while this page read.
-    private func refreshFeed(data: any L01FrameData, generation mine: Int) async {
+    private func refreshFeed(data: any L01FrameData) async {
         let tab = shownTab
         guard feeds.indices.contains(tab), !busy[tab] else { return }
         busy[tab] = true
@@ -778,7 +778,8 @@ final class L01HomeModel {
         let result = await data.l01HomeFeed(activities: tab == 1, page: 1)
         guard epoch == feedEpoch else { return }
         busy[tab] = false
-        if Task.isCancelled || mine != generation { return }
+        // A newer `load` that keeps the feeds (back from an event) asked for no page of its own while this one read, so
+        // the answer counts for it too. One that starts the feeds over moved `feedEpoch`.
         switch result {
         case .loaded(let page):
             feeds[tab] = page.cards
@@ -794,6 +795,8 @@ final class L01HomeModel {
             feedRead[tab] = true
             stale[tab] = false
         case .failed, .loading:
+            // Nothing was ever read here: 重试, not a spinner without a read.
+            if !feedRead[tab] { feedFailed[tab] = true }
             return
         }
         let other = 1 - tab
@@ -838,8 +841,9 @@ final class L01HomeModel {
             case .failed:
                 feedFailed[tab] = true
             case .loading:
-                // Cancelled by a session change, not by leaving the page: 重试 instead of a spinner without a read.
-                if !Task.isCancelled { feedFailed[tab] = true }
+                // Cancelled by a session change, or a pull that ended early: 重试 instead of a spinner without a read.
+                // Leaving the page does the same; `appear` reads an unread tab again.
+                if !Task.isCancelled || !feedRead[tab] { feedFailed[tab] = true }
             }
             break
         }

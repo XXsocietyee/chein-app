@@ -20,10 +20,17 @@ private final class ScriptedHome: L01FrameData {
         .loaded([L01LiveHomeCard(id: "1", isActivity: false, title: "老城")])
     }
     func l01HomeCounts() async -> L01LiveHomeCounts { counts }
+    /// Runs once while the next feed page is being read.
+    var duringFeed: (@MainActor () async -> Void)?
     func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage> {
         let key = (activities ? "a" : "t") + "\(page)"
         asked.append(key)
-        return feed[key] ?? .empty
+        let answer = feed[key] ?? .empty
+        if let act = duringFeed {
+            duringFeed = nil
+            await act()
+        }
+        return answer
     }
 }
 
@@ -91,6 +98,30 @@ private func page(_ ids: [String], more: Bool) -> CheinLoad<L01LiveHomePage> {
             #expect(data.asked == ["t1", "t2"])
             #expect(model.feeds[0].map(\.id) == ["1", "2"])
             #expect(model.content.unread == 0 && model.content.tickets == 1)
+        }
+    }
+
+    /// allin2-08: 活动 was never read when the pull failed: 重试, not a spinner without a read.
+    @Test func aFailedPullOfAnUnreadTabOffersARetry() async {
+        await scripted { data, model in
+            await model.load(city: nil, lang: .zh, owner: 7)
+            model.shownTab = 1
+            data.feed = ["a1": .failed(message: "")]
+            _ = await model.refresh(city: nil, lang: .zh, owner: 7)
+            #expect(model.feedFailed[1] && !model.feedRead[1])
+        }
+    }
+
+    /// allin2-08: back from an event while a pull still read 活动: its page is shown, nothing spins on.
+    @Test func comingBackDuringAPullKeepsThePageOfThePull() async {
+        await scripted { data, model in
+            await model.load(city: nil, lang: .zh, owner: 7)
+            model.shownTab = 1
+            data.feed = ["a1": page(["7"], more: false)]
+            data.duringFeed = { await model.appear(city: nil, lang: .zh, owner: 7) }
+            _ = await model.refresh(city: nil, lang: .zh, owner: 7)
+            #expect(model.feedRead[1])
+            #expect(model.feeds[1].map(\.id) == ["7"])
         }
     }
 
