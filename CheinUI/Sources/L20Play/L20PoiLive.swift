@@ -20,11 +20,28 @@ final class L20PoiLiveModel: ObservableObject {
     @Published var submitting: Bool = false
     /// Inline note under the current step (rejection, missing location, upload failure…).
     @Published var note: String?
+    /// Counts the answers the server judged wrong; only those mark the picked option (a lost network does not).
+    @Published var wrongAnswers: Int = 0
     @Published var gapMeters: Int?
     @Published var medalName: String = ""
     /// The step shown under the too-far pill.
     @Published var step: String = "photo"
     var loadedID: Int?
+}
+
+/// What the live page does with an answer, apart from the views so a test can pin it.
+enum L20PoiLiveRule {
+    /// The server's one verdict on the option itself (`REJECTIONS` in `Core/ChallengePOI.swift`); every other refusal
+    /// is about the place, the distance or the photo.
+    static func isWrongAnswer(_ message: String) -> Bool {
+        message.trimmingCharacters(in: .whitespacesAndNewlines) == "答案不正确"
+    }
+
+    /// A finished place that comes back on screen keeps its medal; another place, or an unfinished one, is read.
+    static func keepsFinished(state: String, loaded: Int?, wanted: Int?) -> Bool {
+        guard let loaded, loaded == wanted else { return false }
+        return state == "done" || state == "repeat"
+    }
 }
 
 /// Live photo step: shoot on site, upload through the scoped uploader, then 提交.
@@ -159,9 +176,9 @@ struct L20PoiLiveQuiz: View {
             FidABusyButton(title: "确认", busy: live.submitting) { confirm() }
                 .padding(.top, CheinSpace.cardGap / 4)
         }
-        .onChange(of: live.note) { _, next in
-            // A settled rejection marks the picked option wrong until the player picks again.
-            if next != nil, !live.submitting { wrong = picked }
+        .onChange(of: live.wrongAnswers) { _, _ in
+            // The server's 答案不正确 marks the picked option wrong until the player picks again.
+            wrong = picked
         }
     }
 

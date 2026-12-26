@@ -23,6 +23,14 @@ class PoiChallenge(unittest.TestCase):
         self.assertIn("if data == nil { cancelRetry() }", box)
         self.assertNotIn(".onDisappear { cancelRetry() }", box)
 
+    def test_only_the_servers_verdict_marks_the_option_wrong(self):
+        quiz = part(read(self.LIVE), "struct L20PoiLiveQuiz: View", "#if os(iOS)")
+        self.assertIn(".onChange(of: live.wrongAnswers)", quiz)
+        self.assertNotIn(".onChange(of: live.note)", quiz)
+        page = read(self.PAGE)
+        self.assertEqual(page.count("live.wrongAnswers += 1"), 1)
+        self.assertIn("live.wrongAnswers += 1", part(page, "case .rejected(let message):", "case .retakePhoto"))
+
 
 if __name__ == "__main__":
     unittest.main()

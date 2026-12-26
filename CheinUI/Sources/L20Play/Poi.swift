@@ -223,6 +223,7 @@ struct PoiChallengePage: View {
                 finished += 1
                 session.setState(alreadyClaimed ? "repeat" : "done")
             case .rejected(let message):
+                if L20PoiLiveRule.isWrongAnswer(message) { live.wrongAnswers += 1 }
                 live.note = message
                 if session.state == "too-far" { session.setState(current) }
             case .retakePhoto(let message):
