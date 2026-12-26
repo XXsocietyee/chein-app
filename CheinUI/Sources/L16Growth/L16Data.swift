@@ -1,7 +1,7 @@
 import CheinDesign
 
 struct L16Badge: Identifiable {
-    var id: String { name.zh }
+    var id: String { key ?? name.zh }
     let name: CheinCopy
     let glyph: String
     let tone: L16Tone
@@ -11,6 +11,10 @@ struct L16Badge: Identifiable {
     let condition: CheinCopy
     /// Live: the badge's own picture from the server (nil: the glyph seal).
     var iconURL: String? = nil
+    /// A live badge's own id: two badges can carry one name, and a grid drops the second of two equal ids.
+    var key: String? = nil
+    /// The enamel pin of a badge the server sends no picture for (CheinAssets).
+    var pin: String? = nil
     var locked: Bool { earned == nil }
 }
 

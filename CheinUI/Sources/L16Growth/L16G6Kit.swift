@@ -418,7 +418,12 @@ struct L16BadgeSeal: View {
     var rotation: Double = 0
 
     var body: some View {
-        if let url = badge.iconURL.flatMap({ URL(string: $0) }) {
+        if let pin = badge.pin {
+            // The badge's own pin, as on the badge wall (the mini-program ignores the server's picture for these).
+            CheinPicture(pin, mode: .fit)
+                .frame(width: size, height: size)
+                .accessibilityHidden(true)
+        } else if let url = badge.iconURL.flatMap({ URL(string: $0) }) {
             CheinRemotePicture(url: url, mode: .fit) { _ in seal }
                 .frame(width: size, height: size)
                 .saturation(badge.locked ? 0 : 1)
