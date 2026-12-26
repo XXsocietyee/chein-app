@@ -28,13 +28,13 @@ import QuestifyCore
     init(session: AppSession) {
         self.session = session
         finish = PlayLiveFinish(session: session)
+        stopHelp = PlayLiveStopHelp(session: session)
     }
 
     /// A new run of the same play starts with no branch read yet.
     func forgetForks(scope: L19PlayScope) {
         endedForks[scope] = nil
         openForks[scope] = nil
-        stopHelp = PlayLiveStopHelp(session: session)
     }
 
     var l19SignedIn: Bool { session?.isSignedIn ?? false }
