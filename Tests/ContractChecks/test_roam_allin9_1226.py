@@ -105,6 +105,9 @@ class LargestText(unittest.TestCase):
         card = part(read("L03NearbySheets.swift"), "private func row(_ label", "private func copy(")
         self.assertIn("L03AdaptiveRow(", card)
 
+    def test_the_city_map_banner_stands_as_a_column(self):
+        self.assertIn("L03AdaptiveRow(", part(read("RoamMapView.swift"), "private var banners", "private var dock: some View"))
+
 
 if __name__ == "__main__":
     unittest.main()
