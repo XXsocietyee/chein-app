@@ -102,6 +102,8 @@ final class L11CheckoutLive: L11CheckoutData {
             case .cancelled(let message): return .done(message)
             case .rejected(let message): return .refused(message)
             }
+        } catch ActivityHostCancelFailure.busy {
+            return .busy
         } catch { return .failed }
     }
 
