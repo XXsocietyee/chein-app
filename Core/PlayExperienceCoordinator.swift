@@ -484,6 +484,18 @@ public struct PlayCompletionReview: Equatable {
             }
         }
     }
+    /// 再玩一次 started another run. The finished one leaves the screen at once, with its receipts and its clock; then the
+    /// usual reads bring the new run. Nothing is sent, and the journals stay for their own checks.
+    public func loadNewRun() async {
+        guard phase != .submitting else { return }
+        clearRead()
+        authorityOwner = nil // `load` drops everything kept per run for a new owner.
+        answerCosts = [:]; answerCooldowns = [:]; milestone = nil
+        runAttempt?.retire(); runAttempt = nil; runTask?.cancel(); runTask = nil; runTaskID = UUID()
+        pausedLease = nil; pausedOwner = nil; clock.restore(nil)
+        await load()
+        if gameplayMode == .cityOrientation { await restoreRun() }
+    }
     /// What a nodes read put on screen. The run clock, the journals and the receipts are not touched here.
     private func clearRead() {
         loadedSession = nil; snapshot = nil; castPayload = .null; extras = [:]; showsLastGoodRead = false; lastGoodReadOffline = false

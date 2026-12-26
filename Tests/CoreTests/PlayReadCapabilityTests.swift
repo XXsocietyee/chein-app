@@ -71,6 +71,19 @@ import FoundationNetworking
         await model.load(); XCTAssertNotNil(model.snapshot)
         model.invalidate(); XCTAssertNil(model.snapshot); XCTAssertFalse(model.hasDisplayableRun)
     }
+    /// 再玩一次: the finished run leaves the screen at once and the usual read brings the new one.
+    func testANewRunClearsTheOldOneBeforeItsReadAnswers() async throws {
+        let wire = PlayReadCapabilityWire()
+        let session = try PlayExperienceSession(accountID: 7, epoch: 1, namespace: "synthetic", token: "synthetic")
+        let model = try coordinator(wire, current: { session })
+        await model.load(); XCTAssertNotNil(model.snapshot)
+        wire.onSend = { XCTAssertNil(model.snapshot); XCTAssertFalse(model.hasDisplayableRun); XCTAssertTrue(model.extras.isEmpty) }
+        await model.loadNewRun()
+        XCTAssertEqual(model.phase, .ready); XCTAssertNotNil(model.snapshot)
+        XCTAssertTrue(wire.requests.allSatisfy { $0.httpMethod == "GET" }); XCTAssertEqual(wire.requests.count, 2)
+        wire.failure = URLError(.timedOut)
+        await model.loadNewRun(); XCTAssertNil(model.snapshot); XCTAssertFalse(model.showsLastGoodRead)
+    }
     /// An unsettled submission keeps phase `.unknown` through a failed readback; the kept read must not pass for a current one.
     func testKeptReadWithAnUnsettledSubmissionIsNotACurrentRead() async throws {
         let wire = PlayReadCapabilityWire(); wire.branch = true

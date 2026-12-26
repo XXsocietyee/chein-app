@@ -46,6 +46,18 @@ class LinksOpenSomething(unittest.TestCase):
         self.assertIn("finishRouteDestination: { activityID in\n                            AnyView(ActivityDetailView(id: activityID", host)
         self.assertNotIn("routeDestination: finishRouteDestination", VIEW)
 
+    def test_play_again_loads_the_new_run(self):
+        host = (ROOT / "App/SessionPlayRuntimeView.swift").read_text(encoding="utf-8")
+        self.assertIn("if started { await model?.loadNewRun() }", host)
+        self.assertIn("replay.binding(PlayThemeReplayBridge.binding(", host)
+
+    def test_the_team_backpack_needs_a_team_run(self):
+        self.assertIn("if let teamBackpackModel, isTeamRun {\n                        NavigationLink(", VIEW)
+        self.assertNotIn("backpackModel != nil || teamBackpackModel != nil", VIEW)
+
+    def test_a_done_stop_offers_no_recording(self):
+        self.assertIn('if sensorMayStart, !nodeDone, node.sensorType == "audio_clip",', VIEW)
+
 
 if __name__ == "__main__":
     unittest.main()

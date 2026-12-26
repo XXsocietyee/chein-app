@@ -251,7 +251,7 @@ struct PlayThemeMusicKey: Equatable {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $selectedNode) { id in
             nodeDestination(id, opensHelp: hintNode == id,
-                            openClues: (backpackModel != nil || teamBackpackModel != nil) ? { selectedNode = nil; showBackpack = true } : nil)
+                            openClues: hasBackpack ? { selectedNode = nil; showBackpack = true } : nil)
                 .cyPushedChrome(domain: screenDomain)
         }
         .onChange(of: selectedNode) { _, id in if id == nil { hintNode = nil } }
@@ -930,7 +930,7 @@ struct PlayThemeMusicKey: Equatable {
                         }
                             .accessibilityIdentifier("playx.backpack.open")
                     }
-                    if let teamBackpackModel {
+                    if let teamBackpackModel, isTeamRun {
                         NavigationLink("play.teamBackpack.title") { PlayTeamBackpackView(model: teamBackpackModel).playPushedRuntime(pushedRuntime) }
                             .accessibilityIdentifier("play.teamBackpack.open")
                     }
@@ -1498,7 +1498,7 @@ struct PlayThemeMusicKey: Equatable {
             PlayHUDView(node: hud.node, snapshot: hud.snapshot, elapsedSeconds: model.clock.elapsedSeconds,
                         onOpenStop: { selectedNode = hud.node.id },
                         onHint: { hintNode = hud.node.id; selectedNode = hud.node.id },
-                        onBackpack: (backpackModel != nil || teamBackpackModel != nil) ? { showBackpack = true } : nil,
+                        onBackpack: hasBackpack ? { showBackpack = true } : nil,
                         primary: { compactRunPrimary },
                         team: {
                             if let scope = playChannelScope {
@@ -1515,7 +1515,7 @@ struct PlayThemeMusicKey: Equatable {
     /// 游玩工具 menu.
     private var readerHUDContext: PlayReaderHUDContext {
         var backpackPage: (() -> AnyView)?
-        if backpackModel != nil || teamBackpackModel != nil {
+        if hasBackpack {
             backpackPage = { AnyView(backpackDestination.playPushedRuntime(pushedRuntime).cyPushedChrome(domain: screenDomain)) }
         }
         return PlayReaderHUDContext(
@@ -1591,13 +1591,14 @@ struct PlayThemeMusicKey: Equatable {
             attributeHUD = .failed
         }
     }
+    /// The run is played by a team: only then does a team backpack exist.
+    private var isTeamRun: Bool { (model.snapshot?.result.teamID ?? 0) > 0 }
+    private var hasBackpack: Bool { backpackModel != nil || (teamBackpackModel != nil && isTeamRun) }
     @ViewBuilder private var backpackDestination: some View {
-        if let teamBackpackModel, model.snapshot?.result.teamID ?? 0 > 0 {
+        if let teamBackpackModel, isTeamRun {
             PlayTeamBackpackView(model: teamBackpackModel)
         } else if let backpackModel {
             PlayThemeBackpackView(model: backpackModel, externalGamesEnabled: ExternalGameSessionRead.externalGamesOpen(baseURL: externalGameSession?.baseURL))
-        } else if let teamBackpackModel {
-            PlayTeamBackpackView(model: teamBackpackModel)
         }
     }
     /// Elapsed clock plus route map and end as glass controls (max three with the toolbar refresh).
@@ -2570,7 +2571,8 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 }
             }
         }
-        if sensorMayStart, node.sensorType == "audio_clip",
+        // A stop that is done takes no new recording.
+        if sensorMayStart, !nodeDone, node.sensorType == "audio_clip",
            let audioConfig = try? PlayAudioClipConfiguration(raw: model.extras[nodeID]?.sensorConfig ?? .null) {
             NavigationLink("playx.audioClip.title") {
                 PlayInteractionBoundContent(context: model.interactionContext) { issuedContext in
