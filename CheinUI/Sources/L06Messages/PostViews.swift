@@ -1618,8 +1618,10 @@ struct PostDetailView: View {
     /// 收藏 / 取消收藏 on a live community post (MP square/detail `favoriteClick`); an old-square post has none.
     private var liveBookmarkItem: L06MenuItem? {
         guard livePost != nil, liveExtras?.bookmarked != nil, extraData != nil else { return nil }
-        return bookmarked ? L06MenuItem("取消收藏", "Remove from saved") { bookmarkLive() }
-                          : L06MenuItem("收藏", "Save") { bookmarkLive() }
+        if bookmarked {
+            return L06MenuItem("取消收藏", "Remove from saved", action: { bookmarkLive() })
+        }
+        return L06MenuItem("收藏", "Save", action: { bookmarkLive() })
     }
 
     /// One request per tap; the star changes only after `.done`. No answer reads the post again, so the state shown is
