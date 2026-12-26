@@ -79,5 +79,29 @@ class TimeCapsule(unittest.TestCase):
         self.assertGreaterEqual(capsule.count("phase = restingPhase; return"), 10)
 
 
+class RoamToolsAccount(unittest.TestCase):
+    def setUp(self) -> None:
+        self.pages = source("CheinUI/Sources/L04Passport/ToolsPages.swift")
+
+    def test_the_counter_follows_the_account(self) -> None:
+        live = source("App/CheinDataL04PassportLive.swift")
+        self.assertIn("@MainActor @Observable final class L04PassportLive", live)
+        self.assertIn("as? L04PassportLive)?.l04AccountEpoch += 1", live)
+        self.assertIn("L04PassportLive.accountChanged()", source("App/CheinDataL05JourneyLive.swift"))
+        stored = between(live, "final class L04PassportLive", "init(session: AppSession)")
+        for line in stored.splitlines():
+            if re.match(r"    (private )?(weak )?var ", line):
+                self.fail(f"observed without need: {line.strip()}")
+
+    def test_the_four_tools_read_again(self) -> None:
+        self.assertEqual(self.pages.count("private var accountEpoch: Int { liveData?.l04AccountEpoch ?? 0 }"), 4)
+        self.assertEqual(self.pages.count(".onChange(of: accountEpoch)"), 3)
+        self.assertIn('.task(id: "\\(month)-\\(kind)-\\(liveTick)-\\(accountEpoch)")', self.pages)
+
+    def test_an_answer_for_the_account_before_is_dropped(self) -> None:
+        self.assertEqual(self.pages.count("if Task.isCancelled || epoch != accountEpoch { return }"), 3)
+        self.assertEqual(self.pages.count("guard epoch == accountEpoch else { return }"), 6)
+
+
 if __name__ == "__main__":
     unittest.main()

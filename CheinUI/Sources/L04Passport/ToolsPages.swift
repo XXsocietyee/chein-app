@@ -33,6 +33,7 @@ struct MonthlyPage: View {
     }
 
     private var liveData: L04PassportData? { l04Live(L04PassportData.self) }
+    private var accountEpoch: Int { liveData?.l04AccountEpoch ?? 0 }
     private var liveMonth: String? {
         let index = 12 - month
         guard index >= 0, index < liveMonths.count else { return nil }
@@ -63,9 +64,11 @@ struct MonthlyPage: View {
         // The live months come first, so even the signed-out month bar never shows the prototype's months.
         if liveMonths.isEmpty { liveMonths = data.l04RecapMonths() }
         guard data.l04SignedIn else {
+            liveRecap = nil
             mode = "signed-out"
             return
         }
+        let epoch = accountEpoch
         guard let key = liveMonth, let recapKind = L04LiveRecapKind(rawValue: kind) else { return }
         // Native behaviour 7: a pull to refresh keeps the shown page while it reads and when the read fails.
         let keeps = refreshing && (mode == "normal" || mode == "empty" || mode == "pending")
@@ -74,7 +77,8 @@ struct MonthlyPage: View {
             mode = "loading"
         }
         let result: CheinLoad<L04LiveRecap> = await data.l04MonthlyRecap(month: key, kind: recapKind, beforeID: nil)
-        if Task.isCancelled { return }
+        // Cancelled, or an answer for the account before.
+        if Task.isCancelled || epoch != accountEpoch { return }
         switch result {
         case .loaded(let value):
             liveRecap = value
@@ -95,11 +99,13 @@ struct MonthlyPage: View {
         guard let current = liveRecap, let before = current.nextBeforeID, let key = liveMonth,
               let recapKind = L04LiveRecapKind(rawValue: kind) else { return }
         readingMore = true
+        let epoch = accountEpoch
         Task { @MainActor in
             let result: CheinLoad<L04LiveRecap> = await data.l04MonthlyRecap(month: key, kind: recapKind, beforeID: before)
             readingMore = false
             // Another month, kind or a refresh came first: this page, its end and its failure belong to a list that is gone.
             guard liveMonth == key, kind == recapKind.rawValue, liveRecap?.nextBeforeID == before else { return }
+            guard epoch == accountEpoch else { return }
             switch result {
             case .loaded(let next):
                 liveRecap = current.appending(next)
@@ -158,7 +164,8 @@ struct MonthlyPage: View {
         // On the page's own scroll view, so the date wheels in the sheet over it never start a refresh.
         .refreshable { if liveData != nil { await loadLive(refreshing: true) } }
         .l04Fill(CheinColor.ground)
-        .task(id: "\(month)-\(kind)-\(liveTick)") { await loadLive() }
+        // The saved sign-in came back after the page opened, or another account signed in: read again.
+        .task(id: "\(month)-\(kind)-\(liveTick)-\(accountEpoch)") { await loadLive() }
     }
 
     private var monthBar: some View {
@@ -568,6 +575,19 @@ struct GoalsPage: View {
     }
 
     private var liveData: L04PassportData? { l04Live(L04PassportData.self) }
+    private var accountEpoch: Int { liveData?.l04AccountEpoch ?? 0 }
+
+    /// The saved sign-in came back after the page opened, or another account signed in: nothing of the account before
+    /// stays, and the goals are read again.
+    private func accountChanged() {
+        liveGoals = nil
+        goals = []
+        selectedGoalID = nil
+        askCancel = false
+        dateField = nil
+        mode = "loading"
+        liveTick += 1
+    }
 
     private var periods: [(CheinCopy, String, String)] {
         let sample = L04Data.goalPeriods
@@ -597,12 +617,14 @@ struct GoalsPage: View {
             mode = "signed-out"
             return
         }
+        let epoch = accountEpoch
         livePeriods = data.l04GoalPeriods()
         // Native behaviour 7: a pull to refresh keeps the shown page while it reads and when the read fails.
         let keeps = refreshing && (mode == "normal" || mode == "empty" || mode == "pending")
         if liveGoals == nil && mode != "creating" { mode = "loading" }
-        let result: CheinLoad<[L04LiveGoal]> = await L04GoalsRead.shared.value { await data.l04Goals() }
-        if Task.isCancelled { return }
+        let result: CheinLoad<[L04LiveGoal]> = await L04GoalsRead.shared.value(account: epoch) { await data.l04Goals() }
+        // Cancelled, or an answer for the account before.
+        if Task.isCancelled || epoch != accountEpoch { return }
         // The form was opened while this read ran: the goals under it change, the form and what is typed stay.
         let editing = mode == "creating"
         switch result {
@@ -698,9 +720,11 @@ struct GoalsPage: View {
                         if let data = liveData {
                             guard retrying == false else { return }
                             retrying = true
+                            let epoch = accountEpoch
                             Task { @MainActor in
                                 let result: L04LiveWrite = await data.l04RetryGoal()
                                 retrying = false
+                                guard epoch == accountEpoch else { return }
                                 if result == .done { mode = "normal" }
                                 liveWrite(result, done: L04Copy.retriedOriginal)
                             }
@@ -760,6 +784,7 @@ struct GoalsPage: View {
         .overlay { cancelLayer }
         .overlay { goalDateLayer }
         .animation(CheinMotion.pop, value: askCancel)
+        .onChange(of: accountEpoch) { _, _ in accountChanged() }
         .task(id: liveTick) { await loadLive() }
     }
 
@@ -1057,9 +1082,11 @@ struct GoalsPage: View {
             guard let goal = selectedGoal, cancelling == false else { return }
             let id = goal.id
             cancelling = true
+            let epoch = accountEpoch
             Task { @MainActor in
                 let result: L04LiveWrite = await data.l04CancelGoal(id: id)
                 cancelling = false
+                guard epoch == accountEpoch else { return }
                 if result == .done { withAnimation(CheinMotion.push) { mode = "normal" } }
                 liveWrite(result, done: L04Copy.goalCancelled)
             }
@@ -1081,9 +1108,12 @@ struct GoalsPage: View {
             let goalTarget = target
             let start = startDate
             let end = endDate
+            let epoch = accountEpoch
             Task { @MainActor in
                 let result: L04LiveWrite = await data.l04CreateGoal(routes: routes, target: goalTarget, start: start, endExclusive: end)
                 creating = false
+                // Another account signed in meanwhile: the answer is not about its goals.
+                guard epoch == accountEpoch else { return }
                 if result == .done { mode = "normal" }
                 liveWrite(result, done: L04Copy.goalCreated)
             }
@@ -1121,17 +1151,20 @@ private struct L04ScrollTop: ViewModifier {
 
 /// The goals read outlives the page that asked for it. The app keeps one goals coordinator per account, and a read
 /// cancelled with its page left that coordinator loading for ever: the page then said 还没有探索目标 without asking the
-/// server, and no goal could be created. A page opened again while the read runs waits for the same answer.
+/// server, and no goal could be created. A page opened again while the read runs waits for the same answer; one opened
+/// for another account (`account`: the epoch of its page) never does.
 @MainActor final class L04GoalsRead {
     static let shared = L04GoalsRead()
     private var running: Task<CheinLoad<[L04LiveGoal]>, Never>?
+    private var account = 0
 
-    func value(_ read: @escaping @MainActor () async -> CheinLoad<[L04LiveGoal]>) async -> CheinLoad<[L04LiveGoal]> {
-        if let running { return await running.value }
+    func value(account: Int = 0, _ read: @escaping @MainActor () async -> CheinLoad<[L04LiveGoal]>) async -> CheinLoad<[L04LiveGoal]> {
+        if let running, self.account == account { return await running.value }
         let task = Task { @MainActor in await read() }
         running = task
+        self.account = account
         let result = await task.value
-        running = nil
+        if running == task { running = nil }
         return result
     }
 }
@@ -1212,6 +1245,7 @@ struct AnniversaryPage: View {
     }
 
     private var liveData: L04PassportData? { l04Live(L04PassportData.self) }
+    private var accountEpoch: Int { liveData?.l04AccountEpoch ?? 0 }
 
     private func loadLive(refreshing: Bool = false) async {
         guard let data = liveData else { return }
@@ -1219,13 +1253,15 @@ struct AnniversaryPage: View {
             mode = "signed-out"
             return
         }
+        let epoch = accountEpoch
         let pair = monthDay
         // Native behaviour 7: a pull to refresh keeps the shown page while it reads and when the read fails.
         let keeps = refreshing && (mode == "normal" || mode == "empty" || mode == "pending")
         if !keeps { mode = "loading" }
         let result: CheinLoad<L04LiveAnniversary> = await data.l04Anniversary(
             month: livePicked ? pair.0 : nil, day: livePicked ? pair.1 : nil, cursor: nil)
-        if Task.isCancelled { return }
+        // Cancelled, or an answer for the account before.
+        if Task.isCancelled || epoch != accountEpoch { return }
         switch result {
         case .loaded(let value):
             day = String(format: "%04d-%02d-%02d", value.referenceYear, value.month, value.day)
@@ -1258,12 +1294,14 @@ struct AnniversaryPage: View {
         liveReadingMore = true
         let pair = monthDay
         let picked = livePicked
+        let epoch = accountEpoch
         Task { @MainActor in
             let result: CheinLoad<L04LiveAnniversary> = await data.l04Anniversary(
                 month: picked ? pair.0 : nil, day: picked ? pair.1 : nil, cursor: cursor)
             liveReadingMore = false
             // 换一天 or a refresh came first: this page belongs to a list that is no longer shown.
             guard liveCursor == cursor, livePicked == picked, monthDay == pair else { return }
+            guard epoch == accountEpoch else { return }
             switch result {
             case .loaded(let value):
                 let current = liveItems ?? []
@@ -1410,6 +1448,14 @@ struct AnniversaryPage: View {
                 }
             }
         }
+        // The saved sign-in came back after the page opened, or another account signed in: read again.
+        .onChange(of: accountEpoch) { _, _ in
+            liveItems = nil
+            liveCursor = nil
+            shownTick = nil
+            mode = "loading"
+            liveTick += 1
+        }
         .task(id: liveTick) {
             // Back from 查看路线 the list stays, with every page read so far and the player's place in it.
             if shownTick == liveTick, mode == "normal", liveData?.l04SignedIn == true { return }
@@ -1545,6 +1591,19 @@ struct ExportPage: View {
     }
 
     private var liveData: L04PassportData? { l04Live(L04PassportData.self) }
+    private var accountEpoch: Int { liveData?.l04AccountEpoch ?? 0 }
+
+    /// The saved sign-in came back after the page opened, or another account signed in: 准备导出 works again, and
+    /// nothing prepared for the account before stays.
+    private func accountChanged() {
+        partRead = nil
+        liveFile = nil
+        liveTotal = nil
+        read = 0
+        shareOpen = false
+        mode = "normal"
+        setUpLive()
+    }
     private var total: Int {
         if mode == "no-records" { return 0 }
         if liveData != nil { return liveTotal ?? 0 }
@@ -1632,9 +1691,11 @@ struct ExportPage: View {
         partRead = nil
         let start = startDate
         let end = endDate
+        let epoch = accountEpoch
         Task { @MainActor in
             let step: L04LiveExportStep = await data.l04PrepareExport(start: start, endExclusive: end)
             preparing = false
+            guard epoch == accountEpoch else { return }
             apply(step)
         }
     }
@@ -1706,6 +1767,7 @@ struct ExportPage: View {
         .overlay { shareLayer }
         .task(id: mode) { await readForward() }
         .task { setUpLive() }
+        .onChange(of: accountEpoch) { _, _ in accountChanged() }
         .animation(CheinMotion.push, value: mode)
     }
 

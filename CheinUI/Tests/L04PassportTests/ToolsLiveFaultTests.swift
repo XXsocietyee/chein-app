@@ -92,6 +92,38 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     #expect(seen.asked == 2)
 }
 
+/// allin3-02: a read that still runs for the account before is never the answer for the next one.
+@MainActor @Test func goalsReadIsNotSharedBetweenAccounts() async {
+    let reads = L04GoalsRead()
+    let seen = GoalsReadLog()
+    let first = Task { @MainActor in
+        await reads.value(account: 1) {
+            seen.asked += 1
+            try? await Task.sleep(for: .milliseconds(80))
+            return .failed(message: "before")
+        }
+    }
+    while seen.asked == 0 { await Task.yield() }
+    let next = await reads.value(account: 2) {
+        seen.asked += 1
+        return .empty
+    }
+    _ = await first.value
+    #expect(seen.asked == 2)
+    if case .empty = next {} else { Issue.record("the next account got the answer of the one before") }
+}
+
+/// allin3-02: every roam tool reads again when the signed-in account changes.
+@Test func theToolsReadAgainWhenTheAccountChanges() throws {
+    let pages = [("struct MonthlyPage", "struct GoalsPage"), ("struct GoalsPage", "struct AnniversaryPage"),
+                 ("struct AnniversaryPage", "struct ExportPage"), ("struct ExportPage", "private func readLabel(")]
+    for (start, end) in pages {
+        let page = try l04Source("ToolsPages.swift", from: start, to: end)
+        #expect(page.contains("private var accountEpoch: Int { liveData?.l04AccountEpoch ?? 0 }"))
+        #expect(page.contains(".onChange(of: accountEpoch)") || page.contains("-\\(accountEpoch)\")"))
+    }
+}
+
 /// 探索目标: the form opened during the first read stays open, over the player's own goals and never the prototype's.
 @Test func goalsFormStaysWhileTheListIsRead() throws {
     let page = try l04Source("ToolsPages.swift", from: "struct GoalsPage", to: "struct AnniversaryPage")

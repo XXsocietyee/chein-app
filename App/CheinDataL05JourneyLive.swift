@@ -26,6 +26,8 @@ import L05Journey
     /// `NativeSessionLinkIntake`, when the account id changes (through `L05JourneyInviteLive.accountChanged`).
     static func accountChanged() {
         (CheinData.resolve(L05JourneyData.self) as? L05JourneyLive)?.l05AccountEpoch += 1
+        // The roam tools of the passport have the same cold start.
+        L04PassportLive.accountChanged()
     }
 
     // MARK: journey-promo

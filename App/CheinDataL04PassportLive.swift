@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 import UIKit
 import CheinRoute
@@ -12,27 +13,34 @@ import L04Passport
 /// city-stamp (今日城市签 / 城市贴纸) uses the old citystamp route's pipeline: `RoamStampCaptureCoordinator`
 /// (4:5 crop, upload, `api/roam/stamp/create`), `AppSession.exchangeStamp` (`api/roam/stamp/exchange`),
 /// `RoamStampSlip` for the ticket and `RoamSharePhotoLibraryWriter` (add-only) for 保存到相册.
-@MainActor final class L04PassportLive: L04PassportData, CheinCityStampGateData {
-    private weak var session: AppSession?
+@MainActor @Observable final class L04PassportLive: L04PassportData, CheinCityStampGateData {
+    @ObservationIgnored private weak var session: AppSession?
+    /// Observed by the open page: the account id changed (saved sign-in back, expired, another account).
+    private(set) var l04AccountEpoch = 0
 
-    private var goalsCoordinator: RoamGoalsCoordinator?
-    private var goalsOwner: RoamExperienceIdentity?
+    @ObservationIgnored private var goalsCoordinator: RoamGoalsCoordinator?
+    @ObservationIgnored private var goalsOwner: RoamExperienceIdentity?
     /// The last goals request; the next one waits for it (`goalsTurn`).
-    private var goalsLast: Task<Void, Never>?
+    @ObservationIgnored private var goalsLast: Task<Void, Never>?
     /// Pages of goals read in one go (20 a page). `tools-goals` has no 读取更多, so the list must come whole.
     private static let goalPages = 25
-    private var exportCoordinator: RoamExportCoordinator?
-    private var exportOwner: RoamExperienceIdentity?
+    @ObservationIgnored private var exportCoordinator: RoamExportCoordinator?
+    @ObservationIgnored private var exportOwner: RoamExperienceIdentity?
     /// QA-155: a file built from the passport history (the list 漫游记录 shows) when the server export counts fewer walks.
-    private var passportExport: L04LiveExportFile?
-    private var anniversaryBoundary: RoamAnniversaryMemory?
-    private var anniversaryCursor: String?
+    @ObservationIgnored private var passportExport: L04LiveExportFile?
+    @ObservationIgnored private var anniversaryBoundary: RoamAnniversaryMemory?
+    @ObservationIgnored private var anniversaryCursor: String?
 
     init(session: AppSession) {
         self.session = session
     }
 
     var l04SignedIn: Bool { session?.account != nil }
+
+    /// When the account id changes (through `L05JourneyLive.accountChanged`).
+    static func accountChanged() {
+        (CheinData.resolve(L04PassportData.self) as? L04PassportLive)?.l04AccountEpoch += 1
+    }
 
     // MARK: 漫游护照
 
