@@ -649,7 +649,7 @@ struct RenameSheet: View {
 
     /// The server explains a refusal in Chinese. The English page shows its own line then (as `L15ALive.serverCopy`).
     static func refusalLine(_ message: String?) -> CheinCopy {
-        let own = CheinCopy(zh: "改名失败，请稍后重试", en: "Couldn't rename. Try again later")
+        let own = CheinCopy(zh: "改名失败，请稍后重试", en: "Couldn't rename. Please try again later.")
         let sentence = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !sentence.isEmpty else { return own }
         let chinese: Bool = sentence.unicodeScalars.contains { scalar in
