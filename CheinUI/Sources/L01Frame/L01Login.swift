@@ -554,6 +554,15 @@ public struct L01SignInForm: View {
         }
     }
 
+    /// Another number inside the minute after a text: 获取验证码 stays off and shows how long, as 重新发送 does.
+    private var waitsToSend: Bool { (cooldown > 0 && channel?.expectsCode != true) }
+
+    nonisolated static func sendTitle(wait: Int) -> CheinCopy {
+        guard wait > 0 else { return CheinCopy(zh: "获取验证码", en: "Get code") }
+        let clock = String(format: "%02d:%02d", wait / 60, wait % 60)
+        return CheinCopy(zh: "获取验证码 \(clock)", en: "Get code \(clock)")
+    }
+
     @ViewBuilder private var dock: some View {
         if codeStep {
             CheinCapsuleButton((link == nil ? CheinCopy(zh: "登录", en: "Sign in") : L01PhoneLinkCopy.link).text(lang), isLoading: signingIn) { gate(.phone) }
@@ -570,8 +579,8 @@ public struct L01SignInForm: View {
                     .disabled(!canSignIn(password))
                     .accessibilityIdentifier("auth.signIn")
             } else if region != nil {
-                CheinCapsuleButton(CheinCopy(zh: "获取验证码", en: "Get code").text(lang), isLoading: sending || (phoneLoading && channel == nil), action: askSend)
-                    .disabled(!phoneValid || locked || (cooldown > 0 && channel?.expectsCode != true))
+                CheinCapsuleButton(Self.sendTitle(wait: waitsToSend ? cooldown : 0).text(lang), isLoading: sending || (phoneLoading && channel == nil), action: askSend)
+                    .disabled(!phoneValid || locked || waitsToSend)
                     .accessibilityIdentifier("auth.sendCode")
             }
             if link == nil { appleButton }
