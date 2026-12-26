@@ -40,7 +40,7 @@ import FoundationNetworking
     func testAppealSuccessDoesNotRereadOrCallSyncSettlePurchaseOrPayout() async throws {
         let transport = OrientTestTransport()
         transport.append(record())
-        let writer = try writer(transport)
+        let writer = try self.writer(transport)
         try await writer.submit(kind: .appeal, reason: " 申请复核 ", key: "score-key-01", entryID: 30)
         XCTAssertNil(writer.lockedKey)
         XCTAssertEqual(paths(transport), ["/api/orient/scoring/appeal"])
@@ -52,7 +52,7 @@ import FoundationNetworking
     func testClientErrorReleasesTheIdWithoutAReceiptRead() async throws {
         let transport = OrientTestTransport()
         transport.append("null", code: 400, status: 400)
-        let writer = try writer(transport)
+        let writer = try self.writer(transport)
         do {
             try await writer.submit(kind: .appeal, reason: "申请复核", key: "score-key-01", entryID: 30)
             XCTFail("a 4xx is not success")
@@ -67,7 +67,7 @@ import FoundationNetworking
         let transport = OrientTestTransport()
         transport.replies.append(.failure(URLError(.networkConnectionLost)))
         transport.append("{\"state\":\"NOT_FOUND\",\"kind\":\"APPEAL\",\"idempotencyKey\":\"score-key-01\"}")
-        let writer = try writer(transport)
+        let writer = try self.writer(transport)
         do {
             try await writer.submit(kind: .appeal, reason: "申请复核", key: "score-key-01", entryID: 30)
             XCTFail("an unknown transport result is not success")
@@ -109,7 +109,7 @@ import FoundationNetworking
         transport.append("null", code: 500, status: 500)
         let wrapped = "{\"state\":\"PENDING\",\"kind\":\"APPEAL\",\"idempotencyKey\":\"score-key-01\",\"record\":\(record())}"
         transport.append(wrapped)
-        let writer = try writer(transport)
+        let writer = try self.writer(transport)
         try await writer.submit(kind: .appeal, reason: "申请复核", key: "score-key-01", entryID: 30)
         XCTAssertNil(writer.lockedKey)
         XCTAssertEqual(paths(transport), ["/api/orient/scoring/appeal", "/api/orient/scoring/receipt"])
@@ -215,7 +215,7 @@ import FoundationNetworking
         {"id":"72","sessionId":"9","memberId":"1","entryId":null,"nodeId":"12","reason":"漏记任务",\
         "status":0,"idempotencyKey":"score-key-node","resolutionEntryId":null,"resolutionNote":null,"windowDeadline":null}
         """)
-        let writer = try writer(transport)
+        let writer = try self.writer(transport)
         try await writer.submit(kind: .appeal, reason: "漏记任务", key: "score-key-node", entryID: nil, nodeID: 12)
         XCTAssertNil(writer.lockedKey)
         XCTAssertEqual(paths(transport), ["/api/orient/scoring/appeal"])
@@ -227,7 +227,7 @@ import FoundationNetworking
 
     func testMissingEntryDoesNotBuildARequest() async throws {
         let transport = OrientTestTransport()
-        let writer = try writer(transport)
+        let writer = try self.writer(transport)
         do {
             try await writer.submit(kind: .appeal, reason: "申请复核", key: "score-key-01", entryID: nil)
             XCTFail("an appeal needs a ledger entry")

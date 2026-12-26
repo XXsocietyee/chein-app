@@ -40,11 +40,8 @@ import QuestifyCore
             await runtime.loadFreeExplorationEnding()
             readFailed = runtime.freeEndingUnavailable
         } else if completed {
-            // Both reads of this call are soft and only the board leaves a flag. A read ending is always set (a route
-            // without a story reads as an empty one), so an ending that is still missing could not be read.
             await runtime.loadEndingAndLeaderboard()
-            let missing = runtime.gameplayMode == .cityOrientation && runtime.ending == nil
-            readFailed = runtime.leaderboardUnavailable || missing
+            readFailed = runtime.endingUnavailable
         }
         if runtime.ending != nil, !readFailed || previous == nil || previous != runtime.ending { endingRuns[scope] = run }
         let current = endingRuns[scope] == run ? runtime.ending : nil

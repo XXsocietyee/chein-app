@@ -399,7 +399,8 @@ private struct PlayLiveBackpackPage: View {
 
     var body: some View {
         PlayThemeBackpackView(model: model, externalGamesEnabled: ExternalGameSessionRead.externalGamesOpen(baseURL: externalGameSession?.baseURL),
-                              resultDestination: result, openStop: openStop, imageReader: imageReader, tab: tab)
+                              resultDestination: result, openStop: openStop, imageReader: imageReader, tab: tab,
+                              title: tab == .game ? "playx.backpack.tab.game" : "playx.backpack.title")
     }
 
     private var result: (() -> AnyView)? {
