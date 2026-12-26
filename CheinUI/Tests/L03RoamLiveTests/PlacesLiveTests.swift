@@ -67,3 +67,17 @@ private func liveTeam(faces: [String], joined: Int?, seats: Int?) -> L03LiveTeam
     #expect(plan.routes.map(\.name) == ["外滩到苏州河"])
     #expect(plan.topics.map(\.name) == ["末日寒冬"])
 }
+
+/// A node handed over without its saved flag is unknown, not "not saved".
+@Test func placeCardKnowsWhetherTheFlagCame() throws {
+    let base = ["name": "A", "lat": "31.2", "lng": "121.4"]
+    let bare = try #require(PlaceCardPlace(params: base.merging(["poi": "3"]) { $1 }))
+    #expect(!bare.favouritedKnown)
+    #expect(bare.params["fav"] == nil)
+    #expect(PlaceCardPlace(params: bare.params) == bare)
+    let saved = try #require(PlaceCardPlace(params: base.merging(["poi": "3", "fav": "1"]) { $1 }))
+    #expect(saved.favouritedKnown)
+    #expect(saved.favourited)
+    // Not a city node: there is no flag to read.
+    #expect(try #require(PlaceCardPlace(params: base)).favouritedKnown)
+}

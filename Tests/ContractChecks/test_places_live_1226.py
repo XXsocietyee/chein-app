@@ -147,5 +147,14 @@ class OfficialRoutes(unittest.TestCase):
         self.assertIn('if liveRoutes == nil { mode = "loading" }', load)
 
 
+class PlaceCard(unittest.TestCase):
+    def test_a_saved_place_is_never_taken_out_by_a_tap_on_save(self):
+        card = read("CheinUI/Sources/L03RoamLive/PlaceCardSheet.swift")
+        self.assertIn(".task { await loadFavourite() }", card)
+        toggle = part(card, "private func toggleFavourite() {", "// MARK: 步行")
+        self.assertLess(toggle.index("if !favouritedKnown {"), toggle.index("try await data.toggle(poiID: poi)"))
+        self.assertIn("favouritedKnown = poi == nil || params[Key.favourited] != nil", read("CheinUI/Sources/L03RoamLive/PlaceCardModel.swift"))
+
+
 if __name__ == "__main__":
     unittest.main()
