@@ -339,6 +339,7 @@ struct L06TeamInviteSheet: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// The measured opening height: inviter, quote, the top of the stamp and the two answers (`medium: true` in the
     /// prototype draws ~62 % of the screen).
     static let opened = PresentationDetent.fraction(0.62)
@@ -594,17 +595,22 @@ struct L06TeamInviteSheet: View {
         .cheinBottomFade(overlapping: 8)
     }
 
+    /// Accessibility sizes: two answers stack, each at full width, instead of wrapping in half a row.
+    private var answerRow: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+    }
+
     @ViewBuilder private var actions: some View {
         switch invite.status {
         case .pending, .declined:
-            HStack(spacing: 12) {
+            answerRow {
                 CheinCapsuleButton(CheinCopy(zh: "婉拒", en: "Decline").text(lang), kind: .secondary, haptic: .light) { onDecline() }
                     .disabled(joining)
                 CheinCapsuleButton(CheinCopy(zh: "加入", en: "Join").text(lang), isLoading: joining, haptic: .medium) { onJoin() }
                     .accessibilityIdentifier("im-chat.invite.join")
             }
         case .ticketRequired:
-            HStack(spacing: 12) {
+            answerRow {
                 CheinCapsuleButton(CheinCopy(zh: "婉拒", en: "Decline").text(lang), kind: .secondary, haptic: .light) { onDecline() }
                 if let onTicket {
                     CheinCapsuleButton(CheinCopy(zh: "去买这一场的票", en: "Get a ticket").text(lang)) { onTicket() }

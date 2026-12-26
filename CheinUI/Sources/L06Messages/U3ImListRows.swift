@@ -407,7 +407,9 @@ struct U3ImListInviteSheet: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if !invite.sent && invite.status == .pending {
-                        HStack(spacing: 10) {
+                        // Accessibility sizes: the two answers stack, each at full width.
+                        let answers = stacked ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+                        answers {
                             CheinButton(CheinCopy(zh: "拒绝", en: "Decline").text(lang), kind: .secondary, haptic: .light) { answer(false); dismiss() }
                             CheinButton(CheinCopy(zh: "接受合作", en: "Accept").text(lang), haptic: .success) { answer(true); dismiss() }
                         }
