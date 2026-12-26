@@ -97,7 +97,15 @@ struct PublishMapScreen: View {
             return
         }
         let route = build(draft.chapters, title: draft.title, copy: draft.copy)
-        if route != draft.chapters { draft.chapters = route }
+        if let kept = Self.routeToKeep(route, editor: draft.chapters, liveMap: liveMap) { draft.chapters = kept }
+    }
+
+    /// The route the editor takes back once the map has set every stop's point; nil when it keeps its own. The live
+    /// map draws the places' coordinates, so its points stay out of the editor's form: written back, a route nobody
+    /// changed would read as changed (未保存, and 取消 asks to discard).
+    static func routeToKeep(_ route: [TopicEditorScreen.Chapter], editor: [TopicEditorScreen.Chapter], liveMap: Bool) -> [TopicEditorScreen.Chapter]? {
+        guard !liveMap, route != editor else { return nil }
+        return route
     }
 
     /// Fills `chapters` / `nodes` from a route and returns it with every stop's map point set.
@@ -354,7 +362,8 @@ struct PublishMapScreen: View {
     private func select(_ index: Int) {
         guard shown.indices.contains(index) else { return }
         pickTick += 1
-        if let draft { draft.selection = index }
+        // Live: nothing in the editor reads the selection; written, it too would mark the route as changed.
+        if let draft, !liveMap { draft.selection = index }
         let name = shown[index].name
         report(CheinCopy(zh: "第 \(index + 1) 站 · \(name.zh)", en: "Stop \(index + 1) · \(name.en)"))
     }
