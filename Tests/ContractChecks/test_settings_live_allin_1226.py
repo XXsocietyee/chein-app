@@ -176,5 +176,12 @@ class DeregisterPage(unittest.TestCase):
         self.assertIn('TimeZone(identifier: "Asia/Shanghai")', func_body(self.live, "static func executeAfterText("))
 
 
+class DeregisterLargestText(unittest.TestCase):
+    def test_the_bar_ends_the_page_instead_of_covering_the_code(self):
+        page = read(L15 / "DeregisterScreen.swift")
+        self.assertIn("if showsConfirm && typeSize.isAccessibilitySize { confirmBar }", page)
+        self.assertRegex(page, r"if showsConfirm && !typeSize\.isAccessibilitySize \{\s*confirmBar\s*\.cheinBottomFade")
+
+
 if __name__ == "__main__":
     unittest.main()

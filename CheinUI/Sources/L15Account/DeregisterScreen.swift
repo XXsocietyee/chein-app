@@ -84,6 +84,9 @@ struct DeregisterScreen: View {
                 VStack(spacing: 0) {
                     AccountLargeTitle(title: C("账号注销", "Account deletion"))
                     content
+                    // At the accessibility sizes the notice, the agreement and the button take half the screen: pinned,
+                    // they covered the code field. There they end the page.
+                    if showsConfirm && typeSize.isAccessibilitySize { confirmBar }
                 }
             }
             // The code field uses the number pad, which has no return key: a scroll closes the keyboard.
@@ -91,55 +94,9 @@ struct DeregisterScreen: View {
             // The bar is the scroll view's bottom inset with the kit fade: the content (and a focused code field) ends
             // above it instead of being cut by a straight edge.
             .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsConfirm {
-                // proto `.btn.danger` docked under the agreement row; the kit capsule shows the spinner while submitting.
-                VStack(alignment: .leading, spacing: CheinFormMetrics.buttonGap) {
-                        // `.dock-legal .legal-pin`: the notice link sits above the agreement row.
-                    Button { hub.go(CheinLink.to("legal"), params: ["type": "deregister"]) } label: {
-                        Text(hub.text(C("查看《账号注销须知》", "View “Account Deletion Notice”")))
-                            .font(.chein(.footnote))
-                            .underline()
-                            .foregroundStyle(CheinPaper.ink2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(LanePressStyle())
-                    agreeRow
-                        .disabled(phase == "submitting")
-                    CheinCapsuleButton(
-                        hub.text(wechat ? (liveApple ? C("通过 Apple 确认并申请注销", "Confirm with Apple and request account deletion") : C("微信确认并申请注销", "Confirm with WeChat and request account deletion")) : C("确认申请注销", "Confirm account deletion request")),
-                        kind: .destructive,
-                        isLoading: phase == "submitting",
-                        haptic: .warning
-                    ) {
-                        guard deck.layers.isEmpty else { return }
-                        if complete {
-                            formNote = nil
-                            deck.dialog(
-                                C("确认注销账号？", "Delete your account?"),
-                                message: C("提交后进入七日冷静期，账号功能将暂停。冷静期结束后账号无法恢复。", "After submitting, a 7-day cooling-off period starts and account features are paused. After it ends, the account can't be recovered."),
-                                confirm: C("确认注销", "Confirm deletion"),
-                                destructive: true
-                            ) {
-                                guard ["normal", "wechat", "sms-error", "apply-error"].contains(phase), complete else { return }
-                                formPhase = phase
-                                withAnimation(CheinMotion.glass) { phase = "submitting" }
-                            }
-                        } else {
-                            formNote = hub.text(missing)
-                        }
-                    }
-                    .opacity(complete || phase == "submitting" || phase == "verify-unavailable" ? 1 : AccountMetrics.dim)
-                    .disabled(phase == "verify-unavailable")
-                    if let formNote {
-                        CheinFieldFooter(error: formNote)
-                    }
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinFormMetrics.buttonGap)
-                .padding(.bottom, CheinFormMetrics.dockBottom)
-                .cheinBottomFade(overlapping: CheinFormMetrics.buttonGap)
+            if showsConfirm && !typeSize.isAccessibilitySize {
+                confirmBar
+                    .cheinBottomFade(overlapping: CheinFormMetrics.buttonGap)
             }
             }
         }
@@ -274,6 +231,56 @@ struct DeregisterScreen: View {
         }
         .environmentObject(deck)
         .animation(CheinMotion.push, value: phase)
+    }
+
+    private var confirmBar: some View {
+        // proto `.btn.danger` docked under the agreement row; the kit capsule shows the spinner while submitting.
+        VStack(alignment: .leading, spacing: CheinFormMetrics.buttonGap) {
+            // `.dock-legal .legal-pin`: the notice link sits above the agreement row.
+            Button { hub.go(CheinLink.to("legal"), params: ["type": "deregister"]) } label: {
+                Text(hub.text(C("查看《账号注销须知》", "View “Account Deletion Notice”")))
+                    .font(.chein(.footnote))
+                    .underline()
+                    .foregroundStyle(CheinPaper.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(LanePressStyle())
+            agreeRow
+                .disabled(phase == "submitting")
+            CheinCapsuleButton(
+                hub.text(wechat ? (liveApple ? C("通过 Apple 确认并申请注销", "Confirm with Apple and request account deletion") : C("微信确认并申请注销", "Confirm with WeChat and request account deletion")) : C("确认申请注销", "Confirm account deletion request")),
+                kind: .destructive,
+                isLoading: phase == "submitting",
+                haptic: .warning
+            ) {
+                guard deck.layers.isEmpty else { return }
+                if complete {
+                    formNote = nil
+                    deck.dialog(
+                        C("确认注销账号？", "Delete your account?"),
+                        message: C("提交后进入七日冷静期，账号功能将暂停。冷静期结束后账号无法恢复。", "After submitting, a 7-day cooling-off period starts and account features are paused. After it ends, the account can't be recovered."),
+                        confirm: C("确认注销", "Confirm deletion"),
+                        destructive: true
+                    ) {
+                        guard ["normal", "wechat", "sms-error", "apply-error"].contains(phase), complete else { return }
+                        formPhase = phase
+                        withAnimation(CheinMotion.glass) { phase = "submitting" }
+                    }
+                } else {
+                    formNote = hub.text(missing)
+                }
+            }
+            .opacity(complete || phase == "submitting" || phase == "verify-unavailable" ? 1 : AccountMetrics.dim)
+            .disabled(phase == "verify-unavailable")
+            if let formNote {
+                CheinFieldFooter(error: formNote)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinFormMetrics.buttonGap)
+        .padding(.bottom, CheinFormMetrics.dockBottom)
     }
 
     private var showsConfirm: Bool {
