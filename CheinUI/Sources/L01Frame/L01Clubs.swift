@@ -14,6 +14,9 @@ struct ClubsPage: View {
     /// Live clubs (L01FrameData); nil while no provider is registered (previews, CheinHost, tests).
     @State private var live: CheinLoad<L01LiveClubs>? = nil
     @State private var liveSignedIn = true
+    @Environment(\.l01Account) private var account
+    /// Whose clubs are shown (nil: a guest's).
+    @State private var shownFor: Int?
     @State private var reloads = 0
 
     init(state: String) {
@@ -41,7 +44,8 @@ struct ClubsPage: View {
             name: CheinCopy(zh: club.name, en: club.name),
             city: CheinCopy(zh: club.city, en: club.city),
             members: club.members,
-            groups: club.groups,
+            // Unknown is -1, as the counts of a feed card.
+            groups: club.groups ?? -1,
             free: club.free
         )
         card.cover = .live(url: club.coverURL, none: L01Pictures.clubCoverDefault)
@@ -63,19 +67,22 @@ struct ClubsPage: View {
         }
     }
 
-    /// `keepOnFailure`: a pull to refresh keeps the shown clubs when the new read fails (`L01PullKeep`).
+    /// A pull, or coming back from a pushed page, keeps the shown clubs when the new read fails (`L01PullKeep`).
     @discardableResult
-    private func load(keepOnFailure: Bool = false) async -> Bool {
+    private func load() async -> Bool {
         guard let provider = L01Live.provider else {
             live = nil
             return true
         }
         liveSignedIn = provider.l01IsSignedIn
-        if live == nil { live = .loading }
+        let person = account.account?.id
+        // The clubs of another person leave at once; 重试 shows that it reads.
+        if person != shownFor || live == nil || L01PullKeep.isFailed(live) { live = .loading }
+        shownFor = person
         let result = await provider.l01Clubs()
-        // Cancelled (page left): nothing to say.
-        guard !Task.isCancelled else { return true }
-        if keepOnFailure && L01PullKeep.keepsShown(live, after: result) { return false }
+        // Cancelled (page left): nothing to say. An answer for the person before is dropped.
+        guard !Task.isCancelled, person == shownFor else { return true }
+        if L01PullKeep.keepsShown(live, after: result) { return false }
         live = result
         switch result {
         case .loaded, .empty: return true
@@ -86,7 +93,7 @@ struct ClubsPage: View {
     /// Pull to refresh: reads again and answers whether the read came back (no provider: the sample page, true).
     private func refresh() async -> Bool {
         guard L01Live.provider != nil else { return true }
-        return await load(keepOnFailure: true)
+        return await load()
     }
 
     /// zzz-a1-roots-1219f.js: 推荐 / 我加入的 / 附近, or 同城 / 附近 for the merchant role.
@@ -173,7 +180,7 @@ struct ClubsPage: View {
         }
         .padding(.top, -15)
         .background { CheinSealTone.ground.ignoresSafeArea() }
-        .task(id: reloads) { await load() }
+        .task(id: "\(reloads) \(account.account?.id ?? 0)") { await load() }
     }
 
     /// `.a1-upd`: a small spinner and 更新中… above the tabs.
@@ -207,6 +214,12 @@ struct ClubsPage: View {
 
     // MARK: sections
 
+    /// 推荐 while its directory could not be read (the other tabs were).
+    private var recommendedUnread: Bool {
+        if case .loaded(let value)? = live { return tab == 0 && !value.recommendedRead }
+        return false
+    }
+
     private var merchantPane: Bool {
         live == nil && (shown == "merchant" || shown == "merchant-empty" || shown == "merchant-city")
     }
@@ -225,6 +238,23 @@ struct ClubsPage: View {
 
     private func membersCopy(_ club: L01Fixtures.Club) -> CheinCopy {
         CheinCopy(zh: "\(club.members) 位成员", en: "\(club.members) \(club.members == 1 ? "member" : "members")")
+    }
+
+    /// 我加入的: 会员, and its events only when the server said something about them.
+    static func memberLine(groups: Int) -> CheinCopy {
+        if groups < 0 { return CheinCopy(zh: "会员", en: "Member") }
+        return CheinCopy(
+            zh: groups > 0 ? "会员 · \(groups) 个近期活动" : "会员 · 暂无活动",
+            en: groups > 0 ? "Member · \(groups) upcoming" : "Member · no events yet"
+        )
+    }
+
+    /// The events part of a club card; nil when the server said nothing about them.
+    static func eventsLine(groups: Int) -> CheinCopy? {
+        if groups < 0 { return nil }
+        return groups > 0
+            ? CheinCopy(zh: "\(groups) 个近期活动", en: "\(groups) upcoming \(groups == 1 ? "event" : "events")")
+            : CheinCopy(zh: "暂无活动", en: "No events yet")
     }
 
     private func termsCopy(_ club: L01Fixtures.Club) -> CheinCopy {
@@ -262,7 +292,7 @@ struct ClubsPage: View {
             } else if shown == "loading" {
                 L01ClubsSkeleton(kind: .clubCards)
                     .padding(.top, CheinSpace.side)
-            } else if shown == "error" {
+            } else if shown == "error" || recommendedUnread {
                 failed
             } else if shown == "merchant-empty" {
                 L01TabState(
@@ -304,10 +334,7 @@ struct ClubsPage: View {
             return out
         }
         var out: [CheinSealRowModel] = items.map { club in
-            clubRow(club, sub: CheinCopy(
-                zh: club.groups > 0 ? "会员 · \(club.groups) 个近期活动" : "会员 · 暂无活动",
-                en: club.groups > 0 ? "Member · \(club.groups) upcoming" : "Member · no events yet"
-            ))
+            clubRow(club, sub: ClubsPage.memberLine(groups: club.groups))
         }
         out.append(CheinSealRowModel(
             id: "club-mine",
@@ -339,7 +366,10 @@ struct ClubsPage: View {
             title: CheinCopy(zh: "俱乐部加载失败", en: "Couldn't load clubs"),
             detail: CheinCopy(zh: copy.zh, en: copy.en),
             actionTitle: CheinCopy(zh: "重试", en: "Retry")
-        ) { reloads += 1 }
+        ) {
+            live = .loading
+            reloads += 1
+        }
     }
 
     private var empty: some View {
@@ -422,11 +452,7 @@ private struct L01ClubsCard: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
 
-    private var eventsCopy: CheinCopy {
-        club.groups > 0
-            ? CheinCopy(zh: "\(club.groups) 个近期活动", en: "\(club.groups) upcoming \(club.groups == 1 ? "event" : "events")")
-            : CheinCopy(zh: "暂无活动", en: "No events yet")
-    }
+
 
     private var membersCopy: CheinCopy {
         CheinCopy(zh: "\(club.members) 位成员", en: "\(club.members) \(club.members == 1 ? "member" : "members")")
@@ -482,9 +508,11 @@ private struct L01ClubsCard: View {
         L01Text(membersCopy)
             .font(.chein(.subhead))
             .foregroundStyle(CheinSealTone.ink2)
-        L01Text(eventsCopy)
-            .font(.chein(.subhead))
-            .foregroundStyle(CheinSealTone.ink2)
+        if let events = ClubsPage.eventsLine(groups: club.groups) {
+            L01Text(events)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinSealTone.ink2)
+        }
         CheinSealDot(
             (club.free ? CheinCopy(zh: "免费加入", en: "Free to join") : CheinCopy(zh: "需申请", en: "Apply to join")).text(lang),
             tone: club.free ? CheinSealTone.jade : CheinSealTone.warn

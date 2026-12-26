@@ -602,10 +602,16 @@ struct L13SheetHost: View {
 
     private func row(_ title: CheinCopy, _ run: @escaping () -> Void) -> L13SheetRow {
         L13SheetRow(title: title, subtitle: nil, run: {
+            let fromMenu: Bool = session.sheet?.isMenu == true
             if let current = session.sheet, current.isMenu || current == .share {
                 session.sheet = nil
             }
-            run()
+            guard fromMenu else { return run() }
+            // QA-575: the action sheet is still closing; a sheet a row opens now (联系客服, 使用说明) is dropped.
+            Task { @MainActor in
+                await CheinSystemPopupGate.closed()
+                run()
+            }
         })
     }
 

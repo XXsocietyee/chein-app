@@ -238,9 +238,13 @@ import SwiftUI
 enum L09DirectorHero {
     static func hero(_ summary: ActivitySummary) -> L09DirHeroInfo {
         let image = summary.imageURL?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        // The days at the event's place when the read names its zone (`CheinPlaceTime.wallText`), else the server's.
+        let place: PlaceTimeFields = summary.placeTime
+        let start: String? = CheinPlaceTime.wallText(utc: place.startAtUtc, chinaText: summary.startDate, timezone: place.timezone) ?? summary.startDate
+        let end: String? = CheinPlaceTime.wallText(utc: place.endAtUtc, chinaText: summary.endDate, timezone: place.timezone) ?? summary.endDate
         return L09DirHeroInfo(coverURL: image.hasPrefix("https://") ? image : nil,
-                          dates: dates(start: summary.startDate, end: summary.endDate, english: false),
-                          datesEn: dates(start: summary.startDate, end: summary.endDate, english: true))
+                          dates: dates(start: start, end: end, english: false),
+                          datesEn: dates(start: start, end: end, english: true))
     }
 
     /// 12月26日 – 12月27日 / Dec 26 – Dec 27 (one day: 12月26日); nil when the read has no start.

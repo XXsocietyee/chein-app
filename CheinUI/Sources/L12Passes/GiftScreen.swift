@@ -274,8 +274,10 @@ struct MarketGiftScreen: View {
             live = "missing-param"
         case .failed(let reason):
             live = "failed"
-            if let reason, !reason.isEmpty { liveHeadline = L12Live.copy(reason) }
-            session.report(liveHeadline ?? (codeMode ? L12Copy.codeInvalid : L12Copy.giftExpired), lang: lang, haptic: .error)
+            // The server's Chinese sentence on the Chinese page, else a neutral line that names no cause (#1354).
+            let refusal: CheinCopy = L12Live.reason(reason, fallback: codeMode ? L12Copy.codeRefused : L12Copy.giftRefused)
+            liveHeadline = refusal
+            session.report(refusal, lang: lang, haptic: .error)
         case .unknown:
             live = codeMode ? "code" : "unknown"
             liveHeadline = L12Copy.stillChecking

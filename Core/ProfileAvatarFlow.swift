@@ -54,7 +54,8 @@ import Foundation
     public func confirm(_ value: Review) async {
         guard ownsTarget, canSelect, review?.id == value.id, let journal else { return }
         let attempt = UUID(), digest = ProfileAvatarExact.hash(value.image.jpeg)
-        do { try journal.begin(key: key, attemptID: attempt, targetID: target.id, selectedDigest: digest) }
+        let waiting = Set(currentDraft()?.stagedUploads.map(\.id) ?? [])
+        do { try journal.begin(key: key, attemptID: attempt, targetID: target.id, selectedDigest: digest, waiting: waiting) }
         catch { state = .unknown; return }
         guard ownsTarget, review?.id == value.id else { state = .unknown; return }
         attemptID = attempt; review = nil; state = .uploading
@@ -93,7 +94,7 @@ import Foundation
             let source = source, scope = target.scope, key = key, owner = ownerCurrent
             let replacement = receipt.stage {
                 guard owner(), source.permitsReference(receipt.reference, scope: scope),
-                      let entry = try? journal.entry(for: key) else { return false }
+                      let entry = try? journal.entry(for: key, attemptID: receipt.id) else { return false }
                 return entry.attemptID == receipt.id && entry.targetID == receipt.target.id &&
                     entry.selectedDigest == receipt.selectedDigest && entry.phase == .locallyStaged
             }
@@ -106,6 +107,8 @@ import Foundation
         } catch { state = .unknown }
     }
     public func close() {
+        // The answer came and the photo did not go into the draft: this attempt is over, so it blocks no later photo.
+        if state != .staged, let receipt { try? journal?.record(key: key, attemptID: receipt.id, phase: .rejected) }
         task?.cancel(); task = nil; pickerID = nil; review = nil; receipt = nil
         state = .closed // Never reset/remove a durable pending or uncertain attempt.
     }

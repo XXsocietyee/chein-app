@@ -65,6 +65,8 @@ enum U3SendToChatMetric {
     static let cardRadius: CGFloat = CheinRadius.fieldArea
     static let noteSide: CGFloat = 14
     static let noteHeight: CGFloat = 42
+    /// A shared photo at accessibility sizes: it has no text, so it does not grow with it.
+    static let photoLargest: CGFloat = 160
 }
 
 struct U3SendToChatSheet: View {
@@ -134,11 +136,21 @@ struct U3SendToChatSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if !searchShown {
-                    U3SendToChatCard(item: model.item, minHeight: cardHeight)
+                    itemCard
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.top, CheinRadius.s)
                 }
                 people
+                if model.peopleShown, typeSize.isAccessibilitySize {
+                    // QA-570: at accessibility sizes the note and a problem line scroll with the page; only the button stays.
+                    VStack(alignment: .leading, spacing: 10) {
+                        status
+                        note
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinSpace.side)
+                    .padding(.bottom, CheinRadius.s)
+                }
                 if !searchShown {
                     CheinShareTargets(title: model.item.title, text: shareText, link: model.item.link) {
                         onCopied()
@@ -163,8 +175,18 @@ struct U3SendToChatSheet: View {
         model.item.line.isEmpty ? model.item.title : "\(model.item.title) · \(model.item.line)"
     }
 
+    /// QA-570: at accessibility sizes a low card without the tall picture area, so the chats show under it.
+    @ViewBuilder private var itemCard: some View {
+        if typeSize.isAccessibilitySize, model.item.kind != .photo {
+            U3SendToChatCard(item: model.item, minHeight: 0)
+        } else {
+            U3SendToChatCard(item: model.item, minHeight: typeSize.isAccessibilitySize ? U3SendToChatMetric.photoLargest : cardHeight)
+        }
+    }
+
+    /// Four in a row; at accessibility sizes one full-width row per chat, so whole names fit.
     private var columns: [GridItem] {
-        let count = typeSize.isAccessibilitySize ? 3 : 4
+        let count = typeSize.isAccessibilitySize ? 1 : 4
         return Array(repeating: GridItem(.flexible(), spacing: U3SendToChatMetric.gridGap, alignment: .top), count: count)
     }
 
@@ -255,20 +277,10 @@ struct U3SendToChatSheet: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 10) {
-            status
-            TextField(U3SendToChatCopy.notePrompt.text(lang), text: Binding(get: { model.note }, set: { model.setNote($0) }))
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
-                .textFieldStyle(.plain)
-                .submitLabel(.send)
-                .focused($noteFocused)
-                .onSubmit { send() }
-                .padding(.horizontal, U3SendToChatMetric.noteSide)
-                .frame(minHeight: U3SendToChatMetric.noteHeight)
-                .l06FieldTap($noteFocused)
-                .cheinFieldBackground(Capsule())
-                .disabled(model.isSending)
-                .accessibilityLabel(Text(U3SendToChatCopy.notePrompt.text(lang)))
+            if !typeSize.isAccessibilitySize {
+                status
+                note
+            }
             CheinCapsuleButton(sendTitle, isLoading: model.isSending, haptic: .light) { send() }
                 .disabled(!model.canSend)
                 .accessibilityLabel(Text(model.isSending ? U3SendToChatCopy.sending.text(lang) : sendTitle))
@@ -281,6 +293,22 @@ struct U3SendToChatSheet: View {
                 .overlay(alignment: .top) { Divider() }
                 .ignoresSafeArea(edges: .bottom)
         }
+    }
+
+    private var note: some View {
+        TextField(U3SendToChatCopy.notePrompt.text(lang), text: Binding(get: { model.note }, set: { model.setNote($0) }))
+            .font(.chein(.body))
+            .foregroundStyle(CheinColor.textPrimary)
+            .textFieldStyle(.plain)
+            .submitLabel(.send)
+            .focused($noteFocused)
+            .onSubmit { send() }
+            .padding(.horizontal, U3SendToChatMetric.noteSide)
+            .frame(minHeight: U3SendToChatMetric.noteHeight)
+            .l06FieldTap($noteFocused)
+            .cheinFieldBackground(Capsule())
+            .disabled(model.isSending)
+            .accessibilityLabel(Text(U3SendToChatCopy.notePrompt.text(lang)))
     }
 
     @ViewBuilder private var status: some View {
@@ -374,6 +402,7 @@ struct U3SendToChatCard: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
+        .padding(.top, 13)
         .padding(.bottom, 13)
         .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .bottomLeading)
         .background {
@@ -399,10 +428,16 @@ struct U3SendToChatPerson: View {
     let reduceMotion: Bool
     let lang: CheinLang
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Picture above the name; at accessibility sizes (QA-570) a row: picture, then the whole name.
+    private var layout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(HStackLayout(spacing: CheinRadius.s)) : AnyLayout(VStackLayout(spacing: 6))
+    }
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 6) {
+            layout {
                 U3SendToChatAvatar(chat: chat, size: U3SendToChatMetric.avatar)
                     .scaleEffect(picked ? U3SendToChatMetric.pickedScale : 1)
                     .overlay {
@@ -426,8 +461,9 @@ struct U3SendToChatPerson: View {
                 Text(chat.name)
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
+                    .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .center)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                    .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, alignment: .leading)
             }
             .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
             .contentShape(Rectangle())

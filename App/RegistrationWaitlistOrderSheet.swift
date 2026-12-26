@@ -1,7 +1,8 @@
 import SwiftUI
+import CheinRoute
 
-/// A separate read-only sheet keeps the registration form and its replay locks intact.
-/// Dismissal returns to that form; it never claims, cancels, pays or replaces an order.
+/// A separate sheet keeps the registration form and its replay locks intact. Dismissal returns to that form; the sheet
+/// itself never claims, cancels, pays or replaces an order (the native order-detail offers what the order allows).
 @MainActor struct RegistrationWaitlistOrderSheet: View {
     @Environment(\.dismiss) private var dismiss
     private let reader: RegistrationWaitlistOrderReader
@@ -10,7 +11,12 @@ import SwiftUI
     }
     var body: some View {
         NavigationStack {
-            ProfileOrderDetailView(id: reader.destination.registrationID, reader: reader)
+            // QA-557: the native order-detail, as 我的订单 and 查看订单 of the result open it; the fenced read-only
+            // detail only where no lane owns the page (previews, design fixtures).
+            CheinRoutedPage(id: "order-detail", params: ["id": String(reader.destination.registrationID)]) {
+                ProfileOrderDetailView(id: reader.destination.registrationID, reader: reader)
+            }
+                .environment(\.cheinPushedPage, true)
                 .id(reader.identity)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -33,7 +39,10 @@ import SwiftUI
     }
     var body: some View {
         NavigationStack {
-            ProfileOrderDetailView(id: reader.presentation.destination.registrationID, reader: reader)
+            CheinRoutedPage(id: "order-detail", params: ["id": String(reader.presentation.destination.registrationID)]) {
+                ProfileOrderDetailView(id: reader.presentation.destination.registrationID, reader: reader)
+            }
+                .environment(\.cheinPushedPage, true)
                 .id(reader.identity)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -56,7 +65,10 @@ import SwiftUI
     }
     var body: some View {
         NavigationStack {
-            ProfileOrderDetailView(id: reader.presentation.destination.registrationID, reader: reader)
+            CheinRoutedPage(id: "order-detail", params: ["id": String(reader.presentation.destination.registrationID)]) {
+                ProfileOrderDetailView(id: reader.presentation.destination.registrationID, reader: reader)
+            }
+                .environment(\.cheinPushedPage, true)
                 .id(reader.identity)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {

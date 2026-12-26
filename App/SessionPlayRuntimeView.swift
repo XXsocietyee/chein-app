@@ -19,6 +19,7 @@ import UIKit
     @State private var auxiliaryStore = PlayThemeAuxiliaryStore()
     @State private var finishRoute: PlayFinishRouteRecommendationCoordinator?
     @State private var teamBackpack: PlayTeamBackpackCoordinator?
+    @State private var replay = PlayReplayNewRunStore()
     var body: some View {
         Group {
             switch destination {
@@ -40,6 +41,11 @@ import UIKit
                         playerModel: session.playPlayer(scope: scope),
                         circleModel: session.productionPlayCircle(topicID: model.snapshot?.result.topicID) ?? session.playCircle(topicID: model.snapshot?.result.topicID),
                         finishRouteModel: finishRoute,
+                        finishRouteDestination: { activityID in
+                            // The native event page; the old one has the old sign-up.
+                            AnyView(CheinRoutedPage(id: "activity-detail", params: ["id": String(activityID)])
+                                .environment(\.cheinPushedPage, true))
+                        },
                         themeRecordsModel: auxiliary.records,
                         backpackModel: auxiliary.backpack,
                         teamBackpackModel: teamBackpack,
@@ -65,7 +71,7 @@ import UIKit
                         characterReadback: { topicID, activityID in
                             session.characterCardReadback(topicID: topicID, activityID: activityID, scope: scope)
                         })
-                        .environment(\.playThemeReplay, PlayThemeReplayBridge.binding(session: session, scope: scope, topicID: model.snapshot?.result.topicID))
+                        .environment(\.playThemeReplay, replay.binding(PlayThemeReplayBridge.binding(session: session, scope: scope, topicID: model.snapshot?.result.topicID), model: model))
                         .environment(\.inGameChannelHost, session.inGameChannelHost)
                         .task(id: session.cityPlayerReadIdentity) { await session.loadCityGamePlayRead() }
                         .environment(\.playRuntimeGap, PlayRuntimeGapBridge.binding(session: session, scope: scope, topicID: model.snapshot?.result.topicID))
@@ -137,6 +143,33 @@ import UIKit
             (done: snapshot.isDone(node), latitude: node.latitude, longitude: node.longitude, doneAt: nil as Double?)
         })
         await coordinator.show(origin: origin)
+    }
+}
+
+/// 再玩一次 from this play's records or result page: the same request, then the play page loads the run it started.
+@MainActor final class PlayReplayNewRun: PlayThemeReplayBinding {
+    fileprivate let base: any PlayThemeReplayBinding
+    fileprivate weak var model: PlayExperienceCoordinator?
+    init(base: any PlayThemeReplayBinding, model: PlayExperienceCoordinator) { self.base = base; self.model = model }
+    var allowed: Bool { base.allowed }
+    var showsUnknown: Bool { base.showsUnknown }
+    func focus(sessionID: Int) async -> Bool { await base.focus(sessionID: sessionID) }
+    func replay() async -> Bool {
+        let started = await base.replay()
+        if started { await model?.loadNewRun() }
+        return started
+    }
+}
+
+/// One wrapper per binding and play, so a redraw hands pushed pages the same object.
+@MainActor final class PlayReplayNewRunStore {
+    private var held: PlayReplayNewRun?
+    func binding(_ base: (any PlayThemeReplayBinding)?, model: PlayExperienceCoordinator) -> (any PlayThemeReplayBinding)? {
+        guard let base else { return nil }
+        if let held, held.base === base, held.model === model { return held }
+        let next = PlayReplayNewRun(base: base, model: model)
+        held = next
+        return next
     }
 }
 

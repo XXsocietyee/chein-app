@@ -102,7 +102,60 @@ final class L11CheckoutLive: L11CheckoutData {
             case .cancelled(let message): return .done(message)
             case .rejected(let message): return .refused(message)
             }
+        } catch ActivityHostCancelFailure.busy {
+            return .busy
         } catch { return .failed }
+    }
+
+    // MARK: Official tasks and attendance (MP official-detail, event-attendance)
+
+    func handOfficialEventToRoam(eventID: String, missionCode: String?) {
+        guard let number = Int(eventID), number > 0 else { return }
+        RoamOfficialEventHandoff.shared.hand(eventID: number, missionCode: missionCode)
+    }
+
+    private var attendanceService: OfficialAttendanceService? {
+        guard let session, session.account != nil, let api = session.regionalConfiguration?.apiConfiguration else { return nil }
+        return OfficialAttendanceService(configuration: api, transport: session.compositionTransport)
+    }
+
+    func officialAttendance(eventID: String) async -> L11LiveAttendanceRead {
+        guard let session, let number = Int(eventID), number > 0, let service = attendanceService else { return .absent }
+        let token = session.token
+        let snapshot: OfficialAttendanceSnapshot
+        do {
+            snapshot = try await service.fetchAttendance(eventID: number, organizer: false, token: token)
+        } catch OfficialOrganizerFailure.unauthorized {
+            return .absent
+        } catch {
+            return .failed
+        }
+        // MP index.js:76: the host's number is read with the event's own id; no number leaves the call row out.
+        let contact = await service.fetchContact(activityID: number, token: token)
+        return .loaded(Self.attendance(snapshot, contact: contact, now: Date()))
+    }
+
+    func claimCheckInCode(eventID: String) async -> L11LiveWriteResult {
+        await attendanceCommand(eventID, .attendanceClaim)
+    }
+
+    func rotateCheckInCode(eventID: String) async -> L11LiveWriteResult {
+        await attendanceCommand(eventID, .attendanceRotate)
+    }
+
+    private func attendanceCommand(_ eventID: String, _ action: OfficialAttendanceAction) async -> L11LiveWriteResult {
+        guard let session, let number = Int(eventID), number > 0 else { return .unconfirmed }
+        guard let service = attendanceService else { return .signedOut }
+        do {
+            return Self.attendanceResult(try await service.sendCommand(eventID: number, action: action, token: session.token))
+        } catch OfficialOrganizerFailure.unauthorized {
+            return .signedOut
+        } catch let refusal as OfficialAttendanceCommandRefusal {
+            // Refused before the server registered it: its sentence, and 重试 may ask again.
+            return .refused(Self.nonempty(refusal.message))
+        } catch {
+            return .unconfirmed
+        }
     }
 
     func registration(activityID: String) -> AnyView? {
@@ -140,8 +193,9 @@ final class L11CheckoutLive: L11CheckoutData {
                              accountID: Int? = nil, hostCancels: Bool = false,
                              keep: (ActivityDetail) -> Void = { _ in }) -> L11LiveRead<L11LiveActivity> {
         switch access {
-        case .clubRequired(_, let message):
-            return .clubOnly(message: nonempty(message))
+        case .clubRequired(let clubID, let message):
+            // 查看俱乐部 opens L08 `club-detail`, which reads a positive `id`.
+            return .clubOnly(message: nonempty(message), clubID: clubID.flatMap { $0 > 0 ? String($0) : nil })
         case .cancelled:
             return .cancelled
         case .allowed(let detail):
@@ -181,7 +235,7 @@ final class L11CheckoutLive: L11CheckoutData {
             coverURL: nonempty(summary.imageURL),
             stage: stage,
             statusText: nil,
-            dateText: dateRange(summary.startDate, summary.endDate, .event, locale: locale),
+            dateText: PlaceTimeLive.eventRange(summary.placeTime, start: summary.startDate, end: summary.endDate, startUtc: summary.placeTime.startAtUtc, endUtc: summary.placeTime.endAtUtc, locale: locale) ?? dateRange(summary.startDate, summary.endDate, .event, locale: locale),
             category: categories.isEmpty ? nil : categories.joined(separator: " · "),
             place: nonempty(summary.addressName) ?? nonempty(summary.address),
             joined: detail.people.registrationCount,
@@ -196,7 +250,7 @@ final class L11CheckoutLive: L11CheckoutData {
                     name: nonempty(ticket.name) ?? "—",
                     price: ticket.price.map { NSDecimalNumber(decimal: $0).doubleValue },
                     left: ticket.remainingInventory,
-                    when: dateRange(ticket.startTime, ticket.endTime, .event, locale: locale),
+                    when: PlaceTimeLive.eventRange(PlaceTimeLive.fields(ticket.placeTime, parent: summary.placeTime), start: ticket.startTime, end: ticket.endTime, startUtc: ticket.placeTime.startAtUtc, endUtc: ticket.placeTime.endAtUtc, locale: locale) ?? dateRange(ticket.startTime, ticket.endTime, .event, locale: locale),
                     closed: ticket.registrationClosed(at: now))
             },
             action: hostAction(detail, stage: stage, accountID: accountID, cancels: hostCancels && !merchant)
@@ -216,7 +270,7 @@ final class L11CheckoutLive: L11CheckoutData {
 
     static func activityStage(_ detail: ActivityDetail, now: Date) -> L11LiveStage {
         if detail.isCancelled { return .cancelled }
-        if let end = lastMoment(detail.summary.endDate ?? detail.summary.startDate), end < now { return .ended }
+        if let end = PlaceTimeLive.endMoment(detail.summary.placeTime) ?? lastMoment(detail.summary.endDate ?? detail.summary.startDate), end < now { return .ended }
         if !detail.tickets.isEmpty, detail.tickets.allSatisfy(\.isSoldOut) { return .full }
         return .open
     }
@@ -306,10 +360,7 @@ final class L11CheckoutLive: L11CheckoutData {
         else if event.paused { stage = .paused }
         else if event.status == 1 { stage = .upcoming }
         else { stage = .open }
-        let notice: String?
-        if stage == .paused { notice = nonempty(event.pausedReason) }
-        else if event.recruitmentBlocked == true { notice = nonempty(event.recruitmentBlockedReason) }
-        else { notice = nil }
+        let notice: String? = officialNotice(event, paused: stage == .paused, locale: locale)
         return L11LiveOfficialEvent(
             id: String(event.id),
             title: event.title.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -323,15 +374,99 @@ final class L11CheckoutLive: L11CheckoutData {
             missions: event.missions.enumerated().compactMap { index, mission -> L11LiveMission? in
                 guard let title = nonempty(mission.title) else { return nil }
                 return L11LiveMission(id: mission.code.isEmpty ? "m\(index)" : mission.code, title: title,
-                                      detail: nonempty(mission.description), done: mission.complete)
+                                      detail: nonempty(mission.description), done: mission.complete,
+                                      kind: missionKind(mission, v2: event.isV2))
             },
             notice: notice,
             action: officialAction(event, signedIn: signedIn, merchant: merchant, canSignUp: canSignUp),
             signedUp: event.signed == true,
+            next: signedIn ? officialNext(event) : nil,
+            hasAttendance: event.isV2,
             category: nonempty(event.category))
     }
 
+    /// MP official-detail `onMissionTap` (index.js:548-562) per task: arrival → the roam with this task; a bound theme →
+    /// that theme (`binding.sourceRefId`, a cms_topic id); a type the server cannot verify says so. Old events: plain rows.
+    static func missionKind(_ mission: OfficialMission, v2: Bool) -> L11LiveMission.Kind {
+        guard v2, mission.complete != true else { return .plain }
+        guard OfficialDetailMission.isSupported(mission.type) else { return .unsupported }
+        if mission.canVerifyArrival == true { return .arrival(code: mission.code) }
+        if mission.type == "THEME_VERIFIED_FINISH" {
+            if mission.binding?.bindingType == "THEME", let topic = mission.binding?.sourceRefID { return .theme(topicID: String(topic)) }
+            return .automatic
+        }
+        return .plain
+    }
+
+    /// MP official-detail `_cta` / `onCta` (index.js:391-416, :491-501) for a signed-up player while the event runs.
+    static func officialNext(_ event: OfficialEvent) -> L11LiveOfficialNext? {
+        switch event.detailCTA {
+        case .roamArrival: return .roam(light: false)
+        case .roamLight: return .roam(light: true)
+        // 去探索 · 完成任务 of an old event: the server refuses every call (`OfficialEventServiceImpl.completeTask`), so no button.
+        case .explore: return nil
+        case .themeSync:
+            let open = event.missions.first { mission in
+                mission.type == "THEME_VERIFIED_FINISH" && mission.complete != true
+                    && mission.binding?.bindingType == "THEME" && mission.binding?.sourceRefID != nil
+            }
+            guard let topic = open?.binding?.sourceRefID else { return nil }
+            return .theme(topicID: String(topic))
+        default: return nil
+        }
+    }
+
+    /// MP `event-attendance` `playerView` (index.js:28-39) on the page's own words.
+    static func attendance(_ snapshot: OfficialAttendanceSnapshot, contact: OfficialPlayContact?, now: Date) -> L11LiveAttendance {
+        let view = OfficialAttendancePlayerView(snapshot: snapshot, contact: contact, now: now)
+        var line: CheinCopy?
+        if let month = view.meetMonth, let day = view.meetDay {
+            line = CheinCopy(zh: "\(month)月\(day)日 \(view.meetTime) 集合", en: "Meet \(month)/\(day), \(view.meetTime)")
+        }
+        var point: CheinMapPoint?
+        if let coordinate = OfficialAttendanceDirections.coordinate(snapshot) {
+            point = CheinMapPoint(latitude: coordinate.latitude, longitude: coordinate.longitude)
+        }
+        var checkIn: L11LiveAttendance.CheckIn?
+        if let mine = view.checkin {
+            switch mine.chip {
+            case .done: checkIn = .done(at: mine.doneAt)
+            case .closed: checkIn = .closed
+            case .opensAt(let time): checkIn = .opensAt(time)
+            case .open: checkIn = .open
+            }
+        }
+        return L11LiveAttendance(meetName: nonempty(view.meetName), meetLine: line, point: point,
+                                 address: nonempty(snapshot.meetingAddress), hostName: nonempty(view.hostName),
+                                 dial: nonempty(view.phone).flatMap { PhoneDialLink.url($0) }, checkIn: checkIn,
+                                 bib: nonempty(snapshot.bib), codePicture: nonempty(snapshot.qrImage),
+                                 hasCode: !snapshot.credential.isEmpty)
+    }
+
+    /// An attendance command's receipt: APPLIED is done, REJECTED / CANCELLED keep the server's sentence. No receipt
+    /// (no answer, HTTP 5xx, or an envelope without one) stays not confirmed and the page reads again.
+    static func attendanceResult(_ receipt: OfficialOrganizerReceipt?) -> L11LiveWriteResult {
+        guard let receipt else { return .unconfirmed }
+        switch receipt.state {
+        case .applied: return .done
+        case .rejected, .cancelled: return .refused(nonempty(receipt.message))
+        }
+    }
+
     // MARK: Text
+
+    /// The status note of an official event. Paused: the server's reason on the Chinese page when it is a short
+    /// Chinese sentence, else MP official-detail/index.wxml:122's 等待运营处理后恢复; the English page has our own
+    /// line. A blocked recruitment: only the server's short Chinese sentence on the Chinese page, nothing on English.
+    static func officialNotice(_ event: OfficialEvent, paused: Bool, locale: Locale) -> String? {
+        let chinese: Bool = locale.language.languageCode?.identifier == "zh"
+        if paused {
+            guard chinese else { return "This event is paused for now." }
+            return L11ServerSentence.usable(event.pausedReason) ?? "活动暂时暂停，等待运营处理后恢复"
+        }
+        guard event.recruitmentBlocked == true, chinese else { return nil }
+        return L11ServerSentence.usable(event.recruitmentBlockedReason)
+    }
 
     static func nonempty(_ value: String?) -> String? {
         guard let value else { return nil }
@@ -686,7 +821,9 @@ private struct L11OfficialSignupRecovery: View {
     private func words(_ zh: String, _ en: String) -> String { CheinCopy(zh: zh, en: en).text(lang) }
 
     @ViewBuilder private var kept: some View {
-        let message = model.flow?.failureMessage ?? ""
+        // The server's sentence on the Chinese page only, as `L11ServerSentence` allows it; the title says the rest.
+        let sentence: String? = lang == .en ? nil : L11ServerSentence.usable(model.flow?.failureMessage)
+        let message: String = sentence ?? ""
         CheinPaperSection(words("报名结果待确认", "Sign-up result pending"))
         CheinPaperList {
             if !message.isEmpty {
@@ -738,7 +875,9 @@ private struct L11OfficialSignupRecovery: View {
     /// The server's own sentence for a refusal.
     private var resultTitle: String {
         if case .settled(.cancelled, _)? = model.flow?.phase { return appLocalized("playerGap.signup.cancelled", locale: locale) }
-        if case .settled(_, let message)? = model.flow?.phase, let sentence = PlayerGapReply.sentence(message) { return sentence }
+        if lang != .en, case .settled(_, let message)? = model.flow?.phase, let sentence = L11ServerSentence.usable(message) {
+            return sentence
+        }
         return appLocalized("playerGap.signup.rejected", locale: locale)
     }
 

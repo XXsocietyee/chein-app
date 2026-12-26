@@ -65,7 +65,6 @@
 /api/club/activity/cancel
 /api/club/activity/detail
 /api/club/activity/join
-/api/club/badge/original-receipt
 /api/club/channels
 /api/club/event-ops/series/original-result
 /api/club/events

@@ -2,6 +2,7 @@
 
 #1092 is changing L01Frame, so this batch changes nothing there. Each fault is written down as an expected failure:
 it passes the suite today, and turns into an unexpected success once the fault is repaired, so the decorator can go.
+The button fade and the counts were repaired on 12-26.
 """
 import re
 import unittest
@@ -16,7 +17,6 @@ def read(name):
 
 
 class ImpactOffButton(unittest.TestCase):
-    @unittest.expectedFailure
     def test_impact_pill_fades_once(self):
         # ImpactSafety.swift L01ImpactPill: `.opacity(enabled ? 1 : 0.4)` straight on the button, no group first.
         text = read("ImpactSafety.swift")
@@ -34,7 +34,6 @@ class ImpactErrorNamesWhatFailed(unittest.TestCase):
 
 
 class ImpactMonthCounts(unittest.TestCase):
-    @unittest.expectedFailure
     def test_live_month_counts_written(self):
         # L01ImpactMonthLive.swift: routes / places / stamps are printed with "\(…)", so 1284 would read 1284.
         text = read("L01ImpactMonthLive.swift")

@@ -22,12 +22,16 @@ class ScanRoutingTests(unittest.TestCase):
         self.scan = between(self.live, 'func scan(_ payload: String) -> L02LiveScan {', 'func scanner(')
 
     def test_genuine_codes_go_to_the_landing(self):
-        self.assertIn('case .publicMerchant, .badge, .door, .merchantInvitation, .routeError:\n            return landing(intent)', self.scan)
+        self.assertIn('case .badge, .door, .merchantInvitation, .routeError:\n            return landing(intent)', self.scan)
         # links-next-1224: a team code asks the one link table first (我的队伍 with its invitation when signed in);
         # a guest keeps the landing.
         team = between(self.scan, 'case .teamInvitation:', 'case .publicMerchant')
         self.assertIn('if let request = NativeSessionLinkPage.request(intent) {\n                return .open(page: request.page, params: request.params)', team)
         self.assertIn('return landing(intent)', team)
+        # QA-554: a shop code asks the table (the member page); one with only the shop's number keeps the landing.
+        shop = between(self.scan, 'case .publicMerchant:', 'case .badge')
+        self.assertIn('if let request = NativeSessionLinkPage.request(intent) {', shop)
+        self.assertIn('return landing(intent)', shop)
         # links-native-1224: a mini-program page code asks the one link table first (its native page); only a page
         # without one opens the landing.
         page = between(self.scan, 'case .miniProgramPage:', 'case .teamInvitation')

@@ -51,7 +51,8 @@ public enum ProfileAvatarExact {
         return bytes
     }
     public static func snapshot(_ value: ProfileEditSnapshot) -> String {
-        var parts = [String(value.id), value.nickname, value.introduction, value.avatar, value.wechat, value.casePics, value.tagIds]
+        var parts = [String(value.id), value.nickname, value.introduction, ProfileStoredMedia.stable(value.avatar),
+                     ProfileStoredMedia.stable(value.wechat), ProfileStoredMedia.stable(value.casePics), value.tagIds]
         if let text = value.caseIntroduction { parts += ["caseIntroducton", text] }
         return hash(strings(parts))
     }

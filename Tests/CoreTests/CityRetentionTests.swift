@@ -337,6 +337,44 @@ final class CityRetentionServiceTests: XCTestCase {
         XCTAssertTrue(wire.requests[1].value(forHTTPHeaderField: "Content-Type")?.hasPrefix("multipart/form-data") == true)
     }
 
+    /// games-1226 L: a retry of the same report goes out under the same id until the server has answered.
+    func testFeedbackRetryKeepsItsRequestIDUntilTheServerAnswers() async throws {
+        let wire = CityRetentionRecordingTransport()
+        let requests = PlayFeedbackRequestID()
+        // A new service for each try, as `CityRetentionClient` makes one for each call.
+        func submit(_ text: String, category: PostGameFeedbackCategory = .place, token: String = "synthetic-token") async throws -> String {
+            let api = CityRetentionService(configuration: try APIConfiguration(baseURL: base), transport: wire, feedbackRequest: requests)
+            let draft = PostGameFeedbackDraft(runID: "501", nodeID: "701", category: category, content: text)
+            _ = try? await api.submitPlayFeedback(draft, token: token)
+            let body = try JSONDecoder().decode([String: String].self, from: try XCTUnwrap(wire.requests.last?.httpBody))
+            return try XCTUnwrap(body["requestId"])
+        }
+        wire.status = 503
+        let first = try await submit("门关了")
+        let retry = try await submit(" 门关了 ")
+        XCTAssertEqual(first, retry, "no answer yet: same id")
+        wire.status = 200
+        wire.replies = ["feedback/submit": #"{"code":500,"msg":"系统繁忙"}"#]
+        let busy = try await submit("门关了")
+        wire.replies = ["feedback/submit": #"{"code":200,"data":{}}"#]
+        let unreadable = try await submit("门关了")
+        XCTAssertEqual([busy, unreadable], [first, first], "a server error or an unreadable receipt is not a final answer")
+
+        let changedText = try await submit("门锁了")
+        let changedChoice = try await submit("门锁了", category: .other)
+        let otherSignIn = try await submit("门锁了", category: .other, token: "synthetic-token-2")
+        XCTAssertEqual(Set([first, changedText, changedChoice, otherSignIn]).count, 4)
+
+        wire.replies = ["feedback/submit": #"{"code":200,"data":{"state":"RECEIVED","feedbackId":77}}"#]
+        let accepted = try await submit("门锁了", category: .other, token: "synthetic-token-2")
+        XCTAssertEqual(accepted, otherSignIn)
+        wire.replies = ["feedback/submit": #"{"code":409,"msg":"请求编号已使用"}"#]
+        let next = try await submit("门锁了", category: .other, token: "synthetic-token-2")
+        XCTAssertNotEqual(next, accepted, "an accepted report is closed")
+        let afterRefusal = try await submit("门锁了", category: .other, token: "synthetic-token-2")
+        XCTAssertNotEqual(afterRefusal, next, "a final refusal is an answer")
+    }
+
     func testTransportForwardsOnlyTheRetentionRoutes() async throws {
         XCTAssertTrue(CityRetentionRoute.isAllowed(method: "GET", path: "/prod-api/api/festival/calendar"))
         XCTAssertTrue(CityRetentionRoute.isAllowed(method: "GET", path: "/api/author/topic/12/funnel"))

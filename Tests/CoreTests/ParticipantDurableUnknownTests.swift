@@ -33,9 +33,10 @@ import XCTest
         XCTAssertFalse(restarted.canPrepare); XCTAssertNil(restarted.savedParticipant)
         XCTAssertEqual(restarted.readbackState, .idle); XCTAssertEqual(io.ids, [review.id])
         _ = await restarted.readBackUncertainOutcome()
+        // The list is the server's answer: the lock goes, here and on disk, and nothing was sent.
         XCTAssertEqual(restarted.readbackState, .received(.list([])))
-        XCTAssertFalse(restarted.canPrepare); XCTAssertEqual(io.ids, [review.id])
-        XCTAssertEqual(try journal.pending(ownerKey: "scope-a", targetKey: "profile.participants")?.operationID, review.id)
+        XCTAssertEqual(restarted.state, .idle); XCTAssertTrue(restarted.canPrepare); XCTAssertEqual(io.ids, [review.id])
+        XCTAssertNil(try journal.pending(ownerKey: "scope-a", targetKey: "profile.participants"))
     }
     func testOtherDeploymentSameAccountCannotSeeOrClearOriginalLock() async throws {
         let io = DurableParticipantIO(), journal = DurableParticipantJournal()
@@ -86,6 +87,9 @@ import XCTest
         let c = flow(io, journal); _ = try await submit(c, io)
         XCTAssertEqual(c.state, .outcomeUnknown(.transport)); XCTAssertNil(c.savedParticipant)
         XCTAssertFalse(flow(io, journal).canPrepare); XCTAssertEqual(io.ids.count, 1)
+        // A lock that cannot be removed from the phone is not released by a read either.
+        _ = await c.readBackUncertainOutcome()
+        XCTAssertEqual(c.state, .outcomeUnknown(.transport)); XCTAssertFalse(c.canPrepare)
     }
     func testKnownNotSentClearsMarkerButMissingCreateACKDoesNot() async throws {
         for mode in [DurableParticipantIO.Mode.notSent, .nilRow] {

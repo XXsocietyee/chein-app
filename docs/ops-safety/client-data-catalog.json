@@ -127,7 +127,7 @@
         "file",
         "userDefaults"
       ],
-      "purpose": "Only deletes, when an account deletion is accepted or completed: the account's studio folders under Application Support (Studio2Drafts: story drafts with their pictures; Studio2Results: re-test plans; Studio2Site: place checks with cleaned photos), the story titles kept for ticket stubs (QuestCertLabels), waiting head counts (LeadGroupOutboxStore, lead-group.outbox.*) and the exported data-copy file. The stores themselves are in CheinUI",
+      "purpose": "Only deletes, when an account deletion is accepted or completed: the account's studio folders under Application Support (Studio2Drafts: story drafts with their pictures; Studio2Results: re-test plans; Studio2Site: place checks with cleaned photos), the story titles kept for ticket stubs (QuestCertLabels), waiting head counts (LeadGroupOutboxStore, lead-group.outbox.*) and the exported data-copy file; also, at sign-out and a change of member, the walk location answer (roamLivePurposeAcceptedV1), hidden stamps, the profile background and the retired shared participant list (cy.member.participants.v1, also removed at launch). The stores themselves are in CheinUI",
       "retention": "Studio folders: one per account id, kept through sign-out because they are unsent work and opened only for the account that is signed in. Ticket titles and head counts: until sign-out",
       "deletion": "All of them when the account deletion is accepted or completed (AppSession.accountComplianceCoordinator), and with the app"
     },
@@ -210,8 +210,8 @@
         "userDefaults"
       ],
       "purpose": "One-app market hints (owner 2026-11-27): preferences.userMarket.accountRegion (CN/US from /api/user/info when returned) and preferences.userMarket.signInDialCode (+86/+1 of the last phone sign-in). No phone number, token or account id (non-sensitive)",
-      "retention": "Device-local; replaced on the next sign-in or app deletion",
-      "deletion": "Each sign-in overwrites both hints (Apple sign-in clears them); removed when the app is deleted"
+      "retention": "Device-local; kept through an expired sign-in for the same member",
+      "deletion": "Removed at sign-out, at account deletion and when another member signs in after an expired sign-in; each sign-in overwrites both hints (Apple sign-in clears them)"
     },
     {
       "file": "App/MPFirstClubApprovals.swift",
@@ -1079,15 +1079,6 @@
       "purpose": "Remembers whether the template editor's 高级设置 group is expanded (MP cy_temp_editor_advanced_open); one Bool, no user content",
       "retention": "until app deletion or the author toggles it",
       "deletion": "deleted with the app; toggling the group overwrites it"
-    },
-    {
-      "file": "App/AccountView.swift",
-      "kinds": [
-        "userDefaults"
-      ],
-      "purpose": "Device-local saved participant/address profiles (CYParticipantAddressListView) until remote participant API sync is enabled; editable and deletable by the user",
-      "retention": "Until user deletes entries or uninstalls the app",
-      "deletion": "User can delete individual entries in UI; removed when app data is deleted"
     },
     {
       "file": "App/PlayInPlayTools.swift",

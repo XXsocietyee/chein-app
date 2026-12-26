@@ -229,9 +229,34 @@ public enum SocialMemberActionReleaseIssuer {
             try journal.clear(record)
             return receipt
         } catch {
+            // locks-1226: only the write itself throws a refusal here: HTTP 200 with another code, the server's answer.
+            // Free the lock only when it is proven that nothing changed; otherwise it stays unknown as before.
+            if SocialActionRefusal.isRefusal(error) {
+                let unchanged = await refusalChangedNothing(grant.operation, member: member, before: snapshot.profile?.isFollowed,
+                                                            context: context, approval: grant, isCurrent: isCurrent)
+                guard unchanged, (try? journal.clear(record)) != nil else { throw SocialActionWriteFailure.outcomeUnknown }
+                throw error
+            }
             // Even a server error can follow a committed side effect. Do not clear or
             // resend, and never turn a later unrelated read into an acknowledged action.
             throw SocialActionWriteFailure.outcomeUnknown
+        }
+    }
+    /// locks-1226: proof that a refused member action changed nothing.
+    /// - start chat: `ApiImController.start` wraps the whole `@Transactional startSingle` in try/catch, so any answer other
+    ///   than code 200 comes after a rollback (blocked, minor policy, own id …). The answer itself is the proof.
+    /// - follow: `applyFollowState` is transactional, but the follow notice runs after its commit; a fresh profile read
+    ///   with the follow state still as before is the proof. A failed read proves nothing.
+    private func refusalChangedNothing(_ operation: SocialMemberActionOperation, member: Int, before: Bool?,
+                                       context: RuntimeDependencyContext, approval: SocialMemberActionApproval,
+                                       isCurrent: @escaping () -> Bool) async -> Bool {
+        switch operation {
+        case .startChat:
+            return (try? fence(context, approval: approval, isCurrent: isCurrent)) != nil
+        case .follow:
+            guard let before else { return false }
+            guard let fresh = try? await profile(member, context: context, approval: approval, isCurrent: isCurrent) else { return false }
+            return fresh.isFollowed == before
         }
     }
 }

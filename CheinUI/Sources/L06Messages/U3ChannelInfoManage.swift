@@ -23,6 +23,7 @@ struct U3ChannelInfoManageView: View {
     @State private var sheet: U3ChannelInfoManageSheet?
     @State private var askDissolve = false
     @State private var adminAction: U3ChannelInfoPerson?
+    @State private var adminActionAsk = false
 
     init(store: U3ChannelInfoStore, owner: Bool, capabilities: U3ChannelInfoCapabilities = .current, state: String = "normal") {
         self.store = store
@@ -44,15 +45,9 @@ struct U3ChannelInfoManageView: View {
             } message: {
                 Text(CheinCopy(zh: "所有成员都会被移出，聊天记录不能恢复。", en: "Everyone is removed and the chat history can't be recovered.").text(lang))
             }
-            .confirmationDialog(adminAction?.name.text(lang) ?? "", isPresented: adminActionShown, titleVisibility: .visible) {
-                if let person = adminAction {
-                    Button(CheinCopy(zh: "查看资料", en: "View profile").text(lang)) { profile(person.id) }
-                    Button(CheinCopy(zh: "取消管理员", en: "Remove as admin").text(lang), role: .destructive) {
-                        withAnimation(CheinMotion.pop) { store.setAdmin(person.id, false) }
-                        session.toast(CheinCopy(zh: "已取消 \(person.name.zh) 的管理员", en: "\(person.name.en) is no longer an admin"), haptic: .medium)
-                    }
-                }
-            }
+            // QA-564: the kit's list, a full-width sheet at the accessibility text sizes. The person is kept when the
+            // list closes, so its title and buttons still name them while it slides away.
+            .cheinActions(adminAction?.name.text(lang) ?? "", isPresented: $adminActionAsk, actions: adminActions)
             .cheinHaptic(.selection, trigger: store.slow)
             .cheinHaptic(.selection, trigger: store.adminOnly)
             .cheinHaptic(.selection, trigger: store.approve)
@@ -241,6 +236,7 @@ struct U3ChannelInfoManageView: View {
         Button {
             if owner && person.id != store.ownerID && person.id != L06People.me {
                 adminAction = person
+                adminActionAsk = true
             } else {
                 profile(person.id)
             }
@@ -257,8 +253,15 @@ struct U3ChannelInfoManageView: View {
         .buttonStyle(.plain)
     }
 
-    private var adminActionShown: Binding<Bool> {
-        Binding(get: { adminAction != nil }, set: { if !$0 { adminAction = nil } })
+    private var adminActions: [CheinPopupAction] {
+        guard let person = adminAction else { return [] }
+        return [
+            CheinPopupAction(CheinCopy(zh: "查看资料", en: "View profile").text(lang)) { profile(person.id) },
+            CheinPopupAction(CheinCopy(zh: "取消管理员", en: "Remove as admin").text(lang), role: .destructive) {
+                withAnimation(CheinMotion.pop) { store.setAdmin(person.id, false) }
+                session.toast(CheinCopy(zh: "已取消 \(person.name.zh) 的管理员", en: "\(person.name.en) is no longer an admin"), haptic: .medium)
+            }
+        ]
     }
 
     // MARK: sheets

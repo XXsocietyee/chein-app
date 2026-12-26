@@ -81,6 +81,14 @@ class GamesKitsA(unittest.TestCase):
         self.assertNotIn(".onTapGesture { stopwatchStop() }", timed)
         self.assertEqual(timed.count(".onSubmit { typingFocused = false }"), 2)
 
+    def test_a_tick_redraws_only_the_clock(self):
+        timed = src("NativeGameTimedKit")
+        kit = timed[timed.index("struct NativeGameTimedKit"):timed.index("private extension NativeGameTimedKit")]
+        self.assertNotIn("@State private var elapsed", kit)
+        self.assertNotIn("clock.elapsed", kit)
+        self.assertIn("if next != reaction { reaction = next }", kit)
+        self.assertNotIn("reaction.tick(now: now) }", kit)
+
     def test_large_text_and_targets(self):
         answer = src("NativeGameAnswerKits")
         self.assertIn(".frame(minWidth: 32, minHeight: 32)", answer)
@@ -206,7 +214,7 @@ class GamesKitsA(unittest.TestCase):
         self.assertIn('Label("playx.stop.cannotComplete", systemImage: "exclamationmark.triangle")', acc)
         self.assertIn('Button("playx.refresh", action: reload)', acc)
         self.assertIn('Button("mp.common.reload", action: reload)', kits_c)
-        self.assertEqual(kits_c.count("reload: nativeReload)"), 2)
+        self.assertEqual(kits_c.count("reload: nativeReload)"), 3)  # compare, mixer, accusation
         screen = (ROOT / "App/PlayKitScreen.swift").read_text(encoding="utf-8")
         self.assertIn("await model.refreshAuthoritative()", screen[screen.index("var nativeReload"):])
 
@@ -259,6 +267,12 @@ class GamesKitsA(unittest.TestCase):
         self.assertNotIn("没存进相册", src("ChoiceKits"))
         tool = (ROOT / "tools/add_parity_g8_kits_sort_localizations.py").read_text(encoding="utf-8")
         self.assertIn("'playkit.match.fb.retryUnpair': ('Some pairs are wrong', '还有没连对的'),", tool)
+
+    def test_countdown_starts_on_the_first_tap(self):
+        """The mini-program starts it from the button and reports the end itself: no question in between."""
+        host = (ROOT / "App/NativeR2/Games/NativeGameScreenHost.swift").read_text(encoding="utf-8")
+        direct = host.split("static let directWriteKinds", 1)[1].split("]", 1)[0]
+        self.assertIn(".countdown", direct)
 
 
 if __name__ == "__main__":

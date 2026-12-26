@@ -178,6 +178,7 @@ struct L03PhotoCapturePage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var flow: L03PhotoFlow
     @State private var showingCamera = false
     @State private var asking = false
@@ -200,8 +201,7 @@ struct L03PhotoCapturePage: View {
             Color.black.ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 0) {
-                    finder
-                        .aspectRatio(4 / 5, contentMode: .fit)
+                    stage
                         .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
                     texts
                         .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
@@ -248,6 +248,16 @@ struct L03PhotoCapturePage: View {
             .padding(.horizontal, CheinSpace.side)
         }
         .frame(minHeight: CheinHit.minimum)
+    }
+
+    /// The 4 : 5 finder; at the accessibility sizes a refused camera is as tall as its words, or 打开设置 / 重试 would be
+    /// cut off by the frame.
+    @ViewBuilder private var stage: some View {
+        if typeSize.isAccessibilitySize, flow.phase == .denied || flow.phase == .cameraFailed {
+            finder.fixedSize(horizontal: false, vertical: true)
+        } else {
+            finder.aspectRatio(4 / 5, contentMode: .fit)
+        }
     }
 
     @ViewBuilder private var finder: some View {

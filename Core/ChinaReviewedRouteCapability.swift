@@ -121,6 +121,7 @@ public enum ChinaReviewedRouteCapability {
         // Owner 2026-11-24: platform-pass order reads are on for players. Not a money write.
         if isPlatformPassOrderPath(key) { return true }
         if memberGiftClaimOwnerGrant.contains(key) { return true }
+        if clubBadgeReceiptGrant.contains(key) { return true }
         // The referral token is a share credential. `ReleaseMoneyWriteSwitch.kind(for:)` is nil for this path
         // (not payment, payout, withdrawal, refund, or virtual goods). Admitting it does not enable payouts.
         // `/api/marketing/attribution/claim` stays out of this grant.
@@ -174,7 +175,7 @@ public enum ChinaReviewedRouteCapability {
             externalGameOwnerGrant, ownerDecisionGuardGrant, feReferenceSettlementReadGrant, g6OwnerGrant,
             playerJourneyOwnerGrant, platformPassOrderReadGrant, CityGameProductionLease.paths,
             PublishingTabRoutes.productionOwnerGrant, appleLoginNonceGrant, accountPhoneLinkGrant,
-            applePassDeliveryGrant, passwordSignInGrant
+            applePassDeliveryGrant, passwordSignInGrant, clubBadgeReceiptGrant
         ]
         for grant in grants { all.formUnion(grant) }
         all.formUnion(moneyAreaOwnerGrant.keys)
@@ -231,6 +232,13 @@ public enum ChinaReviewedRouteCapability {
     /// `wiredPatterns` so `wiredPatternCount` does not move.
     public static let memberGiftClaimOwnerGrant: Set<String> = [
         "/api/marketing/product/gifts/claim"
+    ]
+
+    /// Server #985 (12-26). The original result of the member's own badge create or grant, read after a lost answer. It
+    /// writes nothing and moves no money; `ClubBadgeManagementRoute` checks the exact body before it leaves. Create, grant
+    /// and list are in `wiredPatterns`; this one is kept outside so `wiredPatternCount` does not move.
+    public static let clubBadgeReceiptGrant: Set<String> = [
+        "/api/club/badge/original-receipt"
     ]
 
     /// fix-r11 roam JREF-r11-1. MP subpackageJourney/pages/settle/index.js:264-279 and report/index.js:132-147 issue a
@@ -1195,7 +1203,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/club/badge/create": .liveInProduction,
         "/api/club/badge/grant": .liveInProduction,
         "/api/club/badge/list": .liveInProduction,
-        "/api/club/badge/original-receipt": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
+        "/api/club/badge/original-receipt": .liveInProduction, // chengyin master 11606cb8 (server #985) ApiClubController @PostMapping("/badge/original-receipt"); was .missing. An older server answers without it: the badge page keeps the result as unconfirmed
         "/api/club/become-leader": .liveInProduction,
         "/api/club/calendar/sessions": .liveInProduction,
         "/api/club/channels": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130

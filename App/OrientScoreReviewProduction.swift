@@ -22,7 +22,16 @@ import QuestifyCore
         let entryID = context.entryID
         let nodeID = context.nodeID
         let submitter: OrientScoreReviewModel.Submitter = { kind, reason, key in
-            try await writer.submit(kind: kind, reason: reason, key: key, entryID: entryID(), nodeID: nodeID())
+            do {
+                try await writer.submit(kind: kind, reason: reason, key: key, entryID: entryID(), nodeID: nodeID())
+            } catch let outcome as OrientScoreReviewOutcome {
+                throw outcome
+            } catch is CancellationError {
+                // It may have reached the server: the request id stays locked and is asked for again.
+                throw OrientScoreReviewOutcome.unknown
+            } catch {
+                throw OrientScoreReviewNotSent()
+            }
         }
         return (submitter, { writer.lockedKey ?? UUID().uuidString })
     }
@@ -42,6 +51,11 @@ import QuestifyCore
         writers[key] = created
         return created
     }
+}
+
+/// Nothing was sent. The form prints an error's description, so this one is a line for the player, not a system text.
+struct OrientScoreReviewNotSent: LocalizedError {
+    var errorDescription: String? { W8Text.t("没有提交成功，刷新后再试", "Not sent. Refresh and try again.") }
 }
 
 /// Passed into `OrientScoreReviewFactory.makeSubmitter`. The entry id is read at send time.

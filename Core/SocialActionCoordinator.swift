@@ -90,7 +90,11 @@ public enum SocialActionState: Equatable {
 @MainActor public final class SocialActionCoordinator {
     private let access: any SocialActionAccess
     private struct Key: Hashable { let accountID: Int; let target: SocialActionTarget; let generation: SquareContentGeneration? }
-    private struct Record { let id: UUID; let identity: SocialAccountIdentity; let ownerID: UUID; var state: SocialActionState }
+    private struct Record {
+        let id: UUID; let identity: SocialAccountIdentity; let ownerID: UUID; var state: SocialActionState
+        /// locks-1226: the server's sentence for a refused action; nil for every other state.
+        var refusal: String? = nil
+    }
     private var records: [Key: Record] = [:]
     public var identity: SocialAccountIdentity { access.identity }
     public var availability: SocialActionAvailability { access.availability }
@@ -178,6 +182,7 @@ public enum SocialActionState: Equatable {
         guard identity == review.identity, records[key]?.id == review.id, records[key]?.state == .preflighting, !Task.isCancelled else { return }
         records[key]?.state = .submitting
         let outcome: SocialActionState
+        var sentence: String? = nil
         do {
             let receipt = try await access.perform(review.command, snapshot: review.snapshot, expectedIdentity: review.identity, isCurrent: { [weak self] in
                 guard let self else { return false }
@@ -185,12 +190,20 @@ public enum SocialActionState: Equatable {
             })
             outcome = Task.isCancelled ? .outcomeUnknown : .acknowledged(receipt)
         } catch SocialActionWriteFailure.notSent { outcome = .notSent }
+        catch let refusal as SocialActionRefusal { outcome = .rejected; sentence = refusal.sentence }
         catch SocialActionWriteFailure.rejected { outcome = .rejected }
         catch { outcome = .outcomeUnknown }
         guard records[key]?.id == review.id else { return }
         if identity != review.identity || records[key]?.state != .submitting {
             switch outcome { case .notSent, .rejected: records[key] = nil; default: records[key]?.state = .outcomeUnknown }
-        } else { records[key]?.state = outcome }
+        } else { records[key]?.state = outcome; records[key]?.refusal = sentence }
+    }
+    /// locks-1226: the server's own sentence for the refused action on this target, to show on the page; nil when the
+    /// state is not `.rejected` or the server gave no readable sentence (the page then shows its own line).
+    public func refusal(target: SocialActionTarget, generation: SquareContentGeneration? = nil) -> String? {
+        guard state(target: target, generation: generation) == .rejected,
+              let key = key(target, identity, generation: generation) else { return nil }
+        return records[key]?.refusal
     }
     public func leaveScreen(target: SocialActionTarget, expectedIdentity: SocialAccountIdentity, ownerID: UUID, generation: SquareContentGeneration? = nil) {
         guard let key = key(target, expectedIdentity, generation: generation), let record = records[key], record.identity == expectedIdentity, record.ownerID == ownerID else { return }

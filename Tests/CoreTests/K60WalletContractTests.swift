@@ -58,7 +58,7 @@ import FoundationNetworking
 
     func testWithdrawalListHistoryIsURLEncodedPostWithPageNumAndPageSizeAndDecodesRows() async throws {
         let recorder = WalletK60Recorder()
-        recorder.handler = walletK60Reply(#"{"code":200,"data":{"rows":[{"id":41,"status":0,"receivedAmount":100,"createTime":"2026-11-20 09:30:00"},{"id":40,"status":1,"receivedAmount":49.5,"createTime":"2026-11-01 18:02:11"}],"total":"12"}}"#)
+        recorder.handler = walletK60Reply(#"{"code":200,"data":{"rows":[{"id":41,"status":0,"receivedAmount":100,"createTime":"2026-11-20 09:30:00"},{"id":40,"status":1,"receivedAmount":49.5,"createTime":"2026-11-01 18:02:11"},{"id":39,"status":3,"receivedAmount":20,"createTime":"2026-10-20 10:00:00"}],"total":"12"}}"#)
         let page = try await walletK60Service(recorder).withdrawalHistory(pageNum: 2, token: "synthetic-token")
         XCTAssertEqual(recorder.requests.count, 1)
         let request = recorder.requests[0]
@@ -68,9 +68,10 @@ import FoundationNetworking
         XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/x-www-form-urlencoded;")
         XCTAssertEqual(String(data: request.httpBody ?? Data(), encoding: .utf8), "pageNum=2&pageSize=10")
         XCTAssertEqual(WalletHistoryReadRoute(request: request, baseURL: walletK60Base, accountID: 7)?.path, "api/withdrawal/list")
-        XCTAssertEqual(page.rows.map(\.id), [41, 40])
-        XCTAssertEqual(page.rows.map(\.status), [.processing, .succeeded])
-        XCTAssertEqual(page.rows.map(\.amountText), ["-100.00", "-49.50"])
+        XCTAssertEqual(page.rows.map(\.id), [41, 40, 39])
+        // Server: 1 is approved and not paid yet, 3 is paid (`confirmPayout`).
+        XCTAssertEqual(page.rows.map(\.status), [.processing, .processing, .succeeded])
+        XCTAssertEqual(page.rows.map(\.amountText), ["-100.00", "-49.50", "-20.00"])
         XCTAssertEqual(page.rows.first?.createTime, "2026-11-20 09:30:00")
         XCTAssertEqual(page.total, 12)
         XCTAssertTrue(page.showsFurtherPage(pageNum: 1))

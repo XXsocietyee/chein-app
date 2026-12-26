@@ -34,6 +34,18 @@ import XCTest
         XCTAssertTrue(model.draft.fullName.isEmpty); XCTAssertFalse(model.canReadBack)
         XCTAssertEqual(io.reads, 2)
     }
+    /// Opened while an earlier answer was missing, the form stayed empty also after the read had released the account.
+    func testAFormOpenedUnderTheLockLoadsOnceTheLockIsGone() async throws {
+        let (first, io) = try await setup()
+        let model = ParticipantFormModel(id: nil, reader: io, coordinator: first.coordinator)
+        await model.load(); XCTAssertFalse(model.loaded); XCTAssertTrue(model.showsOwnedUnknown)
+        io.failReads = true
+        await model.readBack(); XCTAssertFalse(model.loaded); XCTAssertTrue(model.showsOwnedUnknown)
+        io.failReads = false
+        await model.readBack()
+        XCTAssertTrue(model.loaded); XCTAssertFalse(model.showsOwnedUnknown); XCTAssertTrue(model.canMutate)
+        XCTAssertNil(model.issue); XCTAssertEqual(io.writes, 1)
+    }
     func testQueuedRetryAfterBackgroundDoesNotDispatchAndKeepsOriginalPayload() async throws {
         let (model, io) = try await setup()
         let original = try XCTUnwrap(model.originalCreateRetry)
@@ -50,7 +62,7 @@ import XCTest
     var identity: ProfileReadIdentity? = .init(accountID: 1, epoch: 1)
     var isConfigured = true
     var writes = 0, reads = 0
-    var suspendFirstRead = false
+    var suspendFirstRead = false, failReads = false
     var pending: CheckedContinuation<[ProfileParticipant], Never>?
     func finish() { let held = pending; pending = nil; held?.resume(returning: []) }
     func perform(_ mutation: ParticipantMutation, expectedIdentity: ProfileReadIdentity) async throws {
@@ -58,6 +70,7 @@ import XCTest
     }
     func profileParticipants() async throws -> [ProfileParticipant] {
         reads += 1
+        if failReads { throw APIError.httpStatus(503) }
         if suspendFirstRead && reads == 1 { return await withCheckedContinuation { pending = $0 } }
         return []
     }

@@ -172,7 +172,8 @@ struct L14WithdrawHistory: View {
     private var totals: (paid: Double, processing: Double)? {
         guard !session.isLive || !session.liveWithdrawalsMore else { return nil }
         let rows = session.withdrawals().filter(\.amountKnown)
-        guard !rows.isEmpty else { return nil }
+        // A row whose state is not confirmed belongs to neither figure: no sum that leaves it out.
+        guard !rows.isEmpty, !rows.contains(where: { $0.status == 3 }) else { return nil }
         let paid = rows.filter { $0.status == 1 }.reduce(0) { $0 + $1.amount }
         let processing = rows.filter { $0.status == 0 }.reduce(0) { $0 + $1.amount }
         return (paid, processing)
@@ -343,7 +344,8 @@ struct L14WithdrawApply: View {
 }
 
 /// Money strings the r2 pages draw: `¥2,108` (grouped, no cents when whole) and `12月8日 14:22` row dates.
-private enum L14FundsMoney {
+/// Shared with the withdrawal detail sheet (L14Sheets), so a row and its detail write the same time.
+enum L14FundsMoney {
     static func grouped(_ value: Double) -> String {
         let whole = value.rounded() == value
         return "¥" + value.formatted(.number.precision(.fractionLength(whole ? 0 : 2)).locale(Locale(identifier: "en_US")))

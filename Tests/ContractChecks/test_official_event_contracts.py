@@ -106,10 +106,22 @@ class OfficialSourceChecks(unittest.TestCase):
     def test_common_card_and_no_unbounded_animations(self):
         text = read("App/OfficialEventComponents.swift") + read("App/OfficialEventsBrowserView.swift")
         self.assertIn("QuestifyImageEntityCard", text)
-        self.assertIn("QuestifyCardButtonStyle", text)
+        # MP parity pass (f20cadc18): list rows are a plain-button link around the photo card; its only motion is the
+        # shared hero zoom and the once-per-session row arrival, both resolving Reduce Motion (QuestifyCardButtonStyle retired).
+        browser = read("App/OfficialEventsBrowserView.swift")
+        row = browser.split("ForEach(Array(visible.enumerated()), id: \\.element.id) { index, event in", 1)[1].split("if reader.isOfflineExample", 1)[0]
+        self.assertIn("OfficialEventPhotoCard(event: event, offline: reader.isOfflineExample)\n                            .cyHeroSource(event.id, in: hero, cornerRadius: CYDS.Radius.card)", row)
+        self.assertIn("}\n                    .buttonStyle(.plain)", row)
+        self.assertIn('.cyPageArrival("official-events", index: index)', row)
+        motion = read("App/DesignSystem/CYMotion.swift").split("private struct CYHeroSource<ID: Hashable>: ViewModifier {", 1)[1].split("\n}\n", 1)[0]
+        arrival = read("App/DesignSystem/CYLoadingChoreography.swift").split("private struct CYPageArrivalRow: ViewModifier {", 1)[1].split("\n}\n", 1)[0]
+        for shared in (motion, arrival):
+            self.assertIn("@QuestifyReduceMotion private var reduceMotion", shared)
+            self.assertNotIn("repeatForever", shared)
+        self.assertIn("guard !arrived else { return }", arrival)
         for forbidden in ["Timer.publish", "repeatForever", ".animation(", "withAnimation("]:
             self.assertNotIn(forbidden, "\n".join(p.read_text() for p in (ROOT / "App").glob("Official*.swift")))
-        self.assertIn("ForEach(visible)", text)
+        self.assertIn("ForEach(Array(visible.enumerated()), id: \\.element.id) { index, event in", text)
         self.assertIn(".frame(minHeight: 44)", text)
     def test_fixtures_are_valid_synthetic_json_without_remote_media(self):
         source = read("Core/OfficialEventSyntheticFixtures.swift")
@@ -132,7 +144,12 @@ class OfficialSourceChecks(unittest.TestCase):
         self.assertIn('growthCenterService=GrowthCenterService', session)
     def test_integrated_entry_scope_fixture_and_catalog(self):
         home = read("App/SessionHomeFeedView.swift")
-        self.assertEqual(home.count('accessibilityIdentifier("homeFeed.openOfficialEvents")'), 1)
+        # PR #179 (be3b3ed6c) dropped the home official-events block; the one entry is now the MP 活动列表 action banner
+        # (R7-PC-A1-2, /pages/activity/list/index), which pushes the same browser.
+        self.assertEqual(home.count("showsOfficialEvents = true") + home.count("showsOfficialEvents=true"), 1)
+        banner = home.split("private func handleActionBanner(", 1)[1].split("\n    }\n", 1)[0]
+        self.assertIn('case "activity_list":\n            // R7-PC-A1-2: MP `/pages/activity/list/index` — the activity list, not a feed-tab flip.\n            showsOfficialEvents = true', banner)
+        self.assertIn(".navigationDestination(isPresented:$showsOfficialEvents) {\n                    OfficialEventsBrowserView(reader:session.officialEventReader,", home)
         self.assertIn('.id(session.officialEventReader.scope)', home)
         self.assertIn('.onChange(of:session.officialEventReader.scope)', home)
         self.assertIn('case .officialEvents: OfficialFixtureHostView()', read("App/ModuleFixtureSupport.swift"))

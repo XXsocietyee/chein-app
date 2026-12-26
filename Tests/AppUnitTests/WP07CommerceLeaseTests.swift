@@ -40,7 +40,7 @@ import XCTest
         XCTAssertEqual(ReleaseMoneyWriteSwitch.kind(for: "/api/marketing/product/activate"), .payment)
         XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: "/api/marketing/group-checkout/quote"))
         XCTAssertEqual(ChinaReviewedRouteCapability.wiredPatternCount, 680)
-        XCTAssertEqual(ChinaReviewedRouteCapability.missingCount, 339)  // 12-24: compliance/usage-records is served (340 -> 339); 12 workshop stubs + 334 G7-routes rows with no backend controller (docs/parity-g7/routes.md; release review 12-22: 3 club receipts are served); release review 12-22 b: chengyin master d498bc17 serves the 5 native/blacklist routes and user/follow-list (346 -> 340)
+        XCTAssertEqual(ChinaReviewedRouteCapability.missingCount, 338)  // 12-26: club/badge/original-receipt is served (server #985) (339 -> 338); 12-24: compliance/usage-records is served (340 -> 339); 12 workshop stubs + 334 G7-routes rows with no backend controller (docs/parity-g7/routes.md; release review 12-22: 3 club receipts are served); release review 12-22 b: chengyin master d498bc17 serves the 5 native/blacklist routes and user/follow-list (346 -> 340)
         ReleaseMoneyWriteSwitch.testDerivation = nil
         XCTAssertFalse(MPCommerceGate.purchasesEnabled)
         XCTAssertFalse(ReviewedAreaSwitch.moneyPayments(host: "www.chengyinhub.com"), "owner 2026-12-01: v1 without IAP")

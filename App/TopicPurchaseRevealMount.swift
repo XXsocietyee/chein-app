@@ -6,11 +6,11 @@ import SwiftUI
 enum TopicPurchaseRevealBuilder {
     static func model(topic: TopicDetail, now: Date = Date(), locale: Locale = .current) -> TopicPurchaseRevealCardModel {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        calendar.timeZone = PlaceTimeLive.revealZone(topic) ?? TimeZone(identifier: "Asia/Shanghai") ?? .current
         let today = calendar.startOfDay(for: now)
         var last = calendar.date(byAdding: .day, value: 89, to: today) ?? today
         var endsWithTopic = false
-        if let end = topic.endDate.flatMap({ parseDay($0, calendar: calendar) }), end < last {
+        if let end = PlaceTimeLive.endDay(topic.placeTime, chinaText: topic.endDate, calendar: calendar) ?? topic.endDate.flatMap({ parseDay($0, calendar: calendar) }), end < last {
             last = end; endsWithTopic = true
         }
         let parts = calendar.dateComponents([.month, .day], from: last)

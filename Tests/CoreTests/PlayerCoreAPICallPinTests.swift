@@ -354,6 +354,8 @@ import FoundationNetworking
     func testOfficialRouteListGetsNoQueryAndDecodesNameAndCity() async throws {
         let json = #"{"code":200,"data":[{"id":"12","name":"River","city":"HZ","previewImg":"https://example.com/r.png","totalDistance":1.5,"totalTime":40}]}"#
         let transport = PinTransport(json)
+        // The list is whole only with the topic read's own answer (an object with rows, not the preset array).
+        transport.queued = [json, #"{"code":200,"data":{"total":0,"rows":[]}}"#]
         let rows = try await RoamService(configuration: config(), transport: transport).officialRoutes(token: "synthetic-token")
         let request = try XCTUnwrap(transport.requests.first)
         XCTAssertEqual(request.httpMethod, "GET")
@@ -693,6 +695,8 @@ import FoundationNetworking
 
 private final class PinTransport: HTTPTransport {
     var requests: [URLRequest] = []
+    /// Answers in order; `response` once they are used up.
+    var queued: [String] = []
     var response: String
     var status: Int
     init(_ response: String, status: Int = 200) {
@@ -701,7 +705,7 @@ private final class PinTransport: HTTPTransport {
     }
     func send(_ request: URLRequest) async throws -> (Data, Int) {
         requests.append(request)
-        return (Data(response.utf8), status)
+        return (Data((queued.isEmpty ? response : queued.removeFirst()).utf8), status)
     }
 }
 

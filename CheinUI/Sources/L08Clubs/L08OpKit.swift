@@ -168,9 +168,10 @@ struct L08OpPill: View {
             .foregroundStyle(ink)
             .padding(.horizontal, compact ? CheinSpace.side : CheinSpace.side + CheinRadius.xs)
             .frame(maxWidth: compact ? nil : .infinity, minHeight: compact ? CheinHit.minimum : CheinSpace.cta)
-            .background(kind == .primary ? CheinPaper.primary : CheinColor.secondaryFill, in: Capsule())
+            // Not ready: only the white fill fades, the label stays dark enough to read.
+            .background(kind == .primary ? CheinPaper.primary.opacity(ready ? 1 : 0.5) : CheinColor.secondaryFill, in: Capsule())
             .overlay(Capsule().strokeBorder(outlined && kind != .primary ? CheinPaper.ink3 : Color.clear, lineWidth: 0.5))
-            .opacity(ready ? 1 : 0.38)
+            .opacity(ready || kind == .primary ? 1 : 0.38)
             .contentShape(Capsule())
         }
         .buttonStyle(L08OpPressStyle(scale: 0.97))

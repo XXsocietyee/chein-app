@@ -33,6 +33,9 @@ enum L01FrameContract {
 @Test func themeCardsOpenTheTopicTemplateAndGameCardsOpenThePlayTemplate() {
     #expect(L01TemplateCard.detailPage(theme: true) == "topic-template-detail")
     #expect(L01TemplateCard.detailPage(theme: false) == "template-detail")
+    // allin-02: a live template without a game count or a length has no meta, so no dot stands alone.
+    #expect(L01TemplateCard.line(tag: "城市定向", meta: "") == "城市定向")
+    #expect(L01TemplateCard.line(tag: "城市定向", meta: "4 小时") == "城市定向 · 4 小时")
 }
 
 @Test func everyPageDeclaresStates() {

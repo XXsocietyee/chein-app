@@ -131,6 +131,22 @@ final class TopicPurchaseCheckoutTests: XCTestCase {
         XCTAssertEqual(free.map(\.listedPrice), [Decimal(0)])
     }
 
+    /// 1.0: a seat product cannot be bought on the sheet, so it is not listed; the self-play pass stays.
+    func testSeatProductsThatCannotBeBoughtAreNotListed() throws {
+        let duo = try product("""
+        {"productId":8,"productName":"主题 · 双人票","purchaseRoute":1,"cashAvailable":true,"seatCount":2,
+         "cashPrice":29,"perPersonCashPrice":15,"items":[{"topicId":77}]}
+        """)
+        XCTAssertFalse(TopicPurchaseCheckout.seatProductsOpen)
+        XCTAssertFalse(TopicPurchaseSubmit.canUseExistingCreate(kind: .seatProduct, quotePayAmount: 29, catalogPrice: 29, name: "林",
+            mainlandMobile: "13800000000", consent: true, purchasesEnabled: true, paymentEnabled: true))
+        let listed = TopicPurchaseCheckout.listedTicketOptions(topicID: 77, selfPlay: 1, selfPlayPrice: 29, products: [duo])
+        XCTAssertEqual(listed.map(\.id), ["pass"])
+        XCTAssertTrue(TopicPurchaseCheckout.listedTicketOptions(topicID: 77, selfPlay: 0, selfPlayPrice: 29, products: [duo]).isEmpty)
+        let opened = TopicPurchaseCheckout.listedTicketOptions(topicID: 77, selfPlay: 1, selfPlayPrice: 29, products: [duo], seatProductsOpen: true)
+        XCTAssertEqual(opened.map(\.id), ["pass", "p-8"])
+    }
+
     func testProductQuoteWithoutABuyableTotalStaysUnknown() throws {
         let quote = try JSONDecoder().decode(TopicPurchaseProductQuote.self, from: Data(#"{"totalCashAmount":40,"availablePayModes":[2]}"#.utf8))
         let model = TopicPurchaseCheckout.present(.productReady(quote), people: 2, ticketName: "双人票", kind: .seatProduct, listedPrice: 40)
@@ -199,4 +215,60 @@ final class TopicPurchaseCheckoutTests: XCTestCase {
     private func paid(kind: Int?, registration: Int) -> TopicPurchaseUnlockOrder {
         TopicPurchaseUnlockOrder(statusLabel: "PAID", fulfillmentKind: kind, primaryRegistrationID: registration)
     }
+
+    // MARK: u3 all-in 1226: a refusal keeps only a short Chinese sentence
+
+    func testPlayerRefusalKeepsOnlyAShortChineseSentence() {
+        XCTAssertEqual(TopicPurchaseCheckout.playerRefusal(" 优惠码已过期 "), "优惠码已过期")
+        XCTAssertNil(TopicPurchaseCheckout.playerRefusal("!!"))
+        XCTAssertNil(TopicPurchaseCheckout.playerRefusal("No"))
+        XCTAssertNil(TopicPurchaseCheckout.playerRefusal(String(repeating: "停", count: TopicPurchaseCheckout.playerRefusalLimit + 1)))
+        XCTAssertNotNil(TopicPurchaseCheckout.playerRefusal(String(repeating: "停", count: TopicPurchaseCheckout.playerRefusalLimit)))
+        XCTAssertNil(TopicPurchaseCheckout.playerRefusal("系统 error"))
+    }
+
+    /// Sent: a quote with a code. Back: HTTP 200 with another code and a Chinese sentence. Next: the page shows that sentence.
+    func testQuoteRefusedByTheServerKeepsItsSentence() async throws {
+        let client = try refusingClient(#"{"code":500,"msg":"该优惠码不适用于本主题"}"#, status: 200)
+        let request = try TopicPurchaseQuoteRequest(ownerID: 7, promoCode: "SPRING")
+        do {
+            _ = try await client.quote(request, token: "token-1")
+            XCTFail("a refusal is not a quote")
+        } catch let failure as TopicPurchaseQuoteFailure {
+            XCTAssertEqual(failure, .refused("该优惠码不适用于本主题"))
+        }
+    }
+
+    /// Back: a refusal whose sentence names a field. Next: our own line, never the server's text.
+    func testQuoteRefusalWithAFieldNameHasNoSentence() async throws {
+        let client = try refusingClient(#"{"code":500,"msg":"quoteSign missing"}"#, status: 200)
+        do {
+            _ = try await client.quote(try TopicPurchaseQuoteRequest(ownerID: 7), token: "token-1")
+            XCTFail("a refusal is not a quote")
+        } catch let failure as TopicPurchaseQuoteFailure {
+            XCTAssertEqual(failure, .refused(nil))
+        }
+    }
+
+    /// Back: HTTP 503. Next: no answer, which is neither a refusal nor an invalid code; the player may retry.
+    func testQuoteWithoutAnAnswerIsNotARefusal() async throws {
+        let client = try refusingClient(#"{"msg":"优惠码无效"}"#, status: 503)
+        do {
+            _ = try await client.quote(try TopicPurchaseQuoteRequest(ownerID: 7, promoCode: "SPRING"), token: "token-1")
+            XCTFail("no answer is not a quote")
+        } catch let failure as TopicPurchaseQuoteFailure {
+            XCTAssertEqual(failure, .failed)
+        }
+    }
+
+    private func refusingClient(_ body: String, status: Int) throws -> TopicPurchaseQuoteClient {
+        let configuration = try APIConfiguration(baseURL: XCTUnwrap(URL(string: "https://example.com/fixture/")))
+        return TopicPurchaseQuoteClient(configuration: configuration, transport: TopicQuoteFixedTransport(body: Data(body.utf8), status: status))
+    }
+}
+
+private struct TopicQuoteFixedTransport: HTTPTransport {
+    let body: Data
+    let status: Int
+    func send(_ request: URLRequest) async throws -> (Data, Int) { (body, status) }
 }

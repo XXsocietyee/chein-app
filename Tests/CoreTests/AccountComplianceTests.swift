@@ -287,5 +287,15 @@ extension AccountComplianceTests {
         XCTAssertEqual(fake.posted.count, 3)
         XCTAssertEqual(fake.posted.last?["expectedRequestId"] as? String, revokeID)
         XCTAssertEqual(coordinator.state.roamConsent, .agreed); XCTAssertEqual(coordinator.state.roamCleanup, .idle)
+        // Withdrawn here, agreed on another phone: the read shows it, and the next withdrawal is sent.
+        await coordinator.revokeRoam(explicitlyConfirmed: true)
+        XCTAssertEqual(coordinator.state.roamCleanup, .complete); XCTAssertEqual(fake.posted.count, 4)
+        await coordinator.loadRoamConsent()
+        XCTAssertEqual(coordinator.state.roamCleanup, .complete, "still withdrawn: nothing to do again")
+        fake.latest?["eventType"] = "AGREE"
+        await coordinator.loadRoamConsent()
+        XCTAssertEqual(coordinator.state.roamConsent, .agreed); XCTAssertEqual(coordinator.state.roamCleanup, .idle)
+        await coordinator.revokeRoam(explicitlyConfirmed: true)
+        XCTAssertEqual(fake.posted.count, 5); XCTAssertEqual(coordinator.state.roamConsent, .notAgreed)
     }
 }
