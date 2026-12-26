@@ -1239,3 +1239,151 @@ struct L11CheckInCodeSheet: View {
     L11CheckoutRoot(pageID: "official-detail", state: "contact-host")
         .l11CheckoutPreview(true)
 }
+
+// MARK: - Live 榜单 · 奖励 · 全城点亮
+
+/// The live official-detail's 榜单 (with my rank), 奖励 and 全城点亮, drawn as the approved page draws them
+/// (HTML zzz-r2-1219f.js :245-250; `OfficialDetailView.board / rewards / collective`) from the server's answer only
+/// (MP official-detail wxml:143-180). It reads `L11OfficialOpsData.standings`; while that is loading, without an answer
+/// or with nothing configured, nothing is drawn. Placed by the live event body after the tasks.
+struct L11OfficialStandingsSection: View {
+    let eventID: String
+    @Environment(\.cheinLang) private var lang
+    @State private var standings: L11OfficialStandings?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let standings {
+                if let board = standings.board { boardSection(board) }
+                if !standings.rewards.isEmpty { rewardSection(standings.rewards) }
+                if let collective = standings.collective { collectiveSection(collective) }
+            }
+        }
+        .task(id: eventID) { await load() }
+    }
+
+    private func load() async {
+        guard let data = CheinData.resolve(L11OfficialOpsData.self) else { return }
+        let read: L11OfficialStandings? = await data.standings(eventID: eventID)
+        if let read, !read.isEmpty { standings = read } else { standings = nil }
+    }
+
+    @ViewBuilder private func boardSection(_ board: L11OfficialStandings.Board) -> some View {
+        if let chip = L11OfficialStandingsCopy.chip(board) {
+            CheinPaperSection(t("榜单", "Leaderboard")) {
+                Text(chip.text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink2)
+            }
+        } else {
+            CheinPaperSection(t("榜单", "Leaderboard"))
+        }
+        if board.rows.isEmpty {
+            Text(t("暂无成绩", "No results yet"))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinPaper.ink3)
+                .padding(.horizontal, CheinPaperMetric.side)
+        } else {
+            CheinPaperList {
+                ForEach(Array(board.rows.enumerated()), id: \.element.id) { index, row in
+                    rankRow(row, first: index == 0)
+                }
+            }
+        }
+    }
+
+    private func rankRow(_ row: L11OfficialStandings.Rank, first: Bool) -> some View {
+        let name: String = row.name ?? t("城瘾玩家", "Chein player")
+        return CheinPaperRow(name, subtitle: row.score, chevron: false, separator: first ? nil : 70, titleWeight: .semibold) {
+            L11Avatar(name: name, index: row.rank + 2)
+                .scaleEffect(40 / CheinHit.minimum)
+                .frame(width: 40, height: 40)
+                .accessibilityHidden(true)
+        } trailing: {
+            Text("\(row.rank)")
+                .font(.chein(.subhead, weight: .bold))
+                .monospacedDigit()
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .foregroundStyle(row.rank == 1 ? CheinPaper.ground : CheinPaper.ink2)
+                .frame(minWidth: 28, minHeight: 28)
+                .background(row.rank == 1 ? CheinPaper.gold : CheinPaper.raised, in: Circle())
+                .accessibilityHidden(true)
+        }
+        .accessibilityLabel(t("第 \(row.rank) 名，\(name)，\(row.score)", "Rank \(row.rank), \(name), \(row.score)"))
+    }
+
+    private func rewardSection(_ rewards: [L11OfficialStandings.Reward]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CheinPaperSection(t("奖励", "Rewards"))
+            CheinPaperList {
+                ForEach(Array(rewards.enumerated()), id: \.offset) { index, reward in
+                    CheinPaperRow(L11OfficialStandingsCopy.title(reward).text(lang),
+                                  subtitle: L11OfficialStandingsCopy.subtitle(reward)?.text(lang),
+                                  chevron: false, separator: index == 0 ? nil : 70, titleWeight: .semibold) {
+                        CheinPaperLeadIcon(L11OfficialStandingsCopy.symbol(reward), tint: Self.tint(reward))
+                    }
+                }
+            }
+        }
+    }
+
+    static func tint(_ reward: L11OfficialStandings.Reward) -> Color {
+        switch reward {
+        case .badge: return CheinPaper.gold
+        case .experience: return CheinPaper.coral
+        case .coupon, .collective: return CheinPaper.ink
+        }
+    }
+
+    private func collectiveSection(_ collective: L11OfficialStandings.Collective) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CheinPaperSection(t("全城点亮", "City lit up"))
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) { collectiveFigures(collective) }
+                VStack(alignment: .leading, spacing: 4) { collectiveFigures(collective) }
+            }
+            .padding(.horizontal, CheinPaperMetric.side)
+            .accessibilityElement(children: .combine)
+            if let percent = collective.percent {
+                let value: Double = Double(min(100, max(0, percent)))
+                ProgressView(value: value, total: 100)
+                    .tint(CheinPaper.coral)
+                    .padding(.horizontal, CheinPaperMetric.side)
+                    .padding(.top, 10)
+                    .accessibilityHidden(true)
+            }
+            if collective.hasReward {
+                L11PaperNote(
+                    title: t("集体奖励规则", "Group reward rules"),
+                    text: t("开启且集体达标、本人保持有效报名并完成全部任务后发放集体奖励。", "Group rewards are paid when the city goal is met, your sign-up is valid and you finish every task.")
+                )
+            } else {
+                Text(t("未配置集体奖励", "No group reward is set"))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinPaper.ink3)
+                    .padding(.horizontal, CheinPaperMetric.side)
+                    .padding(.top, 10)
+            }
+        }
+    }
+
+    @ViewBuilder private func collectiveFigures(_ collective: L11OfficialStandings.Collective) -> some View {
+        if let percent = collective.percent {
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text("\(percent)")
+                    .font(.cheinNumber(40, relativeTo: .largeTitle))
+                Text("%")
+                    .font(.chein(.title3, weight: .bold))
+            }
+            .foregroundStyle(CheinPaper.ink)
+        }
+        if let current = collective.current, let threshold = collective.threshold {
+            Text("\(current) / \(threshold)")
+                .font(.chein(.subhead))
+                .monospacedDigit()
+                .foregroundStyle(CheinPaper.ink2)
+        }
+    }
+
+    private func t(_ zh: String, _ en: String) -> String { L11TextPair.text(lang, zh: zh, en: en) }
+}

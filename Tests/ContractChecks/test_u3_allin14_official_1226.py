@@ -2,6 +2,8 @@
 
 (2) official-organizer: 扫描候选码 (MP event-attendance wxml:22, index.js:165-168) opens the system scanner, fills the
 check-in field with the scanned text and sends nothing; 核验到场签到 stays the only send, behind its confirm.
+(1) official-detail: 榜单 with my rank, 奖励 and 全城点亮 from Core's decoded answer, in a type of their own
+(`L11OfficialStandings`); a part the server did not send draws nothing.
 """
 import unittest
 from pathlib import Path
@@ -50,6 +52,46 @@ class OrganizerScan(unittest.TestCase):
         self.assertIn("recognizedDataTypes: [.barcode(symbologies: [.qr])]", view)
         self.assertIn("guard !delivered else { return }", view)
         self.assertIn(".fullScreenCover(isPresented: $scanning)", self.live)
+
+
+class OfficialStandings(unittest.TestCase):
+    def setUp(self) -> None:
+        self.types = read(L11 / "OfficialOpsLive.swift")
+        self.view = section(read(L11 / "OfficialDetailView.swift"), "struct L11OfficialStandingsSection: View {", "\n}\n")
+        self.registry = read(ROOT / "App/CheinDataLiveRegistry.swift")
+
+    def test_the_protocol_member_has_a_default(self) -> None:
+        self.assertIn("func standings(eventID: String) async -> L11OfficialStandings?\n}", self.types)
+        self.assertIn("public func standings(eventID: String) async -> L11OfficialStandings? { nil }", self.types)
+
+    def test_the_provider_maps_core_fields_only(self) -> None:
+        read_ = section(self.registry, "func standings(eventID: String) async -> L11OfficialStandings? {", "\n    }\n")
+        self.assertIn("session.officialEventReader.detail(id: number)", read_)
+        self.assertIn("return value.isEmpty ? nil : value", read_)
+        mapper = section(self.registry, "nonisolated static func standings(_ event: OfficialEvent) -> L11OfficialStandings {", "\n    }\n")
+        for field in ("event.leaderboard", "event.collective", "found.enabled", "event.rewards", "event.hasCollectiveReward"):
+            self.assertIn(field, mapper)
+
+    def test_the_section_draws_only_what_came(self) -> None:
+        self.assertIn("if let board = standings.board { boardSection(board) }", self.view)
+        self.assertIn("if !standings.rewards.isEmpty { rewardSection(standings.rewards) }", self.view)
+        self.assertIn("if let collective = standings.collective { collectiveSection(collective) }", self.view)
+        self.assertIn("if let percent = collective.percent {", self.view)
+        self.assertIn("if let current = collective.current, let threshold = collective.threshold {", self.view)
+        self.assertIn('"暂无成绩"', self.view)
+        for sample in ("北岛", "37", "128 / 400", "80 成长值"):
+            self.assertNotIn(sample, self.view)
+
+    def test_the_rank_chip_and_mp_reward_words(self) -> None:
+        self.assertIn('CheinCopy(zh: "第 \\(rank) 名"', self.types)
+        self.assertIn('CheinCopy(zh: "暂列第 \\(rank) 名"', self.types)
+        for word in ("结算限定徽章", "结算专属券", "成长值", "集体达标券", "全城达标且本人完成全部任务后发放"):
+            self.assertIn(word, self.types)
+
+    def test_large_text_and_voiceover(self) -> None:
+        self.assertIn(".dynamicTypeSize(...DynamicTypeSize.xxxLarge)", self.view)
+        self.assertIn('.accessibilityLabel(t("第 \\(row.rank) 名', self.view)
+        self.assertIn("VStack(alignment: .leading, spacing: 4) { collectiveFigures(collective) }", self.view)
 
 
 if __name__ == "__main__":
