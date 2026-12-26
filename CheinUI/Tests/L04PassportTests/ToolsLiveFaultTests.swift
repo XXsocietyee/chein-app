@@ -1,0 +1,149 @@
+import Foundation
+import Testing
+import CheinRoute
+@testable import L04Passport
+
+/// Source guards and rules for the faults a player met with live data on 今日城市签, 探索目标, 导出 and 月度回顾 (12-26).
+private func l04Source(_ file: String, from start: String, to end: String) throws -> Substring {
+    let url = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Sources/L04Passport").appendingPathComponent(file)
+    let text = try String(contentsOf: url, encoding: .utf8)
+    let first = try #require(text.range(of: start), "\(start) is not in \(file)")
+    let last = try #require(text.range(of: end, range: first.upperBound..<text.endIndex), "\(end) is not in \(file)")
+    return text[first.lowerBound..<last.lowerBound]
+}
+
+/// 重拍 and 投进信箱 without a photo open the camera over the note: its ✕ returns there with the line still written.
+@Test func cityStampCameraReturnsToTheNote() throws {
+    let camera = try l04Source("CityStampPage.swift", from: "private func retake()", to: "private func dropIn()")
+    #expect(camera.contains("if live != nil { openCameraFromNote() }"))
+    #expect(camera.contains("guard backToNote else {"))
+    let drop = try l04Source("CityStampPage.swift", from: "private func dropIn()", to: "private func sendLive(")
+    #expect(drop.contains("openCameraFromNote()"))
+}
+
+/// The camera refused in the system's own question shows 需要相机权限, not a finder that looks ready.
+@Test func cityStampSaysTheCameraWasRefused() throws {
+    let sheet = try l04Source("CityStampPage.swift", from: ".modifier(L04CameraSheet(", to: ".onAppear {")
+    #expect(sheet.contains("if live != nil && L04CameraAccess.current == .denied { mode = \"cam-denied\" }"))
+}
+
+/// A live ticket without a picture address never shows the prototype's photo as the other player's.
+@Test func cityStampTicketHasNoStockPhoto() throws {
+    let picture = try l04Source("L04CityStampCamera.swift", from: "struct L04RemotePicture", to: "struct L04CameraSheet")
+    #expect(picture.contains("CheinPicture(") == false)
+}
+
+/// 保存到相册: Photos refused opens 需要相册权限, a ticket without a picture says there is none; neither says 请重试.
+@Test func cityStampSaveNamesWhyItDidNotSave() throws {
+    let save = try l04Source("CityStampPage.swift", from: "private func savePhoto()", to: "private struct DashLine")
+    #expect(save.contains("ticket?.picture.isEmpty == true"))
+    let refused = try #require(save.range(of: "} else if L04PhotosAccess.refused {"))
+    let generic = try #require(save.range(of: "session.say(L04Copy.saveFailed)"))
+    #expect(refused.lowerBound < generic.lowerBound)
+    #expect(save[refused.upperBound..<generic.lowerBound].contains("askPhotos = true"))
+}
+
+/// 月度回顾 and 那年今日: the server may send no title; the card still says what it is.
+@MainActor @Test func recordsWithoutATitleAreStillNamed() throws {
+    let named = L04LiveMemory(id: "1", topicID: "7", title: "外滩夜行", completedAt: "2025-12-26 14:00", yearsAgo: 1)
+    #expect(AnniversaryPage.title(named).zh == "外滩夜行")
+    for title in [nil, ""] {
+        let bare = L04LiveMemory(id: "2", topicID: "7", title: title, completedAt: "2025-12-26 14:00", yearsAgo: 1)
+        #expect(AnniversaryPage.title(bare).zh == "这条路线")
+    }
+    let items = try l04Source("ToolsPages.swift", from: "private var items: [(String, CheinCopy)]", to: "private var rows: some View")
+    #expect(items.contains("row.title.isEmpty ? kindCopy.text(lang) : row.title"))
+}
+
+/// 那年今日: a next page that answers after 换一天 is dropped, not added under the other day.
+@Test func anniversaryDropsAPageOfTheOtherDay() throws {
+    let more = try l04Source("ToolsPages.swift", from: "let picked = livePicked", to: "private func liveLine(")
+    let fence = try #require(more.range(of: "guard liveCursor == cursor, livePicked == picked, monthDay == pair else { return }"))
+    let append = try #require(more.range(of: "liveItems = current + "))
+    #expect(fence.lowerBound < append.lowerBound)
+}
+
+@MainActor private final class GoalsReadLog {
+    var asked = 0
+    var cancelled = false
+}
+
+/// 探索目标: a page that leaves during its read does not cancel it, and one that opens meanwhile waits for the same answer.
+@MainActor @Test func goalsReadOutlivesItsPageAndIsShared() async {
+    let reads = L04GoalsRead()
+    let seen = GoalsReadLog()
+    let read: @MainActor () async -> CheinLoad<[L04LiveGoal]> = {
+        seen.asked += 1
+        try? await Task.sleep(for: .milliseconds(80))
+        seen.cancelled = Task.isCancelled
+        return .empty
+    }
+    let page = Task { @MainActor in await reads.value(read) }
+    while seen.asked == 0 { await Task.yield() }
+    page.cancel()
+    let again = await reads.value(read)
+    _ = await page.value
+    #expect(seen.asked == 1)
+    #expect(seen.cancelled == false)
+    if case .empty = again {} else { Issue.record("the second page did not get the answer") }
+    _ = await reads.value(read)
+    #expect(seen.asked == 2)
+}
+
+/// 探索目标: the form opened during the first read stays open, over the player's own goals and never the prototype's.
+@Test func goalsFormStaysWhileTheListIsRead() throws {
+    let page = try l04Source("ToolsPages.swift", from: "struct GoalsPage", to: "struct AnniversaryPage")
+    #expect(page.contains("if live { _goals = State(initialValue: []) }"))
+    #expect(page.contains("let editing = mode == \"creating\""))
+    #expect(page.contains("if !editing { mode = data.l04GoalPending ? \"pending\" : \"normal\" }"))
+    #expect(page.contains("if !editing { mode = data.l04GoalPending ? \"pending\" : \"empty\" }"))
+    #expect(page.contains("guard listed.isEmpty, liveData == nil || liveGoals != nil else { return false }"))
+}
+
+/// 探索目标: 取消此目标 and 以原操作重试 send once, and a goal that left the list never makes another one the target.
+@Test func goalWritesAreSentOnce() throws {
+    let page = try l04Source("ToolsPages.swift", from: "struct GoalsPage", to: "struct AnniversaryPage")
+    #expect(page.contains("if let selectedGoalID { return goals.first(where: { $0.id == selectedGoalID }) }"))
+    #expect(page.contains("guard let goal = selectedGoal, cancelling == false else { return }"))
+    #expect(page.contains("guard retrying == false else { return }"))
+    #expect(page.contains("L04SpinButton(title: L04Copy.retryOriginal, loading: retrying)"))
+    let button = try l04Source("ToolsPages.swift", from: "struct L04SpinButton", to: "private struct L04SheetCloseKey")
+    #expect(button.contains("guard waits == false, enabled else { return }"))
+    #expect(button.contains("if CheinData.samplesAllowed { session.succeed() }"))
+}
+
+/// 探索目标: a date picked by hand turns the 本周 / 本月 / 30 天 chip off.
+@Test func goalPeriodChipFollowsTheDates() throws {
+    let sheet = try l04Source("ToolsPages.swift", from: "private var goalDateLayer", to: "private func detail(")
+    #expect(sheet.contains("period = -1"))
+}
+
+/// 导出: signed in from the page's own 登录, the page leaves the signed-out state.
+@Test func exportOpensAfterSignIn() throws {
+    let setUp = try l04Source("ToolsPages.swift", from: "private func setUpLive()", to: "private func apply(")
+    #expect(setUp.contains("} else if mode == \"signed-out\" {"))
+}
+
+/// 导出: one 准备导出 at a time, and the range cannot change under the request.
+@Test func exportPreparesOnce() throws {
+    let page = try l04Source("ToolsPages.swift", from: "struct ExportPage", to: "enum L04ExportFlow")
+    let prepare = try l04Source("ToolsPages.swift", from: "private func prepareLive(", to: "private var percent: Int")
+    #expect(prepare.contains("guard preparing == false else { return }"))
+    #expect(prepare.contains("preparing = true"))
+    #expect(prepare.contains("preparing = false"))
+    #expect(page.components(separatedBy: ".disabled(preparing)").count == 3)
+    #expect(page.contains("loading: preparing)"))
+}
+
+/// 导出 that fails half way keeps what was read (继续读取); a failed prepare is asked again by 重试.
+@Test func exportFailingHalfWayCanGoOn() throws {
+    #expect(L04ExportFlow.afterFailure("reading", total: 40) == "incomplete")
+    #expect(L04ExportFlow.afterFailure("reading", total: nil) == "error")
+    #expect(L04ExportFlow.afterFailure("reading", total: 0) == "error")
+    #expect(L04ExportFlow.afterFailure("normal", total: 40) == "error")
+    let page = try l04Source("ToolsPages.swift", from: "struct ExportPage", to: "enum L04ExportFlow")
+    #expect(page.contains("if let data = liveData { prepareLive(data) } else { mode = \"normal\" }"))
+    #expect(page.contains("await Task { @MainActor in await data.l04ReadExport() }.value"))
+}
