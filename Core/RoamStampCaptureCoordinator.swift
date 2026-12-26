@@ -63,6 +63,8 @@ public struct RoamStampPending: Codable, Equatable {
     /// RSTAMP-4: which step a `.failed` came from, so the page can say 图没传上去 vs 没存上 (MP citystamp).
     public enum FailedStep: Equatable { case upload, create }
     public private(set) var failedStep: FailedStep?
+    /// The server's sentence for the last create it refused; nil when it sent none a player can read (no Chinese text).
+    public private(set) var refusal: String?
     public private(set) var phase: Phase = .ready
     public private(set) var selection: RetainedSelectedImage?
     public private(set) var pending: RoamStampPending?
@@ -121,7 +123,7 @@ public struct RoamStampPending: Codable, Equatable {
     /// An explicit retry reuses the original URL/key, never uploads again or changes the key.
     public func create() async {
         guard canCreate, let pending else { return }
-        let ticket = generation; phase = .creating; changed?()
+        let ticket = generation; phase = .creating; refusal = nil; changed?()
         let sentBefore = maybeSent
         do {
             try storage.save(pending, scope: scope)
@@ -134,13 +136,18 @@ public struct RoamStampPending: Codable, Equatable {
         } catch let error as RetainedImageFailure {
             if ticket == generation {
                 // After a send without an answer a refusal ends the kept key only when its code proves there is no stamp.
-                if case .rejected(let code, _) = error, !sentBefore || Self.provesNotCreated.contains(code) {
+                if case .rejected(let code, let message) = error, !sentBefore || Self.provesNotCreated.contains(code) {
+                    refusal = Self.sentence(message)
                     do { try storage.clear(pending, scope: scope); self.pending = nil; maybeSent = false; phase = .failed; failedStep = .create }
                     catch { phase = .unknown }
                 } else { phase = .unknown }
             }
         } catch { if ticket == generation { phase = .unknown } }
         changed?()
+    }
+    private static func sentence(_ message: String?) -> String? {
+        guard let text = message?.trimmingCharacters(in: .whitespacesAndNewlines), GroupPollService.containsChinese(text) else { return nil }
+        return text
     }
     public func cancel() {
         generation += 1; uploads.clear(); selection = nil
@@ -149,6 +156,18 @@ public struct RoamStampPending: Codable, Equatable {
         else if phase != .unavailable { phase = .ready }
         changed?()
     }
+}
+
+/// Keeps the coordinator of one save, so its page can say why the server refused the create: `RoamStampSaver.Outcome`
+/// carries only the sentence of a refused upload.
+@MainActor public final class RoamStampRefusal {
+    private var last: RoamStampCaptureCoordinator?
+    public init() {}
+    public func keep(_ coordinator: RoamStampCaptureCoordinator?) -> RoamStampCaptureCoordinator? {
+        if let coordinator { last = coordinator }
+        return coordinator
+    }
+    public var sentence: String? { last?.refusal }
 }
 
 /// Page projection for the stamp camera. It does not register a route, mark a route live,

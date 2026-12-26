@@ -111,6 +111,7 @@ private func ids(_ answer: CheinLoad<L05JourneyStampPageLive>) -> [String]? {
 /// allin2-01: a refused stamp shows the server's sentence, and without one never claims a network fault.
 @MainActor @Test func aRefusedStampSaysWhy() {
     #expect(StampCameraPage.refusalLine(" 今天已经存过了 ").zh == "今天已经存过了")
+    #expect(StampCameraPage.refusalLine("今天已经存过了").en == "Not accepted. Your photo is kept.")
     #expect(StampCameraPage.refusalLine(nil).zh == "未通过，照片已保留")
     #expect(StampCameraPage.refusalLine("").en == "Not accepted. Your photo is kept.")
 }

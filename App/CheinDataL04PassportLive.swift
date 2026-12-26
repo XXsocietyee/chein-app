@@ -501,10 +501,11 @@ import L04Passport
         // Same 4:5 crop, resize and metadata strip as the old camera. A create without an answer is finished first with
         // its kept key, then this photo is sent (`RoamStampSaver`, shared with 集邮相机).
         let account = session.account?.id
+        let refusal = RoamStampRefusal()
         let outcome = await RoamStampSaver.shared.save(photo: jpeg, caption: line, make: { [weak session] in
             // Another account signed in while this save waited its turn: nothing is sent for it.
             guard let session, session.account?.id == account else { return nil }
-            return session.makeRoamStampCaptureCoordinator()
+            return refusal.keep(session.makeRoamStampCaptureCoordinator())
         }, render: { data in
             UIImage(data: data).flatMap { try? RoamStampPixelCrop.render($0) }
         })
@@ -514,7 +515,10 @@ import L04Passport
         case .signedOut: return .signedOut
         case .noAnswer: return .failed(message: cheinLiveText("chein.live.upload.offline"))
         case .unconfirmed: return .failed(message: cheinLiveText("chein.live.resultUnconfirmed"))
-        case .refused(let message): return .failed(message: message ?? cheinLiveText("chein.live.notAccepted"))
+        case .refused(let message):
+            // The server writes Chinese only: the English page keeps its own line.
+            let sentence: String? = cheinLiveIsChinese ? (message ?? refusal.sentence) : nil
+            return .failed(message: sentence ?? cheinLiveText("chein.live.notAccepted"))
         case .notStored: return .failed(message: Self.saveFailedText)
         }
     }

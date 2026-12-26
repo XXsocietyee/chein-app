@@ -154,7 +154,7 @@ private final class JournalUploadTransport: HTTPTransport {
 }
 
 @MainActor private final class StampSaverExecutor: RoamMediaMutationExecuting {
-    enum Reply { case created(Int), lost, refused, code(Int) }
+    enum Reply { case created(Int), lost, refused, code(Int), sentence(String?) }
     let enabled = true
     var scope: RetainedImageScope?
     var replies: [Reply] = []
@@ -167,6 +167,7 @@ private final class JournalUploadTransport: HTTPTransport {
         case .lost: throw URLError(.networkConnectionLost)
         case .refused: throw RetainedImageFailure.rejected(400, nil)
         case .code(let code): throw RetainedImageFailure.rejected(code, nil)
+        case .sentence(let text): throw RetainedImageFailure.rejected(500, text)
         }
     }
 }
@@ -282,6 +283,17 @@ private final class JournalUploadTransport: HTTPTransport {
         XCTAssertEqual(refused, .refused(message: nil))
         let next = try await save(RoamStampSaver(), photoA)
         XCTAssertEqual(next, .saved(id: 42))
+    }
+    /// allin3-02: the server's sentence for a refused create reaches the page; text no player can read does not.
+    func testARefusedCreateKeepsTheServersSentence() async throws {
+        for (sent, shown) in [(" 今天已经存过了 ", "今天已经存过了"), ("NullPointerException", nil), (nil, nil)] as [(String?, String?)] {
+            storage.values = [:]
+            executor.replies = [.sentence(sent)]
+            let refusal = RoamStampRefusal(), current = try scope()
+            let answer = await RoamStampSaver().save(photo: photoA, caption: "", make: { refusal.keep(try? self.coordinator(current)) },
+                                                     render: { _ in try? RetainedSelectedImage(jpeg: Data([255, 216, 255]), width: 4, height: 5) })
+            XCTAssertEqual(answer, .refused(message: nil)); XCTAssertEqual(refusal.sentence, shown)
+        }
     }
     func testTwoSavesAtOnceAreSentOneAfterTheOther() async throws {
         let saver = RoamStampSaver()

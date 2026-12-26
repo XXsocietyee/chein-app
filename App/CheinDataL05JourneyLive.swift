@@ -189,10 +189,11 @@ import L05Journey
         guard session.stampCameraEnabled else { return .unavailable }
         // Same 4:5 crop, resize and metadata strip as the old camera (RoamStampPixelCrop).
         let account = session.account?.id
+        let refusal = RoamStampRefusal()
         let outcome = await RoamStampSaver.shared.save(photo: jpeg, caption: caption, make: { [weak session] in
             // Another account signed in while this save waited its turn: nothing is sent for it.
             guard let session, session.account?.id == account else { return nil }
-            return session.makeRoamStampCaptureCoordinator()
+            return refusal.keep(session.makeRoamStampCaptureCoordinator())
         }, render: { data in
             UIImage(data: data).flatMap { try? RoamStampPixelCrop.render($0) }
         })
@@ -201,7 +202,7 @@ import L05Journey
         case .unavailable: return .unavailable
         case .noAnswer: return .noAnswer
         case .unconfirmed: return .unconfirmed
-        case .refused(let message): return .refused(message: message)
+        case .refused(let message): return .refused(message: message ?? refusal.sentence)
         case .signedOut: return .signedOut
         case .notStored: return .notStored
         }

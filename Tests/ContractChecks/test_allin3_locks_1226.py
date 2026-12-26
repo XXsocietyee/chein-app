@@ -31,5 +31,23 @@ class StampKey(unittest.TestCase):
         self.assertIn("maybeSent = true", start)
 
 
+class StampRefusal(unittest.TestCase):
+    def test_the_sentence_is_passed_on(self) -> None:
+        service = source("Core/RoamMediaMutationService.swift")
+        self.assertNotIn("rejected(envelope.code, nil)", service)
+        self.assertIn("rejected(envelope.code, sentence)", service)
+        for name in ("CheinDataL04PassportLive", "CheinDataL05JourneyLive"):
+            with self.subTest(name):
+                text = source(f"App/{name}.swift")
+                self.assertIn("refusal.keep(session.makeRoamStampCaptureCoordinator())", text)
+                self.assertIn("message ?? refusal.sentence", text)
+
+    def test_the_english_page_has_its_own_line(self) -> None:
+        line = between(source("CheinUI/Sources/L05Journey/AlbumStamps.swift"), "static func refusalLine(", "\n    }\n")
+        self.assertIn('en: "Not accepted. Your photo is kept.")', line)
+        self.assertNotIn("en: sentence", line)
+        self.assertIn("cheinLiveIsChinese ? (message ?? refusal.sentence) : nil", source("App/CheinDataL04PassportLive.swift"))
+
+
 if __name__ == "__main__":
     unittest.main()
