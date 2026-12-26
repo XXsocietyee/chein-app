@@ -146,6 +146,8 @@ enum L13Copy {
     static let waitingPay = CheinCopy(zh: "等待支付", en: "Awaiting payment")
     static let timeLeft = CheinCopy(zh: "剩余 14:32", en: "14:32 left")
     static let orderCancelled = CheinCopy(zh: "订单已取消", en: "Order canceled")
+    static let statusUnknown = CheinCopy(zh: "状态待确认", en: "Status pending")
+    static let statusUnknownLine = CheinCopy(zh: "下拉刷新查看最新状态", en: "Pull to refresh for the latest status")
     static let freeJoined = CheinCopy(zh: "免费报名成功", en: "Free sign-up successful")
     static let paidOk = CheinCopy(zh: "付款成功", en: "Payment successful")
     static let firstScan = CheinCopy(zh: "首次扫码成功", en: "First scan succeeded")
@@ -527,11 +529,11 @@ enum L13Copy {
     }
 
     static func peopleTicket(_ count: Int) -> CheinCopy {
-        CheinCopy(zh: "\(count) 人票", en: "\(count) tickets")
+        CheinCopy(zh: "\(count) 人票", en: count == 1 ? "1 ticket" : "\(count) tickets")
     }
 
     static func seatTitle(_ count: Int) -> CheinCopy {
-        CheinCopy(zh: "同行席位 · \(count) 人票", en: "Companion seats · \(count) tickets")
+        CheinCopy(zh: "同行席位 · \(count) 人票", en: count == 1 ? "Companion seats · 1 ticket" : "Companion seats · \(count) tickets")
     }
 
     static func teamOf(_ count: Int) -> CheinCopy {

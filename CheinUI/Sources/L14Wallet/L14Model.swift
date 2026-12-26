@@ -530,7 +530,7 @@ final class L14Session: ObservableObject {
     }
 
     func ordersLong(_ count: Int) -> String {
-        if lang == .en { return "\(count) orders" }
+        if lang == .en { return count == 1 ? "1 order" : "\(count) orders" }
         return "\(count) 笔订单"
     }
 
@@ -592,9 +592,10 @@ final class L14Session: ObservableObject {
     }
 
     func successMessage() -> String {
+        // "1 order", never "1 orders" (ordersLong).
         let countLine = lang == .en
-            ? "\(successCount) orders · invoice amount \(L14Money.full(successTotal))"
-            : "\(successCount) 笔订单 · 开票金额 \(L14Money.full(successTotal))"
+            ? "\(ordersLong(successCount)) · invoice amount \(L14Money.full(successTotal))"
+            : "\(ordersLong(successCount)) · 开票金额 \(L14Money.full(successTotal))"
         return countLine + "\n" + t(L14Copy.successDetail)
     }
 

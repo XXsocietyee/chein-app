@@ -274,7 +274,12 @@ struct RegistrationSheetView: View {
         .navigationDestination(isPresented: $showingParticipantSheet) { participantPickPage }
         // A matching order of 核对我的订单, pushed from page state (ui-3 review 12-24): read-only order detail.
         .navigationDestination(item: $uncertainOrderID) { id in
-            if let orderReader { ProfileOrderDetailView(id: id, reader: orderReader) }
+            // QA-557: the native order-detail (live page with cancel, refund and entry code); the old read-only
+            // detail only where no lane owns the page (previews, design fixtures).
+            if let orderReader {
+                CheinRoutedPage(id: "order-detail", params: ["id": String(id)]) { ProfileOrderDetailView(id: id, reader: orderReader) }
+                    .environment(\.cheinPushedPage, true)
+            }
         }
         .onChange(of: flow.identity) { _, _ in uncertainOrderID = nil }
         .onChange(of: flow.hasRetainedIntent) { _, retained in if !retained { uncertainOrderID = nil } }
@@ -2350,7 +2355,11 @@ private struct RegistrationOperationSections: View {
                 // One way to the order: the checked 查看订单 of the result group once it exists, else this link.
                 if let orderReader, flow.resultOrderDestination == nil {
                     NavigationLink {
-                        ProfileOrderDetailView(id: result.registrationID, reader: orderReader)
+                        // QA-557: 查看订单 opens the native order-detail, as 我的订单 does.
+                        CheinRoutedPage(id: "order-detail", params: ["id": String(result.registrationID)]) {
+                            ProfileOrderDetailView(id: result.registrationID, reader: orderReader)
+                        }
+                        .environment(\.cheinPushedPage, true)
                     } label: {
                         Text("registration.result.viewOrder")
                             .font(.chein(.body, weight: .semibold))
