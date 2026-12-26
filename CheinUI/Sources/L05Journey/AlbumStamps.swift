@@ -619,12 +619,12 @@ struct StampCameraPage: View {
     private var finder: some View {
         ZStack {
             if state == "cam-denied" || state == "cam-fail" || state == "cam-noset" {
-                CheinCityStamp.ground
+                faultGround
                 cameraFault
             } else if let blocked {
-                CheinCityStamp.ground
+                faultGround
                 VStack(spacing: CheinRadius.s) {
-                    L05Text(copy: blocked, style: .body, weight: .bold, align: .center)
+                    L05Text(copy: blocked, style: .subhead, weight: .bold, align: .center)
                     if L05JourneyLive.data?.l05IsSignedIn == false {
                         L05AlbPillButton(title: CheinCopy(zh: "去登录", en: "Sign in"), compact: true) {
                             l05.open(CheinLink.to("login"))
@@ -682,22 +682,30 @@ struct StampCameraPage: View {
         .clipShape(CheinRadius.continuous(CheinRadius.l))
     }
 
+    /// #111 on the black stage: the finder keeps its shape when there is no picture in it.
+    private var faultGround: some View {
+        ZStack {
+            CheinCityStamp.ground
+            CheinCityStamp.paper.opacity(0.067)
+        }
+    }
+
     @ViewBuilder
     private var cameraFault: some View {
         VStack(spacing: CheinRadius.s) {
             switch state {
             case "cam-denied":
-                L05Text(copy: CheinCopy(zh: "相机没有打开", en: "Camera didn’t open"), style: .body, weight: .bold, align: .center)
+                L05Text(copy: CheinCopy(zh: "相机没有打开", en: "Camera didn’t open"), style: .subhead, weight: .bold, align: .center)
                 L05Text(copy: CheinCopy(zh: "需要相机权限才能拍邮票", en: "Camera permission is needed to capture stamps"), style: .footnote, color: CheinColor.textSecondary, align: .center)
                 settingsButton
             case "cam-noset":
-                L05Text(copy: CheinCopy(zh: "相机没能启动", en: "The camera didn't start"), style: .body, weight: .bold, align: .center)
+                L05Text(copy: CheinCopy(zh: "相机没能启动", en: "The camera didn't start"), style: .subhead, weight: .bold, align: .center)
                 L05AlbPillButton(title: CheinCopy(zh: "重试", en: "Retry"), kind: .secondary, compact: true) {
                     checkLive()
                     state = "normal"
                 }
             default:
-                L05Text(copy: CheinCopy(zh: "相机没能启动", en: "The camera didn't start"), style: .body, weight: .bold, align: .center)
+                L05Text(copy: CheinCopy(zh: "相机没能启动", en: "The camera didn't start"), style: .subhead, weight: .bold, align: .center)
                 settingsButton
             }
         }
@@ -725,10 +733,12 @@ struct StampCameraPage: View {
                 L05Text(copy: detail, style: .caption, color: CheinColor.textSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            L05BusyButton(title: CheinCopy(zh: "重试", en: "Retry"), kind: .secondary) { state = "saving" }
+            L05AlbPillButton(title: CheinCopy(zh: "重试", en: "Retry"), kind: .secondary, compact: true) { state = "saving" }
                 .fixedSize()
         }
-        .padding(CheinRadius.s)
+        .padding(.horizontal, CheinRadius.s)
+        // The 36 pt button takes 44 pt of touch: 8 pt here is the approved 12 around it.
+        .padding(.vertical, CheinRadius.xs)
         .background(CheinColor.primaryText.opacity(0.75), in: CheinRadius.continuous(CheinRadius.s))
         .padding(CheinRadius.s)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
