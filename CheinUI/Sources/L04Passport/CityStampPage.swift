@@ -46,6 +46,8 @@ struct CityStampPage: View {
     @State private var ticket: L04LiveTicket?
     @State private var problem: CheinCopy?
     @State private var openedAt = Date()
+    /// The camera was opened from the note (重拍, or 投进信箱 without a photo): its ✕ goes back to the note, not off the page.
+    @State private var backToNote = false
 
     init(state: String, params: [String: String] = [:]) {
         self.state = state
@@ -76,6 +78,7 @@ struct CityStampPage: View {
             cameraOpen = false
             guard let taken else { return }
             shot = taken
+            backToNote = false
             // A new photo is a new stamp: the old one (if any) stays in the album, the next drop creates another.
             stampID = nil
             problem = nil
@@ -288,7 +291,7 @@ struct CityStampPage: View {
     }
 
     private var glassClose: some View {
-        L04Hit(haptic: .light) { session.pop() } label: {
+        L04Hit(haptic: .light) { closeCamera() } label: {
             // Reference: a 32 pt dark disc; the tap area stays 44 pt.
             Image(systemName: "xmark")
                 .font(.chein(.caption, weight: .bold))
@@ -894,7 +897,22 @@ struct CityStampPage: View {
     }
 
     private func retake() {
-        if live != nil { mode = "cam" } else { session.open(CheinLink.to("city-stamp"), state: "cam") }
+        if live != nil { openCameraFromNote() } else { session.open(CheinLink.to("city-stamp"), state: "cam") }
+    }
+
+    /// Live, the camera stands in the note's own page, so the written line and the last photo wait behind it.
+    private func openCameraFromNote() {
+        backToNote = true
+        mode = "cam"
+    }
+
+    private func closeCamera() {
+        guard backToNote else {
+            session.pop()
+            return
+        }
+        backToNote = false
+        mode = "normal"
     }
 
     private func dropIn() {
@@ -910,7 +928,7 @@ struct CityStampPage: View {
         }
         guard let shot else {
             session.say(L04Copy.shootFirst)
-            mode = "cam"
+            openCameraFromNote()
             return
         }
         guard mode != "sending" else { return }

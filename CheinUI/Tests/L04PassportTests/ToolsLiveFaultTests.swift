@@ -1,0 +1,23 @@
+import Foundation
+import Testing
+@testable import L04Passport
+
+/// Source guards and rules for the faults a player met with live data on 今日城市签, 探索目标, 导出 and 月度回顾 (12-26).
+private func l04Source(_ file: String, from start: String, to end: String) throws -> Substring {
+    let url = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Sources/L04Passport").appendingPathComponent(file)
+    let text = try String(contentsOf: url, encoding: .utf8)
+    let first = try #require(text.range(of: start), "\(start) is not in \(file)")
+    let last = try #require(text.range(of: end, range: first.upperBound..<text.endIndex), "\(end) is not in \(file)")
+    return text[first.lowerBound..<last.lowerBound]
+}
+
+/// 重拍 and 投进信箱 without a photo open the camera over the note: its ✕ returns there with the line still written.
+@Test func cityStampCameraReturnsToTheNote() throws {
+    let camera = try l04Source("CityStampPage.swift", from: "private func retake()", to: "private func dropIn()")
+    #expect(camera.contains("if live != nil { openCameraFromNote() }"))
+    #expect(camera.contains("guard backToNote else {"))
+    let drop = try l04Source("CityStampPage.swift", from: "private func dropIn()", to: "private func sendLive(")
+    #expect(drop.contains("openCameraFromNote()"))
+}
