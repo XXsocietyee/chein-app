@@ -436,16 +436,26 @@ private struct CheinSystemPopup: ViewModifier {
     let cancel: String?
     let showsCancel: Bool
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     func body(content: Content) -> some View {
         if kind == .alert {
             content.alert(title ?? "", isPresented: $isPresented) { buttons } message: { messageText }
         } else {
+            // QA-564: on iOS 26 the dialog is a narrow bubble at its control; at the accessibility text sizes its words
+            // break after two characters. There the same choices are a sheet over the whole width.
             content.confirmationDialog(
                 title ?? "",
-                isPresented: $isPresented,
+                isPresented: Binding(get: { isPresented && !typeSize.isAccessibilitySize }, set: { isPresented = $0 }),
                 titleVisibility: (title ?? "").isEmpty ? .hidden : .visible
             ) { buttons } message: { messageText }
+            .modifier(CheinLargeTextActions(
+                title: title,
+                message: message,
+                isPresented: $isPresented,
+                actions: actions,
+                cancel: cancel ?? CheinCopy(zh: "取消", en: "Cancel").text(lang)
+            ))
         }
     }
 
@@ -462,6 +472,81 @@ private struct CheinSystemPopup: ViewModifier {
         if let message, !message.isEmpty {
             Text(message)
         }
+    }
+}
+
+/// B at the accessibility text sizes: a system list in a sheet, with the title, the message, every choice and Cancel.
+/// A choice runs when the sheet has left the screen, so it can open the next menu, alert or sheet.
+private struct CheinLargeTextActions: ViewModifier {
+    let title: String?
+    let message: String?
+    @Binding var isPresented: Bool
+    let actions: [CheinPopupAction]
+    let cancel: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var open = false
+    @State private var chosen: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: isPresented && typeSize.isAccessibilitySize, initial: true) { _, wanted in
+                open = wanted
+            }
+            .sheet(isPresented: $open, onDismiss: finish) {
+                List {
+                    Section {
+                        // By place: a page that draws again makes new actions with new ids.
+                        ForEach(Array(actions.enumerated()), id: \.offset) { _, item in
+                            Button(role: item.role == .destructive ? .destructive : nil) {
+                                guard chosen == nil else { return }
+                                chosen = item.action
+                                open = false
+                            } label: {
+                                Text(item.title)
+                                    .foregroundStyle(item.role == .destructive ? CheinColor.destructive : CheinColor.textPrimary)
+                                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                            }
+                        }
+                    } header: {
+                        header
+                    }
+                    Section {
+                        Button(role: .cancel) { open = false } label: {
+                            Text(cancel)
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                        }
+                    }
+                }
+                .cheinPresentation(.medium)
+            }
+    }
+
+    @ViewBuilder
+    private var header: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            if let title, !title.isEmpty {
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            if let message, !message.isEmpty {
+                Text(message)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+            }
+        }
+        .textCase(nil)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func finish() {
+        let action = chosen
+        chosen = nil
+        action?()
+        // Only now: a hosted menu leaves the page as soon as it is told that its pop-up is closed.
+        if isPresented { isPresented = false }
     }
 }
 
