@@ -21,6 +21,8 @@ ED = "CheinUI/Sources/L18Publish/TopicEditorScreen.swift"
 SEND = "App/CheinDataL18TopicSendLive.swift"
 PUB = "CheinUI/Sources/L18Publish/PublishActivityScreen.swift"
 KITS = "CheinUI/Sources/L20Play/Kits.swift"
+PLAY = "App/PlayExperienceView.swift"
+CLUB = "CheinUI/Sources/L08Clubs/ClubDetail.swift"
 
 PROOFS = [
     ("QA-479", f"{L}.ThemeDraftsKeepTheirText.test_qa_479_an_own_draft_in_edit_mode_is_saved_not_sent_to_review",
@@ -52,6 +54,48 @@ PROOFS = [
      [(PUB, r"\n\s*\.task \{ await reloadTemplates\(\) \}", "", 1)]),
     ("QA-465", f"{L}.PublishFormKeepsWhatWasMade.test_qa_465_the_stored_cover_is_drawn_from_its_address",
      [(PUB, r"(\} else \{\n\s*)L18LivePicture\(path: path\)(\n\s*\}\n\s*#else\n\s*)L18LivePicture\(path: path\)", r"\1CheinPicture(path)\2CheinPicture(path)", 1)]),
+    ("QA-197", f"{F}.SignInAndRestore.test_qa_197_the_home_waits_for_the_session_instead_of_failing",
+     [("App/CheinDataL01FrameLive.swift", r"\n\s*if session\?\.restorationFinished == false \{ return \.loading \}", "", 1)]),
+    ("QA-197", f"{F}.SignInAndRestore.test_qa_197_the_home_waits_for_the_session_instead_of_failing",
+     [("App/CheinDataL01FrameLive.swift", r"return Self\.homeLoadIsCancelled\(error\) \? \.loading : \.failed\(message: \"\"\)", 'return .failed(message: "")', 1)]),
+    ("QA-205", f"{F}.SignInAndRestore.test_qa_205_only_a_locked_keychain_keeps_the_restore_alert",
+     [("App/SessionRestorationRetrySection.swift", r"if case \.status\(let status\) = storage \{ return status == errSecInteractionNotAllowed \}", "if case .status = storage { return true }", 1)]),
+    ("QA-205", f"{F}.SignInAndRestore.test_qa_205_only_a_locked_keychain_keeps_the_restore_alert",
+     [("App/AppSession.swift", r"\n\s*if SessionRestorationRetryPolicy\.isUnreadableKeychainAtLaunch\(error\) \{ return \}", "", 1)]),
+    ("QA-230", f"{F}.SignInAndRestore.test_qa_230_a_guest_reader_is_signed_out_not_unconfigured",
+     [("App/AppSession.swift", r"MessagingSessionReader\(service: account == nil \? messagingService : nil,", "MessagingSessionReader(service: nil,", 1)]),
+    ("QA-212", f"{F}.SignInAndRestore.test_qa_212_213_214_a_guest_is_asked_to_sign_in",
+     [("App/ClubHomeView.swift", r"accessibilityPrefix: \"club\.home\", requiresSignIn: true, ", 'accessibilityPrefix: "club.home", ', 1)]),
+    ("QA-213", f"{F}.SignInAndRestore.test_qa_212_213_214_a_guest_is_asked_to_sign_in",
+     [("App/SquareBrowserView.swift", r" && \(communityGate != nil \|\| reader\.isSignedIn\)", "", 1)]),
+    ("QA-214", f"{F}.SignInAndRestore.test_qa_212_213_214_a_guest_is_asked_to_sign_in",
+     [("App/MPReviewedPageScreen.swift", r"\"pages/publish/activity/index\", ", "", 1)]),
+    ("QA-486", f"{F}.PublishAnEvent.test_qa_486_editing_an_event_skips_the_new_event_precheck",
+     [(PUB, r"if !isEdit \{\n(\s*let access = await data\.l18ActivityAccess\(\)\n\s*guard access == \.allowed else \{ return applyAccess\(access\) \}\n)\s*\}\n", r"\1", 1)]),
+    ("QA-486", f"{F}.PublishAnEvent.test_qa_486_editing_an_event_skips_the_new_event_precheck",
+     [(PUB, r"pushPage\(\"my-projects\"\)", 'pushPage("club-apply")', 1)]),
+    ("QA-466", f"{F}.PublishAnEvent.test_qa_466_the_ticket_step_has_done_and_no_publish_over_the_keyboard",
+     [(PUB, r"if !\(index == 2 && pad\.wrappedValue != nil\) \{ stepDock\(index, pad\) \}", "stepDock(index, pad)", 1)]),
+    ("QA-466", f"{F}.PublishAnEvent.test_qa_466_the_ticket_step_has_done_and_no_publish_over_the_keyboard",
+     [(PUB, r"\n\s*UIApplication\.shared\.sendAction\(#selector\(UIResponder\.resignFirstResponder\)[^\n]*", "", 1)]),
+    ("QA-474", f"{F}.PublishAnEvent.test_qa_474_a_publish_page_from_a_link_has_one_way_out",
+     [("App/NativeEntryLandingView.swift", r"if !pageLeaves \{ ToolbarItem\(placement: \.cancellationAction\)", "if true { ToolbarItem(placement: .cancellationAction)", 1)]),
+    ("QA-474", f"{F}.PublishAnEvent.test_qa_474_a_publish_page_from_a_link_has_one_way_out",
+     [("App/SessionPublishingModesView.swift", r"\n\s*\.preference\(key: NativeEntryPageLeaves\.self, value: true\)", "", 1)]),
+    ("QA-455", f"{F}.PlayARun.test_qa_455_story_routes_never_wait_for_a_title_card",
+     [(PLAY, r"guard !NativeR2Flags\.storyFlow,\n\s*let topicID, topicID > 0, !PlayThemeTitleCardMemory", "guard let topicID, topicID > 0, !PlayThemeTitleCardMemory", 1)]),
+    ("QA-457", f"{F}.PlayARun.test_qa_457_the_result_follows_the_last_stop_opened_from_the_map",
+     [(PLAY, r"finishShownFor = model\.identity\n.*?guard showRouteMap else \{ finishScreen = true; return \}\n.*?if model\.identity == finished \{ finishScreen = true \}\n\s*\}", "finishShownFor = model.identity; finishScreen = true", 1)]),
+    ("QA-450", f"{F}.PlayARun.test_qa_450_a_wrong_answer_stands_beside_submit_without_the_recovery_row",
+     [(PLAY, r"if wrongAnswer == nil, (!arrivalToldHere, )?let state = model\.submitRecovery", r"if \1let state = model.submitRecovery", 1)]),
+    ("QA-057", f"{F}.ClubChatAndReports.test_qa_057_191_open_channel_goes_to_the_live_group_chat_for_members",
+     [(CLUB, r"(Button \{\n\s*)openChannel\(\)", r'\1go("channel", params: ["sel": L08DtLane.channel(for: club.id), "from": "club"])', 1)]),
+    ("QA-191", f"{F}.ClubChatAndReports.test_qa_057_191_open_channel_goes_to_the_live_group_chat_for_members",
+     [("Core/ReleaseReviewedRouteAdmission.swift", r"\n\s*\"POST /api/club/chat\",", "", 1)]),
+    ("QA-165", f"{F}.ClubChatAndReports.test_qa_165_no_report_reason_is_chosen_for_the_reporter",
+     [("App/UGCSafetyComponents.swift", r"if let picked = selectedReason, !loaded\.reasons\.contains\(picked\) \{\n(\s*)selectedReason = nil", r"if selectedReason == nil {\n\1selectedReason = loaded.reasons.first", 1)]),
+    ("QA-165", f"{F}.ClubChatAndReports.test_qa_165_no_report_reason_is_chosen_for_the_reporter",
+     [("App/ReleaseReviewedRouteAdmission.swift".replace("App/", "Core/"), r"\n\s*\"POST /api/community-trust/reports/submit\",", "", 1)]),
 ]
 
 
