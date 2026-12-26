@@ -708,8 +708,13 @@ enum L17ProjOps {
                 return opened
             case "audit": return action
             case "off", "on", "delete": return writes ? action : nil
-            // 取消活动 (a refund): only where the writer may send it (signed in, China, reviewed host, refund switch).
-            case "cancel": return cancel && kind == "activity" ? action : nil
+            // 取消活动: only where it may be sent (signed in, China, reviewed host, refund switch). QA-558: the event page
+            // cancels it. Its form reads who would be refunded, asks for the reason, and names no refund on a free event.
+            case "cancel":
+                guard cancel, kind == "activity" else { return nil }
+                var opened: L17ProjAction = action
+                opened.run = { session.wrappedValue.go("activity-detail", params: ["id": String(serverID), "cancel": "1"]) }
+                return opened
             default: return nil
             }
         }
