@@ -120,6 +120,13 @@ enum L03RoamLiveContract {
     #expect(place.merchantID == nil)
     #expect(place.published)
     #expect(place.checkIn == .plain)
+    #expect(place.photos.isEmpty)
+    let pictured = L03LivePlaceDetail(
+        id: 42, name: "外白渡桥", merchantName: nil, address: nil, description: nil, tags: [], challengeTitle: nil,
+        completed: false, pendingRedeem: false, favourited: false, rating: nil, latitude: nil, longitude: nil,
+        photos: [plain, photo]
+    )
+    #expect(pictured.photos == [photo])
 }
 
 /// The 核销码 entries open citynode-code only with the app's live code source and a real node id.

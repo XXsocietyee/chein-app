@@ -36,12 +36,15 @@ public struct L03LivePlaceDetail: Equatable, Sendable {
     public let closed: Bool
     /// How a visit is checked (`validationMethod`, `photoRequired`, the quiz, `radiusM`).
     public let checkIn: L03CheckInRule
+    /// The place's own photos (https), the first is the hero; empty for a shop, whose photos come with the shop.
+    public let photos: [URL]
 
     public init(
         id: Int, name: String, merchantName: String?, address: String?, description: String?, tags: [String],
         challengeTitle: String?, completed: Bool, pendingRedeem: Bool, favourited: Bool, rating: String?,
         latitude: Double?, longitude: Double?, merchantID: Int? = nil, published: Bool = true,
-        checkIn: L03CheckInRule = .plain, ratingCount: Int? = nil, closed: Bool = false
+        checkIn: L03CheckInRule = .plain, ratingCount: Int? = nil, closed: Bool = false,
+        photos: [URL] = []
     ) {
         self.id = id
         self.name = name
@@ -61,6 +64,7 @@ public struct L03LivePlaceDetail: Equatable, Sendable {
         self.published = published
         self.closed = closed
         self.checkIn = checkIn
+        self.photos = photos.filter { $0.scheme?.lowercased() == "https" }
     }
 
     public var located: Bool { latitude != nil && longitude != nil }
