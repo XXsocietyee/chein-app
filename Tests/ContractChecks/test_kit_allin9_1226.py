@@ -132,5 +132,13 @@ class PlayRowValue(RowValue):
         self.assertStacks(part("CheinDesign/CheinPlaySkin.swift", "public struct CheinPaperRowLabel"), "valueText", " valueText.fixedSize() }")
 
 
+class SealRowValue(RowValue):
+    def test_row(self):
+        row = part("CheinDesign/CheinSealKit.swift", "public struct CheinSealList")
+        self.assertStacks(row, "valueText(row)", " valueText(row).lineLimit(1).layoutPriority(1) }")
+        self.assertEqual(row.count(".lineLimit(typeSize.isAccessibilitySize ? nil : 1)"), 2)
+        self.assertLess(row.index(".cheinBarText()"), row.index(".frame(width: 30, height: 30)"))
+
+
 if __name__ == "__main__":
     unittest.main()

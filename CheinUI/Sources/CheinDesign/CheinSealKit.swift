@@ -291,6 +291,7 @@ public struct CheinSealRowModel: Identifiable {
 /// `.a1-list`: an inset card of `.a1-row`s with hairlines inset past the leading media.
 public struct CheinSealList: View {
     let rows: [CheinSealRowModel]
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(_ rows: [CheinSealRowModel]) {
         self.rows = rows
@@ -320,6 +321,7 @@ public struct CheinSealList: View {
             case .icon(let symbol, let tint):
                 Image(systemName: symbol)
                     .font(.chein(.subhead, weight: .semibold))
+                    .cheinBarText()
                     .foregroundStyle(Color.white)
                     .frame(width: 30, height: 30)
                     .background(tint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -337,22 +339,19 @@ public struct CheinSealList: View {
                 Text(verbatim: row.title)
                     .font(.chein(.body, weight: row.dense ? .regular : .semibold))
                     .foregroundStyle(CheinSealTone.ink)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 if let subtitle = row.subtitle {
                     subtitle
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinSealTone.ink2)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 }
+                // Beside the title there is no room for a value at accessibility sizes.
+                if typeSize.isAccessibilitySize { valueText(row) }
             }
+            .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let value = row.value {
-                Text(verbatim: value)
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinSealTone.ink2)
-                    .lineLimit(1)
-                    .layoutPriority(1)
-            }
+            if !typeSize.isAccessibilitySize { valueText(row).lineLimit(1).layoutPriority(1) }
             Image(systemName: "chevron.right")
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinSealTone.ink3.opacity(0.8))
@@ -362,6 +361,14 @@ public struct CheinSealList: View {
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, minHeight: row.dense ? CheinSealMetric.denseRow : CheinSealMetric.row, alignment: .leading)
         .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private func valueText(_ row: CheinSealRowModel) -> some View {
+        if let value = row.value {
+            Text(verbatim: value)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinSealTone.ink2)
+        }
     }
 }
 
