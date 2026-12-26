@@ -92,6 +92,75 @@ import L11Checkout
         XCTAssertNil(zeroValue.topicID)
     }
 
+    /// u3-allin14: 主理人 opens the first collaborator's page (MP `goUserInfo`); no member id leaves the row a label.
+    func testHostRowCarriesTheFirstCollaboratorsMemberID() throws {
+        guard case .loaded(let value) = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: false, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(value.hostMemberID, "77")
+        let noID = #"{"id":7,"name":"活动","collaboratorsList":[{"id":1,"memberNickname":"阿城"}]}"#
+        guard case .loaded(let bare) = L11CheckoutLive.activityRead(try access(noID), signedIn: false, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(bare.host, "阿城")
+        XCTAssertNil(bare.hostMemberID)
+    }
+
+    /// u3-allin14: the review rows of `api/activity/info` reach the page; a blocked author's row stays out.
+    func testReviewRowsComeFromTheReadAndBlockedAuthorsStayOut() throws {
+        let json = #"{"id":7,"name":"活动","averageRating":4.5,"commentCount":2,"commentList":[{"memberNickname":"甲","createTime":"2026-12-20","rating":5,"contents":"好"},{"memberNickname":"乙","rating":3,"contents":"一般"}]}"#
+        guard case .loaded(let value) = L11CheckoutLive.activityRead(try access(json), signedIn: false, merchant: false, now: now, locale: zh,
+                                                                    hidesAuthor: { $0 == "乙" })
+        else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(value.rating, "4.5")
+        XCTAssertEqual(value.reviewCount, 2)
+        XCTAssertEqual(value.reviews.map(\.author), ["甲"])
+        XCTAssertEqual(value.reviews.first?.rating, 5)
+        XCTAssertEqual(value.reviews.first?.when, "2026-12-20")
+    }
+
+    /// u3-allin14: a cancelled event keeps its reason; a viewer with an order is led to the orders.
+    func testCancelledEventCarriesReasonAndTheWayToTheOrder() throws {
+        XCTAssertEqual(L11CheckoutLive.activityRead(.cancelled(canViewOwnOrders: true), signedIn: true, merchant: false, now: now, locale: zh),
+                       .cancelledWithOrder)
+        let json = #"{"id":7,"name":"活动","isSignUp":1,"cancelTime":"2026-12-19 10:00:00","cancelReason":"场地临时封闭"}"#
+        guard case .loaded(let mine) = L11CheckoutLive.activityRead(try access(json), signedIn: true, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(mine.stage, .cancelled)
+        XCTAssertEqual(mine.cancelReason, "场地临时封闭")
+        XCTAssertTrue(mine.hasOwnOrder)
+        guard case .loaded(let guest) = L11CheckoutLive.activityRead(try access(json), signedIn: false, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertFalse(guest.hasOwnOrder)
+        guard case .loaded(let open) = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: true, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertNil(open.cancelReason)
+    }
+
+    /// u3-allin14: a ticket's own text and 报名截止 reach the page; missing ones draw nothing.
+    func testTicketDescriptionAndDeadline() throws {
+        let json = activityJSON.replacingOccurrences(of: #""name":"标准票","#, with: #""name":"标准票","description":"含一杯热饮","#)
+        guard case .loaded(let value) = L11CheckoutLive.activityRead(try access(json), signedIn: false, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(value.tickets.first?.detail, "含一杯热饮")
+        XCTAssertTrue(value.tickets.first?.deadline?.contains("18:00") ?? false)
+        let bare = L11CheckoutLive.activityRead(try access(#"{"id":7,"name":"票","omsTicketList":[{"id":9,"name":"票"}]}"#),
+                                               signedIn: false, merchant: false, now: now, locale: zh)
+        guard case .loaded(let plain) = bare else { return XCTFail("Expected loaded") }
+        XCTAssertNil(plain.tickets.first?.detail)
+        XCTAssertNil(plain.tickets.first?.deadline)
+    }
+
+    /// u3-allin14: 关联玩法模板 from `memberTemplateList`; a row without a positive id stays a label.
+    func testLinkedPlayTemplates() throws {
+        let json = #"{"id":7,"name":"活动","memberTemplateList":[{"id":12,"title":"寻光","players":"4-6人","duration":60},{"id":0,"title":"无编号"},{"id":3}]}"#
+        guard case .loaded(let value) = L11CheckoutLive.activityRead(try access(json), signedIn: false, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(value.plays.map(\.title), ["寻光", "无编号"])
+        XCTAssertEqual(value.plays.first?.templateID, "12")
+        XCTAssertEqual(value.plays.first?.players, "4-6")
+        XCTAssertEqual(value.plays.first?.minutes, 60)
+        XCTAssertNil(value.plays.last?.templateID)
+    }
+
     func testSignedInViewerGetsTheExistingSignUpFlowAndEndedOrFullAreHonest() throws {
         let open = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: true, merchant: false, now: now, locale: zh, paymentOpen: true)
         guard case .loaded(let value) = open else { return XCTFail("Expected loaded") }
