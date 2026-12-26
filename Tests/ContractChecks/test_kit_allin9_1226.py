@@ -200,5 +200,13 @@ class InfoSheet(unittest.TestCase):
         self.assertIn("ScrollView { content }", sheet[sheet.index("if typeSize.isAccessibilitySize {"):sheet.index("} else {")])
 
 
+class ConfirmCard(unittest.TestCase):
+    def test_the_value_is_not_cut_and_the_card_scrolls(self):
+        card = part("CheinDesign/CheinFormKit.swift", "private struct CheinConfirmCardModifier")
+        self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : 1)", card)
+        self.assertIn("ScrollView { card }", card)
+        self.assertIn("CheinLargeText.line(typeSize, spacing: 10)", card)
+
+
 if __name__ == "__main__":
     unittest.main()

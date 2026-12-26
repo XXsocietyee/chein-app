@@ -1807,6 +1807,7 @@ extension View {
 private struct CheinConfirmCardModifier: ViewModifier {
     @Environment(\.cheinPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Binding var isPresented: Bool
     let spec: CheinConfirmSpec
@@ -1821,11 +1822,23 @@ private struct CheinConfirmCardModifier: ViewModifier {
                         .onTapGesture { isPresented = false }
                         .accessibilityHidden(true)
                         .transition(.opacity)
-                    card
+                    fittedCard
                         .transition(reduceMotion ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
                 }
             }
             .animation(CheinMotion.pop, value: isPresented)
+        }
+    }
+
+    /// At the accessibility sizes the card may be taller than the page: then it scrolls.
+    @ViewBuilder private var fittedCard: some View {
+        if typeSize.isAccessibilitySize {
+            ViewThatFits(in: .vertical) {
+                card
+                ScrollView { card }
+            }
+        } else {
+            card
         }
     }
 
@@ -1834,20 +1847,20 @@ private struct CheinConfirmCardModifier: ViewModifier {
             Text(spec.title)
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(palette.textSecondary)
-            HStack(spacing: 10) {
+            CheinLargeText.line(typeSize, spacing: 10) {
                 if let badge = spec.badge {
                     Text(badge)
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(palette.textSecondary)
                         .frame(minWidth: 28, minHeight: 28)
-                        .background(palette.secondaryButton, in: Circle())
+                        .background(palette.secondaryButton, in: typeSize.isAccessibilitySize ? AnyShape(Capsule()) : AnyShape(Circle()))
                 }
                 Text(spec.value)
                     .font(.chein(.title1, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(palette.textPrimary)
                     .minimumScaleFactor(0.6)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             }
             .padding(.top, 4)
             .padding(.bottom, 2)
