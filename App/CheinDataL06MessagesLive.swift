@@ -1678,8 +1678,35 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             let reviewTask: Int? = IMReviewAuditDetail.hidesDetail(cardTitle: card.title) ? nil : task
             return U3ChatLiveCard(kind: .other, title: card.title ?? "", lines: [card.subtitle, card.meta].compactMap { $0 }, topicID: nil,
                                   target: open.flatMap { liveTarget($0) }, followUp: card.result?.followUp, taskNumber: task,
-                                  broadcastID: card.broadcastID, reviewTask: reviewTask)
+                                  broadcastID: card.broadcastID, reviewTask: reviewTask, buttons: buttons(message))
         }
+    }
+
+    /// MP chat `genericButtons` (index.js `_decorateRows`): each button of a system generic card whose own `action`
+    /// names a page (`IMSystemCardTarget.genericAction` with its index), in the server's order, with its text. A card
+    /// with a `result` (a review record) has none; a button without a usable action is left out.
+    static func buttons(_ message: MessagingMessage) -> [U3ChatLiveButton] {
+        guard message.senderID == 0, message.type == 3, let raw = message.extraJSON, let bytes = raw.data(using: .utf8),
+              var object = (try? JSONSerialization.jsonObject(with: bytes)) as? [String: Any],
+              let rows = object["buttons"] as? [[String: Any]], !rows.isEmpty else { return [] }
+        // The MP reads a card without `cardType` as generic.
+        let kind: String = (object["cardType"] as? String) ?? ""
+        if kind.isEmpty { object["cardType"] = "generic" }
+        var out: [U3ChatLiveButton] = []
+        for index in rows.indices {
+            guard let action = IMSystemCardTarget.genericAction(senderID: "0", messageType: "3", card: object, buttonIndex: index),
+                  let open = action.open else { continue }
+            let target: U3ChatLiveTarget
+            switch open {
+            case .activity(let id): target = .activity(id)
+            case .topic(let id): target = .topic(id)
+            case .squarePost(let id): target = .post(id)
+            case .couponWallet: target = .couponWallet
+            }
+            let text: String = (rows[index]["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            out.append(U3ChatLiveButton(title: text, target: target))
+        }
+        return out
     }
 
     private static func poll(_ owner: GroupPollCoordinator, messageID: Int, accountID: Int) -> U3ChatLivePoll? {

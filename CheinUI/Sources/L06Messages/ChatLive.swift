@@ -279,7 +279,37 @@ extension L06ChatView {
             session.go("post-detail", context: ["post": String(id)], zoom: true)
         case .ticketWallet:
             session.go("ticket-wallet", zoom: true)
+        case .couponWallet:
+            session.go("coupon-wallet", zoom: true)
         }
+    }
+
+    /// The page id a card target opens (what `openTarget` goes to).
+    nonisolated static func page(_ target: U3ChatLiveTarget) -> String {
+        switch target {
+        case .activity: return "activity-detail"
+        case .topic: return "topic-detail"
+        case .post: return "post-detail"
+        case .ticketWallet: return "ticket-wallet"
+        case .couponWallet: return "coupon-wallet"
+        }
+    }
+
+    /// A card's buttons whose page this build opens; the others are not drawn (MP draws only buttons with a target).
+    static func openableButtons(_ buttons: [U3ChatLiveButton], canOpen: (String) -> Bool = { CheinRoute.canOpen($0) }) -> [U3ChatLiveButton] {
+        buttons.filter { (button: U3ChatLiveButton) -> Bool in canOpen(page(button.target)) }
+    }
+
+    /// The server's button text; without one the MP's own 查看详情.
+    nonisolated static func buttonTitle(_ button: U3ChatLiveButton) -> CheinCopy {
+        let text: String = button.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? CheinCopy(zh: "查看详情", en: "View details") : CheinCopy(zh: text, en: text)
+    }
+
+    /// One button of a system card: counts the notice's click as the card does (MP `_openCardTarget`), then opens.
+    func openButton(_ button: U3ChatLiveButton, bubble: L06Bubble) {
+        if let broadcast = bubble.noticeID { live.noticeOpened(broadcast) }
+        openTarget(button.target)
     }
 
     /// A picture at its place in the chat: a real one has its own proportions once it is read.

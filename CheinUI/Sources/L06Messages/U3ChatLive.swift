@@ -82,6 +82,20 @@ public enum U3ChatLiveTarget: Sendable, Equatable {
     case topic(Int)
     case post(Int)
     case ticketWallet
+    /// The player's coupons: only as the target of a card's own button (MP `/subpackageMember/coupon-wallet/index`).
+    case couponWallet
+}
+
+/// One answer button of a system card (MP `genericButtons`): the server's own text and the page it opens. A button
+/// whose action names no page the app knows is not made at all.
+public struct U3ChatLiveButton: Sendable, Equatable {
+    public let title: String
+    public let target: U3ChatLiveTarget
+
+    public init(title: String, target: U3ChatLiveTarget) {
+        self.title = title
+        self.target = target
+    }
 }
 
 public struct U3ChatLiveCard: Sendable, Equatable {
@@ -104,10 +118,13 @@ public struct U3ChatLiveCard: Sendable, Equatable {
     /// The review task whose current record 查看生成时记录 reads (`GET api/audit/{taskId}/detail`); nil = no such button
     /// (no task, or a card the record is not for, such as the one to the reported side).
     public let reviewTask: Int?
+    /// The card's own answer buttons, in the server's order (MP `genericButtons`); empty = none.
+    public let buttons: [U3ChatLiveButton]
 
     public init(kind: Kind, title: String, lines: [String], topicID: Int?, cover: URL? = nil, stops: Int? = nil,
                 target: U3ChatLiveTarget? = nil, followUp: String? = nil, taskNumber: Int? = nil, broadcastID: Int? = nil,
-                reviewTask: Int? = nil) {
+                reviewTask: Int? = nil, buttons: [U3ChatLiveButton] = []) {
+        self.buttons = buttons
         self.reviewTask = reviewTask.flatMap { $0 > 0 ? $0 : nil }
         self.kind = kind
         self.title = title
@@ -1840,6 +1857,7 @@ final class U3ChatLiveStore: ObservableObject {
                 bubble.opens = card.target
                 bubble.noticeID = card.broadcastID
                 bubble.reviewTask = card.reviewTask
+                bubble.buttons = card.buttons
                 // Row 7 of server-notices-1226: the card row's own second line says what to do next and the task number.
                 if let next = nextStep(card) {
                     // The row splits its detail at the first line break, so the server's own text keeps none.

@@ -1657,3 +1657,31 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(L06ChatView.reviewFailureLine("无权查看该审批记录", retry: false) == CheinCopy(zh: "无权查看该审批记录", en: "This record can't be read."))
     #expect(L06ChatView.reviewFailureLine("java.lang.Exception", retry: true).zh == "网络异常，审核记录没有加载")
 }
+
+// allin15-chat (parity "Messages" rank 6): a system card's own buttons reach the row in the server's order, each with
+// its page; only buttons whose page opens are drawn, and a button without text says 查看详情.
+@MainActor
+@Test func aSystemCardKeepsItsOwnButtonsAndDrawsOnlyThoseThatOpen() {
+    let buttons: [U3ChatLiveButton] = [
+        U3ChatLiveButton(title: "我的优惠券", target: .couponWallet),
+        U3ChatLiveButton(title: "", target: .activity(5))
+    ]
+    let card = U3ChatLiveCard(kind: .other, title: "优惠券到账", lines: [], topicID: nil, broadcastID: 91, buttons: buttons)
+    let bubble = U3ChatLiveStore.bubble(U3ChatLiveMessage(id: 80, sender: U3ChatLiveSender(id: 0, name: "", isMe: false),
+                                                          body: .card(card), sentAt: nil), conversationID: 1, kind: .system)
+    #expect(bubble.buttons == buttons)
+    #expect(bubble.noticeID == 91)
+    let plain = U3ChatLiveCard(kind: .other, title: "通知", lines: [], topicID: nil)
+    #expect(U3ChatLiveStore.bubble(U3ChatLiveMessage(id: 81, sender: peer, body: .card(plain), sentAt: nil), conversationID: 1, kind: .direct).buttons.isEmpty)
+
+    #expect(L06ChatView.page(.couponWallet) == "coupon-wallet")
+    #expect(L06ChatView.page(.ticketWallet) == "ticket-wallet")
+    #expect(L06ChatView.page(.activity(5)) == "activity-detail")
+    #expect(L06ChatView.page(.topic(5)) == "topic-detail")
+    #expect(L06ChatView.page(.post(5)) == "post-detail")
+    let open: [U3ChatLiveButton] = L06ChatView.openableButtons(buttons, canOpen: { (page: String) -> Bool in page == "activity-detail" })
+    #expect(open == [buttons[1]])
+    #expect(L06ChatView.openableButtons(buttons, canOpen: { (_: String) -> Bool in false }).isEmpty)
+    #expect(L06ChatView.buttonTitle(buttons[0]) == CheinCopy(zh: "我的优惠券", en: "我的优惠券"))
+    #expect(L06ChatView.buttonTitle(buttons[1]) == CheinCopy(zh: "查看详情", en: "View details"))
+}
