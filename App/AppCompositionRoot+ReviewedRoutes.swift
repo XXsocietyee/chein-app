@@ -72,6 +72,11 @@ enum ReviewedOrientOfficialRoute {
         // 官方活动邀约 (MP pages/activity/official-inbox/index.js:62): the signed-in member's own party inbox, also the
         // read-back of its accept / decline / withdraw (`OfficialActionProductionApproval.readPaths`). Exact path, no query.
         if exact("api/official/v2/party-inbox") { return parts.query == nil }
+        // 我发布的 · 全部触达数据 (MP official-mine/index.js:162): the publisher's own notice stats, one positive id, no query.
+        let stats = baseURL.appendingPathComponent("api/official/broadcast").path + "/"
+        if parts.path.hasPrefix(stats), parts.path.hasSuffix("/stats"), parts.query == nil, sameOrigin(url, baseURL) {
+            return positive(String(parts.path.dropFirst(stats.count).dropLast("/stats".count)))
+        }
         return false
     }
 

@@ -132,6 +132,90 @@ final class L11OfficialOpsLive: L11OfficialOpsData {
         }
     }
 
+    /// `GET api/official/my-published` (MP pages/activity/official-mine/index.js:203).
+    func published() async -> L11OpsRead<L11OpsPublished> {
+        guard let session, session.account != nil else { return .signedOut }
+        do {
+            return .loaded(Self.published(try await session.officialEventReader.myPublished()))
+        } catch {
+            return Self.readFailure(error)
+        }
+    }
+
+    /// `GET api/official/broadcast/{id}/stats` (MP official-mine `openBroadcastStats`); no sentence is a failed read.
+    func noticeReach(id: Int) async -> L11OpsRead<L11LiveCopy> {
+        guard let session, session.account != nil else { return .signedOut }
+        do {
+            let stats = try await session.officialEventReader.broadcastStats(id: id)
+            guard let zh = stats.presentedSummaryLine(locale: Locale(identifier: "zh-Hans")),
+                  let en = stats.presentedSummaryLine(locale: Locale(identifier: "en")) else { return .failed(nil) }
+            return .loaded(L11LiveCopy(zh: zh, en: en))
+        } catch {
+            return Self.readFailure(error)
+        }
+    }
+
+    /// MP official-mine `_decoEvent` / `_decoBc`: 未命名官方活动, 未命名官方通知, `—` for a missing city, mode or audience.
+    nonisolated static func published(_ value: OfficialPublished) -> L11OpsPublished {
+        let events = value.events.filter { $0.id > 0 }.map { event -> L11OpsPublished.Event in
+            let category = OfficialPublishedPresentation.categorySuffix(event.category) ?? ""
+            let city = nonBlank(event.city) ?? "—"
+            return L11OpsPublished.Event(id: event.id, title: nonBlank(event.title) ?? "未命名官方活动",
+                                         meta: L11LiveCopy(zh: city + category, en: city + category),
+                                         status: ownerStatus(event.status))
+        }
+        let notices = value.broadcasts.filter { $0.id > 0 }.map { item -> L11OpsPublished.Notice in
+            let reached = item.reach ?? 0
+            return L11OpsPublished.Notice(id: item.id, title: nonBlank(item.title) ?? "未命名官方通知", line: noticeLine(item.facts),
+                                          status: noticeStatus(item.facts?.status), sent: item.facts?.status == .sent,
+                                          reach: L11LiveCopy(zh: "站内触达 \(reached) 人", en: "In-app reach \(reached)"))
+        }
+        return L11OpsPublished(events: events, notices: notices)
+    }
+
+    /// `activityStatusText(status, 'owner')`, the words of `OfficialPublishedPresentation.ownerStatusKey`.
+    nonisolated static func ownerStatus(_ status: Int?) -> L11LiveCopy {
+        switch status {
+        case 0?: return L11LiveCopy(zh: "草稿", en: "Draft")
+        case 1?: return L11LiveCopy(zh: "待发布", en: "Pending release")
+        case 2?: return L11LiveCopy(zh: "报名中", en: "Registration open")
+        case 3?: return L11LiveCopy(zh: "进行中", en: "In progress")
+        case 4?: return L11LiveCopy(zh: "结算中", en: "Settling")
+        case 5?, 6?: return L11LiveCopy(zh: "已结束", en: "Ended")
+        case 9?: return L11LiveCopy(zh: "已下线", en: "Taken offline")
+        default: return L11LiveCopy(zh: "状态待确认", en: "Status to be confirmed")
+        }
+    }
+
+    /// MP `BC_ST`.
+    nonisolated static func noticeStatus(_ status: OfficialPublishedBroadcastFacts.Status?) -> L11LiveCopy {
+        switch status {
+        case .draft?: return L11LiveCopy(zh: "草稿", en: "Draft")
+        case .pending?: return L11LiveCopy(zh: "待发", en: "Scheduled")
+        case .sent?: return L11LiveCopy(zh: "已发", en: "Sent")
+        case .withdrawn?: return L11LiveCopy(zh: "已撤", en: "Withdrawn")
+        case .unknown?, nil: return L11LiveCopy(zh: "状态待确认", en: "Status to be confirmed")
+        }
+    }
+
+    /// MP `{{_mode}} · 发给 {{_aud}} · {{_city}}`.
+    nonisolated static func noticeLine(_ facts: OfficialPublishedBroadcastFacts?) -> L11LiveCopy {
+        let zhNames: [OfficialAudience: String] = [.player: "玩家", .club: "俱乐部", .merchant: "商家"]
+        let enNames: [OfficialAudience: String] = [.player: "players", .club: "clubs", .merchant: "merchants"]
+        let audience = facts?.audience
+        let zhAudience = audience.map { $0.compactMap { zhNames[$0] }.joined(separator: " / ") } ?? "—"
+        let enAudience = audience.map { $0.compactMap { enNames[$0] }.joined(separator: " / ") } ?? "—"
+        let city = facts?.city ?? "—"
+        let zhMode: String
+        let enMode: String
+        switch facts?.mode {
+        case .together?: zhMode = "一起发"; enMode = "One message"
+        case .separate?: zhMode = "分开发"; enMode = "Per audience"
+        case .unknown?, nil: zhMode = "—"; enMode = "—"
+        }
+        return L11LiveCopy(zh: zhMode + " · 发给 " + zhAudience + " · " + city, en: enMode + " · to " + enAudience + " · " + city)
+    }
+
     nonisolated static func readFailure<Value>(_ error: Error) -> L11OpsRead<Value> {
         if error as? APIError == .unauthorized { return .signedOut }
         switch error as? OfficialReadFailure {

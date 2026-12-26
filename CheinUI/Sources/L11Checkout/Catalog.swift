@@ -230,6 +230,8 @@ struct L11Page: View {
     var id: String
     var state: String = "normal"
     var params: [String: String] = [:]
+    /// Set on the live official-ops pages: an event they open is the routed live page, never the sample detail.
+    @Environment(\.l11OfficialOps) private var officialLive
 
     var body: some View {
         page
@@ -243,6 +245,8 @@ struct L11Page: View {
         switch id {
         case "activity-detail":
             ActivityDetailView(store: store)
+        case "official-detail" where officialLive != nil:
+            L11ExternalPage(store: store, id: id, state: state, params: params)
         case "official-detail":
             OfficialDetailView(store: store)
         case "checkout":

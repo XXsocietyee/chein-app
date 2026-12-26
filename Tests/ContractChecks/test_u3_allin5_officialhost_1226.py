@@ -75,5 +75,50 @@ class InboxIsLive(unittest.TestCase):
         self.assertIn('CheinCopy(zh: "结果待确认", en: "Not confirmed yet")', inbox)
 
 
+class MineIsLive(unittest.TestCase):
+    def setUp(self) -> None:
+        self.catalog = read(L11 / "Catalog.swift")
+        self.ops = read(L11 / "L11OfficialOps.swift")
+        self.data = read(L11 / "OfficialOpsLive.swift")
+        self.registry = read(ROOT / "App/CheinDataLiveRegistry.swift")
+        self.routes = read(ROOT / "App/AppCompositionRoot+ReviewedRoutes.swift")
+        self.mine = section(self.ops, "struct OfficialMineView: View {", "// MARK: - official-organizer")
+
+    def test_mine_is_served_live(self) -> None:
+        self.assertIn('["official-inbox", "official-mine"]', section(self.data, "public enum L11OfficialLive", "}\n"))
+        self.assertIn("if let record, live != nil {", self.mine)
+        self.assertIn("let read = await live.published()", self.mine)
+        self.assertIn('case .noAccess:\n            livePhase = "no-permission"', self.mine)
+
+    def test_an_event_opens_the_live_detail_not_the_sample(self) -> None:
+        rows = section(self.mine, "@ViewBuilder private func liveEvents", "@ViewBuilder private func liveNotices")
+        self.assertIn('store.go("official-detail", params: ["id": String(event.id)])', rows)
+        page = section(self.catalog, "private var page: some View {", "default:")
+        live = page.index('case "official-detail" where officialLive != nil:\n            L11ExternalPage(')
+        self.assertLess(live, page.index('case "official-detail":\n            OfficialDetailView(store: store)'))
+
+    def test_reach_is_read_once_per_tap_and_recover_is_not_drawn(self) -> None:
+        card = section(self.mine, "private func liveNoticeCard", "private func reachLine")
+        self.assertIn("readReach(notice.id)", card)
+        self.assertIn(".disabled(busy)", card)
+        self.assertNotIn("安全恢复原投递", card)
+        read_reach = section(self.mine, "private func readReach(_ id: Int) {", "\n    }\n")
+        self.assertIn("guard let live, !reachReading.contains(id) else { return }", read_reach)
+        self.assertIn('L11ServerSentence.shown(sentence, lang, zh: "复盘没读到"', read_reach)
+
+    def test_release_admits_exactly_the_stats_read(self) -> None:
+        read_rule = section(self.routes, "private static func acceptsRead(url: URL, parts: URLComponents, baseURL: URL) -> Bool {",
+                            "private static func acceptsHostCancel")
+        self.assertIn('parts.path.hasSuffix("/stats"), parts.query == nil, sameOrigin(url, baseURL)', read_rule)
+        self.assertIn('positive(String(parts.path.dropFirst(stats.count).dropLast("/stats".count)))', read_rule)
+        self.assertNotIn("recover", read_rule)
+
+    def test_adapter_uses_the_mini_program_fallbacks(self) -> None:
+        mapping = section(self.registry, "nonisolated static func published(_ value: OfficialPublished)", "\n    }\n")
+        self.assertIn('"未命名官方活动"', mapping)
+        self.assertIn('"未命名官方通知"', mapping)
+        self.assertIn('nonBlank(event.city) ?? "—"', mapping)
+
+
 if __name__ == "__main__":
     unittest.main()

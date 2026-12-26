@@ -705,8 +705,20 @@ struct OfficialMineView: View {
     @State private var shown = ""
     @State private var confirm: L11Confirm?
     @State private var reach: L11Broadcast.ID?
+    // Live page (`L11OfficialOpsData.published`): the server's record and each notice's reach read.
+    @Environment(\.l11OfficialOps) private var live
+    @State private var livePhase = "loading"
+    @State private var record: L11OpsPublished?
+    @State private var liveError: String?
+    @State private var reading = false
+    @State private var reachLines: [Int: L11LiveCopy] = [:]
+    @State private var reachFailures: [Int: String] = [:]
+    @State private var reachReading: Set<Int> = []
 
-    private var current: String { shown.isEmpty ? state : shown }
+    private var current: String {
+        if live != nil { return reading && record != nil ? "refreshing" : livePhase }
+        return shown.isEmpty ? state : shown
+    }
     private var emptyLists: Bool { current == "empty" }
 
     var body: some View {
@@ -718,24 +730,163 @@ struct OfficialMineView: View {
                 case "no-permission":
                     L11OpsNoAccess(title: CheinCopy(zh: "无官方发布权限", en: "No official publishing access"))
                 case "error":
-                    L11OpsError(title: CheinCopy(zh: "发布记录加载失败", en: "Couldn’t load your posts")) { shown = "normal" }
+                    L11OpsError(title: CheinCopy(zh: "发布记录加载失败", en: "Couldn’t load your posts"), detail: errorDetail) {
+                        if live != nil { Task { await load() } } else { shown = "normal" }
+                    }
+                case "signed-out":
+                    L11Status(systemImage: "person.fill", title: CheinCopy(zh: "登录后查看", en: "Sign in to continue").text(lang),
+                              actionTitle: CheinCopy(zh: "登录", en: "Sign in").text(lang)) { store.go("login") }
                 case "empty":
                     L11Status(seal: "发", title: CheinCopy(zh: "还没有发布记录", en: "Nothing published yet").text(lang),
                               actionTitle: CheinCopy(zh: "发布活动", en: "Publish an event").text(lang)) { store.go("publish-activity") }
                 default:
                     if current == "refreshing" { L11OpsSync(copy: CheinCopy(zh: "正在更新发布记录…", en: "Updating your publishing…")) }
-                    events
-                    broadcasts
+                    if let record, live != nil {
+                        liveEvents(record.events)
+                        liveNotices(record.notices)
+                    } else {
+                        events
+                        broadcasts
+                    }
                 }
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .refreshable { shown = "normal" }
+        .refreshable {
+            if live != nil { await load() } else { shown = "normal" }
+        }
+        .task { await load() }
+        .onAppear {
+            // Back from 登录: the page reads again (mini-program onShow).
+            if live != nil, livePhase == "signed-out", live?.isSignedIn == true { Task { await load() } }
+        }
         .background(CheinPaper.ground.ignoresSafeArea())
         .l11OpsNav(L11Official.title("official-mine"), lang: lang, isRoot: store.path.isEmpty) { store.pop() }
         .l11Confirm($confirm, lang: lang)
         .sheet(item: Binding(get: { reach.map { L11ReachID(id: $0) } }, set: { reach = $0?.id })) { item in
             reachSheet(L11Broadcast.fixtures.first { $0.id == item.id } ?? L11Broadcast.fixtures[0])
+        }
+    }
+
+    private var errorDetail: CheinCopy? {
+        guard live != nil else { return nil }
+        let line = L11ServerSentence.shown(liveError, lang, zh: "网络异常，请重试", en: "Network error. Please try again")
+        return CheinCopy(zh: line, en: line)
+    }
+
+    /// `GET api/official/my-published`. A failed read keeps what is shown (mini-program `hasLoaded`); the server's
+    /// refusal (无官方发布权限) is its own state.
+    private func load() async {
+        guard let live, !reading else { return }
+        guard live.isSignedIn else { livePhase = "signed-out"; return }
+        if record == nil { livePhase = "loading" }
+        reading = true
+        let read = await live.published()
+        reading = false
+        switch read {
+        case .loaded(let value):
+            record = value
+            livePhase = "normal"
+            reachLines = [:]
+            reachFailures = [:]
+        case .signedOut:
+            livePhase = "signed-out"
+        case .noAccess:
+            livePhase = "no-permission"
+        case .failed(let sentence):
+            if record == nil {
+                liveError = sentence
+                livePhase = "error"
+            } else {
+                store.toast(L11ServerSentence.shown(sentence, lang, zh: "发布记录加载失败", en: "Couldn’t load your posts"), haptic: .warning)
+            }
+        }
+    }
+
+    /// 我发起的活动: a row opens the event's live page (mini-program `openEvent`).
+    @ViewBuilder private func liveEvents(_ rows: [L11OpsPublished.Event]) -> some View {
+        L11OpsHeader(title: CheinCopy(zh: "我发起的活动", en: "Events I started"), trailing: String(rows.count))
+        if rows.isEmpty {
+            CheinPaperUnavailable(symbol: "calendar", title: CheinCopy(zh: "还没发过活动", en: "No events yet").text(lang))
+        } else {
+            L11OpsCard {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, event in
+                    CheinPaperRow(event.title, subtitle: event.meta.text(lang), separator: index == 0 ? nil : 72,
+                                  action: { store.go("official-detail", params: ["id": String(event.id)]) },
+                                  lead: { CheinPaperLeadIcon("calendar", tint: CheinPaper.ink, size: 44) }) {
+                        CheinPaperDot(event.status.text(lang), color: CheinPaper.ink3)
+                    }
+                }
+            }
+        }
+    }
+
+    /// 我发的通知: the list's reach line; 全部触达数据 reads the notice's stats and shows them in place (`openBroadcastStats`).
+    @ViewBuilder private func liveNotices(_ rows: [L11OpsPublished.Notice]) -> some View {
+        L11OpsHeader(title: CheinCopy(zh: "我发的通知", en: "Notices I sent"), trailing: String(rows.count))
+        if rows.isEmpty {
+            CheinPaperUnavailable(symbol: "bell", title: CheinCopy(zh: "还没发过通知", en: "No notices yet").text(lang))
+        } else {
+            VStack(spacing: CheinRadius.s) {
+                ForEach(rows) { notice in liveNoticeCard(notice) }
+            }
+        }
+    }
+
+    private func liveNoticeCard(_ notice: L11OpsPublished.Notice) -> some View {
+        let busy = reachReading.contains(notice.id)
+        return L11OpsCard {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                HStack(alignment: .top, spacing: CheinRadius.s) {
+                    CheinPaperLeadIcon("megaphone.fill", tint: CheinPaper.ink, size: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: notice.title).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinPaper.ink)
+                        Text(notice.line.text(lang)).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    CheinPaperDot(notice.status.text(lang), color: notice.sent ? CheinPaper.jade : CheinPaper.warn)
+                }
+                Text(verbatim: reachLine(notice, busy: busy)).font(.chein(.footnote)).foregroundStyle(CheinPaper.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button { readReach(notice.id) } label: {
+                    Label(CheinCopy(zh: "全部触达数据", en: "All reach data").text(lang), systemImage: "info.circle")
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinPaper.ink2)
+                        .frame(minHeight: 32)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(CheinPressStyle(.row))
+                .disabled(busy)
+            }
+            .padding(CheinSpace.side)
+        }
+    }
+
+    private func reachLine(_ notice: L11OpsPublished.Notice, busy: Bool) -> String {
+        if busy { return CheinCopy(zh: "正在读取复盘…", en: "Reading the reach…").text(lang) }
+        if let failure = reachFailures[notice.id] { return failure }
+        return (reachLines[notice.id] ?? notice.reach).text(lang)
+    }
+
+    /// One read per tap; a failed read says so with the server's sentence when it may be shown, and a tap reads again.
+    private func readReach(_ id: Int) {
+        guard let live, !reachReading.contains(id) else { return }
+        reachReading.insert(id)
+        reachFailures[id] = nil
+        Task { @MainActor in
+            let read = await live.noticeReach(id: id)
+            reachReading.remove(id)
+            switch read {
+            case .loaded(let line):
+                reachLines[id] = line
+            case .signedOut:
+                livePhase = "signed-out"
+            case .noAccess:
+                reachFailures[id] = CheinCopy(zh: "复盘没读到，点一下重试", en: "Couldn’t read the reach. Tap to try again").text(lang)
+            case .failed(let sentence):
+                let head = L11ServerSentence.shown(sentence, lang, zh: "复盘没读到", en: "Couldn’t read the reach")
+                reachFailures[id] = head + CheinCopy(zh: "，点一下重试", en: ". Tap to try again").text(lang)
+            }
         }
     }
 

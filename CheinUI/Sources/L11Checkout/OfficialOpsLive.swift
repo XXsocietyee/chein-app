@@ -69,6 +69,50 @@ public enum L11OpsWrite: Sendable, Equatable {
     case signedOut
 }
 
+/// 我发布的: the events and notices of `GET api/official/my-published`, as the mini-program writes them.
+public struct L11OpsPublished: Sendable, Equatable {
+    public struct Event: Identifiable, Sendable, Equatable {
+        public let id: Int
+        public let title: String
+        /// City and category (`城市待确认` when the server sent no city).
+        public let meta: L11LiveCopy
+        /// The owner's status (`activityStatusText(status, 'owner')`).
+        public let status: L11LiveCopy
+        public init(id: Int, title: String, meta: L11LiveCopy, status: L11LiveCopy) {
+            self.id = id
+            self.title = title
+            self.meta = meta
+            self.status = status
+        }
+    }
+
+    public struct Notice: Identifiable, Sendable, Equatable {
+        public let id: Int
+        public let title: String
+        /// `一起发 · 发给 玩家 / 商家 · 杭州`.
+        public let line: L11LiveCopy
+        public let status: L11LiveCopy
+        public let sent: Bool
+        /// `站内触达 N 人` from the list; the full reach is read on a tap.
+        public let reach: L11LiveCopy
+        public init(id: Int, title: String, line: L11LiveCopy, status: L11LiveCopy, sent: Bool, reach: L11LiveCopy) {
+            self.id = id
+            self.title = title
+            self.line = line
+            self.status = status
+            self.sent = sent
+            self.reach = reach
+        }
+    }
+
+    public let events: [Event]
+    public let notices: [Notice]
+    public init(events: [Event], notices: [Notice]) {
+        self.events = events
+        self.notices = notices
+    }
+}
+
 @MainActor
 public protocol L11OfficialOpsData: AnyObject {
     var isSignedIn: Bool { get }
@@ -76,6 +120,9 @@ public protocol L11OfficialOpsData: AnyObject {
     /// One tap, one request: the coordinator keeps a durable lock per party, so a second reply for an unconfirmed one is
     /// never sent (it answers `.unconfirmed`).
     func respond(_ invite: L11OpsInvite, _ action: L11OpsResponse) async -> L11OpsWrite
+    func published() async -> L11OpsRead<L11OpsPublished>
+    /// `GET api/official/broadcast/{id}/stats`: the notice's reach line (`站内触达 N 人 · 点击 M 人` or the delivery counts).
+    func noticeReach(id: Int) async -> L11OpsRead<L11LiveCopy>
 }
 
 private struct L11OfficialOpsKey: EnvironmentKey {
@@ -92,7 +139,7 @@ extension EnvironmentValues {
 
 /// Which official-ops pages read the server in this build; the others keep their unavailable state.
 public enum L11OfficialLive {
-    public static let pageIDs: Set<String> = ["official-inbox"]
+    public static let pageIDs: Set<String> = ["official-inbox", "official-mine"]
     public static func serves(_ pageID: String) -> Bool { pageIDs.contains(pageID) }
 }
 
