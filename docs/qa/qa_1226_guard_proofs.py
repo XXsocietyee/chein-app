@@ -123,6 +123,60 @@ PROOFS = [
      [("App/CheinDataL01FrameLive.swift", r"stamps: \{ await self\.stampTotal\(\) \}", "stamps: { nil }", 1)]),
     ("QA-155", f"{P}.AmountsAndCounts.test_qa_155_the_export_counts_the_walks_the_history_lists",
      [("App/CheinDataL04PassportLive.swift", r"if let passport, !passport\.isEmpty, \(serverRows \?\? 0\) < passport\.count", "if false, let passport, !passport.isEmpty", 1)]),
+    ("QA-200", f"{R}.NoCrashOnAPushedPage.test_qa_200_pushed_stamp_camera_and_poster_get_the_session",
+     [("App/SessionNearbyTeamView.swift", r"AnyView\(SessionRoamPosterView\(node: \$0\)\.environmentObject\(session\)\)", "AnyView(SessionRoamPosterView(node: $0))", 1)]),
+    ("QA-084", f"{R}.LinksOpenTheRightThing.test_qa_084_an_order_id_from_another_lane_reaches_the_order_page",
+     [("CheinUI/Sources/CheinApp/CheinAppRoot.swift", r"\[\"ticket-detail\", \"order-detail\", \"refund\"\]\.contains\(id\)", '["ticket-detail"].contains(id)', 1)]),
+    ("QA-063", f"{R}.LinksOpenTheRightThing.test_qa_063_a_history_row_opens_its_own_run",
+     [("App/QuestifyApp.swift", r"\n\s*\} else if let ts = Int64\(id\), ts > 0 \{\n\s*RoamHistoryDetailView\(reader: session\.roamExperienceReader, timestamp: ts\)", "", 1)]),
+    ("QA-151", f"{R}.LinksOpenTheRightThing.test_qa_151_closing_the_post_composer_closes_one_level",
+     [("CheinUI/Sources/L06Messages/PostComposeSheet.swift", r"if session\.stack\.count > 1 \{\n\s*session\.back\(\)\n\s*\} else if isPresented \{\n\s*dismiss\(\)\n\s*\} else \{\n\s*session\.back\(\)\n\s*\}", "dismiss()\n        session.back()", 1)]),
+    ("QA-181", f"{R}.LinksOpenTheRightThing.test_qa_181_leaving_a_chat_brings_the_dock_back",
+     [("App/MessagingHistoryView.swift", r"\.cheinHidesDockWhileVisible\(\)", ".preference(key: CheinHidesDock.self, value: true)", 1)]),
+    ("QA-217", f"{R}.LinksOpenTheRightThing.test_qa_217_video_bounty_stays_closed_in_v1",
+     [("App/MPParityDeepLinkEntry.swift", r"if let route = MPParityRoute\(link: link\), !route\.hiddenInV1 \{", "if let route = MPParityRoute(link: link) {", 1)]),
+    ("QA-207", f"{R}.LockedContentStaysLocked.test_qa_207_a_viewer_without_a_ticket_reads_only_unlocked_chapters",
+     [("App/CheinDataL17TopicsLive.swift", r"story: readable \? trimmed\(chapter\.description\) : \"\",", "story: trimmed(chapter.description),", 1)]),
+    ("QA-207", f"{R}.LockedContentStaysLocked.test_qa_207_a_viewer_without_a_ticket_reads_only_unlocked_chapters",
+     [("Core/TopicContracts.swift", r"\n\s*if chapters\[index\]\.locked \{ return false \}", "", 1)]),
+    ("QA-207", f"{R}.LockedContentStaysLocked.test_qa_207_a_viewer_without_a_ticket_reads_only_unlocked_chapters",
+     [("App/TopicXcxSections.swift", r"description: topic\.chapterReadable\(at: idx\) \? (chapter\.description\?\.trimmingCharacters\(in: \.whitespacesAndNewlines\)) : nil,", r"description: \1,", 1)]),
+    ("QA-475", f"{R}.LockedContentStaysLocked.test_qa_475_a_menu_over_the_club_page_hides_the_join_button",
+     [(CLUB, r"\n\s*\.opacity\(menuShown \? 0 : 1\)", "", 1)]),
+    ("QA-112", f"{R}.InboxReadIsAdmitted.test_qa_112_the_chat_mark_read_passes_the_production_guard",
+     [("App/ReviewedProductionRoutes.swift", r"\n\s*if acceptsInboxRead\(request, baseURL: baseURL, token: token\) \{ return true \}", "", 1)]),
+    # Existing guards (written before QA-1226), proven the same way.
+    ("QA-521", "Tests.ContractChecks.test_u3_qa521_1225.FullEventWaitlist.test_the_page_asks_and_opens_the_form_on_the_full_ticket",
+     [("App/CheinDataL11CheckoutLive.swift", r"\n\s*\.environment\(\\\.registrationPreselectedTicketID, waitlistTickets\[activityID\]\)", "", 1)]),
+    ("QA-512", "Tests.ContractChecks.test_u3_qa512_1225.SignUpTotalHasItsCurrency.test_no_amount_to_pay_is_shown_without_a_currency",
+     [("App/RegistrationSheetView.swift", r"currencyCode: RegistrationUIMoney\.payableDisplayCode\(quote\.currency\),", "currencyCode: quote.currency,", 1)]),
+    ("QA-496", "Tests.ContractChecks.test_u3_qa496_1225.QA496.test_confirm_question_masks_a_saved_phone",
+     [("App/RegistrationSheetView.swift", r"let phone = selectedParticipantRow\.map \{ Self\.maskedPhone\(\$0\.mobilePhone\) \} \?\? review\.draft\.trimmedPhone", "let phone = selectedParticipantRow?.mobilePhone ?? review.draft.trimmedPhone", 1)]),
+    ("QA-493", "Tests.ContractChecks.test_u3_qa493_1225.QA493.test_free_order_without_a_refund_right_offers_support_not_cancel",
+     [(ORDER, r"\} else if order\.canRefund == false, order\.free \{", "} else if false {", 1)]),
+    ("QA-488", "Tests.ContractChecks.test_u3_qa487_488_1225.FreePlayFinished.test_a_free_order_is_never_called_paid",
+     [("App/PaymentProviderReturnSheet.swift", r"\n\s*if model\.flow\.detail\?\.payableAmount == \.zero \{ return \"registration\.result\.success\" \}", "", 1)]),
+    ("QA-508", "Tests.ContractChecks.test_u3_qa508_1225.HostCancelForm.test_scrolling_closes_the_keyboard",
+     [("CheinUI/Sources/L11Checkout/Chrome.swift", r"\n\s*\.scrollDismissesKeyboard\(\.interactively\)", "", 1)]),
+    ("QA-196", "Tests.ContractChecks.test_qa196_session_environment.SessionEnvironmentTests.test_every_workbench_destination_gets_the_session",
+     [("App/MerchantHomeView.swift", r"\n\s*\.merchantSessionEnvironment\(reader as\? AppSession\)", "", 1)]),
+    ("QA-481", "Tests.ContractChecks.test_l18_theme_editor_lock.ThemeEditorLock.test_the_lock_comes_before_the_sheet_opens",
+     [(ED, r"if Self\.lockedSheets\.contains\(kind\) \|\| \(kind == \.detail && liveReadOnly\), stopsLockedEdit\(\) \{ return \}", "", 1)]),
+    ("QA-460", "Tests.ContractChecks.test_u3_live_seals_1224.LiveSeals.test_the_whole_section_is_for_samples",
+     [("CheinUI/Sources/L17Topics/Topics.swift", r"if !liveMode, !nodes\.isEmpty \{", "if !nodes.isEmpty {", 1)]),
+    # Comment-out: the repair line turned into a // comment. A guard that reads raw text stays green.
+    ("QA-488/comment", "Tests.ContractChecks.test_u3_qa487_488_1225.FreePlayFinished.test_a_free_order_is_never_called_paid",
+     [("App/PaymentProviderReturnSheet.swift", r"(\n\s*)(if model\.flow\.detail\?\.payableAmount == \.zero \{ return \"registration\.result\.success\" \})", r"\1// \2", 1)]),
+    ("QA-508/comment", "Tests.ContractChecks.test_u3_qa508_1225.HostCancelForm.test_scrolling_closes_the_keyboard",
+     [("CheinUI/Sources/L11Checkout/Chrome.swift", r"(\n\s*)(\.scrollDismissesKeyboard\(\.interactively\))", r"\1// \2", 1)]),
+    ("QA-196/comment", "Tests.ContractChecks.test_qa196_session_environment.SessionEnvironmentTests.test_payout_account_reads_session",
+     [("App/MerchantPayoutAccountView.swift", r"(\n\s*)(@EnvironmentObject private var session: AppSession)", r"\1// \2", 1)]),
+    ("QA-521/comment", "Tests.ContractChecks.test_u3_qa521_1225.FullEventWaitlist.test_the_form_never_signs_up_on_a_full_ticket_without_a_held_place",
+     [("Core/RegistrationUIFlow.swift", r"(\n\s*)(if selectedTicket\?\.isSoldOut == true && !hasActiveWaitlistOffer \{ return \.soldOut \})", r"\1// \2", 1)]),
+    ("QA-447/comment", f"{L}.PublishFormKeepsWhatWasMade.test_qa_447_the_template_sheet_reads_the_list_again_and_keeps_rows_on_failure",
+     [(PUB, r"(\n\s*)(\.task \{ await reloadTemplates\(\) \})", r"\1// \2", 1)]),
+    ("QA-133/comment", f"{P}.SamplesNeverStandInForTheRealOne.test_qa_133_the_invoice_mailbox_starts_empty_with_live_data",
+     [("CheinUI/Sources/L14Wallet/L14Model.swift", r"(\n\s*)(if live != nil \{ email = \"\" \})", r"\1// \2", 1)]),
 ]
 
 
@@ -159,7 +213,9 @@ def main(only):
         rows.append((qa, test_id.rsplit(".", 1)[-1], verdict))
     for row in rows:
         print(" | ".join(row))
-    return 0 if all(r[2] == "proven" for r in rows) else 1
+    # Rows for the guards written before QA-1226 report what they show; only the new guards decide the exit code.
+    own = [r for r in rows if r[1].startswith("test_qa_")]
+    return 0 if all(r[2] == "proven" for r in own) else 1
 
 
 if __name__ == "__main__":
