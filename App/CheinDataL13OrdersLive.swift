@@ -19,6 +19,8 @@ final class L13OrdersLive: L13OrdersData {
     private weak var session: AppSession?
     private var lifecycle: OrderLifecycleCoordinator?
     private var lifecycleIdentity: ProfileReadIdentity?
+    /// The server's answer to the last refund per order that came back done (memory only).
+    private var receipts: [String: L13RefundReceipt] = [:]
 
     init(session: AppSession) {
         self.session = session
@@ -90,12 +92,35 @@ final class L13OrdersLive: L13OrdersData {
         await runLifecycle(.refund, id: id)
     }
 
-    /// load (fresh `info`) → local review → confirm, the same steps the old detail's review sheet takes.
-    private func runLifecycle(_ action: OrderLifecycleAction, id: String) async -> L13WriteResult {
+    func refundOrder(id: String, expecting: L13RefundQuote?) async -> L13WriteResult {
+        await runLifecycle(.refund, id: id, expecting: expecting)
+    }
+
+    /// `api/registration/info` read fresh through the lifecycle coordinator (the same read the refund sends after),
+    /// so what the page shows is what the server states now. Opening it also lets the coordinator free an old lock.
+    func refundQuote(id: String) async -> CheinLoad<L13RefundQuote> {
+        guard let coordinator = currentLifecycle() else { return .failed(message: L13LiveText.unavailable) }
+        guard let number = Int(id), number > 0 else { return .failed(message: L13LiveText.unavailable) }
+        await coordinator.load(id: number)
+        guard coordinator.issue == nil, let detail = coordinator.detail, detail.id == number else {
+            return .failed(message: L13LiveText.unavailable)
+        }
+        return .loaded(L13LiveMap.quote(detail))
+    }
+
+    func refundReceipt(id: String) -> L13RefundReceipt? { receipts[id] }
+
+    /// load (fresh `info`) → local review → confirm, the same steps the old detail's review sheet takes. With
+    /// `expecting`, a refund is sent only while the fresh read still states the figures the player confirmed.
+    private func runLifecycle(_ action: OrderLifecycleAction, id: String, expecting: L13RefundQuote? = nil) async -> L13WriteResult {
         guard let coordinator = currentLifecycle() else { return .needsSignIn }
         guard let number = Int(id), number > 0 else { return .refused(message: L13LiveText.unavailable) }
+        receipts.removeValue(forKey: id)
         await coordinator.load(id: number)
         if let issue = coordinator.issue { return L13LiveText.result(issue, server: coordinator.serverMessage) }
+        if let expecting, let detail = coordinator.detail, L13LiveMap.quote(detail) != expecting {
+            return .refused(message: L13LiveText.quoteChanged)
+        }
         coordinator.prepare(action, orderID: number)
         guard let review = coordinator.review else {
             return L13LiveText.result(coordinator.issue ?? .ineligible, server: coordinator.serverMessage)
@@ -107,7 +132,17 @@ final class L13OrdersLive: L13OrdersData {
         }
         guard let attempt = coordinator.attempt(orderID: number) else { return .unknown }
         switch attempt {
-        case .responseReceived, .acknowledged:
+        case .responseReceived(_, let observation):
+            if action == .refund {
+                receipts[id] = L13LiveMap.receipt(observation, message: coordinator.serverMessage,
+                                                  caseStatus: coordinator.detail?.manualRefundCaseStatus)
+            }
+            return .done
+        case .acknowledged:
+            if action == .refund {
+                receipts[id] = L13LiveMap.receipt(nil, message: coordinator.serverMessage,
+                                                  caseStatus: coordinator.detail?.manualRefundCaseStatus)
+            }
             return .done
         case .submitted, .outcomeUnknown, .paymentObserved:
             return .unknown
@@ -115,7 +150,7 @@ final class L13OrdersLive: L13OrdersData {
     }
 
     /// The page's result for a cancel or refund that ended with an issue. A refusal is the server's answer and keeps
-    /// its reason, although a refused refund stays locked in the coordinator. Sent and no answer (timeout, lost
+    /// its reason; its lock goes only when the read back shows the order untouched (QA-534). Sent and no answer (timeout, lost
     /// connection, 5xx after the reservation) is 结果未知, never 网络异常 / not submitted.
     static func outcome(_ issue: OrderLifecycleCoordinatorIssue, refused: Bool, attempt: OrderLifecycleAttemptState?,
                         server: String?) -> L13WriteResult {
@@ -404,6 +439,36 @@ enum L13LiveMap {
         return NSDecimalNumber(decimal: value).doubleValue
     }
 
+    /// The refund page's facts, only as the server states them: `cancelRefundAmount` (nil: no figure),
+    /// `refundInfo.ratio` below 1 as a percent, `refundInfo.manualReview` and the Chinese `refundInfo.reason`.
+    static func quote(_ detail: OrderLifecycleDetail, chinese: Bool = L13LiveText.chinese) -> L13RefundQuote {
+        let amount: Double? = detail.cancelRefundAmount.map { number($0) }
+        var percent: Int?
+        if let ratio = detail.refundRatio, ratio < 1 {
+            let share: Double = number(ratio) * 100
+            percent = Int(share.rounded())
+        }
+        return L13RefundQuote(refundable: detail.refundable == true, manualReview: detail.refundManualReview == true,
+                              amount: amount, percent: percent,
+                              reason: L13LiveText.reason(detail.refundReason, chinese: chinese))
+    }
+
+    /// The cancel-refund answer: `msg` by the sentence rule, `cashRefundAmount` only when sent, and of
+    /// `cashRefundStatus` only SUCCESS is money that arrived. Code 200 is not refunded: MANUAL_REVIEW (cancellation or
+    /// cash) refunded nothing yet, and then the case status is read (the answer's, else the order read back after);
+    /// NO_REFUND says nothing is refunded.
+    static func receipt(_ observation: OrderCancellationObservation?, message: String?, caseStatus: String? = nil,
+                        chinese: Bool = L13LiveText.chinese) -> L13RefundReceipt {
+        let status: String = observation?.cashRefundStatus ?? ""
+        let manual = status == "MANUAL_REVIEW" || observation?.cancellationStatus == "MANUAL_REVIEW"
+        let amount: Double? = observation?.cashRefundAmount.map { number($0) }
+        let caseNow: String? = observation?.manualRefundCaseStatus ?? caseStatus
+        let noRefund = caseNow == "NO_REFUND"
+        return L13RefundReceipt(message: L13LiveText.reason(message, chinese: chinese), amount: noRefund ? nil : amount,
+                                arrived: status == "SUCCESS" && !manual && !noRefund,
+                                manualReview: manual && !noRefund, noRefund: noRefund)
+    }
+
     static func status(_ state: OrderLifecycleState) -> L13OrderStatus {
         switch state {
         case .manualRefund: return .manualRefund
@@ -629,6 +694,8 @@ enum L13LiveText {
     static var unavailable: String { pick("暂时无法读取，请稍后重试", "Couldn't load. Try again later") }
     static var refused: String { pick("操作未被接受，请联系客服", "Not accepted. Contact Support") }
     static var codeFailed: String { pick("入场码生成失败，请重试", "Couldn't create the entry code. Try again") }
+    /// The server's refund figures changed between the confirm dialog and the send: nothing was sent.
+    static var quoteChanged: String { pick("退款金额已更新，未提交，请重新确认", "The refund amount changed. Nothing was sent. Check it again") }
 
     static func message(_ error: Error) -> String {
         if let api = error as? APIError, api == .unauthorized { return pick("登录已失效，请重新登录", "Session expired. Sign in again") }
