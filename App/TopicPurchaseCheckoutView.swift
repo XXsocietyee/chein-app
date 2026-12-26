@@ -219,7 +219,8 @@ struct TopicPurchaseFlowHost: View {
             Button(PlayCloseCopy.cancel(locale), role: .cancel) {}
         }
         .task {
-            await refreshQuote(promo: promoApplied && phoneLink?.offered == true ? promoDraft : nil)
+            // `index.js` `_loadCheckoutFacts`: an accepted code is quoted again, never dropped behind 优惠已生效.
+            await refreshQuote(promo: promoApplied ? promoDraft : nil)
             guard recheckPromo, !Task.isCancelled else { return }
             recheckPromo = false
             await applyPromo()
@@ -545,6 +546,10 @@ struct TopicPurchaseFlowHost: View {
             let quote = try await loadQuote(promo)
             phase = quote.payAmount == nil ? .missing : .ready(quote)
             promoApplied = quote.promoCodeApplied
+            if !promoApplied {
+                // A sent code the server no longer applies says why; without a code no old note stays.
+                promoNote = promo == nil ? nil : promoRefusal(quote.promoErrorMessage)
+            }
         } catch let failure as TopicPurchaseQuoteFailure {
             switch failure {
             case .refused(let message): phase = .refused(message)
