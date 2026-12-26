@@ -678,7 +678,7 @@ struct ClubGroupCodePage: View {
             while !Task.isCancelled && ticket == token && phase == "ready" {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled, ticket == token, phase == "ready" else { return }
-                withAnimation(CheinMotion.glass) { left -= 1 }
+                withAnimation(CheinMotion.glass) { left = Self.tick(left) }
                 if left <= 0 { refresh() }
             }
         }
@@ -691,6 +691,10 @@ struct ClubGroupCodePage: View {
         .onDisappear { token = UUID() }
         .cheinHaptic(.success, trigger: saves)
     }
+
+    /// One second of the countdown. It stops at 0: while a live code is still being issued (a slow network) the
+    /// line keeps 0s instead of counting below zero; each tick at 0 asks again, and `liveIssue` lets only one run.
+    static func tick(_ left: Int) -> Int { max(0, left - 1) }
 
     // MARK: live (L08ClubAdminData)
 
