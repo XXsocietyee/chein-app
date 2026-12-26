@@ -38,5 +38,13 @@ class BadgeSheet(unittest.TestCase):
         self.assertNotIn("查看 3D 徽章", content)
 
 
+class ObjectSheet(unittest.TestCase):
+    def test_the_title_is_the_large_one(self) -> None:
+        page = source("AlbumObjects")
+        stack = page.split("private struct ObjectSheetStack: View", 1)[1]
+        self.assertIn("L05AlbTallSheet(title: objectID", stack)
+        self.assertNotIn("L05SheetHeader(title: object.title)", page)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -420,7 +420,6 @@ struct ObjectDetailSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            L05SheetHeader(title: object.title)
             VStack(spacing: CheinRadius.xs) {
                 L05AlbTap(scale: 0.96) {
                     withAnimation(reduce ? nil : CheinMotion.pop.speed(0.6)) { angle += 180 }
@@ -438,6 +437,7 @@ struct ObjectDetailSheet: View {
                 L05Text(copy: CheinCopy(zh: "点一下翻面", en: "Tap to flip"), style: .caption, color: CheinColor.textTertiary, align: .center)
             }
             .frame(maxWidth: .infinity)
+            .padding(.top, CheinRadius.s + 2)
             .padding(.bottom, CheinRadius.s + 2)
             L05Group {
                 L05HitButton(action: rename) {
@@ -526,9 +526,9 @@ struct ObjectDetailSheet: View {
             (typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
                 : AnyLayout(HStackLayout(spacing: CheinRadius.s))) {
-                L05Text(copy: title, style: .body)
+                L05Text(copy: title, style: .subhead)
                 if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.xs) }
-                L05Text(copy: value, style: .body, color: CheinColor.textSecondary,
+                L05Text(copy: value, style: .subhead, color: CheinColor.textSecondary,
                         align: typeSize.isAccessibilitySize ? .leading : .trailing)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -726,14 +726,14 @@ private struct ObjectSheetStack: View {
 
     var body: some View {
         CheinSheetHost(kind: .tall, onClose: { sheet = nil }) {
-            L05SheetNav(title: nil, onDismiss: { sheet = nil }) {
+            L05AlbTallSheet(title: objectID.flatMap { L05Objects.find($0)?.title } ?? CheinCopy(zh: "", en: "")) {
                 ScrollView {
                     if let id = objectID, let object = L05Objects.find(id) {
                         ObjectDetailSheet(object: object, rename: { sheet = .rename(id) }, leave: { sheet = nil })
-                            .environment(\.l05DismissSheet, { sheet = nil })
                     }
                 }
             }
+            .environment(\.l05DismissSheet, { sheet = nil })
             .overlay {
                 if let id = renameID, let object = L05Objects.find(id) {
                     CheinSheetHost(kind: .medium, onClose: { sheet = .card(id) }) {

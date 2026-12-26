@@ -361,7 +361,7 @@ struct L05AlbGroupTitle: View {
     var body: some View {
         L05Text(copy: copy, style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+            .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.sectionTop)
             .padding(.bottom, CheinRadius.s)
             .accessibilityAddTraits(.isHeader)
