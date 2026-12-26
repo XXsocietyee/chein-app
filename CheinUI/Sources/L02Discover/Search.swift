@@ -430,7 +430,9 @@ struct L02Search: View {
         }
         session.liveCategoryID = nil
         session.keyword = trimmed
-        session.filter = L02Filter()
+        // u3-allin2-1226: live, the filters set on this page go with the keyword (MP search2 navigateToSearchList
+        // carries date, price and sort); the results page shows them in its filter chip. Samples keep the prototype.
+        if L02Live.data == nil { session.filter = L02Filter() }
         L02SRMemo.filterApplied = false
         invalidateSearch()
         flashed = trimmed
@@ -455,7 +457,8 @@ struct L02Search: View {
             guard token == searchToken, frame == session.stack.last?.token else { return }
             session.keyword = name
             session.liveCategoryID = liveEntry?.categories.first(where: { $0.name == name })?.id
-            session.filter = L02Filter()
+            // Live: MP onCategoryClick keeps the filters as well.
+            if L02Live.data == nil { session.filter = L02Filter() }
             L02SRMemo.filterApplied = false
             session.open(CheinLink.to("search-results"), state: "loading")
         }
@@ -1380,7 +1383,11 @@ struct L02FilterSheet: View {
     @State private var maxText = "500"
     @State private var picks = 0
 
-    private let categories = ["咖啡", "餐饮", "书店", "文创", "酒吧", "展览"]
+    private let sampleCategories = ["咖啡", "餐饮", "书店", "文创", "酒吧", "展览"]
+    /// u3-allin2-1226: live, the server's own 品类 names (MP cy-category-sheet type=MERCHANT). Five of the six sample
+    /// names are not server names, and a name the server lacks finds no shop.
+    @State private var liveCategories: [String] = []
+    private var categories: [String] { isLive ? liveCategories : sampleCategories }
     private var isLive: Bool { L02Live.data != nil }
 
     /// The 年 wheel: this year and the next one when live; the prototype's fixed 2026–2027 in samples.
@@ -1413,6 +1420,15 @@ struct L02FilterSheet: View {
             draft = session.filter
             minText = "\(draft.minPrice)"
             maxText = "\(draft.maxPrice)"
+        }
+        .task { await loadCategories() }
+    }
+
+    private func loadCategories() async {
+        guard map, let data = L02Live.data else { return }
+        let result: CheinLoad<[L02LiveCategory]> = await data.l02MapCategories()
+        if case .loaded(let items) = result {
+            liveCategories = items.map(\.name)
         }
     }
 
@@ -1477,8 +1493,12 @@ struct L02FilterSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             heading(CheinCopy(zh: "商家发现", en: "Discover merchants"))
             group {
-                option(draft.category.isEmpty ? CheinCopy(zh: "全部品类", en: "All categories").l02(lang) : categoryName(draft.category), on: false, chevron: true, last: false) {
-                    page = .category
+                // Live without a 品类 list (still reading, none, or not read): the row is not drawn; a 品类 already
+                // picked keeps it, so it can be set back to 全部品类.
+                if !categories.isEmpty || !draft.category.isEmpty {
+                    option(draft.category.isEmpty ? CheinCopy(zh: "全部品类", en: "All categories").l02(lang) : categoryName(draft.category), on: false, chevron: true, last: false) {
+                        page = .category
+                    }
                 }
                 inputRow(CheinCopy(zh: "探索标签", en: "Exploration tags"), text: $draft.tag, last: false)
                 inputRow(CheinCopy(zh: "城市角色", en: "City characters"), text: $draft.role, last: true)
@@ -1578,7 +1598,7 @@ struct L02FilterSheet: View {
         }
     }
 
-    /// `hs-mcat`, pushed inside the map filter sheet: 全部品类 + six categories, the current one ticked; a pick goes
+    /// `hs-mcat`, pushed inside the map filter sheet: 全部品类 + the categories (live: the server's), the current one ticked; a pick goes
     /// back to 筛选 with it.
     private var categoryPage: some View {
         ScrollView {
@@ -1766,7 +1786,7 @@ struct L02FilterSheet: View {
     }
 
     private func categoryName(_ name: String) -> String {
-        lang == .en ? (categoryEnglish[name] ?? name) : name
+        lang == .en ? (categoryEnglish[name] ?? L02Live.copy(name).l02(.en)) : name
     }
 
     private func commitDate(_ key: String) {

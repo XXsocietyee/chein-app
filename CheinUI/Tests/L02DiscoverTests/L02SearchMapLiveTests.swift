@@ -384,3 +384,39 @@ private enum CheinHitMinimum {
         #expect(L02Reason.copy("  ", else: general) == general)
     }
 }
+
+/// u3-allin2-square-1226: 季节限定 ends after its last printed day (12月26日) on the phone's calendar.
+@MainActor struct U3Allin2Square1226Tests {
+    private func shanghai() -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        return calendar
+    }
+
+    private func day(_ month: Int, _ day: Int, hour: Int, minute: Int = 0, year: Int = 2026) -> Date {
+        let parts = DateComponents(year: year, month: month, day: day, hour: hour, minute: minute)
+        return shanghai().date(from: parts) ?? Date.distantPast
+    }
+
+    @Test func seasonIsShownOnItsLastPrintedDay() {
+        #expect(L02HFSeason.showing(day(12, 20, hour: 9), calendar: shanghai()))
+        #expect(L02HFSeason.showing(day(12, 26, hour: 23, minute: 59), calendar: shanghai()))
+    }
+
+    /// A live square post is handed to post-detail in the same frame: no extra push, so back leaves as before.
+    @Test func replaceFrameKeepsTheTokenAndTheDepth() {
+        let session = L02Session(pageID: "square", state: "loading")
+        let token = session.stack[0].token
+        session.replaceFrame("post-detail", params: ["id": "42", "generation": "legacy"])
+        #expect(session.stack.count == 1)
+        #expect(session.stack[0].token == token)
+        #expect(session.stack[0].id != "square")
+        #expect(session.stack[0].state == "normal")
+        #expect(session.stack[0].params == ["id": "42", "generation": "legacy"])
+    }
+
+    @Test func seasonIsGoneTheDayAfter() {
+        #expect(!L02HFSeason.showing(day(12, 27, hour: 0), calendar: shanghai()))
+        #expect(!L02HFSeason.showing(day(1, 3, hour: 12, year: 2027), calendar: shanghai()))
+    }
+}

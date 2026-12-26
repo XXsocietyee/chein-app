@@ -158,10 +158,12 @@ class SquareLive(unittest.TestCase):
         self.assertIn('!item.removed && livePost == nil {\n                followBadge(item)', self.page)
 
     def test_reply_and_delete_say_so_before_the_sheet(self):
-        reply = between(self.page, 'label: CheinCopy(zh: "回复评论", en: "Reply to comment").text(lang),', 'openSheet(.reply)')
-        self.assertIn('if notLiveYet() { return }', reply)
-        delete = between(self.page, 'label: CheinCopy(zh: "删除评论", en: "Delete comment")) {', 'openPop(.deleteComment(item.id))')
-        self.assertIn('if notLiveYet() { return }', delete)
+        # u3-allin2-square-1226: a live post now goes to post-detail before reply or delete can be tapped, so no
+        # "not available" message is left on this page (test_u3_allin2_square_1226.py guards the hand-over).
+        loaded = between(self.page, 'case .loaded(let post):', 'case .empty:')
+        self.assertIn('session.replaceFrame("post-detail", params: next)', loaded)
+        self.assertNotIn('notLiveYet', self.page)
+        self.assertNotIn('暂时还不能用', self.page)
 
 
 if __name__ == '__main__':
