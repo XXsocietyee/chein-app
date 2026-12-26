@@ -152,7 +152,7 @@ struct MonthlyPage: View {
                 }
                 if mode == "loading" {
                     Text(L04Copy.readingMonth.text(lang))
-                        .font(.chein(.subhead))
+                        .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
                         .padding(.horizontal, CheinSpace.side)
                 }
@@ -163,11 +163,11 @@ struct MonthlyPage: View {
                 if mode == "normal" && zero == false { rows }
                 if (mode == "normal" || mode == "empty" || mode == "signed-out") && (zero || items.isEmpty || mode == "signed-out") {
                     Text(L04Copy.noneThisKind.text(lang))
-                        .font(.chein(.subhead, weight: .bold))
+                        .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .l04Wrap(.center)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, CheinSpace.sectionTop + CheinSpace.side)
+                        .padding(.vertical, 32)
                 }
                 // proto recaps.js: 更多回顾 → 本周城市日记 / 最近一局回顾. Review host only: neither page has a live
                 // reader yet, and owner decision 58 keeps the weekly diary unstarted.
@@ -221,16 +221,16 @@ struct MonthlyPage: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // `.§hero`: 900 italic 88px. The largest Dynamic Type large title (60pt) grown to the prototype's size.
+            // `.§hero`: 900 italic 95 px, 4 px closer, on a line of its own height; a long number gets smaller, never cut.
             Text("\(counts[0])")
-                .font(L04Font(.largeTitle, weight: .black, italic: true))
-                .dynamicTypeSize(.accessibility5)
+                .font(.cheinNumber(95, relativeTo: .largeTitle, weight: .black).italic())
+                .tracking(-4)
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
                 .foregroundStyle(CheinColor.textPrimary)
                 .l04Counter(counts[0])
-                .scaleEffect(1.45, anchor: .topLeading)
-                .padding(.bottom, CheinSpace.sectionTop)
-                .padding(.top, CheinRadius.xs)
+                .padding(.vertical, -CheinRadius.xs)
             Text(L04Copy.routesDone.text(lang))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
@@ -244,12 +244,12 @@ struct MonthlyPage: View {
                 sideStat(counts[2], L04Copy.fortune)
             }
         }
-        // .§hero / .§stats are inset 20 pt.
-        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+        // .§hero / .§stats are inset 16 pt.
+        .padding(.horizontal, CheinSpace.side)
     }
 
     private func sideStat(_ value: Int, _ label: CheinCopy) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+        VStack(alignment: .leading, spacing: 3) {
             Text("\(value)")
                 .font(.chein(.title1, weight: .bold).monospacedDigit())
                 .foregroundStyle(CheinColor.textPrimary)
@@ -277,8 +277,8 @@ struct MonthlyPage: View {
         }
     }
 
-    /// `.mr-chart`: "每周…" 20 pt title (22 above, 8 below), then a 177 pt surface card (22 pt corners, 14/16/12
-    /// padding) of 33 pt bars, 4 pt top corners; the peak or tapped week is white with its count, the rest 55 % white.
+    /// `.mr-chart`: "每周…" 20 pt title (22 above, 8 below), then a 177 pt surface card (20 pt corners, 14/16/12
+    /// padding) of bars, 8 pt top and 4 pt bottom corners; the peak or tapped week is white with its count.
     private var chart: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             Text(weeklyTitle(kind).text(lang))
@@ -308,10 +308,10 @@ struct MonthlyPage: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .opacity(on ? 1 : 0)
                         UnevenRoundedRectangle(
-                            topLeadingRadius: CheinRadius.xs / 2,
-                            bottomLeadingRadius: 0,
-                            bottomTrailingRadius: 0,
-                            topTrailingRadius: CheinRadius.xs / 2,
+                            topLeadingRadius: CheinRadius.xs,
+                            bottomLeadingRadius: CheinRadius.xs / 2,
+                            bottomTrailingRadius: CheinRadius.xs / 2,
+                            topTrailingRadius: CheinRadius.xs,
                             style: .continuous
                         )
                             .fill(on ? CheinColor.primaryFill : CheinColor.primaryFill.opacity(0.55))
@@ -371,7 +371,7 @@ struct MonthlyPage: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
-    /// `.§bar` height: `count / max × 118`; an empty week keeps a hairline so the column still reads.
+    /// `.§bar` height: `count / max × 106`, what the 177 pt card leaves for the peak; an empty week keeps a hairline so the column still reads.
     private func barHeight(_ count: Int, peak: Int) -> CGFloat {
         guard peak > 0, count > 0 else { return 0 }
         return MonthlyChart.barMax * CGFloat(count) / CGFloat(peak)
@@ -416,6 +416,8 @@ struct MonthlyPage: View {
                 recordRow(L04Copy.wukang.text(lang), recordLine(month: month, day: "01", kind: kind).text(lang))
             }
         }
+        // `.group`: 6 pt above and below its rows.
+        .padding(.vertical, 6)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
             if extra == false {
@@ -446,7 +448,7 @@ struct MonthlyPage: View {
         Group {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.chein(.body, weight: .semibold))
+                    .font(.chein(.body, weight: .medium))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Wrap()
                 Text(subtitle)
@@ -454,8 +456,8 @@ struct MonthlyPage: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .l04Wrap()
             }
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-            .padding(.horizontal, CheinSpace.side)
+            .frame(maxWidth: .infinity, minHeight: 70, alignment: .leading)
+            .padding(.horizontal, 18)
             .contentShape(Rectangle())
             .modifier(L04Rise())
         }
@@ -2459,6 +2461,5 @@ fileprivate struct L04AnnPill: View {
 /// tools.js `.mr-chart` metrics.
 private enum MonthlyChart {
     static let height: CGFloat = 177
-    static let bar: CGFloat = 33
-    static let barMax: CGFloat = 118
+    static let barMax: CGFloat = 106
 }

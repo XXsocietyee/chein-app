@@ -48,6 +48,21 @@ class PassportHTML1226(unittest.TestCase):
                 if "title: L04Copy.missingRoam" in box[:200]:
                     self.assertIn("style: .halo", box[:260], name)
 
+    def test_monthly_values_of_the_html(self):
+        page = part(read("ToolsPages.swift"), "struct MonthlyPage", "struct GoalsPage")
+        self.assertIn(".cheinNumber(95, relativeTo: .largeTitle, weight: .black).italic()", page)
+        self.assertIn(".minimumScaleFactor(", part(page, "private var hero", "private func sideStat"))
+        self.assertIn(".font(.chein(.footnote))", part(page, "L04Copy.readingMonth", "}"))
+        self.assertIn("static let barMax: CGFloat = 106", read("ToolsPages.swift"))
+
+    def test_chips_and_banner_pills_keep_their_44_pt_target(self):
+        chrome = read("L04Chrome.swift")
+        chip = part(chrome, "struct L04Chip: View", "extension View")
+        self.assertIn(".frame(minHeight: 34)", chip)
+        self.assertIn(".frame(minHeight: CheinHit.minimum)", chip)
+        banner = part(chrome, "struct L04Banner: View", "private func tap(")
+        self.assertLess(banner.index("in: Capsule())"), banner.index(".frame(minHeight: CheinHit.minimum)"))
+
 
 if __name__ == "__main__":
     unittest.main()

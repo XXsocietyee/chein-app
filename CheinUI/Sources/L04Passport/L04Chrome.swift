@@ -141,23 +141,20 @@ struct L04Chip: View {
     let action: () -> Void
     @State private var taps = 0
 
-    /// `.chips button`: a 36pt pill, 16pt in, 15pt medium on 8% white with a 14% hairline;
-    /// selected is the white pill with near-black semibold text. The 44pt hit area wraps it.
+    /// `.chips button`: a 34 pt pill, 14 pt in, medium text on 10 % white, no line; selected is the white pill with
+    /// near-black text of the same weight. The 44 pt hit area wraps it.
     var body: some View {
         Button {
             taps += 1
             action()
         } label: {
             Text(title)
-                .font(.chein(.subhead, weight: isOn ? .semibold : .medium))
+                .font(.chein(.subhead, weight: .medium))
                 .foregroundStyle(isOn ? CheinColor.primaryText : CheinColor.textPrimary)
                 .lineLimit(1)
-                .padding(.horizontal, CheinSpace.side)
-                .frame(minHeight: CheinHit.minimum - CheinRadius.xs)
-                .background(isOn ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08), in: Capsule())
-                .overlay {
-                    Capsule().strokeBorder(isOn ? Color.clear : CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
-                }
+                .padding(.horizontal, 14)
+                .frame(minHeight: 34)
+                .background(isOn ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.10), in: Capsule())
                 .frame(minHeight: CheinHit.minimum)
                 .contentShape(Capsule())
                 .animation(CheinMotion.glass, value: isOn)
@@ -757,8 +754,8 @@ struct L04Banner: View {
     @State private var done = 0
 
     var body: some View {
-        // .§msg: red-tinted strip, red text, red-tinted pill on the right.
-        HStack(alignment: .center, spacing: CheinSpace.side) {
+        // .§msg: red-tinted strip (49 pt with its pill, 38 pt without), red text, a 29 pt red-tinted pill on the right.
+        HStack(alignment: .center, spacing: 10) {
             Text(text.text(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.destructive)
@@ -770,17 +767,19 @@ struct L04Banner: View {
                         .font(.chein(.caption, weight: .semibold))
                         .foregroundStyle(CheinColor.destructive)
                         .padding(.horizontal, CheinRadius.s)
-                        .frame(minHeight: CheinHit.minimum)
+                        .padding(.vertical, 6)
                         .background(CheinColor.destructive.opacity(0.22), in: Capsule())
+                        .frame(minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
                         .opacity(working ? 0.6 : 1)
                 }
                 .disabled(working)
                 .accessibilityValue(Text(working ? L04Copy.loading.text(lang) : ""))
             }
         }
-        .padding(.leading, CheinSpace.side)
+        .padding(.leading, 14)
         .padding(.trailing, CheinRadius.s)
-        .padding(.vertical, CheinRadius.xs)
+        .padding(.vertical, actionTitle == nil ? 10 : 3)
         .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
         .padding(.horizontal, flush ? 0 : CheinSpace.side)
         .cheinHaptic(.success, trigger: done)
