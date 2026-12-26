@@ -33,3 +33,33 @@ First reader only. Verdicts are proposals for the review lead. Nothing compiled.
   - CityStampPage.swift:470-472: the line field is now editable after a stamp was created, and a change drops `stampID`, so the next send creates a second stamp (the commit says this is as in the mini-program).
 - Tests: the full Python contract suite was run on c2c59fb38, on 1602 and on eb92ed707 (1602 + 1601): the same 233 failing or erroring tests on all three (the suite is red on the base), no new red. Swift tests not run (no compiler here). New tests to be green: CheinUI L01FrameTests PictureRetryTests, StartTimeTests, RoamTicketsTests; L03RoamLiveTests PlacesLiveTests, WalkCompareTests; L15AccountTests ProfileWordsTests, MemberProfileTests; L16GrowthTests LiveTruthTests, ReportListDueTests, Contract.
 - Conflicts: none (merge-tree) with any open PR in this run.
+
+## PR 1603 (second reading)
+- Head: e06a80c25599189647ea748fed47bb924cbd777a (ui/games-stuck-1226 and ui/games-base6-1226, same commit)
+- Base: f64740570 (head of 1590, contained in origin/ui/batch-1222-b34-app). Size: 1 commit, 4 files, +115 −3.
+- Proposal: QUESTION
+- What it does: after an ANSWERED refusal (400/403/404/409) of an advanced action, `settleAnswered` (Core/PlayAdvancedRuntime.swift:642) asks the receipt with the same key. A receipt settles the action as done; a 404 with `data.intentNotExecuted` (thrown as `PlayAdvancedNotExecuted`, Core/PlayExperienceService.swift:407-409; the route compare works because `route.query` is cleared) frees the player, re-reads the state and keeps the refusal on screen; anything else keeps the command as before. Without a store only a replay (phase retryable/unknown) asks; with the store every answered refusal asks. MOD commands and checked photos are left out.
+- Cases read:
+  - Refused, then corrected: the freed player sends a new review with a new key at the read version (covered by testARefusalTheServerNeverRanFreesThePlayer).
+  - App closed in between (store): `recoverDurably` still treats the receipt's not-executed answer as no receipt (`try?`), reads the state and offers only the exact replay; the replay's refusal then reaches `settleAnswered`, which retires the stored record before freeing (`retireDurably`). A failed retire keeps the command (returns false → `durableFailure`).
+  - Account change while the receipt is read: `checkDurableOwner` throws → false → the old path marks the page stale.
+  - `submit` and `l19RetryFork` no longer report "sent" when the refusal was kept (`wasRefused`, App/CheinDataL19GamesLive.swift:276).
+- Question for the lead (order of late answers): after a timeout, the exact replay can be answered with a refusal while the ORIGINAL request is still running on the server (for example a 409 for a key in flight). If the receipt read then says `intentNotExecuted`, the player is freed and may send a new action while the original still commits. Whether the server's ledger can say `intentNotExecuted` for a key that is still running is a server fact; the test testAfterATimeoutTheSameKeyIsSentAgainBeforeTheProofCounts assumes it cannot. Core/PlayAdvancedRuntime.swift:642-676. LIKELY safe if the ledger writes the intent before running it.
+- Compiles as far as reading tells: `wasRefused` is a public computed property; `PlayAdvancedNotExecuted` is internal and only thrown and caught in Core; the test calls `submit(_:)` (discardable Bool) inside `try`.
+- Tests to be green: CoreTests PlayAdvancedDurableRecoveryTests (four new). Python checks that read the changed files (28 files) give the same result on head and base (one import error on both).
+- Conflicts: none. 1617 is stacked on it.
+
+## PR 1588 (second reading)
+- Head: a5239b2ac5ea83a1381e276cb4f0531f45b3f699 (ui/u2-1226c-deposit-retry)
+- Base: 6307543fd (newest merge base, with origin/ui/batch-1222-b34-app). Size: 1 commit, 9 files, +229 −47.
+- Proposal: QUESTION
+- What it does: the 解散前待处理 deposit rows are built from `{id, depositStatus, amount, retryable}`; 重试退款 (or 核对退款结果 for status 4) posts `{"inviteId": id}` and reads `refundState`: seven known states are said in fixed words, anything else is `.unknown` ("退款结果未确认，正在重新读取") and the rows are read again. Release: the route is `liveInProduction` in Core/ChinaReviewedRouteCapability.swift:1335 and the new body rule (App/AppCompositionRoot+ReviewedRoutes.swift:126-128) admits exactly one positive `inviteId` and only with the refund switch on.
+- Cases read: second tap — `refunding != nil` disables every row's button and `retryRefund` returns early (ClubForms.swift:4022); account change — the `token` ticket drops a late answer; signed out → its own line, no reread; refusal → the server's reason (L08LiveMap.server); unknown or URLError other than "cannot have left" → `.unknown` + reread; malformed row without id → the whole read fails (no silent row).
+- Questions for the lead:
+  1. CheinUI/Sources/L08Clubs/L08AdminBData.swift:319 now uses the row's `id` as the invite id (before: the row's `inviteId`). Only the test comment (ClubSettingsRulesTests.swift:60) says the server's row id IS the invite id. If `dissolution-blockers` sends a deposit record id, the retry names the wrong invite. Check the server.
+  2. No double refund request in one view, but after `.unknown` the reread can show the same retryable row and a second tap sends a second retry for the same invite. The body has no idempotency key; whether the server's retry is idempotent per invite decides it.
+  3. App/CheinDataL08ClubAdminLive.swift:324 offers the button on `chinaWrites` only, not on `ReleaseMoneyWriteSwitch.refundEnabled`; with the switch off the tap answers "没有发出，请重试" (a dead button). Unchanged by this PR, now visible because the body rule needs the switch. Smallest repair: `let refunds = chinaWrites([...]) && ReleaseMoneyWriteSwitch.refundEnabled`.
+  4. `isProgress` counts `unpaid` and `notRequired` as progress (success haptic) though nothing was refunded (L08AdminBData.swift:187-192).
+- Compiles as far as reading tells: `L08RefundRetryResult.sent` has no remaining use; `L08DissolveBlocker` title/detail became `CheinCopy` and the fixture and the test are updated; the old `retryDepositRefund` in Core is kept for its tests.
+- Tests to be green: CheinUI L08ClubsTests ClubSettingsRulesTests (blockersLeadToTheWorkbench, aDepositRowSaysWhatItIs, anAnswerIsNotARefund); AppUnitTests ReviewedOrientOfficialRouteTests.testDepositRefundRetryIsExactAndFollowsTheRefundSwitch; CoreTests K60CoopDepositContractTests.testDepositRefundReceiptReadsTheServerState. Python checks on the touched routes (17 files): same result on head and base.
+- Conflicts: none.
