@@ -157,5 +157,7 @@ Results on this branch (Linux, python3):
 - Neighbours (`test_age_range_session_only`, `test_cn_session_restoration`, `test_composed_session_invalidation`,
   `test_qa196_session_environment`, `test_topic_session_selection`, `test_wp11_session_location`,
   `test_release_sample_pages`): all OK.
-- Full ratchet `python3 tools/ci/contract_ratchet.py 303`: see the pull request body for the numbers of the run
-  before and after this check.
+- Full ratchet `python3 tools/ci/contract_ratchet.py 303`: before this check ran 7425, failures 241, errors 62,
+  skipped 55, failing 303 vs ratchet 303; with it ran 7429, failures 241, errors 62, skipped 55, failing 303 vs ratchet
+  303, exit 0. The failing lists before and after are identical (all pre-existing; e.g. a signing preflight that wants
+  `CODE_SIGNING_ALLOWED`).
