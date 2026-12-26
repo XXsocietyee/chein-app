@@ -79,6 +79,24 @@ class BoardTests(unittest.TestCase):
         for words in ('完成节点数', '完成任务数', '全队完成任务'):
             self.assertIn(words, self.board)
 
+    def test_the_report_reads_its_own_boards(self):
+        adapter = code(SETTLE_LIVE)
+        opened = body(adapter, 'func l05OpenReportRank(_ ask: JourneySettleAsk) -> (any L05RankRun)? {')
+        self.assertIn('PlayerJourneyReportModel(scope: Self.scope(ask), source: source', opened)
+        picked = adapter.split('final class L05ReportRankLive', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('let boards = model.rank.tabs + model.rank.more', picked)
+        kinds = body(adapter, 'static func kind(_ kind: JourneyRankScope.Kind) -> L05SettleRankKind? {')
+        self.assertIn('case .teams: .teams', kinds)
+        self.assertIn('case .world: .world', kinds)
+        self.assertIn('run = provider.l05OpenReportRank(ask)', code(REPORT))
+        self.assertIn('if !rank.more.isEmpty { moreMenu }', self.board)
+
+    def test_the_settle_keeps_everyone_and_team(self):
+        # MP rank-board preset="settle": the model drops every other tab and 更多.
+        model = code('App/PlayerJourneyReadBindings.swift')
+        self.assertIn('menu.tabs.filter { $0.kind == .quest || $0.kind == .team }', model)
+        self.assertIn('more = settle ? [] : menu.more', model)
+
 
 if __name__ == '__main__':
     unittest.main()

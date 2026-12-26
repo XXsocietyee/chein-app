@@ -1221,11 +1221,11 @@ struct JourneyReportSkeleton: View {
     }
 }
 
-/// 榜单 of the live report: the board journey-settle shows for the same run (`L05SettleRankBoard`, the same reads).
+/// 榜单 of the live report: the board of journey-settle (`L05SettleRankBoard`) with the report's own tabs and 更多.
 private struct JourneyReportLiveRank: View {
     let provider: any L05JourneySettleData
     let ask: JourneySettleAsk
-    @State private var run: (any L05SettleRun)?
+    @State private var run: (any L05RankRun)?
     @State private var opened = false
     @Environment(\.cheinLang) private var lang
 
@@ -1256,7 +1256,7 @@ private struct JourneyReportLiveRank: View {
         .onAppear {
             guard !opened else { return }
             opened = true
-            run = provider.l05OpenSettle(ask)
+            run = provider.l05OpenReportRank(ask)
             run?.l05Load()
         }
         .onChange(of: live) { _, now in

@@ -289,6 +289,19 @@ struct JourneySettleLiveTests {
         #expect(L05SettleRankBoard.windowCopy(" ") == nil)
     }
 
+    @Test func theReportsBoards() {
+        let world = L05SettleRank(tabs: [.everyone, .teams], scope: .world, more: [.world])
+        #expect(world.hasPeriod)
+        #expect(!L05SettleRank(tabs: [.everyone, .teams], scope: .teams).hasPeriod)
+        // The settle has no 更多.
+        #expect(L05SettleRank(tabs: [.everyone, .team], scope: .everyone).more.isEmpty)
+        #expect(L05SettleRankBoard.tabCopy(.teams) == CheinCopy(zh: "队伍", en: "Teams"))
+        #expect(L05SettleRankBoard.tabCopy(.world) == CheinCopy(zh: "世界榜", en: "World board"))
+        #expect(L05SettleRankBoard.ownPlaceCopy(2, percent: nil, team: true) == CheinCopy(zh: "我的队伍 · 第 2 名", en: "My team · No. 2"))
+        // A provider that knows only the settle opens nothing of its own.
+        #expect(StubSettle().l05OpenReportRank(JourneySettleAsk(topicID: "4")) == nil)
+    }
+
     @Test func periodOnlyForEveryone() {
         #expect(L05SettleRank(tabs: [.everyone, .team], scope: .everyone).hasPeriod)
         #expect(!L05SettleRank(tabs: [.everyone, .team], scope: .team).hasPeriod)
