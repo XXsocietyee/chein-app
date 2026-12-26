@@ -54,5 +54,68 @@ class U3AllIn4Refund1226Locks(unittest.TestCase):
             self.assertIn('func ' + name + '()', t)
 
 
+class U3AllIn4Refund1226Figures(unittest.TestCase):
+    """The refund page shows only the server's figures and never sends a reason."""
+
+    REFUND = 'CheinUI/Sources/L13Orders/RefundView.swift'
+
+    def test_live_figures_come_from_the_server(self):
+        r = read(self.REFUND)
+        items = between(r, 'private var backItems: [(value: String, label: String)] {', 'var items')
+        self.assertIn('guard let amount = quote?.amount else { return [] }', items)
+        self.assertNotIn('calc', items)
+        detail = between(r, 'private var successDetail: CheinCopy {', 'private var successSteps')
+        first = detail.index('guard session.data != nil else { return L13Copy.refundEstimate(')
+        self.assertLess(first, detail.index('receipt?.message'))
+        steps = between(r, 'private var successSteps: [L13TimelineStep] {', 'private var success: some View')
+        self.assertIn('receipt?.arrived == true', steps)
+        self.assertIn('receipt?.amount.map', steps)
+
+    def test_no_reason_picker_and_reason_never_written(self):
+        r = read(self.REFUND)
+        self.assertNotIn('shownReasons', r)
+        self.assertNotIn('L13Fixtures.reasons', r)
+        self.assertNotIn('$0.reason =', r)
+
+    def test_confirm_reads_again_and_sends_only_the_confirmed_figures(self):
+        r = read(self.REFUND)
+        ask = between(r, 'private func askSubmit() {', 'private func ask(_ fresh')
+        self.assertIn('await data.refundQuote(id: order.id)', ask)
+        self.assertLess(ask.index('apply(read)'), ask.index('ask(quote)'))
+        self.assertIn('data.refundOrder(id: id, expecting: confirmed)', r)
+        applied = between(r, 'private func apply(_ read: CheinLoad<L13RefundQuote>) {', '\n    }\n')
+        self.assertIn('if !value.offersRefund { live = "closed" }', applied)
+        q = read('CheinUI/Sources/L13Orders/L13OrdersData.swift')
+        self.assertIn('public var offersRefund: Bool { refundable && !manualReview }', q)
+
+    def test_live_reads_the_server_fields(self):
+        live = read('App/CheinDataL13OrdersLive.swift')
+        quote = between(live, 'static func quote(_ detail: OrderLifecycleDetail', 'static func receipt(')
+        self.assertIn('detail.cancelRefundAmount', quote)
+        self.assertIn('detail.refundRatio', quote)
+        self.assertIn('detail.refundManualReview == true', quote)
+        self.assertIn('L13LiveText.reason(detail.refundReason, chinese: chinese)', quote)
+        receipt = between(live, 'static func receipt(', '\n    }\n')
+        self.assertIn('status == "SUCCESS"', receipt)
+        self.assertIn('status == "MANUAL_REVIEW"', receipt)
+        self.assertIn('L13LiveText.reason(message, chinese: chinese)', receipt)
+        run = between(live, 'private func runLifecycle(', 'static func outcome(')
+        self.assertLess(run.index('L13LiveMap.quote(detail) != expecting'), run.index('coordinator.prepare(action'))
+        c = read('Core/OrderLifecycleContracts.swift')
+        self.assertIn('case refundable, reason, deadline, manualReview, ratio', c)
+        o = read('Core/OrderLifecycleCoordinator.swift')
+        self.assertIn('public let cashRefundAmount: Decimal?', o)
+
+    def test_tests_name_the_cases(self):
+        t = read('Tests/AppUnitTests/VerificationPresentationAppTests.swift')
+        for name in ['testRefundQuoteFullShowsTheServersAmountAndNoShare',
+                     'testRefundQuoteHalfSaysFiftyPercentWithTheServersAmount',
+                     'testRefundQuoteWithoutAmountShowsNoFigureOnlyTheReason',
+                     'testRefundQuoteManualReviewOrNotRefundableOffersNoRefund',
+                     'testRefundQuoteChangesWhenTheShareChanges',
+                     'testRefundReceiptKeepsOnlyTheServersFacts']:
+            self.assertIn('func ' + name + '()', t)
+
+
 if __name__ == '__main__':
     unittest.main()

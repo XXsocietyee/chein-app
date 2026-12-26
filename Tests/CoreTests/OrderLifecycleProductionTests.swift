@@ -609,6 +609,29 @@ import FoundationNetworking
         XCTAssertFalse(freed)
         XCTAssertEqual(harness.http.mutations, 1)
     }
+    // Read: refundInfo with the server's manualReview and ratio. Odd values never fail the order.
+    func testRefundInfoKeepsManualReviewAndRatioAndToleratesOddValues() throws {
+        func detail(_ info: String) throws -> OrderLifecycleDetail {
+            try JSONDecoder().decode(OrderLifecycleDetail.self, from: Data("{\"id\":77,\"cancelRefundAmount\":null,\"refundInfo\":\(info)}".utf8))
+        }
+        let half = try detail(#"{"refundable":true,"reason":"r","ratio":0.5,"manualReview":false}"#)
+        XCTAssertEqual(half.refundRatio, Decimal(string: "0.5")); XCTAssertEqual(half.refundManualReview, false)
+        XCTAssertNil(half.cancelRefundAmount)
+        let manual = try detail(#"{"refundable":false,"manualReview":true,"ratio":0}"#)
+        XCTAssertEqual(manual.refundManualReview, true); XCTAssertEqual(manual.refundRatio, 0)
+        let odd = try detail(#"{"refundable":true,"manualReview":"x","ratio":"0.5"}"#)
+        XCTAssertNil(odd.refundManualReview); XCTAssertNil(odd.refundRatio); XCTAssertEqual(odd.refundable, true)
+    }
+    // Came back: cancel-refund data with cashRefundAmount as a number, null or text. Text is no figure, never a failure.
+    func testCancelRefundAnswerKeepsCashRefundAmountOnlyAsANumber() throws {
+        func value(_ amount: String) throws -> OrderCancellationObservation {
+            try JSONDecoder().decode(OrderCancellationObservation.self, from: Data("{\"registrationId\":77,\"cashRefundStatus\":\"SUCCESS\",\"cashRefundAmount\":\(amount)}".utf8))
+        }
+        XCTAssertEqual(try value("20.5").cashRefundAmount, Decimal(string: "20.5"))
+        XCTAssertNil(try value("null").cashRefundAmount)
+        XCTAssertNil(try value("\"20\"").cashRefundAmount)
+        XCTAssertEqual(try value("null").cashRefundStatus, "SUCCESS")
+    }
     func testJournalNeverFreesAPaymentLock() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

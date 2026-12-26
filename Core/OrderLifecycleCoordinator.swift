@@ -29,7 +29,24 @@ public struct OrderCancellationObservation: Decodable, Equatable {
     /// Existing per-order counts. NULL means unconfirmed and is never read as zero returned.
     public let pointsUsed: Int?
     public let pointsReturned: Int?
+    /// Server `cashRefundAmount` (yuan) of this cancel-refund. NULL (manual review, unconfirmed) stays nil and is never
+    /// shown as a figure; an odd value is nil too and never fails the answer.
+    public let cashRefundAmount: Decimal?
     /// No Boolean success aggregate. Three independent server dimensions stay independent.
+    enum CodingKeys: String, CodingKey {
+        case registrationId, cancellationStatus, cashRefundStatus, pointsRefundStatus, pointsUsed, pointsReturned, cashRefundAmount
+    }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        registrationId = try c.decodeIfPresent(Int.self, forKey: .registrationId)
+        cancellationStatus = try c.decodeIfPresent(String.self, forKey: .cancellationStatus)
+        cashRefundStatus = try c.decodeIfPresent(String.self, forKey: .cashRefundStatus)
+        pointsRefundStatus = try c.decodeIfPresent(String.self, forKey: .pointsRefundStatus)
+        pointsUsed = try c.decodeIfPresent(Int.self, forKey: .pointsUsed)
+        pointsReturned = try c.decodeIfPresent(Int.self, forKey: .pointsReturned)
+        let cash: Decimal? = (try? c.decodeIfPresent(Decimal.self, forKey: .cashRefundAmount)) ?? nil
+        cashRefundAmount = cash.flatMap { $0.isNaN || $0 < 0 ? nil : $0 }
+    }
 }
 /// MP utils/cancellation-feedback.js: with the server's cancellation facts present, the player reads the server's
 /// own `msg` sentence; otherwise 取消请求已受理，请刷新订单查看结果. Raw status codes are never shown.

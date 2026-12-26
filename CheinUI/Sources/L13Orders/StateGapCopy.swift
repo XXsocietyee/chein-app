@@ -45,3 +45,18 @@ extension L13Copy {
     static let stepPlaying = CheinCopy(zh: "游玩中 · 已核销 1/3", en: "Playing · 1/3 checked")
     static let stepMeetUp = CheinCopy(zh: "到集合点开场", en: "Start at the meeting point")
 }
+
+/// refund (live): lines around the server's own refund figures. No figure is written here.
+extension L13Copy {
+    static func refundShare(_ percent: Int) -> CheinCopy {
+        CheinCopy(zh: "按退款规则退回实付的 \(percent)%", en: "By the refund rules, \(percent)% of what you paid comes back")
+    }
+    static let refundByRules = CheinCopy(zh: "退回金额以退款规则为准", en: "The amount follows the refund rules")
+    static func refundAskAmount(_ cash: String) -> CheinCopy {
+        CheinCopy(zh: "本次将原路退回 \(cash)。名额会释放，提交后不可撤销", en: "\(cash) goes back to how you paid. Your place is released. This can’t be undone.")
+    }
+    static let manualReviewTitle = CheinCopy(zh: "已转平台人工审核", en: "Sent to platform review")
+    static let manualReviewDetail = CheinCopy(zh: "尚未退款，审核后再处理", en: "Nothing is refunded yet. The review comes first.")
+    static let refundUnderway = CheinCopy(zh: "退款处理中，到账以微信通知为准", en: "Refund in progress. WeChat tells you when it arrives.")
+    static let refundArrived = CheinCopy(zh: "退款已到账", en: "Refund received")
+}

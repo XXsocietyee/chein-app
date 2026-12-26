@@ -103,6 +103,53 @@ import L13Orders
         XCTAssertFalse(L13OrdersLive.unanswered(nil))
     }
     // Review of #1315: a refused refund keeps its lock (attempt unknown), but the player reads the refusal.
+    // Read: api/registration/info of a paid order. The refund page shows only the server's figures.
+    private func refundDetail(_ amount: String, _ info: String) throws -> OrderLifecycleDetail {
+        let json = "{\"id\":77,\"registrationStatus\":2,\"paymentStatus\":2,\"verificationStatus\":0,\"payableAmount\":40,\"cancelRefundAmount\":\(amount),\"refundInfo\":\(info)}"
+        return try JSONDecoder().decode(OrderLifecycleDetail.self, from: Data(json.utf8))
+    }
+    func testRefundQuoteFullShowsTheServersAmountAndNoShare() throws {
+        let quote = L13LiveMap.quote(try refundDetail("40", #"{"refundable":true,"reason":"可全额退款,原路退回","ratio":1,"manualReview":false}"#), chinese: true)
+        XCTAssertEqual(quote, L13RefundQuote(refundable: true, manualReview: false, amount: 40, percent: nil, reason: "可全额退款,原路退回"))
+        XCTAssertTrue(quote.offersRefund)
+    }
+    func testRefundQuoteHalfSaysFiftyPercentWithTheServersAmount() throws {
+        let quote = L13LiveMap.quote(try refundDetail("19.5", #"{"refundable":true,"reason":"开始前24小时内退一半","ratio":0.5,"manualReview":false}"#), chinese: true)
+        XCTAssertEqual(quote.amount, 19.5)
+        XCTAssertEqual(quote.percent, 50)
+        XCTAssertTrue(quote.offersRefund)
+    }
+    func testRefundQuoteWithoutAmountShowsNoFigureOnlyTheReason() throws {
+        let quote = L13LiveMap.quote(try refundDetail("null", #"{"refundable":true,"reason":"可全额退款,原路退回"}"#), chinese: true)
+        XCTAssertNil(quote.amount); XCTAssertNil(quote.percent)
+        XCTAssertEqual(quote.reason, "可全额退款,原路退回")
+        XCTAssertNil(L13LiveMap.quote(try refundDetail("40", #"{"refundable":true,"reason":"可全额退款,原路退回"}"#), chinese: false).reason)
+    }
+    func testRefundQuoteManualReviewOrNotRefundableOffersNoRefund() throws {
+        let manual = L13LiveMap.quote(try refundDetail("null", #"{"refundable":false,"reason":"退款截止时间缺失,需人工核实,请联系客服","ratio":0,"manualReview":true}"#), chinese: true)
+        XCTAssertFalse(manual.offersRefund)
+        XCTAssertEqual(manual.reason, "退款截止时间缺失,需人工核实,请联系客服")
+        let closed = L13LiveMap.quote(try refundDetail("null", #"{"refundable":false,"reason":"已过退款截止时间","ratio":0,"manualReview":false}"#), chinese: true)
+        XCTAssertFalse(closed.offersRefund)
+    }
+    // The share changes between opening the page and confirming: the two reads differ, so the refund is not sent.
+    func testRefundQuoteChangesWhenTheShareChanges() throws {
+        let opened = L13LiveMap.quote(try refundDetail("40", #"{"refundable":true,"ratio":1}"#), chinese: true)
+        let confirmed = L13LiveMap.quote(try refundDetail("20", #"{"refundable":true,"ratio":0.5}"#), chinese: true)
+        XCTAssertNotEqual(opened, confirmed)
+    }
+    // Came back from api/registration/cancel-refund: msg and data. Only SUCCESS is money that arrived.
+    func testRefundReceiptKeepsOnlyTheServersFacts() throws {
+        func observation(_ data: String) throws -> OrderCancellationObservation {
+            try JSONDecoder().decode(OrderCancellationObservation.self, from: Data(data.utf8))
+        }
+        let arrived = L13LiveMap.receipt(try observation(#"{"registrationId":77,"cancellationStatus":"CANCELLED","cashRefundStatus":"SUCCESS","cashRefundAmount":20}"#), message: "已取消，退款已到账", chinese: true)
+        XCTAssertEqual(arrived, L13RefundReceipt(message: "已取消，退款已到账", amount: 20, arrived: true, manualReview: false))
+        let manual = L13LiveMap.receipt(try observation(#"{"registrationId":77,"cancellationStatus":"MANUAL_REVIEW","cashRefundStatus":"MANUAL_REVIEW","cashRefundAmount":null}"#), message: "本单已转平台人工评估，尚未退款", chinese: true)
+        XCTAssertEqual(manual, L13RefundReceipt(message: "本单已转平台人工评估，尚未退款", amount: nil, arrived: false, manualReview: true))
+        let processing = L13LiveMap.receipt(try observation(#"{"registrationId":77,"cancellationStatus":"CANCELLED","cashRefundStatus":"PROCESSING","cashRefundAmount":"20.00"}"#), message: "Refund accepted", chinese: false)
+        XCTAssertEqual(processing, L13RefundReceipt(message: nil, amount: nil, arrived: false, manualReview: false))
+    }
     func testRefusedRefundIsRefusedAndTimeoutIsUnknown() {
         let locked = OrderLifecycleAttemptState.outcomeUnknown(localAttemptID: UUID())
         guard case .refused(let said) = L13OrdersLive.outcome(.failure, refused: true, attempt: locked, server: "已超过退款时间") else {
