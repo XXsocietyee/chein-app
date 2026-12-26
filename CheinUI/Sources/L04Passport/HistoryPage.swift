@@ -77,12 +77,16 @@ struct HistoryPage: View {
                             runs = L04Data.runs
                             canLoadMore = false
                         } label: {
-                            Text(L04Copy.partialBanner.text(lang))
+                            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .accessibilityHidden(true)
+                                Text(L04Copy.partialBanner.text(lang))
+                                    .l04Wrap()
+                            }
                                 .font(.chein(.footnote))
                                 .foregroundStyle(CheinColor.destructive)
-                                .l04Wrap()
                                 .padding(.horizontal, 14)
-                                .padding(.vertical, 10)
+                                .padding(.vertical, 12)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
                                 .frame(minHeight: CheinHit.minimum, alignment: .top)
@@ -107,9 +111,7 @@ struct HistoryPage: View {
                     } else if mode == "in-progress" {
                         if summary != nil { totals.padding(.bottom, CheinSpace.side) }
                         tools.padding(.bottom, CheinSpace.side)
-                        historyState(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L04Copy.roamingNow, detail: L04Copy.collectedAfter, actionTitle: L04Copy.backToMap) {
-                            session.open(CheinLink.to("roam-session"))
-                        }
+                        walkingState
                     } else if mode == "empty" {
                         if summary != nil { totals.padding(.bottom, CheinSpace.side) }
                         tools.padding(.bottom, CheinSpace.side)
@@ -215,6 +217,31 @@ struct HistoryPage: View {
         CheinEmptyArt(L04Copy.noHistory.text(lang), actionTitle: L04Copy.firstRoam.text(lang)) {
             session.open(CheinLink.to("roam-start"))
         }
+    }
+
+    /// Reference roam-history@in-progress: a clock in a 56 pt disc, 17 pt title, 13 pt line and the 52 pt primary.
+    private var walkingState: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "clock")
+                .font(.chein(.title2, weight: .medium))
+                .cheinBarText()
+                .foregroundStyle(CheinPaper.ink)
+                .frame(width: 56, height: 56)
+                .background(CheinPaper.raised, in: Circle())
+                .accessibilityHidden(true)
+            Text(L04Copy.roamingNow.text(lang))
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(CheinPaper.ink)
+                .l04Wrap(.center)
+            Text(L04Copy.collectedAfter.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinPaper.ink2)
+                .l04Wrap(.center)
+            CheinButton(L04Copy.backToMap.text(lang)) { session.open(CheinLink.to("roam-session")) }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 48)
+        .padding(.top, 72)
     }
 
     private func historyState(
@@ -510,7 +537,7 @@ enum L04HistoryLive {
             if let zone = item.zone, zone.isEmpty == false {
                 title = CheinCopy(zh: zone, en: zone)
             } else {
-                title = L04Copy.freeRoam
+                title = L04Copy.cityRoam
             }
             let km: String = item.kilometers.map { String(format: "%.1f", $0) } ?? "—"
             let start = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)

@@ -651,7 +651,8 @@ struct L04StateBox: View {
                         .padding(.bottom, CheinRadius.card - 2)
                 }
                 Text(title.text(lang))
-                    .font(.chein(.title3, weight: .bold))
+                    // The load error (`plain`) is semibold, the halo box bold.
+                    .font(.chein(.title3, weight: style == .plain ? .semibold : .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Wrap(.center)
                 if let detail {

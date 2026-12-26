@@ -25,6 +25,16 @@ class PassportHTML1226(unittest.TestCase):
         kit = part(read("L04SealKit.swift"), "struct L04SealList", "struct L04SealNote")
         self.assertIn("CheinPaperList(radius: CheinPaperMetric.a1Radius)", kit)
 
+    def test_history_says_the_words_of_the_html(self):
+        copy = read("L04Copy.swift")
+        self.assertIn('"部分记录加载失败 · 轻点重试"', copy)
+        self.assertIn('cityRoam = c("城市漫游", "City roam")', copy)
+        page = read("HistoryPage.swift")
+        self.assertIn("title = L04Copy.cityRoam", page)
+        walking = part(page, "private var walkingState", "private func historyState(")
+        self.assertIn('session.open(CheinLink.to("roam-session"))', walking)
+        self.assertIn("frame(width: 56, height: 56)", walking)
+
 
 if __name__ == "__main__":
     unittest.main()
