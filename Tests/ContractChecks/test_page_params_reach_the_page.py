@@ -28,7 +28,6 @@ NOT_READ = {
     'dc-events': dict.fromkeys(('id', 'channel'), 'L07Discord: not in 1.0'),
     'dc-search': {'channel': 'L07Discord: not in 1.0'},
     'club-settlement': dict.fromkeys(('mine', 'rev', 'topic'), 'L09ClubOffice: settlement is closed in 1.0'),
-    'club-topic-detail': {'clubId': 'L10Teams: the theme page it opens reads the theme only'},
     'team-create': {'order': 'L10Teams: reads the size and the visibility'},
     'team-detail': dict.fromkeys(('id', 'title'), 'L10Teams: a sample; a live team has `teamId`'),
     'order-list': {'topic': 'L13Orders: the list has no theme filter'},
