@@ -108,7 +108,7 @@ struct JourneySeatsLivePage: View {
             }
         }
         .l05AskOverlay($ask)
-        .l05Toast($toast)
+        .l05Toast($toast, haptic: nil)
         .onAppear(perform: appear)
         // iOS comes back by way of `.inactive`, so the way out is remembered: `was` is never `.background` here.
         .onChange(of: scenePhase) { _, now in
@@ -359,9 +359,8 @@ struct JourneySeatsLivePage: View {
             }
             if let name = content.meName {
                 L05HitButton { l05.open(CheinLink.to("profile-edit")) } label: {
-                    L05Group {
+                    L05Group(inset: 6) {
                         L05Cell(title: CheinCopy(zh: "以 \(name) 身份游玩", en: "Play as \(name)"), value: CheinCopy(zh: "编辑", en: "Edit"))
-                            .padding(.vertical, 6)
                     }
                 }
                 .accessibilityLabel(Text(CheinCopy(zh: "以 \(name) 身份游玩，编辑", en: "Play as \(name), edit").text(lang)))
@@ -464,7 +463,7 @@ struct JourneySeatsLivePage: View {
     }
 
     private func invitedRow(_ row: L05SeatInvited) -> some View {
-        L05Group {
+        L05Group(inset: 6) {
             rowLayout {
                 Text(String(row.no))
                     .font(.chein(.body, weight: .bold))
@@ -491,15 +490,15 @@ struct JourneySeatsLivePage: View {
                         .accessibilityLabel(Text(CheinCopy(zh: "撤回第 \(row.no) 席邀请", en: "Withdraw the invitation for seat \(row.no)").text(lang)))
                 }
             }
-            .padding(.leading, CheinSpace.side)
-            .padding(.trailing, CheinRadius.xs)
-            .padding(.vertical, typeSize.isAccessibilitySize ? CheinRadius.s : 0)
+            .padding(.leading, CheinSpace.side + 2)
+            .padding(.trailing, CheinRadius.xs + 2)
+            .padding(.vertical, typeSize.isAccessibilitySize ? CheinRadius.s : CheinRadius.xs)
             .frame(minHeight: CheinSpace.rowHeight)
         }
     }
 
     private func transferRow(_ seat: Int) -> some View {
-        L05Group {
+        L05Group(inset: 6) {
             rowLayout {
                 Text(String(seat))
                     .font(.chein(.body, weight: .bold))
@@ -512,9 +511,9 @@ struct JourneySeatsLivePage: View {
                 L05LinkButton(title: CheinCopy(zh: "转赠给同伴", en: "Transfer to a companion")) { presentTransfer(seat) }
                     .accessibilityLabel(Text(CheinCopy(zh: "第 \(seat) 席转赠给同伴", en: "Transfer seat \(seat) to a companion").text(lang)))
             }
-            .padding(.leading, CheinSpace.side)
-            .padding(.trailing, CheinRadius.xs)
-            .padding(.vertical, typeSize.isAccessibilitySize ? CheinRadius.s : 0)
+            .padding(.leading, CheinSpace.side + 2)
+            .padding(.trailing, CheinRadius.xs + 2)
+            .padding(.vertical, typeSize.isAccessibilitySize ? CheinRadius.s : CheinRadius.xs)
             .frame(minHeight: CheinSpace.rowHeight)
         }
     }
@@ -760,6 +759,7 @@ struct L05SeatsInviteSheet: View {
                     let card = L05SeatsInviteCard(content: content)
                     CheinShareTargets(title: card.title.text(lang), text: card.line.text(lang), link: link) {
                         handedOut = true
+                        saves += 1
                         outcome(CheinShareTargets.copied)
                     }
                     .simultaneousGesture(TapGesture().onEnded { handedOut = true })
