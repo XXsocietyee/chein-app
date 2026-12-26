@@ -162,10 +162,10 @@ extension AppSession {
                                                              shown: CheinUnservedFeature.territoryGame.isShown)
         let shield = response.actionIdentifier == CityNotifications.shieldAction
         // The pressed button (导航过去 / 打开票) picks the page; a plain tap is the default action.
-        let request = NotificationTapPage.request(userInfo: userInfo, action: response.actionIdentifier)
+        let page = NotificationTapPage.asked(userInfo: userInfo, action: response.actionIdentifier)
         completionHandler()
         Task { @MainActor in
-            MPNotificationTapRouter.shared.openTapped(request, territoryId: territoryId, shield: shield)
+            MPNotificationTapRouter.shared.openTapped(page, territoryId: territoryId, shield: shield)
         }
     }
 
@@ -178,7 +178,7 @@ extension AppSession {
         // mp-nav r3: a City protection notice shown as an island while the app is open opens its place too, like a tap.
         let territoryId = UnservedFeatureEntries.territoryID((content.userInfo[CityNotifications.territoryKey] as? String) ?? "",
                                                              shown: CheinUnservedFeature.territoryGame.isShown)
-        let request = NotificationTapPage.request(userInfo: content.userInfo, action: nil)
+        let page = NotificationTapPage.asked(userInfo: content.userInfo, action: nil)
         Task { @MainActor in
             // G-021: an IM / channel push while the app is open tells an open conversation to read its newer page
             // (the same guarded read as pull to refresh; nothing reads when no conversation is on screen).
@@ -190,7 +190,7 @@ extension AppSession {
             // tells this router which conversation is on screen, and adding that is new shared state.
             guard IslandCenter.isEnabled else { completionHandler([.banner, .list, .sound, .badge]); return }
             IslandPushPresenter.present(title: title, body: body, payload: routePayload) {
-                MPNotificationTapRouter.shared.openTapped(request, territoryId: territoryId, shield: false)
+                MPNotificationTapRouter.shared.openTapped(page, territoryId: territoryId, shield: false)
             }
             // Kept in Notification Center; the island replaces the banner and sound while the app is open.
             completionHandler([.list, .badge])
@@ -203,24 +203,28 @@ extension AppSession {
     nonisolated static let notificationSettingsPage = NotificationTapPage.notificationSettings
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, openSettingsFor notification: UNNotification?) {
-        Task { @MainActor in MPNotificationTapRouter.shared.deliver(CheinOpenRequest(page: MPNotificationTapRouter.notificationSettingsPage)) }
+        // Its switches belong to the account: it waits for the saved sign-in like 设置.
+        Task { @MainActor in
+            MPNotificationTapRouter.shared.deliver(QuestOutsidePage(request: CheinOpenRequest(page: MPNotificationTapRouter.notificationSettingsPage),
+                                                                    path: "pages/shezhi/shezhi"))
+        }
     }
 
     /// A tap or an island tap: the named City place first (its property sheet, or its shield step for 开护盾), then the
     /// page. The place is kept as before; the page is the 漫游 tab for it.
-    func openTapped(_ request: CheinOpenRequest, territoryId: String, shield: Bool) {
+    func openTapped(_ page: QuestOutsidePage, territoryId: String, shield: Bool) {
         if !territoryId.isEmpty { CityDeepLinks.shared.openProperty(territoryId, shield: shield) }
-        deliver(request)
+        deliver(page)
     }
 
     /// Opens a mini-program page path the same way a notification tap does (in-app message rows and islands use it).
-    func open(pagePath: String) { deliver(NotificationTapPage.request(pagePath: pagePath)) }
+    func open(pagePath: String) { deliver(NotificationTapPage.asked(pagePath: pagePath)) }
 
     /// The one way in: #780's inbox holds the page until the shell takes it (also when the tap launched the app).
-    /// links-next-1224: a page closed in 1.0 opens its parent (`NotificationTapPage.gated`).
-    private func deliver(_ asked: CheinOpenRequest) {
-        let request = NotificationTapPage.gated(asked, gates: .current)
-        QuestAppIntentInbox.shared.post(request)
+    /// taps-1226: the switches of a closed page (`NotificationTapPage.gated`) are asked when the page opens, not here: on a
+    /// cold start the account is not read yet, and a switch answers "closed" without one.
+    private func deliver(_ page: QuestOutsidePage) {
+        QuestAppIntentInbox.shared.post(page)
     }
 }
 
@@ -237,15 +241,44 @@ enum NotificationTapPage {
     static let notificationSettings = "notify-settings"
     /// mp-nav r3: a City notice lands on the 漫游 tab (`CityNotifications.tapPage`).
     static let roam = "roam"
+    static let chatPage = "subpackageB/pages/im/chat/index"
     static let playPage = "pages/play/index"
     static let circlePage = "pages/play/circle/index"
     static let challengePage = "pages/play/poi-challenge/index"
+    static let scorePage = "subpackageMember/orient-score/index"
 
     /// A delivered notification (`userInfo`) and the pressed action (`UNNotificationResponse.actionIdentifier`).
     static func request(userInfo: [AnyHashable: Any], action: String?) -> CheinOpenRequest {
         if let place = userInfo[CityNotifications.territoryKey] as? String, !place.isEmpty { return CheinOpenRequest(page: roam) }
         if let payload = U3PushPayload.decode(userInfo: userInfo) { return request(payload: payload, action: action) }
         return request(pagePath: (userInfo[MPNotificationTapRouter.routeKeys[0]] as? String) ?? "")
+    }
+
+    /// taps-1226: the page a tap opens, with the mini-program page behind it, so that it waits for the account by the rule
+    /// of a link (`NativeSessionLinkWait`).
+    static func asked(userInfo: [AnyHashable: Any], action: String?) -> QuestOutsidePage {
+        if let place = userInfo[CityNotifications.territoryKey] as? String, !place.isEmpty {
+            return QuestOutsidePage(request: CheinOpenRequest(page: roam))
+        }
+        guard let payload = U3PushPayload.decode(userInfo: userInfo) else {
+            return asked(pagePath: (userInfo[MPNotificationTapRouter.routeKeys[0]] as? String) ?? "")
+        }
+        let path: String
+        switch U3PushTap.destination(for: payload, action: action) {
+        case .chat: path = chatPage
+        case .event, .directions: path = "pages/activity/detail/index"
+        case .ticket: path = "subpackageMember/signup/index"
+        case .page(let page): return asked(pagePath: page)
+        case .none: return QuestOutsidePage(request: CheinOpenRequest(page: home))
+        }
+        return QuestOutsidePage(request: NotificationTapPage.request(payload: payload, action: action), path: path)
+    }
+
+    static func asked(pagePath raw: String) -> QuestOutsidePage {
+        let opened = NotificationTapPage.request(pagePath: raw)
+        // 首页 needs no account, also where nothing else takes the path.
+        guard opened.page != home, let parsed = NotificationTapPage.parsed(raw) else { return QuestOutsidePage(request: opened) }
+        return QuestOutsidePage(request: opened, path: parsed.path, query: parsed.query)
     }
 
     static func request(payload: U3PushPayload, action: String?) -> CheinOpenRequest {
@@ -430,8 +463,8 @@ enum NotificationTapPage {
         "subpackageMember/complaint/index": Row(page: "complaint"),
         "subpackageMember/coupon-wallet/index": Row(page: "coupon-wallet"),
         "subpackageMember/invoice-titles/index": Row(page: "invoice-titles"),
-        // `?id=` is one invoice, but L14 gets no params from the root (`CheinLane.screen`): the history opens.
-        "subpackageMember/invoice/index": Row(page: "invoice-list"),
+        // `?id=` is one invoice (L14 invoice-detail reads `id`; `L14RootParams` lets it through); without it, the history.
+        "subpackageMember/invoice/index": Row(page: "invoice-list", details: [Detail(key: "id", page: "invoice-detail", param: "id")]),
         // A gift `token` stays with the reviewed gift landing (a token never goes into a page's params).
         "subpackageMember/market/gift/index": Row(page: "market-gift", reviewedOnly: ["token"]),
         "subpackageMember/market/library/index": Row(page: "market-library"),
@@ -482,7 +515,7 @@ enum NotificationTapPage {
                                                              Detail(key: "id", page: "member-profile", param: "id")],
                                        reviewedOnly: ["scope", "preview"]),
         // An order by id (L13 order-detail reads `id`); a link by payment number (`outTradeNo`) is
-        // looked up first (`OrderTradeNumberLink`); a tap with one opens 我的订单.
+        // looked up first (`OrderTradeNumberLink`), and so is a tap with one (`QuestOutsidePage.tradeNumber`).
         "subpackageMember/orderinfo/orderinfo": Row(page: "order-list", details: [Detail(key: "id", page: "order-detail", param: "id")]),
         // A participation by id (L12 participation-detail reads `id` live, `api/registration/info?id=`).
         "subpackageMember/mycanyuinfo/mycanyuinfo": Row(page: "participation-list",
@@ -512,15 +545,17 @@ enum NotificationTapPage {
         // `keyword` and the filters are free text: the search opens empty, as `pages/search2/index` does.
         "pages/search2/result/index": Row(page: "search"),
         "pages/talent/search/index": Row(page: "search"),
-        // One team by `teamId`: L10 gets no team id from the root (`L10RootParams`), so it keeps the reviewed page.
-        "pages/team/detail/index": Row(page: "my-teams", reviewedOnly: ["teamId"]),
+        // One team by `teamId` (L10 team-detail reads it, #1443); without one, 我的队伍. A tap may carry the short path.
+        "pages/team/detail/index": Row(page: "my-teams", details: [Detail(key: "teamId", page: "team-detail", param: "teamId")]),
+        "pages/team/detail": Row(page: "my-teams", details: [Detail(key: "teamId", page: "team-detail", param: "teamId")]),
         // 参与人信息 (L15 address-edit reads `id`); without one, a new participant.
         "pages/addressinfo/addressinfo": Row(page: "address-edit", details: [Detail(key: "id", page: "address-edit", param: "id")]),
-        // The club office (L08 reads the club from `clubId`). Roles of one session (`activityId`) keep the reviewed
-        // page: club-roles takes a session only from the page before it.
-        "pages/club/roles/index": Row(page: "club-mine", details: [Detail(key: "clubId", page: "club-roles", param: "clubId"),
-                                                                   Detail(key: "id", page: "club-roles", param: "clubId")],
-                                      reviewedOnly: ["activityId"]),
+        // The club office (L08 reads the club from `clubId`), with one session's roles by `activityId` (#1443).
+        "pages/club/roles/index": Row(page: "club-mine", details: [
+            Detail(key: "clubId", page: "club-roles", param: "clubId", also: ["activityId": "activityId"]),
+            Detail(key: "clubId", page: "club-roles", param: "clubId"),
+            Detail(key: "id", page: "club-roles", param: "clubId", also: ["activityId": "activityId"]),
+            Detail(key: "id", page: "club-roles", param: "clubId")]),
         "pages/club/notify/index": Row(page: "club-mine", details: [
             Detail(key: "clubId", page: "club-notify", param: "clubId", also: ["activityId": "activityId"]),
             Detail(key: "clubId", page: "club-notify", param: "clubId"),
@@ -529,18 +564,25 @@ enum NotificationTapPage {
         "pages/club/join-requests/index": Row(page: "club-mine", details: [Detail(key: "clubId", page: "club-join-requests", param: "clubId")]),
         // A coupon's code opens from its row in 优惠券; the root hands no coupon id over (`L13RootParams`).
         "subpackageMember/coupon-qr/index": Row(page: "coupon-wallet"),
-        // L14 gets no params from the root: one invoice (`?id=`) opens the history, as `invoice/index?id=` does.
         "subpackageMember/invoice-apply/index": Row(page: "invoice-apply"),
-        "subpackageMember/invoice-detail/index": Row(page: "invoice-list"),
+        // One invoice, as `invoice/index?id=`.
+        "subpackageMember/invoice-detail/index": Row(page: "invoice-list", details: [Detail(key: "id", page: "invoice-detail", param: "id")]),
         "subpackageMember/invoice-title-edit/index": Row(page: "invoice-title-edit"),
         // One report (L16 report-detail reads its number as `param`).
         "subpackageMember/report-detail/index": Row(page: "report-list", details: [Detail(key: "reportId", page: "report-detail", param: "param")]),
+        // links-1226b: the role card of one theme (L16 character reads its theme as `param`, digits only); without a theme
+        // 我的参与, where the page itself would go.
+        "subpackageMember/character/index": Row(page: "participation-list", details: [Detail(key: "topicId", page: "character", param: "param")]),
         // 提现, the same page as `pages/coop/withdraw/index` (`NativeSessionLinkIntake.withdrawalPage`).
         "subpackageMember/tixian/tixian": Row(page: "withdraw-apply"),
         // A link names no badge: 徽章墙.
         "subpackageP3/pages/badge-3d/index": Row(page: "p3-badge-wall"),
         // L03 official-route reads `id`.
         "subpackageRoam/official-route/index": Row(page: "official-routes", details: [Detail(key: "id", page: "official-route", param: "id")]),
+        // Free exploration: the sign-up (L12 participation-detail reads `id`), else the theme, else 我的参与.
+        "subpackageMember/free-explore/index": Row(page: "participation-list", details: [
+            Detail(key: "registrationId", page: "participation-detail", param: "id"),
+            Detail(key: "topicId", page: "topic-detail", param: "id")]),
         // The two placeholder galleries go to 首页; a cropping page without its picture, to the profile it belongs to.
         "pages/playkit/index/index": Row(page: home),
         "pages/publishkit/index/index": Row(page: home),
@@ -580,7 +622,7 @@ enum NotificationTapPage {
 
     /// links-next-1224: a page closed in 1.0 (gate shut) opens its parent, with only the ids the parent reads (else
     /// the closed row's fallback); any other page as asked.
-    /// Links and scans ask it in `NativeSessionLinkPage.request(_:)`, taps in `MPNotificationTapRouter.deliver`.
+    /// Links and scans ask it in `NativeSessionLinkPage.request(_:)`, taps when they open (`NativeSessionLinkIntake.takeTap`).
     static func gated(_ request: CheinOpenRequest, gates: Gates) -> CheinOpenRequest {
         guard let closed = closedInV1[request.page], !gates.isOpen(closed.gate) else { return request }
         var params: [String: String] = [:]
@@ -608,22 +650,28 @@ enum NotificationTapPage {
         if path == playPage { return play(query) }
         if path == circlePage { return circle(query) }
         if path == challengePage { return challenge(query) }
+        if path == scorePage { return score(query) }
         if let row = rows[path] { return request(row, query: query) }
         return nil
     }
 
-    static func request(pagePath raw: String) -> CheinOpenRequest {
+    /// The path and query of a mini-program page path; nil for anything else.
+    private static func parsed(_ raw: String) -> (text: String, path: String, query: [String: String])? {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmed = text.hasPrefix("/") ? String(text.dropFirst()) : text
         // Never a web address or another scheme (`U3PushTap` refuses `://` and `//`; no scheme, host or user here).
         guard U3PushTap.isMiniProgramPath(trimmed), let c = URLComponents(string: trimmed),
-              c.scheme == nil, c.host == nil, c.user == nil, c.fragment == nil else { return CheinOpenRequest(page: home) }
-        let path = c.path
+              c.scheme == nil, c.host == nil, c.user == nil, c.fragment == nil else { return nil }
         var query: [String: String] = [:]
         for item in c.queryItems ?? [] where query[item.name] == nil { query[item.name] = item.value ?? "" }
-        if let request = page(path: path, query: query, content: true) { return request }
+        return (text: trimmed, path: c.path, query: query)
+    }
+
+    static func request(pagePath raw: String) -> CheinOpenRequest {
+        guard let parsed = NotificationTapPage.parsed(raw) else { return CheinOpenRequest(page: home) }
+        if let request = page(path: parsed.path, query: parsed.query, content: true) { return request }
         // mp-nav r3 (26), MP onPageNotFound: a retired collection detail opens its topic; anything else opens 首页.
-        if case .content(let topic)? = PushTapRouter.pageNotFoundIntent(page: trimmed),
+        if case .content(let topic)? = PushTapRouter.pageNotFoundIntent(page: parsed.text),
            let request = NativeSessionLinkPage.request(topic) {
             return request
         }
@@ -710,6 +758,14 @@ enum NotificationTapPage {
         guard let id = digits(query["poiId"]) else { return CheinOpenRequest(page: "roam-nearby") }
         guard (query["photo"] ?? "").isEmpty else { return CheinOpenRequest(page: "poi-detail", params: ["id": id]) }
         return CheinOpenRequest(page: "poi-challenge", params: ["poiId": id])
+    }
+
+    /// The score of a city hunt: its play by the event, else by the theme (`L19RootParams`), else 我的参与. The mini-program
+    /// writes `activityId=0` for a theme's own play: that is no event.
+    static func score(_ query: [String: String]) -> CheinOpenRequest {
+        if let id = digits(query["activityId"]) { return CheinOpenRequest(page: "play-session", params: ["activityId": id]) }
+        if let id = digits(query["topicId"]) { return CheinOpenRequest(page: "play-session", params: ["topicId": id]) }
+        return CheinOpenRequest(page: "participation-list")
     }
 
     /// links-1226: the settle card a player shares (`pub=1`) is for everybody: the event, else the theme, it names.

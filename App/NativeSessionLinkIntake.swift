@@ -14,6 +14,8 @@ import UIKit
     @State private var waiting: UUID?
     /// links-1226: the order link whose trade number is being looked up.
     @State private var lookingUp: UUID?
+    /// taps-1226: the tap whose trade number is being looked up; it stays in `QuestAppIntentInbox` meanwhile.
+    @State private var lookingUpTap: UUID?
 
     func body(content: Content) -> some View {
         content
@@ -50,6 +52,7 @@ import UIKit
             .onChange(of: open?.id) { _, request in
                 guard request != nil else { return }
                 dropWaiting() // links-1226: the newer page wins over a link that still waits.
+                QuestAppIntentInbox.shared.take() // taps-1226: and over a tap that still waits.
                 NativeSessionLinkSheets.clear()
             }
             // batch 28: a sign-out or another account drops whatever an invitation link left for journey-landing.
@@ -62,6 +65,7 @@ import UIKit
                 L05JourneySettleLive.accountChanged(from: old, to: new, held: session.expiredPages.isHeld)
             }
             .modifier(NativeSessionLinkResume(session: session, take: takeWaiting, drop: dropWaiting))
+            .modifier(NativeSessionTapResume(session: session, take: takeTap))
             .onChange(of: session.restorationFinished) { _, finished in
                 if finished { takeDeepLink() }
             }
@@ -86,6 +90,8 @@ import UIKit
     }
 
     private func takeDeepLink() {
+        // taps-1226: the newer link wins over a tap that waits too.
+        if session.pendingDeepLink != nil { QuestAppIntentInbox.shared.take() }
         // links-1226: the entry code page reads once, as a member: its link stays pending until the saved sign-in is read.
         if case .ticket? = session.pendingDeepLink, session.account == nil, !session.restorationFinished { return }
         guard let link = session.consumeDeepLink() else { return }
@@ -127,8 +133,53 @@ import UIKit
         if session.nativeEntry?.id == id { session.dismissNativeEntry() }
     }
 
+    /// taps-1226: a notification tap, an island, Siri or a control opens its page by the rules of a link: it waits for the
+    /// saved sign-in, a guest signs in first where the page needs it, and a trade number is looked up. The page stays in the
+    /// inbox until it opens (a sign-out empties it, `NativeSessionRoot`), and `take()` gives it once.
+    private func takeTap() {
+        guard let page = QuestAppIntentInbox.shared.pending else { return }
+        // The tap is newer than a link that waits: a newer link has emptied the inbox.
+        if case .ticket? = session.pendingDeepLink { _ = session.consumeDeepLink() }
+        dropWaiting()
+        switch NativeSessionLinkWait.step(page, restored: session.restorationFinished, signedIn: session.account != nil) {
+        case .open: break
+        case .restore: return
+        case .signIn:
+            guard !PlayerJourneySignInBridge.shared.presented else { return }
+            NativeSessionLinkSheets.clear {
+                if QuestAppIntentInbox.shared.pending == page { PlayerJourneySignInBridge.shared.request() }
+            }
+            return
+        }
+        if let number = page.tradeNumber {
+            openOrder(number, tap: page)
+            return
+        }
+        QuestAppIntentInbox.shared.take()
+        // The switches are asked now, with the account known.
+        open = NotificationTapPage.gated(page.request, gates: .current)
+    }
+
+    /// taps-1226: the order of a tap's trade number, or 我的订单. A newer page, or another account, wins over a late answer.
+    private func openOrder(_ number: String, tap page: QuestOutsidePage) {
+        let id: UUID = page.request.id
+        guard lookingUpTap != id else { return }
+        lookingUpTap = id
+        let session = self.session
+        let owner: Int? = session.account?.id
+        Task { @MainActor in
+            let request = await OrderTradeNumberLink.resolve(number, session: session)
+            if lookingUpTap == id { lookingUpTap = nil }
+            guard QuestAppIntentInbox.shared.pending == page else { return }
+            QuestAppIntentInbox.shared.take()
+            guard session.account?.id == owner else { return }
+            open = request
+        }
+    }
+
     private func takeEntry() {
         guard let entry = session.nativeEntry else { return }
+        QuestAppIntentInbox.shared.take() // taps-1226: the newer link wins over a tap that still waits.
         waiting = nil
         switch NativeSessionLinkWait.step(entry.intent, restored: session.restorationFinished, signedIn: session.account != nil) {
         case .open: break
@@ -249,6 +300,45 @@ import UIKit
     }
 }
 
+/// taps-1226: a page in the inbox opens when it arrives (also when it launched the app), or goes on when the account is
+/// known, as `NativeSessionLinkResume` does for a link. Closing the sign-in sheet without an account drops it.
+@MainActor private struct NativeSessionTapResume: ViewModifier {
+    @ObservedObject var session: AppSession
+    let take: @MainActor () -> Void
+    @ObservedObject private var inbox = QuestAppIntentInbox.shared
+
+    init(session: AppSession, take: @escaping @MainActor () -> Void) {
+        self.session = session
+        self.take = take
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: inbox.pending?.request.id, initial: true) { _, id in
+                if id != nil { take() }
+            }
+            .onChange(of: session.restorationFinished) { _, finished in
+                if finished { take() }
+            }
+            .onChange(of: session.account?.id) { old, new in
+                // The sign-in sheet closes itself first (`presented` below); any other sign-in goes on here.
+                if old == nil, new != nil, !PlayerJourneySignInBridge.shared.presented { take() }
+            }
+            .onChange(of: PlayerJourneySignInBridge.shared.presented) { was, now in
+                guard was, !now else { return }
+                if session.account != nil { take() } else { inbox.take() }
+            }
+    }
+}
+
+extension QuestOutsidePage {
+    /// The trade number of an order tap that names no order id, by the rule of the links.
+    @MainActor var tradeNumber: String? {
+        guard let path, let link = MiniProgramPageLink(path: path, query: query) else { return nil }
+        return OrderTradeNumberLink.number(.miniProgramPage(link))
+    }
+}
+
 /// links-1226: a link of a member page needs to know the account. While the saved sign-in is still being read, the page
 /// would show its sign-in box to a signed-in player (most pages read once, when they appear), and a page behind a switch
 /// would open its parent, because the switch answers "closed" without an account. Pure, so each case is tested.
@@ -276,7 +366,7 @@ import UIKit
         "subpackageJourney/pages/landing/index", "subpackageJourney/pages/report/index",
         "subpackageJourney/pages/seats/index", "subpackageJourney/pages/settle/index",
         "subpackageJourney/pages/promo/index", "subpackageJourney/pages/xmas/index",
-        "pages/playkit/index/index", "pages/publishkit/index/index"
+        "pages/playkit/index/index", "pages/publishkit/index/index", "pages/play/merchant/index"
     ])
     /// Pages a guest could not open: their switch only answers for a member (`CheinCityStampGate`,
     /// `L04CityCodeData.isOpen`), or they would say 没有权限 (one report).
@@ -296,6 +386,17 @@ import UIKit
         case .miniProgramPage(let link) where link.query["shareToken"] == nil: page = link.page
         default: return .open
         }
+        return step(page: page, restored: restored)
+    }
+
+    /// taps-1226: the same rule for a page that no link brought. A page without a path opens at once.
+    static func step(_ asked: QuestOutsidePage, restored: Bool, signedIn: Bool) -> Step {
+        guard !signedIn, let page = asked.path else { return .open }
+        if asked.tradeNumber != nil { return restored ? .signIn : .restore }
+        return step(page: page, restored: restored)
+    }
+
+    private static func step(page: String, restored: Bool) -> Step {
         if signInFirst.contains(page) { return restored ? .signIn : .restore }
         return publicPages.contains(page) || restored ? .open : .restore
     }
@@ -359,6 +460,9 @@ enum NativeSessionLinkPage {
             guard let id = link.query["id"], !id.isEmpty else { return nil }
             return CheinOpenRequest(page: "info-detail", params: ["id": id])
         case "subpackageMember/report-mine/index": return CheinOpenRequest(page: "report-list")
+        // A shop stop opens inside play-session, never by itself. The table names no such page (release gate); a tap with
+        // this path opens 首页 as every path the table does not know.
+        case "pages/play/merchant/index": return CheinOpenRequest(page: "home")
         case L05JourneyReportLive.linkPage:
             // journey-ways-in-1224: the native 本局战报 is live; a report link no longer opens the old report sheet.
             return L05JourneyReportLive.request(for: link)

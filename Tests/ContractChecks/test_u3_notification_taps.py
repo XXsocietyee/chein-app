@@ -52,18 +52,18 @@ class NotificationTapTests(unittest.TestCase):
     def test_push_taps_use_the_push_model_with_the_pressed_button(self):
         source = read(ROUTER)
         self.assertIn('U3PushTap.destination(for: payload, action: action)', source)
-        self.assertIn('NotificationTapPage.request(userInfo: userInfo, action: response.actionIdentifier)', source)
+        self.assertIn('NotificationTapPage.asked(userInfo: userInfo, action: response.actionIdentifier)', source)
         self.assertNotIn('U3PushCapability', source)
         model = read('CheinUI/Sources/L02Discover/U3PushModel.swift')
         self.assertIn('public static func destination(for payload: U3PushPayload, action: String? = nil) -> U3PushDestination', model)
 
     def test_one_way_in_and_no_dead_session_path(self):
         source = read(ROUTER)
-        self.assertIn('QuestAppIntentInbox.shared.post(request)', source)
+        self.assertIn('QuestAppIntentInbox.shared.post(page)', source)
         for dead in ['func install(_ session: AppSession)', 'private var pending', 'private weak var session',
                      'session.receiveNativeIntent(intent)']:
             self.assertNotIn(dead, source)
-        self.assertIn('func post(_ request: CheinOpenRequest) { pending = request }', read('App/QuestAppIntents.swift'))
+        self.assertIn('func post(_ page: QuestOutsidePage) { pending = page }', read('App/QuestAppIntents.swift'))
 
     def test_never_a_web_address(self):
         body = table(read(ROUTER))

@@ -279,9 +279,15 @@ final class L01FrameLive: L01FrameData {
         return try? await session.discoveryTopicTemplates()
     }
 
-    /// QA-206: 附近活动 shows the open activities of `homeFeedReader` .nearby (read without a city), guests included; the public
-    /// activity list is the fallback only when that read is unavailable or fails. `nil` = both reads failed.
+    /// nearby-1226: with an area known (`session.roamArea`), 附近活动 reads the activities around it
+    /// (`api/roam/entry/nearby`, as the mini-program's roam tab does). Without an area, or when that read fails, QA-206:
+    /// the open activities of `homeFeedReader` .nearby (read without a city), guests included; the
+    /// public activity list is the last fallback. `nil` = every read failed.
     private func roamNearby(_ session: AppSession) async -> [L01LiveActivity]? {
+        let entry = session.roamEntryNearbyReader
+        if session.restorationFinished, session.roamArea != nil, entry.isConfigured, let rows = try? await entry.entryNearby() {
+            return Self.nearAreaActivities(rows)
+        }
         let reader = session.homeFeedReader
         if session.restorationFinished, reader.isConfigured, let items = try? await reader.section(.nearby) {
             return Self.roamActivities(items)
@@ -295,6 +301,25 @@ final class L01FrameLive: L01FrameData {
                 place: L01FrameLive.nonempty(row.addressName) ?? L01FrameLive.nonempty(row.address) ?? "",
                 distanceMeters: row.distanceMeters,
                 coverURL: L01FrameLive.nonempty(row.imageURL),
+                productType: row.productType
+            )
+        }
+    }
+
+    /// The activities around the area as 附近活动 cards, in the server's order, at most 6. Themes are left out, and what is
+    /// over by Core's rule (`RoamEntryActivityCard.ended`).
+    static func nearAreaActivities(_ rows: [RoamEntryActivity], now: Date = Date()) -> [L01LiveActivity] {
+        let open: [RoamEntryActivity] = rows.filter { row in
+            row.kind == "activity" && !RoamEntryActivityCard(activity: row, teams: [], now: now).ended
+        }
+        return open.prefix(6).map { row in
+            L01LiveActivity(
+                id: String(row.sourceID),
+                title: row.title,
+                startDate: row.startDate ?? "",
+                place: L01FrameLive.nonempty(row.addressName) ?? "",
+                distanceMeters: row.distance,
+                coverURL: L01FrameLive.nonempty(row.coverURL),
                 productType: row.productType
             )
         }
@@ -534,9 +559,9 @@ final class L01FrameLive: L01FrameData {
             }
         }
         return .loaded(L01LiveProfile(
-            // QA-100: "Lv.N 城市探索者" is the exploration level the passport shows (growth center / progress, e.g. Lv.48);
-            // the account profile's level (Lv.4) is only a fallback when neither growth read answered.
-            level: GrowthCenterFormatting.nonnegative(center?.level ?? progress?.level ?? profile?.level),
+            // QA-100: "Lv.N 城市探索者" is the exploration level the passport shows (growth center / progress). The account
+            // profile's level counts something else: without a growth read there is no level, as on the own profile page.
+            level: GrowthCenterFormatting.nonnegative(center?.level ?? progress?.level),
             city: L01FrameLive.nonempty(profile?.city),
             following: GrowthCenterFormatting.nonnegative(profile?.following),
             followers: GrowthCenterFormatting.nonnegative(profile?.followers),

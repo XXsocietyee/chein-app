@@ -130,13 +130,11 @@ class TableTests(unittest.TestCase):
         'pages/club/topic-story/index': 'club-topic-story has no live page of its own',
         'pages/publish/fabu/index': 'other branch (club links)',
         'pages/publish/temp/index': 'other branch (club links)',
-        'pages/topic/pricing/index': 'topic-pricing gets no theme id (L18RootParams)',
+        'pages/topic/pricing/index': 'topic-pricing has no live read and does not read its theme id (L18PublishScreen)',
         'pages/topic/pricing/partner/index': 'topic-pricing-partner has no live read',
         'subpackageMember/coupon/coupon': 'published-coupons has no live read',
         'subpackageMember/couponInfo/couponInfo': 'as coupon/coupon',
         'subpackageTools/capsule/index': 'no native page',
-        'pages/play/merchant/index': 'play', 'subpackageMember/character/index': 'play',
-        'subpackageMember/free-explore/index': 'play', 'subpackageMember/orient-score/index': 'play',
     }
 
     def test_every_reviewed_player_page_is_in_the_table_or_has_a_reason(self):

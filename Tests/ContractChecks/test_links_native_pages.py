@@ -20,14 +20,16 @@ EXCEPTIONS = {
 
 # CheinLane.screen: lanes that hand every param to their page, and lanes that hand none.
 ALL_PARAMS = {'L06Messages', 'L08Clubs', 'L11Checkout', 'L12Passes', 'L15Account', 'L17Topics'}
-NO_PARAMS = {'L01Frame', 'L02Discover', 'L07Discord', 'L14Wallet'}
+NO_PARAMS = {'L01Frame', 'L02Discover', 'L07Discord'}
 # Filtered lanes: page id -> the keys its root filter lets through (checked against the source below).
 FILTERED = {
     'L03RoamLive': {'poi-detail': {'id', 'poiId', 'merchantId'}, 'roam-start': {'id'}, 'official-route': {'id'}},
-    'L04Passport': {'citynode-code': {'poiId'}, 'roam-record': {'ts'}},
-    'L10Teams': {'club-topic-detail': {'topicId'}, 'club-topic-story': {'topicId'}, 'team-join': {'code'}, 'my-teams': {'code'}},
+    'L04Passport': {'citynode-code': {'poiId'}, 'roam-record': {'ts'}, 'city-stamp': {'kind', 'place'}},
+    'L10Teams': {'club-topic-detail': {'topicId'}, 'club-topic-story': {'topicId'}, 'team-join': {'code'}, 'my-teams': {'code'},
+                 'team-detail': {'teamId'}, 'team-create': {'size', 'inviteOnly'}},
     'L13Orders': {'ticket-detail': {'id'}, 'order-detail': {'id'}, 'refund': {'id'}, 'ticket-wallet': {'focusId'}},
-    'L16Growth': {'report-detail': {'param'}},
+    'L14Wallet': {'invoice-apply': {'order'}, 'invoice-detail': {'id'}},
+    'L16Growth': {'report-detail': {'param'}, 'character': {'param'}},
     'L19Games': {'play-session': {'activityId', 'topicId'}},
     'L20Play': {'play-merchant': {'id'}, 'poi-challenge': {'poiId'}, 'free-explore': {'activityId', 'topicId', 'registrationId', 'poiId'}},
 }
@@ -99,7 +101,7 @@ def handled_paths():
     rows = block(body, 'static let rows: [String: Row] = [', '\n    ]\n')
     paths = set(re.findall(r'^\s*"([^"]+)": Row\(', rows, re.M))
     paths |= {'subpackageMember/order/order', 'pages/coop/invite-detail/index'}  # CheinSessionPage.orders, IslandRoutes
-    paths |= set(re.findall(r'static let (?:playPage|circlePage|challengePage) = "([^"]+)"', body))
+    paths |= set(re.findall(r'static let (?:playPage|circlePage|challengePage|scorePage) = "([^"]+)"', body))
     entry = read(ENTRY)
     paths |= set(re.findall(r'"([^"]+)": \.(?:home|roam|publish|club|mine)', block(entry, 'static let tabRoots: [String: RootTab] = [', ']')))
     intake = read(INTAKE)
@@ -184,12 +186,12 @@ class LinksOpenNativePagesTests(unittest.TestCase):
                            ('L15Account', 'L15AccountScreen(pageID: id, state: state, params: params, lang: lang)'),
                            ('L02Discover', 'L02DiscoverScreen(pageID: id, state: state, lang: lang)'),
                            ('L10Teams', 'L10TeamsRoot(pageID: id, state: state, params: L10RootParams.filter(id, params))'),
-                           ('L14Wallet', 'L14Screen(pageID: id, state: state, lang: lang)')]:
+                           ('L14Wallet', 'L14Screen(pageID: id, state: state, lang: lang, params: L14RootParams.filter(id, params))')]:
             self.assertIn(call, root, lane)
         # links-next-1224: the switch filters are read from the source, so a key let through that this model does not
         # list fails here (and must then be checked to the page's reader).
         for lane, enum in [('L03RoamLive', 'L03RootParams'), ('L04Passport', 'L04RootParams'),
-                           ('L10Teams', 'L10RootParams'), ('L20Play', 'L20RootParams')]:
+                           ('L10Teams', 'L10RootParams'), ('L14Wallet', 'L14RootParams'), ('L20Play', 'L20RootParams')]:
             self.assertEqual(root_filter(root, enum), FILTERED[lane], enum)
         office = read('CheinUI/Sources/L09ClubOffice/L09RouteParams.swift')
         for key in L09_KEYS:
@@ -313,7 +315,10 @@ class LinksOpenNativePagesTests(unittest.TestCase):
         self.assertIn('return CheinOpenRequest(page: closed.parent, params: params)', body)
         self.assertIn('.map { NotificationTapPage.gated($0, gates: .current) }', read(INTAKE))
         self.assertNotIn('citynode-code', block(read(INTAKE), 'static func request(_ link: MiniProgramPageLink) -> CheinOpenRequest? {', 'default:'))
-        self.assertIn('let request = NotificationTapPage.gated(asked, gates: .current)\n        QuestAppIntentInbox.shared.post(request)', read(ENTRY))
+        # taps-1226: a tap asks the switches when it opens, after the account is known.
+        tap = block(read(INTAKE), 'private func takeTap() {', '\n    }\n')
+        self.assertLess(tap.index('switch NativeSessionLinkWait.step(page,'), tap.index('open = NotificationTapPage.gated(page.request, gates: .current)'))
+        self.assertNotIn('gates: .current', read(ENTRY))
         # The old sheet keeps its own refusal for video bounty.
         self.assertIn('if case .videoBounty = self { return true }', read(ENTRY))
 
