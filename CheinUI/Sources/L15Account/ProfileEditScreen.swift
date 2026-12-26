@@ -11,6 +11,8 @@ struct ProfileEditScreen: View {
     /// Live provider failure text for the 资料没有保存 banner (nil = prototype copy).
     @State private var liveFailure: CheinCopy?
     @State private var reloadTick = 0
+    /// The profile was read once on this visit: coming back from 编辑资料 or 裁剪 reads it again.
+    @State private var liveLoaded = false
     /// The server offers phone linking; previews always do.
     @State private var linkOffered = false
     @State private var linking = false
@@ -180,9 +182,12 @@ struct ProfileEditScreen: View {
             profile.phone = value.maskedPhone
             profile.pics = value.workPictureURLs
             profile.wechat = value.hasContactQR
-            profile.prefs = value.preferences.map { $0.name }
+            // 路线偏好 chosen here (点保存后生效) and the review notice survive the way back from 裁剪 or 编辑资料.
+            let stored: [String] = value.preferences.map { $0.name }
+            let unsaved: Bool = liveLoaded && profile.prefs != L15AProfileCache.savedPrefs
+            if !unsaved { profile.prefs = stored }
             profile.avatar = value.avatarURL ?? AccountProfile.empty.avatar
-            profile.avatarReview = false
+            profile.avatarReview = liveLoaded && profile.avatarReview
             profile.uploading = false
             let staged: L15AStagedPhotos = data.stagedPhotos()
             profile.stagedAvatar = staged.avatar
@@ -190,7 +195,8 @@ struct ProfileEditScreen: View {
             profile.stagedQR = staged.contactQR != nil
             hub.profile = profile
             L15AProfileCache.remember(value.preferences)
-            L15AProfileCache.savedPrefs = profile.prefs
+            L15AProfileCache.savedPrefs = stored
+            liveLoaded = true
             phase = "normal"
             let options: [L15APreference] = await data.preferenceOptions()
             L15AProfileCache.remember(options)
@@ -198,7 +204,13 @@ struct ProfileEditScreen: View {
         case .loading:
             phase = "loading"
         case .empty, .failed:
-            phase = "error"
+            // Read before on this visit: the form stays, with what was chosen on it.
+            if liveLoaded {
+                hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again"), haptic: .warning)
+                phase = "normal"
+            } else {
+                phase = "error"
+            }
         }
     }
 
@@ -570,6 +582,7 @@ struct ProfileEditScreen: View {
             // The other account was kept: its own profile is read again. Otherwise unsaved edits stay on the page.
             if memberChanged, let data = L15ALive.data {
                 data.discardStagedPhotos()
+                liveLoaded = false
                 reloadTick += 1
             }
         case .contactSupport(let reviewOpen):
@@ -1538,7 +1551,7 @@ struct ProfileKitForm: View {
 
     /// A refusal whose message says that the nickname is taken (a server without `NICKNAME_TAKEN`). A message that only
     /// names the nickname, such as one about its words, is another reason and is shown as it is.
-    static func isTaken(_ message: String?) -> Bool {
+    nonisolated static func isTaken(_ message: String?) -> Bool {
         guard let message = message?.lowercased() else { return false }
         return ["占用", "已被使用", "已存在", "taken"].contains { message.contains($0) }
     }

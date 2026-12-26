@@ -142,5 +142,21 @@ class RefusedNickname(unittest.TestCase):
         self.assertIn('["占用", "已被使用", "已存在", "taken"]', func_body(form, "static func isTaken("))
 
 
+class ProfileEditLive(unittest.TestCase):
+    def setUp(self) -> None:
+        self.text = read(L15 / "ProfileEditScreen.swift")
+
+    def test_unsaved_preferences_survive_the_way_back(self) -> None:
+        # `.task` runs again when a pushed page is left: the fresh read replaced what 点保存后生效 had promised.
+        load = func_body(self.text, "@MainActor private func liveLoad() async")
+        self.assertIn("let unsaved: Bool = liveLoaded && profile.prefs != L15AProfileCache.savedPrefs", load)
+        self.assertIn("if !unsaved { profile.prefs = stored }", load)
+        self.assertIn("L15AProfileCache.savedPrefs = stored", load)
+        self.assertRegex(load, r'if liveLoaded \{\s*hub\.say\(C\("刷新失败，请重试"')
+
+    def test_another_account_never_keeps_them(self) -> None:
+        self.assertIn("liveLoaded = false\n                reloadTick += 1", func_body(self.text, "private func linkFinished("))
+
+
 if __name__ == "__main__":
     unittest.main()
