@@ -86,5 +86,21 @@ class AvatarFromTheCamera(unittest.TestCase):
         self.assertIn("case .cameraOff:", body(self.page, "private func livePick("))
         self.assertIn("openSettingsURLString", body(self.page, "private func openSettings()"))
 
+class DeletionRefusals(unittest.TestCase):
+    page = read(L15 / "DeregisterScreen.swift")
+
+    def test_the_english_page_names_the_reason_of_a_refusal(self):
+        words = body(self.page, "enum DeregisterRefusal")
+        # The fixed sentences of ApiAccountDeregistrationController, AccountDeregistrationServiceImpl.cancel and the consent.
+        for sentence in ("验证码输入有误", "请先同意账号注销须知", "协议版本不受支持，请更新后重新阅读",
+                         "该确认方式不适用于当前账号，请重新进入注销页", "账号不存在",
+                         "当前没有可撤销的注销申请", "注销申请状态已变化，请刷新后重试"):
+            self.assertRegex(words, '"' + sentence + '": "[A-Z][^"\u3400-\u9fff]+"')
+        self.assertEqual(self.page.count("L15ALive.serverCopy(message,"),
+                         self.page.count("DeregisterRefusal.copy(message) ?? L15ALive.serverCopy(message,"))
+
+    def test_a_blocked_check_of_a_closed_account_has_its_english(self):
+        self.assertRegex(body(self.page, "enum DeregisterReason"), '"账号不存在或已注销": "[A-Z]')
+
 if __name__ == "__main__":
     unittest.main()

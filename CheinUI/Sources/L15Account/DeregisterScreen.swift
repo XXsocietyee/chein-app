@@ -153,7 +153,7 @@ struct DeregisterScreen: View {
                 case .moved(let stage):
                     apply(stage)
                 case .failed(let message):
-                    formNote = hub.text(L15ALive.serverCopy(message, or: C("验证码没有发送", "The code wasn't sent")))
+                    formNote = hub.text(DeregisterRefusal.copy(message) ?? L15ALive.serverCopy(message, or: C("验证码没有发送", "The code wasn't sent")))
                     hub.pulse(.warning)
                 }
                 return
@@ -185,7 +185,7 @@ struct DeregisterScreen: View {
                     // The form stays; the server's reason sits under the button.
                     withAnimation(CheinMotion.pop) { phase = formPhase }
                     // Not "not submitted": after a lost answer the reason can be that the status could not be read.
-                    formNote = hub.text(L15ALive.serverCopy(message, or: C("操作未完成，请先查看状态再重试", "That didn't finish. Check the status before trying again.")))
+                    formNote = hub.text(DeregisterRefusal.copy(message) ?? L15ALive.serverCopy(message, or: C("操作未完成，请先查看状态再重试", "That didn't finish. Check the status before trying again.")))
                     dropCode()
                     hub.pulse(.warning)
                 case .form:
@@ -798,7 +798,7 @@ extension DeregisterScreen {
         if let data = L15SettingsSource.data {
             let stage: L15SettingsDeregisterStage = await data.deregisterCancel()
             if case .failed(let message) = stage {
-                return L15ALive.serverCopy(message, or: C("操作未完成，请先查看状态再重试", "That didn't finish. Check the status before trying again."))
+                return DeregisterRefusal.copy(message) ?? L15ALive.serverCopy(message, or: C("操作未完成，请先查看状态再重试", "That didn't finish. Check the status before trying again."))
             }
             switch stage {
             case .form, .formViaWeChat:
@@ -851,7 +851,7 @@ extension DeregisterScreen {
             liveError = hub.text(C("本机无法完成此账号的身份验证。请在微信小程序中申请注销，或联系客服。", "This phone can’t verify this account. Request deletion in the WeChat mini-program, or contact support."))
             next = "error"
         case .failed(let message):
-            liveError = hub.text(L15ALive.serverCopy(message, or: C("注销条件没有核验成功，请重试", "Couldn't check deletion conditions. Try again.")))
+            liveError = hub.text(DeregisterRefusal.copy(message) ?? L15ALive.serverCopy(message, or: C("注销条件没有核验成功，请重试", "Couldn't check deletion conditions. Try again.")))
             next = "error"
         }
         withAnimation(CheinMotion.pop) { phase = next }
@@ -871,11 +871,31 @@ enum DeregisterReason {
         "存在待支付或退款处理中的通行证订单，请完成后再申请注销": "A pass order is unpaid or being refunded. Finish it first",
         "存在进行中订单或退款": "An order or refund is in progress",
         "存在待支付或未核销的有效报名": "A sign-up is unpaid or unredeemed",
-        "账号已并入另一个仍在使用的账号": "This account was merged into another account in use"
+        "账号已并入另一个仍在使用的账号": "This account was merged into another account in use",
+        "账号不存在或已注销": "This account doesn't exist or was already deleted"
     ]
 
     /// A sentence that is not in the list stays as sent: the reason is never left out.
     static func copy(_ reason: String) -> CheinCopy {
         C(reason, english[reason] ?? reason)
+    }
+}
+
+/// Why the server refused the request or its cancellation (`ApiAccountDeregistrationController`,
+/// `AccountDeregistrationServiceImpl.cancel`, `ApiComplianceController`): its fixed Chinese sentence, with its English.
+/// Any other message keeps the page's own line.
+enum DeregisterRefusal {
+    static let english: [String: String] = [
+        "验证码输入有误": "Incorrect or expired code",
+        "请先同意账号注销须知": "Agree to the account deletion notice first",
+        "协议版本不受支持，请更新后重新阅读": "The notice has changed. Update the app and read it again",
+        "该确认方式不适用于当前账号，请重新进入注销页": "This account can't be confirmed this way. Open this page again",
+        "账号不存在": "This account doesn't exist",
+        "当前没有可撤销的注销申请": "There is no deletion request to cancel",
+        "注销申请状态已变化，请刷新后重试": "The request has changed. Refresh and try again"
+    ]
+
+    static func copy(_ message: String) -> CheinCopy? {
+        english[message].map { C(message, $0) }
     }
 }
