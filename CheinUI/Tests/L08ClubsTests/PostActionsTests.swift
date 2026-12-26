@@ -25,15 +25,18 @@ private let allOpen = L08PostActionsOpen(like: true, repost: true, follow: true)
 /// A second tap waits: one like / repost at a time, one follow per author.
 @Test func postActionsSendOneWriteAtATime() {
     var state = L08PostActsState()
-    #expect(state.begin(.like(true), postID: "7"))
-    #expect(!state.begin(.like(true), postID: "7"))
-    #expect(!state.begin(.repost(true), postID: "8"))
+    let first: Bool = state.begin(.like(true), postID: "7")
+    let again: Bool = state.begin(.like(true), postID: "7")
+    let other: Bool = state.begin(.repost(true), postID: "8")
+    #expect(first && !again && !other)
     #expect(state.busy(.like(false), postID: "7"))
-    #expect(state.begin(.follow(31), postID: "7"))
-    #expect(!state.begin(.follow(31), postID: "9"))
+    let follow: Bool = state.begin(.follow(31), postID: "7")
+    let followAgain: Bool = state.begin(.follow(31), postID: "9")
+    #expect(follow && !followAgain)
     state.end(.like(true), postID: "7", result: .unknown(message: nil))
     #expect(!state.busy(.like(true), postID: "7"))
-    #expect(state.begin(.repost(true), postID: "8"))
+    let next: Bool = state.begin(.repost(true), postID: "8")
+    #expect(next)
 }
 
 /// The rows change only after `.done`; a refusal, a lost answer or a guest leave them as they were.

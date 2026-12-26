@@ -1138,6 +1138,8 @@ struct ClubDetailPage: View {
 
     private func postCard(_ post: L08Post, index: Int) -> some View {
         let open: L08PostActionsOpen = postActsOpen
+        let liveFollow: Bool = live != nil
+            && L08PostActRules.followShown(post, open: open, viewerID: liveData?.viewerMemberID, followed: postActs.followed)
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(alignment: .top, spacing: 4) {
                 Button {
@@ -1150,7 +1152,7 @@ struct ClubDetailPage: View {
                 .buttonStyle(L08PressStyle())
                 .accessibilityLabel(Text(post.author.text(lang)))
                 .overlay(alignment: .bottomTrailing) {
-                    // Follow only flips local state (no follow write in L08ClubsData): sample clubs only.
+                    // Samples flip a local toggle; a live post follows through L08PostActions (server answer first).
                     if L08PostAuthor.showsFollowBadge(post, live: live != nil) {
                         Button {
                             guard !holdLock else { return }
@@ -1178,8 +1180,7 @@ struct ClubDetailPage: View {
                         .offset(x: CheinRadius.xs, y: CheinRadius.xs)
                         .accessibilityLabel(Text(CheinCopy(zh: "关注 \(post.author.zh)", en: "Follow \(post.author.en)").text(lang)))
                         .accessibilityAddTraits(followed.contains(post.id) ? .isSelected : [])
-                    } else if live != nil, let member = post.acts?.followMemberID,
-                              L08PostActRules.followShown(post, open: open, viewerID: liveData?.viewerMemberID, followed: postActs.followed) {
+                    } else if liveFollow, let member = post.acts?.followMemberID {
                         L08PostFollowBadge(author: post.author, following: post.acts?.followsAuthor == true,
                                            busy: postActs.busy(.follow(member), postID: post.id)) {
                             guard !holdLock else { return }
@@ -1189,9 +1190,7 @@ struct ClubDetailPage: View {
                 }
                 // The badge sits on the avatar's edge and its 44 pt target reaches past the avatar by the same offset:
                 // the post text starts beside it, not under it.
-                .padding(.trailing, L08PostAuthor.showsFollowBadge(post, live: live != nil)
-                    || (live != nil && L08PostActRules.followShown(post, open: open, viewerID: liveData?.viewerMemberID, followed: postActs.followed))
-                    ? CheinRadius.xs : 0)
+                .padding(.trailing, L08PostAuthor.showsFollowBadge(post, live: live != nil) || liveFollow ? CheinRadius.xs : 0)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     HStack(alignment: .center, spacing: CheinRadius.s) {
                         Button {
