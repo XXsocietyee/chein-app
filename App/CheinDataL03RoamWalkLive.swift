@@ -40,6 +40,8 @@ import QuestifyCore
     /// A start is running (the recorder turns active before it returns): a route that arrives meanwhile waits here.
     private var starting = false
     private var lateRoute: L03WalkRoute?
+    /// The walk was paused by the player or by leaving the page, not by a fault: an earlier error is not its reason.
+    private var pausedWithoutFault = false
     private static let purposeKey = "roamLivePurposeAcceptedV1"
 
     init(session: AppSession) {
@@ -58,6 +60,7 @@ import QuestifyCore
         controller?.onChange = nil
         controller = current
         forgetWalk()
+        pausedWithoutFault = false
         if observer != nil {
             // The walk page is open: bind the new recorder as `appear` does.
             current.prepare()
@@ -102,15 +105,22 @@ import QuestifyCore
     func disappear() {
         ActiveSessionStore.shared.setRoamScreenVisible(false)
         if let owner = controller {
-            owner.pause()
+            pauseQuietly(owner) { owner.pause() }
             owner.onChange = nil
         }
         observer = nil
     }
 
     func setForeground(_ foreground: Bool) {
-        controller?.setForeground(foreground)
+        if let owner = controller { pauseQuietly(owner) { owner.setForeground(foreground) } }
         changed()
+    }
+
+    /// Runs a step that may pause the walk and remembers that no fault did.
+    private func pauseQuietly(_ owner: RoamLiveSessionController, _ step: () -> Void) {
+        let walking: Bool = owner.phase == .active
+        step()
+        if walking, owner.phase == .paused { pausedWithoutFault = true }
     }
 
     private func changed() {
@@ -138,7 +148,7 @@ import QuestifyCore
         let track: [L03WalkPoint] = route.map { L03WalkPoint(latitude: $0.lat, longitude: $0.lng) }
         return L03WalkSnapshot(
             phase: Self.phase(owner.phase),
-            issue: Self.issue(owner.error),
+            issue: issue(owner),
             elapsedSeconds: owner.localForegroundElapsedSeconds,
             distanceMeters: record?.distanceMeters ?? (owner.phase == .finished ? lastDistanceMeters : 0),
             tiles: record?.allTiles.count ?? 0,
@@ -238,6 +248,15 @@ import QuestifyCore
         }
     }
 
+    /// Refused before the start or switched off during the walk: the recorder only pauses, so the permission is read here.
+    private func issue(_ owner: RoamLiveSessionController) -> L03WalkIssue {
+        guard owner.phase == .paused || owner.phase == .locationDenied else { return Self.issue(owner.error) }
+        let access: CLAuthorizationStatus = CLLocationManager().authorizationStatus
+        if access == .denied || access == .restricted { return .locationOff }
+        if owner.phase == .paused, pausedWithoutFault { return .none }
+        return Self.issue(owner.error)
+    }
+
     private static func issue(_ error: Error?) -> L03WalkIssue {
         guard let error else { return .none }
         if let failure = error as? RoamLiveFailure {
@@ -264,6 +283,7 @@ import QuestifyCore
     func start(presence: Bool, route: L03WalkRoute?) async {
         guard let owner = recorder() else { return }
         starting = true
+        pausedWithoutFault = false
         lateRoute = nil
         // The page's 同意并开始 card is the explicit purpose answer (old screen: inline consent card).
         UserDefaults.standard.set(true, forKey: Self.purposeKey)
@@ -310,16 +330,20 @@ import QuestifyCore
     }
 
     func pause() {
-        controller?.pause()
+        guard let owner = controller else { return }
+        pauseQuietly(owner) { owner.pause() }
+        changed()
     }
 
     func resume(presence: Bool) async {
         guard let owner = controller else { return }
+        pausedWithoutFault = false
         await owner.resume(purposeAccepted: purposeAccepted, presenceAccepted: presence && !AgeSessionGate.shared.closed)
     }
 
     func recover() async {
         guard let owner = recorder() else { return }
+        pausedWithoutFault = false
         if owner.record == nil { owner.prepare() }
         await owner.recover()
     }

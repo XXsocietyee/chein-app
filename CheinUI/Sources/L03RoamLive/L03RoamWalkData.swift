@@ -30,6 +30,8 @@ public enum L03WalkIssue: Equatable, Sendable {
     case consentRequired
     case foregroundRequired
     case locationQuality
+    /// The system's location permission is off (refused, or switched off during the walk).
+    case locationOff
     case outOfRange
     case unresolvedVisit
     case recoveryRequired

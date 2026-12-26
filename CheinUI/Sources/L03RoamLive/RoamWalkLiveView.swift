@@ -1,6 +1,9 @@
 import SwiftUI
 import CheinDesign
 import CheinRoute
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Walk copy that the prototype walk does not carry (it uses fixture lines like "昨天 21:40").
 enum L03WalkText {
@@ -123,6 +126,21 @@ enum L03WalkRouteRule {
     }
 }
 
+/// Which reason the walk page shows above its card. The recorder keeps its last error after the walk goes on, so a walk
+/// under way shows none; the location card already says why the start was refused.
+enum L03WalkNoticeRule {
+    static func shown(_ snap: L03WalkSnapshot) -> L03WalkIssue {
+        switch snap.issue {
+        case .offline, .foregroundRequired, .consentRequired:
+            return snap.phase == .active ? .none : snap.issue
+        case .locationOff, .locationQuality:
+            return snap.phase == .paused ? snap.issue : .none
+        case .none, .outOfRange, .unresolvedVisit, .recoveryRequired, .other:
+            return .none
+        }
+    }
+}
+
 /// `roam-session` signed in: the live walk on the app's walk recorder, in the prototype's map / HUD / dock layout.
 struct L03WalkLivePage: View {
     let data: L03RoamWalkData
@@ -135,6 +153,7 @@ struct L03WalkLivePage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model = L03WalkModel()
     @State private var presenceWanted = false
@@ -422,12 +441,19 @@ struct L03WalkLivePage: View {
             L03Banner(text: L03Text.routeFail.text(lang), symbol: "exclamationmark.triangle", tone: .warning,
                       actionTitle: L03Text.retry.text(lang), action: { Task { await loadPlannedRoute() } })
         }
-        if snap.issue == .offline {
+        let notice: L03WalkIssue = L03WalkNoticeRule.shown(snap)
+        if notice == .offline {
             L03Banner(text: L03Text.offlineTrack.text(lang), symbol: "wifi.slash", tone: .error)
-        } else if snap.issue == .foregroundRequired {
+        } else if notice == .foregroundRequired {
             L03Banner(text: L03WalkText.foreground.text(lang), symbol: "arrow.uturn.backward", tone: .warning)
-        } else if snap.issue == .consentRequired {
+        } else if notice == .consentRequired {
             L03Banner(text: L03WalkText.consentFailed.text(lang), symbol: "hand.raised", tone: .warning)
+        } else if notice == .locationOff {
+            L03Banner(text: L03Text.turnOnBlocks.text(lang), symbol: "location.slash", tone: .warning,
+                      actionTitle: L03Text.goTurnOn.text(lang), action: openLocationSettings)
+        } else if notice == .locationQuality {
+            L03Banner(text: L03WalkText.locationMsg.text(lang), symbol: "location.slash", tone: .warning,
+                      actionTitle: L03CaptureCopy.openSettings.text(lang), action: openLocationSettings)
         }
         if snap.presenceOn && snap.presenceError {
             L03Banner(text: L03WalkText.presenceFailed.text(lang), symbol: "person.2.slash", tone: .info)
@@ -444,9 +470,7 @@ struct L03WalkLivePage: View {
         case .ready:
             consentCard
         case .locationDenied:
-            card(title: L03WalkText.locationTitle.text(lang), detail: L03WalkText.locationMsg.text(lang)) {
-                CheinButton(L03WalkText.tryAgain.text(lang), enabled: !snap.busy) { go() }
-            }
+            deniedCard
         case .acquiring:
             waitCard(L03WalkText.locating)
         case .recovering:
@@ -465,6 +489,18 @@ struct L03WalkLivePage: View {
             pausedCard
         case .signedOut, .finished, .unavailable:
             EmptyView()
+        }
+    }
+
+    /// The start got no location: the permission is off (去开启 opens this app's Settings), or the position was too poor.
+    private var deniedCard: some View {
+        let off: Bool = snap.issue == .locationOff
+        return card(title: (off ? L03Text.locationOff : L03WalkText.locationTitle).text(lang),
+                    detail: (off ? L03Text.locationFollow : L03WalkText.locationMsg).text(lang)) {
+            HStack(spacing: 10) {
+                CheinButton((off ? L03Text.goTurnOn : L03CaptureCopy.openSettings).text(lang), kind: .secondary) { openLocationSettings() }
+                CheinButton(L03WalkText.tryAgain.text(lang), enabled: !snap.busy) { go() }
+            }
         }
     }
 
@@ -806,6 +842,12 @@ struct L03WalkLivePage: View {
 
     private func askEnd() {
         confirmingEnd = true
+    }
+
+    private func openLocationSettings() {
+        #if canImport(UIKit)
+        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        #endif
     }
 
     private func leave() {
