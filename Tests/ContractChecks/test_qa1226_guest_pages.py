@@ -40,8 +40,6 @@ PROVIDERS_ALLOWED = {
     'App/CheinDataL08DirectorEntryLive.swift':
         'called only from club-detail loadGameTopics / the director pick, gated by role.perms.director and '
         'CheinDirector.canRead (a guest has no role)',
-    'App/CheinDataL09ClubOfficeCheckinLive.swift':
-        'club office: CheckinScreen guards officeData.l09SignedIn before the read',
     'App/CheinDataL09ClubOfficeCustomersLive.swift':
         'club office: CustomersScreen / CustomerDetailScreen guard base.l09SignedIn before the read',
     'App/CheinDataL09ClubOfficeGovernanceLive.swift':
@@ -67,11 +65,9 @@ ONCE_TASK = re.compile(
 )
 
 ONCE_KNOWN_OPEN = {
-    ('CheinUI/Sources/L03RoamLive/RoamStartView.swift', 'loadLive'):
-        'P2 roam-start: 开始漫游 as a guest shows the sign-in box; after signing in it stays on that box',
     ('CheinUI/Sources/L08Clubs/ClubRest.swift', 'loadLive'):
-        'P2 club-mine (a club link without id, pages/club/edit/index) and club-members: stay on 登录后查看 after sign-in '
-        '(the file holds several pages with a once-only loadLive; one entry covers the file)',
+        'P2-2 club-members and club-badges: stay on their signed-out state after sign-in; club-mine reads again when '
+        'the login page closes (one entry covers the file)',
 }
 
 ONCE_ALLOWED = {}

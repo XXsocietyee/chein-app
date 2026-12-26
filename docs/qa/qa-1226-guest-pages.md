@@ -4,6 +4,22 @@ Branch `qa/1226-guest-pages` from `ui/batch-1222-b32` (chein-app). Backend and m
 (read only). Method: reading code only. No device or simulator run, no server called. Every finding below names the
 file and line it rests on; things I could not prove are under *Suspicions*.
 
+## Refresh on batch 34 (2026-12-26, `c2c59fb381`)
+
+- **P2-1 repaired** by `2597439a20` and `fbfe576cb1` (#1444, QA-546): 开始漫游 reads again as soon as the account is there.
+  Its line left `ONCE_KNOWN_OPEN`.
+- **P2-2 partly repaired** by `b146c9edc3` (#1393): 我的俱乐部 reads again when the login page over it closes
+  (`CheinUI/Sources/L08Clubs/ClubRest.swift:638-645`). **Open** for club-members (`ClubRest.swift:145-149`) and
+  club-badges (`:978-982`), which read once. No guest tap path to either was found, so what is left is P3. The entry
+  for the file stays.
+- **S1 settled** by `73383a74cc` (#1505): the template editor leaves its signed-out gate after sign-in.
+- `App/CheinDataL09ClubOfficeCheckinLive.swift` left `PROVIDERS_ALLOWED`: with the ticket scan (`ebd1236dc8`, #1507) the
+  provider has its own signed-out answer (`:97`, `:104`, `:181`, `:194`).
+- **Open**, unchanged: P3-1 (now `L08LiveClubs.swift:261`, `:274`), P3-2 (`L08OpPages.swift:83`, `:1068`,
+  `ClubRest.swift:1792`), P3-3 (`App/CheinDataL10TeamsLive.swift:192`), P3-4 (`CheinRoute.swift:162`,
+  `App/MPParityDeepLinkEntry.swift:850`), S2.
+- No new finding.
+
 ## How a guest gets its pages (the routing question)
 
 - In a Release build `AppSessionContainer` always builds an `AppSession` (`App/QuestifyApp.swift:161`), with
