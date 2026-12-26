@@ -5,11 +5,11 @@ import Foundation
 import SwiftUI
 
 /// The live event pages with scripted answers, for CheinHost pictures and previews only (the app never shows them):
-/// `activity-detail@live`, `@live-ended`, `@live-owner`, `@live-empty`, `@live-error` and `official-detail@live`, `@live-joined`,
+/// `activity-detail@live`, `@live-ended`, `@live-owner`, `@live-full`, `@live-waitlist`, `@live-empty`, `@live-error` and `official-detail@live`, `@live-joined`,
 /// `@live-empty`, `@live-error`, `@live-nocover`. They draw `L11LiveDetailRoot`, the view Release draws, beside the sample
 /// page's states. The scripted covers are bundled pictures the sample pages use; `live-nocover` keeps the missing-cover look.
 enum L11LiveSample {
-    static let states = ["live", "live-ended", "live-joined", "live-empty", "live-owner", "live-error", "live-nocover"]
+    static let states = ["live", "live-ended", "live-joined", "live-empty", "live-owner", "live-error", "live-nocover", "live-full", "live-waitlist"]
 
     /// The scheme of a scripted cover: `chein-sample:<bundled picture>`. Only this DEBUG file writes it and only
     /// `L11LiveCover` (DEBUG) reads it; Release takes https covers only.
@@ -45,17 +45,26 @@ private final class L11LiveSampleData: L11CheckoutData {
         default: break
         }
         let ended = state == "live-ended"
+        // QA-521: a full event without and with a waitlist.
+        let full = state == "live-full" || state == "live-waitlist"
+        let action: L11LiveAction = switch state {
+        case "live-ended": .unavailable(L11LiveCopy(zh: "活动已结束", en: "Event ended"))
+        case "live-owner": .hostCancel
+        case "live-full": .unavailable(L11LiveCopy(zh: "暂无可报名票种", en: "No tickets available"))
+        case "live-waitlist": .waitlist(.join)
+        default: .signUp
+        }
         return .loaded(L11LiveActivity(
-            id: id, name: "外滩夜行 · 冬夜篇", coverURL: cover, stage: ended ? .ended : .open,
+            id: id, name: "外滩夜行 · 冬夜篇", coverURL: cover, stage: ended ? .ended : (full ? .full : .open),
             statusText: nil, dateText: "12月12日 周六 19:30 – 22:00", category: "城市探索",
             place: "外滩源 · 圆明园路 169 号", joined: ended ? 86 : 42, rating: nil, reviewCount: nil,
             about: "跟着老建筑的灯光走完外滩源，七个节点，每到一处解开一段百年前的故事。全程步行约 3 公里，适合两到四人同行。",
             host: "外滩夜行俱乐部", hostIsShop: false,
             tickets: [
-                L11LiveTicket(id: "1", name: "单人票", price: 68, left: ended ? 0 : 14,
+                L11LiveTicket(id: "1", name: "单人票", price: 68, left: ended || full ? 0 : 14,
                               when: "12月12日 周六 19:30 – 22:00", closed: ended)
             ],
-            action: ended ? .unavailable(L11LiveCopy(zh: "活动已结束", en: "Event ended")) : (state == "live-owner" ? .hostCancel : .signUp),
+            action: action,
             topicID: "88"))
     }
 

@@ -132,6 +132,85 @@ import L11Checkout
         XCTAssertEqual(try action(9004, cancels: true, at: later), .unavailable(L11LiveCopy(zh: "活动已结束", en: "Event ended")))
     }
 
+    private final class Waitlist: RegistrationWaitlistServing {
+        var answers: [Int: String] = [:]
+        private(set) var asked: [Int] = []
+        func status(_ scope: RegistrationWaitlistScope) async throws -> RegistrationWaitlistStatus {
+            asked.append(scope.ticketID)
+            guard let answer = answers[scope.ticketID] else { throw URLError(.timedOut) }
+            return try JSONDecoder().decode(RegistrationWaitlistStatus.self, from: Data(
+                #"{"activityId":\#(scope.activityID),"ticketId":\#(scope.ticketID),"memberId":9004,\#(answer)}"#.utf8))
+        }
+        func join(_ scope: RegistrationWaitlistScope) async throws -> RegistrationWaitlistStatus { throw URLError(.badURL) }
+        func cancel(_ scope: RegistrationWaitlistScope) async throws -> RegistrationWaitlistStatus { throw URLError(.badURL) }
+    }
+    private let joinable = #""state":"NONE","eligibilityState":"ELIGIBLE","waitlistJoinAllowed":true"#
+    private let waiting = #""id":3,"state":"WAITING","eligibilityState":"ELIGIBLE","waitlistJoinAllowed":false"#
+    private let offered = #""id":3,"state":"OFFERED","eligibilityState":"ELIGIBLE","waitlistJoinAllowed":false,"offerToken":"t","offerExpiresAt":"2099-01-01 00:00:00""#
+    private let noWaitlist = #""state":"NONE","eligibilityState":"NO_SERIES","waitlistJoinAllowed":false"#
+
+    /// The ticket and place the page offers, asked as `activity(id:)` asks it.
+    private func waitlist(_ tickets: String, _ service: Waitlist, signedIn: Bool = true, merchant: Bool = false, host: Bool = false,
+                          at date: Date? = nil, paymentOpen: Bool = false) async throws -> (ticketID: Int, place: L11LiveWaitlist)? {
+        let json = #"{"id":7,"name":"活动","memberId":\#(host ? 9004 : 1),"startDate":"2026-12-28 19:00:00","endDate":"2026-12-28 21:00:00","isSignUp":0,"omsTicketList":[\#(tickets)]}"#
+        let date = date ?? now
+        guard case .allowed(let detail) = try access(json),
+              case .loaded(let value) = L11CheckoutLive.activityRead(.allowed(detail), signedIn: signedIn, merchant: merchant, now: date, locale: zh,
+                                                                     paymentOpen: paymentOpen, accountID: signedIn ? 9004 : nil)
+        else { XCTFail("Expected loaded"); return nil }
+        return await L11CheckoutLive.waitlist(detail, action: value.action, now: date, service: service, paymentOpen: paymentOpen)
+    }
+    private func ticket(_ id: Int, left: Int = 0, price: Int = 0) -> String {
+        #"{"id":\#(id),"name":"票","price":\#(price),"remainingInventory":\#(left),"startTime":"2026-12-28 19:00:00"}"#
+    }
+
+    func testAFullEventWithAWaitlistOffersIt() async throws {
+        let service = Waitlist()
+        for (answer, place) in [(joinable, L11LiveWaitlist.join), (waiting, .waiting), (offered, .offered)] {
+            service.answers = [5: answer]
+            let found = try await waitlist(ticket(5), service)
+            XCTAssertEqual(found?.ticketID, 5)
+            XCTAssertEqual(found?.place, place)
+        }
+        // A place in the queue goes before joining another one.
+        service.answers = [5: joinable, 6: waiting]
+        let found = try await waitlist(ticket(5) + "," + ticket(6), service)
+        XCTAssertEqual(found?.ticketID, 6)
+    }
+
+    func testAFullEventWithoutAWaitlistStaysFull() async throws {
+        let service = Waitlist()
+        service.answers = [5: noWaitlist]
+        let none = try await waitlist(ticket(5), service)
+        XCTAssertNil(none)
+        service.answers = [:]
+        let unread = try await waitlist(ticket(5), service)
+        XCTAssertNil(unread)
+        XCTAssertEqual(service.asked, [5, 5])
+    }
+
+    func testAHeldPlaceOpensEvenWhileAnotherTicketHasPlaces() async throws {
+        let service = Waitlist()
+        service.answers = [5: offered]
+        let held = try await waitlist(ticket(5) + "," + ticket(6, left: 3), service)
+        XCTAssertEqual(held?.ticketID, 5)
+        service.answers = [5: joinable]
+        let open = try await waitlist(ticket(5) + "," + ticket(6, left: 3), service)
+        XCTAssertNil(open)
+    }
+
+    func testGuestMerchantHostEndedAndUnpayableTicketsNeverAskTheWaitlist() async throws {
+        let service = Waitlist()
+        service.answers = [5: joinable]
+        let guest = try await waitlist(ticket(5), service, signedIn: false)
+        let merchant = try await waitlist(ticket(5), service, merchant: true)
+        let host = try await waitlist(ticket(5), service, host: true)
+        let ended = try await waitlist(ticket(5), service, at: Date(timeIntervalSince1970: 1_799_000_000))
+        let paid = try await waitlist(ticket(5, price: 68), service)
+        XCTAssertNil(guest); XCTAssertNil(merchant); XCTAssertNil(host); XCTAssertNil(ended); XCTAssertNil(paid)
+        XCTAssertEqual(service.asked, [])
+    }
+
     /// Payment is closed in the first release: an event with paid tickets only never offers a sign-up that cannot finish.
     func testPaidEventHasNoSignUpWhilePaymentIsClosed() throws {
         let notSold = L11LiveAction.unavailable(L11LiveCopy(zh: "暂不可购票", en: "Tickets unavailable"))

@@ -335,7 +335,7 @@ struct RegistrationSheetView: View {
             parts.append(PlayCloseCopy.text("剩余 \(left) 张", "\(left) left", locale))
         }
         return L11LiveTicketOption(id: ticket.id, name: ticket.name, line: parts.isEmpty ? nil : parts.joined(separator: " · "),
-                                   price: ticketPriceText(ticket.price), off: ticket.isSoldOut)
+                                   price: ticketPriceText(ticket.price), off: !flow.canPick(ticket))
     }
     /// The approved `participant-pick` page for the live list (MP baoming.wxml:326-352 states: loading, 加载失败 + 重试,
     /// 暂未更新 + 重试, rows, 还没有参与人 + 新增, 管理参与人信息). The choice applies on 确认, as `selectParticipant`.
@@ -707,6 +707,7 @@ struct RegistrationSheetView: View {
     /// Fix 11-28 P1-3: the "Pay with" options follow the quote's `currency` / `paymentChannels` (USD → Apple Pay / Card,
     /// otherwise WeChat Pay / Alipay). Before the first quote the storefront market only previews the row.
     private var readinessProbePrice: Decimal? {
+        if flow.waitlistOnly { return nil }
         guard let quote = flow.quoteState.quoteValue else { return flow.selectedTicket?.price }
         if quote.paymentChannelUnavailable { return nil }
         if StripePayEligibility.isUSDOrder(currency: quote.currency, paymentChannels: quote.paymentChannels) { return nil }
@@ -885,11 +886,40 @@ struct RegistrationSheetView: View {
         // MP baoming.wxml submit cy-inline-error sits above the merchant-closed alert. Those stay two lines.
         submitFailureBanner
         merchantClosedLine
-        if paidTicketLocked {
+        if flow.waitlistOnly {
+            waitlistDock
+        } else if paidTicketLocked {
             L11LiveDockLine(appLocalized("registration.noiap.chooseAvailableTicket", locale: locale), symbol: "ticket")
                 .accessibilityIdentifier("registration.form.paidTicketLocked")
         } else {
             checkoutBarControls
+        }
+    }
+
+    /// HTML zzz-r2-1219f.js :342: on a full ticket the dock only says where the player stands. A held place is confirmed
+    /// here, which reads its price and brings the sign-up button.
+    @ViewBuilder private var waitlistDock: some View {
+        if flow.waitlistStatus?.offer(at: Date()) != nil {
+            L11LiveDockButton(PlayCloseCopy.text("确认名额", "Confirm your spot", locale),
+                              enabled: flow.canEdit && !flow.isReadingWaitlist, busy: flow.isReadingWaitlist) {
+                focusedField = nil
+                Task { await flow.reviewWaitlistOffer() }
+            }
+            .accessibilityIdentifier("registration.waitlist.confirmPlace")
+        } else {
+            let words = Self.waitlistDockWords(flow.waitlistStatus, registered: RegistrationCheckoutFacts(
+                activity: flow.activity, ticket: flow.selectedTicket).viewerAlreadyRegistered)
+            L11LiveDockButton(words.text(copyLang), enabled: false) {}
+                .accessibilityIdentifier("registration.waitlist.dock")
+        }
+    }
+    static func waitlistDockWords(_ status: RegistrationWaitlistStatus?, registered: Bool) -> CheinCopy {
+        if registered || status?.eligibility == .registered { return CheinCopy(zh: "已报名", en: "Signed up") }
+        guard let status, status.eligibility == .eligible else { return CheinCopy(zh: "已售罄", en: "Sold out") }
+        switch status.state {
+        case .waiting: return CheinCopy(zh: "候补排队中", en: "On the waitlist")
+        case .cancelled: return CheinCopy(zh: "已退出候补", en: "Left the waitlist")
+        default: return CheinCopy(zh: "等待候补名额", en: "Waiting for a spot")
         }
     }
 
@@ -1600,7 +1630,10 @@ struct RegistrationSheetView: View {
                     amount: RegistrationCheckoutFacts(activity: flow.activity, ticket: flow.selectedTicket).orderAmount,
                     currencyCode: listedCurrencyCode, listedPrice: true)
             }
-            if !flow.quoteEnabled {
+            if flow.waitlistOnly {
+                // QA-521: nothing to price until a place is held.
+                EmptyView()
+            } else if !flow.quoteEnabled {
                 Text("registration.form.quoteDisabled").foregroundStyle(.secondary)
             } else if flow.isQuoting {
                 // Approved `quoteState` 正在确认价格, as one line of the card.
