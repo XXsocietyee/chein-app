@@ -654,7 +654,9 @@ import L04Passport
             stamps: local?.photos.count,
             places: places(local),
             medals: medals(local),
-            track: points(track)
+            track: points(track),
+            newPlaces: local?.newPois,
+            newTiles: local?.newTiles
         )
     }
 
@@ -672,7 +674,9 @@ import L04Passport
             stamps: record.photos.count,
             places: places(record),
             medals: medals(record),
-            track: points(record.track)
+            track: points(record.track),
+            newPlaces: record.newPois,
+            newTiles: record.newTiles
         )
     }
 }

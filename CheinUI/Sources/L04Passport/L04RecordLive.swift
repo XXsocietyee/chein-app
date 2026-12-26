@@ -33,10 +33,13 @@ public struct L04LiveRecord: Sendable, Equatable {
     public let places: [L04LiveRecordPlace]
     public let medals: [String]
     public let track: [RecordSharePoint]
+    /// The settled counts kept with the walk (新地点 / 新地块) when it has no place list.
+    public let newPlaces: Int?
+    public let newTiles: Int?
 
     public init(id: String, shareRunID: String?, zone: String?, startedAtMs: Int64, kilometers: Double?, seconds: Int?,
                 explorePct: Int?, shops: Int?, arrived: Int?, stamps: Int?, places: [L04LiveRecordPlace], medals: [String],
-                track: [RecordSharePoint]) {
+                track: [RecordSharePoint], newPlaces: Int? = nil, newTiles: Int? = nil) {
         self.id = id
         self.shareRunID = shareRunID
         self.zone = zone
@@ -50,7 +53,14 @@ public struct L04LiveRecord: Sendable, Equatable {
         self.places = places
         self.medals = medals.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         self.track = track
+        self.newPlaces = newPlaces
+        self.newTiles = newTiles
     }
+
+    /// Lit places and rewards are kept only by the phone that walked. Without its record they are not known, so the page
+    /// says nothing about them (没有点亮新地点 would be a claim).
+    var knowsPlaces: Bool { shareRunID != nil || !places.isEmpty }
+    var knowsRewards: Bool { shareRunID != nil || !medals.isEmpty }
 }
 
 public enum L04RecordRead: Sendable, Equatable {
@@ -115,6 +125,23 @@ enum L04RecordWire {
     }
 
     static func count(_ value: Int?) -> String { value.map { String(max(0, $0)) } ?? "—" }
+
+    /// 点亮的地点 of a walk without a place list: the settled counts the finish recap showed (`RoamRecordLitSummary`),
+    /// else 这次没有点亮新地点.
+    static func litLine(places: Int?, tiles: Int?) -> CheinCopy {
+        let places = max(0, places ?? 0), tiles = max(0, tiles ?? 0)
+        var zh: [String] = [], en: [String] = []
+        if places > 0 {
+            zh.append("\(places) 个新地点")
+            en.append(places == 1 ? "1 new place" : "\(places) new places")
+        }
+        if tiles > 0 {
+            zh.append("\(tiles) 个新地块")
+            en.append(tiles == 1 ? "1 new tile" : "\(tiles) new tiles")
+        }
+        guard !zh.isEmpty else { return L04Copy.noNewPlaces }
+        return CheinCopy(zh: "这次点亮了 " + zh.joined(separator: "、"), en: "Lit " + en.joined(separator: " and ") + " this time")
+    }
 
     /// Date and start in the phone's zone (`CheinZone` rule 1, as 漫游记录 groups the walk).
     static func setOut(_ ms: Int64, zone: TimeZone = CheinZone.player) -> CheinCopy {
@@ -241,23 +268,27 @@ struct RecordLivePage: View {
                 CheinPaperStat(L04Copy.sealsShort.text(lang), value: L04RecordWire.count(record.stamps))
             ], size: 30, columns: 3)
             .padding(.top, 24)
-            CheinPaperGroupTitle(L04Copy.placesLit.text(lang))
-            L04SealList {
-                if record.places.isEmpty {
-                    L04SealRow(lead: .none, title: L04Copy.noNewPlaces.text(lang))
-                }
-                ForEach(Array(record.places.enumerated()), id: \.offset) { index, place in
-                    placeRow(place, divider: index > 0)
+            if record.knowsPlaces {
+                CheinPaperGroupTitle(L04Copy.placesLit.text(lang))
+                L04SealList {
+                    if record.places.isEmpty {
+                        L04SealRow(lead: .none, title: L04RecordWire.litLine(places: record.newPlaces, tiles: record.newTiles).text(lang))
+                    }
+                    ForEach(Array(record.places.enumerated()), id: \.offset) { index, place in
+                        placeRow(place, divider: index > 0)
+                    }
                 }
             }
-            CheinPaperGroupTitle(L04Copy.rewardsUnlocked.text(lang))
-            L04SealList {
-                if record.medals.isEmpty {
-                    L04SealRow(lead: .none, title: L04Copy.noNewRewards.text(lang))
-                }
-                ForEach(Array(record.medals.enumerated()), id: \.offset) { index, medal in
-                    L04SealRow(lead: .seal("行", .gold), title: medal, sub: L04Copy.achievement.text(lang), divider: index > 0) {
-                        session.open(CheinLink.to("p3-badge-wall"))
+            if record.knowsRewards {
+                CheinPaperGroupTitle(L04Copy.rewardsUnlocked.text(lang))
+                L04SealList {
+                    if record.medals.isEmpty {
+                        L04SealRow(lead: .none, title: L04Copy.noNewRewards.text(lang))
+                    }
+                    ForEach(Array(record.medals.enumerated()), id: \.offset) { index, medal in
+                        L04SealRow(lead: .seal("行", .gold), title: medal, sub: L04Copy.achievement.text(lang), divider: index > 0) {
+                            session.open(CheinLink.to("p3-badge-wall"))
+                        }
                     }
                 }
             }

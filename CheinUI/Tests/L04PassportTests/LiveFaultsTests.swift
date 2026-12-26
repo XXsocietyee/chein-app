@@ -29,3 +29,29 @@ private func walk(_ id: String, _ ms: Int64, syncing: Bool = false) -> L04LiveRu
     #expect(rows.map(\.id) == ["server:9", "server:8", "server:7"])
     #expect(rows.map { $0.month != nil } == [true, false, false])
 }
+
+private func record(share: String?, places: [L04LiveRecordPlace] = [], medals: [String] = [],
+                    newPlaces: Int? = nil, newTiles: Int? = nil) -> L04LiveRecord {
+    L04LiveRecord(id: "server:9", shareRunID: share, zone: nil, startedAtMs: 1_796_140_000_000, kilometers: 0.04, seconds: 40,
+                  explorePct: nil, shops: 0, arrived: nil, stamps: nil, places: places, medals: medals, track: [],
+                  newPlaces: newPlaces, newTiles: newTiles)
+}
+
+/// A walk of another phone: places and rewards are not known, so the page does not say there were none.
+@Test func recordSaysNothingAboutPlacesItDoesNotKnow() {
+    #expect(record(share: nil).knowsPlaces == false)
+    #expect(record(share: nil).knowsRewards == false)
+    #expect(record(share: "1796140000000").knowsPlaces)
+    #expect(record(share: "1796140000000").knowsRewards)
+    #expect(record(share: nil, places: [L04LiveRecordPlace(name: "外白渡桥", poiID: nil)]).knowsPlaces)
+    #expect(record(share: nil, medals: ["初次漫游"]).knowsRewards)
+}
+
+/// The record says what the finish recap said, never 没有点亮新地点 beside it.
+@Test func recordRepeatsTheSettledCounts() {
+    #expect(L04RecordWire.litLine(places: 2, tiles: 1).zh == "这次点亮了 2 个新地点、1 个新地块")
+    #expect(L04RecordWire.litLine(places: 2, tiles: 1).en == "Lit 2 new places and 1 new tile this time")
+    #expect(L04RecordWire.litLine(places: 0, tiles: 6).zh == "这次点亮了 6 个新地块")
+    #expect(L04RecordWire.litLine(places: 0, tiles: 0) == L04Copy.noNewPlaces)
+    #expect(L04RecordWire.litLine(places: nil, tiles: nil) == L04Copy.noNewPlaces)
+}
