@@ -46,5 +46,19 @@ class MessagesListMuteWords(unittest.TestCase):
         self.assertNotIn("Do Not Disturb turned off", page)
 
 
+class DecorationHiddenFromVoiceOver(unittest.TestCase):
+    """Tiles, pills, the lift menu and swipe actions read their words, not the symbol's name too."""
+
+    def test_symbols_beside_words_are_hidden(self):
+        channel = read("L01Channel.swift")
+        for signature in ("struct L01ChanTile: View", "struct L01ChanPill: View"):
+            part = body(channel, signature)
+            self.assertIn(".accessibilityHidden(true)", part, signature)
+        lift = body(channel, "private var menu: some View")
+        self.assertIn(".accessibilityHidden(true)", lift)
+        action = body(channel, "private func actionButton(")
+        self.assertIn(".accessibilityHidden(true)", action)
+
+
 if __name__ == "__main__":
     unittest.main()
