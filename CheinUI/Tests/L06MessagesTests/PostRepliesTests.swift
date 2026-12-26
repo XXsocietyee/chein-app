@@ -332,3 +332,22 @@ struct L06LivePostPhotosTests {
         #expect(L06PostPhoto.remoteURL("fe-night.jpg") == nil)
     }
 }
+
+/// all-in 5 posts (QA-550): "me" is the account's own face. In a test run samples are allowed, so the sample face stays.
+@MainActor
+struct PostMyFaceTests {
+    @Test func theJoinedSeatIsMyOwnFaceNotAPicturePath() {
+        var invite = L06TeamInvite(id: "inv-9", teamID: 3, teamName: "三队", joined: 1, capacity: 4, memberPictures: ["a.webp"])
+        #expect(!invite.seatPictures.contains(L06TeamInvite.mySeat))
+        invite.status = .joined
+        #expect(invite.seatPictures == ["a.webp", L06TeamInvite.mySeat])
+        #expect(!invite.seatPictures.contains("avatar.jpg"))
+    }
+
+    @Test func theSampleFaceOnlyWhileSamplesAreAllowed() {
+        #expect(CheinData.samplesAllowed)
+        #expect(L06People.picture(L06People.me) == "avatar.jpg")
+        // Without a host there is no account picture address.
+        #expect(L06Me.pictureURL == nil)
+    }
+}

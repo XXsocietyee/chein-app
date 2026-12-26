@@ -9,7 +9,7 @@ import L06Messages
 /// `squareReader` (SessionSquareBrowserView detail) and `squareWorkspace()` (SquareWorkspaceView).
 /// No new endpoints; every write goes through the existing SquareWorkspaceCoordinator.
 @MainActor
-final class L06MessagesLive: L06MessagesData {
+final class L06MessagesLive: L06MessagesData, L06ViewerPicture {
     private weak var session: AppSession?
 
     // post-compose: the draft and review prepared for the current publish.
@@ -30,6 +30,11 @@ final class L06MessagesLive: L06MessagesData {
     var viewerName: String? {
         guard let name = session?.account?.nickname.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
         return name
+    }
+    /// QA-550: the account's own picture, the one 个人主页 and the frame's own face show (`Account.avatar`).
+    var viewerAvatarURL: String? {
+        guard let address = session?.account?.avatar.trimmingCharacters(in: .whitespacesAndNewlines), !address.isEmpty else { return nil }
+        return address
     }
 
     // MARK: im-list

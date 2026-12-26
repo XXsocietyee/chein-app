@@ -306,7 +306,14 @@ struct PostDetailView: View {
             HStack(alignment: .center, spacing: CheinRadius.xs / 2) {
                 ZStack(alignment: .bottomTrailing) {
                     Button { openProfile(item) } label: {
-                        L06PostFace(id: item.authorID, path: item.mine ? "avatar.jpg" : (L06PostFace.member(item.authorID) == nil ? L06PostPhoto.face(post: item.id) : nil), name: item.name)
+                        Group {
+                            // QA-550: my own post carries my own picture, never the sample face.
+                            if item.mine {
+                                L06MeFace(label: item.name.text(lang))
+                            } else {
+                                L06PostFace(id: item.authorID, path: L06PostFace.member(item.authorID) == nil ? L06PostPhoto.face(post: item.id) : nil, name: item.name)
+                            }
+                        }
                             .scaleEffect(faceRadius * 2 / CheinHit.minimum)
                             .contentShape(Rectangle())
                     }
@@ -477,7 +484,13 @@ struct PostDetailView: View {
 
     private func replyRow(_ reply: ThreadReply) -> some View {
         HStack(alignment: .top, spacing: CheinRadius.s) {
-            Button { openProfileID(reply.authorID) } label: { L06PostFace(id: reply.authorID, path: reply.face ?? L06People.picture(reply.authorID), name: reply.who) }
+            Button { openProfileID(reply.authorID) } label: {
+                if reply.authorID == L06People.me || (livePost != nil && reply.mine) {
+                    L06MeFace()
+                } else {
+                    L06PostFace(id: reply.authorID, path: reply.face ?? L06People.picture(reply.authorID), name: reply.who)
+                }
+            }
                 .buttonStyle(L06ChannelViewsPressStyle())
                 .accessibilityLabel(Text(reply.who.text(lang)))
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
@@ -603,7 +616,7 @@ struct PostDetailView: View {
                 : AnyLayout(HStackLayout(spacing: CheinRadius.xs))
             layout {
                 HStack(spacing: CheinRadius.xs) {
-                    L06Avatar(id: "me")
+                    L06MeFace()
                         .scaleEffect(0.64)
                         .frame(width: CheinRadius.l, height: CheinRadius.l)
                         .allowsHitTesting(false)
@@ -952,7 +965,7 @@ struct PostDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 11) {
                     HStack(spacing: CheinRadius.s) {
-                        Button { legacyAvatar() } label: { L06PostFace(id: item.authorID, path: L06People.picture(item.authorID) ?? (L06PostFace.member(item.authorID) == nil ? "avatar.jpg" : nil), name: item.name) }
+                        Button { legacyAvatar() } label: { L06PostFace(id: item.authorID, path: L06People.picture(item.authorID) ?? (L06PostFace.member(item.authorID) == nil && CheinData.samplesAllowed ? "avatar.jpg" : nil), name: item.name) }
                             .buttonStyle(L06ChannelViewsPressStyle())
                             .accessibilityLabel(Text(item.name.text(lang)))
                             .cheinMenuSource()
@@ -1128,7 +1141,7 @@ struct PostDetailView: View {
                 L06Label(CheinCopy(zh: "回复 \(L06People.name(comment.who).zh)：\(comment.text.zh)", en: "Reply to \(L06People.name(comment.who).en): \(comment.text.en)"), style: .footnote, color: CheinPaper.ink2)
             }
             HStack(spacing: CheinRadius.s) {
-                L06Avatar(id: "me")
+                L06MeFace()
                 TextField(CheinCopy(zh: "回复评论", en: "Reply to comment").text(lang), text: $replyDraft)
                     .font(.chein(.body))
                     .foregroundStyle(CheinPaper.ink)

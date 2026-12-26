@@ -283,8 +283,8 @@ struct U3PostEditorFace: View {
         if sample, let path = L06People.picture(L06People.me) {
             CheinPicture(path)
         } else {
-            // No picture: the kit's picture view with the person stand-in (the host has no address for it).
-            CheinRemotePicture(url: nil) { state in
+            // No thumbnail: the account's own picture address (QA-550), else the person stand-in.
+            CheinRemotePicture(url: L06Me.pictureURL) { state in
                 CheinPicturePlaceholder(state, symbol: "person.fill", fill: CheinPaper.card, ink: CheinPaper.ink2)
             }
         }
