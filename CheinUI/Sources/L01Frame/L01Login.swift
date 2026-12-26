@@ -394,7 +394,7 @@ public struct L01SignInForm: View {
             isPresented: $helpSheet,
             title: asksPassword ? L01PasswordCopy.forgot.text(lang) : codeStep ? CheinCopy(zh: "收不到验证码？", en: "No code?").text(lang)
                             : CheinCopy(zh: "为什么要手机号", en: "Why a phone number").text(lang),
-            message: asksPassword ? L01PasswordCopy.forgotHelp.text(lang) : codeStep ? CheinCopy(zh: "检查短信是否被拦截；60 秒后可以重新发送，也可以改用 Apple 登录。", en: "Check blocked messages; you can resend after 60 seconds or use Apple instead.").text(lang)
+            message: asksPassword ? L01PasswordCopy.forgotHelp.text(lang) : codeStep ? Self.codeHelp(apple: channel == nil || channel?.apple != nil).text(lang)
                               : CheinCopy(zh: "手机号只用于登录和活动当天的联系，不会展示给其他玩家。", en: "Your number is only used to sign in and to reach you on event day. Other players never see it.").text(lang),
             button: CheinCopy(zh: "知道了", en: "Got it").text(lang)
         )
@@ -501,6 +501,14 @@ public struct L01SignInForm: View {
                 switchLine(password, helper: nil, error: errorLine)
             }
         }
+    }
+
+    /// Apple is named only where its button is on the page.
+    nonisolated static func codeHelp(apple: Bool) -> CheinCopy {
+        guard apple else {
+            return CheinCopy(zh: "检查短信是否被拦截；60 秒后可以重新发送。", en: "Check blocked messages; you can resend after 60 seconds.")
+        }
+        return CheinCopy(zh: "检查短信是否被拦截；60 秒后可以重新发送，也可以改用 Apple 登录。", en: "Check blocked messages; you can resend after 60 seconds or use Apple instead.")
     }
 
     private static let phoneHelper = CheinCopy(zh: "仅用于登录和活动通知", en: "Only for sign-in and event notices")

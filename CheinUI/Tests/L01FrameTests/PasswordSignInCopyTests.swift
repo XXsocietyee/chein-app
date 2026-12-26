@@ -23,3 +23,8 @@ import Testing
     #expect(!L01LoginFixture.isPassword("normal"))
 }
 #endif
+
+@Test func codeHelpNamesAppleOnlyWithItsButton() {
+    #expect(L01SignInForm.codeHelp(apple: true).zh.contains("Apple") && L01SignInForm.codeHelp(apple: true).en.contains("Apple"))
+    #expect(!L01SignInForm.codeHelp(apple: false).zh.contains("Apple") && !L01SignInForm.codeHelp(apple: false).en.contains("Apple"))
+}
