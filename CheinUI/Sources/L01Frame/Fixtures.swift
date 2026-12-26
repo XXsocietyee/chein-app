@@ -265,7 +265,7 @@ enum L01Fixtures {
     }
 
     static let passportStats: [PassStat] = [
-        PassStat(id: "trips", value: "4", label: CheinCopy(zh: "漫游", en: "Roam")),
+        PassStat(id: "trips", value: "4", label: CheinCopy(zh: "漫游", en: "Roams")),
         PassStat(id: "shops", value: "7", label: CheinCopy(zh: "探店", en: "Shop visits")),
         PassStat(id: "days", value: "5", label: CheinCopy(zh: "活跃日", en: "Active days")),
         PassStat(id: "km", value: "12.6", label: CheinCopy(zh: "公里", en: "km"))

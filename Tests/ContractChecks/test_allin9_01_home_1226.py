@@ -73,6 +73,9 @@ class Terms(unittest.TestCase):
         for path in FRAME.glob("*.swift"):
             self.assertNotIn('"Free explore"', path.read_text(encoding="utf-8"), path.name)
 
+    def test_the_passport_counts_roams(self):
+        self.assertIn('PassStat(id: "trips", value: "4", label: CheinCopy(zh: "漫游", en: "Roams"))', frame("Fixtures.swift"))
+
 
 if __name__ == "__main__":
     unittest.main()
