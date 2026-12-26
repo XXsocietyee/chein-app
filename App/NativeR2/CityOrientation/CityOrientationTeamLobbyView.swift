@@ -324,8 +324,14 @@ import SwiftUI
         }
         Section("nativeR2.city.lobby.membersHeader") {
             ForEach(detail.members) { member in
+                let remove = TeamAction.remove(teamID: detail.team.id, memberID: member.id)
+                let canRemove = remove.isAllowed(detail: detail)
                 LabeledContent {
-                    Text(member.isCaptain ? "team.member.captain" : member.role == 0 ? "team.member.player" : "team.member.unknownRole")
+                    HStack(spacing: CYSpacing.xs) {
+                        Text(member.isCaptain ? "team.member.captain" : member.role == 0 ? "team.member.player" : "team.member.unknownRole")
+                        // The swipe's action in sight; both open the same review question.
+                        if canRemove { memberMenu(member, remove: remove) }
+                    }
                 } label: {
                     Label {
                         if member.name.isEmpty { Text("playx.player.unnamed") } else { Text(verbatim: member.name) }
@@ -334,8 +340,7 @@ import SwiftUI
                     }
                 }
                 .swipeActions(edge: .trailing) {
-                    let remove = TeamAction.remove(teamID: detail.team.id, memberID: member.id)
-                    if remove.isAllowed(detail: detail), !model.actionLocked {
+                    if canRemove, !model.actionLocked {
                         Button("team.remove", role: .destructive) { model.prepare(remove) }
                     }
                 }
@@ -351,6 +356,22 @@ import SwiftUI
                 Text("nativeR2.city.lobby.publicFooter")
             }
         }
+    }
+
+    private func memberMenu(_ member: TeamMember, remove: TeamAction) -> some View {
+        Menu {
+            Button(role: .destructive) { model.prepare(remove) } label: { Label("team.remove", systemImage: "person.badge.minus") }
+                .accessibilityIdentifier("nativeR2.city.lobby.member.\(member.id).remove")
+        } label: {
+            Image(systemName: "ellipsis")
+                .foregroundStyle(.secondary)
+                .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                .contentShape(Rectangle())
+        }
+        .disabled(model.actionLocked)
+        .accessibilityLabel(member.name.isEmpty ? Text("nativeR2.city.lobby.memberActions.unnamed")
+                                                : Text("nativeR2.city.lobby.memberActions \(member.name)"))
+        .accessibilityIdentifier("nativeR2.city.lobby.member.\(member.id).actions")
     }
 
     /// The switch shows the confirmed mode; flipping it opens the existing review, never a direct write.
