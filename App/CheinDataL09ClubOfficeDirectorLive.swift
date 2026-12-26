@@ -12,7 +12,7 @@ import SwiftUI
 /// The page gets value types only. A write is offered only when the server lists the action in `availableActions`,
 /// `PlayDirectorProjection.allows` admits a command for it, and the coordinator's service may send that action in this
 /// build (`PlayDirectorGate.capability(for:enabled:)`). A success is reported only after the receipt said APPLIED and the projection was read again.
-@MainActor final class L09DirectorLive: L09DirectorData, CheinDirectorAccess {
+@MainActor final class L09DirectorLive: L09DirectorData, L09DirectorRunOps, CheinDirectorAccess {
     /// Per activity: the receipt of a lost answer could not be read, so the exact same request may go again.
     private var resend: [Int: Bool] = [:]
     private let path: L09DirectorPath?
@@ -25,6 +25,16 @@ import SwiftUI
     private let admittedOverride: Set<PlayDirectorAction>?
     /// This build may read the CLUB view (`PlayDirectorGate.admitsClubView`).
     let readsClubView: Bool
+    /// Shared-run control (`PlayerGapService.sharedControl`); nil where this build has no China host or player grant.
+    private let runControl: (@MainActor (Int) async -> SharedRunStaffRead?)?
+    /// `popupCloseActions().submitSharedRunAction` (`PlayExperienceService.submitSharedRunAction`).
+    private let runSubmit: (@MainActor (Int, Int, String, [String: PlayWireValue]) async -> Result<String, Error>?)?
+    /// `popupCloseActions().submitPlanFallback` (`PlayExperienceService.submitPlanFallback`).
+    private let fallbackSubmit: (@MainActor (Int, Int, String) async -> Result<PlayPlanFallbackResult, Error>?)?
+    /// Who is signed in now: a read or an answer for someone else is dropped.
+    private let accountKey: @MainActor () -> String?
+    /// The last shared control per session and the account it was read for (forms are built from it).
+    private var controls: [Int: (account: String, value: PlayWireValue)] = [:]
 
     init(session: AppSession) {
         path = L09DirectorPath()
@@ -39,6 +49,19 @@ import SwiftUI
             guard let session, case .allowed(let detail)? = try? await session.activityDetail(id: activityID) else { return nil }
             return L09DirectorHero.hero(detail.summary)
         }
+        runControl = { [weak session] (activityID: Int) -> SharedRunStaffRead? in
+            guard let service: PlayerGapService = session?.playerGapService else { return nil }
+            return await service.sharedControl(activityID: activityID)
+        }
+        runSubmit = { [weak session] (activityID: Int, revision: Int, action: String, payload: [String: PlayWireValue]) -> Result<String, Error>? in
+            guard let session, let send = session.popupCloseActions().submitSharedRunAction else { return nil }
+            return await send(activityID, revision, action, payload)
+        }
+        fallbackSubmit = { [weak session] (activityID: Int, revision: Int, reason: String) -> Result<PlayPlanFallbackResult, Error>? in
+            guard let session, let send = session.popupCloseActions().submitPlanFallback else { return nil }
+            return await send(activityID, revision, reason)
+        }
+        accountKey = { [weak session] () -> String? in session?.token }
     }
 
     /// Tests: the coordinator without an `AppSession` (no default-ending reads, no network path).
@@ -50,6 +73,10 @@ import SwiftUI
         heroRead = nil
         admittedOverride = admitted
         self.readsClubView = readsClubView
+        runControl = nil
+        runSubmit = nil
+        fallbackSubmit = nil
+        accountKey = { () -> String? in nil }
     }
 
     /// What this build may send on this coordinator: per action, `PlayDirectorGate.capability(for:enabled:)` on the
@@ -546,4 +573,220 @@ enum L09DirectorMap {
     }
 
     deinit { monitor.cancel() }
+}
+
+// MARK: - Shared-run control and the default ending (L09DirectorRunOps)
+
+/// The old topic director's 通用玩法现场运营 and 默认结局收尾 (`ClubTopicGenericOpsSection`, `ClubTopicGenericOpsSheet`,
+/// `ClubTopicPlanFallbackSection`) on the new console: the same reads and writes, the same checks before a send.
+/// Offered only where this build may call both routes, the player grant built `PlayerGapService`, and the server's
+/// shared control lists the action (`PlaySharedRunOps.offered`, `PlayPlanFallbackStatus.present`).
+extension L09DirectorLive {
+    static var runRoutesAdmitted: Bool {
+        ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/game/session/shared/control")
+            && ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/game/session/command")
+    }
+
+    func l09RunRead(activityID: Int) async -> L09DirRunRead {
+        guard activityID > 0, Self.runRoutesAdmitted, isSignedIn(), let runControl, let account = accountKey() else {
+            return .unavailable
+        }
+        guard let read: SharedRunStaffRead = await runControl(activityID) else { return .unavailable }
+        // Signed out or another account meanwhile: this answer is not theirs.
+        guard accountKey() == account else { return .unavailable }
+        switch read {
+        case .ready(let control):
+            controls[activityID] = (account: account, value: control)
+            return .ready(L09DirectorRunMap.desk(control, revision: director(activityID)?.projection?.revision))
+        case .networkError:
+            return .failed
+        case .businessError, .invalid:
+            // Not a shared run, or this person is not its staff: nothing to offer.
+            controls[activityID] = nil
+            return .unavailable
+        }
+    }
+
+    func l09RunFields(activityID: Int, action: L09DirRunAction, draft: [String: String]) -> [L09DirRunField] {
+        guard let control = currentControl(activityID) else { return [] }
+        let projection: PlayDirectorProjection? = director(activityID)?.projection
+        return L09DirectorRunMap.fields(action, draft: draft, control: control, projection: projection)
+    }
+
+    func l09RunSend(activityID: Int, action: L09DirRunAction, draft: [String: String]) async -> L09DirRunOutcome {
+        guard Self.runRoutesAdmitted, isSignedIn(), let runControl, let runSubmit, let account = accountKey(),
+              let control = currentControl(activityID) else { return .unavailable }
+        guard PlaySharedRunOps.offered(control).contains(action.wire), let revision = control["revision"].integer,
+              let epoch = control["run"]["authorityEpoch"].integer else { return .changed }
+        let payload: [String: PlayWireValue]
+        do {
+            payload = try PlaySharedRunOps.payload(action: action.wire, draft: draft, control: control)
+        } catch let failure as PlaySharedRunOps.Failure {
+            return .invalid(L09DirectorRunMap.invalid(failure))
+        } catch {
+            return .invalid(.field("reason"))
+        }
+        // MP confirmGenericOps: the revision, epoch and offer must be unchanged on a fresh read, then one command.
+        guard let fresh: SharedRunStaffRead = await runControl(activityID), accountKey() == account else { return .unavailable }
+        guard case .ready(let now) = fresh else {
+            if case .networkError = fresh { return .offline }
+            return .changed
+        }
+        controls[activityID] = (account: account, value: now)
+        guard now["revision"].integer == revision, now["run"]["authorityEpoch"].integer == epoch,
+              PlaySharedRunOps.offered(now).contains(action.wire) else { return .changed }
+        guard let result: Result<String, Error> = await runSubmit(activityID, revision, action.wire, payload) else { return .unavailable }
+        controls[activityID] = nil
+        guard accountKey() == account else { return .unavailable }
+        switch result {
+        case .success(let outcome): return outcome == "APPLIED" ? .applied : .pending
+        case .failure(let error): return L09DirectorRunMap.outcome(error)
+        }
+    }
+
+    func l09FallbackSend(activityID: Int, reason: String) async -> L09DirRunOutcome {
+        guard Self.runRoutesAdmitted, isSignedIn(), let runControl, let fallbackSubmit, let account = accountKey() else {
+            return .unavailable
+        }
+        guard (try? PlayPlanFallbackStatus.validatedReason(reason)) != nil else { return .invalid(.field("reason")) }
+        guard let revision = director(activityID)?.projection?.revision else { return .changed }
+        // ClubTopicPlanFallbackSection.submit: still available for the revision the console shows.
+        guard let fresh: SharedRunStaffRead = await runControl(activityID), accountKey() == account else { return .unavailable }
+        guard case .ready(let now) = fresh else {
+            if case .networkError = fresh { return .offline }
+            return .changed
+        }
+        controls[activityID] = (account: account, value: now)
+        let status = PlayPlanFallbackStatus.present(control: now, expectedRevision: revision)
+        guard status.available, status.controlRevision == revision else { return .changed }
+        guard let result: Result<PlayPlanFallbackResult, Error> = await fallbackSubmit(activityID, revision, reason) else { return .unavailable }
+        controls[activityID] = nil
+        guard accountKey() == account else { return .unavailable }
+        switch result {
+        case .success: return .applied
+        case .failure(let error): return L09DirectorRunMap.outcome(error)
+        }
+    }
+
+    /// The cached control, only for the account that read it.
+    private func currentControl(_ activityID: Int) -> PlayWireValue? {
+        guard let entry = controls[activityID], let account = accountKey(), entry.account == account else { return nil }
+        return entry.value
+    }
+}
+
+/// The shared control in the page's value types (no wire value reaches the page).
+enum L09DirectorRunMap {
+    static func desk(_ control: PlayWireValue, revision: Int?) -> L09DirRunDesk {
+        let actions: [L09DirRunAction] = L09DirRunAction.offered(PlaySharedRunOps.offered(control))
+        let status: L09DirRunStatus?
+        switch control["run"]["operationStatus"].text ?? "" {
+        case "RUNNING": status = .running
+        case "PAUSED": status = .paused
+        case "INTERRUPTED": status = .stopped
+        case "CANCELLED": status = .cancelled
+        default: status = nil
+        }
+        let fallback: Bool
+        if let revision {
+            fallback = PlayPlanFallbackStatus.present(control: control, expectedRevision: revision).available
+        } else {
+            fallback = false
+        }
+        return L09DirRunDesk(status: status, actions: actions, fallback: fallback)
+    }
+
+    /// `PlaySharedRunOps.fields` as page fields: teams and backup stations as pickers with their names.
+    static func fields(_ action: L09DirRunAction, draft: [String: String], control: PlayWireValue,
+                       projection: PlayDirectorProjection?) -> [L09DirRunField] {
+        let teamNames: [Int: String] = Dictionary((projection?.teams ?? []).compactMap { (team: PlayWireValue) -> (Int, String)? in
+            guard let id = team["teamId"].integer, let name = name(team, ["name", "teamName"]) else { return nil }
+            return (id, name)
+        }, uniquingKeysWith: { (first: String, _: String) -> String in first })
+        let teams: [L09DirRunChoice] = (control["teams"].array ?? []).compactMap { (team: PlayWireValue) -> L09DirRunChoice? in
+            guard let id = team["teamId"].tolerantInteger, id > 0, team["exited"].bool != true else { return nil }
+            return L09DirRunChoice(id: String(id), label: teamNames[id])
+        }
+        let stations: [L09DirRunChoice] = (projection?.stations ?? []).compactMap { (station: PlayWireValue) -> L09DirRunChoice? in
+            guard let id = station["nodeId"].integer, id > 0 else { return nil }
+            return L09DirRunChoice(id: String(id), label: name(station, ["nodeName", "stationName", "name"]))
+        }
+        let source: [PlaySharedRunOps.Field] = PlaySharedRunOps.fields(action: action.wire, draft: draft, control: control)
+        return source.compactMap { (field: PlaySharedRunOps.Field) -> L09DirRunField? in
+            guard !field.timestamp else { return nil }
+            let prompt: L09DirRunField.Prompt
+            if let guide = field.guide {
+                let detail: L09DirGuideDetail
+                switch guide.detail {
+                case .typed: detail = .typed
+                case .picked: detail = .picked
+                case .item(let label): detail = .item(label)
+                case .position(let n): detail = .position(n)
+                }
+                prompt = .guide(kind: guide.kind, title: guide.title, detail: detail)
+            } else {
+                prompt = .key(field.key)
+            }
+            let kind: L09DirRunField.Kind
+            if field.boolean {
+                kind = .toggle
+            } else if !field.options.isEmpty {
+                let choices: [L09DirRunChoice] = field.options.enumerated().map { (pair: (offset: Int, element: String)) -> L09DirRunChoice in
+                    let label: String? = pair.offset < field.optionLabels.count ? field.optionLabels[pair.offset] : nil
+                    return L09DirRunChoice(id: pair.element, label: label.flatMap { (text: String) -> String? in text.isEmpty ? nil : text })
+                }
+                kind = .choice(choices)
+            } else if field.key == "teamId", !teams.isEmpty {
+                kind = .choice(teams)
+            } else if field.key == "nodeId", !stations.isEmpty {
+                kind = .choice(stations)
+            } else if field.key == "operationKind" {
+                kind = .choice([L09DirRunChoice(id: "FACILITY", label: nil), L09DirRunChoice(id: "PLAN", label: nil)])
+            } else {
+                kind = .text(multiline: field.multiline)
+            }
+            return L09DirRunField(id: field.key, kind: kind, limit: field.maxLength, prompt: prompt)
+        }
+    }
+
+    static func invalid(_ failure: PlaySharedRunOps.Failure) -> L09DirRunInvalid {
+        switch failure {
+        case .confirm(let key): return .field(key)
+        case .nonce: return .nonce
+        case .target: return .target
+        case .guideTask: return .guideTask
+        case .guideEmpty: return .guideEmpty
+        case .guideIncomplete: return .guideIncomplete
+        case .guideDuplicate: return .guideDuplicate
+        default: return .field("reason")
+        }
+    }
+
+    /// A failed command: a refusal keeps the server's short Chinese sentence (never a code); a request that was never
+    /// sent is `.unavailable`; anything else may have been applied.
+    static func outcome(_ error: Error) -> L09DirRunOutcome {
+        switch error as? PlayExperienceError {
+        case .rejected(_, let message)?: return .refused(message: refusalLine(message))
+        case .disabled?, .invalidAction?, .unauthorized?: return .unavailable
+        default: return .unclear
+        }
+    }
+
+    /// The server's sentence when it is short Chinese text with no engineering words (the rule of
+    /// `SharedRunStaffRead.safeMessage`, which Core keeps internal), else nil.
+    static func refusalLine(_ raw: String?) -> String? {
+        let text: String = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, text.count <= 80,
+              text.range(of: #"(?:/api/|exception|\.java\b|\bselect\b|[A-Z][A-Z0-9]*_[A-Z0-9_]+)"#,
+                         options: [.regularExpression, .caseInsensitive]) == nil,
+              text.unicodeScalars.contains(where: { (scalar: Unicode.Scalar) -> Bool in (0x4E00...0x9FFF).contains(scalar.value) }) else { return nil }
+        return text
+    }
+
+    private static func name(_ value: PlayWireValue, _ keys: [String]) -> String? {
+        for key in keys {
+            if let text = value[key].text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty { return text }
+        }
+        return nil
+    }
 }
