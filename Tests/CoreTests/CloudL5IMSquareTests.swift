@@ -138,6 +138,33 @@ final class CloudL5IMSquareTests: XCTestCase {
         XCTAssertNil(IMSystemCardTarget.genericAction(senderID: "0", messageType: "3", card: ["cardType": "generic", "result": ["bizId": 1], "action": "/pages/topic/index/index?id=1"]))
     }
 
+    /// server-notices-1226 rows 1, 2, 6, 10: what each system notice opens in the live chat, and what opens nothing.
+    func testLiveChatNoticeTargetsFollowTheServerIds() {
+        let cancelled = #"{"type":"ACTIVITY_CANCELLED","activityId":9,"topicId":4}"#
+        XCTAssertEqual(IMSystemCardTarget.liveOpen(senderID: 0, messageType: 1, extraJSON: cancelled), .some(.ticketWallet))
+        let club = #"{"type":"CLUB_CAMPAIGN","campaignId":3,"clubId":2,"activityId":9}"#
+        XCTAssertEqual(IMSystemCardTarget.liveOpen(senderID: 0, messageType: 1, extraJSON: club), .some(.activity(9)))
+        // A club notice without its event, a missing id or another sender opens nothing.
+        XCTAssertNil(IMSystemCardTarget.liveOpen(senderID: 0, messageType: 1, extraJSON: #"{"type":"CLUB_CAMPAIGN","campaignId":3,"clubId":2}"#))
+        XCTAssertNil(IMSystemCardTarget.liveOpen(senderID: 0, messageType: 1, extraJSON: #"{"type":"ACTIVITY_CANCELLED"}"#))
+        XCTAssertNil(IMSystemCardTarget.liveOpen(senderID: 5, messageType: 1, extraJSON: cancelled))
+        XCTAssertNil(IMSystemCardTarget.liveOpen(senderID: 0, messageType: 1, extraJSON: nil))
+        let post = #"{"title":"举报处理完成","sub":"你举报的内容未发现违规","result":{"taskId":7,"bizType":"COMMUNITY_POST","bizId":41}}"#
+        XCTAssertEqual(IMSystemCardTarget.liveOpen(senderID: 0, messageType: 3, extraJSON: post), .some(.post(41)))
+        let topic = #"{"title":"终价已锁定","sub":"x","result":{"bizType":"TOPIC","bizId":8,"outcome":"x"}}"#
+        XCTAssertEqual(IMSystemCardTarget.liveOpen(senderID: 0, messageType: 3, extraJSON: topic), .some(.topic(8)))
+        let settled = #"{"title":"活动分润已到账","sub":"x","result":{"bizType":"ACTIVITY","bizId":6,"outcome":"x"}}"#
+        XCTAssertEqual(IMSystemCardTarget.liveOpen(senderID: 0, messageType: 3, extraJSON: settled), .some(.activity(6)))
+        // An event review result may name an event that is not public: nothing.
+        let reviewed = #"{"title":"审核未通过","result":{"taskId":7,"bizType":"ACTIVITY","bizId":6}}"#
+        XCTAssertNil(IMSystemCardTarget.liveOpen(senderID: 0, messageType: 3, extraJSON: reviewed))
+        XCTAssertNil(IMSystemCardTarget.liveOpen(senderID: 0, messageType: 3, extraJSON: #"{"result":{"bizType":"COMMUNITY_POST","bizId":true}}"#))
+        XCTAssertNil(IMSystemCardTarget.liveOpen(senderID: 0, messageType: 3, extraJSON: #"{"result":{"bizType":"COMMENT","bizId":3}}"#))
+        XCTAssertNil(IMSystemCardTarget.liveOpen(senderID: 0, messageType: 3, extraJSON: #"{"cardType":"teamStatus","teamTitle":"夜行队"}"#))
+        let foreign = #"{"action":"/pages/activity/detail/index?id=7","result":{"bizType":"ACTIVITY","bizId":6}}"#
+        XCTAssertNil(IMSystemCardTarget.liveOpen(senderID: 0, messageType: 3, extraJSON: foreign))
+    }
+
     func testRefreshPillOnlyOnSilentReloadOfALoadedList() {
         XCTAssertEqual(IMRefreshPill.begin(silent: false, loaded: false, identityChanged: false), .firstLoad)
         XCTAssertFalse(IMRefreshPill.showsPill(.firstLoad))

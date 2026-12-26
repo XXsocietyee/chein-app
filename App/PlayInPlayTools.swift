@@ -77,6 +77,11 @@ enum PlayEmergencyHelp {
     var body: some View {
         NavigationStack {
             List {
+                if PlayEmergencyHelp.numbers(for: market).isEmpty && locationProvider == nil {
+                    CYEmptyState(systemImage: "phone", verbatimTitle: locale.pick("请拨打当地急救电话", "Call your local emergency number"))
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("play.sos.none")
+                }
                 Section {
                     ForEach(PlayEmergencyHelp.numbers(for: market), id: \.self) { number in
                         Button {
@@ -121,7 +126,7 @@ enum PlayEmergencyHelp {
                                 .cyTextSwap(value: notice == "mpd.sos.copied")
                                 .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                                 .accessibilityIdentifier("play.sos.notice")
-                        } else {
+                        } else if locationProvider != nil {
                             Text("mpd.sos.footer").cyText(.meta).foregroundStyle(CYColor.textTertiary)
                                 .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                         }
@@ -137,7 +142,7 @@ enum PlayEmergencyHelp {
         }
         .cySheet(detents: [.medium])
         .cyLookSheetSurface()
-        .sensoryFeedback(.success, trigger: notice == "mpd.sos.copied", condition: CYHapticTransition.turnedOn)
+        .cyHaptic(.success, trigger: notice == "mpd.sos.copied", where: CYHapticTransition.turnedOn)
         .accessibilityIdentifier("play.sos.sheet")
     }
 
@@ -210,7 +215,7 @@ struct PlayChapterPickRow: Identifiable, Equatable {
                                 meta: item.hasMeta ? Text("mpd.chapters.number \(index + 1)") : nil, cover: item.cover)
                         }
                         .disabled(item.state == .locked)
-                        .accessibilityValue(Text(LocalizedStringKey("mpd.chapters.state." + item.state.rawValue)))
+                        .accessibilityValue(Text(LocalizedStringKey("mpd.chapters.state." + (item.awaitsVisit ? PlayChapterPickRow.State.locked : item.state).rawValue)))
                         .accessibilityIdentifier("play.chapterPick.\(item.id)")
                     }
                 }
@@ -593,7 +598,7 @@ extension EnvironmentValues {
                 if let backpack { PlayThemeBackpackView(model: backpack).playPushedRuntime(pushedRuntime) }
             }
             .cyToast(message: $toast)
-            .sensoryFeedback(.selection, trigger: drawer, condition: CYHapticTransition.turnedOn)
+            .cyHaptic(.selection, trigger: drawer, where: CYHapticTransition.turnedOn)
             // Tier 3 (§7): the ritual is an immersive full-screen glass cover; dragging it down = skip.
             .cyFullScreenGlassCover(isPresented: Binding(get: { ritual != nil }, set: { if !$0 { ritual = nil } })) {
                 if let target = ritual {
@@ -662,12 +667,14 @@ extension EnvironmentValues {
             dockTapTick += 1
             action()
         } label: {
-            Label(title, systemImage: symbol)
-                .labelStyle(.titleAndIcon)
+            Group {
+                if titled { Label(title, systemImage: symbol).labelStyle(.titleAndIcon) }
+                else { Label(title, systemImage: symbol).labelStyle(.iconOnly) }
+            }
                 .cyText(.label, weight: .semibold)
                 .foregroundStyle(dockSurface.text)
                 .padding(.horizontal, CYSpacing.sm)
-                .frame(minHeight: CYSpacing.minTouchTarget)
+                .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                 .contentShape(Capsule())
         }
         .buttonStyle(.cyPressable)
@@ -707,16 +714,53 @@ struct PlayFaceDownRitualTarget: Identifiable {
     let model: PlayExperienceCoordinator
     let backpack: PlayThemeBackpackCoordinator?
     let openBackpack: (() -> Void)?
+    /// Pushed in a stack that is already there (the live play's tools), so without a stack and a sheet of its own.
+    var pushed = false
     @Environment(\.locale) private var locale
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// True once the read this drawer starts on opening has answered.
+    @State private var answered = false
+
+    /// What the clue part of the drawer may claim. Only an answered read without clues is "no clues yet".
+    enum ReadState: Equatable { case loading, failed(String?), settled }
+    static func readState(phase: PlayThemeBackpackCoordinator.Phase?, hasBackpack: Bool, answered: Bool) -> ReadState {
+        guard let phase else { return .settled }
+        if case .failed(let message) = phase { return .failed(message) }
+        if !hasBackpack, phase == .loading || (phase == .idle && !answered) { return .loading }
+        // The refresh came back without a read (the run or its saved request is held elsewhere): nothing is known.
+        if !hasBackpack, phase == .idle { return .failed(nil) }
+        return .settled
+    }
+    /// With the clues of the last read still on screen it is the refresh that failed, not the page.
+    static func failureTitle(hasBackpack: Bool) -> LocalizedStringKey { hasBackpack ? "play.refreshFailed" : "mp.common.loadFailed" }
+    private var readState: ReadState {
+        Self.readState(phase: backpack?.phase, hasBackpack: backpack?.displayedBackpack != nil, answered: answered)
+    }
 
     private var clues: [PlayThemeBackpack.Clue] { backpack?.displayedBackpack?.clues ?? [] }
     private var evidence: [PlayEvidenceCard] { model.snapshot.map(PlayRunKeepsakes.passTextEvidence(in:)) ?? [] }
 
     var body: some View {
-        NavigationStack {
+        PlayClueDrawerFrame(pushed: pushed) {
             List {
-                if clues.isEmpty && evidence.isEmpty {
+                switch readState {
+                case .loading:
+                    CYSkeleton(variant: .row, label: "playx.loading")
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("play.clues.loading")
+                case .failed(let message):
+                    CYSectionFailure(detail: ChannelCopy.isChinese(locale) ? PlayerSafeMessage.display(message).map { Text(verbatim: $0) } : nil) {
+                        Text(Self.failureTitle(hasBackpack: backpack?.displayedBackpack != nil))
+                    } actions: {
+                        Button("action.retry") { Task { await read() } }
+                            .accessibilityIdentifier("play.clues.retry")
+                    }
+                    .accessibilityIdentifier("play.clues.failed")
+                case .settled:
+                    EmptyView()
+                }
+                if readState == .settled && clues.isEmpty && evidence.isEmpty {
                     CYEmptyState(systemImage: "doc.text.magnifyingglass", "play.clues.empty")
                     .listRowBackground(Color.clear)
                     .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
@@ -760,20 +804,46 @@ struct PlayFaceDownRitualTarget: Identifiable {
             .navigationTitle(Text("play.clues.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // A sheet closes on the left. A pushed drawer has the system back there and no second way out.
+                if !pushed {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("action.close") { dismiss() }
+                            .accessibilityIdentifier("play.clues.done")
+                    }
+                }
                 if let openBackpack {
-                    ToolbarItem(placement: .topBarLeading) {
+                    ToolbarItem(placement: .topBarTrailing) {
                         Button("playx.backpack.title", action: openBackpack)
                             .accessibilityIdentifier("play.clues.backpack")
                     }
                 }
             }
         }
-        .task { await backpack?.refresh() }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .cyPlayerSheetGlass()
-        .cyLookSheetSurface()
+        .task { await read() }
         .accessibilityIdentifier("play.clues.sheet")
+    }
+
+    private func read() async {
+        await backpack?.refresh()
+        answered = true
+    }
+}
+
+/// The drawer's own stack and sheet look; nothing around a pushed one.
+private struct PlayClueDrawerFrame<Page: View>: View {
+    let pushed: Bool
+    @ViewBuilder let page: () -> Page
+
+    var body: some View {
+        if pushed {
+            page()
+        } else {
+            NavigationStack { page() }
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .cyPlayerSheetGlass()
+                .cyLookSheetSurface()
+        }
     }
 }
 
@@ -783,6 +853,7 @@ struct PlayFaceDownRitualTarget: Identifiable {
     let ritual: PlayFaceDownRitual
     let onClose: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
     @State private var left: Int
     @State private var sensor = PlayFaceDownSensor()
     @State private var fallback = false
@@ -808,64 +879,17 @@ struct PlayFaceDownRitualTarget: Identifiable {
     var body: some View {
         ZStack {
             Color.black.opacity(0.94).ignoresSafeArea() // MP .fd-ritual rgba(8,8,8,.94)
-            VStack(spacing: CYSpacing.lg) {
-                Group {
-                    if let title = ritual.title { Text(verbatim: title) } else { Text("play.ritual.title") }
-                }
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(CYDS.Tone.onMedia)
-                ZStack {
-                    Circle().stroke(CYDS.Tone.onMedia.opacity(0.18), lineWidth: 6)
-                    Circle()
-                        .trim(from: 0, to: CGFloat(ritual.seconds - left) / CGFloat(max(ritual.seconds, 1)))
-                        .stroke(CYDS.Tone.onMedia, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .cyMotion(.smooth, value: left)
-                    Group {
-                        if done { Text("play.ritual.complete") }
-                        else { Text(verbatim: "\(left)s").cyNumericRoll(Double(left)) }
-                    }
-                    .font(.largeTitle.weight(.semibold))
-                    .foregroundStyle(CYDS.Tone.onMedia)
-                }
-                .frame(width: 168, height: 168)
-                .scaleEffect(active && !reduceMotion ? 1.04 : 1)
-                .animation(reduceMotion ? nil : CYMotion.smooth, value: active)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.updatesFrequently)
-                hint
-                    .font(.body)
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(CYDS.Tone.onMedia2)
-                    .cyTextSwap(value: done ? 3 : fallback ? 2 : faceDown ? 1 : 0)
-                    .padding(.horizontal, CYSpacing.lg)
-                VStack(spacing: CYSpacing.sm) {
-                    // One white primary (§5): 继续 once done, otherwise 手动计时 while the phone is not face down.
-                    if done || !active {
-                        Button {
-                            if done { onClose() } else { fallback = true }
-                        } label: {
-                            Text(done ? LocalizedStringKey("play.ritual.continue") : LocalizedStringKey("play.ritual.fallback"))
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.cy(.primary))
-                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
-                        .accessibilityIdentifier(done ? "play.ritual.continue" : "play.ritual.fallback")
-                        .id(done)
-                    }
-                    if !done {
-                        Button(action: onClose) { Text("play.ritual.skip").frame(maxWidth: .infinity) }
-                            .buttonStyle(.cy(.secondary))
-                            .accessibilityIdentifier("play.ritual.skip")
-                    }
-                }
-                .cyMotion(.smooth, value: done)
-                .cyMotion(.smooth, value: active)
-                .padding(.horizontal, CYSpacing.xl)
+            // Largest text: the page scrolls, so 先收起 stays reachable. When everything fits it is centred as before.
+            ViewThatFits(in: .vertical) {
+                ritualContent
+                ScrollView { ritualContent.padding(.vertical, CYSpacing.lg).frame(maxWidth: .infinity) }
             }
         }
         .preferredColorScheme(.dark)
-        .sensoryFeedback(.impact(weight: .medium), trigger: done) { _, now in now }
+        .cyHaptic(.impactMedium, trigger: done, where: CYHapticTransition.isOn)
+        .onChange(of: done) { _, now in
+            if now { AccessibilityNotification.Announcement(appLocalized("play.ritual.done", locale: locale)).post() }
+        }
         .onAppear { sensor.start() }
         .onDisappear { sensor.stop() }
         .onChange(of: fallback) { _, on in if on { sensor.stop() } }
@@ -883,6 +907,69 @@ struct PlayFaceDownRitualTarget: Identifiable {
             }
         }
         .accessibilityIdentifier("play.ritual")
+    }
+
+    private var ritualContent: some View {
+        VStack(spacing: CYSpacing.lg) {
+            Group {
+                if let title = ritual.title { Text(verbatim: title) } else { Text("play.ritual.title") }
+            }
+            .font(.title3.weight(.semibold))
+            .foregroundStyle(CYDS.Tone.onMedia)
+            ZStack {
+                Circle().stroke(CYDS.Tone.onMedia.opacity(0.18), lineWidth: 6)
+                Circle()
+                    .trim(from: 0, to: CGFloat(ritual.seconds - left) / CGFloat(max(ritual.seconds, 1)))
+                    .stroke(CYDS.Tone.onMedia, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .cyMotion(.smooth, value: left)
+                Group {
+                    if done { Text("play.ritual.complete") }
+                    else { Text(verbatim: "\(left)s").cyNumericRoll(Double(left)) }
+                }
+                .font(.largeTitle.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .padding(.horizontal, CYSpacing.md)
+                .foregroundStyle(CYDS.Tone.onMedia)
+                .accessibilityLabel(done ? Text("play.ritual.complete")
+                    : Text(Duration.seconds(left), format: .units(allowed: [.seconds], width: .wide)))
+            }
+            .frame(width: 168, height: 168)
+            .scaleEffect(active && !reduceMotion ? 1.04 : 1)
+            .animation(reduceMotion ? nil : CYMotion.smooth, value: active)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.updatesFrequently)
+            hint
+                .font(.body)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(CYDS.Tone.onMedia2)
+                .cyTextSwap(value: done ? 3 : fallback ? 2 : faceDown ? 1 : 0)
+                .padding(.horizontal, CYSpacing.lg)
+            VStack(spacing: CYSpacing.sm) {
+                // One white primary (§5): 继续 once done, otherwise 手动计时 while the phone is not face down.
+                if done || !active {
+                    Button {
+                        if done { onClose() } else { fallback = true }
+                    } label: {
+                        Text(done ? LocalizedStringKey("play.ritual.continue") : LocalizedStringKey("play.ritual.fallback"))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.cy(.primary))
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                    .accessibilityIdentifier(done ? "play.ritual.continue" : "play.ritual.fallback")
+                    .id(done)
+                }
+                if !done {
+                    Button(action: onClose) { Text("play.ritual.skip").frame(maxWidth: .infinity) }
+                        .buttonStyle(.cy(.secondary))
+                        .accessibilityIdentifier("play.ritual.skip")
+                }
+            }
+            .cyMotion(.smooth, value: done)
+            .cyMotion(.smooth, value: active)
+            .padding(.horizontal, CYSpacing.xl)
+        }
     }
 }
 

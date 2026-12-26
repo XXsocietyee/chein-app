@@ -20,7 +20,9 @@ struct ClubDatesBoard: View {
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(ClubDatesRules.sections(upcoming, now: now)) { section in
+                // Without a date the frame follows the heading: it needs air, the big digits bring their own.
                 ClubDatesHeading(title: section.title)
+                    .padding(.bottom, section.items.contains(where: { (item: ClubDatesItem) in item.event.start == nil }) ? 10 : 0)
                 ForEach(section.items) { item in
                     ClubDatesDay(item: item) { onOpen(item) }
                 }
@@ -72,7 +74,7 @@ struct ClubDatesDay: View {
                     ClubDatesFrame()
                 } else {
                     ClubDatesNumber(digits: digits, photo: item.event.cover, colour: ClubDatesRules.inColour(item),
-                                    dimmed: ClubDatesRules.isGrey(item), size: 300)
+                                    dimmed: ClubDatesRules.isGrey(item), size: 280)
                         .frame(maxWidth: .infinity)
                 }
                 info
@@ -212,7 +214,7 @@ struct ClubDatesNumber: View {
     private var glyphs: some View {
         ClubDatesDigitsBox(alignment: alignment) {
             Text(digits)
-                .font(.system(size: size, weight: .bold).width(.compressed)) // native-ok: the digits are a picture, hidden from VoiceOver (brief club-calendar)
+                .font(.system(size: size, weight: .bold).width(alignment == .center ? .standard : .compressed)) // native-ok: the digits are a picture, hidden from VoiceOver (brief club-calendar)
                 .monospacedDigit()
                 .lineLimit(1) // native-ok: two digits drawn as a picture
                 .minimumScaleFactor(0.2)

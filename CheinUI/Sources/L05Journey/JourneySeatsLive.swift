@@ -13,9 +13,12 @@ struct JourneySeatsLivePage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var lobby: (any L05SeatsLobby)?
     @State private var opened = false
     @State private var shown = false
+    /// The app went to the background with this page open.
+    @State private var left = false
     @State private var gate = L05SeatWriteGate()
     @State private var covers: [L05Cover] = []
     @State private var ask: L05Ask?
@@ -35,7 +38,8 @@ struct JourneySeatsLivePage: View {
 
     private var live: L05SeatsLive {
         if let lobby { return lobby.l05Live }
-        return opened ? .missing : .loading
+        guard opened else { return .loading }
+        return registrationID == nil ? .missing : .unavailable
     }
 
     /// What the page draws: the lobby, or the one shown before a refresh that did not come through.
@@ -43,6 +47,15 @@ struct JourneySeatsLivePage: View {
         if case .ready(let content) = live { return content }
         if let kept, Self.keepsContent(live) { return kept }
         return nil
+    }
+
+    /// Picture runs cannot scroll: `@live-refused` and `@live-unknown` open where their message is. The app opens at the top.
+    private var pictureAnchor: UnitPoint? {
+        #if DEBUG
+        return L05LiveSample.opensAtMessage ? .bottom : nil
+        #else
+        return nil
+        #endif
     }
 
     private var signInShown: Bool { lobby?.l05SignInShown ?? false }
@@ -74,6 +87,7 @@ struct JourneySeatsLivePage: View {
                     lobbyBody(content)
                         .padding(.top, 4)
                 }
+                .defaultScrollAnchor(pictureAnchor)
                 .refreshable { await refresh() }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     if content.canGoToStart, let play = lobby?.l05PlayPage {
@@ -96,20 +110,23 @@ struct JourneySeatsLivePage: View {
                     L05SeatsInviteSheet(lobby: lobby, live: live, gate: $gate) { toast = $0 }
                 default:
                     if let lobby, let seat = transferSeat {
-                        L05SeatsTransferSheet(lobby: lobby, seat: seat) { outcome in
-                            toast = outcome
-                            successes += 1
-                            lobby.l05Load()
+                        L05SeatsTransferSheet(lobby: lobby, seat: seat, onRefused: { handedOver(lobby, seat: seat, sent: false, $0) }) {
+                            handedOver(lobby, seat: seat, sent: true, $0)
                         }
                     }
                 }
             }
         }
         .l05AskOverlay($ask)
-        .l05Toast($toast)
+        .l05Toast($toast, haptic: nil)
         .onAppear(perform: appear)
-        .onChange(of: scenePhase) { was, now in
-            if now == .active && was == .background { lobby?.l05ReloadOnShow() }
+        // iOS comes back by way of `.inactive`, so the way out is remembered: `was` is never `.background` here.
+        .onChange(of: scenePhase) { _, now in
+            if now == .background { left = true }
+            if now == .active && left {
+                left = false
+                lobby?.l05ReloadOnShow()
+            }
         }
         // As the old screen: once the sign-in sheet closes, the lobby is read again (signed in or not).
         .onChange(of: signInShown) { was, now in
@@ -135,6 +152,12 @@ struct JourneySeatsLivePage: View {
         shown = true
         opened = true
         account = provider.l05SeatsAccount
+        openLobby()
+    }
+
+    /// A new lobby for the account that is signed in now: an older one keeps its seats until its next answer, and an
+    /// answer still on its way would bring them back.
+    private func openLobby() {
         lobby = registrationID.flatMap { provider.l05Lobby(registrationID: $0) }
         lobby?.l05Load()
     }
@@ -148,8 +171,9 @@ struct JourneySeatsLivePage: View {
         ask = nil
         kept = nil
         withdrawing = nil
+        withdrawWrote = false
         gate = L05SeatWriteGate()
-        lobby?.l05Load()
+        openLobby()
     }
 
     /// Pull to refresh: reads again, keeps the lobby while reading; a failed read keeps it too.
@@ -173,6 +197,7 @@ struct JourneySeatsLivePage: View {
 
     private func observe(_ was: L05SeatsLive, _ now: L05SeatsLive) {
         gate.observe(now)
+        if Self.closesInvite(now) { covers.removeAll { $0.kind == "invite" } }
         if case .ready(let content) = now {
             kept = content
             if let id = withdrawing {
@@ -205,6 +230,17 @@ struct JourneySeatsLivePage: View {
         live == .failed || live == .loading
     }
 
+    /// An open 邀请同行 sheet has nothing left to wait for: its link was used (the friend took the seat while the player
+    /// was away) with no new one on its way, or the lobby itself is gone. A failed read keeps it (its own 重新加载).
+    static func closesInvite(_ now: L05SeatsLive) -> Bool {
+        switch now {
+        case .loading, .failed: return false
+        case .missing, .signedOut, .denied, .unavailable: return true
+        case .ready(let content):
+            return !content.writing && !content.hasInviteLink && !content.unconfirmed && content.actionError == nil
+        }
+    }
+
     static func inviteIssued(_ was: L05SeatsLive, _ now: L05SeatsLive) -> Bool {
         guard case .ready(let after) = now, after.hasInviteLink else { return false }
         if case .ready(let before) = was { return !before.hasInviteLink }
@@ -229,7 +265,7 @@ struct JourneySeatsLivePage: View {
         case .missing: return "missing-param"
         case .signedOut: return "signed-out"
         case .denied: return "no-permission"
-        case .failed: return "error"
+        case .failed, .unavailable: return "error"
         case .ready(let content):
             if content.unconfirmed { return "invite-unknown" }
             if content.actionError != nil { return "invite-fail" }
@@ -245,11 +281,17 @@ struct JourneySeatsLivePage: View {
             return
         }
         guard content.canInvite else { return }
-        if !content.hasInviteLink && !content.unconfirmed && content.actionError == nil {
+        if Self.asksForLink(content) {
             _ = L05SeatsTap.write(&gate, lobby) { $0.l05Invite() }
         }
         guard !covers.contains(where: { $0.kind == "invite" }) else { return }
         covers.append(L05Cover(kind: "invite", full: false, title: CheinCopy(zh: "邀请同行", en: "Invite a companion")))
+    }
+
+    /// + asks the server for a link when none is held. A line left from a refused invitation or withdrawal does not
+    /// stop it (the write clears the line first); an unclear invitation is asked again only by 查询结果.
+    static func asksForLink(_ content: L05SeatsContent) -> Bool {
+        !content.hasInviteLink && !content.unconfirmed
     }
 
     private func askWithdraw(_ row: L05SeatInvited) {
@@ -278,6 +320,21 @@ struct JourneySeatsLivePage: View {
         covers.append(L05Cover(kind: "transfer", full: true, title: CheinCopy(zh: "转赠第 \(seat) 席", en: "Transfer seat \(seat)")))
     }
 
+    /// Every answer to a hand-over reads the lobby again: a refused seat may have been taken by somebody else, an
+    /// unclear one may be given away. The form shows its own line; once it is closed the page says it.
+    private func handedOver(_ asked: any L05SeatsLobby, seat: Int, sent: Bool, _ outcome: CheinCopy) {
+        // The answer to a hand-over of an account that is gone says nothing here.
+        guard lobby.map({ ObjectIdentifier($0) }) == ObjectIdentifier(asked) else { return }
+        asked.l05Load()
+        if sent {
+            toast = outcome
+            successes += 1
+        } else if !(transferSeat == seat && covers.contains(where: { $0.kind == "transfer" })) {
+            toast = outcome
+            warnings += 1
+        }
+    }
+
     // MARK: States
 
     @ViewBuilder
@@ -292,6 +349,8 @@ struct JourneySeatsLivePage: View {
                     l05.open(CheinLink.to("order-list"))
                 }
             }
+        case .unavailable:
+            L05Unavailable()
         case .denied:
             L05Status(symbol: "lock", title: CheinCopy(zh: "席位管理仅购票人可看", en: "Seat management is visible only to the ticket buyer"), boxed: true)
         case .signedOut:
@@ -310,9 +369,8 @@ struct JourneySeatsLivePage: View {
             }
             if let name = content.meName {
                 L05HitButton { l05.open(CheinLink.to("profile-edit")) } label: {
-                    L05Group {
+                    L05Group(inset: 6) {
                         L05Cell(title: CheinCopy(zh: "以 \(name) 身份游玩", en: "Play as \(name)"), value: CheinCopy(zh: "编辑", en: "Edit"))
-                            .padding(.vertical, 6)
                     }
                 }
                 .accessibilityLabel(Text(CheinCopy(zh: "以 \(name) 身份游玩，编辑", en: "Play as \(name), edit").text(lang)))
@@ -385,8 +443,13 @@ struct JourneySeatsLivePage: View {
         if content.unconfirmed {
             return CheinCopy(zh: "结果还没确认，请稍后查询", en: "The result isn't confirmed yet. Check again shortly.")
         }
-        if let error = content.actionError { return CheinCopy(zh: error, en: error) }
+        if let error = content.actionError { return refusal(error) }
         return nil
+    }
+
+    /// An invitation or a withdrawal the server refused, in its words; the English page has its own line.
+    static func refusal(_ message: String) -> CheinCopy {
+        L05ServerLine.copy(message, or: CheinCopy(zh: "未通过", en: "Not accepted"))
     }
 
     static func kindLabel(_ kind: L05SeatKind) -> CheinCopy {
@@ -401,9 +464,25 @@ struct JourneySeatsLivePage: View {
         }
     }
 
+    /// Number, text and button in one line; at the accessibility sizes one under the other (side by side the text was
+    /// left a column one character wide).
+    private var rowLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+            : AnyLayout(HStackLayout(spacing: CheinRadius.s))
+    }
+
+    /// Who, the state, and until when: the value VoiceOver reads for an invited row.
+    private func spoken(_ row: L05SeatInvited) -> String {
+        let state: String = Self.kindLabel(row.kind).text(lang)
+        let until: String? = L05Day.copy(row.expires)?.text(lang)
+        let parts: [String?] = [row.who, state, until]
+        return parts.compactMap { $0 }.joined(separator: " · ")
+    }
+
     private func invitedRow(_ row: L05SeatInvited) -> some View {
-        L05Group {
-            HStack(spacing: CheinRadius.s) {
+        L05Group(inset: 6) {
+            rowLayout {
                 Text(String(row.no))
                     .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -414,30 +493,31 @@ struct JourneySeatsLivePage: View {
                         L05Text(copy: Self.kindLabel(row.kind), style: .subhead, color: CheinColor.textTertiary)
                     } else {
                         L05Text(copy: Self.kindLabel(row.kind), style: .body, weight: .medium)
-                        if let expires = row.expires {
-                            L05Text(copy: CheinCopy(zh: "链接 · \(expires) 前有效", en: "Link · Valid until \(expires)"), style: .subhead, color: CheinColor.textTertiary)
+                        if let expires = L05Day.copy(row.expires) {
+                            L05Text(copy: CheinCopy(zh: "链接 · \(expires.zh) 前有效", en: "Link · Valid until \(expires.en)"), style: .subhead, color: CheinColor.textTertiary)
                         }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(Text(CheinCopy(zh: "第 \(row.no) 席", en: "Seat \(row.no)").text(lang)))
-                .accessibilityValue(Text([row.who, Self.kindLabel(row.kind).text(lang), row.expires].compactMap { $0 }.joined(separator: " · ")))
+                .accessibilityValue(Text(spoken(row)))
                 if row.canCancel {
                     L05LinkButton(title: CheinCopy(zh: "撤回", en: "Withdraw"), danger: true) { askWithdraw(row) }
                         .disabled(current?.writing == true && withdrawing == row.id)
                         .accessibilityLabel(Text(CheinCopy(zh: "撤回第 \(row.no) 席邀请", en: "Withdraw the invitation for seat \(row.no)").text(lang)))
                 }
             }
-            .padding(.leading, CheinSpace.side)
-            .padding(.trailing, CheinRadius.xs)
+            .padding(.leading, CheinSpace.side + 2)
+            .padding(.trailing, CheinRadius.xs + 2)
+            .padding(.vertical, typeSize.isAccessibilitySize ? CheinRadius.s : CheinRadius.xs)
             .frame(minHeight: CheinSpace.rowHeight)
         }
     }
 
     private func transferRow(_ seat: Int) -> some View {
-        L05Group {
-            HStack(spacing: CheinRadius.s) {
+        L05Group(inset: 6) {
+            rowLayout {
                 Text(String(seat))
                     .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -449,8 +529,9 @@ struct JourneySeatsLivePage: View {
                 L05LinkButton(title: CheinCopy(zh: "转赠给同伴", en: "Transfer to a companion")) { presentTransfer(seat) }
                     .accessibilityLabel(Text(CheinCopy(zh: "第 \(seat) 席转赠给同伴", en: "Transfer seat \(seat) to a companion").text(lang)))
             }
-            .padding(.leading, CheinSpace.side)
-            .padding(.trailing, CheinRadius.xs)
+            .padding(.leading, CheinSpace.side + 2)
+            .padding(.trailing, CheinRadius.xs + 2)
+            .padding(.vertical, typeSize.isAccessibilitySize ? CheinRadius.s : CheinRadius.xs)
             .frame(minHeight: CheinSpace.rowHeight)
         }
     }
@@ -696,6 +777,7 @@ struct L05SeatsInviteSheet: View {
                     let card = L05SeatsInviteCard(content: content)
                     CheinShareTargets(title: card.title.text(lang), text: card.line.text(lang), link: link) {
                         handedOut = true
+                        saves += 1
                         outcome(CheinShareTargets.copied)
                     }
                     .simultaneousGesture(TapGesture().onEnded { handedOut = true })
@@ -706,7 +788,7 @@ struct L05SeatsInviteSheet: View {
                         _ = L05SeatsTap.write(&gate, lobby) { $0.l05Invite() }
                     }
                 } else if let error = content.actionError {
-                    L05NoteBanner(copy: CheinCopy(zh: error, en: error))
+                    L05NoteBanner(copy: JourneySeatsLivePage.refusal(error))
                 } else {
                     HStack(spacing: CheinRadius.xs) {
                         ProgressView().controlSize(.small)
@@ -718,6 +800,13 @@ struct L05SeatsInviteSheet: View {
                 CheinCapsuleButton(CheinCopy(zh: "保存图片", en: "Save image").text(lang), kind: .secondary, isLoading: saving) {
                     save(content)
                 }
+            } else if live == .failed {
+                // Back from another app without a network: the lobby could not be read again.
+                L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "席位暂未加载", en: "Seats haven't loaded yet"), detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), boxed: true) { lobby?.l05Load() }
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
+                    .accessibilityLabel(Text(CheinCopy(zh: "加载中", en: "Loading").text(lang)))
             }
         }
         .padding(CheinSpace.side)
@@ -750,6 +839,8 @@ struct L05SeatsInviteSheet: View {
 struct L05SeatsTransferSheet: View {
     let lobby: any L05SeatsLobby
     let seat: Int
+    /// Refused or without a clear answer: the form stays with its line (it may be closed by now).
+    var onRefused: (CheinCopy) -> Void
     var onDone: (CheinCopy) -> Void
     @Environment(\.l05DismissSheet) private var dismissSheet
     @Environment(\.cheinLang) private var lang
@@ -776,7 +867,8 @@ struct L05SeatsTransferSheet: View {
                     title: CheinCopy(zh: "手机号", en: "Phone number"),
                     prompt: CheinCopy(zh: "11 位手机号", en: "11-digit phone number"),
                     text: $phone,
-                    limit: 11,
+                    // Room for a pasted +86 / 0086 number: cut at 11 it lost its last digits and was refused.
+                    limit: 15,
                     digits: true,
                     error: phoneError,
                     hint: phoneError ? CheinCopy(zh: "手机号格式不对", en: "Enter a valid phone number") : nil
@@ -838,11 +930,13 @@ struct L05SeatsTransferSheet: View {
             case .unconfirmed:
                 pending = true
                 warned += 1
+                onRefused(CheinCopy(zh: "结果还没确认，请稍后查询", en: "The result isn't confirmed yet. Check again shortly."))
             case .failed(let message):
                 pending = false
                 warned += 1
-                let text = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                failure = text.isEmpty ? CheinCopy(zh: "转赠失败", en: "Couldn't transfer") : CheinCopy(zh: text, en: text)
+                let line = L05ServerLine.copy(message, or: CheinCopy(zh: "转赠失败", en: "Couldn't transfer"))
+                failure = line
+                onRefused(line)
             }
         }
     }

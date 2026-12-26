@@ -60,33 +60,8 @@ struct L06Undo: Identifiable {
 }
 
 enum L06Nav {
-    static func opened(_ id: String) -> CheinCopy {
-        switch id {
-        case "report": CheinCopy(zh: "已打开举报", en: "Report opened")
-        case "report-list": CheinCopy(zh: "已打开我的举报", en: "My reports opened")
-        case "login": CheinCopy(zh: "前往登录", en: "Sign in to continue")
-        case "notify-settings", "settings": CheinCopy(zh: "已打开消息通知设置", en: "Notification settings opened")
-        case "clubs": CheinCopy(zh: "已打开俱乐部", en: "Clubs opened")
-        case "channel": CheinCopy(zh: "已回到频道", en: "Back on Channels")
-        case "post-feed", "posts": CheinCopy(zh: "已打开帖文", en: "Posts opened")
-        case "scan-entry": CheinCopy(zh: "打开扫码", en: "Open scanner")
-        case "follow-list": CheinCopy(zh: "已打开关注列表", en: "Follow list opened")
-        case "badge-3d": CheinCopy(zh: "已打开徽章", en: "Badge opened")
-        case "club-detail": CheinCopy(zh: "已打开俱乐部", en: "Club opened")
-        case "club-join-requests": CheinCopy(zh: "已打开入群申请", en: "Join requests opened")
-        case "topic-detail": CheinCopy(zh: "已打开主题", en: "Theme opened")
-        case "ticket-wallet", "ticket-detail": CheinCopy(zh: "已打开票夹", en: "Ticket wallet opened")
-        case "order-list": CheinCopy(zh: "已打开订单", en: "Orders opened")
-        case "activity-list": CheinCopy(zh: "已打开活动", en: "Events opened")
-        case "merchant-intro": CheinCopy(zh: "已打开商家入驻", en: "Merchant application opened")
-        case "roam-map": CheinCopy(zh: "已打开地图", en: "Map opened")
-        case "xmas-intro": CheinCopy(zh: "已打开圣诞颂歌", en: "Christmas Carol opened")
-        case "appeal": CheinCopy(zh: "已打开申诉", en: "Appeal opened")
-        case "me": CheinCopy(zh: "已打开主页", en: "Profile opened")
-        case "square": CheinCopy(zh: "已打开帖文", en: "Post opened")
-        default: CheinCopy(zh: "已打开", en: "Opened")
-        }
-    }
+    /// A page that cannot be opened says so; it never says it was opened.
+    static let cannotOpen = CheinCopy(zh: "暂时无法打开", en: "Can't open this yet")
 }
 
 @MainActor
@@ -157,6 +132,7 @@ final class L06Session: ObservableObject {
         toast(CheinCopy(zh: zh, en: en), haptic: haptic)
     }
 
+    /// `outcome`: the result of what the player just did (a group left), said when its page cannot be opened.
     func go(_ pageID: String, state: String = "normal", context: [String: String]? = nil, outcome: CheinCopy? = nil, zoom: Bool = false) {
         let id = CheinLink.to(pageID)
         bump(.selection)
@@ -164,7 +140,7 @@ final class L06Session: ObservableObject {
             if let context { self.context = context }
             stack.append(L06Route(pageID: id, state: state, params: context ?? [:]))
         } else {
-            toast(outcome ?? L06Nav.opened(id), haptic: .selection)
+            toast(outcome ?? L06Nav.cannotOpen, haptic: outcome == nil ? .warning : .selection)
         }
     }
 

@@ -724,6 +724,7 @@
   "POST /api/club/badge/create",
   "POST /api/club/badge/grant",
   "POST /api/club/badge/list",
+  "POST /api/club/badge/original-receipt",
   "POST /api/club/become-leader",
   "POST /api/club/calendar/events",
   "POST /api/club/calendar/feed/revoke",

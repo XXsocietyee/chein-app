@@ -22,46 +22,69 @@ struct AccountDetailCell: View {
 
     var body: some View {
         Button(action: action) {
-            // QA-387: stacked at accessibility sizes.
-            AccountRowLayout.line(typeSize, spacing: CheinSpace.side).callAsFunction {
-                if let tint {
-                    Image(systemName: systemImage)
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(Color.white)
-                        .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
-                        .background(tint, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
-                        .accessibilityHidden(true)
-                } else {
-                    // Same rounded tile and the same grey as every other row of the list (pictures 27: `leadWell`).
-                    Image(systemName: systemImage)
-                        .font(.chein(.body, weight: .semibold))
-                        .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
-                        .background(CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
-                        .accessibilityHidden(true)
+            HStack(spacing: CheinSpace.side) {
+                // QA-387: stacked at accessibility sizes; the chevron stays at the trailing edge, as in `AccountRow`.
+                AccountRowLayout.line(typeSize, spacing: CheinSpace.side).callAsFunction {
+                    if let tint {
+                        Image(systemName: systemImage)
+                            .font(.chein(.body, weight: .semibold))
+                            .cheinBarText()
+                            .foregroundStyle(Color.white)
+                            .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
+                            .background(tint, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
+                            .accessibilityHidden(true)
+                    } else {
+                        // Same rounded tile and the same grey as every other row of the list (pictures 27: `leadWell`).
+                        Image(systemName: systemImage)
+                            .font(.chein(.body, weight: .semibold))
+                            .cheinBarText()
+                            .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
+                            .background(CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
+                            .accessibilityHidden(true)
+                    }
+                    VStack(alignment: .leading, spacing: 3) {
+                        // `.r5a .cell b`: 17 pt medium over 15 pt.
+                        AccountRowTitle(text: hub.text(title))
+                            .font(.chein(.body, weight: .medium))
+                        Text(hub.text(subtitle))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
+                            .lineSpacing(2)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                VStack(alignment: .leading, spacing: 3) {
-                    AccountRowTitle(text: hub.text(title))
-                        .font(.chein(.body, weight: .semibold))
-                    Text(hub.text(subtitle))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
-                        .lineSpacing(2)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
                     .font(.chein(.caption))
+                    .cheinBarText()
                     .foregroundStyle(CheinColor.textSecondary)
                     .frame(width: CheinSpace.side - 2)
+                    .accessibilityHidden(true)
             }
             .foregroundStyle(CheinColor.textPrimary)
             .multilineTextAlignment(.leading)
             .padding(.horizontal, CheinSpace.side + 2)
-            .padding(.vertical, AccountMetrics.tight + 2)
+            .padding(.vertical, AccountMetrics.tight)
             .contentShape(Rectangle())
         }
         .buttonStyle(AccountPressStyle())
     }
+}
+
+/// 隐私保护 as the approved page renders it (402 pt wide).
+enum PrivacyMetrics {
+    /// A row with two lines is 70 pt high; the kit's switch row with two lines is 66.
+    static let twoLine: CGFloat = 2
+    /// The rows drawn here stand on 62 pt.
+    static let rowPad: CGFloat = 4
+    /// `.member-media .btn.small`: 36 pt capsules, 18 pt at the sides.
+    static let smallButton: CGFloat = 36
+    static let smallSide: CGFloat = 18
+    /// `.r5a .chip`: 26 pt high, 12 pt at the sides.
+    static let chipHeight: CGFloat = 26
+    static let chipSide: CGFloat = 12
+    /// `.member-cbox`: the 22 pt ring starts at the page margin, inside its 44 pt target.
+    static let ringInset: CGFloat = 11
 }
 
 struct PrivacyScreen: View {
@@ -79,6 +102,15 @@ struct PrivacyScreen: View {
     @StateObject private var yourData = PrivacyYourDataModel()
     @State private var liveMedia: [L15SettingsMedia]?
     @State private var liveCursor: String?
+    /// Live: what the media read answered. Kept apart from `phase`, so a list that did not load never says 保存失败 and a
+    /// location error does not hide it.
+    @State private var liveMediaState: PrivacyMediaState = .loading
+    /// Live: one write per switch at a time, and a count of them, so a read that began earlier never puts an old value back.
+    @State private var savingHomeCity = false
+    @State private var savingNearby = false
+    @State private var writes = 0
+    /// Live: the 首页城市自动定位 change that did not go through; 重试 sends it again.
+    @State private var wantedHomeCity: Bool?
 
     init(state: String) {
         self.state = state
@@ -110,7 +142,7 @@ struct PrivacyScreen: View {
                         consentBody
                         if phase == "agree-error" {
                             AccountBanner(
-                                tone: .failure,
+                                tone: .plain,
                                 text: C("同意记录失败，请检查网络后重试", "Couldn't record your consent. Check your network and try again"),
                                 detail: C("保存失败，请重试", "Save failed. Please try again"),
                                 actionTitle: C("重试", "Retry"),
@@ -118,10 +150,11 @@ struct PrivacyScreen: View {
                             ) {
                                 withAnimation(CheinMotion.glass) { phase = "submitting" }
                             }
+                            .padding(.horizontal, CheinSpace.side)
                             .padding(.top, CheinRadius.xs)
                         }
-                        consentBar
-                            .padding(.top, CheinRadius.xs)
+                        // At the accessibility sizes the agreement and its buttons end the page, as on 账号注销.
+                        if typeSize.isAccessibilitySize { consentBar }
                     } else if phase == "signed-out" {
                         AccountStatus(
                             systemImage: "person",
@@ -141,6 +174,13 @@ struct PrivacyScreen: View {
                     }
                 }
             }
+            // `.dock-legal`: the agreement and the two buttons stay at the bottom.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if consent && !typeSize.isAccessibilitySize {
+                    consentBar
+                        .cheinBottomFade(overlapping: CheinFormMetrics.buttonGap)
+                }
+            }
         }
         .task {
             await loadLive()
@@ -156,7 +196,8 @@ struct PrivacyScreen: View {
                     return
                 }
                 hub.say(C("已同意，可以正常使用了", "Agreed. You can use it now"))
-                await loadLive()
+                // Its own task: the read changes `phase`, which ends this one before the media list is read.
+                Task { @MainActor in await loadLive() }
                 return
             }
             // proto privacy bind: 同意并继续 resolves after 1.1 s.
@@ -178,69 +219,76 @@ struct PrivacyScreen: View {
     }
 
     private var consentBody: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            AccountGroup(rise: 0) {
-                purpose(C("位置信息", "Location info"), C("首页城市、附近内容、到点打卡、现场玩法和漫游记录", "Home city, nearby results, check-ins, on-site play and roam records"), C("使用相关功能时才申请。漫游或城市定向进行中，锁屏后仍会记录；漫游暂停或结束、定向结束后停止。只有你开启共享，其他玩家才能看到你的位置。", "Requested when you use a related feature. A roam or City Orienteering game you started keeps recording with the screen locked, until you pause or finish the roam or the game ends. Other players see your location only if you turn on sharing."), C("已了解位置信息用途", "Got it: how location info is used"), "mappin.circle.fill")
-                purpose(C("相机与相册", "Camera and photos"), C("上传头像、探索作品和打卡照片", "Upload avatars, showcase and check-in photos"), C("只读取你选中的照片", "Reads only the photos you select"), C("已了解相机与相册用途", "Got it: how camera and photos are used"), "camera.fill")
-                purpose(C("手机号", "Phone number"), C("账号登录与活动联系", "Sign-in and event contact"), C("不会向其他玩家展示", "Won't be shown to other players"), C("已了解手机号用途", "Got it: how your phone number is used"), "iphone.gen3")
+        AccountGroup(rise: 0) {
+            purpose(C("位置信息", "Location info"), C("首页城市、附近内容、到点打卡、现场玩法和漫游记录", "Home city, nearby results, check-ins, on-site play and roam records"), C("使用相关功能时才申请。漫游或城市定向进行中，锁屏后仍会记录；漫游暂停或结束、定向结束后停止。只有你开启共享，其他玩家才能看到你的位置。", "Requested when you use a related feature. A roam or City Orienteering game you started keeps recording with the screen locked, until you pause or finish the roam or the game ends. Other players see your location only if you turn on sharing."), C("已了解位置信息用途", "Got it: how location info is used"), "mappin.circle.fill")
+            purpose(C("相机与相册", "Camera and photos"), C("上传头像、探索作品和打卡照片", "Upload avatars, showcase and check-in photos"), C("只读取你选中的照片", "Reads only the photos you select"), C("已了解相机与相册用途", "Got it: how camera and photos are used"), "camera.fill")
+            purpose(C("手机号", "Phone number"), C("账号登录与活动联系", "Sign-in and event contact"), C("不会向其他玩家展示", "Won't be shown to other players"), C("已了解手机号用途", "Got it: how your phone number is used"), "iphone.gen3")
+        }
+        .padding(.top, 4)
+    }
+
+    /// `.member-cbox`: the ring at the page margin, the sentence with its two links beside it.
+    private var agreementRow: some View {
+        HStack(alignment: .top, spacing: 0) {
+            Button {
+                toggleAgreement()
+            } label: {
+                // proto .member-cbox i: 22 pt ring at 35 % white; on = link-blue disc with a white tick.
+                ZStack {
+                    Circle()
+                        .stroke(CheinColor.textPrimary.opacity(agreed ? 0 : 0.35), lineWidth: 1.5)
+                    Circle()
+                        .fill(CheinColor.accent)
+                        .scaleEffect(agreed ? 1 : 0.4)
+                        .opacity(agreed ? 1 : 0)
+                    Image(systemName: "checkmark")
+                        .font(.chein(.caption, weight: .bold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .scaleEffect(agreed ? 1 : 0.4)
+                        .opacity(agreed ? 1 : 0)
+                }
+                .frame(width: CheinRadius.card, height: CheinRadius.card)
+                .animation(CheinMotion.pop, value: agreed)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
-            .padding(.top, 4)
-            HStack(alignment: .top, spacing: 0) {
-                Button {
-                    toggleAgreement()
-                } label: {
-                    // proto .member-cbox i: 22 pt ring at 35 % white; on = link-blue disc with a white tick.
-                    ZStack {
-                        Circle()
-                            .stroke(CheinColor.textPrimary.opacity(agreed ? 0 : 0.35), lineWidth: 1.5)
-                        Circle()
-                            .fill(CheinColor.accent)
-                            .scaleEffect(agreed ? 1 : 0.4)
-                            .opacity(agreed ? 1 : 0)
-                        Image(systemName: "checkmark")
-                            .font(.chein(.caption, weight: .bold))
-                            .foregroundStyle(CheinColor.primaryText)
-                            .scaleEffect(agreed ? 1 : 0.4)
-                            .opacity(agreed ? 1 : 0)
-                    }
-                    .frame(width: CheinRadius.card, height: CheinRadius.card)
-                    .animation(CheinMotion.pop, value: agreed)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            .buttonStyle(LanePressStyle())
+            .accessibilityLabel(Text(hub.text(C("我已阅读并同意", "I have read and agree"))))
+            .accessibilityAddTraits(agreed ? .isSelected : [])
+            WrappingRow(spacing: 4, rowSpacing: 0) {
+                Button(action: toggleAgreement) {
+                    Text(hub.text(C("我已阅读并同意", "I have read and agree")))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(LanePressStyle())
-                .accessibilityLabel(Text(hub.text(C("我已阅读并同意", "I have read and agree"))))
-                .accessibilityAddTraits(agreed ? .isSelected : [])
-                WrappingRow(spacing: 4, rowSpacing: 0) {
-                    Button(action: toggleAgreement) {
-                        Text(hub.text(C("我已阅读并同意", "I have read and agree")))
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(minHeight: CheinHit.minimum)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(LanePressStyle())
-                    Button { hub.go(CheinLink.to("legal"), params: ["type": "service"]) } label: {
-                        Text(hub.text(C("《用户服务协议》", "“Terms of Service”")))
-                            .font(.chein(.footnote, weight: .medium))
-                            .foregroundStyle(CheinColor.accent)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(minHeight: CheinHit.minimum, alignment: .leading)
-                    }
-                    .buttonStyle(LanePressStyle())
-                    Button(action: openGuide) {
-                        Text(hub.text(C("《隐私保护指引》", "“Privacy Guidelines”")))
-                            .font(.chein(.footnote, weight: .medium))
-                            .foregroundStyle(CheinColor.accent)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(minHeight: CheinHit.minimum, alignment: .leading)
-                    }
-                    .buttonStyle(LanePressStyle())
+                // The box before it says the same words and its state: VoiceOver reads one of the two.
+                .accessibilityHidden(true)
+                Button { hub.go(CheinLink.to("legal"), params: ["type": "service"]) } label: {
+                    Text(hub.text(C("《用户服务协议》", "“Terms of Service”")))
+                        .font(.chein(.caption))
+                        .underline()
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: CheinHit.minimum, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .buttonStyle(LanePressStyle())
+                Button(action: openGuide) {
+                    Text(hub.text(C("《隐私保护指引》", "“Privacy Guidelines”")))
+                        .font(.chein(.caption))
+                        .underline()
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                }
+                .buttonStyle(LanePressStyle())
             }
-            .padding(.horizontal, CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        // The ring starts at the page margin inside its 44 pt target.
+        .padding(.leading, -PrivacyMetrics.ringInset)
     }
 
     private func purpose(_ title: CheinCopy, _ sub: CheinCopy, _ detail: CheinCopy, _ outcome: CheinCopy, _ icon: String) -> some View {
@@ -278,25 +326,39 @@ struct PrivacyScreen: View {
             }
             AccountGroup(rise: 1) {
                 if showsHomeCitySwitch {
-                    AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("用当前位置确定首页城市", "Set your home city from your location"), systemImage: "mappin", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, save: homeCitySave)
+                    AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("用当前位置确定首页城市", "Set your home city from your location"), systemImage: "mappin", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, reading: livePrivacyUnread, locked: savingHomeCity, save: homeCitySave)
                         .fontWeight(.medium)
                         .lineSpacing(3)
-                        .padding(.vertical, AccountMetrics.hair)
+                        .padding(.vertical, PrivacyMetrics.twoLine)
+                        .l15SpokenSwitch(
+                            C("首页城市自动定位", "Home city auto-location"), hint: C("用当前位置确定首页城市", "Set your home city from your location"),
+                            isOn: livePrivacyUnread || savingHomeCity ? nil : hub.homeCity,
+                            waiting: savingHomeCity ? L15SpokenSwitch.saving : L15SpokenSwitch.loading, lang: hub.lang, set: speakHomeCity)
                         .disabled(!homeCityReady)
                 }
                 if showsNearbySwitch {
-                    AccountToggleRow(title: C("附近的人位置分享", "Location sharing with people nearby"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Location sharing with people nearby off"), save: nearbySave)
+                    AccountToggleRow(title: C("附近的人位置分享", "Location sharing with people nearby"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Location sharing with people nearby off"), reading: livePrivacyUnread, locked: savingNearby, save: nearbySave)
                         .fontWeight(.medium)
                         .lineSpacing(3)
-                        .padding(.vertical, AccountMetrics.hair)
+                        .padding(.vertical, PrivacyMetrics.twoLine)
+                        .l15SpokenSwitch(
+                            C("附近的人位置分享", "Location sharing with people nearby"), hint: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"),
+                            isOn: savingNearby ? nil : hub.nearby, waiting: L15SpokenSwitch.saving, lang: hub.lang, set: speakNearby)
                         .disabled(!nearbyReady)
                 }
                 roamRow
-                    .padding(.vertical, AccountMetrics.hair)
+                    .padding(.vertical, PrivacyMetrics.rowPad)
             }
             if let locationError {
-                AccountBanner(tone: .failure, text: locationError, actionTitle: C("重试", "Retry"), busy: busyID == "loc") {
-                    if phase == "location-read-error", L15SettingsSource.data != nil {
+                AccountBanner(tone: .plain, text: locationError, actionTitle: C("重试", "Retry"), busy: ["loc", "nearby", "roam"].contains(busyID ?? ""), glyph: "exclamationmark.triangle") {
+                    // Live: 重试 sends the change that failed once more; it never only hides the message.
+                    if phase == "presence-error", L15SettingsSource.data != nil {
+                        turnNearbyOff()
+                    } else if phase == "roam-error", let data = L15SettingsSource.data {
+                        withdrawRoam(data)
+                    } else if phase == "home-city-error", L15SettingsSource.data != nil {
+                        retryHomeCity()
+                    } else if phase == "location-read-error", L15SettingsSource.data != nil {
                         // A failed read: 重试 reads the settings again.
                         Task { @MainActor in await loadLive() }
                     } else {
@@ -305,47 +367,67 @@ struct PrivacyScreen: View {
                         }
                     }
                 }
+                // `.pad > .banner`: 32 pt from the edge.
+                .padding(.horizontal, CheinSpace.side)
             }
-            // proto privacy `.group-foot`.
+            // proto privacy `.group-foot`: 16 pt under the rows, 8 under a message.
             AccountFoot(text: C("仅在你使用地图、打卡或轨迹时申请", "Asked only when you use maps, check-ins or tracks"))
-                .padding(.top, -CheinSpace.cardGap)
+                .padding(.top, locationError == nil ? -CheinSpace.cardGap : -CheinSpace.cardGap - AccountMetrics.hair)
             PrivacyYourDataGroup(model: yourData, state: phase)
-            AccountSectionTitle(title: C("我的待审媒体", "My media pending review"))
-                .padding(.vertical, -CheinSpace.cardGap)
-            if phase == "media-error" {
-                AccountBanner(
-                    tone: .failure,
-                    text: C("媒体列表加载失败，请重试", "Couldn't load your media. Try again"),
-                    actionTitle: C("刷新", "Refresh"),
-                    busy: busyID == "media"
-                ) {
-                    afterSettle("media") {
-                        withAnimation(CheinMotion.pop) { phase = "normal" }
+            if showsMedia {
+                AccountSectionTitle(title: C("我的照片审核", "Photo review"))
+                    .padding(.vertical, -CheinSpace.cardGap)
+            }
+            if !showsMedia {
+                EmptyView()
+            } else if mediaPhase == "media-error" {
+                // In the media card, as the HTML draws it.
+                AccountGroup(rise: 2) {
+                    AccountBanner(
+                        tone: .plain,
+                        text: C("媒体列表加载失败，请重试", "Couldn't load your media. Try again"),
+                        actionTitle: C("刷新", "Refresh"),
+                        busy: busyID == "media",
+                        glyph: "exclamationmark.triangle"
+                    ) {
+                        if L15SettingsSource.data != nil {
+                            reloadLiveMedia()
+                            return
+                        }
+                        afterSettle("media") {
+                            withAnimation(CheinMotion.pop) { phase = "normal" }
+                        }
                     }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.vertical, AccountMetrics.tight)
                 }
-            } else if phase == "media-denied" {
-                Text(hub.text(C("当前账号暂不能读取本人媒体，请刷新重试", "Can't show your media right now. Refresh to try again")))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity)
-                    .padding(CheinSpace.side)
-            } else if phase == "media-empty" {
-                AccountGroup {
-                    Text(hub.text(C("暂无已上传媒体", "No media uploaded")))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .multilineTextAlignment(.center)
+            } else if mediaPhase == "media-denied" {
+                mediaLine(C("当前账号暂不能读取本人媒体，请刷新重试", "Can't show your media right now. Refresh to try again"))
+            } else if mediaPhase == "media-empty" {
+                mediaLine(C("暂无已上传媒体", "No media uploaded"))
+            } else if mediaPhase == "media-loading" {
+                AccountGroup(rise: 2) {
+                    AccountSpinner()
                         .frame(maxWidth: .infinity)
                         .padding(CheinSpace.side)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(hub.text(C("正在加载", "Loading"))))
             } else if !media.isEmpty {
                 // QA-477: the card comes with its rows. An empty card has no width, so it grew sideways and cut every status.
                 AccountGroup(rise: 2) {
-                    ForEach(media) { item in
-                        mediaRow(item)
-                            .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    // Lazy: a row asks for its picture when it comes on screen, not all of them at once.
+                    LazyVStack(spacing: 0) {
+                        ForEach(media) { item in
+                            if item.id != media.first?.id {
+                                // `.member-media + .member-media::before`: a hairline from the row's own margin.
+                                Rectangle().fill(CheinPaper.line).frame(height: AccountMetrics.rule / 2)
+                                    .padding(.leading, CheinSpace.side)
+                                    .accessibilityHidden(true)
+                            }
+                            mediaRow(item)
+                                .transition(.opacity.combined(with: .move(edge: .bottom)))
+                        }
                     }
                 }
                 if liveMedia == nil ? !hub.mediaMore : liveCursor != nil {
@@ -384,6 +466,19 @@ struct PrivacyScreen: View {
         }
     }
 
+    /// `.member-end` in the media card: one centred 12 pt line.
+    private func mediaLine(_ copy: CheinCopy) -> some View {
+        AccountGroup(rise: 2) {
+            Text(hub.text(copy))
+                .font(.chein(.caption))
+                .foregroundStyle(CheinPaper.ink3)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .padding(CheinSpace.side)
+        }
+    }
+
     /// The agreement itself: what 同意并继续 gave, taken back on this phone.
     private var withdrawRow: some View {
         AccountRow(title: C("撤回同意", "Withdraw agreement"), systemImage: "hand.raised", showsChevron: false, destructive: true) {
@@ -400,6 +495,74 @@ struct PrivacyScreen: View {
         }
     }
 
+    private func turnNearbyOff() {
+        guard let data = L15SettingsSource.data, busyID == nil else { return }
+        busyID = "nearby"
+        hub.pulse(.light)
+        Task { @MainActor in
+            let done: Bool = await data.privacyDisableNearby()
+            busyID = nil
+            writes += 1
+            guard done else {
+                withAnimation(CheinMotion.pop) { phase = "presence-error" }
+                hub.pulse(.warning)
+                return
+            }
+            // The server confirmed: off is known now.
+            hub.nearby = false
+            withAnimation(CheinMotion.pop) {
+                if let known = livePrivacy {
+                    livePrivacy = L15SettingsPrivacy(homeCity: known.homeCity, nearby: false, roam: known.roam,
+                                                     homeCityReadFailed: known.homeCityReadFailed, roamCollecting: known.roamCollecting)
+                }
+                if phase == "presence-error" { phase = "normal" }
+            }
+            hub.say(C("已关闭附近的人位置分享", "Location sharing with people nearby off"))
+        }
+    }
+
+    /// 已撤回 only when the server confirmed; otherwise the page says so and 重试 comes back here.
+    private func withdrawRoam(_ data: L15SettingsData) {
+        guard busyID != "roam" else { return }
+        busyID = "roam"
+        Task { @MainActor in
+            let done: Bool = await data.privacyWithdrawRoam()
+            busyID = nil
+            writes += 1
+            guard done else {
+                withAnimation(CheinMotion.pop) { phase = "roam-error" }
+                hub.pulse(.warning)
+                return
+            }
+            withAnimation(CheinMotion.pop) {
+                hub.roamWithdrawn = true
+                if phase == "roam-error" { phase = "normal" }
+            }
+            hub.say(C("已撤回漫游定位授权", "Roam location authorization withdrawn"))
+        }
+    }
+
+    /// Sends the last 首页城市自动定位 change again. Without one the settings are read again.
+    private func retryHomeCity() {
+        guard busyID == nil else { return }
+        guard let wanted = wantedHomeCity else {
+            Task { @MainActor in await loadLive() }
+            return
+        }
+        busyID = "loc"
+        hub.pulse(.light)
+        Task { @MainActor in
+            let done: Bool = await saveHomeCity(wanted)
+            if busyID == "loc" { busyID = nil }
+            guard done else {
+                hub.pulse(.warning)
+                return
+            }
+            hub.say(wanted ? C("已开启首页城市自动定位", "Auto-location for home city turned on")
+                : C("已关闭首页城市自动定位", "Auto-location for home city turned off"))
+        }
+    }
+
     private var roamRow: some View {
         Button {
             if hub.roamWithdrawn {
@@ -412,18 +575,7 @@ struct PrivacyScreen: View {
                     destructive: true
                 ) {
                     if let data = L15SettingsSource.data {
-                        busyID = "roam"
-                        Task { @MainActor in
-                            let done: Bool = await data.privacyWithdrawRoam()
-                            busyID = nil
-                            if done {
-                                withAnimation(CheinMotion.pop) { hub.roamWithdrawn = true }
-                                hub.say(C("已撤回漫游定位授权", "Roam location authorization withdrawn"))
-                            } else {
-                                withAnimation(CheinMotion.pop) { phase = "error" }
-                                hub.pulse(.warning)
-                            }
-                        }
+                        withdrawRoam(data)
                         return
                     }
                     withAnimation(CheinMotion.pop) { hub.roamWithdrawn = true }
@@ -431,21 +583,22 @@ struct PrivacyScreen: View {
                 }
             }
         } label: {
-            HStack(spacing: AccountMetrics.tight) {
+            // QA-387: stacked at accessibility sizes, as the switch rows above it.
+            AccountRowLayout.line(typeSize, spacing: AccountMetrics.tight).callAsFunction {
                 // `M.rcell` without a tint: the neutral 40 pt rounded well.
                 Image(systemName: "point.topleft.down.curvedto.point.bottomright.up")
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .accessibilityHidden(true)
+                    .cheinBarText()
                     .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
                     .background(CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
                     Text(hub.text(C("漫游定位", "Roam location")))
                         .font(.chein(.body, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
-                    Text(hub.text(hub.roamWithdrawn
-                        ? C("已撤回，本机不再采集漫游位置", "Withdrawn; this device no longer collects Roam location")
-                        : C("本机未在为漫游采集位置", "This device isn't collecting location for Roam")))
+                    Text(hub.text(roamLine
+                        ?? C("本机未在为漫游采集位置", "This device isn't collecting location for Roam")))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
                         .lineSpacing(2)
@@ -453,7 +606,7 @@ struct PrivacyScreen: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if hub.roamWithdrawn {
-                    Text(hub.text(C("已撤回", "Withdrawn")))
+                    Text(hub.text(roamNeverAgreed ? C("未同意", "Not agreed") : C("已撤回", "Withdrawn")))
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -462,8 +615,9 @@ struct PrivacyScreen: View {
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum - AccountMetrics.hair)
-                        .padding(.horizontal, CheinSpace.side)
+                        // `.btn.small`: 36 pt high, 18 pt at the sides; the whole row takes the tap.
+                        .frame(minHeight: PrivacyMetrics.smallButton)
+                        .padding(.horizontal, PrivacyMetrics.smallSide)
                         .background(CheinColor.secondaryFill, in: Capsule())
                 }
             }
@@ -474,6 +628,19 @@ struct PrivacyScreen: View {
         }
         .buttonStyle(LanePressStyle())
     }
+
+    /// What this phone does now. The server's answer has one value for "withdrawn" and "never agreed", so 已撤回 stands only
+    /// for a withdrawal the server confirmed on this page; and a roam that is running is not "未在采集".
+    private var roamLine: CheinCopy? {
+        if hub.roamWithdrawn, !roamNeverAgreed {
+            return C("已撤回，本机不再采集漫游位置", "Withdrawn; this device no longer collects Roam location")
+        }
+        guard livePrivacy?.roamCollecting == true else { return nil }
+        return C("漫游进行中，本机正在记录位置", "Roam in progress; this device is recording your location")
+    }
+
+    /// Live: the server holds no agreement, and nothing was withdrawn on this page.
+    private var roamNeverAgreed: Bool { livePrivacy?.roam == .withdrawn }
 
     private var media: [MediaItem] {
         if let liveMedia { return liveMedia.map(MediaItem.init(live:)) }
@@ -491,7 +658,6 @@ struct PrivacyScreen: View {
     }
 
     private func mediaRow(_ item: MediaItem) -> some View {
-        let color = item.statusColor
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: AccountMetrics.tight))
             : AnyLayout(HStackLayout(spacing: AccountMetrics.tight))
@@ -499,10 +665,13 @@ struct PrivacyScreen: View {
             Group {
                 if let picture = item.picture {
                     PrivacyPhoto(id: picture)
+                } else if item.live, item.symbol == PrivacyMediaPicture.symbol {
+                    PrivacyMediaPicture(id: item.id)
                 } else {
                     // The row text names the type (3D 模型 / 照片 / 音频).
                     Image(systemName: item.symbol)
                         .font(.chein(.title3))
+                        .cheinBarText()
                         .foregroundStyle(CheinColor.textSecondary)
                         .accessibilityHidden(true)
                 }
@@ -511,29 +680,35 @@ struct PrivacyScreen: View {
             .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
             .clipShape(CheinRadius.continuous(CheinRadius.xs))
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 4) {
+                // At accessibility sizes the status stands under the line; beside it both had a few characters per line.
+                AccountRowLayout.line(typeSize, spacing: 4).callAsFunction {
                     Text(hub.text(item.line))
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .font(.chein(.footnote, weight: .bold))
+                        .foregroundStyle(CheinPaper.ink)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    // `.r5a .chip`: one neutral look for every status; the word tells them apart.
                     Text(hub.text(item.status))
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(color)
+                        .font(.chein(.caption, weight: .medium))
+                        .foregroundStyle(CheinPaper.ink)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, AccountMetrics.hair)
+                        .padding(.horizontal, PrivacyMetrics.chipSide)
                         .padding(.vertical, 4)
-                        .background(color.opacity(0.14), in: Capsule())
+                        .frame(minHeight: PrivacyMetrics.chipHeight)
+                        .background(CheinPaper.fill, in: Capsule())
                 }
-                if let reason = item.reason {
+                .accessibilityElement(children: .combine)
+                // Why it was refused; no other status has a reason to show.
+                if item.tone == .failure, let reason = item.reason {
                     Text(hub.text(reason))
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.destructive)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                WrappingRow(spacing: AccountMetrics.stackGap) {
+                // 36 pt capsules in 44 pt targets, so the lines need no room of their own between them.
+                WrappingRow(spacing: AccountMetrics.stackGap, rowSpacing: 0) {
                     if !item.live {
-                    small(C("本人预览", "Your preview")) {
+                    small(C("本人预览", "Your preview"), of: item) {
                         if item.symbol == "cube" {
                             hub.say(C("已打开 3D 模型预览，可转动模型", "3D model preview opened — you can rotate it"), haptic: .light)
                         } else if let picture = item.picture {
@@ -544,17 +719,20 @@ struct PrivacyScreen: View {
                         }
                     }
                     }
-                    small(C("查询状态", "Check status"), busy: "status-\(item.id)") {
-                        if item.live {
-                            checkLiveStatus(item.id)
-                            return
-                        }
-                        afterSettle("status-\(item.id)") {
-                            hub.say(item.statusToast)
+                    // Only a waiting row can still change.
+                    if item.tone == .warning {
+                        small(C("查询状态", "Check status"), of: item, busy: "status-\(item.id)") {
+                            if item.live {
+                                checkLiveStatus(item.id)
+                                return
+                            }
+                            afterSettle("status-\(item.id)") {
+                                hub.say(item.statusToast)
+                            }
                         }
                     }
                     if (item.tone == .failure || item.canResubmit) && !item.live {
-                        small(C("重新提审", "Resubmit for review"), busy: "resubmit-\(item.id)") {
+                        small(C("重新提审", "Resubmit for review"), of: item, busy: "resubmit-\(item.id)") {
                             afterSettle("resubmit-\(item.id)") {
                                 hub.say(C("已重新提交审核", "Resubmitted for review"))
                             }
@@ -562,7 +740,7 @@ struct PrivacyScreen: View {
                     }
                     // The sample row has no link to copy: previews only.
                     if item.tone == .success && !item.live && CheinData.samplesAllowed {
-                        small(C("复制已审链接", "Copy approved link")) {
+                        small(C("复制已审链接", "Copy approved link"), of: item) {
                             hub.say(C("已复制已审链接", "Copied approved link"))
                         }
                     }
@@ -576,24 +754,29 @@ struct PrivacyScreen: View {
         .padding(.vertical, AccountMetrics.tight)
     }
 
-    private func small(_ title: CheinCopy, busy: String? = nil, action: @escaping () -> Void) -> some View {
+    /// `item`: every row has the same buttons, so VoiceOver names the row with them.
+    private func small(_ title: CheinCopy, of item: MediaItem, busy: String? = nil, action: @escaping () -> Void) -> some View {
         let spinning = busy != nil && busyID == busy
+        let spoken = C("\(title.zh)，\(item.line.zh)", "\(title.en), \(item.line.en)")
         return Button(action: action) {
             HStack(spacing: AccountMetrics.hair) {
                 Text(hub.text(title))
-                    .font(.chein(.caption, weight: .semibold))
+                    .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 if spinning {
                     AccountSpinner(color: CheinColor.textPrimary, size: CheinRadius.s + 2)
                 }
             }
-            .frame(minHeight: CheinHit.minimum)
-            .padding(.horizontal, AccountMetrics.tight)
+            .padding(.horizontal, PrivacyMetrics.smallSide)
+            .frame(minHeight: PrivacyMetrics.smallButton)
             .background(CheinColor.secondaryFill, in: Capsule())
+            .frame(minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
         }
         .buttonStyle(LanePressStyle())
         .disabled(spinning)
+        .accessibilityLabel(Text(hub.text(spoken)))
     }
 
     /// proto data-busy: a 900 ms spinner (800 ms for 加载更早媒体), then the outcome.
@@ -609,52 +792,49 @@ struct PrivacyScreen: View {
         }
     }
 
+    /// `.dock-legal`: the agreement, 同意并继续, and 暂不同意 under it.
     private var consentBar: some View {
         let ready = agreed && phase != "submitting"
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: AccountMetrics.tight))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: CheinRadius.xs + 2))
-        return VStack(alignment: .leading, spacing: AccountMetrics.tight) {
-            layout {
-                Button {
-                    if phase == "submitting" { phase = "pending" }
-                    deck.dialog(
-                        C("暂不同意？", "Decline for now?"),
-                        message: C("不同意将无法使用定位、上传等功能，你可以稍后在设置中重新授权", "If you decline, location, upload and similar features won't work. You can re-authorize later in Settings"),
-                        confirm: C("暂不同意", "Not now")
-                    ) {
-                        L15SettingsSource.data?.privacyDecline()
-                        hub.back()
+        return VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            agreementRow
+            if phase == "submitting" {
+                AccountSpinner(color: CheinColor.primaryText, size: CheinRadius.m + 2)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .background(CheinColor.primaryFill.opacity(AccountMetrics.dim), in: Capsule())
+            } else {
+                CheinButton(hub.text(C("同意并继续", "Agree and continue"))) {
+                    guard phase == "pending" || phase == "agree-error" else { return }
+                    if agreed {
+                        consentNote = nil
+                        withAnimation(CheinMotion.glass) { phase = "submitting" }
+                    } else {
+                        consentNote = hub.text(C("请先阅读并同意《用户服务协议》和《隐私保护指引》", "Read and agree to the Terms of Service and the Privacy Guidelines first"))
+                        hub.pulse(.warning)
                     }
-                } label: {
-                    Text(hub.text(C("暂不同意", "Not now")))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .padding(.horizontal, AccountMetrics.tight)
-                        .background(CheinColor.secondaryFill, in: Capsule())
                 }
-                .buttonStyle(LanePressStyle())
-                if phase == "submitting" {
-                    AccountSpinner(color: CheinColor.primaryText, size: CheinRadius.m + 2)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .background(CheinColor.primaryFill.opacity(AccountMetrics.dim), in: Capsule())
-                } else {
-                    CheinButton(hub.text(C("同意并继续", "Agree and continue"))) {
-                        guard phase == "pending" || phase == "agree-error" else { return }
-                        if agreed {
-                            consentNote = nil
-                            withAnimation(CheinMotion.glass) { phase = "submitting" }
-                        } else {
-                            consentNote = hub.text(C("请先阅读并同意《用户服务协议》和《隐私保护指引》", "Read and agree to the Terms of Service and the Privacy Guidelines first"))
-                            hub.pulse(.warning)
-                        }
-                    }
-                    .opacity(ready ? 1 : AccountMetrics.dim)
-                }
+                .opacity(ready ? 1 : AccountMetrics.dim)
             }
+            Button {
+                if phase == "submitting" { phase = "pending" }
+                deck.dialog(
+                    C("暂不同意？", "Decline for now?"),
+                    message: C("不同意将无法使用定位、上传等功能，你可以稍后在设置中重新授权", "If you decline, location, upload and similar features won't work. You can re-authorize later in Settings"),
+                    confirm: C("暂不同意", "Not now")
+                ) {
+                    L15SettingsSource.data?.privacyDecline()
+                    hub.back()
+                }
+            } label: {
+                Text(hub.text(C("暂不同意", "Not now")))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .padding(.horizontal, AccountMetrics.tight)
+                    .background(CheinColor.secondaryFill, in: Capsule())
+            }
+            .buttonStyle(LanePressStyle())
             if let consentNote {
                 Text(consentNote)
                     .font(.chein(.footnote))
@@ -664,7 +844,8 @@ struct PrivacyScreen: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, AccountMetrics.tight)
+        .padding(.top, CheinFormMetrics.buttonGap)
+        .padding(.bottom, CheinFormMetrics.dockBottom)
     }
 
     private var locationError: CheinCopy? {
@@ -704,6 +885,27 @@ struct PrivacyScreen: View {
         }
     }
 
+    /// VoiceOver's switch: the same steps as a tap on the row.
+    private func speakHomeCity(_ on: Bool) {
+        guard homeCityReady, !savingHomeCity, on != hub.homeCity else { return }
+        if on { askHomeCity(); return }
+        homeCityBinding.wrappedValue = false
+        Task { @MainActor in
+            if savesLive { guard await saveHomeCity(false) else { return } }
+            hub.say(C("已关闭首页城市自动定位", "Auto-location for home city turned off"), haptic: .selection)
+        }
+    }
+
+    private func speakNearby(_ on: Bool) {
+        guard nearbyReady, !savingNearby, on != hub.nearby else { return }
+        nearbyBinding.wrappedValue = on
+        guard !on else { return }
+        Task { @MainActor in
+            if savesLive { guard await saveNearbyOff() else { return } }
+            hub.say(C("已关闭附近的人位置分享", "Location sharing with people nearby off"), haptic: .selection)
+        }
+    }
+
     /// iPhone 设置 › 城瘾 itself, as the notification settings page does (SavedNotify.swift).
     private func openSystemSettings() {
         #if canImport(UIKit)
@@ -729,6 +931,11 @@ struct PrivacyScreen: View {
     }
 }
 
+/// The live answer for 我的照片审核.
+enum PrivacyMediaState: Equatable {
+    case loading, rows, empty, failed
+}
+
 private struct MediaItem: Identifiable {
     enum Tone { case warning, failure, success, muted }
     let id: String
@@ -743,15 +950,6 @@ private struct MediaItem: Identifiable {
     var symbol = "waveform"
     /// 审核暂不可用 can be sent again, same as 未通过.
     var canResubmit = false
-
-    var statusColor: Color {
-        switch tone {
-        case .failure: return CheinColor.destructive
-        case .warning: return CheinColor.warning
-        case .success: return CheinColor.success
-        case .muted: return CheinColor.textSecondary
-        }
-    }
 }
 
 extension MediaItem {
@@ -759,19 +957,19 @@ extension MediaItem {
         let kind: CheinCopy
         let symbol: String
         switch row.kind {
-        case .image: kind = C("图片", "Image"); symbol = "photo"
+        case .image: kind = C("图片", "Image"); symbol = PrivacyMediaPicture.symbol
         case .audio: kind = C("音频", "Audio"); symbol = "waveform"
-        case .model: kind = C("模型", "Model"); symbol = "cube"
+        case .model: kind = C("3D 模型", "3D model"); symbol = "cube"
         case .other: kind = C("媒体", "Media"); symbol = "doc"
         }
         let date = row.date.isEmpty ? "" : " · \(row.date)"
         let status: CheinCopy
         let tone: Tone
         switch row.status {
-        case .reviewing: status = C("审核中", "Under review"); tone = .warning
+        case .reviewing: status = C("待审核", "Pending review"); tone = .warning
         case .rejected: status = C("未通过", "Didn't pass"); tone = .failure
         case .approved: status = C("已通过", "Approved"); tone = .success
-        case .unavailable: status = C("不可用", "Unavailable"); tone = .failure
+        case .unavailable: status = C("审核暂不可用", "Review unavailable"); tone = .muted
         }
         let reason: CheinCopy? = row.reason.flatMap { $0.isEmpty ? nil : C($0, $0) }
         self.init(
@@ -806,12 +1004,12 @@ extension PrivacyScreen {
             get: { hub.nearby },
             set: { next in
                 if next {
-                    // Sharing is switched on from a roam session (附近的人), not from this page.
+                    // This page never turns sharing on.
                     hub.nearby = true
                     Task { @MainActor in
                         try? await Task.sleep(for: .seconds(0.3))
                         withAnimation(CheinMotion.pop) { hub.nearby = false }
-                        hub.say(C("开始漫游后可在附近的人里开启位置分享", "Turn on sharing from Nearby once you start Roam"), haptic: .light)
+                        hub.say(C("暂不支持开启位置分享", "Location sharing can't be turned on right now"), haptic: .light)
                     }
                     return
                 }
@@ -836,35 +1034,79 @@ extension PrivacyScreen {
             liveMedia = []
             liveCursor = nil
         }
+        let before = writes
         let settings: L15SettingsPrivacy = await data.privacySettings()
+        guard !Task.isCancelled else { return }
+        // A switch that was saved while this read was on its way holds the newer value: read again.
+        guard before == writes, !savingHomeCity, !savingNearby else {
+            guard livePrivacy != nil else { return await loadLive() }
+            // The media list still needs its own answer, or it would wait for ever.
+            if liveMediaState == .loading { await loadLiveMedia(data) }
+            return
+        }
         livePrivacy = settings
         hub.homeCity = settings.homeCity ?? false
         hub.nearby = settings.nearby ?? false
         hub.roamWithdrawn = settings.roam == .withdrawn
+        withAnimation(CheinMotion.pop) {
+            phase = "normal"
+            // The home city could not be read: its switch stays, disabled, and the page offers 重试. An unread 附近的人位置分享
+            // is no error of the page: it has no row (`showsNearbySwitch`).
+            if settings.homeCityReadFailed {
+                phase = "location-read-error"
+            }
+        }
+        await loadLiveMedia(data)
+    }
+
+    /// 我的照片审核. A failure is told in the media list itself, with 刷新; the switches above keep their own message.
+    fileprivate func loadLiveMedia(_ data: L15SettingsData) async {
+        guard data.privacyMediaOffered else { return }
         let page: CheinLoad<L15SettingsMediaPage> = await data.privacyMedia(before: nil)
+        guard !Task.isCancelled else { return }
         withAnimation(CheinMotion.pop) {
             switch page {
             case .loaded(let value):
                 liveMedia = value.items
                 liveCursor = value.nextCursor
-                phase = value.items.isEmpty ? "media-empty" : "normal"
+                liveMediaState = value.items.isEmpty ? .empty : .rows
             case .empty:
                 liveMedia = []
                 liveCursor = nil
-                phase = "media-empty"
+                liveMediaState = .empty
             case .loading:
-                phase = "normal"
+                break
             case .failed:
                 liveMedia = []
                 liveCursor = nil
-                phase = "error"
-            }
-            // A location setting that could not be read: its switch stays, disabled, and the page offers 重试.
-            if settings.homeCityReadFailed || settings.nearbyReadFailed {
-                phase = "location-read-error"
+                liveMediaState = .failed
             }
         }
     }
+
+    fileprivate func reloadLiveMedia() {
+        guard let data = L15SettingsSource.data, busyID == nil else { return }
+        busyID = "media"
+        hub.pulse(.light)
+        Task { @MainActor in
+            await loadLiveMedia(data)
+            if busyID == "media" { busyID = nil }
+        }
+    }
+
+    /// The state the media list draws: the live read's, or the review state of the page.
+    fileprivate var mediaPhase: String {
+        guard L15SettingsSource.data != nil else { return phase }
+        switch liveMediaState {
+        case .failed: return "media-error"
+        case .empty: return "media-empty"
+        case .loading: return "media-loading"
+        case .rows: return "normal"
+        }
+    }
+
+    /// Where this account can't read its media at all (another market, no approval), no list and no error that never ends.
+    fileprivate var showsMedia: Bool { L15SettingsSource.data?.privacyMediaOffered ?? true }
 
     fileprivate func loadMoreLive() {
         guard let data = L15SettingsSource.data, let cursor = liveCursor, busyID == nil else { return }
@@ -893,21 +1135,35 @@ extension PrivacyScreen {
         guard let data = L15SettingsSource.data, busyID == nil else { return }
         busyID = "status-\(id)"
         hub.pulse(.light)
+        let shown = liveMedia?.count ?? 0
         Task { @MainActor in
-            let page: CheinLoad<L15SettingsMediaPage> = await data.privacyMedia(before: nil)
+            let fresh: L15SettingsMedia? = await Self.freshMedia(id, shown: shown) { cursor in await data.privacyMedia(before: cursor) }
             busyID = nil
-            guard case .loaded(let value) = page else {
+            // 当前状态 only from an answer that holds this row; an old value is not an answer.
+            guard let fresh else {
                 hub.say(C("查询失败，请重试", "Couldn’t check. Try again"), haptic: .warning)
                 return
             }
-            if let fresh = value.items.first(where: { $0.id == id }), var rows = liveMedia,
-               let index = rows.firstIndex(where: { $0.id == id }) {
+            if var rows = liveMedia, let index = rows.firstIndex(where: { $0.id == id }) {
                 rows[index] = fresh
                 withAnimation(CheinMotion.pop) { liveMedia = rows }
-                hub.say(MediaItem(live: fresh).statusToast)
-            } else if let current = liveMedia?.first(where: { $0.id == id }) {
-                hub.say(MediaItem(live: current).statusToast)
             }
+            hub.say(MediaItem(live: fresh).statusToast)
+        }
+    }
+
+    /// The row as the server has it now, read page by page as far as the page already shows rows (`shown`). Nil when a read
+    /// failed or the row is not there any more.
+    static func freshMedia(_ id: String, shown: Int,
+                           read: (String?) async -> CheinLoad<L15SettingsMediaPage>) async -> L15SettingsMedia? {
+        var cursor: String?
+        var seen = 0
+        while true {
+            guard case .loaded(let page) = await read(cursor) else { return nil }
+            if let row = page.items.first(where: { $0.id == id }) { return row }
+            seen += page.items.count
+            guard let next = page.nextCursor, next != cursor, !page.items.isEmpty, seen <= shown else { return nil }
+            cursor = next
         }
     }
 
@@ -924,11 +1180,14 @@ extension PrivacyScreen {
     fileprivate var nearbySave: (@MainActor (Bool) async -> Bool)? {
         guard savesLive else { return nil }
         return { (on: Bool) async -> Bool in
-            // Sharing is turned on from a roam session, never here (the binding explains it).
+            // Sharing is never turned on here (the binding explains it).
             guard !on else { return false }
             return await saveNearbyOff()
         }
     }
+
+    /// Live, before the first answer: no value is known, so the row shows a spinner in place of a switch position.
+    fileprivate var livePrivacyUnread: Bool { L15SettingsSource.data != nil && livePrivacy == nil }
 
     /// Live: a switch takes no tap until the first `privacySettings()` read has ended (no receipt without a save), nor
     /// after its read failed (the page shows 重试 instead).
@@ -936,43 +1195,55 @@ extension PrivacyScreen {
 
     fileprivate var homeCityReady: Bool { switchesReady && livePrivacy?.homeCityReadFailed != true }
 
-    fileprivate var nearbyReady: Bool { switchesReady && livePrivacy?.nearbyReadFailed != true }
+    fileprivate var nearbyReady: Bool { switchesReady && livePrivacy?.nearby != nil || L15SettingsSource.data == nil }
 
     /// Live: with nothing to read (no account record) no switch claims to work and the group closes up. A failed read
     /// keeps the switch, disabled, under the page's error with 重试.
     fileprivate var showsHomeCitySwitch: Bool { livePrivacy.map { $0.homeCity != nil || $0.homeCityReadFailed } ?? true }
 
-    /// Live: without a roam session there is no 附近的人 sharing to read or turn off, so no switch; a failed read keeps it.
-    fileprivate var showsNearbySwitch: Bool { livePrivacy.map { $0.nearby != nil || $0.nearbyReadFailed } ?? true }
+    /// Live: only once the server answered the read. Release admits neither the read nor 关闭 (`roamPresenceDisableAllowed`),
+    /// and nothing there turns sharing on, so a row without an answer could only fail.
+    fileprivate var showsNearbySwitch: Bool { L15SettingsSource.data == nil || livePrivacy?.nearby != nil }
 
 
     /// True when the server saved `on`; otherwise the switch shows what the server holds (or goes back) and the page errors.
     @MainActor fileprivate func saveHomeCity(_ on: Bool) async -> Bool {
-        guard let data = L15SettingsSource.data else { return false }
+        guard let data = L15SettingsSource.data, !savingHomeCity else { return false }
+        savingHomeCity = true
         let confirmed: Bool? = await data.privacySetHomeCity(on)
+        savingHomeCity = false
+        writes += 1
         if let confirmed {
             // A refusal: the switch shows what the server holds and the page says the setting was not saved.
             withAnimation(CheinMotion.pop) {
                 hub.homeCity = confirmed
                 if confirmed != on { phase = "home-city-error" }
+                else if phase == "home-city-error" { phase = "normal" }
             }
+            wantedHomeCity = confirmed == on ? nil : on
             return confirmed == on
         }
+        wantedHomeCity = on
         withAnimation(CheinMotion.pop) {
             hub.homeCity = !on
-            phase = "error"
+            phase = "home-city-error"
         }
         return false
     }
 
     /// True when the server turned sharing off; otherwise the switch goes back on and the page errors.
     @MainActor fileprivate func saveNearbyOff() async -> Bool {
-        guard let data = L15SettingsSource.data else { return false }
+        guard let data = L15SettingsSource.data, !savingNearby else { return false }
+        savingNearby = true
         let done: Bool = await data.privacyDisableNearby()
-        if !done {
-            withAnimation(CheinMotion.pop) {
+        savingNearby = false
+        writes += 1
+        withAnimation(CheinMotion.pop) {
+            if !done {
                 hub.nearby = true
-                phase = "error"
+                phase = "presence-error"
+            } else if phase == "presence-error" {
+                phase = "normal"
             }
         }
         return done

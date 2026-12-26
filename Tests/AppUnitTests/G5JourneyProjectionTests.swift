@@ -16,11 +16,13 @@ import XCTest
         XCTAssertNil(report.medalImageURL)
         XCTAssertEqual(report.endingQuote, "城市记得你")
         let head = try XCTUnwrap(PlayerJourneyProjection.topicHead(ok(#"""
-        {"name":"城","finishMedalImg":"https://cdn.example.com/m.png","finishMedalName":"别的名字"}
+        {"name":"城","imgUrl":"https://cdn.example.com/cover.jpg,https://cdn.example.com/2.jpg","finishMedalImg":"https://cdn.example.com/m.png","finishMedalName":"别的名字"}
         """#)))
         let filled = PlayerJourneyProjection.fillMedal(report, from: head)
         XCTAssertEqual(filled.medalImageURL, "https://cdn.example.com/m.png", "the topic fills a missing image")
         XCTAssertEqual(filled.medalName, "夜巡者", "the report's own name wins")
+        XCTAssertNil(report.coverURL, "the report sends no cover")
+        XCTAssertEqual(filled.coverURL, "https://cdn.example.com/cover.jpg", "the topic's first picture is the cover")
     }
 
     func testFreeSeatsRemainOnlyWithInviteRightAndAnOpenSeat() {

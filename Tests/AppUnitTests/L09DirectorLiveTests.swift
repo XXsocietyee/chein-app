@@ -476,4 +476,27 @@ import L09ClubOffice
         let missing = await signedOut.l09Director(activityID: 0)
         XCTAssertEqual(missing.failure, .missingParam)
     }
+
+    // MARK: Hero days at the place (fixed zones and dates)
+
+    private static func summary(_ extra: String) throws -> ActivitySummary {
+        try JSONDecoder().decode(ActivitySummary.self, from: Data(#"{"id":41,"name":"Night walk","startDate":"2026-12-12 08:40:00","endDate":"2026-12-13 08:40:00"\#(extra)}"#.utf8))
+    }
+
+    func testHeroDaysStayTheServersWithoutAZone() throws {
+        for extra in ["", #","timezone":null"#, #","timezone":"+08:00""#, #","timezone":"Mars/Base""#] {
+            let hero = L09DirectorHero.hero(try Self.summary(extra))
+            XCTAssertEqual(hero.dates, "12月12日 – 12月13日")
+            XCTAssertEqual(hero.datesEn, "Dec 12 – Dec 13")
+        }
+    }
+
+    func testHeroDaysAreThePlacesDaysInLosAngeles() throws {
+        let hero = L09DirectorHero.hero(try Self.summary(#","timezone":"America/Los_Angeles","startAtUtc":"2026-12-12T00:40:00Z","endAtUtc":"2026-12-13T00:40:00Z""#))
+        XCTAssertEqual(hero.dates, "12月11日 – 12月12日")
+        XCTAssertEqual(hero.datesEn, "Dec 11 – Dec 12")
+        // A China event read on any phone: the same days as without a zone.
+        let china = L09DirectorHero.hero(try Self.summary(#","timezone":"Asia/Shanghai""#))
+        XCTAssertEqual(china.dates, "12月12日 – 12月13日")
+    }
 }

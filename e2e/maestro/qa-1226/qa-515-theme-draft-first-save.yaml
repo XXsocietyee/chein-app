@@ -1,0 +1,166 @@
+appId: invalid.example.questify.ios
+name: QA-515 theme draft keeps the first save after each app start
+tags:
+  - qa-1226
+  - qa-515
+env:
+  TEST_HOST: ${TEST_HOST}
+  DRAFT_ID: ${DRAFT_ID}
+  TITLE_1: ${TITLE_1}
+  TITLE_2: ${TITLE_2}
+---
+# QA-515 (PR #1302, commits 49886a412 + 83d7f2a15). Not run on any device yet.
+#
+# BEFORE
+#   - Simulator signed in to the TEST server (this flow never signs in or out, never clears the app).
+#   - ${DRAFT_ID}: a cloud draft (主题草稿) that this account owns, with at least one chapter and one stop.
+#     Opened with --open-page "project-edit?topicId=${DRAFT_ID}" (CheinUI/Sources/L18Publish/Catalog.swift:225).
+#   - ${TITLE_1}, ${TITLE_2}: two different theme names, at most 30 characters, neither the current name.
+#     Tip: make ${TITLE_2} the draft's original name, then the draft ends as it started.
+#   - Run with: maestro test -e TEST_HOST=... -e DRAFT_ID=... -e TITLE_1=... -e TITLE_2=... <this file>
+#
+# WRITES TO THE SERVER (2 taps, both 保存草稿)
+#   W1 step "WRITE 1": 更多 › 保存草稿 with name ${TITLE_1} (first save after app start 1)
+#   W2 step "WRITE 2 (LAST WRITE)": 更多 › 保存草稿 with name ${TITLE_2} (first save after app start 2)
+#   Everything after W2 only reads. To stop before the last write, stop at the line "LAST WRITE".
+#
+# PASS
+#   After each 保存草稿 the page says 已保存到云端 / 草稿已保存到云端 (never 已保存到本机, never 未成功，请重试),
+#   and after leaving, opening again and after a full app restart the name field shows the saved name.
+#   The my-projects list (server read) shows ${TITLE_2} at the end.
+# FAIL
+#   Any 已保存到本机 or 未成功，请重试 after a save; the old name back after a reopen or a restart;
+#   my-projects still shows the older name.
+#
+# LEAVES BEHIND
+#   The draft named ${TITLE_2} on the server and a local copy of it on the simulator. No other change.
+#
+# IDS / TEXTS (see docs/qa/qa-1226-retest-scripts.md):
+#   no accessibilityIdentifier on the name field, 更多, 保存草稿 or 完成: visible Chinese text and the field's
+#   accessibility label 主题名称 are used. The editor's root id "project-edit" is used for waits.
+
+# ---------- App start 1 ----------
+- launchApp:
+    clearState: false
+    stopApp: true
+    arguments:
+      "--e2e-test-host": "${TEST_HOST}"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+      "--open-page": "project-edit?topicId=${DRAFT_ID}"
+- runFlow: subflows/consent-if-shown.yaml
+- extendedWaitUntil:
+    visible: "主题名称"
+    timeout: 30000
+- takeScreenshot: qa515-01-start1-opened
+- tapOn: "主题名称"
+- eraseText: 40
+- inputText: ${TITLE_1}
+- hideKeyboard
+- takeScreenshot: qa515-02-start1-name-changed
+- tapOn: "更多"
+- extendedWaitUntil:
+    visible: "保存草稿"
+    timeout: 10000
+# >>> WRITE 1 <<<
+- tapOn: "保存草稿"
+- extendedWaitUntil:
+    visible: ".*已保存到云端.*"
+    timeout: 30000
+- assertNotVisible: ".*已保存到本机.*"
+- assertNotVisible: "未成功，请重试"
+- takeScreenshot: qa515-03-start1-saved-cloud
+# 完成 with nothing changed since the save only leaves (TopicEditorScreen.finishEditing).
+- tapOn: "完成"
+- extendedWaitUntil:
+    notVisible: "主题名称"
+    timeout: 15000
+- takeScreenshot: qa515-04-start1-left
+# Open again in the same app run (DEBUG chein://page link, Core/CheinDebugPageLink.swift).
+- openLink: "chein://page/project-edit?topicId=${DRAFT_ID}"
+- extendedWaitUntil:
+    visible: "主题名称"
+    timeout: 30000
+- assertVisible: ${TITLE_1}
+- takeScreenshot: qa515-05-start1-reopened-name1
+- tapOn: "完成"
+- extendedWaitUntil:
+    notVisible: "主题名称"
+    timeout: 15000
+
+# ---------- App start 2 ----------
+- launchApp:
+    clearState: false
+    stopApp: true
+    arguments:
+      "--e2e-test-host": "${TEST_HOST}"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+      "--open-page": "project-edit?topicId=${DRAFT_ID}"
+- runFlow: subflows/consent-if-shown.yaml
+- extendedWaitUntil:
+    visible: "主题名称"
+    timeout: 30000
+- assertVisible: ${TITLE_1}
+- takeScreenshot: qa515-06-start2-opened-name1
+- tapOn: "主题名称"
+- eraseText: 40
+- inputText: ${TITLE_2}
+- hideKeyboard
+- takeScreenshot: qa515-07-start2-name-changed
+- tapOn: "更多"
+- extendedWaitUntil:
+    visible: "保存草稿"
+    timeout: 10000
+# >>> WRITE 2 (LAST WRITE) <<<  Stop here to leave the draft named ${TITLE_1}.
+- tapOn: "保存草稿"
+- extendedWaitUntil:
+    visible: ".*已保存到云端.*"
+    timeout: 30000
+- assertNotVisible: ".*已保存到本机.*"
+- assertNotVisible: "未成功，请重试"
+- takeScreenshot: qa515-08-start2-saved-cloud
+# ---------- reads only from here ----------
+- tapOn: "完成"
+- extendedWaitUntil:
+    notVisible: "主题名称"
+    timeout: 15000
+- openLink: "chein://page/project-edit?topicId=${DRAFT_ID}"
+- extendedWaitUntil:
+    visible: "主题名称"
+    timeout: 30000
+- assertVisible: ${TITLE_2}
+- takeScreenshot: qa515-09-start2-reopened-name2
+- tapOn: "完成"
+- extendedWaitUntil:
+    notVisible: "主题名称"
+    timeout: 15000
+
+# ---------- App start 3: read only ----------
+- launchApp:
+    clearState: false
+    stopApp: true
+    arguments:
+      "--e2e-test-host": "${TEST_HOST}"
+      "--uitesting-reset-language": "YES"
+      "-AppleLanguages": "(zh-Hans)"
+      "-AppleLocale": "zh_CN"
+      "--open-page": "project-edit?topicId=${DRAFT_ID}"
+- runFlow: subflows/consent-if-shown.yaml
+- extendedWaitUntil:
+    visible: "主题名称"
+    timeout: 30000
+- assertVisible: ${TITLE_2}
+- takeScreenshot: qa515-10-start3-name2
+- tapOn: "完成"
+- extendedWaitUntil:
+    notVisible: "主题名称"
+    timeout: 15000
+# Server read: the account's own projects (no local page copy involved).
+- openLink: "chein://page/my-projects"
+- extendedWaitUntil:
+    visible: ${TITLE_2}
+    timeout: 30000
+- takeScreenshot: qa515-11-my-projects-name2

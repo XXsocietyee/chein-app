@@ -95,3 +95,13 @@ private func gameLines(paused: String?) -> [String: String?] {
     // App Store build: no game tickets, so nothing says 继续 even with a paused game.
     #expect(RoamTickets.list(preview: false, paused: "monopoly").allSatisfy { $0.continuing == nil })
 }
+
+// MARK: page control (`.u1-dots`)
+
+@MainActor @Test func roamPageControlStopsAtTheEndsOfTheRow() {
+    #expect(RoamTicketRow.stop(from: 0, by: 1, count: 3) == 1)
+    #expect(RoamTicketRow.stop(from: 2, by: -1, count: 3) == 1)
+    #expect(RoamTicketRow.stop(from: 0, by: -1, count: 3) == nil)
+    #expect(RoamTicketRow.stop(from: 2, by: 1, count: 3) == nil)
+    #expect(RoamTicketRow.stop(from: 0, by: 1, count: 0) == nil)
+}

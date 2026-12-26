@@ -10,6 +10,8 @@ struct L13OrderListView: View {
     @State private var hasScrolled = false
     @State private var tab = 0
     @State private var retrying = false
+    /// Live: unpaid orders whose 取消订单 is on its way (one request per order).
+    @State private var cancelling: Set<String> = []
 
     init(state: String) {
         self.state = state
@@ -218,6 +220,11 @@ struct L13OrderListView: View {
                     Label(L13ParityCopy.requestRefund.text(lang), systemImage: "arrow.uturn.backward")
                 }
             }
+            if canCancelUnpaid(order) {
+                Button(role: .destructive) { cancelUnpaid(order) } label: {
+                    Label(L13Copy.cancelOrder.text(lang), systemImage: "xmark.circle")
+                }
+            }
             Button {
                 session.copyOutcome(order.number, L13Copy.orderCopied)
             } label: {
@@ -229,6 +236,32 @@ struct L13OrderListView: View {
     /// Owner 12-19 #4 / #40: orders are read-only, plus 申请退款 while the order can still be refunded.
     private func canRequestRefund(_ order: L13Order) -> Bool {
         order.status == .notStarted && !order.free && order.canRefund != false
+    }
+
+    /// MP order-history `cancelOrder` (wxml:85): live only, for an unpaid order with no cancel on its way.
+    private func canCancelUnpaid(_ order: L13Order) -> Bool {
+        session.data != nil && order.status == .pendingPayment && !cancelling.contains(order.id)
+    }
+
+    /// The same dialog and request as order-detail's 取消订单; the row then shows the server's state.
+    private func cancelUnpaid(_ order: L13Order) {
+        guard let data = session.data, !cancelling.contains(order.id) else { return }
+        let id = order.id
+        session.ask(L13Dialog(
+            title: L13Copy.cancelOrderTitle,
+            message: L13Copy.cancelOrderMessage,
+            confirm: L13Copy.cancelOrder,
+            cancel: L13Copy.notNow,
+            destructive: true,
+            onConfirm: {
+                guard !cancelling.contains(id) else { return }
+                cancelling.insert(id)
+                Task {
+                    _ = await session.l13Finish(await data.cancelOrder(id: id), orderID: id, success: L13Copy.cancelledToast, data: data)
+                    cancelling.remove(id)
+                }
+            }
+        ))
     }
 
     private func open(_ order: L13Order) {

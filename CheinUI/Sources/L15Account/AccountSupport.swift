@@ -105,19 +105,26 @@ final class AccountScrollModel: ObservableObject {
     private(set) var titleMinX: CGFloat = 0
     private(set) var titleWidth: CGFloat = 0
 
-    func adoptTitle(_ copy: CheinCopy, frame: CGRect) {
+    /// How far the page scrolls until the large title has become the inline one. A title taller than the prototype's
+    /// 56 pt (accessibility sizes) takes its own height, so no empty gap scrolls by after it is gone.
+    static func collapseDistance(titleHeight: CGFloat) -> CGFloat {
+        max(AccountMetrics.collapse, titleHeight)
+    }
+
+    /// `height`: the title's height at accessibility sizes; 0 keeps the prototype's distance.
+    func adoptTitle(_ copy: CheinCopy, frame: CGRect, height: CGFloat) {
         if title != copy { title = copy }
         if base == nil {
             base = frame.minY
             titleMinX = frame.minX
             titleWidth = frame.width
         }
-        track(frame.minY)
+        track(frame.minY, height: height)
     }
 
-    func track(_ minY: CGFloat) {
+    func track(_ minY: CGFloat, height: CGFloat) {
         let travel = (base ?? minY) - minY
-        let next = min(1, max(0, travel / AccountMetrics.collapse))
+        let next = min(1, max(0, travel / Self.collapseDistance(titleHeight: height)))
         if next != collapse { collapse = next }
         let edge = travel > 4
         if edge != scrolled { scrolled = edge }
@@ -423,6 +430,8 @@ final class AccountHub: ObservableObject {
     @Published var stack: [L15Route] = []
     /// Set when another lane pushed this one: back at the root pops that page.
     var lanePop: (() -> Void)?
+    /// Opens a page of the app shell on the shell's own stack (`cheinFrameOpen`); nil in previews and lane hosts.
+    var frameOpen: ((String) -> Void)?
     @Published var toast: String?
     @Published var dialog: AccountDialog?
     @Published var actionTitle: CheinCopy?
@@ -478,6 +487,12 @@ final class AccountHub: ObservableObject {
     func go(_ pageID: String, params: [String: String] = [:], state: String = "normal") {
         dismissOverlays()
         pulse(.selection)
+        // QA-195: 登录 is the shell's page. Pushed here it built a second shell inside this stack, and a successful
+        // sign-in did not come back to the page that asked for it.
+        if let frameOpen, CheinLink.to(pageID) == CheinLink.to("login") {
+            frameOpen(CheinLink.to("login"))
+            return
+        }
         stack.append(L15Route(pageID: CheinLink.to(pageID), state: state, params: params))
     }
 
@@ -572,6 +587,7 @@ struct AccountSheetWrap<Content: View>: View {
 
 struct AccountChromeModifier: ViewModifier {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.cheinFrameOpen) private var frameOpen
 
     func body(content: Content) -> some View {
         content
@@ -579,6 +595,7 @@ struct AccountChromeModifier: ViewModifier {
             .overlay { dialogLayer }
             .overlay { actionLayer }
             .overlay(alignment: .top) { toastLayer }
+            .onAppear { hub.frameOpen = frameOpen.map { open in { (id: String) in MainActor.assumeIsolated { open(id) } } } }
             .cheinHaptic(hub.haptic, trigger: hub.hapticTick)
             .animation(CheinMotion.sheet, value: hub.toast)
             .task(id: hub.toast) {
@@ -842,6 +859,7 @@ extension View {
 struct AccountLargeTitle: View {
     @EnvironmentObject private var hub: AccountHub
     @EnvironmentObject private var scroll: AccountScrollModel
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: CheinCopy
     var subtitle: CheinCopy?
     /// What VoiceOver says for a subtitle that reads badly, such as a masked number.
@@ -858,10 +876,12 @@ struct AccountLargeTitle: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .background {
                     GeometryReader { proxy in
+                        // The size of the layout: the frame below also carries the shrinking of the title.
+                        let height = typeSize.isAccessibilitySize ? proxy.size.height : 0
                         Color.clear
-                            .onAppear { scroll.adoptTitle(title, frame: proxy.frame(in: .named(AccountScrollModel.space))) }
+                            .onAppear { scroll.adoptTitle(title, frame: proxy.frame(in: .named(AccountScrollModel.space)), height: height) }
                             .onChange(of: proxy.frame(in: .named(AccountScrollModel.space)).minY) { _, next in
-                                scroll.track(next)
+                                scroll.track(next, height: height)
                             }
                     }
                 }
@@ -990,7 +1010,7 @@ struct AccountRow: View {
                 }
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
                     AccountRowTitle(text: hub.text(title))
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(.body, weight: .medium))
                         .foregroundStyle(destructive ? CheinPaper.danger : CheinPaper.ink)
                     if let subtitle {
                         Text(hub.text(subtitle))
@@ -1003,7 +1023,7 @@ struct AccountRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let value {
                     Text(hub.text(value))
-                        .font(.chein(.body))
+                        .font(.chein(.subhead))
                         .foregroundStyle(CheinPaper.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
@@ -1025,10 +1045,11 @@ struct AccountRow: View {
 }
 
 struct AccountBanner: View {
-    /// proto .banner (orange), .banner.info (blue), .banner.err (red), and the green saved banner: 14 % tint, 12 pt corners.
-    /// `plain`: `#phone .r5a .banner` — card2 fill, ink text, the action as the accent `.link` (offline cache, 保存失败).
+    /// `#phone .r5a .banner`: card2 fill, ink text and 16 pt corners for every tone, also a failure; its symbol tells them
+    /// apart. Only the saved banner has its own 14 % tint.
     enum Tone { case info, success, failure, notice, plain }
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.dynamicTypeSize) private var typeSize
     var tone: Tone = .info
     let text: CheinCopy
     /// Second line under the banner title (audit states that name a title and a detail).
@@ -1041,13 +1062,15 @@ struct AccountBanner: View {
     var action: (() -> Void)?
 
     var body: some View {
-        HStack(alignment: .center, spacing: AccountMetrics.hair) {
+        // At accessibility sizes the symbol, the text (whole width) and the action stand under each other.
+        AccountRowLayout.line(typeSize, spacing: AccountMetrics.hair).callAsFunction {
             if busy {
                 AccountSpinner(color: color, size: CheinRadius.m)
             } else {
                 Image(systemName: glyph ?? symbol)
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(color)
+                    .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(hub.text(text))
@@ -1073,8 +1096,8 @@ struct AccountBanner: View {
             }
         }
         .padding(.horizontal, CheinRadius.s + 2)
-        .padding(.vertical, actionTitle == nil ? CheinRadius.s : 0)
-        .background(tone == .plain ? CheinPaper.raised : color.opacity(0.14), in: CheinRadius.continuous(tone == .plain ? CheinRadius.m : CheinRadius.s))
+        .padding(.vertical, actionTitle == nil || typeSize.isAccessibilitySize ? CheinRadius.s : 0)
+        .background(tone == .success ? color.opacity(0.14) : CheinPaper.raised, in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
         .transition(.opacity.combined(with: .scale(scale: 0.98)))
     }
@@ -1089,11 +1112,8 @@ struct AccountBanner: View {
 
     private var color: Color {
         switch tone {
-        case .info: CheinColor.accent
         case .success: CheinColor.success
-        case .failure: CheinColor.destructive
-        case .notice: CheinColor.warning
-        case .plain: CheinColor.textPrimary
+        case .info, .failure, .notice, .plain: CheinColor.textPrimary
         }
     }
 }
@@ -1147,7 +1167,7 @@ struct AccountSpinner: View {
 }
 
 /// Member state box (proto core/c7-kit-1219e.js `.state-box` + member ui.empty/error/signedOut/noPermission): a 64 pt
-/// tile (20 pt corners) on two faint rings, a 20 pt bold title, one grey line, one compact white capsule. `busy` swaps the
+/// tile (20 pt corners) on two faint rings, a 22 pt bold title, one grey line, one compact white capsule. `busy` swaps the
 /// tile for the `.member-spin` ring (注销条件核验中). The tile top sits 56 pt under the large title (28 margin + 28 pad).
 struct AccountStatus: View {
     @EnvironmentObject private var hub: AccountHub
@@ -1168,7 +1188,7 @@ struct AccountStatus: View {
                     .padding(.bottom, CheinRadius.card)
             }
             Text(hub.text(title))
-                .font(.chein(.title3, weight: .bold))
+                .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1470,11 +1490,16 @@ struct AccountToggleRow: View {
     let offText: CheinCopy
     /// When set, turning the switch on asks first and does not flip until that call does.
     var requestEnable: (() -> Void)? = nil
+    /// Live: the value is still being read. A spinner stands where the switch goes, so no position is claimed.
+    var reading: Bool = false
+    /// Live: a write that did not start in this row (an ask first) is still out; the row takes no new change.
+    var locked: Bool = false
     /// `M.tcell({ tint })`: icon well colour; nil is the neutral well.
     var tint: Color? = nil
     /// Live switches: the write, after the binding was set. `onText` / `offText` show only once it returns true, so the
     /// row never says 已开启 / 已关闭 before the server saved it. On false the caller restores the value and shows its error.
     var save: (@MainActor (Bool) async -> Bool)? = nil
+    @State private var saving = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -1488,13 +1513,15 @@ struct AccountToggleRow: View {
                             if systemImage == "mappin" { CheinPin(style: .body) } else { Image(systemName: systemImage) }
                         }
                             .font(.chein(.body, weight: .semibold))
+                            // The tile keeps its size, so its symbol stops growing, as in `AccountRow`.
+                            .cheinBarText()
                             .foregroundStyle(Color.white)
                             .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
                             .background(tint ?? CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
                     }
                     VStack(alignment: .leading, spacing: AccountMetrics.hair) {
                         AccountRowTitle(text: hub.text(title))
-                            .font(.chein(.body, weight: .semibold))
+                            .font(.chein(.body, weight: .medium))
                             .foregroundStyle(CheinPaper.ink)
                         if let subtitle {
                             Text(hub.text(subtitle))
@@ -1512,8 +1539,12 @@ struct AccountToggleRow: View {
             .accessibilityHidden(true)
             ZStack {
                 // The bare kit switch (no label): the row draws its own title.
-                CheinSwitch(isOn: .constant(isOn))
-                    .allowsHitTesting(false)
+                if reading {
+                    AccountSpinner(size: CheinRadius.m + 2)
+                } else {
+                    CheinSwitch(isOn: .constant(isOn))
+                        .allowsHitTesting(false)
+                }
             }
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
@@ -1528,9 +1559,14 @@ struct AccountToggleRow: View {
                     .exclusively(before: TapGesture().onEnded { flip() })
             )
             .accessibilityRepresentation {
-                Toggle(hub.text(title), isOn: Binding(get: { isOn }, set: { setPreference($0) }))
-                    .toggleStyle(.chein)
-                    .accessibilityHint((subtitle ?? hint).map { Text(hub.text($0)) } ?? Text(""))
+                if reading {
+                    Text(hub.text(title))
+                        .accessibilityValue(Text(hub.text(C("正在加载", "Loading"))))
+                } else {
+                    Toggle(hub.text(title), isOn: Binding(get: { isOn }, set: { setPreference($0) }))
+                        .toggleStyle(.chein)
+                        .accessibilityHint((subtitle ?? hint).map { Text(hub.text($0)) } ?? Text(""))
+                }
             }
         }
         // `.cell{min-height:62px}` for switch rows: the 44 pt switch target plus 9 pt above and below.
@@ -1544,7 +1580,7 @@ struct AccountToggleRow: View {
     }
 
     private func setPreference(_ next: Bool, velocity: CGFloat = 0) {
-        guard next != isOn else { return }
+        guard next != isOn, !reading, !locked, !saving else { return }
         if next, let requestEnable {
             requestEnable()
             return
@@ -1558,8 +1594,11 @@ struct AccountToggleRow: View {
             return
         }
         let receipt = next ? onText : offText
+        saving = true
         Task { @MainActor in
-            guard await save(next) else { return }
+            let done = await save(next)
+            saving = false
+            guard done else { return }
             hub.say(receipt, haptic: .selection)
         }
     }
@@ -1642,18 +1681,22 @@ struct AccountSheetHeader: View {
     var onConfirm: (() -> Void)?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: AccountMetrics.tight) {
+        // The sheet bar of the HTML and of the system: × leading, the 17 pt title in the middle, ✓ trailing.
+        HStack(alignment: .center, spacing: AccountMetrics.tight) {
+            CheinRoundButton(systemName: "xmark", label: hub.text(C("关闭", "Close"))) { hub.closeSheet() }
             Text(hub.text(title))
-                .font(.chein(.title3, weight: .bold))
+                .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .accessibilityAddTraits(.isHeader)
             if let onConfirm {
                 CheinFormConfirm(isComplete: isComplete, missing: missing, action: onConfirm)
                     .accessibilityLabel(Text(hub.text(C("完成", "Done"))))
+            } else {
+                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum).accessibilityHidden(true)
             }
-            CheinRoundButton(systemName: "xmark", label: hub.text(C("关闭", "Close"))) { hub.closeSheet() }
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)

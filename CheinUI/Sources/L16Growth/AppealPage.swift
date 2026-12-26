@@ -3,6 +3,7 @@ import CheinDesign
 
 struct AppealPage: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var bus: L16Bus
     let state: String
     @State private var phase: String
@@ -21,12 +22,14 @@ struct AppealPage: View {
     }
 
     private var restricted: Bool { liveRestricted ?? (phase == "restricted") }
+    /// Live: false until the server has said 正常 or 受限 (and when that read failed): the page then names neither.
+    private var knowsReputation: Bool { L16Live.data == nil || liveRestricted != nil }
     private var items: [L16AppealItem] { liveItems ?? (L16Live.data != nil ? [] : L16Library.appeals) }
 
     /// `refreshing`: pull to refresh, which keeps the shown content while reading and after a failed read.
     private func loadLive(refreshing: Bool = false) async {
         guard state == "normal", let data = L16Live.data else { return }
-        guard data.isSignedIn else { phase = "signed-out"; return }
+        guard data.isSignedIn else { liveRestricted = nil; phase = "signed-out"; return }
         if !refreshing { phase = "loading" }
         let result = await data.appeals()
         guard !Task.isCancelled else { return }
@@ -43,6 +46,7 @@ struct AppealPage: View {
                 bus.say(L16Network.refreshFailed, lang: lang)
                 return
             }
+            if !L16Network.keepsPage(message) { liveRestricted = nil }
             phase = message == "signed-out" || message == "not-open" ? message : "error"
         case .loading:
             break
@@ -107,24 +111,33 @@ struct AppealPage: View {
                 showRep = true
             } label: {
                 HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
-                    L16TintTile(symbol: "shield", tint: L16Ink.jade)
-                    Text(CheinCopy(zh: "账号信誉", en: "Account reputation").text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: CheinSpace.side)
-                    L16DotStatus(
-                        word: restricted ? CheinCopy(zh: "受限", en: "Restricted").text(lang) : CheinCopy(zh: "正常", en: "Normal").text(lang),
-                        tone: restricted ? CheinColor.warning : CheinColor.success
-                    )
-                    .animation(CheinMotion.pop, value: restricted)
+                    L16TintTile(symbol: "exclamationmark.shield", tint: restricted ? CheinPaper.seal : CheinPaper.tintJade)
+                    // At the accessibility sizes the status stands under the title.
+                    (typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+                        : AnyLayout(HStackLayout(spacing: CheinSpace.side))) {
+                        Text(CheinCopy(zh: "账号信誉", en: "Account reputation").text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if knowsReputation {
+                            L16DotStatus(
+                                word: restricted ? CheinCopy(zh: "受限", en: "Restricted").text(lang) : CheinCopy(zh: "正常", en: "Normal").text(lang),
+                                tone: restricted ? CheinColor.destructive : CheinColor.success
+                            )
+                            .animation(CheinMotion.pop, value: restricted)
+                        }
+                    }
                     Image(systemName: "chevron.right")
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textTertiary)
                         .accessibilityHidden(true)
                 }
-                .frame(minHeight: L16Metric.rowHeight)
                 .padding(.horizontal, L16Metric.rowInset)
+                .padding(.vertical, CheinRadius.s)
+                .frame(minHeight: L16Metric.rowHeight)
                 .contentShape(Rectangle())
             }
             .buttonStyle(L16ComplRowPress())
@@ -135,12 +148,12 @@ struct AppealPage: View {
     private var repSheet: some View {
         L16HeadedSheet(title: CheinCopy(zh: "账号信誉", en: "Account reputation")) {
             VStack(spacing: 0) {
-                repRow(symbol: "checkmark", title: CheinCopy(zh: "正常", en: "Normal"), detail: CheinCopy(zh: "可以组队和报名赛事", en: "Can team up and sign up for competitions"), current: !restricted)
+                repRow(symbol: "checkmark", title: CheinCopy(zh: "正常", en: "Normal"), detail: CheinCopy(zh: "可以组队和报名赛事", en: "Can team up and sign up for competitions"), current: knowsReputation && !restricted)
                 L16ComplDivider()
-                repRow(symbol: "lock", title: CheinCopy(zh: "受限", en: "Restricted"), detail: CheinCopy(zh: "暂时不能申请公开招募队伍和报名赛事", en: "Can't request public team recruitment or sign up for competitions right now"), current: restricted)
+                repRow(symbol: "lock", title: CheinCopy(zh: "受限", en: "Restricted"), detail: CheinCopy(zh: "暂时不能申请公开招募队伍和报名赛事", en: "Can't request public team recruitment or sign up for competitions right now"), current: knowsReputation && restricted)
             }
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            Text(CheinCopy(zh: "信誉由近期举报结论、爽约和计分争议综合决定", en: "Reputation is based on recent report outcomes, no-shows and scoring disputes").text(lang))
+            .background(CheinColor.raised, in: CheinRadius.continuous(CheinRadius.card))
+            Text(CheinCopy(zh: "由举报结论、爽约和计分争议决定", en: "Based on reports, no-shows and score disputes").text(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -223,19 +236,20 @@ struct AppealPage: View {
     private var opensScore: Bool { L16Live.data == nil }
 
     private func repRow(symbol: String, title: CheinCopy, detail: CheinCopy, current: Bool) -> some View {
-        HStack(alignment: .center, spacing: CheinRadius.s) {
+        HStack(alignment: .center, spacing: CheinRadius.m) {
             Image(systemName: symbol)
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinHit.minimum - CheinRadius.s, height: CheinHit.minimum - CheinRadius.s)
-                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                .frame(width: CheinHit.minimum - CheinRadius.xs / 2, height: CheinHit.minimum - CheinRadius.xs / 2)
+                .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 Text(title.text(lang))
-                    .font(.chein(.body, weight: .semibold))
+                    .font(.chein(.body, weight: .medium))
                     .foregroundStyle(CheinColor.textPrimary)
                 Text(detail.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)

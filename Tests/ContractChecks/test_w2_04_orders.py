@@ -57,8 +57,15 @@ class W204OrderParityChecks(unittest.TestCase):
 
     def test_detail_state_card_and_sections(self):
         self.assertIn('ProfileOrderStateNoticeSection(order: order)', self.app)
-        self.assertIn('Section(LocalizedStringKey("profile.orderParity.section.order"))', self.app)
-        self.assertIn('Section(LocalizedStringKey(order.paymentSectionTitleKey))', self.app)
+        # The two sections became design-system cards built by helpers; both helpers must be mounted in the detail.
+        self.assertIn('CYGroupedSectionCard(LocalizedStringKey("profile.orderParity.section.order"))', self.app)
+        self.assertIn('CYGroupedSectionCard(LocalizedStringKey(order.paymentSectionTitleKey))', self.app)
+        content = self.app.split('private func orderDetailContent(_ order: ProfileOrder) -> some View {', 1)[1].split('private func orderDetailsCard', 1)[0]
+        self.assertIn('ProfileOrderStateNoticeSection(order: order)', content)
+        self.assertIn('orderDetailsCard(order, meetingPointEntry: meetingPointEntry)', content)
+        self.assertIn('orderPaymentCard(order)', content)
+        self.assertIn('private func orderDetailsCard<MeetingEntry: View>(_ order: ProfileOrder, meetingPointEntry: MeetingEntry) -> some View {\n        CYGroupedSectionCard(LocalizedStringKey("profile.orderParity.section.order"))', self.app)
+        self.assertIn('private func orderPaymentCard(_ order: ProfileOrder) -> some View {\n        CYGroupedSectionCard(LocalizedStringKey(order.paymentSectionTitleKey))', self.app)
         self.assertIn('guard state != .unknown else { return nil }', self.core)
         for removed in ['"profile.orders.paymentCode"', '"profile.orders.refundCode"', '"profile.orders.refundApplicationCode"']:
             self.assertNotIn(removed, self.app)
@@ -100,7 +107,10 @@ class W204OrderParityChecks(unittest.TestCase):
         sections = read('App/ProfileOrderSourceDetailSections.swift')
         timeline = read('Core/ProfileOrderTimeline.swift')
         self.assertIn('ProfileOrderSourceDetailSections(order: order)', self.app)
-        self.assertLess(self.app.index('Section(LocalizedStringKey(order.paymentSectionTitleKey))'), self.app.index('ProfileOrderSourceDetailSections(order: order)'))
+        # Render order lives in orderDetailContent now: the payment card is mounted before the source sections.
+        content = self.app.split('private func orderDetailContent(_ order: ProfileOrder) -> some View {', 1)[1].split('private func orderDetailsCard', 1)[0]
+        self.assertLess(content.index('orderPaymentCard(order)'), content.index('ProfileOrderSourceDetailSections(order: order)'))
+        self.assertIn('private func orderPaymentCard(_ order: ProfileOrder) -> some View {\n        CYGroupedSectionCard(LocalizedStringKey(order.paymentSectionTitleKey))', self.app)
         for marker in ['orderLifecycle.timeline.title', 'profile.orderParity.section.paymentInfo', 'profile.orderParity.section.registrant', 'profile.orderParity.section.voucher']:
             self.assertIn(marker, sections)
         self.assertLess(sections.index('orderLifecycle.timeline.title'), sections.index('profile.orderParity.section.paymentInfo'))

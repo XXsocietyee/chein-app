@@ -53,9 +53,39 @@ class NativeDesignMotionGuards(unittest.TestCase):
         self.assertIn("contentTransition(.opacity)", source)
         self.assertIn("value: stateKey", source)
         self.assertIn("Transaction(animation: reduceMotion ? nil", source)
-        for name in ("HomeFeedView.swift", "TicketWalletView.swift", "TicketWalletDetailView.swift"):
+        for name in ("TicketWalletView.swift", "TicketWalletDetailView.swift"):
             self.assertNotIn("withAnimation", app(name))
+        for name in ("HomeFeedView.swift", "TicketWalletView.swift", "TicketWalletDetailView.swift"):
             self.assertNotIn("sensoryFeedback", app(name))
+        # Home now animates a few local gestures (jump scroll, banner turn, theme deck) since the redesign. Each one
+        # is reduce-motion aware, and none wraps a read, a refresh or the loaded content, so a reload never animates
+        # in as a success.
+        home = app("HomeFeedView.swift")
+        allowed = ("CYMotion.token(.smooth, reduceMotion: reduceMotion)", "CYMotion.token(.snappy, reduceMotion: reduceMotion)",
+                   "CYFluidSpring.bubbleExpand(reduceMotion: reduceMotion)")
+        sites = [match.start() for match in re.finditer(r"withAnimation\(", home)]
+        self.assertTrue(sites)
+        for start in sites:
+            open_paren = start + len("withAnimation")
+            depth, index = 0, open_paren
+            while True:
+                depth += {"(": 1, ")": -1}.get(home[index], 0)
+                if depth == 0:
+                    break
+                index += 1
+            self.assertIn(home[open_paren + 1:index], allowed)
+            rest = home[index + 1:]
+            self.assertTrue(rest.lstrip().startswith("{"), rest[:40])
+            brace = index + 1 + rest.index("{")
+            depth, end = 0, brace
+            while True:
+                depth += {"{": 1, "}": -1}.get(home[end], 0)
+                if depth == 0:
+                    break
+                end += 1
+            body = home[brace + 1:end]
+            for forbidden in ("model", "reader", "snapshot", "load", "refresh", "state", "await", "Task"):
+                self.assertNotIn(forbidden, body)
 
     def test_artwork_does_not_invent_content_or_send_account_headers(self):
         source = app("QuestifyMotionComponents.swift")
@@ -91,8 +121,9 @@ class NativeDesignMotionGuards(unittest.TestCase):
         wallet = app("TicketWalletView.swift")
         # R9-MEM-NIT-1 (bd9469fe3): the MP wallet has no filter, so every ticket shows in source order.
         # Offset identity still keeps repeated server ids.
-        self.assertIn("let shown = snapshot.tickets\n", wallet)
-        self.assertIn("ForEach(Array(shown.enumerated()), id: \\.offset)", wallet)
+        # The `shown` alias went away; the list still walks snapshot.tickets itself, unfiltered, by offset.
+        self.assertIn("ForEach(Array(snapshot.tickets.enumerated()), id: \\.offset) { rowIndex, ticket in", wallet)
+        self.assertNotIn("snapshot.tickets.filter", wallet)
         self.assertIn("if ticket.action == .detail", wallet)
         # Check the native destination and arguments inside the detail-only branch (locked MP cards never open).
         route = re.search(r"if ticket.action == \.detail && !ticket.isWalletLocked\s*\{\s*NavigationLink\s*\{\s*TicketWalletDetailView\(([^()]*)\)\s*\} label:", wallet)
@@ -102,6 +133,8 @@ class NativeDesignMotionGuards(unittest.TestCase):
             "id": "ticket.id", "reader": "reader",
             "lifecycleCoordinator": "orderLifecycleCoordinator",
             "makeTeamCoordinator": "makeTeamCoordinator",
+            # Hero transition (ticket row to pass) added on purpose; it adds no read or data argument.
+            "heroNamespace": "walletHero", "heroID": "ticket.id",
         })
         detail = app("TicketWalletDetailView.swift")
         self.assertIn("ticket.id == id", detail)
@@ -176,10 +209,27 @@ class NativeDesignMotionGuards(unittest.TestCase):
             self.assertIn("case ." + status + ":", source)
 
     def test_titles_resolve_explicit_locale(self):
-        for filename, key in (("HomeFeedView.swift", "homeFeed.title"), ("TicketWalletView.swift", "ticketWallet.title"), ("TicketWalletDetailView.swift", "ticketWallet.detail")):
+        kit = app("DesignSystem/CYPlayerKit.swift")
+        # `cyLargePageTitle` is `appNavigationTitle` + large title, so the locale stays explicit there too.
+        large = kit.split("func cyLargePageTitle(_ key: String.LocalizationValue) -> some View {", 1)[1].split("}", 1)[0]
+        self.assertIn("appNavigationTitle(key)", large)
+        for filename, key in (("TicketWalletView.swift", "ticketWallet.title"), ("TicketWalletDetailView.swift", "ticketWallet.detail")):
             # `cyPageTitle` is `appNavigationTitle` + inline (type-and-chrome §2), so the locale stays explicit.
             source = app(filename)
-            self.assertTrue('.appNavigationTitle("' + key + '")' in source or '.cyPageTitle("' + key + '")' in source, key)
+            self.assertTrue('.appNavigationTitle("' + key + '")' in source or '.cyPageTitle("' + key + '")' in source
+                            or '.cyLargePageTitle("' + key + '")' in source, key)
+        # Home's title moved to the shared root header (de796391e): without the full-bleed hero it is the 首页 tab title,
+        # looked up with the explicit app locale; the hero page shows no title at all.
+        home = app("HomeFeedView.swift")
+        chrome = home.split("private struct HomeFeedTitleChrome: ViewModifier {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn(".cyHeroRootChrome()", chrome)
+        self.assertIn(".cyRootHeader(.home)", chrome)
+        self.assertNotIn("navigationTitle(", home)
+        root = kit.split("private struct CYRootHeaderModifier: ViewModifier {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn(".navigationTitle(appLocalized(String.LocalizationValue(stringLiteral: titleKey ?? tab.titleKey), locale: locale))", root)
+        self.assertIn("@Environment(\\.locale) private var locale", root)
+        hero = kit.split("func cyHeroRootChrome() -> some View {", 1)[1].split("}", 1)[0]
+        self.assertIn('.navigationTitle("")', hero)
 
     def test_new_copy_is_bilingual_and_does_not_require_catalog_write(self):
         additions = json.loads((ROOT / "docs/native-design-motion-localizations.json").read_text())
@@ -191,8 +241,18 @@ class NativeDesignMotionGuards(unittest.TestCase):
         known = set(catalog) | {row["key"] for row in additions}
         for filename in ("HomeFeedView.swift", "TicketWalletView.swift", "TicketWalletDetailView.swift", "TicketWalletModel.swift", "QuestifyMotionComponents.swift"):
             source = re.sub(r'\.accessibilityIdentifier\("(?:\\.|[^"\\])*"\)', "", app(filename))
+            # Home's join cards and search row take their accessibility identifier as an `identifier:` argument; it is
+            # not visible copy, so it needs no catalog entry (checked below that it only feeds accessibilityIdentifier).
+            source = re.sub(r'\bidentifier: "(?:\\.|[^"\\])*"', "", source)
             keys = {key for key in re.findall(r'"((?:homeFeed|ticketWallet)\.[A-Za-z0-9.]+)"', source) if not key.endswith(".")}
             self.assertFalse(keys - known, (filename, keys - known))
+        home = app("HomeFeedView.swift")
+        join = home.split("private struct HomeFeedJoinCard: View {", 1)[1].split("\nprivate struct ", 1)[0]
+        self.assertEqual(re.findall(r"\bidentifier\b[^:\n]*", join.split("var body", 1)[1]),
+                         ["identifier + \".action\")", "identifier)"])
+        self.assertIn(".accessibilityIdentifier(identifier)", join)
+        search_row = (ROOT / "App/DesignSystem/CYField.swift").read_text().split("struct CYFormSearchRow", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn(".accessibilityIdentifier(identifier)", search_row)
 
 
 if __name__ == "__main__":

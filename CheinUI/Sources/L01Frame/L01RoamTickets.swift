@@ -128,6 +128,7 @@ struct RoamTicketRow: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var current: String?
     @State private var atEnd = false
     @State private var taps = 0
@@ -174,35 +175,27 @@ struct RoamTicketRow: View {
         let list = shownTickets
         VStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: RoamTabTokens.ticketGap) {
-                    ForEach(list) { ticket in
-                        Button { open(ticket) } label: { RoamTicketCard(ticket: ticket) }
-                            .buttonStyle(L01PressStyle())
-                            .accessibilityIdentifier(ticket.identifier)
-                            .accessibilityLabel(Text(label(ticket)))
-                            .accessibilityHint(Text(CheinCopy(zh: "第 \(ticket.number) 张，共 \(list.count) 张", en: "Ticket \(ticket.number) of \(list.count)").text(lang)))
-                            .id(ticket.id)
-                    }
+                if typeSize.isAccessibilitySize {
+                    // Tickets grow to different heights there. A lazy row is only as tall as the tickets it has drawn,
+                    // so a taller one further on would be cut.
+                    HStack(alignment: .top, spacing: RoamTabTokens.ticketGap) { ticketButtons(list) }
+                        .scrollTargetLayout()
+                } else {
+                    LazyHStack(alignment: .top, spacing: RoamTabTokens.ticketGap) { ticketButtons(list) }
+                        .scrollTargetLayout()
                 }
-                .scrollTargetLayout()
             }
             .contentMargins(.horizontal, CheinSpace.side, for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $current)
             .modifier(RoamTicketEndWatch(atEnd: $atEnd))
+            // The pane is as tall as the screen; a lazy row would take that height.
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 12)
-            HStack(spacing: RoamTabTokens.dot) {
-                ForEach(list) { ticket in
-                    Capsule()
-                        .fill(ticket.id == selected ? RoamTabTokens.ink : RoamTabTokens.dotOff)
-                        .frame(width: ticket.id == selected ? RoamTabTokens.dotOn : RoamTabTokens.dot, height: RoamTabTokens.dot)
-                }
-            }
-            // `.dots i{transition:width .3s cubic-bezier(.2,.9,.25,1.05)}`; Reduce Motion jumps.
-            .animation(reduceMotion ? nil : CheinMotion.push, value: selected)
-            .padding(.top, 10)
-            .accessibilityHidden(true)
+            dots(list)
         }
+        // The tabs' 44 pt target stands 13 pt under their line at the usual sizes (`margin:-13px 0`).
+        .padding(.top, typeSize.isAccessibilitySize ? 0 : -RoamTabTokens.tabOverhang)
         .onAppear {
             applyFocus()
             // A paused game of another account is dropped before its ticket offers 继续.
@@ -212,6 +205,72 @@ struct RoamTicketRow: View {
         .cheinHaptic(.light, trigger: taps)
         // A tap on the other game's ticket asks first (as 关于); today's call keeps the zoom from the card.
         .modifier(CheinPausedGameSwitch(opening: $openingGame, lang: lang) { session.open($0) })
+    }
+
+    /// `.u1-dots`: a page control 44 pt tall. A tap left / right of the lit dot goes one ticket back / on; VoiceOver
+    /// adjusts it.
+    private func dots(_ list: [RoamTicket]) -> some View {
+        let at = list.firstIndex { $0.id == selected } ?? 0
+        let litCenter = RoamTabTokens.dotsSide + CGFloat(at) * RoamTabTokens.dot * 2 + RoamTabTokens.dotOn / 2
+        return HStack(spacing: RoamTabTokens.dot) {
+            ForEach(list) { ticket in
+                Capsule()
+                    .fill(ticket.id == selected ? RoamTabTokens.ink : RoamTabTokens.dotOff)
+                    .frame(width: ticket.id == selected ? RoamTabTokens.dotOn : RoamTabTokens.dot, height: RoamTabTokens.dot)
+            }
+        }
+        // `.dots i{transition:width .3s cubic-bezier(.2,.9,.25,1.05)}`; Reduce Motion jumps.
+        .animation(reduceMotion ? nil : CheinMotion.push, value: selected)
+        .padding(.horizontal, RoamTabTokens.dotsSide)
+        .frame(height: CheinHit.minimum)
+        .contentShape(Rectangle())
+        .onTapGesture { point in move(list, by: point.x < litCenter ? -1 : 1) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(CheinCopy(zh: "票根", en: "Tickets").text(lang)))
+        .accessibilityValue(Text(CheinCopy(zh: "第 \(at + 1) 张，共 \(list.count) 张", en: "Ticket \(at + 1) of \(list.count)").text(lang)))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: move(list, by: 1)
+            case .decrement: move(list, by: -1)
+            @unknown default: break
+            }
+        }
+        // `margin:-7px auto -17px`.
+        .padding(.top, -7)
+        .padding(.bottom, -17)
+    }
+
+    /// The index of the ticket a page-control step lands on; nil at the ends of the row.
+    static func stop(from index: Int, by delta: Int, count: Int) -> Int? {
+        let next = min(max(index + delta, 0), count - 1)
+        return count > 0 && next != index ? next : nil
+    }
+
+    private func move(_ list: [RoamTicket], by delta: Int) {
+        let at = list.firstIndex { $0.id == selected } ?? 0
+        guard let next = Self.stop(from: at, by: delta, count: list.count) else { return }
+        taps += 1
+        let target = list[next].id
+        guard current == target else {
+            withAnimation(reduceMotion ? nil : CheinMotion.push) { current = target }
+            return
+        }
+        // At the end of the row the leading ticket can be the one before the last already: name it anew to scroll to it.
+        current = nil
+        DispatchQueue.main.async {
+            withAnimation(reduceMotion ? nil : CheinMotion.push) { current = target }
+        }
+    }
+
+    private func ticketButtons(_ list: [RoamTicket]) -> some View {
+        ForEach(list) { ticket in
+            Button { open(ticket) } label: { RoamTicketCard(ticket: ticket) }
+                .buttonStyle(L01PressStyle())
+                .accessibilityIdentifier(ticket.identifier)
+                .accessibilityLabel(Text(label(ticket)))
+                .accessibilityHint(Text(CheinCopy(zh: "第 \(ticket.number) 张，共 \(list.count) 张", en: "Ticket \(ticket.number) of \(list.count)").text(lang)))
+                .id(ticket.id)
+        }
     }
 
     private func applyFocus() {
@@ -262,6 +321,13 @@ private struct RoamTicketEndWatch: ViewModifier {
 struct RoamTicketCard: View {
     let ticket: RoamTicket
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// `TK.route` 34 px.
+    @ScaledMetric(relativeTo: .title2) private var routeGlyph: CGFloat = 34
+
+    /// At the accessibility sizes the ticket is wider and its words stop at the second of them: "Orienteering" fits
+    /// beside the stub then, and the ticket still fits the narrowest phone.
+    private var width: CGFloat { typeSize.isAccessibilitySize ? 320 : RoamTabTokens.ticketWidth }
 
     private var cover: String? {
         switch ticket.kind {
@@ -274,8 +340,7 @@ struct RoamTicketCard: View {
     private var symbol: String {
         switch ticket.kind {
         case .findTeam: return "map"
-        case .myTeams: return "person.2"
-        default: return "point.topleft.down.to.point.bottomright.curvepath"
+        default: return "person.2"
         }
     }
 
@@ -284,7 +349,7 @@ struct RoamTicketCard: View {
             stub
             details
         }
-        .frame(width: RoamTabTokens.ticketWidth)
+        .frame(width: width)
         .frame(minHeight: RoamTabTokens.ticketHeight)
         .fixedSize(horizontal: false, vertical: true)
         .background(RoamTabTokens.ink)
@@ -306,6 +371,13 @@ struct RoamTicketCard: View {
             RoamTabTokens.stub
             if let cover {
                 CheinPicture(cover)
+            } else if ticket.kind == .roam {
+                let side = min(routeGlyph, 60)
+                RoamRouteGlyph()
+                    .stroke(RoamTabTokens.ink, style: StrokeStyle(lineWidth: side * 3 / 52, lineCap: .round, lineJoin: .round))
+                    .frame(width: side, height: side)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityHidden(true)
             } else {
                 Image(systemName: symbol)
                     .font(.chein(.title2, weight: .regular))
@@ -318,6 +390,8 @@ struct RoamTicketCard: View {
                 .tracking(0.4)
                 .foregroundStyle(RoamTabTokens.ink)
                 .shadow(color: RoamTabTokens.ground.opacity(0.7), radius: 1.5, y: 1)
+                // The number stands in the 92 pt stub; larger it is cut there.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .padding(.leading, 9)
                 .padding(.bottom, 6)
                 .accessibilityHidden(true)
@@ -340,6 +414,7 @@ struct RoamTicketCard: View {
                     .foregroundStyle(RoamTabTokens.ticketMute)
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .multilineTextAlignment(.leading)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -374,6 +449,24 @@ struct RoamTicketCard: View {
     }
 }
 
+/// `TK.route` (52-unit box): a ring bottom left and one top right, joined by an S path.
+struct RoamRouteGlyph: Shape {
+    func path(in rect: CGRect) -> Path {
+        let k = min(rect.width, rect.height) / 52
+        func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * k, y: rect.minY + y * k) }
+        var path = Path()
+        path.addEllipse(in: CGRect(x: rect.minX + 8.5 * k, y: rect.minY + 34.5 * k, width: 9 * k, height: 9 * k))
+        path.addEllipse(in: CGRect(x: rect.minX + 34.5 * k, y: rect.minY + 8.5 * k, width: 9 * k, height: 9 * k))
+        path.move(to: pt(17.5, 39))
+        path.addLine(to: pt(32, 39))
+        path.addArc(center: pt(32, 33), radius: 6 * k, startAngle: .degrees(90), endAngle: .degrees(-90), clockwise: true)
+        path.addLine(to: pt(20, 27))
+        path.addArc(center: pt(20, 21), radius: 6 * k, startAngle: .degrees(90), endAngle: .degrees(270), clockwise: false)
+        path.addLine(to: pt(34.5, 15))
+        return path
+    }
+}
+
 /// Rounded ticket with the two half-circle notches cut where the tear is (even-odd fill).
 struct RoamTicketShape: Shape {
     func path(in rect: CGRect) -> Path {
@@ -400,11 +493,16 @@ private struct RoamTicketTear: Shape {
 struct RoamTabSwitch: View {
     @Binding var index: Int
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private let titles = [CheinCopy(zh: "开始漫游", en: "Start roaming"), CheinCopy(zh: "漫游护照", en: "Roam passport")]
 
     var body: some View {
-        HStack(spacing: 0) {
+        // Side by side the largest text breaks inside its words.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 0))
+        return layout {
             ForEach(titles.indices, id: \.self) { i in
                 Button {
                     index = i
@@ -419,8 +517,8 @@ struct RoamTabSwitch: View {
                 .buttonStyle(L01HomeFadeStyle())
                 .accessibilityAddTraits(index == i ? [.isSelected, .isButton] : .isButton)
             }
-            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, CheinSpace.side)
         .cheinHaptic(.selection, trigger: index)
     }

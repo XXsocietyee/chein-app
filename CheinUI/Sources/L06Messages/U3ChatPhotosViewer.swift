@@ -97,11 +97,13 @@ struct U3ChatPhotosViewer: View {
         } message: {
             Text(CheinCopy(zh: "请在“设置”中允许添加照片。", en: "Allow adding photos in Settings.").text(lang))
         }
-        .confirmationDialog(Text(CheinCopy(zh: "撤回这张照片？", en: "Unsend this photo?").text(lang)), isPresented: $recallAsk, titleVisibility: .visible) {
-            Button(CheinCopy(zh: "撤回", en: "Unsend").text(lang), role: .destructive) { recallCurrent() }
-        } message: {
-            Text(CheinCopy(zh: "所有成员将无法查看。", en: "No one in the chat will see it.").text(lang))
-        }
+        // QA-564: the kit's list, a full-width sheet at the accessibility text sizes.
+        .cheinActions(
+            CheinCopy(zh: "撤回这张照片？", en: "Unsend this photo?").text(lang),
+            message: CheinCopy(zh: "所有成员将无法查看。", en: "No one in the chat will see it.").text(lang),
+            isPresented: $recallAsk,
+            actions: recallActions
+        )
         .cheinHaptic(.light, trigger: current)
         .cheinHaptic(.success, trigger: saved.count)
         .cheinHaptic(.error, trigger: failures)
@@ -398,8 +400,13 @@ struct U3ChatPhotosViewer: View {
         }
     }
 
-    private func recallCurrent() {
-        guard let item else { return }
+    /// The photo is taken when the list opens: the one on screen then is the one unsent.
+    private var recallActions: [CheinPopupAction] {
+        guard let target = item else { return [] }
+        return [CheinPopupAction(CheinCopy(zh: "撤回", en: "Unsend").text(lang), role: .destructive) { recall(target) }]
+    }
+
+    private func recall(_ item: U3ChatPhotosItem) {
         let items = store.items
         if let index = items.firstIndex(where: { $0.id == item.id }) {
             let neighbour = index + 1 < items.count ? items[index + 1] : (index > 0 ? items[index - 1] : nil)

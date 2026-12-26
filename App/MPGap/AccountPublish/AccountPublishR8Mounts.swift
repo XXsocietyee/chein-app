@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import UIKit
 
@@ -366,33 +367,17 @@ enum ProjectEditCastConfig {
 
 // MARK: - A4-01 据点 → place detail (MP pages/mylike/mylike.wxml:43, mylike.js:435 → subpackageRoam/poi-detail)
 
-/// Opens the same `RoamItemDetailView` the map uses for a place, seeded by `poiId` only. The detail view reads
-/// `roamNodeDetail(id:)` itself; the seed carries no coordinate, so nothing is invented before that read lands.
+/// links-1226: the native poi-detail by `poiId`, as every link to a place opens it (the reviews of the old screen never
+/// loaded). The page reads the node itself; without a place it is the nearby map.
 @MainActor struct RoamPOIDetailHost: View {
-    @EnvironmentObject private var session: AppSession
     let poiID: Int
-    var name: String?
 
     var body: some View {
-        if let place = Self.seed(poiID: poiID, name: name) {
-            RoamItemDetailView(item: .place(place), reader: session.roamReader,
-                               mediaScope: session.platformConsumers.scope, makeExternalMaps: session.platformConsumers.mapsFactory,
-                               stampDestination: { [session] in AnyView(SessionRoamStampCameraView().environmentObject(session)) },
-                               posterDestination: { [session] in AnyView(SessionRoamPosterView(node: $0).environmentObject(session)) },
-                               eventDestination: { AnyView(RoamNearbyEventsDetailHost(target: $0, session: session)) },
-                               couponWalletDestination: session.makeRoamCouponWalletDestination(reader: session.roamReader),
-                               embedsNavigationStack: false)
+        if poiID > 0 {
+            CheinRoutedPage(id: "poi-detail", params: ["id": String(poiID)]).environment(\.cheinPushedPage, true)
         } else {
-            RoamStatusView(issue: .notConfigured)
+            CheinRoutedPage(id: "roam-nearby").environment(\.cheinPushedPage, true)
         }
-    }
-
-    /// `RoamPlace` is decode-only; build the seed the same way the list read does (`id`, `name`, `type` 1 = city node).
-    static func seed(poiID: Int, name: String?) -> RoamPlace? {
-        guard poiID > 0 else { return nil }
-        let object: [String: Any] = ["id": poiID, "name": name ?? "", "type": 1]
-        guard let data = try? JSONSerialization.data(withJSONObject: object) else { return nil }
-        return try? JSONDecoder().decode(RoamPlace.self, from: data)
     }
 }
 

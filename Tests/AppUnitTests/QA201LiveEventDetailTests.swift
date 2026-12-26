@@ -239,7 +239,7 @@ import L11Checkout
         XCTAssertEqual(L11CheckoutLive.officialFailure(URLError(.timedOut)), .failed)
         let gate = L11CheckoutLive.activityRead(try access(#"{"gate":true,"clubId":3,"message":"加入后查看"}"#),
                                                signedIn: false, merchant: false, now: now, locale: zh)
-        XCTAssertEqual(gate, .clubOnly(message: "加入后查看"))
+        XCTAssertEqual(gate, .clubOnly(message: "加入后查看", clubID: "3"))
         XCTAssertEqual(L11CheckoutLive.activityRead(.cancelled(canViewOwnOrders: false), signedIn: false, merchant: false, now: now, locale: zh),
                        .cancelled)
     }
@@ -626,5 +626,416 @@ import L11Checkout
         XCTAssertEqual(english, "Sat, Dec 12, 19:30 – 22:00")
         let dayOnly = L11CheckoutLive.dateRange("2026-12-12", nil, .event, locale: zh, phone: newYork, market: "US")
         XCTAssertEqual(dayOnly, "12月12日 周六")
+    }
+
+    /// u3-allin 1226: the sign-up sheet shows a refusal's sentence only as a short Chinese one; the English page only
+    /// a sentence the app translates, else its own line.
+    func testSignUpSheetServerLineFollowsTheSentenceRule() {
+        let zhCopy = CoreLoopCopy(locale: Locale(identifier: "zh-Hans"))
+        let enCopy = CoreLoopCopy(locale: Locale(identifier: "en"))
+        XCTAssertEqual(RegistrationSheetView.serverLine("名额已满", zhCopy), "名额已满")
+        XCTAssertNil(RegistrationSheetView.serverLine("名额已满", enCopy))
+        XCTAssertEqual(RegistrationSheetView.serverLine("场次已开始，不可取消报名", enCopy),
+                       "The session has started; registration can no longer be canceled")
+        XCTAssertNil(RegistrationSheetView.serverLine("java.lang.NullPointerException", zhCopy))
+        XCTAssertNil(RegistrationSheetView.serverLine("系统 Error 500", zhCopy))
+        XCTAssertNil(RegistrationSheetView.serverLine(String(repeating: "满", count: 81), zhCopy))
+        XCTAssertNil(RegistrationSheetView.serverLine("  ", zhCopy))
+    }
+
+    /// u3 allin2 signupsheet: the kept waitlist refusal, as is on the Chinese page, our own line on English.
+    func testWaitlistRefusalLineIsChineseOnlyAndEnglishHasItsOwn() {
+        let zhCopy = CoreLoopCopy(locale: Locale(identifier: "zh-Hans"))
+        let enCopy = CoreLoopCopy(locale: Locale(identifier: "en"))
+        XCTAssertEqual(RegistrationSheetView.waitlistRefusalLine("当前仍有名额，请直接报名", zhCopy), "当前仍有名额，请直接报名")
+        XCTAssertEqual(RegistrationSheetView.waitlistRefusalLine("当前仍有名额，请直接报名", enCopy),
+                       "The waitlist didn’t accept this. Try again later.")
+        XCTAssertNil(RegistrationSheetView.waitlistRefusalLine(nil, zhCopy))
+        XCTAssertNil(RegistrationSheetView.waitlistRefusalLine(nil, enCopy))
+    }
+
+    /// u3 allin2 signupsheet: a paused official event has our own English line and the MP fallback in Chinese;
+    /// a blocked recruitment shows only a short Chinese reason, only on the Chinese page.
+    func testOfficialStatusNoteFollowsTheSentenceRule() throws {
+        let en = Locale(identifier: "en")
+        func event(_ fields: String) throws -> OfficialEvent {
+            try JSONDecoder().decode(OfficialEvent.self, from: Data(#"{"id":71,"title":"寻灯","status":2\#(fields)}"#.utf8))
+        }
+        let paused = try event(#","paused":true,"pausedReason":"场地临时检修""#)
+        XCTAssertEqual(L11CheckoutLive.official(paused, signedIn: true, merchant: false, canSignUp: true, locale: zh).notice, "场地临时检修")
+        XCTAssertEqual(L11CheckoutLive.official(paused, signedIn: true, merchant: false, canSignUp: true, locale: en).notice,
+                       "This event is paused for now.")
+        let pausedBare = try event(#","paused":true"#)
+        XCTAssertEqual(L11CheckoutLive.official(pausedBare, signedIn: true, merchant: false, canSignUp: true, locale: zh).notice,
+                       "活动暂时暂停，等待运营处理后恢复")
+        let blocked = try event(#","recruitmentBlocked":true,"recruitmentBlockedReason":"关键承接方缺失，待补位""#)
+        XCTAssertEqual(L11CheckoutLive.official(blocked, signedIn: true, merchant: false, canSignUp: true, locale: zh).notice,
+                       "关键承接方缺失，待补位")
+        XCTAssertNil(L11CheckoutLive.official(blocked, signedIn: true, merchant: false, canSignUp: true, locale: en).notice)
+        let blockedRaw = try event(#","recruitmentBlocked":true,"recruitmentBlockedReason":"NullPointerException""#)
+        XCTAssertNil(L11CheckoutLive.official(blockedRaw, signedIn: true, merchant: false, canSignUp: true, locale: zh).notice)
+    }
+
+    /// u3-allin 1226: a gate without a club id keeps none, so the page offers 看看其他活动 instead of 查看俱乐部.
+    func testGateWithoutClubIDOpensNoClub() throws {
+        let gate = L11CheckoutLive.activityRead(try access(#"{"gate":true,"message":"加入后查看"}"#),
+                                               signedIn: false, merchant: false, now: now, locale: zh)
+        XCTAssertEqual(gate, .clubOnly(message: "加入后查看", clubID: nil))
+    }
+    // MARK: ui-3 all-in 5 officialplayer
+
+    private func v2Event(_ fields: String) throws -> OfficialEvent {
+        try JSONDecoder().decode(OfficialEvent.self, from: Data(#"{"id":81,"title":"城市寻灯","contractVersion":2\#(fields)}"#.utf8))
+    }
+
+    /// A task tap follows MP onMissionTap: arrival → roam with its code, a bound theme → that theme, an unknown type is
+    /// unsupported, a verified task and every task of an old event do nothing.
+    func testOfficialTasksCarryWhatTheirTapOpens() throws {
+        let event = try v2Event(#"""
+,"status":3,"signed":true,"missions":[
+          {"missionCode":"m1","title":"到达集合点","missionType":"EVENT_POINT_ARRIVAL","canVerifyArrival":true},
+          {"missionCode":"m2","title":"完成主题","missionType":"THEME_VERIFIED_FINISH","binding":{"bindingType":"THEME","sourceRefId":"5021"}},
+          {"missionCode":"m3","title":"完成另一主题","missionType":"THEME_VERIFIED_FINISH"},
+          {"missionCode":"m4","title":"覆盖区域","missionType":"ROAM_SESSION_AREA"},
+          {"missionCode":"m5","title":"已到达","missionType":"EVENT_POINT_ARRIVAL","complete":true}]
+"""#)
+        let live = L11CheckoutLive.official(event, signedIn: true, merchant: false, canSignUp: true, locale: zh)
+        XCTAssertEqual(live.missions.map(\.kind), [.arrival(code: "m1"), .theme(topicID: "5021"), .automatic, .unsupported, .plain])
+        XCTAssertEqual(live.next, .roam(light: false))
+        XCTAssertTrue(live.hasAttendance)
+        // A guest gets no next step; the dock keeps its own sign-in button.
+        XCTAssertNil(L11CheckoutLive.official(event, signedIn: false, merchant: false, canSignUp: true, locale: zh).next)
+
+        let theme = try v2Event(#"""
+,"status":3,"signed":true,"missions":[
+          {"missionCode":"t1","title":"完成主题","missionType":"THEME_VERIFIED_FINISH","binding":{"bindingType":"THEME","sourceRefId":77}}]
+"""#)
+        XCTAssertEqual(L11CheckoutLive.official(theme, signedIn: true, merchant: false, canSignUp: true, locale: zh).next, .theme(topicID: "77"))
+
+        let old = try JSONDecoder().decode(OfficialEvent.self, from: Data(#"{"id":9,"title":"旧活动","status":3,"signed":true,"missions":[{"missionCode":"a","title":"任务"}]}"#.utf8))
+        let oldLive = L11CheckoutLive.official(old, signedIn: true, merchant: false, canSignUp: true, locale: zh)
+        // The server refuses every 完成任务 of an old event, so no button is offered.
+        XCTAssertNil(oldLive.next)
+        XCTAssertFalse(oldLive.hasAttendance)
+        XCTAssertTrue(oldLive.missions.allSatisfy { $0.kind == .plain })
+        let oldRoam = try JSONDecoder().decode(OfficialEvent.self, from: Data(#"{"id":9,"title":"旧活动","status":3,"signed":true,"roamEnabled":true}"#.utf8))
+        XCTAssertEqual(L11CheckoutLive.official(oldRoam, signedIn: true, merchant: false, canSignUp: true, locale: zh).next, .roam(light: true))
+        let paused = try v2Event(#","status":3,"signed":true,"paused":true"#)
+        XCTAssertNil(L11CheckoutLive.official(paused, signedIn: true, merchant: false, canSignUp: true, locale: zh).next)
+    }
+
+    /// 集合与联系 / 到场签到 from the attendance read; a command without a receipt is not confirmed.
+    func testAttendanceMapsMeetingCallAndCheckIn() {
+        let open = OfficialAttendanceSnapshot(raw: [
+            "activeParticipation": true, "serverNow": 1_797_760_000_000.0,
+            "config": ["meetingName": "外滩源", "meetingAddress": "中山东一路33号", "latitude": 31.24, "longitude": 121.49,
+                       "meetingAt": 1_797_766_800_000.0, "checkinOpenAt": 1_797_750_000_000.0, "checkinCloseAt": 1_797_780_000_000.0],
+            "mine": ["bib": 12, "credential": String(repeating: "a", count: 64), "qrImage": "https://cdn.example.com/qr.png"]])
+        let value = L11CheckoutLive.attendance(open, contact: OfficialPlayContact(name: "城瘾主办", phone: "021-6000 1234"), now: Date())
+        XCTAssertEqual(value.meetName, "外滩源")
+        XCTAssertEqual(value.address, "中山东一路33号")
+        XCTAssertNotNil(value.point)
+        XCTAssertEqual(value.hostName, "城瘾主办")
+        XCTAssertEqual(value.dial?.absoluteString, "tel:02160001234")
+        XCTAssertEqual(value.checkIn, .open)
+        XCTAssertEqual(value.bib, "12")
+        XCTAssertTrue(value.hasCode)
+        XCTAssertEqual(value.codePicture, "https://cdn.example.com/qr.png")
+
+        let noPhone = L11CheckoutLive.attendance(OfficialAttendanceSnapshot(meetingName: "外滩源"), contact: nil, now: Date())
+        XCTAssertNil(noPhone.dial)
+        XCTAssertNil(noPhone.checkIn)
+        XCTAssertFalse(noPhone.hasCode)
+
+        XCTAssertEqual(L11CheckoutLive.attendanceResult(nil), .unconfirmed)
+        XCTAssertEqual(L11CheckoutLive.attendanceResult(OfficialOrganizerReceipt(requestId: "r1", state: .applied, message: "")), .done)
+        XCTAssertEqual(L11CheckoutLive.attendanceResult(OfficialOrganizerReceipt(requestId: "r2", state: .rejected, message: "签到已截止")),
+                       .refused("签到已截止"))
+    }
+}
+
+// ui-3 allin5 officialhost: 官方活动邀约 and 我发布的 over the server (`L11OfficialOpsLive`, `ReviewedOrientOfficialRoute`).
+@MainActor
+final class OfficialHostLivePagesTests: XCTestCase {
+    private let base = URL(string: "https://api.example.test/")!
+    private let token = "unit-test-token"
+
+    private func get(_ path: String, query: String? = nil) -> URLRequest {
+        var parts = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        parts.query = query
+        var request = URLRequest(url: parts.url!)
+        request.httpMethod = "GET"
+        request.setValue(token, forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        return request
+    }
+
+    func testReleaseAdmitsTheSignedInInboxReadOnly() {
+        XCTAssertEqual(ReviewedOrientOfficialRoute.kind(get("api/official/v2/party-inbox"), baseURL: base, token: token), .read)
+        XCTAssertNil(ReviewedOrientOfficialRoute.kind(get("api/official/v2/party-inbox", query: "status=1"), baseURL: base, token: token))
+        XCTAssertNil(ReviewedOrientOfficialRoute.kind(get("api/official/v2/party-inbox"), baseURL: base, token: nil))
+    }
+
+    func testReleaseAdmitsOneNoticesStatsOnly() {
+        XCTAssertEqual(ReviewedOrientOfficialRoute.kind(get("api/official/broadcast/42/stats"), baseURL: base, token: token), .read)
+        XCTAssertNil(ReviewedOrientOfficialRoute.kind(get("api/official/broadcast/0/stats"), baseURL: base, token: token))
+        XCTAssertNil(ReviewedOrientOfficialRoute.kind(get("api/official/broadcast/abc/stats"), baseURL: base, token: token))
+        XCTAssertNil(ReviewedOrientOfficialRoute.kind(get("api/official/broadcast/42/stats", query: "x=1"), baseURL: base, token: token))
+        XCTAssertNil(ReviewedOrientOfficialRoute.kind(get("api/official/broadcast/42/recover"), baseURL: base, token: token))
+    }
+
+    func testReplyOutcomes() {
+        // Refused by the server: its sentence reaches the card.
+        XCTAssertEqual(L11OfficialOpsLive.replyFailure(OfficialActionFailure.rejected(500, "邀约已失效"), state: .rejected, signedIn: true),
+                       .refused("邀约已失效"))
+        // Sent, no answer that proves anything: not confirmed, never failed.
+        XCTAssertEqual(L11OfficialOpsLive.replyFailure(OfficialActionFailure.unknown, state: .unknown, signedIn: true), .unconfirmed)
+        XCTAssertEqual(L11OfficialOpsLive.replyFailure(URLError(.timedOut), state: .unknown, signedIn: true), .unconfirmed)
+        // An earlier reply of this party still open: a second request is never sent.
+        XCTAssertEqual(L11OfficialOpsLive.replyFailure(OfficialActionFailure.locked, state: .idle, signedIn: true), .unconfirmed)
+        // The read before the send failed: nothing went out, 重试 is safe.
+        XCTAssertEqual(L11OfficialOpsLive.replyFailure(URLError(.notConnectedToInternet), state: .checking, signedIn: true), .notSent)
+        // Not allowed in this build: refused with our own line, no retry loop.
+        XCTAssertEqual(L11OfficialOpsLive.replyFailure(OfficialActionFailure.disabled, state: .reviewing, signedIn: true), .refused(nil))
+        XCTAssertEqual(L11OfficialOpsLive.replyFailure(OfficialActionFailure.unknown, state: .unknown, signedIn: false), .signedOut)
+    }
+
+    func testInviteRowsFollowTheMiniProgram() throws {
+        let json = """
+        [{"partyId": 7, "partyType": "CLUB", "role": "FULFILLMENT_CLUB", "status": "INVITED", "targetType": "NODE",
+          "eventTitle": "外滩夜行", "capacity": 2, "controlState": "PAUSED"},
+         {"partyId": 8, "partyType": "OFFICIAL", "role": "ORGANIZER", "status": "ACTIVE"},
+         {"partyId": 9, "partyType": "MERCHANT", "role": "SOMETHING", "status": "ODD", "targetType": "ZONE"}]
+        """
+        let rows = try JSONDecoder().decode([OfficialPartyInvite].self, from: Data(json.utf8)).map(L11OfficialOpsLive.invite)
+        XCTAssertEqual(rows[0].role, .fulfillmentClub)
+        XCTAssertEqual(rows[0].scope, .node)
+        XCTAssertEqual(rows[0].actions, [.decline, .accept])
+        XCTAssertEqual(rows[0].capacity, 2)
+        XCTAssertTrue(rows[0].paused)
+        XCTAssertNil(rows[0].city)
+        XCTAssertEqual(rows[0].window.zh, "未限定服务时段")
+        // An accepted organizer hands over first: no withdraw.
+        XCTAssertEqual(rows[1].actions, [])
+        XCTAssertTrue(rows[1].transferNotice)
+        XCTAssertEqual(rows[1].scope, .event)
+        // Unknown values stay unknown and offer nothing.
+        XCTAssertEqual(rows[2].role, .unknown)
+        XCTAssertEqual(rows[2].status, .unknown)
+        XCTAssertEqual(rows[2].scope, .other)
+        XCTAssertEqual(rows[2].actions, [])
+    }
+
+    func testPublishedRowsFollowTheMiniProgram() throws {
+        let json = """
+        {"events": [{"id": 3, "title": " ", "city": "上海", "category": "城市探索", "status": 2}, {"id": 0, "title": "x"}],
+         "broadcasts": [{"id": 5, "title": "集合提醒", "copyMode": 1, "audience": "player,merchant", "status": 2, "reachedCount": 12},
+                        {"id": 6, "title": "", "status": 7}]}
+        """
+        let value = L11OfficialOpsLive.published(try JSONDecoder().decode(OfficialPublished.self, from: Data(json.utf8)))
+        XCTAssertEqual(value.events.map(\.id), [3])
+        XCTAssertEqual(value.events[0].title, "未命名官方活动")
+        XCTAssertEqual(value.events[0].meta.zh, "上海 · 城市探索")
+        XCTAssertEqual(value.events[0].status, L11LiveCopy(zh: "报名中", en: "Registration open"))
+        XCTAssertEqual(value.notices[0].line.zh, "一起发 · 发给 玩家 / 商家 · —")
+        XCTAssertEqual(value.notices[0].reach.zh, "站内触达 12 人")
+        XCTAssertTrue(value.notices[0].sent)
+        XCTAssertEqual(value.notices[1].title, "未命名官方通知")
+        XCTAssertEqual(value.notices[1].status.zh, "状态待确认")
+        XCTAssertEqual(value.notices[1].reach.zh, "站内触达 0 人")
+    }
+}
+
+// MARK: - allin7 organizer: 主办控制台 over the old console's model
+
+@MainActor private final class OrganizerFakeAccess: OfficialOrganizerAccess {
+    var accountID: Int? = 7
+    var enabled = true
+    var check: OfficialOrganizerCheckResult = .allowed(OfficialOrganizerCheck(known: true, blockers: [], risks: [], risksKnown: true))
+    var state: OfficialOrganizerEventState? = OfficialOrganizerEventState(status: 0, control: .normal, title: "Synthetic event")
+    /// The receipt state of each next command; nil is no proving answer.
+    var answers: [OfficialOrganizerReceipt.State?] = []
+    var sent: [(requestID: String, mode: OfficialOrganizerCommandMode, fields: [String: String])] = []
+    /// Thrown before anything is sent, as `OfficialOrganizerHTTPAccess.command` does; nil sends.
+    var notSent: OfficialOrganizerFailure?
+
+    func publishCheck(eventID: Int) async throws -> OfficialOrganizerCheckResult { check }
+    func eventState(eventID: Int) async throws -> OfficialOrganizerEventState? { state }
+    func command(_ command: OfficialOrganizerCommand, mode: OfficialOrganizerCommandMode) async throws -> OfficialOrganizerReceipt? {
+        if let notSent { throw notSent }
+        sent.append((command.requestId, mode, command.fields))
+        let next: OfficialOrganizerReceipt.State? = answers.isEmpty ? nil : answers.removeFirst()
+        guard let next else { return nil }
+        if next == .applied, command.action == .schedule { state = OfficialOrganizerEventState(status: 1, control: .normal, title: "Synthetic event") }
+        return OfficialOrganizerReceipt(requestId: command.requestId, state: next, message: next == .rejected ? "活动时间已过" : "原请求已执行")
+    }
+}
+
+@MainActor final class OrganizerConsoleLiveTests: XCTestCase {
+    private func model(_ access: OrganizerFakeAccess) -> OfficialOrganizerConsoleModel {
+        OfficialOrganizerConsoleModel(eventID: 5, access: access, defaults: UserDefaults(suiteName: "organizer-" + UUID().uuidString)!)
+    }
+
+    func testConsoleOffersOnlyWhatTheStateAndTheCheckAllow() async {
+        let access = OrganizerFakeAccess()
+        let draft = model(access)
+        await draft.load()
+        guard case .loaded(let console, let pending) = L11OrganizerLive.load(draft) else { return XCTFail("loaded") }
+        XCTAssertEqual(console.allowed, [.schedule])
+        XCTAssertNil(pending)
+        XCTAssertEqual(console.paused, false)
+
+        access.check = .allowed(OfficialOrganizerCheck(known: true, blockers: ["缺少任务"], risks: [], risksKnown: true))
+        let blocked = model(access)
+        await blocked.load()
+        guard case .loaded(let held, _) = L11OrganizerLive.load(blocked) else { return XCTFail("loaded") }
+        XCTAssertFalse(held.allowed.contains(.schedule))
+        XCTAssertEqual(held.blockers, ["缺少任务"])
+
+        access.check = .denied("无官方发布权限")
+        let denied = model(access)
+        await denied.load()
+        XCTAssertEqual(L11OrganizerLive.load(denied), .denied("无官方发布权限"))
+    }
+
+    /// Publish without an answer: one request, kept on the device; 查询 with the same id settles it from the receipt.
+    func testUnconfirmedPublishKeepsItsRequestUntilAReceipt() async {
+        let access = OrganizerFakeAccess()
+        let console = model(access)
+        await console.load()
+        await console.start(.schedule)
+        XCTAssertEqual(L11OrganizerLive.result(console), .unconfirmed)
+        XCTAssertEqual(access.sent.count, 1)
+        guard case .loaded(_, let pending?) = L11OrganizerLive.load(console) else { return XCTFail("pending") }
+        XCTAssertEqual(pending.action, .schedule)
+        XCTAssertEqual(pending.requestID, access.sent[0].requestID)
+        // A second tap sends nothing while the request is open.
+        XCTAssertFalse(console.canStart(.schedule))
+
+        access.answers = [.applied]
+        await console.send(.query)
+        XCTAssertEqual(L11OrganizerLive.result(console), .applied("原请求已执行", seen: true))
+        XCTAssertEqual(access.sent.map(\.mode), [.submit, .query])
+        XCTAssertEqual(access.sent[1].requestID, access.sent[0].requestID)
+        XCTAssertNil(L11OrganizerLive.pending(console))
+    }
+
+    /// eventops 12-26: a publish that never left (console switched off, no valid token) is not "unknown": no request id
+    /// is kept, the controls stay free, and a missing token is the sign-in state.
+    func testPublishThatNeverLeftIsNotKeptAsUnknown() async {
+        let access = OrganizerFakeAccess()
+        let defaults: UserDefaults = UserDefaults(suiteName: "organizer-" + UUID().uuidString)!
+        let console = OfficialOrganizerConsoleModel(eventID: 5, access: access, defaults: defaults)
+        await console.load()
+        access.notSent = .disabled
+        await console.start(.schedule)
+        XCTAssertTrue(access.sent.isEmpty)
+        XCTAssertEqual(L11OrganizerLive.result(console), .notSent)
+        XCTAssertNil(L11OrganizerLive.pending(console))
+        XCTAssertNil(console.unconfirmedMessage)
+        XCTAssertEqual(console.outcome, .notSent)
+        XCTAssertTrue(console.canStart(.schedule))
+
+        access.notSent = .unauthorized
+        await console.start(.schedule)
+        XCTAssertEqual(L11OrganizerLive.result(console), .signedOut)
+        XCTAssertFalse(console.hasPendingIntent)
+
+        // A fresh model on the same device finds no stored request either.
+        access.notSent = nil
+        let again = OfficialOrganizerConsoleModel(eventID: 5, access: access, defaults: defaults)
+        XCTAssertNil(again.intent)
+    }
+
+    /// An earlier send without an answer stays open when a later query cannot leave: that query proves nothing.
+    func testQueryThatNeverLeftKeepsTheEarlierRequestOpen() async {
+        let access = OrganizerFakeAccess()
+        let console = model(access)
+        await console.load()
+        await console.start(.schedule)
+        XCTAssertEqual(access.sent.count, 1)
+        access.notSent = .invalid
+        await console.send(.query)
+        XCTAssertEqual(access.sent.count, 1)
+        XCTAssertEqual(L11OrganizerLive.result(console), .unconfirmed)
+        XCTAssertEqual(L11OrganizerLive.pending(console)?.requestID, access.sent[0].requestID)
+        XCTAssertFalse(console.canStart(.schedule))
+    }
+
+    /// A refused repeat asks what became of the earlier send: applied stays applied, no answer stays open.
+    func testARefusedRepeatIsSettledByTheEarlierRequest() async {
+        for (query, open) in [(OfficialOrganizerReceipt.State.applied, false), (.rejected, false), (nil, true)] as [(OfficialOrganizerReceipt.State?, Bool)] {
+            let access = OrganizerFakeAccess()
+            let console = model(access)
+            await console.load()
+            await console.start(.schedule)
+            access.answers = [.rejected, query]
+            await console.send(.submit)
+            XCTAssertEqual(access.sent.map(\.mode), [.submit, .submit, .query])
+            XCTAssertEqual(Set(access.sent.map(\.requestID)).count, 1)
+            XCTAssertEqual(console.hasPendingIntent, open)
+            switch query {
+            case .applied: XCTAssertEqual(L11OrganizerLive.result(console), .applied("原请求已执行", seen: true))
+            case .rejected: XCTAssertEqual(L11OrganizerLive.result(console), .refused("活动时间已过"))
+            default: XCTAssertEqual(L11OrganizerLive.result(console), .unconfirmed)
+            }
+        }
+    }
+
+    func testRefusedPauseKeepsTheServersSentenceAndFreesTheForm() async {
+        let access = OrganizerFakeAccess()
+        access.state = OfficialOrganizerEventState(status: 2, control: .normal, title: "Synthetic event")
+        access.answers = [.rejected]
+        let console = model(access)
+        await console.load()
+        for field in OfficialOrganizerRules.pauseFields { console.pause[field] = OfficialOrganizerPauseEntry(preset: "天气或安全原因") }
+        await console.start(.pause)
+        XCTAssertEqual(L11OrganizerLive.result(console), .refused("活动时间已过"))
+        XCTAssertNil(L11OrganizerLive.pending(console))
+        XCTAssertEqual(access.sent.first?.fields["reason"], "天气或安全原因")
+    }
+
+    func testAttendanceFormIsSentAsTheMiniProgramSendsIt() throws {
+        var fields: [String: String] = [:]
+        for field in L11OrganizerRule.attendanceFields { fields[field.key] = "值" }
+        fields["dutyStart"] = "2026-12-20T18:00"; fields["dutyEnd"] = "2026-12-20T22:00"
+        fields["checkinOpenAt"] = "2026-12-20T18:30"; fields["checkinCloseAt"] = "2026-12-20T19:30"
+        fields["latitude"] = "31.2304"; fields["longitude"] = "121.4737"
+        XCTAssertNil(L11OrganizerLive.configBody(fields, publicConfirmed: false, configVersion: 3))
+        let body = try XCTUnwrap(L11OrganizerLive.configBody(fields, publicConfirmed: true, configVersion: 3))
+        XCTAssertEqual(body["configVersion"], "3")
+        let config = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(try XCTUnwrap(body["attendanceConfig"]).utf8)) as? [String: Any])
+        // 2026-12-20 18:00 Beijing is 10:00 UTC.
+        XCTAssertEqual((config["dutyStart"] as? NSNumber)?.int64Value, 1_797_760_800_000)
+        XCTAssertEqual(config["latitude"] as? Double, 31.2304)
+        XCTAssertEqual(config["publicConfirmed"] as? Bool, true)
+        XCTAssertEqual(config["phone"] as? String, "值")
+        fields["dutyEnd"] = "2026-02-30T22:00"
+        XCTAssertNil(L11OrganizerLive.configBody(fields, publicConfirmed: true, configVersion: 3))
+    }
+
+    /// A save without an answer, then a new visit with other input: nothing goes out under the open request, so the new
+    /// input is never reported as saved. The same input may be sent again.
+    func testAnotherInputIsNeverSentUnderAnOpenSave() {
+        let open = L11OrganizerOpenSave(fields: ["phone": "13800001234"], publicConfirmed: true)
+        XCTAssertFalse(L11OrganizerLive.maySend(L11OrganizerOpenSave(fields: ["phone": "13900005678"], publicConfirmed: true), open: open))
+        XCTAssertFalse(L11OrganizerLive.maySend(L11OrganizerOpenSave(fields: ["phone": "13800001234"], publicConfirmed: false), open: open))
+        XCTAssertTrue(L11OrganizerLive.maySend(open, open: open))
+        XCTAssertTrue(L11OrganizerLive.maySend(open, open: nil))
+    }
+
+    func testAttendanceReadShowsBeijingWindowsAndTheForm() {
+        var snapshot = OfficialAttendanceSnapshot(dutyState: "ON_DUTY", configVersion: 4, meetingName: "老码头广场", phone: "13800001234")
+        snapshot.checkinOpenAtMs = 1_797_762_600_000
+        snapshot.checkinCloseAtMs = 1_797_766_200_000
+        snapshot.publicConfirmed = true
+        let view = L11OrganizerLive.attendance(snapshot)
+        XCTAssertEqual(view.duty, L11LiveCopy(zh: "配置的值班时段内", en: "Within the set duty hours"))
+        XCTAssertEqual(view.checkinWindow, "2026-12-20T18:30 至 2026-12-20T19:30")
+        XCTAssertNil(view.dutyWindow)
+        XCTAssertEqual(view.fields["checkinOpenAt"], "2026-12-20T18:30")
+        XCTAssertEqual(view.fields["phone"], "13800001234")
+        XCTAssertEqual(view.configVersion, 4)
+        XCTAssertTrue(view.publicConfirmed)
     }
 }

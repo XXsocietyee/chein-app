@@ -23,12 +23,14 @@ struct RoamMapPage: View {
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var mode: String?
     @Namespace private var mapTabs
     @State private var segment = 0
     @State private var sheet: MapSheet?
     @State private var fog = true
+    @AppStorage(L03FogDisplay.fogKey) private var liveFog = true
     @State private var pinsOn = true
     @State private var labels = true
     @State private var routeOn = true
@@ -39,12 +41,19 @@ struct RoamMapPage: View {
     @State private var confirm: L03Confirm?
     /// Live official routes / finished roams (nil = sample data: previews, CheinHost, tests).
     @State private var liveRoutes: [L03Official]?
-    @State private var liveTopics: Set<String> = []
+    /// Platform city topics (they open the topic page). Kept apart from the routes: both count their own ids, so a route
+    /// and a topic can carry the same number.
+    @State private var liveTopics: [L03Official] = []
     @State private var livePast: [L03Past]?
-    @State private var liveStarted = false
+    @State private var liveSeq = 0
+    /// A read that failed is said in its own list with 重试, never as "no routes" / "no roams".
+    @State private var routesFailed = false
+    @State private var pastsFailed = false
     /// Live places around the roam area for the 地图内容 list (nil = not read yet).
     @State private var livePlaces: CheinLoad<[L03LivePlace]>?
     @State private var liveArea: String?
+    /// 定位 on the real map.
+    @State private var recenter = 0
     /// zz-invite-1219d.js: the received team invitation, a system sheet over the map (opened from the pin).
     @State private var inviteOpen = false
     @State private var inviteSeeded = false
@@ -53,6 +62,7 @@ struct RoamMapPage: View {
     @State private var displaySeeded = false
 
     private var isLive: Bool { L03Wire.data != nil }
+    private var realMap: Bool { isLive && L03WalkWire.map != nil }
     private var routes: [L03Official] { liveRoutes ?? (isLive ? [] : L03Data.officials) }
     private var pasts: [L03Past] { livePast ?? (isLive ? [] : L03Data.recent) }
     private var largeText: Bool { dynamicTypeSize.isAccessibilitySize }
@@ -91,25 +101,7 @@ struct RoamMapPage: View {
                 zoomList
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             } else {
-                L03Map(
-                    lit: lit,
-                    showFog: fog,
-                    showLabels: labels,
-                    showRoute: false,
-                    pins: mapPins,
-                    showPins: pinsOn,
-                    pinLabels: shown != "zoomed-out",
-                    dot: shown == "no-permission" || isLive ? nil : L03Data.cityDot,
-                    dimDot: dimDot,
-                    clusters: shown == "zoomed-out" && !isLive ? L03Data.clusters : [],
-                    mist: shown != "no-permission",
-                    // K4: names clear of the side column (the chips and the card are kept clear by the pin places).
-                    free: largeText ? nil : L03MapFreeArea.roamMap,
-                    onPin: { present(.pin($0.id)) },
-                    onCluster: { _ in mode = "normal" }
-                )
-                .ignoresSafeArea()
-                .dynamicTypeSize(...DynamicTypeSize.large)
+                cityMap
                 if showsInvitePin {
                     // `.ivA-pin` at 226 × 292 in the 402 pt frame: 25 pt right of centre, the label ~100 pt under the bar.
                     L03TeamInvitePin(invite: .sample, meet: L03TeamInvite.sampleMeet) { inviteOpen = true }
@@ -183,41 +175,113 @@ struct RoamMapPage: View {
             inviteSeeded = true
             inviteOpen = true
         }
+        .onChange(of: scenePhase) { _, phase in
+            // Back from Settings: 开启定位后 goes away once the permission is on.
+            guard phase == .active, mode == "no-permission", let data = L03Wire.data, data.locationAllowed else { return }
+            mode = "normal"
+        }
         .task {
-            guard isLive, !liveStarted else { return }
-            liveStarted = true
+            // Runs again when the page comes back on screen; the routes are nil until a read has ended there.
+            guard isLive, liveRoutes == nil else { return }
             await loadLive()
+        }
+    }
+
+    /// Live: the app's real map with the spots around, each opening the pin sheet. The drawing of the sample city stays for
+    /// previews and the review host.
+    @ViewBuilder private var cityMap: some View {
+        if isLive, let surface = L03WalkWire.map {
+            surface.walkMap(L03WalkMapScene(track: [], fix: nil, places: pinsOn ? livePins : [], free: largeText ? .card : .cityMap, recenter: recenter, names: true)) { id in
+                present(.pin(id))
+            }
+            .ignoresSafeArea()
+            // The spots need the player's area: without the permission this would ask for it unasked.
+            .task(id: shown) {
+                guard livePlaces == nil, L03Wire.data?.locationAllowed == true else { return }
+                await loadPlaces()
+            }
+        } else {
+            L03Map(
+                lit: lit,
+                showFog: fog,
+                showLabels: labels,
+                showRoute: false,
+                pins: mapPins,
+                showPins: pinsOn,
+                pinLabels: shown != "zoomed-out",
+                dot: shown == "no-permission" || isLive ? nil : L03Data.cityDot,
+                dimDot: dimDot,
+                clusters: shown == "zoomed-out" && !isLive ? L03Data.clusters : [],
+                mist: shown != "no-permission",
+                // K4: names clear of the side column (the chips and the card are kept clear by the pin places).
+                free: largeText ? nil : L03MapFreeArea.roamMap,
+                onPin: { present(.pin($0.id)) },
+                onCluster: { _ in mode = "normal" }
+            )
+            .ignoresSafeArea()
+            .dynamicTypeSize(...DynamicTypeSize.large)
+        }
+    }
+
+    private func livePlace(_ id: String) -> L03LivePlace? {
+        guard case .loaded(let rows)? = livePlaces else { return nil }
+        return rows.first { $0.id == id }
+    }
+
+    /// The pin sheet's words: name, kind and address of the real place.
+    private func livePOI(_ place: L03LivePlace) -> L03POI {
+        L03POI(id: place.id, name: CheinCopy(zh: place.name, en: place.name), kind: place.isShop ? L03RoamMapLive.shop : L03Text.pins,
+               sub: CheinCopy(zh: place.address, en: place.address), tone: place.isShop ? .accent : .success, x: 0, y: 0, along: 0)
+    }
+
+    private func livePoint(_ place: L03LivePlace) -> CheinMapPoint? {
+        CheinMapPoint(latitude: place.latitude, longitude: place.longitude)
+    }
+
+    private var livePins: [L03WalkPlace] {
+        guard case .loaded(let rows)? = livePlaces else { return [] }
+        return rows.compactMap { (row: L03LivePlace) -> L03WalkPlace? in
+            guard let latitude = row.latitude, let longitude = row.longitude else { return nil }
+            return L03WalkPlace(id: row.id, name: row.name, isShop: row.isShop, point: L03WalkPoint(latitude: latitude, longitude: longitude),
+                                gapMeters: nil, confirmed: row.found, unresolved: false, detailID: row.id)
         }
     }
 
     /// Official routes (推荐) and the local finished-roam history (最近), plus the real location permission.
     private func loadLive() async {
         guard let data = L03Wire.data else { return }
+        liveSeq += 1
+        let seq = liveSeq
         // Prototype `loading`: skeleton dock while the routes and the history are read.
         mode = "loading"
         liveArea = data.areaLabel
         let routeResult: CheinLoad<[L03LiveRoute]> = await data.officialRoutes()
         let pastResult: CheinLoad<[L03LivePast]> = await data.recentRoams()
+        // Another page opened before the answer: this read ends here, the next one starts when the page is back (also
+        // when it is back before this one has ended).
+        guard !Task.isCancelled, seq == liveSeq else { return }
+        routesFailed = L03StartLive.routesFailed(routeResult)
         switch routeResult {
         case .loaded(let rows):
-            liveTopics = Set(rows.filter { $0.isTopic }.map { $0.id })
-            liveRoutes = rows.map { L03Wire.official($0) }
+            liveTopics = rows.filter { $0.isTopic }.map { L03Wire.official($0) }
+            liveRoutes = rows.filter { !$0.isTopic }.map { L03Wire.official($0) }
         case .empty, .failed, .loading:
+            liveTopics = []
             liveRoutes = []
         }
         switch pastResult {
         case .loaded(let rows):
             livePast = rows.map { L03Wire.past($0) }
-        case .empty, .failed, .loading:
+            pastsFailed = false
+        case .empty:
             livePast = []
+            pastsFailed = false
+        case .failed, .loading:
+            livePast = []
+            pastsFailed = true
         }
-        if !data.locationAllowed {
-            mode = "no-permission"
-        } else if case .failed = routeResult {
-            mode = "offline"
-        } else {
-            mode = "normal"
-        }
+        // Not the `offline` state: its line promises saved content, and this page keeps none.
+        mode = data.locationAllowed ? "normal" : "no-permission"
     }
 
     private var navBar: some View {
@@ -344,8 +408,8 @@ struct RoamMapPage: View {
             Spacer()
             VStack(spacing: CheinSpace.cardGap) {
                 L03LiveGlass(symbol: "map", label: CheinCopy(zh: "图层", en: "Layers").text(lang)) { present(.layers) }
-                // Live: the city map has no position of the player, so 定位 would claim a move that never happens.
-                if !isLive {
+                // Live: only on the real map and with the permission; otherwise 定位 would claim a move that never happens.
+                if !isLive || (L03WalkWire.map != nil && shown != "no-permission") {
                     L03LiveGlass(symbol: "safari", label: L03Text.locate.text(lang)) { locate() }
                 }
             }
@@ -367,7 +431,9 @@ struct RoamMapPage: View {
                     confirm = L03Confirm(title: L03Text.allowTitle, message: L03Text.allowCity, confirm: L03Text.allow, destructive: false) {
                         if let data = L03Wire.data {
                             Task {
-                                if await data.requestLocation() { mode = "normal" }
+                                // Allowed, even when the first position did not come in time.
+                                let located = await data.requestLocation()
+                                if located || data.locationAllowed { mode = "normal" }
                             }
                         } else {
                             mode = "normal"
@@ -448,31 +514,51 @@ struct RoamMapPage: View {
                 .l03Fit()
         } else {
             segmentControl
-            VStack(spacing: largeText ? CheinSpace.cardGap : 6) {
-                segmentRows
+            if isLive && !largeText && rowCount > L03RoamMapLive.dockRows {
+                // The city's whole list: it scrolls inside the card, so the card never grows over the map and its bar.
+                ScrollView {
+                    VStack(spacing: 6) { segmentRows }
+                }
+                .frame(height: L03RoamMapLive.dockHeight)
+            } else {
+                VStack(spacing: largeText ? CheinSpace.cardGap : 6) {
+                    segmentRows
+                }
             }
         }
     }
 
+    private var rowCount: Int { segment == 0 ? routes.count + liveTopics.count : pasts.count }
+
     @ViewBuilder private var segmentRows: some View {
         if segment == 0 {
-            if isLive && routes.isEmpty {
-                liveEmptyRow(L03Text.noRoutes.text(lang))
+            if isLive && routes.isEmpty && liveTopics.isEmpty {
+                if routesFailed {
+                    liveFailedRow(L03Text.routeFail.text(lang))
+                } else {
+                    liveEmptyRow(L03Text.noRoutes.text(lang))
+                }
             }
             ForEach(routes) { route in
                 Button {
-                    if liveTopics.contains(route.id) {
-                        chrome.go(CheinLink.to("topic-detail"), params: ["id": route.id])
-                    } else {
-                        chrome.routeID = route.id
-                        chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
-                    }
+                    chrome.routeID = route.id
+                    chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
                 } label: { routeRow(route) }
+                .buttonStyle(L03L03MapPressStyle())
+            }
+            ForEach(liveTopics) { topic in
+                Button {
+                    chrome.go(CheinLink.to("topic-detail"), params: ["id": topic.id])
+                } label: { routeRow(topic) }
                 .buttonStyle(L03L03MapPressStyle())
             }
         } else {
             if isLive && pasts.isEmpty {
-                liveEmptyRow(L03RoamMapLive.noPast.text(lang))
+                if pastsFailed {
+                    liveFailedRow(L03RoamMapLive.pastFail.text(lang))
+                } else {
+                    liveEmptyRow(L03RoamMapLive.noPast.text(lang))
+                }
             }
             ForEach(pasts) { past in
                 Button {
@@ -557,6 +643,13 @@ struct RoamMapPage: View {
         .contentShape(Rectangle())
     }
 
+    private func liveFailedRow(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: L03Measure.tight) {
+            liveEmptyRow(text)
+            CheinButton(L03Text.retry.text(lang), kind: .secondary) { Task { await loadLive() } }
+        }
+    }
+
     private func liveEmptyRow(_ text: String) -> some View {
         Text(text)
             .font(.chein(.footnote))
@@ -600,7 +693,11 @@ struct RoamMapPage: View {
     @ViewBuilder private func sheetBody(_ item: MapSheet) -> some View {
         switch item {
         case .pin(let id):
-            L03RoamPinSheet(poi: L03Data.poi(id)) { popTop() }
+            if isLive {
+                if let place = livePlace(id) { L03RoamPinSheet(poi: livePOI(place), point: livePoint(place)) { popTop() } }
+            } else {
+                L03RoamPinSheet(poi: L03Data.poi(id)) { popTop() }
+            }
         case .place(let id):
             placeSheet(L03Data.poi(id))
         case .list:
@@ -628,8 +725,8 @@ struct RoamMapPage: View {
         }
     }
 
-    /// Live 地图内容: the roam places around the area (old roam map place layer). Rows are read-only here;
-    /// arriving at a place happens on the walk.
+    /// Live 地图内容: the roam places around the area (old roam map place layer); a row opens 据点详情. Arriving at a
+    /// place happens on the walk.
     @ViewBuilder private var livePlaceList: some View {
         Text(L03Text.pins.text(lang))
             .font(.chein(.footnote, weight: .semibold))
@@ -652,7 +749,11 @@ struct RoamMapPage: View {
             }
         case .loaded(let rows)?:
             ForEach(rows) { place in
-                livePlaceRow(place)
+                Button {
+                    popTop()
+                    chrome.go(CheinLink.to("poi-detail"), params: ["id": place.id])
+                } label: { livePlaceRow(place).contentShape(Rectangle()) }
+                .buttonStyle(L03PressStyle())
             }
         }
     }
@@ -660,6 +761,8 @@ struct RoamMapPage: View {
     private func loadPlaces() async {
         guard let data = L03Wire.data else { return }
         let result: CheinLoad<[L03LivePlace]> = await data.nearbyPlaces(radiusMeters: 3_000)
+        // Another page came over the map meanwhile: the read starts again when the map is back.
+        if Task.isCancelled { return }
         if case .loading = result { return }
         livePlaces = result
         if liveArea == nil { liveArea = data.areaLabel }
@@ -738,12 +841,18 @@ struct RoamMapPage: View {
 
     private var layersSheet: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            layer(L03Text.fog.text(lang), on: fog) { fog.toggle(); toast(L03Text.fog.text(lang), fog) }
-            // Live: the map draws no pins and no route line, so only the layers it really draws are listed.
-            if !isLive {
+            // The real map draws 迷雾 (the walk map's own switch) and 据点; 街区名 and 路线 are not layers of it.
+            if realMap {
+                layer(L03Text.fog.text(lang), on: liveFog) { liveFog.toggle(); toast(L03Text.fog.text(lang), liveFog) }
+            } else {
+                layer(L03Text.fog.text(lang), on: fog) { fog.toggle(); toast(L03Text.fog.text(lang), fog) }
+            }
+            if !isLive || realMap {
                 layer(L03Text.pins.text(lang), on: pinsOn) { pinsOn.toggle(); toast(L03Text.pins.text(lang), pinsOn) }
             }
-            layer(L03Text.names.text(lang), on: labels) { labels.toggle(); toast(L03Text.names.text(lang), labels) }
+            if !realMap {
+                layer(L03Text.names.text(lang), on: labels) { labels.toggle(); toast(L03Text.names.text(lang), labels) }
+            }
             if !isLive {
                 layer(L03Text.route.text(lang), on: routeOn) { routeOn.toggle(); toast(L03Text.route.text(lang), routeOn) }
             }
@@ -791,6 +900,7 @@ struct RoamMapPage: View {
     }
 
     private func locate() {
+        recenter += 1
         dimDot = true
         chrome.say(L03Text.backHere, lang)
         Task {
@@ -801,7 +911,11 @@ struct RoamMapPage: View {
 }
 
 enum L03RoamMapLive {
+    /// More rows than this scroll inside the dock card; the height shows that there are more below.
+    static let dockRows = 3
+    static let dockHeight: CGFloat = 176
     static let noPast = CheinCopy(zh: "还没有漫游记录", en: "No roams yet")
+    static let pastFail = CheinCopy(zh: "漫游记录加载失败", en: "Couldn't load your roams")
     static let here = CheinCopy(zh: "当前位置", en: "Current area")
     static let noPlaces = CheinCopy(zh: "附近还没有据点", en: "No spots nearby yet")
     static let placesFail = CheinCopy(zh: "据点加载失败，请检查网络或定位", en: "Couldn't load spots. Check your network or location")

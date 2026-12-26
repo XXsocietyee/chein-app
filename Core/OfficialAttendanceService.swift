@@ -1,4 +1,5 @@
 import Foundation
+import CoreFoundation
 
 /// Actions dispatched through `/api/official/command` by the `event-attendance` component.
 public enum OfficialAttendanceAction: String, CaseIterable, Equatable {
@@ -285,12 +286,43 @@ public final class OfficialAttendanceService {
         if status == 401 || status == 403 { throw OfficialOrganizerFailure.unauthorized }
         guard (200..<300).contains(status),
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              (root["code"] as? NSNumber)?.intValue == 200,
-              let receipt = (root["data"] as? [String: Any])?["receipt"] as? [String: Any],
-              let rid = receipt["requestId"] as? String, !rid.isEmpty,
+              let code = root["code"] as? NSNumber, CFGetTypeID(code) != CFBooleanGetTypeID() else { return nil }
+        guard code.intValue == 200 else {
+            // A clear refusal (ApiOfficialEventController `error("无官方发布权限")`, TeamEventCommandService.validate
+            // `命令参数无效`, both before the request is registered) keeps the server's sentence. INTERNAL_ERROR,
+            // UPSTREAM_UNAVAILABLE and `retryable` (GlobalExceptionHandler `unexpected`) prove nothing: unknown.
+            if let refusal = OfficialAttendanceCommandRefusal(envelope: root) { throw refusal }
+            return nil
+        }
+        return Self.receipt(root["data"], requestId: requestId)
+    }
+
+    /// ApiOfficialEventController.command answers `AjaxResult.success(receipt)`: `data` is the receipt itself
+    /// (`requestId`, `state`, `message`). An older `data.receipt` wrapper is still read. Another request id is no receipt.
+    nonisolated static func receipt(_ data: Any?, requestId: String) -> OfficialOrganizerReceipt? {
+        guard let body = data as? [String: Any] else { return nil }
+        let receipt = (body["receipt"] as? [String: Any]) ?? body
+        guard let rid = receipt["requestId"] as? String, rid == requestId,
               let stateRaw = receipt["state"] as? String,
               let state = OfficialOrganizerReceipt.State(rawValue: stateRaw) else { return nil }
         return OfficialOrganizerReceipt(requestId: rid, state: state, message: (receipt["message"] as? String) ?? "")
+    }
+}
+
+/// The server refused an attendance command before it registered it (HTTP 200, `code` not 200, no infrastructure mark).
+/// `message` is the server's `msg` as sent; the page decides whether it may show it.
+public struct OfficialAttendanceCommandRefusal: Error, Equatable {
+    public let message: String?
+
+    public init(message: String?) { self.message = message }
+
+    /// Nil for an answer that does not prove a refusal: INTERNAL_ERROR, UPSTREAM_UNAVAILABLE or `retryable` true.
+    public init?(envelope root: [String: Any]) {
+        let errorCode = root["errorCode"] as? String
+        if errorCode == "INTERNAL_ERROR" || errorCode == "UPSTREAM_UNAVAILABLE" { return nil }
+        if (root["retryable"] as? Bool) == true { return nil }
+        let text = (root["msg"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        message = text.isEmpty ? nil : text
     }
 }
 

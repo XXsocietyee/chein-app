@@ -1,6 +1,9 @@
 import SwiftUI
 import CheinRoute
 import CheinDesign
+#if canImport(UIKit)
+import UIKit
+#endif
 
 // search-map (proto home-search/search.js + zz-discover.js "搜索这片区域" / 图层) and
 // city-picker (search.js + zz-fix.js A–Z scrub). Shared pieces live in L02MCKit.swift.
@@ -734,8 +737,17 @@ struct L02CityPicker: View {
     @State private var scrubTaps = 0
     @State private var pickTaps = 0
     @State private var choosing = false
+    /// all-in 6 reasons, live: the home-city location consent, the located city, the consent card, one locate at a time.
+    @State private var homeConsent: L02HomeCityConsent = .off
+    @State private var locatedCity: L02City?
+    @State private var consentCard = false
+    @State private var agreeing = false
+    @State private var locateTicket = 0
+    @Environment(\.openURL) private var openURL
 
     private var live: String { mode.isEmpty ? state : mode }
+    /// The live picker (a session page with live data); the preview keeps its scripted states.
+    private var locatesLive: Bool { sessionPage != nil && L02Live.data != nil }
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private func groups(_ q: String) -> [(String, [L02City])] {
@@ -775,6 +787,17 @@ struct L02CityPicker: View {
                     }
                 }
             }
+            if consentCard {
+                Group {
+                    if typeSize.isAccessibilitySize {
+                        ScrollView { consentCardView }
+                    } else {
+                        consentCardView
+                    }
+                }
+                .transition(.opacity)
+                .zIndex(1)
+            }
             if ask {
                 L02ConfirmCard(
                     title: L02MCCopy.needPerm.l02(lang),
@@ -783,7 +806,13 @@ struct L02CityPicker: View {
                     cancel: L02Copy.notNow.l02(lang),
                     onConfirm: {
                         ask = false
-                        mode = "normal"
+                        if locatesLive {
+                            #if canImport(UIKit)
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                            #endif
+                        } else {
+                            mode = "normal"
+                        }
                     },
                     onCancel: { ask = false }
                 )
@@ -809,9 +838,76 @@ struct L02CityPicker: View {
         }
         .onChange(of: state) { mode = state }
         .task(id: live) {
-            guard live == "locating" else { return }
+            guard live == "locating", !locatesLive else { return }
             try? await Task.sleep(nanoseconds: L02MCTiming.locating)
             if live == "locating" { mode = "normal" }
+        }
+        .task { await readHomeConsent() }
+    }
+
+    // MARK: 当前定位, live (all-in 6 reasons)
+
+    private var consentCardView: some View {
+        L02HomeCityConsentCard(busy: agreeing, onDecline: {
+            guard !agreeing else { return }
+            L02Live.data?.l02DeclineHomeCity()
+            withAnimation(CheinMotion.push) { consentCard = false }
+        }, onAgree: { agreeHomeCity() })
+    }
+
+    /// The consent on record draws 当前定位 and locates once; none yet opens the consent card first.
+    private func readHomeConsent() async {
+        guard locatesLive, let data = L02Live.data else { return }
+        let consent: L02HomeCityConsent = await data.l02HomeCityConsent()
+        guard !Task.isCancelled else { return }
+        homeConsent = consent
+        switch consent {
+        case .given: relocate()
+        case .ask: withAnimation(CheinMotion.push) { consentCard = true }
+        case .off: break
+        }
+    }
+
+    private func agreeHomeCity() {
+        guard !agreeing, let data = L02Live.data else { return }
+        agreeing = true
+        Task { @MainActor in
+            let saved: Bool = await data.l02AgreeHomeCity()
+            agreeing = false
+            withAnimation(CheinMotion.push) { consentCard = false }
+            guard saved else {
+                session.say(CheinCopy(zh: "首页城市定位设置未保存，请重试", en: "Home city location setting not saved. Try again"), lang)
+                return
+            }
+            homeConsent = .given
+            relocate()
+        }
+    }
+
+    /// 重新定位: one fix at a time (a newer tap wins); the city found is offered with 使用.
+    private func relocate() {
+        guard locatesLive, let data = L02Live.data else {
+            mode = "locating"
+            return
+        }
+        locateTicket += 1
+        let ticket = locateTicket
+        mode = "locating"
+        Task { @MainActor in
+            let fix: L02HomeCityFix = await data.l02LocateHomeCity()
+            guard ticket == locateTicket else { return }
+            switch fix {
+            case .city(let name):
+                if let city = L02City.all.first(where: { $0.zh == name || $0.zh == name + "市" }) {
+                    locatedCity = city
+                    mode = "normal"
+                } else {
+                    mode = "out-of-range"
+                }
+            case .outOfRange: mode = "out-of-range"
+            case .denied: mode = "no-permission"
+            case .failed: mode = "error"
+            }
         }
     }
 
@@ -819,7 +915,7 @@ struct L02CityPicker: View {
         let recentCities = recent.filter { !L02City.hot.contains($0) }
         return VStack(alignment: .leading, spacing: 0) {
             searchField
-            if sessionPage == nil {
+            if sessionPage == nil || homeConsent == .given {
                 groupTitle(L02MCCopy.current.l02(lang))
                 current
             }
@@ -915,19 +1011,40 @@ struct L02CityPicker: View {
                 .l02Wrap()
                 .frame(maxWidth: .infinity, alignment: .leading)
             L02MCBusyPill(title: L02MCCopy.retryLocate.l02(lang), small: true) {
-                mode = "normal"
+                if locatesLive { relocate() } else { mode = "normal" }
             }
+        case "out-of-range":
+            Image(systemName: "location")
+                .foregroundStyle(CheinColor.textSecondary)
+                .accessibilityHidden(true)
+            Text(CheinCopy(zh: "附近没有可选城市，请在下方选择", en: "No city nearby. Choose one below.").l02(lang))
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.textSecondary)
+                .l02Wrap()
+                .frame(maxWidth: .infinity, alignment: .leading)
+            L02MCSmallPill(title: L02MCCopy.relocate.l02(lang), haptic: .light) { relocate() }
         default:
+            let city: L02City? = locatesLive ? locatedCity : L02City.shanghai
             Image(systemName: "location.fill")
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityHidden(true)
-            Text(L02City.shanghai.name.l02(lang))
-                .font(.chein(.subhead, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            L02MCSmallPill(title: L02MCCopy.use.l02(lang), haptic: .light) { choose(L02City.shanghai) }
-            L02MCSmallPill(title: L02MCCopy.relocate.l02(lang), haptic: .light) { mode = "locating" }
+            if locatesLive {
+                Text((locatedCity?.name ?? L02MCCopy.locateFail).l02(lang))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                Text(L02City.shanghai.name.l02(lang))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if let city {
+                L02MCSmallPill(title: L02MCCopy.use.l02(lang), haptic: .light) { choose(city) }
+            }
+            L02MCSmallPill(title: L02MCCopy.relocate.l02(lang), haptic: .light) { relocate() }
                 .accessibilityLabel(Text(L02MCCopy.relocate.l02(lang)))
         }
     }

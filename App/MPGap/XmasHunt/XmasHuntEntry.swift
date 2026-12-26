@@ -196,17 +196,20 @@ struct XmasHuntEntrySection<Value: Hashable>: View {
     let isLive: (() async -> Bool)?
     let homeValue: Value
     let topicValue: (Int) -> Value
-    @State private var live = false
+    /// nil until the season check has answered.
+    @State private var live: Bool?
     @State private var resume: (record: XmasResumeRecord, city: String, route: String)?
     @Environment(\.locale) private var locale
     private let catalog = XmasHuntCatalogSource.bundled()
 
     var body: some View {
-        Group {
-            if live, let catalog {
+        if let catalog, let isLive {
+            if live == true {
                 Section {
                     NavigationLink(value: homeValue) { entryRow(catalog) }
                         .accessibilityIdentifier("xmasHunt.entry")
+                        // Read again on the way back from a run, so 继续 / 再看一遍 is current.
+                        .onAppear { readResume() }
                     if let resume {
                         NavigationLink(value: topicValue(resume.record.topicID)) {
                             Label {
@@ -220,13 +223,27 @@ struct XmasHuntEntrySection<Value: Hashable>: View {
                         .accessibilityIdentifier("xmasHunt.entry.resume")
                     }
                 }
+            } else if live == nil {
+                // The check hangs on this row: SwiftUI runs no `.task` on a view that draws nothing.
+                Section {
+                    entryRow(catalog)
+                        .redacted(reason: .placeholder)
+                        .cySkeletonShimmer()
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("nativeR2.mapHome.loading"))
+                        .accessibilityIdentifier("xmasHunt.entry.loading")
+                        .task {
+                            let answer = await isLive()
+                            guard !Task.isCancelled else { return }
+                            live = answer
+                        }
+                }
             }
         }
-        .task {
-            resume = XmasResumeStore(account: account).row(in: catalog?.localized(for: locale))
-            guard catalog != nil else { return }
-            live = await isLive?() ?? false
-        }
+    }
+
+    private func readResume() {
+        resume = XmasResumeStore(account: account).row(in: catalog?.localized(for: locale))
     }
 
     private func entryRow(_ catalog: XmasHuntCatalog) -> some View {

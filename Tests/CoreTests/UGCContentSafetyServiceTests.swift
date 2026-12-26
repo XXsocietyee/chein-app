@@ -609,4 +609,54 @@ final class UGCContentSafetyServiceTests: XCTestCase {
             XCTAssertEqual(error, .serverRejected("down"))
         }
     }
+
+    /// u3 allin5 safety: a report, block or unblock that got no readable answer is neither done nor refused.
+    func testReportBlockAndUnblockWithoutAReadableAnswerAreNotConfirmed() async throws {
+        let picked = reason()
+        let noAnswers: [(String, Int)] = [
+            (#"{"code":500,"msg":"busy"}"#, 503), ("<html>bad gateway</html>", 502),
+            ("<html>ok</html>", 200), (#"{"msg":"ok"}"#, 200), ("", 200)
+        ]
+        for (body, status) in noAnswers {
+            let transport = UGCRecordingTransport(body, status: status)
+            let api = try service(transport)
+            do {
+                _ = try await api.submitReport(target: .community(targetType: .content, targetID: 4), reason: picked,
+                                               details: "", policyVersion: "POLICY-9", token: token)
+                XCTFail("report \(status) \(body) must not count as done")
+            } catch let error as UGCContentSafetyError {
+                XCTAssertEqual(error, .notConfirmed)
+            }
+            do {
+                try await api.blockUser(targetMemberID: 9, token: token)
+                XCTFail("block \(status) \(body) must not count as done")
+            } catch let error as UGCContentSafetyError {
+                XCTAssertEqual(error, .notConfirmed)
+            }
+            do {
+                try await api.unblockUser(targetMemberID: 9, token: token)
+                XCTFail("unblock \(status) \(body) must not count as done")
+            } catch let error as UGCContentSafetyError {
+                XCTAssertEqual(error, .notConfirmed)
+            }
+            XCTAssertEqual(transport.requests.count, 3, "one request for each tap, never a retry")
+        }
+
+        let expired = UGCRecordingTransport(#"{"code":401,"msg":"登录已过期"}"#)
+        do {
+            _ = try await service(expired).submitReport(target: .topic(id: 3), reason: picked, details: "",
+                                                        policyVersion: "POLICY-9", token: token)
+            XCTFail("401 is signed out")
+        } catch let error as UGCContentSafetyError {
+            XCTAssertEqual(error, .signedOut)
+        }
+
+        let refused = UGCRecordingTransport(#"{"code":500,"msg":"您已举报过该内容"}"#)
+        do {
+            try await service(refused).blockUser(targetMemberID: 9, token: token)
+            XCTFail("a refusal in the body stays a refusal")
+        } catch let error as UGCContentSafetyError {
+            XCTAssertEqual(error, .serverRejected("您已举报过该内容"))
+        }
+    }
 }

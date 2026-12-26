@@ -64,7 +64,7 @@ class L11OfficialKickerTests(unittest.TestCase):
     def test_kicker_is_official_and_category_city_in_meta(self):
         src = LIVE.read_text(encoding='utf-8')
         # Moved for native audit 1224 #15: the kicker call now also passes stacksAtAccessibilitySize; the words are the same.
-        self.assertIn('words: [t("城瘾官方", "Chein official")] + [event.category].compactMap { $0 },\n                          stacksAtAccessibilitySize: true)', src)
+        self.assertIn('words: [t("城瘾官方", "Chein official")] + [L11LiveCategory.text(event.category, lang)].compactMap { $0 },\n                          stacksAtAccessibilitySize: true)', src)
         self.assertNotIn('[event.city].compactMap', src)
         # Moved for ui/u3-menus-pins-1224 (batch 29, point 3): the city keeps its pin, now the kit's drop pin.
         self.assertIn('CheinPin(style: .subhead).foregroundStyle(CheinPaper.ink2)', src)
