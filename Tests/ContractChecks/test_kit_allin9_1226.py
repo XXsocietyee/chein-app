@@ -230,5 +230,13 @@ class ReduceMotion(unittest.TestCase):
                       part("CheinDesign/CheinFormKit.swift", "public struct CheinTextField<"))
 
 
+class SharedEnglish(unittest.TestCase):
+    def test_one_word_per_term(self):
+        kit = "".join(path.read_text(encoding="utf-8") for folder in ("CheinDesign", "CheinAssets", "CheinRoute")
+                      for path in sorted((SOURCES / folder).glob("*.swift")))
+        self.assertNotIn("mobile number", kit)
+        self.assertIn('zh: "手机号", en: "Phone number"', kit)
+
+
 if __name__ == "__main__":
     unittest.main()

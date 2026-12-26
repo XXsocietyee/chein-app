@@ -56,7 +56,7 @@ public struct CheinFieldRule: Sendable {
 
         fileprivate var message: CheinCopy {
             switch self {
-            case .mobile: CheinCopy(zh: "请输入 11 位手机号", en: "Enter an 11-digit mobile number")
+            case .mobile: CheinCopy(zh: "请输入 11 位手机号", en: "Enter an 11-digit phone number")
             case .digits: CheinCopy(zh: "只能填数字", en: "Digits only")
             case .amount: CheinCopy(zh: "金额格式不对", en: "Check the amount")
             case .taxID: CheinCopy(zh: "税号为 15–20 位数字或大写字母", en: "Tax ID is 15–20 digits or capital letters")
