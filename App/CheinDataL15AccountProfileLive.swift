@@ -195,7 +195,12 @@ import SwiftUI
         guard let session, accountID != nil else { return .failed(message: "signed-out") }
         let coordinator: ProfileEditCoordinator = session.profileEditCoordinator
         guard coordinator.isConfigured else { return .failed(message: "unavailable") }
+        let open: Bool = coordinator.isLocked
         let fresh: Bool = await coordinator.load()
+        if open, !coordinator.isLocked, coordinator.messageKey != "profile.edit.saveFailed" {
+            // This read shows the save whose answer never came: its photos are saved and wait no longer.
+            retireMedia()
+        }
         guard fresh, let snapshot = coordinator.snapshot, snapshot.id == accountID else { return .failed(message: "load") }
         let phone: String
         switch snapshot.phoneDisplay {

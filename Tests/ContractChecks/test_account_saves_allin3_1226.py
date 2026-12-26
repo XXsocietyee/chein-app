@@ -49,6 +49,13 @@ class UnsavedPhotosGoOutAgain(unittest.TestCase):
         self.assertIn('messageKey != "profile.edit.saveFailed" {\n                retireMedia()', send)
         self.assertLess(send.index('load(resendsPhotos: true)'), send.index('saveWithPhotos('))
 
+    def test_a_read_that_shows_the_save_ends_the_wait_of_its_photos(self):
+        # The page showed them as waiting, and each 保存 was refused: they belong to the profile before the save.
+        load = body(self.live, 'private func readProfile(')
+        self.assertLess(load.index('let open: Bool = coordinator.isLocked'), load.index('await coordinator.load()'))
+        self.assertIn('if open, !coordinator.isLocked, coordinator.messageKey != "profile.edit.saveFailed" {', load)
+        self.assertLess(load.index('retireMedia()'), load.index('guard fresh, let snapshot'))
+
     def test_photos_of_another_profile_are_given_up_and_said_so(self):
         send = body(self.live, 'private func sendProfile(')
         self.assertIn('retireMedia()\n                return .notSent', send)
