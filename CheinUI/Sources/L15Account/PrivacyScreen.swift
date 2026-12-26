@@ -539,9 +539,9 @@ struct PrivacyScreen: View {
                 // `M.rcell` without a tint: the neutral 40 pt rounded well.
                 Image(systemName: "point.topleft.down.curvedto.point.bottomright.up")
                     .font(.chein(.body, weight: .semibold))
-                    .cheinBarText()
                     .foregroundStyle(CheinColor.textPrimary)
                     .accessibilityHidden(true)
+                    .cheinBarText()
                     .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
                     .background(CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
