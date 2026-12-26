@@ -386,6 +386,7 @@ struct StampCameraPage: View {
     @State private var shooting = false
     @State private var shotTask: Task<Void, Never>?
     @State private var saveTask: Task<Void, Never>?
+    @State private var liveSave = L05StampSave()
     /// Live only: the photo taken with the system camera, the camera sheet, and why the camera cannot open.
     @State private var photo: L05JourneyShot?
     @State private var picking = false
@@ -446,6 +447,7 @@ struct StampCameraPage: View {
         }
         .l05PopAsk($ask)
         .onAppear {
+            liveSave.onScreen = true
             startSway()
             checkLive()
             if state == "saving" { armSave() }
@@ -465,6 +467,7 @@ struct StampCameraPage: View {
             armSave()
         }
         .onDisappear {
+            liveSave.onScreen = false
             shotTask?.cancel()
             saveTask?.cancel()
         }
@@ -705,17 +708,23 @@ struct StampCameraPage: View {
     private func armSave() {
         saveTask?.cancel()
         if let data = L05JourneyLive.data {
+            // One send at a time: coming back to the page while the stamp is being sent does not send it again.
+            guard !liveSave.running else { return }
             guard let photo else {
                 state = "normal"
                 return
             }
-            saveTask = Task { @MainActor in
+            liveSave.running = true
+            // Not held in `saveTask`: an upload cut off half-way stays unknown in the app's journal and locks the
+            // stamp camera, so leaving the page lets it finish.
+            Task { @MainActor in
                 let result = await data.l05SaveStamp(jpeg: photo.jpeg, caption: "")
-                guard !Task.isCancelled, state == "saving" else { return }
+                liveSave.running = false
                 switch result {
                 case .saved:
                     l05.notice(CheinCopy(zh: "已存入集邮册", en: "Saved to stamp album"))
-                    l05.back()
+                    // The player may have left already: then there is no page of ours to close.
+                    if liveSave.onScreen { l05.back() } else { state = "normal" }
                 case .failed:
                     state = "save-error"
                 case .unavailable:
@@ -732,6 +741,12 @@ struct StampCameraPage: View {
             l05.back()
         }
     }
+}
+
+/// The live save of the stamp camera: it outlives the page, so a redraw or a return never starts a second one.
+private final class L05StampSave {
+    var running = false
+    var onScreen = true
 }
 
 /// Presents the system camera on iOS; nothing elsewhere (the page keeps its prototype shutter).
