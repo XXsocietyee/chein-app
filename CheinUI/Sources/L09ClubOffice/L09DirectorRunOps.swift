@@ -145,6 +145,8 @@ public enum L09DirRunOutcome: Sendable, Equatable {
     case unclear
     /// The run changed since the form opened (another revision, epoch or offer): nothing was sent.
     case changed
+    /// The check before sending could not reach the server: nothing was sent.
+    case offline
     case invalid(L09DirRunInvalid)
     /// Not available any more (signed out, the build or the server closed it): nothing was sent.
     case unavailable
@@ -277,9 +279,23 @@ enum L09DirRunPlan {
 
     /// The form can be sent: every text field filled within its limit and every picker chosen (toggles are optional;
     /// the provider checks the rest and answers `.invalid` without sending).
+    /// A target form (确认到达) names a task or an item with its key, never both: those three are checked together.
     static func complete(_ fields: [L09DirRunField], draft: [String: String]) -> Bool {
-        fields.allSatisfy { (field: L09DirRunField) -> Bool in
+        let targetForm: Bool = fields.contains { (field: L09DirRunField) -> Bool in field.id == "operationKind" }
+        func filled(_ key: String) -> Bool {
+            !(draft[key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        if targetForm {
+            let quest: Bool = filled("questKey")
+            let item: Bool = filled("operationKind") && filled("operationKey")
+            let clean: Bool = quest ? !filled("operationKind") && !filled("operationKey") : item
+            guard clean else { return false }
+        }
+        return fields.allSatisfy { (field: L09DirRunField) -> Bool in
             let value = (draft[field.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if targetForm, ["questKey", "operationKind", "operationKey"].contains(field.id) {
+                return value.count <= field.limit
+            }
             switch field.kind {
             case .toggle: return true
             case .text: return !value.isEmpty && value.count <= field.limit
@@ -315,6 +331,8 @@ enum L09DirRunPlan {
             return (CheinCopy(zh: "结果未确认，已重新读取", en: "Outcome unknown. Read again before retrying"), .warning)
         case .changed:
             return (CheinCopy(zh: "场次已更新，请重试", en: "The session changed. Try again"), .warning)
+        case .offline:
+            return (CheinCopy(zh: "网络连接失败，未发送", en: "Network error. Nothing was sent"), .warning)
         case .invalid:
             return nil
         case .unavailable:
