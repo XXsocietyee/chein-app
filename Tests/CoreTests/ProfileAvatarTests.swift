@@ -382,7 +382,7 @@ import FoundationNetworking
         await h.coordinator.prepare(h.draft, avatarValidity: .init(current: { h.owner }))
         await h.coordinator.save(try XCTUnwrap(h.coordinator.confirmation))
         await h.coordinator.load(); XCTAssertTrue(h.coordinator.isLocked)
-        await h.coordinator.load(resendsUploads: true)
+        await h.coordinator.load(resendsPhotos: true)
         XCTAssertFalse(h.coordinator.isLocked); XCTAssertEqual(h.coordinator.messageKey, "profile.edit.saveFailed")
         XCTAssertEqual(h.save.forwarded.count, 1)
     }

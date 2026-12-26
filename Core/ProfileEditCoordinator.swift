@@ -110,10 +110,10 @@ public final class ProfileEditCoordinator {
     }
     /// True only when this invocation publishes a fresh, same-session snapshot.
     /// A retained snapshot after an error must never be mistaken for a successful reload.
-    @discardableResult public func load() async -> Bool { await load(resendsUploads: false) }
-    /// It also settles a save without an answer. `resendsUploads`: the caller keeps the staged photos and offers them
-    /// again. Without it a save with photos that is not on the server stays locked, so that no photo is lost silently.
-    @discardableResult public func load(resendsUploads: Bool) async -> Bool {
+    @discardableResult public func load() async -> Bool { await load(resendsPhotos: false) }
+    /// It also settles a save without an answer. `resendsPhotos`: the caller keeps the staged photos and photo removals
+    /// and offers them again. Without it such a save that is not on the server stays locked, so none is lost silently.
+    @discardableResult public func load(resendsPhotos: Bool) async -> Bool {
         savedReturn = nil
         synchronizeSession()
         guard !isBusy, let expected = session else { return false }
@@ -125,7 +125,7 @@ public final class ProfileEditCoordinator {
             guard active(expected, request) else { return false }
             snapshot = value
             acknowledgeShown(value)
-            if !reconcile(value) { releaseUnsaved(value, resendsUploads: resendsUploads) }
+            if !reconcile(value) { releaseUnsaved(value, resendsPhotos: resendsPhotos) }
             return true
         } catch {
             guard active(expected, request) else { return false }
@@ -274,9 +274,10 @@ public final class ProfileEditCoordinator {
     /// A later read without the new values: the save is over and is not there, so the player may save again. The read right
     /// after the save does not come here, the server may still be working. Every save replaces the whole profile, so a
     /// second one never doubles anything.
-    private func releaseUnsaved(_ value: ProfileEditSnapshot, resendsUploads: Bool) {
-        guard let unresolved = pending[value.id], unresolved.ended,
-              unresolved.acknowledged || resendsUploads || !unresolved.payload.carriesUpload else { return }
+    private func releaseUnsaved(_ value: ProfileEditSnapshot, resendsPhotos: Bool) {
+        guard let unresolved = pending[value.id], unresolved.ended else { return }
+        let photos = unresolved.payload.carriesUpload || unresolved.payload.removesContactQR || unresolved.payload.changesCasePictures
+        guard unresolved.acknowledged || resendsPhotos || !photos else { return }
         pending[value.id] = nil
         messageKey = unresolved.acknowledged ? "profile.edit.changed" : "profile.edit.saveFailed"
     }

@@ -134,6 +134,13 @@ import XCTest
         await model.requestReload(); XCTAssertFalse(model.coordinator.isLocked); XCTAssertEqual(model.coordinator.messageKey, "profile.edit.saved")
         model.beginTextEdit(.contactQR); XCTAssertNotNil(model.textEdit); XCTAssertEqual(source.saves, 1)
     }
+    /// Not on the server and not offered again: the lock says so, instead of a removal that is lost silently.
+    func testUnsavedRemovalStaysLockedUntilItIsOfferedAgain() async throws {
+        let (model, source, _) = try await harness(); XCTAssertTrue(model.confirmContactQR(try open(model), remove: true)); await model.prepare()
+        source.unknown = true; await model.save(try XCTUnwrap(model.confirmation))
+        await model.coordinator.load(); XCTAssertTrue(model.coordinator.isLocked)
+        await model.coordinator.load(resendsPhotos: true); XCTAssertFalse(model.coordinator.isLocked); XCTAssertEqual(source.saves, 1)
+    }
     func testRejectedRemovalAndFailedRefreshKeepTheProposal() async throws {
         let (model, source, _) = try await harness(); XCTAssertTrue(model.confirmContactQR(try open(model), remove: true)); await model.prepare()
         source.rejected = true; await model.save(try XCTUnwrap(model.confirmation)); XCTAssertTrue(model.draft.removesContactQR)

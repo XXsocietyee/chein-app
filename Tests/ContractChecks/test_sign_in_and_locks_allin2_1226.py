@@ -83,7 +83,7 @@ class ProfileLocks(unittest.TestCase):
         self.assertIn('unresolved.ended', release)
         # The read right after the save may be too early to say "not saved": only `load` may.
         self.assertEqual(source.count('releaseUnsaved('), 2)
-        self.assertIn('releaseUnsaved(value', between(source, 'public func load(resendsUploads: Bool)', '\n    }\n'))
+        self.assertIn('releaseUnsaved(value', between(source, 'public func load(resendsPhotos: Bool)', '\n    }\n'))
 
 
 class PhoneLinkGate(unittest.TestCase):
