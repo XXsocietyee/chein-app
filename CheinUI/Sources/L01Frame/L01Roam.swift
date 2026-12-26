@@ -103,11 +103,13 @@ struct RoamPage: View {
             live = nil
             return true
         }
-        liveSignedIn = provider.l01IsSignedIn
+        // While the saved sign-in is still being confirmed nobody is a guest yet; `l01Roam` waits for it.
+        liveSignedIn = provider.l01IsSignedIn || !provider.l01HomeReady
         walkUnfinished = provider.l01WalkUnfinished
         if live == nil { live = .loading }
         passportReading = liveSignedIn && livePassport == nil && !passportFailed
         let result = await provider.l01Roam()
+        if !Task.isCancelled { liveSignedIn = provider.l01IsSignedIn }
         var passportResult: CheinLoad<L01LivePassport> = .empty
         if liveSignedIn { passportResult = await provider.l01Passport() }
         // Cancelled (page left): nothing to say.

@@ -72,6 +72,14 @@ class SavedSignIn(unittest.TestCase):
         self.assertIn("waits < 140", wait)
         self.assertIn("        confirming = false\n", wait)
 
+    def test_the_passport_is_no_guest_page_meanwhile(self):
+        load = part(frame("L01Roam.swift"), "private func load(", "private static func failed<Value>")
+        early = "liveSignedIn = provider.l01IsSignedIn || !provider.l01HomeReady"
+        late = "if !Task.isCancelled { liveSignedIn = provider.l01IsSignedIn }"
+        self.assertLess(load.index(early), load.index("await provider.l01Roam()"))
+        self.assertLess(load.index("await provider.l01Roam()"), load.index(late))
+        self.assertLess(load.index(late), load.index("await provider.l01Passport()"))
+
 
 if __name__ == "__main__":
     unittest.main()
