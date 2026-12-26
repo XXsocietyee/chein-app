@@ -417,10 +417,12 @@ struct L17MyProjects: View {
         }
         guard !writing else { return true }
         writing = true
+        // The list of the tapped row, also when another tab is open by the time the answer comes.
+        let writeTab: Int = tab
         Task {
             let result: L17LiveWriteResult = await provider.l17ProjectAction(action)
             // Never a local edit: the list is read again after every answer, and the message waits for that read.
-            let rows: [L17LiveProject]? = await reread(tab)
+            let rows: [L17LiveProject]? = await reread(writeTab)
             let check: L17ProjWrite.Reread = L17ProjWrite.check(rows, prefix: prefix, laneID: projectID)
             session.report(L17ProjWrite.verdict(result, reread: check, done: L17ProjWrite.doneCopy(prefix)))
             writing = false
