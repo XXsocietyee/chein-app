@@ -117,5 +117,21 @@ class U3AllIn4Refund1226Figures(unittest.TestCase):
             self.assertIn('func ' + name + '()', t)
 
 
+class U3AllIn4Refund1226Unsettled(unittest.TestCase):
+    """A refund answer with INTERNAL_ERROR, UPSTREAM_UNAVAILABLE or retryable is unknown, never refused."""
+
+    def test_unsettled_is_checked_before_the_refusal(self):
+        s = read('Core/OrderLifecycleProduction.swift')
+        send = between(s, 'let (data, status) = try await guarded.send(request)', 'return data')
+        self.assertLess(send.index('let unsettled = Self.unsettled(in: data) { throw unsettled }'),
+                        send.index('let refusal = Self.refusal(in: data) { throw refusal }'))
+        helper = between(s, 'static func unsettled(in data: Data) -> OrderLifecycleUnsettledAnswer? {', '\n    }\n')
+        for word in ['"INTERNAL_ERROR"', '"UPSTREAM_UNAVAILABLE"', 'envelope.retryable == true', 'envelope.code != 200']:
+            self.assertIn(word, helper)
+        self.assertNotIn('OrderLifecycleFailure', helper)
+        t = read('Tests/CoreTests/OrderLifecycleProductionTests.swift')
+        self.assertIn('func testUnsettledRefundAnswerIsUnknownAndKeepsTheLock()', t)
+
+
 if __name__ == '__main__':
     unittest.main()

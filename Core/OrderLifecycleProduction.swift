@@ -160,6 +160,13 @@ public extension OrderLifecycleJournaling {
     }
 }
 
+/// The server answered a refund without settling it (`errorCode` INTERNAL_ERROR, UPSTREAM_UNAVAILABLE or `retryable`).
+/// Never a refusal: the lock is kept like a request without an answer.
+public struct OrderLifecycleUnsettledAnswer: Error, Equatable {
+    public let code: Int
+    public let message: String?
+}
+
 public enum OrderLifecycleProductionResult {
     case cancellation(OrderCancellationResponse, readback: OrderLifecycleDetail?)
     case payment(PaymentProviderReturnFlow)
@@ -333,6 +340,7 @@ public enum OrderLifecycleProductionResult {
         // The answer is in. A clear refusal (HTTP 200 with another code) is read even when the player has left the
         // page meanwhile, so a refused cancel can still be read back and freed; another account never reads it.
         guard current() == captured else { throw OrderLifecycleFailure.stale }
+        if (200..<300).contains(status), review.action == .refund, let unsettled = Self.unsettled(in: data) { throw unsettled }
         if (200..<300).contains(status), let refusal = Self.refusal(in: data) { throw refusal }
         try check(review, visible: visible)
         if status == 401 { throw APIError.unauthorized }
@@ -351,6 +359,15 @@ public enum OrderLifecycleProductionResult {
         guard let envelope = try? JSONDecoder().decode(Status.self, from: data) else { return nil }
         if envelope.code == 200 || envelope.code == 401 || envelope.code == 403 { return nil }
         return OrderLifecycleFailure.response(code: envelope.code, message: envelope.msg)
+    }
+    /// A refund answer that is not a clear refusal (review 12-26): another code than 200 with `errorCode`
+    /// INTERNAL_ERROR or UPSTREAM_UNAVAILABLE, or `retryable` true. The server may still be refunding, so it is
+    /// not confirmed: the lock stays and the page says 结果未知. Nil for every other answer.
+    static func unsettled(in data: Data) -> OrderLifecycleUnsettledAnswer? {
+        struct Status: Decodable { let code: Int; let msg: String?; let errorCode: String?; let retryable: Bool? }
+        guard let envelope = try? JSONDecoder().decode(Status.self, from: data), envelope.code != 200 else { return nil }
+        let open = envelope.errorCode == "INTERNAL_ERROR" || envelope.errorCode == "UPSTREAM_UNAVAILABLE" || envelope.retryable == true
+        return open ? OrderLifecycleUnsettledAnswer(code: envelope.code, message: envelope.msg) : nil
     }
     private func validateForm(_ request: URLRequest, path: String, id: Int) throws {
         let prefix = "multipart/form-data; boundary="

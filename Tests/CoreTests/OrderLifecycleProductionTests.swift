@@ -632,6 +632,30 @@ import FoundationNetworking
         XCTAssertNil(try value("\"20\"").cashRefundAmount)
         XCTAssertEqual(try value("null").cashRefundStatus, "SUCCESS")
     }
+    // Sent: one cancel-refund. Came back: HTTP 200 with code 500 and errorCode INTERNAL_ERROR, UPSTREAM_UNAVAILABLE or
+    // retryable true. The server may still refund, so it is not a refusal: the lock stays, nothing is sent again.
+    func testUnsettledRefundAnswerIsUnknownAndKeepsTheLock() async throws {
+        defer { ReleaseMoneyWriteSwitch.testDerivation = nil }
+        ReleaseMoneyWriteSwitch.testDerivation = { $0 == .refund }
+        for body in [#"{"code":500,"msg":"退款服务繁忙","errorCode":"INTERNAL_ERROR"}"#,
+                     #"{"code":500,"msg":"微信退款暂不可用","errorCode":"UPSTREAM_UNAVAILABLE"}"#,
+                     #"{"code":500,"msg":"请稍后再试","retryable":true}"#] {
+            let harness = try paidHarness(); defer { harness.cleanup() }
+            harness.http.response = body
+            let coordinator = harness.coordinator
+            await coordinator.load(id: 77); coordinator.prepare(.refund, orderID: 77)
+            let review = try XCTUnwrap(coordinator.review)
+            await coordinator.confirm(reviewID: review.id)
+            XCTAssertFalse(coordinator.wasRefusedByServer)
+            XCTAssertNil(coordinator.serverMessage)
+            XCTAssertEqual(coordinator.attempt(orderID: 77), .outcomeUnknown(localAttemptID: review.localAttemptID))
+            await coordinator.load(id: 77); coordinator.prepare(.refund, orderID: 77)
+            XCTAssertNil(coordinator.review)
+            XCTAssertEqual(harness.http.mutations, 1)
+        }
+        XCTAssertNil(OrderLifecycleProductionDispatcher.unsettled(in: Data(#"{"code":500,"msg":"已超过退款时间","errorCode":"BUSINESS_REJECTED","retryable":false}"#.utf8)))
+        XCTAssertNil(OrderLifecycleProductionDispatcher.unsettled(in: Data(#"{"code":200,"retryable":true}"#.utf8)))
+    }
     func testJournalNeverFreesAPaymentLock() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
