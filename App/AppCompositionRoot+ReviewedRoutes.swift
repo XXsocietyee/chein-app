@@ -159,7 +159,7 @@ enum ReviewedCommentRoute: Equatable {
         guard request.httpMethod == "POST", request.httpBodyStream == nil,
               request.value(forHTTPHeaderField: "Accept") == "application/json",
               request.value(forHTTPHeaderField: "Authorization") == token,
-              let url = request.url, sameOrigin(url, baseURL),
+              let url = request.url, ReviewedOrientOfficialRoute.sameOrigin(url, baseURL),
               let type = request.value(forHTTPHeaderField: "Content-Type"),
               let body = request.httpBody, body.count <= 32_768 else { return nil }
         func exact(_ path: String) -> Bool { url.absoluteString == baseURL.appendingPathComponent(path).absoluteString }
