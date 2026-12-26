@@ -113,5 +113,16 @@ class SearchMapCategory(unittest.TestCase):
         self.assertIn('if result.activityFailure != nil && (result.nodeFailure != nil || activitiesOnly) { return .failed(message: "unavailable") }', body)
 
 
+
+class NoticeDates(unittest.TestCase):
+    """An English inbox date of an earlier year is written the English way."""
+
+    def test_earlier_year_per_language(self):
+        live = strip_comments(read(APP / 'CheinDataL02DiscoverSocialLive.swift'))
+        text = between(live, 'static func text(_ date: Date, english: Bool', 'func savedNodes()')
+        self.assertIn('clock.dateFormat = english ? "MMM d, yyyy" : "yyyy/M/d"', text)
+        self.assertNotIn('clock.dateFormat = "yyyy/M/d"', text)
+
+
 if __name__ == '__main__':
     unittest.main()
