@@ -710,27 +710,14 @@ import L11Checkout
 
         let old = try JSONDecoder().decode(OfficialEvent.self, from: Data(#"{"id":9,"title":"旧活动","status":3,"signed":true,"missions":[{"missionCode":"a","title":"任务"}]}"#.utf8))
         let oldLive = L11CheckoutLive.official(old, signedIn: true, merchant: false, canSignUp: true, locale: zh)
-        XCTAssertEqual(oldLive.next, .complete)
+        // The server refuses every 完成任务 of an old event, so no button is offered.
+        XCTAssertNil(oldLive.next)
         XCTAssertFalse(oldLive.hasAttendance)
         XCTAssertTrue(oldLive.missions.allSatisfy { $0.kind == .plain })
         let oldRoam = try JSONDecoder().decode(OfficialEvent.self, from: Data(#"{"id":9,"title":"旧活动","status":3,"signed":true,"roamEnabled":true}"#.utf8))
         XCTAssertEqual(L11CheckoutLive.official(oldRoam, signedIn: true, merchant: false, canSignUp: true, locale: zh).next, .roam(light: true))
         let paused = try v2Event(#","status":3,"signed":true,"paused":true"#)
         XCTAssertNil(L11CheckoutLive.official(paused, signedIn: true, merchant: false, canSignUp: true, locale: zh).next)
-    }
-
-    /// 去探索 · 完成任务: the server's refusal keeps its sentence; 401 is signed out; no answer is not confirmed.
-    func testOldEventCompleteKeepsTheFourResults() {
-        func result(_ body: String, _ status: Int) -> L11LiveWriteResult { L11CheckoutLive.completeResult(data: Data(body.utf8), status: status) }
-        XCTAssertEqual(result(#"{"code":200,"msg":"操作成功"}"#, 200), .done)
-        // OfficialEventServiceImpl.completeTask → AjaxResult.error: code 500 inside HTTP 200, the server's sentence.
-        XCTAssertEqual(result(#"{"code":500,"msg":"请完成对应任务后自动验证；旧版活动请联系主办方处理"}"#, 200),
-                       .refused("请完成对应任务后自动验证；旧版活动请联系主办方处理"))
-        XCTAssertEqual(result(#"{"code":500}"#, 200), .refused(nil))
-        XCTAssertEqual(result(#"{"code":401,"msg":"请先登录"}"#, 200), .signedOut)
-        XCTAssertEqual(result("", 401), .signedOut)
-        XCTAssertEqual(result("<html>", 502), .unconfirmed)
-        XCTAssertEqual(result("not json", 200), .unconfirmed)
     }
 
     /// 集合与联系 / 到场签到 from the attendance read; a command without a receipt is not confirmed.

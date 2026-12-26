@@ -5,7 +5,7 @@
 2. official-detail: a task tap opens the roam with the event and task, or its bound theme (MP onMissionTap); the dock
    offers the signed-up player's next step (MP _cta).
 3. Attendance: meeting point with the shared map sheet, call the host after asking, show / retry / change my code.
-4. 去探索 · 完成任务 of an old event sends `POST api/official/events/{id}/complete` once and shows the server's answer.
+4. 去探索 · 完成任务 of an old event is not offered: the server refuses every `complete`.
 6. QA-508: after the cancel of a free event the host reads how many sign-ups were cancelled, not a refund line.
 """
 import pathlib
@@ -97,26 +97,18 @@ class OfficialAttendance(unittest.TestCase):
 
 
 class OldEventComplete(unittest.TestCase):
-    def test_one_request_and_four_results(self):
-        page = read("CheinUI/Sources/L11Checkout/L11LiveDetail.swift")
-        complete = block(page, "private func complete(_ event: L11LiveOfficialEvent) {", "\n    }\n")
-        self.assertIn("guard !completing else { return }", complete)
-        for case in ("case .done:", "case .refused(let sentence):", "case .unconfirmed:", "case .signedOut:"):
-            self.assertIn(case, complete)
-        live = read("App/CheinDataL11CheckoutLive.swift")
-        result = block(live, "static func completeResult(", "\n    }\n")
-        self.assertIn("if status == 401 { return .signedOut }", result)
-        self.assertIn("guard (200..<500).contains(status)", result)
+    def test_no_button_and_no_route_for_a_call_the_server_always_refuses(self):
+        self.assertIn("case .explore: return nil", read("App/CheinDataL11CheckoutLive.swift"))
+        self.assertNotIn("LegacyComplete", read("App/ReviewedProductionRoutes.swift") + read("App/AppCompositionRoot.swift"))
 
-    def test_route_admits_exactly_the_bodiless_complete(self):
-        route = block(read("App/ReviewedProductionRoutes.swift"), "enum ReviewedOfficialLegacyCompleteRoute", "\n}\n")
-        self.assertIn('request.httpMethod == "POST", request.httpBody == nil', route)
-        self.assertIn("parts.query == nil", route)
-        self.assertIn('"api/official/events/\\(eventID)/complete"', route)
-        root = read("App/AppCompositionRoot.swift")
-        branch = block(root, "} else if ReviewedOfficialLegacyCompleteRoute.accepts(", "} else if ReviewedSeatClaimPhoneRoute.accepts")
-        for gate in ("deployment.productionGatesEnabled", "deployment.playerWritesEnabled", "captured.isSignedInContentViewer"):
-            self.assertIn(gate, branch)
+
+class CheckInCodeAnswers(unittest.TestCase):
+    def test_answers_stand_in_the_open_sheet(self):
+        section = block(read("CheinUI/Sources/L11Checkout/L11LiveDetail.swift"), "struct L11LiveAttendanceSection: View {", "\n}\n")
+        for name in ("private func claim() {", "private func rotate() {"):
+            body = block(section, name, "\n    }\n")
+            self.assertIn("sheetNote = ", body)
+            self.assertNotIn(" note(", body)
 
 
 class HostCancelFreeEvent(unittest.TestCase):

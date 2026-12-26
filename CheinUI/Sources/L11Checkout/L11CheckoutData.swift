@@ -186,8 +186,6 @@ public enum L11LiveOfficialNext: Sendable, Equatable {
     case roam(light: Bool)
     /// 完成绑定主题后自动同步: the first unfinished bound theme.
     case theme(topicID: String)
-    /// 去探索 · 完成任务 of an old event: `POST api/official/events/{id}/complete`.
-    case complete
 }
 
 /// The player's part of an official event's attendance (MP `event-attendance` player view), read signed in.
@@ -315,8 +313,6 @@ public protocol L11CheckoutData: AnyObject {
     func claimCheckInCode(eventID: String) async -> L11LiveWriteResult
     /// 更换签到码 (`attendance-rotate`): the old code stops working, the check-in record stays.
     func rotateCheckInCode(eventID: String) async -> L11LiveWriteResult
-    /// 去探索 · 完成任务 of an old event (`POST api/official/events/{id}/complete`).
-    func completeOfficialEvent(eventID: String) async -> L11LiveWriteResult
 }
 
 public extension L11CheckoutData {
@@ -328,7 +324,6 @@ public extension L11CheckoutData {
     func officialAttendance(eventID: String) async -> L11LiveAttendanceRead { .absent }
     func claimCheckInCode(eventID: String) async -> L11LiveWriteResult { .unconfirmed }
     func rotateCheckInCode(eventID: String) async -> L11LiveWriteResult { .unconfirmed }
-    func completeOfficialEvent(eventID: String) async -> L11LiveWriteResult { .unconfirmed }
 }
 
 enum L11LiveIDs {

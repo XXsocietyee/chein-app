@@ -296,7 +296,6 @@ private func allIn1226Activity(action: L11LiveAction = .signUp) -> L11LiveActivi
     #expect(L11LiveDetailPage.nextTitle(.roam(light: false)).zh == "去漫游 · 验证到达")
     #expect(L11LiveDetailPage.nextTitle(.roam(light: true)).zh == "去点亮 · 点亮城市")
     #expect(L11LiveDetailPage.nextTitle(.theme(topicID: "7")).zh == "完成绑定主题后自动同步")
-    #expect(L11LiveDetailPage.nextTitle(.complete).zh == "去探索 · 完成任务")
 }
 
 /// A provider without the official services sends nothing and claims nothing: no attendance, writes not confirmed.
@@ -305,5 +304,4 @@ private func allIn1226Activity(action: L11LiveAction = .signUp) -> L11LiveActivi
     #expect(await data.officialAttendance(eventID: "81") == .absent)
     #expect(await data.claimCheckInCode(eventID: "81") == .unconfirmed)
     #expect(await data.rotateCheckInCode(eventID: "81") == .unconfirmed)
-    #expect(await data.completeOfficialEvent(eventID: "81") == .unconfirmed)
 }

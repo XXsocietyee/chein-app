@@ -155,23 +155,6 @@ final class L11CheckoutLive: L11CheckoutData {
         }
     }
 
-    func completeOfficialEvent(eventID: String) async -> L11LiveWriteResult {
-        guard let session, let number = Int(eventID), number > 0,
-              let api = session.regionalConfiguration?.apiConfiguration else { return .unconfirmed }
-        guard session.account != nil, let token = session.token, AuthRequestBuilder.isValidToken(token) else { return .signedOut }
-        var request = URLRequest(url: api.baseURL.appendingPathComponent(ReviewedOfficialLegacyCompleteRoute.path(eventID: number)))
-        request.httpMethod = "POST"
-        request.timeoutInterval = 20
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue(token, forHTTPHeaderField: "Authorization")
-        do {
-            let (data, status) = try await session.compositionTransport.send(request)
-            return Self.completeResult(data: data, status: status)
-        } catch {
-            return .unconfirmed
-        }
-    }
-
     func registration(activityID: String) -> AnyView? {
         guard let session, session.account != nil, let detail = details[activityID] else { return nil }
         return AnyView(SessionRegistrationSheet(activity: detail)
@@ -417,7 +400,8 @@ final class L11CheckoutLive: L11CheckoutData {
         switch event.detailCTA {
         case .roamArrival: return .roam(light: false)
         case .roamLight: return .roam(light: true)
-        case .explore: return .complete
+        // 去探索 · 完成任务 of an old event: the server refuses every call (`OfficialEventServiceImpl.completeTask`), so no button.
+        case .explore: return nil
         case .themeSync:
             let open = event.missions.first { mission in
                 mission.type == "THEME_VERIFIED_FINISH" && mission.complete != true
@@ -464,20 +448,6 @@ final class L11CheckoutLive: L11CheckoutData {
         case .applied: return .done
         case .rejected, .cancelled: return .refused(nonempty(receipt.message))
         }
-    }
-
-    /// `POST api/official/events/{id}/complete` (ApiOfficialEventController `complete`): code 200 is done, another code
-    /// is the server's refusal with its `msg`, 401 is signed out; no answer, HTTP 5xx or an unreadable body stays not
-    /// confirmed. `OfficialEventServiceImpl.completeTask` answers every call with its refusal sentence today.
-    static func completeResult(data: Data, status: Int) -> L11LiveWriteResult {
-        struct Envelope: Decodable { let code: Int?; let msg: String? }
-        if status == 401 { return .signedOut }
-        guard (200..<500).contains(status), let envelope = try? JSONDecoder().decode(Envelope.self, from: data),
-              let code = envelope.code else { return .unconfirmed }
-        if code == 401 { return .signedOut }
-        if code == 200, (200..<300).contains(status) { return .done }
-        // `AjaxResult.error(msg)` is code 500 inside HTTP 200: the server's own refusal, not a lost answer.
-        return .refused(nonempty(envelope.msg))
     }
 
     // MARK: Text

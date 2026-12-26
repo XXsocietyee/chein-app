@@ -124,8 +124,6 @@ struct L11LiveDetailPage: View {
     @State private var waitlistOpened = false
     /// Native audit 1224 #21: the sentence after a failed pull, in the L11 banner; cleared after two seconds.
     @State private var refreshNote: String?
-    /// 去探索 · 完成任务 is on its way: one tap, one request.
-    @State private var completing = false
     @Environment(\.cheinRootTab) private var rootTab
 
     private var isOfficial: Bool { pageID == "official-detail" }
@@ -407,7 +405,7 @@ struct L11LiveDetailPage: View {
     private var dock: some View {
         if isOfficial, case .read(.loaded(let value)) = official, let next = value.next {
             L11Dock {
-                L11DockButton(title: Self.nextTitle(next).text(lang), busy: completing) { runNext(next, in: value) }
+                L11DockButton(title: Self.nextTitle(next).text(lang)) { runNext(next, in: value) }
                     .accessibilityIdentifier("official.next")
             }
         } else if isOfficial, action == L11LiveAction.signIn || action == L11LiveAction.signUp {
@@ -426,7 +424,6 @@ struct L11LiveDetailPage: View {
         switch next {
         case .roam(let light): return light ? CheinCopy(zh: "去点亮 · 点亮城市", en: "Light up the city") : CheinCopy(zh: "去漫游 · 验证到达", en: "Roam to verify arrival")
         case .theme: return CheinCopy(zh: "完成绑定主题后自动同步", en: "Finish the linked theme")
-        case .complete: return CheinCopy(zh: "去探索 · 完成任务", en: "Explore · finish the task")
         }
     }
 
@@ -456,29 +453,6 @@ struct L11LiveDetailPage: View {
         switch next {
         case .roam: openRoam(event, missionCode: nil)
         case .theme(let topicID): go(L11Dest("topic-detail", params: ["id": topicID]))
-        case .complete: complete(event)
-        }
-    }
-
-    /// MP `doComplete` (index.js:618-640): one request; the server's answer decides, and the event is read again.
-    private func complete(_ event: L11LiveOfficialEvent) {
-        guard !completing else { return }
-        completing = true
-        Task {
-            let result = await data.completeOfficialEvent(eventID: event.id)
-            switch result {
-            case .done:
-                refreshNote = t("已完成", "Done")
-                _ = await refreshOfficial()
-            case .refused(let sentence):
-                refreshNote = L11ServerSentence.shown(sentence, lang, zh: "暂时无法完成", en: "This can’t be completed right now")
-            case .unconfirmed:
-                refreshNote = t("结果未确认，已重新读取", "Not confirmed yet; reloaded")
-                _ = await refreshOfficial()
-            case .signedOut:
-                go(L11Dest("login"))
-            }
-            completing = false
         }
     }
 
@@ -871,6 +845,8 @@ struct L11LiveAttendanceSection: View {
     @State private var rotateAsk = false
     /// The last claim had no answer or was refused: the sheet offers 轻点重试 instead of waiting.
     @State private var codeMissing = false
+    /// The answer to 轻点重试 or 更换签到码, under the code while the sheet is open.
+    @State private var sheetNote: String?
 
     private var attendance: L11LiveAttendance? {
         if case .loaded(let value)? = read { return value }
@@ -1000,6 +976,16 @@ struct L11LiveAttendanceSection: View {
                         codePicture
                     }
                     .padding(.horizontal, CheinSpace.side)
+                    if let sheetNote {
+                        Text(sheetNote)
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinPaper.ink2)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.top, 14)
+                            .accessibilityIdentifier("official.code-note")
+                    }
                     CheinPaperList(side: CheinSpace.side) {
                         if codeMissing && attendance?.codePicture == nil {
                             CheinPaperRow(t("签到码没加载成功 · 轻点重试", "The code didn’t load · Tap to retry"), chevron: false,
@@ -1079,6 +1065,7 @@ struct L11LiveAttendanceSection: View {
     }
 
     private func showCode() {
+        sheetNote = nil
         codeOpen = true
         if attendance?.hasCode != true { claim() }
     }
@@ -1093,6 +1080,7 @@ struct L11LiveAttendanceSection: View {
     private func claim() {
         guard !busy else { return }
         busy = true
+        sheetNote = nil
         codeMissing = false
         Task {
             let result = await data.claimCheckInCode(eventID: eventID)
@@ -1102,7 +1090,7 @@ struct L11LiveAttendanceSection: View {
             case .done: codeMissing = attendance?.codePicture == nil
             case .refused(let sentence):
                 codeMissing = true
-                note(L11ServerSentence.shown(sentence, lang, zh: "暂时无法领取签到码", en: "The code isn’t available right now"))
+                sheetNote = L11ServerSentence.shown(sentence, lang, zh: "暂时无法领取签到码", en: "The code isn’t available right now")
             case .unconfirmed:
                 codeMissing = attendance?.codePicture == nil
             case .signedOut:
@@ -1115,15 +1103,16 @@ struct L11LiveAttendanceSection: View {
     private func rotate() {
         guard !busy else { return }
         busy = true
+        sheetNote = nil
         Task {
             let result = await data.rotateCheckInCode(eventID: eventID)
             await reload()
             busy = false
             switch result {
-            case .done: note(t("签到码已更换", "Code changed"))
+            case .done: sheetNote = t("签到码已更换", "Code changed")
             case .refused(let sentence):
-                note(L11ServerSentence.shown(sentence, lang, zh: "签到码没有更换", en: "The code wasn’t changed"))
-            case .unconfirmed: note(t("更换结果未确认，已刷新", "Not confirmed yet; refreshed"))
+                sheetNote = L11ServerSentence.shown(sentence, lang, zh: "签到码没有更换", en: "The code wasn’t changed")
+            case .unconfirmed: sheetNote = t("更换结果未确认，已刷新", "Not confirmed yet; refreshed")
             case .signedOut:
                 codeOpen = false
                 signIn()

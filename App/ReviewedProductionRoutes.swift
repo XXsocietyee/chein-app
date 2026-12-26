@@ -362,35 +362,6 @@ enum ReviewedOfficialPlayerReadRoute {
     }
 }
 
-/// 官方活动 · 去探索 · 完成任务 of an old (V1) event (`L11CheckoutLive.completeOfficialEvent`, the mini-program's
-/// official-detail `doComplete`): `POST api/official/events/{id}/complete`, a positive id, no query, no body, the signed-in
-/// member's own token. chengyin master `ApiOfficialEventController` `@PostMapping("/events/{id}/complete")` →
-/// `OfficialEventServiceImpl.completeTask`, which writes no progress or reward and answers with its sentence. Not money.
-enum ReviewedOfficialLegacyCompleteRoute {
-    static func path(eventID: Int) -> String { "api/official/events/\(eventID)/complete" }
-
-    static func accepts(_ request: URLRequest, baseURL: URL, token: String?) -> Bool {
-        guard let token, AuthRequestBuilder.isValidToken(token),
-              request.httpMethod == "POST", request.httpBody == nil, request.httpBodyStream == nil,
-              request.value(forHTTPHeaderField: "Authorization")?.utf8.elementsEqual(token.utf8) == true,
-              request.value(forHTTPHeaderField: "Accept") == "application/json",
-              request.value(forHTTPHeaderField: "Content-Type") == nil,
-              request.value(forHTTPHeaderField: "Cookie") == nil,
-              request.value(forHTTPHeaderField: "Proxy-Authorization") == nil,
-              let url = request.url, url.fragment == nil,
-              url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port,
-              let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              parts.user == nil, parts.password == nil, parts.query == nil else { return false }
-        let prefix = baseURL.appendingPathComponent("api/official/events").path + "/"
-        let suffix = "/complete"
-        guard parts.path.hasPrefix(prefix), parts.path.hasSuffix(suffix) else { return false }
-        let id = String(parts.path.dropFirst(prefix.count).dropLast(suffix.count))
-        guard (1...18).contains(id.count), id.utf8.allSatisfy({ (48...57).contains($0) }),
-              let value = Int(id), value > 0, String(value) == id else { return false }
-        return parts.path == baseURL.appendingPathComponent(path(eventID: value)).path
-    }
-}
-
 /// 票夹 · companion seats (`WalletSeatInvitationSource`, the mini-program's `signup/index.js` `getSeatTickets`):
 /// `POST api/play/seat-invitations/claim-phone` with the JSON body `{}`, the signed-in member's own token and nothing else.
 /// chengyin master `ApiRegistrationSeatInvitationController` `@PostMapping("/claim-phone")` `claimByVerifiedPhone(requireMember())`:
