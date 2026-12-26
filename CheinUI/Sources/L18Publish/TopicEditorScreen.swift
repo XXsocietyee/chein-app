@@ -3542,7 +3542,7 @@ struct TopicEditorScreen: View {
         let query = locQuery.trimmingCharacters(in: .whitespaces)
         let live = livePublish
         let list: [Place] = live
-            ? placeSearch.places.map { Place(name: $0.name, addr: $0.address, latitude: $0.latitude, longitude: $0.longitude, countryCode: $0.countryCode) }
+            ? placeSearch.places.map { Place(name: $0.name, addr: $0.address, latitude: $0.latitude, longitude: $0.longitude, countryCode: $0.countryCode, timeZone: $0.timeZone) }
             : Self.places.filter { query.isEmpty || $0.name.contains(query) || $0.addr.contains(query) || (Self.english[$0.name] ?? "").localizedCaseInsensitiveContains(query) }
         return VStack(spacing: 0) {
             sheetHead(c("选择地点", "Choose a location"), back: true, onLeading: {
@@ -4959,6 +4959,7 @@ struct TopicEditorScreen: View {
             form.chapters[nodeChapter].nodes[nodeIndex].latitude = place.latitude
             form.chapters[nodeChapter].nodes[nodeIndex].longitude = place.longitude
             form.chapters[nodeChapter].nodes[nodeIndex].countryCode = place.countryCode
+            form.chapters[nodeChapter].nodes[nodeIndex].timeZone = place.timeZone
             for bi in form.chapters[nodeChapter].blocks.indices where form.chapters[nodeChapter].blocks[bi].type == "game" && form.chapters[nodeChapter].blocks[bi].node == old {
                 form.chapters[nodeChapter].blocks[bi].node = place.name
             }
@@ -4974,6 +4975,7 @@ struct TopicEditorScreen: View {
         nodeEdit?.latitude = place.latitude
         nodeEdit?.longitude = place.longitude
         nodeEdit?.countryCode = place.countryCode
+        nodeEdit?.timeZone = place.timeZone
         openSheet(.node)
     }
 
@@ -5797,6 +5799,8 @@ extension TopicEditorScreen {
         var templateMinutes: Int? = nil
         /// Live: the stop's one photo (`imgUrl`), uploaded or stored; nil when none.
         var photoURL: String? = nil
+        /// The picked place's IANA zone (live search); nil when unknown.
+        var timeZone: String? = nil
     }
 
     struct Block: Identifiable, Equatable, Codable {
@@ -5863,6 +5867,7 @@ extension TopicEditorScreen {
         var latitude: Double? = nil
         var longitude: Double? = nil
         var countryCode: String? = nil
+        var timeZone: String? = nil
         var key: String { name + "|" + addr + "|" + (latitude.map { String($0) } ?? "") + "|" + (longitude.map { String($0) } ?? "") }
     }
     struct GameItem: Identifiable { var id: String; var title: String; var sub: String; var cat: String; var mins: Int; var people: String; var diff: String; var uses: Int; var cover: String }
