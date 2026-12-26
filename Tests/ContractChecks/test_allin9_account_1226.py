@@ -56,6 +56,16 @@ class ServerWordsInEnglish(unittest.TestCase):
         self.assertNotIn("C(city, city)", page)
         self.assertEqual(page.count("ProfileCityName.copy(city)"), 3)
 
+class ProfileFormLimits(unittest.TestCase):
+    def test_the_live_form_takes_24_and_140_characters(self) -> None:
+        # gerenziliao.wxml: maxlength 24 for the nickname, 140 for the introduction; NicknameSuggestionServiceImpl MAX_LENGTH 24.
+        form = read(L15 / "ProfileEditScreen.swift")
+        self.assertIn("live ? (nick: 24, bio: 140) : (nick: 16, bio: 60)", form)
+        fill = body(form, "private func fill(name: String")
+        self.assertIn("Self.caps(live: L15ALive.data != nil)", fill)
+        self.assertNotIn("max(16", fill)
+
+
 
 if __name__ == "__main__":
     unittest.main()

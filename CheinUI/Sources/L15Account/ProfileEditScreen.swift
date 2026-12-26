@@ -1899,8 +1899,14 @@ struct ProfileKitForm: View {
         prefs = picked
         original = name
         // A longer saved value is never cut by the counter.
-        nickCap = max(16, name.count)
-        bioCap = max(60, intro.count)
+        let caps = Self.caps(live: L15ALive.data != nil)
+        nickCap = max(caps.nick, name.count)
+        bioCap = max(caps.bio, intro.count)
+    }
+
+    /// Live: 24 and 140, as the mini-program and the server take them. The HTML's counters (16, 60) stay on the samples.
+    nonisolated static func caps(live: Bool) -> (nick: Int, bio: Int) {
+        live ? (nick: 24, bio: 140) : (nick: 16, bio: 60)
     }
 
     /// Opened straight (not from the profile rows) in the live app: read the profile to edit.
