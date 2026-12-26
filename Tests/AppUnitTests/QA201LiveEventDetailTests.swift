@@ -691,12 +691,14 @@ import L11Checkout
     /// A task tap follows MP onMissionTap: arrival → roam with its code, a bound theme → that theme, an unknown type is
     /// unsupported, a verified task and every task of an old event do nothing.
     func testOfficialTasksCarryWhatTheirTapOpens() throws {
-        let event = try v2Event(#","status":3,"signed":true,"missions":[
+        let event = try v2Event(#"""
+,"status":3,"signed":true,"missions":[
           {"missionCode":"m1","title":"到达集合点","missionType":"EVENT_POINT_ARRIVAL","canVerifyArrival":true},
           {"missionCode":"m2","title":"完成主题","missionType":"THEME_VERIFIED_FINISH","binding":{"bindingType":"THEME","sourceRefId":"5021"}},
           {"missionCode":"m3","title":"完成另一主题","missionType":"THEME_VERIFIED_FINISH"},
           {"missionCode":"m4","title":"覆盖区域","missionType":"ROAM_SESSION_AREA"},
-          {"missionCode":"m5","title":"已到达","missionType":"EVENT_POINT_ARRIVAL","complete":true}]"#)
+          {"missionCode":"m5","title":"已到达","missionType":"EVENT_POINT_ARRIVAL","complete":true}]
+"""#)
         let live = L11CheckoutLive.official(event, signedIn: true, merchant: false, canSignUp: true, locale: zh)
         XCTAssertEqual(live.missions.map(\.kind), [.arrival(code: "m1"), .theme(topicID: "5021"), .automatic, .unsupported, .plain])
         XCTAssertEqual(live.next, .roam(light: false))
@@ -704,8 +706,10 @@ import L11Checkout
         // A guest gets no next step; the dock keeps its own sign-in button.
         XCTAssertNil(L11CheckoutLive.official(event, signedIn: false, merchant: false, canSignUp: true, locale: zh).next)
 
-        let theme = try v2Event(#","status":3,"signed":true,"missions":[
-          {"missionCode":"t1","title":"完成主题","missionType":"THEME_VERIFIED_FINISH","binding":{"bindingType":"THEME","sourceRefId":77}}]"#)
+        let theme = try v2Event(#"""
+,"status":3,"signed":true,"missions":[
+          {"missionCode":"t1","title":"完成主题","missionType":"THEME_VERIFIED_FINISH","binding":{"bindingType":"THEME","sourceRefId":77}}]
+"""#)
         XCTAssertEqual(L11CheckoutLive.official(theme, signedIn: true, merchant: false, canSignUp: true, locale: zh).next, .theme(topicID: "77"))
 
         let old = try JSONDecoder().decode(OfficialEvent.self, from: Data(#"{"id":9,"title":"旧活动","status":3,"signed":true,"missions":[{"missionCode":"a","title":"任务"}]}"#.utf8))
