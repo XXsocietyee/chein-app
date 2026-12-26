@@ -74,7 +74,8 @@ struct L17Earnings: View {
                 content
             }
         }
-        .task { await reload() }
+        // Coming back from 明细 or 分析 reads again over what is shown, as a pull does.
+        .task { if liveValue != nil { await refresh() } else { await reload() } }
     }
 
     /// Pull to refresh: reads the server again while the page stays as it is; a failed read keeps what is shown.
@@ -537,9 +538,13 @@ struct L17IncomeDetail: View {
         switch result {
         case .loaded(let value):
             let rows: [L17Income] = value.rows.map { L17Live.income($0) }
-            if page == 1 { liveRows = rows } else { liveRows += rows }
+            // A row that arrived between two pages shifts the next page by one: rows already shown are not added
+            // again, and a later page with nothing new ends the list (as the old ledger, QA-150).
+            var seen: Set<String> = page == 1 ? [] : Set(liveRows.map(\.id))
+            let added: [L17Income] = rows.filter { (row: L17Income) -> Bool in seen.insert(row.id).inserted }
+            if page == 1 { liveRows = added } else { liveRows += added }
             livePage = page
-            liveHasMore = value.hasMore
+            liveHasMore = value.hasMore && !(page > 1 && !rows.isEmpty && added.isEmpty)
             livePhase = liveRows.isEmpty ? "empty" : "normal"
         case .empty:
             if page == 1 { liveRows = [] }
@@ -970,7 +975,8 @@ struct L17Analysis: View {
             }
             .padding(.bottom, L17Metric.block)
         }
-        .task { await reload() }
+        // Coming back from 明细 or 提现记录 reads again over the chart, as a pull does.
+        .task { if liveValue != nil { await refresh() } else { await reload() } }
     }
 
     /// The six bars; nil (no chart) when the live read has not six months: never the sample series in a live app.
