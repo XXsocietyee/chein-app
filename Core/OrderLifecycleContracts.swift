@@ -34,6 +34,11 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
     public let refundable: Bool?
     public let refundReason: String?
     public let refundDeadline: String?
+    /// Server `refundInfo.manualReview` (`RefundPolicy.Verdict`): the platform has to check first, the app refunds nothing.
+    public let refundManualReview: Bool?
+    /// Server `refundInfo.ratio`: the share of the cash paid that a refund now returns (1 full, 0.5 inside 24 h).
+    /// Nil when not sent or not a number; never computed here.
+    public let refundRatio: Decimal?
     public let refundApplication: OrderLifecycleRefund?
     public let manualRefundCaseStatus: String?
     public let entitlements: [TicketWalletEntitlement]
@@ -62,13 +67,30 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
         let endDate: String?
         let endTime: String?
     }
-    private struct RefundInfo: Decodable { let refundable: Bool?; let reason: String?; let deadline: String? }
+    /// The place's zone and UTC moments (`timezone`, `…AtUtc`); empty from an older server. See `PlaceTimeFields`.
+    public private(set) var placeTime: PlaceTimeFields = .empty
+    private struct RefundInfo: Decodable {
+        let refundable: Bool?; let reason: String?; let deadline: String?
+        let manualReview: Bool?; let ratio: Decimal?
+        enum CodingKeys: String, CodingKey { case refundable, reason, deadline, manualReview, ratio }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            refundable = try c.decodeIfPresent(Bool.self, forKey: .refundable)
+            reason = try c.decodeIfPresent(String.self, forKey: .reason)
+            deadline = try c.decodeIfPresent(String.self, forKey: .deadline)
+            // Added fields never fail the order: a missing or odd value is nil.
+            manualReview = (try? c.decodeIfPresent(Bool.self, forKey: .manualReview)) ?? nil
+            let share: Decimal? = (try? c.decodeIfPresent(Decimal.self, forKey: .ratio)) ?? nil
+            ratio = share.flatMap { $0.isNaN || $0 < 0 || $0 > 1 ? nil : $0 }
+        }
+    }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(Int.self, forKey: .id)
         guard id > 0 else { throw APIError.malformedResponse }
         memberID = try c.decodeIfPresent(Int.self, forKey: .memberId)
         ownerType = try c.decodeIfPresent(Int.self, forKey: .ownerType)
+        placeTime = PlaceTimeFields(lenient: decoder)
         ownerID = try c.decodeIfPresent(Int.self, forKey: .ownerId)
         registrationNumber = try c.decodeIfPresent(String.self, forKey: .registrationNo)
         registrationStatus = try c.decodeIfPresent(Int.self, forKey: .registrationStatus)
@@ -94,6 +116,7 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
         ownerEndDate = owner?.endDate ?? owner?.endTime
         let policy = try c.decodeIfPresent(RefundInfo.self, forKey: .refundInfo)
         refundable = policy?.refundable; refundReason = policy?.reason; refundDeadline = policy?.deadline
+        refundManualReview = policy?.manualReview; refundRatio = policy?.ratio
         refundApplication = try c.decodeIfPresent(OrderLifecycleRefund.self, forKey: .refundApplication)
         manualRefundCaseStatus = try c.decodeIfPresent(String.self, forKey: .manualRefundCaseStatus)
         entitlements = try c.decodeIfPresent([TicketWalletEntitlement].self, forKey: .entitlements) ?? []

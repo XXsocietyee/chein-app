@@ -313,13 +313,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entering a code manually isn't a camera scan. The code is checked when you submit it."
+            "value": "The code is checked after you submit it"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "手动输入不等于相机扫描。提交后将核验任务码。"
+            "value": "提交后核验任务码"
           }
         }
       }
@@ -466,7 +466,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Photo upload confirmed"
+            "value": "Photo uploaded"
           }
         },
         "zh-Hans": {
@@ -483,13 +483,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Whether your evidence is accepted is decided after you submit. Capturing it alone doesn't complete the task."
+            "value": "Evidence is checked after you submit it"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "凭证提交后才会判定是否有效。仅拍摄或获取凭证不代表任务完成。"
+            "value": "凭证提交后核验"
           }
         }
       }

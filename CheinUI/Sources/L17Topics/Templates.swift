@@ -18,6 +18,8 @@ struct L17TemplateDetail: View {
     @State private var ownRefused = false
     /// 复制为新模板 is on its way: one tap is one copy.
     @State private var copying = false
+    /// 下架 / 上架 / 删除 of my own template is on its way: no second one.
+    @State private var ownWriting = false
 
     init(session: Binding<L17Session>) {
         _session = session
@@ -122,7 +124,7 @@ struct L17TemplateDetail: View {
 
     /// 复制为新模板 of my own template: the copy Core makes (not an adoption); on success the editor on the new draft.
     private func copyOwn() {
-        guard !copying, let id = ownTemplateID, let provider = L17Live.provider else { return }
+        guard !ownBusy, let id = ownTemplateID, let provider = L17Live.provider else { return }
         copying = true
         Task {
             let result: L17TemplateCopyResult = await provider.l17CopyTemplate(id: id)
@@ -150,8 +152,10 @@ struct L17TemplateDetail: View {
     }
 
     private func ownWrite(_ action: L17LiveProjectAction, done: CheinCopy, then: @escaping () -> Void) {
-        guard let provider = L17Live.provider else { return }
+        guard !ownBusy, let provider = L17Live.provider else { return }
+        ownWriting = true
         Task {
+            defer { ownWriting = false }
             switch await provider.l17ProjectAction(action) {
             case .done:
                 L17LiveCache.projects["template"] = nil
@@ -393,6 +397,7 @@ struct L17TemplateDetail: View {
     private var statusLine: some View {
         if mine, session.pageState == "off-shelf" {
             L17TplStatusLine(tint: CheinColor.warning, word: L17Copy("已下架", "Off the shelf"), link: L17Copy("重新上架", "Relist"), action: relist)
+                .disabled(ownBusy)
         } else if mine, session.pageState == "rejected" {
             // Live: the row knows only that review didn't pass; the sample's reason is not drawn as a real one.
             L17TplStatusLine(tint: CheinPaper.coral, diamond: true, word: L17Live.isLive ? L17Copy("未通过", "Not approved") : L17Copy("未通过 · 封面含第三方商标", "Not approved · cover has a trademark"), link: L17Copy("去修改", "Edit it")) {
@@ -614,6 +619,9 @@ struct L17TemplateDetail: View {
 
     /// 复制为新模板: previews always; live only for my own template that its read answered (not taken down, not refused,
     /// not in review) and while no copy is on its way.
+    /// A write or a copy of my own template is on its way: ⋯, 重新上架 and every own-template action wait for it.
+    private var ownBusy: Bool { ownWriting || copying }
+
     private var copyOffered: Bool {
         guard L17Live.isLive else { return true }
         return ownTemplateID != nil && session.pageState == "mine" && !ownRefused && !copying
@@ -634,6 +642,8 @@ struct L17TemplateDetail: View {
                 session.present(.menu(L17Menu(id: "tpl-manage", title: game.title, items: rows.compactMap { $0 })))
             }
             .cheinMenuSource()
+            // 下架 / 上架 / 删除 or a copy on its way: the menu waits for its answer (one write at a time, LATE L17-3).
+            .disabled(ownBusy)
         } else {
             // Live: no favourite write, template report target or per-template link in the contract, so the
             // local-only heart, 复制链接 and 举报 are hidden (分享玩法 uses the real share sheet).
@@ -1054,6 +1064,9 @@ struct L17TopicTemplateDetail: View {
     @State private var themeKey: String
     /// Live read (`L17TopicsData.l17Theme`, the public topic template detail the old screen used).
     @State private var livePhase = "loading"
+    /// 用这个模板 is on its way to the server; the page is on screen (an answer after leaving opens nothing).
+    @State private var copying = false
+    @State private var onScreen = false
 
     init(session: Binding<L17Session>) {
         _session = session
@@ -1166,6 +1179,8 @@ struct L17TopicTemplateDetail: View {
         .onChange(of: session.dialogTick) { _, _ in
             if session.dialogPick == "td-reported" { session.report(L17Copy("已提交举报", "Report submitted")) }
         }
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
         .l17Chrome($session)
         .environment(\.dynamicTypeSize, max(typeSize, reading.size))
     }
@@ -1177,7 +1192,8 @@ struct L17TopicTemplateDetail: View {
 
     /// proto zzz-r2-1219f-a.js topic-template-detail: stamp hero, three stats, 详情 / 能力 strip, panes, share + 用这个模板.
     private var content: some View {
-        L17TplPage(title: theme.title, hasTrailing: CheinData.samplesAllowed, trailing: {
+        // A live theme docks 用这个模板 only while the app can send the copy (`L17ThemeUse`).
+        L17TplPage(title: theme.title, hasTrailing: CheinData.samplesAllowed, hasDock: L17ThemeUse.shows(live: liveMode), trailing: {
             // Release: a theme template has no page of its own in the app's link router, so no 分享主题模板 and no
             // report target: no ⋯. Previews keep the approved menu.
             if CheinData.samplesAllowed {
@@ -1223,16 +1239,36 @@ struct L17TopicTemplateDetail: View {
             .transition(.opacity)
             Color.clear.frame(height: CheinSpace.titleToContent)
         } dock: {
-            L17TplDock(L17Copy("用这个模板", "Use this template"), action: {
-                L17TplHandoff.themeID = theme.id
-                session.go("publish-topic", params: ["fromTemplate": theme.id])
-            }) {
+            L17TplDock(L17Copy("用这个模板", "Use this template"), action: useTemplate) {
                 // Release: no link of its own (see the ⋯ above), so the dock has its main button alone.
                 if CheinData.samplesAllowed {
                     L17TplDockShare(label: L17Copy("分享主题模板", "Share theme template")) {
                         session.present(.share(shareLine))
                     }
                 }
+            }
+            .disabled(copying)
+        }
+    }
+
+    /// 用这个模板: live, the server's copy first, then the editor on that draft (`L17ThemeUse`).
+    private func useTemplate() {
+        L17TplHandoff.themeID = theme.id
+        guard liveMode, let id = L17Live.themeServerID(themeKey), let provider = L17Live.provider else {
+            session.go("publish-topic", params: ["fromTemplate": theme.id])
+            return
+        }
+        guard !copying else { return }
+        copying = true
+        Task { @MainActor in
+            let result: L17ThemeUseResult = await provider.l17UseTheme(id: id)
+            copying = false
+            guard onScreen else { return }
+            switch L17ThemeUse.step(result) {
+            case .open(let params): session.go("publish-topic", params: params)
+            case .signIn: session.go(CheinLink.to("login"))
+            case .say(let line): session.report(line)
+            case .wait: break
             }
         }
     }

@@ -16,6 +16,8 @@ struct InvitePage: View {
     /// Live invitees (L16GrowthData); nil keeps the prototype sample.
     @State private var liveInvitees: [L16LiveInvitee]?
     @State private var liveTotal: Int?
+    /// 已到账 of the whole ledger (people, points); nil counts the loaded rows.
+    @State private var livePaid: (people: Int, points: String)?
     @State private var livePage = 1
     @State private var liveTick = 0
 
@@ -40,6 +42,7 @@ struct InvitePage: View {
 
     private var rewardTotal: String {
         guard liveInvitees != nil || L16Live.data != nil else { return "+360" }
+        if let livePaid { return "+" + livePaid.points }
         var sum = Decimal(0)
         for value in liveEarned { sum += Decimal(string: value) ?? 0 }
         return "+" + NSDecimalNumber(decimal: sum).stringValue
@@ -53,10 +56,15 @@ struct InvitePage: View {
                 : CheinCopy(zh: "已邀请 4 人 · 已到账 3 人", en: "4 invited · 3 rewarded")
         }
         let invited = liveTotal ?? liveInvitees.count
-        let paid = liveEarned.count
+        let paid = livePaid?.people ?? liveEarned.count
         return syncing
             ? CheinCopy(zh: "已邀请 \(invited) 人", en: "\(invited) invited")
             : CheinCopy(zh: "已邀请 \(invited) 人 · 已到账 \(paid) 人", en: "\(invited) invited · \(paid) rewarded")
+    }
+
+    static func paid(_ page: L16LiveInvitePage) -> (people: Int, points: String)? {
+        guard let people = page.paidCount, let points = page.paidPoints else { return nil }
+        return (people: people, points: points)
     }
 
     /// `refreshing`: pull to refresh, which keeps the shown content while reading and after a failed read.
@@ -71,11 +79,13 @@ struct InvitePage: View {
             var seen = Set<String>()
             liveInvitees = page.invitees.filter { seen.insert($0.id).inserted }
             liveTotal = page.total
+            livePaid = Self.paid(page)
             livePage = 1
             more = !page.hasMore
             phase = page.invitees.isEmpty ? "empty" : (page.rewardsReady ? "normal" : "pending-sync")
         case .empty:
             liveInvitees = []
+            livePaid = nil
             phase = "empty"
         case .failed(let message):
             if refreshing, L16Network.keepsPage(message) {
@@ -103,6 +113,7 @@ struct InvitePage: View {
                 livePage = next
                 if !fresh.isEmpty { liveInvitees = current + fresh }
                 liveTotal = page.total ?? liveTotal
+                livePaid = Self.paid(page) ?? livePaid
                 more = !page.hasMore || fresh.isEmpty
                 failedOnce = false
                 retried = false
@@ -117,15 +128,44 @@ struct InvitePage: View {
 
     private static let title = CheinCopy(zh: "邀请记录", en: "Invite history")
 
-    /// trust.js `invite`: the bar carries only the title (`nav: { title: '邀请记录' }`); the page has no invite or
-    /// share button of its own.
+    /// The words of a shared invite link: the subject, then the line that stands next to the link.
+    static let shareTitle = CheinCopy(zh: "邀请好友", en: "Invite friends")
+    static let shareText = CheinCopy(zh: "城瘾 · 邀请你一起探索城市", en: "Chein · Come explore the city with me")
+
+    /// Only a read history offers the share (also an empty one: nobody has accepted yet).
+    static func sharesLink(_ phase: String) -> Bool { ["normal", "pending-sync", "empty"].contains(phase) }
+
+    /// The player's own invite link (L16GrowthData.inviteLink). The sample page has none and keeps the bar of trust.js
+    /// `invite`, which carries only the title.
+    private var shareLink: String? {
+        guard liveInvitees != nil, Self.sharesLink(phase), let link = L16Live.data?.inviteLink, !link.isEmpty else { return nil }
+        return link
+    }
+
     var body: some View {
-        L16Page(title: Self.title) { states }
+        page
             // Invitees come from the server: pull to read them again (what is shown stays while reading).
             .refreshable { if !loadingMore { await loadLive(refreshing: true) } }
             .task(id: liveTick) { await loadLive() }
             .animation(CheinMotion.push, value: more)
             .animation(CheinMotion.push, value: phase)
+    }
+
+    /// Without a link the bar has no trailing item at all (an empty one would still draw its glass).
+    @ViewBuilder
+    private var page: some View {
+        if let shareLink {
+            L16Page(title: Self.title, trail: {
+                CheinShareNow(title: Self.shareTitle.text(lang), text: Self.shareText.text(lang), link: shareLink) {
+                    // A plain bar symbol, as `L16ShareIconButton` draws it: the system draws the glass.
+                    Image(systemName: "square.and.arrow.up")
+                }
+                .foregroundStyle(CheinColor.textPrimary)
+                .accessibilityLabel(Text(Self.shareTitle.text(lang)))
+            }) { states }
+        } else {
+            L16Page(title: Self.title) { states }
+        }
     }
 
     @ViewBuilder
@@ -208,7 +248,7 @@ struct InvitePage: View {
     private var heroStats: [L16Stat] {
         let people = months.flatMap(\.people)
         let invited = liveInvitees == nil ? people.count : (liveTotal ?? people.count)
-        let paid = liveInvitees == nil ? people.filter { !$0.muted }.count : liveEarned.count
+        let paid = liveInvitees == nil ? people.filter { !$0.muted }.count : (livePaid?.people ?? liveEarned.count)
         var stats = [
             L16Stat(value: "\(invited)", label: CheinCopy(zh: "已邀请", en: "Invited").text(lang)),
             // trust.js: 已到账 is — while the rewards are syncing.

@@ -325,6 +325,10 @@ public protocol L12PassesData: AnyObject {
     /// Signed out reads `.failed` after asking for sign-in; pages show their signed-out state from `isSignedIn`.
     func participations() async -> CheinLoad<[L12LiveRecord]>
     func participation(id: String) async -> CheinLoad<L12LiveRecord>
+    /// 我的角色卡 (MP participation-detail `_probeCharacter`): the theme id (digits) of this registration when the
+    /// viewer's own role card for it exists (`GET api/play/character?topicId=`, created or with attributes); nil when
+    /// the record has no theme, the card does not exist or the read failed. One call is one probe.
+    func characterCardTopic(recordID: String) async -> String?
 
     /// The pass sold through Apple; nil where the app has none (fixtures).
     var passShop: L12PassShop? { get }
@@ -332,6 +336,7 @@ public protocol L12PassesData: AnyObject {
 
 public extension L12PassesData {
     var passShop: L12PassShop? { nil }
+    func characterCardTopic(recordID: String) async -> String? { nil }
 }
 
 // MARK: - Mapping into the lane's display types
@@ -350,6 +355,23 @@ enum L12Live {
     static let passesSoldOnIOS = false
 
     static func copy(_ text: String) -> CheinCopy { CheinCopy(zh: text, en: text) }
+
+    /// A server refusal on a page: the Chinese page keeps the server's sentence only when it has Chinese characters,
+    /// at most 80 of them, and names no "exception" or "error"; the English page always reads the lane's own line.
+    static func reason(_ text: String?, fallback: CheinCopy) -> CheinCopy {
+        let trimmed: String = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isChineseSentence(trimmed) else { return fallback }
+        return CheinCopy(zh: trimmed, en: fallback.en)
+    }
+
+    static func isChineseSentence(_ text: String) -> Bool {
+        guard !text.isEmpty, text.count <= 80 else { return false }
+        let lower: String = text.lowercased()
+        if lower.contains("exception") || lower.contains("error") { return false }
+        return text.unicodeScalars.contains { (scalar: Unicode.Scalar) -> Bool in
+            (0x4E00...0x9FFF).contains(scalar.value) || (0x3400...0x4DBF).contains(scalar.value)
+        }
+    }
 
     static func product(_ value: L12LiveProduct) -> L12Product {
         let priceText = value.price ?? (value.points.map { "\($0) 积分" } ?? "")

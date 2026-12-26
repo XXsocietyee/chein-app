@@ -12,6 +12,7 @@ struct RoamPage: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// `.xcx-peek.fold`: the 附近活动 / 本城推荐 band folded down to its header.
     @State private var peekFolded = false
     /// `.xcx-peek-tabs`: 0 附近活动, 1 本城推荐.
@@ -214,7 +215,7 @@ struct RoamPage: View {
                     } else if shown == "passport-error" {
                         passportError
                             .transition(.opacity)
-                    } else if shown == "passport-loading" {
+                    } else if shown == "passport-loading" || (live != nil && shown == "loading") {
                         // ui-1 A2 loading: placeholder figures, today's letter, redacted totals.
                         RoamPassportPane(live: live != nil, passport: livePassport, loading: true)
                             .transition(.opacity)
@@ -407,6 +408,8 @@ struct RoamPage: View {
             CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang)) {
                 taps += 1
                 if live != nil {
+                    // The band shows it is reading again; the same error left standing looked like a dead button.
+                    live = .loading
                     reloads += 1
                 } else {
                     session.setState("roam", "normal")
@@ -516,9 +519,22 @@ struct RoamPage: View {
         .padding(.bottom, CheinRadius.xs)
     }
 
+    /// The row of the band. At accessibility sizes its cards grow with their words; a lazy row is only as tall as the
+    /// cards it has drawn, so there it is a plain one.
+    @ViewBuilder
+    private func bandRow<Cards: View>(@ViewBuilder cards: () -> Cards) -> some View {
+        if typeSize.isAccessibilitySize {
+            HStack(alignment: .top, spacing: CheinRadius.s) { cards() }
+                .scrollTargetLayout()
+        } else {
+            LazyHStack(spacing: CheinRadius.s) { cards() }
+                .scrollTargetLayout()
+        }
+    }
+
     private var activities: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(spacing: CheinRadius.s) {
+            bandRow {
                 ForEach(Array(activityCards.enumerated()), id: \.element.id) { index, activity in
                     L01Hold(make: { session.cardHoldMenu(page: "activity-detail", params: ["id": activity.id]) }) {
                         Button {
@@ -541,7 +557,6 @@ struct RoamPage: View {
                     }
                 }
             }
-            .scrollTargetLayout()
         }
         .contentMargins(.horizontal, CheinSpace.side, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
@@ -550,7 +565,7 @@ struct RoamPage: View {
     /// `peek('city')`: the 本城推荐 place cards (`CITY`), each opening the `entry-place` sheet.
     private var cityCards: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(spacing: CheinRadius.s) {
+            bandRow {
                 ForEach(L01Fixtures.introCity) { place in
                     Button {
                         taps += 1
@@ -563,51 +578,66 @@ struct RoamPage: View {
                     .accessibilityLabel(Text(CheinCopy(zh: "打开 ", en: "Open ").text(lang) + place.name.text(lang)))
                 }
             }
-            .scrollTargetLayout()
         }
         .contentMargins(.horizontal, CheinSpace.side, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
     }
 
-    /// `.xcx-ac`: cover, black fade from 30 %, tag chip, 15.5 pt bold title, 12 pt place line.
+    /// `.xcx-ac`: cover, black fade from 30 %, tag chip, 15.5 pt bold title, 12 pt place line. At accessibility sizes the
+    /// words are whole and the card is as tall as they are, on a darker cover.
     private func bandCard(picture: String, cover: L01Cover, tag: CheinCopy?, tagFree: Bool, title: CheinCopy, caption: CheinCopy) -> some View {
-        ZStack(alignment: .bottomLeading) {
-            L01LivePicture(cover, sample: picture)
-            LinearGradient(
-                stops: [
-                    .init(color: Color.black.opacity(0), location: 0.3),
-                    .init(color: Color.black.opacity(0.8), location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            VStack(alignment: .leading, spacing: 0) {
-                if let tag {
-                    Text(tag.text(lang))
-                        .font(.chein(.caption, weight: .bold))
-                        .foregroundStyle(Color.black)
-                        .lineLimit(1)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        // ui-1 A1 `.ec .c span`: white tag, black text (black, white and grey only).
-                        .background(RoamTabTokens.ink, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                        .padding(.bottom, 4)
-                }
-                L01Text(title)
-                    .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(Color.white)
-                    .lineLimit(1)
-                L01Text(caption)
-                    .font(.chein(.caption))
-                    .foregroundStyle(Color.white.opacity(0.7))
-                    .lineLimit(1)
-                    .padding(.top, 4)
+        let large = typeSize.isAccessibilitySize
+        let shade = LinearGradient(
+            stops: [
+                .init(color: Color.black.opacity(large ? 0.6 : 0), location: 0.3),
+                .init(color: Color.black.opacity(0.8), location: 1)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        let words = VStack(alignment: .leading, spacing: 0) {
+            if let tag {
+                Text(tag.text(lang))
+                    .font(.chein(.caption, weight: .bold))
+                    .foregroundStyle(Color.black)
+                    .lineLimit(large ? nil : 1)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    // ui-1 A1 `.ec .c span`: white tag, black text (black, white and grey only).
+                    .background(RoamTabTokens.ink, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    .padding(.bottom, 4)
             }
-            .multilineTextAlignment(.leading)
-            .padding(.horizontal, 12)
-            .padding(.bottom, 10)
+            L01Text(title)
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(Color.white)
+                .lineLimit(large ? nil : 1)
+            L01Text(caption)
+                .font(.chein(.caption))
+                .foregroundStyle(Color.white.opacity(large ? 1 : 0.7))
+                .lineLimit(large ? nil : 1)
+                .padding(.top, 4)
         }
-        .frame(width: L01RoamMetric.cardWidth, height: L01RoamMetric.cardHeight)
+        .multilineTextAlignment(.leading)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 10)
+        return Group {
+            if large {
+                words
+                    .padding(.top, 10)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: L01RoamMetric.cardWidth, alignment: .leading)
+                    .frame(minHeight: L01RoamMetric.cardHeight, alignment: .bottom)
+                    .background { shade }
+                    .background { L01LivePicture(cover, sample: picture) }
+            } else {
+                ZStack(alignment: .bottomLeading) {
+                    L01LivePicture(cover, sample: picture)
+                    shade
+                    words
+                }
+                .frame(width: L01RoamMetric.cardWidth, height: L01RoamMetric.cardHeight)
+            }
+        }
         .clipShape(RoundedRectangle(cornerRadius: RoamTabTokens.cardRadius, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: RoamTabTokens.cardRadius, style: .continuous))
     }
@@ -848,7 +878,7 @@ private struct L01RoamStreakCard: View {
     private var todayIndex: Int {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
-        return (calendar.component(.weekday, from: Date()) + 5) % 7
+        return L01Week.index(ofWeekday: calendar.component(.weekday, from: Date()), lang)
     }
 
     private func on(_ index: Int) -> Bool {
@@ -859,7 +889,7 @@ private struct L01RoamStreakCard: View {
     var body: some View {
         let days = live == nil ? "6" : text(live?.streakDays)
         let level = live == nil ? "6" : text(live?.level)
-        let marks = lang == .en ? ["M", "T", "W", "T", "F", "S", "S"] : ["一", "二", "三", "四", "五", "六", "日"]
+        let marks = L01Week.marks(lang)
         let walked = (0..<7).filter(on).count
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             HStack(alignment: .top, spacing: CheinRadius.s) {

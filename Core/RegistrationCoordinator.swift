@@ -8,12 +8,24 @@ public protocol RegistrationCoordinatingService {
     func create(_ intent: RegistrationCreateIntent, token: String) async throws -> RegistrationCreateResult
     func readStatus(registrationID: Int, token: String) async throws -> RegistrationStatusSnapshot
     func agreeToActivitySignup(requestID: String, token: String) async throws
+    /// QA-533: after a refused create, the order this request wrote (nil: the complete own list has none). Throws on doubt.
+    func ownRegistrationID(requestID: String, activityID: Int, accountID: Int, token: String) async throws -> Int?
 }
 
 extension RegistrationCoordinatingService {
     public func agreeToActivitySignup(requestID: String, token: String) async throws {
         throw APIError.notConfigured
     }
+    /// No receipt read: a refused create stays unknown.
+    public func ownRegistrationID(requestID: String, activityID: Int, accountID: Int, token: String) async throws -> Int? {
+        throw APIError.notConfigured
+    }
+}
+
+/// QA-533: the server's answer to a refused create, kept for the page (which filters the sentence).
+public struct RegistrationCreateRefusal: Equatable {
+    public let message: String?
+    public let errorCode: String?
 }
 
 extension RegistrationService: RegistrationCoordinatingService {}
@@ -122,6 +134,8 @@ public final class RegistrationCoordinator {
     /// R11-PC-C-2: MP baoming.js:1492-1498 — a create 409 that is a quote/promotion conflict is a definite
     /// server refusal (no order was made). The lock is dropped, the copy below is shown, and a new quote is asked for.
     public private(set) var createConflictMessage: String?
+    /// QA-533: the last refused create of the focused event: freed (state `.idle`), led to its order, or still unknown.
+    public private(set) var createRefusal: RegistrationCreateRefusal?
 
     private let service: any RegistrationCoordinatingService
     private let makeRequestID: () -> String
@@ -131,7 +145,9 @@ public final class RegistrationCoordinator {
     private var accountGeneration: UInt64 = 0
     private var quoteGeneration: UInt64 = 0
     private var readbackGeneration: UInt64 = 0
-    private var records: [Int: SubmittedRecord] = [:]
+    /// QA-533 (c): account → event → record, so an unknown sign-up locks only its own event.
+    private var records: [Int: [Int: SubmittedRecord]] = [:]
+    private var lastActivity: [Int: Int] = [:]
 
     private struct SubmittedRecord {
         let intent: RegistrationCreateIntent
@@ -166,7 +182,32 @@ public final class RegistrationCoordinator {
     }
 
     private var currentRecord: SubmittedRecord? {
-        accountID.flatMap { records[$0] }
+        guard let id = accountID, let activityID = selection?.ownerID else { return nil }
+        return records[id]?[activityID]
+    }
+
+    /// Another event may be chosen while every other record of this account is unknown (QA-533 (c)); a running create
+    /// or a received response still holds the focus, as before.
+    private func holdsFocus(accountID id: Int, except activityID: Int) -> Bool {
+        guard let byActivity = records[id] else { return false }
+        return byActivity.contains { (entry: (key: Int, value: SubmittedRecord)) -> Bool in
+            guard entry.key != activityID else { return false }
+            if case .outcomeUnknown = entry.value.state { return false }
+            return true
+        }
+    }
+
+    /// The sheet of `activityID` opens: show that event's own record, or none. No request.
+    public func focus(activityID: Int) {
+        guard let id = accountID, activityID > 0, selection?.ownerID != activityID,
+              !holdsFocus(accountID: id, except: activityID) else { return }
+        quoteGeneration &+= 1
+        readbackGeneration &+= 1
+        quoteState = .idle
+        readbackState = .idle
+        createConflictMessage = nil
+        createRefusal = nil
+        selection = records[id]?[activityID]?.intent.selection
     }
 
     /// Call for every authenticated-session replacement, even for the same account ID.
@@ -177,7 +218,7 @@ public final class RegistrationCoordinator {
         invalidateAccount()
         accountID = id
         self.token = token
-        selection = records[id]?.intent.selection
+        selection = lastActivity[id].flatMap { records[id]?[$0]?.intent.selection }
     }
 
     public func clearAccount() {
@@ -185,10 +226,7 @@ public final class RegistrationCoordinator {
     }
 
     private func invalidateAccount() {
-        if let id = accountID, var record = records[id], case .submitting = record.state {
-            record.state = .outcomeUnknown(requestID: record.intent.requestID, reason: .accountChanged)
-            records[id] = record
-        }
+        if let id = accountID { markSubmittingUnknown(accountID: id, reason: .accountChanged) }
         accountGeneration &+= 1
         quoteGeneration &+= 1
         readbackGeneration &+= 1
@@ -198,18 +236,39 @@ public final class RegistrationCoordinator {
         quoteState = .idle
         readbackState = .idle
         createConflictMessage = nil
+        createRefusal = nil
+    }
+
+    private func markSubmittingUnknown(accountID id: Int, reason: RegistrationCreateUncertainty) {
+        guard let byActivity = records[id] else { return }
+        for (activityID, record) in byActivity {
+            guard case .submitting = record.state else { continue }
+            var changed = record
+            changed.state = .outcomeUnknown(requestID: record.intent.requestID, reason: reason)
+            records[id]?[activityID] = changed
+        }
     }
 
     /// A submitted intent locks selection. It cannot be silently replaced after a timeout.
     @discardableResult
     public func select(_ selection: RegistrationQuoteRequest) -> RegistrationCoordinatorAction {
-        guard accountID != nil else { return .blocked(.signedOut) }
+        guard let id = accountID else { return .blocked(.signedOut) }
         guard currentRecord == nil else { return .blocked(.intentAlreadySubmitted) }
         guard self.selection != selection else { return .applied }
+        if self.selection?.ownerID != selection.ownerID {
+            guard !holdsFocus(accountID: id, except: selection.ownerID) else { return .blocked(.intentAlreadySubmitted) }
+            if let record = records[id]?[selection.ownerID] {
+                focus(activityID: record.intent.selection.ownerID)
+                return .blocked(.intentAlreadySubmitted)
+            }
+            readbackGeneration &+= 1
+            readbackState = .idle
+        }
         quoteGeneration &+= 1
         self.selection = selection
         quoteState = .idle
         createConflictMessage = nil
+        createRefusal = nil
         return .applied
     }
 
@@ -280,31 +339,114 @@ public final class RegistrationCoordinator {
             )
         } catch { return .blocked(.invalidRequest) }
         let accountStamp = accountGeneration
+        let activityID = selection.ownerID
         createConflictMessage = nil
-        records[id] = SubmittedRecord(intent: intent, state: .submitting(requestID: intent.requestID))
+        createRefusal = nil
+        records[id, default: [:]][activityID] = SubmittedRecord(intent: intent, state: .submitting(requestID: intent.requestID))
+        lastActivity[id] = activityID
         do {
             let result = try await service.create(intent, token: token)
-            guard isCurrentSubmission(id, accountStamp, intent.requestID) else { return .ignoredStale }
+            guard isCurrentSubmission(id, accountStamp, intent) else { return .ignoredStale }
             try Task.checkCancellation()
-            records[id]?.state = .responseReceived(requestID: intent.requestID, result: result)
+            records[id]?[activityID]?.state = .responseReceived(requestID: intent.requestID, result: result)
         } catch {
-            guard isCurrentSubmission(id, accountStamp, intent.requestID) else { return .ignoredStale }
+            guard isCurrentSubmission(id, accountStamp, intent) else { return .ignoredStale }
             let issue = RegistrationCoordinatorIssue(error)
             if let message = Self.quoteConflictMessage(issue) {
                 // MP baoming.js:1492-1498: tips(CONFLICT_TEXT[conflict]) then refreshQuote(). The server built no
                 // order for this request id, so the intent is released; the next confirm uses a fresh request id.
-                records[id] = nil
+                records[id]?[activityID] = nil
                 createConflictMessage = message
                 quoteState = .idle
                 _ = await requestQuote()
                 return .applied
             }
-            records[id]?.state = .outcomeUnknown(
+            let unknown = RegistrationCreationState.outcomeUnknown(
                 requestID: intent.requestID,
                 reason: issue == .cancelled ? .cancelledLocally : .requestDidNotProduceUsableResponse(issue)
             )
+            guard case .business(let refusal) = issue else {
+                records[id]?[activityID]?.state = unknown
+                return .applied
+            }
+            // QA-533: a body refusal. The sentence is kept; the lock goes only on proof from the server.
+            createRefusal = RegistrationCreateRefusal(message: refusal.message, errorCode: refusal.errorCode)
+            if let existing = refusal.existingOrderID {
+                leadToOrder(existing, id: id, activityID: activityID, intent: intent)
+                return .applied
+            }
+            // ui-3 12-26: a server fault (INTERNAL_ERROR, UPSTREAM_UNAVAILABLE, `retryable`) is no answer: it stays unknown.
+            if refusal.isServerFault {
+                records[id]?[activityID]?.state = unknown
+                return .applied
+            }
+            // Every refusal reads the player's own orders first (older servers answer BUSINESS_REJECTED also after a
+            // saved order), whatever its code says.
+            let found: Int?
+            do {
+                found = try await service.ownRegistrationID(requestID: intent.requestID, activityID: activityID,
+                                                            accountID: id, token: token)
+            } catch {
+                guard isCurrentSubmission(id, accountStamp, intent) else { return .ignoredStale }
+                records[id]?[activityID]?.state = unknown
+                return .applied
+            }
+            guard isCurrentSubmission(id, accountStamp, intent) else { return .ignoredStale }
+            if let found {
+                leadToOrder(found, id: id, activityID: activityID, intent: intent)
+                return .applied
+            }
+            // Proven: no order for this request id. Free it and ask for a fresh quote; the next confirm has a new id.
+            records[id]?[activityID] = nil
+            quoteState = .idle
+            _ = await requestQuote()
         }
         return .applied
+    }
+
+    /// QA-533 (b): the receipt read failed after a body refusal. The server had answered, so its work is finished: one
+    /// more read of the player's own orders may free the lock or lead to the order. A lost answer is never re-checked.
+    public var canRecheckRefusedCreate: Bool {
+        guard case .outcomeUnknown(_, .requestDidNotProduceUsableResponse(.business(let refusal))) = creationState,
+              !refusal.isServerFault else { return false }
+        return !recheckingRefusal
+    }
+    private var recheckingRefusal = false
+
+    @discardableResult
+    public func recheckRefusedCreate() async -> RegistrationCoordinatorAction {
+        guard let id = accountID, let token else { return .blocked(.signedOut) }
+        guard canRecheckRefusedCreate, let intent = currentRecord?.intent else { return .blocked(.noKnownRegistrationID) }
+        guard !Task.isCancelled else { return .blocked(.cancelledBeforeDispatch) }
+        let accountStamp = accountGeneration, activityID = intent.selection.ownerID
+        recheckingRefusal = true
+        defer { recheckingRefusal = false }
+        let found: Int?
+        do {
+            found = try await service.ownRegistrationID(requestID: intent.requestID, activityID: activityID, accountID: id, token: token)
+        } catch {
+            return isCurrent(id, accountStamp) ? .applied : .ignoredStale
+        }
+        guard isCurrent(id, accountStamp), let record = records[id]?[activityID], record.intent == intent,
+              case .outcomeUnknown(_, .requestDidNotProduceUsableResponse(.business(_))) = record.state else { return .ignoredStale }
+        if let found {
+            leadToOrder(found, id: id, activityID: activityID, intent: intent)
+            return .applied
+        }
+        records[id]?[activityID] = nil
+        if selection?.ownerID == activityID {
+            quoteState = .idle
+            _ = await requestQuote()
+        }
+        return .applied
+    }
+
+    private func leadToOrder(_ registrationID: Int, id: Int, activityID: Int, intent: RegistrationCreateIntent) {
+        guard let result = try? RegistrationCreateResult(existingRegistrationID: registrationID) else {
+            records[id]?[activityID]?.state = .outcomeUnknown(requestID: intent.requestID, reason: .requestDidNotProduceUsableResponse(.other))
+            return
+        }
+        records[id]?[activityID]?.state = .responseReceived(requestID: intent.requestID, result: result)
     }
 
     /// Exactly one read, only for the registration ID returned for this account's intent.
@@ -345,10 +487,7 @@ public final class RegistrationCoordinator {
         if case .loading(let id) = readbackState {
             readbackState = .unavailable(registrationID: id, issue: .cancelled)
         }
-        if let id = accountID, var record = records[id], case .submitting = record.state {
-            record.state = .outcomeUnknown(requestID: record.intent.requestID, reason: .cancelledLocally)
-            records[id] = record
-        }
+        if let id = accountID { markSubmittingUnknown(accountID: id, reason: .cancelledLocally) }
     }
 
     /// R11-PC-C-2: only a code-409 refusal that `CheckoutOrderRebuildRule` maps to a re-quote
@@ -356,7 +495,10 @@ public final class RegistrationCoordinator {
     static func quoteConflictMessage(_ issue: RegistrationCoordinatorIssue) -> String? {
         let code: Int?, message: String?
         switch issue {
-        case .business(let value): code = value.code; message = value.message
+        case .business(let value):
+            // QA-533: a 409 with a machine code is answered by its code (existing order, or no order), not as a price change.
+            if value.existingOrderID != nil || value.provesNoOrderWritten { return nil }
+            code = value.code; message = value.message
         case .http(let value): code = value.response?.code ?? value.statusCode; message = value.response?.message
         default: return nil
         }
@@ -371,8 +513,9 @@ public final class RegistrationCoordinator {
         accountID == id && accountGeneration == stamp
     }
 
-    private func isCurrentSubmission(_ id: Int, _ stamp: UInt64, _ requestID: String) -> Bool {
-        guard isCurrent(id, stamp), case .submitting(let retainedID) = creationState else { return false }
-        return retainedID == requestID
+    private func isCurrentSubmission(_ id: Int, _ stamp: UInt64, _ intent: RegistrationCreateIntent) -> Bool {
+        guard isCurrent(id, stamp), let record = records[id]?[intent.selection.ownerID],
+              case .submitting(let retainedID) = record.state else { return false }
+        return retainedID == intent.requestID
     }
 }

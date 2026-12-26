@@ -111,7 +111,7 @@ class ProfileFavoriteRemovalSourceChecks(unittest.TestCase):
   f=read('App/ProfileFavoriteRemovalFixture.swift');self.assertTrue(f.startswith('#if DEBUG'));self.assertIn('ProfileFavoriteRemovalController',f);self.assertIn('https://profile.example/native',f);self.assertNotIn('URLSession',f)
  def test_native_inventory_and_core_boundaries(self):
   c=read('Tests/CoreTests/ProfileFavoriteRemovalTests.swift');a=read('Tests/AppUnitTests/ProfileFavoriteRemovalAppTests.swift')
-  self.assertEqual(c.count('func test'),31);self.assertEqual(a.count('func test'),11)
+  self.assertEqual(c.count('func test'),31);self.assertEqual(a.count('func test'),12)
   for term in ['UnknownLockSurvives','MissingState','WrongGeneration','RetiredIdentity','JournalFailure','ClosingDuringPreflight','DuplicateConfirm']:self.assertIn(term,c)
  def test_missing_row_recovery_does_not_require_a_saved_post_or_allow_write(self):
   body=self.core.split('public func beginRecovery(')[1].split('public func begin(')[0]

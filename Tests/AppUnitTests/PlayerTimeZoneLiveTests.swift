@@ -1,5 +1,6 @@
 import CheinRoute
 import Foundation
+import L13Orders
 import Testing
 @testable import Questify
 
@@ -23,6 +24,13 @@ private let nextMorning = Date(timeIntervalSince1970: 1_797_084_000)
     #expect(L02NoticeTime.text(sentInTheEvening, english: false, now: nextMorning, zone: shanghai) == "08:40")
     // Reading the server's text keeps Beijing time.
     #expect(L02NoticeTime.parse("2026-12-12 08:40:00") == sentInTheEvening)
+}
+
+/// u3-allin5-1226: a notice of an earlier year reads 2025/3/4 on a Chinese page and Mar 4, 2025 on an English one.
+@Test func noticeTimeOfAnEarlierYearIsWrittenPerLanguage() {
+    let earlier = Date(timeIntervalSince1970: 1_741_053_600) // 2025-03-04 02:00 UTC
+    #expect(L02NoticeTime.text(earlier, english: false, now: nextMorning, zone: shanghai) == "2025/3/4")
+    #expect(L02NoticeTime.text(earlier, english: true, now: nextMorning, zone: shanghai) == "Mar 4, 2025")
 }
 
 @Test func orderTimesInNewYorkAreTheEveningBefore() {
@@ -110,4 +118,177 @@ private let nextMorning = Date(timeIntervalSince1970: 1_797_084_000)
     #expect(L16GrowthLive.plainDay("2026-12-25 08:04:17", zone: shanghai) == "2026.12.25")
     #expect(L16GrowthLive.plainDay("2026-12-25", zone: losAngeles) == "2026.12.25")
     #expect(L16GrowthLive.plainDay(nil, zone: losAngeles) == nil)
+}
+
+// orders2 (1226): order-detail shows only what `api/registration/explore-completion` states.
+private func completionSnapshot(_ json: String) throws -> ExploreCompletionSnapshot {
+    try JSONDecoder().decode(ExploreCompletionSnapshot.self, from: Data(json.utf8))
+}
+
+@Test func completionKeepsOnlyTheServersFacts() throws {
+    let value = try completionSnapshot("""
+    {"registrationId":7,"topicId":3,"completed":true,"requiredChapterCount":2,"redeemedChapterCount":1,
+     "stamps":[{"chapterId":11,"title":" 老码头 ","collected":true},{"chapterId":12,"collected":false}],
+     "awards":{"credited":true,"items":[{"kind":"POINTS","title":"积分","amount":120},{"kind":"BADGE","title":"夜行者"},{"kind":"X","title":" "}]},
+     "revisit":{"clubId":5,"followed":false,"joined":false,"nextEdition":{"topicId":9,"name":"跨年场","startDate":"2026-12-31 19:00:00"}}}
+    """)
+    let shown = try #require(L13LiveMap.completion(value))
+    #expect(shown.stamps == [L13Completion.Stamp(id: 11, title: "老码头", collected: true), L13Completion.Stamp(id: 12, title: nil, collected: false)])
+    // A row without a figure shows none (never 0); a row without a title is not drawn.
+    #expect(shown.awards == [L13Completion.Award(title: "积分", amount: 120), L13Completion.Award(title: "夜行者", amount: nil)])
+    #expect(shown.nextTopicID == "9" && shown.nextName == "跨年场" && shown.nextStart == "12-31")
+    #expect(shown.redeemed == 1 && shown.required == 2 && shown.completed)
+}
+
+@Test func completionWithoutCreditOrThemeShowsNoAwardsOrNothing() throws {
+    let pending = try completionSnapshot("""
+    {"registrationId":7,"topicId":3,"completed":false,"requiredChapterCount":3,"redeemedChapterCount":0,
+     "stamps":[],"awards":{"credited":false,"items":[{"kind":"POINTS","title":"积分","amount":5}]}}
+    """)
+    let shown = try #require(L13LiveMap.completion(pending))
+    #expect(shown.awards.isEmpty && shown.nextTopicID == nil && shown.nextStart == nil)
+    let shell = try completionSnapshot("""
+    {"registrationId":7,"completed":false,"requiredChapterCount":0,"redeemedChapterCount":0,"stamps":[],"awards":{"credited":false,"items":[]}}
+    """)
+    #expect(L13LiveMap.completion(shell) == nil)
+}
+
+@Test func nextEditionDayFromMillisecondsUsesTheZone() {
+    // 2026-12-31 16:30 UTC is Jan 1 in Shanghai and Dec 31 in New York.
+    let ms: Int64 = 1_798_734_600_000
+    #expect(L13LiveMap.monthDayText(.milliseconds(ms), zone: shanghai) == "01-01")
+    #expect(L13LiveMap.monthDayText(.milliseconds(ms), zone: newYork) == "12-31")
+    #expect(L13LiveMap.monthDayText(.text("bad"), zone: shanghai) == nil)
+    #expect(L13LiveMap.monthDayText(nil, zone: shanghai) == nil)
+}
+
+@Test func anUnknownOrderStateIsNotInProgress() {
+    #expect(L13LiveMap.status(.unknown) == .unknown)
+    #expect(L13LiveMap.status(.inProgress) == .inProgress)
+    #expect(L13OrderStatus.unknown.text.zh == "状态待确认")
+    #expect(L13OrderStatus.unknown.text.zh != L13OrderStatus.inProgress.text.zh)
+}
+
+// MARK: place time on the order, wallet and pass pages (plan us-event-timezone-20261224, L13 / L12)
+// A Los Angeles event: China 2026-12-12 08:40 is 2026-12-11 16:40 PST (the local day is the day before the China
+// day); China 2026-07-04 10:00 is 2026-07-03 19:00 PDT. Each case names the phone's zone.
+
+private let losAngeles = TimeZone(identifier: "America/Los_Angeles")!
+
+private func placeOrder(zone: String? = "America/Los_Angeles", winter: Bool = true, utc: Bool = true,
+                        refund: String = "可免费取消至 2026-12-11 19:30") throws -> ProfileOrder {
+    var fields: [String] = []
+    let start = winter ? "2026-12-12 08:40:00" : "2026-07-04 10:00:00"
+    let end = winter ? "2026-12-12 10:00:00" : "2026-07-04 12:00:00"
+    if let zone { fields.append("\"timezone\":\"\(zone)\"") }
+    if utc {
+        fields.append(winter ? "\"startAtUtc\":\"2026-12-12T00:40:00Z\",\"endAtUtc\":\"2026-12-12T02:00:00Z\""
+                             : "\"startAtUtc\":\"2026-07-04T02:00:00Z\",\"endAtUtc\":\"2026-07-04T04:00:00Z\"")
+        fields.append(winter ? "\"usableUntilUtc\":\"2026-12-12T02:00:00Z\"" : "\"usableUntilUtc\":\"2026-07-04T04:00:00Z\"")
+        fields.append("\"refundDeadlineUtc\":\"2026-12-11T11:30:00Z\"")
+    }
+    let json = "{\"id\":41,\"cmsActivity\":{\"startDate\":\"\(start)\",\"endDate\":\"\(end)\"},\"expiresAt\":\"\(end)\","
+        + "\"refundDeadlineDisplay\":\"\(refund)\"" + fields.map { "," + $0 }.joined() + "}"
+    return try JSONDecoder().decode(ProfileOrder.self, from: Data(json.utf8))
+}
+
+@Test func orderEventTimesAreAtThePlaceInWinter() throws {
+    let row = try placeOrder()
+    #expect(L13LiveMap.whenText(row, phone: shanghai) == "12.11 16:40 PST – 12.11 18:00")
+    #expect(L13LiveMap.whenText(row, phone: losAngeles) == "12.11 16:40 – 12.11 18:00")
+    #expect(L13LiveMap.validUntil(row, phone: shanghai) == "2026-12-11 18:00:00 PST")
+    #expect(L13LiveMap.validUntil(row, phone: losAngeles) == "2026-12-11 18:00:00")
+}
+
+@Test func orderEventTimesAreAtThePlaceInSummerWithOrWithoutTheUTCFields() throws {
+    for utc in [true, false] {
+        let row = try placeOrder(winter: false, utc: utc)
+        #expect(L13LiveMap.whenText(row, phone: shanghai) == "07.03 19:00 PDT – 07.03 21:00")
+        #expect(L13LiveMap.whenText(row, phone: losAngeles) == "07.03 19:00 – 07.03 21:00")
+        #expect(L13LiveMap.validUntil(row, phone: shanghai) == "2026-07-03 21:00:00 PDT")
+    }
+}
+
+@Test func orderWithoutAZoneKeepsTodaysText() throws {
+    for zone in [nil, "", "+08:00", "Mars/Olympus"] as [String?] {
+        let row = try placeOrder(zone: zone)
+        let today = (L13LiveMap.short(L13LiveMap.eventTime("2026-12-12 08:40:00")) ?? "") + " – "
+            + (L13LiveMap.short(L13LiveMap.eventTime("2026-12-12 10:00:00")) ?? "")
+        #expect(L13LiveMap.whenText(row, phone: shanghai) == today)
+        #expect(L13LiveMap.whenText(row, phone: losAngeles) == today)
+        #expect(L13LiveMap.validUntil(row, phone: losAngeles) == L13LiveMap.eventTime("2026-12-12 10:00:00"))
+        #expect(OrderPlaceTime.refundLine(row.refundDeadlineDisplay, row.placeTime, phone: losAngeles) == nil)
+    }
+}
+
+@Test func freeCancellationLineIsAtThePlaceOnlyFromItsUTCField() throws {
+    let row = try placeOrder()
+    #expect(OrderPlaceTime.refundLine(row.refundDeadlineDisplay, row.placeTime, phone: shanghai) == "可免费取消至 2026-12-11 03:30 PST")
+    #expect(OrderPlaceTime.refundLine(row.refundDeadlineDisplay, row.placeTime, phone: losAngeles) == "可免费取消至 2026-12-11 03:30")
+    // Without `refundDeadlineUtc` the server's line stays.
+    let noUTC = try placeOrder(utc: false)
+    #expect(OrderPlaceTime.refundLine(noUTC.refundDeadlineDisplay, noUTC.placeTime, phone: shanghai) == nil)
+    // The server already wrote the place's time and zone, or a Beijing label: never a second zone, never converted again.
+    for line in ["可免费取消至 2026-12-11 03:30 PST", "可免费取消至 2026-12-11 19:30（北京时间）", "可免费取消至 2026-12-11 19:30 GMT+8"] {
+        let labelled = try placeOrder(refund: line)
+        #expect(OrderPlaceTime.refundLine(labelled.refundDeadlineDisplay, labelled.placeTime, phone: shanghai) == nil)
+    }
+    // A line whose time is not that moment (already the place's clock, unlabelled) is kept as sent.
+    let other = try placeOrder(refund: "可免费取消至 2026-12-11 03:30")
+    #expect(OrderPlaceTime.refundLine(other.refundDeadlineDisplay, other.placeTime, phone: shanghai) == nil)
+}
+
+private func placeTicket(zone: Bool = true) throws -> TicketWalletTicket {
+    let fields = zone ? ",\"timezone\":\"America/Los_Angeles\",\"usableFromUtc\":\"2026-12-12T00:40:00Z\",\"usableUntilUtc\":\"2026-12-12T02:00:00Z\"" : ""
+    let json = "{\"id\":5,\"ownerType\":1,\"ownerId\":7,\"usableState\":\"UPCOMING\",\"usableFrom\":\"2026-12-12 08:40:00\","
+        + "\"usableUntil\":\"2026-12-12 10:00:00\"" + fields + "}"
+    return try JSONDecoder().decode(TicketWalletTicket.self, from: Data(json.utf8))
+}
+
+@Test func walletStartAndValidityAreAtThePlace() throws {
+    let row = try placeTicket()
+    #expect(L13LiveMap.walletStart(row)?.month == 12 && L13LiveMap.walletStart(row)?.day == 11)
+    #expect(L13LiveMap.walletUntil(row, phone: shanghai) == "12.11 18:00 PST")
+    #expect(L13LiveMap.walletUntil(row, phone: losAngeles) == "12.11 18:00")
+    let old = try placeTicket(zone: false)
+    let today = L13LiveMap.monthDay(L13LiveMap.eventTime("2026-12-12 08:40:00"))
+    #expect(L13LiveMap.walletStart(old)?.month == today?.month && L13LiveMap.walletStart(old)?.day == today?.day)
+    #expect(L13LiveMap.walletUntil(old, phone: shanghai) == L13LiveMap.short(L13LiveMap.eventTime("2026-12-12 10:00:00")))
+}
+
+private func placeDetail(zone: Bool = true) throws -> OrderLifecycleDetail {
+    let fields = zone ? ",\"timezone\":\"America/Los_Angeles\",\"startAtUtc\":\"2026-12-12T00:40:00Z\",\"endAtUtc\":\"2026-12-13T02:00:00Z\",\"refundDeadlineUtc\":\"2026-12-11T11:30:00Z\"" : ""
+    let json = "{\"id\":77,\"registrationStatus\":2,\"cmsActivity\":{\"startDate\":\"2026-12-12 08:40:00\",\"endDate\":\"2026-12-13 10:00:00\"},"
+        + "\"refundInfo\":{\"deadline\":\"2026-12-11 19:30:00\"}" + fields + "}"
+    return try JSONDecoder().decode(OrderLifecycleDetail.self, from: Data(json.utf8))
+}
+
+@Test func orderLifecycleTimesAreAtThePlace() throws {
+    let zh = Locale(identifier: "zh_CN"), detail = try placeDetail()
+    #expect(OrderPlaceTime.civilRange(start: detail.ownerStartDate, end: detail.ownerEndDate, detail.placeTime, locale: zh, phone: shanghai)
+            == "2026-12-11 16:40 PST – 2026-12-12 18:00")
+    #expect(OrderPlaceTime.civilRange(start: detail.ownerStartDate, end: detail.ownerEndDate, detail.placeTime, locale: zh, phone: losAngeles)
+            == "2026-12-11 16:40 – 2026-12-12 18:00")
+    #expect(OrderPlaceTime.civilText(detail.refundDeadline, utc: detail.placeTime.refundDeadlineUtc, detail.placeTime, locale: zh, phone: shanghai)
+            == "2026-12-11 03:30 PST")
+    // The review sheet shows the server's text as it is today; at the place it keeps that pattern.
+    #expect(OrderPlaceTime.wallText(detail.refundDeadline, utc: detail.placeTime.refundDeadlineUtc, detail.placeTime, phone: losAngeles)
+            == "2026-12-11 03:30:00")
+    let old = try placeDetail(zone: false)
+    #expect(OrderPlaceTime.civilRange(start: old.ownerStartDate, end: old.ownerEndDate, old.placeTime, locale: zh, phone: losAngeles) == nil)
+    #expect(OrderPlaceTime.civilText(old.refundDeadline, utc: nil, old.placeTime, locale: zh, phone: losAngeles) == nil)
+    #expect(OrderPlaceTime.wallText(old.refundDeadline, utc: nil, old.placeTime, phone: losAngeles) == nil)
+}
+
+@MainActor @Test func passRecordDaysAreThePlacesDays() throws {
+    #expect(L12PassesLive.recordDates(try placeDetail()) == "12.11 – 12.12")
+    #expect(L12PassesLive.recordDates(try placeDetail(zone: false)) == "12.12 – 12.13")
+}
+
+@Test func oldOrderPageShowsTheScheduleInThePlacesZone() throws {
+    let row = try placeOrder()
+    let schedule = ProfileOrderSchedulePresentation(row)
+    #expect(schedule.placeZone?.identifier == "America/Los_Angeles")
+    #expect(schedule.start.display(phoneTimeZone: schedule.placeZone ?? shanghai) == "2026-12-11 16:40:00 -08:00")
+    #expect(ProfileOrderSchedulePresentation(try placeOrder(zone: nil)).placeZone == nil)
 }

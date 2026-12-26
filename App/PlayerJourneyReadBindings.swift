@@ -29,6 +29,23 @@ extension AppSession {
     }
 }
 
+extension AppSession {
+    /// The one of these topics whose run the player paused last (`GET api/play/run-session?topicId=`, the read the play
+    /// itself makes before it starts). Nil when signed out, when none is paused, or when the server did not answer.
+    func journeyLastPausedTopic(_ topicIDs: [Int]) async -> Int? {
+        guard let owner = account?.id, let token, AuthRequestBuilder.isValidToken(token),
+              let api = regionalConfiguration?.apiConfiguration else { return nil }
+        let service = PlayExperienceService(configuration: api, transport: runtimeHTTPTransport, enabled: [.reads])
+        var last: (topic: Int, savedAt: Int64)?
+        for topic in topicIDs where topic > 0 {
+            guard let record = (try? await service.readPaused(scope: .topic(topic), token: token))?.record else { continue }
+            if last == nil || record.savedAt > (last?.savedAt ?? 0) { last = (topic, record.savedAt) }
+        }
+        // The answers belong to the account that asked.
+        return account?.id == owner ? last?.topic : nil
+    }
+}
+
 @MainActor @Observable final class PlayerJourneySignInBridge {
     static let shared = PlayerJourneySignInBridge()
     /// True while the player sign-in sheet is up (set only by its host).
@@ -212,16 +229,25 @@ struct PlayerJourneySignInSheet: ViewModifier {
     /// G8-J (MP landing/index.js:150-155 `requireLogin(...).then(ok => run())`): the claim tapped while signed out runs
     /// once the sign-in sheet closes with a session; a cancelled sign-in drops it.
     @ObservationIgnored private var claimAfterSignIn: JourneyLandingPrimary?
+    /// Gets the credential of a claim the server answered 401 (the saved sign-in ended). Nil: the refusal is shown.
+    private let onSignInExpired: (@MainActor (String) -> Void)?
 
-    init(link: JourneyLandingLink, source: JourneyLoopSource, token: @escaping () -> String?) {
+    init(link: JourneyLandingLink, source: JourneyLoopSource, token: @escaping () -> String?,
+         onSignInExpired: (@MainActor (String) -> Void)? = nil) {
         self.link = link
         self.source = source
         self.token = token
+        self.onSignInExpired = onSignInExpired
     }
+
+    /// Counts the reads: only the newest one draws (a guest's read may still run when the saved sign-in comes back).
+    @ObservationIgnored private var reads = 0
 
     func load() {
         phase = .loading
-        Task { await reload() }
+        reads += 1
+        let read = reads
+        Task { await reload(read) }
     }
 
     func selectMode(_ key: String) {
@@ -278,6 +304,7 @@ struct PlayerJourneySignInSheet: ViewModifier {
             do {
                 // JLAND-r11-2: sent live; the kept request id is resent for 查询领取结果 (MP landing/index.js:201-215).
                 let envelope = try await source.giftClaimLive(token: link.token, requestID: requestID, sessionToken: session)
+                if endedSignIn(envelope, credential: session) { return }
                 applyClaim(JourneyLandingClaim.gift(envelope, targetID: target.map(\.id)))
             } catch {
                 // Refused before send: keep the request id. Do not draw a claimed gift.
@@ -287,6 +314,7 @@ struct PlayerJourneySignInSheet: ViewModifier {
             // The saved request id is reused for 查询领取结果 (MP `savedRequestId('seat', token)`, landing/index.js:172).
             do {
                 let envelope = try await source.seatClaim(token: link.token, sessionToken: session)
+                if endedSignIn(envelope, credential: session) { return }
                 applyClaim(JourneyLandingClaim.seat(envelope, canBuyOwn: link.activityID != nil || link.topicID != nil))
             } catch {
                 markClaimBusy(false)
@@ -294,6 +322,14 @@ struct PlayerJourneySignInSheet: ViewModifier {
         case .view, .buyOwn, .enterRun:
             markClaimBusy(false)
         }
+    }
+
+    /// A 401 is not a refusal of the claim: the button stays, and the player signs in and claims again.
+    private func endedSignIn(_ envelope: JourneyEnvelope, credential: String) -> Bool {
+        guard let onSignInExpired, envelope.code == "401" || envelope.httpStatus == 401 else { return false }
+        markClaimBusy(false)
+        onSignInExpired(credential)
+        return true
     }
 
     private var retainedGiftKey: String?
@@ -359,7 +395,7 @@ struct PlayerJourneySignInSheet: ViewModifier {
 
     /// JLAND-2: the referral and gift reads are anonymous on the server (`@Anonymous`), as in the mini-program,
     /// so a signed-out invitee still sees the landing. Choices need a session and are skipped without one.
-    private func reload() async {
+    private func reload(_ read: Int) async {
         let session = token().flatMap { AuthRequestBuilder.isValidToken($0) ? $0 : nil }
         do {
             let envelope: JourneyEnvelope
@@ -380,12 +416,19 @@ struct PlayerJourneySignInSheet: ViewModifier {
                     choices = try? await source.choices(activityID: link.activityID,
                                                         topicID: link.activityID == nil ? link.topicID : nil, token: session)
                 }
+                guard read == reads else { return }
                 let tiles = PlayerJourneyProjection.tiles(choices)
                 // MP landing/index.js:119: a saved seat request id (answer not read yet) makes the primary 查询领取结果.
                 phase = .ready(JourneyLandingContent(headline: .seat, inviter: nil, title: nil, seatNo: nil, facts: [],
                                                     tiles: tiles, activeMode: PlayerJourneyProjection.activeMode(activeMode, tiles),
                                                     primary: source.hasPendingSeatClaim(token: link.token) ? .checkClaimResult : .claimSeat))
                 resumeClaimAfterSignIn(session)
+                return
+            }
+            guard read == reads else { return }
+            if let session, endedSignIn(envelope, credential: session) {
+                // The saved sign-in ended: this read needs none, so it goes out once more as a guest's.
+                if token() == session { phase = .failed } else { load() }
                 return
             }
             target = PlayerJourneyProjection.landingTarget(kind: link.kind, envelope: envelope)
@@ -395,9 +438,11 @@ struct PlayerJourneySignInSheet: ViewModifier {
                 choices = try? await source.choices(activityID: target.isActivity ? target.id : nil,
                                                     topicID: target.isActivity ? nil : target.id, token: session)
             }
+            guard read == reads else { return }
             phase = PlayerJourneyProjection.landing(link: link, envelope: envelope, choices: choices, activeMode: activeMode)
             resumeClaimAfterSignIn(session)
         } catch {
+            guard read == reads else { return }
             phase = .failed
         }
     }
@@ -429,16 +474,25 @@ struct PlayerJourneySignInSheet: ViewModifier {
     private(set) var writing = false
     /// batch 28: counts finished seat reads (the native lobby tells a lost withdrawal from a landed one by the read after it).
     private(set) var reads = 0
-    /// JSEAT-5 extras: topic head, play-mode tiles and the buyer's own name / avatar. A failed read hides only its block.
+    /// JSEAT-5 extras: topic head, play-mode tiles and the buyer's own name / avatar. A failed read hides only its block,
+    /// and goes out again with the next seats read; one that was answered does not.
     private var head: PlayerJourneyProjection.TopicHead?
     private var tiles: [JourneyModeTile] = []
     private var me: JourneyPerson?
-    private var extrasRead = false
+    private var headRead = false
+    private var tilesRead = false
+    private var meRead = false
+    @ObservationIgnored private var extrasReading = false
 
-    init(registrationID: String, source: JourneyLoopSource, token: @escaping () -> String?) {
+    /// Gets the credential of a read the server answered 401 (the saved sign-in ended), so 登录 can sign in again.
+    private let onSignInExpired: (@MainActor (String) -> Void)?
+
+    init(registrationID: String, source: JourneyLoopSource, token: @escaping () -> String?,
+         onSignInExpired: (@MainActor (String) -> Void)? = nil) {
         self.registrationID = registrationID
         self.source = source
         self.token = token
+        self.onSignInExpired = onSignInExpired
     }
 
     func load() {
@@ -454,13 +508,20 @@ struct PlayerJourneySignInSheet: ViewModifier {
     /// that went out is spent. While free seats remain (`canInvite && openCount > 0`) it is dropped and the next seat's
     /// invitation is requested, so the next share carries a new token. With no free seat left the INVITED seat keeps it.
     func inviteShared() {
-        guard var content = phase.content, PlayerJourneyProjection.freeSeatsRemain(content) else { return }
+        guard var content = phase.content else {
+            // The last read failed: the link is spent all the same, and goes with the next lobby.
+            spentInvite = heldInvite
+            return
+        }
+        guard PlayerJourneyProjection.freeSeatsRemain(content) else { return }
         heldInvite = nil
         inviteURL = nil
         content.inviteShareURL = nil
         phase = .ready(content)
         requestInvite()
     }
+
+    @ObservationIgnored private var spentInvite: JourneyHeldSeatInvite?
 
     /// wave2 (MP seats `onShow`): seats may have been claimed meanwhile and the nickname edited; re-read both.
     func reloadOnShow() {
@@ -527,6 +588,7 @@ struct PlayerJourneySignInSheet: ViewModifier {
             let gate = JourneySeatsSessionGate.phase(hasValidSession: true, envelope: seats)
             guard gate == .ready else {
                 phase = seatsPhase(gate, envelope: seats)
+                if gate == .auth { onSignInExpired?(session) }
                 return
             }
             lastSeats = seats
@@ -535,18 +597,17 @@ struct PlayerJourneySignInSheet: ViewModifier {
             if heldInvite == nil { inviteURL = nil }
             // MP seats `load()` never clears `actionError`: only a new invite / cancel does (index.js:141, :166).
             render(actionError: phase.content?.actionError)
-            if case .ready = phase, !extrasRead, let facts = self.facts {
-                extrasRead = true
-                await loadExtras(facts, session: session)
-                render(actionError: phase.content?.actionError)
-            } else if extrasRead, meStale {
-                // MP onShow `_loadMe` after the extras were read once.
-                meStale = false
-                if let profile = try? await source.playerProfile(token: session) {
-                    me = PlayerJourneyProjection.person(profile)
-                    render(actionError: phase.content?.actionError)
-                }
-            }
+            guard case .ready = phase, let facts = self.facts, !extrasReading,
+                  !(headRead && tilesRead && meRead) || meStale else { return }
+            extrasReading = true
+            // MP onShow `_loadMe`: back on the page the own name is read again.
+            if meStale { meRead = false }
+            meStale = false
+            await loadExtras(facts, session: session)
+            extrasReading = false
+            // Another read may have closed the lobby meanwhile (signed out, refused): the extras never bring it back.
+            guard phase.content != nil else { return }
+            render(actionError: phase.content?.actionError)
         } catch JourneyRefusal.invalidRequest {
             phase = .missing
         } catch {
@@ -558,6 +619,7 @@ struct PlayerJourneySignInSheet: ViewModifier {
         switch gate {
         case .auth: return .auth
         case .denied: return .denied(envelope?.message)
+        case .missing: return .missing
         case .failed: return .failed
         case .ready: return .failed
         }
@@ -565,17 +627,31 @@ struct PlayerJourneySignInSheet: ViewModifier {
 
     private func loadExtras(_ facts: PlayerJourneyProjection.SeatsFacts, session: String) async {
         if let topic = facts.topicID {
-            if let info = try? await source.topicInfo(id: topic, token: session) {
+            if !headRead, let info = try? await source.topicInfo(id: topic, token: session), Self.answered(info) {
+                headRead = true
                 head = PlayerJourneyProjection.topicHead(info)
             }
-            let activity = facts.ownerType == 2 ? facts.ownerID : nil
-            if let choices = try? await source.choices(activityID: activity, topicID: activity == nil ? topic : nil, token: session) {
-                tiles = PlayerJourneyProjection.tiles(choices)
+            if !tilesRead {
+                let activity = facts.ownerType == 2 ? facts.ownerID : nil
+                if let choices = try? await source.choices(activityID: activity, topicID: activity == nil ? topic : nil, token: session),
+                   Self.answered(choices) {
+                    tilesRead = true
+                    tiles = PlayerJourneyProjection.tiles(choices)
+                }
             }
+        } else {
+            headRead = true
+            tilesRead = true
         }
-        if let profile = try? await source.playerProfile(token: session) {
+        if !meRead, let profile = try? await source.playerProfile(token: session), Self.answered(profile) {
+            meRead = true
             me = PlayerJourneyProjection.person(profile)
         }
+    }
+
+    /// The server gave a finished answer (also a refusal). No answer, a 5xx and an ended sign-in are asked again.
+    private static func answered(_ envelope: JourneyEnvelope) -> Bool {
+        !envelope.unconfirmed && envelope.code != "401" && envelope.httpStatus != 401
     }
 
     private func render(actionError: String?) {
@@ -589,6 +665,10 @@ struct PlayerJourneySignInSheet: ViewModifier {
         content.headCoverURL = head?.coverURL
         content.tiles = tiles
         heldInvite = JourneyHeldSeatInviteRule.afterRead(hold: heldInvite, seats: PlayerJourneyProjection.inviteSeats(lastSeats))
+        if let spentInvite {
+            self.spentInvite = nil
+            if spentInvite == heldInvite, PlayerJourneyProjection.freeSeatsRemain(content) { heldInvite = nil }
+        }
         if heldInvite == nil { inviteURL = nil }
         content.inviteShareURL = inviteURL
         content.actionError = actionError
@@ -796,11 +876,9 @@ struct PlayerJourneySignInSheet: ViewModifier {
         }
         if case .ready(let report) = phase {
             shareURL = PlayerJourneyShare.url(report: report, scope: scope, source: source, token: session)
-            let rankBefore = rank.scope
-            var rankMenu = rank
-            await installJourneyRankMenu(&rankMenu, scope: scope, source: source, session: session, settle: false)
-            rank = rankMenu
-            if rank.scope != rankBefore { loadRank() }
+            let menu = await journeyRankMenu(run: scope, source: source, session: session)
+            // On the board as it is now: one that answered, or another tab or period picked meanwhile, stays.
+            if rank.install(menu, settle: false) { loadRank() }
         }
         if case .ready(let report) = phase, !report.legacy, !teamsProbed {
             teamsProbed = true
@@ -933,10 +1011,14 @@ struct PlayerJourneySignInSheet: ViewModifier {
     private let token: () -> String?
     private let passReader: @MainActor () -> PlatformPass?
     private let viewerIsMerchant: @MainActor () -> Bool
+    /// Gets the credential of a read the server answered 401 (the saved sign-in ended), so 登录 can sign in again.
+    private let onSignInExpired: (@MainActor (String) -> Void)?
 
     init(scope: JourneyRunScope, source: JourneyLoopSource, token: @escaping () -> String?,
          passReader: @escaping @MainActor () -> PlatformPass? = { nil },
-         viewerIsMerchant: @escaping @MainActor () -> Bool = { false }) {
+         viewerIsMerchant: @escaping @MainActor () -> Bool = { false },
+         onSignInExpired: (@MainActor (String) -> Void)? = nil) {
+        self.onSignInExpired = onSignInExpired
         self.scope = scope
         self.source = source
         self.token = token
@@ -994,9 +1076,12 @@ struct PlayerJourneySignInSheet: ViewModifier {
             switch PlayerJourneyProjection.report(envelope, scope: scope, surface: .settle) {
             case .loading: phase = .failed(gone: false)
             case .missing: phase = .missing
-            case .auth: phase = .auth
-            case .gone: phase = .failed(gone: true)
-            case .denied, .failed: phase = .failed(gone: false)
+            case .auth:
+                phase = .auth
+                onSignInExpired?(session)
+            // 这一局不存在或无权查看: a run of another player is refused, and reading it again changes nothing.
+            case .gone, .denied: phase = .failed(gone: true)
+            case .failed: phase = .failed(gone: false)
             case .ready(let value):
                 phase = value.finished ? .ready(value) : .notFinished
             }
@@ -1005,24 +1090,23 @@ struct PlayerJourneySignInSheet: ViewModifier {
         }
         guard case .ready(let report) = phase else { return }
         shareURL = PlayerJourneyShare.url(report: report, scope: scope, source: source, token: session)
-        let rankBefore = rank.scope
-        var rankMenu = rank
-        await installJourneyRankMenu(&rankMenu, scope: scope, source: source, session: session, settle: true)
-        rank = rankMenu
-        if rank.scope != rankBefore { loadRank() }
+        let menu = await journeyRankMenu(run: boardScope, source: source, session: session)
+        // On the board as it is now: one that answered, or another tab or period picked meanwhile, stays.
+        if rank.install(menu, settle: true) { loadRank() }
         await loadFinishOffer(topicID: report.topicID ?? scope.topicID, session: session)
         // JSETTLE-3: a link without `topicName` reads it, so the overview and card do not fall back to 本局.
-        // wave2 `_fillTopicName`: the same one read also fills a missing 3D medal image / name (once per page).
-        let needsMedal = report.medalImageURL == nil || report.medalName == nil
-        if (topicName == nil || needsMedal), !topicInfoAsked, let topic = report.topicID ?? scope.topicID, JourneyLoopSource.isID(topic) {
-            topicInfoAsked = true
-            if let info = try? await source.topicInfo(id: topic, token: session), let head = PlayerJourneyProjection.topicHead(info) {
-                if topicName == nil { topicName = head.name }
-                if case .ready(let current) = phase { phase = .ready(PlayerJourneyProjection.fillMedal(current, from: head)) }
-            }
+        // wave2 `_fillTopicName`: the same one read also fills a missing 3D medal image / name, and the cover of the
+        // route, which the report never sends. Answered once per page; every new report is filled from that answer.
+        let hasGaps = report.medalImageURL == nil || report.medalName == nil || report.coverURL == nil
+        if topicName == nil || hasGaps, topicHead == nil, let topic = report.topicID ?? scope.topicID, JourneyLoopSource.isID(topic),
+           let info = try? await source.topicInfo(id: topic, token: session) {
+            topicHead = PlayerJourneyProjection.topicHead(info)
         }
+        guard let head = topicHead else { return }
+        if topicName == nil { topicName = head.name }
+        if case .ready(let current) = phase { phase = .ready(PlayerJourneyProjection.fillMedal(current, from: head)) }
     }
-    @ObservationIgnored private var topicInfoAsked = false
+    @ObservationIgnored private var topicHead: PlayerJourneyProjection.TopicHead?
 
     /// JSETTLE-r7-1: GET `/api/platform-pass` + GET `/api/marketing/product/list` (both read-only), resolved by Core
     /// `JourneyFinishOfferResolver`. A merchant viewer asks nothing; a failed read counts as "none" (MP `facts`).
@@ -1055,6 +1139,13 @@ struct PlayerJourneySignInSheet: ViewModifier {
         return nil
     }
 
+    /// The run the boards are read for: a link with an event id only takes the route from the report.
+    private var boardScope: JourneyRunScope {
+        var run = scope
+        if run.topicID == nil { run.topicID = readyReport?.topicID }
+        return run
+    }
+
     private func reloadRank() async {
         guard let selected = rank.scope else {
             rank.phase = .empty
@@ -1065,7 +1156,7 @@ struct PlayerJourneySignInSheet: ViewModifier {
             return
         }
         let period = rank.period
-        let phase = await playerJourneyRank(selected: selected, run: scope, period: period, source: source, token: session)
+        let phase = await playerJourneyRank(selected: selected, run: boardScope, period: period, source: source, token: session)
         guard rank.scope == selected, rank.period == period else { return }
         rank.phase = phase
     }
@@ -1127,9 +1218,9 @@ private extension JourneySeatsPhase {
 /// U08-05 / §23.4. Quest and world are `/api/rank/list` (quest needs the topic id; activity ids are not quest ids).
 /// Teams is `/api/orient/team/ranking` with owner type 1 topic / 2 activity. A member board inside one team
 /// (`team`, 队内) is offered for a team run per channels contract §5.
-/// JREPORT-3: choices `teamId` wins over the link. Settle keeps 全体 + 队内 and no 更多.
-private func installJourneyRankMenu(_ rank: inout JourneyRankState, scope: JourneyRunScope, source: JourneyLoopSource,
-                                    session: String, settle: Bool) async {
+/// JREPORT-3: choices `teamId` wins over the link.
+private func journeyRankMenu(run scope: JourneyRunScope, source: JourneyLoopSource,
+                             session: String) async -> (tabs: [JourneyRankScope], more: [JourneyRankScope]) {
     let activity = scope.activityID.flatMap { JourneyLoopSource.isID($0) ? $0 : nil }
     let topic = scope.topicID.flatMap { JourneyLoopSource.isID($0) ? $0 : nil }
     let choices: JourneyEnvelope?
@@ -1139,17 +1230,27 @@ private func installJourneyRankMenu(_ rank: inout JourneyRankState, scope: Journ
         choices = nil
     }
     let team = JourneyRankBoardContract.teamID(choicesJSON: choices?.dataJSON) ?? scope.teamID
-    let menu = PlayerJourneyProjection.rankMenu(scope, teamID: team)
-    let keepTeams = !settle && rank.tabs.contains { $0.kind == .teams }
-    var tabs = settle ? menu.tabs.filter { $0.kind == .quest || $0.kind == .team } : menu.tabs
-    if keepTeams, !tabs.contains(where: { $0.kind == .teams }) { tabs.append(JourneyRankScope(kind: .teams)) }
-    rank.tabs = tabs
-    rank.more = settle ? [] : menu.more
-    let shown = rank.tabs + rank.more
-    if let current = rank.scope, let match = shown.first(where: { $0.kind == current.kind }) {
-        rank.scope = match
-    } else {
-        rank.scope = shown.first
+    return PlayerJourneyProjection.rankMenu(scope, teamID: team)
+}
+
+extension JourneyRankState {
+    /// Puts the menu a read brought into the board. Only `tabs`, `more` and `scope` change, never `phase` or `period`:
+    /// the board may have answered during that read. True when another board is selected now, so it has to be read.
+    /// Settle keeps 全体 + 队内 and no 更多.
+    mutating func install(_ menu: (tabs: [JourneyRankScope], more: [JourneyRankScope]), settle: Bool) -> Bool {
+        let before = scope
+        let keepTeams = !settle && tabs.contains { $0.kind == .teams }
+        var next = settle ? menu.tabs.filter { $0.kind == .quest || $0.kind == .team } : menu.tabs
+        if keepTeams, !next.contains(where: { $0.kind == .teams }) { next.append(JourneyRankScope(kind: .teams)) }
+        tabs = next
+        more = settle ? [] : menu.more
+        let shown = tabs + more
+        if let current = before, let match = shown.first(where: { $0.kind == current.kind }) {
+            scope = match
+        } else {
+            scope = shown.first
+        }
+        return scope != before
     }
 }
 
@@ -1415,11 +1516,12 @@ enum PlayerJourneyProjection {
                          medalName: string(object["finishMedalName"]) ?? string(object["medalName"]))
     }
 
-    /// wave2 settle `_fillTopicName`: the report's own medal wins; the topic fills only what the report lacks.
+    /// wave2 settle `_fillTopicName`: the report's own medal and cover win; the topic fills only what the report lacks.
     static func fillMedal(_ report: JourneyReport, from head: TopicHead) -> JourneyReport {
         var next = report
         if next.medalImageURL == nil { next.medalImageURL = head.medalImageURL }
         if next.medalName == nil { next.medalName = head.medalName }
+        if next.coverURL == nil { next.coverURL = head.coverURL }
         return next
     }
 

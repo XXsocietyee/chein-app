@@ -97,7 +97,9 @@ class PrivacySwitchesWaitForTheRead(unittest.TestCase):
 
     def test_a_failed_read_keeps_the_switch_and_offers_a_new_read(self) -> None:
         load = func_body(self.text, "fileprivate func loadLive() async")
-        self.assertRegex(load, r'if settings\.homeCityReadFailed \|\| settings\.nearbyReadFailed \{\s*phase = "location-read-error"')
+        # 12-26 (QA of 32, F4): the server's gate refuses the read of 附近的人位置分享, so that one is no error of the page.
+        self.assertRegex(load, r'if settings\.homeCityReadFailed \{\s*phase = "location-read-error"')
+        self.assertRegex(self.text, r'if livePrivacy\?\.nearbyReadFailed == true \{\s*nearbyOffRow\s*\} else \{\s*AccountToggleRow\(')
         self.assertIn('case "location-read-error":\n            return C("定位设置加载失败，请重试"', self.text)
         self.assertRegex(self.text, r'if phase == "location-read-error", L15SettingsSource\.data != nil \{\s*//[^\n]*\n\s*Task \{ @MainActor in await loadLive\(\) \}')
         model = read(L15 / "L15SettingsData.swift")

@@ -112,7 +112,26 @@ final class CheinCommunityLive: CheinCommunityData {
         switch deletion.phase {
         case .done(target): return .done
         case .rejected(target, let message): return .failed(message: message)
+        case .unknown(target): return await settleUnknownDelete(postID: postID)
         default: return .failed(message: nil)
+        }
+    }
+
+    /// A delete with no answer: the post is read back as `SquareDetailView.verifyDeletion` does. Gone confirms it,
+    /// still there frees the lock (the same request id may be sent again), a failed read keeps it unconfirmed.
+    /// Never shown as done or failed without that read.
+    private func settleUnknownDelete(postID: Int) async -> CheinSafetyResult {
+        guard let session else { return .unconfirmed }
+        let deletion = SquarePlayerDeletionHost.coordinator(session)
+        do {
+            _ = try await session.squareReader.squareDetail(route: SquareContentRoute(id: postID, generation: .communityV1))
+            deletion.resolveUnknown(stillPresent: true)
+            return .unconfirmed
+        } catch {
+            let gone: Bool = (error as? SquareReadFailure) == .unavailable || (error as? APIError) == .httpStatus(404)
+            guard gone else { return .unconfirmed }
+            deletion.resolveUnknown(stillPresent: false)
+            return .done
         }
     }
 
@@ -124,14 +143,21 @@ final class CheinCommunityLive: CheinCommunityData {
         guard postID > 0, let session else { return .failed(message: nil) }
         guard session.account != nil else { return .signedOut }
         let outcome = await session.socialActionCoordinator.sendImmediately(command, target: target, ownerID: owner)
-        return Self.result(outcome)
+        // A refusal keeps the server's own sentence (locks-1226); the page shows it only when it may.
+        let refusal: String? = outcome == .rejected
+            ? session.socialActionCoordinator.refusal(target: target, generation: command.requiredGeneration) : nil
+        return Self.result(outcome, refusal: refusal)
     }
 
-    static func result(_ outcome: SquareInstantActionOutcome) -> CheinSafetyResult {
+    /// No answer (timeout, lost connection, 5xx, unreadable body), or an earlier write of this target still without one
+    /// (nothing new was sent), is not confirmed: the server may have applied it. Only a refusal is a failure.
+    static func result(_ outcome: SquareInstantActionOutcome, refusal: String? = nil) -> CheinSafetyResult {
         switch outcome {
         case .confirmed: return .done
         case .signedOut: return .signedOut
-        case .notSent, .rejected, .unknown: return .failed(message: nil)
+        case .unknown: return .unconfirmed
+        case .rejected: return .failed(message: refusal)
+        case .notSent: return .failed(message: nil)
         }
     }
 }

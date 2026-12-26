@@ -35,6 +35,13 @@ public enum RecordShareAudience: String, CaseIterable, Sendable {
 /// Why only 存成图片 is offered.
 public enum RecordShareImageOnly: Sendable, Equatable {
     case signedOut, noSession, trackExpired
+    /// This build may not make share links at all (no snapshot publisher): the sheet speaks of no link.
+    case linkClosed
+
+    /// What the sheet is told: without a publisher no other reason counts, since none of them would bring a link.
+    public static func offered(linkOpen: Bool, reason: RecordShareImageOnly?) -> RecordShareImageOnly? {
+        linkOpen ? reason : .linkClosed
+    }
 }
 
 /// One walk as the sheet needs it. `imageOnly` non-nil: no link can be made.
@@ -82,6 +89,7 @@ enum RecordShareText {
     static let onlyMe = c("仅自己", "Only me")
     static let noteWithLink = c("获得链接的人可查看这段路线、距离和途经地点。", "Anyone with the link can see this part of the route, the distance and the places on it.")
     static let noteOnlyMe = c("不生成链接，仅可存成图片。", "No link. You can only save a picture.")
+    static let pictureOnly = c("仅可存成图片。", "You can only save a picture.")
     static let shareLink = c("分享链接", "Share link")
     static let saveImage = c("存成图片", "Save as picture")
     static let sendLink = c("发送链接", "Send link")
@@ -112,7 +120,7 @@ enum RecordShareText {
         switch audience { case .withLink: shareLink; case .onlyMe: saveImage }
     }
     static func reason(_ imageOnly: RecordShareImageOnly) -> CheinCopy {
-        switch imageOnly { case .signedOut: signedOut; case .noSession: noSession; case .trackExpired: expired }
+        switch imageOnly { case .signedOut: signedOut; case .noSession: noSession; case .trackExpired: expired; case .linkClosed: pictureOnly }
     }
 }
 
@@ -244,7 +252,10 @@ private struct RecordSharePresenter: ViewModifier {
         guard let walk else { return .trackExpired }
         return walk.imageOnly
     }
-    private var effectiveAudience: RecordShareAudience { imageOnly == nil ? audience : .onlyMe }
+    /// The link is offered only once the walk was read and nothing speaks against it.
+    private var offersLink: Bool { loaded && imageOnly == nil }
+    private var linkClosed: Bool { imageOnly == .linkClosed }
+    private var effectiveAudience: RecordShareAudience { offersLink ? audience : .onlyMe }
 
     public var body: some View {
         ScrollView {
@@ -259,8 +270,9 @@ private struct RecordSharePresenter: ViewModifier {
                     .padding(.horizontal, RecordShareMetric.side)
                     .padding(.top, RecordShareMetric.blockTop)
                     .accessibilityAddTraits(.isHeader)
-                trim
-                if imageOnly == nil { audiencePicker }
+                // The hidden ends belong to the link; the picture has its own rule.
+                if loaded && !linkClosed { trim }
+                if offersLink { audiencePicker }
                 note
                 primary
                 if imageOnly != .signedOut { stopButton }
@@ -308,7 +320,7 @@ private struct RecordSharePresenter: ViewModifier {
 
     @ViewBuilder private var map: some View {
         let route = walk?.route ?? []
-        let kept = model.kept(step)
+        let kept = linkClosed ? RecordShareKept(route: route, placeIndices: Set((walk?.places ?? []).indices)) : model.kept(step)
         let shownPlaces = (walk?.places ?? []).enumerated().filter { kept?.placeIndices.contains($0.offset) == true }.map { $0.element }
         ZStack {
             RecordShareInk.mapWell
@@ -336,7 +348,7 @@ private struct RecordSharePresenter: ViewModifier {
         .frame(height: RecordShareMetric.mapHeight)
         .clipped()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(RecordShareText.map.text(lang))
+        .accessibilityLabel((linkClosed ? L04RecordCopy.routeMap : RecordShareText.map).text(lang))
         .accessibilityHidden(route.count < 2)
     }
 
@@ -359,7 +371,8 @@ private struct RecordSharePresenter: ViewModifier {
             Slider(value: $percent, in: 10...40, step: 1) {
                 Text(RecordShareText.trim.text(lang))
             }
-            .disabled(imageOnly != nil)
+            // While the link is made its hidden share is fixed: the link must match what the map shows.
+            .disabled(imageOnly != nil || busy)
             .frame(minHeight: 44)
             .accessibilityValue(RecordShareText.each(step).text(lang))
         }
@@ -407,6 +420,7 @@ private struct RecordSharePresenter: ViewModifier {
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(RecordShareInk.segment))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(RecordShareText.audience.text(lang))
+        .disabled(busy)
         .padding(.horizontal, RecordShareMetric.side)
         .padding(.top, RecordShareMetric.blockTop)
     }

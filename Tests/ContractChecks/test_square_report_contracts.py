@@ -23,7 +23,12 @@ class SquareReportContractChecks(unittest.TestCase):
         self.assertLess(source.index('journal.claim('), source.index('service.submit('))
         self.assertIn('!consumed.contains(review.id)', source)
         self.assertIn('value.id == receipt.id', source)
-        self.assertNotIn('journal.remove', source)
+        # allin4-report-1226 (decided by ui-3): the one release is a business refusal whose exact
+        # request read (`reports/mine?requestId=`) found nothing; no other path may unlock.
+        self.assertEqual(source.count('journal.remove'), 1)
+        settle = source[source.index('func submitSettlingRefusal'):]
+        self.assertLess(settle.index('guard refusal.settlable'), settle.index('service.original('))
+        self.assertLess(settle.index('if let stored { return stored }'), settle.index('journal.remove'))
     def test_normal_entry_keeps_default_off_and_never_uses_bare_v1_id_for_legacy_reads(self):
         host = read('App/AppSession.swift')
         self.assertIn('func squareReportContext()', host)

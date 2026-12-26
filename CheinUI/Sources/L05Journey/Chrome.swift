@@ -337,6 +337,15 @@ struct L05Symbol: View {
     }
 }
 
+/// A page this build cannot read at all (outside the China market): said once, without a retry that could not help.
+struct L05Unavailable: View {
+    static let title = CheinCopy(zh: "此页面暂不可用", en: "This page isn't available")
+
+    var body: some View {
+        L05Status(symbol: "lock", title: Self.title, boxed: true)
+    }
+}
+
 struct L05Status: View {
     let symbol: String
     let title: CheinCopy
@@ -509,7 +518,8 @@ struct L05BusyButton: View {
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 900_000_000)
                 spinning = false
-                done += 1
+                // Live, this tap only starts the request: a success feel here would come before the server's answer.
+                if CheinData.samplesAllowed { done += 1 }
                 action()
             }
         } label: {
@@ -913,6 +923,11 @@ struct L05ToastOverlay: ViewModifier {
                 }
             }
             .animation(CheinMotion.glass, value: message?.zh)
+            // As the approved page's toast: it leaves by itself. It stayed over the page's last row until it was tapped.
+            .task(id: message?.zh) {
+                guard message != nil, (try? await Task.sleep(for: .seconds(CheinUndo.window / 2))) != nil else { return }
+                message = nil
+            }
     }
 }
 

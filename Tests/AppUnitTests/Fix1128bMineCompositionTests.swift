@@ -1,6 +1,11 @@
 import XCTest
 @testable import Questify
 
+/// Builds requests only; nothing is sent in these tests.
+private final class NoSendTransport: HTTPTransport {
+    func send(_ request: URLRequest) async throws -> (Data, Int) { throw URLError(.notConnectedToInternet) }
+}
+
 /// 1128 gaps #10 / #11 / #29: the Release composition (`RegionalLaunchConfiguration.reviewedDeployment`, shipped CN build)
 /// switches on profile follow + 私信, the 提现 support contact and the 我的邀请 read.
 @MainActor final class Fix1128bMineCompositionTests: XCTestCase {

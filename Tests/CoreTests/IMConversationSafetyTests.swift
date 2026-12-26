@@ -171,6 +171,34 @@ import FoundationNetworking
         XCTAssertEqual(coordinator.visibleState, .rejected(.report(conversationID: 9, messageID: 5), message: "无权操作"))
         XCTAssertFalse(try owner(writer).reviewReport(messages: []))
     }
+    /// locks-1226: report sent, server answered HTTP 200 code 500 「不能举报自己的消息」: the player sees that sentence and can
+    /// close it, then block or hide the chat. A block refused the same way still waits for its read-back.
+    func testRefusedReportWithCode500IsRejectedAndFreesTheConversation() async throws {
+        let writer = Writer(), reader = Reader()
+        let coordinator = try owner(writer, reader)
+        writer.failure = MessagingReadFailure(code: 500, message: "不能举报自己的消息")
+        XCTAssertTrue(coordinator.reviewReport(messages: try messages(#"[{"id":5,"conversationId":9,"status":0,"senderId":42}]"#)))
+        await coordinator.confirm()
+        XCTAssertEqual(coordinator.visibleState, .rejected(.report(conversationID: 9, messageID: 5), message: "不能举报自己的消息"))
+        coordinator.cancelReview()
+        XCTAssertEqual(coordinator.visibleState, .idle)
+        writer.failure = nil
+        XCTAssertTrue(coordinator.review(.hide(conversationID: 9)))
+        await coordinator.confirm()
+        XCTAssertEqual(coordinator.visibleState, .acknowledged(.hide(conversationID: 9)))
+        XCTAssertEqual(writer.performed.count, 2)
+        // No answer stays unknown, as before.
+        writer.failure = MessagingReadFailure(httpStatus: 502, code: nil, message: nil)
+        XCTAssertTrue(coordinator.reviewReport(messages: try messages(#"[{"id":6,"conversationId":9,"status":0,"senderId":42}]"#)))
+        await coordinator.confirm()
+        XCTAssertEqual(coordinator.visibleState, .outcomeUnknown(.report(conversationID: 9, messageID: 6)))
+        // Block keeps its read-back for a code 500.
+        let other = try owner(writer, reader)
+        await other.reviewBlock(unblock: false)
+        writer.failure = MessagingReadFailure(code: 500, message: "参数有误")
+        await other.confirm()
+        XCTAssertEqual(other.visibleState, .outcomeUnknown(.block(conversationID: 9, targetMemberID: 42)))
+    }
     func testAccountChangeHidesStateAndBlocksDispatch() async throws {
         let writer = Writer(), reader = Reader()
         let coordinator = try owner(writer, reader)

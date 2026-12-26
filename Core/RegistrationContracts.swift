@@ -280,6 +280,14 @@ public struct RegistrationCreateResult: Decodable, Equatable {
     public var hasPaymentParameters: Bool { payParams?.isEmpty == false }
 
     private enum CodingKeys: String, CodingKey { case registrationId, registrationNo, payableAmount, payParams }
+    /// QA-533: the player's own order that a refused create is proven to lead to (read back, never a guessed result).
+    public init(existingRegistrationID: Int) throws {
+        guard existingRegistrationID > 0 else { throw APIError.invalidRequest }
+        registrationID = existingRegistrationID
+        registrationNo = nil
+        payableAmount = nil
+        payParams = nil
+    }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         registrationID = try c.decode(Int.self, forKey: .registrationId)
@@ -297,22 +305,65 @@ public struct RegistrationCreateResult: Decodable, Equatable {
 public struct RegistrationResponseFailure: Error, Equatable {
     public let code: Int?
     public let message: String?
+    /// QA-533: `errorCode` and `data.registrationId` as `ApiRegistrationController.checkoutError` adds them (server).
+    public let errorCode: String?
+    public let registrationID: Int?
+    /// ui-3 12-26: `retryable` true is a server fault, not a refusal.
+    public let retryable: Bool?
     public var hasServerMessage: Bool { message != nil }
+
+    public init(code: Int?, message: String?, errorCode: String? = nil, registrationID: Int? = nil, retryable: Bool? = nil) {
+        self.code = code
+        self.message = message
+        self.errorCode = errorCode
+        self.registrationID = registrationID.flatMap { $0 > 0 ? $0 : nil }
+        self.retryable = retryable
+    }
+
+    /// ui-3 12-26: INTERNAL_ERROR, UPSTREAM_UNAVAILABLE or `retryable` mean the server did not finish: never a refusal.
+    public static let faultErrorCodes: Set<String> = ["INTERNAL_ERROR", "UPSTREAM_UNAVAILABLE"]
+    public var isServerFault: Bool {
+        retryable == true || errorCode.map { Self.faultErrorCodes.contains($0) } == true
+    }
+
+    /// QA-533 (server code): thrown in `RegistrationOrderCreateGateImpl.validate` (before the create transaction) or in
+    /// `CmsRegistrationServiceImpl.createSelfPlayPassInternal` (inside `create`, `rollbackFor = Exception.class`), so no
+    /// order was written. A refusal without one of these codes may come from `finishOrder`, after the order was written.
+    public static let noOrderErrorCodes: Set<String> = ["SELF_PLAY_CONTACTLESS_DISABLED", "SELF_PLAY_NOT_FREE"]
+    /// `RegistrationPendingOrderException` (`CmsRegistrationServiceImpl.java:2519`, `:2594`, `:2633`): the player's own
+    /// existing order of this event, named in `data.registrationId`. REGISTRATION_SAVED_UNCONFIRMED (backend
+    /// `fix/signup-saved-answer-1226`): this request saved its order and failed afterwards; the order is opened, never freed.
+    public static let existingOrderErrorCodes: Set<String> = ["PENDING_ORDER_EXISTS", "ORDER_SUPERSEDED", "REGISTRATION_SAVED_UNCONFIRMED"]
+
+    public var provesNoOrderWritten: Bool {
+        guard let errorCode else { return false }
+        return Self.noOrderErrorCodes.contains(errorCode) && registrationID == nil
+    }
+    public var existingOrderID: Int? {
+        guard let errorCode, Self.existingOrderErrorCodes.contains(errorCode) else { return nil }
+        return registrationID
+    }
 }
 
 /// Both source operations use an AjaxResult envelope with a numeric 200 and an object in data.
 /// Malformed or absent success data fails decoding instead of fabricating a free order.
 public struct RegistrationResponse<Value: Decodable>: Decodable {
     public let data: Value
-    private enum CodingKeys: String, CodingKey { case code, msg, data }
+    private enum CodingKeys: String, CodingKey { case code, msg, data, errorCode, retryable }
+    private enum RefusalDataKeys: String, CodingKey { case registrationId }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let numericCode = try? c.decode(Int.self, forKey: .code)
         guard numericCode == 200 else {
             let stringCode = try? c.decode(String.self, forKey: .code)
+            let refusalData = try? c.nestedContainer(keyedBy: RefusalDataKeys.self, forKey: .data)
+            let registrationID: Int? = refusalData.flatMap { try? $0.decode(Int.self, forKey: .registrationId) }
             throw RegistrationResponseFailure(
                 code: numericCode ?? stringCode.flatMap(Int.init),
-                message: try? c.decode(String.self, forKey: .msg)
+                message: try? c.decode(String.self, forKey: .msg),
+                errorCode: try? c.decode(String.self, forKey: .errorCode),
+                registrationID: registrationID,
+                retryable: try? c.decode(Bool.self, forKey: .retryable)
             )
         }
         data = try c.decode(Value.self, forKey: .data)

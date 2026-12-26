@@ -81,13 +81,13 @@ import UIKit
         XCTAssertEqual(source.writes, 1); XCTAssertEqual(model.coordinator.snapshot?.casePics, "duplicate;last")
         XCTAssertNil(model.draft.casePictureSubset); XCTAssertTrue(model.consumeSavedReturn(receipt)); XCTAssertFalse(model.consumeSavedReturn(receipt))
     }
+    /// Old name, kept for the CI lists. Since 12-26 a read of the server's state settles the write.
     func testUnknownMatchingSubsetReadbackStaysLockedWithoutRepeatWriteOrReturn() async throws {
         let (model, source, _) = try await harness(); source.unknown = true
         XCTAssertTrue(model.confirmCasePictureSubset(try open(model), retainedIndices: [0,2]))
         await model.prepare(); let review = try XCTUnwrap(model.confirmation), receipt = await model.save(review)
-        XCTAssertNil(receipt); XCTAssertTrue(model.coordinator.isLocked)
-        await model.requestReload(); XCTAssertTrue(model.coordinator.isLocked)
-        XCTAssertEqual(model.coordinator.messageKey, "profile.edit.readbackUnconfirmed"); XCTAssertEqual(source.writes, 1)
+        XCTAssertNotNil(receipt); XCTAssertFalse(model.coordinator.isLocked)
+        XCTAssertEqual(model.coordinator.messageKey, "profile.edit.saved"); XCTAssertEqual(source.writes, 1)
     }
     func testRejectedSaveAndFailedRefreshKeepSubsetProposal() async throws {
         let (model, source, _) = try await harness(); source.rejected = true

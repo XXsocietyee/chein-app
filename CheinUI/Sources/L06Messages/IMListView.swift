@@ -54,6 +54,8 @@ struct IMListView: View {
                 L06IconButton(systemName: "pencil", label: CheinCopy(zh: "新消息", en: "New message"), glass: true) {
                     session.go(CheinLink.to("im-new"))
                 }
+                // QA-565: the bar is capped at .xLarge below, so at the accessibility sizes a long press names the icon.
+                .accessibilityShowsLargeContentViewer { Label(CheinCopy(zh: "新消息", en: "New message").text(lang), systemImage: "pencil") }
                 // QA-167: a system pull-down menu in the bar. The state-driven action sheet never presented from here.
                 Menu {
                     // O6: keyed by title; the items are rebuilt with fresh UUIDs on every body of this list.
@@ -74,6 +76,7 @@ struct IMListView: View {
                         .contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
+                .accessibilityShowsLargeContentViewer { Label(CheinCopy(zh: "更多", en: "More").text(lang), systemImage: "ellipsis") }
                 .accessibilityIdentifier("im-list.more")
             }
             .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)

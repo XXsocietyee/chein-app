@@ -13,6 +13,8 @@ final class LoginPasswordPageModel: ObservableObject {
     @Published private(set) var maskedPhone: String?
     private let flow: LoginPasswordFlow
     private var isOpen = false
+    /// What was asked last, so a network or server error stands under the field it belongs to.
+    private var sentCodeLast = false
     /// Called once per opened page.
     var onOutcome: ((LoginPasswordOutcome) -> Void)?
 
@@ -64,10 +66,15 @@ final class LoginPasswordPageModel: ObservableObject {
         password = value
         if !value.isEmpty { flow.edited() }
     }
-    func send() { Task { await flow.sendCode() } }
+    func send() {
+        guard !state.isWorking else { return }
+        sentCodeLast = true
+        Task { await flow.sendCode() }
+    }
     /// Not tied to the view: once the request is out, its answer has to be handled even if the page is closed.
     func save() {
         guard !state.isWorking else { return }
+        sentCodeLast = false
         let sentCode = self.code, sentPassword = self.password
         Task { await flow.save(code: sentCode, password: sentPassword) }
     }
@@ -80,6 +87,8 @@ final class LoginPasswordPageModel: ObservableObject {
         case .codeTooSoon?: LoginPasswordCopy.tooSoon
         case .dailyLimit?: LoginPasswordCopy.dailyLimit
         case .answerLost?: LoginPasswordCopy.answerLost
+        case .network? where sentCodeLast: LoginPasswordCopy.network
+        case .refused? where sentCodeLast: LoginPasswordCopy.refused
         default: nil
         }
     }
@@ -87,8 +96,8 @@ final class LoginPasswordPageModel: ObservableObject {
         switch state.issue {
         case .tooSimple?: LoginPasswordCopy.tooSimple
         case .tooLong?: LoginPasswordCopy.tooLong
-        case .network?: LoginPasswordCopy.network
-        case .refused?: LoginPasswordCopy.refused
+        case .network? where !sentCodeLast: LoginPasswordCopy.network
+        case .refused? where !sentCodeLast: LoginPasswordCopy.refused
         default: nil
         }
     }

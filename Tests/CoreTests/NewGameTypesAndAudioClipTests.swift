@@ -53,6 +53,67 @@ final class NewGameTypesAndAudioClipTests: XCTestCase {
         XCTAssertTrue(capturer.cancelled)
     }
 
+    /// A model whose first upload failed, with the recording still in it.
+    private func modelWithKeptClip(_ capturer: StubAudioClipCapturer) async throws -> PlayAudioClipModel {
+        capturer.nextClip = try PlayRecordedAudioClip(bytes: Data([4, 5, 6]), mimeType: "audio/m4a", durationSeconds: 4)
+        let model = PlayAudioClipModel(configuration: try PlayAudioClipConfiguration(minDurationSeconds: 3), capturer: capturer)
+        await model.start()
+        await model.stopAndUpload { _, _ in throw URLError(.notConnectedToInternet) }
+        XCTAssertEqual(model.phase, .failed)
+        XCTAssertTrue(model.canResend)
+        XCTAssertEqual(model.recordedClip?.bytes, Data([4, 5, 6]))
+        return model
+    }
+
+    func testFailedUploadKeepsTheClipUntilTheServerAcceptsIt() async throws {
+        let model = try await modelWithKeptClip(StubAudioClipCapturer())
+        await model.resend { _, _ in throw PlayExperienceError.unknownResult }
+        XCTAssertTrue(model.canResend, "a second failure keeps it too")
+        var sent: [Data] = []
+        await model.resend { bytes, _ in sent.append(bytes); return "https://cdn.example.com/clip.m4a" }
+        XCTAssertEqual(sent, [Data([4, 5, 6])])
+        XCTAssertEqual(model.phase, .completed)
+        XCTAssertNil(model.recordedClip, "accepted: the clip is gone")
+        XCTAssertFalse(model.canResend)
+        XCTAssertEqual(model.sourcePayload, ["durationSec": .int(4), "mediaUrl": .string("https://cdn.example.com/clip.m4a")])
+    }
+
+    func testKeptClipIsDeletedOnDiscardAndWhenTheSessionIsOver() async throws {
+        let discarded = try await modelWithKeptClip(StubAudioClipCapturer())
+        discarded.reset()
+        XCTAssertNil(discarded.recordedClip)
+        XCTAssertFalse(discarded.canResend)
+        XCTAssertEqual(discarded.phase, .idle)
+        for ended in [PlayExperienceError.unauthorized, .staleSession] {
+            let model = try await modelWithKeptClip(StubAudioClipCapturer())
+            await model.resend { _, _ in throw ended }
+            XCTAssertEqual(model.phase, .failed)
+            XCTAssertNil(model.recordedClip, "\(ended)")
+            XCTAssertFalse(model.canResend)
+        }
+    }
+
+    func testAnUploadThatEndsAfterTheClipWasDeletedChangesNothing() async throws {
+        let failing = try await modelWithKeptClip(StubAudioClipCapturer())
+        await failing.resend { _, _ in failing.reset(); throw URLError(.timedOut) }
+        XCTAssertEqual(failing.phase, .idle)
+        XCTAssertNil(failing.recordedClip)
+        let late = try await modelWithKeptClip(StubAudioClipCapturer())
+        await late.resend { _, _ in late.reset(); return "https://cdn.example.com/clip.m4a" }
+        XCTAssertEqual(late.phase, .idle)
+        XCTAssertNil(late.sourcePayload)
+    }
+
+    func testATooShortClipIsNotOfferedAgain() async throws {
+        let capturer = StubAudioClipCapturer()
+        capturer.nextClip = try PlayRecordedAudioClip(bytes: Data([1]), mimeType: "audio/m4a", durationSeconds: 2)
+        let model = PlayAudioClipModel(configuration: try PlayAudioClipConfiguration(minDurationSeconds: 3), capturer: capturer)
+        await model.start()
+        await model.stopAndUpload { _, _ in "https://cdn.example.com/clip.m4a" }
+        XCTAssertNil(model.recordedClip)
+        XCTAssertFalse(model.canResend)
+    }
+
     func testScratchProgressTrackerNeverAutoWinsOnZeroThresholdAndCrossesOnce() {
         XCTAssertEqual(CYScratchProgressTracker.clampThreshold(0), CYScratchProgressTracker.defaultThreshold, accuracy: 0.0001)
         XCTAssertEqual(CYScratchProgressTracker.clampThreshold(-1), CYScratchProgressTracker.defaultThreshold, accuracy: 0.0001)

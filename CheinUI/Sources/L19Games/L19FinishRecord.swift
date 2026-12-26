@@ -85,6 +85,17 @@ struct L19FinishRecordView: View {
     var sample: L19FinishRecord? = nil
     var samplePicture: String? = nil
     @State private var phase: CheinLoad<L19FinishRecord> = .loading
+    @State private var ending: CheinLoad<L19FinishEnding> = .loading
+    @State private var route: CheinLoad<L19FinishRoute> = .loading
+    @State private var replay = L19ReplayOffer.hidden
+    @State private var canPost = false
+    /// The open part of the ending (the app's own page).
+    @State private var opened: L19FinishSheetRef?
+    /// The letter's 去广场: the square opens once the letter has gone.
+    @State private var squareWanted = false
+    @State private var askingReplay = false
+    /// The result picture did not reach Photos: post without it, or not at all.
+    @State private var askingPlainPost = false
 
     var body: some View {
         Group {
@@ -110,7 +121,105 @@ struct L19FinishRecordView: View {
                 mask(retry: true)
             }
         }
+        // Every state above draws something, so the reads always run (never on a part that is not there yet).
         .task(id: L19PlayScope.from(params: model.routeParams)) { await load() }
+        .task(id: L19PlayScope.from(params: model.routeParams)) { await loadEnding() }
+        .task(id: L19PlayScope.from(params: model.routeParams)) { await loadRoute() }
+        .task(id: L19PlayScope.from(params: model.routeParams)) { await loadReplay() }
+        .sheet(item: $opened, onDismiss: sheetClosed) { ref in
+            L19FinishSheet(ref: ref) { opened = nil }
+        }
+        .alert(L19FinishCopy.replayTitle.text(lang), isPresented: $askingReplay) {
+            Button(L19FinishCopy.replayStart.text(lang)) { Task { await playAgain() } }
+            Button(L19FinishCopy.cancel.text(lang), role: .cancel) {}
+        } message: {
+            Text(L19FinishCopy.replayMessage.text(lang))
+        }
+        .alert(L19FinishCopy.pictureNotSaved.text(lang), isPresented: $askingPlainPost) {
+            Button(L19FinishCopy.postPlain.text(lang)) { model.go("post-compose") }
+            Button(L19FinishCopy.cancel.text(lang), role: .cancel) {}
+        }
+    }
+
+    /// The live data and the play it is asked about; nil on the samples and without a provider.
+    private var live: (data: L19GamesData, scope: L19PlayScope)? {
+        guard sample == nil, let scope = L19PlayScope.from(params: model.routeParams), let data = CheinData.resolve(L19GamesData.self) else { return nil }
+        return (data, scope)
+    }
+
+    private func loadEnding() async {
+        guard let live else { ending = .empty; return }
+        ending = .loading
+        let next = await live.data.l19FinishEnding(scope: live.scope)
+        guard !Task.isCancelled, L19PlayScope.from(params: model.routeParams) == live.scope else { return }
+        ending = next
+    }
+
+    private func loadRoute() async {
+        guard let live else { route = sampleRoute; return }
+        route = .loading
+        let next = await live.data.l19FinishRoute(scope: live.scope)
+        guard !Task.isCancelled, L19PlayScope.from(params: model.routeParams) == live.scope else { return }
+        route = next
+    }
+
+    private func loadReplay() async {
+        guard let live else {
+            canPost = sample != nil
+            replay = sample != nil ? .offered : .hidden
+            return
+        }
+        canPost = live.data.l19CanPost
+        let next = await live.data.l19ReplayOffer(scope: live.scope)
+        guard !Task.isCancelled, L19PlayScope.from(params: model.routeParams) == live.scope else { return }
+        replay = next
+    }
+
+    private func playAgain() async {
+        await model.playAgain()
+        if model.replayNote != .started { await loadReplay() }
+    }
+
+    /// CheinHost samples only: the design's 附近下一程.
+    private var sampleRoute: CheinLoad<L19FinishRoute> {
+        #if DEBUG
+        guard sample != nil, CheinData.samplesAllowed else { return .empty }
+        return .loaded(L19FinishRoute(target: .topic(9913601), title: lang == .en ? "Seven Letters" : "七封信",
+                                      detail: lang == .en ? "Shanghai · 100 min" : "上海 · 100 分钟", cover: nil))
+        #else
+        return .empty
+        #endif
+    }
+
+    private func open(_ part: L19FinishPart) {
+        guard let live, let page = live.data.l19FinishPage(scope: live.scope, part: part, toSquare: { squareWanted = true }) else {
+            model.report(L19FinishCopy.endingFailed, haptic: .error)
+            return
+        }
+        opened = L19FinishSheetRef(part: part, page: page)
+    }
+
+    private func sheetClosed() {
+        guard squareWanted else { return }
+        squareWanted = false
+        model.go("square")
+    }
+
+    /// 发到广场: the result picture goes to Photos first (the page's own export and its permission question), then the
+    /// post editor opens at its photo picker, so the player adds it there. Nothing is posted from here.
+    private func post(_ picture: L19SharePicture.Made?) {
+        guard !model.savingPicture else { return }
+        #if os(iOS)
+        guard let png = picture?.png else { askingPlainPost = true; return }
+        model.savingPicture = true
+        Task { @MainActor in
+            let saved = await L19GamePicture.save(png)
+            model.savingPicture = false
+            if saved == .saved { model.go("post-compose", params: ["photo": "1"]) } else { askingPlainPost = true }
+        }
+        #else
+        askingPlainPost = true
+        #endif
     }
 
     private func load() async {
@@ -155,12 +264,13 @@ struct L19FinishRecordView: View {
                     pictureRow(title: title, picture: picture, link: link)
                     heading(record, title: title, outcome: outcome)
                     L19FinishNumbers(record: record)
+                    if let scope = model.livePlay?.scope, let card = L19LiveTools.page(scope, .xmasCard) { card }
                     details(record)
-                    // `ui.group`: of its four rows only 我的游玩记录 has a real page.
-                    CheinRow(L19Copy.myHistory.text(lang)) { model.go("participation-list") }
-                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                        .accessibilityIdentifier("play.finish.history")
-                        .padding(.top, CheinSpace.side)
+                    readState
+                    actions(picture: picture)
+                    if case .loaded(let next) = route {
+                        L19FinishRouteCard(route: next)
+                    }
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, CheinSpace.side)
@@ -296,6 +406,112 @@ struct L19FinishRecordView: View {
         }
     }
 
+    /// Reading the ending and the next route, and what could not be read, each with its own 重试.
+    @ViewBuilder
+    private var readState: some View {
+        if isLoading(ending) || isLoading(route) {
+            HStack(spacing: CheinSpace.side) {
+                ProgressView()
+                L19Text(text: L19FinishCopy.reading.text(lang), style: .footnote, color: CheinColor.textSecondary)
+            }
+            .frame(minHeight: CheinHit.minimum)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("play.finish.reading")
+        }
+        if endingFailed {
+            L19Banner(text: failure(L19FinishCopy.endingFailed), tone: CheinColor.destructive, icon: "exclamationmark.triangle",
+                      actionTitle: L19Copy.retry.text(lang)) { Task { await loadEnding() } }
+                .accessibilityIdentifier("play.finish.ending.failed")
+        }
+        if case .failed = route {
+            L19Banner(text: failure(L19FinishCopy.routeFailed), tone: CheinColor.destructive, icon: "exclamationmark.triangle",
+                      actionTitle: L19Copy.retry.text(lang)) { Task { await loadRoute() } }
+                .accessibilityIdentifier("play.finish.route.failed")
+        }
+    }
+
+    private func isLoading<Value>(_ load: CheinLoad<Value>) -> Bool {
+        if case .loading = load { return true }
+        return false
+    }
+
+    private var endingFailed: Bool {
+        switch ending {
+        case .failed: return true
+        case .loaded(let value): return value.letterFailed
+        case .loading, .empty: return false
+        }
+    }
+
+    /// Without a network the run itself is the last good read, so that is the reason given.
+    private func failure(_ copy: CheinCopy) -> String {
+        (model.livePlay?.showsLastGoodRead == true ? L19FinishCopy.offline : copy).text(lang)
+    }
+
+    /// `ui.group`: the ending's pages, 我的游玩记录, 发到广场 and 再玩一次, each only when it can be opened.
+    private func actions(picture: L19SharePicture.Made?) -> some View {
+        VStack(spacing: 0) {
+            if case .loaded(let value) = ending {
+                if value.letter { row(L19FinishCopy.letter, detail: L19FinishCopy.letterDetail, id: "play.finish.letter") { open(.letter) } }
+                if value.record { row(L19FinishCopy.record, id: "play.finish.record") { open(.record) } }
+                if value.archive { row(L19FinishCopy.archive, id: "play.finish.archive") { open(.archive) } }
+            }
+            if canPost {
+                row(L19FinishCopy.post, detail: L19FinishCopy.postDetail, id: "play.finish.post") { post(picture) }
+                    .disabled(model.savingPicture)
+            }
+            CheinRow(L19Copy.myHistory.text(lang)) { model.go("participation-list") }
+                .accessibilityIdentifier("play.finish.history")
+            replayRow
+        }
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.top, CheinSpace.side)
+    }
+
+    /// A row with its hairline under it; 我的游玩记录 always follows.
+    private func row(_ title: CheinCopy, detail: CheinCopy? = nil, id: String, action: @escaping () -> Void) -> some View {
+        VStack(spacing: 0) {
+            CheinRow(title.text(lang), subtitle: detail?.text(lang), action: action)
+                .accessibilityIdentifier(id)
+            hairline
+        }
+    }
+
+    private var hairline: some View {
+        CheinColor.separator.frame(height: 1).padding(.leading, CheinSpace.side).accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var replayRow: some View {
+        if model.replayBusy {
+            hairline
+            HStack(spacing: CheinSpace.side) {
+                ProgressView()
+                L19Text(text: L19FinishCopy.replayBusy.text(lang), style: .body, color: CheinColor.textSecondary)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .frame(minHeight: CheinSpace.rowHeight)
+            .accessibilityElement(children: .combine)
+        } else if model.replayNote == .started {
+            // The server confirmed the new run, but this read still shows the finished one.
+            hairline
+            CheinRow(L19FinishCopy.replayStarted.text(lang), subtitle: L19Copy.reload.text(lang)) { Task { await model.loadLivePlay() } }
+                .accessibilityIdentifier("play.finish.replay.open")
+        } else if replay == .unconfirmed || model.replayNote == .unconfirmed {
+            hairline
+            CheinRow(L19FinishCopy.replayUnconfirmed.text(lang), subtitle: L19FinishCopy.replayCheck.text(lang)) { Task { await playAgain() } }
+                .accessibilityIdentifier("play.finish.replay.check")
+        } else if replay == .offered {
+            hairline
+            CheinRow(L19Copy.playAgain.text(lang), subtitle: model.replayNote == .failed ? L19FinishCopy.replayFailed.text(lang) : nil) { askingReplay = true }
+                .accessibilityIdentifier("play.finish.replay")
+        } else if model.replayNote == .failed {
+            hairline
+            L19Text(text: L19FinishCopy.replayFailed.text(lang), style: .footnote, color: CheinColor.textSecondary)
+                .padding(CheinSpace.side)
+        }
+    }
+
     /// What 查看成绩 hands to journey-report: this play's own id, and the registration when the opener knew it
     /// (its 同行席位 row).
     nonisolated static func reportParams(_ params: [String: String]) -> [String: String] {
@@ -347,5 +563,160 @@ struct L19FinishRecordView: View {
         if case .topic(let id) = L19PlayScope.from(params: model.routeParams) { scoped = id }
         guard let topic = record.topicID ?? scoped else { return nil }
         return CheinShareLink.link("pages/topic/index/index?id=\(topic)")
+    }
+}
+
+/// What the last 再玩一次 came to (`L19Session.playAgain`).
+enum L19ReplayNote: Equatable {
+    case started, unconfirmed, failed
+}
+
+/// One open part of the ending with the app's page for it.
+struct L19FinishSheetRef: Identifiable {
+    let part: L19FinishPart
+    let page: AnyView
+    var id: String { part.rawValue }
+}
+
+/// The app's page for one part of the ending. The letter brings its own stack and 完成; the others get a bar with Close.
+private struct L19FinishSheet: View {
+    let ref: L19FinishSheetRef
+    let close: () -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        Group {
+            if ref.part == .letter {
+                ref.page
+            } else {
+                CheinNavigationRoot {
+                    ref.page
+                        .navigationTitle((ref.part == .archive ? L19FinishCopy.archive : L19FinishCopy.record).text(lang))
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { closeButton }
+                        }
+                }
+            }
+        }
+        .cheinOwnsNavigation()
+        .presentationDetents([.large])
+    }
+
+    @ViewBuilder private var closeButton: some View {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            Button(role: .close, action: close)
+        } else {
+            Button(L19LiveCopy.close.text(lang), action: close)
+        }
+    }
+}
+
+/// `finish(ended)`'s 附近下一程: the route's own page through the router (topic-detail or activity-detail). It shows no
+/// price; the page it opens does.
+struct L19FinishRouteCard: View {
+    let route: L19FinishRoute
+    @EnvironmentObject private var model: L19Session
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// `finish(ended)`: the 84 pt cover, 12 pt corners.
+    private let coverSide: CGFloat = 84
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            L19SectionTitle(text: L19FinishCopy.next(route.target).text(lang))
+                .accessibilityAddTraits(.isHeader)
+                .padding(.bottom, CheinSpace.side / 2)
+            Button {
+                let target = Self.page(route.target)
+                model.go(target.id, params: target.params)
+            } label: {
+                card
+            }
+            .buttonStyle(L19Press())
+            .accessibilityIdentifier("play.finish.route")
+        }
+    }
+
+    static func page(_ target: L19FinishRoute.Target) -> (id: String, params: [String: String]) {
+        switch target {
+        case .topic(let id): return ("topic-detail", ["id": String(id)])
+        case .activity(let id): return ("activity-detail", ["id": String(id)])
+        }
+    }
+
+    private var card: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: L19LiveMetric.pillSide))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: L19LiveMetric.pillSide))
+        return layout {
+            if let cover = route.cover {
+                CheinRemotePicture(url: cover, fill: CheinColor.raised, ink: CheinColor.textSecondary)
+                    .frame(width: coverSide, height: coverSide)
+                    .clipShape(CheinRadius.continuous(L19LiveMetric.pillRadius))
+            }
+            VStack(alignment: .leading, spacing: L19LiveMetric.lineGap) {
+                L19Text(text: route.title ?? L19FinishCopy.untitled.text(lang), style: .body, weight: .semibold)
+                if let detail = route.detail {
+                    L19Text(text: detail, style: .footnote, color: CheinColor.textSecondary)
+                }
+                if let meters = route.distanceMeters, let line = L19FinishCopy.distance(meters) {
+                    L19Text(text: line.text(lang), style: .footnote, color: CheinColor.textSecondary)
+                }
+            }
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .contentShape(CheinRadius.continuous(CheinRadius.card))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+enum L19FinishCopy {
+    static let reading = CheinCopy(zh: "正在读取结局和下一条路线", en: "Loading the ending and next route")
+    static let endingFailed = CheinCopy(zh: "结局加载失败", en: "Couldn't load the ending")
+    static let routeFailed = CheinCopy(zh: "下一条路线加载失败", en: "Couldn't load the next route")
+    static let offline = CheinCopy(zh: "当前没有网络", en: "You're offline")
+    static let letter = CheinCopy(zh: "你的城市故事", en: "Your city story")
+    static let letterDetail = CheinCopy(zh: "阅读结局，保存足迹卡", en: "Read the ending and keep its card")
+    static let record = CheinCopy(zh: "旅程结局", en: "Journey ending")
+    static let archive = CheinCopy(zh: "故事存档", en: "Story archive")
+    static let post = CheinCopy(zh: "发到广场", en: "Post the result")
+    static let postDetail = CheinCopy(zh: "成绩图先存到相册，再在编辑器里添加", en: "Saves the result picture to Photos so you can add it")
+    static let pictureNotSaved = CheinCopy(zh: "成绩图未保存到相册", en: "The result picture wasn't saved")
+    static let postPlain = CheinCopy(zh: "不带图片发帖", en: "Post without it")
+    static let cancel = CheinCopy(zh: "取消", en: "Cancel")
+    static let replayTitle = CheinCopy(zh: "再玩一次？", en: "Play again?")
+    static let replayMessage = CheinCopy(zh: "将开始新的一局，本局记录会保留。", en: "This starts a new run. The record of this one is kept.")
+    static let replayStart = CheinCopy(zh: "开始新一局", en: "Start a new run")
+    static let replayBusy = CheinCopy(zh: "正在开始新的一局", en: "Starting a new run")
+    static let replayStarted = CheinCopy(zh: "新的一局已开始", en: "Your new run has started")
+    static let replayUnconfirmed = CheinCopy(zh: "新的一局待确认", en: "New run not confirmed yet")
+    static let replayCheck = CheinCopy(zh: "查询结果", en: "Check again")
+    static let replayFailed = CheinCopy(zh: "未能开始，请稍后重试", en: "Couldn't start. Try again later")
+    static let untitled = CheinCopy(zh: "推荐路线", en: "Suggested route")
+
+    static func next(_ target: L19FinishRoute.Target) -> CheinCopy {
+        switch target {
+        case .topic: return CheinCopy(zh: "下一条路线", en: "Next route")
+        case .activity: return CheinCopy(zh: "附近下一程", en: "Another route nearby")
+        }
+    }
+
+    /// Measured from the run's last located stop, never from the phone.
+    static func distance(_ meters: Double) -> CheinCopy? {
+        guard meters.isFinite, meters >= 0, meters < 1e7 else { return nil }
+        if meters >= 1000 {
+            let km = String(format: "%.1f", meters / 1000)
+            return CheinCopy(zh: "离最后一站 \(km) 公里", en: "\(km) km from your last stop")
+        }
+        let whole = Int(meters.rounded())
+        return CheinCopy(zh: "离最后一站 \(whole) 米", en: "\(whole) m from your last stop")
     }
 }

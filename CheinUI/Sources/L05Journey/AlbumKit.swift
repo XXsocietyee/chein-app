@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 // Shared pieces of the 收集册 pages (p3-badge-wall / p3-stamp-album / p3-object-cards / p3-badge-3d / p3-stamp-camera).
 // Prototype: proto/pages/roam-journey/p3.js + the §ahbar / §mono / §perf / §medal3d / skeleton CSS in _base.js / proto.css.
@@ -13,24 +14,29 @@ struct AlbumChips<Tools: View>: View {
     @ViewBuilder var tools: () -> Tools
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var picks = 0
 
     /// `.§ahseg` in the reference: three 76 pt segments.
     private var segmentWidth: CGFloat { CheinSpace.rowHeight * 3 + CheinSpace.titleToContent + CheinSpace.side + 2 }
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: 0) {
-                // The tools keep their ideal size (全部 never wraps to two lines); the segments take what is left,
-                // up to 228 pt, and only shrink on narrow phones.
-                segments.layoutPriority(1)
-                Spacer(minLength: CheinRadius.xs)
-                HStack(spacing: CheinRadius.xs) { tools() }
-                    .fixedSize()
-            }
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                segments
-                HStack(spacing: CheinRadius.xs) { tools() }
+        Group {
+            // At the accessibility sizes the segments need the whole width: the tools always stand under them.
+            if typeSize.isAccessibilitySize {
+                stacked
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: 0) {
+                        // The tools keep their ideal size (全部 never wraps to two lines); the segments take what is
+                        // left, up to 228 pt, and only shrink on narrow phones.
+                        segments.layoutPriority(1)
+                        Spacer(minLength: CheinRadius.xs)
+                        HStack(spacing: CheinRadius.xs) { tools() }
+                            .fixedSize()
+                    }
+                    stacked
+                }
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -38,6 +44,13 @@ struct AlbumChips<Tools: View>: View {
         .padding(.top, CheinSpace.cardGap)
         .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
         .cheinHaptic(.selection, trigger: picks)
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            segments
+            HStack(spacing: CheinRadius.xs) { tools() }
+        }
     }
 
     /// Pictures 27: `.§ahseg` is a 34 pt rounded rectangle with semibold titles, the look of the L15 / L16 segments
@@ -53,7 +66,7 @@ struct AlbumChips<Tools: View>: View {
             ],
             pick: pick
         )
-        .frame(maxWidth: segmentWidth)
+        .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : segmentWidth)
     }
 
     private func pick(_ key: String) {
@@ -78,6 +91,20 @@ struct AlbumChips<Tools: View>: View {
     }
 }
 
+enum L05AlbRead {
+    /// The state an album page draws. Before the first live answer `normal` has nothing to draw yet: that is loading,
+    /// never an empty wall or 还没有邮票.
+    static func shown(_ state: String, live: Bool, read: Bool) -> String {
+        live && !read && state == "normal" ? "loading" : state
+    }
+
+    /// Back on a page that has shown its answer (from the 3D badge, or from another tab) it reads again behind what is
+    /// shown, so the player keeps the place in the list. Every other state starts from the skeleton.
+    static func keeps(_ state: String, read: Bool) -> Bool {
+        read && ["normal", "empty", "filtered", "filtered-empty", "gathered"].contains(state)
+    }
+}
+
 /// The album's three segments: a 34 pt track (2 pt inset, 10 pt corners), a 30 pt thumb in `CheinColor.strong`,
 /// subhead semibold titles. Each segment still takes 44 pt of touch height (5 pt above and below the track).
 struct L05AlbSegments: View {
@@ -94,7 +121,11 @@ struct L05AlbSegments: View {
     private static let reach: CGFloat = (CheinHit.minimum - height) / 2
 
     var body: some View {
-        HStack(spacing: 0) {
+        // A third of the width holds one character of the largest text: there the segments stand under each other.
+        let tall = typeSize.isAccessibilitySize
+        let row = tall ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        let reach = tall ? 0 : Self.reach + Self.inset
+        return row {
             ForEach(options.indices, id: \.self) { index in
                 let option = options[index]
                 let on = option.0 == active
@@ -108,7 +139,7 @@ struct L05AlbSegments: View {
                         .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.8)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, CheinRadius.xs / 2)
-                        .frame(maxWidth: .infinity, minHeight: Self.height - Self.inset * 2)
+                        .frame(maxWidth: .infinity, minHeight: tall ? CheinHit.minimum : Self.height - Self.inset * 2)
                         .background {
                             if on {
                                 RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
@@ -118,9 +149,9 @@ struct L05AlbSegments: View {
                             }
                         }
                         // 44 pt of touch height around the 30 pt segment, without making the track taller.
-                        .padding(.vertical, Self.reach + Self.inset)
+                        .padding(.vertical, reach)
                         .contentShape(Rectangle())
-                        .padding(.vertical, -(Self.reach + Self.inset))
+                        .padding(.vertical, -reach)
                 }
                 .buttonStyle(L05AlbPress(scale: 0.97))
                 .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
@@ -209,6 +240,22 @@ struct L05AlbTone: View {
             L05Tone.color(tone).saturation(0.62)
             CheinColor.primaryText.opacity(0.22)
         }
+    }
+}
+
+/// The words on the back of a coin: the coin keeps its size, so at the largest text they get smaller instead of running
+/// over its edge.
+struct L05AlbCoinText: View {
+    let text: String
+    var lines: Int = 1
+
+    var body: some View {
+        Text(text)
+            .font(.chein(.body, weight: .heavy))
+            .foregroundStyle(CheinColor.primaryText.opacity(0.8))
+            .multilineTextAlignment(.center)
+            .lineLimit(lines)
+            .minimumScaleFactor(0.3)
     }
 }
 
@@ -410,14 +457,21 @@ struct L05AlbSilver: View {
 /// Perforated stamp (§perf): white frame 7 pt wide with punched edges, photo inside, drop shadow 0 6 10 / .45.
 /// `.§perf`: 7 pt white perforated frame round the stamp's own photo (`object-fit:cover`).
 struct L05AlbPerf: View {
-    let picture: String
+    /// Nil: a live stamp without a picture. It shows the kit's picture stand-in, never a sample photo.
+    let picture: String?
 
     var body: some View {
         ZStack {
             CheinColor.primaryFill
-            L05JourneyPicture(path: picture)
-                .clipped()
-                .padding(CheinRadius.xs - 1)
+            Group {
+                if let picture {
+                    L05JourneyPicture(path: picture)
+                } else {
+                    CheinPicturePlaceholder(.noAddress, fill: CheinColor.surface, ink: CheinColor.textSecondary)
+                }
+            }
+            .clipped()
+            .padding(CheinRadius.xs - 1)
         }
         // Pictures 27 (p3-stamp-album@live): the Canvas mask with `blendMode = .clear` drew the photos as rays from
         // the centre. The kit's punched edge, filled even-odd, as `CheinPaperStamp` masks its pictures.
@@ -427,11 +481,17 @@ struct L05AlbPerf: View {
     }
 }
 
-/// The camera's live view: `.§cam` paints `RJ.covers[3]` (city-camera.jpg) `center/cover`.
+/// The camera's view before a shot: `.§cam` paints `RJ.covers[3]` (city-camera.jpg) `center/cover`. Live: the plain dark
+/// finder of 今日城市签 in the same frame, never a stock photo that looks like the player's own.
 struct L05AlbStampArt: View {
-    var picture: String = L05Pic.cover(3)
+    /// Nil: no photo to paint.
+    static func picture(samples: Bool) -> String? { samples ? L05Pic.cover(3) : nil }
 
     var body: some View {
-        CheinPicture(picture)
+        if let picture = Self.picture(samples: CheinData.samplesAllowed) {
+            CheinPicture(picture)
+        } else {
+            CheinCityStamp.ground
+        }
     }
 }

@@ -338,4 +338,38 @@ import FoundationNetworking
         let sent = try XCTUnwrap(wire.requests.first)
         XCTAssertEqual(authoringK60Multipart(sent), ["id": "801", "requestId": "tpluse-k60-0002"])
     }
+
+    /// The server's `error("该主题不是可用模板")` is code 500 inside HTTP 200: a refusal with its sentence, not unknown,
+    /// so the model frees the request id and the page shows why.
+    func testTopicTemplateUseCode500RefusalIsFailedWithItsSentence() async throws {
+        let wire = AuthoringK60Wire()
+        wire.replies = [authoringK60Reply(#"{"code":500,"msg":"该主题不是可用模板"}"#)]
+        let token = authoringK60Token
+        let service = TopicTemplateAdoptionService(configuration: try authoringK60Configuration(), transport: wire, token: { token })
+        let outcome = await service.use(TopicTemplateUseRequest(id: 801, scope: nil, requestId: "tpluse-k60-0003"))
+        XCTAssertEqual(outcome, .failed(message: "该主题不是可用模板"))
+        XCTAssertEqual(wire.requests.count, 1)
+    }
+
+    /// No answer the copy can trust: an HTTP 5xx, or the exception handler's INTERNAL_ERROR / UPSTREAM_UNAVAILABLE /
+    /// `retryable`, stays unknown so the same request id reads the result again.
+    func testTopicTemplateUseFaultsWithoutAProvenRefusalStayUnknown() async throws {
+        let replies: [(Data, Int)] = [
+            authoringK60Reply(#"{"code":500,"msg":"系统繁忙，请稍后重试"}"#, 502),
+            authoringK60Reply(#"<html>bad gateway</html>"#, 503),
+            authoringK60Reply(#"{"code":500,"msg":"系统繁忙，请稍后重试","errorCode":"INTERNAL_ERROR"}"#),
+            authoringK60Reply(#"{"code":500,"msg":"系统繁忙，请稍后重试","errorCode":"UPSTREAM_UNAVAILABLE","retryable":true}"#),
+            authoringK60Reply(#"{"code":500,"msg":"稍后再试","retryable":true}"#)
+        ]
+        for (index, reply) in replies.enumerated() {
+            let wire = AuthoringK60Wire()
+            wire.replies = [reply]
+            let token = authoringK60Token
+            let service = TopicTemplateAdoptionService(configuration: try authoringK60Configuration(), transport: wire, token: { token })
+            let outcome = await service.use(TopicTemplateUseRequest(id: 801, scope: nil, requestId: "tpluse-k60-0004"))
+            XCTAssertEqual(outcome, .unknown, "reply \(index)")
+        }
+        XCTAssertFalse(TopicTemplateAdoptionService.isClearUseRefusal(status: 200, data: Data("not json".utf8)))
+        XCTAssertTrue(TopicTemplateAdoptionService.isClearUseRefusal(status: 200, data: Data(#"{"code":500,"msg":"请先登录","errorCode":"BUSINESS_REJECTED"}"#.utf8)))
+    }
 }

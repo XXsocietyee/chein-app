@@ -8,6 +8,7 @@ import CheinRoute
 struct PassportPage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L04Session
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var mode: String
     /// Server totals when the app registered `L04PassportData`; nil keeps the prototype readings.
     @State private var live: L04LiveSummary?
@@ -19,10 +20,13 @@ struct PassportPage: View {
         _mode = State(initialValue: live && state == "normal" ? "loading" : state)
     }
 
-    /// `refreshing`: a pull to refresh; a failed read keeps the shown passport and says 加载失败 once.
+    /// The page reads again on every return. A failed read keeps the passport already shown (as 漫游记录 does); only a
+    /// pull (`refreshing`) says so.
     private func loadLive(refreshing: Bool = false) async {
         guard let data = l04Live(L04PassportData.self) else { return }
         guard data.l04SignedIn else {
+            // Another account may sign in from here: nothing of the last one stays.
+            live = nil
             mode = "signed-out"
             return
         }
@@ -37,8 +41,8 @@ struct PassportPage: View {
             live = L04LiveSummary(trips: 0, shops: 0, days: 0, kilometers: 0)
             withAnimation(CheinMotion.push) { mode = "normal" }
         case .failed:
-            if refreshing && live != nil && mode == "normal" {
-                session.say(L04Copy.refreshFailed)
+            if live != nil && mode == "normal" {
+                if refreshing { session.say(L04Copy.refreshFailed) }
             } else {
                 mode = "error"
             }
@@ -88,7 +92,7 @@ struct PassportPage: View {
                     streak.padding(.top, 14)
                     mist.padding(.top, 24)
                 default:
-                    streak.padding(.top, 14)
+                    if Self.knowsGrowth(live) { streak.padding(.top, 14) }
                     if isLive == false { book.padding(.top, 24) }
                     stats.padding(.top, 26)
                     mine
@@ -281,14 +285,16 @@ struct PassportPage: View {
                 Text(title.text(lang))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .multilineTextAlignment(.leading)
                     .padding(.top, 10)
                 // Live: 官方线路 has no route count behind it, so its line is left out (no invented 6 条路线).
                 if !sub.zh.isEmpty {
                     Text(sub.text(lang))
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinPaper.ink2)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .multilineTextAlignment(.leading)
                 }
             }
             .frame(width: 200, alignment: .leading)
@@ -334,20 +340,23 @@ struct PassportPage: View {
                     }
                 }
             }
-            streakBar
-            HStack(spacing: CheinRadius.s / 2) {
-                ForEach(0..<7, id: \.self) { index in
-                    let on = dayOn(index)
-                    Text(weekday(index))
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(CheinMarkTone.glyph(on ? .lit : .unlit))
-                        .frame(maxWidth: .infinity, minHeight: CheinRadius.l)
-                        .background(CheinMarkTone.tile(on ? .lit : .unlit), in: CheinRadius.continuous(CheinRadius.xs))
-                        .overlay(CheinRadius.continuous(CheinRadius.xs).strokeBorder(CheinMarkTone.line(on ? .lit : .unlit), lineWidth: 1))
-                        .accessibilityValue(Text(CheinMarkTone.label(on).text(lang)))
+            // Without a streak the walked days are not known: an unlit week would say "not walked".
+            if Self.knowsWeek(live) {
+                streakBar
+                HStack(spacing: CheinRadius.s / 2) {
+                    ForEach(0..<7, id: \.self) { index in
+                        let on = dayOn(index)
+                        Text(weekday(index))
+                            .font(.chein(.caption, weight: .semibold))
+                            .foregroundStyle(CheinMarkTone.glyph(on ? .lit : .unlit))
+                            .frame(maxWidth: .infinity, minHeight: CheinRadius.l)
+                            .background(CheinMarkTone.tile(on ? .lit : .unlit), in: CheinRadius.continuous(CheinRadius.xs))
+                            .overlay(CheinRadius.continuous(CheinRadius.xs).strokeBorder(CheinMarkTone.line(on ? .lit : .unlit), lineWidth: 1))
+                            .accessibilityValue(Text(CheinMarkTone.label(on).text(lang)))
+                    }
                 }
+                .padding(.top, CheinRadius.xs / 4)
             }
-            .padding(.top, CheinRadius.xs / 4)
         }
         .padding(CheinSpace.side)
         .background(CheinColor.surface.opacity(0.72), in: CheinRadius.continuous(CheinRadius.card))
@@ -400,11 +409,23 @@ struct PassportPage: View {
         return CheinCopy(zh: "\(exp) EXP", en: "\(exp) XP")
     }
 
-    /// Monday = 0, in Asia/Shanghai like the server's day boundary.
+    /// The growth center is a second read; when it fails the passport still shows, without what only it knows.
+    /// nil is the prototype, which has every value.
+    static func knowsWeek(_ live: L04LiveSummary?) -> Bool {
+        guard let live else { return true }
+        return live.streakDays != nil
+    }
+
+    static func knowsGrowth(_ live: L04LiveSummary?) -> Bool {
+        guard let live else { return true }
+        return live.streakDays != nil || live.level != nil || live.experience != nil
+    }
+
+    /// First day of the shown week = 0, in Asia/Shanghai like the server's day boundary.
     private var todayIndex: Int {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
-        return (calendar.component(.weekday, from: Date()) + 5) % 7
+        return L04Week.index(ofWeekday: calendar.component(.weekday, from: Date()), lang)
     }
 
     private func dayOn(_ index: Int) -> Bool {
@@ -420,9 +441,7 @@ struct PassportPage: View {
     }
 
     private func weekday(_ index: Int) -> String {
-        let zh = ["一", "二", "三", "四", "五", "六", "日"]
-        let en = ["M", "T", "W", "T", "F", "S", "S"]
-        return lang == .en ? en[index] : zh[index]
+        L04Week.marks(lang)[index]
     }
 
     // MARK: mist

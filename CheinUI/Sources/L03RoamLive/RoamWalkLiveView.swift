@@ -1,6 +1,10 @@
 import SwiftUI
 import CheinDesign
 import CheinRoute
+import CheinAssets
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Walk copy that the prototype walk does not carry (it uses fixture lines like "昨天 21:40").
 enum L03WalkText {
@@ -48,6 +52,14 @@ enum L03WalkText {
         zh: "足迹和打卡都会保存，本次漫游立即结算，结束后不能继续这一次。",
         en: "Your route and check-ins are saved. You'll see results now, and this roam can't be continued."
     )
+    static let endClosedMsg = CheinCopy(
+        zh: "服务器无法继续这次漫游，本机未同步的足迹会清除。",
+        en: "The server can't continue this roam. Footprints on this device that haven't synced will be removed."
+    )
+    static let firstFind = CheinCopy(zh: "首次发现", en: "First discovery")
+    static let coupon = CheinCopy(zh: "领优惠券", en: "Get a coupon")
+    static let couponHint = CheinCopy(zh: "到店有礼", en: "In-store gift")
+    static let walkOn = CheinCopy(zh: "先继续走", en: "Keep walking")
     static let settled = CheinCopy(zh: "已结算", en: "Results in")
     static let xp = CheinCopy(zh: "经验", en: "XP")
     static let newTiles = CheinCopy(zh: "新地块", en: "New tiles")
@@ -123,6 +135,44 @@ enum L03WalkRouteRule {
     }
 }
 
+/// Which reason the walk page shows above its card. The recorder keeps its last error after the walk goes on, so a walk
+/// under way shows only that its tiles wait for the connection; the location card already says why the start was refused.
+enum L03WalkNoticeRule {
+    static func shown(_ snap: L03WalkSnapshot) -> L03WalkIssue {
+        if snap.phase == .active, snap.uploadOffline { return .offline }
+        switch snap.issue {
+        case .offline, .foregroundRequired, .consentRequired:
+            return snap.phase == .active ? .none : snap.issue
+        case .locationOff, .locationQuality:
+            return snap.phase == .paused ? snap.issue : .none
+        case .none, .outOfRange, .unresolvedVisit, .recoveryRequired, .other:
+            return .none
+        }
+    }
+}
+
+/// What 附近据点 says without a row: no spots only after the read; a walk restored and not yet continued has read nothing.
+enum L03WalkPlacesRule {
+    static func emptyLine(_ snap: L03WalkSnapshot) -> CheinCopy {
+        if snap.placesFailed { return L03WalkText.placesFailed }
+        if snap.placesRead { return L03WalkText.noPlaces }
+        return snap.phase == .active ? L03Text.loading : L03WalkText.paused
+    }
+
+    /// 商户 · 12 人来过: the count as 地点卡 words it, only when the server sent one.
+    static func line(_ place: L03WalkPlace) -> CheinCopy {
+        let kind: CheinCopy = place.isShop ? L03WalkText.shop : L03WalkText.spot
+        guard let total = place.visitors, let count = PlaceCardVisitors(faces: [], total: total)?.label else { return kind }
+        return CheinCopy(zh: kind.zh + " · " + count.zh, en: kind.en + " · " + count.en)
+    }
+
+    /// The tapped pin's place while the walk still lists it; without it the sheet shows the whole list.
+    static func picked(_ snap: L03WalkSnapshot, id: String?) -> L03WalkPlace? {
+        guard let id else { return nil }
+        return snap.places.first { $0.id == id }
+    }
+}
+
 /// `roam-session` signed in: the live walk on the app's walk recorder, in the prototype's map / HUD / dock layout.
 struct L03WalkLivePage: View {
     let data: L03RoamWalkData
@@ -135,14 +185,25 @@ struct L03WalkLivePage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.cheinMe) private var me
+    @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model = L03WalkModel()
     @State private var presenceWanted = false
     @State private var placesShown = false
+    /// The place whose pin was tapped: the sheet shows that one, 附近据点 shows all.
+    @State private var pickedPlace: String?
+    @State private var discovery: L03WalkDiscovery?
+    /// 据点详情 was opened from the list: 首次发现 waits for the return to the walk.
+    @State private var openingDetail = false
     @State private var visiting: String?
     @State private var stampTaps = 0
     @State private var presenceBusy = false
     @State private var confirmingEnd = false
+    @State private var confirmingEndClosed = false
+    /// 同意并开始 on a paused walk is being saved.
+    @State private var agreeing = false
     /// The picked route as the official-route read returned it, used by GO; nil until read or when the read failed.
     @State private var plannedRoute: L03WalkRoute?
     /// GO was tapped before the route read answered: the route is handed to that walk when it arrives.
@@ -183,7 +244,13 @@ struct L03WalkLivePage: View {
         .l03HideSystemBack()
         // Its own back leaves without a question (`leave()` = `chrome.pop()`), so the swipe may too.
         .cheinSystemSwipeBack(L03Back.swipe(isRoot: isRoot, pushed: pushed))
-        .sheet(isPresented: $placesShown) { placesSheet }
+        .sheet(isPresented: $placesShown, onDismiss: { showDiscovery() }) { placesSheet }
+        .sheet(item: $discovery, onDismiss: { data.discoverySeen() }) { found in discoverySheet(found) }
+        .onChange(of: snap.discovery) { _, found in
+            guard found != nil else { return }
+            // One sheet at a time: the list closes first and hands over in its `onDismiss`.
+            if placesShown { placesShown = false } else { showDiscovery() }
+        }
         .alert(L03Text.endTitle.text(lang), isPresented: $confirmingEnd) {
             Button(L03Text.end.text(lang), role: .destructive) {
                 Task { await data.finish() }
@@ -192,12 +259,24 @@ struct L03WalkLivePage: View {
         } message: {
             Text(L03WalkText.endMsg.text(lang))
         }
+        .alert(L03Text.endTitle.text(lang), isPresented: $confirmingEndClosed) {
+            Button(L03Text.end.text(lang), role: .destructive) { data.endClosed() }
+            Button(L03Text.cancel.text(lang), role: .cancel) {}
+        } message: {
+            Text(L03WalkText.endClosedMsg.text(lang))
+        }
         .cheinHaptic(.heavy, trigger: stampTaps)
         .onAppear {
             model.bind(data, foreground: scenePhase == .active)
             presenceWanted = model.snap.presenceOn
+            openingDetail = false
+            showDiscovery()
         }
         .onDisappear { model.unbind() }
+        // Signed in over this page: it does not appear again, so the new account's recorder is bound here.
+        .onChange(of: me != nil) { _, signedIn in
+            if signedIn, model.snap.phase == .signedOut { model.bind(data, foreground: scenePhase == .active) }
+        }
         .onAppear { NotificationCenter.default.post(name: Notification.Name("chein.appUpdate.hold"), object: nil, userInfo: ["holder": "l03.walk", "on": true]) }
         .onDisappear { NotificationCenter.default.post(name: Notification.Name("chein.appUpdate.hold"), object: nil, userInfo: ["holder": "l03.walk", "on": false]) }
         .onChange(of: scenePhase) { _, value in
@@ -257,7 +336,10 @@ struct L03WalkLivePage: View {
         let projection = L03WalkProjection(points: projectionPoints)
         return ZStack(alignment: .top) {
             if let surface = L03WalkWire.map {
-                surface.walkMap(L03WalkMapScene(track: snap.track, fix: snap.fix, places: snap.places, route: shownRoute)) { _ in placesShown = true }
+                surface.walkMap(L03WalkMapScene(track: snap.track, fix: snap.fix, places: snap.places, route: shownRoute)) { id in
+                    pickedPlace = id
+                    placesShown = true
+                }
                     .ignoresSafeArea()
             } else {
                 L03Map(showFog: false, showLabels: false, dot: snap.fix.map { projection.unit($0) }, mist: true)
@@ -271,9 +353,18 @@ struct L03WalkLivePage: View {
                 .allowsHitTesting(false)
             VStack(spacing: L03Measure.tight) {
                 hud
-                banners
-                Spacer(minLength: 0)
-                phasePanel
+                if typeSize.isAccessibilitySize {
+                    // The lines and the card can be taller than the screen there: they scroll, so 开始漫游 is reached.
+                    ViewThatFits(in: .vertical) {
+                        largePanel
+                        ScrollView { largePanel }
+                    }
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                } else {
+                    banners
+                    Spacer(minLength: 0)
+                    phasePanel
+                }
             }
             .padding(.top, 48)
             .padding(.bottom, 26)
@@ -282,10 +373,18 @@ struct L03WalkLivePage: View {
             // `topBar` does, and the HUD 48 pt below it; inside the padded stack it began about 50 pt lower.
             VStack(spacing: 0) {
                 topRow
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 Spacer(minLength: 0)
             }
         }
         .background(CheinColor.surface.ignoresSafeArea())
+    }
+
+    private var largePanel: some View {
+        VStack(spacing: L03Measure.tight) {
+            banners
+            phasePanel
+        }
     }
 
     /// Track, fix and located places: the box the art map shows.
@@ -371,7 +470,10 @@ struct L03WalkLivePage: View {
             }
             Spacer(minLength: 0)
             if snap.phase == .active || snap.phase == .paused {
-                Button { placesShown = true } label: {
+                Button {
+                    pickedPlace = nil
+                    placesShown = true
+                } label: {
                     Label(L03WalkText.places.text(lang), systemImage: "mappin.and.ellipse")
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -401,6 +503,8 @@ struct L03WalkLivePage: View {
                 .font(.chein(.title3, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(CheinColor.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
             Text(label)
                 .font(.chein(.caption))
                 // Labels under the numbers on the glass card: full white, 70 % was too weak over the light map (review 12-22).
@@ -422,12 +526,19 @@ struct L03WalkLivePage: View {
             L03Banner(text: L03Text.routeFail.text(lang), symbol: "exclamationmark.triangle", tone: .warning,
                       actionTitle: L03Text.retry.text(lang), action: { Task { await loadPlannedRoute() } })
         }
-        if snap.issue == .offline {
+        let notice: L03WalkIssue = L03WalkNoticeRule.shown(snap)
+        if notice == .offline {
             L03Banner(text: L03Text.offlineTrack.text(lang), symbol: "wifi.slash", tone: .error)
-        } else if snap.issue == .foregroundRequired {
+        } else if notice == .foregroundRequired {
             L03Banner(text: L03WalkText.foreground.text(lang), symbol: "arrow.uturn.backward", tone: .warning)
-        } else if snap.issue == .consentRequired {
+        } else if notice == .consentRequired {
             L03Banner(text: L03WalkText.consentFailed.text(lang), symbol: "hand.raised", tone: .warning)
+        } else if notice == .locationOff {
+            L03Banner(text: L03Text.turnOnBlocks.text(lang), symbol: "location.slash", tone: .warning,
+                      actionTitle: L03Text.goTurnOn.text(lang), action: { openLocationSettings() })
+        } else if notice == .locationQuality {
+            L03Banner(text: L03WalkText.locationMsg.text(lang), symbol: "location.slash", tone: .warning,
+                      actionTitle: L03CaptureCopy.openSettings.text(lang), action: { openLocationSettings() })
         }
         if snap.presenceOn && snap.presenceError {
             L03Banner(text: L03WalkText.presenceFailed.text(lang), symbol: "person.2.slash", tone: .info)
@@ -444,9 +555,7 @@ struct L03WalkLivePage: View {
         case .ready:
             consentCard
         case .locationDenied:
-            card(title: L03WalkText.locationTitle.text(lang), detail: L03WalkText.locationMsg.text(lang)) {
-                CheinButton(L03WalkText.tryAgain.text(lang), enabled: !snap.busy) { go() }
-            }
+            deniedCard
         case .acquiring:
             waitCard(L03WalkText.locating)
         case .recovering:
@@ -455,8 +564,13 @@ struct L03WalkLivePage: View {
             waitCard(L03WalkText.finishing)
         case .recoveryRequired:
             card(title: L03Text.recoverTitle.text(lang), detail: L03WalkText.recoverMsg.text(lang)) {
-                CheinButton(L03WalkText.check.text(lang), enabled: !snap.busy) {
-                    Task { await data.recover() }
+                HStack(spacing: 10) {
+                    if snap.canEndClosed {
+                        CheinButton(L03Text.endRoam.text(lang), kind: .secondary, enabled: !snap.busy) { confirmingEndClosed = true }
+                    }
+                    CheinButton(L03WalkText.check.text(lang), enabled: !snap.busy) {
+                        Task { await data.recover() }
+                    }
                 }
             }
         case .active:
@@ -465,6 +579,18 @@ struct L03WalkLivePage: View {
             pausedCard
         case .signedOut, .finished, .unavailable:
             EmptyView()
+        }
+    }
+
+    /// The start got no location: the permission is off (去开启 opens this app's Settings), or the position was too poor.
+    private var deniedCard: some View {
+        let off: Bool = snap.issue == .locationOff
+        return card(title: (off ? L03Text.locationOff : L03WalkText.locationTitle).text(lang),
+                    detail: (off ? L03Text.locationFollow : L03WalkText.locationMsg).text(lang)) {
+            HStack(spacing: 10) {
+                CheinButton((off ? L03Text.goTurnOn : L03CaptureCopy.openSettings).text(lang), kind: .secondary) { openLocationSettings() }
+                CheinButton(L03WalkText.tryAgain.text(lang), enabled: !snap.busy) { go() }
+            }
         }
     }
 
@@ -521,14 +647,27 @@ struct L03WalkLivePage: View {
     }
 
     private var pausedCard: some View {
-        card(title: L03WalkText.paused.text(lang), detail: L03Text.endRecap.text(lang)) {
+        // Without the purpose answer the recorder does not continue, and only GO asked for it: ask here too.
+        let asks: Bool = !data.purposeAccepted && !snap.endRequested
+        return card(title: L03WalkText.paused.text(lang), detail: (asks ? L03WalkText.purposeMsg : L03Text.endRecap).text(lang)) {
             if snap.canContinueUnstarted {
                 CheinButton(L03WalkText.keepLocal.text(lang), kind: .secondary) { data.continueUnstarted() }
             }
             HStack(spacing: 10) {
-                CheinButton(L03Text.endRoam.text(lang), kind: .secondary, enabled: !snap.busy) { askEnd() }
-                CheinButton(L03Text.resume.text(lang), enabled: !snap.busy) {
-                    Task { await data.resume(presence: presenceWanted) }
+                // The recorder never continues a walk whose end was confirmed: only the end is offered then.
+                CheinButton(L03Text.endRoam.text(lang), kind: snap.endRequested ? .primary : .secondary, enabled: !snap.busy) { askEnd() }
+                if !snap.endRequested {
+                    CheinButton((asks ? L03WalkText.acceptGo : L03Text.resume).text(lang), enabled: !snap.busy && !agreeing) {
+                        guard asks else {
+                            Task { await data.resume(presence: presenceWanted) }
+                            return
+                        }
+                        agreeing = true
+                        Task {
+                            await data.agreeAndResume(presence: presenceWanted)
+                            agreeing = false
+                        }
+                    }
                 }
             }
         }
@@ -583,48 +722,106 @@ struct L03WalkLivePage: View {
     /// (`L03CardGroup` / `L03CardRow`): one card, a hairline between places. Empty and failed are one
     /// grey line in that card; the list follows `snap` (the walk model's refresh), as before.
     private var placesSheet: some View {
-        L03SheetNav {
+        let picked: L03WalkPlace? = L03WalkPlacesRule.picked(snap, id: pickedPlace)
+        let listed: [L03WalkPlace] = picked.map { [$0] } ?? snap.places
+        return L03SheetNav {
             ScrollView {
-                L03CardGroup {
-                    if snap.places.isEmpty {
-                        Text((snap.placesFailed ? L03WalkText.placesFailed : L03WalkText.noPlaces).text(lang))
-                            .font(.chein(.subhead))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .modifier(L03CardRow())
+                VStack(spacing: 0) {
+                    L03CardGroup {
+                        if listed.isEmpty {
+                            Text(L03WalkPlacesRule.emptyLine(snap).text(lang))
+                                .font(.chein(.subhead))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .modifier(L03CardRow())
+                        }
+                        ForEach(Array(listed.enumerated()), id: \.element.id) { index, place in
+                            if index > 0 { L03CardDivider() }
+                            placeRow(place)
+                                .modifier(L03CardRow())
+                        }
                     }
-                    ForEach(Array(snap.places.enumerated()), id: \.element.id) { index, place in
-                        if index > 0 { L03CardDivider() }
-                        placeRow(place)
-                            .modifier(L03CardRow())
+                    .padding(.top, CheinRadius.s)
+                    if let detail = picked?.detailID {
+                        CheinButton(L03Text.spot.text(lang), kind: .secondary) { openDetail(detail) }
+                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.top, CheinRadius.s)
                     }
+                    Color.clear.frame(height: CheinSpace.sectionTop).accessibilityHidden(true)
                 }
-                .padding(.top, CheinRadius.s)
-                .padding(.bottom, CheinSpace.sectionTop)
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(CheinColor.sheet.ignoresSafeArea())
-            .l03SheetBar(L03WalkText.places.text(lang)) { placesShown = false }
+            .l03SheetBar(picked?.name ?? L03WalkText.places.text(lang)) { placesShown = false }
         }
         .cheinPresentation(.tall)
     }
 
+    // MARK: 首次发现
+
+    private func showDiscovery() {
+        guard discovery == nil, !openingDetail else { return }
+        discovery = snap.discovery
+    }
+
+    /// Approved state `reward` (xcx-roam-root.js): picture, name, 领优惠券, 先继续走. 领优惠券 only for a shop that gives one.
+    private func discoverySheet(_ found: L03WalkDiscovery) -> some View {
+        L03SheetNav {
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                if let cover = found.cover {
+                    CheinRemotePicture(url: cover) { _ in CheinColor.raised }
+                        .frame(height: 160)
+                        .frame(maxWidth: .infinity)
+                        .clipShape(CheinRadius.continuous(CheinRadius.m))
+                        .accessibilityHidden(true)
+                }
+                Text(found.name)
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                if found.hasCoupon {
+                    Button {
+                        discovery = nil
+                        chrome.go(CheinLink.to("coupon-wallet"))
+                    } label: {
+                        HStack(spacing: CheinRadius.s) {
+                            Text(L03WalkText.coupon.text(lang))
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                            Spacer(minLength: L03Measure.tight)
+                            Text(L03WalkText.couponHint.text(lang))
+                                .font(.chein(.footnote))
+                                .foregroundStyle(CheinColor.textSecondary)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .modifier(L03CardRow())
+                        .background(CheinColor.raised, in: CheinRadius.continuous(CheinRadius.m))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(L03PressStyle())
+                }
+                CheinButton(L03WalkText.walkOn.text(lang), kind: .secondary) { discovery = nil }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinRadius.s)
+            .l03SheetBody(L03WalkText.firstFind.text(lang)) { discovery = nil }
+        }
+        .cheinPresentation(.medium)
+    }
+
     private func placeRow(_ place: L03WalkPlace) -> some View {
         HStack(spacing: CheinRadius.s) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(place.name)
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                Text(placeLine(place))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                if let gap = farGap(place) {
-                    // V54: a too-far 打卡 says how far is left (MP `.zc-far`), never just greys out.
-                    (Text(Image(systemName: "exclamationmark.triangle.fill")) + Text(" ") + Text(L03WalkText.farHint(gap, lang)))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
+            if let detail = place.detailID {
+                Button { openDetail(detail) } label: {
+                    placeWords(place)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(L03PressStyle())
+                .accessibilityHint(L03Text.spot.text(lang))
+            } else {
+                placeWords(place)
             }
             Spacer(minLength: L03Measure.tight)
             if place.confirmed {
@@ -662,6 +859,32 @@ struct L03WalkLivePage: View {
         .frame(minHeight: CheinHit.minimum)
     }
 
+    private func placeWords(_ place: L03WalkPlace) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(place.name)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+            Text(placeLine(place))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+            if let gap = farGap(place) {
+                // V54: a too-far 打卡 says how far is left (MP `.zc-far`), never just greys out.
+                (Text(Image(systemName: "exclamationmark.triangle.fill")) + Text(" ") + Text(L03WalkText.farHint(gap, lang)))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .multilineTextAlignment(.leading)
+    }
+
+    /// 据点详情 with the place's own id: its challenge, code and reviews are there.
+    private func openDetail(_ id: String) {
+        openingDetail = true
+        placesShown = false
+        chrome.go(CheinLink.to("poi-detail"), params: ["id": id])
+    }
+
     /// Metres still to walk before this place's 打卡 counts; nil when in range, unknown, or already settled.
     private func farGap(_ place: L03WalkPlace) -> Int? {
         guard !place.confirmed, !place.unresolved, let gap = place.gapMeters, gap > 0 else { return nil }
@@ -670,7 +893,7 @@ struct L03WalkLivePage: View {
 
     private func placeLine(_ place: L03WalkPlace) -> String {
         // V54: the distance left is its own 「还差 N 米才能打卡」 line under this one.
-        (place.isShop ? L03WalkText.shop : L03WalkText.spot).text(lang)
+        L03WalkPlacesRule.line(place).text(lang)
     }
 
     // MARK: recap (settled)
@@ -803,6 +1026,12 @@ struct L03WalkLivePage: View {
 
     private func askEnd() {
         confirmingEnd = true
+    }
+
+    private func openLocationSettings() {
+        #if canImport(UIKit)
+        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        #endif
     }
 
     private func leave() {

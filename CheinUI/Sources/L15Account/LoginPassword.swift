@@ -150,7 +150,33 @@ public struct L15LoginPasswordForm: View {
         code.wrappedValue.count == 6 && !password.wrappedValue.isEmpty && !passwordRefused && !saving && !sending
     }
 
+    /// At the accessibility sizes 保存 follows the last field in the page: pinned, it stood over the foot of the password
+    /// field and its helper. Below them the dock is pinned as drawn.
     public var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                page
+            } else {
+                page.cheinFormDock { dock }
+            }
+        }
+        // proto 10-login-password: after 获取验证码 the page toasts 验证码已发送 and puts the cursor in the code field.
+        // Only a send the server confirmed: a send that failed on the network has no error under the code field.
+        .onChange(of: sending) { was, now in
+            guard was, !now, codeSent, codeError == nil else { return }
+            hub.say(LoginPasswordCopy.codeSent)
+            codeFocus = true
+        }
+    }
+
+    @ViewBuilder private var dock: some View {
+        CheinCapsuleButton(hub.text(LoginPasswordCopy.save), isLoading: saving, action: save)
+            .disabled(!canSave && !saving)
+            .accessibilityIdentifier("loginPassword.save")
+        CheinLegalLine(hub.text(LoginPasswordCopy.saveNote))
+    }
+
+    private var page: some View {
         ScrollView {
             VStack(spacing: 0) {
                 AccountLargeTitle(title: LoginPasswordCopy.title, subtitle: maskedPhone.map { C(Self.shown($0), Self.shown($0)) },
@@ -161,31 +187,22 @@ public struct L15LoginPasswordForm: View {
                                        error: passwordError.map(hub.text), submitLabel: .done) { if canSave { save() } }
                         .disabled(saving)
                         .accessibilityIdentifier("loginPassword.new")
-                    CheinFormDockSlot()
+                    if typeSize.isAccessibilitySize {
+                        VStack(spacing: CheinFormMetrics.buttonGap) { dock }
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, CheinFormMetrics.dockTop)
+                    }
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, CheinSpace.side)
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        // proto 10-login-password: after 获取验证码 the page toasts 验证码已发送 and puts the cursor in the code field.
-        .onChange(of: sending) { was, now in
-            guard was, !now, codeError == nil else { return }
-            hub.say(LoginPasswordCopy.codeSent)
-            codeFocus = true
-        }
-        .cheinFormDock {
-            CheinCapsuleButton(hub.text(LoginPasswordCopy.save), isLoading: saving, action: save)
-                .disabled(!canSave && !saving)
-                .accessibilityIdentifier("loginPassword.save")
-            CheinLegalLine(hub.text(LoginPasswordCopy.saveNote))
-        }
     }
 
-    /// `138****0000` → `+86 138 **** 0000`, as the code step of the sign-in page writes a number.
-    static func shown(_ masked: String) -> String {
-        let parts = masked.split(separator: "*", omittingEmptySubsequences: true)
-        return "+86 " + (parts.count == 2 ? "\(parts[0]) **** \(parts[1])" : masked)
+    /// `138****0000` → `+86 138 **** 0000`, as the code step of the sign-in page writes a number; a US number gets +1.
+    static func shown(_ masked: String, market: String? = CheinRoutePrice.market()) -> String {
+        ParticipantPhone.shown(masked: masked, market: market)
     }
 
     /// The code field beside 获取验证码; one under the other at accessibility sizes.

@@ -18,6 +18,8 @@ public struct RegistrationProductionApproval: Equatable {
     public let expiresAt: Date
     public static let registrationPaths: Set<String> = ["api/registration/quote", "api/registration/create", "api/registration/info", "api/compliance/consents/latest", "api/compliance/consents"]
     public static let waitlistPaths: Set<String> = ["api/club/event-ops/waitlist/status", "api/club/event-ops/waitlist/join", "api/club/event-ops/waitlist/cancel"]
+    /// QA-533: optional receipt read after a refused create. A grant without it keeps every such refusal unknown.
+    public static let receiptPaths: Set<String> = ["api/registration/list"]
     public init(endpoint: OperationEndpointApproval, identity: ProfileReadIdentity,
                 market: RegionalMarket, storefront: String, product: RegistrationApprovedProduct, activityID: Int, ticketIDs: Set<Int>,
                 consentVersion: String, noticeURL: URL, expiresAt: Date) throws {
@@ -27,7 +29,7 @@ public struct RegistrationProductionApproval: Equatable {
               activityID > 0, !ticketIDs.isEmpty, ticketIDs.allSatisfy({ $0 > 0 }),
               !consentVersion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               Self.registrationPaths.isSubset(of: endpoint.paths),
-              endpoint.paths.isSubset(of: Self.registrationPaths.union(Self.waitlistPaths)),
+              endpoint.paths.isSubset(of: Self.registrationPaths.union(Self.waitlistPaths).union(Self.receiptPaths)),
               noticeURL.scheme == "https", noticeURL.host != nil,
               noticeURL.user == nil, noticeURL.password == nil, noticeURL.fragment == nil else { throw APIError.invalidConfiguration }
         self.product = product
@@ -197,18 +199,28 @@ public enum RegistrationDurableCreation: Equatable { case none, pending(registra
         // Recheck after all awaits; concurrent reviews cannot cross the durable write boundary.
         guard try journal.pending(ownerKey: ownerKey, targetKey: target) == nil else { throw APIError.invalidRequest }
         guard hasFreshQuote(intent) else { throw APIError.invalidRequest }
-        var pending = OperationPendingRecord(ownerKey: ownerKey, targetKey: target)
+        // QA-533: the record carries the request id (app-<UUID>), so a later receipt read, also after a restart, finds it.
+        var pending = OperationPendingRecord(operationID: Self.operationID(intent.requestID) ?? UUID(), ownerKey: ownerKey, targetKey: target)
         try journal.write(pending)
         lastQuote = nil
         let result: RegistrationCreateResult
         do { result = try await registration.create(intent, token: token) }
-        catch let failure as RegistrationResponseFailure where Self.isQuoteConflict(code: failure.code, message: failure.message) {
+        catch let failure as RegistrationResponseFailure where Self.isQuoteConflict(code: failure.code, message: failure.message)
+                    && failure.existingOrderID == nil && !failure.provesNoOrderWritten {
             // R11-PC-C-2: MP baoming.js:1492-1498 — a quote/promotion 409 is a definite refusal; no order exists
             // for this request id. Clear only this record so the sheet can re-quote and confirm again.
             try fence(session, scope: scope, path: path); try journal.clear(pending)
             throw failure
         } catch let failure as RegistrationHTTPFailure where Self.isQuoteConflict(code: failure.response?.code ?? failure.statusCode, message: failure.response?.message) {
             try fence(session, scope: scope, path: path); try journal.clear(pending)
+            throw failure
+        } catch let failure as RegistrationResponseFailure {
+            // QA-533 (a): an existing or saved own order becomes this record's receipt. The journal outlives a restart, so
+            // every other refusal stays pending until the coordinator's own-order read (`ownRegistrationID`) clears it.
+            try fence(session, scope: scope, path: path)
+            if let existing = failure.existingOrderID {
+                pending.acknowledgedSteps = existing; try journal.write(pending)
+            }
             throw failure
         }
         try fence(session, scope: scope, path: path)
@@ -226,6 +238,35 @@ public enum RegistrationDurableCreation: Equatable { case none, pending(registra
         _ = try check(scope, path: "api/registration/create")
         guard let record = try journal.pending(ownerKey: ownerKey, targetKey: "create|\(scope.activityID)|\(scope.ticketID)") else { return .none }
         return .pending(registrationID: record.acknowledgedSteps > 0 ? record.acknowledgedSteps : nil)
+    }
+    static func operationID(_ requestID: String) -> UUID? {
+        guard requestID.hasPrefix("app-") else { return nil }
+        return UUID(uuidString: String(requestID.dropFirst(4)))
+    }
+    /// QA-533 (b): the own-order read for a refused create of this device's pending record. None found clears the record,
+    /// one found becomes its receipt; a failed read, another account or an unknown record keeps it (also after a restart).
+    public func ownRegistrationID(requestID: String, activityID: Int, accountID: Int, token: String) async throws -> Int? {
+        let path = "api/registration/list"
+        guard let operationID = Self.operationID(requestID), accountID == approval.identity.accountID else { throw APIError.invalidRequest }
+        var found: (scope: RegistrationWaitlistScope, record: OperationPendingRecord)?
+        for ticketID in approval.ticketIDs.sorted() {
+            guard let scope = try? RegistrationWaitlistScope(activityID: activityID, ticketID: ticketID),
+                  let record = try journal.pending(ownerKey: ownerKey, targetKey: "create|\(activityID)|\(ticketID)"),
+                  record.operationID == operationID, record.acknowledgedSteps == 0 else { continue }
+            found = (scope, record)
+        }
+        guard var target = found else { throw APIError.invalidRequest }
+        let session = try check(target.scope, path: path, token: token)
+        let id = try await registration.ownRegistrationID(requestID: requestID, activityID: activityID, accountID: accountID, token: token)
+        try fence(session, scope: target.scope, path: path)
+        guard let current = try journal.pending(ownerKey: ownerKey, targetKey: target.record.targetKey),
+              current == target.record else { throw APIError.invalidRequest }
+        if let id {
+            target.record.acknowledgedSteps = id; try journal.write(target.record)
+        } else {
+            try journal.clear(target.record)
+        }
+        return id
     }
     public func readRetainedStatus(_ scope: RegistrationWaitlistScope) async throws -> RegistrationStatusSnapshot {
         let session = try check(scope, path: "api/registration/info")

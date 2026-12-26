@@ -312,12 +312,22 @@ public enum IMSafetyState: Equatable {
             set(.acknowledged(action))
         } catch {
             if isCurrent, let failure = error as? MessagingReadFailure, failure.httpStatus == nil,
-               let code = failure.code, [400, 401, 403, 404].contains(code) {
+               let code = failure.code, [400, 401, 403, 404].contains(code) || Self.refusalStoresNothing(action) {
                 set(.rejected(action, message: failure.message))
             } else { set(.outcomeUnknown(action)) }
         }
     }
     private func set(_ next: IMSafetyState) { state = next; onChange?() }
+    /// locks-1226: a message report refused inside HTTP 200 with any code (「不能举报自己的消息」 and 「消息不存在」 come as
+    /// 500) stored nothing: `ApiImController.report` catches every exception around `report`, whose only write,
+    /// `reportContent`, is `@Transactional(rollbackFor = Exception.class)`. Kept as unknown it held the conversation's
+    /// block, hide and report until the app restarted, because a report has no read-back.
+    static func refusalStoresNothing(_ action: IMSafetyAction) -> Bool {
+        switch action {
+        case .report, .reportWithReason: return true
+        case .hide, .block, .unblock: return false
+        }
+    }
 }
 
 /// Shared report sheet (`subpackageMember/components/cy/report-sheet`). Writes stay off until a grant is set.

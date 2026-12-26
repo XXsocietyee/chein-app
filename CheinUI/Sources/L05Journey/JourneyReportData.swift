@@ -67,6 +67,8 @@ public enum JourneyReportFailure: String, Sendable, CaseIterable {
     case gone = "gone"
     case noPermission = "no-permission"
     case error = "error"
+    /// This build cannot read runs (outside the China market): no retry.
+    case unavailable = "unavailable"
 
     /// Unknown messages read as `error`.
     public static func state(_ message: String) -> String {
@@ -275,6 +277,10 @@ public struct JourneyReportLiveNearby: Sendable, Equatable {
     /// The signed-in account id, nil when signed out. A loaded report for another account is never shown.
     var journeyReportAccount: String? { get }
 
+    /// Counts the changes of the signed-in account; read in the page's body (Observation). A report link can open the
+    /// app before the saved sign-in is back: the page then stands on 登录后查看战报 and reads again when it changes.
+    var journeyReportAccountEpoch: Int { get }
+
     /// The head: result, numbers, rows and the stop list. `.failed(message:)` carries a `JourneyReportFailure`.
     func journeyReport(_ ask: JourneyReportAsk) async -> CheinLoad<JourneyReportLive>
 
@@ -286,6 +292,11 @@ public struct JourneyReportLiveNearby: Sendable, Equatable {
 
     /// One nearby route, or nil (feature off, nothing open, failed). Called only for a finished run.
     func journeyReportNearby(_ ask: JourneyReportAsk, report: JourneyReportLive, play: JourneyReportLivePlay?) async -> JourneyReportLiveNearby?
+}
+
+public extension JourneyReportData {
+    /// A provider whose account never changes while a page is open (samples, tests).
+    var journeyReportAccountEpoch: Int { 0 }
 }
 
 // MARK: - Mapping (live values → the page's own models)
@@ -339,9 +350,17 @@ enum JourneyReportLiveMapping {
 
     /// The page state for a loaded head: in-progress / legacy / normal.
     static func state(_ report: JourneyReportLive) -> String {
-        if report.inProgress { return "in-progress" }
+        if unfinished(report) { return "in-progress" }
         if report.legacy { return "legacy" }
         return "normal"
+    }
+
+    /// The run has not ended: also a report opened before the play began (未开始), which stood on the finished page
+    /// with 分享 and no 刷新结果. A server state the app does not know is not guessed.
+    static func unfinished(_ report: JourneyReportLive) -> Bool {
+        if report.inProgress { return true }
+        guard !report.finished, !report.legacy else { return false }
+        return report.result == .notStarted || report.result == .inProgress
     }
 
     static func kind(_ assist: JourneyReportLiveNode.Assist?) -> CheinCopy? {

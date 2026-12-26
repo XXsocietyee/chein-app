@@ -45,7 +45,8 @@ struct LegalScreen: View {
 
     private var phase: String {
         switch live {
-        case nil: return state
+        // Live: loading from the first frame, never the bundled service text under another title.
+        case nil: return L15SettingsSource.data == nil ? state : "loading"
         case .loading?: return "loading"
         case .loaded?: return "normal"
         case .empty?: return "missing"

@@ -69,12 +69,14 @@ struct L11LiveDetailRoot: View {
     let pageID: String
     let rawID: String?
     let data: any L11CheckoutData
+    /// 我的项目 › 取消活动: the host's cancel form is open once the event is read. It only opens; the host still sends it.
+    var asksCancel = false
     @State private var path: [L11Dest] = []
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
         CheinLaneStack(path: $path) {
-            L11LiveDetailPage(pageID: pageID, id: L11LiveIDs.valid(rawID), data: data) { path.append($0) }
+            L11LiveDetailPage(pageID: pageID, id: L11LiveIDs.valid(rawID), data: data, asksCancel: asksCancel) { path.append($0) }
         } destination: { dest in
             destination(dest)
         }
@@ -99,6 +101,7 @@ struct L11LiveDetailPage: View {
     let pageID: String
     let id: String?
     let data: any L11CheckoutData
+    let asksCancel: Bool
     let go: (L11Dest) -> Void
 
     @Environment(\.cheinLang) private var lang
@@ -115,14 +118,47 @@ struct L11LiveDetailPage: View {
     @State private var placeOpen = false
     /// 取消活动并退款 of the host opened its reason form.
     @State private var cancelOpen = false
+    /// `asksCancel` opened the form already; 收起 keeps it closed.
+    @State private var cancelAsked = false
     /// QA-521: the waitlist form was opened from here; coming back reads the event again (joined, left, or signed up).
     @State private var waitlistOpened = false
     /// Native audit 1224 #21: the sentence after a failed pull, in the L11 banner; cleared after two seconds.
     @State private var refreshNote: String?
+    /// The official event whose publish-check answered yes for this account: 主办控制台 is offered (MP official-detail
+    /// `od-organizer-entry`, index.js:341-361).
+    @State private var organizes: String?
+    @Environment(\.cheinRootTab) private var rootTab
 
     private var isOfficial: Bool { pageID == "official-detail" }
+
+    /// The loaded official event of a signed-in account, the key of the publish-check read.
+    private var organizerProbe: String? {
+        guard isOfficial, data.isSignedIn, case .read(.loaded(let value)) = official else { return nil }
+        return value.id
+    }
+
+    /// 主办控制台 of this event, only after its publish-check said yes.
+    private func organizeAction(_ eventID: String) -> (() -> Void)? {
+        guard organizes == eventID else { return nil }
+        let open = go
+        return { open(L11Dest("official-organizer", params: ["id": eventID])) }
+    }
+
+    /// One publish-check per event and account; anything but a yes leaves the row out.
+    @MainActor private func probeOrganizer() async {
+        guard let eventID = organizerProbe else { organizes = nil; return }
+        guard organizes != eventID else { return }
+        guard let number = Int(eventID), number > 0, let organizer = CheinData.resolve(L11OrganizerData.self) else { return }
+        let allowed = await organizer.canOrganize(eventID: number)
+        guard organizerProbe == eventID else { return }
+        organizes = allowed ? eventID : nil
+    }
     private var stateWord: String { isOfficial ? official.stateWord : activity.stateWord }
     private var hidesTools: Bool { stateWord != "normal" }
+    private var offersHostCancel: Bool {
+        if !isOfficial, case .read(.loaded(let value)) = activity { return value.action == .hostCancel }
+        return false
+    }
 
     var body: some View {
         L11Scroll(scrollTo: cancelOpen ? L11LiveHostCancelForm.anchor : nil) {
@@ -158,6 +194,12 @@ struct L11LiveDetailPage: View {
             }
         }
         .task(id: loads) { await load() }
+        .task(id: organizerProbe) { await probeOrganizer() }
+        .onChange(of: offersHostCancel) { _, offers in
+            guard asksCancel, offers, !cancelAsked else { return }
+            cancelAsked = true
+            cancelOpen = true
+        }
         .onAppear {
             if let readAsSignedIn, readAsSignedIn != data.isSignedIn { loads += 1 }
             else if waitlistOpened { Task { await pullRefresh() } }
@@ -320,21 +362,43 @@ struct L11LiveDetailPage: View {
                 action: browse
             )
         case "cancelled":
+            // u3-allin 1226: the server sends no body, so the page has nothing else to offer; 看看其他活动 leads on.
             L11Status(
                 systemImage: "xmark.circle",
                 title: t("主办方已取消", "Canceled by the organizer"),
-                detail: t("这场活动不再开放报名", "This event is no longer open for sign-up")
+                detail: t("这场活动不再开放报名", "This event is no longer open for sign-up"),
+                actionTitle: browseTitle,
+                action: browse
             )
         case "gate":
-            L11Status(
-                systemImage: "lock.fill",
-                title: t("俱乐部成员活动", "Members-only event"),
-                detail: gateMessage ?? t("加入俱乐部后查看", "Join the club to see it")
-            )
+            // HTML zzz-r2-1219f.js :87: 查看俱乐部 opens the club; without its id, 看看其他活动.
+            if let club = gateClub {
+                L11Status(
+                    systemImage: "lock.fill",
+                    title: t("俱乐部成员活动", "Members-only event"),
+                    detail: gateDetail,
+                    actionTitle: t("查看俱乐部", "View club"),
+                    action: { go(L11Dest("club-detail", params: ["id": club])) }
+                )
+            } else {
+                L11Status(
+                    systemImage: "lock.fill",
+                    title: t("俱乐部成员活动", "Members-only event"),
+                    detail: gateDetail,
+                    actionTitle: browseTitle,
+                    action: browse
+                )
+            }
         default:
             if case .read(.loaded(let value)) = official, isOfficial {
                 let signup = officialSignup
-                L11LiveOfficialBody(event: value, recovery: signup?.recovery, safety: signup?.safety)
+                L11LiveOfficialBody(event: value, recovery: signup?.recovery, safety: signup?.safety,
+                                    attendance: value.hasAttendance && data.isSignedIn
+                                        ? L11LiveAttendanceSection(eventID: value.id, signedUp: value.signedUp, data: data, note: { refreshNote = $0 },
+                                                                   signIn: { go(L11Dest("login")) })
+                                        : nil,
+                                    openTask: { openTask($0, in: value) },
+                                    organize: organizeAction(value.id))
             } else if case .read(.loaded(let value)) = activity {
                 L11LiveActivityBody(activity: value, openPlace: { placeOpen = true }, topic: topicOpener)
                 if cancelOpen, value.action == .hostCancel {
@@ -345,9 +409,16 @@ struct L11LiveDetailPage: View {
         }
     }
 
-    private var gateMessage: String? {
-        if case .read(.clubOnly(let message)) = activity, let message, !message.isEmpty { return message }
-        return nil
+    /// The server's gate sentence on the Chinese page (`L11ServerSentence`), else our own line.
+    private var gateDetail: String {
+        var server: String?
+        if case .read(.clubOnly(let message, _)) = activity { server = message }
+        return L11ServerSentence.shown(server, lang, zh: "加入俱乐部后查看", en: "Join the club to see it")
+    }
+
+    private var gateClub: String? {
+        guard case .read(.clubOnly(_, let club)) = activity else { return nil }
+        return L11LiveIDs.valid(club)
     }
 
     // MARK: dock
@@ -360,7 +431,12 @@ struct L11LiveDetailPage: View {
 
     @ViewBuilder
     private var dock: some View {
-        if isOfficial, action == L11LiveAction.signIn || action == L11LiveAction.signUp {
+        if isOfficial, case .read(.loaded(let value)) = official, let next = value.next {
+            L11Dock {
+                L11DockButton(title: Self.nextTitle(next).text(lang)) { runNext(next, in: value) }
+                    .accessibilityIdentifier("official.next")
+            }
+        } else if isOfficial, action == L11LiveAction.signIn || action == L11LiveAction.signUp {
             // The app draws this button: it signs in, sends the request and shows its progress in place.
             if let signup = officialSignup {
                 L11Dock { signup.button }
@@ -370,9 +446,53 @@ struct L11LiveDetailPage: View {
         }
     }
 
+    // MARK: official tasks
+
+    static func nextTitle(_ next: L11LiveOfficialNext) -> CheinCopy {
+        switch next {
+        case .roam(let light): return light ? CheinCopy(zh: "去点亮 · 点亮城市", en: "Light up the city") : CheinCopy(zh: "去漫游 · 验证到达", en: "Roam to verify arrival")
+        case .theme: return CheinCopy(zh: "完成绑定主题后自动同步", en: "Finish the linked theme")
+        }
+    }
+
+    /// MP official-detail `onMissionTap` (index.js:548-562): the state first, then the task's own way.
+    private func openTask(_ mission: L11LiveMission, in event: L11LiveOfficialEvent) {
+        switch event.stage {
+        case .paused: refreshNote = t("活动已暂停", "Event paused"); return
+        case .ended: refreshNote = t("活动已结束", "Event ended"); return
+        default: break
+        }
+        if case .unsupported = mission.kind { refreshNote = t("该任务类型暂不支持核验", "This task type can’t be verified yet"); return }
+        guard event.signedUp else { refreshNote = t("报名后才能完成任务", "Sign up to complete tasks"); return }
+        switch mission.kind {
+        case .arrival(let code): openRoam(event, missionCode: code)
+        case .theme(let topicID): go(L11Dest("topic-detail", params: ["id": topicID]))
+        case .automatic: refreshNote = t("完成绑定主题后会自动同步本活动", "Finishing the linked theme syncs this event")
+        case .plain, .unsupported: break
+        }
+    }
+
+    private func openRoam(_ event: L11LiveOfficialEvent, missionCode: String?) {
+        data.handOfficialEventToRoam(eventID: event.id, missionCode: missionCode)
+        if let rootTab { rootTab("roam", nil, nil) } else { go(L11Dest("roam")) }
+    }
+
+    private func runNext(_ next: L11LiveOfficialNext, in event: L11LiveOfficialEvent) {
+        switch next {
+        case .roam: openRoam(event, missionCode: nil)
+        case .theme(let topicID): go(L11Dest("topic-detail", params: ["id": topicID]))
+        }
+    }
+
     private var signUpTitle: String {
         guard case .read(.loaded(let value)) = activity else { return t("报名", "Sign up") }
         return L11LiveSignUpTitle.text(value.tickets).text(lang)
+    }
+
+    /// QA-508: nobody has paid for a free event, so its button names no refund, like the form it opens.
+    private var hostCancelTitle: String {
+        if case .read(.loaded(let value)) = activity, value.isFree { return t("取消活动", "Cancel event") }
+        return t("取消活动并退款", "Cancel event and refund")
     }
 
     @ViewBuilder
@@ -408,7 +528,7 @@ struct L11LiveDetailPage: View {
             // The form has its own button.
             if !cancelOpen {
                 L11Dock {
-                    L11Pill(title: t("取消活动并退款", "Cancel event and refund"), kind: .destructive, haptic: .light) { cancelOpen = true }
+                    L11Pill(title: hostCancelTitle, kind: .destructive, haptic: .light) { cancelOpen = true }
                         .accessibilityIdentifier("activity.hostCancel.footer")
                 }
             }
@@ -433,6 +553,25 @@ struct L11LiveDetailPage: View {
     }
 
     private func t(_ zh: String, _ en: String) -> String { L11TextPair.text(lang, zh: zh, en: en) }
+}
+
+/// QA-570: the server names an event's type in Chinese only. The English page shows the types it has a word for and
+/// leaves out the others; the Chinese page shows them as sent.
+enum L11LiveCategory {
+    static let english: [String: String] = [
+        "城市漫步": "City walk", "城市定向": "City Orienteering", "自由探索": "Free Explore", "展览": "Exhibition",
+        "咖啡": "Coffee", "餐饮": "Dining", "书店": "Bookstore", "文创": "Creative goods", "酒吧": "Bar",
+    ]
+
+    static func text(_ category: String?, _ lang: CheinLang) -> String? {
+        guard let category, lang == .en else { return category }
+        let words: [String] = category.components(separatedBy: " · ").compactMap { (word: String) -> String? in
+            if let known = english[word] { return known }
+            let han: Bool = word.unicodeScalars.contains { (0x3400...0x9FFF).contains($0.value) }
+            return han || word.isEmpty ? nil : word
+        }
+        return words.isEmpty ? nil : words.joined(separator: " · ")
+    }
 }
 
 enum L11LiveStageWord {
@@ -478,7 +617,7 @@ struct L11LiveActivityBody: View {
             L11PaperHero(picture: "", seal: L11LiveStageWord.seal(activity.name), title: activity.name, sub: activity.dateText,
                          coverURL: activity.coverURL) {
                 L11Kicker(status: L11LiveStageWord.word(activity.stage, server: activity.statusText, lang: lang),
-                          tone: L11LiveStageWord.tone(activity.stage), words: [activity.category].compactMap { $0 },
+                          tone: L11LiveStageWord.tone(activity.stage), words: [L11LiveCategory.text(activity.category, lang)].compactMap { $0 },
                           stacksAtAccessibilitySize: true)
             } meta: {
                 EmptyView()
@@ -508,6 +647,8 @@ struct L11LiveActivityBody: View {
                         L11Avatar(name: host, index: 0)
                             .scaleEffect(40 / CheinHit.minimum)
                             .frame(width: 40, height: 40)
+                            // The row reads the name; the letter is decoration.
+                            .accessibilityHidden(true)
                     }
                 }
             }
@@ -590,6 +731,12 @@ struct L11LiveOfficialBody: View {
     let event: L11LiveOfficialEvent
     var recovery: AnyView?
     var safety: AnyView?
+    /// 集合与联系 and 到场签到 of a new event, after the overview as the mini-program places them.
+    var attendance: L11LiveAttendanceSection?
+    /// A tap on a task (MP `onMissionTap`); nil draws the tasks as plain rows.
+    var openTask: ((L11LiveMission) -> Void)?
+    /// 主办控制台, only after this account's publish-check said yes (HTML zzz-r2-1219f.js :251, state `organizer`).
+    var organize: (() -> Void)?
     @Environment(\.cheinLang) private var lang
 
     @ViewBuilder private var metaLabels: some View {
@@ -615,7 +762,7 @@ struct L11LiveOfficialBody: View {
                          coverURL: event.coverURL) {
                 L11Kicker(status: showsSignedUp ? t("已报名", "Signed up") : L11LiveStageWord.word(event.stage, server: nil, lang: lang),
                           tone: showsSignedUp ? CheinPaper.coral : L11LiveStageWord.tone(event.stage),
-                          words: [t("城瘾官方", "Chein official")] + [event.category].compactMap { $0 },
+                          words: [t("城瘾官方", "Chein official")] + [L11LiveCategory.text(event.category, lang)].compactMap { $0 },
                           stacksAtAccessibilitySize: true)
             } meta: {
                 // HTML zzz-r2-1219f.js :196-197: kicker 状态 · 城瘾官方 · 分类; the date and the pin city in the meta row.
@@ -641,6 +788,7 @@ struct L11LiveOfficialBody: View {
             if !stats.isEmpty {
                 CheinPaperStats(stats).padding(.top, 22)
             }
+            if let attendance { attendance }
             if let story = event.story {
                 CheinPaperSection(t("活动介绍", "Highlights"))
                 Text(story)
@@ -656,14 +804,50 @@ struct L11LiveOfficialBody: View {
                 CheinPaperList {
                     ForEach(Array(event.missions.enumerated()), id: \.element.id) { index, mission in
                         CheinPaperRow(mission.title, subtitle: mission.detail, chevron: false, separator: index == 0 ? nil : 70,
-                                      titleWeight: .semibold) {
+                                      titleWeight: .semibold, action: taskAction(mission)) {
                             CheinPaperLeadIcon(mission.done == true ? "checkmark.seal.fill" : "flag")
+                        } trailing: {
+                            if let word = Self.taskWord(mission) {
+                                CheinPaperDot(word.text(lang), color: Self.taskTone(mission))
+                            }
                         }
+                    }
+                }
+            }
+            if let organize {
+                CheinPaperSection(t("主办", "Organizer"))
+                CheinPaperList {
+                    CheinPaperRow(t("主办控制台", "Host console"), subtitle: t("发布 · 暂停 · 恢复", "Publish · pause · resume"),
+                                  titleWeight: .semibold, action: organize) {
+                        CheinPaperLeadIcon("gearshape")
                     }
                 }
             }
             if let safety { safety }
         }
+    }
+
+    /// A verified task and a plain row of an old event do nothing; every other task answers its tap.
+    private func taskAction(_ mission: L11LiveMission) -> (() -> Void)? {
+        guard let openTask, mission.done != true, mission.kind != .plain else { return nil }
+        return { openTask(mission) }
+    }
+
+    /// The task's word as the approved page draws it: 已验证 · 去验证 · 自动同步 · 暂不支持.
+    static func taskWord(_ mission: L11LiveMission) -> CheinCopy? {
+        if mission.done == true { return CheinCopy(zh: "已验证", en: "Verified") }
+        switch mission.kind {
+        case .plain: return nil
+        case .arrival: return CheinCopy(zh: "去验证", en: "Verify")
+        case .theme, .automatic: return CheinCopy(zh: "自动同步", en: "Auto-sync")
+        case .unsupported: return CheinCopy(zh: "暂不支持", en: "Not supported")
+        }
+    }
+
+    static func taskTone(_ mission: L11LiveMission) -> Color {
+        if mission.done == true { return CheinPaper.jade }
+        if case .arrival = mission.kind { return CheinPaper.coral }
+        return CheinPaper.ink3
     }
 
     /// 已报名 replaces 报名中 / 即将开始 only; an ended or paused event keeps its own word.
@@ -694,3 +878,312 @@ enum L11LiveSignUpTitle {
     }
 }
 
+
+// MARK: - Official attendance
+
+/// 集合与联系 and 到场签到 of a new official event (MP `cy-event-attendance`, official-detail/index.wxml:91), drawn as the
+/// approved page draws them (`OfficialDetailView.checkInSections`): the meeting row opens the shared map sheet, the host
+/// row asks before it dials, the check-in row shows the server's code. Nothing is drawn until the first answer.
+struct L11LiveAttendanceSection: View {
+    let eventID: String
+    /// The sign-up the event read last; a new sign-up reads the attendance again.
+    let signedUp: Bool
+    let data: any L11CheckoutData
+    /// The page's one-line banner.
+    let note: (String) -> Void
+    let signIn: () -> Void
+
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.openURL) private var openURL
+    @State private var read: L11LiveAttendanceRead?
+    @State private var busy = false
+    @State private var codeOpen = false
+    @State private var placeOpen = false
+    @State private var dialAsk = false
+    @State private var rotateAsk = false
+    /// The last claim had no answer or was refused: the sheet offers 轻点重试 instead of waiting.
+    @State private var codeMissing = false
+    /// The answer to 轻点重试 or 更换签到码, under the code while the sheet is open.
+    @State private var sheetNote: String?
+
+    private var attendance: L11LiveAttendance? {
+        if case .loaded(let value)? = read { return value }
+        return nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            switch read {
+            case nil:
+                // A real view, so the read below starts (a `.task` on an empty view never runs).
+                Color.clear.frame(height: 0)
+            case .absent?:
+                Color.clear.frame(height: 0)
+            case .failed?:
+                CheinPaperSection(t("集合与联系", "Meet and contact"))
+                CheinPaperList {
+                    CheinPaperRow(t("集合信息加载失败", "Couldn’t load the meeting details"), chevron: false, titleWeight: .semibold,
+                                  action: { Task { await reload() } }) {
+                        CheinPaperLeadIcon("exclamationmark.triangle")
+                    } trailing: {
+                        Text(t("重试", "Try again"))
+                            .font(.chein(.subhead, weight: .medium))
+                            .foregroundStyle(CheinPaper.coral)
+                    }
+                }
+            case .loaded(let value)?:
+                meet(value)
+                if let checkIn = value.checkIn { checkInPart(value, checkIn) }
+            }
+        }
+        .task(id: "\(eventID)|\(signedUp)") { await reload() }
+        .cheinSheet(isPresented: $placeOpen, kind: .medium) {
+            if let value = attendance, let name = value.meetName {
+                L11LiveAddressSheet(name: name, address: value.address ?? name, point: value.point, onClose: { placeOpen = false })
+            }
+        }
+        .sheet(isPresented: $codeOpen) { codeSheet }
+        .alert("", isPresented: $dialAsk) {
+            Button(t("取消", "Cancel"), role: .cancel) {}
+            Button(t("拨打", "Call")) { dial() }
+        } message: {
+            Text(t("拨打「\(hostWord)」的电话？", "Call \(hostWord)?"))
+        }
+    }
+
+    private var hostWord: String { attendance?.hostName ?? t("主办方", "the organizer") }
+
+    @ViewBuilder
+    private func meet(_ value: L11LiveAttendance) -> some View {
+        if value.meetName != nil || value.dial != nil {
+            CheinPaperSection(t("集合与联系", "Meet and contact"))
+            CheinPaperList {
+                if let name = value.meetName {
+                    CheinPaperRow(name, subtitle: value.meetLine?.text(lang), chevron: false, titleWeight: .semibold,
+                                  action: { placeOpen = true }) {
+                        L11PinLeadIcon()
+                    } trailing: {
+                        Text(t("导航", "Directions"))
+                            .font(.chein(.subhead, weight: .medium))
+                            .foregroundStyle(CheinPaper.coral)
+                    }
+                }
+                if value.dial != nil {
+                    CheinPaperRow(value.hostName ?? t("联系主办", "Contact the organizer"), subtitle: t("主办方", "Organizer"), chevron: false,
+                                  separator: value.meetName == nil ? nil : 70, titleWeight: .semibold, action: { dialAsk = true }) {
+                        CheinPaperLeadIcon("phone")
+                    } trailing: {
+                        Text(t("拨打", "Call"))
+                            .font(.chein(.subhead, weight: .medium))
+                            .foregroundStyle(CheinPaper.coral)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func checkInPart(_ value: L11LiveAttendance, _ checkIn: L11LiveAttendance.CheckIn) -> some View {
+        CheinPaperSection(t("到场签到", "Check-in")) {
+            switch checkIn {
+            case .done: CheinPaperDot(t("已签到", "Checked in"), color: CheinPaper.jade)
+            case .closed: CheinPaperDot(t("已截止", "Closed"), color: CheinPaper.ink3)
+            case .opensAt(let time): CheinPaperDot(t("\(time) 开放", "Opens \(time)"), color: CheinPaper.warn)
+            case .open: CheinPaperDot(t("可签到", "Open"), color: CheinPaper.jade)
+            }
+        }
+        CheinPaperList {
+            switch checkIn {
+            case .done(let at):
+                CheinPaperRow(at.isEmpty ? t("已签到", "Checked in") : t("已签到 · \(at)", "Checked in · \(at)"), chevron: false,
+                              titleWeight: .semibold) {
+                    CheinPaperLeadIcon("checkmark.seal.fill", tint: CheinPaper.jade)
+                }
+            case .closed:
+                CheinPaperRow(t("签到已截止", "Check-in has closed"), subtitle: t("不影响继续玩和领奖", "You can still play and earn rewards"),
+                              chevron: false, titleWeight: .semibold) {
+                    CheinPaperLeadIcon("clock")
+                }
+            case .opensAt(let time):
+                CheinPaperRow(t("签到 \(time) 开放", "Check-in opens at \(time)"), subtitle: t("到集合点给主办扫一下", "The host scans it at the meeting point"),
+                              chevron: false, titleWeight: .semibold) {
+                    CheinPaperLeadIcon("clock")
+                }
+            case .open:
+                CheinPaperRow(t("出示我的签到码", "Show my check-in code"), subtitle: t("到集合点给主办扫一下", "The host scans it at the meeting point"),
+                              titleWeight: .semibold, action: showCode) {
+                    CheinPaperLeadIcon("qrcode")
+                }
+            }
+        }
+    }
+
+    // MARK: code
+
+    private var codeSheet: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 0) {
+                    L11CheckInTicket(
+                        kicker: t("到场签到", "Check-in"),
+                        title: attendance?.bib.map { t("号码布 \($0)", "Bib \($0)") } ?? t("我的签到码", "My check-in code"),
+                        sub: attendance?.meetLine?.text(lang) ?? attendance?.meetName ?? "",
+                        rows: [],
+                        notch: CheinPaper.ground
+                    ) {
+                        codePicture
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    if let sheetNote {
+                        Text(sheetNote)
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinPaper.ink2)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.top, 14)
+                            .accessibilityIdentifier("official.code-note")
+                    }
+                    CheinPaperList(side: CheinSpace.side) {
+                        if codeMissing && attendance?.codePicture == nil {
+                            CheinPaperRow(t("签到码没加载成功 · 轻点重试", "The code didn’t load · Tap to retry"), chevron: false,
+                                          titleWeight: .semibold, action: claim) {
+                                CheinPaperLeadIcon("arrow.clockwise")
+                            }
+                        }
+                        if attendance?.hasCode == true, attendance?.checkIn != nil, !isDone {
+                            CheinPaperRow(t("更换签到码", "Change code"), separator: codeMissing ? 70 : nil, titleWeight: .semibold,
+                                          action: { rotateAsk = true }) {
+                                CheinPaperLeadIcon("arrow.triangle.2.circlepath")
+                            }
+                        }
+                        CheinPaperRow(t("刷新签到状态", "Refresh status"), separator: 70, titleWeight: .semibold,
+                                      action: { Task { await reload() } }) {
+                            CheinPaperLeadIcon("checkmark")
+                        }
+                    }
+                    .padding(.top, 18)
+                }
+                .padding(.bottom, 24)
+            }
+            .background(CheinPaper.ground)
+            .navigationTitle(t("我的签到码", "My check-in code"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { codeOpen = false } label: {
+                        Image(systemName: "xmark").font(.chein(.body, weight: .semibold))
+                    }
+                    .foregroundStyle(CheinPaper.ink)
+                    .accessibilityLabel(Text(t("关闭", "Close")))
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(CheinPaper.ground)
+        .alert(t("更换签到码？", "Change the check-in code?"), isPresented: $rotateAsk) {
+            Button(t("取消", "Cancel"), role: .cancel) {}
+            Button(t("更换", "Change")) { rotate() }
+        } message: {
+            Text(t("旧码会失效，签到记录保留。", "The old code stops working; your check-in record stays."))
+        }
+    }
+
+    private var isDone: Bool {
+        if case .done? = attendance?.checkIn { return true }
+        return false
+    }
+
+    @ViewBuilder
+    private var codePicture: some View {
+        if let raw = attendance?.codePicture, let url = L11LiveCover.remote(raw) {
+            CheinRemotePicture(url: url, mode: .fit, label: t("我的签到码", "My check-in code"), exactPixels: true) { state in
+                if state == .failed {
+                    Text(t("签到码没加载成功", "The code didn’t load"))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinPaper.ink2)
+                } else {
+                    ProgressView().tint(CheinPaper.ink2)
+                }
+            }
+            .frame(width: 200, height: 200)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        } else if busy || !codeMissing {
+            ProgressView().tint(CheinPaper.ink2)
+                .frame(width: 200, height: 200)
+                .accessibilityLabel(Text(t("正在加载签到码", "Loading the code")))
+        } else {
+            Image(systemName: "qrcode")
+                .font(.system(size: 64))
+                .foregroundStyle(CheinPaper.ink3)
+                .frame(width: 200, height: 200)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func showCode() {
+        sheetNote = nil
+        codeOpen = true
+        if attendance?.hasCode != true { claim() }
+    }
+
+    private func reload() async {
+        let next = await data.officialAttendance(eventID: eventID)
+        guard !Task.isCancelled else { return }
+        read = next
+    }
+
+    /// One request per tap; the page reads again whatever the answer, and never claims a code it did not read.
+    private func claim() {
+        guard !busy else { return }
+        busy = true
+        sheetNote = nil
+        codeMissing = false
+        Task {
+            let result = await data.claimCheckInCode(eventID: eventID)
+            await reload()
+            busy = false
+            switch result {
+            case .done: codeMissing = attendance?.codePicture == nil
+            case .refused(let sentence):
+                codeMissing = true
+                sheetNote = L11ServerSentence.shown(sentence, lang, zh: "暂时无法领取签到码", en: "The code isn’t available right now")
+            case .unconfirmed:
+                codeMissing = attendance?.codePicture == nil
+            case .signedOut:
+                codeOpen = false
+                signIn()
+            }
+        }
+    }
+
+    private func rotate() {
+        guard !busy else { return }
+        busy = true
+        sheetNote = nil
+        Task {
+            let result = await data.rotateCheckInCode(eventID: eventID)
+            await reload()
+            busy = false
+            switch result {
+            case .done: sheetNote = t("签到码已更换", "Code changed")
+            case .refused(let sentence):
+                sheetNote = L11ServerSentence.shown(sentence, lang, zh: "签到码没有更换", en: "The code wasn’t changed")
+            case .unconfirmed: sheetNote = t("更换结果未确认，已刷新", "Not confirmed yet; refreshed")
+            case .signedOut:
+                codeOpen = false
+                signIn()
+            }
+        }
+    }
+
+    private func dial() {
+        guard let url = attendance?.dial else { return }
+        openURL(url) { accepted in
+            if !accepted { note(t("拨号未完成，请重试", "The call didn’t start. Try again")) }
+        }
+    }
+
+    private func t(_ zh: String, _ en: String) -> String { L11TextPair.text(lang, zh: zh, en: en) }
+}

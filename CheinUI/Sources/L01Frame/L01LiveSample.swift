@@ -126,7 +126,7 @@ final class L01LiveSample: L01FrameData {
         .loaded(L01LivePassport(trips: 3, shops: 7, days: 12, kilometers: 23.4, streakDays: 5, level: 6, experience: 1280))
     }
 
-    func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]> {
+    func l01HomeSection(_ section: L01HomeSection, city: String?) async -> CheinLoad<[L01LiveHomeCard]> {
         switch section {
         case .recommended:
             return .loaded([
@@ -135,8 +135,12 @@ final class L01LiveSample: L01FrameData {
             ])
         case .nearby:
             return .loaded([
-                L01LiveHomeCard(id: "8101", isActivity: true, title: "周五夜行", eyebrow: "城市夜行社", time: "12月26日 19:30",
-                                distance: "850 m")
+                L01LiveHomeCard(id: "6102", isActivity: false, title: "老街寻味", eyebrow: "主题", place: "杭州", stops: 5),
+                L01LiveHomeCard(id: "6104", isActivity: false, title: "桥下来信", eyebrow: "主题", place: "杭州", productType: 1, stops: 6)
+            ])
+        case .upcoming:
+            return .loaded([
+                L01LiveHomeCard(id: "8101", isActivity: true, title: "周五夜行", eyebrow: "城市夜行社", time: "12月26日 19:30")
             ])
         }
     }

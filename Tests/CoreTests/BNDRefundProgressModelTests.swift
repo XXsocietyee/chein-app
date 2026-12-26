@@ -124,6 +124,22 @@ import FoundationNetworking
         XCTAssertFalse(wire.requests.contains { $0.httpMethod == "POST" })
     }
 
+    // u3 all-in 2 orderpages 12-26. Sent: one refund-progress read. Came back: HTTP 200, code 500 with the server's
+    // sentence. The refusal keeps that sentence for the page (it was dropped as nil); HTTP 5xx stays unknown/plain.
+    func testRefusalKeepsTheServerSentence() async throws {
+        let wire = BNDTransport()
+        let launch = try session()
+        let client = try BundleRefundHTTPClient(session: launch, authorization: "synthetic-test-credential", transport: wire,
+                                                currentSession: { launch })
+        wire.handler = { _ in (Data(#"{"code":500,"msg":"该订单已超过退款期限"}"#.utf8), 200) }
+        do { _ = try await client.progress(registrationID: id(9001)); XCTFail("refused") }
+        catch {
+            XCTAssertEqual(error as? FreeExploreLaunchFailure,
+                           .response(status: 200, code: 500, businessCode: nil, message: "该订单已超过退款期限"))
+        }
+        XCTAssertEqual(wire.requests.count, 1)
+    }
+
     func testNoClientSideAmountComputation() throws {
         let files = ["Core/BundleRefundClient.swift", "Core/BundleRefundProgressModel.swift",
                      "App/BundleRefundApplyView.swift", "App/BundleRefundProgressView.swift", "App/BundleRefundTransport.swift"]

@@ -383,16 +383,22 @@ extension PlayKitSensorChallengeView {
         switch sample {
         case let .acceleration(x, y, z, timestamp) where kind == .ballShake:
             ball.kickIfShaken(x: x, y: y, z: z, timestamp: timestamp, randomUnit: Double.random(in: 0...1))
-            ball.ingest(x: x, y: y, timestamp: timestamp, randomUnit: Double.random(in: 0...1)); phase = Phase(rawValue: ball.phase.rawValue) ?? .interrupted
+            ball.ingest(x: x, y: y, timestamp: timestamp, randomUnit: Double.random(in: 0...1)); follow(ball.phase.rawValue)
         case let .soundPeak(peak, timestamp) where kind == .quietHold:
-            quiet.ingest(peak: peak, timestamp: timestamp); phase = Phase(rawValue: quiet.phase.rawValue) ?? .interrupted
+            quiet.ingest(peak: peak, timestamp: timestamp); follow(quiet.phase.rawValue)
         case let .soundPeak(peak, timestamp) where kind == .shout:
-            shout.ingest(peak: peak, timestamp: timestamp); phase = Phase(rawValue: shout.phase.rawValue) ?? .interrupted
+            shout.ingest(peak: peak, timestamp: timestamp); follow(shout.phase.rawValue)
         case let .heading(bearing, accuracy, timestamp) where kind == .compass:
-            compass.ingest(bearing: bearing, accuracy: accuracy, timestamp: timestamp); phase = Phase(rawValue: compass.phase.rawValue) ?? .interrupted
+            compass.ingest(bearing: bearing, accuracy: accuracy, timestamp: timestamp); follow(compass.phase.rawValue)
         default: interrupt(.sensorUnavailable)
         }
         if phase == .interrupted { interrupt(.missingSamples) }
+    }
+    /// Samples arrive many times a second. The phase is written only when it changes, so a sample alone never redraws
+    /// what reads only the phase.
+    private func follow(_ run: String) {
+        let next = Phase(rawValue: run) ?? .interrupted
+        if phase != next { phase = next }
     }
     private func startWatchdog(token: UUID) {
         watchdog = Task { [weak self] in

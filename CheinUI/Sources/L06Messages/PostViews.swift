@@ -16,6 +16,8 @@ struct PostDetailView: View {
     let context: [String: String]
     @State private var phase = "normal"
     @State private var postID = "th-a"
+    /// The own-post delete waits for the server: a second confirm sends nothing.
+    @State private var deletingPost = false
     @State private var liked = false
     @State private var likeCount = 0
     @State private var likeTick = 0
@@ -24,6 +26,12 @@ struct PostDetailView: View {
     @State private var repostTick = 0
     @State private var commentCount = 0
     @State private var following = false
+    /// A live post: what its read carried beyond `L06LivePost` (bookmark, follow, the theme it names); nil before it.
+    @State private var liveExtras: L06LivePostExtras?
+    @State private var bookmarked = false
+    /// The bookmark and the follow wait for the server: a second tap sends nothing.
+    @State private var bookmarking = false
+    @State private var followBusy = false
     @State private var sortNewest = false
     @State private var draft = ""
     @State private var replies: [ThreadReply] = []
@@ -47,6 +55,8 @@ struct PostDetailView: View {
     @State private var appeared = false
     /// The post read from live data (L06MessagesData); nil shows the prototype catalog post.
     @State private var livePost: DetailPost?
+    /// The live post's photos (https), drawn like the sample's pictures.
+    @State private var livePhotos: [String] = []
     @State private var liveID: Int?
     @ObservedObject private var blocked = CheinBlocked.shared
     /// Live data answered for a guest: the read needs sign-in, or the post loaded but replies need sign-in.
@@ -262,7 +272,7 @@ struct PostDetailView: View {
                     topicRow
                     sortRow
                     replyList
-                    Color.clear.frame(height: CheinSpace.rowHeight + CheinSpace.sectionTop)
+                    Color.clear.frame(height: replyBarClearance)
                 }
             }
             .scrollDismissesKeyboard(.interactively)
@@ -302,12 +312,19 @@ struct PostDetailView: View {
             HStack(alignment: .center, spacing: CheinRadius.xs / 2) {
                 ZStack(alignment: .bottomTrailing) {
                     Button { openProfile(item) } label: {
-                        L06PostFace(id: item.authorID, path: item.mine ? "avatar.jpg" : (L06PostFace.member(item.authorID) == nil ? L06PostPhoto.face(post: item.id) : nil), name: item.name)
+                        Group {
+                            // QA-550: my own post carries my own picture, never the sample face.
+                            if item.mine {
+                                L06MeFace(label: item.name.text(lang))
+                            } else {
+                                L06PostFace(id: item.authorID, path: L06PostFace.member(item.authorID) == nil ? L06PostPhoto.face(post: item.id) : nil, name: item.name)
+                            }
+                        }
                             .scaleEffect(faceRadius * 2 / CheinHit.minimum)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(L06ChannelViewsPressStyle())
-                    if !item.mine, livePost == nil {
+                    if !item.mine, livePost == nil || liveFollowShown {
                         Button { toggleFollow() } label: {
                             Image(systemName: following ? "checkmark" : "plus")
                                 .font(.chein(.caption, weight: .bold))
@@ -371,6 +388,9 @@ struct PostDetailView: View {
                     .padding(.top, CheinRadius.s)
                 L06Label(item.topic.zh.isEmpty ? CheinCopy(zh: "城市漫游", en: "City Roam") : item.topic, style: .caption, color: threadMetadata)
                     .padding(.top, CheinRadius.s)
+            }
+            if livePost != nil, let topicID = liveExtras?.topicID {
+                livePlayCard(topicID: topicID)
             }
             actionRow
         }
@@ -473,7 +493,13 @@ struct PostDetailView: View {
 
     private func replyRow(_ reply: ThreadReply) -> some View {
         HStack(alignment: .top, spacing: CheinRadius.s) {
-            Button { openProfileID(reply.authorID) } label: { L06PostFace(id: reply.authorID, path: reply.face ?? L06People.picture(reply.authorID), name: reply.who) }
+            Button { openProfileID(reply.authorID) } label: {
+                if reply.authorID == L06People.me || (livePost != nil && reply.mine) {
+                    L06MeFace()
+                } else {
+                    L06PostFace(id: reply.authorID, path: reply.face ?? L06People.picture(reply.authorID), name: reply.who)
+                }
+            }
                 .buttonStyle(L06ChannelViewsPressStyle())
                 .accessibilityLabel(Text(reply.who.text(lang)))
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
@@ -551,6 +577,16 @@ struct PostDetailView: View {
         return replies.first { $0.id == replyTarget }
     }
 
+    /// Room under the last reply for the floating reply bar (regular sizes; at accessibility sizes the bar is a safe-area
+    /// inset). The bar grows by its 回复 … row while a reply is targeted and by its lift while typing, so the room grows
+    /// with it and the last reply can still scroll clear of the bar.
+    private var replyBarClearance: CGFloat {
+        var room: CGFloat = CheinSpace.rowHeight + CheinSpace.sectionTop
+        if targetReply != nil, !liveGuest { room += CheinHit.minimum + CheinRadius.xs }
+        if writing { room += 12 }
+        return room
+    }
+
     /// post.js signed-out: a live guest gets 登录后参与评论 instead of the reply field.
     @ViewBuilder
     private var replySlot: some View {
@@ -589,7 +625,7 @@ struct PostDetailView: View {
                 : AnyLayout(HStackLayout(spacing: CheinRadius.xs))
             layout {
                 HStack(spacing: CheinRadius.xs) {
-                    L06Avatar(id: "me")
+                    L06MeFace()
                         .scaleEffect(0.64)
                         .frame(width: CheinRadius.l, height: CheinRadius.l)
                         .allowsHitTesting(false)
@@ -661,7 +697,7 @@ struct PostDetailView: View {
     private func holdMenu(_ item: DetailPost) {
         stageMenu(item.name, items: [
             canShare ? L06MenuItem("分享", "Share", action: { stageShare() }) : nil,
-            CheinData.samplesAllowed ? L06MenuItem("收藏", "Save", action: { session.toast("已收藏，可在「我的收藏」查看", "Saved. Find it in My Saved") }) : nil,
+            livePost != nil ? liveBookmarkItem : (CheinData.samplesAllowed ? L06MenuItem("收藏", "Save", action: { session.toast("已收藏，可在「我的收藏」查看", "Saved. Find it in My Saved") }) : nil),
             session.copyLinkItem,
             CheinData.samplesAllowed ? L06MenuItem("不感兴趣", "Not interested", action: { session.toast("将减少此类内容", "You'll see less of this") }) : nil,
             item.mine ? nil : L06MenuItem("举报", "Report", destructive: true) { report(item.id == postID ? postTarget : nil) }
@@ -724,6 +760,17 @@ struct PostDetailView: View {
             let answer: CheinSafetyResult? = await commentWrites.delete(community, postID: postID, commentID: commentID, legacy: legacy)
             guard !Task.isCancelled, liveID == postID, let result = answer else { return }
             guard result == .done else {
+                // all-in 6 reasons: the old square's delete gives no answer apart from done (a refusal and no answer
+                // both arrive as failed), so the thread is read again; a comment the server did delete leaves the page.
+                if legacy {
+                    await loadLive(postID, keepShown: true)
+                    guard !Task.isCancelled, liveID == postID else { return }
+                    let stillShown: Bool = replies.contains { $0.commentID == commentID || $0.answers.contains { $0.commentID == commentID } }
+                    if !stillShown {
+                        session.toast("回复已删除", "Reply deleted")
+                        return
+                    }
+                }
                 let text = CheinSafety.failureText(result)
                 session.toast(text.zh, text.en, haptic: .warning)
                 return
@@ -938,7 +985,7 @@ struct PostDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 11) {
                     HStack(spacing: CheinRadius.s) {
-                        Button { legacyAvatar() } label: { L06PostFace(id: item.authorID, path: L06People.picture(item.authorID) ?? (L06PostFace.member(item.authorID) == nil ? "avatar.jpg" : nil), name: item.name) }
+                        Button { legacyAvatar() } label: { L06PostFace(id: item.authorID, path: L06People.picture(item.authorID) ?? (L06PostFace.member(item.authorID) == nil && CheinData.samplesAllowed ? "avatar.jpg" : nil), name: item.name) }
                             .buttonStyle(L06ChannelViewsPressStyle())
                             .accessibilityLabel(Text(item.name.text(lang)))
                             .cheinMenuSource()
@@ -1114,7 +1161,7 @@ struct PostDetailView: View {
                 L06Label(CheinCopy(zh: "回复 \(L06People.name(comment.who).zh)：\(comment.text.zh)", en: "Reply to \(L06People.name(comment.who).en): \(comment.text.en)"), style: .footnote, color: CheinPaper.ink2)
             }
             HStack(spacing: CheinRadius.s) {
-                L06Avatar(id: "me")
+                L06MeFace()
                 TextField(CheinCopy(zh: "回复评论", en: "Reply to comment").text(lang), text: $replyDraft)
                     .font(.chein(.body))
                     .foregroundStyle(CheinPaper.ink)
@@ -1198,6 +1245,7 @@ struct PostDetailView: View {
     private var viewerPaths: [String] { pictures(phase == "signed-out" ? legacyPost : post) }
 
     private func pictures(_ item: DetailPost) -> [String] {
+        if let livePost, livePost.id == item.id { return Array(livePhotos.prefix(item.images)) }
         if let local = posts?.post(id: item.id) { return Array(local.photos.prefix(item.images)) }
         let all = L06PostPhoto.pictures(post: item.id, phase: phase)
         return Array(all.prefix(item.images))
@@ -1353,6 +1401,7 @@ struct PostDetailView: View {
             let item: DetailPost = Self.makeLivePost(detail.post, postID: postID)
             let rows: [ThreadReply] = Self.liveReplies(detail.comments)
             livePost = item
+            livePhotos = detail.post.photos
             liveGuest = !data.isSignedIn
             liveCommentsOpen = detail.post.canComment && detail.post.commentsOpen
             likeCount = item.likes
@@ -1360,7 +1409,10 @@ struct PostDetailView: View {
             commentCount = item.comments
             liked = detail.post.liked
             reposted = false
-            following = false
+            let extras: L06LivePostExtras? = extraData?.postExtras(id: id)
+            liveExtras = extras
+            bookmarked = extras?.bookmarked ?? false
+            following = extras?.followsAuthor ?? false
             // A pull keeps the replies in place; a first read reveals them.
             if !keepShown { appeared = false }
             replies = rows
@@ -1385,7 +1437,7 @@ struct PostDetailView: View {
         let author: String = post.mine ? "me" : "u\(post.authorID)"
         return DetailPost(id: postID, authorID: author, name: name, verified: post.verified,
                           topic: CheinCopy(zh: post.topic, en: post.topic), when: CheinPostTime.label(post.when),
-                          text: CheinCopy(zh: post.body, en: post.body), images: 0,
+                          text: CheinCopy(zh: post.body, en: post.body), images: post.photos.count,
                           likes: post.likes ?? 0, comments: post.comments ?? 0, reposts: post.reposts ?? 0, shares: 0, mine: post.mine)
     }
 
@@ -1487,7 +1539,9 @@ struct PostDetailView: View {
 
     private func likeLive(_ id: Int) {
         if asksSignIn() { return }
-        guard let community, !sending else {
+        // A tap while a write of this post runs sends nothing and says nothing.
+        guard !sending else { return }
+        guard let community else {
             session.toast("暂时无法点赞", "Liking isn't available right now", haptic: .warning)
             return
         }
@@ -1500,6 +1554,9 @@ struct PostDetailView: View {
             guard result == .done else {
                 let text = CheinSafety.failureText(result)
                 session.toast(text.zh, text.en, haptic: .warning)
+                // all-in 6 reasons: no answer, the like may be in. The post is read again, as after a comment or a
+                // comment like without one, so the heart and its count show the server's state.
+                if result == .unconfirmed { await loadLive(id, keepShown: true) }
                 return
             }
             liked = next
@@ -1509,8 +1566,12 @@ struct PostDetailView: View {
         }
     }
 
+    /// One request per tap: a tap while it runs sends nothing. No answer is not confirmed: the text stays, the thread is
+    /// read again (a comment that arrived shows), and the writer holds this post until it is settled, so a second tap
+    /// sends no second comment.
     private func commentLive(_ id: Int, text: String) {
-        guard let community, !sending else {
+        guard !sending else { return }
+        guard let community else {
             session.toast("暂时无法评论", "Commenting isn't available right now", haptic: .warning)
             return
         }
@@ -1522,6 +1583,7 @@ struct PostDetailView: View {
             guard result == .done else {
                 let failure = CheinSafety.failureText(result)
                 session.toast(failure.zh, failure.en, haptic: .warning)
+                if result == .unconfirmed { await loadLive(id, keepShown: true) }
                 return
             }
             draft = ""
@@ -1556,6 +1618,106 @@ struct PostDetailView: View {
         }
     }
 
+    /// The post-detail writes beyond `CheinCommunityData` (bookmark, follow), when the host offers them.
+    private var extraData: (any L06PostExtraData)? {
+        L06Live.data as? any L06PostExtraData
+    }
+
+    /// The follow badge on a live post: someone else's post whose read told the follow state, with a host that sends it.
+    private var liveFollowShown: Bool {
+        guard let item = livePost, !item.mine, Self.memberID(item.authorID) != nil else { return false }
+        return extraData != nil && liveExtras?.followsAuthor != nil
+    }
+
+    /// 收藏 / 取消收藏 on a live community post (MP square/detail `favoriteClick`); an old-square post has none.
+    private var liveBookmarkItem: L06MenuItem? {
+        guard livePost != nil, liveExtras?.bookmarked != nil, extraData != nil else { return nil }
+        if bookmarked {
+            return L06MenuItem("取消收藏", "Remove from saved", action: { bookmarkLive() })
+        }
+        return L06MenuItem("收藏", "Save", action: { bookmarkLive() })
+    }
+
+    /// One request per tap; the star changes only after `.done`. No answer reads the post again, so the state shown is
+    /// the server's; a refusal keeps the server's sentence (Chinese page only).
+    private func bookmarkLive() {
+        if asksSignIn() { return }
+        guard !bookmarking, let id = liveID, let writer = extraData else { return }
+        let next = !bookmarked
+        bookmarking = true
+        Task { @MainActor in
+            let result: CheinSafetyResult = await writer.setBookmark(postID: id, on: next)
+            bookmarking = false
+            guard liveID == id else { return }
+            guard result == .done else {
+                let text = CheinSafety.failureText(result)
+                session.toast(text.zh, text.en, haptic: .warning)
+                if result == .unconfirmed { await loadLive(id, keepShown: true) }
+                return
+            }
+            bookmarked = next
+            if next {
+                session.toast("已收藏，可在「我的收藏」查看", "Saved. Find it in My Saved")
+            } else {
+                session.toast("已取消收藏", "Removed from saved", haptic: .selection)
+            }
+        }
+    }
+
+    /// The badge on the author's face sends the follow (MP square/detail follow); it turns only after `.done`.
+    private func followLive() {
+        if asksSignIn() { return }
+        guard !followBusy, let id = liveID, let item = livePost, let member = Self.memberID(item.authorID),
+              let writer = extraData else { return }
+        let next = !following
+        followBusy = true
+        Task { @MainActor in
+            let result: CheinSafetyResult = await writer.setFollow(memberID: member, on: next)
+            followBusy = false
+            guard liveID == id else { return }
+            guard result == .done else {
+                let text = CheinSafety.failureText(result)
+                session.toast(text.zh, text.en, haptic: .warning)
+                if result == .unconfirmed { await loadLive(id, keepShown: true) }
+                return
+            }
+            following = next
+            session.toast(next ? "已关注" : "已取消关注", next ? "Following" : "Unfollowed", haptic: next ? .success : .selection)
+        }
+    }
+
+    /// `T.playCard` header for the theme a live post names: the theme's cover, 主题 and its title; a tap opens the theme
+    /// (MP square/detail opens topic detail). The card's 看看模板 and 改编 have no live target for a theme id: not drawn.
+    private func livePlayCard(topicID: Int) -> some View {
+        let title: CheinCopy = liveExtras?.topicTitle.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "查看主题", en: "View theme")
+        return Button {
+            session.go("topic-detail", context: ["topic": String(topicID)], zoom: true)
+        } label: {
+            HStack(alignment: .top, spacing: CheinRadius.s - 2) {
+                CheinRemotePicture(url: liveExtras?.topicCover.flatMap { L06PostPhoto.remoteURL($0) }, symbol: "map",
+                                   fill: CheinPaper.well, ink: CheinPaper.ink2)
+                    .frame(width: CheinHit.minimum + CheinRadius.s, height: CheinHit.minimum + CheinRadius.s)
+                    .clipShape(CheinRadius.continuous(CheinRadius.xs))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    L06Label(CheinCopy(zh: "主题", en: "Theme"), style: .caption, weight: .semibold, color: CheinColor.accent)
+                    L06Label(title, style: .subhead, weight: .semibold)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(CheinRadius.s - 2)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L06ChannelViewsPressStyle())
+        .background(CheinColor.textPrimary.opacity(0.05))
+        .clipShape(CheinRadius.continuous(CheinRadius.s))
+        .overlay { CheinRadius.continuous(CheinRadius.s).strokeBorder(CheinPaper.line, lineWidth: 0.5) }
+        .padding(.top, CheinRadius.s - 2)
+        .accessibilityLabel(Text(CheinCopy(zh: "主题：\(title.zh)", en: "Theme: \(title.en)").text(lang)))
+        .accessibilityAddTraits(.isLink)
+    }
+
     /// A live comment's heart: the new state at once, taken back with the page's failure line if the server says no.
     /// While one is on its way, a second tap on the same heart does nothing.
     private func likeLiveComment(_ reply: ThreadReply) {
@@ -1577,6 +1739,9 @@ struct PostDetailView: View {
             guard !Task.isCancelled, liveID == postID, let result = answer, result != .done else { return }
             let text = CheinSafety.failureText(result)
             session.toast(text.zh, text.en, haptic: .warning)
+            // No answer: the like may be in. The post is read again, as after a comment without one, so the heart
+            // shows the server's state instead of the state from before the tap.
+            if result == .unconfirmed { await loadLive(postID, keepShown: true) }
         }
     }
 
@@ -1589,8 +1754,12 @@ struct PostDetailView: View {
 
     private func deleteLive(_ id: Int) {
         guard let community else { return }
+        // One delete at a time: a second confirm while the first waits sends nothing.
+        guard !deletingPost else { return }
+        deletingPost = true
         Task { @MainActor in
             let result = await community.delete(postID: id)
+            deletingPost = false
             guard liveID == id else { return }
             guard result == .done else {
                 let text = CheinSafety.failureText(result)
@@ -1692,7 +1861,10 @@ struct PostDetailView: View {
     }
 
     private func toggleFollow() {
-        if liveInteractionBlocked() { return }
+        if livePost != nil {
+            followLive()
+            return
+        }
         following.toggle()
         session.toast(following ? "已关注" : "已取消关注", following ? "Following" : "Unfollowed", haptic: following ? .success : .selection)
     }
@@ -1752,6 +1924,7 @@ struct PostDetailView: View {
             stageMenu(nil, items: [
                 L06MenuItem("编辑", "Edit") { open("post-compose", context: ["edit": postID]) },
                 canShare ? L06MenuItem("分享", "Share", action: { stageShare() }) : nil,
+                liveBookmarkItem,
                 session.copyLinkItem,
                 L06MenuItem("删除", "Delete", destructive: true) {
                     if let liveID, livePost != nil {
@@ -1771,6 +1944,7 @@ struct PostDetailView: View {
         }
         if livePost != nil {
             stageMenu(nil, items: [
+                liveBookmarkItem,
                 session.copyLinkItem,
                 L06MenuItem("屏蔽", "Block") { blockAuthor() },
                 L06MenuItem("举报", "Report", destructive: true) { report(postTarget) }
@@ -2115,4 +2289,35 @@ final class L06CommentWrites {
         replying = false
         return result
     }
+}
+
+/// all-in 5 posts (FN 33, 60, 123): what post-detail reads beyond `L06LivePost` for a live post.
+public struct L06LivePostExtras: Sendable, Equatable {
+    /// The reader saved the post; nil for a post without a bookmark (an old-square post).
+    public let bookmarked: Bool?
+    /// The reader follows the author; nil for the reader's own post or when the read did not say.
+    public let followsAuthor: Bool?
+    /// The theme the post names (`sportTopicId`, or a TOPIC reference), opened on topic-detail.
+    public let topicID: Int?
+    public let topicTitle: String?
+    public let topicCover: String?
+
+    public init(bookmarked: Bool?, followsAuthor: Bool?, topicID: Int?, topicTitle: String? = nil, topicCover: String? = nil) {
+        self.bookmarked = bookmarked
+        self.followsAuthor = followsAuthor
+        self.topicID = topicID.flatMap { $0 > 0 ? $0 : nil }
+        self.topicTitle = topicTitle
+        self.topicCover = topicCover
+    }
+}
+
+/// post-detail: the bookmark and the follow the old Square screen sends, offered by the host next to `L06MessagesData`.
+@MainActor
+public protocol L06PostExtraData: AnyObject {
+    /// What the last `postDetail(id:community:)` read of this post carried; nil before it.
+    func postExtras(id: Int) -> L06LivePostExtras?
+    /// BOOKMARK on or off. `.done` only with the server's answer; no answer is `.unconfirmed`.
+    func setBookmark(postID: Int, on: Bool) async -> CheinSafetyResult
+    /// Follow or unfollow the author. `.done` only with the server's answer; no answer is `.unconfirmed`.
+    func setFollow(memberID: Int, on: Bool) async -> CheinSafetyResult
 }
