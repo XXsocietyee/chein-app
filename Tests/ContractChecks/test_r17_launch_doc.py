@@ -78,7 +78,11 @@ class R17LaunchDocTests(unittest.TestCase):
     def test_privacy_follows_l27_inventory(self):
         self.assertIn('Product Interaction = Analytics + App Functionality', self.doc)
         merge = section(self.doc, '### 6.1 Location string', '## 7.')
-        self.assertIn('keep the launch-line sentence on nearby sharing', merge)
+        self.assertIn('nearby sharing in a roam is hidden in 1.0', merge)
+        self.assertIn('Team sharing during a team activity stays', merge)
+        for text in (self.doc, (ROOT / 'docs/release/app-store-pack.md').read_text(encoding='utf-8')):
+            for gone in ('Nearby players see your rough location', 'Nearby players can see a rough location', '附近玩家才会看到你的大致位置'):
+                self.assertNotIn(gone, text)
         self.assertIn('亮屏游玩路线时', merge)
         self.assertIn('不可能的跳变', merge)
 
