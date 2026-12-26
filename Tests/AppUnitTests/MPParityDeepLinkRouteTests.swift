@@ -466,7 +466,7 @@ import XCTest
         let owner = try XCTUnwrap(PublicMerchantOwnerID(41))
         let request = NativeSessionLinkPage.request(NativeEntryIntent.publicMerchant(.ownerMemberID(owner)))
         XCTAssertEqual(request?.page, "member-profile")
-        XCTAssertEqual(request?.params, ["id": "41"])
+        XCTAssertEqual(request?.params, ["id": "41", "tab": "about"])
         let row = try XCTUnwrap(PublicMerchantRowID(7))
         XCTAssertNil(NativeSessionLinkPage.request(NativeEntryIntent.publicMerchant(.legacyMerchantRowID(row))))
     }
@@ -909,7 +909,32 @@ import XCTest
         XCTAssertTrue(link("subpackageMember/market/gift/index?mode=send").map { $0 == ("market-gift", [:]) } ?? false)
     }
 
-    /// links-next-1224: a profile link drops its tab (the native page opens on its first tab); a payment number has
+    /// links-1226c: a member link opens the tab it names (MP utils/merchant-home-link.js: a shop's card is `tab=about`).
+    /// The first tab needs no word; an unknown word is left out (a link with one is refused by Core).
+    func testAMemberLinkOpensItsTab() {
+        let path = "pages/userinfo/userinfo"
+        for key in ["userId", "id"] {
+            for tab in ["about", "achievements"] {
+                let expected = ("member-profile", ["id": "41", "tab": tab])
+                XCTAssertTrue(link("\(path)?\(key)=41&tab=\(tab)").map { $0 == expected } ?? false, tab)
+                XCTAssertTrue(tap("\(path)?\(key)=41&tab=\(tab)") == expected, tab)
+            }
+            for tab in ["posts", "projects", "", "x", "About"] {
+                XCTAssertTrue(tap("\(path)?\(key)=41&tab=\(tab)") == ("member-profile", ["id": "41"]), tab)
+            }
+        }
+        XCTAssertNil(link("\(path)?userId=41&tab=x"))
+        // Without a member there is no page for the tab.
+        XCTAssertTrue(tap("\(path)?tab=about") == ("home", [:]))
+        XCTAssertTrue(tap("\(path)?userId=abc&tab=about") == ("home", [:]))
+        // The code of a shop (`sh.<member>`), as a link to 首页.
+        let scene = NativeNavigationContract.homeScene(["scene": "sh.41"])
+        let shop = scene.flatMap { NativeSessionLinkPage.request($0) }
+        XCTAssertEqual(shop?.page, "member-profile")
+        XCTAssertEqual(shop?.params, ["id": "41", "tab": "about"])
+    }
+
+    /// links-next-1224: a profile link to the first tab drops the word; a payment number has
     /// no by-number read and opens 我的订单, never a param.
     func testProfileAndOrderLinksKeepOnlyTheirId() {
         XCTAssertTrue(link("pages/userinfo/userinfo?userId=41&tab=posts").map { $0 == ("member-profile", ["id": "41"]) } ?? false)

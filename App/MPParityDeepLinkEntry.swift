@@ -318,6 +318,9 @@ enum NotificationTapPage {
         /// links-next-1224 (review's rule): this row's page is closed in 1.0 while its gate is shut. Every way in (link,
         /// share link, scan, tap) then opens the page's parent, never the page's own 暂未开放 or the old sheet.
         var closed: Closed? = nil
+        /// Query keys with a closed set of words the page reads: key → the link's word → the page's word, handed over
+        /// under the same key. Any other word is left out. With `details`, only a detail gets them.
+        var words: [String: [String: String]] = [:]
     }
 
     /// Where a page closed in 1.0 sends a link instead, and the switch that keeps it closed.
@@ -532,10 +535,12 @@ enum NotificationTapPage {
         // links-next-1224: reviewed pages that still opened an old screen for a live player although a native page
         // reads the same id. Another player's 主页: the app's `member-profile` (the native user-profile of the approved
         // HTML, merchant subjects still on their public home; QuestifyApp's session page). `scope` / `preview` are a
-        // merchant previewing its own home: the reviewed screen. `tab` is dropped (the page opens on its first tab).
+        // merchant previewing its own home: the reviewed screen. `tab=about` (a shop's share card and code) and
+        // `tab=achievements` open that tab (`CheinSessionPage.memberTabs`); the other words are its first tab.
         "pages/userinfo/userinfo": Row(page: home, details: [Detail(key: "userId", page: "member-profile", param: "id"),
                                                              Detail(key: "id", page: "member-profile", param: "id")],
-                                       reviewedOnly: ["scope", "preview"]),
+                                       reviewedOnly: ["scope", "preview"],
+                                       words: ["tab": ["about": "about", "achievements": "achievements"]]),
         // An order by id (L13 order-detail reads `id`); a link by payment number (`outTradeNo`) is
         // looked up first (`OrderTradeNumberLink`), and so is a tap with one (`QuestOutsidePage.tradeNumber`).
         "subpackageMember/orderinfo/orderinfo": Row(page: "order-list", details: [Detail(key: "id", page: "order-detail", param: "id")]),
@@ -746,14 +751,24 @@ enum NotificationTapPage {
                 params[name] = more
             }
             guard complete else { continue }
-            return CheinOpenRequest(page: detail.page, params: params)
+            return CheinOpenRequest(page: detail.page, params: params.merging(words(row, query)) { id, _ in id })
         }
         var params: [String: String] = [:]
         for (name, key) in row.params {
             guard let id = digits(query[key]) else { return CheinOpenRequest(page: row.fallback ?? home) }
             params[name] = id
         }
+        if row.details.isEmpty { params.merge(words(row, query)) { id, _ in id } }
         return CheinOpenRequest(page: row.page, params: params)
+    }
+
+    /// The row's known words of this query (`Row.words`).
+    private static func words(_ row: Row, _ query: [String: String]) -> [String: String] {
+        var found: [String: String] = [:]
+        for (key, known) in row.words {
+            if let asked = query[key], let word = known[asked] { found[key] = word }
+        }
+        return found
     }
 
     /// A play (MP pages/play/index): play-session opens only by its vetted `activityId` or `topicId` (`L19RootParams`).

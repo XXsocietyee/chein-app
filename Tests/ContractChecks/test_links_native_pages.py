@@ -37,7 +37,7 @@ FILTERED = {
 CLOSED = {'city-stamp': 'roam', 'p3-stamp-camera': 'roam', 'citynode-code': 'roam', 'market-pass': 'market', 'pass-reveal': 'market', 'market-membership': 'market', 'video-bounty': 'home', 'play-circle': 'roam',
           'club-settlement': 'club-detail', 'club-payout': 'club-detail'}
 # Pages of the app itself that every lane may open (no lane catalogue), with the params they read.
-APP_PAGES = {'member-profile': {'id'}}
+APP_PAGES = {'member-profile': {'id', 'tab'}}
 L09_KEYS = {'clubId', 'activityId', 'sessionId', 'memberId', 'registrationId', 'topicId', 'eventId', 'settleClub'}
 
 

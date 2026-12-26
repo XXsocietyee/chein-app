@@ -150,12 +150,28 @@ public enum CheinSessionPage {
     public static func clubChat(id: String) -> String { "club-chat/\(id)" }
 
     /// Another member's public profile (MP `pages/userinfo/userinfo?userId=`), opened from a live member row.
-    public static func memberProfile(id: String) -> String { "member-profile/\(id)" }
+    /// `tab`: one of `memberTabs`; any other word is left out and the page opens on its first tab.
+    public static func memberProfile(id: String, tab: String? = nil) -> String {
+        guard let tab, memberTabs.contains(tab) else { return "member-profile/\(id)" }
+        return "member-profile/\(id)/\(tab)"
+    }
 
-    /// `member-profile` with a live member id (`params["id"]`, digits only), from any lane; nil otherwise.
+    /// The tabs of a member's page a link may name (the mini-program's words, MP `resolveInitialTab`), without the first.
+    public static let memberTabs: Set<String> = ["achievements", "about"]
+
+    /// The member and the tab of a `memberProfile(id:tab:)` path; nil for any other path.
+    public static func member(path: String) -> (id: Int, tab: String?)? {
+        let parts: [String] = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count == 2 || parts.count == 3, parts[0] == "member-profile",
+              let id = Int(parts[1]), id > 0, String(id) == parts[1] else { return nil }
+        guard parts.count == 3 else { return (id, nil) }
+        return memberTabs.contains(parts[2]) ? (id, parts[2]) : nil
+    }
+
+    /// `member-profile` with a live member id (`params["id"]`, digits only) and maybe its `tab`, from any lane; nil otherwise.
     public static func memberProfilePath(id: String, params: [String: String]) -> String? {
         guard id == "member-profile", let raw = params["id"], let member = Int(raw), member > 0, String(member) == raw else { return nil }
-        return memberProfile(id: raw)
+        return memberProfile(id: raw, tab: params["tab"])
     }
 
     /// Page ids whose native page reads live data (12-17 data wave). While live providers are registered

@@ -40,3 +40,22 @@ private let beijing = TimeZone(identifier: "Asia/Shanghai")!
     #expect(CheinSessionPage.memberProfilePath(id: "friend-profile", params: ["id": "1217"]) == nil)
     #expect(CheinRoute.canOpen("member-profile"))
 }
+
+/// links-1226c: the path carries the tab a link names, only a known one, and gives both back.
+@Test func memberProfileCarriesAKnownTab() {
+    func path(_ tab: String) -> String? {
+        CheinSessionPage.memberProfilePath(id: "member-profile", params: ["id": "1217", "tab": tab])
+    }
+    #expect(path("about") == "member-profile/1217/about")
+    #expect(path("achievements") == "member-profile/1217/achievements")
+    for tab in ["", "posts", "projects", "About", "../x"] { #expect(path(tab) == "member-profile/1217") }
+
+    #expect(CheinSessionPage.member(path: "member-profile/1217")?.id == 1217)
+    #expect(CheinSessionPage.member(path: "member-profile/1217")?.tab == nil)
+    #expect(CheinSessionPage.member(path: "member-profile/1217/about")?.id == 1217)
+    #expect(CheinSessionPage.member(path: "member-profile/1217/about")?.tab == "about")
+    for bad in ["member-profile", "member-profile/", "member-profile/0", "member-profile/07", "member-profile/x",
+                "member-profile/7/x", "member-profile/7/about/x", "club-chat/7"] {
+        #expect(CheinSessionPage.member(path: bad)?.id == nil)
+    }
+}

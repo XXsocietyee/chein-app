@@ -12,7 +12,7 @@ APP_ROOT = SOURCES / 'CheinApp/CheinAppRoot.swift'
 ALL = None  # every parameter is let through
 
 # Pages of the app itself, opened by `CheinRoutedPage` (`CheinSessionPage.memberProfilePath`), not by the root.
-APP_PAGES = {'member-profile': {'id'}}
+APP_PAGES = {'member-profile': {'id', 'tab'}}
 
 # Parameters the root does not let through. The page does not read them (checked at the page), so nothing is lost today:
 # page -> {parameter: why}. A page that starts to read one needs its line in CheinAppRoot, and leaves this list.
