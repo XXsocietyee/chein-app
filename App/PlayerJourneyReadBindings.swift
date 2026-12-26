@@ -467,10 +467,15 @@ struct PlayerJourneySignInSheet: ViewModifier {
     private var meRead = false
     @ObservationIgnored private var extrasReading = false
 
-    init(registrationID: String, source: JourneyLoopSource, token: @escaping () -> String?) {
+    /// Gets the credential of a read the server answered 401 (the saved sign-in ended), so 登录 can sign in again.
+    private let onSignInExpired: (@MainActor (String) -> Void)?
+
+    init(registrationID: String, source: JourneyLoopSource, token: @escaping () -> String?,
+         onSignInExpired: (@MainActor (String) -> Void)? = nil) {
         self.registrationID = registrationID
         self.source = source
         self.token = token
+        self.onSignInExpired = onSignInExpired
     }
 
     func load() {
@@ -559,6 +564,7 @@ struct PlayerJourneySignInSheet: ViewModifier {
             let gate = JourneySeatsSessionGate.phase(hasValidSession: true, envelope: seats)
             guard gate == .ready else {
                 phase = seatsPhase(gate, envelope: seats)
+                if gate == .auth { onSignInExpired?(session) }
                 return
             }
             lastSeats = seats
@@ -589,6 +595,7 @@ struct PlayerJourneySignInSheet: ViewModifier {
         switch gate {
         case .auth: return .auth
         case .denied: return .denied(envelope?.message)
+        case .missing: return .missing
         case .failed: return .failed
         case .ready: return .failed
         }
@@ -976,10 +983,14 @@ struct PlayerJourneySignInSheet: ViewModifier {
     private let token: () -> String?
     private let passReader: @MainActor () -> PlatformPass?
     private let viewerIsMerchant: @MainActor () -> Bool
+    /// Gets the credential of a read the server answered 401 (the saved sign-in ended), so 登录 can sign in again.
+    private let onSignInExpired: (@MainActor (String) -> Void)?
 
     init(scope: JourneyRunScope, source: JourneyLoopSource, token: @escaping () -> String?,
          passReader: @escaping @MainActor () -> PlatformPass? = { nil },
-         viewerIsMerchant: @escaping @MainActor () -> Bool = { false }) {
+         viewerIsMerchant: @escaping @MainActor () -> Bool = { false },
+         onSignInExpired: (@MainActor (String) -> Void)? = nil) {
+        self.onSignInExpired = onSignInExpired
         self.scope = scope
         self.source = source
         self.token = token
@@ -1037,9 +1048,12 @@ struct PlayerJourneySignInSheet: ViewModifier {
             switch PlayerJourneyProjection.report(envelope, scope: scope, surface: .settle) {
             case .loading: phase = .failed(gone: false)
             case .missing: phase = .missing
-            case .auth: phase = .auth
-            case .gone: phase = .failed(gone: true)
-            case .denied, .failed: phase = .failed(gone: false)
+            case .auth:
+                phase = .auth
+                onSignInExpired?(session)
+            // 这一局不存在或无权查看: a run of another player is refused, and reading it again changes nothing.
+            case .gone, .denied: phase = .failed(gone: true)
+            case .failed: phase = .failed(gone: false)
             case .ready(let value):
                 phase = value.finished ? .ready(value) : .notFinished
             }

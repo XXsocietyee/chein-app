@@ -232,6 +232,40 @@ private final class ScriptedJourneyTransport: HTTPTransport, @unchecked Sendable
         XCTAssertEqual(transport.asked.filter { $0 == (try? JourneyPath.last(.choices)) }.count, 1)
     }
 
+    func testTheSeatsReadAnswers401And404AsThemselves() async throws {
+        let transport = ScriptedJourneyTransport()
+        let path = try JourneyPath.last(.seats)
+        var expired: [String] = []
+        let model = PlayerJourneySeatsModel(registrationID: "15", source: try source(transport), token: { "player-token" },
+                                            onSignInExpired: { expired.append($0) })
+        transport.answers = [path: #"{"code":404,"msg":"报名不存在"}"#]
+        await model.refresh()
+        XCTAssertEqual(model.phase, .missing)
+        XCTAssertEqual(expired, [])
+        transport.answers = [path: Self.ended]
+        await model.refresh()
+        XCTAssertEqual(model.phase, .auth)
+        XCTAssertEqual(expired, ["player-token"])
+    }
+
+    func testARefusedSettleReadsAsGoneAndAnEndedSignInAsSignedOut() async throws {
+        let transport = ScriptedJourneyTransport()
+        let path = try JourneyPath.last(.report)
+        var scope = JourneyRunScope()
+        scope.topicID = "12"
+        for (answer, phase) in [(#"{"code":403,"msg":"无权查看"}"#, JourneySettlePhase.failed(gone: true)), (Self.ended, .auth),
+                                (#"{"code":503}"#, .failed(gone: false))] {
+            var expired = 0
+            transport.answers = [path: answer]
+            let model = PlayerJourneySettleModel(scope: scope, source: try source(transport), token: { "player-token" },
+                                                 onSignInExpired: { _ in expired += 1 })
+            model.load()
+            for _ in 0..<200 where model.phase == .loading { try? await Task.sleep(nanoseconds: 5_000_000) }
+            XCTAssertEqual(model.phase, phase)
+            XCTAssertEqual(expired, phase == .auth ? 1 : 0)
+        }
+    }
+
     func testASettleLinkWithAnEventOnlyTakesTheRouteOfTheReport() async throws {
         let transport = ScriptedJourneyTransport()
         transport.answers = [

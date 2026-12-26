@@ -37,7 +37,12 @@ import L05Journey
     func l05Lobby(registrationID: String) -> (any L05SeatsLobby)? {
         guard l05SeatsPlainID(registrationID), let session, let source = journeySource() else { return nil }
         // Exactly what `fillingPlayerJourneyReads` builds for the old screen.
-        let model = PlayerJourneySeatsModel(registrationID: registrationID, source: source, token: { [weak session] in session?.token })
+        let model = PlayerJourneySeatsModel(registrationID: registrationID, source: source, token: { [weak session] in session?.token },
+                                            onSignInExpired: { [weak session] credential in
+            // The app's own expiry, as journey-landing does it: the page shows 登录后进入开局大厅.
+            guard let session else { return }
+            session.expireIfMatching(error: APIError.unauthorized, stamp: session.sessionRevision, credential: credential)
+        })
         return L05SeatsLobbyLive(model: model)
     }
 

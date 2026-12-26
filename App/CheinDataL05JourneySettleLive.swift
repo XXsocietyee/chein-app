@@ -43,7 +43,12 @@ import L05Journey
     func l05OpenSettle(_ ask: JourneySettleAsk) -> (any L05SettleRun)? {
         guard let session, let source = journeySource() else { return nil }
         // Exactly what `fillingPlayerJourneyReads` builds for the old screen, without the pass reader (no offer).
-        let model = PlayerJourneySettleModel(scope: Self.scope(ask), source: source, token: { [weak session] in session?.token })
+        let model = PlayerJourneySettleModel(scope: Self.scope(ask), source: source, token: { [weak session] in session?.token },
+                                             onSignInExpired: { [weak session] credential in
+            // The app's own expiry, as journey-landing does it: the page shows 登录后查看结算.
+            guard let session else { return }
+            session.expireIfMatching(error: APIError.unauthorized, stamp: session.sessionRevision, credential: credential)
+        })
         return L05SettleRunLive(model: model, signedIn: { [weak session] in
             guard let token = session?.token else { return false }
             return AuthRequestBuilder.isValidToken(token)
