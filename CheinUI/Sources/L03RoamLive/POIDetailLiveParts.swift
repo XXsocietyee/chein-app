@@ -521,12 +521,12 @@ struct L03LiveExtrasSection: View {
                 }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline) {
+                L03AdaptiveRow(alignment: .firstTextBaseline) {
                     Text(name)
                         .font(.chein(.body, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
                         .l03Fit()
-                    Spacer(minLength: L03Measure.tight)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     if let time = review.time {
                         Text(time)
                             .font(.chein(.caption))

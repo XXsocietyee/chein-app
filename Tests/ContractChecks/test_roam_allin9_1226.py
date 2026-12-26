@@ -111,6 +111,13 @@ class LargestText(unittest.TestCase):
     def test_a_stamp_title_has_room_for_its_words(self):
         self.assertIn("isAccessibilitySize ? 264 : 150", part(read("OfficialViews.swift"), "private func stamp(", "private func open("))
 
+    def test_the_place_tiles_and_recovery_buttons_have_room(self):
+        page = read("POIDetailLiveView.swift")
+        self.assertIn("L03TileGrid(count: count) {", part(page, "private func actions(", "private func tile("))
+        self.assertIn("L03AdaptiveRow(spacing: 10) {", part(page, "private func challengeBlock(", "private func challengeCard("))
+        row = part(read("POIDetailLiveParts.swift"), "private func reviewRow(", "private func quotes(")
+        self.assertIn("L03AdaptiveRow(alignment: .firstTextBaseline) {", row)
+
 
 if __name__ == "__main__":
     unittest.main()

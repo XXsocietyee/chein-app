@@ -277,7 +277,7 @@ struct POIDetailPage: View {
 
     /// `.r4-acts`: four 60 pt tiles, accent glyph over a 13 pt label.
     private var actions: some View {
-        HStack(spacing: L03Measure.tight) {
+        L03TileGrid(count: CheinCityStampGate.isOpen ? 4 : 3) {
             actionTile(saved ? L03Text.saved.text(lang) : L03Text.save.text(lang), symbol: "heart.fill") { toggleSave() }
                 .disabled(saving)
             actionTile(L03Text.navigate.text(lang), symbol: "mappin") {
