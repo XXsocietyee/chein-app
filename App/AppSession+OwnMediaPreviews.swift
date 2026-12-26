@@ -46,6 +46,31 @@ extension AppSession {
         composition.ownMediaImagePreviewSelection.register(reader); return reader
     }
 
+    func noteOwnMediaListed(_ rows: [OwnMediaAsset], before cursor: Int64?) {
+        guard let context = currentRuntimeDependencyContext else { composition.dropOwnMediaImagePreviews(); return }
+        composition.noteOwnMediaListed(rows, before: cursor, context: context)
+    }
+
+    /// The small picture of one own photo, with the moment its address ends. Nil without an approval, for another type, for
+    /// a host outside the list, after sign-out, and for every failure. The address and the bytes live only in this call.
+    func ownMediaThumbnail(_ asset: OwnMediaAsset, currentAsset: @escaping () -> OwnMediaAsset?,
+                           metadata: (any OwnMediaImagePreviewMetadataReading)? = nil,
+                           imageReader: (any OwnMediaPrivateImageReading)? = nil) async -> (jpeg: Data, until: ContinuousClock.Instant)? {
+        guard asset.mediaType == .image, ownMediaReader.isSignedIn, ownMediaReader.isAvailable,
+              let context = currentRuntimeDependencyContext,
+              let approval = composition.issueOwnMediaImagePreview(asset, context: context, viewerRevision: compositionViewerRevision)
+        else { return nil }
+        defer { composition.ownMediaImagePreviewSelection.revoke(approval) }
+        guard let reader = makeOwnMediaImagePreviewReader(asset, metadata: metadata, imageReader: imageReader),
+              let loaded = try? await reader.load(asset: asset, currentAsset: currentAsset, presentationIsCurrent: { !Task.isCancelled })
+        else { return nil }
+        let bytes = loaded.bytes
+        let made = await Task.detached(priority: .utility) { OwnMediaThumbnail.make(bytes) }.value
+        // Signed out, another account or another role while the copy was made: nothing is handed over.
+        guard let small = made, !Task.isCancelled, reader.isConfigured else { return nil }
+        return (small, loaded.displayDeadline)
+    }
+
     struct OwnMediaApprovedLinkIdentity: Equatable {
         let context: RuntimeDependencyContext?
         let viewerRevision: UInt64
