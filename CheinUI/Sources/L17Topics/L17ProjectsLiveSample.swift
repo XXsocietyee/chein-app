@@ -53,7 +53,7 @@ private final class L17ProjectsLiveSampleData: L17TopicsData {
             // No cover: `project-detail@live-no-cover`.
             L17LiveProject(id: 304, kind: "topic", title: "愚园路弄堂寻宝", state: "running", stateText: "进行中",
                            when: "", address: "上海市长宁区", signups: 12, views: 214, invite: false,
-                           signupsKnown: false, viewsKnown: false).dated("2027-01-03 10:00:00", "2027-02-28 22:00:00"),
+                           signupsKnown: false, viewsKnown: false).dated("2026-12-03 10:00:00", "2027-02-28 22:00:00"),
             // Ended: project-detail keeps 已结束 (never 售票中).
             L17LiveProject(id: 305, kind: "topic", title: "思南路年份线索", state: "completed", stateText: "已结束",
                            when: "", address: "上海市黄浦区", signups: 88, views: 2104, invite: false,

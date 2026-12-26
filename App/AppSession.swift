@@ -3456,7 +3456,7 @@ final class AppSession: ObservableObject {
     lazy var loginPasswordFlow: LoginPasswordFlow = makeLoginPasswordFlow()
     func commitNewSession(_ result: LoginResult, expected: AuthChannelSessionSnapshot) throws -> Bool { // sign-in, and phone linking, which replaces a live session
         guard self.authChannelSnapshot == expected, !self.isWorking else { return false }
-        try self.vault.write(result.token); if let old = account?.id, old != result.account.id { forgetMember() }
+        try self.vault.write(result.token); if let old = account?.id ?? lastMemberID, old != result.account.id { if account == nil { UserMarketMemory.forget(signingIn: true) }; forgetMember() }
         self.invalidateInvoiceLaunch(); self.invalidateWorkshopReadBindings()
         ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll()
         self.gate.invalidate(); sessionDefaults.set(false,forKey:self.restoreBlockedKey)
@@ -5799,6 +5799,13 @@ final class AppSession: ObservableObject {
     private let clubService: ClubService?
     private let clubOperationsService: ClubOperationsService?
     private let clubGovernanceService: ClubGovernanceService?
+    /// The sign-up trend read (`api/registration/count_by_date`, a reviewed live route): this account, this host,
+    /// this one path. The server decides who may see the numbers.
+    @MainActor private static func participationTrendApproval(configuration: APIConfiguration, session: ClubGovernanceSession) -> OperationEndpointApproval? {
+        guard let actor = session.identity.accountID else { return nil }
+        return try? OperationEndpointApproval(baseURL: configuration.baseURL, namespace: session.storageNamespace,
+                                              accountID: actor, paths: ["api/registration/count_by_date"])
+    }
     private var currentClubGovernanceSession: ClubGovernanceSession? {
         guard let account, let token else { return nil }
         return try? ClubGovernanceSession(accountID: account.id, epoch: gate.currentStamp, token: token, storageNamespace: storageScope?.service ?? "")
@@ -5943,8 +5950,25 @@ final class AppSession: ObservableObject {
     },onSaved:{ [weak self] in
         // Capture the saved account before enqueueing; a later account cannot inherit this read.
         guard let refresh = self?.prepareOwnAccountRefresh() else { return }
-        Task { await refresh() }
+        Task { [weak self] in await refresh(); await self?.loadOwnFace() }
     })
+    /// QA-517: counts the sign-ins and restores; each asks once for the own name and photo.
+    private(set) var ownFaceRevision: UInt64 = 0
+    /// The profile read has answered for this session: an empty name now really means none is set.
+    private(set) var ownFaceKnown = false
+    private var ownFaceAttempt = UUID()
+    func beginOwnFaceRead() -> UUID {
+        ownFaceAttempt = UUID()
+        return ownFaceAttempt
+    }
+    /// Only the newest read of the same account and the same sign-in counts.
+    func applyOwnFace(_ face: AccountFace, attempt: UUID, credential: String) {
+        guard ownFaceAttempt == attempt, token == credential, let current = account, current.id == face.accountID else { return }
+        let shown = current.applying(face)
+        if face.nickname != nil, !ownFaceKnown { objectWillChange.send(); ownFaceKnown = true }
+        guard shown != current else { return }
+        account = shown; cachedSessionAccount?.recordFace(shown)
+    }
     private var ownAccountRefreshRequestID = UUID()
     func refreshOwnAccount() async {
         guard let refresh = prepareOwnAccountRefresh() else { return }
@@ -5970,7 +5994,8 @@ final class AppSession: ObservableObject {
                 let fresh=try await accountSessionService.currentAccount(token:credential,storedRole:storedRoles?.read())
                 guard !Task.isCancelled,gate.currentStamp == stamp,token == credential,account?.id == accountID,fresh.id == accountID,
                       ownAccountRefreshRequestID == requestID, compositionViewerRevision == viewerRevision else { return }
-                account=fresh; cachedSessionAccount?.record(fresh)
+                let shown = fresh.keepingFace(of: account)
+                account=shown; cachedSessionAccount?.record(shown)
             } catch {
                 guard !Task.isCancelled, ownAccountRefreshRequestID == requestID,
                       gate.currentStamp == stamp, token == credential, account?.id == accountID,
@@ -7053,6 +7078,9 @@ final class AppSession: ObservableObject {
     func receiveNativeURL(_ url: URL) {
         captureIncomingShare(url); if consumeDeepLinkSafetyAudit(url) || receiveCheinURL(url) || nativeWeChatPaymentDriver.handle(url, adapter: nativeWeChatPaymentAdapter) || handleAlipayReturn(url) { return }
         if weChatSDKDriver.handle(url, adapter: weChatSDKAdapter) { return }
+        // #1399: a WeChat pay or sign-in return (`wx<AppID>://pay/…`, `…://oauth`) that neither driver waits for is not a
+        // link (`route` reads only https): it stays silent and changes nothing, as a stale Alipay return already does.
+        if url.scheme?.lowercased().hasPrefix("wx") == true { return }
         guard let destination = appLinkRouter.route(url) else {
             receiveNativeIntent(.routeError(.unsupported)); return
         }
@@ -7199,7 +7227,8 @@ final class AppSession: ObservableObject {
             clubService=ClubService(configuration:configuration,transport:transport)
             clubManagementService=ClubManagementService(configuration:configuration,transport:transport)
             clubOperationsService=ClubOperationsService(configuration:configuration,transport:transport)
-            clubGovernanceService=ClubGovernanceService(configuration:configuration,transport:transport)
+            clubGovernanceService=ClubGovernanceService(configuration:configuration,transport:transport,
+                participationTrendApproval: { _, club in Self.participationTrendApproval(configuration: configuration, session: club) })
             let avatarDispatch: (any ProfileAvatarDispatching)? = composition.reviewed?.playerWritesEnabled == true
                 ? ReviewedProfileAvatarDispatch { try await transport.send($0) } : nil
             profileEditService=ProfileEditService(configuration:configuration,transport:transport,avatarTransport:avatarDispatch)
@@ -7299,6 +7328,8 @@ final class AppSession: ObservableObject {
 
     private func commitAuthenticatedSession(token: String, account: Account) {
         sessionRestorationRetry.discard()
+        let account = account.keepingFace(of: self.account?.id == account.id ? self.account : cachedSessionAccount?.known(id: account.id))
+        ownFaceRevision &+= 1; ownFaceKnown = false; ownFaceAttempt = UUID()
         // Never build account-bound clients with the old account and the new credential.
         committingAuthenticatedSession = true
         self.token = token; self.account = account
@@ -7306,7 +7337,7 @@ final class AppSession: ObservableObject {
         savedSignInRefusedAtLaunch = false
         expiredPages.signedIn(accountID: account.id)
         if !expiredPages.isHeld { MessageComposerModel.forgetKeptDrafts() }
-        storedRoles?.record(account); cachedSessionAccount?.record(account)
+        storedRoles?.record(account); cachedSessionAccount?.record(account); lastMemberID = account.id
         _ = runtimeDependencies
     }
     /// E2E-20261112 F1: a roleless `/api/userInfo` restore keeps the role committed for the same account.
@@ -7495,7 +7526,7 @@ final class AppSession: ObservableObject {
     }
     func logout() async {
         let serverConfirmed = logoutServerConfirmed; logoutServerConfirmed = false; sessionRestorationRetry.discard()
-        forgetMember()
+        forgetMember(); UserMarketMemory.forget()
         weChatAuth.cancel()
         authChannels.cancel()
         let oldToken=token
@@ -7516,12 +7547,17 @@ final class AppSession: ObservableObject {
             try? await accountSessionService.logout(token:oldToken)
         }
     }
-    /// What this phone keeps for one member. Signing out and a changed member (phone linking) both call it, before `account` changes; add the next cache here.
+    /// Sign-out / account switch: removes the delivered notifications and the badge of the member before
+    /// (`U3PushLocalClear.run()`). Only the app root sets it (`AppSessionContainer`), so tests never touch the system centre.
+    /// Not called at a cold start: restoring the saved sign-in does not forget the member, nor does a launch as guest.
+    var deliveredNotificationsClear: (@MainActor () async -> Void)?
+    /// What this phone keeps for one member. Signing out and a changed member (phone linking, or another person after an expired sign-in) both call it, before `account` changes; add the next cache here.
     private func forgetMember() {
+        if let clear = deliveredNotificationsClear { Task { @MainActor in await clear() } }
         DeletedAccountLocalData.clearCaches(); ClubPinnedNoticeReads.clearAll(); clearLinkedMiniProgramAccountNote()
         retainedPersonalLocationShareHost?.prepareLogout(); nativeWeChatPaymentAdapter.cancelPending(); expiredPages.release()
         ownMediaAudioPreviewLifetime.retireAll(); ownMediaModelPreviewLifetime.retireAll(); memberIdentityAvatarLifetime.retireAll()
-        storedRoles?.clear(); cachedSessionAccount?.clear(); roamArea = nil; searchMapSelection.select(nil); pendingDeepLink = nil
+        storedRoles?.clear(); cachedSessionAccount?.clear(); lastMemberID = nil; roamArea = nil; searchMapSelection.select(nil); pendingDeepLink = nil
     }
 
     func activities(page:Int,keyword:String) async throws -> [ActivitySummary] {

@@ -11,9 +11,9 @@ import FoundationNetworking
     }
     func testStatusMappingMatchesSourceAndUnknownNeverFailsTheTable() throws {
         let value = try page(#"{"code":200,"data":[{"id":1,"status":0,"receivedAmount":12.3},{"id":2,"status":1,"receivedAmount":5},{"id":3,"status":2,"receivedAmount":0},{"id":4,"status":3,"receivedAmount":1},{"id":5},{"id":6,"status":"x"}]}"#)
-        XCTAssertEqual(value.rows.map(\.status), [.processing, .succeeded, .failed, .unknown, .unknown, .unknown])
-        XCTAssertEqual(value.rows.map(\.statusKey), ["withdrawal.history.status.processing", "withdrawal.history.status.succeeded",
-            "withdrawal.history.status.failed", "withdrawal.history.status.unknown", "withdrawal.history.status.unknown", "withdrawal.history.status.unknown"])
+        XCTAssertEqual(value.rows.map(\.status), [.processing, .processing, .failed, .succeeded, .unknown, .unknown])
+        XCTAssertEqual(value.rows.map(\.statusKey), ["withdrawal.history.status.processing", "withdrawal.history.status.processing",
+            "withdrawal.history.status.failed", "withdrawal.history.status.succeeded", "withdrawal.history.status.unknown", "withdrawal.history.status.unknown"])
         XCTAssertNil(value.total); XCTAssertFalse(value.mayHaveMore)
     }
     func testAmountUsesReceivedAmountWithTwoDecimalsAndDashForMissingOrInvalid() throws {

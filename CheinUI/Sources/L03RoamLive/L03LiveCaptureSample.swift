@@ -49,6 +49,16 @@ enum L03LiveCaptureSample {
                         L03ReviewReportSheet(target: .review(id: 1)) { _ in }
                     }
                 }
+        default:
+            // The app presents the cameras over the whole screen, so the pictures do too (no bar of the page behind).
+            Color.black
+                .ignoresSafeArea()
+                .fullScreenCover(isPresented: .constant(true)) { camera }
+        }
+    }
+
+    @ViewBuilder private var camera: some View {
+        switch state {
         case "live-photo-failed":
             L03PhotoCapturePage(engine: photo, lead: nil, start: L03PhotoFlow(phase: .failed), done: { _ in }, cancel: {})
         case "live-photo-denied":

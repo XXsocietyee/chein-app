@@ -209,7 +209,8 @@ public struct OfficialRouteReader {
 }
 
 extension RoamService {
-    /// Preset rows, then platform city topics. The list fails only when both reads fail.
+    /// Preset rows, then platform city topics. A failed topic read fails the list: without it nobody can tell a hunt
+    /// that is over from one that was not read (`XmasHuntSeason`, the 圣诞寻树 stamp). A failed preset read alone does not.
     /// QA-216: `token == nil` is a guest; both reads are public on the backend and go out without Authorization.
     public func officialRoutes(token: String?) async throws -> [OfficialRoute] {
         let presets = await OfficialRouteSource.capture {
@@ -220,7 +221,7 @@ extension RoamService {
         if case .failed(let error) = topics, error is CancellationError { throw error }
         switch (presets, topics) {
         case (.rows(let presetRows), .rows(let topicRows)): return presetRows + topicRows
-        case (.rows(let presetRows), .failed): return presetRows
+        case (.rows, .failed(let topicError)): throw topicError
         case (.failed, .rows(let topicRows)): return topicRows
         case (.failed(let presetError), .failed(let topicError)):
             if let url = presetError as? URLError, Self.routeListOffline(url) { throw url }
@@ -228,23 +229,13 @@ extension RoamService {
             throw presetError
         }
     }
-    /// Pages of 50, at most 4. A later page that fails keeps the pages already accepted.
+    /// Pages of 50, at most 4. Any page that fails fails the read: a part of the list may lack the hunt's topic.
     private func platformCityTopics(token: String?) async throws -> [OfficialRoute] {
         var accumulated: [OfficialRoute] = []
         var page = 1
         while page <= 4 {
-            let parsed: OfficialRouteDecoding.TopicPage?
-            do {
-                parsed = OfficialRouteDecoding.topicPage(try await officialRouteTopicPage(page, token: token))
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch {
-                if accumulated.isEmpty { throw error }
-                return accumulated
-            }
-            guard let parsed else {
-                if accumulated.isEmpty { throw APIError.malformedResponse }
-                return accumulated
+            guard let parsed = OfficialRouteDecoding.topicPage(try await officialRouteTopicPage(page, token: token)) else {
+                throw APIError.malformedResponse
             }
             accumulated.append(contentsOf: parsed.routes)
             if page >= 4 || Double(page * 50) >= parsed.total || parsed.rawCount == 0 { return accumulated }

@@ -70,4 +70,48 @@ import XCTest
         XCTAssertEqual(signedOut, UGCBlockFailure(unblock: false, signedOut: true))
         XCTAssertFalse(safety.isBlocked(memberID: 42))
     }
+    /// allin10-safety: a block that got no answer (HTTP 5xx or a body without a code, a timeout) is not confirmed, not
+    /// failed; the person stays visible and a retry (idempotent on the server) can still succeed.
+    func testBlockWithoutAnAnswerIsNotConfirmed() async throws {
+        let savedLanguage = AppLanguageRuntime.active
+        AppLanguageRuntime.active = nil
+        defer { AppLanguageRuntime.active = savedLanguage }
+        let service = Service()
+        let safety = try context(service)
+        service.error = UGCContentSafetyError.notConfirmed
+        let noAnswer = await send(unblock: false, safety)
+        XCTAssertEqual(noAnswer, UGCBlockFailure(unblock: false, signedOut: false, unconfirmed: true))
+        XCTAssertFalse(safety.isBlocked(memberID: 42, authorName: "Lin"))
+        let zh = Locale(identifier: "zh-Hans")
+        XCTAssertEqual(noAnswer?.unconfirmedTitle(locale: zh), "暂时无法确认结果")
+        XCTAssertEqual(noAnswer?.line(locale: zh), "可在设置的黑名单中查看")
+
+        service.error = URLError(.timedOut)
+        let timedOut = await send(unblock: false, safety)
+        XCTAssertEqual(timedOut?.unconfirmed, true)
+
+        service.error = nil
+        let retried = await send(unblock: false, safety)
+        XCTAssertNil(retried)
+        XCTAssertTrue(safety.isBlocked(memberID: 42))
+    }
+
+    /// A refusal keeps the server's sentence for the Chinese page; English and an unreadable sentence get our own line.
+    func testRefusedBlockKeepsTheServersSentenceOnTheChinesePageOnly() async throws {
+        let savedLanguage = AppLanguageRuntime.active
+        AppLanguageRuntime.active = nil
+        defer { AppLanguageRuntime.active = savedLanguage }
+        let service = Service()
+        let safety = try context(service)
+        service.error = UGCContentSafetyError.serverRejected("参数有误")
+        let refused = await send(unblock: false, safety)
+        XCTAssertEqual(refused?.unconfirmed, false)
+        XCTAssertNil(refused?.unconfirmedTitle(locale: Locale(identifier: "zh-Hans")))
+        XCTAssertEqual(refused?.line(locale: Locale(identifier: "zh-Hans")), "参数有误")
+        XCTAssertNil(refused?.line(locale: Locale(identifier: "en")))
+
+        service.error = UGCContentSafetyError.serverRejected("java.lang.NullPointerException")
+        let raw = await send(unblock: true, safety)
+        XCTAssertNil(raw?.line(locale: Locale(identifier: "zh-Hans")))
+    }
 }

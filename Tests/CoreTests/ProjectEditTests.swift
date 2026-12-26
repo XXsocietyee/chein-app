@@ -361,6 +361,24 @@ final class ProjectEditTests: XCTestCase {
         XCTAssertEqual(value.draft.tickets[0].price, "0"); XCTAssertEqual(value.draft.tickets[0].totalStock, "15")
         XCTAssertEqual(value.draft.tickets[0].teamSize, "")
     }
+    /// QA-481: "0" is the stored default for no category.
+    func testRouteWithoutACategoryOpensAndSavesItsOtherParts() throws {
+        func detail(_ categories: String) -> Data {
+            Data(#"{"code":200,"data":{"editScope":"WHITELIST","topic":{"id":71,"productType":1,"name":"Route","description":"Description","imgUrl":"fixture://cover","categoryIds":"\#(categories)","updateTime":"r1"},"chapters":[],"tickets":[]}}"#.utf8)
+        }
+        let stored = try ProjectEditContract.decodeEditDetail(detail("0"), expectedTopicID: 71, owner: .personal)
+        XCTAssertTrue(stored.draft.categoryIDs.isEmpty)
+        var draft = stored.draft; draft.name = "New name"
+        let kept = try ProjectEditContract.payload(draft, topicID: 71, scope: .whitelist, baseline: stored)
+        XCTAssertEqual(kept["name"], .string("New name")); XCTAssertNil(kept["categoryIds"])
+        draft.categoryIDs = [7]
+        XCTAssertEqual(try ProjectEditContract.payload(draft, topicID: 71, scope: .whitelist, baseline: stored)["categoryIds"], .string("7"))
+        // A stored category can't be cleared, and an unreadable one is still refused.
+        let filled = try ProjectEditContract.decodeEditDetail(detail("7"), expectedTopicID: 71, owner: .personal)
+        var cleared = filled.draft; cleared.categoryIDs = []
+        XCTAssertThrowsError(try ProjectEditContract.payload(cleared, topicID: 71, scope: .whitelist, baseline: filled))
+        XCTAssertThrowsError(try ProjectEditContract.decodeEditDetail(detail("x"), expectedTopicID: 71, owner: .personal))
+    }
     func testMissingTeamSizeStaysBlankAndLiteralZeroStaysZero() throws {
         let missing = Data(#"{"code":200,"data":{"editScope":"FULL","topic":{"id":71,"productType":1,"name":"Route","description":"Description","updateTime":"r1"},"chapters":[],"tickets":[{"name":"Free","price":0,"totalInventory":15}]}}"#.utf8)
         let present = Data(#"{"code":200,"data":{"editScope":"FULL","topic":{"id":71,"productType":1,"name":"Route","description":"Description","updateTime":"r1"},"chapters":[],"tickets":[{"name":"Free","price":0,"totalInventory":15,"teamSize":0}]}}"#.utf8)
@@ -408,6 +426,21 @@ final class ProjectEditTests: XCTestCase {
             XCTAssertNil(ticket.object?["id"])
             XCTAssertFalse(String(describing: ticket).contains("ticket-index"))
         }
+    }
+    /// QA-594: a changed ticket goes back under its server id; a copy sent as a new topic carries none.
+    func testAStoredTicketKeepsItsServerIDWhenItsPriceChanges() throws {
+        var draft = ProjectEditSyntheticFixtures.draft(product: .city)
+        draft.tickets[0].localMetadata["id"] = .number(501)
+        draft.tickets[0].price = "60"
+        func ticket(_ topicID: Int?) throws -> [String: ProjectEditJSON] {
+            let payload = try ProjectEditContract.payload(draft, topicID: topicID, scope: .full, baseline: nil, intent: .ordinary)
+            return try XCTUnwrap(payload["tickets"]?.array?.first?.object)
+        }
+        XCTAssertEqual(try ticket(71)["id"], .number(501))
+        XCTAssertEqual(try ticket(71)["price"], .number(60))
+        XCTAssertNil(try ticket(nil)["id"])
+        draft.tickets[0].localMetadata["id"] = nil
+        XCTAssertNil(try ticket(71)["id"])
     }
     @MainActor func testUnchangedFreshlyDecodedPreflightAllowsReviewedEdit() async throws {
         let service = ProjectTicketDecodingService(data: projectTicketIdentityFixture())

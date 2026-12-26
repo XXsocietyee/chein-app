@@ -143,9 +143,12 @@ public struct L06LivePost: Sendable {
     /// The post is published and its comment policy is not OFF (`SquarePost.lifecycle`, `commentPolicy`): what the old
     /// screen's writer checks before a reply to a comment is sent.
     public let commentsOpen: Bool
+    /// The post's photos as the server sent them (`SquarePost.images`); only absolute https ones are kept.
+    public let photos: [String]
 
     public init(id: Int, authorID: Int, authorName: String, verified: Bool, topic: String, body: String, when: String,
-                likes: Int?, comments: Int?, reposts: Int?, liked: Bool, mine: Bool, canComment: Bool, commentsOpen: Bool = true) {
+                likes: Int?, comments: Int?, reposts: Int?, liked: Bool, mine: Bool, canComment: Bool, commentsOpen: Bool = true,
+                photos: [String] = []) {
         self.id = id
         self.authorID = authorID
         self.authorName = authorName
@@ -160,6 +163,7 @@ public struct L06LivePost: Sendable {
         self.mine = mine
         self.canComment = canComment
         self.commentsOpen = commentsOpen
+        self.photos = photos.compactMap { L06PostPhoto.remoteURL($0)?.absoluteString }
     }
 }
 
@@ -263,6 +267,9 @@ public enum L06PostComposeResult: Sendable {
     case unavailable
     /// The post or guideline changed between review and confirm.
     case stale
+    /// The publish was sent and no answer came back: the post may be out. Never shown as failed, and no 重试
+    /// (a new attempt is a new post with a new request id).
+    case unconfirmed
     case failed(message: String)
 }
 

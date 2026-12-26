@@ -24,6 +24,8 @@ struct L11Scroll<Content: View>: View {
                     content()
                         .padding(.bottom, CheinSpace.sectionTop)
                 }
+                // QA-508: return makes a new line in a reason box, so scrolling is what closes the keyboard.
+                .scrollDismissesKeyboard(.interactively)
                 .onChange(of: scrollTo) { _, id in
                     scroll(proxy, to: id)
                 }
@@ -431,6 +433,8 @@ struct L11Avatar: View {
     var body: some View {
         Text(String(name.prefix(1)))
             .font(.chein(.body, weight: .bold))
+            // u3-allin 1226: a fixed circle; past .xxxLarge the letter outgrew it.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .foregroundStyle(CheinColor.textPrimary)
             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
             .background(Self.tone(index), in: Circle())

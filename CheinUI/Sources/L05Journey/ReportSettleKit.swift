@@ -68,55 +68,15 @@ struct L05RptRow<Label: View>: View {
     }
 }
 
-/// `.seg.cyt-fill`: equal-width tabs, 36 × 3 bar that springs between tabs; panes swap instantly.
+/// `.seg.cyt-fill` in the approved skin: the segmented control (10 px track, 8 px thumb) of the kit. It keeps every
+/// label whole at the largest text and feels the change itself; panes swap instantly.
 struct L05RptTabs: View {
     let titles: [CheinCopy]
     @Binding var index: Int
-    @Environment(\.accessibilityReduceMotion) private var reduce
-    @State private var taps = 0
-
-    private var bar: CGFloat { CheinSpace.titleToContent + CheinRadius.s }
-    private var thick: CGFloat { CheinRadius.s / 4 }
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(titles.enumerated()), id: \.offset) { item, title in
-                Button {
-                    index = item
-                    taps += 1
-                } label: {
-                    L05Text(
-                        copy: title,
-                        style: .subhead,
-                        weight: index == item ? .bold : .semibold,
-                        color: index == item ? CheinColor.textPrimary : CheinColor.textTertiary,
-                        align: .center
-                    )
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(L05PressStyle())
-                .accessibilityAddTraits(index == item ? [.isSelected, .isButton] : [.isButton])
-            }
-        }
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(CheinColor.textPrimary.opacity(0.08))
-                .frame(height: 1)
-        }
-        .overlay(alignment: .topLeading) {
-            GeometryReader { geo in
-                let slot = geo.size.width / CGFloat(max(titles.count, 1))
-                Capsule()
-                    .fill(CheinColor.textPrimary)
-                    .frame(width: bar, height: thick)
-                    .offset(x: slot * (CGFloat(index) + 0.5) - bar / 2, y: geo.size.height - thick + 1)
-                    .animation(reduce ? nil : CheinMotion.pop, value: index)
-            }
-            .allowsHitTesting(false)
-        }
-        .cheinHaptic(.selection, trigger: taps)
+        CheinPaperSegmented(titles.map { $0.text(lang) }, selection: $index)
     }
 }
 

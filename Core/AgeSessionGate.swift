@@ -62,7 +62,7 @@ public enum AgeClosedRoutes {
             "/api/mod-commerce/orders", "/api/external-game/orders", "/api/host-tip/prepare"
         ],
         .eventRegistration: [
-            "/api/registration/create", "/api/official/signup-command", "/api/official/events/{}/signup",
+            "/api/registration/create", "/api/official/events/{}/signup",
             "/api/club/activity/join", "/api/club/events/proxy-enroll", "/api/club/event-ops/waitlist/join",
             "/api/play/seat-invitations/claim", "/api/play/seat-invitations/claim-phone", "/api/circle-theme/session/join"
         ],
@@ -116,6 +116,10 @@ public enum AgeClosedRoutes {
         case "/api/team/area/consent": return has(text, "share", "false") ? nil : .publicLocationVisibility
         // Owner type 3 is a post. Anything else rates something already played.
         case "/api/comment/add": return has(text, "owner_type", "3") ? .studioPublishing : nil
+        // The check-in code of a sign-up that exists already stays open; every other action takes a place.
+        case "/api/official/signup-command":
+            let own = [OfficialAttendanceAction.attendanceClaim, .attendanceRotate].contains { has(text, "action", $0.rawValue) }
+            return own ? nil : .eventRegistration
         case "/api/team/command": return has(text, "action", "join") ? .clubJoin : nil
         case "/api/topic/create", "/api/topic/v2/create": return has(text, "saveDraft", "1") ? nil : .studioPublishing
         // The status the page saw: 0 is offline, so the request puts it online.

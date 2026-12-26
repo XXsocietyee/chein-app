@@ -1,0 +1,66 @@
+appId: invalid.example.questify.ios
+name: QA-523 a refused chat message no longer blocks the next one (room, club, team, in-game)
+tags:
+  - qa-1226
+  - qa-523
+env:
+  TEST_HOST: ${TEST_HOST}
+  REFUSED_TEXT: ${REFUSED_TEXT}
+  OK_TEXT: ${OK_TEXT}
+  ROOM_CONV_ID: ${ROOM_CONV_ID}
+  CLUB_CONV_ID: ${CLUB_CONV_ID}
+  TEAM_CONV_ID: ${TEAM_CONV_ID}
+  TEAM_ID: ${TEAM_ID}
+  GAME_TEAM_CONV_ID: ${GAME_TEAM_CONV_ID}
+---
+# QA-523 (PR #1310 for batch 33, commits 8e1cf0602 + d90fe0e4a; NOT on ui/batch-1222-b32 — build the PR head).
+# Not run on any device yet.
+#
+# BEFORE
+#   - The app built from the PR #1310 head (or batch 33 with it merged), signed in to the TEST server.
+#     Never signed in or out here, the app is never cleared.
+#   - ${REFUSED_TEXT}: a message the TEST server's text check refuses. Agree it with the server side; do not put it in
+#     this repository. The repair is only exercised when the server answers the refusal with code 500, 409 or 429
+#     inside its envelope (Core/MessageActionCoordinator.swift settleRefusal); a 400/403 refusal worked before.
+#   - ${OK_TEXT}: a short neutral message, e.g. "qa1226 ok". A suffix per chat is added below.
+#   - This account is a member of each conversation and may write in it (not muted, chat not ended):
+#       ROOM_CONV_ID       a channel room          channel-chat?conversation=..&kind=group
+#       CLUB_CONV_ID       a club's group chat     channel-chat?conversation=..&kind=group (as ClubDetail.swift:216)
+#       TEAM_CONV_ID + TEAM_ID  a team's chat      channel-chat?conversation=..&team=..   (as L10TeamsData.swift:482)
+#       GAME_TEAM_CONV_ID  the team chat of a game  channel-chat?conversation=..&kind=team (U3GameChannelEntry.swift:15)
+#
+# WRITES TO THE SERVER (2 per chat, 8 in all): the refused send, then ${OK_TEXT}. 删除 only removes the failed row
+#   from this screen. The LAST WRITE is the in-game OK message (last block, marked).
+#
+# PASS per chat: 02 shows the refused message with 发送失败，点此重试; 03 shows the next message sent (no 上一条消息还没有发出,
+#   exactly one not-sent mark); 04 shows the menu with the server's short Chinese reason or 这条消息没有发送成功.
+# FAIL the next message gets 上一条消息还没有发出, stays 发送中, or is marked not sent too; or the refused one shows as sent.
+#
+# LEAVES BEHIND one ${OK_TEXT} message (with the chat's suffix) in each of the four conversations. The refused message
+#   is not stored by the server (that is what the repair reads back: no receipt = refused).
+
+- runFlow:
+    file: subflows/qa-523-one-chat.yaml
+    env:
+      CHAT: room
+      CHAT_PAGE: channel-chat?conversation=${ROOM_CONV_ID}&kind=group
+      OK_TEXT: ${OK_TEXT} room
+- runFlow:
+    file: subflows/qa-523-one-chat.yaml
+    env:
+      CHAT: club
+      CHAT_PAGE: channel-chat?conversation=${CLUB_CONV_ID}&kind=group
+      OK_TEXT: ${OK_TEXT} club
+- runFlow:
+    file: subflows/qa-523-one-chat.yaml
+    env:
+      CHAT: team
+      CHAT_PAGE: channel-chat?conversation=${TEAM_CONV_ID}&team=${TEAM_ID}
+      OK_TEXT: ${OK_TEXT} team
+# >>> LAST WRITE: the in-game block. Stop before it to leave the game's team chat untouched. <<<
+- runFlow:
+    file: subflows/qa-523-one-chat.yaml
+    env:
+      CHAT: game
+      CHAT_PAGE: channel-chat?conversation=${GAME_TEAM_CONV_ID}&kind=team
+      OK_TEXT: ${OK_TEXT} game

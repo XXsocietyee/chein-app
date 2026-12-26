@@ -22,6 +22,8 @@ struct PublishTemplateScreen: View {
     @State private var pulse = false
     @State private var toastSeq = 0
     @State private var pushed: L18Route?
+    /// Live: signed out at the gate; back to the intro once someone signs in.
+    @State private var signInResume: String?
 
     init(state: String) {
         self.state = state
@@ -129,13 +131,18 @@ struct PublishTemplateScreen: View {
         .onChange(of: state) { _, new in
             live = new
             retrying = false
+            signInResume = nil
         }
         .onAppear { shown = true }
         .task {
             // Live: the prototype's signed-out state (guests see sign-in, not a create flow they cannot save).
             guard state == "normal", live == "normal", let data = CheinData.resolve(L18PublishData.self) else { return }
-            if !data.l18SignedIn { live = "signed-out" }
+            if !data.l18SignedIn {
+                signInResume = "normal"
+                live = "signed-out"
+            }
         }
+        .cheinResumesAfterSignIn($signInResume) { live = $0 }
         .task(id: toastSeq) {
             // Prototype toast stays 1.6 s.
             guard toast != nil else { return }

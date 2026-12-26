@@ -196,8 +196,10 @@ extension ReviewedProductionFormMutationRoute {
             return covers(relative, grant.team) && teamCreateBody(request)
         }
         if relative == "api/game/session/command" {
-            // TEAM item commands, or a director command in `PlayDirectorGate.admittedActions` with its exact body.
-            return covers(relative, grant.play) && (teamItemCommandBody(request) || directorCommandBody(request))
+            // TEAM item commands, a director command in `PlayDirectorGate.admittedActions` with its exact body, or one of
+            // the player's own five commands with its exact body.
+            return covers(relative, grant.play)
+                && (teamItemCommandBody(request) || directorCommandBody(request) || playerCommandBody(request, baseURL: baseURL))
         }
         if relative == "api/game/session/view" || relative == "api/game/session/receipt" {
             return false
@@ -574,6 +576,16 @@ extension ReviewedProductionFormMutationRoute {
         guard request.value(forHTTPHeaderField: "Content-Type") == "application/json", request.httpBodyStream == nil,
               let body = request.httpBody else { return false }
         return PlayDirectorCommandBody.accepts(body)
+    }
+
+    /// The player's own commands on 本局线索 (`PlayPlayerCommandBody`). A photo address must have an approved upload-result
+    /// origin, the same set the avatar and cover uploads use.
+    static func playerCommandBody(_ request: URLRequest, baseURL: URL) -> Bool {
+        guard request.value(forHTTPHeaderField: "Content-Type") == "application/json", request.httpBodyStream == nil,
+              let body = request.httpBody else { return false }
+        let origins = RetainedImageOrigin.configured(apiBase: baseURL,
+            extra: Bundle.main.object(forInfoDictionaryKey: "CYStampImageOrigins") as? String)
+        return PlayPlayerCommandBody.accepts(body, evidenceOrigins: origins)
     }
 
     static func simpleClubMembership(_ request: URLRequest, baseURL: URL) -> Bool {
@@ -1783,6 +1795,12 @@ enum ReviewedPlayerReadRoute {
         return playerReads.socialReader(context, endpoints: endpoints)
     }
 
+    /// games-1226 (decision on #1372): story pictures load like the mini-program's, from the play picture hosts only.
+    func storyPictureReader(_ context: RuntimeDependencyContext) -> (any RetainedPublicImageReading)? {
+        guard let hosts = playConfiguration(context)?.artworkHosts, !hosts.isEmpty else { return nil }
+        return RetainedPublicImageReader(enabled: true, origins: Set(hosts.map { "https://" + $0 }))
+    }
+
     func sessionDependencies(_ context: RuntimeDependencyContext) -> NativeRuntimeDependencies {
         guard context.market == .china else { return .dormant }
         let couponPaths: Set<String> = ["api/coupon/qr-token", "api/coupon/status"]
@@ -1853,6 +1871,7 @@ enum ReviewedPlayerReadRoute {
             merchantBusinessApproval: MPFirstMerchantApprovals.business(context),
             merchantEngagementApproval: MPFirstMerchantApprovals.engagement(context),
             orderLifecycleConfiguration: orderConfiguration,
+            journeyNarrativeImageReader: storyPictureReader(context),
             nonCashRewardApproved: rewardPledge, nonCashRewardClaimApproved: rewardPledge,
             nonCashRewardPreviewApproved: rewardPledge, nonCashRewardRedeemApproved: rewardPledge,
             nonCashRewardDraftApproved: rewardPledge, nonCashRewardFreezeApproved: rewardPledge,

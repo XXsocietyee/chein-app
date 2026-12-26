@@ -116,6 +116,8 @@ final class U3DiscoverLiveSample: L02DiscoverData {
 
     var mode: U3DiscoverLive.Mode = .filled
     let l02SignedIn = true
+    /// A China account with player writes: club hosting is open, as on the live app.
+    let l02ClubHostingOpen = true
     private var history: [String] = ["武康路", "外滩夜行", "咖啡"]
 
     private static let categories: [L02LiveCategory] = [
@@ -258,6 +260,15 @@ final class U3DiscoverLiveSample: L02DiscoverData {
                               cover: U3DiscoverLive.picture("flavor-tour.jpg"))
             ]))
         }
+    }
+
+    /// Server 品类 names of type=MERCHANT (migration_20261102_merchant_industry_categories.sql).
+    func l02MapCategories() async -> CheinLoad<[L02LiveCategory]> {
+        .loaded([
+            L02LiveCategory(id: 61, name: "咖啡茶饮"), L02LiveCategory(id: 62, name: "书店"),
+            L02LiveCategory(id: 63, name: "文创杂货"), L02LiveCategory(id: 64, name: "酒馆小酌"),
+            L02LiveCategory(id: 65, name: "烘焙甜品"), L02LiveCategory(id: 66, name: "花店")
+        ])
     }
 
     func l02SearchMap(_ query: L02LiveSearchQuery) async -> CheinLoad<L02LiveMap> {

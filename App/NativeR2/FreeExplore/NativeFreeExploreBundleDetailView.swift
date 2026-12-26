@@ -50,7 +50,7 @@ enum NativeFreeExploreBundleState: Equatable {
             } }
         case .failed(let ledgerOff, let message):
             ContentUnavailableView {
-                if let message, !message.isEmpty {
+                if let message = FreeExploreServerReason.text(message, locale: locale) {
                     Label { Text(verbatim: message) } icon: { Image(systemName: "exclamationmark.triangle") }
                 } else {
                     Label("freeBundle.catalog.loadFailed", systemImage: "exclamationmark.triangle")
@@ -90,6 +90,9 @@ enum NativeFreeExploreBundleState: Equatable {
                         .foregroundStyle(CYColor.textSecondary)
                         .accessibilityIdentifier("freeBundle.catalog.notOnSale")
                 }
+                if catalog.items.isEmpty {
+                    CYEmptyState(systemImage: "ticket", "club.story.noChapters", messageIdentifier: "freeBundle.topicCatalog.empty")
+                }
                 ForEach(Array(catalog.items.enumerated()), id: \.offset) { _, item in
                     CYCard {
                         VStack(alignment: .leading, spacing: CYSpacing.xs) {
@@ -128,9 +131,9 @@ enum NativeFreeExploreBundleState: Equatable {
         return name + " · " + units
     }
 
-    /// Live `{{merchantName}} · 可用` / `{{merchantName}} · 暂不可用`. The name is printed as given.
+    /// Live `{{merchantName}} · 可用` / `{{merchantName}} · 暂不可用`. A missing name reads 商家.
     private func storeLine(_ store: FreeExploreLaunchCatalog.Item.Store) -> String {
-        let name = store.merchantName ?? ""
+        let name = store.merchantName.flatMap { $0.isEmpty ? nil : $0 } ?? appLocalized("account.role.merchant", locale: locale)
         let availability = appLocalized(
             store.available
                 ? "nativeR2.freeExplore.bundle.store.available"

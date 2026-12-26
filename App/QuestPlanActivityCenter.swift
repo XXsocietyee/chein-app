@@ -26,6 +26,10 @@ import QuestifyCore
     private var started = false
     private var teamMembers: [String: [PlayPlayerTeamMember]] = [:]
     private static let maxLocalPlans = 2
+    /// allin9 root (5): `POST /api/live-activity/token` stands in neither Release gate in 1.0 and remote push is not
+    /// admitted, so no root installs `questPlanTokenRegistration`. Until that changes a token without a sender is dropped,
+    /// never kept waiting for ever. The local cards (`present`) do not need it.
+    static let tokenRegistrationAdmitted = false
     private init() {}
 
     // MARK: Launch / tokens
@@ -89,6 +93,7 @@ import QuestifyCore
 
     private func deliver(_ request: QuestPlanActivityTokenRequest) {
         guard let registrar else {
+            guard Self.tokenRegistrationAdmitted else { return }
             // Keep the newest of each (scope, plan) until a session can send it.
             queued.removeAll { $0.scope == request.scope && $0.planKey == request.planKey }
             queued.append(request)

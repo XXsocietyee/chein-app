@@ -8,6 +8,7 @@ import CheinRoute
 struct JourneyLandingLivePage: View {
     let provider: any L05JourneyInviteData
     @Environment(\.l05) private var l05
+    @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.cheinLang) private var lang
     @State private var landing: (any L05InviteLanding)?
     @State private var opened = false
@@ -65,6 +66,12 @@ struct JourneyLandingLivePage: View {
         next.l05Load()
     }
 
+    /// 先逛逛: the app's 首页 tab, as the approved page. Swapping the page for `home` drew a second 首页 without the tab
+    /// bar inside this page; it stays only where no app frame is around it.
+    private func browse() {
+        if let rootTab { rootTab("home", nil, nil) } else { l05.swap(CheinLink.to("home")) }
+    }
+
     /// The approved page's state for a live landing (`Catalog.swift`; `closed` here is any other server sentence).
     static func htmlState(_ live: L05LandingLive) -> String {
         switch live {
@@ -116,10 +123,10 @@ struct JourneyLandingLivePage: View {
         case .expired:
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "邀请已过期", en: "Invite expired"), boxed: true)
         case .giftClaimed:
-            L05Status(symbol: "gift", title: CheinCopy(zh: "礼物已被领取", en: "Gift has been claimed"), actionTitle: CheinCopy(zh: "先逛逛", en: "Browse first"), boxed: true) { l05.swap(CheinLink.to("home")) }
+            L05Status(symbol: "gift", title: CheinCopy(zh: "礼物已被领取", en: "Gift has been claimed"), actionTitle: CheinCopy(zh: "先逛逛", en: "Browse first"), boxed: true) { browse() }
         case .closed(let reason):
             // No HTML state: the kit's state view with the server's own short sentence and one action.
-            L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: reason, en: reason), actionTitle: CheinCopy(zh: "先逛逛", en: "Browse first"), boxed: true) { l05.swap(CheinLink.to("home")) }
+            L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: reason, en: reason), actionTitle: CheinCopy(zh: "先逛逛", en: "Browse first"), boxed: true) { browse() }
         case .ready(let content):
             // Signed out and the button would claim: the approved signed-out states. 登录 opens sign-in only.
             if content.kind == .gift {
@@ -154,7 +161,7 @@ struct JourneyLandingLivePage: View {
                 .padding(.vertical, CheinRadius.xs)
             }
             if !content.facts.isEmpty {
-                L05Group {
+                L05Group(inset: 6) {
                     ForEach(Array(content.facts.enumerated()), id: \.offset) { _, fact in
                         L05Cell(title: Self.factTitle(fact), value: Self.factValue(fact), strong: true)
                     }
@@ -195,11 +202,17 @@ struct JourneyLandingLivePage: View {
 
     static func factValue(_ fact: L05LandingFact) -> CheinCopy {
         switch fact {
-        case .inviteValid(let time): CheinCopy(zh: "\(time) 前有效", en: "Valid until \(time)")
+        case .inviteValid(let raw): Self.until(raw, zh: "前有效", en: "Valid until")
         case .signupClosed: CheinCopy(zh: "已关闭", en: "Closed")
-        case .claimBy(let time): CheinCopy(zh: "\(time) 前领取", en: "Claim by \(time)")
+        case .claimBy(let raw): Self.until(raw, zh: "前领取", en: "Claim by")
         case .seat(let number): CheinCopy(zh: "第 \(number) 席 · 已领取", en: "Seat \(number) · claimed")
         }
+    }
+
+    /// 12月12日 19:30 前有效 / Valid until Dec 12 19:30.
+    private static func until(_ raw: String, zh: String, en: String) -> CheinCopy {
+        let day = L05Day.copy(raw) ?? CheinCopy(zh: raw, en: raw)
+        return CheinCopy(zh: day.zh + " " + zh, en: en + " " + day.en)
     }
 
     // MARK: Bottom bar
@@ -207,7 +220,7 @@ struct JourneyLandingLivePage: View {
     private func claimBar(_ content: L05LandingContent) -> some View {
         L05InvCTA {
             if let error = content.actionError {
-                L05Text(copy: content.unconfirmed ? CheinCopy(zh: "结果还没确认，请稍后查询", en: "The result isn't confirmed yet. Check again shortly.") : CheinCopy(zh: error, en: error),
+                L05Text(copy: content.unconfirmed ? CheinCopy(zh: "结果还没确认，请稍后查询", en: "The result isn't confirmed yet. Check again shortly.") : Self.refusal(error),
                         style: .footnote, color: CheinColor.destructive, align: .center)
                     .frame(maxWidth: .infinity)
             }
@@ -221,10 +234,15 @@ struct JourneyLandingLivePage: View {
                 .disabled(content.claimed && content.primaryIsClaim)
             }
             L05LinkButton(title: CheinCopy(zh: "先逛逛", en: "Browse first")) {
-                l05.swap(CheinLink.to("home"))
+                browse()
             }
             .frame(maxWidth: .infinity)
         }
+    }
+
+    /// A claim the server refused, in its words; the English page has its own line for a Chinese one.
+    static func refusal(_ message: String) -> CheinCopy {
+        L05ServerLine.copy(message, or: CheinCopy(zh: "领取失败", en: "Couldn't claim it"))
     }
 
     static func primaryTitle(_ primary: L05LandingPrimary, kind: L05LandingKind) -> CheinCopy {
@@ -232,7 +250,7 @@ struct JourneyLandingLivePage: View {
         case .view: CheinCopy(zh: "去看看", en: "Take a look")
         case .claimGift: CheinCopy(zh: "领取礼物", en: "Claim gift")
         case .claimSeat: CheinCopy(zh: "领取同行席位", en: "Claim companion seat")
-        case .checkResult: CheinCopy(zh: "查询领取结果", en: "Check claim status")
+        case .checkResult: CheinCopy(zh: "查询领取结果", en: "Check the claim result")
         case .buyOwn: CheinCopy(zh: "自己购买", en: "Buy it yourself")
         case .enterRun: CheinCopy(zh: "进入本局", en: "Enter the run")
         }
@@ -293,6 +311,7 @@ enum L05LandingIDs {
 struct L05LiveInviteCard: View {
     let content: L05LandingContent
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var gift: Bool { content.kind == .gift }
     private var name: String? {
@@ -384,7 +403,7 @@ struct L05LiveInviteCard: View {
             }
         }
         .frame(width: L05InvSize.avatar, height: L05InvSize.avatar)
-        .animation(CheinMotion.pop, value: content.claimed)
+        .animation(reduceMotion ? nil : CheinMotion.pop, value: content.claimed)
     }
 }
 
@@ -489,7 +508,7 @@ struct L05LiveModeLabel: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(minHeight: CheinSpace.titleToContent, alignment: .leading)
                 .accessibilityHidden(true)
-            L05Text(copy: L05LiveModePicker.title(mode.name), style: .subhead, weight: .bold)
+            L05Text(copy: L05LiveModePicker.title(mode.name), style: .subhead, weight: .semibold)
             if let detail = L05LiveModePicker.detail(mode) {
                 L05Text(copy: detail, style: .caption, color: CheinColor.textTertiary)
             }

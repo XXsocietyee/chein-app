@@ -38,9 +38,24 @@ class OfficialEventInformationWarningChecks(unittest.TestCase):
 
     def test_warning_is_not_an_availability_or_action_input(self):
         model = read("Core/OfficialEventContracts.swift")
+        # f20cadc18: the list rows draw the browser's own OfficialEventPhotoCard, which shows the same information gap
+        # row. Outside that one display gate the browser does not read the warning.
+        browser = read("App/OfficialEventsBrowserView.swift")
+        photo = browser.split("private struct OfficialEventPhotoCard: View {", 1)[1].split("\n}\n", 1)[0]
+        self.assertEqual(photo.count("recruitmentBlocked"), 1)
+        self.assertIn("if event.recruitmentBlocked == true {\n                recruitmentGapRow\n            }", photo)
+        gap = photo.split("private var recruitmentGapRow: some View {", 1)[1].split("\n    }\n", 1)[0]
+        self.assertIn('Label("official.informationIncomplete", systemImage: "exclamationmark.triangle")', gap)
+        self.assertIn("if let reason = event.recruitmentWarningReason {\n                Text(verbatim: reason)", gap)
+        self.assertIn('Text("official.informationReasonUnknown")', gap)
+        self.assertIn(".fixedSize(horizontal: false, vertical: true)", gap)
+        for forbidden in ["Button(", "Link(", ".task", ".onChange", "lineLimit(", "LocalizedStringKey(reason)", "disabled"]:
+            self.assertNotIn(forbidden, gap)
+        self.assertEqual(photo.count("recruitmentWarningReason"), 1)
+        outside = browser.replace(photo, "")
         for section in [model.split("public var statusKey:", 1)[1],
                         read("Core/OfficialEventService.swift"), read("Core/OfficialEventReading.swift"),
-                        read("App/OfficialEventsBrowserView.swift"), read("App/OfficialEventDetailView.swift")]:
+                        outside, read("App/OfficialEventDetailView.swift")]:
             self.assertNotIn("recruitmentBlocked", section)
             self.assertNotIn("recruitmentWarningReason", section)
         for path in (ROOT / "Core").glob("Official*Action*.swift"):

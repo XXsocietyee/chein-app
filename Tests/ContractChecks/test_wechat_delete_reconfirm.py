@@ -78,7 +78,7 @@ class WeChatDeleteReconfirmChecks(unittest.TestCase):
         live = read('App/CheinDataL15SettingsLive.swift')
         self.assertIn('model.proofMethods = AccountDeleteProofMethod.thisPhone(weChatAppReady: session.accountDeleteWeChatReconfirm.isAvailable)', live)
         views = read('App/AccountComplianceViews.swift')
-        self.assertEqual(views.count('deregisterPrecheck(from: data, phoneCan: proofMethods)'), 2)
+        self.assertEqual(views.count('deregisterPrecheck(from: data, phoneCan: proofMethods)'), 3)
         self.assertNotIn('deregisterPrecheck(from: data)', views)
         for path in ['App/CheinDataL15SettingsLive.swift', 'App/AccountComplianceViews.swift', 'Core/AccountComplianceCoordinator.swift']:
             for line in read(path).splitlines():

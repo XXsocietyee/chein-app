@@ -81,7 +81,7 @@ class TicketStatesUseTheModuleStateView(unittest.TestCase):
 
     def test_error_is_the_state_view(self):
         error = between(self.content(), 'case "error":', 'case "empty":')
-        self.assertIn('L17ErrorState(title: L17Copy("门票加载失败", "Couldn’t load tickets"))', error)
+        self.assertIn('L17ErrorState(title: L17Copy("主题票加载失败", "Couldn’t load tickets"))', error)
         self.assertNotIn("stateBox", error)
         self.assertNotIn("L17Text(", error)
 

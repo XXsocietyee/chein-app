@@ -37,8 +37,7 @@ enum JourneyReportPalette {
     static let routeLeft = rgb(0x8A8A8F)
     /// Black text on the white pill and the white 分享 capsule.
     static let onInk = rgb(0x000000)
-    /// Hero fade: 72 % black at the top (status bar legibility), clear in the middle, ground at the bottom.
-    static let fadeTop = rgb(0x000000, 0.72)
+    /// Hero fade: clear over the map, ground at its bottom.
     static let fadeClear = rgb(0x000000, 0)
     /// Walker halo (`.wk` 26 px ring at 14 %).
     static let halo = rgb(0xFFFFFF, 0.14)

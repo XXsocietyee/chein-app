@@ -10,6 +10,7 @@ import CryptoKit
     @Environment(\.dismiss) private var dismiss
     @State private var picking = false
     @State private var failed = false
+    @State private var preparation: Task<Void, Never>?
     @State private var revision = 0
     private var available: Bool { current() && owner.isCurrent }
     private var videoSendIsPrimary: Bool {
@@ -23,13 +24,26 @@ import CryptoKit
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.close") { dismiss() } } }
         .fileImporter(isPresented: $picking, allowedContentTypes: IMVideoPicker.types, allowsMultipleSelection: false) { result in
             guard available else { return }
-            do { let urls = try result.get(); guard urls.count == 1 else { throw IMVideoFailure.invalid }; guard let policy = owner.selectionPolicy else { throw IMVideoFailure.unavailable }; try owner.select(IMVideoPicker.read(urls[0], policy: policy)); failed = false }
-            catch { failed = true }
+            preparation?.cancel()
+            preparation = Task { @MainActor in
+                do {
+                    let urls = try result.get()
+                    guard urls.count == 1 else { throw IMVideoFailure.invalid }
+                    guard let policy = owner.selectionPolicy else { throw IMVideoFailure.unavailable }
+                    let file = try await IMVideoPicker.read(urls[0], policy: policy)
+                    // The chat was left or another file was picked meanwhile: this one is dropped.
+                    guard !Task.isCancelled, available else { return }
+                    try owner.select(file)
+                    failed = false
+                } catch {
+                    if !Task.isCancelled { failed = true }
+                }
+            }
         }
         .onAppear { owner.onChange = { revision += 1 }; owner.expanded.onChange = { revision += 1 } }
-        .onDisappear { owner.invalidate(); owner.onChange = nil; owner.expanded.onChange = nil; picking = false }
-        .onChange(of: available) { _, value in if !value { picking = false; owner.invalidate() } }
-        .onChange(of: scenePhase) { _, value in if value != .active { picking = false; owner.invalidate() } }
+        .onDisappear { preparation?.cancel(); owner.invalidate(); owner.onChange = nil; owner.expanded.onChange = nil; picking = false }
+        .onChange(of: available) { _, value in if !value { preparation?.cancel(); picking = false; owner.invalidate() } }
+        .onChange(of: scenePhase) { _, value in if value != .active { preparation?.cancel(); picking = false; owner.invalidate() } }
         .cyDomainScreen(.player)
     }
     @ViewBuilder private var videoSections: some View {

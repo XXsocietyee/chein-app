@@ -40,6 +40,12 @@ enum L19GameKeep {
         parked != now
     }
 
+    /// The game runs only in front of the player: not closed, not behind a page of the app, and not while the app is
+    /// inactive (a phone call, another app). Its clocks stand still until then.
+    static func runs(onScreen: Bool, covered: Bool, appActive: Bool) -> Bool {
+        onScreen && !covered && appActive
+    }
+
     /// G4: the screen does not dim while a game is on screen and the app is active.
     static func keepsScreenOn(gamesOnScreen: Int, appActive: Bool) -> Bool {
         gamesOnScreen > 0 && appActive
@@ -78,6 +84,8 @@ final class L19GameKeeper {
     private var holdsScreen = false
     private var started = false
     private var observers: [NSObjectProtocol] = []
+    /// What waits until the app is active again (`whenActive`).
+    private var waiting: [() -> Void] = []
 
     private init() {}
 
@@ -120,8 +128,7 @@ final class L19GameKeeper {
         entry.covered = false
         kept = entry
         let web = entry.web
-        web.setAllMediaPlaybackSuspended(false, completionHandler: nil)
-        web.evaluateJavaScript(L19GamePause.resumeCall, completionHandler: nil)
+        goOn(web)
         // G7: a continued game counts as started again (resumed).
         relay.counter?.continued()
         announce()
@@ -157,6 +164,7 @@ final class L19GameKeeper {
         relay.nav = { _ in }
         relay.failed = {}
         relay.giveUp = {}
+        relay.restarted = { _ in }
         relay.picture?.report = { _, _ in }
         // G7: a paused game counts nothing until it is continued.
         relay.counter?.paused()
@@ -182,16 +190,25 @@ final class L19GameKeeper {
         guard var entry = kept, entry.onScreen, entry.covered else { return }
         entry.covered = false
         kept = entry
-        entry.web.setAllMediaPlaybackSuspended(false, completionHandler: nil)
-        entry.web.evaluateJavaScript(L19GamePause.resumeCall, completionHandler: nil)
+        if runs(entry) { goOn(entry.web) }
         show(entry.web)
     }
 
-    /// The page finished loading. A game left before that (or reloaded after its web process ended) starts behind the
-    /// other page, so it is paused again: the earlier call reached a page that is gone.
+    /// The page finished loading. A game left before that (or reloaded after its web process ended) starts out of sight,
+    /// so it is paused again: the earlier call reached a page that is gone.
     func loaded(_ web: WKWebView) {
-        guard let entry = kept, entry.web === web, entry.covered else { return }
+        guard let entry = kept, entry.web === web, !runs(entry) else { return }
         pause(web)
+    }
+
+    private func runs(_ entry: Kept) -> Bool {
+        L19GameKeep.runs(onScreen: entry.onScreen, covered: entry.covered, appActive: appActive)
+    }
+
+    /// Both calls may be repeated: a page that already runs is left as it is.
+    private func goOn(_ web: WKWebView) {
+        web.setAllMediaPlaybackSuspended(false, completionHandler: nil)
+        web.evaluateJavaScript(L19GamePause.resumeCall, completionHandler: nil)
     }
 
     /// Page first (it records what was playing), then WebKit's own media stop. Both go to the web process in order.
@@ -201,6 +218,11 @@ final class L19GameKeeper {
     }
 
     // MARK: - Called by L19GameGuard
+
+    /// Runs `then` now, or once the app is active again.
+    func whenActive(_ then: @escaping () -> Void) {
+        if appActive { then() } else { waiting.append(then) }
+    }
 
     /// The web content process of `web` ended. True when it was the paused game: it is dropped, not reloaded off screen.
     func processEnded(_ web: WKWebView) -> Bool {
@@ -228,7 +250,15 @@ final class L19GameKeeper {
     private func activeChanged(_ active: Bool) {
         appActive = active
         if active { check() }
+        // A phone call or another app in front: the game on screen stands still and goes on from the same point.
+        if let entry = kept, entry.onScreen, !entry.covered {
+            if active { goOn(entry.web) } else { pause(entry.web) }
+        }
         updateScreen()
+        guard active else { return }
+        let ready = waiting
+        waiting = []
+        ready.forEach { $0() }
     }
 
     private func memoryWarning() {

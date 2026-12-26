@@ -40,7 +40,6 @@ struct RouteActionPageReadRequest {
     @State private var cameraWitness = "none"
     #endif
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         let context = model.interactionContext
@@ -57,6 +56,10 @@ struct RouteActionPageReadRequest {
                         stopName(current).cyText(.cardTitle)
                         CYPillButton("playRoute.openCurrent") { choose(id, snapshot: snapshot, context: context) }
                             .accessibilityIdentifier("playRoute.openCurrent").e1ActionRow()
+                    } else if snapshot.availability == .completed {
+                        // A finished run has no current stop: say it is done, not that a stop is missing.
+                        Label { Text("continue.finished", tableName: "PlayTaskOutcome") } icon: { Image(systemName: "checkmark.circle.fill") }
+                            .accessibilityIdentifier("playRoute.current.finished")
                     } else { Text("playRoute.noCurrent").accessibilityIdentifier("playRoute.noCurrent") }
                 }
                 Section {
@@ -104,6 +107,8 @@ struct RouteActionPageReadRequest {
                     }
                 }
             }
+            #if DEBUG
+            // Development read-back only: a player never sees an action id, nor a failure line for a read that is not theirs.
             if actionRead != nil {
                 Section {
                     if let shownActionRow {
@@ -117,12 +122,11 @@ struct RouteActionPageReadRequest {
                     }
                 }
             }
+            #endif
             Section {
                 CYPillButton("playx.refresh", style: .secondary, systemImage: "arrow.clockwise") { retryRouteRead() }
                     .disabled(!model.available || model.phase == .loading || model.phase == .submitting)
                     .accessibilityIdentifier("playRoute.refresh").e1ActionRow()
-                CYPillButton("playRoute.back", style: .tertiary) { selected = nil; dismiss() }
-                    .accessibilityIdentifier("playRoute.back").e1ActionRow()
             }
         }.cyGroupedSurface()
         .privacySensitive()
@@ -150,7 +154,9 @@ struct RouteActionPageReadRequest {
         .onChange(of: cameraRead) { _, _ in resetCamera() }
         .task(id: actionReadToken) {
             appearActionRead()
+            #if DEBUG
             await readThisAction()
+            #endif
         }
         .onAppear { cameraGate.appear(); appearActionRead() }
         .onDisappear { cameraGate.disappear(); cameraPreview = nil; cameraIssue = nil }
@@ -169,7 +175,9 @@ struct RouteActionPageReadRequest {
         Task {
             await model.load()
             appearActionRead()
+            #if DEBUG
             await readThisAction()
+            #endif
         }
     }
     /// Appearance records the route page only. It does not read and does not write.
@@ -177,6 +185,7 @@ struct RouteActionPageReadRequest {
         actionReadAppeared = true
     }
     /// Sends GET /api/play/route-action on the held https host.
+    /// Called in development builds only, as is the row that shows it: a player's build sends nothing here.
     /// A missing configuration, a non-https URL, a blank token, or account id 0
     /// closes only this read and does not invent a domain.
     /// An unknown approval refuses the send. A response whose session id, member id,

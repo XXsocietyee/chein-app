@@ -338,6 +338,7 @@
         "NativeGameAnswerKitTests",
         "NativeGameSensorKitTests",
         "NativeGameSkinTests",
+        "NativeGameSparseTaskTests",
         "NativeGameStopwatchTriesLeftTests",
         "NativeHomeReturnForegroundLocationTests",
         "NativeHomeReturnKeychainJournalTests",

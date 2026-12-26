@@ -134,6 +134,33 @@ struct PostRepliesTests {
         #expect(rows[2].text.zh == "回复不在这一页的评论")
     }
 
+    // all-in 10 posts: the replies after the first page.
+    @Test func aFurtherPageIsAddedUnderTheShownRows() {
+        let shown: [ThreadReply] = PostDetailView.liveReplies(Self.thread)
+        let next: [L06LiveComment] = [
+            L06LiveComment(id: 2, authorID: 32, authorName: "parkera16", body: "人有点多", when: "", likes: nil, liked: true),
+            L06LiveComment(id: 7, authorID: 35, authorName: "dana", body: "第二页", when: "", likes: 1, liked: false),
+            L06LiveComment(id: 8, authorID: 36, authorName: "eli", body: "回复第二页", when: "", likes: 0, liked: false,
+                           parentID: 7, rootID: 7)
+        ]
+        let rows: [ThreadReply] = PostDetailView.nextReplies(next, after: shown)
+        // A row already on the page is not added twice; the new page's answers stay on their own comment.
+        #expect(rows.map(\.id) == ["live-c7"])
+        #expect(rows[0].answers.map(\.commentID) == [8])
+        // Numbered on after the shown rows, so the newest sort keeps them under the first page.
+        let lastShown: Int = shown.map(\.age).max() ?? 0
+        #expect(rows[0].age > lastShown)
+    }
+
+    @Test func pagingStopsWhenTheServerHasNoMore() {
+        #expect(PostDetailView.pageAfter(2, hasMore: true) == 3)
+        #expect(PostDetailView.pageAfter(2, hasMore: false) == nil)
+        #expect(PostDetailView.pageAfter(100, hasMore: true) == nil)
+        #expect(PostDetailView.firstNextPage(total: 120, firstPage: 50) == 2)
+        #expect(PostDetailView.firstNextPage(total: 3, firstPage: 3) == nil)
+        #expect(PostDetailView.firstNextPage(total: nil, firstPage: 50) == nil)
+    }
+
     @Test func theCommentsCopyTextHasOnlyItsOwnWords() {
         let rows = PostDetailView.liveReplies(Self.thread)
         #expect(rows[0].text.zh == "越走越喜欢")
@@ -317,4 +344,51 @@ private final class PostOnlyCommunity: CheinCommunityData {
     func setLike(postID: Int, liked: Bool) async -> CheinSafetyResult { .done }
     func comment(postID: Int, text: String) async -> CheinSafetyResult { .done }
     func delete(postID: Int) async -> CheinSafetyResult { .done }
+}
+
+/// community-1226: a live post carries its photos to post-detail; only absolute https ones are kept.
+struct L06LivePostPhotosTests {
+    @Test func onlyHTTPSPhotosAreKept() {
+        let post = L06LivePost(id: 7, authorID: 2, authorName: "A", verified: false, topic: "", body: "b", when: "",
+                               likes: 0, comments: 0, reposts: 0, liked: false, mine: false, canComment: true,
+                               photos: ["https://img.example/a.jpg", " http://img.example/b.jpg", "relative/c.jpg", "", "https://"])
+        #expect(post.photos == ["https://img.example/a.jpg"])
+        let none = L06LivePost(id: 7, authorID: 2, authorName: "A", verified: false, topic: "", body: "b", when: "",
+                               likes: 0, comments: 0, reposts: 0, liked: false, mine: false, canComment: true)
+        #expect(none.photos.isEmpty)
+        #expect(L06PostPhoto.remoteURL("fe-night.jpg") == nil)
+    }
+}
+
+/// all-in 5 posts (QA-550): "me" is the account's own face. In a test run samples are allowed, so the sample face stays.
+@MainActor
+struct PostMyFaceTests {
+    @Test func theJoinedSeatIsMyOwnFaceNotAPicturePath() {
+        var invite = L06TeamInvite(id: "inv-9", teamID: 3, teamName: "三队", joined: 1, capacity: 4, memberPictures: ["a.webp"])
+        #expect(!invite.seatPictures.contains(L06TeamInvite.mySeat))
+        invite.status = .joined
+        #expect(invite.seatPictures == ["a.webp", L06TeamInvite.mySeat])
+        #expect(!invite.seatPictures.contains("avatar.jpg"))
+    }
+
+    @Test func theSampleFaceOnlyWhileSamplesAreAllowed() {
+        #expect(CheinData.samplesAllowed)
+        #expect(L06People.picture(L06People.me) == "avatar.jpg")
+        // Without a host there is no account picture address.
+        #expect(L06Me.pictureURL == nil)
+    }
+}
+
+/// all-in 5 posts: what post-detail keeps from a live read beyond `L06LivePost`.
+struct PostExtrasTests {
+    @Test func aThemeIdOfZeroIsNoTheme() {
+        let none = L06LivePostExtras(bookmarked: nil, followsAuthor: nil, topicID: 0)
+        #expect(none.topicID == nil)
+        #expect(none.bookmarked == nil)
+        let named = L06LivePostExtras(bookmarked: true, followsAuthor: false, topicID: 42, topicTitle: "外滩夜行")
+        #expect(named.topicID == 42)
+        #expect(named.bookmarked == true)
+        #expect(named.followsAuthor == false)
+        #expect(named.topicTitle == "外滩夜行")
+    }
 }

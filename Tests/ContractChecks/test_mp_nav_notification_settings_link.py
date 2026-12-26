@@ -24,7 +24,7 @@ class NotificationSettingsLinkTests(unittest.TestCase):
         self.assertIn('static let notificationSettings = "notify-settings"', source)
         self.assertIn('notificationSettingsPage = NotificationTapPage.notificationSettings', source)
         self.assertIn('openSettingsFor notification: UNNotification?)', source)
-        self.assertIn('MPNotificationTapRouter.shared.deliver(CheinOpenRequest(page: MPNotificationTapRouter.notificationSettingsPage))', source)
+        self.assertIn('MPNotificationTapRouter.shared.deliver(QuestOutsidePage(request: CheinOpenRequest(page: MPNotificationTapRouter.notificationSettingsPage)', source)
         self.assertIn('notify-settings', read('CheinUI/Sources/L02Discover/pages.txt').split())
 
     def test_settings_page_is_a_reviewed_landing(self):
