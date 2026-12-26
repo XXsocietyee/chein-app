@@ -353,9 +353,11 @@ struct RoamNearbyPage: View {
             sheet = .fail(team.id)
             return
         }
+        guard !joining else { return }
         joining = true
+        let note = applyNote.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
-            let result: L03JoinResult = await data.applyToTeam(id: team.id)
+            let result: L03JoinResult = await data.applyToTeam(id: team.id, note: note)
             joining = false
             switch result {
             case .applied:

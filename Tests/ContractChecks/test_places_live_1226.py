@@ -117,6 +117,12 @@ class RoamNearby(unittest.TestCase):
         self.assertIn("joined: team.reportedJoinedCount,", app)
         self.assertIn("seats: team.reportedMaxMembers", app)
 
+    def test_the_note_to_the_captain_is_sent(self):
+        self.assertIn("data.applyToTeam(id: team.id, note: note)", read(self.PAGE))
+        app = read("App/CheinDataL03RoamLiveLive.swift")
+        self.assertIn("coordinator.prepare(action, note: note.isEmpty ? nil : note)", app)
+        self.assertIn('body["message"] = trimmed', read("Core/NearbyTeamService.swift"))
+
 
 if __name__ == "__main__":
     unittest.main()

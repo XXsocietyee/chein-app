@@ -253,7 +253,9 @@ import QuestifyCore
         ))
     }
 
-    func applyToTeam(id: String) async -> L03JoinResult {
+    func applyToTeam(id: String) async -> L03JoinResult { await applyToTeam(id: id, note: "") }
+
+    func applyToTeam(id: String, note: String) async -> L03JoinResult {
         guard let session, session.account != nil else { return .signIn }
         guard let raw = Int(id), raw > 0,
               let coordinator = nearbyCoordinator, nearbyOwner == session.teamViewIdentity else {
@@ -263,7 +265,7 @@ import QuestifyCore
         guard let team = coordinator.teams.first(where: { $0.id == teamID }) else { return .failed(message: "") }
         if team.viewerStatus == .none && !team.viewerHasTicket { return .needsTicket }
         let action = NearbyTeamAction.apply(teamID)
-        coordinator.prepare(action)
+        coordinator.prepare(action, note: note.isEmpty ? nil : note)
         guard let review = coordinator.review else { return .failed(message: "") }
         await coordinator.confirm(review)
         switch coordinator.messageKey {

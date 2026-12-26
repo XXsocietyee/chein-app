@@ -254,6 +254,8 @@ public protocol L03RoamLiveData: AnyObject {
     func nearbyGate() -> L03NearbyGate
     func nearbyTeams(radiusMeters: Int) async -> CheinLoad<L03LiveNearby>
     func applyToTeam(id: String) async -> L03JoinResult
+    /// 提交申请 with 给队长的话 (`message` of `api/team/apply`, at most 200 characters; empty for none).
+    func applyToTeam(id: String, note: String) async -> L03JoinResult
     /// True when `withdrawApplication` reaches the server; false hides 撤回申请 (the pending note stays).
     var canWithdrawApplications: Bool { get }
     /// 撤回申请 for a pending application to team `teamID`.
@@ -343,6 +345,8 @@ struct L03Picture: View {
 
 extension L03RoamLiveData {
     public func unfinishedWalkMeters() -> Double? { nil }
+    /// A provider without notes sends the plain application.
+    public func applyToTeam(id: String, note: String) async -> L03JoinResult { await applyToTeam(id: id) }
     public var canWithdrawApplications: Bool { false }
     public func withdrawApplication(teamID: String) async -> L03WithdrawResult { .failed(message: "") }
 }
