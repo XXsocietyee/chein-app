@@ -225,7 +225,14 @@ struct L17TemplateDetail: View {
                 content
             }
         }
-        .onChange(of: session.menuTick) { _, _ in handleMenu() }
+        .onChange(of: session.menuTick) { _, _ in
+            // 分享玩法 opens the share sheet: while its menu is still closing that sheet is dropped (QA-386, QA-575).
+            guard session.menuPick == "tpl-share" else { return handleMenu() }
+            Task { @MainActor in
+                await CheinSystemPopupGate.closed()
+                handleMenu()
+            }
+        }
         .onChange(of: session.dialogTick) { _, _ in handleDialog() }
         // Again whenever the state changes: a page opened 已下架 reads itself once 重新上架 made it mine.
         .task(id: session.pageState) { await loadLive() }

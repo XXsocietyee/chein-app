@@ -856,7 +856,9 @@ enum L17LiveCache {
             L17LiveCache.chapters[mapped.id] = liveChapters
         }
         if live.signedUp { L17LiveCache.topicStates[mapped.id] = "applied" }
-        else if live.soldOut { L17LiveCache.topicStates[mapped.id] = "sold-out" }
+        // Free self-play has its own quota on the server (`selfPlayQuota`, refused there as 自玩票已售罄), not the
+        // session tickets: sold-out sessions leave 免费开玩 open, as the mini-program's `buildHeroCta` does.
+        else if live.soldOut && live.selfPlayPrice != 0 { L17LiveCache.topicStates[mapped.id] = "sold-out" }
         else if live.ended { L17LiveCache.topicStates[mapped.id] = "ended" }
         else { L17LiveCache.topicStates[mapped.id] = nil }
         if detail {

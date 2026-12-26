@@ -856,10 +856,13 @@ final class OfficialHostLivePagesTests: XCTestCase {
     /// The receipt state of each next command; nil is no proving answer.
     var answers: [OfficialOrganizerReceipt.State?] = []
     var sent: [(requestID: String, mode: OfficialOrganizerCommandMode, fields: [String: String])] = []
+    /// Thrown before anything is sent, as `OfficialOrganizerHTTPAccess.command` does; nil sends.
+    var notSent: OfficialOrganizerFailure?
 
     func publishCheck(eventID: Int) async throws -> OfficialOrganizerCheckResult { check }
     func eventState(eventID: Int) async throws -> OfficialOrganizerEventState? { state }
     func command(_ command: OfficialOrganizerCommand, mode: OfficialOrganizerCommandMode) async throws -> OfficialOrganizerReceipt? {
+        if let notSent { throw notSent }
         sent.append((command.requestId, mode, command.fields))
         let next: OfficialOrganizerReceipt.State? = answers.isEmpty ? nil : answers.removeFirst()
         guard let next else { return nil }
@@ -915,6 +918,47 @@ final class OfficialHostLivePagesTests: XCTestCase {
         XCTAssertEqual(access.sent.map(\.mode), [.submit, .query])
         XCTAssertEqual(access.sent[1].requestID, access.sent[0].requestID)
         XCTAssertNil(L11OrganizerLive.pending(console))
+    }
+
+    /// eventops 12-26: a publish that never left (console switched off, no valid token) is not "unknown": no request id
+    /// is kept, the controls stay free, and a missing token is the sign-in state.
+    func testPublishThatNeverLeftIsNotKeptAsUnknown() async {
+        let access = OrganizerFakeAccess()
+        let defaults: UserDefaults = UserDefaults(suiteName: "organizer-" + UUID().uuidString)!
+        let console = OfficialOrganizerConsoleModel(eventID: 5, access: access, defaults: defaults)
+        await console.load()
+        access.notSent = .disabled
+        await console.start(.schedule)
+        XCTAssertTrue(access.sent.isEmpty)
+        XCTAssertEqual(L11OrganizerLive.result(console), .notSent)
+        XCTAssertNil(L11OrganizerLive.pending(console))
+        XCTAssertNil(console.unconfirmedMessage)
+        XCTAssertTrue(console.canStart(.schedule))
+
+        access.notSent = .unauthorized
+        await console.start(.schedule)
+        XCTAssertEqual(L11OrganizerLive.result(console), .signedOut)
+        XCTAssertFalse(console.hasPendingIntent)
+
+        // A fresh model on the same device finds no stored request either.
+        access.notSent = nil
+        let again = OfficialOrganizerConsoleModel(eventID: 5, access: access, defaults: defaults)
+        XCTAssertNil(again.intent)
+    }
+
+    /// An earlier send without an answer stays open when a later query cannot leave: that query proves nothing.
+    func testQueryThatNeverLeftKeepsTheEarlierRequestOpen() async {
+        let access = OrganizerFakeAccess()
+        let console = model(access)
+        await console.load()
+        await console.start(.schedule)
+        XCTAssertEqual(access.sent.count, 1)
+        access.notSent = .invalid
+        await console.send(.query)
+        XCTAssertEqual(access.sent.count, 1)
+        XCTAssertEqual(L11OrganizerLive.result(console), .unconfirmed)
+        XCTAssertEqual(L11OrganizerLive.pending(console)?.requestID, access.sent[0].requestID)
+        XCTAssertFalse(console.canStart(.schedule))
     }
 
     func testRefusedPauseKeepsTheServersSentenceAndFreesTheForm() async {
