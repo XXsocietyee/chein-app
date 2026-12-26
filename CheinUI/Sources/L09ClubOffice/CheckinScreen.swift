@@ -31,6 +31,9 @@ struct CheckinScreen: View {
     @State private var liveClubID: Int?
     @State private var liveRun = 0
     @State private var signingIn = false
+    /// 扫码签到 (CheckinScan.swift) and the session the record belongs to (本场带队 / 通知本场成员).
+    @State private var scanning = false
+    @State private var sessionID: Int?
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
     @Environment(\.officeParams) private var params
@@ -276,6 +279,7 @@ struct CheckinScreen: View {
             )
         }
         .task(id: liveRun) { await loadLive() }
+        .officeSheet(isPresented: $scanning, kind: .tall) { scanSheet }
         .officeSheet(isPresented: $signingIn, kind: .tall, onDismiss: { liveRun += 1 }) {
             if let officeData = L09Live.data {
                 officeData.l09SignInView()
@@ -327,6 +331,8 @@ struct CheckinScreen: View {
     @MainActor private func loadLive(quiet: Bool = false) async {
         guard let live, let officeData = L09Live.data else { return }
         guard officeData.l09SignedIn else {
+            scanning = false
+            sessionID = nil
             state = "signed-out"
             return
         }
@@ -361,6 +367,7 @@ struct CheckinScreen: View {
         case .loaded(let value):
             record = value
             withAnimation(CheinMotion.glass) { state = "normal" }
+            if !quiet { sessionID = await L09CheckinScanLive.data?.l09CheckinSessionID(clubID: clubID, registrationID: registrationID) }
         case .failed(let message):
             if L09RefreshKeep.keepsPage(message, shown: record != nil) {
                 office.report(L09RefreshKeep.failed, .error)
@@ -643,6 +650,7 @@ struct CheckinScreen: View {
                 office.open(customerLink(memberID))
             }))
         }
+        actions.append(contentsOf: scanActions)
         if !person.orderNo.isEmpty {
             actions.append((CheinCopy(zh: "复制单号", en: "Copy order number"), {
                 OfficePasteboard.copy(person.orderNo)
@@ -650,6 +658,33 @@ struct CheckinScreen: View {
             }))
         }
         return actions
+    }
+
+    /// 扫码签到 for a live, unrefunded record; 本场带队 / 通知本场成员 when the record names its session. Hidden otherwise.
+    private var scanActions: [(CheinCopy, () -> Void)] {
+        guard let scan = L09CheckinScanLive.data, let record, let clubID = liveClubID else { return [] }
+        var actions: [(CheinCopy, () -> Void)] = []
+        if scan.l09ScanOpen, !record.refunded {
+            actions.append((CheinCopy(zh: "扫码签到", en: "Scan ticket"), { scanning = true }))
+        }
+        if scan.l09SessionToolsOpen, let sessionID {
+            actions.append((CheinCopy(zh: "本场带队", en: "Session leads"), {
+                office.open(L09CheckinSessionLinks.roles(clubID: clubID, activityID: sessionID))
+            }))
+            actions.append((CheinCopy(zh: "通知本场成员", en: "Notify session members"), {
+                office.open(L09CheckinSessionLinks.notify(clubID: clubID, activityID: sessionID))
+            }))
+        }
+        return actions
+    }
+
+    @ViewBuilder private var scanSheet: some View {
+        if let scan = L09CheckinScanLive.data, let clubID = liveClubID, let registrationID = record?.registrationID {
+            L09CheckinScanSheet(data: scan, clubID: clubID, registrationID: registrationID) {
+                await loadLive(quiet: true)
+                return record?.registrationID == registrationID ? record?.statusCode : nil
+            }
+        }
     }
 
     /// 客户详情 of this record's member, in the club the record was read for.
