@@ -39,7 +39,22 @@ struct BadgeWallPage: View {
                 }
             }
         }
-        .task { await load() }
+        .task { await load(refreshing: L05AlbRead.keeps(state, read: live != nil)) }
+        // The saved sign-in came back after the page opened, or another account signed in.
+        .onChange(of: accountEpoch) { _, _ in
+            forget()
+            Task { await load() }
+        }
+    }
+
+    private var accountEpoch: Int { L05JourneyLive.data?.l05AccountEpoch ?? 0 }
+
+    /// Nothing of the account that left stays on the wall, in the sheet or for the 3D page.
+    private func forget() {
+        badge = nil
+        live = nil
+        L05AlbBadgeArt.show([])
+        L05JourneyLiveCache.badges = []
     }
 
     /// Live read: signed out → `signed-out`; identities without medals → `partial`; nothing → `empty`.
@@ -47,11 +62,16 @@ struct BadgeWallPage: View {
     private func load(refreshing: Bool = false) async {
         guard let data = L05JourneyLive.data else { return }
         guard data.l05IsSignedIn else {
+            forget()
             state = "signed-out"
             return
         }
         if !refreshing { state = "loading" }
-        switch await data.l05Badges() {
+        let epoch = accountEpoch
+        let answer = await data.l05Badges()
+        // Left while reading (the page reads again when it comes back), or the answer of the account before.
+        guard epoch == accountEpoch, !Task.isCancelled else { return }
+        switch answer {
         case .loaded(let wall):
             let badges = wall.badges.map { L05JourneyLive.badge($0) }
             L05AlbBadgeArt.show(wall.badges)
@@ -59,8 +79,7 @@ struct BadgeWallPage: View {
             live = badges
             state = wall.partial ? "partial" : (badges.isEmpty ? "empty" : "normal")
         case .empty:
-            L05AlbBadgeArt.show([])
-            L05JourneyLiveCache.badges = []
+            forget()
             live = []
             state = "empty"
         case .failed(let message):
@@ -175,7 +194,8 @@ private struct L05AlbBadgeWall: View {
                 .padding(.top, CheinRadius.xs + 2)
                 .padding(.bottom, CheinRadius.xs / 2)
                 .accessibilityAddTraits(.isHeader)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: columnGap, alignment: .top), count: 2), spacing: CheinRadius.xs / 2) {
+            // One badge a row at the accessibility sizes: in half the width its name breaks inside the words.
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: columnGap, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: CheinRadius.xs / 2) {
                 ForEach(items, id: \.offset) { entry in
                     cell(entry.element, index: entry.offset)
                 }
@@ -250,7 +270,8 @@ private struct L05AlbBadgeWall: View {
             }
             .rotationEffect(.degrees(index % 2 == 0 ? -1.5 : 1.5))
             .accessibilityLabel(Text(item.name.text(lang)))
-            .accessibilityHint(Text((item.locked ? item.condition : item.meta).text(lang)))
+            .accessibilityValue(Text((item.locked ? CheinCopy(zh: "未点亮", en: "Not lit") : item.meta).text(lang)))
+            .accessibilityHint(Text(item.locked ? item.condition.text(lang) : ""))
             Text(item.name.text(lang))
                 .font(.cheinSerif(16, relativeTo: .callout))
                 .foregroundStyle(item.locked ? CheinColor.textSecondary : CheinColor.textPrimary)
@@ -293,6 +314,9 @@ struct BadgeSheet: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.l05DismissSheet) private var dismissSheet
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// A lit badge the server gave no date says 已点亮: that is its state, not 获得时间.
+    static func hasDate(_ badge: L05Badge) -> Bool { !badge.locked && badge.meta.zh != "已点亮" }
 
     private var safeIndex: Int { min(max(index, 0), L05Badges.current.count - 1) }
     private var badge: L05Badge { L05Badges.current[safeIndex] }
@@ -346,7 +370,7 @@ struct BadgeSheet: View {
                 (typeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
                     : AnyLayout(HStackLayout(spacing: CheinRadius.s))) {
-                    L05Text(copy: CheinCopy(zh: "获得时间", en: "Earned on"))
+                    L05Text(copy: badge.locked || Self.hasDate(badge) ? CheinCopy(zh: "获得时间", en: "Earned on") : CheinCopy(zh: "状态", en: "Status"))
                     if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.s) }
                     L05Text(copy: badge.locked ? CheinCopy(zh: "未点亮", en: "Not lit") : badge.meta, color: CheinColor.textSecondary,
                             align: typeSize.isAccessibilitySize ? .leading : .trailing)
@@ -429,7 +453,7 @@ struct Badge3DPage: View {
             if share {
                 // The bar sheet: Close where the kit puts it, as on the promo and report share sheets.
                 L05DragSheet(full: false, title: CheinCopy(zh: "分享", en: "Share"), onDismiss: { share = false }) {
-                    L05ShareSheet { outcome in
+                    L05ShareSheet(name: Self.shareName(badge)) { outcome in
                         share = false
                         toast = outcome
                     }
@@ -439,9 +463,17 @@ struct Badge3DPage: View {
         .l05Toast($toast)
     }
 
+    /// What 分享 carries besides the app's link: the badge, not only the app's name.
+    static func shareName(_ badge: L05Badge) -> CheinCopy {
+        CheinCopy(zh: "\(badge.name.zh) · 城瘾", en: "\(badge.name.en) · Chein")
+    }
+
+    /// Live without a wall in memory (signed out, another account) `L05Badges.current` would be the prototype's badges.
+    static func isMissing(live: Bool, badges: Int) -> Bool { live && badges == 0 }
+
     @ViewBuilder
     private var content: some View {
-        if state == "missing-param" {
+        if state == "missing-param" || Self.isMissing(live: L05JourneyLive.data != nil, badges: L05JourneyLiveCache.badges.count) {
             ScrollView {
                 L05Status(symbol: "medal", title: CheinCopy(zh: "这个徽章打不开", en: "This badge can't be opened"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) {
                     l05.back()
@@ -639,13 +671,9 @@ private struct L05AlbMedalStage: View {
         ZStack {
             L05AlbSilver()
             VStack(spacing: 0) {
-                Text("CHEIN")
-                Text(badge.meta.text(lang))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                L05AlbCoinText(text: "CHEIN")
+                L05AlbCoinText(text: badge.meta.text(lang))
             }
-            .font(.chein(.body, weight: .heavy))
-            .foregroundStyle(CheinColor.primaryText.opacity(0.8))
             .padding(CheinSpace.side)
         }
         .clipShape(Circle())
