@@ -351,6 +351,8 @@ struct MarketPassOrderScreen: View {
     }
 
     private func continuePay() {
+        // Sample flow: it shows success without asking a server, so it is built in Debug only.
+        #if DEBUG
         busy = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 900_000_000)
@@ -358,9 +360,12 @@ struct MarketPassOrderScreen: View {
             settled += 1
             session.open(CheinLink.to("pass-reveal"), state: "active")
         }
+        #endif
     }
 
     private func submitRefund() {
+        // Sample flow: it shows success without asking a server, so it is built in Debug only.
+        #if DEBUG
         guard !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             reasonError = true
             warnTick += 1
@@ -373,6 +378,7 @@ struct MarketPassOrderScreen: View {
             live = "refunding"
             session.report(L12Copy.refundSent, lang: lang, haptic: .success)
         }
+        #endif
     }
 
     private func retryLoad() {
