@@ -2541,6 +2541,8 @@ struct TemplateEditorScreen: View {
         if draft.gameLocked { return nil }
         if !draft.modules.contains("finish") || draft.game.isEmpty { return "请添加「玩法」并选一个玩法，这是节点体验的核心" }
         if draft.game == "qaText", trimmed(draft.question).isEmpty || trimmed(draft.answer).isEmpty { return "请填写问题和正确答案" }
+        if draft.game == "branch",
+           draft.branch.filter({ (choice: L18TemplateBranchChoice) -> Bool in !trimmed(choice.label).isEmpty }).count < 2 { return "请至少写 2 个选择" }
         if draft.game == "qaPick" {
             if trimmed(draft.question).isEmpty { return "请填写问题" }
             if draft.options.filter({ !trimmed($0.text).isEmpty }).count < 2 { return "至少需要 2 个选项" }
@@ -2921,6 +2923,8 @@ private struct EditorGameSettings: View {
                 }
                 .buttonStyle(L18PressStyle())
             }
+        case "branch":
+            branchSettings
         case "qaShot", "photoCheck", "objectCard":
             HStack {
                 L18Label(copy: CheinCopy(zh: "拍照要求", en: "Photo requirements"), style: .footnote, color: CheinColor.textSecondary)
@@ -3045,6 +3049,79 @@ private struct EditorGameSettings: View {
             }
             L18Label(copy: CheinCopy(zh: "其余设置按默认配置即可试玩，点「查看预览」看看玩家看到的样子。", en: "Everything else works with defaults, so you can start playtesting. Tap “Preview” to see what players see."), style: .footnote, color: CheinColor.textTertiary)
         }
+    }
+
+    /// 分支剧情: the question and its scene, then 2 to 4 choices, each with its ending.
+    @ViewBuilder
+    private var branchSettings: some View {
+        labeled(CheinCopy(zh: "问题", en: "Question")) { EditorBox(text: text(\.q, 80, nil), placeholder: CheinCopy(zh: "例如：门楼下，你会怎么告别？", en: "e.g. How will you say goodbye under the gateway?"), label: CheinCopy(zh: "问题", en: "Question")) }
+        labeled(CheinCopy(zh: "场景", en: "Scene")) { EditorBox(text: branchLeadText, placeholder: CheinCopy(zh: "玩家做选择前读到的内容", en: "What players read before they choose"), label: CheinCopy(zh: "场景", en: "Scene")) }
+        ForEach(draft.branch) { (choice: EditorBranchChoice) in
+            if let index = draft.branch.firstIndex(where: { (other: EditorBranchChoice) -> Bool in other.id == choice.id }) {
+                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    HStack {
+                        L18Req(copy: CheinCopy(zh: "选择 \(index + 1)", en: "Choice \(index + 1)"), style: .footnote)
+                        Spacer(minLength: CheinSpace.side)
+                        if draft.branch.count > 2 {
+                            Button {
+                                var rows = draft.branch
+                                rows.remove(at: index)
+                                withAnimation(reduceMotion ? nil : CheinMotion.pop) { draft.branch = rows }
+                                dirty()
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .foregroundStyle(CheinColor.destructive)
+                                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            }
+                            .buttonStyle(L18PressStyle())
+                            .accessibilityLabel(Text(CheinCopy(zh: "删除选择 \(index + 1)", en: "Delete choice \(index + 1)").text(lang)))
+                        }
+                    }
+                    EditorLine(text: branchText(index, \.label, 80), placeholder: CheinCopy(zh: "玩家点的选项", en: "The option players tap"), label: CheinCopy(zh: "选择 \(index + 1)", en: "Choice \(index + 1)"))
+                    EditorLine(text: branchText(index, \.ending, 80), placeholder: CheinCopy(zh: "结局标题", en: "Ending title"), label: CheinCopy(zh: "选择 \(index + 1) 的结局标题", en: "Ending title for choice \(index + 1)"))
+                    EditorBox(text: branchText(index, \.endingText, 1000), placeholder: CheinCopy(zh: "结局内容", en: "Ending text"), label: CheinCopy(zh: "选择 \(index + 1) 的结局内容", en: "Ending text for choice \(index + 1)"))
+                }
+                .transition(.l18TplInsert)
+            }
+        }
+        if draft.branch.count < 4 {
+            Button {
+                var rows = draft.branch
+                rows.append(EditorBranchChoice())
+                withAnimation(reduceMotion ? nil : CheinMotion.pop) { draft.branch = rows }
+                dirty()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "plus")
+                    L18Label(copy: CheinCopy(zh: "添加选择", en: "Add choice"), style: .footnote, color: CheinColor.textSecondary)
+                }
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            }
+            .buttonStyle(L18PressStyle())
+        }
+    }
+
+    private var branchLeadText: Binding<String> {
+        Binding(
+            get: { draft.branchLead },
+            set: { (new: String) in
+                draft.branchLead = String(new.prefix(1000))
+                dirty()
+            }
+        )
+    }
+
+    private func branchText(_ index: Int, _ field: WritableKeyPath<EditorBranchChoice, String>, _ limit: Int) -> Binding<String> {
+        Binding(
+            get: { draft.branch.indices.contains(index) ? draft.branch[index][keyPath: field] : "" },
+            set: { (new: String) in
+                guard draft.branch.indices.contains(index) else { return }
+                var rows = draft.branch
+                rows[index][keyPath: field] = String(new.prefix(limit))
+                draft.branch = rows
+                dirty()
+            }
+        )
     }
 
     private func labeled<Inner: View>(_ title: CheinCopy, required: Bool = false, @ViewBuilder inner: () -> Inner) -> some View {
@@ -3758,6 +3835,17 @@ private struct EditorBeat: Identifiable, Equatable, Codable {
     var images: [String] = []
 }
 
+/// One 分支剧情 choice; `optionID` / `stepID` are the server's ids of a choice read from an own template.
+private struct EditorBranchChoice: Identifiable, Equatable, Codable {
+    var id = UUID()
+    var label = ""
+    var ending = ""
+    var endingText = ""
+    var optionID = ""
+    var stepID = ""
+    var outcome = ""
+}
+
 private struct EditorDraft: Equatable, Codable {
     var title = ""
     var cover = ""
@@ -3820,6 +3908,19 @@ private struct EditorDraft: Equatable, Codable {
         get { keptGameTitle ?? "" }
         set { keptGameTitle = newValue.isEmpty ? nil : newValue }
     }
+    var keptBranch: [EditorBranchChoice]?
+    var keptBranchLead: String?
+    var keptBranchStart: String?
+    /// 分支剧情 choices (two empty ones to start with).
+    var branch: [EditorBranchChoice] {
+        get { keptBranch ?? [EditorBranchChoice(), EditorBranchChoice()] }
+        set { keptBranch = newValue }
+    }
+    /// 分支剧情 opening scene.
+    var branchLead: String {
+        get { keptBranchLead ?? "" }
+        set { keptBranchLead = newValue.isEmpty ? nil : newValue }
+    }
 
     /// The form as plain values for `l18SaveTemplate`.
     var wire: L18TemplateDraft {
@@ -3836,7 +3937,10 @@ private struct EditorDraft: Equatable, Codable {
             rewardCoupon: rwCoupon, coupon: coupon, rewardMedal: rwMedal, medalImage: medalImg, medalName: medalName,
             medalStyle: medalStyle, voice: voice, tries: tries, revealAnswer: reveal == "yes", hints: hint,
             hint1: hint1, hint2: hint2, hint3: hint3, tools: tools
-        ).locked(gameLocked, gameTitle: gameTitle)
+        ).locked(gameLocked, gameTitle: gameTitle).branched(lead: branchLead, start: keptBranchStart ?? "", choices: branch.map { (choice: EditorBranchChoice) -> L18TemplateBranchChoice in
+            L18TemplateBranchChoice(label: choice.label, ending: choice.ending, endingText: choice.endingText, optionID: choice.optionID,
+                                    stepID: choice.stepID, outcome: choice.outcome)
+        })
     }
 
     static let errorOrder = ["title", "finish", "story", "rules", "desc", "cats", "reward", "voice"]
@@ -3870,6 +3974,7 @@ private struct EditorDraft: Equatable, Codable {
         case "勋章需同时上传图片和名称": "A badge needs both an image and a name"
         case "请上传音频文件": "Upload an audio file"
         case "请至少写一个时间节点": "Add at least one timeline point"
+        case "请至少写 2 个选择": "Add at least 2 choices"
         default: message
         }
     }
@@ -3963,6 +4068,14 @@ extension EditorDraft {
         tools = form.tools
         gameLocked = form.gameLocked
         gameTitle = form.gameTitle
+        if !form.branch.isEmpty {
+            branch = form.branch.map { (choice: L18TemplateBranchChoice) -> EditorBranchChoice in
+                EditorBranchChoice(label: choice.label, ending: choice.ending, endingText: choice.endingText, optionID: choice.optionID,
+                                   stepID: choice.stepID, outcome: choice.outcome)
+            }
+        }
+        branchLead = form.branchLead
+        keptBranchStart = form.branchStart.isEmpty ? nil : form.branchStart
     }
 }
 
@@ -4037,7 +4150,7 @@ private enum EditorGames {
     static func find(_ key: String) -> EditorGame? { ordered.first { $0.key == key } }
 
     static func isQA(_ key: String) -> Bool { ["qaText", "qaPick", "pricePair", "blindTaste"].contains(key) }
-    static func once(_ key: String) -> Bool { ["coin", "dice", "random", "note", "dailySign", "album", "profile"].contains(key) }
+    static func once(_ key: String) -> Bool { ["coin", "dice", "random", "note", "dailySign", "album", "profile", "branch"].contains(key) }
 
     static func feedback(_ key: String) -> [CheinCopy] {
         let first: CheinCopy
@@ -4174,6 +4287,7 @@ private enum EditorGames {
             game("pricePair", "图片选项", "Image options", "几张图里挑出正确的那张", "Pick the right one from several images", "问答", "Q&A", "photo"),
             game("blindTaste", "闭眼盲品", "Blind tasting", "闭眼尝一口，从几个选项里猜是什么", "Close your eyes, take a bite, and guess from a few options", "问答", "Q&A", "checkmark"),
             game("predict", "到期揭晓", "Revealed at expiry", "今天选一个，到期商家给答案", "Pick one today; the merchant gives the answer when it expires", "问答", "Q&A", "flag.fill"),
+            game("branch", "分支剧情", "Branching story", "选一个选择，走向它的结局", "Pick a choice and reach its ending", "问答", "Q&A", "arrow.triangle.branch"),
             game("qaShot", "拍照打卡", "Photo check-in", "给一句提示词，玩家拍一张交上来", "Give a prompt; players take a photo and submit it", "问答", "Q&A", "camera.fill"),
             game("photoCheck", "拍照审核", "Photo review", "拍一张，写清要拍到什么，提交后等待判定", "Take a photo. Say what it should show, then wait for the verdict after submitting", "问答", "Q&A", "camera.fill"),
             game("objectCard", "拍物成卡", "Turn objects into cards", "拍下一件东西，生成一张能转着看的藏品卡", "Photograph an object to create a collectible card you can spin", "问答", "Q&A", "camera.fill"),
@@ -4525,6 +4639,16 @@ private extension L18TemplateDraft {
         var copy = self
         copy.gameLocked = on
         copy.gameTitle = gameTitle
+        return copy
+    }
+
+    /// 分支剧情 parts, sent only with that game.
+    func branched(lead: String, start: String, choices: [L18TemplateBranchChoice]) -> L18TemplateDraft {
+        guard game == "branch" else { return self }
+        var copy = self
+        copy.branchLead = lead
+        copy.branchStart = start
+        copy.branch = choices
         return copy
     }
 }

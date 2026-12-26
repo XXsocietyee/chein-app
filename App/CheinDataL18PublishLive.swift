@@ -1276,7 +1276,7 @@ enum L18TemplateWire {
         "classify": "classify", "barter": "barter", "estimate": "estimate", "hidden": "hiddenObject",
         "profile": "profile", "mixer": "mixer", "note": "note", "dailySign": "dailySign", "album": "album",
         "steps": "steps", "react": "reaction", "shake": "ballShake", "quiet": "quietHold", "compass": "compass",
-        "shout": "shout", "countdown": "countdown", "stopwatch": "stopwatch", "typeIn": "typeIn"
+        "shout": "shout", "countdown": "countdown", "stopwatch": "stopwatch", "typeIn": "typeIn", "branch": "branch"
     ]
 
     /// 作答规则 次数上限 has a place only in these sections.
@@ -1483,10 +1483,56 @@ enum L18TemplateWire {
         case "estimate":
             text("title", form.question)
             if let value = Double(trim(form.guess)) { a.set(section, "answer", .number(value)) } else if !trim(form.guess).isEmpty { lost("guess") }
+        case "branch":
+            branch(form, into: &a)
         default:
             // Games with no fields in the editor take the core's defaults; its own check decides.
             break
         }
+    }
+}
+
+extension L18TemplateWire {
+    /// 分支剧情 as the core's `branch` section: the opening step (the question and its scene) with one option per
+    /// choice, each leading to its own ending. A choice read from the server keeps its ids and outcome code, and its
+    /// ending's label and its option's score are not written (the save keeps the server's); a new one gets free ids
+    /// and the defaults.
+    static func branch(_ form: L18TemplateDraft, into a: inout TemplateAdvancedDraft) {
+        let startID: String = trim(form.branchStart).isEmpty ? "start" : trim(form.branchStart)
+        let choices: [L18TemplateBranchChoice] = form.branch.filter { (choice: L18TemplateBranchChoice) -> Bool in !trim(choice.label).isEmpty }
+        var used: Set<String> = [startID]
+        for choice in choices {
+            if !choice.optionID.isEmpty { used.insert(choice.optionID) }
+            if !choice.stepID.isEmpty { used.insert(choice.stepID) }
+        }
+        func fresh(_ stem: String) -> String {
+            var number: Int = 1
+            while used.contains(stem + "_" + String(number)) { number += 1 }
+            let id: String = stem + "_" + String(number)
+            used.insert(id)
+            return id
+        }
+        var options: [TemplateAuthoringJSON] = []
+        var endings: [TemplateAuthoringJSON] = []
+        for choice in choices {
+            let optionID: String = choice.optionID.isEmpty ? fresh("opt") : choice.optionID
+            let stepID: String = choice.stepID.isEmpty ? fresh("end") : choice.stepID
+            var option: [String: TemplateAuthoringJSON] = ["id": .string(optionID), "label": .string(trim(choice.label)), "nextStepId": .string(stepID)]
+            if choice.optionID.isEmpty { option["score"] = .number(0) }
+            options.append(.object(option))
+            let outcome: String = choice.outcome.isEmpty ? "COMPLETED" : choice.outcome
+            var ending: [String: TemplateAuthoringJSON] = ["id": .string(stepID), "title": .string(trim(choice.ending)),
+                                                          "body": .string(trim(choice.endingText)), "terminal": .bool(true),
+                                                          "outcomeCode": .string(outcome), "options": .array([])]
+            if choice.stepID.isEmpty {
+                ending["outcomeLabel"] = .string(trim(choice.ending).isEmpty ? TemplateBranchComposition.defaultOutcomeLabel : trim(choice.ending))
+            }
+            endings.append(.object(ending))
+        }
+        let start: [String: TemplateAuthoringJSON] = ["id": .string(startID), "title": .string(trim(form.question)),
+                                                     "body": .string(trim(form.branchLead)), "terminal": .bool(false), "options": .array(options)]
+        a.set("branch", "startStepId", .string(startID))
+        a.set("branch", "steps", .array([.object(start)] + endings))
     }
 }
 
@@ -1843,6 +1889,33 @@ struct L18TemplateEdit: Equatable {
         return after
     }
 
+    /// `merge`, with every list of rows matched by the rows' own `id`: a row the form had keeps the server's fields the
+    /// form doesn't write; a row with a new id is taken as the form wrote it.
+    static func keyed(base: TemplateAuthoringJSON?, before: TemplateAuthoringJSON?, after: TemplateAuthoringJSON?) -> TemplateAuthoringJSON? {
+        if before == after { return base }
+        if let old = before?.object, let new = after?.object {
+            var result: [String: TemplateAuthoringJSON] = base?.object ?? [:]
+            let keys: Set<String> = Set(old.keys).union(new.keys)
+            for key in keys {
+                result[key] = keyed(base: result[key], before: old[key], after: new[key])
+            }
+            return .object(result)
+        }
+        if let old = before?.array, let new = after?.array {
+            func id(_ row: TemplateAuthoringJSON) -> String? { row.object?["id"]?.string }
+            guard new.allSatisfy({ (row: TemplateAuthoringJSON) -> Bool in id(row) != nil }) else { return after }
+            let kept: [TemplateAuthoringJSON] = base?.array ?? []
+            let rows: [TemplateAuthoringJSON] = new.map { (row: TemplateAuthoringJSON) -> TemplateAuthoringJSON in
+                let own: String? = id(row)
+                guard let previous = old.first(where: { (other: TemplateAuthoringJSON) -> Bool in id(other) == own }) else { return row }
+                let original: TemplateAuthoringJSON? = kept.first { (other: TemplateAuthoringJSON) -> Bool in id(other) == own }
+                return keyed(base: original, before: previous, after: row) ?? row
+            }
+            return .array(rows)
+        }
+        return after
+    }
+
     /// For each row of `new`, the row of `old` it continues: the same visible text (label / name) not used yet,
     /// then the same position among the rows still unmatched. Nil: a new row.
     static func pairing(_ new: [TemplateAuthoringJSON], _ old: [TemplateAuthoringJSON]) -> [Int?] {
@@ -1890,7 +1963,13 @@ struct L18TemplateEdit: Equatable {
         }
         let old = parse(before), new = parse(after), kept = parse(base)
         guard old.ok, new.ok, kept.ok else { return after }
-        guard let merged = merge(base: kept.value, before: old.value, after: new.value) else { return nil }
+        guard var merged = merge(base: kept.value, before: old.value, after: new.value) else { return nil }
+        // 分支剧情: steps and options point at each other by id, so they are matched by id, never by position.
+        if let oldBranch = old.value?.object?["branch"], let newBranch = new.value?.object?["branch"], oldBranch != newBranch,
+           var fields = merged.object {
+            fields["branch"] = keyed(base: kept.value?.object?["branch"], before: oldBranch, after: newBranch)
+            merged = .object(fields)
+        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         guard let data = try? encoder.encode(merged), let text = String(data: data, encoding: .utf8) else { return after }
@@ -2000,6 +2079,39 @@ enum L18TemplateRead {
         return form
     }
 
+    /// 分支剧情 the form can show: one opening step with 2 to 4 choices, each choice leading to its own ending, and no
+    /// other step. Anything else (deeper stories, a shared ending, a choice without a label) is locked.
+    private static func branch(_ a: TemplateAdvancedDraft, into form: inout L18TemplateDraft) -> Bool {
+        let fields: [String: TemplateAuthoringJSON] = a.value["branch"]?.object ?? [:]
+        guard let startID = fields["startStepId"]?.string, !startID.isEmpty else { return false }
+        let steps: [[String: TemplateAuthoringJSON]] = (fields["steps"]?.array ?? []).compactMap { (row: TemplateAuthoringJSON) -> [String: TemplateAuthoringJSON]? in row.object }
+        func step(_ id: String) -> [String: TemplateAuthoringJSON]? { steps.first { (row: [String: TemplateAuthoringJSON]) -> Bool in row["id"]?.string == id } }
+        func string(_ row: [String: TemplateAuthoringJSON], _ key: String) -> String { row[key]?.string ?? "" }
+        guard steps.count == fields["steps"]?.array?.count, let start = step(startID), start["terminal"]?.bool == false else { return false }
+        let options: [[String: TemplateAuthoringJSON]] = (start["options"]?.array ?? []).compactMap { (row: TemplateAuthoringJSON) -> [String: TemplateAuthoringJSON]? in row.object }
+        guard (2...4).contains(options.count), options.count == start["options"]?.array?.count, steps.count == options.count + 1 else { return false }
+        var choices: [L18TemplateBranchChoice] = []
+        var targets: Set<String> = []
+        for option in options {
+            let optionID: String = string(option, "id")
+            let target: String = string(option, "nextStepId")
+            let label: String = string(option, "label")
+            guard !optionID.isEmpty, target != startID, targets.insert(target).inserted, let ending = step(target),
+                  ending["terminal"]?.bool == true, (ending["options"]?.array ?? []).isEmpty,
+                  !label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+            // The core checks every ending's outcome code: one it would refuse is not the form's to replace.
+            let outcome: String = string(ending, "outcomeCode")
+            guard outcome.range(of: TemplateCreatorSchema.keyPattern, options: .regularExpression) != nil else { return false }
+            choices.append(L18TemplateBranchChoice(label: label, ending: string(ending, "title"), endingText: string(ending, "body"),
+                                                   optionID: optionID, stepID: target, outcome: outcome))
+        }
+        form.question = string(start, "title")
+        form.branchLead = string(start, "body")
+        form.branchStart = startID
+        form.branch = choices
+        return true
+    }
+
     /// Sections the form never treats as a game.
     private static let notGames: Set<String> = ["scan", "timer", "present", "outcomeRules", "interactionRules", "interactionTools", "schemaVersion"]
 
@@ -2057,6 +2169,8 @@ enum L18TemplateRead {
         case "photoCheck", "objectCard":
             let title: String = text("title")
             if !title.isEmpty, title != form.title { form.gameTitle = title }
+        case "branch":
+            guard branch(a, into: &form) else { return false }
         default:
             break
         }
