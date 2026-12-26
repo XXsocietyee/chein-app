@@ -682,6 +682,7 @@ public struct CheinSearchSheet: View {
     @Environment(\.cheinPalette) private var palette
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let title: String
     private let options: [CheinPickerOption]
     private let selectedID: String?
@@ -763,15 +764,18 @@ public struct CheinSearchSheet: View {
             dismiss()
         } label: {
             HStack(spacing: 12) {
-                Text(option.title)
-                    .font(.chein(.body))
-                    .foregroundStyle(palette.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if let code = option.code {
-                    Text(code)
-                        .font(.chein(.subhead))
-                        .monospacedDigit()
-                        .foregroundStyle(palette.textSecondary)
+                CheinLargeText.line(typeSize, spacing: 12) {
+                    Text(option.title)
+                        .font(.chein(.body))
+                        .foregroundStyle(palette.textPrimary)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let code = option.code {
+                        Text(code)
+                            .font(.chein(.subhead))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.textSecondary)
+                    }
                 }
                 Image(systemName: "checkmark")
                     .font(.chein(.subhead, weight: .semibold))

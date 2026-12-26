@@ -88,5 +88,11 @@ class PickerField(unittest.TestCase):
         self.assertIn("filled ? code : nil", field[field.index(".accessibilityValue("):])
 
 
+class SearchSheetRow(unittest.TestCase):
+    def test_name_and_code_stack(self):
+        row = part("CheinDesign/CheinFormKit.swift", "private func row(_ option: CheinPickerOption", ".buttonStyle(")
+        self.assertLess(row.index("CheinLargeText.line(typeSize, spacing: 12)"), row.index("Text(option.title)"))
+
+
 if __name__ == "__main__":
     unittest.main()
