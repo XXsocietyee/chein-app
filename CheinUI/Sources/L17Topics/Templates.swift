@@ -1054,6 +1054,9 @@ struct L17TopicTemplateDetail: View {
     @State private var themeKey: String
     /// Live read (`L17TopicsData.l17Theme`, the public topic template detail the old screen used).
     @State private var livePhase = "loading"
+    /// 用这个模板 is on its way to the server; the page is on screen (an answer after leaving opens nothing).
+    @State private var copying = false
+    @State private var onScreen = false
 
     init(session: Binding<L17Session>) {
         _session = session
@@ -1166,6 +1169,8 @@ struct L17TopicTemplateDetail: View {
         .onChange(of: session.dialogTick) { _, _ in
             if session.dialogPick == "td-reported" { session.report(L17Copy("已提交举报", "Report submitted")) }
         }
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
         .l17Chrome($session)
         .environment(\.dynamicTypeSize, max(typeSize, reading.size))
     }
@@ -1177,7 +1182,8 @@ struct L17TopicTemplateDetail: View {
 
     /// proto zzz-r2-1219f-a.js topic-template-detail: stamp hero, three stats, 详情 / 能力 strip, panes, share + 用这个模板.
     private var content: some View {
-        L17TplPage(title: theme.title, hasTrailing: CheinData.samplesAllowed, trailing: {
+        // A live theme docks 用这个模板 only while the app can send the copy (`L17ThemeUse`).
+        L17TplPage(title: theme.title, hasTrailing: CheinData.samplesAllowed, hasDock: L17ThemeUse.shows(live: liveMode), trailing: {
             // Release: a theme template has no page of its own in the app's link router, so no 分享主题模板 and no
             // report target: no ⋯. Previews keep the approved menu.
             if CheinData.samplesAllowed {
@@ -1223,16 +1229,36 @@ struct L17TopicTemplateDetail: View {
             .transition(.opacity)
             Color.clear.frame(height: CheinSpace.titleToContent)
         } dock: {
-            L17TplDock(L17Copy("用这个模板", "Use this template"), action: {
-                L17TplHandoff.themeID = theme.id
-                session.go("publish-topic", params: ["fromTemplate": theme.id])
-            }) {
+            L17TplDock(L17Copy("用这个模板", "Use this template"), action: useTemplate) {
                 // Release: no link of its own (see the ⋯ above), so the dock has its main button alone.
                 if CheinData.samplesAllowed {
                     L17TplDockShare(label: L17Copy("分享主题模板", "Share theme template")) {
                         session.present(.share(shareLine))
                     }
                 }
+            }
+            .disabled(copying)
+        }
+    }
+
+    /// 用这个模板: live, the server's copy first, then the editor on that draft (`L17ThemeUse`).
+    private func useTemplate() {
+        L17TplHandoff.themeID = theme.id
+        guard liveMode, let id = L17Live.themeServerID(themeKey), let provider = L17Live.provider else {
+            session.go("publish-topic", params: ["fromTemplate": theme.id])
+            return
+        }
+        guard !copying else { return }
+        copying = true
+        Task { @MainActor in
+            let result: L17ThemeUseResult = await provider.l17UseTheme(id: id)
+            copying = false
+            guard onScreen else { return }
+            switch L17ThemeUse.step(result) {
+            case .open(let params): session.go("publish-topic", params: params)
+            case .signIn: session.go(CheinLink.to("login"))
+            case .say(let line): session.report(line)
+            case .wait: break
             }
         }
     }
