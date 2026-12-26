@@ -602,6 +602,25 @@ public extension L17TopicsData {
     func l17UseTheme(id: Int) async -> L17ThemeUseResult { .unconfirmed }
 }
 
+/// 举报 of a library play template (mini-program `templatedetail.js` reportTemplate, `POST api/template/report`): the
+/// app's shared report sheet, which reads the platform's reasons, sends one report per intent and says done, refused
+/// (with the server's sentence), not confirmed or sign in. A provider without it draws no 举报 on a live page.
+@MainActor public protocol L17TemplateReportData: AnyObject {
+    /// The report sheet for library template `id`; nil when it can't be sent now.
+    func l17TemplateReportPage(id: Int, title: String) -> AnyView?
+}
+
+@MainActor enum L17TemplateReport {
+    /// The live provider when it also reports templates. A DEBUG `@live` sample does not: 举报 stays hidden.
+    static var provider: L17TemplateReportData? { L17Live.provider as? L17TemplateReportData }
+
+    /// A live 举报 row is drawn only for a library template (never my own), with a provider that sends it.
+    static func offered(live: Bool, libraryID: String?, mine: Bool, hasProvider: Bool) -> Bool {
+        guard live, !mine, hasProvider, let libraryID, let id = Int(libraryID), id > 0 else { return false }
+        return true
+    }
+}
+
 // MARK: - Lane-side cache
 //
 // Lists that several L17 pages read through `L17Data` (docs, guide games, shelf games, themes). Set only when a live
@@ -873,6 +892,23 @@ enum L17LiveCache {
 
     nonisolated static func copy(_ text: String) -> CheinCopy { L17Copy(text, text) }
 
+    /// A template's `players` arrives as "1-4", "1-4人" or "4 人" (`DiscoveryPlayTemplate.playersRange`): Chinese as
+    /// sent, English "1-4 players" / "1 player". Any other text stays as sent in both.
+    nonisolated static func people(_ raw: String) -> CheinCopy {
+        let text: String = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        var range: String = text
+        for unit in ["人数", "人"] where range.hasSuffix(unit) {
+            range = String(range.dropLast(unit.count))
+            break
+        }
+        range = range.trimmingCharacters(in: .whitespacesAndNewlines)
+        let allowed: Set<Character> = Set("0123456789-–~～ ")
+        guard !range.isEmpty, range.allSatisfy({ allowed.contains($0) }), range.contains(where: { $0.isNumber }) else {
+            return L17Copy(text, text)
+        }
+        return L17Copy(text, range == "1" ? "1 player" : "\(range) players")
+    }
+
     static func income(_ row: L17LiveIncomeRow) -> L17Income {
         L17Income(id: row.id, event: row.event, title: copy(row.title), date: L17Copy(row.dateZH, row.dateEN), income: row.income, amount: row.amount,
                   currency: row.currency)
@@ -958,7 +994,7 @@ enum L17LiveCache {
             short: short,
             group: curated?.group ?? "city",
             minutes: live.minutes,
-            people: live.players.isEmpty ? (curated?.people ?? copy("")) : copy(live.players),
+            people: live.players.isEmpty ? (curated?.people ?? copy("")) : people(live.players),
             difficulty: live.difficulty.isEmpty ? (curated?.difficulty ?? copy("")) : copy(live.difficulty),
             uses: live.uses,
             symbol: curated?.symbol ?? "sparkles",
