@@ -252,7 +252,35 @@ private struct L05AlbGround: View {
     }
 }
 
-/// §pile (520 pt, clipped). Objects drop from 120 pt above the pile, rotated −40°, with a 0.12 s stagger
+/// Where the objects of the pile lie (proto `pileSpots`), in the prototype's 370 pt width.
+enum L05AlbPileSpots {
+    /// Rows of four that fit above the ground in the pile's own 520 pt.
+    private static let rows = 6
+    private static let step: CGFloat = 70
+
+    /// Height the pile grows by for more than 24 objects: the server sends up to 40, and the later rows lay above the
+    /// clipped top, where nobody could see or open them. Gathered objects need no more room.
+    static func extra(count: Int, gathered: Bool) -> CGFloat {
+        guard !gathered else { return 0 }
+        return CGFloat(max(0, (count + 3) / 4 - rows)) * step
+    }
+
+    static func spot(_ index: Int, count: Int, gathered: Bool) -> (x: CGFloat, y: CGFloat, turn: Double) {
+        if gathered {
+            let x = 130 + CGFloat((index * 13) % 40) - 20
+            let y = 200 + CGFloat((index * 17) % 40) - 20
+            return (x, y, Double(index * 51))
+        }
+        let x = 10 + CGFloat((index * 97) % 260)
+        let y = 400 + extra(count: count, gathered: false) - CGFloat(index / 4) * step - CGFloat((index * 31) % 30)
+        return (x, y, Double((index * 53) % 50) - 25)
+    }
+
+    /// 0.12 s from object to object; from the 13th on they fall together, so a full pile lies after 1.5 s.
+    static func delay(_ index: Int) -> Double { Double(min(index, 12)) * 0.12 }
+}
+
+/// §pile (520 pt, clipped; taller for more than 24 objects). Objects drop from 120 pt above the pile, rotated −40°, with a 0.12 s stagger
 /// (rjdrop 0.9 s overshoot) onto `x = 10 + (i·97 % 260)`, `y = 400 − ⌊i/4⌋·70 − (i·31 % 30)`, `r = (i·53 % 50) − 25`;
 /// gathered: `x = 130 ± 20`, `y = 200 ± 20`, `r = i·51`.
 private struct L05AlbPile: View {
@@ -275,7 +303,7 @@ private struct L05AlbPile: View {
                 L05AlbGround()
                     .frame(width: geo.size.width, height: geo.size.height)
                 ForEach(Array(objects.enumerated()), id: \.element.id) { index, object in
-                    let place = spot(index)
+                    let place = L05AlbPileSpots.spot(index, count: objects.count, gathered: gathered)
                     let down = dropped || reduce
                     L05AlbTap(scale: 0.92) { tap(object) } label: {
                         L05AlbObjectArt(object: object)
@@ -284,25 +312,14 @@ private struct L05AlbPile: View {
                     .rotationEffect(.degrees(down ? place.turn : -40))
                     .offset(x: place.x * scale, y: down ? place.y : -(tile + CheinSpace.side * 2.25))
                     .zIndex(Double(index))
-                    .animation(reduce ? nil : CheinMotion.pop.speed(0.55).delay(Double(index) * 0.12), value: dropped)
+                    .animation(reduce ? nil : CheinMotion.pop.speed(0.55).delay(L05AlbPileSpots.delay(index)), value: dropped)
                     .accessibilityLabel(Text(object.title.text(lang)))
                 }
             }
         }
-        .frame(height: Self.height)
+        .frame(height: Self.height + L05AlbPileSpots.extra(count: objects.count, gathered: gathered))
         .clipped()
         .onAppear { dropped = true }
-    }
-
-    private func spot(_ index: Int) -> (x: CGFloat, y: CGFloat, turn: Double) {
-        if gathered {
-            let x = 130 + CGFloat((index * 13) % 40) - 20
-            let y = 200 + CGFloat((index * 17) % 40) - 20
-            return (x, y, Double(index * 51))
-        }
-        let x = 10 + CGFloat((index * 97) % 260)
-        let y = 400 - CGFloat(index / 4) * 70 - CGFloat((index * 31) % 30)
-        return (x, y, Double((index * 53) % 50) - 25)
     }
 }
 
