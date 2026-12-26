@@ -5,8 +5,9 @@ public struct ParticipantConfirmation: Equatable {
     public let identity: ProfileReadIdentity
     public let mutation: ParticipantMutation
     // Only prepare() creates confirmations after validation and session checks.
-    fileprivate init(identity: ProfileReadIdentity, mutation: ParticipantMutation) {
-        id = UUID(); self.identity = identity; self.mutation = mutation
+    // A write whose answer was lost keeps its request id, so the server never makes two.
+    fileprivate init(id: UUID, identity: ProfileReadIdentity, mutation: ParticipantMutation) {
+        self.id = id; self.identity = identity; self.mutation = mutation
     }
 }
 
@@ -29,7 +30,7 @@ public enum ParticipantReadback: Equatable {
 
 public enum ParticipantReadbackState: Equatable {
     case idle, loading
-    /// A snapshot for user review only; it never proves a timeout did not mutate data.
+    /// The server's state, read after a write without an answer. It settles that write.
     case received(ParticipantReadback)
     case unavailable
 }
@@ -46,10 +47,10 @@ public enum ParticipantCoordinatorAction: Equatable {
 
 /// Retain one coordinator in the account/session owner across list, detail and sheet
 /// navigation. Do not recreate it on each form appearance: unresolved mutations lock that
-/// account across dismissal/relogin. An injected journal persists only the unresolved
-/// operation lock across restart, never a contact payload, token or automatic replay.
-/// Only an explicit same-owner original-create retry uses fixed58 idempotency. Different
-/// accounts never see each other's snapshots; edit/delete remain read-only when unknown.
+/// account across dismissal/relogin, until `readBackUncertainOutcome` has read the server's
+/// state. An injected journal persists only the unresolved operation lock across restart,
+/// never a contact payload, token or automatic replay. The same write again (same owner, same
+/// content) keeps its request id. Different accounts never see each other's snapshots.
 @MainActor
 public final class ParticipantMutationCoordinator {
     private let writer: any ParticipantWriting
@@ -60,6 +61,8 @@ public final class ParticipantMutationCoordinator {
     private let pendingOwner: () -> String?
     private var activePendingOwner: String?
     private var journalUnavailable = false
+    /// Accounts whose write is still out. A read cannot settle it before the request itself has ended.
+    private var dispatched: Set<Int> = []
 
     private enum ReadbackTarget { case list, detail(Int) }
     private struct Record {
@@ -74,6 +77,9 @@ public final class ParticipantMutationCoordinator {
         var savedParticipant: ProfileParticipant?
         var pending: OperationPendingRecord?
         var restored = false
+        /// Kept from the review until a definite answer, and after a read settled the write, so the same content goes
+        /// out under the same id. Contact data: in memory only, gone with the sign-in.
+        var mutation: ParticipantMutation?
     }
 
     public init(writer: any ParticipantWriting, reader: any ProfileReading,
@@ -120,6 +126,7 @@ public final class ParticipantMutationCoordinator {
                     records[account]?.state = .outcomeUnknown(.accountChanged)
                 }
                 records[account]?.savedParticipant = nil
+                records[account]?.mutation = nil
             }
             if record.readbackIdentity != current {
                 records[account]?.readback = .idle
@@ -150,7 +157,7 @@ public final class ParticipantMutationCoordinator {
             if let record = records[identity.accountID], record.id == pending.operationID,
                record.pending == pending { return }
             // Restore the original operation ID but not a confirmation or retry payload.
-            // List inspection is safe for every mutation; it never resolves the lock.
+            // List inspection is safe for every mutation, and the server's list settles it.
             records[identity.accountID] = Record(id: pending.operationID, originalIdentity: identity,
                 target: .list, state: .outcomeUnknown(.transport), pending: pending, restored: true)
         } catch { journalUnavailable = true }
@@ -183,10 +190,11 @@ public final class ParticipantMutationCoordinator {
         guard isConfigured else { throw ParticipantCoordinatorBlock.unavailable }
         guard let identity else { throw ParticipantCoordinatorBlock.signedOut }
         guard identity == expectedIdentity else { throw ParticipantCoordinatorBlock.accountChanged }
-        guard !state.preventsNewMutation else { throw ParticipantCoordinatorBlock.pendingOperation }
+        let repeated = repeatedWrite(mutation, identity: identity)
+        guard !state.preventsNewMutation || repeated != nil else { throw ParticipantCoordinatorBlock.pendingOperation }
         guard !Task.isCancelled else { throw ParticipantCoordinatorBlock.cancelledBeforeDispatch }
         do { _ = try mutation.fields() } catch { throw ParticipantCoordinatorBlock.invalidForm }
-        let confirmation = ParticipantConfirmation(identity: identity, mutation: mutation)
+        let confirmation = ParticipantConfirmation(id: repeated?.id ?? UUID(), identity: identity, mutation: mutation)
         let target: ReadbackTarget
         switch mutation {
         case .save(let draft): target = draft.id.map(ReadbackTarget.detail) ?? .list
@@ -194,8 +202,20 @@ public final class ParticipantMutationCoordinator {
         case .setDefault(let id): target = .detail(id)
         }
         records[identity.accountID] = Record(id: confirmation.id, originalIdentity: identity,
-                                             target: target, state: .awaitingConfirmation)
+                                             target: target, state: .awaitingConfirmation,
+                                             pending: repeated?.pending, mutation: mutation)
         return confirmation
+    }
+    /// The same content as the write whose answer was lost. Before a read only a change or a deletion may go out again:
+    /// twice gives the same server state. A new participant has `retryOriginalCreate` for that.
+    private func repeatedWrite(_ mutation: ParticipantMutation, identity: ProfileReadIdentity) -> Record? {
+        guard !journalUnavailable, !dispatched.contains(identity.accountID), let record = records[identity.accountID],
+              record.originalIdentity == identity, record.mutation == mutation else { return nil }
+        switch record.state {
+        case .outcomeUnknown: return mutation.recordID == nil ? nil : record
+        case .succeeded, .notSent: return record
+        default: return nil
+        }
     }
 
     /// Cancel only the still-unsubmitted confirmation that belongs to this screen.
@@ -232,7 +252,8 @@ public final class ParticipantMutationCoordinator {
         }
         do { try persistBeforeDispatch(confirmation) }
         catch {
-            records[account]?.state = .notSent
+            let neverSent = records[account]?.pending == nil
+            records[account]?.state = neverSent ? .notSent : .outcomeUnknown(.transport)
             synchronizeSession()
             return .blocked(.unavailable)
         }
@@ -241,6 +262,7 @@ public final class ParticipantMutationCoordinator {
         records[account]?.state = .submitting
         let nextState: ParticipantMutationState
         var saved: ProfileParticipant?
+        dispatched.insert(account)
         do {
             let row = try await writer.performReturningParticipant(confirmation.mutation, requestID: confirmation.id, expectedIdentity: confirmation.identity)
             guard !Task.isCancelled else { throw ParticipantWriteError.outcomeUnknown(.cancelled) }
@@ -258,6 +280,7 @@ public final class ParticipantMutationCoordinator {
         } catch {
             nextState = .outcomeUnknown(error is CancellationError ? .cancelled : .transport)
         }
+        dispatched.remove(account)
         guard records[account]?.id == confirmation.id, records[account]?.writeGeneration == attempt,
               records[account]?.state == .submitting else { return .ignoredStale }
         guard identity == confirmation.identity else {
@@ -276,6 +299,7 @@ public final class ParticipantMutationCoordinator {
                 records[account]?.state = .outcomeUnknown(.transport)
                 return .applied
             }
+            records[account]?.mutation = nil
         default: break
         }
         records[account]?.state = nextState
@@ -308,6 +332,7 @@ public final class ParticipantMutationCoordinator {
         records[account]?.savedParticipant = nil
         let nextState: ParticipantMutationState
         var saved: ProfileParticipant?
+        dispatched.insert(account)
         do {
             let row = try await writer.performReturningParticipant(confirmation.mutation,
                 requestID: confirmation.id, expectedIdentity: confirmation.identity)
@@ -324,6 +349,7 @@ public final class ParticipantMutationCoordinator {
             case .outcomeUnknown(let issue): nextState = .outcomeUnknown(issue)
             }
         } catch { nextState = .outcomeUnknown(error is CancellationError ? .cancelled : .transport) }
+        dispatched.remove(account)
         guard records[account]?.id == confirmation.id, records[account]?.writeGeneration == attempt,
               records[account]?.state == .submitting else { return .ignoredStale }
         guard identity == confirmation.identity, !Task.isCancelled else {
@@ -336,6 +362,7 @@ public final class ParticipantMutationCoordinator {
                 records[account]?.state = .outcomeUnknown(.transport)
                 return .applied
             }
+            records[account]?.mutation = nil
         }
         records[account]?.state = nextState
         if nextState == .succeeded {
@@ -366,9 +393,9 @@ public final class ParticipantMutationCoordinator {
         records[expectedIdentity.accountID]?.readbackIdentity = nil
     }
 
-    /// Exactly one explicit read; no mutation, polling, automatic retry, or unlocking.
-    /// A list read has no request-ID proof, and /list completeness is unverified.
-    /// Users can inspect the returned rows, but absence/matching names cannot prove outcome.
+    /// Exactly one explicit read; no mutation, polling or automatic retry. What the server shows settles the write
+    /// and releases the lock: `succeeded` when the change is there, else `notSent`. A failed read, or a request that is
+    /// still out, keeps the lock.
     @discardableResult
     public func readBackUncertainOutcome() async -> ParticipantCoordinatorAction {
         synchronizeSession()
@@ -383,7 +410,9 @@ public final class ParticipantMutationCoordinator {
         let generation = record.readGeneration
         record.readback = .loading; record.readbackIdentity = identity
         records[identity.accountID] = record
+        let ended = !dispatched.contains(identity.accountID)
         let result: ParticipantReadbackState
+        var gone = false
         do {
             switch record.target {
             case .list: result = .received(.list(try await reader.profileParticipants()))
@@ -392,7 +421,7 @@ public final class ParticipantMutationCoordinator {
                 guard detail.id == id else { throw APIError.malformedResponse }
                 result = .received(.detail(detail))
             }
-        } catch { result = .unavailable }
+        } catch { result = .unavailable; gone = Self.isGone(error) }
         guard self.identity == identity, !Task.isCancelled,
               records[identity.accountID]?.id == record.id,
               records[identity.accountID]?.readGeneration == generation else {
@@ -404,6 +433,49 @@ public final class ParticipantMutationCoordinator {
             return .ignoredStale
         }
         records[identity.accountID]?.readback = result
+        if ended { settle(identity.accountID, by: result, gone: gone) }
         return .applied
+    }
+    private func settle(_ account: Int, by result: ParticipantReadbackState, gone: Bool) {
+        guard let record = records[account], case .outcomeUnknown = record.state else { return }
+        let next: ParticipantMutationState
+        var row: ProfileParticipant?
+        switch (result, record.mutation) {
+        case (.received(let value), let mutation?):
+            let landed = Self.landed(mutation, in: value)
+            next = landed.done ? .succeeded : .notSent; row = landed.row
+        // After a restart or a new sign-in only the lock is left. The rows just read are the answer.
+        case (.received, nil): next = .idle
+        // The participant was deleted meanwhile, so there is nothing left to change.
+        case (.unavailable, _) where gone: next = .notSent
+        default: return
+        }
+        guard clearPending(record) else { return }
+        records[account]?.pending = nil
+        records[account]?.state = next
+        if next == .succeeded { records[account]?.savedParticipant = row }
+        if next != .notSent { onParticipantsChanged() }
+    }
+    private static func landed(_ mutation: ParticipantMutation, in value: ParticipantReadback) -> (done: Bool, row: ProfileParticipant?) {
+        switch (mutation, value) {
+        case (.save(let draft), .list(let rows)):
+            let row = rows.filter { shows(draft, $0) }.max { $0.id < $1.id }
+            return (row != nil, row)
+        case (.save(let draft), .detail(let row)): return shows(draft, row) ? (true, row) : (false, nil)
+        case (.delete(let id), .list(let rows)): return (!rows.contains { $0.id == id }, nil)
+        case (.setDefault, .detail(let row)): return row.isDefault ? (true, row) : (false, nil)
+        default: return (false, nil)
+        }
+    }
+    /// Name and phone are what the form writes; the server may choose the default participant itself.
+    private static func shows(_ draft: ParticipantFormDraft, _ row: ProfileParticipant) -> Bool {
+        guard let fields = try? draft.fields() else { return false }
+        return row.fullName == fields["fullName"] && row.mobilePhone == fields["mobilePhone"]
+    }
+    /// Only an explicit 404 (status or envelope code).
+    private static func isGone(_ error: Error) -> Bool {
+        if let failure = error as? ProfileReadFailure { return failure.httpStatus == 404 || failure.code == 404 }
+        if let api = error as? APIError { return api == .httpStatus(404) || api == .businessCode(404) }
+        return false
     }
 }
