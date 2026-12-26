@@ -264,6 +264,7 @@ struct L19FinishRecordView: View {
                     pictureRow(title: title, picture: picture, link: link)
                     heading(record, title: title, outcome: outcome)
                     L19FinishNumbers(record: record)
+                    if let scope = model.livePlay?.scope, let card = L19LiveTools.page(scope, .xmasCard) { card }
                     details(record)
                     readState
                     actions(picture: picture)

@@ -10,11 +10,32 @@ import SwiftUI
 public enum L19LiveToolID: String, Hashable, Sendable, CaseIterable {
     /// 暂停这一局 / 继续这一局.
     case run
+    case team
+    case lead
+    case trail
+    /// 树册 of a Christmas hunt.
+    case treeBook
     case clues
+    /// 案件册, only for a run whose casebook holds something.
+    case casebook
+    /// 各站奖励: what each stop of this run gave the player.
+    case journeyRewards
     case backpack
+    /// The run's tasks, their rewards and choices: the backpack page at its 任务 tab.
+    case storyTasks
     case teamBackpack
+    /// 物资交换 with another team.
+    case trade
+    /// 共同方案 of the teams in one world.
+    case plans
+    /// 我的角色卡: the attributes this route gives the player.
+    case character
     case record
     case leaderboard
+    /// 联系主办 / 联系商家.
+    case contact
+    /// 圣诞卡 of a finished Christmas hunt: `L19FinishRecordView` draws its page in place.
+    case xmasCard
 
     /// The design's first group holds the run itself, the second one what the run gave the player.
     var leads: Bool { self == .run }
@@ -64,6 +85,31 @@ enum L19LiveTools {
 
     static func page(_ scope: L19PlayScope, _ tool: L19LiveToolID) -> AnyView? {
         CheinData.resolve(L19GamesData.self)?.l19ToolPage(scope: scope, tool: tool)
+    }
+}
+
+extension L19Session {
+    /// The play this page holds open. It stays through a recovery card or a read that keeps the page, and goes when the
+    /// run is over, the read fails or the account changes: from then on no tool could stop what the run keeps going.
+    var heldRun: L19PlayScope? {
+        guard pageID == "play-session", let read = livePlay, read.availability == .active,
+              L19PlayScope.from(params: routeParams) == read.scope else { return nil }
+        return read.scope
+    }
+}
+
+/// Behind the whole play page, not on the run's list or in the tools sheet: what the adapter keeps going for the open
+/// run (`L19GamesData.l19RunHost`) lives exactly as long as this page holds that run.
+struct L19LiveRunHost: View {
+    @EnvironmentObject private var model: L19Session
+
+    var body: some View {
+        if let scope = model.heldRun, let host = CheinData.resolve(L19GamesData.self)?.l19RunHost(scope: scope) {
+            host
+                .id(scope)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 }
 
