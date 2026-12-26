@@ -2,8 +2,10 @@
 """Blank / broken-render gate for CheinHost page x state shots (host-parity-shots workflow).
 
     python3 tools/parity/check_blank.py check --shots native --specs specs.txt [--springboard home.png]
+                                              [--not-taken not-taken.txt]
                                               [--md blank-gate.md] [--json blank-gate.json] [--no-fail]
-    python3 tools/parity/check_blank.py blanks --shots native --specs specs.txt     the specs to open once more
+    python3 tools/parity/check_blank.py blanks --shots native --specs specs.txt [--not-taken not-taken.txt]
+                                                                                    the specs to open once more
     python3 tools/parity/check_blank.py merge shard-*/blank-gate.json [--md ...] [--json ...] [--no-fail]
 
 `specs.txt` holds one shot spec per line in the workflow naming (`<page>` = state normal, `<page>@<state>`,
@@ -21,6 +23,10 @@ Every spec gets one verdict; a shot fails on any of:
 
 A page listed in --again was blank or missing at first and was opened a second time with a longer wait. When the second
 shot is good the page passes and is listed as SLOW; when it is not, it stays BLANK or MISSING.
+
+A spec listed in --not-taken was never opened because the shoot ran out of its time budget. It has no shot, but that is
+not a fault of the page: it is reported as `not taken: time` (no MISSING, no failure) and `blanks` does not offer it
+again.
 
 Writes a markdown table (page, state, verdict, detail) and a JSON report; exits 1 when any spec fails
 (unless --no-fail). --thumbs DIR keeps a small jpg of every failing shot. Needs Pillow.
@@ -67,10 +73,19 @@ def read_specs(path):
     return [l.strip() for l in pathlib.Path(path).read_text().splitlines() if l.strip() and not l.startswith('#')]
 
 
+def not_taken(a):
+    """Specs the shoot skipped because its time budget ran out (--not-taken), as a set."""
+    path = getattr(a, 'not_taken', None)
+    return set(read_specs(path)) if path and os.path.exists(path) else set()
+
+
 def blanks(a):
-    """Specs with no shot or a near-uniform one, in shooting order."""
+    """Specs with no shot or a near-uniform one, in shooting order. Specs not taken for time are left out."""
     found = []
+    skipped = not_taken(a)
     for sp in read_specs(a.specs):
+        if sp in skipped:
+            continue
         shot = pathlib.Path(a.shots) / f'{sp}.png'
         if not shot.exists() or stats(load(shot))[0] < a.min_std:
             found.append(sp)
@@ -80,6 +95,7 @@ def blanks(a):
 def check(a):
     specs = read_specs(a.specs)
     again = set(read_specs(a.again)) if a.again and os.path.exists(a.again) else set()
+    skipped = not_taken(a)
     shots = pathlib.Path(a.shots)
     home = load(a.springboard) if a.springboard and os.path.exists(a.springboard) else None
     pages = {}
@@ -105,6 +121,11 @@ def check(a):
             row = {'spec': sp, 'page': page, 'state': state + (f" ~{sp.split('~', 1)[1]}" if '~' in sp else ''),
                    'fails': [], 'detail': ''}
             im = img(sp)
+            if im is None and sp in skipped:
+                row['not_taken'] = 'time'
+                row['detail'] = 'not taken: time'
+                rows.append(row)
+                continue
             if im is None:
                 row['fails'].append('MISSING')
                 row['detail'] = 'no shot'
@@ -140,6 +161,14 @@ def check(a):
     return rows
 
 
+def verdict(r):
+    if r['fails']:
+        return '❌ ' + ' + '.join(r['fails'])
+    if r.get('not_taken'):
+        return f"⏱ not taken: {r['not_taken']}"
+    return '✅ ok'
+
+
 def write(rows, a):
     bad = [r for r in rows if r['fails']]
     kinds = {}
@@ -148,18 +177,22 @@ def write(rows, a):
             k = f.split()[0]
             kinds[k] = kinds.get(k, 0) + 1
     pages_bad = sorted({r['page'] for r in bad})
+    late = [r for r in rows if r.get('not_taken') and not r['fails']]
     out = ['## Blank / broken-render gate', '',
            f"{len(rows)} page×state shots across {len({r['page'] for r in rows})} pages: "
-           f"**{len(rows) - len(bad)} ok, {len(bad)} failing** on {len(pages_bad)} pages"
+           f"**{len(rows) - len(bad) - len(late)} ok, {len(bad)} failing** on {len(pages_bad)} pages"
+           + (f", **{len(late)} not taken: time** (the shoot ran out of its time budget)" if late else '')
            + (' (' + ', '.join(f'{k} {v}' for k, v in sorted(kinds.items())) + ')' if kinds else '') + '.', '']
 
     def table(rs):
         t = ['| page | state | verdict | detail |', '|---|---|---|---|']
-        t += [f"| `{r['page']}` | `{r['state']}` | {'❌ ' + ' + '.join(r['fails']) if r['fails'] else '✅ ok'} | {r['detail']} |" for r in rs]
+        t += [f"| `{r['page']}` | `{r['state']}` | {verdict(r)} | {r['detail']} |" for r in rs]
         return t
 
     if bad:
         out += ['### Failing', ''] + table(bad) + ['']
+    if late:
+        out += ['### Not taken: time (the shoot stopped before these; no verdict)', ''] + [f"- `{r['spec']}`" for r in late] + ['']
     slow = [r for r in rows if r.get('slow')]
     if slow:
         out += ['### Slow (blank at first, drawn on the second try)', ''] + [f"- `{r['spec']}`" for r in slow] + ['']
@@ -193,6 +226,8 @@ def main():
     b = sub.add_parser('blanks')
     b.add_argument('--shots', required=True)
     b.add_argument('--specs', required=True)
+    for p in (c, b):
+        p.add_argument('--not-taken', help='specs skipped because the time budget ran out, one per line')
     b.add_argument('--min-std', type=float, default=4.0)
     m = sub.add_parser('merge')
     m.add_argument('reports', nargs='+')

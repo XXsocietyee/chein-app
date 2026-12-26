@@ -87,7 +87,8 @@ jobs:
     needs: [gate, static-checks]
     if: needs.gate.outputs.mac == 'true' && !inputs.linux_only
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 170 || 90 }}
+    # Intel: the build plus 'Pack the simulator app' (up to 150 min there, it signs in a second build) fit in 300 min.
+    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 300 || 90 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: { persist-credentials: false }
@@ -114,7 +115,7 @@ jobs:
       - name: Pack the simulator app (ad-hoc signed if possible)
         id: simapp
         if: startsWith(github.ref, 'refs/heads/ui/batch-') || github.ref == 'refs/heads/ui/preview-1220'
-        timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 45 || 25 }}
+        timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 150 || 25 }}
         run: |
           set -uo pipefail
           products=DerivedData-App/Build/Products/Debug-iphonesimulator
@@ -139,6 +140,7 @@ jobs:
           ls -lh sim-app
         continue-on-error: true
       - name: Upload the simulator app
+        id: simapp_upload
         if: steps.simapp.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -167,6 +169,21 @@ jobs:
           retention-days: 5
           if-no-files-found: error
         continue-on-error: true
+      # Packing and uploading never fail the job by themselves (continue-on-error above), so a branch that QA installs
+      # from could end green with no app. This step makes that run red. Same branches as 'Pack the simulator app'.
+      - name: The simulator app was uploaded
+        if: startsWith(github.ref, 'refs/heads/ui/batch-') || github.ref == 'refs/heads/ui/preview-1220'
+        env:
+          PACK: ${{ steps.simapp.outcome }}
+          UPLOAD: ${{ steps.simapp_upload.outcome }}
+        run: |
+          if [ "$PACK" = success ] && [ "$UPLOAD" = success ]; then
+            echo "simulator app uploaded"
+            exit 0
+          fi
+          echo "::error title=No simulator app::This branch must produce the simulator app artifact (Questify-sim-arm64-*), but none was uploaded: 'Pack the simulator app' ${PACK:-skipped}, 'Upload the simulator app' ${UPLOAD:-skipped}. See those steps' logs."
+          echo "**No simulator app was uploaded** (pack: ${PACK:-skipped}, upload: ${UPLOAD:-skipped})." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
       - name: Errors (one per line, for the lane to fix)
         if: failure()
         run: |

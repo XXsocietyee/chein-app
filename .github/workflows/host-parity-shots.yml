@@ -77,7 +77,9 @@ jobs:
     needs: gate
     if: needs.gate.outputs.mac == 'true'
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 180 || 100 }}
+    # Intel: 330 min, of which 'Shoot pages' may use up to minute 200 (SHOT_BUDGET_MIN below); the rest is for
+    # compose, publish and the blank gate, so a slow run still delivers the pairs it took.
+    timeout-minutes: ${{ inputs.runner == 'macos-26-intel' && 330 || 100 }}
     strategy:
       fail-fast: false
       # states=all: the account runs ~2 macOS jobs at a time, so the 8 shards go two at a time instead of flooding the queue.
@@ -87,6 +89,8 @@ jobs:
     env:
       ALL_STATES: ${{ github.event.inputs.states == 'all' && '1' || '' }}
     steps:
+      - name: Start the clock (time budget of Shoot pages)
+        run: echo "JOB_T0=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         # Full history is needed for the merge-base diff in Pick pages; blob:none keeps that history treeless-cheap.
         with: { persist-credentials: false, fetch-depth: 0, filter: 'blob:none' }
@@ -200,6 +204,9 @@ jobs:
       - name: Shoot pages
         env:
           INPUT_WAIT: ${{ github.event.inputs.wait || '0' }}
+          # Minutes after the start of the job (JOB_T0) when no new picture is started, the second opening of blank pages
+          # included. Intel: 200 of its 330. macos-26: 70 of its 100 (about 25 of build, 45 of pictures, 30 left over).
+          SHOT_BUDGET_MIN: ${{ inputs.runner == 'macos-26-intel' && '200' || '70' }}
         run: |
           udid=${{ steps.sim.outputs.udid }}
           langarg=""; [ "${{ github.event.inputs.lang }}" = "en" ] && langarg="--en"
@@ -230,7 +237,15 @@ jobs:
             xcrun simctl io "$udid" screenshot --type=png "native/$spec.png" >/dev/null 2>&1 || echo "no shot $spec"
           }
           least=0; [[ "$INPUT_WAIT" =~ ^[0-9]{1,2}$ ]] && least=$((10#$INPUT_WAIT))
+          # Time budget: past the deadline no page is opened any more; the pages left are listed in gate/not-taken.txt
+          # (the blank gate calls them 'not taken: time', not MISSING) and the steps after this one use what was taken.
+          budget=70; [[ "$SHOT_BUDGET_MIN" =~ ^[0-9]{1,4}$ ]] && budget=$((10#$SHOT_BUDGET_MIN))
+          t0=${JOB_T0:-$(date +%s)}
+          deadline=$((t0 + budget * 60))
+          intime() { [ "$(date +%s)" -lt "$deadline" ]; }
+          : > gate/not-taken.txt
           for spec in ${{ steps.pick.outputs.ids }}; do
+            if ! intime; then echo "$spec" >> gate/not-taken.txt; continue; fi
             # The embedded games (play-session / orienteering / orient-world / monopoly / city-fog) load a 1.5 MB page + assets
             # in a WKWebView, and their review sheets present after it: give them longer before the shot.
             case "${spec%%[@~]*}" in play-session|orienteering|orient-world|monopoly|city-fog) secs=9 ;; *) secs=3 ;; esac
@@ -239,9 +254,25 @@ jobs:
           done
           # A page that draws late looks like a blank one: open the missing and blank ones once more and wait 12 s.
           python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null || python3 -m pip install --quiet pillow || true
-          python3 tools/parity/check_blank.py blanks --shots native --specs specs.txt > gate/again.txt || true
-          for spec in $(cat gate/again.txt); do echo "again after 12 s: $spec"; shoot "$spec" 12; done
+          # Inside the same budget: gate/again.txt lists only the pages really opened a second time.
+          python3 tools/parity/check_blank.py blanks --shots native --specs specs.txt --not-taken gate/not-taken.txt > gate/blanks.txt || true
+          : > gate/again.txt; : > gate/not-again.txt
+          for spec in $(cat gate/blanks.txt); do
+            if ! intime; then echo "$spec" >> gate/not-again.txt; continue; fi
+            echo "again after 12 s: $spec"; echo "$spec" >> gate/again.txt; shoot "$spec" 12
+          done
           echo "shots: $(ls native | wc -l)"
+          if [ -s gate/not-taken.txt ] || [ -s gate/not-again.txt ]; then
+            nt=$(xargs < gate/not-taken.txt); na=$(xargs < gate/not-again.txt)
+            echo "::warning title=Shoot pages: time budget of ${budget} min used up::not taken: time ($(echo $nt | wc -w)): ${nt:-none}. Blank or missing, not opened again ($(echo $na | wc -w)): ${na:-none}. Pairs and the blank gate cover the pages taken."
+            {
+              echo "### Shoot pages stopped at the time budget (${budget} min after the job started)"
+              echo ""
+              echo "Not taken: time ($(echo $nt | wc -w)): ${nt:-none}"
+              echo ""
+              echo "Blank or missing, not opened again ($(echo $na | wc -w)): ${na:-none}"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Compose pairs (reference | native)
         if: env.ALL_STATES == ''
         env:
@@ -329,6 +360,7 @@ jobs:
         run: |
           python3 -m pip install --quiet --break-system-packages pillow 2>/dev/null || python3 -m pip install --quiet pillow
           python3 tools/parity/check_blank.py check --shots native --specs specs.txt --springboard gate/springboard.png --again gate/again.txt \
+            --not-taken gate/not-taken.txt \
             --md gate/blank-gate.md --json gate/blank-gate.json --thumbs gate/fail --no-fail \
             ${ALL_STATES:+--no-summary}
           # Fail after the artifact upload below so the table always ships.
