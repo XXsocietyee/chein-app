@@ -50,9 +50,22 @@ class SquareReportContractChecks(unittest.TestCase):
         self.assertIn('comment.generation == .communityV1', read('Core/SquareGovernanceService.swift'))
     def test_reason_keyboard_cancel_localizations_and_synthetic_capture_hooks(self):
         view = read('App/SquareReportView.swift')
-        self.assertIn('review = nil; self.reasonCode = nil; self.snapshot = nil', view)
-        for token in ['squareReport.reasonCancel', 'squareReport.keyboardDone', 'squareReport.reviewBack', 'selectedReason == nil || !validDescription', '.interactiveDismissDisabled(hasDraft || busy)', 'reasonCode = nil; snapshot = nil']:
+        # e8673c4a4 rebuilt the flow as the live MP one: confirm first, then the server's reasons, one submit, one
+        # result line. There is no typed description any more, so no keyboard and no separate review step.
+        # An identity change still drops the loaded reasons and the pick before anything else can be sent.
+        identity = view.split('.onChange(of: context?.access.identity) { _, _ in', 1)[1].split('\n        }\n', 1)[0]
+        for token in ['generation += 1', 'actionTask?.cancel()', 'snapshot = nil', 'picked = nil', 'step = .waiting']:
+            self.assertIn(token, identity)
+        self.assertLess(identity.index('actionTask?.cancel()'), identity.index('snapshot = nil'))
+        for token in ['squareReport.reasonCancel', 'squareReport.close', '.disabled(busy || picked == nil)', '.interactiveDismissDisabled(submitting)']:
             self.assertIn(token, view)
+        for gone in ['TextField', 'TextEditor', 'description: description']:
+            self.assertNotIn(gone, view)
+        # Cancel on the first confirm closes the page; the reasons are read only after 举报 was accepted.
+        confirm = view.split('.onChange(of: showsConfirm) { _, open in', 1)[1].split('\n        .cyToast', 1)[0]
+        self.assertIn('if accepted {', confirm)
+        self.assertIn('actionTask = Task { await load() }', confirm)
+        self.assertIn('} else if step == .confirm {\n                dismiss()', confirm)
         fragment = json.loads(read('Resources/SquareReportLocalizations.fragment.json'))
         catalog = json.loads(read('Resources/Localizable.xcstrings'))['strings']
         for key, value in fragment.items():

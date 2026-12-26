@@ -10,9 +10,21 @@ class SearchMapSourceChecks(unittest.TestCase):
         if not (SOURCE/'lib/feature/search/search_controller.dart').is_file(): self.skipTest('Preserved Flutter source not present')
         subprocess.run([sys.executable,str(ROOT/'tools/check_search_map.py'),'--root',str(ROOT),'--flutter',str(SOURCE)],check=True,capture_output=True)
     def test_distinct_home_global_entry_and_fixture(self):
-        home=self.text('App/SessionHomeFeedView.swift');fixture=self.text('App/ModuleFixtureSupport.swift')
-        self.assertIn('homeFeed.openGlobalSearch',home);self.assertIn('SessionGlobalSearchView(',home)
-        self.assertIn('.id(session.searchMapReader.scope)',home);self.assertIn('case .searchMap: SearchMapFixtureHostView()',fixture)
+        fixture=self.text('App/ModuleFixtureSupport.swift')
+        # PR #179 (be3b3ed6c) took the global-search block off the old App home. The home's one global entry is now the
+        # native home-feed 搜索 button to the native `search` page (native when live); the App search view that is
+        # still pushed elsewhere keeps its own scope identity.
+        home=self.text('App/SessionHomeFeedView.swift')
+        self.assertNotIn('homeFeed.openGlobalSearch',home);self.assertNotIn('SessionGlobalSearchView(',home)
+        native=self.text('CheinUI/Sources/L02Discover/HomeFeed.swift')
+        self.assertEqual(native.count('session.open(CheinLink.to("search"))'),1)
+        route=self.text('CheinUI/Sources/CheinRoute/CheinRoute.swift')
+        live=route.split('public static let nativeWhenLive: Set<String> = [',1)[1].split(']',1)[0]
+        self.assertIn('"search",',live)
+        self.assertIn('if CheinData.liveFlag, nativeWhenLive.contains(id) { return nil }',route)
+        view=self.text('App/SessionGlobalSearchView.swift')
+        self.assertIn('GlobalSearchView(reader: session.searchMapReader,',view)
+        self.assertIn('.id(session.searchMapReader.scope)',view);self.assertIn('case .searchMap: SearchMapFixtureHostView()',fixture)
     def test_configuration_and_captured_auth_scope(self):
         session=self.text('App/AppSession.swift')
         self.assertIn('if let scope, let regional, let configuration=regional.apiConfiguration',session)
@@ -43,6 +55,12 @@ class SearchMapSourceChecks(unittest.TestCase):
         for p in search_files:
             if p.name == 'MapSearchPlayerViews.swift':
                 self.assertIn('"maps://?ll=', p.read_text())
+            elif p.name == 'GlobalSearchView.swift':
+                # 887a4ecfc: the map explorer hands a place to Apple Maps the same way; that is its only openURL call.
+                source = p.read_text()
+                self.assertEqual(source.count('openURL('), 1, p.name)
+                helper = source.split('private func openMapExplorerPlaceInMaps(_ place: SearchMapPlaceItem) {', 1)[1].split('\n    }\n', 1)[0]
+                self.assertIn('guard let url = URL(string: "maps://?ll=\\(place.latitude),\\(place.longitude)&q=\\(encoded)") else { return }\n        openURL(url)', helper)
             else:
                 self.assertNotIn('openURL(', p.read_text(), p.name)
         self.assertIn('if offline {',self.text('App/SearchMapCanvas.swift'))

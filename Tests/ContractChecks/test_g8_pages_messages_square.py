@@ -49,7 +49,9 @@ class G8PagesMessagesSquareParity(unittest.TestCase):
     # 链接已失效 for a missing link, sendBlockedMap reasons.
     def test_chat_times_states_and_send_blocked_copy(self):
         chat = read('App/MessagingHistoryView.swift')
-        self.assertIn('ChatMessageBubble(isOwn: isOwn, timestamp: nil, position: position)', chat)
+        # The bubble became CYTelegramMessageBubble (7125ef7fc); it still draws no own wire time (clock: nil),
+        # the burst time stays the inline divider label.
+        self.assertIn('CYTelegramMessageBubble(\n                isOwn: isOwn,\n                clock: nil,\n                position: position,', chat)
         self.assertIn('inlineTime: isCardRow ? nil : dividers[message.id]', chat)
         self.assertIn('IMChatDividerLabel(divider: IMInboxTime.dividerText(date, now: Date()))', chat)
         self.assertNotIn('let stamp = ChatDisplay.stamp(message.createdAt)', chat)
@@ -57,7 +59,8 @@ class G8PagesMessagesSquareParity(unittest.TestCase):
         self.assertIn('ChatHistoryEmpty()', chat)
         self.assertNotIn('im.chat.emptySystemHint', chat)
         self.assertIn('if issue.titleKey == "messaging.missing" { return "mp.common.linkExpired" }', chat)
-        self.assertIn('if conversation != nil, !replyPolicy.isSystemNotice {', chat)
+        # The conversation-name band now also waits for the history (currentHistoryReady); same gate otherwise.
+        self.assertIn('if conversation != nil, !replyPolicy.isSystemNotice, currentHistoryReady {', chat)
         self.assertIn('blockedReasonKey: sendBlockedReasonKey,', chat)
         composer = read('App/MessageActionComposer.swift')
         self.assertIn('Text(blockedReasonKey ?? "message.send.historyRequired")', composer)
@@ -82,11 +85,21 @@ class G8PagesMessagesSquareParity(unittest.TestCase):
     # square/detail: formatTimeDifference (N天前 / N时N分前) for the post and comments; no list-card fact rows.
     def test_square_detail_time_and_head(self):
         detail = read('App/SquareDetailView.swift')
-        self.assertIn('onFollow: inlineFollow(post), listFacts: false)', detail)
+        # The detail head is drawn by detailHeaderLine since the timeline rebuild (1a9c03817), no longer by the list
+        # card with listFacts: false: detail time format, follow inline, and none of the list facts (club, level).
+        head = detail.split('private func detailHeaderLine(_ post: SquarePost) -> some View {', 1)[1].split('\n    private func ', 1)[0]
+        self.assertIn('SquareXcxRelativeTime(createTime: post.createTime, now: Date(), detailFormat: true)', head)
+        self.assertIn('if let onFollow = inlineFollow(post), !dynamicTypeSize.isAccessibilitySize {', head)
+        for fact in ('post.clubName', 'post.memberLevel', 'post.authorBadge', 'post.noticeBadge'):
+            self.assertNotIn(fact, head)
         self.assertIn('SquareXcxRelativeTime(createTime: comment.createTime, now: Date(), detailFormat: true)', detail)
         content = read('App/SquareComponents.swift')
         self.assertIn('detailFormat: !listFacts', content)
-        self.assertIn('if listFacts, let club = post.clubName', content)
+        # The club name moved into extraFacts (timeline rebuild 1a9c03817), which is drawn only with listFacts.
+        self.assertIn('if listFacts {\n                    extraFacts\n                }', content)
+        self.assertEqual(content.count('\n                    extraFacts\n'), 1)
+        extra = content.split('@ViewBuilder private var extraFacts: some View {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('if let club = post.clubName {', extra)
         self.assertCopy({
             'g8.square.detail.ageHoursMinutes %lld %lld': '%1$lld时%2$lld分前',
             'g8.square.detail.ageHours %lld': '%lld时前',

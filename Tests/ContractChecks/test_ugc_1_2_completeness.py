@@ -57,7 +57,9 @@ class UGC12CompletenessContractTests(unittest.TestCase):
 
     def test_blocked_content_filtering_and_safety_menus_wired_across_surfaces(self):
         checks = {
-            "App/QuestifyApp.swift": ".environment(\\.ugcSafetyContext, session.makeUGCSafetyContext())",
+            # The injection moved off the retired root into NativeSessionServices, which the app root applies.
+            "App/QuestifyApp.swift": ".modifier(NativeSessionServices(session: session))",
+            "App/NativeSessionServices.swift": ".environment(\\.ugcSafetyContext, session.makeUGCSafetyContext())",
             "App/SquareBrowserView.swift": "UGCBlockedFilterContainer",
             "App/SquareDetailView.swift": "UGCBlockedFilterContainer",
             "App/TopicDetailView.swift": "UGCSafetyMenuButton",
@@ -71,7 +73,8 @@ class UGC12CompletenessContractTests(unittest.TestCase):
             "App/MessagingHomeView.swift": "UGCBlockedFilterContainer",
             "App/MessagingHistoryView.swift": "UGCBlockedFilterContainer",
             "App/IMConversationSafetyViews.swift": "ugcSafety?.blockedStore.recordLocalBlock",
-            "App/SocialPublicProfileView.swift": "UGCProfileSafetyActionsSection",
+            # Profile 举报 / 拉黑 moved from UGCProfileSafetyActionsSection into the ⋯ menu (462e09b2d, QA-153).
+            "App/SocialPublicProfileView.swift": 'UGCReportSheet(presentation: target, title: "ugc.safety.sheet.reportMember")',
             "App/MemberIdentityAvatarView.swift": "UGCReviewSafetyFooter",
             "App/DiscoveryTemplateDetailView.swift": "UGCSafetyMenuButton",
             "App/PublicMerchantReviewsView.swift": "UGCBlockedFilterContainer",
@@ -80,6 +83,16 @@ class UGC12CompletenessContractTests(unittest.TestCase):
         }
         for path, token in checks.items():
             self.assertIn(token, self.read(path), f"{path} missing {token}")
+        profile = self.read("App/SocialPublicProfileView.swift")
+        self.assertIn("@Environment(\\.ugcSafetyContext) private var profileSafety", profile)
+        menu = profile.split("@ViewBuilder private func profileMoreMenu(_ profile: SocialPublicProfile) -> some View {", 1)[1].split("\n        } label: {\n", 1)[0]
+        for token in ("reportTarget = UGCReportPresentationTarget(", "target: .member(memberID: memberID),",
+                      "if let profileSafety, isOtherProfile(profile), profileSafety.canActOnAuthor(memberID: profile.id) {",
+                      "confirmProfileBlock = true", "Task { await setProfileBlocked(false, profile: profile) }",
+                      'accessibilityIdentifier("social.profile.block")', 'accessibilityIdentifier("social.profile.unblock")'):
+            self.assertIn(token, menu)
+        self.assertIn("Task { await setProfileBlocked(true, profile: profile) }", profile)
+        self.assertIn(".cySheet(item: $reportTarget) { target in", profile)
 
     def test_appsession_ratchet_not_violated(self):
         lines = len(self.read("App/AppSession.swift").splitlines())

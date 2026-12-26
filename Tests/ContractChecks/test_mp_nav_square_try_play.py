@@ -11,7 +11,10 @@ class SquareTryPlayChecks(unittest.TestCase):
 
     def test_play_card_pushes_play_when_the_session_supplies_it(self):
         detail = self.text('App/SquareDetailView.swift')
-        self.assertIn('reader: reader) { openPlay($0) }', detail)
+        # The play card is now SquareDetailPlayCard: the parent hands it openPlay, and its 试玩 link calls exactly that.
+        self.assertIn('onSelectTopic: { openPlay($0) },', detail)
+        card = detail.split('@MainActor private struct SquareDetailPlayCard: View {', 1)[1]
+        self.assertIn('SquareRelatedTopicLink(post: post, source: source, squareReader: reader, titleKey: "square.play.try", onSelect: onSelectTopic)', card)
         self.assertIn('if playDestination != nil { playTopic = selected } else { relatedTopic = selected }', detail)
         self.assertIn('.modifier(SquarePlayPushModifier(selection: $playTopic, squareReader: reader))', detail)
         self.assertIn('.onChange(of: key) { _, _ in playTopic = nil }', detail)
