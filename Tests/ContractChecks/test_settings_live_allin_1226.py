@@ -183,5 +183,20 @@ class DeregisterLargestText(unittest.TestCase):
         self.assertRegex(page, r"if showsConfirm && !typeSize\.isAccessibilitySize \{\s*confirmBar\s*\.cheinBottomFade")
 
 
+class ConsentRecordPage(unittest.TestCase):
+    def setUp(self):
+        self.page = read(L15 / "ConsentRecordScreen.swift")
+
+    def test_a_guest_is_asked_to_sign_in(self):
+        load = func_body(self.page, "private func load(force: Bool = false) async")
+        self.assertLess(load.index('phase = "signed-out"'), load.index("consentRecords(before: nil)"))
+        self.assertNotIn('if phase == "signed-out" { return }', load)
+
+    def test_earlier_records_that_failed_offer_a_retry(self):
+        self.assertIn("moreFailed = true", func_body(self.page, "private func loadMore()"))
+        footer = func_body(self.page, "private var footer: some View")
+        self.assertLess(footer.index("if moreFailed, next != nil {"), footer.index("正在加载更早的记录"))
+
+
 if __name__ == "__main__":
     unittest.main()
