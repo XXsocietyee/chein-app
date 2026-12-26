@@ -528,8 +528,11 @@ extension L08ClubAdminLive: L08PostTalkData {
                 guard try context.currentSession() == community else { throw ClubCommunityFailure.stale }
             }
             let viewer: Int? = community.identity.accountID
+            // The account's block list, as the messages list uses it: a blocked person's comments are not listed.
+            let safety = session.makeUGCSafetyContext()
             let rows: [L08TalkComment] = snapshot.comments
                 .filter { (comment: ClubCommunityComment) -> Bool in comment.postID == nil || comment.postID == post }
+                .filter { (comment: ClubCommunityComment) -> Bool in !safety.isBlocked(memberID: comment.memberID, authorName: comment.nickname) }
                 .map { (comment: ClubCommunityComment) -> L08TalkComment in
                     L08TalkComment(id: String(comment.id), author: comment.nickname.isEmpty ? "—" : comment.nickname,
                                    text: comment.content, mine: viewer != nil && comment.memberID == viewer)
