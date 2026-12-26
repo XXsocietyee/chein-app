@@ -626,11 +626,6 @@ extension KeychainTokenStore: AppTokenStorage {}
         productionGateLeases.playerWriters(context)
     }
 
-    /// 写评价: the approval the session's own review writer holds (`NativeRuntimeDependencies.contextualReviewApproval`).
-    func contextualReviewApproval(_ context: RuntimeDependencyContext) -> ContextualReviewApproval? {
-        productionGateLeases.contextualReview(context)
-    }
-
     func teamCommandWriter(context: RuntimeDependencyContext, transport: any HTTPTransport) -> TeamCommandWriter? {
         guard let approval = playerWriteGrant(context)?.team, let api = reviewed?.regional.apiConfiguration else { return nil }
         return try? TeamCommandWriter(approval: approval, configuration: api, transport: transport, context: context)
@@ -720,7 +715,6 @@ extension KeychainTokenStore: AppTokenStorage {}
         transport.clubCommentOriginalApproval = clubCommentOriginalApproval
         transport.clubOrdinaryAdmissionApproval = clubOrdinaryAdmissionApproval
         transport.playerWriteGrant = { self.playerWriteGrant($0) }
-        transport.contextualReviewApproval = { self.contextualReviewApproval($0) }
         transport.clubRoleAssignmentApproval = { self.clubRoleAssignmentApproval($0) }
         transport.clubRoleRevocationApproval = { self.clubRoleRevocationApproval($0) }
         transport.clubPostImageUploadApproval = clubPostImageUploadApproval
@@ -1012,7 +1006,6 @@ extension KeychainTokenStore: AppTokenStorage {}
     }
     var current: () -> SessionIdentity? = { nil }
     var playerWriteGrant: @MainActor (RuntimeDependencyContext) -> ReviewedPlayerWriteGrant? = { _ in nil }
-    var contextualReviewApproval: @MainActor (RuntimeDependencyContext) -> ContextualReviewApproval? = { _ in nil }
     var memberRoleInfoReadApproval: @MainActor (RuntimeDependencyContext) -> MemberRoleInfoReadApproval? = { _ in nil }
     var ownMediaReadApproval: @MainActor (RuntimeDependencyContext) -> OwnMediaReadApproval? = { _ in nil }
     var mapPublicLayerReadApproval: @MainActor (RuntimeDependencyContext) -> MapPublicLayerReadApproval? = { _ in nil }
@@ -1846,7 +1839,6 @@ extension KeychainTokenStore: AppTokenStorage {}
         transport.clubCommentOriginalApproval = { self.clubCommentOriginalApproval($0) }
         transport.clubOrdinaryAdmissionApproval = { self.clubOrdinaryAdmissionApproval($0) }
         transport.playerWriteGrant = { self.playerWriteGrant($0) }
-        transport.contextualReviewApproval = { self.contextualReviewApproval($0) }
         transport.clubRoleAssignmentApproval = { self.clubRoleAssignmentApproval($0) }
         transport.clubRoleRevocationApproval = { self.clubRoleRevocationApproval($0) }
         transport.clubPostImageUploadApproval = { self.clubPostImageUploadApproval($0, $1) }
@@ -3710,14 +3702,6 @@ extension KeychainTokenStore: AppTokenStorage {}
             // topic-detail 游玩记录 / 战报: the signed-in member's own play history of one theme. Read only.
             guard deployment.productionGatesEnabled, deployment.playerWritesEnabled, deployment.regional.market == .china,
                   captured.isSignedInContentViewer else { throw APIError.notConfigured }
-        } else if let review = ReviewedCommentRoute.kind(request, baseURL: api.baseURL, token: captured.token) {
-            // topic-detail 评价 and 地点详情 玩家评价: the lists (guests read a theme's too), and one new review.
-            guard deployment.productionGatesEnabled, deployment.regional.market == .china,
-                  captured.isPublicTemplateViewer else { throw APIError.notConfigured }
-            if review != .list {
-                guard let context = signedInRuntime(captured), let approval = contextualReviewApproval(context),
-                      approval.permits(review.approvedTarget, context: context) else { throw APIError.notConfigured }
-            }
         } else if let orientOfficial = ReviewedOrientOfficialRoute.kind(request, baseURL: api.baseURL, token: captured.token) {
             guard captured.isSignedInContentViewer else { throw APIError.notConfigured }
             if orientOfficial == .write {
