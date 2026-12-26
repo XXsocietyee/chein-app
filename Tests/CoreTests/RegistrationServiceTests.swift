@@ -495,6 +495,7 @@ final class RegistrationServiceTests: XCTestCase {
             (ownList(rows, total: 2), 200),
             (ownList(#"{"id":90,"memberId":4,"ownerType":2,"ownerId":7,"requestId":"app-other"}"#, total: 1), 200),
             (ownList(#"{"id":91,"memberId":3,"ownerType":2,"ownerId":8,"requestId":"app-mine"}"#, total: 1), 200),
+            (ownList(#"{"id":92,"memberId":3,"ownerType":2,"ownerId":7}"#, total: 1), 200),
             (#"{"code":500,"msg":"请先登录"}"#, 200),
             (ownList(rows, total: 1), 502)
         ]
