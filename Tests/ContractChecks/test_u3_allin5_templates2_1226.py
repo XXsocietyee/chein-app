@@ -58,5 +58,26 @@ class OwnTemplateOneWriteAtATime(unittest.TestCase):
         self.assertIn(".disabled(ownBusy)", status)
 
 
+class GiftRefusalNamesNoCause(unittest.TestCase):
+    """#1354: every refused code read 兑换码无效或已使用 and every refused gift 礼品领取码已过期, whatever the server said."""
+
+    def setUp(self):
+        self.gift = read("CheinUI/Sources/L12Passes/GiftScreen.swift")
+        self.copy = read("CheinUI/Sources/L12Passes/Copy.swift")
+
+    def test_the_neutral_lines_exist(self):
+        self.assertIn('static let codeRefused = CheinCopy(zh: "兑换未成功", en: "Couldn\'t redeem this code")', self.copy)
+        self.assertIn('static let giftRefused = CheinCopy(zh: "礼品当前不可领取", en: "This gift can\'t be claimed right now")', self.copy)
+
+    def test_a_refusal_uses_them_with_or_without_a_sentence(self):
+        failed = body_between(self.gift, "case .failed(let reason):", "case .unknown:")
+        self.assertIn("L12Live.reason(reason, fallback: codeMode ? L12Copy.codeRefused : L12Copy.giftRefused)", failed)
+        self.assertIn("liveHeadline = refusal", failed)
+        self.assertIn("session.report(refusal, lang: lang, haptic: .error)", failed)
+        self.assertNotIn("codeBad", failed)
+        self.assertNotIn("giftExpired", failed)
+        self.assertNotIn("if let reason", failed)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -238,14 +238,24 @@ private func allIn1226Record(state: String, kind: String = "activity", verified:
         #expect(code == .failed(reason: "测试数据：兑换码无效"))
         let gift = await data.claimGift(token: "WRONG")
         #expect(gift == .failed(reason: "测试数据：礼物链接无效"))
+        // The page's rule (GiftScreen: L12Live.reason with the neutral lines): the Chinese sentence on the Chinese page only; English reads our own line.
         if case .failed(let reason?) = code {
-            #expect(L12Live.copy(reason).text(.en) == reason)
-            #expect(L12Live.copy(reason).text(.zh) == reason)
+            #expect(L12Live.reason(reason, fallback: L12Copy.codeRefused).text(.zh) == reason)
+            #expect(L12Live.reason(reason, fallback: L12Copy.codeRefused).text(.en) == L12Copy.codeRefused.en)
+        }
+        if case .failed(let reason?) = gift {
+            #expect(L12Live.reason(reason, fallback: L12Copy.giftRefused).text(.zh) == reason)
+            #expect(L12Live.reason(reason, fallback: L12Copy.giftRefused).text(.en) == L12Copy.giftRefused.en)
         }
         // No reason: the page's own lines, one for a code and one for a gift.
         #expect(!L12Copy.codeInvalid.zh.isEmpty && !L12Copy.codeInvalid.en.isEmpty)
         #expect(!L12Copy.giftExpired.zh.isEmpty && !L12Copy.giftExpired.en.isEmpty)
         #expect(L12Copy.codeInvalid != L12Copy.giftExpired)
+        // No sentence, or one the page may not show: a neutral line that names no cause (#1354).
+        #expect(L12Live.reason(nil, fallback: L12Copy.codeRefused) == L12Copy.codeRefused)
+        #expect(L12Live.reason("", fallback: L12Copy.giftRefused) == L12Copy.giftRefused)
+        #expect(L12Live.reason("Invalid code", fallback: L12Copy.codeRefused).text(.zh) == L12Copy.codeRefused.zh)
+        #expect(L12Live.reason("系统异常 error 500", fallback: L12Copy.giftRefused) == L12Copy.giftRefused)
     }
     #endif
 }
