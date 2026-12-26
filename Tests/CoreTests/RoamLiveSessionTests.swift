@@ -304,10 +304,15 @@ import FoundationNetworking
         await owner.recover(); XCTAssertNil(owner.settlement); XCTAssertEqual(owner.phase, .recoveryRequired)
         service.returnedKey = key; await owner.recover(); XCTAssertEqual(owner.phase, .finished); XCTAssertEqual(service.finishes, 1)
     }
-    func testFinishedFactWithPendingRevealRemainsUnreconciled() async throws {
-        let (owner, service, _, _, _) = try fixture(); service.failReveal = true; await owner.start(purposeAccepted: true)
+    /// The server ended the walk while tiles waited here: its settlement counts, and the walk no longer blocks the next one.
+    func testAWalkTheServerSettledEndsAlthoughTilesStillWait() async throws {
+        let (owner, service, _, storage, scope) = try fixture(); service.failReveal = true; await owner.start(purposeAccepted: true)
+        XCTAssertFalse(try XCTUnwrap(owner.record).pendingTiles.isEmpty)
         service.factState = "FINISHED"; await owner.recover()
-        XCTAssertNotEqual(owner.phase, .finished); XCTAssertNil(owner.settlement); XCTAssertFalse(owner.record!.pendingTiles.isEmpty)
+        XCTAssertEqual(owner.phase, .finished); XCTAssertEqual(owner.settlement?.result?.totalXp, 1)
+        XCTAssertNil(try RoamLiveJournal(storage: storage).read(scope: scope))
+        XCTAssertEqual(service.reveals, 1); XCTAssertEqual(service.finishes, 0)
+        owner.startOver(); XCTAssertEqual(owner.phase, .ready)
     }
     func testDormantControllerDoesNotInvokeProvider() async throws {
         let location = LiveLocation(date)
@@ -1696,5 +1701,37 @@ private final class LiveTransport: HTTPTransport {
         try await walk(owner, location, to: 1); try await walk(owner, location, to: 2)
         XCTAssertEqual(owner.phase, .recoveryRequired); XCTAssertNil(owner.uploadError)
         XCTAssertEqual(owner.record?.pendingWrite, .reveal)
+    }
+}
+
+@MainActor extension RoamUnstartedContinuationTests {
+    /// A walk the server cannot go on with is removed only by the player's own choice after the server's answer (12-26).
+    func testAWalkTheServerDoesNotKnowCanBePutAway() async throws {
+        let edits: [(inout RoamLiveRecord) -> Void] = [
+            { $0.sessionID = 12 }, { $0.sessionID = 12; $0.finishRequested = false }, { $0.sessionID = 12; $0.pendingWrite = .finish },
+            { $0.pendingWrite = .reveal }
+        ]
+        for edit in edits {
+            let (owner, service, location, storage, journal, original) = try fixture(edit: edit)
+            let bytes = storage.bytes
+            XCTAssertFalse(owner.canPutAwayClosedWalk); owner.putAwayClosedWalk(); XCTAssertEqual(storage.bytes, bytes)
+            await owner.recover()
+            XCTAssertEqual(owner.phase, .recoveryRequired); XCTAssertTrue(owner.canPutAwayClosedWalk); XCTAssertEqual(storage.bytes, bytes)
+            owner.putAwayClosedWalk()
+            XCTAssertNil(try journal.read(scope: original.scope)); XCTAssertNil(owner.record); XCTAssertNil(owner.error)
+            XCTAssertEqual(owner.phase, .ready); XCTAssertFalse(owner.canPutAwayClosedWalk)
+            XCTAssertEqual(service.commands, 0); XCTAssertEqual(location.calls, 0)
+        }
+    }
+    func testOnlyTheServersAnswerAllowsPuttingAWalkAway() async throws {
+        for reply in [#"{"state":"ACTIVE","sessionId":12,"clientSessionKey":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}"#,
+                      #"{"state":"NOT_FOUND","clientSessionKey":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}"#, #"{"state":"UNKNOWN"}"#] {
+            let (owner, service, _, storage, _, _) = try fixture(edit: { $0.sessionID = 12 })
+            service.factJSON = reply; await owner.recover(); XCTAssertFalse(owner.canPutAwayClosedWalk)
+            let before = storage.bytes; owner.putAwayClosedWalk(); XCTAssertEqual(storage.bytes, before); XCTAssertNotNil(owner.record)
+        }
+        let (owner, _, _, storage, _, _) = try fixture(edit: { $0.sessionID = 12 })
+        await owner.recover(); owner.pause(); XCTAssertFalse(owner.canPutAwayClosedWalk)
+        let before = storage.bytes; owner.putAwayClosedWalk(); XCTAssertEqual(storage.bytes, before)
     }
 }

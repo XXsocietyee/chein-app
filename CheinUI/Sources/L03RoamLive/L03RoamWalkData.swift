@@ -164,6 +164,8 @@ public struct L03WalkSnapshot: Equatable, Sendable {
     public var canStop: Bool
     /// 结束漫游 was confirmed but the settlement did not go through (offline): the walk can only be ended, not continued.
     public var endRequested: Bool
+    /// 核对 found that the server cannot go on with this walk: it can only be ended (`endClosed`).
+    public var canEndClosed: Bool
     /// The walk goes on without a connection: its new tiles wait on this phone and are sent again.
     public var uploadOffline: Bool
     /// The walk keeps recording after Home (session background hold).
@@ -180,7 +182,8 @@ public struct L03WalkSnapshot: Equatable, Sendable {
         presenceAvailable: Bool = false, presenceOn: Bool = false, presenceError: Bool = false,
         pendingActions: Int = 0, canContinueUnstarted: Bool = false, busy: Bool = false,
         continuesInBackground: Bool = false, result: L03WalkResult? = nil, route: L03WalkRoute? = nil,
-        canStop: Bool? = nil, endRequested: Bool = false, uploadOffline: Bool = false
+        canStop: Bool? = nil, endRequested: Bool = false, uploadOffline: Bool = false,
+        canEndClosed: Bool = false
     ) {
         self.phase = phase
         self.issue = issue
@@ -202,6 +205,7 @@ public struct L03WalkSnapshot: Equatable, Sendable {
         self.canStop = canStop ?? !busy
         self.endRequested = endRequested
         self.uploadOffline = uploadOffline
+        self.canEndClosed = canEndClosed
         self.continuesInBackground = continuesInBackground
         self.result = result
         self.route = route
@@ -256,6 +260,8 @@ public protocol L03RoamWalkData: AnyObject {
     /// After a NOT_FOUND recovery of an unstarted walk: keep the local intent (explicit gesture).
     func continueUnstarted()
     func finish() async
+    /// 结束漫游 for a walk the server cannot go on with: this phone's record of it is removed and GO is offered again.
+    func endClosed()
     func retryPlaces() async
     func visit(placeID: String) async -> L03WalkVisitResult
     /// Server-confirmed 附近的人 visibility for this walk; nil when the change was not saved.
@@ -264,6 +270,7 @@ public protocol L03RoamWalkData: AnyObject {
 
 extension L03RoamWalkData {
     public func opened() {}
+    public func endClosed() {}
     public func agreeAndResume(presence: Bool) async { await resume(presence: presence) }
     /// A walk source that keeps no route starts a free walk.
     public func start(presence: Bool, route: L03WalkRoute?) async { await start(presence: presence) }

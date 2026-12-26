@@ -51,6 +51,10 @@ enum L03WalkText {
         zh: "足迹和打卡都会保存，本次漫游立即结算，结束后不能继续这一次。",
         en: "Your route and check-ins are saved. You'll see results now, and this roam can't be continued."
     )
+    static let endClosedMsg = CheinCopy(
+        zh: "服务器无法继续这次漫游，本机未同步的足迹会清除。",
+        en: "The server can't continue this roam. Footprints on this device that haven't synced will be removed."
+    )
     static let settled = CheinCopy(zh: "已结算", en: "Results in")
     static let xp = CheinCopy(zh: "经验", en: "XP")
     static let newTiles = CheinCopy(zh: "新地块", en: "New tiles")
@@ -164,6 +168,7 @@ struct L03WalkLivePage: View {
     @State private var stampTaps = 0
     @State private var presenceBusy = false
     @State private var confirmingEnd = false
+    @State private var confirmingEndClosed = false
     /// 同意并开始 on a paused walk is being saved.
     @State private var agreeing = false
     /// The picked route as the official-route read returned it, used by GO; nil until read or when the read failed.
@@ -214,6 +219,12 @@ struct L03WalkLivePage: View {
             Button(L03Text.cancel.text(lang), role: .cancel) {}
         } message: {
             Text(L03WalkText.endMsg.text(lang))
+        }
+        .alert(L03Text.endTitle.text(lang), isPresented: $confirmingEndClosed) {
+            Button(L03Text.end.text(lang), role: .destructive) { data.endClosed() }
+            Button(L03Text.cancel.text(lang), role: .cancel) {}
+        } message: {
+            Text(L03WalkText.endClosedMsg.text(lang))
         }
         .cheinHaptic(.heavy, trigger: stampTaps)
         .onAppear {
@@ -502,8 +513,13 @@ struct L03WalkLivePage: View {
             waitCard(L03WalkText.finishing)
         case .recoveryRequired:
             card(title: L03Text.recoverTitle.text(lang), detail: L03WalkText.recoverMsg.text(lang)) {
-                CheinButton(L03WalkText.check.text(lang), enabled: !snap.busy) {
-                    Task { await data.recover() }
+                HStack(spacing: 10) {
+                    if snap.canEndClosed {
+                        CheinButton(L03Text.endRoam.text(lang), kind: .secondary, enabled: !snap.busy) { confirmingEndClosed = true }
+                    }
+                    CheinButton(L03WalkText.check.text(lang), enabled: !snap.busy) {
+                        Task { await data.recover() }
+                    }
                 }
             }
         case .active:

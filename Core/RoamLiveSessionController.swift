@@ -153,6 +153,13 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
         let snapshot: RoamUnstartedJournalSnapshot
     }
     private var unstartedContinuation: UnstartedContinuation?
+    /// The server's answer that this exact record cannot go on: it has no such walk, or it ended the walk without a result.
+    private struct ClosedWalk {
+        let identity: RoamExperienceIdentity
+        let generation: Int
+        let record: RoamLiveRecord
+    }
+    private var closedWalk: ClosedWalk?
     private var previousFix: RoamDeviceFix?
     private var origin: RoamCoordinate?
     private var grid: Set<String> = []
@@ -307,7 +314,7 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
         capturedFinishedRoute = nil
         capturedPlaceMemory = nil
         pauseLocalElapsed()
-        unstartedContinuation = nil
+        unstartedContinuation = nil; closedWalk = nil
         generation += 1; operation = nil; busy = false; location?.stop()
         previousFix = nil; lastFix = nil; presenceEnabled = false
         if phase != .finished && record != nil { phase = record?.pendingWrite == nil ? .paused : .recoveryRequired }
@@ -354,14 +361,22 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
             phase = .recovering; error = nil; changed()
             let fact = try await requireService().fact(key: record.clientSessionKey); try check(token)
             try validate(fact, record: record)
-            if fact.state == .finished { try archive(fact); return }
+            if fact.state == .finished {
+                guard fact.hasCompleteSettlement else { markClosed(record); throw RoamExperienceFailure.incompleteSettlement }
+                // The server settled this walk already: tiles that still wait here cannot join it any more.
+                if !record.pendingTiles.isEmpty {
+                    var settled = record
+                    settled.pendingTiles = []; settled.pendingWrite = nil; try persist(settled)
+                }
+                try archive(fact); return
+            }
             // A missing server row is not permission to erase an uncertain local write.
             // Keep its durable marker: a second lookup or a new controller must see it too.
             if fact.state == .notFound, record.sessionID == nil,
                record.pendingWrite != nil, record.pendingTiles.isEmpty, record.allTiles.isEmpty,
                record.unresolvedActions.isEmpty, record.confirmedPOIIDs.isEmpty,
                record.confirmedShops.isEmpty, record.distanceMeters == 0 {
-                throw RoamLiveFailure.recoveryRequired
+                markClosed(record); throw RoamLiveFailure.recoveryRequired
             }
             if fact.state == .notFound, let snapshot = unstartedSnapshot {
                 guard fact.sessionID == nil,
@@ -376,11 +391,34 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
             }
             var draft = record
             if fact.state == .active { draft.sessionID = fact.sessionID }
-            else if record.sessionID != nil { throw RoamLiveFailure.recoveryRequired }
+            else if record.sessionID != nil { markClosed(record); throw RoamLiveFailure.recoveryRequired }
             // A keyed reveal is idempotent; keep the actual batch for an explicit resume.
             // An ACTIVE read is proof that a prior finish did not settle at read time, never automatic retry authority.
             draft.pendingWrite = nil; try persist(draft); phase = .paused
         } catch { fail(error, token: token) }
+    }
+    private func markClosed(_ record: RoamLiveRecord) {
+        closedWalk = boundIdentity.map { ClosedWalk(identity: $0, generation: generation, record: record) }
+    }
+    /// The last check proved that the server cannot go on with this record. Without a way out no later walk could start.
+    public var canPutAwayClosedWalk: Bool {
+        guard let closedWalk, !busy, foreground, phase == .recoveryRequired, isAvailable,
+              closedWalk.generation == generation, let current = service?.identity,
+              current == closedWalk.identity, boundIdentity == closedWalk.identity,
+              let record, record == closedWalk.record else { return false }
+        return true
+    }
+    /// The player's own confirmed choice, never automatic: removes this phone's record of a walk the server cannot go on with.
+    public func putAwayClosedWalk() {
+        guard canPutAwayClosedWalk, let record else { closedWalk = nil; changed(); return }
+        closedWalk = nil // One answer allows one removal; after a failed one the walk is checked again.
+        do { try journal.clear(scope: record.scope) } catch { self.error = error; changed(); return }
+        capturedPlaceMemory = nil; firstShopDiscovery = nil; localElapsed = nil
+        self.record = nil; track = []; places = []; registeredShops = []; grid = []; tileSeenAt = [:]
+        lastFix = nil; previousFix = nil; origin = nil; lastReveal = nil; lastPresence = nil; lastPlaces = nil
+        placesReadError = nil; registeredShopsReadError = nil; forgetUploadFailure()
+        error = nil; phase = .unavailable
+        prepare()
     }
     /// A NOT_FOUND reply is authority only for this exact unchanged, pending-free local intent.
     public var canContinueUnstartedRoam: Bool {
@@ -687,7 +725,7 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
     private func checkForeground() throws { guard foreground || continuesInBackground else { throw RoamLiveFailure.foregroundRequired } }
     private func begin() -> UUID? {
         guard !busy else { return nil }
-        unstartedContinuation = nil
+        unstartedContinuation = nil; closedWalk = nil
         guard isAvailable, let identity = service?.identity, identity == boundIdentity else { invalidate(); phase = .unavailable; changed(); return nil }
         let token = UUID(); operation = token; busy = true; changed(); return token
     }
@@ -703,13 +741,13 @@ public struct RoamSettledSessionArchive: Equatable, Sendable {
         pauseLocalElapsed()
         location?.stop(); previousFix = nil; lastFix = nil; presenceEnabled = false; self.error = error
         phase = record?.pendingWrite != nil ? .recoveryRequired : (record == nil ? (locationFailure ? .locationDenied : .unavailable) : .paused)
-        if phase == .paused, record?.finishRequested == true { phase = .recoveryRequired }
+        if phase == .paused, record?.finishRequested == true || closedWalk != nil { phase = .recoveryRequired }
     }
     public func invalidate() {
         capturedFinishedRoute = nil
         capturedPlaceMemory = nil
         localElapsed = nil
-        unstartedContinuation = nil
+        unstartedContinuation = nil; closedWalk = nil
         placesReadError = nil; registeredShopsReadError = nil
         completedHistory = nil
         generation += 1; operation = nil; busy = false; location?.stop(); record = nil; settlement = nil; places = []; registeredShops = []; track = []

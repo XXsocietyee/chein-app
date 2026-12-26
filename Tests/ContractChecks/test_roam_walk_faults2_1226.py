@@ -27,6 +27,16 @@ class Recorder(unittest.TestCase):
         self.assertLess(again.index("try check(token)"), again.index("draft.pendingWrite = nil"))
         self.assertIn("uploadOffline: Self.issue(owner.uploadError) == .offline", read(WALK))
 
+    def test_a_walk_the_server_cannot_go_on_with_can_be_ended(self):
+        core = read(CORE)
+        away = part(core, "public func putAwayClosedWalk()", "/// A NOT_FOUND reply is authority")
+        self.assertLess(away.index("guard canPutAwayClosedWalk"), away.index("journal.clear("))
+        self.assertEqual(core.count("journal.clear("), 2)
+        page = read(PAGE)
+        card = part(page, "case .recoveryRequired:", "case .active:")
+        self.assertLess(card.index("if snap.canEndClosed {"), card.index("confirmingEndClosed = true"))
+        self.assertEqual(page.count("data.endClosed()"), 1)  # only behind the question
+
 
 if __name__ == "__main__":
     unittest.main()

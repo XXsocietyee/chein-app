@@ -172,7 +172,8 @@ import QuestifyCore
             route: followedRoute(owner),
             canStop: owner.canStop,
             endRequested: record?.finishRequested == true,
-            uploadOffline: Self.issue(owner.uploadError) == .offline
+            uploadOffline: Self.issue(owner.uploadError) == .offline,
+            canEndClosed: owner.canPutAwayClosedWalk
         )
     }
 
@@ -375,6 +376,13 @@ import QuestifyCore
         guard let owner = controller else { return }
         if let record = owner.record { keep(record) }
         await owner.finish()
+        changed()
+    }
+
+    func endClosed() {
+        guard let owner = controller else { return }
+        owner.putAwayClosedWalk()
+        if owner.record == nil { forgetWalk() }
         changed()
     }
 
