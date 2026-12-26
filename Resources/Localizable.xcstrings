@@ -271144,6 +271144,23 @@
         }
       }
     },
+    "playkit.scratch.notSubmitted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scratched open. Not submitted yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已刮开，还没提交"
+          }
+        }
+      }
+    },
     "playkit.scratch.peek": {
       "extractionState": "manual",
       "localizations": {

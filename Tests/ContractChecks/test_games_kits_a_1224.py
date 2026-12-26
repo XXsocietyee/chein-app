@@ -214,7 +214,7 @@ class GamesKitsA(unittest.TestCase):
         self.assertIn('Label("playx.stop.cannotComplete", systemImage: "exclamationmark.triangle")', acc)
         self.assertIn('Button("playx.refresh", action: reload)', acc)
         self.assertIn('Button("mp.common.reload", action: reload)', kits_c)
-        self.assertEqual(kits_c.count("reload: nativeReload)"), 2)
+        self.assertEqual(kits_c.count("reload: nativeReload)"), 3)  # compare, mixer, accusation
         screen = (ROOT / "App/PlayKitScreen.swift").read_text(encoding="utf-8")
         self.assertIn("await model.refreshAuthoritative()", screen[screen.index("var nativeReload"):])
 
@@ -267,6 +267,12 @@ class GamesKitsA(unittest.TestCase):
         self.assertNotIn("没存进相册", src("ChoiceKits"))
         tool = (ROOT / "tools/add_parity_g8_kits_sort_localizations.py").read_text(encoding="utf-8")
         self.assertIn("'playkit.match.fb.retryUnpair': ('Some pairs are wrong', '还有没连对的'),", tool)
+
+    def test_countdown_starts_on_the_first_tap(self):
+        """The mini-program starts it from the button and reports the end itself: no question in between."""
+        host = (ROOT / "App/NativeR2/Games/NativeGameScreenHost.swift").read_text(encoding="utf-8")
+        direct = host.split("static let directWriteKinds", 1)[1].split("]", 1)[0]
+        self.assertIn(".countdown", direct)
 
 
 if __name__ == "__main__":
