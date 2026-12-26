@@ -587,7 +587,7 @@ enum L13LiveMap {
         let mode: CheinCopy
         let tone: L13Tone
         if row.ownerType == 2 {
-            mode = CheinCopy(zh: "活动", en: "Events"); tone = .mute
+            mode = CheinCopy(zh: "活动", en: "Event"); tone = .mute
         } else if row.sourceMode == .freeExplore {
             mode = CheinCopy(zh: "自由探索", en: "Free Explore"); tone = .ok
         } else {
@@ -695,7 +695,7 @@ enum L13LiveMap {
         let activity = row.ownerType == 2
         let explore = row.productType == 2
         let mode = activity ? "活动" : (explore ? "自由探索" : "城市定向")
-        let modeEN = activity ? "Events" : (explore ? "Free Explore" : "City Orienteering")
+        let modeEN = activity ? "Event" : (explore ? "Free Explore" : "City Orienteering")
         let place = row.addressName.map { " · \($0)" } ?? ""
         var tag: CheinCopy?
         if row.isRefunding {
