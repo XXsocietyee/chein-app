@@ -217,6 +217,22 @@ final class L18TemplateEditTests: XCTestCase {
         XCTAssertTrue(L18TemplateRead.form(template(blank)).gameLocked)
     }
 
+    func testTheThirdHintIsTheBackupAnswer() throws {
+        var base = fullTemplate()
+        base["answerReveal"] = .string("1937 年")
+        let read = L18TemplateRead.form(base)
+        XCTAssertTrue(read.hints)
+        XCTAssertEqual(read.hint3, "1937 年")
+        let body = try save(base: base) { $0.hint3 = "一九三七" }
+        XCTAssertEqual(body["answerReveal"], .string("一九三七"))
+        XCTAssertEqual(body["hint1"], base["hint1"])
+        var fresh = form(for: "qaText")
+        fresh.hints = true; fresh.hint1 = "看门楣"; fresh.hint3 = "1926"
+        let mapped = L18TemplateWire.map(fresh, mode: .draft)
+        XCTAssertTrue(mapped.unsupported.isEmpty)
+        XCTAssertEqual(try payload(fresh)["answerReveal"], .string("1926"))
+    }
+
     // MARK: 分支剧情
 
     private let story = #"{"branch":{"enabled":true,"startStepId":"s0","steps":[{"body":"钟声刚停。","id":"s0","options":[{"effects":[{"op":"ADD_TAG","value":"tag.wave"}],"id":"o1","label":"挥手","nextStepId":"e1","score":5},{"id":"o2","label":"约下次","nextStepId":"e2","score":8}],"terminal":false,"title":"怎么告别？"},{"body":"她笑着走远。","id":"e1","options":[],"outcomeCode":"WAVE","outcomeLabel":"挥手结局","terminal":true,"title":"轻轻告别"},{"body":"多了一条约定。","id":"e2","options":[],"outcomeCode":"PLAN","outcomeLabel":"约定结局","terminal":true,"title":"下周再见"}]},"schemaVersion":1}"#

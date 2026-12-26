@@ -71,7 +71,7 @@ struct TemplateEditorScreen: View {
     @State private var photoTarget: EditorPhotoTarget?
     private var liveBuild: Bool { CheinData.resolve(L18PublishData.self) != nil }
     /// Live, opened from a story: the template is kept for that stop only (no library line, a local copy of the form).
-    /// Parts the server's template has no place for (优惠券, tools, 语音讲解, 备用答案, 题干音频, hints off 定位到达, 说明 of
+    /// Parts the server's template has no place for (优惠券, tools, 语音讲解, 题干音频, hints off 定位到达, 说明 of
     /// the default games) are not offered in any live entry (`liveBuild`); the save's own check stays as a safety net.
     private var storyLive: Bool { liveBuild && fromStory }
     /// Live: one of the author's own templates, read into the form (`l18LoadTemplate`), then saved as an update.
@@ -805,9 +805,7 @@ struct TemplateEditorScreen: View {
                             if draft.hint {
                                 EditorLine(text: text(\.hint1), placeholder: CheinCopy(zh: "一级提示，如：留意脚下的石板", en: "A first-level hint, e.g. watch the stone slabs underfoot"), label: CheinCopy(zh: "一级提示", en: "First hint"))
                                 EditorLine(text: text(\.hint2), placeholder: CheinCopy(zh: "二级提示（可选）", en: "Second-level hint (optional)"), label: CheinCopy(zh: "二级提示", en: "Second hint"))
-                                if !liveBuild {
-                                    EditorLine(text: text(\.hint3), placeholder: CheinCopy(zh: "备用答案，卡住时直接给出", en: "Backup answer, shown directly when stuck"), label: CheinCopy(zh: "备用答案", en: "Backup answer"))
-                                }
+                                EditorLine(text: text(\.hint3), placeholder: CheinCopy(zh: "备用答案，卡住时直接给出", en: "Backup answer, shown directly when stuck"), label: CheinCopy(zh: "备用答案", en: "Backup answer"))
                             }
                         }
                         .l18Card()

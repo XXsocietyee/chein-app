@@ -1342,13 +1342,13 @@ enum L18TemplateWire {
         }
         if form.questionAudio { lost("questionAudio") }
 
-        // 提示: the core's two legacy hints, only on a location node.
+        // 提示: the core's three legacy hints (一级, 二级, 备用答案 as `answerReveal`), only on a location node.
         if form.hints, [form.hint1, form.hint2, form.hint3].contains(where: { !trim($0).isEmpty }) {
             if d.validationMethod == .gps {
                 d.legacyHintsEnabled = true
                 d.hint1 = trim(form.hint1)
                 d.hint2 = trim(form.hint2)
-                if !trim(form.hint3).isEmpty { lost("hint3") }
+                d.answerReveal = trim(form.hint3)
             } else {
                 lost("hints")
             }
@@ -2049,10 +2049,12 @@ enum L18TemplateRead {
             form.modules.append("finish")
             let hint1: String = text("hint1")
             let hint2: String = text("hint2")
-            if !hint1.isEmpty || !hint2.isEmpty {
+            let hint3: String = text("answerReveal")
+            if !hint1.isEmpty || !hint2.isEmpty || !hint3.isEmpty {
                 form.hints = true
                 form.hint1 = hint1
                 form.hint2 = hint2
+                form.hint3 = hint3
             }
         }
         let medalName: String = text("medalName")
