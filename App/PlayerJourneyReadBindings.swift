@@ -213,7 +213,7 @@ struct PlayerJourneySignInSheet: ViewModifier {
     /// once the sign-in sheet closes with a session; a cancelled sign-in drops it.
     @ObservationIgnored private var claimAfterSignIn: JourneyLandingPrimary?
     /// Gets the credential of a claim the server answered 401 (the saved sign-in ended). Nil: the refusal is shown.
-    @ObservationIgnored private let onSignInExpired: (@MainActor (String) -> Void)?
+    private let onSignInExpired: (@MainActor (String) -> Void)?
 
     init(link: JourneyLandingLink, source: JourneyLoopSource, token: @escaping () -> String?,
          onSignInExpired: (@MainActor (String) -> Void)? = nil) {
@@ -409,6 +409,11 @@ struct PlayerJourneySignInSheet: ViewModifier {
                 return
             }
             guard read == reads else { return }
+            if let session, endedSignIn(envelope, credential: session) {
+                // The saved sign-in ended: this read needs none, so it goes out once more as a guest's.
+                if token() == session { phase = .failed } else { load() }
+                return
+            }
             target = PlayerJourneyProjection.landingTarget(kind: link.kind, envelope: envelope)
             // JLAND-3: a referral reads its modes for the read's own target, not the link's aid / tid.
             var choices: JourneyEnvelope?
