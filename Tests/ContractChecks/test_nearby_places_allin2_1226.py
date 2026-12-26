@@ -114,5 +114,20 @@ class PlacesLayer(unittest.TestCase):
         self.assertNotIn("nearby-runners", read(ADAPTER))
 
 
+class LiveRoute(unittest.TestCase):
+    def test_the_route_map_draws_the_stops_of_the_route(self):
+        page = read(LANE + "OfficialViews.swift")
+        chosen = part(page, "private var routeMap", "private var stats")
+        self.assertIn("if isLive, let liveWalk, liveWalk.drawsLine {", chosen)
+        self.assertIn("liveWalk = walk", part(page, "private func loadLive() async", "private var alongButton"))
+        drawn = read(LANE + "L03RouteStopsMap.swift")
+        self.assertIn("route.line.map", drawn)
+        self.assertNotIn("L03Data", drawn)
+
+    def test_only_the_newest_read_backs_a_request(self):
+        teams = part(read(ADAPTER), "func nearbyTeams(", "func applyToTeam(id: String) async")
+        self.assertIn("if read == nearbyRead {\n            nearbyCoordinator = coordinator", teams)
+
+
 if __name__ == "__main__":
     unittest.main()
