@@ -533,7 +533,9 @@ enum L02NoticeTime {
             if english { clock.locale = Locale(identifier: "en_US") }
             return clock.string(from: date)
         }
-        clock.dateFormat = "yyyy/M/d"
+        // u3-allin5-1226: an English page reads "Mar 4, 2025", not the Chinese 2025/3/4.
+        clock.dateFormat = english ? "MMM d, yyyy" : "yyyy/M/d"
+        if english { clock.locale = Locale(identifier: "en_US") }
         return clock.string(from: date)
     }
 }
