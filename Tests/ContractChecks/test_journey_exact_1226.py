@@ -102,11 +102,12 @@ class SharedPartTests(unittest.TestCase):
         self.assertIn('minHeight: CheinSpace.hit', link)
 
     def test_a_failure_never_feels_like_a_success(self):
-        for page in ('JourneySettleLive', 'JourneySeatsLive', 'JourneyPromo'):
+        for page in ('JourneySettleLive', 'JourneySeatsLive', 'JourneyPromo', 'JourneyReport'):
             text = code(LANE + page + '.swift')
             self.assertIn('.l05Toast($toast, haptic: nil)', text, page)
             self.assertIn('.cheinHaptic(.warning, trigger: warnings)', text, page)
-        self.assertIn('.l05Toast($toast, haptic: isLive ? .warning : .success)', code(LANE + 'JourneyReport.swift'))
+        failed = body(code(LANE + 'JourneyReport.swift'), 'private func sayRefreshFailed() {')
+        self.assertIn('warnings += 1', failed)
         refresh = body(code(LANE + 'JourneyPromo.swift'), 'private func refresh() async {')
         self.assertIn('warnings += 1', refresh)
 

@@ -222,6 +222,19 @@ struct JourneySettleLiveTests {
         #expect(L05SettleTicket.storyText(L05SettleContent()) == CheinCopy(zh: "本局", en: "This run"))
     }
 
+    @Test func theTicketCarriesTheMedalAndTheClosingLine() {
+        let full = L05SettleContent(title: "外滩夜行", rank: 4, medalName: " 外滩守夜人 ", quote: "灯还亮着。")
+        #expect(L05SettleTicket.medalLine(full)?.zh == "外滩守夜人")
+        #expect(L05SettleTicket.quoteLine(full)?.zh == "“灯还亮着。”")
+        #expect(L05SettleTicket.storySpeech(full).zh == "外滩守夜人，我在外滩夜行拿了第 4 名，“灯还亮着。”")
+        // The mini-program cuts the name to 16 characters.
+        #expect(L05SettleTicket.medalLine(L05SettleContent(medalName: String(repeating: "印", count: 20)))?.zh.count == 16)
+        // Neither sent: neither drawn.
+        #expect(L05SettleTicket.medalLine(L05SettleContent(medalName: " ")) == nil)
+        #expect(L05SettleTicket.quoteLine(L05SettleContent()) == nil)
+        #expect(L05SettleTicket.storySpeech(L05SettleContent(title: "外滩夜行")).zh == "外滩夜行")
+    }
+
     @Test func englishPlaceEndings() {
         let cases: [(Int, String)] = [(1, "st"), (2, "nd"), (3, "rd"), (4, "th"), (11, "th"), (12, "th"), (13, "th"),
                                       (21, "st"), (22, "nd"), (23, "rd"), (101, "st"), (111, "th"), (112, "th")]
@@ -276,6 +289,30 @@ struct JourneySettleLiveTests {
         #expect(!JourneySettleLivePage.hasBoard(L05SettleRank()))
         #expect(JourneySettleLivePage.hasBoard(L05SettleRank(tabs: [.everyone], scope: .everyone)))
         #expect(JourneySettleLivePage.hasBoard(L05SettleRank(tabs: [.team], scope: .team)))
+    }
+
+    @Test func theBoardNamesWhatItCountsAndItsWeek() {
+        #expect(L05SettleRankBoard.basisCopy(.stops) == CheinCopy(zh: "完成节点数", en: "Completed stops"))
+        #expect(L05SettleRankBoard.basisCopy(.tasks).zh == "完成任务数")
+        let week = L05SettleRankBoard.windowCopy("2026.12.21 – 2026.12.27", thisYear: 2026)
+        #expect(week == CheinCopy(zh: "12月21日 – 12月27日", en: "Dec 21 – Dec 27"))
+        // A week over the turn of the year names the other one.
+        #expect(L05SettleRankBoard.windowCopy("2026.12.28 – 2027.01.03", thisYear: 2027)?.zh == "2026年12月28日 – 1月3日")
+        #expect(L05SettleRankBoard.windowCopy(nil) == nil)
+        #expect(L05SettleRankBoard.windowCopy(" ") == nil)
+    }
+
+    @Test func theReportsBoards() {
+        let world = L05SettleRank(tabs: [.everyone, .teams], scope: .world, more: [.world])
+        #expect(world.hasPeriod)
+        #expect(!L05SettleRank(tabs: [.everyone, .teams], scope: .teams).hasPeriod)
+        // The settle has no 更多.
+        #expect(L05SettleRank(tabs: [.everyone, .team], scope: .everyone).more.isEmpty)
+        #expect(L05SettleRankBoard.tabCopy(.teams) == CheinCopy(zh: "队伍", en: "Teams"))
+        #expect(L05SettleRankBoard.tabCopy(.world) == CheinCopy(zh: "世界榜", en: "World board"))
+        #expect(L05SettleRankBoard.ownPlaceCopy(2, percent: nil, team: true) == CheinCopy(zh: "我的队伍 · 第 2 名", en: "My team · No. 2"))
+        // A provider that knows only the settle opens nothing of its own.
+        #expect(StubSettle().l05OpenReportRank(JourneySettleAsk(topicID: "4")) == nil)
     }
 
     @Test func periodOnlyForEveryone() {

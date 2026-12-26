@@ -189,6 +189,12 @@ struct JourneyReportPage: View {
     @Environment(\.cheinLang) private var lang
     @State private var covers: [L05Cover] = []
     @State private var toast: CheinCopy?
+    @State private var successes = 0
+    @State private var warnings = 0
+    /// The link of the last live 分享 tap is on its way.
+    @State private var issuing = false
+    /// That link; it lives only as long as the share sheet shows it.
+    @State private var issued: String?
     /// `nodephoto`: the full-screen photo of a stop.
     @State private var photoShown = false
     @State private var walkingLegs: [[JourneyReportPoint]]?
@@ -277,7 +283,7 @@ struct JourneyReportPage: View {
             title: hero != nil && pastHero && !blocked ? titleCopy : pageTitle,
             showsLargeTitle: false,
             overImage: hero != nil && !pastHero,
-            // Live: 分享 in the bar (below) and at the bottom share the server's link; the sample share sheet is not used.
+            // Live: 分享 in the bar and at the bottom issue the run's link on the tap and open the share sheet with it.
             trailing: barAction
         ) {
             ScrollView {
@@ -330,7 +336,7 @@ struct JourneyReportPage: View {
             L05SheetStack(covers: $covers) { cover in
                 switch cover.kind {
                 case "share":
-                    L05ShareSheet { toast = $0 }
+                    shareSheet
                 case "rank", "memory":
                     sheetBody(cover.kind)
                 default:
@@ -339,8 +345,9 @@ struct JourneyReportPage: View {
             }
         }
         .cheinCover(isPresented: $photoShown) { photoViewer }
-        // Live, the toast says only that a refresh failed; the sample page's says a result.
-        .l05Toast($toast, haptic: isLive ? .warning : .success)
+        .l05Toast($toast, haptic: nil)
+        .cheinHaptic(.success, trigger: successes)
+        .cheinHaptic(.warning, trigger: warnings)
         .onAppear {
             rebuildPath()
             ruler.configure(count: stops.count)
@@ -401,6 +408,7 @@ struct JourneyReportPage: View {
             state = JourneyReportFailure.gone.rawValue
             return
         case .failed(let message):
+            live.refusal = JourneyReportFailure.refusal(message)
             state = JourneyReportFailure.state(message)
             return
         case .empty, .loading:
@@ -450,17 +458,52 @@ struct JourneyReportPage: View {
 
     private func refreshNow() async {
         guard let provider, let ask = JourneyReportAsk.from(params), let account = provider.journeyReportAccount else {
-            toast = Self.refreshFailed
+            sayRefreshFailed()
             return
         }
         let head = await provider.journeyReport(ask)
         guard provider.journeyReportAccount == account else { return }
         guard live.applyRefresh(head, account: account), let value = live.report else {
-            toast = Self.refreshFailed
+            sayRefreshFailed()
             return
         }
         state = JourneyReportLiveMapping.state(value)
         await loadParts(provider, ask: ask, report: value, account: account, keepOnFailure: true)
+    }
+
+    private func sayRefreshFailed() {
+        toast = Self.refreshFailed
+        warnings += 1
+    }
+
+    private func said(_ outcome: CheinCopy) {
+        toast = outcome
+        successes += 1
+    }
+
+    /// 分享, live: the link is issued on the tap (one at a time) and goes straight into the sheet.
+    private func shareLive() {
+        guard !issuing, let provider, let asked = report else { return }
+        issuing = true
+        Task { @MainActor in
+            let link = await provider.journeyReportShareLink(asked)
+            issuing = false
+            // Only for the run and account it was asked for.
+            guard let link, let now = report, now.account == asked.account, now.runID == asked.runID else { return }
+            guard !covers.contains(where: { $0.kind == "share" }) else { return }
+            issued = link
+            presentShare()
+        }
+    }
+
+    @ViewBuilder
+    private var shareSheet: some View {
+        if !isLive {
+            L05ShareSheet { said($0) }
+        } else if let issued {
+            L05ShareSheet(name: titleCopy, link: issued) { said($0) }
+                .onDisappear { self.issued = nil }
+        }
     }
 
     private static let refreshFailed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
@@ -492,6 +535,7 @@ struct JourneyReportPage: View {
         if let loaded = live.report, loaded.account != provider?.journeyReportAccount {
             // Nothing of the last account stays open over the page.
             covers.removeAll()
+            issued = nil
             photoShown = false
             live = JourneyReportLiveState(reload: live.reload + 1)
         } else if live.report == nil, state == JourneyReportFailure.signedOut.rawValue, provider?.journeyReportAccount != nil {
@@ -530,7 +574,7 @@ struct JourneyReportPage: View {
         case "gone":
             reportStatus(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "这一局不存在或无权查看", en: "This run doesn't exist or you can't view it"))
         case "no-permission":
-            reportStatus(symbol: "lock", title: CheinCopy(zh: "暂时不能查看", en: "Can't view right now"))
+            reportStatus(symbol: "lock", title: Self.refusalCopy(live.refusal))
         case "error":
             reportStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "战报暂未加载", en: "Recap hasn't loaded"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), busy: true) {
                 if isLive { reloadLive() } else { state = "normal" }
@@ -540,6 +584,11 @@ struct JourneyReportPage: View {
         default:
             EmptyView()
         }
+    }
+
+    /// A refused run: the server's reason in Chinese, the page's own line in English and where no reason came.
+    static func refusalCopy(_ reason: String?) -> CheinCopy {
+        L05ServerLine.copy(reason, or: CheinCopy(zh: "暂时不能查看", en: "Can't view right now"))
     }
 
     private func reportStatus(
@@ -647,16 +696,15 @@ struct JourneyReportPage: View {
                 .accessibilityAddTraits(.isHeader)
             JourneyReportGroup {
                 ForEach(Array(report.nodes.enumerated()), id: \.offset) { index, node in
-                    let photo = JourneyReportLiveMapping.https(node.photoURL)
                     JourneyReportNodeRow(
                         number: index + 1,
-                        name: JourneyReportLiveMapping.copy(node.name) ?? CheinCopy(zh: "第 \(index + 1) 站", en: "Stop \(index + 1)"),
+                        name: JourneyReportLiveMapping.copy(node.name) ?? JourneyReportLiveMapping.stopName(index),
                         kind: JourneyReportLiveMapping.kind(node.assist),
                         score: node.score,
                         photo: JourneyReportLiveMapping.photo(node.photoURL),
                         divider: index > 0,
                         // The full-size viewer loads https photos only.
-                        action: photoAction(photo)
+                        action: photoAction(node, at: index)
                     )
                 }
             }
@@ -664,13 +712,13 @@ struct JourneyReportPage: View {
         }
     }
 
-    private func photoAction(_ photo: String?) -> (() -> Void)? {
-        guard let photo else { return nil }
-        return { presentPhoto(photo) }
+    private func photoAction(_ node: JourneyReportLiveNode, at index: Int) -> (() -> Void)? {
+        guard JourneyReportLiveMapping.https(node.photoURL) != nil else { return nil }
+        return { presentPhoto(index) }
     }
 
-    private func presentPhoto(_ url: String) {
-        live.photo = url
+    private func presentPhoto(_ stop: Int) {
+        live.photo = stop
         photoShown = true
     }
 
@@ -765,10 +813,12 @@ struct JourneyReportPage: View {
     /// 分享 in the bar, as the approved page: the server's link of the shown report, else no button.
     private var barShare: URL? { isLive && !blocked ? report?.shareURL : nil }
 
-    /// The bar's 分享: live a system share, on the sample page its sheet; none over a state without a report.
+    /// The bar's 分享: the share sheet; none over a state without a report.
     private var barAction: L05BarAction? {
         let share = CheinCopy(zh: "分享", en: "Share")
-        if isLive { return barShare.map { L05BarAction(symbol: "square.and.arrow.up", label: share, share: $0) } }
+        if isLive {
+            return barShare == nil ? nil : L05BarAction(symbol: "square.and.arrow.up", label: share, action: shareLive)
+        }
         return blocked ? nil : L05BarAction(symbol: "square.and.arrow.up", label: share, action: presentShare)
     }
 
@@ -783,7 +833,7 @@ struct JourneyReportPage: View {
         L05RptCTA(vertical: typeSize.isAccessibilitySize || inProgress) {
             if inProgress {
                 L05BusyButton(title: CheinCopy(zh: "刷新结果", en: "Refresh results"), kind: .secondary) {
-                    if isLive { refreshLive() } else { toast = CheinCopy(zh: "已是最新结果", en: "Results are up to date") }
+                    if isLive { refreshLive() } else { said(CheinCopy(zh: "已是最新结果", en: "Results are up to date")) }
                 }
             } else if isLive {
                 // batch 28: 结算 opens the live journey-settle of this run (its ids only), once the run has ended.
@@ -793,9 +843,16 @@ struct JourneyReportPage: View {
                     }
                     .buttonStyle(JourneyReportCapsuleStyle(prominent: false))
                 }
-                if let url = report?.shareURL {
-                    ShareLink(item: url) {
-                        Text(CheinCopy(zh: "分享", en: "Share").text(lang))
+                if report?.shareURL != nil {
+                    Button(action: shareLive) {
+                        HStack(spacing: CheinRadius.xs) {
+                            Text(CheinCopy(zh: "分享", en: "Share").text(lang))
+                            if issuing {
+                                ProgressView()
+                                    .controlSize(.small)
+                                    .tint(JourneyReportPalette.onInk)
+                            }
+                        }
                     }
                     .buttonStyle(JourneyReportCapsuleStyle(prominent: true))
                 }
@@ -832,12 +889,13 @@ struct JourneyReportPage: View {
     }
 
     /// `nodephoto` (`cover: true`): the photo on black over the whole screen, 110 px from its top; × closes it.
+    /// Live, the photos of the other stops are a swipe away.
     private var photoViewer: some View {
-        ScrollView {
-            Group {
-                if isLive {
-                    livePhoto
-                } else {
+        Group {
+            if isLive {
+                JourneyReportPhotoPager(photos: JourneyReportLiveMapping.photos(report), start: live.photo ?? 0)
+            } else {
+                JourneyReportPhotoPage {
                     CheinPicture(L05Pic.cover(0), mode: .fit)
                         .aspectRatio(L05RptPhotoRatio.value(L05Pic.cover(0)), contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
@@ -845,11 +903,7 @@ struct JourneyReportPage: View {
                         .accessibilityLabel(Text(CheinCopy(zh: "节点照片", en: "Stop photo").text(lang)))
                 }
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.hit + CheinRadius.s)
-            .padding(.bottom, CheinSpace.titleToContent)
         }
-        .scrollBounceBehavior(.basedOnSize)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(JourneyReportPalette.ground.ignoresSafeArea())
     }
@@ -886,32 +940,6 @@ struct JourneyReportPage: View {
             ForEach(Array(L05Memories.beats.enumerated()), id: \.offset) { index, beat in
                 memoryRow(beat)
                     .l05RptStagger(index)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var livePhoto: some View {
-        if let photo = live.photo, let url = URL(string: photo) {
-            AsyncImage(url: url) { phase in
-                switch phase {
-                case .success(let image):
-                    image.resizable().aspectRatio(contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
-                        .accessibilityElement()
-                        .accessibilityLabel(Text(CheinCopy(zh: "节点照片", en: "Stop photo").text(lang)))
-                case .failure:
-                    L05Text(copy: CheinCopy(zh: "照片加载失败", en: "Couldn't load the photo"), style: .footnote, color: CheinColor.textSecondary, align: .center)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
-                case .empty:
-                    ProgressView()
-                        .tint(CheinColor.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
-                @unknown default:
-                    ProgressView()
-                        .tint(CheinColor.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
-                }
             }
         }
     }
@@ -1032,6 +1060,84 @@ struct JourneyReportPage: View {
     }
 }
 
+/// One page of the photo viewer: the picture 110 px from the top, scrolled only when it is taller than the screen.
+private struct JourneyReportPhotoPage<Picture: View>: View {
+    @ViewBuilder var picture: () -> Picture
+
+    var body: some View {
+        ScrollView {
+            picture()
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.hit + CheinRadius.s)
+                .padding(.bottom, CheinSpace.titleToContent)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+}
+
+/// The stop photos of a live report: opens on the tapped stop, the others by swiping sideways.
+private struct JourneyReportPhotoPager: View {
+    let photos: [JourneyReportStopPhoto]
+    @State private var shown: Int
+    @Environment(\.cheinLang) private var lang
+
+    init(photos: [JourneyReportStopPhoto], start: Int) {
+        self.photos = photos
+        _shown = State(initialValue: start)
+    }
+
+    var body: some View {
+        TabView(selection: $shown) {
+            ForEach(photos) { photo in
+                JourneyReportPhotoPage { picture(photo) }
+                    .tag(photo.id)
+            }
+        }
+        .journeyReportPaged()
+    }
+
+    private func picture(_ photo: JourneyReportStopPhoto) -> some View {
+        AsyncImage(url: photo.url) { phase in
+            switch phase {
+            case .success(let image):
+                image.resizable().aspectRatio(contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
+                    .accessibilityElement()
+                    .accessibilityLabel(Text(Self.label(photo).text(lang)))
+            case .failure:
+                L05Text(copy: CheinCopy(zh: "照片加载失败", en: "Couldn't load the photo"), style: .footnote, color: CheinColor.textSecondary, align: .center)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
+            case .empty:
+                waiting
+            @unknown default:
+                waiting
+            }
+        }
+    }
+
+    private var waiting: some View {
+        ProgressView()
+            .tint(CheinColor.textPrimary)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
+    }
+
+    static func label(_ photo: JourneyReportStopPhoto) -> CheinCopy {
+        CheinCopy(zh: photo.name.zh + "，节点照片", en: photo.name.en + ", stop photo")
+    }
+}
+
+private extension View {
+    /// Sideways pages without dots; the page style is iOS only (the package also builds for macOS).
+    @ViewBuilder
+    func journeyReportPaged() -> some View {
+        #if os(iOS)
+        tabViewStyle(.page(indexDisplayMode: .never))
+        #else
+        self
+        #endif
+    }
+}
+
 /// `nodephoto` shows the whole picture at its own aspect (`width:100%`, natural height).
 enum L05RptPhotoRatio {
     static func value(_ path: String) -> CGFloat {
@@ -1062,8 +1168,10 @@ struct JourneyReportLiveState: Equatable {
     var play: JourneyReportLivePlay?
     var extras: JourneyReportExtras?
     var memory: Memory = .loading
-    /// The stop photo the photo sheet shows.
-    var photo: String?
+    /// The stop (its place in the report) whose photo the viewer opens on.
+    var photo: Int?
+    /// Why the server refused the run, in its own Chinese words; nil without a reason.
+    var refusal: String?
 
     struct LoadKey: Hashable {
         var ask: JourneyReportAsk?
@@ -1113,11 +1221,11 @@ struct JourneyReportSkeleton: View {
     }
 }
 
-/// 榜单 of the live report: the board journey-settle shows for the same run (`L05SettleRankBoard`, the same reads).
+/// 榜单 of the live report: the board of journey-settle (`L05SettleRankBoard`) with the report's own tabs and 更多.
 private struct JourneyReportLiveRank: View {
     let provider: any L05JourneySettleData
     let ask: JourneySettleAsk
-    @State private var run: (any L05SettleRun)?
+    @State private var run: (any L05RankRun)?
     @State private var opened = false
     @Environment(\.cheinLang) private var lang
 
@@ -1148,7 +1256,7 @@ private struct JourneyReportLiveRank: View {
         .onAppear {
             guard !opened else { return }
             opened = true
-            run = provider.l05OpenSettle(ask)
+            run = provider.l05OpenReportRank(ask)
             run?.l05Load()
         }
         .onChange(of: live) { _, now in

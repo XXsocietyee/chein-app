@@ -98,13 +98,15 @@ public struct L05SettleContent: Sendable, Equatable {
     /// The route's finish medal (https only) and its name; nil keeps the seal.
     public var medalURL: String?
     public var medalName: String?
+    /// The closing line of the route's story (the server sends it only after a pass); the ticket's quote.
+    public var quote: String?
     /// A share link can be issued for this run (the link itself comes only on tap).
     public var canShare: Bool
 
     public init(title: String? = nil, result: L05SettleResult? = nil, dateText: String? = nil, score: Int? = nil,
                 nodesText: String? = nil, rank: Int? = nil, assistedCount: Int = 0, flawless: Bool = false,
                 start: L05SettleStart? = nil, coverURL: String? = nil, canShare: Bool = false,
-                medalURL: String? = nil, medalName: String? = nil) {
+                medalURL: String? = nil, medalName: String? = nil, quote: String? = nil) {
         self.title = title
         self.result = result
         self.dateText = dateText
@@ -118,6 +120,7 @@ public struct L05SettleContent: Sendable, Equatable {
         self.canShare = canShare
         self.medalURL = medalURL
         self.medalName = medalName
+        self.quote = quote
     }
 }
 
@@ -146,6 +149,10 @@ public enum L05SettleRankKind: String, Sendable, Equatable {
     case everyone
     /// 队内: the members of the viewer's team.
     case team
+    /// 队伍: the teams of this route or event against each other (the report only, where the server has team rows).
+    case teams
+    /// 世界榜, under 更多 (the report only).
+    case world
 }
 
 public enum L05SettleRankPeriod: String, Sendable, Equatable, CaseIterable {
@@ -184,27 +191,47 @@ public enum L05SettleRankPhase: Sendable, Equatable {
     case ready([L05SettleRankEntry])
 }
 
+/// What the numbers of a board count.
+public enum L05SettleRankBasis: String, Sendable, Equatable {
+    /// 完成节点数.
+    case stops
+    /// 完成任务数.
+    case tasks
+    /// 全队完成任务.
+    case teamTasks
+}
+
 public struct L05SettleRank: Sendable, Equatable {
     public var tabs: [L05SettleRankKind]
+    /// The boards under 更多. Empty on the settle, which has 全体 and 队内 only.
+    public var more: [L05SettleRankKind]
     public var scope: L05SettleRankKind?
     public var period: L05SettleRankPeriod
     public var phase: L05SettleRankPhase
     /// My own place and 前 N% as the server counts them, also when my row is not among the ones it sent.
     public var myPlace: Int?
     public var topPercent: Int?
+    /// What the score counts, only when the server names it.
+    public var basis: L05SettleRankBasis?
+    /// The week of a 本周 board as the server set it, "2026.12.21 – 2026.12.27"; nil for 累计.
+    public var windowText: String?
 
     public init(tabs: [L05SettleRankKind] = [], scope: L05SettleRankKind? = nil, period: L05SettleRankPeriod = .all,
-                phase: L05SettleRankPhase = .loading, myPlace: Int? = nil, topPercent: Int? = nil) {
+                phase: L05SettleRankPhase = .loading, myPlace: Int? = nil, topPercent: Int? = nil,
+                basis: L05SettleRankBasis? = nil, windowText: String? = nil, more: [L05SettleRankKind] = []) {
         self.tabs = tabs
+        self.more = more
         self.scope = scope
         self.period = period
         self.phase = phase
         self.myPlace = myPlace
         self.topPercent = topPercent
+        self.basis = basis
+        self.windowText = windowText
     }
 
-    /// 累计 / 本周 apply to 全体 only (the server has no period for a team board).
-    public var hasPeriod: Bool { scope == .everyone }
+    /// 累计 / 本周 apply to 全体 and 世界榜 (the server has no period for a team board).
+    public var hasPeriod: Bool { scope == .everyone || scope == .world }
 }
 
 // MARK: - Rating
@@ -260,21 +287,25 @@ public enum L05SettleRate: Sendable, Equatable {
 
 // MARK: - Provider
 
-/// One opened settle. The app's adapter wraps the older model; the page reads these values in its body, so it
-/// redraws whenever the model changes (Observation).
-@MainActor public protocol L05SettleRun: AnyObject {
+/// The boards of one run: what 榜单 of the report and 排行榜 of the settle read.
+@MainActor public protocol L05RankRun: AnyObject {
     var l05Live: L05SettleLive { get }
     var l05Rank: L05SettleRank { get }
-    var l05Rate: L05SettleRate { get }
     /// The sign-in sheet is open. The page reads the run again once it closes.
     var l05SignInShown: Bool { get }
     /// Reads the run (again).
     func l05Load()
-    /// Opens sign-in with 登录后查看结算.
+    /// Opens sign-in with the page's reason.
     func l05SignIn()
     func l05LoadRank()
     func l05SelectRankScope(_ kind: L05SettleRankKind)
     func l05SelectRankPeriod(_ period: L05SettleRankPeriod)
+}
+
+/// One opened settle. The app's adapter wraps the older model; the page reads these values in its body, so it
+/// redraws whenever the model changes (Observation).
+@MainActor public protocol L05SettleRun: L05RankRun {
+    var l05Rate: L05SettleRate { get }
     /// Reads the board again and returns once the answer is in (pull to refresh): whether it came back.
     func l05RefreshRank() async -> L05SettleRefresh
     /// Sends the rating. Only from the player's tap on 提交.
@@ -287,6 +318,8 @@ public enum L05SettleRate: Sendable, Equatable {
 @MainActor public protocol L05JourneySettleData: AnyObject {
     /// Opens the settle of one run. Nil only when this build cannot read runs.
     func l05OpenSettle(_ ask: JourneySettleAsk) -> (any L05SettleRun)?
+    /// Opens 榜单 of the report for one run: 全体 · 队内 · 队伍, and 世界榜 under 更多 (MP report `rank-board`).
+    func l05OpenReportRank(_ ask: JourneySettleAsk) -> (any L05RankRun)?
     /// This build can read runs, seats and invitations at all. Outside the China market it cannot, and no retry helps.
     var l05ReadsRuns: Bool { get }
     /// Changes on a real sign-out or another account (read in the page's body, Observation): the open page then
@@ -300,6 +333,12 @@ public enum L05SettleRate: Sendable, Equatable {
 public extension L05JourneySettleData {
     /// Samples and test doubles always can.
     var l05ReadsRuns: Bool { true }
+
+    /// Samples and test doubles show the settle's boards.
+    func l05OpenReportRank(_ ask: JourneySettleAsk) -> (any L05RankRun)? {
+        guard let run = l05OpenSettle(ask) else { return nil }
+        return run
+    }
 }
 
 /// How a pull to refresh of the board ended.

@@ -58,6 +58,17 @@ import L05Journey
         })
     }
 
+    /// The report's own model: the boards the settle leaves out (队伍, 世界榜) with the same reads and guards.
+    func l05OpenReportRank(_ ask: JourneySettleAsk) -> (any L05RankRun)? {
+        guard let session, let source = journeySource() else { return nil }
+        let model = PlayerJourneyReportModel(scope: Self.scope(ask), source: source, token: { [weak session] in session?.token })
+        return L05ReportRankLive(model: model, expire: { [weak session] in
+            // The model says only that the server refused this sign-in: it ends here as elsewhere, so 登录 can sign in again.
+            guard let session, let credential = session.token else { return }
+            session.expireIfMatching(error: APIError.unauthorized, stamp: session.sessionRevision, credential: credential)
+        })
+    }
+
     /// `NativeSessionLinkIntake`, when the account id changes. `held` is `session.expiredPages.isHeld` (as
     /// `CheinDataL19CityPetLive` reads it): an expired sign-in keeps the page and its draft; the same person signing in
     /// again reads the run again with the draft kept; only a real sign-out or another account clears the page.
@@ -161,6 +172,40 @@ import L05Journey
     }
 }
 
+/// 榜单 of one report: the older report model, read as the board's values (Observation, as `L05SettleRunLive`).
+@MainActor final class L05ReportRankLive: L05RankRun {
+    private let model: PlayerJourneyReportModel
+    private let expire: () -> Void
+
+    init(model: PlayerJourneyReportModel, expire: @escaping () -> Void) {
+        self.model = model
+        self.expire = expire
+    }
+
+    var l05Live: L05SettleLive { L05SettleMapping.live(model.phase) }
+    var l05Rank: L05SettleRank { L05SettleMapping.rank(model.rank) }
+    var l05SignInShown: Bool { PlayerJourneySignInBridge.shared.presented }
+
+    func l05Load() { model.load() }
+
+    func l05SignIn() {
+        expire()
+        PlayerJourneySignInBridge.shared.request(reason: appLocalized("mp.report.auth", locale: L05AppSentence.locale))
+    }
+
+    func l05LoadRank() { model.loadRank() }
+
+    func l05SelectRankScope(_ kind: L05SettleRankKind) {
+        let boards = model.rank.tabs + model.rank.more
+        guard let scope = boards.first(where: { L05SettleMapping.kind($0.kind) == kind }) else { return }
+        model.selectRankScope(scope)
+    }
+
+    func l05SelectRankPeriod(_ period: L05SettleRankPeriod) {
+        model.selectRankPeriod(period == .week ? .week : .all)
+    }
+}
+
 /// The older journey models write their own sentences from the catalog in the phone's language, while the native pages
 /// follow the language chosen in the app. This finds the catalog sentence again and says it in the page's language; a
 /// sentence of the server is never touched. Shared by journey-landing, journey-seats and journey-settle.
@@ -199,6 +244,18 @@ enum L05SettleMapping {
         }
     }
 
+    /// The report's phase for its board: a run that can be read has one, whatever its result.
+    static func live(_ phase: JourneyReportPhase) -> L05SettleLive {
+        switch phase {
+        case .loading: return .loading
+        case .missing: return .missing
+        case .auth: return .signedOut
+        case .gone, .denied: return .gone
+        case .failed: return .failed
+        case .ready: return .ready(L05SettleContent())
+        }
+    }
+
     static func content(_ report: JourneyReport, topicName: String?, canShare: Bool) -> L05SettleContent {
         let result: L05SettleResult?
         switch report.result {
@@ -220,7 +277,8 @@ enum L05SettleMapping {
             title: topicName, result: result, dateText: report.dateLabel, score: report.score, nodesText: report.nodesText,
             rank: rank, assistedCount: report.showsAssistedCount ? report.assistedCount : 0, flawless: report.flawless,
             start: report.showsStartMode ? start : nil, coverURL: report.coverURL, canShare: canShare,
-            medalURL: report.medalImageURL, medalName: report.medalName
+            medalURL: report.medalImageURL, medalName: report.medalName,
+            quote: report.endingQuote.flatMap { PostGameRunReport.shareQuote($0) }
         )
     }
 
@@ -228,7 +286,10 @@ enum L05SettleMapping {
         switch kind {
         case .quest: .everyone
         case .team: .team
-        case .teams, .city, .country, .world, .club: nil
+        case .teams: .teams
+        case .world: .world
+        // Their codes come only with a link, and no page of the mini-program or the app sends them.
+        case .city, .country, .club: nil
         }
     }
 
@@ -237,6 +298,8 @@ enum L05SettleMapping {
         let phase: L05SettleRankPhase
         var mine: Int?
         var percent: Int?
+        var basis: L05SettleRankBasis?
+        var window: String?
         switch state.phase {
         case .loading: phase = .loading
         case .failed(let message):
@@ -249,10 +312,21 @@ enum L05SettleMapping {
             phase = rows.isEmpty ? .empty : .ready(rows)
             mine = board.heroRank
             percent = board.topPercent
+            basis = board.basis.map(Self.basis)
+            window = board.windowText
         }
+        let more = state.more.compactMap { kind($0.kind) }
         return L05SettleRank(tabs: tabs, scope: state.scope.flatMap { kind($0.kind) },
                              period: state.period == .week ? .week : .all, phase: phase,
-                             myPlace: mine, topPercent: percent)
+                             myPlace: mine, topPercent: percent, basis: basis, windowText: window, more: more)
+    }
+
+    static func basis(_ basis: JourneyRankBoard.Basis) -> L05SettleRankBasis {
+        switch basis {
+        case .completedNodes: .stops
+        case .completedTasks: .tasks
+        case .wholeTeam: .teamTasks
+        }
     }
 
     static func entry(_ row: JourneyRankEntry) -> L05SettleRankEntry {

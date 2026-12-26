@@ -70,9 +70,26 @@ public enum JourneyReportFailure: String, Sendable, CaseIterable {
     /// This build cannot read runs (outside the China market): no retry.
     case unavailable = "unavailable"
 
+    /// A refused run with the server's sentence behind its state. Only a Chinese sentence travels: a code or an empty
+    /// answer leaves the page's own line.
+    public static func refused(_ sentence: String?) -> String {
+        guard let line = L05ServerLine.chinese(sentence) else { return noPermission.rawValue }
+        return noPermission.rawValue + separator + line
+    }
+
+    /// The server's sentence of `refused(_:)`; nil for every other message.
+    public static func refusal(_ message: String) -> String? {
+        let head = noPermission.rawValue + separator
+        guard message.hasPrefix(head) else { return nil }
+        return String(message.dropFirst(head.count))
+    }
+
+    private static let separator = ":"
+
     /// Unknown messages read as `error`.
     public static func state(_ message: String) -> String {
-        (JourneyReportFailure(rawValue: message) ?? .error).rawValue
+        if refusal(message) != nil { return noPermission.rawValue }
+        return (JourneyReportFailure(rawValue: message) ?? .error).rawValue
     }
 }
 
@@ -292,14 +309,28 @@ public struct JourneyReportLiveNearby: Sendable, Equatable {
 
     /// One nearby route, or nil (feature off, nothing open, failed). Called only for a finished run.
     func journeyReportNearby(_ ask: JourneyReportAsk, report: JourneyReportLive, play: JourneyReportLivePlay?) async -> JourneyReportLiveNearby?
+
+    /// The link 分享 hands over, issued on the player's tap (it carries a referral token, as the settle's); the public
+    /// topic link when none can be issued. Nil when the report has no link or the account changed meanwhile.
+    func journeyReportShareLink(_ report: JourneyReportLive) async -> String?
 }
 
 public extension JourneyReportData {
     /// A provider whose account never changes while a page is open (samples, tests).
     var journeyReportAccountEpoch: Int { 0 }
+
+    /// Samples and tests issue nothing: the report's own public link.
+    func journeyReportShareLink(_ report: JourneyReportLive) async -> String? { report.shareURL?.absoluteString }
 }
 
 // MARK: - Mapping (live values → the page's own models)
+
+/// One photo of the full-screen viewer; `id` is the stop's place in the report (two stops may share one picture).
+struct JourneyReportStopPhoto: Identifiable, Equatable {
+    let id: Int
+    let name: CheinCopy
+    let url: URL
+}
 
 enum JourneyReportLiveMapping {
     static func text(_ raw: String?) -> String? {
@@ -326,6 +357,19 @@ enum JourneyReportLiveMapping {
         }
         #endif
         return https(raw)
+    }
+
+    /// The stops of the run whose photo the viewer can open, in the report's order (MP `previewNodePhoto`: the photo
+    /// tapped, then the others by swiping). A row opens the viewer only where its stop is in here.
+    static func photos(_ report: JourneyReportLive?) -> [JourneyReportStopPhoto] {
+        (report?.nodes ?? []).enumerated().compactMap { index, node in
+            guard let raw = https(node.photoURL), let url = URL(string: raw) else { return nil }
+            return JourneyReportStopPhoto(id: index, name: copy(node.name) ?? stopName(index), url: url)
+        }
+    }
+
+    static func stopName(_ index: Int) -> CheinCopy {
+        CheinCopy(zh: "第 \(index + 1) 站", en: "Stop \(index + 1)")
     }
 
     #if DEBUG

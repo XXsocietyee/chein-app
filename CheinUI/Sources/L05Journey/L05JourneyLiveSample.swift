@@ -427,7 +427,8 @@ import Observation
 
     private static let content = L05SettleContent(
         title: "外滩夜行", result: .cleared, dateText: "12月23日", score: 860, nodesText: "6/6", rank: 4,
-        assistedCount: 1, flawless: false, start: nil, coverURL: nil, canShare: true
+        assistedCount: 1, flawless: false, start: nil, coverURL: nil, canShare: true,
+        medalName: "外滩守夜人", quote: "钟声落下，灯还亮着。"
     )
 
     private static func board(_ kind: L05SettleRankKind) -> [L05SettleRankEntry] {
@@ -459,6 +460,8 @@ import Observation
         Task { @MainActor in
             await L05LiveSample.late()
             l05Rank.phase = .ready(Self.board(scope))
+            l05Rank.basis = scope == .team ? .tasks : .stops
+            l05Rank.windowText = scope == .everyone && l05Rank.period == .week ? "2026.12.21 – 2026.12.27" : nil
         }
     }
 

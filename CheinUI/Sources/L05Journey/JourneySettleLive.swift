@@ -793,9 +793,9 @@ struct JourneySettleLivePage: View {
             .padding(.horizontal, CheinSpace.side)
             Group {
                 if shareTab == 1 {
-                    L05SettleTicket(content: content, cover: cover, story: true)
+                    L05SettleTicket(content: content, cover: cover, medal: medal, story: true)
                 } else {
-                    L05SettleTicket(content: content, cover: cover, story: false)
+                    L05SettleTicket(content: content, cover: cover, medal: medal, story: false)
                 }
             }
             .padding(.vertical, CheinSpace.side)
@@ -805,7 +805,7 @@ struct JourneySettleLivePage: View {
     }
 
     private func ticket(_ content: L05SettleContent) -> some View {
-        L05SettleTicket(content: content, cover: cover, story: shareTab == 1)
+        L05SettleTicket(content: content, cover: cover, medal: medal, story: shareTab == 1)
             .environment(\.cheinLang, lang)
     }
 
@@ -998,11 +998,14 @@ private struct L05SettleShareTargets: View {
     }
 }
 
-/// `§ticket` with live values: the cover (left out when none), ADMIT ONE, the title, place · score · day.
+/// `§ticket` with live values: the cover (left out when none), ADMIT ONE, the title, the finish medal and the closing
+/// line of the route (MP share-card.js), place · score · day.
 /// Story: the cover with 我在…拿了第 N 名 (only with a place). The same view is saved and shared.
 struct L05SettleTicket: View {
     let content: L05SettleContent
     let cover: Image?
+    /// The finish medal once its picture is in; its name stands alone until then.
+    let medal: Image?
     let story: Bool
     @Environment(\.cheinLang) private var lang
 
@@ -1020,6 +1023,45 @@ struct L05SettleTicket: View {
         return items
     }
 
+    /// MP share-card.js `cardLines`: the medal's name, cut to 16 characters.
+    static func medalLine(_ content: L05SettleContent) -> CheinCopy? {
+        guard let name = JourneyReportLiveMapping.text(content.medalName) else { return nil }
+        let line = String(name.prefix(16))
+        return CheinCopy(zh: line, en: line)
+    }
+
+    /// “…”: the closing line as the server wrote it, in both languages.
+    static func quoteLine(_ content: L05SettleContent) -> CheinCopy? {
+        JourneyReportLiveMapping.text(content.quote).map { CheinCopy(zh: "“\($0)”", en: "“\($0)”") }
+    }
+
+    @ViewBuilder
+    private func medalRow(_ color: Color) -> some View {
+        let name = Self.medalLine(content)
+        if medal != nil || name != nil {
+            HStack(spacing: CheinRadius.xs) {
+                if let medal {
+                    medal
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: CheinSpace.hit, height: CheinSpace.hit)
+                        .accessibilityHidden(true)
+                }
+                if let name {
+                    L05Text(copy: name, style: .footnote, weight: .semibold, color: color)
+                }
+            }
+            .padding(.vertical, CheinRadius.xs / 2)
+        }
+    }
+
+    @ViewBuilder
+    private func quoteRow(_ color: Color) -> some View {
+        if let quote = Self.quoteLine(content) {
+            L05Text(copy: quote, style: .footnote, color: color)
+        }
+    }
+
     private var postTicket: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let cover {
@@ -1034,6 +1076,8 @@ struct L05SettleTicket: View {
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                 L05Text(copy: CheinCopy(zh: "ADMIT ONE · 城瘾", en: "ADMIT ONE · Chein"), style: .caption, color: CheinColor.primaryText.opacity(0.5))
                 L05Text(copy: title, style: .title3, weight: .heavy, color: CheinColor.primaryText)
+                medalRow(CheinColor.primaryText)
+                quoteRow(CheinColor.primaryText.opacity(0.7))
                 if !facts.isEmpty {
                     HStack {
                         ForEach(Array(facts.enumerated()), id: \.offset) { index, fact in
@@ -1063,6 +1107,11 @@ struct L05SettleTicket: View {
         return CheinCopy(zh: "我在\(title.zh)拿了第 \(rank) 名", en: "I got No. \(rank) in \(title.en)")
     }
 
+    static func storySpeech(_ content: L05SettleContent) -> CheinCopy {
+        let lines = [medalLine(content), storyText(content), quoteLine(content)].compactMap { $0 }
+        return CheinCopy(zh: lines.map(\.zh).joined(separator: "，"), en: lines.map(\.en).joined(separator: ", "))
+    }
+
     private var storyTicket: some View {
         ZStack(alignment: .bottomLeading) {
             if let cover {
@@ -1074,11 +1123,15 @@ struct L05SettleTicket: View {
                 CheinColor.surface
             }
             // Without a place the title stands there, so the saved or shared picture is never an empty card.
-            L05Text(copy: Self.storyText(content), style: .title3, weight: .heavy)
-                // The card is a picture of a fixed size: above this a longer route name ran out of it.
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                .shadow(color: CheinColor.settingsGround, radius: CheinRadius.xs, y: 2)
-                .padding(CheinSpace.side)
+            VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                medalRow(CheinColor.textPrimary)
+                L05Text(copy: Self.storyText(content), style: .title3, weight: .heavy)
+                quoteRow(CheinColor.textPrimary)
+            }
+            // The card is a picture of a fixed size: above this a longer route name ran out of it.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .shadow(color: CheinColor.settingsGround, radius: CheinRadius.xs, y: 2)
+            .padding(CheinSpace.side)
         }
         .frame(
             width: CheinSpace.rowHeight * 3 + CheinSpace.sectionTop + CheinRadius.xs / 2,
@@ -1087,12 +1140,12 @@ struct L05SettleTicket: View {
         .clipShape(CheinRadius.continuous(CheinRadius.m))
         .shadow(color: CheinColor.settingsGround.opacity(0.5), radius: CheinSpace.side + CheinRadius.xs / 2, y: CheinSpace.side + CheinRadius.xs / 2)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(Self.storyText(content).text(lang)))
+        .accessibilityLabel(Text(Self.storySpeech(content).text(lang)))
     }
 }
 
-/// RJ.rankBoard with live rows: 全体 / 队内 tabs (only the tabs the run has), 累计 / 本周 for 全体 in the tab bar's
-/// menu, podium 2 · 1 · 3 when three places are known, the rows after them, and my own row pinned below.
+/// RJ.rankBoard with live rows: 全体 / 队内 tabs (only the tabs the run has; the report adds 队伍 and 更多), 累计 / 本周 in
+/// the head's menu, what the score counts, podium 2 · 1 · 3 when three places are known, the rows after them, and my own row pinned below.
 struct L05SettleRankBoard: View {
     let rank: L05SettleRank
     /// The last board of this tab and period, shown while it is read again.
@@ -1108,20 +1161,29 @@ struct L05SettleRankBoard: View {
         return kept
     }
 
+    private var inMore: Bool { rank.scope.map { rank.more.contains($0) } ?? false }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if rank.tabs.count > 1 {
+            // Also over a board of 更多: the one tab is then the way back to 全体.
+            if rank.tabs.count > 1 || (inMore && !rank.tabs.isEmpty) {
                 L05RptTabs(titles: rank.tabs.map(Self.tabCopy), index: Binding(
-                    get: { rank.scope.flatMap { rank.tabs.firstIndex(of: $0) } ?? 0 },
+                    // A board of 更多 is none of the tabs.
+                    get: { rank.scope.flatMap { rank.tabs.firstIndex(of: $0) } ?? (inMore ? -1 : 0) },
                     set: { index in if rank.tabs.indices.contains(index) { onScope(rank.tabs[index]) } }
                 ))
                 .padding(.horizontal, CheinSpace.side)
             }
-            if rank.hasPeriod {
-                periodMenu
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+            if rank.hasPeriod || !rank.more.isEmpty {
+                HStack(spacing: CheinSpace.side) {
+                    if !rank.more.isEmpty { moreMenu }
+                    Spacer(minLength: 0)
+                    if rank.hasPeriod { periodMenu }
+                }
+                .padding(.leading, CheinSpace.side)
             }
             if let place = rank.myPlace, place > 0, entries?.isEmpty == false { ownPlace(place) }
+            if entries?.isEmpty == false { headRow }
             if let entries {
                 if entries.isEmpty {
                     emptyState
@@ -1150,9 +1212,11 @@ struct L05SettleRankBoard: View {
     }
 
     /// 我 · 第 57 名 · 前 12%: also for a player below the rows the server sends.
-    static func ownPlaceCopy(_ place: Int, percent: Int?) -> CheinCopy {
-        var zh = "我 · 第 \(place) 名"
-        var en = "Me · No. \(place)"
+    /// 队伍 ranks teams: the place is the one of my team.
+    static func ownPlaceCopy(_ place: Int, percent: Int?, team: Bool = false) -> CheinCopy {
+        let who = mineCopy(team: team)
+        var zh = "\(who.zh) · 第 \(place) 名"
+        var en = "\(who.en) · No. \(place)"
         if let percent, (1...100).contains(percent) {
             zh += " · 前 \(percent)%"
             en += " · Top \(percent)%"
@@ -1160,18 +1224,53 @@ struct L05SettleRankBoard: View {
         return CheinCopy(zh: zh, en: en)
     }
 
+    static func mineCopy(team: Bool) -> CheinCopy {
+        team ? CheinCopy(zh: "我的队伍", en: "My team") : CheinCopy(zh: "我", en: "Me")
+    }
+
     private func ownPlace(_ place: Int) -> some View {
-        L05Text(copy: Self.ownPlaceCopy(place, percent: rank.topPercent), style: .subhead, weight: .semibold)
+        L05Text(copy: Self.ownPlaceCopy(place, percent: rank.topPercent, team: rank.scope == .teams), style: .subhead, weight: .semibold)
             .monospacedDigit()
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, CheinSpace.side)
             .padding(.vertical, CheinRadius.xs)
     }
 
+    /// 完成节点数 · 12月21日 – 12月27日 over the rows (MP rank-board `rb-row--head`), each half only when the server sent it.
+    @ViewBuilder
+    private var headRow: some View {
+        let parts = [rank.basis.map(Self.basisCopy), Self.windowCopy(rank.windowText)].compactMap { $0 }
+        if !parts.isEmpty {
+            let line = CheinCopy(zh: parts.map(\.zh).joined(separator: " · "), en: parts.map(\.en).joined(separator: " · "))
+            L05Text(copy: line, style: .caption, color: CheinColor.textSecondary)
+                .monospacedDigit()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, CheinRadius.xs / 2)
+        }
+    }
+
+    static func basisCopy(_ basis: L05SettleRankBasis) -> CheinCopy {
+        switch basis {
+        case .stops: CheinCopy(zh: "完成节点数", en: "Completed stops")
+        case .tasks: CheinCopy(zh: "完成任务数", en: "Completed tasks")
+        case .teamTasks: CheinCopy(zh: "全队完成任务", en: "Team tasks completed")
+        }
+    }
+
+    /// The server's week, each day as the pages write it; any other text stays as it is.
+    static func windowCopy(_ raw: String?, thisYear: Int = L05Day.currentYear) -> CheinCopy? {
+        guard let text = JourneyReportLiveMapping.text(raw) else { return nil }
+        let days = text.components(separatedBy: " – ").compactMap { L05Day.copy($0, thisYear: thisYear) }
+        return CheinCopy(zh: days.map(\.zh).joined(separator: " – "), en: days.map(\.en).joined(separator: " – "))
+    }
+
     static func tabCopy(_ kind: L05SettleRankKind) -> CheinCopy {
         switch kind {
         case .everyone: CheinCopy(zh: "全体", en: "Everyone")
         case .team: CheinCopy(zh: "队内", en: "In team")
+        case .teams: CheinCopy(zh: "队伍", en: "Teams")
+        case .world: CheinCopy(zh: "世界榜", en: "World board")
         }
     }
 
@@ -1180,6 +1279,42 @@ struct L05SettleRankBoard: View {
         case .all: CheinCopy(zh: "累计", en: "All time")
         case .week: CheinCopy(zh: "本周", en: "This week")
         }
+    }
+
+    /// 更多 (MP rank-board `rb-more`), named after its board while one of them is shown.
+    private var moreMenu: some View {
+        let shown: CheinCopy = inMore ? rank.scope.map(Self.tabCopy) ?? Self.moreCopy : Self.moreCopy
+        return Menu {
+            ForEach(rank.more, id: \.self) { kind in
+                Button {
+                    onScope(kind)
+                } label: {
+                    if kind == rank.scope {
+                        Label(Self.tabCopy(kind).text(lang), systemImage: "checkmark")
+                    } else {
+                        Text(Self.tabCopy(kind).text(lang))
+                    }
+                }
+            }
+        } label: {
+            menuLabel(shown)
+        }
+        .accessibilityLabel(Text(CheinCopy(zh: "更多榜单", en: "More boards").text(lang)))
+        .accessibilityValue(Text(inMore ? shown.text(lang) : ""))
+    }
+
+    private static let moreCopy = CheinCopy(zh: "更多", en: "More")
+
+    private func menuLabel(_ copy: CheinCopy) -> some View {
+        HStack(spacing: CheinRadius.xs / 2) {
+            L05Text(copy: copy, style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
+            Image(systemName: "chevron.down")
+                .font(.chein(.caption, weight: .semibold))
+                .foregroundStyle(CheinColor.textSecondary)
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: CheinSpace.hit)
+        .contentShape(Rectangle())
     }
 
     /// What the old board offered and the approved page has no control for: a menu in the board's head.
@@ -1197,15 +1332,7 @@ struct L05SettleRankBoard: View {
                 }
             }
         } label: {
-            HStack(spacing: CheinRadius.xs / 2) {
-                L05Text(copy: Self.periodCopy(rank.period), style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
-                Image(systemName: "chevron.down")
-                    .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .accessibilityHidden(true)
-            }
-            .frame(minHeight: CheinSpace.hit)
-            .contentShape(Rectangle())
+            menuLabel(Self.periodCopy(rank.period))
         }
         .accessibilityLabel(Text(CheinCopy(zh: "榜单时段", en: "Leaderboard period").text(lang)))
         .accessibilityValue(Text(Self.periodCopy(rank.period).text(lang)))
@@ -1277,7 +1404,7 @@ struct L05SettleRankBoard: View {
 
     private func name(_ entry: L05SettleRankEntry) -> CheinCopy {
         if let name = JourneyReportLiveMapping.text(entry.name) { return CheinCopy(zh: name, en: name) }
-        return CheinCopy(zh: "玩家", en: "Player")
+        return rank.scope == .teams ? CheinCopy(zh: "队伍", en: "Team") : CheinCopy(zh: "玩家", en: "Player")
     }
 
     private func speech(_ entry: L05SettleRankEntry) -> String {
@@ -1286,6 +1413,12 @@ struct L05SettleRankBoard: View {
             return lang == .en ? "No. \(place), \(who), \(entry.score)" : "第 \(place) 名，\(who)，\(entry.score)"
         }
         return lang == .en ? "\(who), \(entry.score)" : "\(who)，\(entry.score)"
+    }
+
+    private func mineSpeech(_ entry: L05SettleRankEntry) -> String {
+        let who = Self.mineCopy(team: rank.scope == .teams).text(lang)
+        let said = speech(entry)
+        return lang == .en ? "\(who), \(said)" : "\(who)，\(said)"
     }
 
     private func podiumColumn(_ entry: L05SettleRankEntry, place: Int, block: CGFloat, ring: Color) -> some View {
@@ -1325,7 +1458,7 @@ struct L05SettleRankBoard: View {
             : AnyLayout(HStackLayout(spacing: CheinRadius.xs / 2))
         return pair {
             L05Text(copy: name(entry), style: .body, weight: .medium)
-            Text(CheinCopy(zh: "我", en: "Me").text(lang))
+            Text(Self.mineCopy(team: rank.scope == .teams).text(lang))
                 .font(.chein(.caption, weight: .medium))
                 .foregroundStyle(CheinColor.primaryText)
                 .padding(.horizontal, CheinRadius.xs + 1)
@@ -1381,7 +1514,7 @@ struct L05SettleRankBoard: View {
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
         .background(CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.s))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text((lang == .en ? "Me, " : "我，") + speech(entry)))
+        .accessibilityLabel(Text(mineSpeech(entry)))
     }
 }
 

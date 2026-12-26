@@ -373,7 +373,8 @@ extension L05JourneyReportLive {
 /// - stops + own choices: `PlayExperienceService.nodes` (`/api/play/nodes`, the read the play page already makes)
 /// - nearby: `finishNearbyRouteEnabled` + `ProductionPlayFinishRouteReader` + `PlayFinishRouteCard.pick`
 ///   (as `SessionPlayRuntimeView.mountTeamAndFinish`).
-/// Read only: no write, no new endpoint. Every value the server does not send stays nil.
+/// - share: `JourneyLoopSource.issueReferralToken` on the player's tap (as `PlayerJourneyShare.issued` for the settle)
+/// Otherwise read only; no new endpoint. Every value the server does not send stays nil.
 @MainActor @Observable final class L05JourneyReportLive: JourneyReportData {
     @ObservationIgnored private weak var session: AppSession?
     /// Observed by the open page: the account id changed (saved sign-in back, expired, signed out).
@@ -434,8 +435,8 @@ extension L05JourneyReportLive {
             return .failed(message: JourneyReportFailure.missing.rawValue)
         case .gone:
             return .failed(message: JourneyReportFailure.gone.rawValue)
-        case .denied:
-            return .failed(message: JourneyReportFailure.noPermission.rawValue)
+        case .denied(let reason):
+            return .failed(message: JourneyReportFailure.refused(reason))
         case .failed, .loading:
             return .failed(message: JourneyReportFailure.error.rawValue)
         }
@@ -465,6 +466,23 @@ extension L05JourneyReportLive {
             runID: report.runID, activityID: report.activityID, topicID: report.topicID, nodes: nodes, shareURL: shareURL,
             finishedAt: finishedAt
         )
+    }
+
+    // MARK: Share
+
+    /// MP report/index.js `onShareAppMessage`: 点分享才签发. The activity where the run has one, else the topic; a refused or
+    /// lost answer shares the public topic link.
+    func journeyReportShareLink(_ report: JourneyReportLive) async -> String? {
+        guard let session, report.account == journeyReportAccount, let token = session.token,
+              let source = session.composition.playerJourneySource() else { return nil }
+        let fallback = report.shareURL?.absoluteString
+        guard let target = report.activityID ?? report.topicID else { return fallback }
+        let type = report.activityID == nil ? 1 : 2
+        let envelope = try? await source.issueReferralToken(targetType: type, targetID: target, token: token)
+        // A link of the account before is never handed over.
+        guard report.account == journeyReportAccount else { return nil }
+        let issued = envelope.flatMap { PlayerJourneyProjection.referralLandingURL($0) }
+        return issued?.absoluteString ?? fallback
     }
 
     // MARK: Memory
