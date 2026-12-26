@@ -1151,7 +1151,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     /// 查看详情 opens the ticket wallet or the event. Any other text stays a notice row.
     static func notice(_ message: MessagingMessage) -> U3ChatLiveCard? {
         guard let open = IMSystemCardTarget.liveOpen(senderID: message.senderID, messageType: 1, extraJSON: message.extraJSON),
-              let target = target(open) else { return nil }
+              let target = liveTarget(open) else { return nil }
         let lines: [String] = (message.content ?? "").components(separatedBy: "\n")
             .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         let title: String = lines.first ?? "活动通知"
@@ -1159,7 +1159,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         return U3ChatLiveCard(kind: .other, title: title, lines: rest.isEmpty ? [] : [rest], topicID: nil, target: target)
     }
 
-    private static func target(_ open: IMSystemCardTarget.LiveOpen) -> U3ChatLiveTarget? {
+    private static func liveTarget(_ open: IMSystemCardTarget.LiveOpen) -> U3ChatLiveTarget? {
         switch open {
         case .activity(let id): return .activity(id)
         case .topic(let id): return .topic(id)
@@ -1190,7 +1190,7 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             // Row 7: what to do next and the task number the follow-up sentence asks for.
             let task: Int? = IMSystemCardTarget.positiveID(card.result?.taskID)
             return U3ChatLiveCard(kind: .other, title: card.title ?? "", lines: [card.subtitle, card.meta].compactMap { $0 }, topicID: nil,
-                                  target: open.flatMap { target($0) }, followUp: card.result?.followUp, taskNumber: task)
+                                  target: open.flatMap { liveTarget($0) }, followUp: card.result?.followUp, taskNumber: task)
         }
     }
 

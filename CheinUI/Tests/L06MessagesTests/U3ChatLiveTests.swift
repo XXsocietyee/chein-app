@@ -1498,3 +1498,30 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(await store.send("hi") == nil)
     #expect(data.sentTexts.isEmpty)
 }
+
+// MARK: - System cards (server-notices-1226)
+
+@MainActor
+@Test func systemCardsKeepTheirTargetAndSayWhatToDoNext() {
+    let notice = U3ChatLiveCard(kind: .other, title: "场次取消通知", lines: ["“夜行”已取消。"], topicID: nil, target: .ticketWallet)
+    let cancelled = U3ChatLiveStore.bubble(U3ChatLiveMessage(id: 70, sender: U3ChatLiveSender(id: 0, name: "", isMe: false), body: .card(notice), sentAt: nil), conversationID: 1, kind: .system)
+    #expect(cancelled.kind == .card)
+    #expect(cancelled.opens == .ticketWallet)
+    #expect(cancelled.topicID == nil)
+
+    let review = U3ChatLiveCard(kind: .other, title: "审核未通过", lines: ["原因：x\n第二行"], topicID: nil, target: .post(41),
+                                followUp: "请通过客服提供审核任务编号补充材料。", taskNumber: 77)
+    let bubble = U3ChatLiveStore.bubble(U3ChatLiveMessage(id: 71, sender: U3ChatLiveSender(id: 0, name: "", isMe: false), body: .card(review), sentAt: nil), conversationID: 1, kind: .system)
+    #expect(bubble.opens == .post(41))
+    #expect(bubble.detail?.zh == "原因：x 第二行\n请通过客服提供审核任务编号补充材料。 任务编号 77")
+    #expect(bubble.detail?.en == "原因：x 第二行\n请通过客服提供审核任务编号补充材料。 Task no. 77")
+
+    // Without a follow-up or task number nothing is added; without an id nothing opens.
+    let plain = U3ChatLiveCard(kind: .other, title: "通知", lines: [], topicID: nil)
+    let quiet = U3ChatLiveStore.bubble(U3ChatLiveMessage(id: 72, sender: U3ChatLiveSender(id: 0, name: "", isMe: false), body: .card(plain), sentAt: nil), conversationID: 1, kind: .system)
+    #expect(quiet.detail == nil)
+    #expect(quiet.opens == nil)
+    let numberOnly = U3ChatLiveCard(kind: .other, title: "通知", lines: [], topicID: nil, taskNumber: 5)
+    #expect(U3ChatLiveStore.nextStep(numberOnly) == CheinCopy(zh: "任务编号 5", en: "Task no. 5"))
+    #expect(U3ChatLiveStore.nextStep(U3ChatLiveCard(kind: .other, title: "通知", lines: [], topicID: nil, taskNumber: 0)) == nil)
+}
