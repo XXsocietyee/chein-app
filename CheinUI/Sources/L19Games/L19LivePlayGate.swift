@@ -125,7 +125,7 @@ enum L19LiveCopy {
     static func refusal(_ refusal: L19Refusal, fallback: CheinCopy) -> CheinCopy {
         switch refusal {
         case .server(let message):
-            return message.isEmpty ? fallback : CheinCopy(zh: message, en: message)
+            return message.isEmpty ? fallback : CheinCopy(zh: message, en: fallback.en)
         case .tooFar(let meters?):
             return CheinCopy(zh: "距本站约 \(meters) 米", en: "About \(meters) m from this stop")
         case .tooFar(nil):

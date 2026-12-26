@@ -34,7 +34,7 @@ import QuestifyCore
         let rows: [L19LiveTool?] = [
             runTool(run), leadTool(run), teamTool(run), trailTool(run), treeBookTool(snapshot), cluesTool(run), casebookTool(run),
             journeyRewardsTool(run), backpackTool(run), storyTasksTool(run), teamBackpackTool(run), tradeTool(run), plansTool(run),
-            characterTool(session, run), recordTool(run), leaderboardTool(run), contactTool(run), xmasCardTool(run, snapshot)
+            characterTool(session, run), lifeTagsTool(run), recordTool(run), scoreTool(run, snapshot), leaderboardTool(run), contactTool(run), xmasCardTool(run, snapshot)
         ]
         run.lastTools = rows.compactMap { $0 }
         return run.lastTools
@@ -58,7 +58,9 @@ import QuestifyCore
         case .trade: page = tradePage(session, run)
         case .plans: page = plansPage(session, run, runtime)
         case .character: page = characterPage(session, run)
+        case .lifeTags: page = PlayLiveTags.page(session: session, tags: run.tags, runtime: runtime, topicID: run.topicID)
         case .record: page = recordPage(run)
+        case .score: page = PlayLiveScoreTool.round(runtime.snapshot, scope: run.scope).map { PlayLiveScoreTool.page($0, session: session) }
         case .leaderboard: page = leaderboardPage(session, runtime)
         case .contact: page = contactPage(run)
         case .xmasCard: page = xmasCardPage(runtime)
@@ -237,6 +239,18 @@ import QuestifyCore
     // MARK: 同行者榜
 
     /// Only after the server answered this run's board once.
+    private func scoreTool(_ run: PlayLiveToolsRun, _ snapshot: PlaySnapshot) -> L19LiveTool? {
+        guard run.hasScore, PlayLiveScoreTool.round(snapshot, scope: run.scope) != nil else { return nil }
+        return L19LiveTool(id: .score, title: PlayLiveScoreTool.title, subtitle: PlayLiveScoreTool.detail, symbol: PlayLiveScoreTool.symbol)
+    }
+
+    /// 新生活总结 (PlayLiveTagTools.swift), only after the server answered with something in it.
+    private func lifeTagsTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
+        guard run.tags.hasSummary else { return nil }
+        return L19LiveTool(id: .lifeTags, title: Self.words("playx.os.title"),
+                           subtitle: run.tags.hasTags ? Self.words("playx.os.tags") : nil, symbol: "tag")
+    }
+
     private func leaderboardTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
         guard run.hasBoard else { return nil }
         return L19LiveTool(id: .leaderboard, title: Self.words("playx.leaderboard"), symbol: "list.number")
@@ -263,6 +277,7 @@ import QuestifyCore
     /// `restoreRun` has answered at least once; before that the clock's phase is only its default.
     private(set) var clockRead = false
     private(set) var hasBoard = false
+    private(set) var hasScore = false
     /// The team trail of the page that holds this run now (`PlayLiveTeamHost`). The page owns it; the tools only show it.
     var trail: TeamTrailHost?
     @ObservationIgnored private var gapService: PlayerGapService?
@@ -273,6 +288,7 @@ import QuestifyCore
     @ObservationIgnored private(set) var records: PlayThemeRecordsCoordinator?
     @ObservationIgnored private(set) var teamBackpack: PlayTeamBackpackCoordinator?
     @ObservationIgnored let story = PlayLiveStoryRun()
+    @ObservationIgnored let tags = PlayLiveTagRun()
     /// 物资交换 and the other tools of `PlayLiveExchangeTools.swift`.
     @ObservationIgnored let exchange = PlayLiveExchangeRun()
     @ObservationIgnored private let auxiliary = PlayThemeAuxiliaryStore()
@@ -322,6 +338,7 @@ import QuestifyCore
         guard let runtime, let context = runtime.interactionContext, context != looked else { return }
         looked = context
         story.look(session: session, scope: scope, topicID: topicID)
+        tags.look(session: session, runtime: runtime)
         exchange.look(session: session, scope: scope, snapshot: snapshot)
         if runtime.gameplayMode == .cityOrientation {
             Task {
@@ -340,6 +357,9 @@ import QuestifyCore
             }
         }
         if let teamBackpack, !teamAnswered { Task { await teamBackpack.reload() } }
+        if !hasScore, let round = PlayLiveScoreTool.round(snapshot, scope: scope) {
+            Task { if await PlayLiveScoreTool.answers(round, session: session) { hasScore = true } }
+        }
         if !hasBoard {
             let orientID = Self.orientSessionID(snapshot), orientRead = OrientScoreBoardRead.make(session: session)
             Task { if await Self.boardAnswers(runtime, orientID: orientID, orientRead: orientRead) { hasBoard = true } }

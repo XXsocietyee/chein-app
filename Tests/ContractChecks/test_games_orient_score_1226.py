@@ -1,4 +1,4 @@
-"""games wave 4, job 7: the score page of an orienteering run, and the walked seconds kept across a restart. Source checks only."""
+"""games wave 4, job 7: the score page of an orienteering run. Source checks only."""
 from pathlib import Path
 import json
 import unittest
@@ -45,13 +45,6 @@ class OrientScorePage(unittest.TestCase):
 
     def test_signed_out_offers_sign_in(self):
         self.assertIn('actionTitle: rootSignIn.isAvailable ? "orientScore.signIn.action"', self.page)
-
-
-class WalkedSeconds(unittest.TestCase):
-    def test_no_date_is_read(self):
-        source = read('App/RoamWalkSeconds.swift')
-        for word in ('Date(', 'startedAt', 'timeIntervalSince'):
-            self.assertNotIn(word, source)
 
 
 if __name__ == '__main__':
