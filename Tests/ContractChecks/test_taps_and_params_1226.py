@@ -52,6 +52,20 @@ class WaitingTapTests(unittest.TestCase):
         self.assertIn('QuestAppIntentInbox.shared.take()', opened)
 
 
+class OrderNumberTapTests(unittest.TestCase):
+    def test_a_trade_number_is_looked_up_before_the_page_opens(self):
+        intake = read(INTAKE)
+        tap = block(intake, 'private func takeTap() {', '\n    }\n')
+        self.assertLess(tap.index('if let number = page.tradeNumber {'), tap.index('QuestAppIntentInbox.shared.take()'))
+        rule = block(intake, '@MainActor var tradeNumber: String? {', '\n    }\n')
+        self.assertIn('return OrderTradeNumberLink.number(.miniProgramPage(link))', rule)
+        look = block(intake, 'private func openOrder(_ number: String, tap page: QuestOutsidePage) {', '\n    }\n')
+        self.assertIn('OrderTradeNumberLink.resolve(number, session: session)', look)
+        opened = look.index('open = request')
+        for guard in ('guard QuestAppIntentInbox.shared.pending == page else { return }', 'guard session.account?.id == owner else { return }'):
+            self.assertLess(look.index(guard), opened)
+
+
 class PhoneLinkFormTests(unittest.TestCase):
     def test_a_code_without_an_answer_opens_the_code_step_of_the_link_form(self):
         form = block(read('App/AccountPhoneLinkView.swift'), 'L01PhoneLinkForm(', 'answer: {')

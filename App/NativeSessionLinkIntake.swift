@@ -14,6 +14,8 @@ import UIKit
     @State private var waiting: UUID?
     /// links-1226: the order link whose trade number is being looked up.
     @State private var lookingUp: UUID?
+    /// taps-1226: the tap whose trade number is being looked up; it stays in `QuestAppIntentInbox` meanwhile.
+    @State private var lookingUpTap: UUID?
 
     func body(content: Content) -> some View {
         content
@@ -132,7 +134,7 @@ import UIKit
     }
 
     /// taps-1226: a notification tap, an island, Siri or a control opens its page by the rules of a link: it waits for the
-    /// saved sign-in, a guest signs in first where the page needs it. The page stays in the
+    /// saved sign-in, a guest signs in first where the page needs it, and a trade number is looked up. The page stays in the
     /// inbox until it opens (a sign-out empties it, `NativeSessionRoot`), and `take()` gives it once.
     private func takeTap() {
         guard let page = QuestAppIntentInbox.shared.pending else { return }
@@ -149,9 +151,30 @@ import UIKit
             }
             return
         }
+        if let number = page.tradeNumber {
+            openOrder(number, tap: page)
+            return
+        }
         QuestAppIntentInbox.shared.take()
         // The switches are asked now, with the account known.
         open = NotificationTapPage.gated(page.request, gates: .current)
+    }
+
+    /// taps-1226: the order of a tap's trade number, or 我的订单. A newer page, or another account, wins over a late answer.
+    private func openOrder(_ number: String, tap page: QuestOutsidePage) {
+        let id: UUID = page.request.id
+        guard lookingUpTap != id else { return }
+        lookingUpTap = id
+        let session = self.session
+        let owner: Int? = session.account?.id
+        Task { @MainActor in
+            let request = await OrderTradeNumberLink.resolve(number, session: session)
+            if lookingUpTap == id { lookingUpTap = nil }
+            guard QuestAppIntentInbox.shared.pending == page else { return }
+            QuestAppIntentInbox.shared.take()
+            guard session.account?.id == owner else { return }
+            open = request
+        }
     }
 
     private func takeEntry() {
@@ -308,6 +331,14 @@ import UIKit
     }
 }
 
+extension QuestOutsidePage {
+    /// The trade number of an order tap that names no order id, by the rule of the links.
+    @MainActor var tradeNumber: String? {
+        guard let path, let link = MiniProgramPageLink(path: path, query: query) else { return nil }
+        return OrderTradeNumberLink.number(.miniProgramPage(link))
+    }
+}
+
 /// links-1226: a link of a member page needs to know the account. While the saved sign-in is still being read, the page
 /// would show its sign-in box to a signed-in player (most pages read once, when they appear), and a page behind a switch
 /// would open its parent, because the switch answers "closed" without an account. Pure, so each case is tested.
@@ -361,6 +392,7 @@ import UIKit
     /// taps-1226: the same rule for a page that no link brought. A page without a path opens at once.
     static func step(_ asked: QuestOutsidePage, restored: Bool, signedIn: Bool) -> Step {
         guard !signedIn, let page = asked.path else { return .open }
+        if asked.tradeNumber != nil { return restored ? .signIn : .restore }
         return step(page: page, restored: restored)
     }
 

@@ -377,6 +377,21 @@ import XCTest
         }
     }
 
+    /// taps-1226: a tap with a trade number and no order id is looked up for its owner, as a link is. Made-up numbers.
+    func testATapWithATradeNumberIsLookedUp() {
+        let path = "subpackageMember/orderinfo/orderinfo"
+        let tap = NotificationTapPage.asked(pagePath: path + "?outTradeNo=QA900001")
+        XCTAssertEqual(tap.tradeNumber, "QA900001")
+        XCTAssertEqual(tap.request.page, "order-list")
+        XCTAssertEqual(NativeSessionLinkWait.step(tap, restored: false, signedIn: false), .restore)
+        XCTAssertEqual(NativeSessionLinkWait.step(tap, restored: true, signedIn: false), .signIn)
+        XCTAssertEqual(NativeSessionLinkWait.step(tap, restored: true, signedIn: true), .open)
+        for other in [path, path + "?id=41", path + "?id=41&outTradeNo=QA900001", path + "?outTradeNo=x",
+                      "subpackageMember/order/order?outTradeNo=QA900001"] {
+            XCTAssertNil(NotificationTapPage.asked(pagePath: other).tradeNumber, other)
+        }
+    }
+
     func testPushKindsWaitByThePageTheyOpen() {
         func asked(_ info: [AnyHashable: Any], action: String? = nil) -> (String, NativeSessionLinkWait.Step) {
             let page = NotificationTapPage.asked(userInfo: info, action: action)
