@@ -304,8 +304,9 @@ public protocol L01FrameData: AnyObject {
     /// 漫游护照 pane: server totals (`GET api/roam/passport/summary`, so they survive a reinstall) plus the growth
     /// center's streak, level and EXP.
     func l01Passport() async -> CheinLoad<L01LivePassport>
-    /// 首页 推荐主题 rail and 附近 list (home-feed reader sections).
-    func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]>
+    /// 首页 推荐主题 rail and 附近 list (home-feed reader sections). `city`: the 首页 city in Chinese without 市 ("上海"),
+    /// nil while none is chosen or located.
+    func l01HomeSection(_ section: L01HomeSection, city: String?) async -> CheinLoad<[L01LiveHomeCard]>
     /// 首页 发现: one page of the 主题 (`activities: false`) or 活动 stream, 1-based.
     func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage>
     /// 首页 bell badge (unread inbox rows) and 我的票夹 (usable tickets).
@@ -344,7 +345,7 @@ public extension L01FrameData {
     }
     func l01Profile() async -> CheinLoad<L01LiveProfile> { .failed(message: "") }
     func l01Passport() async -> CheinLoad<L01LivePassport> { .failed(message: "") }
-    func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]> { .failed(message: "") }
+    func l01HomeSection(_ section: L01HomeSection, city: String?) async -> CheinLoad<[L01LiveHomeCard]> { .failed(message: "") }
     func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage> { .failed(message: "") }
     func l01HomeCounts() async -> L01LiveHomeCounts { L01LiveHomeCounts(unread: nil, tickets: nil) }
     var l01HomeReady: Bool { true }

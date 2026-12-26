@@ -322,13 +322,15 @@ final class L01FrameLive: L01FrameData {
 
     // MARK: 首页 (rails, 发现 stream, bell + 票夹 counts)
 
-    func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]> {
+    /// `city` ("上海") goes with the read as MP `city_keyword`; the reader's protocol has no city, so it travels in
+    /// `HomeFeedService.homeCity`.
+    func l01HomeSection(_ section: L01HomeSection, city: String?) async -> CheinLoad<[L01LiveHomeCard]> {
         // QA-197: before the session has restored, a read is not authorised yet; that is "still loading", not a failure.
         if session?.restorationFinished == false { return .loading }
         guard let reader = session?.homeFeedReader, reader.isConfigured else { return .failed(message: "") }
         let core: HomeFeedSection = section == .nearby ? .nearby : .recommended
         do {
-            let items = try await reader.section(core)
+            let items = try await HomeFeedService.$homeCity.withValue(city) { try await reader.section(core) }
             var seen = Set<HomeFeedDestination>()
             let rows = items.filter { seen.insert($0.id).inserted }.map(L01FrameLive.homeCard)
             return rows.isEmpty ? .empty : .loaded(rows)

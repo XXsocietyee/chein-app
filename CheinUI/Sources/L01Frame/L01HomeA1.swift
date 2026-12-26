@@ -93,7 +93,7 @@ struct HomePage: View {
         // the city beside it. A found city changes `cityKey`, and `onChange(of: cityKey)` reads the page again.
         .task {
             guard !isSample else { return }
-            await model.appear(city: cityName, lang: lang, owner: source.account?.id)
+            await model.appear(city: cityKey, lang: lang, owner: source.account?.id)
         }
         .task {
             guard !isSample, L01HomeCity.chosen(manualCity) == nil, locatedCity == nil, let data = L01Live.provider,
@@ -102,13 +102,13 @@ struct HomePage: View {
         }
         .onChange(of: cityKey) { _, key in
             guard !isSample else { return }
-            Task { await model.load(city: key.map { L01HomeCity.short($0, lang) }, lang: lang, owner: source.account?.id) }
+            Task { await model.load(city: key, lang: lang, owner: source.account?.id) }
         }
         // QA-273: home's counters (印章, 票夹, 未读) belong to the account. When the session expires or another account
         // signs in, read them again instead of keeping the previous account's numbers.
         .onChange(of: source.account?.id) { _, owner in
             guard !isSample else { return }
-            Task { await model.load(city: cityName, lang: lang, owner: owner) }
+            Task { await model.load(city: cityKey, lang: lang, owner: owner) }
         }
     }
 
@@ -617,7 +617,7 @@ struct HomePage: View {
         guard !isSample else { return }
         model.shownTab = feedTab
         // nil (cancelled or overtaken) says nothing.
-        if await model.refresh(city: cityName, lang: lang, owner: source.account?.id) == false { session.toast(L01HomeRefreshCopy.failed) }
+        if await model.refresh(city: cityKey, lang: lang, owner: source.account?.id) == false { session.toast(L01HomeRefreshCopy.failed) }
     }
 
     private func retry() {
@@ -625,7 +625,7 @@ struct HomePage: View {
         if isSample {
             session.setState("home", "normal")
         } else {
-            Task { await model.load(city: cityName, lang: lang, owner: source.account?.id) }
+            Task { await model.load(city: cityKey, lang: lang, owner: source.account?.id) }
         }
     }
 }
@@ -694,6 +694,7 @@ final class L01HomeModel {
     /// the feed of the tab shown when the feed part starts is replaced only by a page that came back.
     /// `keepFeed`: the feeds are not read. `owner`: the signed-in account (nil for a guest); the counts and stamps of
     /// another one leave the page at once.
+    /// `city`: the key of the 首页 city (上海市); the sections are read for it, the card names it in `lang`.
     /// true: it came back; false: it failed; nil: cancelled or overtaken by a newer read.
     @discardableResult
     func load(city: String?, lang: CheinLang, owner: Int?, keepShown: Bool = false, keepFeed: Bool = false) async -> Bool? {
@@ -719,8 +720,9 @@ final class L01HomeModel {
             try? await Task.sleep(nanoseconds: 250_000_000)
         }
         if Task.isCancelled { return nil }
-        async let reco = data.l01HomeSection(.recommended)
-        async let near = data.l01HomeSection(.nearby)
+        let keyword = city.map { L01HomeCity.short($0, .zh) }
+        async let reco = data.l01HomeSection(.recommended, city: keyword)
+        async let near = data.l01HomeSection(.nearby, city: keyword)
         async let month = data.l01Month()
         async let counts = data.l01HomeCounts()
         async let seals = data.l01StampSeals(limit: 12)
@@ -732,7 +734,8 @@ final class L01HomeModel {
         if case .loaded(let rows) = nearLoad { next.nearby = rows }
         next.unread = countValue.unread
         next.tickets = countValue.tickets
-        next.pass = L01HomeContent.pass(month: monthLoad, seals: sealsLoad, city: city, lang: lang)
+        next.pass = L01HomeContent.pass(month: monthLoad, seals: sealsLoad,
+                                        city: city.map { L01HomeCity.short($0, lang) }, lang: lang)
         // A section that answered `.loading` (cancelled or not yet authorised) is not a failure.
         let failed: Bool = {
             if case .failed = recoLoad, case .failed = nearLoad { return true }

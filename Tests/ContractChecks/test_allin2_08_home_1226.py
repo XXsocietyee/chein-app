@@ -32,6 +32,18 @@ class AllinHomeSecondPass(unittest.TestCase):
         self.assertIn("if !feedRead[tab] { feedFailed[tab] = true }\n            return", feed)
         self.assertNotIn("generation", feed)
 
+    def test_the_recommended_themes_follow_the_city(self):
+        core = (ROOT / "Core/HomeFeedService.swift").read_text(encoding="utf-8")
+        pool = part(core, "private func cityTopics(", "private func activities(")
+        self.assertIn('"city_keyword": city', pool)
+        self.assertIn("if !pool.isEmpty { return Self.topRated(pool)", core)
+        app = (ROOT / "App/CheinDataL01FrameLive.swift").read_text(encoding="utf-8")
+        self.assertIn("HomeFeedService.$homeCity.withValue(city) { try await reader.section(core) }", app)
+        home = frame("L01HomeA1.swift")
+        self.assertIn("data.l01HomeSection(.recommended, city: keyword)", home)
+        # The key goes to the model: the English name of a city finds nothing on the server.
+        self.assertNotRegex(home, r"model\.(load|appear|refresh)\(city: cityName")
+
 
 if __name__ == "__main__":
     unittest.main()

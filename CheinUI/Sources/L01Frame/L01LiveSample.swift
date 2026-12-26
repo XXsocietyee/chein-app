@@ -126,7 +126,7 @@ final class L01LiveSample: L01FrameData {
         .loaded(L01LivePassport(trips: 3, shops: 7, days: 12, kilometers: 23.4, streakDays: 5, level: 6, experience: 1280))
     }
 
-    func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]> {
+    func l01HomeSection(_ section: L01HomeSection, city: String?) async -> CheinLoad<[L01LiveHomeCard]> {
         switch section {
         case .recommended:
             return .loaded([
