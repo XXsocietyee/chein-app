@@ -62,12 +62,14 @@ import L05Journey
             L05JourneyPromoBucket(kind: bucket.kind.rawValue, amount: bucket.amountText,
                                   multiCurrency: bucket.multiCurrency, count: bucket.count)
         }
-        let deals: [L05JourneyPromoDeal] = content.campaigns.map { campaign in
-            L05JourneyPromoDeal(id: campaign.id, title: campaign.title, attributed: campaign.attributed,
+        // The row's place goes into its id: the server names no id, and two rows of one campaign and target, or two links
+        // issued in one second, had the same one (the list then drew one row twice).
+        let deals: [L05JourneyPromoDeal] = content.campaigns.enumerated().map { index, campaign in
+            L05JourneyPromoDeal(id: "\(index).\(campaign.id)", title: campaign.title, attributed: campaign.attributed,
                                 paid: campaign.paid, refunded: campaign.refunded)
         }
-        let links: [L05JourneyPromoLink] = content.links.map { link in
-            L05JourneyPromoLink(id: link.id, title: link.title, active: link.active, expires: link.expiresText,
+        let links: [L05JourneyPromoLink] = content.links.enumerated().map { index, link in
+            L05JourneyPromoLink(id: "\(index).\(link.id)", title: link.title, active: link.active, expires: link.expiresText,
                                 shareLink: link.shareURL?.url.absoluteString)
         }
         return L05JourneyPromoLive(buckets: buckets, heldOrders: content.heldOrders, deals: deals, links: links)
