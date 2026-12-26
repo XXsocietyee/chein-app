@@ -455,11 +455,11 @@ final class L12PassesLive: L12PassesData {
             canCancel: cancels)
     }
 
-    /// The record's days at the event's place when the server sends its zone (`PlaceTimeLive`), else as sent.
+    /// The record's days at the event's place when the server sends its zone (`OrderPlaceTime`), else as sent.
     static func recordDates(_ order: OrderLifecycleDetail) -> String {
         let place = order.placeTime
-        return dateRange(PlaceTimeLive.wall(order.ownerStartDate, utc: place.startAtUtc, place)?.text ?? order.ownerStartDate,
-                         PlaceTimeLive.wall(order.ownerEndDate, utc: place.endAtUtc, place)?.text ?? order.ownerEndDate)
+        return dateRange(OrderPlaceTime.wall(order.ownerStartDate, utc: place.startAtUtc, place)?.text ?? order.ownerStartDate,
+                         OrderPlaceTime.wall(order.ownerEndDate, utc: place.endAtUtc, place)?.text ?? order.ownerEndDate)
     }
 
     /// "2026-12-14 10:00:00" → "12.14", the form of HTML ticketing-a/participation.js:11 (`01.03`); a range reads

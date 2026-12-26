@@ -913,7 +913,7 @@ struct ProfileOrderSchedulePresentation {
     /// The event's place zone when the server sends it; nil keeps the phone's zone, as before.
     let placeZone: TimeZone?
     init(_ order: ProfileOrder) {
-        placeZone = PlaceTimeLive.zone(order.placeTime)
+        placeZone = OrderPlaceTime.zone(order.placeTime)
         if let schedule = order.ticketSchedule {
             isTicket = true; start = schedule.start; end = schedule.end
         } else {
@@ -1068,7 +1068,7 @@ private struct ProfileOrderRefundPolicyText: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let deadline = order.refundDeadlineDisplay?.trimmingCharacters(in: .whitespacesAndNewlines), !deadline.isEmpty {
-                Text(verbatim: PlaceTimeLive.refundLine(deadline, order.placeTime) ?? deadline).foregroundStyle(.primary)
+                Text(verbatim: OrderPlaceTime.refundLine(deadline, order.placeTime) ?? deadline).foregroundStyle(.primary)
             } else {
                 Text(verbatim: c.t("支付成功后将按订单退款截止时间判断是否可原路退款。", "After payment, the order’s refund deadline decides whether it can be refunded to the original method."))
                     .foregroundStyle(.primary)

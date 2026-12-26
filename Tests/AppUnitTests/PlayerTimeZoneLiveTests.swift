@@ -217,25 +217,25 @@ private func placeOrder(zone: String? = "America/Los_Angeles", winter: Bool = tr
         #expect(L13LiveMap.whenText(row, phone: shanghai) == today)
         #expect(L13LiveMap.whenText(row, phone: losAngeles) == today)
         #expect(L13LiveMap.validUntil(row, phone: losAngeles) == L13LiveMap.eventTime("2026-12-12 10:00:00"))
-        #expect(PlaceTimeLive.refundLine(row.refundDeadlineDisplay, row.placeTime, phone: losAngeles) == nil)
+        #expect(OrderPlaceTime.refundLine(row.refundDeadlineDisplay, row.placeTime, phone: losAngeles) == nil)
     }
 }
 
 @Test func freeCancellationLineIsAtThePlaceOnlyFromItsUTCField() throws {
     let row = try placeOrder()
-    #expect(PlaceTimeLive.refundLine(row.refundDeadlineDisplay, row.placeTime, phone: shanghai) == "可免费取消至 2026-12-11 03:30 PST")
-    #expect(PlaceTimeLive.refundLine(row.refundDeadlineDisplay, row.placeTime, phone: losAngeles) == "可免费取消至 2026-12-11 03:30")
+    #expect(OrderPlaceTime.refundLine(row.refundDeadlineDisplay, row.placeTime, phone: shanghai) == "可免费取消至 2026-12-11 03:30 PST")
+    #expect(OrderPlaceTime.refundLine(row.refundDeadlineDisplay, row.placeTime, phone: losAngeles) == "可免费取消至 2026-12-11 03:30")
     // Without `refundDeadlineUtc` the server's line stays.
     let noUTC = try placeOrder(utc: false)
-    #expect(PlaceTimeLive.refundLine(noUTC.refundDeadlineDisplay, noUTC.placeTime, phone: shanghai) == nil)
+    #expect(OrderPlaceTime.refundLine(noUTC.refundDeadlineDisplay, noUTC.placeTime, phone: shanghai) == nil)
     // The server already wrote the place's time and zone, or a Beijing label: never a second zone, never converted again.
     for line in ["可免费取消至 2026-12-11 03:30 PST", "可免费取消至 2026-12-11 19:30（北京时间）", "可免费取消至 2026-12-11 19:30 GMT+8"] {
         let labelled = try placeOrder(refund: line)
-        #expect(PlaceTimeLive.refundLine(labelled.refundDeadlineDisplay, labelled.placeTime, phone: shanghai) == nil)
+        #expect(OrderPlaceTime.refundLine(labelled.refundDeadlineDisplay, labelled.placeTime, phone: shanghai) == nil)
     }
     // A line whose time is not that moment (already the place's clock, unlabelled) is kept as sent.
     let other = try placeOrder(refund: "可免费取消至 2026-12-11 03:30")
-    #expect(PlaceTimeLive.refundLine(other.refundDeadlineDisplay, other.placeTime, phone: shanghai) == nil)
+    #expect(OrderPlaceTime.refundLine(other.refundDeadlineDisplay, other.placeTime, phone: shanghai) == nil)
 }
 
 private func placeTicket(zone: Bool = true) throws -> TicketWalletTicket {
@@ -265,19 +265,19 @@ private func placeDetail(zone: Bool = true) throws -> OrderLifecycleDetail {
 
 @Test func orderLifecycleTimesAreAtThePlace() throws {
     let zh = Locale(identifier: "zh_CN"), detail = try placeDetail()
-    #expect(PlaceTimeLive.civilRange(start: detail.ownerStartDate, end: detail.ownerEndDate, detail.placeTime, locale: zh, phone: shanghai)
+    #expect(OrderPlaceTime.civilRange(start: detail.ownerStartDate, end: detail.ownerEndDate, detail.placeTime, locale: zh, phone: shanghai)
             == "2026-12-11 16:40 PST – 2026-12-12 18:00")
-    #expect(PlaceTimeLive.civilRange(start: detail.ownerStartDate, end: detail.ownerEndDate, detail.placeTime, locale: zh, phone: losAngeles)
+    #expect(OrderPlaceTime.civilRange(start: detail.ownerStartDate, end: detail.ownerEndDate, detail.placeTime, locale: zh, phone: losAngeles)
             == "2026-12-11 16:40 – 2026-12-12 18:00")
-    #expect(PlaceTimeLive.civilText(detail.refundDeadline, utc: detail.placeTime.refundDeadlineUtc, detail.placeTime, locale: zh, phone: shanghai)
+    #expect(OrderPlaceTime.civilText(detail.refundDeadline, utc: detail.placeTime.refundDeadlineUtc, detail.placeTime, locale: zh, phone: shanghai)
             == "2026-12-11 03:30 PST")
     // The review sheet shows the server's text as it is today; at the place it keeps that pattern.
-    #expect(PlaceTimeLive.wallText(detail.refundDeadline, utc: detail.placeTime.refundDeadlineUtc, detail.placeTime, phone: losAngeles)
+    #expect(OrderPlaceTime.wallText(detail.refundDeadline, utc: detail.placeTime.refundDeadlineUtc, detail.placeTime, phone: losAngeles)
             == "2026-12-11 03:30:00")
     let old = try placeDetail(zone: false)
-    #expect(PlaceTimeLive.civilRange(start: old.ownerStartDate, end: old.ownerEndDate, old.placeTime, locale: zh, phone: losAngeles) == nil)
-    #expect(PlaceTimeLive.civilText(old.refundDeadline, utc: nil, old.placeTime, locale: zh, phone: losAngeles) == nil)
-    #expect(PlaceTimeLive.wallText(old.refundDeadline, utc: nil, old.placeTime, phone: losAngeles) == nil)
+    #expect(OrderPlaceTime.civilRange(start: old.ownerStartDate, end: old.ownerEndDate, old.placeTime, locale: zh, phone: losAngeles) == nil)
+    #expect(OrderPlaceTime.civilText(old.refundDeadline, utc: nil, old.placeTime, locale: zh, phone: losAngeles) == nil)
+    #expect(OrderPlaceTime.wallText(old.refundDeadline, utc: nil, old.placeTime, phone: losAngeles) == nil)
 }
 
 @MainActor @Test func passRecordDaysAreThePlacesDays() throws {

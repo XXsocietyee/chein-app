@@ -347,7 +347,7 @@ import SwiftUI
 
     /// The owner's start (and end) in the app's language; nil when the order carries no readable time.
     private func whenText(_ detail: OrderLifecycleDetail) -> String? {
-        if let placed = PlaceTimeLive.civilRange(start: detail.ownerStartDate, end: detail.ownerEndDate,
+        if let placed = OrderPlaceTime.civilRange(start: detail.ownerStartDate, end: detail.ownerEndDate,
                                                  detail.placeTime, locale: locale) { return placed }
         guard let start = civil(detail.ownerStartDate) else { return nil }
         guard let end = civil(detail.ownerEndDate), end != start else { return start }
@@ -657,7 +657,7 @@ import SwiftUI
 
     /// The refund deadline at the event's place when the server sends its zone and `refundDeadlineUtc`; else Beijing.
     private func refundDeadline(_ detail: OrderLifecycleDetail) -> String? {
-        PlaceTimeLive.civilText(detail.refundDeadline, utc: detail.placeTime.refundDeadlineUtc, detail.placeTime, locale: locale)
+        OrderPlaceTime.civilText(detail.refundDeadline, utc: detail.placeTime.refundDeadlineUtc, detail.placeTime, locale: locale)
             ?? civil(detail.refundDeadline)
     }
 
@@ -818,7 +818,7 @@ struct OrderLifecycleField: View {
                         }
                         OrderLifecycleField(label: "orderLifecycle.refund.reason", value: review.detail.refundReason)
                         OrderLifecycleField(label: "orderLifecycle.refund.deadline",
-                                            value: PlaceTimeLive.wallText(review.detail.refundDeadline, utc: review.detail.placeTime.refundDeadlineUtc,
+                                            value: OrderPlaceTime.wallText(review.detail.refundDeadline, utc: review.detail.placeTime.refundDeadlineUtc,
                                                                           review.detail.placeTime) ?? review.detail.refundDeadline)
                     }
                 }

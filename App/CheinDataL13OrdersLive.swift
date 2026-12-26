@@ -587,7 +587,7 @@ enum L13LiveMap {
             signupDate: playerTime(row.createTime),
             redeemedAt: playerTime(row.verificationTime),
             validUntil: validUntil(row, phone: phone),
-            refundDeadline: PlaceTimeLive.refundLine(row.refundDeadlineDisplay, row.placeTime, phone: phone)
+            refundDeadline: OrderPlaceTime.refundLine(row.refundDeadlineDisplay, row.placeTime, phone: phone)
                 ?? eventTime(row.refundDeadlineDisplay))
         // O8: `refundReason` is the server's refund-policy text, not the player's request reason; showing it under
         // 原因 in 退款进度 misstated why the player asked. The read has no request reason yet (backend checklist),
@@ -622,13 +622,13 @@ enum L13LiveMap {
     }
 
     /// The order's event start – end (`MM.dd HH:mm`), at the event's place when the server sends its zone
-    /// (`PlaceTimeLive`), else exactly as before.
+    /// (`OrderPlaceTime`), else exactly as before.
     static func whenText(_ row: ProfileOrder, phone: TimeZone = CheinZone.player) -> String {
         let place = row.placeTime
-        let placeStart = PlaceTimeLive.wall(row.startDate, utc: place.startAtUtc, place, phone: phone)
-        let placeEnd = PlaceTimeLive.wall(row.endDate, utc: place.endAtUtc, place, phone: phone)
-        let start = placeStart.map { PlaceTimeLive.short($0) } ?? short(eventTime(row.startDate)) ?? ""
-        let end = placeEnd.map { PlaceTimeLive.short($0, after: placeStart) } ?? short(eventTime(row.endDate)) ?? ""
+        let placeStart = OrderPlaceTime.wall(row.startDate, utc: place.startAtUtc, place, phone: phone)
+        let placeEnd = OrderPlaceTime.wall(row.endDate, utc: place.endAtUtc, place, phone: phone)
+        let start = placeStart.map { OrderPlaceTime.short($0) } ?? short(eventTime(row.startDate)) ?? ""
+        let end = placeEnd.map { OrderPlaceTime.short($0, after: placeStart) } ?? short(eventTime(row.endDate)) ?? ""
         let when = start.isEmpty ? "" : (end.isEmpty ? start : "\(start) – \(end)")
         return when
     }
@@ -637,7 +637,7 @@ enum L13LiveMap {
     static func validUntil(_ row: ProfileOrder, phone: TimeZone = CheinZone.player) -> String? {
         let place = row.placeTime
         let utc = place.usableUntilUtc ?? (row.expiresAt == nil ? place.endAtUtc : nil)
-        return PlaceTimeLive.wallText(row.expiresAt ?? row.endDate, utc: utc, place, phone: phone)
+        return OrderPlaceTime.wallText(row.expiresAt ?? row.endDate, utc: utc, place, phone: phone)
             ?? eventTime(row.expiresAt ?? row.endDate)
     }
 
@@ -699,7 +699,7 @@ enum L13LiveMap {
 
     /// 票夹 「M月D日开始」: the day of `usableFromUtc` at the place when the server sends its zone, else as before.
     static func walletStart(_ row: TicketWalletTicket) -> (month: Int, day: Int)? {
-        let from = PlaceTimeLive.wall(row.usableFrom, utc: row.placeTime.usableFromUtc, row.placeTime)
+        let from = OrderPlaceTime.wall(row.usableFrom, utc: row.placeTime.usableFromUtc, row.placeTime)
         return monthDay(from?.text ?? eventTime(row.usableFrom))
     }
 
@@ -707,7 +707,7 @@ enum L13LiveMap {
     static func walletUntil(_ row: TicketWalletTicket, phone: TimeZone = CheinZone.player) -> String? {
         let place = row.placeTime
         let utc = place.usableUntilUtc ?? (row.usableUntil == nil ? place.endAtUtc : nil)
-        return PlaceTimeLive.wall(row.usableUntil ?? row.endDate, utc: utc, place, phone: phone).map { PlaceTimeLive.short($0) }
+        return OrderPlaceTime.wall(row.usableUntil ?? row.endDate, utc: utc, place, phone: phone).map { OrderPlaceTime.short($0) }
             ?? short(eventTime(row.usableUntil ?? row.endDate))
     }
 
@@ -795,7 +795,7 @@ enum L13LiveMap {
 /// order, wallet and pass pages. Every function gives nil when the server sent no known `timezone` or the text is no
 /// moment: the caller then keeps today's line letter by letter. Nothing is guessed from a country, a market or the phone.
 /// The zone name is added only when the place's clock differs from the phone's at that moment (`needsZoneName`).
-enum PlaceTimeLive {
+enum OrderPlaceTime {
     /// The place's zone the server sent, or nil.
     static func zone(_ fields: PlaceTimeFields) -> TimeZone? { CheinPlaceTime.zone(fields.timezone) }
 
