@@ -959,8 +959,8 @@ struct CityStampPage: View {
             case .unavailable:
                 failLive(L04Copy.stampOff)
                 return
-            case .failed:
-                failLive(L04Copy.saveFailed)
+            case .failed(let message):
+                failLive(message.isEmpty ? L04Copy.saveFailed : CheinCopy(zh: message, en: message))
                 return
             }
         }

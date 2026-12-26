@@ -458,22 +458,28 @@ import L04Passport
     func l04CityStampCreate(jpeg: Data, caption: String) async -> L04LiveStampCreate {
         guard let session else { return .unavailable }
         guard session.account != nil else { return .signedOut }
-        guard session.stampCameraEnabled, RoamExperienceCapabilities.mediaUpload,
-              let coordinator = session.makeRoamStampCaptureCoordinator() else { return .unavailable }
-        defer { if case .created = coordinator.phase {} else { coordinator.cancel() } }
-        // Same 4:5 crop, resize and metadata strip as the old camera.
-        guard let image = UIImage(data: jpeg), let selection = try? RoamStampPixelCrop.render(image) else {
-            return .failed(message: Self.saveFailedText)
-        }
-        coordinator.captured(selection)
+        guard session.stampCameraEnabled, RoamExperienceCapabilities.mediaUpload else { return .unavailable }
         // MP citystamp: the line is at most 30 characters.
-        coordinator.updateCaption(String(caption.trimmingCharacters(in: .whitespacesAndNewlines).prefix(RoamStampSlip.captionLimit)))
-        guard coordinator.canUpload else { return .failed(message: Self.saveFailedText) }
-        await coordinator.upload()
-        guard coordinator.phase == .awaitingCreate else { return .failed(message: Self.saveFailedText) }
-        await coordinator.create()
-        if case .created(let id) = coordinator.phase { return .created(id: id) }
-        return .failed(message: Self.saveFailedText)
+        let line = String(caption.trimmingCharacters(in: .whitespacesAndNewlines).prefix(RoamStampSlip.captionLimit))
+        // Same 4:5 crop, resize and metadata strip as the old camera. A create without an answer is finished first with
+        // its kept key, then this photo is sent (`RoamStampSaver`, shared with 集邮相机).
+        let account = session.account?.id
+        let outcome = await RoamStampSaver.shared.save(photo: jpeg, caption: line, make: { [weak session] in
+            // Another account signed in while this save waited its turn: nothing is sent for it.
+            guard let session, session.account?.id == account else { return nil }
+            return session.makeRoamStampCaptureCoordinator()
+        }, render: { data in
+            UIImage(data: data).flatMap { try? RoamStampPixelCrop.render($0) }
+        })
+        switch outcome {
+        case .saved(let id): return .created(id: id)
+        case .unavailable: return .unavailable
+        case .signedOut: return .signedOut
+        case .noAnswer: return .failed(message: cheinLiveText("chein.live.upload.offline"))
+        case .unconfirmed: return .failed(message: cheinLiveText("chein.live.resultUnconfirmed"))
+        case .refused(let message): return .failed(message: message ?? cheinLiveText("chein.live.notAccepted"))
+        case .notStored: return .failed(message: Self.saveFailedText)
+        }
     }
 
     func l04CityStampExchange(stampID: Int) async -> L04LiveStampExchange {

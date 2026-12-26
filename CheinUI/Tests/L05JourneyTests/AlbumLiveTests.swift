@@ -107,3 +107,10 @@ private func ids(_ answer: CheinLoad<L05JourneyStampPageLive>) -> [String]? {
     #expect(CheinBadgePin.path(code: "", locked: false) == nil)
     #expect(L05AlbBadgeArt.pin(medal(.achievement, code: "ROAM_POI_12")) == CheinBadgePin.file("citylit", locked: false))
 }
+
+/// allin2-01: a refused stamp shows the server's sentence, and without one never claims a network fault.
+@MainActor @Test func aRefusedStampSaysWhy() {
+    #expect(StampCameraPage.refusalLine(" 今天已经存过了 ").zh == "今天已经存过了")
+    #expect(StampCameraPage.refusalLine(nil).zh == "未通过，照片已保留")
+    #expect(StampCameraPage.refusalLine("").en == "Not accepted. Your photo is kept.")
+}
