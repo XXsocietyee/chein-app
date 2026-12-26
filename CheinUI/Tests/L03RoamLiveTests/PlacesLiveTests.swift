@@ -107,3 +107,66 @@ private func liveTeam(faces: [String], joined: Int?, seats: Int?) -> L03LiveTeam
     #expect(!base.canDeleteReviews)
     #expect(await base.delete(review("31", by: 7)) == .failed(message: nil))
 }
+
+private func livePlace(_ id: String, shop: Bool = false, tags: [String] = [], at point: (Double, Double)? = nil) -> L03LivePlace {
+    L03LivePlace(id: id, name: "地点" + id, isShop: shop, address: "", found: false, pendingRedeem: false,
+                 latitude: point?.0, longitude: point?.1, tags: tags)
+}
+
+/// 附近的局: each chip shows its own layer; the kinds under 地点玩法 are the read places' own tags.
+@Test func nearbyChipsPickTheirPlaces() {
+    let rows = [livePlace("1", tags: ["里弄建筑", "街巷漫步"]), livePlace("2", shop: true, tags: ["咖啡"]), livePlace("3", tags: ["街巷漫步"])]
+    #expect(L03NearbyPlaces.shown(rows, filter: 0, tag: "").map(\.id) == ["1", "2", "3"])
+    #expect(L03NearbyPlaces.shown(rows, filter: 1, tag: "").isEmpty)
+    #expect(L03NearbyPlaces.shown(rows, filter: 2, tag: "").map(\.id) == ["1", "3"])
+    #expect(L03NearbyPlaces.shown(rows, filter: 2, tag: "里弄建筑").map(\.id) == ["1"])
+    #expect(L03NearbyPlaces.shown(rows, filter: 3, tag: "").map(\.id) == ["2"])
+    #expect(L03NearbyPlaces.tags(rows) == ["里弄建筑", "街巷漫步"])
+    #expect(L03NearbyPlaces.badge(rows[0]).zh == "里弄建筑")
+    #expect(L03NearbyPlaces.badge(rows[1]) == L03NearbyCopy.shops)
+}
+
+/// The header counts as the HTML's `nbHeader`: places and shops only when there are any.
+@Test func nearbyHeaderCountsTeamsPlacesAndShops() {
+    let rows = [livePlace("1"), livePlace("2", shop: true), livePlace("3")]
+    #expect(L03NearbyPlaces.header(teams: 2, places: rows, lang: .zh) == "附近 · 2 支队伍 · 2 处地点 · 1 家商家")
+    #expect(L03NearbyPlaces.header(teams: 1, places: [], lang: .en) == "Nearby · 1 team")
+    #expect(L03NearbyPlaces.header(teams: 0, places: [], lang: .zh) == "附近 · 0 个节点")
+}
+
+/// Nearest first; a place without a point is listed last and is not on the map.
+@Test func nearbyPlacesComeNearestFirst() {
+    let rows = [livePlace("far", at: (31.30, 121.47)), livePlace("none"), livePlace("near", at: (31.231, 121.471))]
+    let sorted = L03NearbyPlaces.nearestFirst(rows, latitude: 31.23, longitude: 121.47)
+    #expect(sorted.map(\.id) == ["near", "far", "none"])
+    #expect(L03NearbyPlaces.pins(sorted).map(\.id) == ["near", "far"])
+}
+
+/// Without a team the places decide; places that did not answer are not an empty area.
+@Test func nearbyIsEmptyOnlyWhenBothReadsSaidSo() {
+    #expect(L03NearbyPlaces.modeWithoutTeams(places: 0, failed: false) == "empty")
+    #expect(L03NearbyPlaces.modeWithoutTeams(places: 3, failed: false) == "normal")
+    #expect(L03NearbyPlaces.modeWithoutTeams(places: 0, failed: true) == "error")
+}
+
+/// The card's button is the one the place can really do.
+@Test func placeCardStartsWhatThePlaceAsksFor() {
+    func facts(_ method: L03CheckInMethod, photo: Bool = false, completed: Bool = false, redeem: Bool = false,
+               published: Bool = true, open: Bool = true) -> L03NearbyPlaceFacts {
+        let rule = L03CheckInRule(method: method, photoFirst: photo, question: nil,
+                                  options: [L03CheckInOption(id: "A", text: "3")], photoNote: nil, radiusMeters: 50)
+        let place = L03LivePlaceDetail(
+            id: 42, name: "外白渡桥", merchantName: nil, address: nil, description: nil, tags: [], challengeTitle: nil,
+            completed: completed, pendingRedeem: redeem, favourited: false, rating: nil, latitude: nil, longitude: nil,
+            published: published, checkIn: rule
+        )
+        return L03NearbyPlaceFacts(place, challengeOpen: open)
+    }
+    #expect(facts(.choice).start == .challenge)
+    #expect(facts(.choice, open: false).start == .checkIn)
+    #expect(facts(.code).start == .checkIn)
+    #expect(facts(.choice, completed: true).start == .done)
+    #expect(facts(.choice, completed: true, redeem: true).start == .redeem)
+    #expect(!facts(.choice, published: false).hasGame)
+    #expect(facts(.choice, photo: true).parts == [L03PartsCopy.photoPart, L03PartsCopy.quizPart])
+}

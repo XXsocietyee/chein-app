@@ -117,14 +117,28 @@ public struct L03LivePlace: Identifiable, Equatable, Sendable {
     public let found: Bool
     /// Found, but its reward is waiting to be redeemed.
     public let pendingRedeem: Bool
+    /// GCJ-02 in mainland China, as the teams; nil when the server sent no usable point.
+    public let latitude: Double?
+    public let longitude: Double?
+    /// Remote cover (https); empty when the place has none.
+    public let photo: String
+    public let tags: [String]
+    /// The place's own description; empty when the server sent none.
+    public let summary: String
 
-    public init(id: String, name: String, isShop: Bool, address: String, found: Bool, pendingRedeem: Bool) {
+    public init(id: String, name: String, isShop: Bool, address: String, found: Bool, pendingRedeem: Bool,
+                latitude: Double? = nil, longitude: Double? = nil, photo: String = "", tags: [String] = [], summary: String = "") {
         self.id = id
         self.name = name
         self.isShop = isShop
         self.address = address
         self.found = found
         self.pendingRedeem = pendingRedeem
+        self.latitude = latitude
+        self.longitude = longitude
+        self.photo = photo
+        self.tags = tags
+        self.summary = summary
     }
 }
 

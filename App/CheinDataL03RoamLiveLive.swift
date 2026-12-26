@@ -177,20 +177,38 @@ import QuestifyCore
         let radius: Int = min(max(radiusMeters, 100), 20_000)
         do {
             let rows: [RoamPlace] = try await reader.roamPlaces(radiusM: radius)
-            let places: [L03LivePlace] = rows.filter { $0.isSupported && !$0.isDemoBrowse }.map { place in
-                L03LivePlace(
+            var seen: Set<Int> = []
+            let places: [L03LivePlace] = rows.filter { $0.isSupported && !$0.isDemoBrowse && seen.insert($0.id).inserted }.map { place in
+                let about: String? = place.type == 2 ? place.merchantDescriptionText : place.description
+                return L03LivePlace(
                     id: String(place.id),
                     name: place.name,
                     isShop: place.type == 2,
                     address: place.address ?? "",
                     found: place.found == true,
-                    pendingRedeem: place.pendingRedeem == true
+                    pendingRedeem: place.pendingRedeem == true,
+                    latitude: place.coordinate?.latitude,
+                    longitude: place.coordinate?.longitude,
+                    photo: RoamPOIMediaPresentation.sanitizeHTTPSURL(place.coverImage) ?? "",
+                    tags: Self.tags(place.tags),
+                    summary: (about ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 )
             }
             return places.isEmpty ? .empty : .loaded(places)
         } catch {
             return Self.unanswered()
         }
+    }
+
+    /// `/roam/pois` sends the tags as a JSON list or a comma list; the shared decoder splits both on the commas, so the
+    /// brackets and quotes of the first kind are taken off here (as `RoamCityGuide` and the old map card do).
+    private static func tags(_ raw: [String]) -> [String] {
+        var out: [String] = []
+        for part in raw {
+            let tag = part.trimmingCharacters(in: CharacterSet(charactersIn: "[]\"'“” "))
+            if !tag.isEmpty, !out.contains(tag) { out.append(tag) }
+        }
+        return out
     }
 
     // MARK: nearby teams

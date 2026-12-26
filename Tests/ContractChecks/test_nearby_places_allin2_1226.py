@@ -32,10 +32,13 @@ class CutReads(unittest.TestCase):
         self.assertIn("!(error is CancellationError)", load)
 
     def test_the_pages_never_stay_on_loading(self):
-        for name in ("RoamNearbyView.swift", "OfficialViews.swift"):
-            page = read(LANE + name)
-            for at in page.split("case .loading:")[1:]:
+        nearby = read(LANE + "RoamNearbyView.swift")
+        teams = part(nearby, "private func loadLive() async", "private func loadPlaces() async")
+        for name, code in (("roam-nearby", teams), ("official", read(LANE + "OfficialViews.swift"))):
+            for at in code.split("case .loading:")[1:]:
                 self.assertIn("L03CutRead.mode(left: Task.isCancelled)", at[:320], name)
+        places = part(nearby, "private func loadPlaces() async", "private func applyLive(")
+        self.assertIn('if !Task.isCancelled { livePlaces = .failed(message: "") }', places)
 
     def test_the_city_map_reads_again_until_a_read_has_ended(self):
         page = read(LANE + "RoamMapView.swift")
@@ -75,6 +78,40 @@ class OwnReview(unittest.TestCase):
         self.assertIn("title: L03Text.deleteReview", ask)
         self.assertIn("chrome.say(L03OwnReview.reply(result), lang)", ask)
         self.assertEqual(page.count("extras.delete(review)"), 1)
+
+
+class PlacesLayer(unittest.TestCase):
+    PAGE = LANE + "RoamNearbyView.swift"
+
+    def test_the_places_come_from_the_roam_pois_read(self):
+        page = read(self.PAGE)
+        load = part(page, "private func loadPlaces() async", "private func applyLive(")
+        self.assertIn("await data.nearbyPlaces(radiusMeters: radius)", load)
+        self.assertIn("guard seq == liveSeq else { return }", load)
+        app = part(read(ADAPTER), "func nearbyPlaces(", "// MARK: nearby teams")
+        self.assertIn("reader.roamPlaces(radiusM: radius)", app)
+        for field in ("latitude: place.coordinate?.latitude", "sanitizeHTTPSURL(place.coverImage)", "!$0.isDemoBrowse"):
+            self.assertIn(field, app)
+        self.assertIn('"/api/roam/pois": .liveInProduction', read("Core/ChinaReviewedRouteCapability.swift"))
+
+    def test_places_without_an_answer_are_not_called_empty(self):
+        page = read(self.PAGE)
+        self.assertIn("if placesUnanswered { return L03NearbyCopy.nearby.text(lang) }", page)
+        self.assertLess(page.index("if placesUnanswered {\n            placesNote"), page.index("stripTeams.isEmpty && shownPlaces.isEmpty"))
+
+    def test_the_card_opens_the_real_place(self):
+        page = read(self.PAGE)
+        face = part(page, "private var placeCardFace", "private func openLivePlace(")
+        self.assertIn('leaveCard(to: "poi-challenge", param: "poiId")', face)
+        self.assertIn('leaveCard(to: "poi-detail", param: "id")', face)
+        self.assertIn("CheinMapPoint(latitude: place.latitude, longitude: place.longitude)", page)
+        # A live page never opens the sample place, team or camera from a state.
+        self.assertIn("guard !isLive else { return }", part(page, "private func openFromState(", "stripAll ="))
+
+    def test_people_nearby_stay_out(self):
+        for name in ("RoamNearbyView.swift", "L03NearbyPlaceLive.swift", "L03NearbySheets.swift"):
+            self.assertNotIn("nearby-runners", read(LANE + name))
+        self.assertNotIn("nearby-runners", read(ADAPTER))
 
 
 if __name__ == "__main__":
