@@ -156,13 +156,87 @@ public struct L11LiveActivity: Sendable, Equatable, Identifiable {
 }
 
 public struct L11LiveMission: Sendable, Equatable, Identifiable {
+    /// What a tap on the task does (MP official-detail `onMissionTap`), decided by the app from the server's task.
+    public enum Kind: Sendable, Equatable {
+        /// Verified already, or a plain row of an old event: the tap does nothing.
+        case plain
+        /// `canVerifyArrival`: the roam with this event and task.
+        case arrival(code: String)
+        /// `THEME_VERIFIED_FINISH` with its bound theme's server id.
+        case theme(topicID: String)
+        /// A supported task the server syncs by itself (also a theme task without a usable id).
+        case automatic
+        /// A task type the server cannot verify.
+        case unsupported
+    }
+
     public let id: String
     public let title: String
     public let detail: String?
     public let done: Bool?
-    public init(id: String, title: String, detail: String?, done: Bool?) {
-        self.id = id; self.title = title; self.detail = detail; self.done = done
+    public let kind: Kind
+    public init(id: String, title: String, detail: String?, done: Bool?, kind: Kind = .plain) {
+        self.id = id; self.title = title; self.detail = detail; self.done = done; self.kind = kind
     }
+}
+
+/// The next step of a signed-up player in a running official event (MP official-detail `_cta`), for the dock.
+public enum L11LiveOfficialNext: Sendable, Equatable {
+    /// 去漫游 · 验证到达 (new events) or 去点亮 · 点亮城市 (old events with roam).
+    case roam(light: Bool)
+    /// 完成绑定主题后自动同步: the first unfinished bound theme.
+    case theme(topicID: String)
+}
+
+/// The player's part of an official event's attendance (MP `event-attendance` player view), read signed in.
+public struct L11LiveAttendance: Sendable, Equatable {
+    public enum CheckIn: Sendable, Equatable {
+        case done(at: String)
+        case closed
+        case opensAt(String)
+        case open
+    }
+
+    /// Meeting place name and its line (`12月20日 19:00 · 外滩源集合`); nil leaves the row out.
+    public let meetName: String?
+    public let meetLine: CheinCopy?
+    /// The meeting point (GCJ-02), so the map opens the place itself; nil searches the name.
+    public let point: CheinMapPoint?
+    public let address: String?
+    public let hostName: String?
+    /// `tel:` of the host's number on file; nil leaves the call row out.
+    public let dial: URL?
+    /// Nil before a check-in window exists or when the player's entry is not active.
+    public let checkIn: CheckIn?
+    public let bib: String?
+    /// The server's picture of the player's code (https only); nil until a code was issued.
+    public let codePicture: String?
+    public let hasCode: Bool
+
+    public init(meetName: String?, meetLine: CheinCopy?, point: CheinMapPoint?, address: String?, hostName: String?, dial: URL?,
+                checkIn: CheckIn?, bib: String?, codePicture: String?, hasCode: Bool) {
+        self.meetName = meetName; self.meetLine = meetLine; self.point = point; self.address = address
+        self.hostName = hostName; self.dial = dial; self.checkIn = checkIn; self.bib = bib
+        self.codePicture = codePicture; self.hasCode = hasCode
+    }
+}
+
+public enum L11LiveAttendanceRead: Sendable, Equatable {
+    case loaded(L11LiveAttendance)
+    /// Signed out, an old event, or no attendance for this viewer: the section stays out.
+    case absent
+    /// Offline, refused or unreadable: 集合信息加载失败 · 重试.
+    case failed
+}
+
+/// The four results of a write on this page.
+public enum L11LiveWriteResult: Sendable, Equatable {
+    case done
+    /// The server said no; its sentence when it sent one.
+    case refused(String?)
+    /// No answer: it may have arrived, so the page reads again and claims nothing.
+    case unconfirmed
+    case signedOut
 }
 
 public struct L11LiveOfficialEvent: Sendable, Equatable, Identifiable {
@@ -183,13 +257,19 @@ public struct L11LiveOfficialEvent: Sendable, Equatable, Identifiable {
     public let action: L11LiveAction
     /// The server says this viewer is signed up: the status word reads 已报名.
     public let signedUp: Bool
+    /// The signed-up player's next step while the event runs; nil keeps the dock's own word.
+    public let next: L11LiveOfficialNext?
+    /// A new (V2) event: it has attendance and verifiable tasks.
+    public let hasAttendance: Bool
 
     public init(id: String, title: String, subtitle: String?, coverURL: String?, stage: L11LiveStage, city: String?,
                 dateText: String?, participants: Int?, story: String?, missions: [L11LiveMission], notice: String?,
-                action: L11LiveAction, signedUp: Bool = false, category: String? = nil) {
+                action: L11LiveAction, signedUp: Bool = false, next: L11LiveOfficialNext? = nil,
+                hasAttendance: Bool = false, category: String? = nil) {
         self.id = id; self.title = title; self.subtitle = subtitle; self.coverURL = coverURL; self.stage = stage
         self.city = city; self.category = category; self.dateText = dateText; self.participants = participants; self.story = story
         self.missions = missions; self.notice = notice; self.action = action; self.signedUp = signedUp
+        self.next = next; self.hasAttendance = hasAttendance
     }
 }
 
@@ -225,6 +305,14 @@ public protocol L11CheckoutData: AnyObject {
     /// The host's own event: how many paid players a cancel would refund, then the cancel itself.
     func hostCancelPreview(activityID: String) async -> L11LiveHostCancelPreview
     func cancelHostedActivity(activityID: String, reason: String) async -> L11LiveHostCancelResult
+    /// Hands the event (and a task) to the roam before the page switches to it (MP `goRoam(missionCode)`).
+    func handOfficialEventToRoam(eventID: String, missionCode: String?)
+    /// 集合与联系 and 到场签到 of the signed-in player (`GET api/official/events/{id}/attendance`, `GET api/play/contact`).
+    func officialAttendance(eventID: String) async -> L11LiveAttendanceRead
+    /// 出示我的签到码 / 轻点重试: the server issues this player's code (`attendance-claim`).
+    func claimCheckInCode(eventID: String) async -> L11LiveWriteResult
+    /// 更换签到码 (`attendance-rotate`): the old code stops working, the check-in record stays.
+    func rotateCheckInCode(eventID: String) async -> L11LiveWriteResult
 }
 
 public extension L11CheckoutData {
@@ -232,6 +320,10 @@ public extension L11CheckoutData {
     func officialSignup(eventID: String, refresh: @escaping @MainActor () async -> Bool) -> L11LiveOfficialSignup? { nil }
     func hostCancelPreview(activityID: String) async -> L11LiveHostCancelPreview { .refused(nil) }
     func cancelHostedActivity(activityID: String, reason: String) async -> L11LiveHostCancelResult { .refused(nil) }
+    func handOfficialEventToRoam(eventID: String, missionCode: String?) {}
+    func officialAttendance(eventID: String) async -> L11LiveAttendanceRead { .absent }
+    func claimCheckInCode(eventID: String) async -> L11LiveWriteResult { .unconfirmed }
+    func rotateCheckInCode(eventID: String) async -> L11LiveWriteResult { .unconfirmed }
 }
 
 enum L11LiveIDs {

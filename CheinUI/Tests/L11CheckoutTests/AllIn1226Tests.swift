@@ -263,3 +263,45 @@ private func allIn1226Activity(action: L11LiveAction = .signUp) -> L11LiveActivi
     #expect(store.dialog == nil)
     #expect(store.activityState == "cancelled")
 }
+
+// MARK: ui-3 all-in 5 officialplayer
+
+/// QA-508: after the cancel of a free event the host reads how many sign-ups were cancelled, never the server's refund
+/// line; a paid event keeps the server's line.
+@Test func allIn5HostCancelDoneLineFollowsFreeOrPaid() {
+    let serverFree = "活动已取消(无可自动退款的已付款报名)"
+    #expect(L11LiveHostCancelWords.done(serverFree, free: true, count: 1, .zh) == "活动已取消，1 人的报名已取消")
+    #expect(L11LiveHostCancelWords.done(serverFree, free: true, count: 4, .zh) == "活动已取消，4 人的报名已取消")
+    #expect(!L11LiveHostCancelWords.done(serverFree, free: true, count: 0, .zh).contains("退款"))
+    let serverPaid = "活动已取消,已为 2 笔订单全额退款(原路退回,预计1-3个工作日)"
+    #expect(L11LiveHostCancelWords.done(serverPaid, free: false, count: 2, .zh) == serverPaid)
+    #expect(L11LiveHostCancelWords.done(serverPaid, free: false, count: 2, .en).hasPrefix("Refunds go back"))
+}
+
+/// official-detail: each task says what its tap does, as the approved page words it.
+@Test func allIn5OfficialTaskWords() {
+    func word(_ kind: L11LiveMission.Kind, done: Bool? = nil) -> String? {
+        L11LiveOfficialBody.taskWord(L11LiveMission(id: "m", title: "任务", detail: nil, done: done, kind: kind))?.zh
+    }
+    #expect(word(.arrival(code: "m1")) == "去验证")
+    #expect(word(.theme(topicID: "7")) == "自动同步")
+    #expect(word(.automatic) == "自动同步")
+    #expect(word(.unsupported) == "暂不支持")
+    #expect(word(.plain) == nil)
+    #expect(word(.arrival(code: "m1"), done: true) == "已验证")
+}
+
+/// official-detail: the dock words of a signed-up player's next step.
+@Test func allIn5OfficialNextTitles() {
+    #expect(L11LiveDetailPage.nextTitle(.roam(light: false)).zh == "去漫游 · 验证到达")
+    #expect(L11LiveDetailPage.nextTitle(.roam(light: true)).zh == "去点亮 · 点亮城市")
+    #expect(L11LiveDetailPage.nextTitle(.theme(topicID: "7")).zh == "完成绑定主题后自动同步")
+}
+
+/// A provider without the official services sends nothing and claims nothing: no attendance, writes not confirmed.
+@MainActor @Test func allIn5ProviderWithoutOfficialServicesClaimsNothing() async {
+    let data = AllIn1226Data()
+    #expect(await data.officialAttendance(eventID: "81") == .absent)
+    #expect(await data.claimCheckInCode(eventID: "81") == .unconfirmed)
+    #expect(await data.rotateCheckInCode(eventID: "81") == .unconfirmed)
+}
