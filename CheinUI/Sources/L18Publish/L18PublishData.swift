@@ -22,6 +22,10 @@ public protocol L18PublishData: AnyObject {
     /// `PublishingContracts.options`). `.empty` when the server returns no rows.
     func l18Options(_ kind: L18PublishOptionKind) async -> CheinLoad<[L18PublishOption]>
 
+    /// 时长 choices of a template in minutes (the old template editor's `app_template_duration` dictionary), in the
+    /// server's order. Not offered (`.empty`) where no such read exists.
+    func l18TemplateDurations() async -> CheinLoad<[Int]>
+
     /// Whether the merchant topic pages may open for this viewer (merchant center flag, sign-in, merchant role).
     func l18MerchantAccess() async -> L18MerchantAccess
 
@@ -223,6 +227,10 @@ public struct L18TemplateBranchChoice: Sendable, Equatable {
     }
 }
 
+public extension L18PublishData {
+    func l18TemplateDurations() async -> CheinLoad<[Int]> { .empty }
+}
+
 /// What the 创建玩法 form holds, as plain values (the page's own `EditorDraft`, keys unchanged).
 /// Pictures are URLs: the page uploads a picture the user picked before it saves (and saves nothing if that fails);
 /// a picture the page started with is a sample, not the user's work, and arrives empty.
@@ -300,6 +308,8 @@ public struct L18TemplateDraft: Sendable, Equatable {
     public var branchLead: String = ""
     public var branchStart: String = ""
     public var branch: [L18TemplateBranchChoice] = []
+    /// 时长 in minutes; nil when not set (nothing is sent, an own template keeps the server's).
+    public var minutes: Int? = nil
 
     public init(title: String = "", cover: String = "", highlights: String = "", categories: [String] = [],
                 categoryIDs: [Int] = [], materials: String = "", rules: [String] = [], modules: [String] = ["finish", "reward"], game: String = "",

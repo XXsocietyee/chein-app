@@ -131,6 +131,24 @@ final class L18PublishLive: L18PublishData {
         }
     }
 
+    /// 时长: the old template editor's duration dictionary (`TemplateAuthoringMetadataEditor`); only values that are
+    /// whole minutes, once each, in the server's order.
+    func l18TemplateDurations() async -> CheinLoad<[Int]> {
+        guard let session else { return .failed(message: "") }
+        let request: DiscoveryReadRequest<[TemplateMetadataOption]> = session.templateMetadataDictionaryRequest(kind: .duration)
+        do {
+            let rows: [TemplateMetadataOption] = try await request.read()
+            var minutes: [Int] = []
+            for row in rows {
+                if let value = row.losslessDurationMinutes, value > 0, !minutes.contains(value) { minutes.append(value) }
+            }
+            return minutes.isEmpty ? .empty : .loaded(minutes)
+        } catch {
+            if (error as? APIError) == .unauthorized { request.onUnauthorized() }
+            return .failed(message: "")
+        }
+    }
+
     /// 选择模板: the row's cover, players, minutes and 审核中 (`draftStatus 1` / `status 0`), as the old picker read them.
     static func l18TemplateOption(_ option: L18PublishOption, value: ProjectEditJSON) -> L18PublishOption {
         guard let row = (value.object?["rows"]?.array ?? []).compactMap({ $0.object }).first(where: { $0["id"]?.integer == option.id }) else {
@@ -1310,6 +1328,7 @@ enum L18TemplateWire {
         }
         let materials = trim(form.materials)
         if !materials.isEmpty { d.requiredMaterials = materials }
+        if let minutes = form.minutes, minutes > 0 { d.duration = minutes }
         let rules = form.rules.map(trim).filter { !$0.isEmpty }
         if !rules.isEmpty { d.ruleInstructions = rules.joined(separator: "\n") }
 
@@ -2003,6 +2022,7 @@ enum L18TemplateRead {
             form.categoryIDs = [id]
         }
         form.materials = text("requiredMaterials")
+        if let minutes = f["duration"]?.integer, minutes > 0 { form.minutes = minutes }
         form.rules = text("ruleInstructions").split(separator: "\n")
             .map { (line: Substring) -> String in line.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }

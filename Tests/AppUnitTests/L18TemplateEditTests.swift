@@ -233,6 +233,17 @@ final class L18TemplateEditTests: XCTestCase {
         XCTAssertEqual(try payload(fresh)["answerReveal"], .string("1926"))
     }
 
+    func testTheDurationIsReadAndOnlyAChangeIsSent() throws {
+        var base = fullTemplate()
+        base["duration"] = .number(30)
+        XCTAssertEqual(L18TemplateRead.form(base).minutes, 30)
+        XCTAssertEqual(try save(base: base) { $0.title = "钟楼 · 新" }["duration"], .number(30))
+        XCTAssertEqual(try save(base: base) { $0.minutes = 45 }["duration"], .number(45))
+        var fresh = form(for: "qaText")
+        fresh.minutes = 20
+        XCTAssertEqual(try payload(fresh)["duration"], .number(20))
+    }
+
     // MARK: 分支剧情
 
     private let story = #"{"branch":{"enabled":true,"startStepId":"s0","steps":[{"body":"钟声刚停。","id":"s0","options":[{"effects":[{"op":"ADD_TAG","value":"tag.wave"}],"id":"o1","label":"挥手","nextStepId":"e1","score":5},{"id":"o2","label":"约下次","nextStepId":"e2","score":8}],"terminal":false,"title":"怎么告别？"},{"body":"她笑着走远。","id":"e1","options":[],"outcomeCode":"WAVE","outcomeLabel":"挥手结局","terminal":true,"title":"轻轻告别"},{"body":"多了一条约定。","id":"e2","options":[],"outcomeCode":"PLAN","outcomeLabel":"约定结局","terminal":true,"title":"下周再见"}]},"schemaVersion":1}"#

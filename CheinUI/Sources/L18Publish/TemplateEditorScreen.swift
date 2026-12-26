@@ -41,6 +41,8 @@ struct TemplateEditorScreen: View {
     @State private var serverCats: [EditorCat] = []
     /// Live read of the categories: "loading", "loaded", "empty" or "failed".
     @State private var catsRead: String = "loading"
+    /// Live: 时长 choices in minutes; empty (no row) when they did not load.
+    @State private var durations: [Int] = []
     @State private var scrollTarget: String?
     @State private var preview = PreviewPlay()
     @State private var toastSeq = 0
@@ -227,6 +229,7 @@ struct TemplateEditorScreen: View {
             await openFreshPicker()
         }
         .task { if liveBuild, serverCats.isEmpty { await loadCategories() } }
+        .task { if liveBuild, durations.isEmpty { await loadDurations() } }
         .task { await loadOwnTemplate() }
         .onAppear(perform: restoreLocalCopy)
         .cheinResumesAfterSignIn($signInResume) { next in
@@ -854,6 +857,9 @@ struct TemplateEditorScreen: View {
                     VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                         L18Label(copy: CheinCopy(zh: "所需材料", en: "Materials needed"), style: .footnote, color: CheinColor.textSecondary)
                         EditorLine(text: text(\.materials), placeholder: CheinCopy(zh: "如：手机、笔", en: "e.g. Phone, pen"), label: CheinCopy(zh: "所需材料", en: "Materials needed"))
+                        if !durations.isEmpty {
+                            choiceRow(CheinCopy(zh: "时长", en: "Duration"), value: minutesCopy) { overlay = .choice("minutes") }
+                        }
                     }
                     .l18Card()
                 }
@@ -1451,6 +1457,21 @@ struct TemplateEditorScreen: View {
         case .failed, .loading:
             catsRead = serverCats.isEmpty ? "failed" : "loaded"
         }
+    }
+
+    /// Live: `l18TemplateDurations()`. Not loaded: no 时长 row, and a stored value goes back as it is.
+    private func loadDurations() async {
+        guard let data = CheinData.resolve(L18PublishData.self) else { return }
+        let answer: CheinLoad<[Int]> = await data.l18TemplateDurations()
+        if case .loaded(let rows) = answer {
+            EditorGames.durations = rows
+            durations = rows
+        }
+    }
+
+    private var minutesCopy: CheinCopy {
+        guard let minutes = draft.minutes else { return CheinCopy(zh: "未设置", en: "Not set") }
+        return EditorGames.minutes(minutes)
     }
 
     private var addSheet: some View {
@@ -2150,6 +2171,7 @@ struct TemplateEditorScreen: View {
             errors["reward"] = nil
             report(CheinCopy(zh: "已选择优惠券", en: "Coupon selected"))
         case "medalStyle": draft.medalStyle = key
+        case "minutes": if let minutes = Int(key) { draft.minutes = minutes }
         default: break
         }
         dirty = true
@@ -3893,6 +3915,8 @@ private struct EditorDraft: Equatable, Codable {
     var hint3 = ""
     var tools: [String] = []
     var materials = ""
+    /// 时长 in minutes; nil when not set.
+    var minutes: Int?
     /// Optional in the stored draft: one an older build left on the phone has neither key and must still open.
     var keptGameLock: Bool?
     var keptGameTitle: String?
@@ -3935,7 +3959,7 @@ private struct EditorDraft: Equatable, Codable {
             rewardCoupon: rwCoupon, coupon: coupon, rewardMedal: rwMedal, medalImage: medalImg, medalName: medalName,
             medalStyle: medalStyle, voice: voice, tries: tries, revealAnswer: reveal == "yes", hints: hint,
             hint1: hint1, hint2: hint2, hint3: hint3, tools: tools
-        ).locked(gameLocked, gameTitle: gameTitle).branched(lead: branchLead, start: keptBranchStart ?? "", choices: branch.map { (choice: EditorBranchChoice) -> L18TemplateBranchChoice in
+        ).locked(gameLocked, gameTitle: gameTitle).timed(minutes).branched(lead: branchLead, start: keptBranchStart ?? "", choices: branch.map { (choice: EditorBranchChoice) -> L18TemplateBranchChoice in
             L18TemplateBranchChoice(label: choice.label, ending: choice.ending, endingText: choice.endingText, optionID: choice.optionID,
                                     stepID: choice.stepID, outcome: choice.outcome)
         })
@@ -4021,6 +4045,7 @@ extension EditorDraft {
         desc = form.highlights
         cats = form.categories + form.categoryIDs.map { "cat:\($0)" }
         materials = form.materials
+        minutes = form.minutes
         rules = form.rules.isEmpty ? [EditorRule()] : form.rules.map { EditorRule(text: $0) }
         modules = form.modules
         game = form.game
@@ -4229,8 +4254,15 @@ private enum EditorGames {
         }
     }
 
+    /// Live: 时长 choices in minutes (`l18TemplateDurations`), loaded by the page.
+    static var durations: [Int] = []
+    static func minutes(_ count: Int) -> CheinCopy { CheinCopy(zh: "\(count) 分钟", en: cheinCount(count, "minute", "minutes")) }
+
     static func choice(_ kind: String, draft: EditorDraft) -> EditorChoice {
         switch kind {
+        case "minutes":
+            return EditorChoice(title: CheinCopy(zh: "时长", en: "Duration"), value: draft.minutes.map { (value: Int) -> String in String(value) } ?? "",
+                                options: durations.map { (value: Int) -> EditorChoiceOption in EditorChoiceOption(key: String(value), title: minutes(value)) })
         case "present":
             return EditorChoice(title: CheinCopy(zh: "呈现方式", en: "Display style"), value: draft.present, options: [
                 EditorChoiceOption(key: "inline", title: CheinCopy(zh: "内嵌故事流", en: "Embedded story feed")),
@@ -4637,6 +4669,12 @@ private extension L18TemplateDraft {
         var copy = self
         copy.gameLocked = on
         copy.gameTitle = gameTitle
+        return copy
+    }
+
+    func timed(_ minutes: Int?) -> L18TemplateDraft {
+        var copy = self
+        copy.minutes = minutes
         return copy
     }
 
