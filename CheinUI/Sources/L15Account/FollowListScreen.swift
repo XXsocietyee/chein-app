@@ -18,6 +18,8 @@ struct FollowListScreen: View {
     @State private var liveLoadingMore = false
     @State private var liveSelf: L15ASelfProfile?
     @State private var reloadTick = 0
+    /// Counts the first-page reads. Each one starts the list anew, so a 加载更多 from before it has no place in it.
+    @State private var listRead = 0
 
     init(state: String, params: [String: String]) {
         self.state = state
@@ -98,6 +100,8 @@ struct FollowListScreen: View {
         if showLoading || liveRows == nil { phase = "loading" }
         // Pull to refresh is not cancelled by a tap on the other tab: an answer counts only for the tab that asked.
         let asked = tab
+        listRead += 1
+        liveLoadingMore = false
         let firstRead = liveSelf == nil
         if firstRead { await readCounts(data) }
         guard !Task.isCancelled, asked == tab else { return }
@@ -143,8 +147,10 @@ struct FollowListScreen: View {
             liveLoadingMore = true
             hub.pulse(.light)
             let asked = tab
+            let read = listRead
             Task { @MainActor in
                 let result: CheinLoad<L15AFollowPage> = await data.followPage(followers: asked == 1, more: true)
+                guard read == listRead else { return }
                 liveLoadingMore = false
                 guard asked == tab else { return }
                 if case .loaded(let page) = result {
