@@ -177,5 +177,13 @@ class ChipSelection(unittest.TestCase):
         self.assertIn(".accessibilityAddTraits(isOn ? .isSelected : [])", part("CheinDesign/CheinComponents.swift", "public struct CheinChip"))
 
 
+class UnavailableButton(unittest.TestCase):
+    def test_the_capsule_is_inside_the_button(self):
+        view = part("CheinDesign/CheinPaperKit.swift", "public struct CheinPaperUnavailable")
+        button = view[view.index("Button(action: action) {"):view.index(".buttonStyle(.plain)")]
+        self.assertIn(".frame(minHeight: 44)", button)
+        self.assertIn(".contentShape(Capsule())", button)
+
+
 if __name__ == "__main__":
     unittest.main()
