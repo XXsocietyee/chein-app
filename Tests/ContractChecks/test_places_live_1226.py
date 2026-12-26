@@ -84,5 +84,15 @@ class PlaceDetail(unittest.TestCase):
         self.assertIn("CheinSafety.data?.viewerID", adopt)
 
 
+class LargestText(unittest.TestCase):
+    def test_list_rows_and_figures_are_not_cut(self):
+        kit = read("CheinUI/Sources/L03RoamLive/L03R4Kit.swift")
+        row = part(kit, "struct L03R4Row: View {", "struct L03R4RowStyle")
+        self.assertEqual(row.count(".lineLimit(large ? nil : 2)"), 2)
+        self.assertIn("if large, checked == nil, let value {", row)
+        stats = part(kit, "struct L03R4Stats: View {", "struct L03R4Section")
+        self.assertIn("AnyLayout(VStackLayout(alignment: .leading", stats)
+
+
 if __name__ == "__main__":
     unittest.main()
