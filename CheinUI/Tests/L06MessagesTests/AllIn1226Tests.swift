@@ -33,14 +33,14 @@ struct AllIn06NavigationTests {
         #expect(session.stack.last?.routedParams["id"] == "31")
     }
 
-    @Test func aPageNobodyOwnsIsNotPushedAndSaysWhereItWouldGo() {
+    @Test func aPageNobodyOwnsIsNotPushedAndSaysItCannotOpen() {
         let session = L06Session(pageID: "im-list", state: "normal")
         session.go("allin06-no-such-page")
         #expect(session.stack.count == 1)
-        #expect(session.toastText == "已打开")
-        session.go("allin06-no-such-page", outcome: CheinCopy(zh: "暂时无法打开", en: "Can't open this yet"))
-        #expect(session.stack.count == 1)
         #expect(session.toastText == "暂时无法打开")
+        session.go("allin06-no-such-page", outcome: CheinCopy(zh: "已退出群聊", en: "You left the group"))
+        #expect(session.stack.count == 1)
+        #expect(session.toastText == "已退出群聊")
         // The context of the page on screen is left as it was.
         #expect(session.context.isEmpty)
     }
@@ -138,6 +138,11 @@ private final class AllIn06Community: CheinCommunityData {
     private(set) var deletes: [Int] = []
     private var gates: [CheckedContinuation<Void, Never>] = []
     var heldCount: Int { gates.count }
+    /// Waits at most about two seconds, so a request that never comes fails the test instead of hanging the run.
+    func waitUntilHeld(_ count: Int) async {
+        for _ in 0..<400 where heldCount < count { try? await Task.sleep(nanoseconds: 5_000_000) }
+        #expect(heldCount >= count)
+    }
 
     func setLike(postID: Int, liked: Bool) async -> CheinSafetyResult { .done }
     func comment(postID: Int, text: String) async -> CheinSafetyResult { .done }
@@ -182,7 +187,7 @@ struct AllIn06CommentWriterTests {
         let first = Task { @MainActor () -> CheinSafetyResult? in
             await writes.reply(fake, postID: 5, commentID: 9, text: "第三站在哪")
         }
-        while fake.heldCount == 0 { await Task.yield() }
+        await fake.waitUntilHeld(1)
         #expect(writes.isReplying)
         // Also a reply to another comment waits: one reply at a time.
         let second: CheinSafetyResult? = await writes.reply(fake, postID: 5, commentID: 10, text: "第三站在哪")
@@ -220,7 +225,7 @@ struct AllIn06CommentWriterTests {
         let two = Task { @MainActor () -> CheinSafetyResult? in
             await writes.like(fake, postID: 5, commentID: 10, liked: true, show: {}, undo: {})
         }
-        while fake.heldCount < 2 { await Task.yield() }
+        await fake.waitUntilHeld(2)
         #expect(writes.isLiking(9))
         #expect(writes.isLiking(10))
         #expect(fake.likes.map { $0.commentID }.sorted() == [9, 10])

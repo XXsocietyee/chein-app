@@ -19,7 +19,7 @@ extension L06ChatView {
     func dcName(_ id: String) -> CheinCopy { live.isOn || id == "you" ? name(id) : L06People.name(id) }
 
     func openChannelSettings() {
-        session.go("dc-channel-settings", context: ["channel": model.roomID], outcome: CheinCopy(zh: "已打开频道设置", en: "Channel settings opened"))
+        session.go("dc-channel-settings", context: ["channel": model.roomID])
     }
 
     @ViewBuilder
@@ -69,7 +69,7 @@ extension L06ChatView {
     var sampleRoomTrailing: some View {
         HStack(spacing: 6) {
             L06IconButton(systemName: "magnifyingglass", label: CheinCopy(zh: "搜索消息", en: "Search messages"), glass: true) {
-                session.go("dc-search", context: ["channel": model.serverID], outcome: CheinCopy(zh: "已打开搜索", en: "Search opened"))
+                session.go("dc-search", context: ["channel": model.serverID])
             }
             L06IconButton(systemName: "person.2", label: CheinCopy(zh: "成员", en: "Members"), glass: true) {
                 sheet = .roster
@@ -82,7 +82,7 @@ extension L06ChatView {
         var items: [L06MenuItem] = [
             L06MenuItem("频道设置", "Channel settings") { openChannelSettings() },
             L06MenuItem("活动与日历", "Events and calendar") {
-                session.go("dc-events", context: ["channel": model.serverID], outcome: CheinCopy(zh: "已打开活动与日历", en: "Events and calendar opened"))
+                session.go("dc-events", context: ["channel": model.serverID])
             }
         ]
         if let club = model.club {

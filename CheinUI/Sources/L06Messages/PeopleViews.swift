@@ -661,7 +661,7 @@ struct FriendProfileView: View {
                 ForEach(Array(badges.enumerated()), id: \.offset) { _, badge in
                     Button {
                         sheetOn = false
-                        session.go(CheinLink.to("badge-3d"), context: ["n": badge.0.zh], outcome: CheinCopy(zh: "已打开徽章「\(badge.0.zh)」", en: "Opened badge “\(badge.0.en)”"))
+                        session.go(CheinLink.to("badge-3d"), context: ["n": badge.0.zh])
                     } label: {
                         VStack(spacing: CheinRadius.xs - 2) {
                             Image(systemName: "medal")

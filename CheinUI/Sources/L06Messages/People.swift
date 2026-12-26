@@ -339,7 +339,7 @@ struct L06NewMessages: View {
             }
             if L06UnservedGate.showsScanAddFriend() {
                 L06PeopleCell(title: CheinCopy(zh: "扫码添加好友", en: "Scan to add friend"), icon: "qrcode", separator: !live) {
-                    session.go(CheinLink.to("scan-entry"), outcome: CheinCopy(zh: "打开扫码", en: "Open scanner"))
+                    session.go(CheinLink.to("scan-entry"))
                 }
             }
         }
