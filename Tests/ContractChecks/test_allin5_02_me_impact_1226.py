@@ -39,8 +39,8 @@ class OtherPlayer(unittest.TestCase):
                 part = between(self.page, name, "\n    }\n")
                 self.assertIn("AboutQuote(text:", part)
                 self.assertIn("AboutFacts {", part)
-        quote = between(self.page, "private struct AboutQuote: View", "private struct AboutFacts")
-        self.assertIn(".textSelection(.enabled)", quote)
+        about = between(self.page, "@ViewBuilder private var memberAbout", "\n    }\n")
+        self.assertRegex(about, r"Button \{ bioMenu\(intro\) \}[^\n]*\n[^\n]*\n\s*\.cheinMenuSource\(\)")
 
     def test_a_long_name_stays_centred(self) -> None:
         head = between(self.page, "private func header(dimmed: Bool)", "private var avatarPath")

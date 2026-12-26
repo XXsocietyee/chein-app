@@ -30,7 +30,7 @@ struct L01MePlayerCode: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             picture
-                // `.om-code .qr`: 200 pt with 22 pt corners.
+                // `.om-code .qr`: the code with 16 pt around it, 22 pt corners.
                 .frame(width: 168, height: 168)
                 .padding(CheinSpace.cardGap)
                 .background(CheinPaper.primary, in: CheinRadius.continuous(22))

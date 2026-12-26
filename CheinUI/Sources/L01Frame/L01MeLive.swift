@@ -456,7 +456,7 @@ struct L01MeLive: View {
             let link: String? = L01MeFormat.profileLink(account.id)
             if codeOpen || link != nil {
                 CheinPaperList(radius: CheinPaperMetric.a1Radius) {
-                    if codeOpen {
+                    if L01Live.provider?.l01PlayerCodeOpen == true {
                         CheinPaperA1Row(lead: .icon("gift.fill", tint: CheinPaper.seal), title: t("邀请好友", "Invite friends"),
                                       sub: t("分享你的玩家码", "Share your player code"),
                                       action: { session.presentSheet(.playerCode) })

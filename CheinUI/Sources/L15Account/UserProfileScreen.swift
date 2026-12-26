@@ -765,7 +765,11 @@ struct UserProfileScreen: View {
             AccountStatus(systemImage: "person.text.rectangle", title: C("还没有个人介绍", "No bio yet"))
         } else {
             VStack(spacing: AboutMetrics.quoteGap) {
-                if let intro { AboutQuote(text: C(intro, intro)) }
+                if let intro {
+                    Button { bioMenu(intro) } label: { AboutQuote(text: C(intro, intro)) }
+                        .buttonStyle(AccountPressStyle())
+                        .cheinMenuSource()
+                }
                 if !interests.isEmpty || profile?.city != nil || !works.isEmpty {
                     AboutFacts {
                         if !interests.isEmpty {
@@ -802,7 +806,17 @@ struct UserProfileScreen: View {
         return C(zh.isEmpty ? "未填写" : zh, en.isEmpty ? "Not set" : en)
     }
 
-    /// The bio in the 关于 bubble (its text can be selected and copied).
+    /// A tap on another player's bio offers to copy it.
+    private func bioMenu(_ intro: String) {
+        hub.choose(nil, [
+            AccountAction(title: C("复制简介", "Copy bio")) {
+                CheinShareTargets.copy(intro)
+                hub.say(C("已复制简介", "Bio copied"), haptic: .selection)
+            }
+        ])
+    }
+
+    /// The bio in the 关于 bubble.
     private var aboutIntro: CheinCopy {
         guard isSelf else { return C("喜欢胶片和老街的人。", "Someone who loves film and old streets.") }
         return selfIntro.isEmpty ? C("未填写", "Not set") : C(selfIntro, selfIntro)
@@ -1094,7 +1108,7 @@ private enum AboutMetrics {
     static let fact: CGFloat = 52
 }
 
-/// 关于, the bio (`P.r5.quote`): a bubble on --card2. The text can be selected, so the bio can be copied.
+/// 关于, the bio (`P.r5.quote`): a bubble on --card2.
 private struct AboutQuote: View {
     @EnvironmentObject private var hub: AccountHub
     let text: CheinCopy
@@ -1112,7 +1126,6 @@ private struct AboutQuote: View {
             .foregroundStyle(CheinPaper.ink)
             .fixedSize(horizontal: false, vertical: true)
             .multilineTextAlignment(.leading)
-            .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 14)
             .padding(.horizontal, CheinSpace.side)
