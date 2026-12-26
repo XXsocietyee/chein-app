@@ -30,7 +30,9 @@ class WalkRecorder(unittest.TestCase):
     def test_the_track_stays_while_the_recorder_is_busy(self):
         # `currentRouteTrack` answers nil whenever a sample or a write runs.
         self.assertNotIn("owner.currentRouteTrack", self.walk)
-        self.assertIn("record == nil ? (owner.finishedRouteTrack ?? []) : owner.track", self.walk)
+        self.assertIn("record == nil ? finishedTrack(owner) : owner.track", self.walk)
+        settled = part(self.walk, "private func finishedTrack(", "/// The shop the recorder marks")
+        self.assertLess(settled.index("guard owner.phase == .finished"), settled.index("owner.finishedRouteTrack"))
 
     def test_a_walk_whose_end_was_confirmed_offers_only_the_end(self):
         # `resume` returns at once for such a record, so 继续漫游 was a button without an effect.

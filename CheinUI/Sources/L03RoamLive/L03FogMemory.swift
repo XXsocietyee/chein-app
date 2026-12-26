@@ -30,15 +30,14 @@ enum L03FogText {
     static let earlier = CheinCopy(zh: "已点亮的区域", en: "Places you've lit")
 }
 
-/// The round layers button on the walk map. Opens `L03MapDisplaySheet`.
+/// The round 图层 button of the walk's side column; the page opens `L03MapDisplaySheet` (漫游设置 in the menu does too).
 struct L03FogLayersButton: View {
+    let action: () -> Void
     @Environment(\.cheinLang) private var lang
-    @State private var shown = false
 
     var body: some View {
-        L03GlassButton(symbol: "square.3.layers.3d", label: L03FogText.layers.text(lang)) { shown = true }
+        L03GlassButton(symbol: "map", label: L03FogText.layers.text(lang), action: action)
             .accessibilityIdentifier("roam.session.layers")
-            .sheet(isPresented: $shown) { L03MapDisplaySheet() }
     }
 }
 
