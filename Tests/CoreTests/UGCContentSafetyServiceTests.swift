@@ -284,8 +284,7 @@ final class UGCContentSafetyServiceTests: XCTestCase {
             XCTAssertEqual(body["reasonCode"] as? String, "OTHER")
             XCTAssertEqual(body["policyVersion"] as? String, UGCReportReasonOption.fallbackPolicyVersion)
             let description = try XCTUnwrap(body["description"] as? String)
-            XCTAssertEqual(description.count, 500)
-            XCTAssertTrue(description.hasPrefix("其他 - 字"))
+            XCTAssertEqual(description, "其他 - " + longDetails, "the whole text, never cut")
             let evidence = try XCTUnwrap(body["evidenceAssetIds"] as? [Any])
             XCTAssertTrue(evidence.isEmpty)
             let requestID = try XCTUnwrap(body["requestId"] as? String)
@@ -314,6 +313,62 @@ final class UGCContentSafetyServiceTests: XCTestCase {
         XCTAssertEqual(modBody["reason"] as? String, "人身攻击或骚扰 - 补充")
         XCTAssertEqual(transport.requests.last?.url?.path, "/api/mod-owned-report")
         XCTAssertNil(modBody["policyVersion"])
+    }
+
+    func testAReportWithoutAnAnswerKeepsItsKeyUntilTheServerAnswers() async throws {
+        let ledger = UGCReportLedger()
+        let lost = UGCRecordingTransport("", status: 502)
+        let accepted = UGCRecordingTransport(#"{"code":200,"data":{"id":231}}"#)
+        let silent = UGCContentSafetyHTTPService(configuration: try configuration(), transport: lost, ledger: ledger)
+        let api = UGCContentSafetyHTTPService(configuration: try configuration(), transport: accepted, ledger: ledger)
+        func key(_ transport: UGCRecordingTransport) throws -> String? {
+            try jsonObject(try XCTUnwrap(transport.requests.last))["requestId"] as? String
+        }
+        do {
+            _ = try await silent.submitReport(target: .member(memberID: 25), reason: reason(), details: "a", policyVersion: "",
+                                              token: token, requestID: "first-key-01")
+            XCTFail("no answer is not done")
+        } catch let error as UGCContentSafetyError {
+            XCTAssertEqual(error, .notConfirmed)
+        }
+        XCTAssertEqual(try key(lost), "first-key-01")
+        // The caller lost its key: the same report still goes out with the first one.
+        _ = try await api.submitReport(target: .member(memberID: 25), reason: reason(), details: "a", policyVersion: "P2",
+                                       token: token, requestID: "other-key-02")
+        XCTAssertEqual(try key(accepted), "first-key-01")
+        // The answer names the case, for this account and target only.
+        XCTAssertEqual(ledger.caseNumber(target: .member(memberID: 25), token: token), "231")
+        XCTAssertNil(ledger.caseNumber(target: .member(memberID: 26), token: token))
+        XCTAssertNil(ledger.caseNumber(target: .member(memberID: 25), token: "other-token"))
+        XCTAssertEqual(UGCContentSafetyHTTPService.caseNumber(in: Data(#"{"data":{"id":"77"}}"#.utf8)), "77")
+        for none in [#"{"code":200}"#, #"{"data":{}}"#, #"{"data":{"id":0}}"#, #"{"data":{"id":"x"}}"#] {
+            XCTAssertNil(UGCContentSafetyHTTPService.caseNumber(in: Data(none.utf8)))
+        }
+        // Answered: the same words again are a new report.
+        _ = try await api.submitReport(target: .member(memberID: 25), reason: reason(), details: "a", policyVersion: "",
+                                       token: token, requestID: "third-key-03")
+        XCTAssertEqual(try key(accepted), "third-key-03")
+    }
+
+    func testAReportTextIsSentWholeOrNotAtAll() async throws {
+        let limit = UGCContentSafetyHTTPService.reportTextLimit
+        XCTAssertEqual(limit, 2000)
+        let transport = UGCRecordingTransport(#"{"code":200,"data":{"id":1}}"#)
+        let api = try service(transport)
+        // The note fits only without the label: the note alone, whole.
+        let full = String(repeating: "字", count: limit)
+        _ = try await api.submitReport(target: .member(memberID: 25), reason: reason("OTHER", "其他"), details: full,
+                                       policyVersion: "", token: token)
+        XCTAssertEqual(try jsonObject(try XCTUnwrap(transport.requests.last))["description"] as? String, full)
+        // One more: nothing is sent.
+        do {
+            _ = try await api.submitReport(target: .member(memberID: 25), reason: reason("OTHER", "其他"), details: full + "字",
+                                           policyVersion: "", token: token)
+            XCTFail("a text over the limit is not sent")
+        } catch let error as UGCContentSafetyError {
+            XCTAssertEqual(error, .serverRejected("说明最多 2000 字"))
+        }
+        XCTAssertEqual(transport.requests.count, 1)
     }
 
     func testReportRejectsASignedOutCallerAnEmptyReasonAndAZeroIdentifier() async throws {

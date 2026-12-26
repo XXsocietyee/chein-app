@@ -592,12 +592,15 @@ fileprivate struct L16RepTextArea: View {
     let radius: CGFloat
     /// QA-256: false drops the required ` *` (a live report's note is optional).
     var required: Bool = true
+    /// False keeps a text over `limit` as it is; the page then says so and does not send it.
+    var cuts: Bool = true
     @FocusState private var focused: Bool
     /// The label's line above the text; it grows with the label.
     @ScaledMetric(relativeTo: .caption) private var labelRoom: CGFloat = CheinSpace.titleToContent
 
-    init(label: CheinCopy? = nil, placeholder: String, text: Binding<String>, limit: Int, minHeight: CGFloat, fill: Color, radius: CGFloat, required: Bool = true) {
+    init(label: CheinCopy? = nil, placeholder: String, text: Binding<String>, limit: Int, minHeight: CGFloat, fill: Color, radius: CGFloat, required: Bool = true, cuts: Bool = true) {
         self.required = required
+        self.cuts = cuts
         self.label = label
         self.placeholder = placeholder
         self._text = text
@@ -644,7 +647,7 @@ fileprivate struct L16RepTextArea: View {
         .background(focused ? CheinColor.textPrimary.opacity(0.11) : fill, in: CheinRadius.continuous(radius))
         .animation(CheinMotion.glass, value: focused)
         .onChange(of: text) { _, newValue in
-            if newValue.count > limit {
+            if cuts, newValue.count > limit {
                 text = String(newValue.prefix(limit))
             }
         }
@@ -941,6 +944,23 @@ struct L16MissingReportTarget: View {
     }
 }
 
+/// report-sheet `_unknownPending`: the report of an account against a member whose answer never came. Opening the page
+/// again returns to 提交结果未知 with the same words, so 再试一次 repeats that report.
+@MainActor enum L16OpenReport {
+    struct Draft: Equatable {
+        let reason: String
+        let note: String
+    }
+
+    private static var drafts: [String: Draft] = [:]
+
+    private static func key(viewer: Int?, member: Int) -> String { "\(viewer ?? 0)-\(member)" }
+
+    static func draft(viewer: Int?, member: Int) -> Draft? { drafts[key(viewer: viewer, member: member)] }
+
+    static func keep(_ draft: Draft?, viewer: Int?, member: Int) { drafts[key(viewer: viewer, member: member)] = draft }
+}
+
 struct ReportPage: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinLang) private var lang
@@ -952,10 +972,12 @@ struct ReportPage: View {
     /// sends the real report; without it the page is the prototype preview.
     let memberID: Int?
     @State private var phase: String
-    @State private var reason: String = ""
-    @State private var detail = ""
+    @State private var reason: String
+    @State private var detail: String
     /// The live write's own failure line (server message, or 请先登录).
     @State private var liveFailure: CheinCopy?
+    /// 受理编号 of the accepted live report.
+    @State private var liveCase: String?
     /// The live report is on its way (see `.task(id: phase)`).
     @State private var sending = false
     @State private var shots: [Int] = []
@@ -972,7 +994,15 @@ struct ReportPage: View {
         self.state = state
         self.target = target
         self.memberID = memberID
-        _phase = State(initialValue: state)
+        let open: L16OpenReport.Draft? = Self.openDraft(memberID)
+        _phase = State(initialValue: open == nil ? state : "unknown")
+        _reason = State(initialValue: open?.reason ?? "")
+        _detail = State(initialValue: open?.note ?? "")
+    }
+
+    @MainActor private static func openDraft(_ memberID: Int?) -> L16OpenReport.Draft? {
+        guard let memberID, memberID > 0, let safety = L16Live.safety else { return nil }
+        return L16OpenReport.draft(viewer: safety.viewerID, member: memberID)
     }
 
     /// The live write, when this page reports a real member through the app's safety provider.
@@ -1003,6 +1033,12 @@ struct ReportPage: View {
         }
     }
 
+    /// 受理编号 under 举报已提交: the server's for a live report (no line without one), the approved page's in the preview.
+    private var receipt: CheinCopy? {
+        guard liveTarget != nil else { return CheinCopy(zh: "受理编号 RP20261211-0231", en: "Case RP20261211-0231") }
+        return liveCase.map { CheinCopy(zh: "受理编号 \($0)", en: "Case \($0)") }
+    }
+
     /// 查看我的举报 only where the page can be read.
     private var historyOpen: Bool {
         CheinSessionPage.path(for: CheinSafety.reportUnconfirmedPage) != nil && (L16Live.data?.reportHistoryOpen ?? true)
@@ -1017,7 +1053,13 @@ struct ReportPage: View {
         liveTarget != nil ? L16Library.serverReasons : L16Library.reportReasons
     }
 
+    /// report-sheet `checkDescription`: the trimmed note is over the server's limit.
+    private var noteTooLong: Bool {
+        detail.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count > CheinSafety.reportNoteLimit
+    }
+
     private var formReady: Bool {
+        if noteTooLong { return false }
         // QA-256: a live report's note is optional (the reason is the report); the preview keeps the 5-character rule.
         if liveTarget != nil { return true }
         return detail.trimmingCharacters(in: .whitespacesAndNewlines).count >= 5
@@ -1075,18 +1117,34 @@ struct ReportPage: View {
     /// QA-256: one report write (community-trust `MEMBER`) with the chosen reason and the optional note.
     private func submitLive(_ safety: any CheinSafetyData, member: Int) async {
         let note = detail.trimmingCharacters(in: .whitespacesAndNewlines)
+        let viewer = safety.viewerID
+        let earlier = L16OpenReport.draft(viewer: viewer, member: member)
         let result = await safety.report(.member(id: member), reason: reason, note: note)
-        if result == .done {
-            liveFailure = nil
-            go("success")
-        } else if result == .unconfirmed {
+        let next = Self.phase(after: result, open: earlier != nil)
+        liveFailure = nil
+        switch result {
+        case .done:
+            liveCase = L16Live.data?.reportCase(memberID: member)
+            L16OpenReport.keep(nil, viewer: viewer, member: member)
+        case .unconfirmed:
             // Timeout or lost connection after sending: the report may have arrived. No second send on its own.
-            liveFailure = nil
-            go("unconfirmed")
-        } else {
+            L16OpenReport.keep(L16OpenReport.Draft(reason: reason, note: note), viewer: viewer, member: member)
+        case .failed, .signedOut:
+            if next == "failed", result != .signedOut { L16OpenReport.keep(nil, viewer: viewer, member: member) }
             let text = CheinSafety.failureText(result)
             liveFailure = CheinCopy(zh: text.zh, en: text.en)
-            go("failed")
+        }
+        go(next)
+    }
+
+    /// Where an answer leads. `open`: an earlier try of this report has no answer; a try that ends without a word of
+    /// the server (no connection) then leaves it as unknown as before.
+    static func phase(after result: CheinSafetyResult, open: Bool) -> String {
+        switch result {
+        case .done: return "success"
+        case .unconfirmed: return "unknown"
+        case .signedOut: return "failed"
+        case .failed(let message): return open && message == nil ? "unknown" : "failed"
         }
     }
 
@@ -1107,9 +1165,9 @@ struct ReportPage: View {
         case "submitting":
             L16RepResult(kind: .wait, title: CheinCopy(zh: "正在提交举报", en: "Submitting report"), detail: CheinCopy(zh: "请勿离开本页", en: "Please don't leave this page"))
         case "success":
-            // QA-256: a live report has no case number in the reply, so none is shown; 知道了 returns to the profile.
+            // A live report shows the case number of the server's answer, or none; 知道了 returns to the profile.
             L16RepResult(kind: .ok, title: CheinCopy(zh: "举报已提交", en: "Report submitted"),
-                         detail: liveTarget != nil ? nil : CheinCopy(zh: "受理编号 RP20261211-0231", en: "Case RP20261211-0231")) {
+                         detail: receipt) {
                 L16RepPill(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light) { bus.pop() }
                 if liveTarget == nil || historyOpen {
                     L16RepPill(CheinCopy(zh: "查看我的举报", en: "View my reports").text(lang), kind: .secondary, haptic: .selection) {
@@ -1123,21 +1181,10 @@ struct ReportPage: View {
                 L16RepPill(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary, haptic: .selection) { bus.pop() }
             }
         case "unknown":
+            // Live: the same report again with the same key (UGCReportLedger), so the server stores it once.
             L16RepResult(kind: .bad, title: CheinCopy(zh: "提交结果未知", en: "Submission result unknown"), detail: CheinCopy(zh: "再试一次不会重复提交", en: "Retrying will not submit twice")) {
                 L16RepPill(CheinCopy(zh: "再试一次", en: "Try again").text(lang)) { go("submitting") }
                 L16RepPill(CheinCopy(zh: "稍后再说", en: "Maybe later").text(lang), kind: .secondary, haptic: .selection) { bus.pop() }
-            }
-        case "unconfirmed":
-            // Live only: the write's result is unknown (CheinSafetyResult.unconfirmed). The history shows whether it arrived.
-            L16RepResult(kind: .bad, title: CheinCopy(zh: CheinSafety.reportUnconfirmedTitle.zh, en: CheinSafety.reportUnconfirmedTitle.en),
-                         detail: historyOpen ? CheinCopy(zh: CheinSafety.reportUnconfirmedLine.zh, en: CheinSafety.reportUnconfirmedLine.en) : nil) {
-                if historyOpen {
-                    L16RepPill(CheinCopy(zh: "查看我的举报", en: "View my reports").text(lang), haptic: .selection) {
-                        bus.push(CheinLink.to(CheinSafety.reportUnconfirmedPage), lang: lang)
-                    }
-                } else {
-                    L16RepPill(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light) { bus.pop() }
-                }
             }
         case "form":
             form
@@ -1237,11 +1284,12 @@ struct ReportPage: View {
                     label: CheinCopy(zh: "具体说明", en: "Details"),
                     placeholder: CheinCopy(zh: "写一下具体发生了什么，便于平台核实", en: "Describe what happened so we can verify").text(lang),
                     text: $detail,
-                    limit: 300,
+                    limit: CheinSafety.reportNoteLimit,
                     minHeight: CheinSpace.fieldHeight + CheinSpace.titleToContent,
                     fill: CheinColor.surface,
                     radius: CheinRadius.card,
-                    required: liveTarget == nil
+                    required: liveTarget == nil,
+                    cuts: false
                 )
                 .onChange(of: detail) { _, _ in
                     if fieldError { withAnimation(CheinMotion.glass) { fieldError = false } }
@@ -1250,7 +1298,7 @@ struct ReportPage: View {
                     Text(shown.0)
                         .foregroundStyle(shown.1 ? CheinColor.destructive : CheinColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("\(detail.count)/300")
+                    Text(verbatim: "\(detail.utf16.count)/\(CheinSafety.reportNoteLimit)")
                         .foregroundStyle(shown.1 ? CheinColor.destructive : CheinColor.textTertiary)
                         .monospacedDigit()
                 }
@@ -1383,6 +1431,10 @@ struct ReportPage: View {
     }
 
     private var formHint: (String, Bool) {
+        if noteTooLong {
+            let limit = CheinSafety.reportNoteLimit
+            return (CheinCopy(zh: "说明最多 \(limit) 字", en: "Up to \(limit) characters").text(lang), true)
+        }
         if fieldError {
             return (CheinCopy(zh: "请至少写 5 个字说明", en: "Write at least 5 characters").text(lang), true)
         }
@@ -1493,6 +1545,8 @@ struct ReportListPage: View {
     /// Live reports (L16GrowthData); nil keeps the prototype sample. Shown 20 at a time, as the app list.
     @State private var liveReports: [L16Report]?
     @State private var liveShown = 20
+    /// Why the read failed: the server's reason, else the page's own line.
+    @State private var failure = L16Network.detail
     @State private var liveTick = 0
 
     init(state: String) {
@@ -1521,6 +1575,7 @@ struct ReportListPage: View {
                 bus.say(L16Network.refreshFailed, lang: lang)
                 return
             }
+            failure = L16LiveMap.readFailure(message, own: L16Network.detail)
             phase = message == "signed-out" || message == "not-open" ? message : "error"
         case .loading:
             break
@@ -1540,7 +1595,7 @@ struct ReportListPage: View {
                 case "not-open":
                     CheinUnavailable()
                 case "error":
-                    L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报记录加载失败", en: "Couldn't load report history"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
+                    L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报记录加载失败", en: "Couldn't load report history"), detail: failure, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
                         if L16Live.data != nil, state == "normal" { liveTick += 1; return }
                         withAnimation(reduceMotion ? nil : CheinMotion.push) { phase = "normal" }
                     }
@@ -1733,6 +1788,9 @@ struct ReportDetailPage: View {
     /// Why a live appeal was refused; without a reason the page's own line.
     private static let notSent = CheinCopy(zh: "申诉没有提交成功，请稍后再试", en: "The appeal wasn't submitted. Try again later")
     @State private var refusal = Self.notSent
+    /// Why the read failed: the server's reason, else the page's own line.
+    private static let notRead = CheinCopy(zh: "服务暂时不可用", en: "Service temporarily unavailable")
+    @State private var failure = Self.notRead
 
     init(state: String, reportID: String?) {
         self.state = state
@@ -1776,6 +1834,7 @@ struct ReportDetailPage: View {
                 if !quiet { bus.say(L16Network.refreshFailed, lang: lang) }
                 return
             }
+            failure = L16LiveMap.readFailure(message, own: Self.notRead)
             phase = message == "not-open" ? message : (message == "no-permission" || message == "signed-out" ? "no-permission" : "error")
         case .loading:
             break
@@ -1801,7 +1860,7 @@ struct ReportDetailPage: View {
                 case "not-open":
                     CheinUnavailable()
                 case "error":
-                    L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报进度加载失败", en: "Couldn't load report progress"), detail: CheinCopy(zh: "服务暂时不可用", en: "Service temporarily unavailable"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
+                    L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报进度加载失败", en: "Couldn't load report progress"), detail: failure, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
                         if Self.readsLive { liveTick += 1; return }
                         withAnimation(reduceMotion ? nil : CheinMotion.push) { phase = "normal" }
                     }

@@ -47,7 +47,7 @@ public enum L16Growth {
         CheinPageSpec(
             id: "report",
             title: "举报",
-            states: ["normal", "form", "loading", "load-failed", "submitting", "success", "failed", "unknown", "unconfirmed", "live"]
+            states: ["normal", "form", "loading", "load-failed", "submitting", "success", "failed", "unknown", "live"]
         ),
         CheinPageSpec(
             id: "report-list",

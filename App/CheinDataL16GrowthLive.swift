@@ -218,6 +218,13 @@ import L16Growth
         }
     }
 
+    /// `points` of `api/growth/center` is the server's spendable balance (`GrowthServiceImpl.getCenter`: `UmsMember.point`).
+    func pointsBalance() async -> Int? {
+        guard let reader = session?.growthCenterReader, reader.isAuthenticated else { return nil }
+        guard let overview = try? await reader.overview() else { return nil }
+        return GrowthCenterFormatting.nonnegative(overview.center.value?.points)
+    }
+
     // MARK: character
 
     /// `AppSession.characterCardReadback` (CharacterCardReadbackView): `GET api/play/character?topicId=`, one lease a
@@ -285,6 +292,11 @@ import L16Growth
         return L15SettingsLive.helpAvailable("report-list", session: session)
     }
 
+    func reportCase(memberID: Int) -> String? {
+        guard let token = session?.token else { return nil }
+        return UGCReportLedger.shared.caseNumber(target: .member(memberID: memberID), token: token)
+    }
+
     private func currentReportReader() -> MemberReportProgressReader? {
         guard let session else { return nil }
         let identity = session.memberReportProgressIdentity
@@ -334,10 +346,12 @@ import L16Growth
         return records
     }
 
-    private static func reportFailure(_ error: Error) -> String {
+    /// The page's state for a failed read, else the server's own sentence when a player may read it (report-detail
+    /// `errorSub`); empty without one.
+    private static func reportFailure(_ error: Error, reader: MemberReportProgressReader) -> String {
         if error as? APIError == .unauthorized { return "signed-out" }
         if error as? MemberReportProgressFailure == .denied { return "no-permission" }
-        return ""
+        return CheinSafety.serverSentence(reader.failureMessage) ?? ""
     }
 
     func reports() async -> CheinLoad<[L16LiveReport]> {
@@ -350,7 +364,7 @@ import L16Growth
         } catch is CancellationError {
             return Self.interrupted()
         } catch {
-            return .failed(message: Self.reportFailure(error))
+            return .failed(message: Self.reportFailure(error, reader: reader))
         }
     }
 
@@ -367,7 +381,7 @@ import L16Growth
         } catch is CancellationError {
             return Self.interrupted()
         } catch {
-            return .failed(message: Self.reportFailure(error))
+            return .failed(message: Self.reportFailure(error, reader: reader))
         }
     }
 

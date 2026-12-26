@@ -155,16 +155,76 @@ public extension UGCContentSafetyServing {
     }
 }
 
+/// The reports this app run has sent and not yet had an answer for, with the key each went out with, and the case
+/// number of each target's last accepted report. A report sent
+/// again before its answer came keeps that key whatever the caller holds, also after a later try that never left the
+/// phone, so the server stores it once.
+public final class UGCReportLedger: @unchecked Sendable {
+    public static let shared = UGCReportLedger()
+
+    /// One report as the player means it. The policy version is left out: a changed one is the same report.
+    struct Content: Hashable {
+        let token: String
+        let target: UGCSafetyReportTarget
+        let reasonCode: String
+        let label: String
+        let note: String
+    }
+
+    private let lock = NSLock()
+    private var openKeys: [Content: String] = [:]
+    private var caseNumbers: [Receipt: String] = [:]
+
+    private struct Receipt: Hashable {
+        let token: String
+        let target: UGCSafetyReportTarget
+    }
+
+    public init() {}
+
+    /// The key of the open report with this content, else `proposed`, which is then kept until `settle`.
+    func key(for content: Content, proposed: String) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        if let kept = openKeys[content] { return kept }
+        openKeys[content] = proposed
+        return proposed
+    }
+
+    /// The server accepted or refused it: a new report with the same content is a new one.
+    func settle(_ content: Content) {
+        lock.lock()
+        defer { lock.unlock() }
+        openKeys[content] = nil
+    }
+
+    /// The `id` of the accepted report (`CommunityReportVO`); nil when the answer named none.
+    func accept(_ content: Content, caseNumber: String?) {
+        lock.lock()
+        defer { lock.unlock() }
+        caseNumbers[Receipt(token: content.token, target: content.target)] = caseNumber
+    }
+
+    /// 受理编号 of the last report this account got accepted against `target` in this app run.
+    public func caseNumber(target: UGCSafetyReportTarget, token: String) -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return caseNumbers[Receipt(token: token, target: target)]
+    }
+}
+
 /// Shared UGC 1.2 service implementing mini-program taxonomy discovery (`/api/v1/community/capabilities`),
 /// surface reporting, user blocking/unblocking (`/api/im/block`, `/api/im/unblock`, `/api/native/blacklist/list`),
 /// and AI safety moderation prechecks (`/api/ai/safety/precheck`).
 public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked Sendable {
     private let configuration: APIConfiguration
     private let transport: any HTTPTransport
+    private let ledger: UGCReportLedger
 
-    public init(configuration: APIConfiguration, transport: any HTTPTransport) {
+    public init(configuration: APIConfiguration, transport: any HTTPTransport, ledger: UGCReportLedger = .shared) {
         self.configuration = configuration
         self.transport = transport
+        self.ledger = ledger
     }
 
     public func fetchCapabilities(token: String) async throws -> UGCContentSafetyCapabilities {
@@ -239,13 +299,16 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
         requestID: String?
     ) async throws -> String? {
         // Backend CommunityTrustServiceImpl requires an 8-96 character key and dedups on it; keep the caller's key on retry.
-        let reportKey = requestID.flatMap { (8...96).contains($0.count) && $0.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") } ? $0 : nil }
+        let ownKey: String = requestID.flatMap { (8...96).contains($0.count) && $0.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") } ? $0 : nil }
             ?? UUID().uuidString.lowercased()
         guard AuthRequestBuilder.isValidToken(token) else { throw UGCContentSafetyError.signedOut }
         let trimmedReason = reason.label.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedReason.isEmpty else { throw UGCContentSafetyError.invalidTarget }
         let trimmedDetails = details.trimmingCharacters(in: .whitespacesAndNewlines)
-        let reasonText = trimmedDetails.isEmpty ? trimmedReason : "\(trimmedReason) - \(trimmedDetails)"
+        let reasonText = Self.joined(trimmedReason, trimmedDetails)
+        let content = UGCReportLedger.Content(token: token, target: target, reasonCode: reason.code,
+                                              label: trimmedReason, note: trimmedDetails)
+        let reportKey: String = ledger.key(for: content, proposed: ownKey)
 
         let request: URLRequest
         switch target {
@@ -255,7 +318,7 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
                 targetType: targetType.rawValue,
                 targetID: targetID,
                 reason: reason,
-                details: reasonText,
+                details: try Self.reportText(label: trimmedReason, note: trimmedDetails),
                 policyVersion: policyVersion,
                 requestID: reportKey,
                 token: token
@@ -266,7 +329,7 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
                 targetType: UGCCommunityTargetType.member.rawValue,
                 targetID: memberID,
                 reason: reason,
-                details: reasonText,
+                details: try Self.reportText(label: trimmedReason, note: trimmedDetails),
                 policyVersion: policyVersion,
                 requestID: reportKey,
                 token: token
@@ -277,7 +340,7 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
                 targetType: UGCCommunityTargetType.activity.rawValue,
                 targetID: activityID,
                 reason: reason,
-                details: reasonText,
+                details: try Self.reportText(label: trimmedReason, note: trimmedDetails),
                 policyVersion: policyVersion,
                 requestID: reportKey,
                 token: token
@@ -310,6 +373,8 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
         let (data, status) = try await transport.send(request)
         let decoded = decodeEnvelope(data)
         try Self.settleWrite(status: status, code: decoded.code)
+        // A certain answer. Every way out above it (no answer, never sent, signed out) leaves the key in the ledger.
+        ledger.settle(content)
         let accepted = (200..<300).contains(status) && decoded.code == 200
         guard accepted else {
             // A 404 (post lookup, or HTTP 404) keeps the server's whole message, not a collapsed unknown.
@@ -319,7 +384,18 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
             }
             throw UGCContentSafetyError.serverRejected(decoded.message)
         }
+        ledger.accept(content, caseNumber: Self.caseNumber(in: data))
         return decoded.message
+    }
+
+    /// report-sheet `receiptId`: `data.id` of the accepted report, a positive whole number.
+    static func caseNumber(in data: Data) -> String? {
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        guard let report = json?["data"] as? [String: Any] else { return nil }
+        let raw: Any? = report["id"]
+        let number: Int64? = (raw as? NSNumber)?.int64Value ?? (raw as? String).flatMap { Int64($0) }
+        guard let id = number, id > 0 else { return nil }
+        return String(id)
     }
 
     public func blockUser(targetMemberID: Int, token: String) async throws {
@@ -411,6 +487,25 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
         if (200..<300).contains(status), code == nil { throw UGCContentSafetyError.notConfirmed }
     }
 
+    /// The server's limit of a report text (`CommunityTrustServiceImpl.submitReport`, Java `String.length()`), in
+    /// UTF-16 units. `CheinSafety.reportNoteLimit` is the same number for the pages.
+    public static let reportTextLimit = 2000
+
+    private static func joined(_ label: String, _ note: String) -> String {
+        note.isEmpty ? label : "\(label) - \(note)"
+    }
+
+    /// The report text, whole or not at all. The label stands before the note while both fit; a note that fits only
+    /// alone goes alone, as the mini-program sends it (`reasonCode` names the reason). A longer one is not sent.
+    public static func reportText(label: String, note: String) throws -> String {
+        let whole: String = joined(label, note)
+        if whole.utf16.count <= reportTextLimit { return whole }
+        guard !note.isEmpty, note.utf16.count <= reportTextLimit else {
+            throw UGCContentSafetyError.serverRejected("说明最多 \(reportTextLimit) 字")
+        }
+        return note
+    }
+
     private func makeCommunityReportRequest(
         targetType: String,
         targetID: Int,
@@ -425,7 +520,7 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
             "targetId": targetID,
             "reasonCode": reason.code,
             "policyVersion": policyVersion.isEmpty ? UGCReportReasonOption.fallbackPolicyVersion : policyVersion,
-            "description": String(details.prefix(500)),
+            "description": details,
             "evidenceAssetIds": [Int](),
             "requestId": requestID
         ]

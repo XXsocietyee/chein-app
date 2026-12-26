@@ -19,6 +19,8 @@ struct InvitePage: View {
     @State private var liveTotal: Int?
     /// 已到账 of the whole ledger (people, points); nil counts the loaded rows.
     @State private var livePaid: (people: Int, points: String)?
+    /// 积分余额; nil leaves its column away.
+    @State private var liveBalance: Int?
     @State private var livePage = 1
     @State private var liveTick = 0
 
@@ -97,6 +99,14 @@ struct InvitePage: View {
         case .loading:
             break
         }
+        await loadBalance(data)
+    }
+
+    /// 积分余额 has a read of its own and comes after the history; a failed one keeps what was read before.
+    private func loadBalance(_ data: any L16GrowthData) async {
+        guard phase == "normal" || phase == "pending-sync" else { return }
+        guard let balance = await data.pointsBalance(), !Task.isCancelled else { return }
+        liveBalance = balance
     }
 
     private func loadMoreLive(_ data: any L16GrowthData) {
@@ -243,7 +253,10 @@ struct InvitePage: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinRadius.s)
-            L16StatGrid(stats: heroStats)
+            // trust.js: 积分余额, the third column, opens 积分明细.
+            L16StatGrid(stats: heroStats, action: { _ in
+                bus.push(CheinLink.to("points-history"), lang: lang)
+            }, opens: { $0 == 2 })
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -257,9 +270,11 @@ struct InvitePage: View {
             // trust.js: 已到账 is — while the rewards are syncing.
             L16Stat(value: syncing ? "—" : "\(paid)", label: CheinCopy(zh: "已到账", en: "Paid out").text(lang)),
         ]
-        // The balance comes with the sample only; live pages reach it from the kicker (积分明细).
-        if liveInvitees == nil, L16Live.data == nil {
-            stats.append(L16Stat(value: "1280", label: CheinCopy(zh: "积分余额", en: "Balance").text(lang)))
+        // Live: the balance the server named, or no column.
+        let live: String? = liveBalance.map { L16Format.grouped($0) }
+        let sample: String? = liveInvitees == nil && L16Live.data == nil ? "1280" : nil
+        if let balance = live ?? sample {
+            stats.append(L16Stat(value: balance, label: CheinCopy(zh: "积分余额", en: "Balance").text(lang)))
         }
         return stats
     }

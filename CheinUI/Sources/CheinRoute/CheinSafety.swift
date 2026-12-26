@@ -143,6 +143,9 @@ public enum CheinSafety {
     public static let reportUnconfirmedLine = (zh: "请在举报记录中查看", en: "Check your reports")
     public static let reportUnconfirmedPage = "report-list"
 
+    /// The server's limit of a report's note, in UTF-16 units (`UGCContentSafetyHTTPService.reportTextLimit`).
+    public static let reportNoteLimit = 2000
+
     /// True for a transport error after which the request may have arrived (timeout, connection lost after it went
     /// out). Every other error, and every answer of the server, is a plain failure.
     public static func isUnconfirmed(_ error: Error) -> Bool {
