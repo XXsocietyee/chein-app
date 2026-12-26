@@ -79,5 +79,14 @@ class FieldFooter(unittest.TestCase):
         self.assertNotIn("HStack(", footer)
 
 
+class PickerField(unittest.TestCase):
+    def test_nothing_is_cut_and_the_code_is_read(self):
+        field = part("CheinDesign/CheinFormKit.swift", "public struct CheinPickerField")
+        self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : 1)", field)
+        self.assertIn("if typeSize.isAccessibilitySize { codeText }", field)
+        self.assertIn("if !typeSize.isAccessibilitySize { codeText }", field)
+        self.assertIn("filled ? code : nil", field[field.index(".accessibilityValue("):])
+
+
 if __name__ == "__main__":
     unittest.main()

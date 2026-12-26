@@ -593,6 +593,7 @@ public struct CheinPickerOption: Identifiable, Hashable, Sendable {
 public struct CheinPickerField: View {
     @Environment(\.cheinPalette) private var palette
     @Environment(\.cheinSheetDepth) private var depth
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let label: String
     private let value: String?
     private let code: String?
@@ -626,14 +627,12 @@ public struct CheinPickerField: View {
                                 .font(.chein(.body))
                                 .foregroundStyle(palette.textPrimary)
                         }
+                        if typeSize.isAccessibilitySize { codeText }
                     }
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    if let code, filled {
-                        Text(code)
-                            .font(.chein(.subhead))
-                            .foregroundStyle(palette.textSecondary)
-                    }
+                    if !typeSize.isAccessibilitySize { codeText }
                     Image(systemName: "chevron.right")
                         .font(.chein(.caption, weight: .semibold))
                         .foregroundStyle(palette.textTertiary)
@@ -642,25 +641,34 @@ public struct CheinPickerField: View {
                 .padding(.horizontal, compact ? CheinFormMetrics.splitInset : CheinFormMetrics.fieldInset)
                 .padding(.vertical, 8)
                 .frame(minHeight: CheinFormMetrics.fieldHeight)
-                .background(error != nil ? palette.fieldError : palette.fieldRest(inSheet: depth > 0), in: Capsule(style: .continuous))
-                .contentShape(Capsule(style: .continuous))
+                .background(error != nil ? palette.fieldError : palette.fieldRest(inSheet: depth > 0), in: CheinLargeText.fieldShape(typeSize))
+                .contentShape(CheinLargeText.fieldShape(typeSize))
             }
             .buttonStyle(CheinFieldPressStyle())
             .accessibilityLabel(Text(label))
-            .accessibilityValue(Text(value ?? ""))
+            .accessibilityValue(Text([value, filled ? code : nil].compactMap { $0 }.joined(separator: ", ")))
             .accessibilityAddTraits(.isButton)
             CheinFieldFooter(helper: helper, error: error)
+        }
+    }
+
+    @ViewBuilder private var codeText: some View {
+        if let code, filled {
+            Text(code)
+                .font(.chein(.subhead))
+                .foregroundStyle(palette.textSecondary)
         }
     }
 }
 
 private struct CheinFieldPressStyle: ButtonStyle {
     @Environment(\.cheinPalette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .overlay {
-                Capsule(style: .continuous)
+                CheinLargeText.fieldShape(typeSize)
                     .fill(palette.textPrimary.opacity(configuration.isPressed ? 0.06 : 0))
                     .allowsHitTesting(false)
             }
