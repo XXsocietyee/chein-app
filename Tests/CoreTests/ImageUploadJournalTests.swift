@@ -171,7 +171,9 @@ private final class JournalUploadTransport: HTTPTransport {
 }
 /// allin2-01 (12-26): a stamp save without an answer never blocks the next one and never makes a second stamp.
 @MainActor final class RoamStampSaverTests: XCTestCase {
-    private let storage = ImageJournalTestStorage(), transport = JournalUploadTransport(), executor = StampSaverExecutor()
+    private lazy var storage = ImageJournalTestStorage()
+    private lazy var transport = JournalUploadTransport()
+    private lazy var executor = StampSaverExecutor()
     private let photoA = Data([1, 2, 3]), photoB = Data([4, 5, 6])
     private func scope(epoch: UUID = UUID()) throws -> RetainedImageScope {
         try .init(accountID: 3, epoch: epoch, realm: "https://api.example.com", destination: .stamp, namespace: "stamp-saver")
