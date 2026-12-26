@@ -41,6 +41,13 @@ REJECTED_CASE = re.compile(r"catch\s+[A-Z]\w*\.(rejected|refused|business)\b")
 ALLOW = {
     ("Core/OrderLifecycleCoordinator.swift", "attempt"):
         "reads the local order journal; an unreadable journal is not a server answer and must stay locked",
+    ("Core/OrderLifecycleCoordinator.swift", "confirm"):
+        "F2, repaired (#1465, #1516): OrderLifecycleProductionDispatcher drops the reservation of a refused cancel or "
+        "refund after a fresh read shows the order untouched, so capturedReservation is nil here and the record is "
+        "removed; the lock sites are a kept reservation (no answer, or the order reads differently)",
+    ("Core/MessageActionCoordinator.swift", "settleRefusal"):
+        "QA-523 repair (#1465): reads api/im/send-receipt after a refusal; a failed or unclear read correctly stays "
+        "unknown, a clear one gives .rejected or .acknowledged",
     ("Core/ParticipantCoordinator.swift", "confirm"):
         "ParticipantService throws ParticipantWriteError.rejected for a body code other than 200; the switch keeps it",
     ("Core/RegistrationUIFlow.swift", "loadWaitlist"):
@@ -96,16 +103,6 @@ ALLOW = {
 
 # Findings of docs/qa/qa-1226-server-answers.md (F1-F5) and qa-1226-server-answers-2.md (F6 on) still open.
 KNOWN_OPEN = {
-    ("Core/RegistrationCoordinator.swift", "confirm"):
-        "F1: a refused sign-up (body code 500/400/403) becomes outcomeUnknown and locks every sign-up until restart",
-    ("Core/OrderLifecycleCoordinator.swift", "confirm"):
-        "F2: a refused cancel keeps its file-journal reservation forever; cancel and refund stay blocked",
-    ("Core/RegistrationUIFlow.swift", "mutateWaitlist"):
-        "F3: a refused waitlist join/cancel (body code 409) reads as 'result unknown', the server sentence is lost",
-    ("Core/MessageActionCoordinator.swift", "dispatch"):
-        "QA-523: repaired in PR #1310 (isServerAnswer + send-receipt), not merged into this branch yet",
-    ("Core/IMExpandedCoordinator.swift", "dispatch"):
-        "QA-523: repaired in PR #1310 (isServerAnswer + send-receipt), not merged into this branch yet",
     ("Core/ClubOwnerRefundCoordinator.swift", "confirm"):
         "F6: a refused owner refund (cancel-by-owner, body code 500) keeps both durable file locks for good",
     ("Core/IMExpandedCoordinator.swift", "confirm"):

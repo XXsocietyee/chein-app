@@ -7,9 +7,17 @@ Branch `qa/1226-server-answers-2` (from `qa/1226-server-answers` at `6e4b8b8b9`)
 Read this after `docs/qa/qa-1226-server-answers.md` (how the backend answers a refusal: HTTP 200, body `code` 500 or
 the exception's code, plus `errorCode`). Finding numbers go on from F6.
 
+## Refresh on batch 34 (2026-12-26, `c2c59fb381`)
+
+Repaired: F1, F2 and F10. Open: F9 (P3) and the three old-screen findings F6, F7 and F8 (P3). `KNOWN_OPEN` holds only
+those last three (four sites). The marketing consent suspicion is settled: the page is read only until the server has
+the route (`App/CheinDataL15SettingsLive.swift`, `settingsMarketingWritable`), so no write can lock it. No new finding.
+
 ## 1. F1 and F2 on the native pages (answer first)
 
 ### F1 (refused sign-up): yes, the native sign-up page uses the faulty coordinator
+
+Status on batch 34: **repaired** (#1465), see the first report.
 
 * Tap path: 首页 tab → 发现 feed → an event card (`L02DiscoverData.swift:413`, page `activity-detail`) → native
   活动详情 (`L11Checkout/Catalog.swift:113`, `L11LiveDetailRoute.pageIDs`, `L11LiveDetail.swift`) → 报名
@@ -26,6 +34,9 @@ the exception's code, plus `errorCode`). Finding numbers go on from F6.
   (`App/CheinDataL11CheckoutLive.swift:124` and `L11OfficialSignup`), which the contract test does not flag.
 
 ### F2 (refused cancel): yes, the native order pages use the faulty coordinator
+
+Status on batch 34: **repaired** (#1465, #1516), see the first report. The native page shows the server's sentence
+(`L13OrdersLive.outcome`, `App/CheinDataL13OrdersLive.swift:177`).
 
 * Tap path: 主页 tab → 订单 · 全部 (`L01Frame/L01MeLive.swift:226`) → native 我的订单 (`order-list`, in
   `CheinRoute.nativeWhenLive`) → an order → native 订单详情 (`order-detail`) → 取消报名
@@ -55,6 +66,9 @@ old screen uses ('old screen': no tap path from the tab bar found). F1 and F2 ab
 
 ### F10 (P2, ui-3 posts): a refused post loses the server's reason; a second 发布 of an edited post fails until the editor is reopened
 
+Status on batch 34: **repaired** by `25a0699344` (#1465, QA-541): the sentence is shown, the entry is no longer pending, and a refused edit
+gets a fresh draft, so 重试 works in the open editor.
+
 * Tap path: 帖文 tab → 发帖 (`L01Frame/L01PostFeed.swift:240`, `:349` open `post-compose`, native `PostComposeSheet`) → 发布;
   for the edit case, the editor opened with `edit=<post id>` (`PostComposeSheet.swift:774`, entry not traced).
 * App: `Core/SquareWorkspaceService.swift:34` throws `SquareWorkspaceFailure.rejected(code)` for a body code ≠ 200 and
@@ -78,6 +92,9 @@ old screen uses ('old screen': no tap path from the tab bar found). F1 and F2 ab
 
 ### F9 (P3, ui-3 clubs): a refused club-chat entry shows a generic sentence; entering again is possible
 
+Status on batch 34: **open**. `Core/ClubChatService.swift` is unchanged; the sentence is now at
+`CheinUI/Sources/L08Clubs/ClubDetail.swift:214`.
+
 * Tap path: 俱乐部 tab → a club (native `L08LiveClubDetail`, `CheinUI/Sources/L08Clubs/Chrome.swift:627-629`) → 进入频道
   (`CheinUI/Sources/L08Clubs/ClubDetail.swift:209`).
 * App: `Core/ClubChatService.swift:40` throws `MessagingReadFailure(code:message:)` for a body code ≠ 200;
@@ -90,6 +107,8 @@ old screen uses ('old screen': no tap path from the tab bar found). F1 and F2 ab
   page. This proves the first report's suspicion, at P3.
 
 ### F6 (P3 'old screen', ui-3 clubs): a refused owner refund locks that registration (and its parent order) for good
+
+Status on batch 34: **open**, unchanged.
 
 * No native path: the native 签到详情 page is read only (`App/CheinDataL09ClubOfficeCheckinLive.swift:5-11`); the refund
   panel lives only on the old `ClubGovernanceReadView` (`App/ClubGovernanceViews.swift:2503`), reached from the old
@@ -108,6 +127,8 @@ old screen uses ('old screen': no tap path from the tab bar found). F1 and F2 ab
 
 ### F7 (P3 'old screen', ui-3 messages): a refused new direct chat (`im/start`) reads as 'result unknown'
 
+Status on batch 34: **open**, unchanged (the catch is now at `Core/IMExpandedCoordinator.swift:914`).
+
 * No native path: `IMStartConversationView` (`App/IMExpandedViews.swift:540`) has no caller; the native member profile
   starts a chat through `SocialActionCoordinator` (`App/CheinDataL15AccountProfileLive.swift:629-651`), which was checked
   ok in the first report.
@@ -119,6 +140,8 @@ old screen uses ('old screen': no tap path from the tab bar found). F1 and F2 ab
 * Smallest repair (app): `catch let failure as MessagingReadFailure where failure.isServerAnswer` → `.rejected`.
 
 ### F8 (P3 'old screen', ui-3 messages): a refused channel message blocks every new message in that channel for good
+
+Status on batch 34: **open**, unchanged.
 
 * No native path: `NativeChannelMessageHostDestination` is reached only from `NativeChannelManagementClubEntry`
   (`App/NativeChannelManagementClubEntry.swift:15`), which only the old `ClubDetailView` mounts (`App/ClubDetailView.swift:763`);

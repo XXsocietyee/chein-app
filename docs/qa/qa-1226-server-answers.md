@@ -6,6 +6,12 @@ Branch `qa/1226-server-answers` (from `ui/batch-1222-b32` at `915faa21f`). Backe
 Scope: only calls that write, and only what the app does after the answer. Routes, request fields and response fields
 belong to the backend audit (`audit/server-calls-1226`).
 
+## Refresh on batch 34 (2026-12-26, `c2c59fb381`)
+
+F1 to F4 are repaired, and F5 on the path in use. The five sites left `KNOWN_OPEN`. Two entries went to `ALLOW`, because
+the check looks only at the coordinator and cannot see a repair that sits elsewhere: `OrderLifecycleCoordinator.confirm`
+(the dispatcher drops the lock) and `MessageActionCoordinator.settleRefusal` (a receipt read, as F4 below foretold).
+
 ## How the backend answers a refusal (applies to every finding)
 
 * `GlobalExceptionHandler.java:143-161` turns a `ServiceException` into `AjaxResult.error(...)`, and `:217-251` does
@@ -22,6 +28,10 @@ belong to the backend audit (`audit/server-calls-1226`).
 ## Findings (by severity)
 
 ### F1 (P1, ui-3 sign-up): a refused sign-up locks every sign-up until the app restarts
+
+Status on batch 34: **repaired** by `6c5f3c7502`, `e3719a17b8` and `3a4acec781` (#1465). A refusal keeps the server's sentence, then the own
+order list is read: no order for this request frees the sign-up, a found order is opened, a server fault or a failed
+read stays unknown, with one button that checks the own orders again. Locks are kept per event, so another event is not held.
 
 * App: `Core/RegistrationCoordinator.swift:290-305`. Every create error except a 409 quote conflict becomes
   `.outcomeUnknown` and the record stays. `RegistrationResponse` (`Core/RegistrationContracts.swift:305-320`) throws
@@ -53,6 +63,9 @@ belong to the backend audit (`audit/server-calls-1226`).
 
 ### F2 (P1, ui-3 orders): a refused cancel blocks cancel and refund of that order for good, also after a restart
 
+Status on batch 34: **repaired** by `e09a1bebb3`, `1faef9cef2`, `51a03525ca` (#1465) and `aa00eab0f7` (#1516). A refused cancel or refund
+is read back; an untouched order loses its lock, also a lock left from an earlier launch. The reason is kept.
+
 * App: `Core/OrderLifecycleProduction.swift:350` reserves the order in `OrderLifecycleFileJournal` (`orders-v1.json`,
   `App/AppSession.swift:5227`) before the request is sent. `send` (`:313-317`) throws
   `OrderLifecycleFailure.response(code:message:)` for body code ≠ 200. `Core/OrderLifecycleCoordinator.swift:306-315`
@@ -76,6 +89,8 @@ belong to the backend audit (`audit/server-calls-1226`).
 
 ### F3 (P2, ui-3 waitlist): a refused waitlist join or cancel reads as "result unknown", and the reason is lost
 
+Status on batch 34: **repaired** by `19a02ff1f2` (#1465): the refusal is an answer, its sentence is shown and the place is read again.
+
 * App: `Core/RegistrationUIFlow.swift:573-575` (`mutateWaitlist`) sets `waitlistOutcomeUnknown = true` for every
   error. The Release lease service (`Core/RegistrationWaitlistLeaseService.swift:59-73`) passes the decoded
   `RegistrationResponseFailure` through (`Core/RegistrationWaitlist.swift:155`).
@@ -91,6 +106,8 @@ belong to the backend audit (`audit/server-calls-1226`).
 
 ### F4 (P1, ui-3 messages): QA-523 is still open on this branch
 
+Status on batch 34: **repaired** by `8e1cf0602` (#1465, the work of #1310).
+
 * PR #1310 (`8e1cf0602`, `d90fe0e4a`) is **not** merged into `ui/batch-1222-b32`.
   `Core/MessageActionCoordinator.swift:75` and `Core/IMExpandedCoordinator.swift:850` still give `.rejected` only
   for body codes 400/401/403/404, so a body code 500 refusal keeps the chat held. The repair in #1310 has been read
@@ -99,6 +116,10 @@ belong to the backend audit (`audit/server-calls-1226`).
   there, a failed receipt read correctly stays unknown, so add it to `ALLOW` with that reason.
 
 ### F5 (P3, ui-3 sign-up): a refused sign-up consent reads as a broken answer
+
+Status on batch 34: **repaired** on the path in use by `6c5f3c7502` (#1465, `Core/RegistrationService.swift:104-108`). Open and not reachable
+today: the consent of `Core/RegistrationProduction.swift:165-167`, used only with a production registration grant, which
+no Release composition sets.
 
 * App: `Core/RegistrationService.swift:91-103` (`agreeToActivitySignup`) and `Core/RegistrationProduction.swift:164`
   map any body code other than 200 to `APIError.malformedResponse`, which drops the code and the message. The
