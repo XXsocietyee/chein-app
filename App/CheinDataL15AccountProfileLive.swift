@@ -58,7 +58,8 @@ import SwiftUI
         let flow: ProfileFollowListFlow
         if more, let retained = followFlows[kind], retained.hasLoaded {
             flow = retained
-            if let task = flow.more() { await task.value }
+            // After a failed page `more()` starts nothing; only `retry()` reads that page again.
+            if let task = flow.canRetry ? flow.retry() : flow.more() { await task.value }
         } else {
             followFlows[kind]?.retire()
             flow = session.makeProfileFollowListFlow(initialKind: kind)
