@@ -551,14 +551,29 @@ extension L06ChatView {
                     .padding(.leading, 19)
                     .padding(.trailing, 2)
                 L06ChatFace(id: author, size: 16, live: live.isOn)
-                Text(dcName(author).text(lang))
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize()
-                Text(preview.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .lineLimit(1)
+                // At the largest text sizes a fixed-width name ran past the edge: name and quote stack and wrap.
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(dcName(author).text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .lineLimit(2)
+                        Text(preview.text(lang))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .lineLimit(2)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(dcName(author).text(lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize()
+                    Text(preview.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .lineLimit(1)
+                }
                 Spacer(minLength: 0)
             }
             .frame(minHeight: CheinHit.minimum)

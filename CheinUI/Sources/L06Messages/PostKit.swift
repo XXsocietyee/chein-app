@@ -317,6 +317,38 @@ struct L06PostFlow: Layout {
     }
 }
 
+/// The viewer's zoom arithmetic: the photo is scaled about its own centre, then moved by `pan`. `stage` is the area the
+/// pager is shown in (the screen less the viewer's top row and pills).
+enum L06ViewerZoom {
+    /// The stage's coordinate space: a double tap's point is read in it.
+    static let space: String = "l06-viewer-stage"
+
+    /// The photo's size on its page: 3:4, fitted into the stage.
+    static func photoSize(stage: CGSize) -> CGSize {
+        let w = max(stage.width, 1)
+        let h = max(stage.height, 1)
+        let fitted = min(w, h * 3 / 4)
+        return CGSize(width: fitted, height: fitted * 4 / 3)
+    }
+
+    /// The move that keeps the tapped point (in the stage's space; the photo sits in its centre) under the finger at
+    /// `zoom`, held within the photo's edges.
+    static func pan(toward point: CGPoint, zoom: CGFloat, stage: CGSize) -> CGSize {
+        let dx: CGFloat = (stage.width / 2 - point.x) * (zoom - 1)
+        let dy: CGFloat = (stage.height / 2 - point.y) * (zoom - 1)
+        return clamp(CGSize(width: dx, height: dy), zoom: zoom, stage: stage)
+    }
+
+    /// A move at `zoom` stays within the scaled photo: one can pan to its edges, never past them into black.
+    static func clamp(_ pan: CGSize, zoom: CGFloat, stage: CGSize) -> CGSize {
+        guard zoom > 1 else { return .zero }
+        let photo = photoSize(stage: stage)
+        let maxX: CGFloat = max(0, (photo.width * zoom - stage.width) / 2)
+        let maxY: CGFloat = max(0, (photo.height * zoom - stage.height) / 2)
+        return CGSize(width: min(maxX, max(-maxX, pan.width)), height: min(maxY, max(-maxY, pan.height)))
+    }
+}
+
 /// Full-screen photo viewer (_shared.js CH.viewer): black stage, close · n / N · more, paged swipe,
 /// pinch / double-tap zoom, drag down to dismiss, 保存图片 / 转发 pills. A tap on the photo closes it.
 @MainActor
@@ -338,6 +370,10 @@ struct L06PostViewer: View {
     @State private var zoom: CGFloat = 1
     @State private var pinch: CGFloat = 1
     @State private var pan: CGSize = .zero
+    /// Where the zoomed photo rests between drags: a new drag moves on from here, not from the centre.
+    @State private var panBase: CGSize = .zero
+    /// The area the pager is shown in, measured: the zoom's edges and the tapped point follow it.
+    @State private var stage: CGSize = .zero
     @State private var menu: L06Menu?
 
     private var total: Int { max(count, 1) }
@@ -377,6 +413,14 @@ struct L06PostViewer: View {
                     .opacity(fade)
                     pager(width: width, height: height)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .coordinateSpace(.named(L06ViewerZoom.space))
+                        .background {
+                            GeometryReader { area in
+                                Color.clear
+                                    .onAppear { stage = area.size }
+                                    .onChange(of: area.size) { _, size in stage = size }
+                            }
+                        }
                     // No pill left (live, nothing to share): no row, no gap.
                     if CheinData.samplesAllowed || forward != nil {
                         HStack(spacing: CheinRadius.s) {
@@ -438,7 +482,9 @@ struct L06PostViewer: View {
                     transaction.disablesAnimations = true
                     withTransaction(transaction) {
                         if zoom > 1 {
-                            pan = value.translation
+                            pan = L06ViewerZoom.clamp(CGSize(width: panBase.width + value.translation.width,
+                                                             height: panBase.height + value.translation.height),
+                                                      zoom: zoom, stage: stageSize(width))
                         } else if abs(value.translation.width) > abs(value.translation.height) {
                             dragX = value.translation.width
                             dragY = 0
@@ -449,7 +495,10 @@ struct L06PostViewer: View {
                     }
                 }
                 .onEnded { value in
-                    if zoom > 1 { return }
+                    if zoom > 1 {
+                        panBase = pan
+                        return
+                    }
                     if dragY != 0 {
                         if abs(value.predictedEndTranslation.height) > height * 0.25 {
                             dismiss()
@@ -479,18 +528,28 @@ struct L06PostViewer: View {
                     withAnimation(CheinMotion.pop) {
                         zoom = next
                         pinch = 1
-                        if next == 1 { pan = .zero }
+                        pan = next == 1 ? .zero : L06ViewerZoom.clamp(pan, zoom: next, stage: stageSize(width))
+                        panBase = pan
                     }
                 }
         )
-        .onTapGesture(count: 2) {
+        // As in Photos: a double tap zooms in on the point tapped and a second one zooms back out.
+        .onTapGesture(count: 2, coordinateSpace: .named(L06ViewerZoom.space)) { location in
+            let next: CGFloat = zoom > 1 ? 1 : 2
+            let toward: CGPoint = location
             withAnimation(CheinMotion.pop) {
-                zoom = zoom > 1 ? 1 : 2
-                pan = .zero
+                zoom = next
+                pan = next == 1 ? .zero : L06ViewerZoom.pan(toward: toward, zoom: next, stage: stageSize(width))
+                panBase = pan
             }
             session.bump(.light)
         }
         .onTapGesture { dismiss() }
+    }
+
+    /// The measured stage, or the whole width and height before the first measure.
+    private func stageSize(_ width: CGFloat) -> CGSize {
+        stage.width > 0 && stage.height > 0 ? stage : CGSize(width: width, height: width * 4 / 3)
     }
 
     private func pill(_ icon: String, _ title: CheinCopy, action: @escaping () -> Void) -> some View {

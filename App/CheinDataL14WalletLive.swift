@@ -149,6 +149,7 @@ final class L14WalletLive: L14WalletData {
     private func orderValue(_ order: InvoiceLaunchOrder) -> L14WalletOrder {
         L14WalletOrder(id: String(order.orderId),
                        name: invoiceLaunchOrderName(order, locale: Locale(identifier: "zh_Hans_CN")),
+                       nameEN: invoiceLaunchOrderName(order, locale: Locale(identifier: "en_US")),
                        amount: double(order.amount))
     }
 

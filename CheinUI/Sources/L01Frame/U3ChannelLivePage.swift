@@ -518,9 +518,12 @@ struct U3ChannelLivePage: View {
         return L01Menu(title: Rules.title(chat), items: items)
     }
 
+    /// The 消息 list holds direct, team and group chats, not channels: the English word names no channel here.
     private func muteTitle(_ chat: U3ChannelLiveChat) -> CheinCopy {
-        chat.muted ? CheinCopy(zh: "恢复提醒", en: "Unmute channel") : CheinCopy(zh: "免打扰", en: "Do Not Disturb")
+        chat.muted ? Self.unmute : CheinCopy(zh: "免打扰", en: "Do Not Disturb")
     }
+
+    static let unmute = CheinCopy(zh: "恢复提醒", en: "Unmute")
 
     // MARK: actions
 
@@ -545,7 +548,7 @@ struct U3ChannelLivePage: View {
     private func mute(_ chat: U3ChannelLiveChat, _ muted: Bool) { mute([chat], muted) }
 
     private func mute(_ list: [U3ChannelLiveChat], _ muted: Bool) {
-        run(muted ? CheinCopy(zh: "已开启免打扰", en: "Do Not Disturb on") : CheinCopy(zh: "已关闭免打扰", en: "Do Not Disturb turned off")) {
+        run(muted ? CheinCopy(zh: "已开启免打扰", en: "Do Not Disturb on") : CheinCopy(zh: "已关闭免打扰", en: "Do Not Disturb off")) {
             var all: U3ChannelLiveWrite = .done
             for chat in list {
                 let one: U3ChannelLiveWrite = await store.setMutedOutcome(muted, chat.id)
