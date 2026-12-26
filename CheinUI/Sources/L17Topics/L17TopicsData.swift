@@ -945,16 +945,23 @@ enum L17LiveCache {
     }
 
     /// Shelf games keep the curated shelf order, group, symbol and copy; the server decides which are listed
-    /// and supplies the use count and duration.
+    /// and supplies the use count and duration. Server-only games follow them under their live id (`live-12`), as
+    /// server-only themes do, so a listed game is never hidden and a list of new games never reads as empty.
     static func shelf(_ live: [L17LiveGame], samples: [L17Game]) -> [L17Game] {
         var rows: [L17Game] = []
+        var used: Set<Int> = []
         for sample in samples {
             guard let match = live.first(where: { $0.title == sample.title.zh }) else { continue }
+            used.insert(match.id)
             L17LiveCache.gameServerIDs[sample.id] = match.id
             var game = sample
             game.uses = match.uses
             if match.minutes > 0 { game.minutes = match.minutes }
             rows.append(game)
+        }
+        for match in live where !used.contains(match.id) && match.id > 0 {
+            used.insert(match.id)
+            rows.append(game(match, samples: []))
         }
         return rows
     }
