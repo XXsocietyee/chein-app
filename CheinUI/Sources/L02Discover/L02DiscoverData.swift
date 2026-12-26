@@ -199,10 +199,13 @@ public struct L02LiveResults: Sendable, Equatable {
     public var results: [L02LiveResult]
     /// 俱乐部 search was refused for this account; the other lanes still show.
     public var clubDenied: Bool
+    /// all-in 6 reasons: the lanes (`topic`, `activity`) whose page came back full, so a next page may exist.
+    public var moreKinds: Set<String>
 
-    public init(results: [L02LiveResult], clubDenied: Bool = false) {
+    public init(results: [L02LiveResult], clubDenied: Bool = false, moreKinds: Set<String> = []) {
         self.results = results
         self.clubDenied = clubDenied
+        self.moreKinds = moreKinds
     }
 }
 
@@ -297,6 +300,8 @@ public enum L02LiveLocate: Sendable, Equatable {
     func l02RememberSearch(_ keyword: String) -> [String]
     func l02ClearSearchHistory()
     func l02Search(_ query: L02LiveSearchQuery) async -> CheinLoad<L02LiveResults>
+    /// all-in 6 reasons: search-results 加载更多: page `page` (2…) of one lane (`topic` or `activity`) of the same search.
+    func l02SearchMore(_ query: L02LiveSearchQuery, kind: String, page: Int) async -> CheinLoad<L02LiveResults>
     func l02SearchMap(_ query: L02LiveSearchQuery) async -> CheinLoad<L02LiveMap>
     /// search-map 加载更多: page `page` (2…) of the events of the same search, around `query.area`.
     func l02SearchMapMore(_ query: L02LiveSearchQuery, page: Int) async -> CheinLoad<L02LiveMap>
@@ -312,6 +317,7 @@ public enum L02LiveLocate: Sendable, Equatable {
 }
 
 public extension L02DiscoverData {
+    func l02SearchMore(_ query: L02LiveSearchQuery, kind: String, page: Int) async -> CheinLoad<L02LiveResults> { .failed(message: "notConfigured") }
     func l02SearchMapMore(_ query: L02LiveSearchQuery, page: Int) async -> CheinLoad<L02LiveMap> { .failed(message: "notConfigured") }
     var l02LocationAllowed: Bool { false }
     func l02Locate() async -> L02LiveLocate { .failed }

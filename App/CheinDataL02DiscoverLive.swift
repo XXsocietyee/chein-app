@@ -131,22 +131,51 @@ import L02Discover
         guard core.canSearch else { return .failed(message: "needsKeyword") }
         do {
             try core.validate()
-            let value = try await reader.search(core)
-            if value.allFailed { return .failed(message: "unavailable") }
-            let rows = value.rows.map { row in
-                L02LiveResult(
-                    id: String(row.sourceID),
-                    type: row.kind.rawValue,
-                    title: row.title,
-                    detail: row.detail ?? "",
-                    tags: row.tags,
-                    cover: row.imageURL
-                )
+            // all-in 6 reasons: the live reader also says which lanes came back full (a next page may exist).
+            let value: GlobalSearchResults
+            var full: Set<GlobalSearchKind> = []
+            if let pages = reader as? PlayerContentSearchMapReader {
+                let paged = try await pages.searchWithPages(core)
+                value = paged.results
+                full = paged.fullKinds
+            } else {
+                value = try await reader.search(core)
             }
-            return .loaded(L02LiveResults(results: rows, clubDenied: value.deniedKinds.contains(.club)))
+            if value.allFailed { return .failed(message: "unavailable") }
+            let rows: [L02LiveResult] = value.rows.map { Self.result($0) }
+            return .loaded(L02LiveResults(results: rows, clubDenied: value.deniedKinds.contains(.club),
+                                          moreKinds: Set(full.map { $0.rawValue })))
         } catch {
             return .failed(message: Self.message(error))
         }
+    }
+
+    /// all-in 6 reasons (wish 3 of #1427): 加载更多 of one lane, the same search with `pageNum` N. A failed page keeps
+    /// the rows the page has and offers 重试本页 there.
+    func l02SearchMore(_ query: L02LiveSearchQuery, kind: String, page: Int) async -> CheinLoad<L02LiveResults> {
+        guard let pages = session?.searchMapReader as? PlayerContentSearchMapReader, pages.isConfigured else { return .failed(message: "notConfigured") }
+        guard let lane = GlobalSearchKind(rawValue: kind), lane == .topic || lane == .activity, page >= 2 else { return .failed(message: "notConfigured") }
+        let core = Self.query(query)
+        guard core.canSearch else { return .failed(message: "needsKeyword") }
+        do {
+            try core.validate()
+            let value = try await pages.searchPage(core, kind: lane, page: page)
+            let rows: [L02LiveResult] = value.rows.map { Self.result($0) }
+            return .loaded(L02LiveResults(results: rows, moreKinds: value.full ? [kind] : []))
+        } catch {
+            return .failed(message: Self.message(error))
+        }
+    }
+
+    private static func result(_ row: GlobalSearchRow) -> L02LiveResult {
+        L02LiveResult(
+            id: String(row.sourceID),
+            type: row.kind.rawValue,
+            title: row.title,
+            detail: row.detail ?? "",
+            tags: row.tags,
+            cover: row.imageURL
+        )
     }
 
     // MARK: 地图找活动

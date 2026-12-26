@@ -106,5 +106,44 @@ class PostHeartWithoutAnswer(unittest.TestCase):
         self.assertLess(like.index("guard result == .done else {"), like.index("liked = next"))
 
 
+class SearchNextPages(unittest.TestCase):
+    """(4) search-results: next pages of 主题 and 活动, read beside the hash-pinned Core reader."""
+
+    def test_reader_reads_page_n_with_the_body_of_page_1(self):
+        reader = read("App/GlobalSearchLinksAndTemplates.swift")
+        self.assertIn("func searchWithPages(_ query: GlobalSearchQuery) async throws -> (results: GlobalSearchResults, fullKinds: Set<GlobalSearchKind>)", reader)
+        self.assertIn("try await searchWithPages(query).results", reader)
+        page = between(reader, "func searchPage(_ query: GlobalSearchQuery, kind: GlobalSearchKind, page: Int)", "private static func topicResults(")
+        self.assertIn("guard page >= 2, kind == .topic || kind == .activity else { throw APIError.invalidRequest }", page)
+        self.assertIn("return (rows, count >= globalPageSize)", page)
+        self.assertIn("pageNum: page, pageSize: globalPageSize", reader)
+        self.assertNotIn("pageNum: 1, pageSize: globalPageSize", reader)
+        self.assertIn("topics.rows.count >= globalPageSize", reader)
+
+    def test_core_reader_is_untouched(self):
+        # test_global_search_category_recovery.py pins Core/SearchMapReading.swift; the new read lives in the App reader.
+        self.assertNotIn("searchPage", read("Core/SearchMapReading.swift"))
+
+    def test_adapter_and_page(self):
+        data = read("CheinUI/Sources/L02Discover/L02DiscoverData.swift")
+        self.assertIn("func l02SearchMore(_ query: L02LiveSearchQuery, kind: String, page: Int) async -> CheinLoad<L02LiveResults>", data)
+        self.assertIn("public var moreKinds: Set<String>", data)
+        live = read("App/CheinDataL02DiscoverLive.swift")
+        more = between(live, "func l02SearchMore(", "private static func result(")
+        self.assertIn("pages.searchPage(core, kind: lane, page: page)", more)
+        page = read("CheinUI/Sources/L02Discover/Search.swift")
+        load = between(page, "private func loadMore() {", "/// all-in 6 reasons: one next page of a lane.")
+        self.assertIn("data.l02SearchMore(request, kind: lane, page: next)", load)
+        self.assertIn("guard !loadingMore else { return }", load)
+        self.assertNotIn("loadedMore = true\n                moreFailed = false\n            }\n            return", load)
+        append = between(page, "private func appendPage(", "/// `data-push`")
+        self.assertIn("!known.contains($0.id)", append)
+        self.assertIn("liveMoreFailed.insert(lane)", append)
+        # The drawn controls: 加载更多, 这一页加载失败 · 重试本页, 没有更多了.
+        self.assertIn('CheinCopy(zh: "重试本页", en: "Retry this page")', page)
+        self.assertIn("if pageFailed {", page)
+        self.assertIn("} else if noMore {", page)
+
+
 if __name__ == "__main__":
     unittest.main()
