@@ -50,5 +50,33 @@ class OneTrueLimit(unittest.TestCase):
         self.assertIn("说明最多", block(self.page, "private var formHint: (String, Bool)"))
 
 
+class SameKeyRetry(unittest.TestCase):
+    """report-sheet `unknown`: 再试一次 in place, with the key of the first send."""
+
+    def setUp(self) -> None:
+        self.core = read(CORE)
+        self.page = read(L16 / "ReportPages.swift")
+
+    def test_the_key_stays_until_the_server_answered(self) -> None:
+        submit = self.core[self.core.index("let ownKey: String"):self.core.index("public func blockUser(")]
+        self.assertLess(submit.index("ledger.key(for: content, proposed: ownKey)"), submit.index("transport.send(request)"))
+        self.assertLess(submit.index("Self.settleWrite("), submit.index("ledger.settle(content)"))
+        self.assertEqual(submit.count("ledger.settle("), 1)
+        self.assertEqual(submit.count("requestID: reportKey"), 3)
+
+    def test_an_unknown_result_retries_in_place(self) -> None:
+        phase = block(self.page, "static func phase(after result: CheinSafetyResult")
+        self.assertIn('case .unconfirmed: return "unknown"', phase)
+        self.assertIn('open && message == nil ? "unknown" : "failed"', phase)
+        self.assertNotIn('"unconfirmed"', self.page + read(L16 / "Catalog.swift"))
+        unknown = self.page[self.page.index('case "unknown":'):self.page.index('case "form":')]
+        self.assertIn('go("submitting")', unknown)
+
+    def test_the_page_opened_again_returns_to_it(self) -> None:
+        self.assertIn('open == nil ? state : "unknown"', self.page)
+        live = block(self.page, "private func submitLive(")
+        self.assertIn("L16OpenReport.Draft(reason: reason, note: note)", live)
+
+
 if __name__ == "__main__":
     unittest.main()

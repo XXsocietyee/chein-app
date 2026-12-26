@@ -944,6 +944,23 @@ struct L16MissingReportTarget: View {
     }
 }
 
+/// report-sheet `_unknownPending`: the report of an account against a member whose answer never came. Opening the page
+/// again returns to 提交结果未知 with the same words, so 再试一次 repeats that report.
+@MainActor enum L16OpenReport {
+    struct Draft: Equatable {
+        let reason: String
+        let note: String
+    }
+
+    private static var drafts: [String: Draft] = [:]
+
+    private static func key(viewer: Int?, member: Int) -> String { "\(viewer ?? 0)-\(member)" }
+
+    static func draft(viewer: Int?, member: Int) -> Draft? { drafts[key(viewer: viewer, member: member)] }
+
+    static func keep(_ draft: Draft?, viewer: Int?, member: Int) { drafts[key(viewer: viewer, member: member)] = draft }
+}
+
 struct ReportPage: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinLang) private var lang
@@ -955,8 +972,8 @@ struct ReportPage: View {
     /// sends the real report; without it the page is the prototype preview.
     let memberID: Int?
     @State private var phase: String
-    @State private var reason: String = ""
-    @State private var detail = ""
+    @State private var reason: String
+    @State private var detail: String
     /// The live write's own failure line (server message, or 请先登录).
     @State private var liveFailure: CheinCopy?
     /// The live report is on its way (see `.task(id: phase)`).
@@ -975,7 +992,15 @@ struct ReportPage: View {
         self.state = state
         self.target = target
         self.memberID = memberID
-        _phase = State(initialValue: state)
+        let open: L16OpenReport.Draft? = Self.openDraft(memberID)
+        _phase = State(initialValue: open == nil ? state : "unknown")
+        _reason = State(initialValue: open?.reason ?? "")
+        _detail = State(initialValue: open?.note ?? "")
+    }
+
+    @MainActor private static func openDraft(_ memberID: Int?) -> L16OpenReport.Draft? {
+        guard let memberID, memberID > 0, let safety = L16Live.safety else { return nil }
+        return L16OpenReport.draft(viewer: safety.viewerID, member: memberID)
     }
 
     /// The live write, when this page reports a real member through the app's safety provider.
@@ -1084,18 +1109,33 @@ struct ReportPage: View {
     /// QA-256: one report write (community-trust `MEMBER`) with the chosen reason and the optional note.
     private func submitLive(_ safety: any CheinSafetyData, member: Int) async {
         let note = detail.trimmingCharacters(in: .whitespacesAndNewlines)
+        let viewer = safety.viewerID
+        let earlier = L16OpenReport.draft(viewer: viewer, member: member)
         let result = await safety.report(.member(id: member), reason: reason, note: note)
-        if result == .done {
-            liveFailure = nil
-            go("success")
-        } else if result == .unconfirmed {
+        let next = Self.phase(after: result, open: earlier != nil)
+        liveFailure = nil
+        switch result {
+        case .done:
+            L16OpenReport.keep(nil, viewer: viewer, member: member)
+        case .unconfirmed:
             // Timeout or lost connection after sending: the report may have arrived. No second send on its own.
-            liveFailure = nil
-            go("unconfirmed")
-        } else {
+            L16OpenReport.keep(L16OpenReport.Draft(reason: reason, note: note), viewer: viewer, member: member)
+        case .failed, .signedOut:
+            if next == "failed", result != .signedOut { L16OpenReport.keep(nil, viewer: viewer, member: member) }
             let text = CheinSafety.failureText(result)
             liveFailure = CheinCopy(zh: text.zh, en: text.en)
-            go("failed")
+        }
+        go(next)
+    }
+
+    /// Where an answer leads. `open`: an earlier try of this report has no answer; a try that ends without a word of
+    /// the server (no connection) then leaves it as unknown as before.
+    static func phase(after result: CheinSafetyResult, open: Bool) -> String {
+        switch result {
+        case .done: return "success"
+        case .unconfirmed: return "unknown"
+        case .signedOut: return "failed"
+        case .failed(let message): return open && message == nil ? "unknown" : "failed"
         }
     }
 
@@ -1132,21 +1172,10 @@ struct ReportPage: View {
                 L16RepPill(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary, haptic: .selection) { bus.pop() }
             }
         case "unknown":
+            // Live: the same report again with the same key (UGCReportLedger), so the server stores it once.
             L16RepResult(kind: .bad, title: CheinCopy(zh: "提交结果未知", en: "Submission result unknown"), detail: CheinCopy(zh: "再试一次不会重复提交", en: "Retrying will not submit twice")) {
                 L16RepPill(CheinCopy(zh: "再试一次", en: "Try again").text(lang)) { go("submitting") }
                 L16RepPill(CheinCopy(zh: "稍后再说", en: "Maybe later").text(lang), kind: .secondary, haptic: .selection) { bus.pop() }
-            }
-        case "unconfirmed":
-            // Live only: the write's result is unknown (CheinSafetyResult.unconfirmed). The history shows whether it arrived.
-            L16RepResult(kind: .bad, title: CheinCopy(zh: CheinSafety.reportUnconfirmedTitle.zh, en: CheinSafety.reportUnconfirmedTitle.en),
-                         detail: historyOpen ? CheinCopy(zh: CheinSafety.reportUnconfirmedLine.zh, en: CheinSafety.reportUnconfirmedLine.en) : nil) {
-                if historyOpen {
-                    L16RepPill(CheinCopy(zh: "查看我的举报", en: "View my reports").text(lang), haptic: .selection) {
-                        bus.push(CheinLink.to(CheinSafety.reportUnconfirmedPage), lang: lang)
-                    }
-                } else {
-                    L16RepPill(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light) { bus.pop() }
-                }
             }
         case "form":
             form

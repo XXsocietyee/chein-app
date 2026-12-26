@@ -155,16 +155,55 @@ public extension UGCContentSafetyServing {
     }
 }
 
+/// The reports this app run has sent and not yet had an answer for, with the key each went out with. A report sent
+/// again before its answer came keeps that key whatever the caller holds, also after a later try that never left the
+/// phone, so the server stores it once.
+public final class UGCReportLedger: @unchecked Sendable {
+    public static let shared = UGCReportLedger()
+
+    /// One report as the player means it. The policy version is left out: a changed one is the same report.
+    struct Content: Hashable {
+        let token: String
+        let target: UGCSafetyReportTarget
+        let reasonCode: String
+        let label: String
+        let note: String
+    }
+
+    private let lock = NSLock()
+    private var openKeys: [Content: String] = [:]
+
+    public init() {}
+
+    /// The key of the open report with this content, else `proposed`, which is then kept until `settle`.
+    func key(for content: Content, proposed: String) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        if let kept = openKeys[content] { return kept }
+        openKeys[content] = proposed
+        return proposed
+    }
+
+    /// The server accepted or refused it: a new report with the same content is a new one.
+    func settle(_ content: Content) {
+        lock.lock()
+        defer { lock.unlock() }
+        openKeys[content] = nil
+    }
+}
+
 /// Shared UGC 1.2 service implementing mini-program taxonomy discovery (`/api/v1/community/capabilities`),
 /// surface reporting, user blocking/unblocking (`/api/im/block`, `/api/im/unblock`, `/api/native/blacklist/list`),
 /// and AI safety moderation prechecks (`/api/ai/safety/precheck`).
 public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked Sendable {
     private let configuration: APIConfiguration
     private let transport: any HTTPTransport
+    private let ledger: UGCReportLedger
 
-    public init(configuration: APIConfiguration, transport: any HTTPTransport) {
+    public init(configuration: APIConfiguration, transport: any HTTPTransport, ledger: UGCReportLedger = .shared) {
         self.configuration = configuration
         self.transport = transport
+        self.ledger = ledger
     }
 
     public func fetchCapabilities(token: String) async throws -> UGCContentSafetyCapabilities {
@@ -239,13 +278,16 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
         requestID: String?
     ) async throws -> String? {
         // Backend CommunityTrustServiceImpl requires an 8-96 character key and dedups on it; keep the caller's key on retry.
-        let reportKey = requestID.flatMap { (8...96).contains($0.count) && $0.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") } ? $0 : nil }
+        let ownKey: String = requestID.flatMap { (8...96).contains($0.count) && $0.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") } ? $0 : nil }
             ?? UUID().uuidString.lowercased()
         guard AuthRequestBuilder.isValidToken(token) else { throw UGCContentSafetyError.signedOut }
         let trimmedReason = reason.label.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedReason.isEmpty else { throw UGCContentSafetyError.invalidTarget }
         let trimmedDetails = details.trimmingCharacters(in: .whitespacesAndNewlines)
         let reasonText = Self.joined(trimmedReason, trimmedDetails)
+        let content = UGCReportLedger.Content(token: token, target: target, reasonCode: reason.code,
+                                              label: trimmedReason, note: trimmedDetails)
+        let reportKey: String = ledger.key(for: content, proposed: ownKey)
 
         let request: URLRequest
         switch target {
@@ -310,6 +352,8 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
         let (data, status) = try await transport.send(request)
         let decoded = decodeEnvelope(data)
         try Self.settleWrite(status: status, code: decoded.code)
+        // A certain answer. Every way out above it (no answer, never sent, signed out) leaves the key in the ledger.
+        ledger.settle(content)
         let accepted = (200..<300).contains(status) && decoded.code == 200
         guard accepted else {
             // A 404 (post lookup, or HTTP 404) keeps the server's whole message, not a collapsed unknown.

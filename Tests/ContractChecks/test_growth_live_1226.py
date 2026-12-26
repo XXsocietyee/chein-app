@@ -124,7 +124,9 @@ class Reports(unittest.TestCase):
         live = read(ROOT / "App/CheinDataL16GrowthLive.swift")
         self.assertIn('L15SettingsLive.helpAvailable("report-list", session: session)', live)
         self.assertIn("if liveTarget == nil || historyOpen {", self.page)
-        self.assertRegex(self.page, r"if historyOpen \{\s*L16RepPill\(CheinCopy\(zh: \"查看我的举报\"")
+        # The way out of an unknown result is 再试一次 on the page itself; the history is offered after success only.
+        unknown = self.page[self.page.index('case "unknown":'):self.page.index('case "form":')]
+        self.assertNotIn("report-list", unknown)
         self.assertIn("reportHistoryOpen ?? true", read(L16 / "L16Chrome.swift"))
 
 

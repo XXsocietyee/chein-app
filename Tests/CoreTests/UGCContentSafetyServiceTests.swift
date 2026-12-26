@@ -315,6 +315,33 @@ final class UGCContentSafetyServiceTests: XCTestCase {
         XCTAssertNil(modBody["policyVersion"])
     }
 
+    func testAReportWithoutAnAnswerKeepsItsKeyUntilTheServerAnswers() async throws {
+        let ledger = UGCReportLedger()
+        let lost = UGCRecordingTransport("", status: 502)
+        let accepted = UGCRecordingTransport(#"{"code":200,"data":{"id":231}}"#)
+        let silent = UGCContentSafetyHTTPService(configuration: try configuration(), transport: lost, ledger: ledger)
+        let api = UGCContentSafetyHTTPService(configuration: try configuration(), transport: accepted, ledger: ledger)
+        func key(_ transport: UGCRecordingTransport) throws -> String? {
+            try jsonObject(try XCTUnwrap(transport.requests.last))["requestId"] as? String
+        }
+        do {
+            _ = try await silent.submitReport(target: .member(memberID: 25), reason: reason(), details: "a", policyVersion: "",
+                                              token: token, requestID: "first-key-01")
+            XCTFail("no answer is not done")
+        } catch let error as UGCContentSafetyError {
+            XCTAssertEqual(error, .notConfirmed)
+        }
+        XCTAssertEqual(try key(lost), "first-key-01")
+        // The caller lost its key: the same report still goes out with the first one.
+        _ = try await api.submitReport(target: .member(memberID: 25), reason: reason(), details: "a", policyVersion: "P2",
+                                       token: token, requestID: "other-key-02")
+        XCTAssertEqual(try key(accepted), "first-key-01")
+        // Answered: the same words again are a new report.
+        _ = try await api.submitReport(target: .member(memberID: 25), reason: reason(), details: "a", policyVersion: "",
+                                       token: token, requestID: "third-key-03")
+        XCTAssertEqual(try key(accepted), "third-key-03")
+    }
+
     func testAReportTextIsSentWholeOrNotAtAll() async throws {
         let limit = UGCContentSafetyHTTPService.reportTextLimit
         XCTAssertEqual(limit, 2000)

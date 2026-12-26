@@ -1,5 +1,6 @@
 import Testing
 import CheinDesign
+import CheinRoute
 @testable import L16Growth
 
 // What the live pages say when the server answered only in part (ui-1, 12-26).
@@ -134,4 +135,20 @@ private func growth(badges: Int?, themes: Int?, points: Int? = 0, distance: Doub
     #expect(GrowthCenterPage.newlyEarned(record(["a"]), since: nil).isEmpty)
     #expect(GrowthCenterPage.newlyEarned(record(["a", "b"]), since: record(["a"])) == ["n-b"])
     #expect(GrowthCenterPage.newlyEarned(record(["a"]), since: record(["a", "b"])).isEmpty)
+}
+
+@Test @MainActor func anUnknownReportStaysUnknownUntilTheServerAnswers() {
+    #expect(ReportPage.phase(after: .done, open: true) == "success")
+    #expect(ReportPage.phase(after: .unconfirmed, open: false) == "unknown")
+    // No connection: the first try was not sent; a later try leaves the earlier one open.
+    #expect(ReportPage.phase(after: .failed(message: nil), open: false) == "failed")
+    #expect(ReportPage.phase(after: .failed(message: nil), open: true) == "unknown")
+    #expect(ReportPage.phase(after: .failed(message: "不能举报自己"), open: true) == "failed")
+    // Opened again for the same member and account only.
+    let draft = L16OpenReport.Draft(reason: "骚扰", note: "a")
+    L16OpenReport.keep(draft, viewer: 1, member: 990_001)
+    #expect(L16OpenReport.draft(viewer: 1, member: 990_001) == draft)
+    #expect(L16OpenReport.draft(viewer: 2, member: 990_001) == nil)
+    L16OpenReport.keep(nil, viewer: 1, member: 990_001)
+    #expect(L16OpenReport.draft(viewer: 1, member: 990_001) == nil)
 }
