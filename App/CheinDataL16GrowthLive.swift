@@ -66,7 +66,10 @@ import L16Growth
         let reader = session.growthCenterReader
         guard reader.isAuthenticated else { return .failed(message: "signed-out") }
         do {
+            let owner = session.account?.id ?? 0
+            async let litRead = L01FrameLive.litBadges(session, owner: owner)
             let overview = try await reader.overview()
+            let lit: Int? = await litRead
             let center = overview.center.value
             let progress = overview.progress.value
             let badges: [L16LiveBadge] = (center?.badges ?? []).compactMap { (badge: GrowthCenterBadge) -> L16LiveBadge? in
@@ -87,7 +90,7 @@ import L16Growth
                 level: GrowthCenterFormatting.nonnegative(center?.level ?? progress?.level),
                 experience: GrowthCenterFormatting.nonnegative(center?.experience),
                 points: GrowthCenterFormatting.nonnegative(center?.points),
-                badgeCount: center.map { $0.badges.count },
+                badgeCount: lit,
                 completedTopics: overview.completedTopicCount,
                 mileageKm: GrowthCenterFormatting.mileage(progress?.totalMileage),
                 streakDays: GrowthCenterFormatting.nonnegative(progress?.streakDays),
