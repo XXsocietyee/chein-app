@@ -138,7 +138,14 @@ struct L02TopicList: View {
         guard let data = L02Live.data else { return }
         guard case .loaded(let entry) = await data.l02SearchEntry(), !Task.isCancelled else { return }
         let names = entry.categories.map { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        withAnimation(CheinMotion.push) { liveChips = names }
+        // u3-allin15: the chip is an index; the server's row can land after a chip of the first page was picked, so
+        // the picked category is found again by name (gone: 全部), never another category at the same place.
+        let before: [String] = chipList.map { $0.zh }
+        let picked: String = chip < before.count ? before[chip] : ""
+        withAnimation(CheinMotion.push) {
+            liveChips = names
+            chip = L02TopicChips.index(of: picked, in: chipList.map { $0.zh })
+        }
     }
 
     /// Live pull-to-refresh: the 更新中… pill while the first page is read again.
@@ -455,6 +462,24 @@ private struct L02TAPaperRowStyle: ButtonStyle {
     }
 }
 
+/// u3-allin15: the topic-list chip row is replaced by the server's categories while the page is open.
+enum L02TopicChips {
+    /// The index of the chip named `picked` in the new row; 全部 (0) when it is gone or none was picked.
+    static func index(of picked: String, in names: [String]) -> Int {
+        guard !picked.isEmpty, let found = names.firstIndex(of: picked) else { return 0 }
+        return found
+    }
+}
+
+/// u3-allin15: what a failed re-read of activity-list does with the rows on screen.
+enum L02ActivityListReload {
+    /// Rows read with the same sign-in stay; rows of another sign-in state (the 我的 tab would be someone else's)
+    /// or no rows at all give the error with 重试.
+    static func keepsRows(hasRows: Bool, signedIn: Bool, readWith: Bool) -> Bool {
+        hasRows && signedIn == readWith
+    }
+}
+
 // MARK: - activity-list (官方活动)
 // proto: home-search/feed.js `activity-list` (EV, EMPTY, oe, evList) + 00-shared.js `.home-search-oe / -sum`.
 // No `nav` on this page, so proto.js leads it with the large title 官方活动 and a plain back chevron.
@@ -463,6 +488,7 @@ struct L02ActivityList: View {
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var tab = 0
     @State private var query = ""
     @FocusState private var searching: Bool
@@ -473,6 +499,8 @@ struct L02ActivityList: View {
     @State private var liveMineFailed = false
     /// can-publish said yes: the live ⋯ menu offers 我发布的.
     @State private var liveCanPublish = false
+    /// u3-allin15: only the newest read lands (a pull and the read after a sign-in change can overlap).
+    @State private var liveTicket = 0
 
     private var current: String { liveState ?? state }
 
@@ -481,9 +509,11 @@ struct L02ActivityList: View {
 
     private func loadLive() async {
         guard let data = L02Live.data else { return }
+        liveTicket += 1
+        let ticket: Int = liveTicket
         if liveEvents == nil { liveState = "loading" }
         let result = await data.l02OfficialEvents()
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, ticket == liveTicket else { return }
         withAnimation(CheinMotion.push) {
             switch result {
             case .loaded(let value):
@@ -497,7 +527,13 @@ struct L02ActivityList: View {
                 liveSignedIn = data.l02SignedIn
                 liveState = "normal"
             case .failed:
-                liveState = "error"
+                if L02ActivityListReload.keepsRows(hasRows: !(liveEvents ?? []).isEmpty, signedIn: data.l02SignedIn, readWith: liveSignedIn) {
+                    // A failed re-read keeps the list it has (as topic-list and search do) and says so once.
+                    liveState = "normal"
+                    session.say(L02SearchPull.failed, lang)
+                } else {
+                    liveState = "error"
+                }
             case .loading:
                 liveState = "loading"
             }
@@ -768,7 +804,7 @@ struct L02ActivityList: View {
         .buttonStyle(L02PressStyle(scale: 0.97))
         .accessibilityIdentifier("activity.card")
         .accessibilityLabel(Text(CheinCopy(zh: "查看活动 \(event.title.zh)", en: "View event \(event.title.en)").text(lang)))
-        .accessibilityValue(Text("\(event.status.text(lang))，\(meta(event))"))
+        .accessibilityValue(Text("\(event.status.text(lang))\(lang == .en ? ", " : "，")\(meta(event))"))
     }
 
     private func eventCover(_ event: L02Event) -> some View {
@@ -790,8 +826,12 @@ struct L02ActivityList: View {
     }
 
     private func eventBody(_ event: L02Event) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+        // u3-allin15: at the largest sizes the status goes under the title, so a long English title keeps the width.
+        let head: AnyLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinRadius.xs))
+        return VStack(alignment: .leading, spacing: 0) {
+            head {
                 Text(event.title.text(lang))
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinPaper.ink)
@@ -821,7 +861,7 @@ struct L02ActivityList: View {
                     Text(CheinCopy(zh: "全城点亮 \(event.pct)%", en: "City lit \(event.pct)%").text(lang))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinPaper.ink2)
-                        .fixedSize()
+                        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
                 }
                 .padding(.top, 12)
                 .accessibilityElement(children: .combine)

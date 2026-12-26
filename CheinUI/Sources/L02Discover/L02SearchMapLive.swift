@@ -1296,7 +1296,7 @@ private struct L02SMCard: View {
         .frame(height: L02MCMetric.picture)
         .clipped()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(([L02SMCopy.label(place.kind).l02(lang), place.name] + place.tags).joined(separator: "，")))
+        .accessibilityLabel(Text(([L02SMCopy.label(place.kind).l02(lang), place.name] + place.tags).joined(separator: lang == .en ? ", " : "，")))
     }
 
     /// `.chip`: 500 12 pt, 3 × 9 pt, white 12 % pill over the picture.

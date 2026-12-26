@@ -744,6 +744,7 @@ struct L02CityPicker: View {
     @State private var agreeing = false
     @State private var locateTicket = 0
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
 
     private var live: String { mode.isEmpty ? state : mode }
     /// The live picker (a session page with live data); the preview keeps its scripted states.
@@ -843,6 +844,12 @@ struct L02CityPicker: View {
             if live == "locating" { mode = "normal" }
         }
         .task { await readHomeConsent() }
+        // u3-allin15: back from Settings with location now allowed, 定位权限未开启 locates again instead of staying put.
+        .onChange(of: scenePhase) { _, next in
+            guard next == .active, locatesLive, live == "no-permission", homeConsent == .given,
+                  L02Live.data?.l02LocationAllowed == true else { return }
+            relocate()
+        }
     }
 
     // MARK: 当前定位, live (all-in 6 reasons)
