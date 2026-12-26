@@ -55,5 +55,12 @@ class Roam(unittest.TestCase):
         self.assertNotIn("locate", read)
 
 
+class Posts(unittest.TestCase):
+    def test_a_reposted_post_names_who_reposted_it(self):
+        self.assertIn("reposter: item.isRepost ? item.reposterName : nil)", live())
+        card = part(frame("L01PostFeed.swift"), "struct L01ThreadCard: View {", "// MARK: avatar + follow badge")
+        self.assertLess(card.index("                    repostLine\n"), card.index("                    header\n"))
+
+
 if __name__ == "__main__":
     unittest.main()

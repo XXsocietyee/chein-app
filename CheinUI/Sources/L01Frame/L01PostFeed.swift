@@ -718,6 +718,7 @@ struct L01ThreadCard: View {
             HStack(alignment: .top, spacing: CheinRadius.xs / 4) {
                 avatarColumn
                 VStack(alignment: .leading, spacing: 0) {
+                    repostLine
                     header
                     postText
                     media
@@ -736,6 +737,24 @@ struct L01ThreadCard: View {
         .accessibilityElement(children: .contain)
         .cheinHaptic(.light, trigger: lightTicks)
         .modifier(L01FeedViewerCover(selection: $selection, pictures: pictures, share: shareTarget, onReport: viewerReport))
+    }
+
+    /// MP cy-post-card `repostBy`: who brought the post into the feed, in one line over the author's name.
+    @ViewBuilder
+    private var repostLine: some View {
+        if let line = Self.repostCopy(row) {
+            L01Text(line)
+                .font(.chein(.caption, weight: .semibold))
+                .foregroundStyle(CheinColor.textTertiary)
+                .multilineTextAlignment(.leading)
+                .padding(.bottom, CheinRadius.xs / 2)
+        }
+    }
+
+    static func repostCopy(_ row: L01FeedRow?) -> CheinCopy? {
+        guard let row, row.repostID != nil else { return nil }
+        let name = (row.reposter ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return CheinCopy(zh: (name.isEmpty ? "城瘾玩家" : name) + " 转发了", en: (name.isEmpty ? "Chein player" : name) + " reposted")
     }
 
     /// `.th2-tx`: 2 pt under the header; its 1.45 line height leaves 2 more over the first and under the last line.
@@ -1926,6 +1945,8 @@ public struct L01FeedRow: Sendable, Equatable, Identifiable {
     public let clubID: Int?
     /// A repost entry of a club post (MP `itemType: 'repost'`): its own row id; `post` is the original.
     public let repostID: Int?
+    /// Who reposted it (MP `repostBy.nick`); nil for a post of its own, empty when the server named nobody.
+    public let reposter: String?
     /// The theme the post refers to (MP `sportTopicId`), its name and cover; nil when the server sent none.
     public let topicID: Int?
     public let topicTitle: String?
@@ -1938,7 +1959,8 @@ public struct L01FeedRow: Sendable, Equatable, Identifiable {
     public let sortTime: String
 
     public init(post: L01LivePost, clubID: Int? = nil, repostID: Int? = nil, topicID: Int? = nil, topicTitle: String? = nil,
-                topicCover: String? = nil, followsAuthor: Bool? = nil, reposted: Bool = false, sortTime: String? = nil) {
+                topicCover: String? = nil, followsAuthor: Bool? = nil, reposted: Bool = false, sortTime: String? = nil, reposter: String? = nil) {
+        self.reposter = reposter
         self.post = post
         self.clubID = clubID.flatMap { $0 > 0 ? $0 : nil }
         self.repostID = repostID.flatMap { $0 > 0 ? $0 : nil }

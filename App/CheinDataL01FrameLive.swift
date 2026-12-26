@@ -244,7 +244,8 @@ final class L01FrameLive: L01FrameData, L01PostFeedData {
         let sortTime: String = item.isRepost ? (nonempty(item.repostTime) ?? post.createTime) : post.createTime
         return L01FeedRow(post: live, clubID: post.clubID, repostID: item.repostID, topicID: post.navigableTopicID,
                           topicTitle: nonempty(post.sportName), topicCover: nonempty(post.sportCover),
-                          followsAuthor: post.followsAuthor, reposted: post.reposted, sortTime: sortTime)
+                          followsAuthor: post.followsAuthor, reposted: post.reposted, sortTime: sortTime,
+                          reposter: item.isRepost ? item.reposterName : nil)
     }
 
     /// One JSON write of a club post (`api/club/post/like`, `repost`, `repost/undo`) over the guarded transport; the
