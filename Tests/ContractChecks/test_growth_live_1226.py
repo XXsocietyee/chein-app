@@ -64,6 +64,11 @@ class Complaint(unittest.TestCase):
         self.assertRegex(self.page, r"didFinish = true\s*//[^\n]*\n\s*Task \{ @MainActor in\s*guard await submitLive\(")
         self.assertIn('.disabled(phase == "submitting" && L16Live.data != nil)', self.page)
 
+    def test_a_failed_history_says_so(self) -> None:
+        self.assertIn("if case .failed = historyResult { historyFailed = true } else { historyFailed = false }", self.page)
+        self.assertRegex(block(self.page, "private var historyBlock: some View"),
+                         r'if historyFailed, history\.isEmpty \{[^}]*zh: "加载失败"')
+
 
 if __name__ == "__main__":
     unittest.main()

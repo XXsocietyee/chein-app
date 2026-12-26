@@ -32,6 +32,8 @@ struct ComplaintPage: View {
     @State private var pickTaps = 0
     /// Live (or Release): only the rows the server sends (set in `init`); the prototype row is for previews and the review host.
     @State private var history: [ComplaintItem] = []
+    /// Live: the progress could not be read, which is not the same as no complaints.
+    @State private var historyFailed = false
     private static let sampleHistory: [ComplaintItem] = [
         ComplaintItem(
             id: "h1",
@@ -85,8 +87,9 @@ struct ComplaintPage: View {
         guard !Task.isCancelled else { return }
         let historyResult = await data.complaintHistory()
         guard !Task.isCancelled else { return }
-        // A failed history read shows no rows, never an earlier or sample row.
+        // A failed history read shows no rows, never an earlier or sample row, and says that it failed.
         if case .loaded(let rows) = historyResult { history = rows.map(Self.historyItem) } else { history = [] }
+        if case .failed = historyResult { historyFailed = true } else { historyFailed = false }
         switch topicsResult {
         case .loaded(let value):
             liveTopics = value
@@ -110,9 +113,11 @@ struct ComplaintPage: View {
         switch result {
         case .loaded(let rows):
             history = rows.map(Self.historyItem)
+            historyFailed = false
             return true
         case .empty:
             history = []
+            historyFailed = false
             return true
         case .failed, .loading:
             return false
@@ -529,6 +534,14 @@ struct ComplaintPage: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.sectionTop)
+            if historyFailed, history.isEmpty {
+                // 刷新 above reads it again.
+                Text(CheinCopy(zh: "加载失败", en: "Couldn't load").text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CheinSpace.side)
+            }
             L16Arrive(index: 2) {
                 L16ListCard {
                     ForEach(Array(history.enumerated()), id: \.element.id) { offset, item in
