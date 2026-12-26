@@ -41,7 +41,15 @@ import SwiftUI
             MerchantEvidenceCameraCapture { bytes in
                 showingCamera = false
                 guard cameraSelectionEnabled, currentScope() == selectedScope, let bytes else { return }
-                do { selection = try .importing(Self.clean(bytes)); issue = nil } catch { issue = "merchant.engagement.evidenceInvalid" }
+                generation += 1; let stamp = generation; loading = true
+                Task {
+                    defer { if generation == stamp { loading = false } }
+                    do {
+                        let clean: Data = try await Self.clean(bytes)
+                        guard stamp == generation, currentScope() == selectedScope else { return }
+                        selection = try .importing(clean); issue = nil
+                    } catch { if stamp == generation { issue = "merchant.engagement.evidenceInvalid" } }
+                }
             }
         }
         .onChange(of: item) { _, item in
@@ -52,15 +60,16 @@ import SwiftUI
                 defer { if generation == stamp { loading = false } }
                 do {
                     guard let bytes = try await item.loadTransferable(type: Data.self) else { throw MerchantBusinessFailure.invalid }
-                    guard stamp == generation, currentScope() == selectedScope, !Task.isCancelled else { return }; selection = try .importing(Self.clean(bytes))
+                    let clean: Data = try await Self.clean(bytes)
+                    guard stamp == generation, currentScope() == selectedScope, !Task.isCancelled else { return }; selection = try .importing(clean)
                 } catch { if stamp == generation { issue = "merchant.engagement.evidenceInvalid" } }
             }
         }
         .onDisappear { generation += 1; selection = nil; item = nil; loading = false }
     }
-    /// QA-589: the evidence picture leaves the phone without place, time and device.
-    private static func clean(_ bytes: Data) throws -> Data {
-        guard let file = L06PictureFile.redrawn(bytes) else { throw MerchantBusinessFailure.invalid }
+    /// QA-589: the evidence picture leaves the phone without place, time and device. Drawn off the main thread.
+    private static func clean(_ bytes: Data) async throws -> Data {
+        guard let file = await Task.detached(operation: { L06PictureFile.redrawn(bytes) }).value else { throw MerchantBusinessFailure.invalid }
         return file.data
     }
     private func openCamera() async {
