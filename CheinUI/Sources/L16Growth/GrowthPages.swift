@@ -153,7 +153,7 @@ struct GrowthCenterPage: View {
     /// `refreshing`: pull to refresh, which keeps the shown content while reading and after a failed read.
     private func loadLive(refreshing: Bool = false) async {
         guard state == "normal", let data = L16Live.data else { return }
-        guard data.isSignedIn else { phase = "signed-out"; return }
+        guard data.isSignedIn else { live = nil; phase = "signed-out"; return }
         if !refreshing { phase = "loading" }
         let result = await data.growth()
         guard !Task.isCancelled else { return }
@@ -169,6 +169,8 @@ struct GrowthCenterPage: View {
                 bus.say(L16Network.refreshFailed, lang: lang)
                 return
             }
+            // Refused: the record of the account before does not stay behind (its name stood over the next read).
+            if !L16Network.keepsPage(message) { live = nil }
             phase = message == "no-permission" ? "no-permission" : (message == "signed-out" ? "signed-out" : "error")
         case .loading:
             break
@@ -496,8 +498,9 @@ struct LeaderboardPage: View {
     /// after a failed read.
     private func loadLive(refreshing: Bool = false) async {
         guard state == "normal" || state == "total", showsBoard, let data = L16Live.data else { return }
+        // Signed out: the boards read before carry that account's own place.
+        guard data.isSignedIn else { liveBoards = [:]; liveStatus = "no-permission"; return }
         guard refreshing || liveBoards[liveKey] == nil else { liveStatus = nil; return }
-        guard data.isSignedIn else { liveStatus = "no-permission"; return }
         let key = liveKey
         if !refreshing { liveStatus = "loading" }
         let result = await data.leaderboard(total: total, experience: growth)
@@ -513,6 +516,7 @@ struct LeaderboardPage: View {
                 bus.say(L16Network.refreshFailed, lang: lang)
                 return
             }
+            if !L16Network.keepsPage(message) { liveBoards = [:] }
             liveStatus = message == "no-permission" || message == "signed-out" ? "no-permission" : "error"
         case .loading:
             break
