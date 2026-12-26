@@ -133,6 +133,7 @@ public enum OrderLifecycleCoordinatorIssue: String, Equatable {
     private var loading = false
     private var storedIssue: OrderLifecycleCoordinatorIssue?
     private var storedServerMessage: String?
+    private var storedRefusal = false
     #if DEBUG
     private var fixtureSimulator: (any OrderLifecycleFixtureSimulating)?
     #endif
@@ -154,6 +155,9 @@ public enum OrderLifecycleCoordinatorIssue: String, Equatable {
     public var review: OrderLifecycleReview? { visibleScope == reader.scope ? storedReview : nil }
     public var issue: OrderLifecycleCoordinatorIssue? { visibleScope == reader.scope ? storedIssue : nil }
     public var serverMessage: String? { visibleScope == reader.scope ? storedServerMessage : nil }
+    /// The server answered the last confirmed cancel or refund with a refusal (HTTP 200, another code), with or without
+    /// a sentence. It says nothing about the lock: a refused refund stays locked. False when no answer came.
+    public var wasRefusedByServer: Bool { visibleScope == reader.scope && storedRefusal }
     public var isLoading: Bool { visibleScope == reader.scope && loading }
     private func currentProduction() -> OrderLifecycleProductionDispatcher? {
         guard let dispatcher = production(), dispatcher.matchesReader(reader) else { return nil }
@@ -227,7 +231,7 @@ public enum OrderLifecycleCoordinatorIssue: String, Equatable {
     }
     /// Reviews are local only. They are not a server cancellation/refund quote.
     public func prepare(_ action: OrderLifecycleAction, orderID: Int) {
-        storedReview = nil; storedIssue = nil; storedServerMessage = nil
+        storedReview = nil; storedIssue = nil; storedServerMessage = nil; storedRefusal = false
         guard let accountID = reader.accountID else { storedIssue = .login; return }
         guard let detail, detail.id == orderID, let loadedAt, now().timeIntervalSince(loadedAt) >= 0,
               now().timeIntervalSince(loadedAt) < 60 else { storedIssue = .stale; return }
@@ -312,7 +316,12 @@ public enum OrderLifecycleCoordinatorIssue: String, Equatable {
                         records[key] = .outcomeUnknown(localAttemptID: pending.attemptID)
                     } else { records.removeValue(forKey: key); recordScopes.removeValue(forKey: key) }
                 } catch { records[key] = .outcomeUnknown(localAttemptID: review.localAttemptID) }
-                if stamp == generation { storedIssue = OrderLifecycleCoordinatorIssue(error) }
+                if stamp == generation {
+                    storedIssue = OrderLifecycleCoordinatorIssue(error)
+                    // Keep the server's own refusal sentence for the page, as `load` does.
+                    if let failure = error as? OrderLifecycleFailure, case .response(_, let message) = failure { storedServerMessage = message }
+                    if let failure = error as? OrderLifecycleFailure, case .response = failure { storedRefusal = true }
+                }
             }
             return
         }
@@ -361,6 +370,6 @@ public enum OrderLifecycleCoordinatorIssue: String, Equatable {
         for (key, value) in records {
             if case .submitted(let id) = value { records[key] = .outcomeUnknown(localAttemptID: id) }
         }
-        storedDetail = nil; storedReview = nil; storedIssue = nil; storedServerMessage = nil; loadedAt = nil; visibleScope = nil; loading = false
+        storedDetail = nil; storedReview = nil; storedIssue = nil; storedServerMessage = nil; storedRefusal = false; loadedAt = nil; visibleScope = nil; loading = false
     }
 }

@@ -93,10 +93,9 @@ struct L13CouponWalletView: View {
         case "no-permission":
             L13BusyStatus(title: L13StateCopy.couponsNoPerm, detail: L13StateCopy.noPermDetail, symbol: "lock.fill")
         case "loading":
+            // The skeleton says 加载中 itself; a label of 优惠券 here read the page as loaded.
             L13Skeleton(rows: 5)
                 .padding(.top, CheinRadius.xs)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(L13Copy.coupons.text(lang)))
         case "error":
             L13BusyStatus(title: L13StateCopy.couponsError, detail: L13StateCopy.errorDetail, symbol: "wifi.slash", actionTitle: L13StateCopy.tryAgain) {
                 if session.data != nil {

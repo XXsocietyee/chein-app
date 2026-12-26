@@ -175,8 +175,12 @@ struct L13RefundPage: View {
                     live = "failed"
                     session.toast(CheinCopy(zh: message, en: message), haptic: .error)
                 case .unknown:
-                    live = "failed"
+                    // Sent without an answer: never 退款申请未提交 (it may have gone through). The order is read
+                    // again and the page goes back to it; the coordinator keeps it locked, so nothing is sent twice.
+                    _ = await session.l13LoadOrder(data, id: id)
                     session.toast(L13LiveCopy.writeUnknown, haptic: .warning)
+                    live = "normal"
+                    session.back()
                 }
                 return
             }

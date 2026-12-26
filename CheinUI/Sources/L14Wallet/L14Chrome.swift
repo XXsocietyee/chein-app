@@ -330,6 +330,8 @@ struct L14Banner: View {
                 .font(.chein(.body))
                 .symbolRenderingMode(.monochrome)
                 .foregroundStyle(ink)
+                // Decoration: the message says it.
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: compact ? 4 : CheinRadius.xs) {
                 Text(title)
                     .font(.chein(compact ? .footnote : .subhead, weight: compact ? .regular : .semibold))

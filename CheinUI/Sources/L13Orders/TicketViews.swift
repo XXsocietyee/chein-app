@@ -1477,8 +1477,7 @@ private struct L13TicketFace: View {
             .frame(minHeight: 206)
         } else {
             VStack(spacing: 10) {
-                codeContent
-                    .frame(width: 176, height: 176)
+                codeBox
                     .background(qr == "ready" ? CheinPaper.stampPaper : CheinPaper.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 if qr == "ready" {
@@ -1492,6 +1491,19 @@ private struct L13TicketFace: View {
                 }
             }
             .frame(minHeight: 206)
+        }
+    }
+
+    /// The code square. At AX sizes a failed code grows with its text, so 重新生成 is never cut by the clip.
+    @ViewBuilder
+    private var codeBox: some View {
+        if typeSize.isAccessibilitySize && qr == "error" {
+            codeContent
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minWidth: 176, maxWidth: .infinity, minHeight: 176)
+        } else {
+            codeContent
+                .frame(width: 176, height: 176)
         }
     }
 
