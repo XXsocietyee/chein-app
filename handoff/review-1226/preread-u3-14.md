@@ -87,3 +87,38 @@ Checked, no finding: guest (`asksSignIn` before any send), second tap (`remixing
 Tests that must be green: CheinUI L01FrameTests/LivePostCardTests, L06MessagesTests/PostRepliesTests (new cases), Tests/ContractChecks/test_u3_allin14_posts_1226.py.
 Places to look: the merge order with 1592/1596/1602.
 Overlap: L01PostFeed.swift and LivePostCardTests.swift are also changed by 1586, 1590, 1592, 1596, 1602 and 1603. Real conflict only with 1592, 1596 and 1602 (L01PostFeed.swift). Clean with 1586, 1590 and 1603.
+
+## PR 1600 — share links: topic-template-detail and a saved 据点
+
+- Head read: e5524b730b104937ed9ddfc0e1c79eda7fbb0618 (branch ui/u3-allin14-templates-1226)
+- Base: 69f322f0
+- Size: 7 files, +156 / -13, 3 commits
+- Verdict proposal: **QUESTION**
+
+Faults: none verified.
+
+Questions
+- Rule "no sharing links in 1.0": the PR adds two link shares, 分享主题模板 (`L17TplShareLink.topicTemplate`, `pages/templatedetail/topic-detail/index?id=`) and 据点 (`L02SavedShare.node`, `subpackageRoam/poi-detail/index?poiId=`). Both are drawn only when `CheinShareLink.link` returns a link. `QUESTIFY_SHARE_BASE_URL` is empty in `Config/OwnerValues.xcconfig:24`, so Release 1.0 draws neither. They appear as soon as the owner sets that value. The lead decides if that is allowed in 1.0 (the same gate already holds the topic and game shares in base).
+- `CheinUI/Sources/L17Topics/TemplatesFidKit.swift:36`: the new enum is placed under the old doc line "Sheet captions only carry a String…", which now documents `L17TplShareLink` instead of `L17TplCaption`.
+
+Checked, no finding: both path forms match Core's inbound catalog (`InboundLinkCatalogPages.swift:101`, `:174`). The 据点 id is the poi id (`api/city/nodes/{poiId}/favorite` in CheinDataL02DiscoverSocialLive.swift). Without a server id or a share base there is no row, no ⋯ and no dock share (`showsShare`). `L17Share(text:link:)` and `.share(_, link:)` exist. The updated pin in test_u3_menus_pins_1224.py matches the new code.
+
+Tests that must be green: CheinUI L02DiscoverTests/L02SavedShareTests (aSpotSharesItsPoiPage, aSpotWithoutLinkOrIdHasNoShare), L17TopicsTests/TopicTemplateShareLinkTests; Tests/ContractChecks/test_u3_allin14_templates_1226.py, test_u3_menus_pins_1224.py (ShareInOneStep).
+Overlap: none.
+
+## PR 1604 — market-gift 查看 / 去玩 open their page; participation-detail 本次定向成绩
+
+- Head read: 43fbd93777dfc3fd91d8819cbe73d8a34afdb6c2 (branch ui/u3-allin14-records-1226)
+- Base: 69f322f0
+- Size: 8 files, +311 / -14, 2 commits
+- Verdict proposal: **OK**
+
+Faults: none verified.
+
+Questions
+- `liveScore` (`ParticipationDetailScreen.swift`) builds an `OrientScoreDeepLinkScreen` AnyView on every render only to test `canOpen`. `orientScorePage` returns a view whenever a session exists. If `regionalConfiguration?.apiConfiguration` is nil, the row still shows and opens the score page's empty state (`OrientScoreView.swift:840`). Lead: decide if the row should also require `session.orientScoreRoundsLoader(...) != nil`.
+
+Checked, no finding: `PlatformPassGiftClaimOutcome.claimed(registrationID:)` already exists in Core. The new `L12LiveClaim.claimedOpening` is handled in the only switch (`GiftScreen.swift` `applyLive`). Ids pass only as plain positive digits (`L12Live.digits`). `order-detail` `id` is listed in `L13RootParams` and `topic-detail` goes to the topic cover. `participation-score` is drawn by `L12Page`, and without ids the routed `orient-score` handoff stays. `ParticipationOrientScoreEntry.request` gives the row only for the viewer's own record with `productType == 1`. Release: `/api/orient/scoring/session/{}` and `/leaderboard` are `.liveInProduction`. The protocol's new requirement has a default (fakes compile).
+
+Tests that must be green: CheinUI L12PassesTests/AllIn1226Tests (scoreLinkNeedsBothIdsAndAScorePage, claimIdsArePlainDigitsOnly); AppUnitTests L12OwnedPassReadTests/testRedeemAnswerNamesATopicOnlyForOneTopic; Tests/ContractChecks/test_u3_allin14_records_1226.py.
+Overlap: none.
