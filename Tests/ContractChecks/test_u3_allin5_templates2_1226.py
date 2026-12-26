@@ -108,5 +108,28 @@ class PollVoteWithoutAnyAnswerStaysNotConfirmed(unittest.TestCase):
         self.assertIn("unansweredPolls = []", sync)
 
 
+class ThemeUseCode500IsARefusal(unittest.TestCase):
+    """#1361: `use` kept envelope code 500 as unknown, but the server refuses with AjaxResult.error (code 500, HTTP 200)."""
+
+    def setUp(self):
+        self.src = read("Core/TopicTemplateAdoption.swift")
+
+    def test_only_an_unproven_fault_stays_unknown(self):
+        use = body_between(self.src, "public func use(_ request: TopicTemplateUseRequest)", "public func status(topicId:")
+        self.assertIn("if response.code >= 500, !Self.isClearUseRefusal(status: response.status, data: response.data) { return .unknown }", use)
+        self.assertIn('return .failed(message: response.msg ?? "")', use)
+
+    def test_the_refusal_test_reads_the_exception_handler_marks(self):
+        check = body_between(self.src, "static func isClearUseRefusal(status: Int, data: Data) -> Bool {", "\n    }\n")
+        self.assertIn("guard (200..<300).contains(status),", check)
+        self.assertIn('object["retryable"] as? Bool, retryable { return false }', check)
+        self.assertIn('["INTERNAL_ERROR", "UPSTREAM_UNAVAILABLE"].contains(errorCode) { return false }', check)
+
+    def test_core_tests_pin_both_sides(self):
+        tests = read("Tests/CoreTests/K60TemplateAuthoringContractTests.swift")
+        self.assertIn("func testTopicTemplateUseCode500RefusalIsFailedWithItsSentence()", tests)
+        self.assertIn("func testTopicTemplateUseFaultsWithoutAProvenRefusalStayUnknown()", tests)
+
+
 if __name__ == "__main__":
     unittest.main()
