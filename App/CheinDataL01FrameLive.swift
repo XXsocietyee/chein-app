@@ -279,7 +279,7 @@ final class L01FrameLive: L01FrameData {
         return try? await session.discoveryTopicTemplates()
     }
 
-    /// QA-206: 附近活动 shows the same nearby activities as 首页 (`homeFeedReader` .nearby, guests included); the public
+    /// QA-206: 附近活动 shows the open activities of `homeFeedReader` .nearby (read without a city), guests included; the public
     /// activity list is the fallback only when that read is unavailable or fails. `nil` = both reads failed.
     private func roamNearby(_ session: AppSession) async -> [L01LiveActivity]? {
         let reader = session.homeFeedReader
@@ -300,7 +300,7 @@ final class L01FrameLive: L01FrameData {
         }
     }
 
-    /// QA-206: the 首页 附近 rail's activities as 附近活动 cards (topics stay on 首页), at most 6, first occurrence kept.
+    /// QA-206: the reader's nearby activities as 附近活动 cards (topics are left out), at most 6, first occurrence kept.
     static func roamActivities(_ items: [HomeFeedItem]) -> [L01LiveActivity] {
         var seen = Set<Int>()
         var rows: [L01LiveActivity] = []
@@ -322,13 +322,22 @@ final class L01FrameLive: L01FrameData {
 
     // MARK: 首页 (rails, 发现 stream, bell + 票夹 counts)
 
-    func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]> {
+    /// `city` ("上海") goes with the read as MP `city_keyword`; the reader's protocol has no city, so it travels in
+    /// `HomeFeedService.homeCity`.
+    func l01HomeSection(_ section: L01HomeSection, city: String?) async -> CheinLoad<[L01LiveHomeCard]> {
         // QA-197: before the session has restored, a read is not authorised yet; that is "still loading", not a failure.
         if session?.restorationFinished == false { return .loading }
         guard let reader = session?.homeFeedReader, reader.isConfigured else { return .failed(message: "") }
-        let core: HomeFeedSection = section == .nearby ? .nearby : .recommended
+        // 附近 is the city's themes (as in the MP); without a city nothing is near. Open activities have 发现 › 活动.
+        if section == .nearby, city == nil { return .empty }
+        let core: HomeFeedSection
+        switch section {
+        case .recommended: core = .recommended
+        case .nearby: core = .nearby
+        case .upcoming: core = .upcoming
+        }
         do {
-            let items = try await reader.section(core)
+            let items = try await HomeFeedService.$homeCity.withValue(city) { try await reader.section(core) }
             var seen = Set<HomeFeedDestination>()
             let rows = items.filter { seen.insert($0.id).inserted }.map(L01FrameLive.homeCard)
             return rows.isEmpty ? .empty : .loaded(rows)
@@ -543,6 +552,20 @@ final class L01FrameLive: L01FrameData {
             rankRead: read.growth?.rank.value != nil,
             aboutRead: profile != nil
         ))
+    }
+
+    /// `playerGapService` exists only with the reviewed player grant, which names `api/user/player-code`.
+    var l01PlayerCodeOpen: Bool { session?.playerGapService != nil }
+
+    func l01PlayerCode() async -> CheinLoad<L01LivePlayerCode> {
+        guard let session, let owner = session.account?.id, owner > 0, let service = session.playerGapService else {
+            return .failed(message: "")
+        }
+        let picture: URL? = await service.playerCode()
+        guard session.account?.id == owner, let picture else { return .failed(message: "") }
+        // The link of 成长 › 邀请 (`L16GrowthLive.inviteLink`): MP myinvite shares `/pages/index/index?inviter=<userId>`.
+        return .loaded(L01LivePlayerCode(pictureURL: picture.absoluteString,
+                                         inviteLink: CheinShareLink.link("pages/index/index?inviter=\(owner)")))
     }
 
     private func ownProfile(_ session: AppSession, owner: Int) async -> SocialPublicProfile? {

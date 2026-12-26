@@ -93,6 +93,47 @@ final class HomeFeedTests: XCTestCase {
         }
         XCTAssertTrue(fields(transport.requests[0]).contains("name=\"pageSize\"\r\n\r\n4\r\n"))
     }
+    /// allin2-08: 推荐主题 of a city = the city's pool (`city_keyword`), best rated first, five at most.
+    func testRecommendedOfACityRanksTheCityPoolByRating() async throws {
+        let transport = HomeFeedTransport(); let api = try service(transport)
+        transport.response = #"{"code":200,"data":{"rows":[{"id":1,"name":"a"},{"id":2,"name":"b","averageRating":4.5},{"id":3,"name":"c","averageRating":0.0},{"id":4,"name":"d","averageRating":4.9},{"id":5,"name":"e","averageRating":4.5},{"id":6,"name":"f"}]}}"#
+        let items = try await HomeFeedService.$homeCity.withValue("上海") { try await api.section(.recommended, token: nil) }
+        XCTAssertEqual(items.map(\.id), [.topic(4), .topic(2), .topic(5), .topic(1), .topic(3)])
+        XCTAssertEqual(transport.requests.count, 1)
+        let request = try XCTUnwrap(transport.requests.first)
+        XCTAssertEqual(request.url?.path, "/test/api/topic/list")
+        for (key, value) in ["city_keyword": "上海", "is_my": "0", "pageNum": "1", "pageSize": "30"] {
+            XCTAssertTrue(fields(request).contains("name=\"\(key)\"\r\n\r\n\(value)\r\n"), key)
+        }
+        XCTAssertFalse(fields(request).contains("name=\"is_recommend\""))
+    }
+    /// allin2-08: 附近 of a city = the first of the city's themes in the server's order; without themes it is empty,
+    /// never the open activities.
+    func testNearbyOfACityListsTheCitysThemes() async throws {
+        let transport = HomeFeedTransport(); let api = try service(transport)
+        transport.response = #"{"code":200,"data":{"rows":[{"id":1,"name":"a"},{"id":2,"name":"b","averageRating":4.5},{"id":3,"name":"c"},{"id":4,"name":"d"},{"id":5,"name":"e"}]}}"#
+        let items = try await HomeFeedService.$homeCity.withValue("上海") { try await api.section(.nearby, token: nil) }
+        XCTAssertEqual(items.map(\.id), [.topic(1), .topic(2), .topic(3), .topic(4)])
+        transport.response = #"{"code":200,"data":{"rows":[]}}"#
+        let none = try await HomeFeedService.$homeCity.withValue("上海") { try await api.section(.nearby, token: nil) }
+        XCTAssertTrue(none.isEmpty)
+        XCTAssertEqual(transport.requests.map { $0.url?.path }, ["/test/api/topic/list", "/test/api/topic/list"])
+    }
+    /// A city without themes shows the platform list; a city read that failed is a failure, not the platform list.
+    func testRecommendedFallsBackToThePlatformListOnlyForACityWithoutThemes() async throws {
+        let transport = HomeFeedTransport(); let api = try service(transport)
+        _ = try await HomeFeedService.$homeCity.withValue("宁波") { try await api.section(.recommended, token: nil) }
+        XCTAssertEqual(transport.requests.count, 2)
+        XCTAssertTrue(fields(transport.requests[0]).contains("name=\"city_keyword\""))
+        XCTAssertTrue(fields(transport.requests[1]).contains("name=\"is_recommend\"\r\n\r\n1\r\n"))
+        XCTAssertFalse(fields(transport.requests[1]).contains("name=\"city_keyword\""))
+        transport.requests = []; transport.response = #"{"code":500,"data":null}"#
+        do {
+            _ = try await HomeFeedService.$homeCity.withValue("宁波") { try await api.section(.recommended, token: nil) }
+            XCTFail("a failed city read")
+        } catch { XCTAssertEqual(error as? APIError, .businessCode(500)) }
+        XCTAssertEqual(transport.requests.count, 1)
+    }
     func testErrorsRemainErrorsAndInvalidQueryNeverSends() async throws {
         let transport = HomeFeedTransport(); let api = try service(transport)
         do { _ = try await api.page(query: HomeFeedQuery(categoryID: -2), number: 1, token: nil); XCTFail() } catch { XCTAssertEqual(error as? APIError, .invalidRequest) }
