@@ -36,7 +36,8 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
     /// confirm) without leaving the list; `.apply` needs a reviewed message and approval, so it still opens the detail.
     @State private var inlineJoin: [Int: InlineJoin] = [:]
     @State private var inlineOwnerID = UUID()
-    private enum InlineJoin: Equatable { case working, joined, pending, notice(String) }
+    /// `reason`: the server's own refusal sentence, shown as sent (only on a Chinese page, `ClubInlineJoinReason`).
+    private enum InlineJoin: Equatable { case working, joined, pending, notice(String), reason(String) }
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.offlineWriteSession) private var offlineWriteSession
@@ -461,6 +462,11 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                         .cyText(.meta)
                         .foregroundStyle(CYDS.Tone.text2)
                         .accessibilityIdentifier("club.home.join.notice.\(club.id)")
+                } else if case .reason(let sentence)? = inline {
+                    Text(verbatim: sentence)
+                        .cyText(.meta)
+                        .foregroundStyle(CYDS.Tone.text2)
+                        .accessibilityIdentifier("club.home.join.notice.\(club.id)")
                 }
             }
             .padding(.horizontal, CYDS.Space.pageX)
@@ -697,7 +703,9 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 switch coordinator.state(clubID: id) {
                 case .acknowledged: inlineJoin[id] = .notice("club.action.acknowledged")
                 case .outcomeUnknown: inlineJoin[id] = .notice("club.action.unknown")
-                case .rejected: inlineJoin[id] = .notice("club.action.rejected")
+                case .rejected(let failure):
+                    if let sentence = ClubInlineJoinReason.text(failure.message, locale: locale) { inlineJoin[id] = .reason(sentence) }
+                    else { inlineJoin[id] = .notice("club.action.rejected") }
                 default: inlineJoin[id] = .notice("club.action.notSent")
                 }
             } catch {
@@ -744,6 +752,17 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         let merchant = discoveryScope.isMerchantViewer
         let page = try await PlayerFeedJSON.perform { raw.map { ClubTabPageModel.project(homeBody: $0, merchant: merchant) } }
         return ClubTabLoaded(home: home, page: page.flatMap { $0.phase == .ready || $0.phase == .empty ? $0 : nil })
+    }
+}
+
+/// The club list's inline join: the server's refusal (e.g. the club is full) on a Chinese page, a Chinese sentence
+/// of at most 80 characters without error words. English pages and anything else keep our own line.
+enum ClubInlineJoinReason {
+    static func text(_ server: String?, locale: Locale) -> String? {
+        guard locale.language.languageCode == .chinese, let text = PlayerSafeMessage.display(server), text.count <= 80 else { return nil }
+        let lowered: String = text.lowercased()
+        if lowered.contains("exception") || lowered.contains("error") { return nil }
+        return text
     }
 }
 
