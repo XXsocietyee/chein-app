@@ -127,5 +127,10 @@ class PaperRowValue(RowValue):
         self.assertStacks(part("CheinDesign/CheinPaper.swift", "public struct CheinPaperRow<"), "trailing", " trailing }")
 
 
+class PlayRowValue(RowValue):
+    def test_row(self):
+        self.assertStacks(part("CheinDesign/CheinPlaySkin.swift", "public struct CheinPaperRowLabel"), "valueText", " valueText.fixedSize() }")
+
+
 if __name__ == "__main__":
     unittest.main()

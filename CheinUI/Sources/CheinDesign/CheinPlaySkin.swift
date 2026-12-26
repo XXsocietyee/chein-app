@@ -107,6 +107,7 @@ public struct CheinPaperRowLabel: View {
     private let tall: Bool
     private let chevron: Bool
     private let divider: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(lead: CheinPlayLead = .none, title: String, subtitle: String? = nil, value: String? = nil, tall: Bool = false, chevron: Bool = true, divider: Bool = false) {
         self.lead = lead
@@ -150,15 +151,11 @@ public struct CheinPaperRowLabel: View {
                         .foregroundStyle(CheinPaper.ink2)
                         .multilineTextAlignment(.leading)
                 }
+                // Beside the title there is no room for a value at accessibility sizes.
+                if typeSize.isAccessibilitySize { valueText }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let value {
-                Text(value)
-                    .font(.chein(.subhead))
-                    .monospacedDigit()
-                    .foregroundStyle(CheinPaper.ink2)
-                    .fixedSize()
-            }
+            if !typeSize.isAccessibilitySize { valueText.fixedSize() }
             if chevron {
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
@@ -178,6 +175,15 @@ public struct CheinPaperRowLabel: View {
             }
         }
         .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var valueText: some View {
+        if let value {
+            Text(value)
+                .font(.chein(.subhead))
+                .monospacedDigit()
+                .foregroundStyle(CheinPaper.ink2)
+        }
     }
 }
 
