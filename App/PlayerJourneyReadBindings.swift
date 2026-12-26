@@ -1048,22 +1048,23 @@ struct PlayerJourneySignInSheet: ViewModifier {
         }
         guard case .ready(let report) = phase else { return }
         shareURL = PlayerJourneyShare.url(report: report, scope: scope, source: source, token: session)
-        let menu = await journeyRankMenu(run: scope, source: source, session: session)
+        let menu = await journeyRankMenu(run: boardScope, source: source, session: session)
         // On the board as it is now: one that answered, or another tab or period picked meanwhile, stays.
         if rank.install(menu, settle: true) { loadRank() }
         await loadFinishOffer(topicID: report.topicID ?? scope.topicID, session: session)
         // JSETTLE-3: a link without `topicName` reads it, so the overview and card do not fall back to 本局.
-        // wave2 `_fillTopicName`: the same one read also fills a missing 3D medal image / name (once per page).
-        let needsMedal = report.medalImageURL == nil || report.medalName == nil
-        if (topicName == nil || needsMedal), !topicInfoAsked, let topic = report.topicID ?? scope.topicID, JourneyLoopSource.isID(topic) {
-            topicInfoAsked = true
-            if let info = try? await source.topicInfo(id: topic, token: session), let head = PlayerJourneyProjection.topicHead(info) {
-                if topicName == nil { topicName = head.name }
-                if case .ready(let current) = phase { phase = .ready(PlayerJourneyProjection.fillMedal(current, from: head)) }
-            }
+        // wave2 `_fillTopicName`: the same one read also fills a missing 3D medal image / name, and the cover of the
+        // route, which the report never sends. Answered once per page; every new report is filled from that answer.
+        let hasGaps = report.medalImageURL == nil || report.medalName == nil || report.coverURL == nil
+        if topicName == nil || hasGaps, topicHead == nil, let topic = report.topicID ?? scope.topicID, JourneyLoopSource.isID(topic),
+           let info = try? await source.topicInfo(id: topic, token: session) {
+            topicHead = PlayerJourneyProjection.topicHead(info)
         }
+        guard let head = topicHead else { return }
+        if topicName == nil { topicName = head.name }
+        if case .ready(let current) = phase { phase = .ready(PlayerJourneyProjection.fillMedal(current, from: head)) }
     }
-    @ObservationIgnored private var topicInfoAsked = false
+    @ObservationIgnored private var topicHead: PlayerJourneyProjection.TopicHead?
 
     /// JSETTLE-r7-1: GET `/api/platform-pass` + GET `/api/marketing/product/list` (both read-only), resolved by Core
     /// `JourneyFinishOfferResolver`. A merchant viewer asks nothing; a failed read counts as "none" (MP `facts`).
@@ -1096,6 +1097,13 @@ struct PlayerJourneySignInSheet: ViewModifier {
         return nil
     }
 
+    /// The run the boards are read for: a link with an event id only takes the route from the report.
+    private var boardScope: JourneyRunScope {
+        var run = scope
+        if run.topicID == nil { run.topicID = readyReport?.topicID }
+        return run
+    }
+
     private func reloadRank() async {
         guard let selected = rank.scope else {
             rank.phase = .empty
@@ -1106,7 +1114,7 @@ struct PlayerJourneySignInSheet: ViewModifier {
             return
         }
         let period = rank.period
-        let phase = await playerJourneyRank(selected: selected, run: scope, period: period, source: source, token: session)
+        let phase = await playerJourneyRank(selected: selected, run: boardScope, period: period, source: source, token: session)
         guard rank.scope == selected, rank.period == period else { return }
         rank.phase = phase
     }
@@ -1466,11 +1474,12 @@ enum PlayerJourneyProjection {
                          medalName: string(object["finishMedalName"]) ?? string(object["medalName"]))
     }
 
-    /// wave2 settle `_fillTopicName`: the report's own medal wins; the topic fills only what the report lacks.
+    /// wave2 settle `_fillTopicName`: the report's own medal and cover win; the topic fills only what the report lacks.
     static func fillMedal(_ report: JourneyReport, from head: TopicHead) -> JourneyReport {
         var next = report
         if next.medalImageURL == nil { next.medalImageURL = head.medalImageURL }
         if next.medalName == nil { next.medalName = head.medalName }
+        if next.coverURL == nil { next.coverURL = head.coverURL }
         return next
     }
 

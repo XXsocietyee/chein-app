@@ -232,6 +232,33 @@ private final class ScriptedJourneyTransport: HTTPTransport, @unchecked Sendable
         XCTAssertEqual(transport.asked.filter { $0 == (try? JourneyPath.last(.choices)) }.count, 1)
     }
 
+    func testASettleLinkWithAnEventOnlyTakesTheRouteOfTheReport() async throws {
+        let transport = ScriptedJourneyTransport()
+        transport.answers = [
+            try JourneyPath.last(.report): #"{"code":200,"data":{"activityId":5,"topicId":12,"scopeKind":"RUN","runState":"COMPLETED","completionKind":"LEGITIMATE_COMPLETION"}}"#,
+            "info-to-user": #"{"code":200,"data":{"name":"江岸","imgUrl":"https://cdn.example.com/cover.jpg"}}"#
+        ]
+        var scope = JourneyRunScope()
+        scope.activityID = "5"
+        let model = PlayerJourneySettleModel(scope: scope, source: try source(transport), token: { "player-token" })
+        XCTAssertEqual(model.rank.tabs, [])
+        model.load()
+        for _ in 0..<200 where model.topicName == nil { try? await Task.sleep(nanoseconds: 5_000_000) }
+        XCTAssertEqual(model.rank.tabs, [JourneyRankScope(kind: .quest, scopeID: "12")])
+        XCTAssertEqual(model.rank.scope?.kind, .quest)
+        guard case .ready(let report) = model.phase else { return XCTFail("ready") }
+        XCTAssertEqual(report.coverURL, "https://cdn.example.com/cover.jpg")
+        // Read again: the new report has the cover too, without asking for the route a second time.
+        model.load()
+        for _ in 0..<200 {
+            if case .ready(let again) = model.phase, again.coverURL != nil { break }
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+        guard case .ready(let again) = model.phase else { return XCTFail("ready again") }
+        XCTAssertEqual(again.coverURL, "https://cdn.example.com/cover.jpg")
+        XCTAssertEqual(transport.asked.filter { $0 == "info-to-user" }.count, 1)
+    }
+
     func testTheRankMenuNeverTouchesABoardThatAnswered() {
         let quest = JourneyRankScope(kind: .quest, scopeID: "12")
         let team = JourneyRankScope(kind: .team, scopeID: "7")
