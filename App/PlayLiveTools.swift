@@ -41,7 +41,7 @@ import QuestifyCore
         let page: AnyView?
         switch tool {
         case .run: page = runPage(runtime)
-        case .clues: page = cluesPage(run, runtime)
+        case .clues: page = cluesPage(session, run, runtime)
         case .backpack: page = backpackPage(session, run)
         case .teamBackpack: page = teamBackpackPage(run)
         case .record: page = recordPage(run)
@@ -85,19 +85,28 @@ import QuestifyCore
         AnyView(PlayLiveRunPage(model: runtime))
     }
 
-    // MARK: 本局线索 (线索册: collected clues and evidence cards)
+    // MARK: 本局线索 (the player's game with its commands, and 线索册: collected clues and evidence cards)
 
     private func cluesTool(_ run: PlayLiveToolsRun) -> L19LiveTool? {
         let clues = run.backpack?.displayedBackpack?.clues ?? []
         let evidence = run.runtime?.snapshot.map(PlayRunKeepsakes.passTextEvidence(in:)) ?? []
+        let row = L19LiveTool(id: .clues, title: CheinCopy(zh: "本局线索", en: "Clues"),
+                              subtitle: CheinCopy(zh: "你已经知道的", en: "What you know so far"), symbol: "magnifyingglass")
+        if run.story.hasPlayerGame { return row }
         guard !clues.isEmpty || !evidence.isEmpty else { return nil }
-        return L19LiveTool(id: .clues, title: CheinCopy(zh: "本局线索", en: "Clues"),
-                           subtitle: CheinCopy(zh: "你已经知道的", en: "What you know so far"), symbol: "magnifyingglass")
+        return row
     }
 
-    private func cluesPage(_ run: PlayLiveToolsRun, _ runtime: PlayExperienceCoordinator) -> AnyView? {
-        AnyView(PlayClueDrawer(model: runtime, backpack: run.backpack, openBackpack: nil, pushed: true)
+    private func cluesPage(_ session: AppSession, _ run: PlayLiveToolsRun, _ runtime: PlayExperienceCoordinator) -> AnyView? {
+        let book = AnyView(PlayClueDrawer(model: runtime, backpack: run.backpack, openBackpack: nil, pushed: true)
             .modifier(PlayLiveToolGround()))
+        guard run.story.hasPlayerGame, let player = run.story.player else { return book }
+        let clues = run.backpack?.displayedBackpack?.clues ?? []
+        let evidence = runtime.snapshot.map(PlayRunKeepsakes.passTextEvidence(in:)) ?? []
+        let scope = run.scope
+        return AnyView(PlayLiveCluesPage(player: player, device: { nodeID in
+            session.playDevice(scope: scope, nodeID: nodeID, lifetime: runtime.makeInteractionLifetime())
+        }, book: clues.isEmpty && evidence.isEmpty ? nil : book))
     }
 
     // MARK: 背包
@@ -177,6 +186,7 @@ import QuestifyCore
     @ObservationIgnored private(set) var backpack: PlayThemeBackpackCoordinator?
     @ObservationIgnored private(set) var records: PlayThemeRecordsCoordinator?
     @ObservationIgnored private(set) var teamBackpack: PlayTeamBackpackCoordinator?
+    @ObservationIgnored let story = PlayLiveStoryRun()
     @ObservationIgnored private let auxiliary = PlayThemeAuxiliaryStore()
     @ObservationIgnored private var looked: PlayInteractionContext?
     @ObservationIgnored private var teamAnswered = false
@@ -216,6 +226,7 @@ import QuestifyCore
         }
         guard let runtime, let context = runtime.interactionContext, context != looked else { return }
         looked = context
+        story.look(session: session, scope: scope)
         if runtime.gameplayMode == .cityOrientation {
             Task {
                 await runtime.restoreRun()
