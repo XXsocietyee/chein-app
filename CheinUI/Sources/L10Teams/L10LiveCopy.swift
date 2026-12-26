@@ -240,3 +240,23 @@ enum L10Refusal {
         }
     }
 }
+
+/// 举报队伍's fixed reasons (mini-program `team-report-sheet`): the Chinese label is the reason sent.
+enum L10TeamReportReason: Int, CaseIterable, Identifiable, Sendable {
+    case ads, illegal, fraud, abuse, other
+
+    var id: Int { rawValue }
+
+    var copy: CheinCopy {
+        switch self {
+        case .ads: return CheinCopy(zh: "广告或营销骚扰", en: "Ads or spam")
+        case .illegal: return CheinCopy(zh: "色情低俗或违法内容", en: "Sexual or illegal content")
+        case .fraud: return CheinCopy(zh: "诈骗或虚假信息", en: "Scam or false information")
+        case .abuse: return CheinCopy(zh: "辱骂或人身攻击", en: "Abuse or personal attacks")
+        case .other: return CheinCopy(zh: "其他问题", en: "Other")
+        }
+    }
+
+    /// What the server receives: the source Chinese label, in every language.
+    var sent: String { copy.zh }
+}

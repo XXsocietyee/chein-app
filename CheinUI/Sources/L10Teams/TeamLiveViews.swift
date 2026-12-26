@@ -319,6 +319,9 @@ struct TeamDetailLiveView: View {
     @State private var handling: Set<Int> = []
     @State private var unconfirmed: Set<Int> = []
     @State private var confirmReject: L10TeamApplicantData?
+    /// 举报队伍: the reason picker is up, or the report is on its way.
+    @State private var reportAsked = false
+    @State private var reporting = false
 
     var body: some View {
         L10Scaffold(title: title, collapsesTitle: true, teamPage: true, teamFooter: playFooter, trailing: AnyView(toolbarCircles)) {
@@ -397,6 +400,14 @@ struct TeamDetailLiveView: View {
         .onDisappear { onTop = false }
         .task(id: teamID) { await reload() }
         .task(id: applicantsKey) { await loadApplicants() }
+        .confirmationDialog(CheinCopy(zh: "举报队伍", en: "Report team").text(lang), isPresented: $reportAsked, titleVisibility: .visible) {
+            ForEach(L10TeamReportReason.allCases) { (reason: L10TeamReportReason) in
+                Button(reason.copy.text(lang)) {
+                    Task { @MainActor in await report(reason) }
+                }
+            }
+            Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) {}
+        }
     }
 
     /// The applicants are read for the leader of a recruiting team only; a member asks nothing.
@@ -460,13 +471,23 @@ struct TeamDetailLiveView: View {
     /// Shares the team's join code through the system share sheet (R13): ＋ while seats are left, the share icon once
     /// full (the read has no started / ended status); nothing when the read has no code.
     @ViewBuilder private var toolbarCircles: some View {
-        if let team = loadedTeam, let code = team.inviteCode {
+        if let team = loadedTeam, team.inviteCode != nil || live.reportsTeam {
             HStack(spacing: 8) {
-                L10TeamShareButton(title: team.title, code: code, recruiting: !Self.isFull(team))
+                if let code = team.inviteCode {
+                    L10TeamShareButton(title: team.title, code: code, recruiting: !Self.isFull(team))
+                }
                 // ⋯ (zz-invite-1219d.js): 队伍二维码与加入码. 已发出的邀请 needs a sent-invites read the server does not have.
                 Menu {
-                    Button { codeSheet = [L10LiveCodeItem(code: code)] } label: {
-                        Label(CheinCopy(zh: "队伍二维码与加入码", en: "Team QR and join code").text(lang), systemImage: "qrcode")
+                    if let code = team.inviteCode {
+                        Button { codeSheet = [L10LiveCodeItem(code: code)] } label: {
+                            Label(CheinCopy(zh: "队伍二维码与加入码", en: "Team QR and join code").text(lang), systemImage: "qrcode")
+                        }
+                    }
+                    if live.reportsTeam {
+                        Button(role: .destructive) { reportAsked = true } label: {
+                            Label(CheinCopy(zh: "举报队伍", en: "Report team").text(lang), systemImage: "exclamationmark.bubble")
+                        }
+                        .disabled(reporting)
                     }
                 } label: {
                     Image(systemName: "ellipsis")
@@ -897,6 +918,28 @@ extension TeamDetailLiveView {
         default:
             message = L10LiveCopy.writeFailure(result).text(lang)
             session.feel(result == .unknown ? .warning : .error)
+        }
+    }
+
+    /// 举报队伍 with one fixed reason: 已提交举报 only when the server accepted it.
+    fileprivate func report(_ reason: L10TeamReportReason) async {
+        guard !reporting else { return }
+        reporting = true
+        message = nil
+        let result: L10TeamWriteResult = await live.reportTeam(id: teamID, reason: reason.sent)
+        reporting = false
+        switch result {
+        case .done:
+            session.feel(.success)
+            session.say(CheinCopy(zh: "已提交举报", en: "Report submitted"), lang)
+        case .signedOut:
+            router.to(CheinLink.to("login"))
+        case .unknown:
+            message = CheinCopy(zh: "举报结果未确认，请稍后再试", en: "Report not confirmed. Try again later").text(lang)
+            session.feel(.warning)
+        default:
+            message = L10LiveCopy.writeFailure(result).text(lang)
+            session.feel(.error)
         }
     }
 
