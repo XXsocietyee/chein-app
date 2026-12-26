@@ -518,6 +518,7 @@ private struct CheinLargeTextActions: ViewModifier {
                         }
                     }
                 }
+                .cheinListSkin()
                 .cheinPresentation(.medium)
             }
     }
