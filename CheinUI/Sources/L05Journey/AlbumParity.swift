@@ -88,6 +88,36 @@ struct L05AlbPin: View {
     }
 }
 
+/// A tall sheet of the approved HTML: Close leading, the title large under it, the content scrolling below.
+struct L05AlbTallSheet<Content: View>: View {
+    let title: CheinCopy
+    @ViewBuilder var content: () -> Content
+    @Environment(\.l05DismissSheet) private var dismissSheet
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        CheinSheetRoot {
+            content()
+                .background(CheinColor.sheet.ignoresSafeArea())
+                .navigationTitle(title.text(lang))
+                .l05TitleMode(large: true)
+                .toolbar { L05SheetToolbar(dismiss: dismissSheet, lang: lang) }
+        }
+    }
+}
+
+extension View {
+    /// The one button of a tall sheet: it stands at the sheet's lower edge, the content scrolls above it.
+    func l05AlbSheetFoot<Foot: View>(@ViewBuilder _ foot: () -> Foot) -> some View {
+        let bar = foot()
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinRadius.s)
+            .frame(maxWidth: .infinity)
+            .background(CheinColor.sheet.ignoresSafeArea())
+        return safeAreaInset(edge: .bottom, spacing: 0) { bar }
+    }
+}
+
 /// `.bw-fill`: vertically centred (min-height 62 % of the viewport) 17 pt semibold line and one white full-width button.
 struct L05AlbFill: View {
     let title: CheinCopy

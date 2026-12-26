@@ -354,12 +354,10 @@ struct JourneyXmasCityPage: View {
         }
         .overlay {
             if book {
-                L05DragSheet(
-                    full: true,
-                    title: CheinCopy(zh: "\(city.name.zh) · 圣诞树图鉴", en: "\(city.name.en) · Christmas tree collection"),
-                    onDismiss: { book = false }
-                ) {
-                    L05XmsBookSheet(city: city, lit: litCount, perTree: L05JourneyLive.data == nil, say: say)
+                L05SheetHost(full: true, token: "book", onDismiss: { book = false }) {
+                    L05AlbTallSheet(title: CheinCopy(zh: "\(city.name.zh) · 圣诞树图鉴", en: "\(city.name.en) · Christmas tree collection")) {
+                        L05XmsBookSheet(city: city, lit: litCount, perTree: L05JourneyLive.data == nil, say: say)
+                    }
                 }
             }
         }
@@ -872,6 +870,7 @@ fileprivate struct L05XmsBookSheet: View {
     var say: (CheinCopy) -> Void
     @Environment(\.l05DismissSheet) private var dismiss
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView {
@@ -887,7 +886,8 @@ fileprivate struct L05XmsBookSheet: View {
                     .padding(.bottom, CheinRadius.s)
                 }
                 LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 3),
+                    // One tree a row at the accessibility sizes: a third of the width breaks the names inside words.
+                    columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: typeSize.isAccessibilitySize ? 1 : 3),
                     spacing: CheinRadius.xs
                 ) {
                     ForEach(Array(city.trees.enumerated()), id: \.offset) { index, tree in
@@ -895,13 +895,13 @@ fileprivate struct L05XmsBookSheet: View {
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
-                CheinButton(CheinCopy(zh: "好", en: "OK").text(lang)) { dismiss() }
-                    .padding(.horizontal, L05XmsGap.eighteen)
-                    .padding(.top, L05XmsGap.fourteen)
-                    .padding(.bottom, CheinSpace.titleToContent + CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
             }
         }
         .scrollIndicators(.hidden)
+        .l05AlbSheetFoot {
+            CheinButton(CheinCopy(zh: "好", en: "OK").text(lang)) { dismiss() }
+        }
     }
 
     @ViewBuilder private func cell(_ tree: L05Tree, index: Int) -> some View {
@@ -932,7 +932,7 @@ fileprivate struct L05XmsBookSheet: View {
     private func card(_ tree: L05Tree, index: Int, lit: Bool, status: CheinCopy?) -> some View {
         VStack(spacing: 0) {
             Color.clear
-                .aspectRatio(1, contentMode: .fit)
+                .aspectRatio(typeSize.isAccessibilitySize ? 2 : 1, contentMode: .fit)
                 .frame(maxWidth: .infinity)
                 .overlay {
                     ZStack {

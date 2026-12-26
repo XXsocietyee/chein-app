@@ -23,5 +23,12 @@ class XmasCity(unittest.TestCase):
         self.assertIn(" 处可歇脚", detail)
 
 
+class TallSheets(unittest.TestCase):
+    def test_the_button_stands_at_the_lower_edge(self) -> None:
+        book = part(source("JourneyXmas"), "fileprivate struct L05XmsBookSheet", "@ViewBuilder private func cell")
+        self.assertIn(".l05AlbSheetFoot {\n            CheinButton(CheinCopy(zh: \"好\"", book)
+        self.assertIn("L05AlbTallSheet(title:", source("JourneyXmas"))
+
+
 if __name__ == "__main__":
     unittest.main()
