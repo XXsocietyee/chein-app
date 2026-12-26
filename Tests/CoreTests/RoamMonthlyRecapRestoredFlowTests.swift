@@ -43,6 +43,19 @@ import XCTest
     private func model(_ reader: MonthlyRecapFlowReader?) -> RoamMonthlyRecapCoordinator {
         RoamMonthlyRecapCoordinator(reader: reader, now: { self.now })
     }
+    /// The server numbers a first theme completion below zero, after the finished routes; only `routes` has them.
+    func testRoutesReadFirstThemeCompletionsBelowZero() throws {
+        let first = try page(.init(month: "2026-10"), ids: [90, -3], total: 3, more: true, cursor: -3)
+        XCTAssertEqual(first.items.map(\.id), ["90", "-3"])
+        let next = RoamMonthlyRecapQuery(month: "2026-10", beforeID: first.nextBeforeID)
+        XCTAssertNoThrow(try next.validate(currentMonth: "2026-10"))
+        XCTAssertEqual(try page(next, ids: [-8], total: 3).items.map(\.id), ["-8"])
+        XCTAssertThrowsError(try page(next, ids: [-2], total: 3))
+        XCTAssertThrowsError(try page(.init(month: "2026-10", kind: .places), ids: [-3]))
+        XCTAssertThrowsError(try RoamMonthlyRecapQuery(month: "2026-10", kind: .places, beforeID: "-3").validate(currentMonth: "2026-10"))
+        XCTAssertThrowsError(try page(.init(month: "2026-10"), ids: [0]))
+    }
+
     private func waitFor(_ count: Int, reader: MonthlyRecapFlowReader) async {
         await waitUntil("reader.queries.count reaches \(count)") { reader.queries.count >= count }
         XCTAssertEqual(reader.queries.count, count)

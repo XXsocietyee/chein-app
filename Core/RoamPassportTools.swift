@@ -83,6 +83,21 @@ struct RoamToolID: Decodable, Equatable {
     }
 }
 
+/// The number of a recap record: canonical, never 0. The server numbers a first theme completion below zero to tell it
+/// from a finished route (`MonthlyRecapMapper.xml`); only `routes` has them, which the page checks.
+struct RoamRecapID: Decodable, Equatable {
+    let text: String
+    let value: Int64
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let value = try? container.decode(String.self) { text = value }
+        else if let value = try? container.decode(Int64.self) { text = String(value) }
+        else { throw APIError.malformedResponse }
+        guard let parsed = Int64(text), parsed != 0, String(parsed) == text else { throw APIError.malformedResponse }
+        value = parsed
+    }
+}
+
 // MARK: 那年今日 — GET api/exploration-anniversary
 
 public struct RoamAnniversaryQuery: Equatable {
@@ -192,7 +207,7 @@ public struct RoamMonthlyRecapQuery: Equatable {
     }
     public func validate(currentMonth: String) throws {
         guard let (year, _) = RoamShanghaiCalendar.parseMonth(month), (2000...9998).contains(year), month <= currentMonth else { throw APIError.invalidRequest }
-        if let beforeID { guard let value = Int64(beforeID), value > 0, String(value) == beforeID else { throw APIError.invalidRequest } }
+        if let beforeID { guard let value = Int64(beforeID), value > 0 || (value < 0 && kind == .routes), String(value) == beforeID else { throw APIError.invalidRequest } }
     }
     var fields: [String: String] {
         var result = ["month": month, "kind": kind.rawValue, "limit": String(limit)]
@@ -257,9 +272,9 @@ public struct RoamMonthlyRecapPage: Equatable {
     }
 
     private struct Raw: Decodable {
-        struct Item: Decodable { let id: RoamToolID; let objectId: RoamToolID?; let title: String?; let occurredAt: String }
+        struct Item: Decodable { let id: RoamRecapID; let objectId: RoamToolID?; let title: String?; let occurredAt: String }
         let month: String; let kind: String; let timeZone: String; let counts: RoamRecapCounts
-        let items: [Item]; let hasMore: Bool; let nextBeforeId: RoamToolID?
+        let items: [Item]; let hasMore: Bool; let nextBeforeId: RoamRecapID?
     }
     public static func decode(_ data: Data, query: RoamMonthlyRecapQuery) throws -> RoamMonthlyRecapPage {
         struct Envelope: Decodable { let data: Raw }
@@ -278,7 +293,8 @@ public struct RoamMonthlyRecapPage: Equatable {
                   wall.year == year, wall.month == month else { throw APIError.malformedResponse }
             // Same-page duplicates are collapsed exactly as the mini-program client does.
             guard seen.insert(item.id.text).inserted else { continue }
-            guard let recordID = Int64(item.id.text), previousID.map({ recordID < $0 }) ?? true else { throw APIError.malformedResponse }
+            let recordID: Int64 = item.id.value
+            guard recordID > 0 || query.kind == .routes, previousID.map({ recordID < $0 }) ?? true else { throw APIError.malformedResponse }
             previousID = recordID
             items.append(RoamRecapRecord(id: item.id.text, objectID: item.objectId?.text, title: item.title ?? "", occurredAt: item.occurredAt, dayOfMonth: wall.day, monthOfYear: wall.month))
         }
