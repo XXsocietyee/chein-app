@@ -10,7 +10,7 @@ struct UserProfileScreen: View {
     let state: String
     let params: [String: String]
     @State private var phase: String
-    @State private var tab = 0
+    @State private var tab: Int
     @State private var following = false
     /// Live own profile and posts (nil = sample data: previews, CheinHost, tests).
     @State private var liveSelf: L15ASelfProfile?
@@ -41,6 +41,7 @@ struct UserProfileScreen: View {
         self.params = params
         self.memberSource = memberSource
         _phase = State(initialValue: state)
+        _tab = State(initialValue: L15AMember.tab(params: params))
     }
 
     @MainActor private var memberData: (any L15AccountMemberData)? { L15AMember.data ?? memberSource }
