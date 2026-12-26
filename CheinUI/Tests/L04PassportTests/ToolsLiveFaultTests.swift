@@ -65,27 +65,31 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     #expect(fence.lowerBound < append.lowerBound)
 }
 
+@MainActor private final class GoalsReadLog {
+    var asked = 0
+    var cancelled = false
+}
+
 /// 探索目标: a page that leaves during its read does not cancel it, and one that opens meanwhile waits for the same answer.
 @MainActor @Test func goalsReadOutlivesItsPageAndIsShared() async {
     let reads = L04GoalsRead()
-    var asked = 0
-    var cancelled = false
+    let seen = GoalsReadLog()
     let read: @MainActor () async -> CheinLoad<[L04LiveGoal]> = {
-        asked += 1
+        seen.asked += 1
         try? await Task.sleep(for: .milliseconds(80))
-        cancelled = Task.isCancelled
+        seen.cancelled = Task.isCancelled
         return .empty
     }
     let page = Task { @MainActor in await reads.value(read) }
-    while asked == 0 { await Task.yield() }
+    while seen.asked == 0 { await Task.yield() }
     page.cancel()
     let again = await reads.value(read)
     _ = await page.value
-    #expect(asked == 1)
-    #expect(cancelled == false)
+    #expect(seen.asked == 1)
+    #expect(seen.cancelled == false)
     if case .empty = again {} else { Issue.record("the second page did not get the answer") }
     _ = await reads.value(read)
-    #expect(asked == 2)
+    #expect(seen.asked == 2)
 }
 
 /// 探索目标: the form opened during the first read stays open, over the player's own goals and never the prototype's.
@@ -108,4 +112,10 @@ private func l04Source(_ file: String, from start: String, to end: String) throw
     let button = try l04Source("ToolsPages.swift", from: "struct L04SpinButton", to: "private struct L04SheetCloseKey")
     #expect(button.contains("guard waits == false, enabled else { return }"))
     #expect(button.contains("if CheinData.samplesAllowed { session.succeed() }"))
+}
+
+/// 探索目标: a date picked by hand turns the 本周 / 本月 / 30 天 chip off.
+@Test func goalPeriodChipFollowsTheDates() throws {
+    let sheet = try l04Source("ToolsPages.swift", from: "private var goalDateLayer", to: "private func detail(")
+    #expect(sheet.contains("period = -1"))
 }

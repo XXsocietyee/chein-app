@@ -728,6 +728,8 @@ struct GoalsPage: View {
                     initial: field == .start ? startDate : endDate
                 ) { value in
                     if field == .start { startDate = value } else { endDate = value }
+                    // A date picked by hand is no longer 本周 / 本月 / 30 天: no chip is on (as on 导出).
+                    period = -1
                 }
             }
             .transition(.move(edge: .bottom))
