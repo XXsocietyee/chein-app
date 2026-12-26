@@ -3,8 +3,9 @@
 First reader only. Verdicts are proposals for the review lead. Nothing compiled. Python contract checks were run where a block says so, on the PR head and on its base, and only new reds are reported.
 
 - Base branches: origin/ui/batch-1222-b34 at c2c59fb38, origin/ui/batch-1222-b34-app at a28438c00 (contains b34).
-- Left out: 1604 (ui/u3-allin14-records-1226), 1619 (ui/u3-allin15-chat-1226).
-- At start the only new PR was 1605; 1606–1619 appeared during the run (blocks below).
+- Left out: 1604 (ui/u3-allin14-records-1226), 1619 (ui/u3-allin15-chat-1226), 1631 (ui/u3-allin15-wallet-1226), 1632 (ui/u3-set14-1226), 1633 (ui/u3-allin15-discover-1226), 1635 (ui/u3-allin15-inbox-1226).
+- At start the only new PR was 1605; 1606–1619 and then 1620–1635 appeared during the run (blocks below). 1629 (head b3029bc29) has no branch on origin any more; it was read as a ui-1 PR on eb92ed707.
+- Conflicts: `git merge-tree --write-tree` between every pair of 1588, 1603–1619: none.
 
 ## PR 1605
 - Head: 86f8a7b8de8afcdac7e8a2ef33c71c2dc05b955f (ui/allin10-13-finish-1226)
@@ -78,11 +79,13 @@ First reader only. Verdicts are proposals for the review lead. Nothing compiled.
 - Tests to be green: CoreTests UGCContentSafetyServiceTests, MemberReportProgressC6ReadTests; CheinUI L16GrowthTests LiveTruthTests; Tests/ContractChecks/test_growth_reports_1226.py, test_growth_equal_1226.py, test_growth_live_1226.py.
 
 ## PR 1608
-- Head read: afaa4ef7f21584987732c3efa6c82bdd0adfe144 (ui/allin10-05-journey-1226). The head moved to 3bafd2c10 during the run; not read again.
+- Heads read: afaa4ef7f21584987732c3efa6c82bdd0adfe144, then the six commits up to 3bafd2c10b (ui/allin10-05-journey-1226; fast-forward, +632 −117 in 12 files: report 分享 issues the referral link on the tap, photo viewer over all stop photos, 榜单 with 队伍 and 世界榜 under 更多, settle finish medal and closing line).
 - Base: eb92ed707. Size: 1 commit, 6 files, +91 −6.
 - Proposal: FAULT
 - Faults:
   1. CERTAIN by reading — a refused run's server sentence has no length limit. CheinUI/Sources/L05Journey/L05ServerLine.swift:14 (`chinese(_:)`) passes any text with a Chinese character; `JourneyReportFailure.refused` carries it and JourneyReport.swift shows it as the status title (`refusalCopy`). Case: a 200-character Chinese refusal, or "错误码 E1023: …", is drawn as the page title. Smallest repair: use `CheinSafety.serverSentence` (≤ 80, Chinese, no error words) in `chinese(_:)`, or add `sentence.count <= 80`.
+- Still at 3bafd2c10: L05ServerLine.swift:14 unchanged.
+- Second part read: `L05SettleRankKind` gained `.teams` and `.world`; its only switch (JourneySettleLive.swift:1269) is updated. `L05SettleRun` now refines the new `L05RankRun` with the same members; `l05OpenReportRank` and `journeyReportShareLink` are protocol requirements with defaults, so samples and test doubles still conform. The referral issue is the same call the settle already makes on a tap; a changed account drops the link.
 - Compiles as far as reading tells: `PlayerJourneyProjection.report` already has `case denied(String?)` (Core/JourneyLoopSource.swift:725); `refused` is public and uses internal `L05ServerLine` in its body only.
 - Tests to be green: CheinUI L05JourneyTests JourneyReportLiveTests.liveReportRefusalSaysTheServersReason; Tests/ContractChecks/test_allin10_05_journey_1226.py.
 
@@ -99,7 +102,7 @@ First reader only. Verdicts are proposals for the review lead. Nothing compiled.
 - Tests to be green: AppUnitTests PlayLiveStopRulesTests; CheinUI L19GamesTests L19StopStartRefusalTests; Tests/ContractChecks/test_games_w6_play_1226.py.
 
 ## PR 1613
-- Head read: 25ee5a91a420ebc572782879dc807939964fbaa8 (ui/allin10-04-links-1226). The head moved to e071761b6 during the run; not read again.
+- Heads read: 25ee5a91a420ebc572782879dc807939964fbaa8, then up to e071761b6 (ui/allin10-04-links-1226; fast-forward, 3 commits: a team link opens L10 team-detail by `teamId` and waits for sign-in; a shared Christmas city opens journey-xmas-city only for a city of the bundled catalogue, else the list; a shop's `merchantId` share is a link only, not a tap).
 - Base: eb92ed707. Size: 9 commits, 11 files, +358 −29.
 - Proposal: QUESTION
 - What it does: link rows for info-guide, report-list, journey-xmas (also the city share), a shared place (`poiId` or a shop's `merchantId`), `pages/agreement/index?type=cancellation_notice|deregister` → legal deregister (LegalScreen reads `type`), member links with `tab=about|achievements` (L15AMemberProfileData.tab reads it), a shop code → member page on 关于, an invitation code without a door → 首页, `tab=feed` → post-feed, shares Core refuses go through the inbox and wait for the saved sign-in.
@@ -116,7 +119,7 @@ First reader only. Verdicts are proposals for the review lead. Nothing compiled.
 - Tests to be green: CoreTests RoamContractTests.testEventCoverIsOptionalAndNeverDropsTheRow, testNodePhotosAreOptionalAndNeverFailTheNode; CheinUI L03RoamLiveTests Contract.
 
 ## PR 1612
-- Head read: 249076fc31620d70880ef823fb634416c08c8974 (ui/allin10-03-passport-1226). The head moved to 13033772f during the run; not read again.
+- Heads read: 249076fc31620d70880ef823fb634416c08c8974, then up to 13033772f (ui/allin10-03-passport-1226; fast-forward, 2 commits: 官方活动 now uses `playerGapService.activeOfficialForRoam()`, the read its page decides with; the saved picture keeps the walk's name after a failed re-read).
 - Base: eb92ed707. Size: 3 commits, 12 files, +342 −17.
 - Proposal: QUESTION
 - What it does: the passport's 去走走 cards read `api/official/active-for-roam` (admitted, playerGapOwnerGrant) and `api/preset/route/list` (`liveInProduction`), silent on failure, reset on an account change; the walk's name comes from the server's `zone` (这片街区 is no name); the saved picture leaves out 足迹 when the places were not kept.
@@ -162,3 +165,10 @@ First reader only. Verdicts are proposals for the review lead. Nothing compiled.
 ## PR 1614
 - Head: b64774de46809a03a428e90c13d1ca13a235039e (docs/testflight-34-1226). Base: c2c59fb38. Size: 4 commits, 5 docs files, +202 −145.
 - Proposal: OK — release notes and TestFlight checklist. Claims checked against the tree: version 1.0.0 and build 24 (Config/Base.xcconfig), background location (Config/Info.plist `UIBackgroundModes`), `v1NoPurchase = true` (Core/ReleaseCommerce.swift). No address, key or personal data in the added text. The lead should confirm "one app for China and the US on the same production service".
+
+## PR 1630
+- Head: 19c6532ccabc29288df06349e285da26ed101b71 (ci/pictures-and-app-1226). Base: c2c59fb38. Size: 2 commits, 5 files (two workflows, tools/parity/check_blank.py, two Python checks), +392 −9.
+- Proposal: QUESTION
+- What it does: host-parity-shots stops opening pages at a time budget (Intel 200 of 330 min, macos-26 70 of 100); pages not opened are listed as "not taken: time", get no verdict and do not fail the blank gate; cheinui-compile gives the Intel pack step 150 min and fails a ui/batch-* run that uploaded no simulator app.
+- Question: a run that ran out of time now ends green for the pages it never shot (a warning and the summary list them). The lead decides whether that is acceptable for the pinned states.
+- Tests: Tests/ContractChecks/test_check_blank_time_budget.py and test_ci_shot_budget_and_sim_app.py pass (12 tests).
