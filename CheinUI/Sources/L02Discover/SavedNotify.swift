@@ -1400,6 +1400,7 @@ private struct L02SNNoticeRow: View {
     let onOpen: () -> Void
     let onMore: () -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var pressed = false
 
     var body: some View {
@@ -1410,6 +1411,8 @@ private struct L02SNNoticeRow: View {
                 .foregroundStyle(CheinPaper.onSeal)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background { iconFill.clipShape(Circle()) }
+                // u3-allin-1226: the icon of a fixed 44 pt circle caps at .xxxLarge.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
@@ -1440,8 +1443,16 @@ private struct L02SNNoticeRow: View {
         .accessibilityAction(named: Text(L02SNCopy.more.text(lang)), onMore)
     }
 
+    /// u3-allin-1226: at accessibility sizes the time goes under the title instead of squeezing it into a narrow column.
+    private var titleLayout: AnyLayout {
+        if typeSize.isAccessibilitySize {
+            return AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+        }
+        return AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinRadius.xs))
+    }
+
     private var titleLine: some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+        titleLayout {
             HStack(alignment: .center, spacing: CheinRadius.xs - 2) {
                 if item.unread {
                     Circle()
