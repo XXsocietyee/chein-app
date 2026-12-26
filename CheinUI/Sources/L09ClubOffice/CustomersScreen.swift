@@ -264,7 +264,7 @@ struct CustomersScreen: View {
         return VStack(alignment: .leading, spacing: 0) {
             OfficeText(
                 copy: liveRows != nil
-                    ? CheinCopy(zh: "\(liveTotal) 位 · 本月新增 \(liveMonthNew)", en: "\(liveTotal) people · \(liveMonthNew) new this month")
+                    ? CheinCopy(zh: "\(liveTotal) 位 · 本月新增 \(liveMonthNew)", en: "\(cheinCount(liveTotal, "person", "people")) · \(liveMonthNew) new this month")
                     : sourceEmpty
                     ? CheinCopy(zh: "0 位 · 本月新增 0", en: "0 people · 0 new this month")
                     : CheinCopy(zh: "\(ClubFixtures.customers.count) 位 · 本月新增 2", en: "\(ClubFixtures.customers.count) people · 2 new this month"),
