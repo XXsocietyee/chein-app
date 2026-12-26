@@ -126,6 +126,8 @@ struct TopicEditorScreen: View {
     @State private var liveCloudDraft = false
     /// The page opened on this device's copy of an own theme; 放弃 deletes that copy too.
     @State private var liveRestoredCopy = false
+    /// This device's copy of an own theme is the copy of its last cloud save: 放弃 keeps it.
+    @State private var liveCopySaved = false
     @State private var liveOffer: L18TopicSavedDraft?
     /// The account and topic whose route this page has loaded (set only after a finished read).
     @State private var liveRouteKey: String?
@@ -3282,7 +3284,7 @@ struct TopicEditorScreen: View {
     }
 
     private var forkQuestionBinding: Binding<String> {
-        Binding(get: { forkEdit?.text ?? "" }, set: { forkEdit?.text = String($0.prefix(200)) })
+        Binding(get: { forkEdit?.text ?? "" }, set: { forkEdit?.text = L18TopicWire.clipped($0, utf16: 200) })
     }
 
     private func forkOptionBinding(_ index: Int) -> Binding<String> {
@@ -3291,7 +3293,7 @@ struct TopicEditorScreen: View {
             return options[index].text
         }, set: { new in
             guard forkEdit?.options.indices.contains(index) == true else { return }
-            forkEdit?.options[index].text = String(new.prefix(40))
+            forkEdit?.options[index].text = L18TopicWire.clipped(new, utf16: 40)
         })
     }
 
@@ -3767,7 +3769,8 @@ struct TopicEditorScreen: View {
     private func dayCell(_ day: Int) -> some View {
         let disabled = isPast(day)
         let on = dateEdit.day == day && dateEdit.pickedMonth == dateEdit.month && dateEdit.pickedYear == dateEdit.year
-        let today = dateEdit.year == 2026 && dateEdit.month == 12 && day == 11
+        let now = calendarToday
+        let today: Bool = dateEdit.year == now.y && dateEdit.month == now.m && day == now.d
         return Button {
             guard !disabled else { return }
             withAnimation(CheinMotion.pop) {
@@ -5190,6 +5193,11 @@ struct TopicEditorScreen: View {
 
     private func openDate(_ target: String, current: String, backTicket: Bool) {
         var edit = DateEdit()
+        let today = calendarToday
+        edit.year = today.y
+        edit.month = today.m
+        edit.pickedYear = today.y
+        edit.pickedMonth = today.m
         edit.target = target
         edit.backTicket = backTicket
         edit.hour = target == "end" || target == "saleEnd" ? 21 : 9
@@ -5252,7 +5260,9 @@ struct TopicEditorScreen: View {
         var year = dateEdit.year
         if month < 1 { month = 12; year -= 1 }
         if month > 12 { month = 1; year += 1 }
-        if year < 2026 || (year == 2026 && month < 12) {
+        let today = calendarToday
+        // Back only: a theme dated months ago opens on its own month and can still page forward to today.
+        if delta < 0, year < today.y || (year == today.y && month < today.m) {
             buzz.play(.warning)
             report(c("不能早于本月", "Can't be earlier than this month"))
             return
@@ -5275,9 +5285,12 @@ struct TopicEditorScreen: View {
         return Calendar(identifier: .gregorian).range(of: .day, in: .month, for: date)?.count ?? 30
     }
 
+    /// The date sheet's today: the real day in China time on the live page; the prototype's own day on the sample page.
+    private var calendarToday: (y: Int, m: Int, d: Int) { liveSend == nil ? (2026, 12, 11) : L18TopicPass.today() }
+
     private func isPast(_ day: Int) -> Bool {
-        if dateEdit.year == 2026 && dateEdit.month == 12 { return day < 11 }
-        return false
+        let today = calendarToday
+        return (dateEdit.year, dateEdit.month, day) < (today.y, today.m, today.d)
     }
 
     // MARK: undo
@@ -6306,12 +6319,16 @@ extension TopicEditorScreen {
         }
     }
 
-    /// zz-opt.js `openDate(key)`: the field's own value, else (for an end) the start, else 12月20日; an empty end lands a week later at 21:00.
+    /// zz-opt.js `openDate(key)`: the field's own value, else (for an end) the start, else today (China time; 12月20日 on the sample page); an empty end lands a week later at 21:00.
     private func openWheelDate(_ key: String) {
         let isEnd = key.hasSuffix("End") || key.hasSuffix("end")
         let own = wheelRead(key)
         let partner = key == "saleEnd" ? "saleStart" : (key == "end" ? "start" : key)
         var next = WheelDate()
+        if liveSend != nil {
+            let today = wheelToday
+            next.y = today.y; next.m = today.m; next.d = today.d
+        }
         next.key = key
         next.h = isEnd ? 21 : 9
         if let parsed = Self.parseDate(own) {
@@ -6320,7 +6337,8 @@ extension TopicEditorScreen {
             next.y = parsed.y; next.m = parsed.m; next.d = parsed.d; next.h = parsed.hh; next.mi = parsed.mm
         }
         if isEnd && own.isEmpty {
-            next.d = min(28, next.d + 7)
+            let later = L18TopicPass.day(next.y, next.m, next.d, plus: 7)
+            next.y = later.y; next.m = later.m; next.d = later.d
             next.h = 21
         }
         next.mi -= next.mi % 5
@@ -6427,8 +6445,9 @@ extension TopicEditorScreen {
 
     private func wheelDay(_ day: Int) -> some View {
         let on = wheel.y == wheel.vy && wheel.m == wheel.vm && wheel.d == day
-        let today = wheel.vy == 2026 && wheel.vm == 12 && day == 12
-        let past = wheel.vy < 2026 || (wheel.vy == 2026 && (wheel.vm < 12 || day < 12))
+        let now = wheelToday
+        let today: Bool = wheel.vy == now.y && wheel.vm == now.m && day == now.d
+        let past: Bool = (wheel.vy, wheel.vm, day) < (now.y, now.m, now.d)
         let ink: Color = on ? CheinColor.primaryText : (today ? CheinColor.accent : CheinColor.textPrimary)
         return Button {
             withAnimation(CheinMotion.pop) {
@@ -6467,6 +6486,9 @@ extension TopicEditorScreen {
             wheel.vm = month
         }
     }
+
+    /// The wheel sheet's today: the real day in China time on the live page; the prototype's own day on the sample page.
+    private var wheelToday: (y: Int, m: Int, d: Int) { liveSend == nil ? (2026, 12, 12) : L18TopicPass.today() }
 
     /// `date-ok` in zz-opt.js: writes the picked value as is (no range check). A sale-window edit returns to the open ticket sheet.
     private func confirmWheelDate() {
@@ -6642,11 +6664,13 @@ extension TopicEditorScreen {
                 sender.adopt(seed, echo: liveDraftWithIDs())
                 baseline = seeded
                 liveRestoredCopy = false
+                liveCopySaved = false
                 if let restored = L18TopicForm.restore(seed.page) {
                     form = restored
                     if seed.pageSaved {
                         // The copy of the last cloud save: opened as saved, not as a restored change (QA-491).
                         baseline = restored
+                        liveCopySaved = true
                     } else {
                         liveRestoredCopy = true
                         report(c("已恢复草稿", "Draft restored"))
@@ -6827,6 +6851,7 @@ extension TopicEditorScreen {
             livePlace = place
             liveCloudDraft = sender.cloudDraft
             liveRestoredCopy = false
+            liveCopySaved = place == .cloud
             buzz.play(.success)
             if form == snapshot {
                 form.saved = "saved"
@@ -6873,7 +6898,10 @@ extension TopicEditorScreen {
                 }
                 guard !form.realName.isEmpty, !form.idNo.isEmpty, liveConsent else {
                     // The draft stays saved (without the ID number) while the author registers.
-                    if case .saved(let place, _) = await sender.save(draft, form: form) { livePlace = place }
+                    if case .saved(let place, _) = await sender.save(draft, form: form) {
+                        livePlace = place
+                        liveCopySaved = place == .cloud
+                    }
                     return liveApplySend(.identityNeeded)
                 }
                 let registered: L18PublisherRegisterResult = await sender.register(name: form.realName, idNumber: form.idNo, consent: liveConsent)
@@ -6894,6 +6922,8 @@ extension TopicEditorScreen {
                 }
             }
         }
+        // A send may leave its change on this device: 放弃 then deletes that copy.
+        liveCopySaved = false
         liveApplySend(await sender.send(draft, form: form))
     }
 
@@ -6965,9 +6995,10 @@ extension TopicEditorScreen {
     }
 
     /// 放弃 on an own theme: a failed send or an earlier visit left the change on this device, so it goes too, and the
-    /// theme opens on the server's copy again. A draft saved to this device in this visit stays.
+    /// theme opens on the server's copy again. A draft saved to this device in this visit stays, and so does the copy of
+    /// the last cloud save (it holds what only the page keeps, such as each place's country).
     private func liveDropCopy() {
-        guard liveSend != nil, let topicID = editTopicID, livePlace != .device else { return }
+        guard liveSend != nil, let topicID = editTopicID, livePlace != .device, !liveCopySaved else { return }
         Task { @MainActor in
             await CheinData.resolve(L18PublishData.self)?.l18DiscardSavedTopicDraft(topicID: topicID)
         }
