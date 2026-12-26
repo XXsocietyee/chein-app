@@ -889,17 +889,17 @@ extension MediaItem {
         switch row.kind {
         case .image: kind = C("图片", "Image"); symbol = "photo"
         case .audio: kind = C("音频", "Audio"); symbol = "waveform"
-        case .model: kind = C("模型", "Model"); symbol = "cube"
+        case .model: kind = C("3D 模型", "3D model"); symbol = "cube"
         case .other: kind = C("媒体", "Media"); symbol = "doc"
         }
         let date = row.date.isEmpty ? "" : " · \(row.date)"
         let status: CheinCopy
         let tone: Tone
         switch row.status {
-        case .reviewing: status = C("审核中", "Under review"); tone = .warning
+        case .reviewing: status = C("待审核", "Pending review"); tone = .warning
         case .rejected: status = C("未通过", "Didn't pass"); tone = .failure
         case .approved: status = C("已通过", "Approved"); tone = .success
-        case .unavailable: status = C("不可用", "Unavailable"); tone = .failure
+        case .unavailable: status = C("审核暂不可用", "Review unavailable"); tone = .muted
         }
         let reason: CheinCopy? = row.reason.flatMap { $0.isEmpty ? nil : C($0, $0) }
         self.init(

@@ -128,5 +128,26 @@ class LargestTextAndVoiceOver(unittest.TestCase):
         self.assertEqual(func_body(self.settings, "private struct PrivacyLocationSheet: View").count(".accessibilityAddTraits(.isHeader)"), 3)
 
 
+class OwnMediaRows(unittest.TestCase):
+    def test_live_rows_use_the_words_of_the_approved_page(self):
+        page = read(L15 / "PrivacyScreen.swift")
+        live = func_body(page, "init(live row: L15SettingsMedia)")
+        for words in ('C("图片", "Image")', 'C("音频", "Audio")', 'C("3D 模型", "3D model")', 'C("待审核", "Pending review")',
+                      'C("未通过", "Didn\'t pass")', 'C("已通过", "Approved")'):
+            self.assertIn(words, live)
+        # A review that is not available is no refusal: grey, as in the HTML.
+        self.assertIn('case .unavailable: status = C("审核暂不可用", "Review unavailable"); tone = .muted', live)
+
+    def test_no_live_button_without_its_grant(self):
+        """The Release grant for own media is the list only: retry, preview and link stay off the live rows until it is
+        widened (App/ReleasePlayerReadLeases.swift). Change both together."""
+        lease = func_body(read(ROOT / "App/ReleasePlayerReadLeases.swift"), "func ownMediaList(")
+        self.assertIn("allowsStatus: false", lease)
+        row = func_body(read(L15 / "PrivacyScreen.swift"), "private func mediaRow(")
+        self.assertIn("if !item.live {\n                    small(C(\"本人预览\"", row)
+        self.assertIn("item.canResubmit) && !item.live {", row)
+        self.assertIn("item.tone == .success && !item.live", row)
+
+
 if __name__ == "__main__":
     unittest.main()
