@@ -12,13 +12,36 @@ import SwiftUI
 public struct L19FinishStamp: Sendable, Equatable {
     public let id: String
     public let name: String
-    /// Finished by skip or reveal instead of the station's own task.
-    public let assisted: Bool
+    /// How the server says the station was finished; nil when it does not say (a station without a puzzle).
+    public let way: Way?
+    /// Puzzle score out of 100; nil when the station is not scored, never 0.
+    public let score: Int?
 
-    public init(id: String, name: String, assisted: Bool) {
+    public enum Way: Sendable, Equatable {
+        case solved, revealed, skipped
+    }
+
+    public init(id: String, name: String, way: Way?, score: Int?) {
         self.id = id
         self.name = name
-        self.assisted = assisted
+        self.way = way
+        self.score = score
+    }
+
+    public init(id: String, name: String, assisted: Bool) {
+        self.init(id: id, name: name, way: assisted ? .revealed : .solved, score: nil)
+    }
+
+    /// 解开 · 70/100, with only the parts the server sent; empty when it sent neither.
+    func result(_ lang: CheinLang) -> String {
+        let word: CheinCopy?
+        switch way {
+        case .solved: word = L19LiveCopy.solved
+        case .revealed: word = L19FinishCopy.revealed
+        case .skipped: word = L19FinishCopy.skipped
+        case nil: word = nil
+        }
+        return [word?.text(lang), score.map { "\($0)/100" }].compactMap { $0 }.joined(separator: " · ")
     }
 }
 
@@ -91,6 +114,8 @@ struct L19FinishRecordView: View {
     @State private var canPost = false
     /// The open part of the ending (the app's own page).
     @State private var opened: L19FinishSheetRef?
+    /// 旅程手记, the run's own page from the tools of the play.
+    @State private var openedTool: L19LiveTool?
     /// The letter's 去广场: the square opens once the letter has gone.
     @State private var squareWanted = false
     @State private var askingReplay = false
@@ -128,6 +153,12 @@ struct L19FinishRecordView: View {
         .task(id: L19PlayScope.from(params: model.routeParams)) { await loadReplay() }
         .sheet(item: $opened, onDismiss: sheetClosed) { ref in
             L19FinishSheet(ref: ref) { opened = nil }
+        }
+        .sheet(item: $openedTool) { tool in
+            if let scope = model.livePlay?.scope {
+                L19FinishToolSheet(scope: scope, tool: tool) { openedTool = nil }
+                    .environmentObject(model)
+            }
         }
         .alert(L19FinishCopy.replayTitle.text(lang), isPresented: $askingReplay) {
             Button(L19FinishCopy.replayStart.text(lang)) { Task { await playAgain() } }
@@ -266,7 +297,10 @@ struct L19FinishRecordView: View {
                     L19FinishNumbers(record: record)
                     if let scope = model.livePlay?.scope, let card = L19LiveTools.page(scope, .xmasCard) { card }
                     if let scope = model.livePlay?.scope, let tags = L19LiveTools.page(scope, .lifeTags) { tags }
+                    if let scope = model.livePlay?.scope, let score = L19LiveTools.page(scope, .score) { score }
                     details(record)
+                    // Every chapter the run opened, to read again (its cover: L19LivePlayGate).
+                    L19ChapterSection(chapters: Self.readable(model.livePlay?.chapters ?? []), showsDone: false)
                     readState
                     actions(picture: picture)
                     if case .loaded(let next) = route {
@@ -388,7 +422,7 @@ struct L19FinishRecordView: View {
                 .accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 ForEach(record.stamps, id: \.id) { stamp in
-                    L19FinishRow(name: stamp.name, value: (stamp.assisted ? L19LiveCopy.assisted : L19LiveCopy.solved).text(lang))
+                    L19FinishRow(name: stamp.name, value: stamp.result(lang))
                 }
             }
         }
@@ -457,6 +491,9 @@ struct L19FinishRecordView: View {
                 if value.record { row(L19FinishCopy.record, id: "play.finish.record") { open(.record) } }
                 if value.archive { row(L19FinishCopy.archive, id: "play.finish.archive") { open(.archive) } }
             }
+            if let journal {
+                row(journal.title, detail: journal.subtitle, id: "play.finish.journal") { openedTool = journal }
+            }
             if canPost {
                 row(L19FinishCopy.post, detail: L19FinishCopy.postDetail, id: "play.finish.post") { post(picture) }
                     .disabled(model.savingPicture)
@@ -511,6 +548,17 @@ struct L19FinishRecordView: View {
             L19Text(text: L19FinishCopy.replayFailed.text(lang), style: .footnote, color: CheinColor.textSecondary)
                 .padding(CheinSpace.side)
         }
+    }
+
+    /// The chapters worth opening after the run: open, with more than a name.
+    nonisolated static func readable(_ chapters: [L19PlayChapter]) -> [L19PlayChapter] {
+        chapters.filter { $0.open && $0.canBeRead }
+    }
+
+    /// 旅程手记 while the run has stops to show; read in the body, as the tools sheet of the play reads it.
+    private var journal: L19LiveTool? {
+        guard live != nil, let scope = model.livePlay?.scope else { return nil }
+        return L19LiveTools.tools(scope, registration: nil).first { $0.id == .journal }
     }
 
     /// What 查看成绩 hands to journey-report: this play's own id, and the registration when the opener knew it
@@ -595,7 +643,7 @@ struct L19FinishSheet: View {
                     ref.page
                         .navigationTitle((ref.part == .archive ? L19FinishCopy.archive : L19FinishCopy.record).text(lang))
                         .toolbar {
-                            ToolbarItem(placement: .cancellationAction) { closeButton }
+                            ToolbarItem(placement: .cancellationAction) { L19FinishClose(close: close) }
                         }
                 }
             }
@@ -603,8 +651,31 @@ struct L19FinishSheet: View {
         .cheinOwnsNavigation()
         .presentationDetents([.large])
     }
+}
 
-    @ViewBuilder private var closeButton: some View {
+/// One of the play's own tool pages over the finish page, in a stack with Close.
+struct L19FinishToolSheet: View {
+    let scope: L19PlayScope
+    let tool: L19LiveTool
+    let close: () -> Void
+
+    var body: some View {
+        CheinNavigationRoot {
+            L19LiveToolPage(scope: scope, tool: tool.id, title: tool.title)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { L19FinishClose(close: close) }
+                }
+        }
+        .cheinOwnsNavigation()
+        .presentationDetents([.large])
+    }
+}
+
+struct L19FinishClose: View {
+    let close: () -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
         if #available(iOS 26.0, macOS 26.0, *) {
             Button(role: .close, action: close)
         } else {
@@ -703,6 +774,8 @@ enum L19FinishCopy {
     static let replayUnconfirmed = CheinCopy(zh: "新的一局待确认", en: "New run not confirmed yet")
     static let replayCheck = CheinCopy(zh: "查询结果", en: "Check again")
     static let replayFailed = CheinCopy(zh: "未能开始，请稍后重试", en: "Couldn't start. Try again later")
+    static let revealed = CheinCopy(zh: "看了答案", en: "Answer shown")
+    static let skipped = CheinCopy(zh: "跳过", en: "Skipped")
     static let untitled = CheinCopy(zh: "推荐路线", en: "Suggested route")
 
     static func next(_ target: L19FinishRoute.Target) -> CheinCopy {

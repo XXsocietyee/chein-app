@@ -303,7 +303,7 @@ import SwiftUI
         if let title = value.title { CYHeroHeader(verbatim: title) }
         if let summary = value.summary { Text(verbatim: summary).cyText(.body).foregroundStyle(CYColor.textSecondary) }
         if let badge = value.badgeTitle { Section("journey.record.badge") { Text(verbatim: badge) } }
-        progress(found: value.found, total: value.total)
+        if value.total > 0 { progress(found: value.found, total: value.total) }
         relations(value.epilogues); lines("journey.record.exhibits", value.exhibits); lines("journey.record.costs", value.costs)
         Section("journey.record.archive") {
             ForEach(Array(value.identity.enumerated()), id: \.offset) { _, item in LabeledContent { Text(verbatim: item.text ?? "") } label: { Text(verbatim: item.title) } }

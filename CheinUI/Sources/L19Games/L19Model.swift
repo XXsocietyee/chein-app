@@ -1214,7 +1214,9 @@ final class L19Session: ObservableObject {
             accept(read)
             guard L19Recovery.of(state) == nil else { return }
             let done = read.stations.first { $0.id == stationID }?.done == true
-            if done, liveStop?.id == stationID { liveStop = nil }
+            // A stop with a success text keeps its sheet, which then shows the text and 继续.
+            let told = read.stations.first { $0.id == stationID }?.passed ?? ""
+            if done, told.isEmpty, liveStop?.id == stationID { liveStop = nil }
             liveNotice = done ? nil : L19LiveNotice(text: L19LiveCopy.confirmedArrived, failed: false)
             if done {
                 if fresh, !wasDone { report(L19LiveCopy.confirmedDone, haptic: .success) }

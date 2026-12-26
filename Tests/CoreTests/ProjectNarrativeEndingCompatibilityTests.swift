@@ -63,4 +63,16 @@ final class ProjectNarrativeEndingCompatibilityTests: XCTestCase {
         }
         for malformed in [#""chapter text""#, "[]", "1"] { XCTAssertThrowsError(try ending(malformed)) }
     }
+
+    /// `{}` is a route without an ending, not a broken answer; a finished theme run has its ending under `story`.
+    func testARouteWithoutAnEndingAndAnArchiveAnswerAreRead() throws {
+        func document(_ json: String) throws -> JourneyEndingDocument {
+            try JourneyEndingDocument(JSONDecoder().decode(PlayWireValue.self, from: Data(json.utf8)))
+        }
+        let none = try document("{}")
+        XCTAssertNil(none.title); XCTAssertNil(none.summary); XCTAssertEqual(none.total, 0); XCTAssertTrue(none.epilogues.isEmpty)
+        let archive = try document(#"{"story":{"title":"T","summary":"S","found":2,"total":3}}"#)
+        XCTAssertEqual(archive.title, "T"); XCTAssertEqual(archive.summary, "S"); XCTAssertEqual(archive.found, 2); XCTAssertEqual(archive.total, 3)
+        XCTAssertThrowsError(try document("[]"))
+    }
 }
