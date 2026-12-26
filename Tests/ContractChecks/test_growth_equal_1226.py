@@ -152,7 +152,8 @@ class Appeal(unittest.TestCase):
     def test_reputation_words_and_restricted_mark(self) -> None:
         page = read("AppealPage.swift")
         self.assertIn('zh: "由举报结论、爽约和计分争议决定"', page)
-        self.assertIn("tone: restricted ? CheinColor.destructive : CheinColor.success", page)
+        # The HTML is red here; the owner's later rule is that a state is never red.
+        self.assertIn("tone: restricted ? CheinColor.warning : CheinColor.success", page)
 
 
 class Invite(unittest.TestCase):
