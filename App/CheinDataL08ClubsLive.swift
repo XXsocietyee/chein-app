@@ -787,6 +787,8 @@ extension L08ClubsLive {
         guard (try? context.currentSession()) == community, let fresh: ClubCommunityPost = evidence.post else {
             return .notSent(message: nil)
         }
+        // The fresh read shows the state a lost like or repost left: its lock ends here.
+        try? coordinator.releaseRepeatableLock(for: evidence)
         guard let write: ClubCommunityOperation = operation(fresh) else { return .done }
         let review: ClubCommunityReview
         do {
