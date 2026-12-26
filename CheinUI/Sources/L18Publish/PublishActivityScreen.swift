@@ -2241,12 +2241,11 @@ struct PublishActivityScreen: View {
                     return
                 }
                 let access = await data.l18ActivityAccess()
+                // The lists first, as on the way in: an open picker never says 暂无 before its read has answered.
+                if access == .allowed { await loadOptions(data) }
                 retrying = false
                 applyAccess(access)
-                if access == .allowed {
-                    successTick += 1
-                    await loadOptions(data)
-                }
+                if access == .allowed { successTick += 1 }
             }
             return
         }
