@@ -1,0 +1,27 @@
+"""Shared kit (CheinDesign): faults repaired in the second 12-26 pass over the shared components."""
+import unittest
+from pathlib import Path
+
+KIT = Path(__file__).resolve().parents[2] / "CheinUI/Sources/CheinDesign"
+
+
+def part(name, start, end="\n}\n"):
+    text = (KIT / name).read_text(encoding="utf-8")
+    text = text[text.index(start):]
+    return text[:text.index(end)]
+
+
+class RowWithoutAction(unittest.TestCase):
+    def test_voiceover_reads_plain_text_and_the_shade_stays(self):
+        body = part("CheinComponents.swift", "public struct CheinRow: View")
+        body = body[body.index("public var body"):body.index("private var row: some View")]
+        pressed, plain = body.split("} else {")
+        self.assertNotIn(".disabled(", pressed)
+        self.assertIn("Button(action: action) { row }", pressed)
+        # The same disabled plain button is drawn; what VoiceOver gets stands outside of it.
+        self.assertIn(".buttonStyle(.plain)", plain)
+        self.assertLess(plain.index(".disabled(true)"), plain.index(".accessibilityRepresentation { row"))
+
+
+if __name__ == "__main__":
+    unittest.main()
