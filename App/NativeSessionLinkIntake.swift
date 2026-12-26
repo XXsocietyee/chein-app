@@ -12,6 +12,8 @@ import UIKit
     @State private var landing: NativeEntryPresentation?
     /// links-1226: the entry that waits for the account (`NativeSessionLinkWait`); it stays in `session.nativeEntry`.
     @State private var waiting: UUID?
+    /// links-1226: the order link whose trade number is being looked up.
+    @State private var lookingUp: UUID?
 
     func body(content: Content) -> some View {
         content
@@ -95,6 +97,21 @@ import UIKit
         if session.nativeEntry?.id == id { takeEntry() }
     }
 
+    /// links-1226: the order of a trade number, or 我的订单. A newer link, or another account, wins over a late answer.
+    private func openOrder(_ number: String, entry id: UUID) {
+        guard lookingUp != id else { return }
+        lookingUp = id
+        landing = nil
+        let session = self.session
+        Task { @MainActor in
+            let request = await OrderTradeNumberLink.resolve(number, session: session)
+            if lookingUp == id { lookingUp = nil }
+            guard session.nativeEntry?.id == id else { return }
+            session.dismissNativeEntry()
+            open = request
+        }
+    }
+
     private func dropWaiting() {
         guard let id = waiting else { return }
         waiting = nil
@@ -116,6 +133,10 @@ import UIKit
             NativeSessionLinkSheets.clear {
                 if waiting == entry.id { PlayerJourneySignInBridge.shared.request() }
             }
+            return
+        }
+        if let number = OrderTradeNumberLink.number(entry.intent) {
+            openOrder(number, entry: entry.id)
             return
         }
         if case .teamInvitation = entry.intent, let request = NativeSessionLinkPage.request(entry.intent) {
@@ -220,7 +241,7 @@ import UIKit
 /// links-1226: a link of a member page needs to know the account. While the saved sign-in is still being read, the page
 /// would show its sign-in box to a signed-in player (these pages read once, when they appear), and a page behind a switch
 /// would open its parent, because the switch answers "closed" without an account. Pure, so each case is tested.
-enum NativeSessionLinkWait {
+@MainActor enum NativeSessionLinkWait {
     enum Step: Equatable {
         case open
         /// The saved sign-in is not read yet: the link goes on when it is.
@@ -242,6 +263,8 @@ enum NativeSessionLinkWait {
 
     static func step(_ intent: NativeEntryIntent, restored: Bool, signedIn: Bool) -> Step {
         guard !signedIn else { return .open }
+        // The number of an order is looked up for its owner.
+        if OrderTradeNumberLink.number(intent) != nil { return restored ? .signIn : .restore }
         let page: String
         switch intent {
         case .content(let target): page = target.inboundPage

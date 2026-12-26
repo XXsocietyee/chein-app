@@ -481,7 +481,8 @@ enum NotificationTapPage {
         "pages/userinfo/userinfo": Row(page: home, details: [Detail(key: "userId", page: "member-profile", param: "id"),
                                                              Detail(key: "id", page: "member-profile", param: "id")],
                                        reviewedOnly: ["scope", "preview"]),
-        // An order by id (L13 order-detail reads `id`); a payment number (`outTradeNo`) has no by-number read: 我的订单.
+        // An order by id (L13 order-detail reads `id`); a link by payment number (`outTradeNo`) is
+        // looked up first (`OrderTradeNumberLink`); a tap with one opens 我的订单.
         "subpackageMember/orderinfo/orderinfo": Row(page: "order-list", details: [Detail(key: "id", page: "order-detail", param: "id")]),
         // A participation by id (L12 participation-detail reads `id` live, `api/registration/info?id=`).
         "subpackageMember/mycanyuinfo/mycanyuinfo": Row(page: "participation-list",

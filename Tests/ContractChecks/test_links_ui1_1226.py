@@ -88,5 +88,20 @@ class WaitingLinkTests(unittest.TestCase):
         self.assertEqual(switched, gated)
 
 
+class OrderNumberLinkTests(unittest.TestCase):
+    def test_a_trade_number_is_looked_up_with_the_granted_read(self):
+        source = read('App/OrderCenterEntryView.swift')
+        rule = block(source, '@MainActor enum OrderTradeNumberLink {', '\n}\n')
+        self.assertIn('CreatorEditorProduction.orderCenter(session: session)', rule)
+        self.assertIn('guard kind == .registration, let id = NotificationTapPage.digits(id)', rule)
+        self.assertEqual(set(re.findall(r'CheinOpenRequest\(page: "([a-z-]+)"', rule)), {'order-list', 'order-detail'})
+        self.assertIn('"api/order-center/detail"', read('App/ReviewedPlayerWriteLeases.swift'))
+        self.assertIn('"POST /api/order-center/detail"', read('Tests/ContractChecks/server-routes-master.json'))
+
+    def test_a_late_answer_never_opens_over_a_newer_link(self):
+        look = block(read(INTAKE), 'private func openOrder(', '\n    }\n')
+        self.assertLess(look.index('guard session.nativeEntry?.id == id else { return }'), look.index('open = request'))
+
+
 if __name__ == '__main__':
     unittest.main()

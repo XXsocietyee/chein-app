@@ -658,6 +658,30 @@ import XCTest
         XCTAssertEqual(NativeSessionLinkWait.step(.content(topic), restored: false, signedIn: false), .open)
     }
 
+    /// links-1226: an order link by trade number opens the order the server names, else 我的订单. Made-up numbers.
+    func testTradeNumberLinksOpenTheOrderOrTheList() throws {
+        let path = "subpackageMember/orderinfo/orderinfo"
+        func intent(_ query: [String: String]) throws -> NativeEntryIntent {
+            .miniProgramPage(try XCTUnwrap(MiniProgramPageLink(path: path, query: query)))
+        }
+        XCTAssertEqual(OrderTradeNumberLink.number(try intent(["outTradeNo": "QA900001"])), "QA900001")
+        XCTAssertNil(OrderTradeNumberLink.number(try intent(["id": "41", "outTradeNo": "QA900001"])))
+        XCTAssertNil(OrderTradeNumberLink.number(try intent(["outTradeNo": "x"])))
+        XCTAssertNil(OrderTradeNumberLink.number(try intent([:])))
+        let order = OrderTradeNumberLink.request(kind: .registration, id: "41")
+        XCTAssertEqual(order.page, "order-detail")
+        XCTAssertEqual(order.params, ["id": "41"])
+        let others: [(OrderCenterSummary.Kind, String)] = [(.clm, "41"), (.commerce, "41"), (.dep, "41"), (.registration, "07")]
+        for (kind, id) in others {
+            XCTAssertEqual(OrderTradeNumberLink.request(kind: kind, id: id).page, "order-list")
+        }
+        XCTAssertEqual(OrderTradeNumberLink.request(kind: nil, id: "").page, "order-list")
+        let link = try intent(["outTradeNo": "QA900001"])
+        XCTAssertEqual(NativeSessionLinkWait.step(link, restored: true, signedIn: false), .signIn)
+        XCTAssertEqual(NativeSessionLinkWait.step(link, restored: false, signedIn: false), .restore)
+        XCTAssertEqual(NativeSessionLinkWait.step(link, restored: true, signedIn: true), .open)
+    }
+
     /// links-1226: a challenge link with a photo opens the place, one without a place the nearby map; the photo itself
     /// never becomes a param.
     func testChallengeLinksNeverOpenTheOldPlacePage() {
