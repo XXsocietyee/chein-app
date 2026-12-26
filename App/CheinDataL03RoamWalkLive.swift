@@ -148,7 +148,7 @@ import QuestifyCore
         let track: [L03WalkPoint] = route.map { L03WalkPoint(latitude: $0.lat, longitude: $0.lng) }
         return L03WalkSnapshot(
             phase: Self.phase(owner.phase),
-            issue: issue(owner),
+            issue: currentIssue(owner),
             elapsedSeconds: owner.localForegroundElapsedSeconds,
             distanceMeters: record?.distanceMeters ?? (owner.phase == .finished ? lastDistanceMeters : 0),
             tiles: record?.allTiles.count ?? 0,
@@ -249,7 +249,7 @@ import QuestifyCore
     }
 
     /// Refused before the start or switched off during the walk: the recorder only pauses, so the permission is read here.
-    private func issue(_ owner: RoamLiveSessionController) -> L03WalkIssue {
+    private func currentIssue(_ owner: RoamLiveSessionController) -> L03WalkIssue {
         guard owner.phase == .paused || owner.phase == .locationDenied else { return Self.issue(owner.error) }
         let access: CLAuthorizationStatus = CLLocationManager().authorizationStatus
         if access == .denied || access == .restricted { return .locationOff }
@@ -339,6 +339,21 @@ import QuestifyCore
         guard let owner = controller else { return }
         pausedWithoutFault = false
         await owner.resume(purposeAccepted: purposeAccepted, presenceAccepted: presence && !AgeSessionGate.shared.closed)
+    }
+
+    func agreeAndResume(presence: Bool) async {
+        guard let owner = controller, owner.phase == .paused else { return }
+        do {
+            try await owner.locationConsent?()
+        } catch {
+            // Not saved: the recorder answers `consentRequired`, which the page shows; the walk stays paused.
+            await owner.resume(purposeAccepted: false)
+            return
+        }
+        // The account or the walk may have changed while the answer was saved.
+        guard owner === controller, owner.phase == .paused else { return }
+        UserDefaults.standard.set(true, forKey: Self.purposeKey)
+        await resume(presence: presence)
     }
 
     func recover() async {

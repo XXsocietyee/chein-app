@@ -41,8 +41,16 @@ class WalkRecorder(unittest.TestCase):
         card = part(page, "private var pausedCard", "private func waitCard")
         self.assertLess(card.index("if !snap.endRequested {"), card.index("L03Text.resume"))
 
+    def test_a_restored_walk_can_be_agreed_to_again(self):
+        # Only GO stored the answer, and GO is not offered for a walk that is already open.
+        agree = part(self.walk, "func agreeAndResume(", "func recover()")
+        self.assertLess(agree.index("owner.locationConsent?()"), agree.index("forKey: Self.purposeKey"))
+        self.assertIn("await owner.resume(purposeAccepted: false)", agree)
+        page = read("CheinUI/Sources/L03RoamLive/RoamWalkLiveView.swift")
+        self.assertIn("data.agreeAndResume(", part(page, "private var pausedCard", "private func waitCard"))
+
     def test_a_refused_location_is_named(self):
-        issue = part(self.walk, "private func issue(_ owner", "private static func issue(_ error")
+        issue = part(self.walk, "private func currentIssue(_ owner", "private static func issue(_ error")
         self.assertIn("if access == .denied || access == .restricted { return .locationOff }", issue)
         self.assertIn("if owner.phase == .paused, pausedWithoutFault { return .none }", issue)
         page = read("CheinUI/Sources/L03RoamLive/RoamWalkLiveView.swift")

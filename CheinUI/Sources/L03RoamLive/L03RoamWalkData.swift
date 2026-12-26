@@ -246,6 +246,9 @@ public protocol L03RoamWalkData: AnyObject {
     func pulse() async
     func pause()
     func resume(presence: Bool) async
+    /// 同意并开始 on a paused walk whose purpose answer is gone (withdrawn, or a walk kept from an earlier install): the
+    /// same consent as the first GO, then the walk goes on. Not saved: the walk stays paused.
+    func agreeAndResume(presence: Bool) async
     func recover() async
     /// After a NOT_FOUND recovery of an unstarted walk: keep the local intent (explicit gesture).
     func continueUnstarted()
@@ -258,6 +261,7 @@ public protocol L03RoamWalkData: AnyObject {
 
 extension L03RoamWalkData {
     public func opened() {}
+    public func agreeAndResume(presence: Bool) async { await resume(presence: presence) }
     /// A walk source that keeps no route starts a free walk.
     public func start(presence: Bool, route: L03WalkRoute?) async { await start(presence: presence) }
     public func follow(route: L03WalkRoute) -> Bool { false }

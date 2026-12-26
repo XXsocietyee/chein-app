@@ -163,6 +163,8 @@ struct L03WalkLivePage: View {
     @State private var stampTaps = 0
     @State private var presenceBusy = false
     @State private var confirmingEnd = false
+    /// 同意并开始 on a paused walk is being saved.
+    @State private var agreeing = false
     /// The picked route as the official-route read returned it, used by GO; nil until read or when the read failed.
     @State private var plannedRoute: L03WalkRoute?
     /// GO was tapped before the route read answered: the route is handed to that walk when it arrives.
@@ -577,7 +579,9 @@ struct L03WalkLivePage: View {
     }
 
     private var pausedCard: some View {
-        card(title: L03WalkText.paused.text(lang), detail: L03Text.endRecap.text(lang)) {
+        // Without the purpose answer the recorder does not continue, and only GO asked for it: ask here too.
+        let asks: Bool = !data.purposeAccepted && !snap.endRequested
+        return card(title: L03WalkText.paused.text(lang), detail: (asks ? L03WalkText.purposeMsg : L03Text.endRecap).text(lang)) {
             if snap.canContinueUnstarted {
                 CheinButton(L03WalkText.keepLocal.text(lang), kind: .secondary) { data.continueUnstarted() }
             }
@@ -585,8 +589,16 @@ struct L03WalkLivePage: View {
                 // The recorder never continues a walk whose end was confirmed: only the end is offered then.
                 CheinButton(L03Text.endRoam.text(lang), kind: snap.endRequested ? .primary : .secondary, enabled: !snap.busy) { askEnd() }
                 if !snap.endRequested {
-                    CheinButton(L03Text.resume.text(lang), enabled: !snap.busy) {
-                        Task { await data.resume(presence: presenceWanted) }
+                    CheinButton((asks ? L03WalkText.acceptGo : L03Text.resume).text(lang), enabled: !snap.busy && !agreeing) {
+                        guard asks else {
+                            Task { await data.resume(presence: presenceWanted) }
+                            return
+                        }
+                        agreeing = true
+                        Task {
+                            await data.agreeAndResume(presence: presenceWanted)
+                            agreeing = false
+                        }
                     }
                 }
             }
