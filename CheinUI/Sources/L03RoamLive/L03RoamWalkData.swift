@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import CheinDesign
 import CheinRoute
@@ -32,6 +33,8 @@ public enum L03WalkIssue: Equatable, Sendable {
     case locationQuality
     /// The system's location permission is off (refused, or switched off during the walk).
     case locationOff
+    /// Allowed, but only the approximate position (精确位置 is off in Settings).
+    case locationApproximate
     case outOfRange
     case unresolvedVisit
     case recoveryRequired
@@ -121,6 +124,29 @@ public struct L03WalkRoute: Equatable, Sendable {
     public var line: [L03WalkPoint] { drawsLine ? stops.map { $0.point } : [] }
 }
 
+/// Which stops of a followed route the walked track has passed.
+public enum L03WalkRoutePassed {
+    /// A stop counts as passed within this distance of the track.
+    public static let nearMeters: Double = 60
+
+    public static func stop(_ stop: L03WalkPoint, track: [L03WalkPoint]) -> Bool {
+        track.contains { meters($0, stop) <= nearMeters }
+    }
+
+    /// False without a stop to pass.
+    public static func all(_ route: L03WalkRoute, track: [L03WalkPoint]) -> Bool {
+        !route.stops.isEmpty && route.stops.allSatisfy { stop($0.point, track: track) }
+    }
+
+    /// Flat distance: good enough for some tens of metres.
+    static func meters(_ a: L03WalkPoint, _ b: L03WalkPoint) -> Double {
+        let perDegree: Double = 111_320
+        let dy: Double = (a.latitude - b.latitude) * perDegree
+        let dx: Double = (a.longitude - b.longitude) * perDegree * cos(a.latitude * .pi / 180)
+        return (dx * dx + dy * dy).squareRoot()
+    }
+}
+
 /// A shop this walk found for the first time (首次发现), after the server recorded the visit.
 public struct L03WalkDiscovery: Identifiable, Equatable, Sendable {
     public let id: String
@@ -138,6 +164,20 @@ public struct L03WalkDiscovery: Identifiable, Equatable, Sendable {
     }
 }
 
+/// 收集的印章: a place this walk checked in at.
+public struct L03WalkStamp: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let name: String
+    /// The place id `poi-detail` reads; nil for a registered shop.
+    public let detailID: String?
+
+    public init(id: String, name: String, detailID: String?) {
+        self.id = id
+        self.name = name
+        self.detailID = detailID
+    }
+}
+
 /// The server settlement of a finished walk. Missing facts stay nil (never shown as 0).
 public struct L03WalkResult: Equatable, Sendable {
     /// `roam-record?ts=` of the archived record.
@@ -150,8 +190,20 @@ public struct L03WalkResult: Equatable, Sendable {
     public let tilesEver: Int?
     public let medal: String?
     public let story: String?
+    /// What this phone kept of the walk before the recorder let it go; nil when it does not know.
+    public let startedAt: Date?
+    public let elapsedSeconds: Int?
+    public let tiles: Int?
+    public let stampCount: Int?
+    public let stamps: [L03WalkStamp]
+    /// The followed route's name; nil for a free walk.
+    public let routeName: String?
+    /// Every stop of the followed route was passed.
+    public let routeDone: Bool
 
-    public init(recordID: String, distanceKm: Double, totalXp: Int?, newTiles: Int?, newPlaces: Int?, shops: Int?, tilesEver: Int?, medal: String?, story: String?) {
+    public init(recordID: String, distanceKm: Double, totalXp: Int?, newTiles: Int?, newPlaces: Int?, shops: Int?, tilesEver: Int?, medal: String?, story: String?,
+                startedAt: Date? = nil, elapsedSeconds: Int? = nil, tiles: Int? = nil, stampCount: Int? = nil, stamps: [L03WalkStamp] = [],
+                routeName: String? = nil, routeDone: Bool = false) {
         self.recordID = recordID
         self.distanceKm = distanceKm
         self.totalXp = totalXp
@@ -161,6 +213,13 @@ public struct L03WalkResult: Equatable, Sendable {
         self.tilesEver = tilesEver
         self.medal = medal
         self.story = story
+        self.startedAt = startedAt
+        self.elapsedSeconds = elapsedSeconds
+        self.tiles = tiles
+        self.stampCount = stampCount
+        self.stamps = stamps
+        self.routeName = routeName
+        self.routeDone = routeDone
     }
 }
 
@@ -170,6 +229,8 @@ public struct L03WalkSnapshot: Equatable, Sendable {
     public var issue: L03WalkIssue
     /// Display-only foreground time of a walk started on this screen; nil after a recovery (never invented).
     public var elapsedSeconds: Int?
+    /// When the open walk began, from this phone's record.
+    public var startedAt: Date?
     public var distanceMeters: Double
     public var tiles: Int
     public var explorationPercent: Int
@@ -212,11 +273,12 @@ public struct L03WalkSnapshot: Equatable, Sendable {
         continuesInBackground: Bool = false, result: L03WalkResult? = nil, route: L03WalkRoute? = nil,
         canStop: Bool? = nil, endRequested: Bool = false, uploadOffline: Bool = false,
         canEndClosed: Bool = false, placesRead: Bool = false,
-        discovery: L03WalkDiscovery? = nil
+        discovery: L03WalkDiscovery? = nil, startedAt: Date? = nil
     ) {
         self.phase = phase
         self.issue = issue
         self.elapsedSeconds = elapsedSeconds
+        self.startedAt = startedAt
         self.distanceMeters = distanceMeters
         self.tiles = tiles
         self.explorationPercent = explorationPercent
@@ -295,6 +357,10 @@ public protocol L03RoamWalkData: AnyObject {
     func endClosed()
     func retryPlaces() async
     func visit(placeID: String) async -> L03WalkVisitResult
+    /// 分享足迹卡: this phone holds the finished walk, so `sharePicture` has its card.
+    var canSharePicture: Bool { get }
+    /// The finished walk's picture card (保存到相册 and the system's share), no link; nil without one.
+    func sharePicture() -> AnyView?
     /// 首次发现 was closed: it is not shown again.
     func discoverySeen()
     /// Server-confirmed 附近的人 visibility for this walk; nil when the change was not saved.
@@ -305,6 +371,8 @@ extension L03RoamWalkData {
     public func opened() {}
     public func endClosed() {}
     public func discoverySeen() {}
+    public var canSharePicture: Bool { false }
+    public func sharePicture() -> AnyView? { nil }
     public func agreeAndResume(presence: Bool) async { await resume(presence: presence) }
     /// A walk source that keeps no route starts a free walk.
     public func start(presence: Bool, route: L03WalkRoute?) async { await start(presence: presence) }
