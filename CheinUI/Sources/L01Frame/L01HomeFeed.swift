@@ -37,7 +37,7 @@ struct L01HomeFeed: View {
                 storyPage(
                     id: Self.order[3],
                     picture: L01Pictures.aShopPage,
-                    title: CheinCopy(zh: "成为商家", en: "Partner with Chein"),
+                    title: CheinCopy(zh: "成为商家", en: "Become a merchant"),
                     eyebrow: "MERCHANTS",
                     lead: CheinCopy(zh: "让你的店成为城市据点。", en: "Make your shop a city spot."),
                     detail: CheinCopy(zh: "玩家沿着路线走到你店门口，打卡、停留、消费。入驻后你的店会出现在附近玩家的地图和主题里。", en: "Players follow the route to your door to check in, stay, and spend. Once you join, your shop appears on nearby players’ maps and in themes."),

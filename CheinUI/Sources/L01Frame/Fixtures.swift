@@ -388,7 +388,7 @@ enum L01Fixtures {
         (CheinCopy(zh: "推荐主题", en: "Featured themes"), "EDITOR'S PICKS", "topic-list", false),
         (CheinCopy(zh: "附近活动", en: "Nearby events"), "NEARBY", "activity-list", false),
         (CheinCopy(zh: "创建俱乐部", en: "Create club"), "CLUBS", "club-apply", false),
-        (CheinCopy(zh: "成为商家", en: "Partner with Chein"), "MERCHANTS", "merchant-intro", false),
+        (CheinCopy(zh: "成为商家", en: "Become a merchant"), "MERCHANTS", "merchant-intro", false),
         (CheinCopy(zh: "圣诞颂歌", en: "Christmas Carol"), "CHRISTMAS CAROL", "xmas-intro", false)
     ]
 
