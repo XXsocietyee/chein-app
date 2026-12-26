@@ -194,5 +194,11 @@ class SegmentTargets(unittest.TestCase):
         self.assertIn("withAnimation(reduceMotion ? nil : CheinMotion.glass)", kit)
 
 
+class InfoSheet(unittest.TestCase):
+    def test_the_sheet_scrolls_at_the_accessibility_sizes(self):
+        sheet = part("CheinDesign/CheinFormKit.swift", "private struct CheinInfoSheetBody")
+        self.assertIn("ScrollView { content }", sheet[sheet.index("if typeSize.isAccessibilitySize {"):sheet.index("} else {")])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1899,12 +1899,28 @@ extension View {
 private struct CheinInfoSheetBody: View {
     @Environment(\.cheinPalette) private var palette
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: String
     let message: String
     let button: String
     @State private var height: CGFloat = 240
 
     var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                // The words may be taller than the screen; the button stays within reach.
+                ScrollView { content }.scrollBounceBehavior(.basedOnSize)
+            } else {
+                content
+            }
+        }
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(CheinRadius.sheet)
+        .presentationBackground(palette.surface)
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
                 .font(.chein(.title2, weight: .bold))
@@ -1922,10 +1938,6 @@ private struct CheinInfoSheetBody: View {
         .padding(.bottom, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-        .presentationDetents([.height(height)])
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(CheinRadius.sheet)
-        .presentationBackground(palette.surface)
     }
 }
 
