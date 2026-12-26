@@ -1508,7 +1508,7 @@ struct ReportListPage: View {
         } label: {
             HStack(alignment: .center, spacing: CheinRadius.s) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                    Text("\(report.target.text(lang)) · \(report.reason.text(lang))")
+                    Text(report.heading(lang))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1896,7 +1896,7 @@ struct ReportDetailPage: View {
             L16Arrive(index: 0) {
                 card {
                     HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
-                        Text("\(report.target.text(lang)) · \(report.reason.text(lang))")
+                        Text(report.heading(lang))
                             .font(.chein(.title3, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)

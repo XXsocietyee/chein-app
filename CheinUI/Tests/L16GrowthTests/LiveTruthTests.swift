@@ -1,4 +1,5 @@
 import Testing
+import CheinDesign
 @testable import L16Growth
 
 // What the live pages say when the server answered only in part (ui-1, 12-26).
@@ -28,4 +29,13 @@ private func growth(badges: Int?, themes: Int?, points: Int? = 0, distance: Doub
     // While the ledger is not ready there is no total to show.
     let waiting = L16LiveInvitePage(invitees: [row], total: 40, hasMore: true, rewardsReady: false)
     #expect(InvitePage.paid(waiting) == nil)
+}
+
+@Test func aReportWithoutAReasonNamesNone() {
+    func live(_ reason: String?) -> L16Report {
+        L16LiveMap.report(L16LiveReport(id: "1", targetKey: "CONTENT", reason: reason, stageKey: "SUBMITTED", created: nil, eta: nil,
+                                        decided: false, decision: nil, description: nil, timeline: []))
+    }
+    #expect(live(nil).heading(.zh) == "帖文举报")
+    #expect(live("骚扰或人身攻击").heading(.zh) == "帖文举报 · 骚扰或人身攻击")
 }
