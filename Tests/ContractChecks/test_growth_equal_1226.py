@@ -81,7 +81,9 @@ class Growth(unittest.TestCase):
         self.page = read("GrowthPages.swift")
 
     def test_only_the_badge_figure_opens_something(self) -> None:
-        self.assertIn('opens: { stats[$0].0 == "徽章" }) { _ in\n                bus.push(CheinLink.to("badges"), lang: lang)', self.page)
+        self.assertIn('action: { _ in\n                bus.push(CheinLink.to("badges"), lang: lang)\n            }, opens: { stats[$0].0 == "徽章" })', self.page)
+        kit = block(read("L16G6Kit.swift"), "struct L16StatGrid: View")
+        self.assertLess(kit.index("var action: ((Int) -> Void)?"), kit.index("var opens: (Int) -> Bool"))
         self.assertIn("if let action, opens(i) {", read("L16G6Kit.swift"))
         self.assertNotIn("statSheet", self.page)
         self.assertNotIn("用于升级", self.page)

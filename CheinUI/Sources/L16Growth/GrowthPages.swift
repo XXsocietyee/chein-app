@@ -260,9 +260,9 @@ struct GrowthCenterPage: View {
                 let value = phase == "error" ? "—" : (empty && row.2 != "—" ? "0" : row.2)
                 let unit = row.3 == "km" ? "km" : nil
                 return L16Stat(value: value, unit: unit, label: row.1.text(lang))
-            }, opens: { stats[$0].0 == "徽章" }) { _ in
+            }, action: { _ in
                 bus.push(CheinLink.to("badges"), lang: lang)
-            }
+            }, opens: { stats[$0].0 == "徽章" })
         }
     }
 

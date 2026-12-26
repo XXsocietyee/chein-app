@@ -175,9 +175,10 @@ struct L16Stat: Identifiable {
 struct L16StatGrid: View {
     let stats: [L16Stat]
     var size: CGFloat = 30
-    /// Which columns open something; the others are plain figures.
-    var opens: (Int) -> Bool = { _ in true }
     var action: ((Int) -> Void)?
+    /// Which columns open something; the others are plain figures. After `action`, so a caller's trailing closure
+    /// stays the action.
+    var opens: (Int) -> Bool = { _ in true }
     @Environment(\.dynamicTypeSize) private var typeSize
     /// How much the text size grows a `.title` figure and a `.subheadline` unit, so the shared size fits what is drawn.
     @ScaledMetric(relativeTo: .title) private var figureScale: CGFloat = 1
