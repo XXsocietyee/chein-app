@@ -243,6 +243,7 @@ struct L04Host: View {
     let state: String
     let params: [String: String]
     @StateObject private var session = L04Session()
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         // Each step is a real navigation push: the system back and edge swipe pop exactly one.
@@ -259,6 +260,8 @@ struct L04Host: View {
         .cheinHaptic(.heavy, trigger: session.sealTick)
         .overlay { L04ShareLayer(session: session, level: 0) }
         .onChange(of: session.toastTick) { _, tick in
+            // The line is gone after 1.6 s and never takes the focus: VoiceOver says it.
+            if let toast = session.toast { AccessibilityNotification.Announcement(toast.text(lang)).post() }
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(1600))
                 if session.toastTick == tick { session.toast = nil }

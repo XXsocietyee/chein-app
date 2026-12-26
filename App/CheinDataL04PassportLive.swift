@@ -68,11 +68,14 @@ import L04Passport
         guard let session, session.account != nil else { return .failed(message: Self.signInText) }
         let reader = session.roamExperienceReader
         let local: Result<[RoamHistoryRecord], Error> = Result { try reader.history() }
-        let server: Result<[RoamPassportHistoryFact], Error>? = await Self.serverHistory(session.roamPassportHistoryReader)
+        let server: Result<ServerWalks, Error>? = await Self.serverHistory(session.roamPassportHistoryReader)
         let records: [RoamHistoryRecord] = (try? local.get()) ?? []
         var runs: [L04LiveRun]
+        var nextBefore: String?
         switch server {
-        case .success(let facts)?:
+        case .success(let walks)?:
+            let facts: [RoamPassportHistoryFact] = walks.facts
+            nextBefore = walks.nextBefore
             runs = facts.map { Self.run($0, local: RoamPassportHistoryContract.localRecord(for: $0, in: records)) }
             runs += RoamPassportHistoryContract.pendingSync(records, facts: facts).map(Self.syncing)
         case .failure(let error)?:
@@ -84,29 +87,55 @@ import L04Passport
             if case .failure(let error) = local { return .failed(message: Self.describe(error)) }
             runs = records.map(Self.run)
         }
+        // Stored records this phone cannot read (`RoamExperienceFailure`); an interrupted session says nothing about them.
+        var localUnread = false
+        if case .failure(let error) = local, error is RoamExperienceFailure { localUnread = true }
         var inProgress = false
         if let status = try? reader.localWalkStatus() {
             inProgress = status == .unfinished || status == .finishPending
         }
         runs.sort { $0.recordedAtMs > $1.recordedAtMs }
-        return .loaded(L04LiveHistory(runs: runs, walkInProgress: inProgress))
+        return .loaded(L04LiveHistory(runs: runs, walkInProgress: inProgress, nextBefore: nextBefore,
+                                      localUnread: localUnread))
     }
 
-    /// nil when the owner read is not configured for this account; otherwise every page (30 a page, at most 10).
-    private static func serverHistory(_ reader: RoamPassportHistoryReader) async -> Result<[RoamPassportHistoryFact], Error>? {
+    func l04MoreHistory(before: String) async -> CheinLoad<L04LiveHistory> {
+        guard let session, session.account != nil else { return .failed(message: Self.signInText) }
+        let records: [RoamHistoryRecord] = (try? session.roamExperienceReader.history()) ?? []
+        let server: Result<ServerWalks, Error>? = await Self.serverHistory(session.roamPassportHistoryReader, before: before)
+        switch server {
+        case .success(let walks)?:
+            let runs: [L04LiveRun] = walks.facts.map { Self.run($0, local: RoamPassportHistoryContract.localRecord(for: $0, in: records)) }
+            return .loaded(L04LiveHistory(runs: runs, walkInProgress: false, nextBefore: walks.nextBefore))
+        case .failure(let error)?:
+            return .failed(message: Self.describe(error))
+        case nil:
+            return .failed(message: Self.describe(APIError.notConfigured))
+        }
+    }
+
+    /// Walks read in one go and the cursor of the next older one (nil at the last page).
+    private struct ServerWalks {
+        var facts: [RoamPassportHistoryFact]
+        var nextBefore: String?
+    }
+
+    /// nil when the owner read is not configured for this account; otherwise up to 10 pages (30 a page) from `start`.
+    /// What is left after them is read by 加载更多.
+    private static func serverHistory(_ reader: RoamPassportHistoryReader, before start: String? = nil) async -> Result<ServerWalks, Error>? {
         guard reader.isConfigured else { return nil }
         var facts: [RoamPassportHistoryFact] = []
         var seen = Set<String>()
-        var before: String? = nil
+        var before: String? = start
         do {
             for _ in 0..<10 {
                 let page: RoamPassportHistoryPage = try await reader.page(before: before)
                 // A walk repeated across a page boundary is one walk (one row, counted once).
                 facts += page.items.filter { seen.insert($0.sessionID).inserted }
-                guard page.hasMore, let next = page.nextBefore else { break }
-                before = next
+                before = page.hasMore ? page.nextBefore : nil
+                if before == nil { break }
             }
-            return .success(facts)
+            return .success(ServerWalks(facts: facts, nextBefore: before))
         } catch {
             return .failure(error)
         }
@@ -609,27 +638,42 @@ import L04Passport
         }
     }
 
+    /// The app archives a finished walk with empty place and photo lists (`RoamLiveSessionController.archive`): an empty
+    /// list is "not kept", so 到达 and 印章 show 「—」 there, never a 0 that was not counted.
+    private static func arrived(_ record: RoamHistoryRecord?) -> Int? {
+        guard let record, !record.pois.isEmpty else { return nil }
+        return record.footprintCount
+    }
+
+    private static func stamps(_ record: RoamHistoryRecord?) -> Int? {
+        guard let record, !record.photos.isEmpty else { return nil }
+        return record.photos.count
+    }
+
     private static func points(_ track: [RoamHistoryPoint]) -> [RecordSharePoint] {
         track.map { RecordSharePoint(lat: $0.lat, lng: $0.lng) }
     }
 
     static func server(id: String, fact: RoamPassportHistoryFact, local: RoamHistoryRecord?) -> L04LiveRecord {
-        let started: Int64 = fact.startedAt.flatMap { $0 > 0 ? $0 : nil } ?? fact.timestamp
+        let start: Int64? = fact.startedAt.flatMap { $0 > 0 ? $0 : nil }
         let track: [RoamHistoryPoint] = (local?.track.count ?? 0) >= 2 ? (local?.track ?? []) : fact.track
         return L04LiveRecord(
             id: id,
             shareRunID: local.map { String($0.ts) },
             zone: local?.meaningfulZone,
-            startedAtMs: started,
+            startedAtMs: start ?? fact.timestamp,
             kilometers: fact.distanceKM,
             seconds: fact.durationSeconds.map { Int(clamping: max(0, $0)) },
             explorePct: local?.explorePct,
             shops: fact.shops.map { Int(clamping: max(0, $0)) },
-            arrived: local?.footprintCount,
-            stamps: local?.photos.count,
+            arrived: arrived(local),
+            stamps: stamps(local),
             places: places(local),
             medals: medals(local),
-            track: points(track)
+            track: points(track),
+            newPlaces: local?.newPois,
+            newTiles: local?.newTiles,
+            startKnown: start != nil
         )
     }
 
@@ -643,11 +687,13 @@ import L04Passport
             seconds: record.durSec,
             explorePct: record.explorePct,
             shops: record.shops,
-            arrived: record.footprintCount,
-            stamps: record.photos.count,
+            arrived: arrived(record),
+            stamps: stamps(record),
             places: places(record),
             medals: medals(record),
-            track: points(record.track)
+            track: points(record.track),
+            newPlaces: record.newPois,
+            newTiles: record.newTiles
         )
     }
 }
@@ -675,13 +721,17 @@ import L04Passport
     }
     private static func places(_ record: RoamHistoryRecord) -> [RoamHistoryPlace] { record.pois.filter { !$0.isDemoEntry } }
     private static func point(_ p: RoamHistoryPoint) -> RecordSharePoint { RecordSharePoint(lat: p.lat, lng: p.lng) }
+    /// The link is offered only where it can be made: no snapshot publisher (1.0 has no approval for
+    /// `RoamShareSnapshotPublisher.path`), no link choice.
     private func imageOnly(_ record: RoamHistoryRecord) -> RecordShareImageOnly? {
+        let reason: RecordShareImageOnly?
         switch RoamWalkShareImageOnly.reason(signedIn: session?.account != nil, record: record) {
-        case .signedOut?: return .signedOut
-        case .noSession?: return .noSession
-        case .trackExpired?: return .trackExpired
-        case nil: return nil
+        case .signedOut?: reason = .signedOut
+        case .noSession?: reason = .noSession
+        case .trackExpired?: reason = .trackExpired
+        case nil: reason = nil
         }
+        return RecordShareImageOnly.offered(linkOpen: session?.makeRoamShareSnapshotPublisher() != nil, reason: reason)
     }
 
     func recordShareWalk(_ runID: String) async -> RecordShareWalk? {
