@@ -114,11 +114,14 @@ public struct L02LiveEvents: Sendable, Equatable {
     public var signedIn: Bool
     /// The 我的 read failed (rows on the public tabs still show).
     public var mineFailed: Bool
+    /// `GET api/official/can-publish` answered true: the ⋯ menu offers 我发布的 (MP activity/list `canPublish`).
+    public var canPublish: Bool
 
-    public init(events: [L02LiveEvent], signedIn: Bool, mineFailed: Bool = false) {
+    public init(events: [L02LiveEvent], signedIn: Bool, mineFailed: Bool = false, canPublish: Bool = false) {
         self.events = events
         self.signedIn = signedIn
         self.mineFailed = mineFailed
+        self.canPublish = canPublish
     }
 }
 

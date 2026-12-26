@@ -471,8 +471,13 @@ struct L02ActivityList: View {
     @State private var liveEvents: [L02Event]?
     @State private var liveSignedIn = true
     @State private var liveMineFailed = false
+    /// can-publish said yes: the live ⋯ menu offers 我发布的.
+    @State private var liveCanPublish = false
 
     private var current: String { liveState ?? state }
+
+    /// MP activity/list: 邀约 once the list has loaded (`!loading && !curError`); 我发布的 only with `canPublish`.
+    private var liveMenuShown: Bool { L02Live.data != nil && liveEvents != nil && liveState == "normal" }
 
     private func loadLive() async {
         guard let data = L02Live.data else { return }
@@ -485,6 +490,7 @@ struct L02ActivityList: View {
                 liveEvents = value.events.map { L02Live.event($0) }
                 liveSignedIn = value.signedIn
                 liveMineFailed = value.mineFailed
+                liveCanPublish = value.canPublish
                 liveState = "normal"
             case .empty:
                 liveEvents = []
@@ -551,7 +557,7 @@ struct L02ActivityList: View {
         L02TAPage(
             title: CheinCopy(zh: "官方活动", en: "Official events").text(lang),
             onBack: { session.pop() },
-            showsTrailing: L02Live.data == nil,
+            showsTrailing: L02Live.data == nil || liveMenuShown,
             trailing: { moreMenu },
             content: {
                 VStack(alignment: .leading, spacing: 0) {
@@ -615,12 +621,14 @@ struct L02ActivityList: View {
         .padding(.horizontal, L02TALayout.activitySide)
     }
 
-    /// Toolbar ⋯ (`data-asheet` 我发布的 / 邀约). Those pages have no live read yet, so a live list shows no menu.
+    /// Toolbar ⋯ (`data-asheet` 我发布的 / 邀约). Live: both pages read the server; 我发布的 only when can-publish says yes.
     @ViewBuilder
     private var moreMenu: some View {
-        if L02Live.data == nil {
+        if L02Live.data == nil || liveMenuShown {
             Menu {
-                Button(CheinCopy(zh: "我发布的", en: "Published by me").text(lang)) { session.open("official-mine") }
+                if L02Live.data == nil || liveCanPublish {
+                    Button(CheinCopy(zh: "我发布的", en: "Published by me").text(lang)) { session.open("official-mine") }
+                }
                 Button(CheinCopy(zh: "邀约", en: "Invitations").text(lang)) { session.open("official-inbox") }
             } label: {
                 Image(systemName: "ellipsis")
