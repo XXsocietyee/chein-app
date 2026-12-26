@@ -601,7 +601,9 @@ struct JourneyReportPage: View {
     /// 同行席位 (batch 28) only when the link names the registration and the live lobby can open it; it has no value
     /// (the report sends no seat count), as in the approved page.
     private func liveRows(_ report: JourneyReportLive) -> some View {
-        let rank = inProgress ? nil : JourneyReportLiveMapping.rank(report.rank)
+        // A finished run without a place still opens its board, as in the mini-program: 暂无名次.
+        let noPlace: CheinCopy? = rankAsk == nil ? nil : CheinCopy(zh: "暂无名次", en: "No rank yet")
+        let rank = inProgress ? nil : JourneyReportLiveMapping.rank(report.rank) ?? noPlace
         let penalty = JourneyReportLiveMapping.penalty(report.penaltyText)
         let backpack = legacy ? nil : JourneyReportLiveMapping.backpack(report.backpackItems)
         let memory = !legacy

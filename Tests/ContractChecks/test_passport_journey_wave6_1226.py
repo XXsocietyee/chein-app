@@ -109,6 +109,9 @@ class ParityTests(unittest.TestCase):
         self.assertIn('query.append("registrationId=" + registration)', code('App/CheinDataL05JourneySeatsLive.swift'))
         self.assertIn('L05ServerLine.copy(message, or: CheinCopy(zh: "席位管理仅购票人可看"', code(L05 + 'JourneySeatsLive.swift'))
 
+    def test_a_finished_run_without_a_place_still_opens_the_board(self):
+        self.assertIn('JourneyReportLiveMapping.rank(report.rank) ?? noPlace', code(L05 + 'JourneyReport.swift'))
+
 
 if __name__ == '__main__':
     unittest.main()
