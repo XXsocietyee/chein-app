@@ -116,6 +116,8 @@ struct L11LiveDetailPage: View {
     @State private var readAsSignedIn: Bool?
     @State private var tool: L11LiveTool?
     @State private var placeOpen = false
+    /// 写评价 opened the review sheet.
+    @State private var reviewOpen = false
     /// 取消活动并退款 of the host opened its reason form.
     @State private var cancelOpen = false
     /// `asksCancel` opened the form already; 收起 keeps it closed.
@@ -194,6 +196,12 @@ struct L11LiveDetailPage: View {
                 L11LiveAddressSheet(name: place, address: event.address ?? place, point: event.point, onClose: { placeOpen = false })
             }
         }
+        .cheinSheet(isPresented: $reviewOpen, kind: .tall) {
+            if let event = placedActivity {
+                L11LiveReviewSheet(activityID: event.id, data: data, reread: { Task { await pullRefresh() } },
+                                   close: { reviewOpen = false })
+            }
+        }
         .task(id: loads) { await load() }
         .task(id: organizerProbe) { await probeOrganizer() }
         .onChange(of: offersHostCancel) { _, offers in
@@ -227,6 +235,14 @@ struct L11LiveDetailPage: View {
         guard let member = L11LiveIDs.valid(value.hostMemberID) else { return nil }
         let open = go
         return { open(L11Dest("member-profile", params: ["id": member])) }
+    }
+
+    /// 写评价 (MP `openComment`): signed out it signs in first; nil while the app offers no writer for this route.
+    private func reviewOpener(_ value: L11LiveActivity) -> (() -> Void)? {
+        guard data.reviewWriteOpen(activityID: value.id) else { return nil }
+        let open = go
+        let signedIn = data.isSignedIn
+        return { if signedIn { reviewOpen = true } else { open(L11Dest("login")) } }
     }
 
     private func back() {
@@ -411,6 +427,7 @@ struct L11LiveDetailPage: View {
             } else if case .read(.loaded(let value)) = activity {
                 L11LiveActivityBody(activity: value, openPlace: { placeOpen = true }, topic: topicOpener)
                     .hostOpens(hostOpener(value))
+                    .reviewWrites(reviewOpener(value))
                 if cancelOpen, value.action == .hostCancel {
                     L11LiveHostCancelForm(id: value.id, free: value.isFree, data: data, close: { cancelOpen = false }, reread: { await load() })
                         .id(L11LiveHostCancelForm.anchor)
@@ -631,6 +648,15 @@ struct L11LiveActivityBody: View {
         return copy
     }
 
+    /// 写评价 of the 评价 section; nil leaves the button out.
+    var writeReview: (() -> Void)?
+
+    func reviewWrites(_ open: (() -> Void)?) -> L11LiveActivityBody {
+        var copy = self
+        copy.writeReview = open
+        return copy
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             L11PaperHero(picture: "", seal: L11LiveStageWord.seal(activity.name), title: activity.name, sub: activity.dateText,
@@ -690,6 +716,7 @@ struct L11LiveActivityBody: View {
                     }
                 }
             }
+            L11LiveReviewsSection(activity: activity, write: writeReview)
         }
     }
 

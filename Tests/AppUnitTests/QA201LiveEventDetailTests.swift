@@ -104,6 +104,19 @@ import L11Checkout
         XCTAssertNil(bare.hostMemberID)
     }
 
+    /// u3-allin14: the review rows of `api/activity/info` reach the page; a blocked author's row stays out.
+    func testReviewRowsComeFromTheReadAndBlockedAuthorsStayOut() throws {
+        let json = #"{"id":7,"name":"活动","averageRating":4.5,"commentCount":2,"commentList":[{"memberNickname":"甲","createTime":"2026-12-20","rating":5,"contents":"好"},{"memberNickname":"乙","rating":3,"contents":"一般"}]}"#
+        guard case .loaded(let value) = L11CheckoutLive.activityRead(try access(json), signedIn: false, merchant: false, now: now, locale: zh,
+                                                                    hidesAuthor: { $0 == "乙" })
+        else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(value.rating, "4.5")
+        XCTAssertEqual(value.reviewCount, 2)
+        XCTAssertEqual(value.reviews.map(\.author), ["甲"])
+        XCTAssertEqual(value.reviews.first?.rating, 5)
+        XCTAssertEqual(value.reviews.first?.when, "2026-12-20")
+    }
+
     func testSignedInViewerGetsTheExistingSignUpFlowAndEndedOrFullAreHonest() throws {
         let open = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: true, merchant: false, now: now, locale: zh, paymentOpen: true)
         guard case .loaded(let value) = open else { return XCTFail("Expected loaded") }

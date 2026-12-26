@@ -1,3 +1,4 @@
+import Foundation
 import CheinRoute
 import SwiftUI
 import CheinDesign
@@ -133,6 +134,8 @@ public struct L11LiveActivity: Sendable, Equatable, Identifiable {
     /// as the mini-program's `goUserInfo` does. Nil leaves the row without a tap.
     public let hostMemberID: String?
     public let tickets: [L11LiveTicket]
+    /// Up to five review rows the server sent with the read (`commentList`), in its order.
+    public let reviews: [L11LiveReview]
     public private(set) var action: L11LiveAction
     /// The server id of the event's theme (`topicId`, positive only); nil when the event has none.
     public let topicID: String?
@@ -149,12 +152,13 @@ public struct L11LiveActivity: Sendable, Equatable, Identifiable {
     public init(id: String, name: String, coverURL: String?, stage: L11LiveStage, statusText: String?, dateText: String?,
                 category: String?, place: String?, joined: Int?, rating: String?, reviewCount: Int?, about: String?,
                 host: String?, hostIsShop: Bool, tickets: [L11LiveTicket], action: L11LiveAction, topicID: String? = nil,
-                address: String? = nil, point: CheinMapPoint? = nil, hostMemberID: String? = nil) {
+                address: String? = nil, point: CheinMapPoint? = nil, hostMemberID: String? = nil, reviews: [L11LiveReview] = []) {
         self.id = id; self.name = name; self.coverURL = coverURL; self.stage = stage; self.statusText = statusText
         self.dateText = dateText; self.category = category; self.place = place; self.joined = joined
         self.rating = rating; self.reviewCount = reviewCount; self.about = about; self.host = host
         self.hostIsShop = hostIsShop; self.tickets = tickets; self.action = action; self.topicID = topicID
         self.address = address; self.point = point; self.hostMemberID = L11LiveIDs.valid(hostMemberID)
+        self.reviews = reviews
     }
 }
 
@@ -316,6 +320,13 @@ public protocol L11CheckoutData: AnyObject {
     func claimCheckInCode(eventID: String) async -> L11LiveWriteResult
     /// 更换签到码 (`attendance-rotate`): the old code stops working, the check-in record stays.
     func rotateCheckInCode(eventID: String) async -> L11LiveWriteResult
+    /// 写评价 is offered for this activity: the route is open and the app's review writer is set up.
+    func reviewWriteOpen(activityID: String) -> Bool
+    /// Photos can be added to a review (the upload route and uploader exist).
+    var reviewPhotosOpen: Bool { get }
+    /// 发布 (`api/comment/add`, owner type 2). After a lost answer the same request is sent again, never a second one.
+    func postReview(activityID: String, rating: Int, text: String, photos: [String]) async -> L11ReviewWriteResult
+    func uploadReviewPhoto(_ data: Data) async -> L11ReviewPhotoResult
 }
 
 public extension L11CheckoutData {

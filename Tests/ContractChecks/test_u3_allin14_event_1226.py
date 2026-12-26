@@ -26,5 +26,48 @@ class HostRowTests(unittest.TestCase):
         self.assertRegex(detail, r"chevron: openHost != nil, titleWeight: \.semibold, action: openHost\)")
 
 
+REVIEWS = ROOT / "CheinUI/Sources/L11Checkout/L11LiveReviews.swift"
+
+
+class ReviewTests(unittest.TestCase):
+    def test_section_and_sheet_exist_on_the_live_page(self):
+        detail = read(DETAIL)
+        self.assertIn("L11LiveReviewsSection(activity: activity, write: writeReview)", detail)
+        self.assertIn(".reviewWrites(reviewOpener(value))", detail)
+        self.assertIn("L11LiveReviewSheet(activityID: event.id, data: data", detail)
+        # Signed out, 写评价 signs in first.
+        self.assertIn('if signedIn { reviewOpen = true } else { open(L11Dest("login")) }', detail)
+
+    def test_protocol_members_have_defaults(self):
+        data = read(DATA)
+        for member in ("func reviewWriteOpen(activityID: String) -> Bool", "var reviewPhotosOpen: Bool { get }",
+                       "func postReview(activityID: String, rating: Int, text: String, photos: [String]) async -> L11ReviewWriteResult",
+                       "func uploadReviewPhoto(_ data: Data) async -> L11ReviewPhotoResult"):
+            self.assertIn(member, data)
+        reviews = read(REVIEWS)
+        self.assertIn("public extension L11CheckoutData {", reviews)
+        self.assertIn("async -> L11ReviewWriteResult { .unavailable }", reviews)
+
+    def test_sheet_sends_once_and_keeps_the_draft(self):
+        reviews = read(REVIEWS)
+        self.assertIn("guard !busy, ready else { return }", reviews)
+        self.assertIn("static let maximumPhotos = 9", reviews)
+        self.assertIn("PhotosPicker(selection: $picked", reviews)
+        # Only a yes closes; a refusal or no answer keeps what was typed.
+        self.assertRegex(reviews, r"case \.posted:\s*reread\(\)\s*close\(\)")
+        self.assertRegex(reviews, r"case \.unconfirmed:\s*reread\(\)\s*case")
+        self.assertIn("L11ServerSentence.shown(server, lang", reviews)
+        self.assertIn("未确认是否发布", reviews)
+
+    def test_live_writer_is_the_apps_review_coordinator(self):
+        live = read(LIVE)
+        self.assertIn("host.coordinator(.activity(number))", live)
+        self.assertIn("if resends { await owner.resend(draft, expected: expected) } else { await owner.submit(draft, expected: expected) }", live)
+        self.assertIn('showsRoute("/api/comment/add")', live)
+        self.assertIn("session.makePlayerContentImageUploader()", live)
+        self.assertIn("reviews: reviews(detail.reviews, hides: hidesAuthor)", live)
+        self.assertIn("safety.isBlocked(memberID: nil, authorName: name)", live)
+
+
 if __name__ == "__main__":
     unittest.main()
