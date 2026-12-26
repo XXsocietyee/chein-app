@@ -173,6 +173,7 @@ struct JourneySeatsLivePage: View {
 
     private func observe(_ was: L05SeatsLive, _ now: L05SeatsLive) {
         gate.observe(now)
+        if Self.closesInvite(now) { covers.removeAll { $0.kind == "invite" } }
         if case .ready(let content) = now {
             kept = content
             if let id = withdrawing {
@@ -203,6 +204,17 @@ struct JourneySeatsLivePage: View {
     /// After an account change nothing is kept, so another account's seats never show.
     static func keepsContent(_ live: L05SeatsLive) -> Bool {
         live == .failed || live == .loading
+    }
+
+    /// An open 邀请同行 sheet has nothing left to wait for: its link was used (the friend took the seat while the player
+    /// was away) with no new one on its way, or the lobby itself is gone. A failed read keeps it (its own 重新加载).
+    static func closesInvite(_ now: L05SeatsLive) -> Bool {
+        switch now {
+        case .loading, .failed: return false
+        case .missing, .signedOut, .denied: return true
+        case .ready(let content):
+            return !content.writing && !content.hasInviteLink && !content.unconfirmed && content.actionError == nil
+        }
     }
 
     static func inviteIssued(_ was: L05SeatsLive, _ now: L05SeatsLive) -> Bool {
@@ -724,6 +736,13 @@ struct L05SeatsInviteSheet: View {
                 CheinCapsuleButton(CheinCopy(zh: "保存图片", en: "Save image").text(lang), kind: .secondary, isLoading: saving) {
                     save(content)
                 }
+            } else if live == .failed {
+                // Back from another app without a network: the lobby could not be read again.
+                L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "席位暂未加载", en: "Seats haven't loaded yet"), detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), boxed: true) { lobby?.l05Load() }
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
+                    .accessibilityLabel(Text(CheinCopy(zh: "加载中", en: "Loading").text(lang)))
             }
         }
         .padding(CheinSpace.side)

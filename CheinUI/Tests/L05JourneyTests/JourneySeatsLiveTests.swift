@@ -84,6 +84,22 @@ private func lobby(_ edit: (inout L05SeatsContent) -> Void = { _ in }) -> L05Sea
     #expect(!asks { $0.unconfirmed = true })
 }
 
+@MainActor @Test func theInviteSheetNeverWaitsForNothing() {
+    typealias Page = JourneySeatsLivePage
+    // The friend took the seat: the link is used and no new one was asked for.
+    #expect(Page.closesInvite(lobby()))
+    #expect(Page.closesInvite(.signedOut))
+    #expect(Page.closesInvite(.denied(nil)))
+    #expect(Page.closesInvite(.missing))
+    // A link on its way or held, a line to read, a read that failed: the sheet stays.
+    #expect(!Page.closesInvite(lobby { $0.writing = true }))
+    #expect(!Page.closesInvite(lobby { $0.hasInviteLink = true }))
+    #expect(!Page.closesInvite(lobby { $0.unconfirmed = true }))
+    #expect(!Page.closesInvite(lobby { $0.actionError = "邀请失败" }))
+    #expect(!Page.closesInvite(.failed))
+    #expect(!Page.closesInvite(.loading))
+}
+
 @MainActor @Test func aFailedRefreshKeepsTheLobby() {
     #expect(JourneySeatsLivePage.keepsContent(.failed))
     // A read on its way keeps it too (the next pull after a failed one).
