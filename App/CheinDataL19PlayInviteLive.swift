@@ -32,7 +32,7 @@ import QuestifyCore
 
     static func outcome(_ issue: PlayExperienceError?) -> L19InviteOutcome {
         switch issue {
-        case .rejected(_, let message)?: return .refused(message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
+        case .rejected(_, let message)?: return .refused(PlayerSafeMessage.display(message) ?? "")
         case .unauthorized?: return .signedOut
         case .disabled?, .unsupported?: return .notOpen
         default: return .failed

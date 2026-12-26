@@ -37,7 +37,7 @@ public enum L19InviteOutcome: Sendable, Equatable {
     case joined
     /// The player already has a group for this play; nothing was sent.
     case alreadyInGroup
-    /// The server's own words, empty when it gave none.
+    /// The server's sentence for the Chinese page, empty when it gave none that can be shown; English shows our line.
     case refused(String)
     /// Sent, but the answer did not arrive.
     case unconfirmed
@@ -64,7 +64,7 @@ enum L19InviteCopy {
         switch outcome {
         case .joined: return joined
         case .alreadyInGroup: return alreadyInGroup
-        case .refused(let message): return message.isEmpty ? refused : CheinCopy(zh: message, en: message)
+        case .refused(let message): return message.isEmpty ? refused : CheinCopy(zh: message, en: refused.en)
         case .unconfirmed: return unconfirmed
         case .notOpen: return notOpen
         case .failed: return failed

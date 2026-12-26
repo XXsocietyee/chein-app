@@ -53,7 +53,7 @@ private final class InviteJoinFake: L19PlayInviteData {
     }
 
     @Test func aRefusalSaysTheServersWordsOrOurs() {
-        #expect(L19InviteCopy.line(.refused("full")) == CheinCopy(zh: "full", en: "full"))
+        #expect(L19InviteCopy.line(.refused("full")) == CheinCopy(zh: "full", en: L19InviteCopy.refused.en))
         #expect(L19InviteCopy.line(.refused("")) == L19InviteCopy.refused)
         #expect(L19InviteCopy.line(.joined) == L19InviteCopy.joined)
     }
