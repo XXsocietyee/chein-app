@@ -72,11 +72,17 @@ public struct RoamStampPending: Codable, Equatable {
     private let executor: any RoamMediaMutationExecuting
     private let storage: any RoamStampPendingStorage
     private var generation = 0
+    /// The kept create may have reached the server without its answer coming back: one read from storage, or one sent here.
+    private var maybeSent = false
+    /// The codes that prove a kept create never became a stamp: the server read this same request and did not accept it, so
+    /// it did not accept the first send either. An ended sign-in (401), a missing right, a conflict, a limit or a server
+    /// fault only says that this resend was not done.
+    static let provesNotCreated: Set<Int> = [400]
     public var changed: (() -> Void)?
     public init(scope: RetainedImageScope, uploads: RetainedImageUploadCoordinator,
                 executor: any RoamMediaMutationExecuting, storage: any RoamStampPendingStorage) {
         self.scope = scope; self.uploads = uploads; self.executor = executor; self.storage = storage
-        do { pending = try storage.load(scope: scope); if let pending { caption = pending.caption; phase = .unknown } }
+        do { pending = try storage.load(scope: scope); if let pending { caption = pending.caption; phase = .unknown; maybeSent = true } }
         catch { phase = .unavailable }
         if uploads.locked && pending == nil { phase = .unknown }
     }
@@ -116,17 +122,20 @@ public struct RoamStampPending: Codable, Equatable {
     public func create() async {
         guard canCreate, let pending else { return }
         let ticket = generation; phase = .creating; changed?()
+        let sentBefore = maybeSent
         do {
             try storage.save(pending, scope: scope)
+            maybeSent = true
             let data = try await executor.execute(.createStamp(pictureURL: pending.pictureURL.absoluteString, caption: pending.caption, idempotencyKey: pending.idempotencyKey))
             guard ticket == generation, executor.scope == scope, !Task.isCancelled else { return }
             let receipt = try RoamMutationReceiptDecoder.value(RoamStampCreatedReceipt.self, from: data)
             try storage.clear(pending, scope: scope)
-            self.pending = nil; selection = nil; phase = .created(receipt.id)
+            self.pending = nil; maybeSent = false; selection = nil; phase = .created(receipt.id)
         } catch let error as RetainedImageFailure {
             if ticket == generation {
-                if case .rejected = error {
-                    do { try storage.clear(pending, scope: scope); self.pending = nil; phase = .failed; failedStep = .create }
+                // After a send without an answer a refusal ends the kept key only when its code proves there is no stamp.
+                if case .rejected(let code, _) = error, !sentBefore || Self.provesNotCreated.contains(code) {
+                    do { try storage.clear(pending, scope: scope); self.pending = nil; maybeSent = false; phase = .failed; failedStep = .create }
                     catch { phase = .unknown }
                 } else { phase = .unknown }
             }
