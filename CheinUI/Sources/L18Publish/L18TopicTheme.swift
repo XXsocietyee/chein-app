@@ -165,3 +165,58 @@ enum L18TopicThemeRules {
         return out
     }
 }
+
+// MARK: 到访方式 (free-explore stops, its own server write per tap)
+
+/// One stored stop's 到访方式 as the server lists it. Only stops the server has (`stopID` is its id).
+public struct L18StopVisit: Sendable, Equatable {
+    public enum Method: String, Sendable, Equatable, CaseIterable { case gps, scan, online }
+    public static let radii: [Int] = [300, 400, 500]
+
+    public var stopID: Int
+    public var method: Method
+    /// GPS only: metres (the server default when it has none).
+    public var radius: Int?
+    /// GPS needs the stop's coordinates on the server.
+    public var hasPlace: Bool
+
+    public init(stopID: Int, method: Method, radius: Int?, hasPlace: Bool) {
+        self.stopID = stopID
+        self.method = method
+        self.radius = radius
+        self.hasPlace = hasPlace
+    }
+}
+
+public enum L18StopVisitSave: Sendable, Equatable {
+    /// The server took it; the list as the server reads it now.
+    case saved([L18StopVisit])
+    /// Refused; nothing changed. `message` is the server's own sentence when it gave one.
+    case refused(message: String?)
+    /// GPS without coordinates on the server.
+    case needsPlace
+    /// Sent, answer unknown; the list was read again (nil when that read failed too).
+    case unconfirmed([L18StopVisit]?)
+    case failed
+}
+
+/// 到访方式 for a free-explore route's stored stops. A provider that does not offer it is not cast to this.
+@MainActor public protocol L18TopicVisitData: AnyObject {
+    /// Nil when this build, account or route offers no 到访方式 (the rows are hidden then).
+    func l18StopVisits(topicID: Int) async -> [L18StopVisit]?
+    func l18SaveStopVisit(topicID: Int, stopID: Int, method: L18StopVisit.Method, radius: Int?) async -> L18StopVisitSave
+}
+
+enum L18TopicVisits {
+    /// A page stop's server id: stored stops carry the key `s<id>`.
+    static func serverID(_ stopID: String) -> Int? {
+        guard stopID.hasPrefix("s"), let id = Int(stopID.dropFirst()), id > 0 else { return nil }
+        return id
+    }
+
+    static func byStop(_ rows: [L18StopVisit]) -> [Int: L18StopVisit] {
+        var out: [Int: L18StopVisit] = [:]
+        for row in rows { out[row.stopID] = row }
+        return out
+    }
+}

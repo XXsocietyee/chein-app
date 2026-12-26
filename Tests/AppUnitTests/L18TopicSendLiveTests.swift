@@ -1670,3 +1670,16 @@ private func topicThemePage(_ theme: String?) -> Data {
     L18PublishLive.l18ApplyTheme(&owned, page: topicThemePage(#"{"clubLead":true}"#), chapterIDs: [])
     #expect(owned.preserved["openClubPool"] == nil)
 }
+
+@MainActor @Test func aVisitMethodIsSavedOnlyWhenTheServerTookIt() {
+    let rows = [L18StopVisit(stopID: 7, method: .scan, radius: nil, hasPlace: true)]
+    #expect(L18PublishLive.l18VisitResult(.saved, rows: rows) == .saved(rows))
+    #expect(L18PublishLive.l18VisitResult(.unknown, rows: rows) == .unconfirmed(rows))
+    #expect(L18PublishLive.l18VisitResult(.failed(.unknownResult), rows: nil) == .unconfirmed(nil))
+    #expect(L18PublishLive.l18VisitResult(.saving, rows: rows) == .failed)
+    #expect(L18PublishLive.l18VisitResult(nil, rows: rows) == .failed)
+    #expect(L18PublishLive.l18VisitResult(.failed(.rejected("该节点已下线")), rows: rows) == .refused(message: "该节点已下线"))
+    #expect(L18PublishLive.l18VisitResult(.failed(.radiusInvalid), rows: rows) == .refused(message: nil))
+    #expect(L18PublishLive.l18VisitResult(.failed(.gpsCoordinatesRequired), rows: rows) == .needsPlace)
+    #expect(L18PublishLive.l18VisitResult(.failed(.disabled), rows: rows) == .failed)
+}

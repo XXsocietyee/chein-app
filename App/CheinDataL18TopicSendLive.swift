@@ -1490,3 +1490,70 @@ extension L18PublishLive {
         return text == key || text.isEmpty ? nil : text
     }
 }
+
+// MARK: - 到访方式 (free-explore stops: `FreeExplorationVisitConfigModel`, one request per tap)
+
+/// The visit-config model each opened route last read, per account and topic (its rows are what a save is checked
+/// against). For this app run only.
+@MainActor enum L18TopicVisitModels {
+    static var byKey: [String: FreeExplorationVisitConfigModel] = [:]
+}
+
+extension L18PublishLive: L18TopicVisitData {
+    func l18StopVisits(topicID: Int) async -> [L18StopVisit]? {
+        guard let session = l18Session, session.isSignedIn, session.projectEditorIsConfigured, topicID > 0,
+              let target = await l18Target(session, topicID: topicID), target.snapshot?.draft.product == .freeExplore,
+              let model = target.visitConfigModel(topicID: topicID) else { return nil }
+        await model.load()
+        guard model.phase == .ready else { return nil }
+        L18TopicVisitModels.byKey[l18MemoryKey(topicID, session)] = model
+        return Self.l18Visits(model)
+    }
+
+    func l18SaveStopVisit(topicID: Int, stopID: Int, method: L18StopVisit.Method, radius: Int?) async -> L18StopVisitSave {
+        guard let session = l18Session, session.isSignedIn,
+              let model = L18TopicVisitModels.byKey[l18MemoryKey(topicID, session)], model.topicID == topicID,
+              model.canWrite, model.rows.contains(where: { $0.id == stopID }) else { return .failed }
+        let check: PlayVisitCheck
+        switch method {
+        case .gps: check = .gps
+        case .scan: check = .scan
+        case .online: check = .online
+        }
+        await model.save(nodeID: stopID, visitCheck: check, visitRadius: method == .gps ? radius : nil)
+        return Self.l18VisitResult(model.saves[stopID], rows: model.phase == .ready ? Self.l18Visits(model) : nil)
+    }
+
+    static func l18Visits(_ model: FreeExplorationVisitConfigModel) -> [L18StopVisit] {
+        model.rows.map { row in
+            let method: L18StopVisit.Method
+            switch row.visitCheck {
+            case .gps: method = .gps
+            case .scan: method = .scan
+            case .online: method = .online
+            }
+            return L18StopVisit(stopID: row.id, method: method, radius: row.effectiveRadius, hasPlace: row.hasCoordinates)
+        }
+    }
+
+    /// Success only once the server answered the write. A refusal carries the server's sentence only.
+    static func l18VisitResult(_ state: FreeExplorationVisitConfigModel.SaveState?, rows: [L18StopVisit]?) -> L18StopVisitSave {
+        switch state {
+        case .saved?:
+            // The server took it; an empty list when the read after it failed (the page then shows its own choice).
+            return .saved(rows ?? [])
+        case .unknown?:
+            return .unconfirmed(rows)
+        case .failed(let failure)?:
+            switch failure {
+            case .gpsCoordinatesRequired: return .needsPlace
+            case .rejected(let message): return .refused(message: message)
+            case .radiusInvalid, .checkInvalid, .forbidden: return .refused(message: nil)
+            case .unknownResult: return .unconfirmed(rows)
+            case .disabled, .unauthorized, .malformed: return .failed
+            }
+        case .saving?, .none:
+            return .failed
+        }
+    }
+}

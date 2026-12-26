@@ -123,6 +123,9 @@ struct TopicEditorScreen: View {
     @State private var liveSend: L18TopicLive?
     /// The theme values the page can show of the route it loaded or restored (nil until one is).
     @State private var liveStoredRead: L18TopicStoredTheme?
+    /// 到访方式 of the route's stored stops by server id (nil: not offered or not read).
+    @State private var liveVisits: [Int: L18StopVisit]?
+    @State private var liveVisitBusy = false
     @State private var livePlace: L18TopicDraftPlace?
     @State private var liveOutcome: L18TopicOutcome?
     @State private var liveUnconfirmed: L18TopicStep?
@@ -3029,6 +3032,15 @@ struct TopicEditorScreen: View {
                         }
                     }
                 }
+                // Live 到访方式 and 范围: a free-explore route's stored stop, through its own write (visit-config).
+                if form.playMode == 2, liveSend != nil {
+                    if let stopID = L18TopicVisits.serverID(node.id), let visit = liveVisits?[stopID] {
+                        liveVisitSection(visit)
+                    }
+                    Color.clear.frame(height: 0)
+                        .accessibilityHidden(true)
+                        .task(id: node.id) { await liveReadVisits() }
+                }
                 // 到达与引导 and 下一站 have no field the page sends either: not offered in a live build.
                 if !livePublish {
                     group {
@@ -4806,6 +4818,78 @@ struct TopicEditorScreen: View {
                 markDirty()
             }
         })
+    }
+
+    private func liveVisitData() -> (any L18TopicVisitData)? {
+        CheinData.resolve(L18PublishData.self) as? any L18TopicVisitData
+    }
+
+    private func liveReadVisits() async {
+        guard form.playMode == 2, let topicID = liveSend?.topicID, let data = liveVisitData() else {
+            liveVisits = nil
+            return
+        }
+        let rows: [L18StopVisit]? = await data.l18StopVisits(topicID: topicID)
+        guard !Task.isCancelled else { return }
+        liveVisits = rows.map { L18TopicVisits.byStop($0) }
+    }
+
+    private static let visitMethods: [L18StopVisit.Method] = [.gps, .scan, .online]
+
+    private func liveVisitSection(_ visit: L18StopVisit) -> some View {
+        let radius: Int = visit.radius ?? L18StopVisit.radii[0]
+        let selected: Int = Self.visitMethods.firstIndex(of: visit.method) ?? 0
+        return labeled(c("到访方式", "Visit method")) {
+            segment([c("GPS（默认）", "GPS (default)"), c("扫码", "Scan"), c("仅线上", "Online only")], selected: selected, label: { c("到访方式选\($0.zh)", "Visit method: \($0.en)") }) { pick in
+                liveSaveVisit(visit, method: Self.visitMethods[pick], radius: radius)
+            }
+            .disabled(liveVisitBusy)
+            if visit.method == .gps {
+                HStack {
+                    L18Label(copy: c("范围（米）", "Radius (m)"), style: .footnote, color: CheinColor.textSecondary)
+                    Spacer(minLength: CheinSpace.side)
+                    if liveVisitBusy { ProgressView().accessibilityLabel(c("正在保存", "Saving").text(lang)) }
+                    stepper(radius, text: c("\(radius) 米", "\(radius) m"), range: L18StopVisit.radii[0]...L18StopVisit.radii[L18StopVisit.radii.count - 1], step: 100) { value in
+                        liveSaveVisit(visit, method: .gps, radius: value)
+                    }
+                    .disabled(liveVisitBusy)
+                }
+                .padding(.top, CheinRadius.xs + 2)
+                .transition(.l18TopicInsert)
+            }
+        }
+    }
+
+    /// One request per tap; the page shows the new value only after the server took it.
+    private func liveSaveVisit(_ visit: L18StopVisit, method: L18StopVisit.Method, radius: Int) {
+        guard !liveVisitBusy, let topicID = liveSend?.topicID, let data = liveVisitData() else { return }
+        lockOr {
+            liveVisitBusy = true
+            Task { @MainActor in
+                let result: L18StopVisitSave = await data.l18SaveStopVisit(topicID: topicID, stopID: visit.stopID, method: method,
+                                                                           radius: method == .gps ? radius : nil)
+                liveVisitBusy = false
+                switch result {
+                case .saved(let rows):
+                    if rows.contains(where: { $0.stopID == visit.stopID }) {
+                        liveVisits = L18TopicVisits.byStop(rows)
+                    } else {
+                        liveVisits?[visit.stopID] = L18StopVisit(stopID: visit.stopID, method: method, radius: method == .gps ? radius : nil, hasPlace: visit.hasPlace)
+                    }
+                    report(c("到访方式已保存", "Visit method saved"))
+                case .refused(let message):
+                    let line: String = String((message ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
+                    report(c(line.isEmpty ? "未能保存到访方式" : line, "Visit method not saved"))
+                case .needsPlace:
+                    report(c("该节点没有坐标，不能使用 GPS", "This stop has no location for GPS"))
+                case .unconfirmed(let rows):
+                    if let rows { liveVisits = L18TopicVisits.byStop(rows) }
+                    report(c("未确认是否已保存，请查看后再试", "Not confirmed. Check, then try again"))
+                case .failed:
+                    report(c("未能保存到访方式", "Visit method not saved"))
+                }
+            }
+        }
     }
 
     /// 玩家组队 to show: nil hides it (a free-explore route, or stored values the page can't show).
