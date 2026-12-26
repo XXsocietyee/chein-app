@@ -35,6 +35,14 @@ class U3AllIn2OrderPages1226(unittest.TestCase):
         t = read('Tests/AppUnitTests/VerificationPresentationAppTests.swift')
         self.assertIn('func testTicketCodeRefusalWithTechnicalTextShowsOurLine()', t)
 
+    def test_pass_refund_refusal_keeps_its_sentence(self):
+        s = read('Core/BundleRefundClient.swift')
+        self.assertIn('private struct Code: Decodable { let code: Int; let businessCode: String?; let msg: String? }', s)
+        self.assertIn('businessCode: header?.businessCode, message: header?.msg)', s)
+        self.assertNotIn('businessCode: header?.businessCode, message: nil)', s)
+        self.assertIn('if write, status >= 500 || header == nil { throw FreeExploreLaunchFailure.outcomeUnknown }', s)
+        self.assertIn('func testRefusalKeepsTheServerSentence()', read('Tests/CoreTests/BNDRefundProgressModelTests.swift'))
+
 
 if __name__ == '__main__':
     unittest.main()
