@@ -40,6 +40,12 @@ class WalletThirteenthGroupTests(unittest.TestCase):
         data = read(ROOT / "CheinUI" / "Sources" / "L14Wallet" / "L14WalletData.swift")
         self.assertIn("self.nameEN = nameEN ?? name", data)
 
+    def test_state_kicker_wraps_instead_of_cutting(self) -> None:
+        paper = read(ROOT / "CheinUI" / "Sources" / "L12Passes" / "L12Paper.swift")
+        body = paper.split("struct L12Kicker: View {", 1)[1].split("\n}\n", 1)[0]
+        self.assertNotIn(".lineLimit(1)", body)
+        self.assertIn(".fixedSize(horizontal: false, vertical: true)", body)
+
 
 if __name__ == "__main__":
     unittest.main()
