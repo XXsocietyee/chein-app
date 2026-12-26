@@ -85,6 +85,15 @@ class LargestText(unittest.TestCase):
         self.assertIn(".minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.7)", button)
 
 
+    def test_the_settings_rows_stack(self) -> None:
+        page = read(L15 / "SettingsScreen.swift")
+        self.assertIn("AccountRowLayout.line(typeSize, spacing: CheinSpace.side)", body(page, "struct SettingsMeHeader: View"))
+        self.assertIn("AccountRowLayout.line(typeSize, spacing: 12)", body(page, "private struct HowToSheet: View"))
+        row = body(read(L15 / "L15SettingsChats.swift"), "struct L15SettingsChatRow: View")
+        self.assertIn("AccountRowLayout.line(typeSize, spacing: 12, alignment: .top)", row)
+        self.assertLess(row.index(".cheinBarText()"), row.index("width: AccountMetrics.tile"))
+
+
 
 if __name__ == "__main__":
     unittest.main()
