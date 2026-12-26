@@ -687,7 +687,8 @@ private struct L11OfficialSignupRecovery: View {
     private func words(_ zh: String, _ en: String) -> String { CheinCopy(zh: zh, en: en).text(lang) }
 
     @ViewBuilder private var kept: some View {
-        let message = model.flow?.failureMessage ?? ""
+        // The server's sentence on the Chinese page only, as `L11ServerSentence` allows it; the title says the rest.
+        let message = lang == .en ? "" : (L11ServerSentence.usable(model.flow?.failureMessage) ?? "")
         CheinPaperSection(words("报名结果待确认", "Sign-up result pending"))
         CheinPaperList {
             if !message.isEmpty {
@@ -739,7 +740,9 @@ private struct L11OfficialSignupRecovery: View {
     /// The server's own sentence for a refusal.
     private var resultTitle: String {
         if case .settled(.cancelled, _)? = model.flow?.phase { return appLocalized("playerGap.signup.cancelled", locale: locale) }
-        if case .settled(_, let message)? = model.flow?.phase, let sentence = PlayerGapReply.sentence(message) { return sentence }
+        if lang != .en, case .settled(_, let message)? = model.flow?.phase, let sentence = L11ServerSentence.usable(message) {
+            return sentence
+        }
         return appLocalized("playerGap.signup.rejected", locale: locale)
     }
 
