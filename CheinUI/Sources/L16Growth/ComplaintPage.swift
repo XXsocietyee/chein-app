@@ -184,10 +184,12 @@ struct ComplaintPage: View {
         !row.note.zh.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    private var ready: Bool { topic >= 0 && !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// complaint/index.js `refreshSubmitState`: an event and at least 5 characters (UTF-16, as the form's own check).
+    private var writtenLength: Int { reason.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count }
+    private var ready: Bool { topic >= 0 && writtenLength >= 5 }
     private var missingField: String {
         if topic < 0 { return CheinCopy(zh: "先选择要投诉的活动", en: "Choose the event first").text(lang) }
-        return CheinCopy(zh: "再写下投诉内容", en: "Then describe what happened").text(lang)
+        return CheinCopy(zh: "请至少写 5 个字", en: "Write at least 5 characters").text(lang)
     }
 
     var body: some View {

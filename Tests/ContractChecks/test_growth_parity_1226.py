@@ -100,5 +100,16 @@ class CharacterLevel(unittest.TestCase):
         self.assertIn('zh: "范围"', block(page, "private func attrSheet("))
 
 
+class Complaint(unittest.TestCase):
+    """subpackageMember/complaint/index.js."""
+
+    def setUp(self) -> None:
+        self.page = read("ComplaintPage.swift")
+
+    def test_a_complaint_the_form_refuses_cannot_be_sent(self) -> None:
+        self.assertIn("topic >= 0 && writtenLength >= 5", self.page)
+        self.assertIn('zh: "请至少写 5 个字"', self.page)
+
+
 if __name__ == "__main__":
     unittest.main()
