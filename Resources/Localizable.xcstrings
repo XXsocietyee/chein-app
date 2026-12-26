@@ -200259,6 +200259,40 @@
         }
       }
     },
+    "mpd.replay.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t start a new run. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能开启新一局，请重试"
+          }
+        }
+      }
+    },
+    "mpd.replay.started": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A new run has started"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新一局已开启"
+          }
+        }
+      }
+    },
     "mpd.replay.title": {
       "extractionState": "manual",
       "localizations": {
@@ -212486,23 +212520,6 @@
         }
       }
     },
-    "nativeR2.city.lobby.joinFooter": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Full teams are not listed. Applying opens the team on the nearby map."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已满员的队伍不显示。申请加入会在附近地图上打开这支队伍。"
-          }
-        }
-      }
-    },
     "nativeR2.city.lobby.members": {
       "extractionState": "manual",
       "localizations": {
@@ -212567,23 +212584,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "本场还没有队伍"
-          }
-        }
-      }
-    },
-    "nativeR2.city.lobby.noTeamDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Join a recruiting team, or create one from your registration."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "加入招募中的队伍，或在报名后创建队伍。"
           }
         }
       }
@@ -212720,6 +212720,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "等待定位"
+          }
+        }
+      }
+    },
+    "nativeR2.city.lock.noSignal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can’t find your location"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法定位"
           }
         }
       }
@@ -213178,7 +213195,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 图 · 点击查看"
+            "value": "%lld 图 · 轻点查看"
           }
         }
       }
@@ -238961,7 +238978,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t load"
+            "value": "Couldn’t load · Tap to retry"
           }
         },
         "zh-Hans": {
@@ -252032,7 +252049,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Command applied"
+            "value": "Done"
           }
         },
         "zh-Hans": {
@@ -252060,6 +252077,23 @@
         }
       }
     },
+    "play.teamBackpack.discardAsk": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard this item?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "丢弃这件道具？"
+          }
+        }
+      }
+    },
     "play.teamBackpack.empty": {
       "extractionState": "manual",
       "localizations": {
@@ -252083,7 +252117,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team backpack could not be loaded"
+            "value": "Couldn’t load the team backpack"
           }
         },
         "zh-Hans": {
@@ -252100,7 +252134,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Command failed"
+            "value": "That didn’t work"
           }
         },
         "zh-Hans": {
@@ -252236,13 +252270,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team commands are closed"
+            "value": "This isn’t available right now. Try again later."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "团队命令未开放"
+            "value": "现在无法操作，请稍后再试"
           }
         }
       }
@@ -252304,13 +252338,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Result not confirmed. Do not repeat the command."
+            "value": "Result not confirmed. Tap the same action again to check."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "操作结果未确认，请勿重复提交"
+            "value": "操作结果未确认，请再点一次原操作"
           }
         }
       }
@@ -281391,6 +281425,38 @@
         }
       }
     },
+    "playx.audioClip.delete": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete recording"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除录音"
+          }
+        }
+      }
+    },
+    "playx.audioClip.deleteAsk": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this recording?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除这段录音？"
+          }
+        }
+      }
+    },
     "playx.audioClip.elapsed": {
       "localizations": {
         "en": {
@@ -281403,6 +281469,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "已录时长"
+          }
+        }
+      }
+    },
+    "playx.audioClip.kept": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your recording is kept. Leaving this page deletes it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录音已保留，离开本页会删除"
           }
         }
       }
@@ -281471,6 +281553,22 @@
         }
       }
     },
+    "playx.audioClip.phase.notSent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t send"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有发送成功"
+          }
+        }
+      }
+    },
     "playx.audioClip.phase.recording": {
       "localizations": {
         "en": {
@@ -281508,13 +281606,29 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recording was interrupted or shorter than the minimum duration. Please try again."
+            "value": "The recording didn’t finish. Record again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "录音中断或未达到最短时长，请重录。"
+            "value": "录音没有完成，请重录"
+          }
+        }
+      }
+    },
+    "playx.audioClip.sendAgain": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再次发送"
           }
         }
       }
@@ -281760,13 +281874,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld images (not loaded in this version)"
+            "value": "Images: %lld"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 张图片（当前版本不加载）"
+            "value": "%lld 张图片"
           }
         }
       }
@@ -281794,13 +281908,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tasks, trades and recovery actions aren’t available in this version."
+            "value": "Couldn’t load the tasks"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前版本暂未开放任务、交换与恢复操作。"
+            "value": "任务加载失败"
           }
         }
       }
@@ -282350,13 +282464,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The backpack isn’t available in this version."
+            "value": "The backpack isn’t available right now"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前版本暂未开放背包。"
+            "value": "背包暂时无法查看"
           }
         }
       }
@@ -289495,13 +289609,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remembered places"
+            "value": "Places"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "地图锚点"
+            "value": "地点"
           }
         }
       }
@@ -289511,13 +289625,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No summary has been generated yet."
+            "value": "No summary yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂未生成总结"
+            "value": "还没有总结"
           }
         }
       }
@@ -289543,13 +289657,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Private build. Only visible to you."
+            "value": "Only visible to you"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "私人构建，仅自己可见"
+            "value": "仅自己可见"
           }
         }
       }

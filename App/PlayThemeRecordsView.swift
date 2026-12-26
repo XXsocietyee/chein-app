@@ -6,6 +6,9 @@ import SwiftUI
     @Bindable var model: PlayThemeRecordsCoordinator
     var title: String?
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.playThemeReplay) private var replayBinding
+    @State private var replay = PlayThemeReplayState()
 
     var body: some View {
         List {
@@ -30,18 +33,17 @@ import SwiftUI
                         .listRowBackground(Color.clear)
                 }
             }
-            if model.cardSessionID == nil, let issue = model.issue { issueText(issue) }
-            if PlayThemeRecordsPagination.isOffered(model) {
-                if model.issue == .historyFailed {
-                    // A retryable history read keeps the page, labeled 查看更多. 401 / 403 / code 2 is not offered.
-                    Button("playx.themeRecords.more") { readMore() }
-                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
-                        .disabled(model.busy)
-                        .accessibilityIdentifier("playx.themeRecords.more")
-                } else {
-                    CYLoadMoreRow("playx.themeRecords.more", isLoading: model.busy) { readMore() }
-                        .accessibilityIdentifier("playx.themeRecords.more")
-                }
+            if model.cardSessionID == nil, let issue = model.issue {
+                // A retryable history read keeps the loaded rows and carries its own retry (and the offline line).
+                // 401 / 403 / code 2 is not offered one.
+                if issue == .historyFailed, PlayThemeRecordsPagination.isOffered(model) {
+                    CYInlineError(text: Text(issueMessage(issue)), retryTitle: "playx.themeRecords.reload",
+                                  retryIdentifier: "playx.themeRecords.more") { readMore() }
+                } else { issueText(issue) }
+            }
+            if PlayThemeRecordsPagination.isOffered(model), model.issue != .historyFailed {
+                CYLoadMoreRow("playx.themeRecords.more", isLoading: model.busy) { readMore() }
+                    .accessibilityIdentifier("playx.themeRecords.more")
             }
         }.cyGroupedSurface()
         .scrollContentBackground(.hidden)
@@ -49,6 +51,8 @@ import SwiftUI
         .cyPageTitle("playx.themeRecords.title")
         .accessibilityIdentifier("playx.themeRecords")
         .task { if model.rows.isEmpty { await model.open() } }
+        // The rows are kept for the whole play page, so a run that ended since then needs a way to show.
+        .refreshable { await model.open() }
         .onDisappear { model.close() }
         .cySheet(isPresented: Binding(get: { model.cardSessionID != nil }, set: { if !$0 { model.closeCard() } })) { Group {
             NavigationStack { cardContent.toolbar { ToolbarItem(placement: .cancellationAction) {
@@ -69,15 +73,20 @@ import SwiftUI
             Image(systemName: row.hasCard ? "checkmark.circle.fill" : "clock")
                 .foregroundStyle(row.hasCard ? CYColor.successText : CYColor.textTertiary)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                outcomeText(row.outcome).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
-                if let scene = row.sceneName { Text(verbatim: scene).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
-                if let summary = row.summary { Text(verbatim: summary).cyText(.meta).foregroundStyle(CYColor.textTertiary) }
+            // At the accessibility sizes the day goes under the outcome, not beside it.
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs)) : AnyLayout(HStackLayout())
+            layout {
+                VStack(alignment: .leading, spacing: CYSpacing.xxs) {
+                    outcomeText(row.outcome).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                    if let scene = row.sceneName { Text(verbatim: scene).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+                    if let summary = row.summary { Text(verbatim: summary).cyText(.meta).foregroundStyle(CYColor.textTertiary) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let ended = row.endedAt { Text(verbatim: endedText(ended)).cyText(.caption).monospacedDigit().foregroundStyle(CYColor.textTertiary) }
+                else if row.outcome != .inProgress { Text("playx.themeRecords.inProgress").cyText(.caption).foregroundStyle(CYColor.textTertiary) }
             }
-            Spacer()
-            if let ended = row.endedAt { Text(verbatim: endedText(ended)).cyText(.caption).monospacedDigit().foregroundStyle(CYColor.textTertiary) }
-            else { Text("playx.themeRecords.inProgress").cyText(.caption).foregroundStyle(CYColor.textTertiary) }
-            if row.hasCard {
+            if row.hasCard || row.isTeam {
                 Image(systemName: "chevron.right")
                     .foregroundStyle(CYColor.textTertiary)
                     .accessibilityHidden(true)
@@ -165,17 +174,21 @@ import SwiftUI
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("playx.themeRecords.cardLoading")
             }
-            if let issue = model.issue { issueText(issue) }
-            // No card yet: retry after a transport miss, and after 401 / 403 / code 2 (`error && !readFailure && !card`).
-            if model.card == nil, let session = model.cardSessionID, (model.issue == .cardFailed || model.issue == .refused) {
-                Button("playx.themeRecords.retryCard") { Task { await model.openCard(sessionID: session) } }
-                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
-                    .accessibilityIdentifier("playx.themeRecords.retryCard")
+            if let issue = model.issue {
+                if model.card == nil, let session = model.cardSessionID {
+                    // No card yet: retry after a transport miss, and after 401 / 403 / code 2 (`error && !readFailure && !card`).
+                    // A team result comes with the list itself, so only a new list can bring it; that closes this sheet.
+                    CYInlineError(text: Text(issueMessage(issue)), retryTitle: "playx.themeRecords.reload",
+                                  retryIdentifier: "playx.themeRecords.retryCard") {
+                        Task { if issue == .teamCardMissing { await model.open() } else { await model.openCard(sessionID: session) } }
+                    }
+                } else { issueText(issue) }
             }
             if let session = model.cardSessionID {
-                PlayThemeReplayButton(sessionID: session)
+                PlayThemeReplayButton(sessionID: session, hosted: replay)
             }
         }.cyGroupedSurface()
+        .task(id: model.cardSessionID) { await replay.load(sessionID: model.cardSessionID, binding: replayBinding) }
         .scrollContentBackground(.hidden)
         .background(CYColor.bgPage)
         .accessibilityIdentifier("playx.themeRecords.card")

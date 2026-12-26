@@ -73,12 +73,41 @@ public enum CityRetentionFailure: Error, Equatable {
     }
 }
 
+/// The request id of the last play feedback whose answer is still open (the rule of `JourneyLoopSource.runFeedback`):
+/// the same draft of the same sign-in is sent again under the same id, so the server returns the first receipt instead
+/// of storing a second report. Another draft or a finished answer gets a new id. In memory only.
+public final class PlayFeedbackRequestID: @unchecked Sendable {
+    public static let shared = PlayFeedbackRequestID()
+    private struct Pending { let signIn: Int; let draft: PostGameFeedbackDraft; let id: String }
+    private let lock = NSLock()
+    private var pending: Pending?
+
+    public init() {}
+
+    /// The credential itself is not kept, only its hash of this launch.
+    func id(for draft: PostGameFeedbackDraft, token: String) -> String? {
+        lock.lock(); defer { lock.unlock() }
+        let signIn = token.hashValue
+        if let pending, pending.signIn == signIn, pending.draft == draft { return pending.id }
+        guard let id = JourneyLoopSource.makeRequestID(prefix: "runfb", nowMillis: Int64(Date().timeIntervalSince1970 * 1000),
+                                                       entropy: JourneyLoopSource.randomEntropy()) else { return nil }
+        pending = Pending(signIn: signIn, draft: draft, id: id)
+        return id
+    }
+
+    func settle(_ id: String) {
+        lock.lock(); defer { lock.unlock() }
+        if pending?.id == id { pending = nil }
+    }
+}
+
 public struct CityRetentionService {
     private let configuration: APIConfiguration
     private let transport: any HTTPTransport
+    private let feedbackRequest: PlayFeedbackRequestID
 
-    public init(configuration: APIConfiguration, transport: any HTTPTransport) {
-        self.configuration = configuration; self.transport = transport
+    public init(configuration: APIConfiguration, transport: any HTTPTransport, feedbackRequest: PlayFeedbackRequestID = .shared) {
+        self.configuration = configuration; self.transport = transport; self.feedbackRequest = feedbackRequest
     }
 
     // MARK: §1
@@ -150,14 +179,17 @@ public struct CityRetentionService {
     // MARK: §7 「遇到问题」
 
     /// `POST api/play/feedback/submit` for the current run. Returns the feedback id the server issued.
+    /// No answer, a 5xx or an unreadable receipt keeps the request id for the next try of this draft.
     public func submitPlayFeedback(_ draft: PostGameFeedbackDraft, token: String) async throws -> String {
-        guard draft.problem == nil,
-              let requestID = JourneyLoopSource.makeRequestID(prefix: "runfb", nowMillis: Int64(Date().timeIntervalSince1970 * 1000),
-                                                              entropy: JourneyLoopSource.randomEntropy()) else {
-            throw CityRetentionFailure.invalidRequest
-        }
-        let data = try await send(postJSON(CityRetentionRoute.playFeedback, body: draft.body(requestID: requestID), token: try required(token)))
+        guard draft.problem == nil else { throw CityRetentionFailure.invalidRequest }
+        let token = try required(token)
+        guard let requestID = feedbackRequest.id(for: draft, token: token) else { throw CityRetentionFailure.invalidRequest }
+        let request = try postJSON(CityRetentionRoute.playFeedback, body: draft.body(requestID: requestID), token: token)
+        let data = try await send(request, onRefusal: { code in
+            if code < 500 { feedbackRequest.settle(requestID) }
+        })
         guard let id = data["feedbackId"].tolerantInteger, id > 0 else { throw CityRetentionFailure.malformed }
+        feedbackRequest.settle(requestID)
         return String(id)
     }
 
@@ -216,7 +248,8 @@ public struct CityRetentionService {
     }
 
     /// One send, no retry. Returns the envelope `data` of a `code == 200` answer.
-    private func send(_ request: URLRequest) async throws -> PlayWireValue {
+    /// `onRefusal` gets the code of a readable answer that is not a success: the HTTP status, else the business code.
+    private func send(_ request: URLRequest, onRefusal: (Int) -> Void = { _ in }) async throws -> PlayWireValue {
         try Task.checkCancellation()
         let data: Data, status: Int
         do { (data, status) = try await transport.send(request) }
@@ -229,6 +262,7 @@ public struct CityRetentionService {
             throw (200..<300).contains(status) ? CityRetentionFailure.malformed : CityRetentionFailure.unavailable
         }
         let code = envelope["code"].tolerantInteger
+        if let refusal = (200..<300).contains(status) ? code : status, refusal != 200 { onRefusal(refusal) }
         if code == 401 { throw CityRetentionFailure.unauthorized }
         guard (200..<300).contains(status) else { throw CityRetentionFailure.unavailable }
         guard code == 200 else {
