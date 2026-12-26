@@ -24,18 +24,19 @@ import QuestifyCore
     }
 
     func source(poiID: Int) -> L04CityCodeSource {
-        let coordinator: VerificationCodeCoordinator? = session?.makeVerificationCodeCoordinator(
-            target: VerificationCodeTarget(kind: .cityVoucher, id: poiID)
-        )
-        return L04CityCodeSourceLive(coordinator: coordinator)
+        L04CityCodeSourceLive { [weak session] in
+            session?.makeVerificationCodeCoordinator(target: VerificationCodeTarget(kind: .cityVoucher, id: poiID))
+        }
     }
 }
 
 @MainActor final class L04CityCodeSourceLive: L04CityCodeSource {
-    private let coordinator: VerificationCodeCoordinator?
+    private let make: () -> VerificationCodeCoordinator?
+    private var coordinator: VerificationCodeCoordinator?
 
-    init(coordinator: VerificationCodeCoordinator?) {
-        self.coordinator = coordinator
+    init(make: @escaping () -> VerificationCodeCoordinator?) {
+        self.make = make
+        coordinator = make()
     }
 
     var phase: L04CityCodePhase {
@@ -62,7 +63,11 @@ import QuestifyCore
         }
     }
 
+    /// The code service keeps the player and the grant of the moment it was made. One made before 登录 stays disabled
+    /// for good, so the page said 这个核销码打不开 to a player who had just signed in: each start makes its own.
     func start() async {
+        coordinator?.pause()
+        coordinator = make()
         await coordinator?.present()
     }
 
