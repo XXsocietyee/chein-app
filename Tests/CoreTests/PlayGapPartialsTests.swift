@@ -24,6 +24,12 @@ import FoundationNetworking
         }
         var last: URLRequest { requests.last! }
         var lastJSON: [String: Any] { (try? JSONSerialization.jsonObject(with: last.httpBody ?? Data())) as? [String: Any] ?? [:] }
+        /// `pts` read with JSONDecoder. Linux JSONSerialization turns number texts over 17 characters into
+        /// NSDecimalNumber, whose Double is one ulp off; JSONDecoder reads the exact Double on every platform.
+        var lastPoints: [[Double]]? {
+            struct Body: Decodable { let pts: [[Double]] }
+            return (try? JSONDecoder().decode(Body.self, from: last.httpBody ?? Data()))?.pts
+        }
         var lastQuery: [String: String] {
             let items = URLComponents(url: last.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
             return Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.value ?? "") })
@@ -70,15 +76,15 @@ import FoundationNetworking
         XCTAssertEqual(stub.lastJSON["activityId"] as? String, "9")
         // O9: only the newest point's coarse area leaves the phone, and only once per area.
         let first = CoarseArea(latitude: 31.201, longitude: 121.4)!
-        XCTAssertEqual(stub.lastJSON["pts"] as? [[Double]], [[first.centreLatitude, first.centreLongitude]])
+        XCTAssertEqual(stub.lastPoints, [[first.centreLatitude, first.centreLongitude]])
         trail.note(latitude: 31.202, longitude: 121.4, accuracy: 5)
         _ = await model.tick(points: trail.points, done: 1)
-        XCTAssertEqual(stub.lastJSON["pts"] as? [[Double]], [], "same 500 m cell: nothing new is sent")
+        XCTAssertEqual(stub.lastPoints, [], "same 500 m cell: nothing new is sent")
         trail.note(latitude: 31.21, longitude: 121.4, accuracy: 5)
         _ = await model.tick(points: trail.points, done: 1)
         let next = CoarseArea(latitude: 31.21, longitude: 121.4)!
         XCTAssertNotEqual(next, first)
-        XCTAssertEqual(stub.lastJSON["pts"] as? [[Double]], [[next.centreLatitude, next.centreLongitude]])
+        XCTAssertEqual(stub.lastPoints, [[next.centreLatitude, next.centreLongitude]])
     }
 
     // MARK: TEAM backpack read
