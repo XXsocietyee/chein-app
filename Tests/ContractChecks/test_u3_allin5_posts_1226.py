@@ -146,11 +146,9 @@ class SavedOldSquarePost(unittest.TestCase):
     def test_old_square_comment_offers_no_refused_delete(self):
         live = read("App/CheinDataL06MessagesLive.swift")
         offer = body(live, "    private static func offersDelete(")
-        # all-in 6 reasons: 删除 on an old-square comment is offered again only because the App gate now admits
-        # exactly `POST api/comment/delete` (multipart `id`); without that admission it could only fail.
-        self.assertIn('if comment.generation == .legacySquare { return comment.lifecycle != "DELETED" }', offer)
-        routes = read("App/ReviewedProductionRoutes.swift")
-        self.assertIn('case baseURL.appendingPathComponent("api/comment/delete").absoluteString:\n            requiredKeys = ["id"]; positiveKey = "id"; requiredTypeField = nil', routes)
+        # The server refuses it while `community.post.legacy-writes-enabled` is off (its default), so it could only fail.
+        self.assertIn("if comment.generation == .legacySquare { return false }", offer)
+        self.assertNotIn("api/comment/delete", read("App/ReviewedProductionRoutes.swift"))
 
 
 class CommentLikeWithoutAnswer(unittest.TestCase):
