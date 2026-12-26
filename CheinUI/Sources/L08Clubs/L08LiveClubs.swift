@@ -93,7 +93,8 @@ enum L08LiveMap {
             showsImage: !live.imageURL.isEmpty,
             avatar: "",
             picture: live.imageURL,
-            authorID: live.authorID
+            authorID: live.authorID,
+            acts: L08PostActFacts(live)
         )
     }
 
