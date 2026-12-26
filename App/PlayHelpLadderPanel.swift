@@ -205,7 +205,7 @@ import CoreMotion
     private func layerRow(_ row: PlayHelpRow) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
             Button { tap(row) } label: {
-                rowLayout(alignment: .top, spacing: CYSpacing.md) {
+                rowLayout(alignment: .top, spacing: CYSpacing.md).callAsFunction {
                     VStack(alignment: .leading, spacing: CYSpacing.xs) {
                         // MP play-help.wxss:86: a gated or unavailable row dims its name (`.is-off .tb-name`).
                         Text(LocalizedStringKey(row.typeLabelKey)).cyText(.body)
@@ -321,7 +321,7 @@ import CoreMotion
     }
 
     private var headerRow: some View {
-        rowLayout(alignment: .center, spacing: CYDS.Space.x3) {
+        rowLayout(alignment: .center, spacing: CYDS.Space.x3).callAsFunction {
             Text("playHelp.title")
                 .cyText(.sheetTitle)
                 .foregroundStyle(CYDS.Tone.text)
@@ -346,7 +346,7 @@ import CoreMotion
 
     private func directionRow(_ open: @escaping () -> Void) -> some View {
         Button(action: open) {
-            rowLayout(alignment: .center, spacing: CYSpacing.sm) {
+            rowLayout(alignment: .center, spacing: CYSpacing.sm).callAsFunction {
                 Label { Text("playHelp.direction") } icon: { Image(systemName: "location.north.circle") }
                     .cyText(.body).foregroundStyle(CYColor.textPrimary)
                 if !typeSize.isAccessibilitySize { Spacer() }
