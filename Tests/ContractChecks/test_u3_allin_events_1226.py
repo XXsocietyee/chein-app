@@ -65,5 +65,17 @@ class ServerSentenceRule(unittest.TestCase):
         self.assertNotIn("PlayerGapReply.sentence", recovery)
 
 
+    def test_sign_up_sheet_refusals_use_it(self):
+        sheet = app("RegistrationSheetView.swift")
+        line = sheet.split("static func serverLine(_ message: String?, _ copy: CoreLoopCopy) -> String? {")[1].split("\n    }\n")[0]
+        self.assertIn("guard let sentence = L11ServerSentence.usable(message) else { return nil }", line)
+        self.assertIn("return copy.isChinese || shown != sentence ? shown : nil", line)
+        self.assertIn("subtitle: Self.serverLine(sentence, CoreLoopCopy(locale: locale))", sheet)
+        self.assertIn('case .priceRefused(let message): return Self.serverLine(message, copy) ?? appLocalized(', sheet)
+        self.assertIn("case .paymentUnavailable(let message): return Self.serverLine(message, copy) ?? appLocalized(", sheet)
+        self.assertIn("RegistrationSheetView.serverLine(issue.serverMessage, CoreLoopCopy(locale: locale))", sheet)
+        self.assertNotIn("CoreLoopCopy(locale: locale).tr(message)", sheet)
+
+
 if __name__ == "__main__":
     unittest.main()
