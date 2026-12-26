@@ -153,6 +153,12 @@ enum L03WalkPlacesRule {
         if snap.placesRead { return L03WalkText.noPlaces }
         return snap.phase == .active ? L03Text.loading : L03WalkText.paused
     }
+
+    /// The tapped pin's place while the walk still lists it; without it the sheet shows the whole list.
+    static func picked(_ snap: L03WalkSnapshot, id: String?) -> L03WalkPlace? {
+        guard let id else { return nil }
+        return snap.places.first { $0.id == id }
+    }
 }
 
 /// `roam-session` signed in: the live walk on the app's walk recorder, in the prototype's map / HUD / dock layout.
@@ -173,6 +179,8 @@ struct L03WalkLivePage: View {
     @StateObject private var model = L03WalkModel()
     @State private var presenceWanted = false
     @State private var placesShown = false
+    /// The place whose pin was tapped: the sheet shows that one, 附近据点 shows all.
+    @State private var pickedPlace: String?
     @State private var visiting: String?
     @State private var stampTaps = 0
     @State private var presenceBusy = false
@@ -300,7 +308,10 @@ struct L03WalkLivePage: View {
         let projection = L03WalkProjection(points: projectionPoints)
         return ZStack(alignment: .top) {
             if let surface = L03WalkWire.map {
-                surface.walkMap(L03WalkMapScene(track: snap.track, fix: snap.fix, places: snap.places, route: shownRoute)) { _ in placesShown = true }
+                surface.walkMap(L03WalkMapScene(track: snap.track, fix: snap.fix, places: snap.places, route: shownRoute)) { id in
+                    pickedPlace = id
+                    placesShown = true
+                }
                     .ignoresSafeArea()
             } else {
                 L03Map(showFog: false, showLabels: false, dot: snap.fix.map { projection.unit($0) }, mist: true)
@@ -431,7 +442,10 @@ struct L03WalkLivePage: View {
             }
             Spacer(minLength: 0)
             if snap.phase == .active || snap.phase == .paused {
-                Button { placesShown = true } label: {
+                Button {
+                    pickedPlace = nil
+                    placesShown = true
+                } label: {
                     Label(L03WalkText.places.text(lang), systemImage: "mappin.and.ellipse")
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -680,48 +694,53 @@ struct L03WalkLivePage: View {
     /// (`L03CardGroup` / `L03CardRow`): one card, a hairline between places. Empty and failed are one
     /// grey line in that card; the list follows `snap` (the walk model's refresh), as before.
     private var placesSheet: some View {
-        L03SheetNav {
+        let picked: L03WalkPlace? = L03WalkPlacesRule.picked(snap, id: pickedPlace)
+        let listed: [L03WalkPlace] = picked.map { [$0] } ?? snap.places
+        return L03SheetNav {
             ScrollView {
-                L03CardGroup {
-                    if snap.places.isEmpty {
-                        Text(L03WalkPlacesRule.emptyLine(snap).text(lang))
-                            .font(.chein(.subhead))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .modifier(L03CardRow())
+                VStack(spacing: 0) {
+                    L03CardGroup {
+                        if listed.isEmpty {
+                            Text(L03WalkPlacesRule.emptyLine(snap).text(lang))
+                                .font(.chein(.subhead))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .modifier(L03CardRow())
+                        }
+                        ForEach(Array(listed.enumerated()), id: \.element.id) { index, place in
+                            if index > 0 { L03CardDivider() }
+                            placeRow(place)
+                                .modifier(L03CardRow())
+                        }
                     }
-                    ForEach(Array(snap.places.enumerated()), id: \.element.id) { index, place in
-                        if index > 0 { L03CardDivider() }
-                        placeRow(place)
-                            .modifier(L03CardRow())
+                    .padding(.top, CheinRadius.s)
+                    if let detail = picked?.detailID {
+                        CheinButton(L03Text.spot.text(lang), kind: .secondary) { openDetail(detail) }
+                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.top, CheinRadius.s)
                     }
+                    Color.clear.frame(height: CheinSpace.sectionTop).accessibilityHidden(true)
                 }
-                .padding(.top, CheinRadius.s)
-                .padding(.bottom, CheinSpace.sectionTop)
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(CheinColor.sheet.ignoresSafeArea())
-            .l03SheetBar(L03WalkText.places.text(lang)) { placesShown = false }
+            .l03SheetBar(picked?.name ?? L03WalkText.places.text(lang)) { placesShown = false }
         }
         .cheinPresentation(.tall)
     }
 
     private func placeRow(_ place: L03WalkPlace) -> some View {
         HStack(spacing: CheinRadius.s) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(place.name)
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                Text(placeLine(place))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                if let gap = farGap(place) {
-                    // V54: a too-far 打卡 says how far is left (MP `.zc-far`), never just greys out.
-                    (Text(Image(systemName: "exclamationmark.triangle.fill")) + Text(" ") + Text(L03WalkText.farHint(gap, lang)))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
+            if let detail = place.detailID {
+                Button { openDetail(detail) } label: {
+                    placeWords(place)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(L03PressStyle())
+                .accessibilityHint(L03Text.spot.text(lang))
+            } else {
+                placeWords(place)
             }
             Spacer(minLength: L03Measure.tight)
             if place.confirmed {
@@ -757,6 +776,31 @@ struct L03WalkLivePage: View {
             }
         }
         .frame(minHeight: CheinHit.minimum)
+    }
+
+    private func placeWords(_ place: L03WalkPlace) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(place.name)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+            Text(placeLine(place))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+            if let gap = farGap(place) {
+                // V54: a too-far 打卡 says how far is left (MP `.zc-far`), never just greys out.
+                (Text(Image(systemName: "exclamationmark.triangle.fill")) + Text(" ") + Text(L03WalkText.farHint(gap, lang)))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .multilineTextAlignment(.leading)
+    }
+
+    /// 据点详情 with the place's own id: its challenge, code and reviews are there.
+    private func openDetail(_ id: String) {
+        placesShown = false
+        chrome.go(CheinLink.to("poi-detail"), params: ["id": id])
     }
 
     /// Metres still to walk before this place's 打卡 counts; nil when in range, unknown, or already settled.

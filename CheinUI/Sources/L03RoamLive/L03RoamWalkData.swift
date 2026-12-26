@@ -61,8 +61,11 @@ public struct L03WalkPlace: Identifiable, Equatable, Sendable {
     public let confirmed: Bool
     /// A visit was sent but its receipt is unknown: locked until the settlement reconciles it.
     public let unresolved: Bool
+    /// The place id `poi-detail` reads (据点详情, with the challenge); nil for a registered shop, which has no place page.
+    public let detailID: String?
 
-    public init(id: String, name: String, isShop: Bool, point: L03WalkPoint?, gapMeters: Int?, confirmed: Bool, unresolved: Bool) {
+    public init(id: String, name: String, isShop: Bool, point: L03WalkPoint?, gapMeters: Int?, confirmed: Bool, unresolved: Bool,
+                detailID: String? = nil) {
         self.id = id
         self.name = name
         self.isShop = isShop
@@ -70,6 +73,7 @@ public struct L03WalkPlace: Identifiable, Equatable, Sendable {
         self.gapMeters = gapMeters
         self.confirmed = confirmed
         self.unresolved = unresolved
+        self.detailID = detailID
     }
 }
 

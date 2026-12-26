@@ -214,7 +214,8 @@ import QuestifyCore
                 point: point,
                 gapMeters: owner.gapMeters(place, shop: shop),
                 confirmed: owner.actionConfirmed(place, shop: shop),
-                unresolved: owner.actionUnresolved(place, shop: shop)
+                unresolved: owner.actionUnresolved(place, shop: shop),
+                detailID: String(place.id)
             )
         }
     }

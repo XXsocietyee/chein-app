@@ -46,5 +46,14 @@ class Recorder(unittest.TestCase):
         self.assertIn("guard purposeAccepted else { error = RoamLiveFailure.consentRequired; changed(); return }", resume)
 
 
+class Places(unittest.TestCase):
+    def test_a_place_row_opens_its_own_page(self):
+        walk = part(read(WALK), "private func places(_ owner", "private func result(_ owner")
+        registered = part(walk, "owner.registeredShops.map", "return registered + rows.map")
+        self.assertNotIn("detailID", registered)  # a shop's registration row is not a place id
+        self.assertIn("detailID: String(place.id)", walk)
+        self.assertIn('chrome.go(CheinLink.to("poi-detail"), params: ["id": id])', read(PAGE))
+
+
 if __name__ == "__main__":
     unittest.main()

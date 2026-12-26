@@ -40,6 +40,15 @@ private func paused(_ issue: L03WalkIssue) -> L03WalkSnapshot { L03WalkSnapshot(
     #expect(L03WalkPlacesRule.emptyLine(L03WalkSnapshot(phase: .active, placesFailed: true, placesRead: true)).zh == L03WalkText.placesFailed.zh)
 }
 
+/// A tapped pin shows its own place; a place the walk no longer lists shows the list.
+@Test func aTappedPinShowsItsOwnPlace() {
+    let place = L03WalkPlace(id: "7", name: "A", isShop: false, point: nil, gapMeters: 0, confirmed: false, unresolved: false, detailID: "7")
+    let snap = L03WalkSnapshot(phase: .active, places: [place])
+    #expect(L03WalkPlacesRule.picked(snap, id: "7") == place)
+    #expect(L03WalkPlacesRule.picked(snap, id: "8") == nil)
+    #expect(L03WalkPlacesRule.picked(snap, id: nil) == nil)
+}
+
 /// A walk whose end was confirmed is told apart from a paused one.
 @Test func anEndThatDidNotSettleIsMarked() {
     #expect(!L03WalkSnapshot(phase: .paused).endRequested)
