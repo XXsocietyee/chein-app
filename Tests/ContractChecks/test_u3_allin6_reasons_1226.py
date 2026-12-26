@@ -95,5 +95,16 @@ class OldSquareCommentDelete(unittest.TestCase):
         self.assertIn("await loadLive(postID, keepShown: true)", delete)
 
 
+class PostHeartWithoutAnswer(unittest.TestCase):
+    """(3) The post's own heart without an answer reads the post again."""
+
+    def test_unconfirmed_like_rereads(self):
+        views = read("CheinUI/Sources/L06Messages/PostViews.swift")
+        like = between(views, "private func likeLive(_ id: Int) {", "private func commentLive(")
+        self.assertIn("if result == .unconfirmed { await loadLive(id, keepShown: true) }", like)
+        # The heart still changes only after `.done`.
+        self.assertLess(like.index("guard result == .done else {"), like.index("liked = next"))
+
+
 if __name__ == "__main__":
     unittest.main()

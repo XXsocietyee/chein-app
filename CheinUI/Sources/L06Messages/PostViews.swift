@@ -1554,6 +1554,9 @@ struct PostDetailView: View {
             guard result == .done else {
                 let text = CheinSafety.failureText(result)
                 session.toast(text.zh, text.en, haptic: .warning)
+                // all-in 6 reasons: no answer, the like may be in. The post is read again, as after a comment or a
+                // comment like without one, so the heart and its count show the server's state.
+                if result == .unconfirmed { await loadLive(id, keepShown: true) }
                 return
             }
             liked = next
