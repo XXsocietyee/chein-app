@@ -475,15 +475,15 @@ struct JourneySeatsLivePage: View {
                         L05Text(copy: Self.kindLabel(row.kind), style: .subhead, color: CheinColor.textTertiary)
                     } else {
                         L05Text(copy: Self.kindLabel(row.kind), style: .body, weight: .medium)
-                        if let expires = row.expires {
-                            L05Text(copy: CheinCopy(zh: "链接 · \(expires) 前有效", en: "Link · Valid until \(expires)"), style: .subhead, color: CheinColor.textTertiary)
+                        if let expires = L05Day.copy(row.expires) {
+                            L05Text(copy: CheinCopy(zh: "链接 · \(expires.zh) 前有效", en: "Link · Valid until \(expires.en)"), style: .subhead, color: CheinColor.textTertiary)
                         }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(Text(CheinCopy(zh: "第 \(row.no) 席", en: "Seat \(row.no)").text(lang)))
-                .accessibilityValue(Text([row.who, Self.kindLabel(row.kind).text(lang), row.expires].compactMap { $0 }.joined(separator: " · ")))
+                .accessibilityValue(Text([row.who, Self.kindLabel(row.kind).text(lang), L05Day.copy(row.expires)?.text(lang)].compactMap { $0 }.joined(separator: " · ")))
                 if row.canCancel {
                     L05LinkButton(title: CheinCopy(zh: "撤回", en: "Withdraw"), danger: true) { askWithdraw(row) }
                         .disabled(current?.writing == true && withdrawing == row.id)

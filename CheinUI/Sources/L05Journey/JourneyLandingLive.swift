@@ -202,11 +202,17 @@ struct JourneyLandingLivePage: View {
 
     static func factValue(_ fact: L05LandingFact) -> CheinCopy {
         switch fact {
-        case .inviteValid(let time): CheinCopy(zh: "\(time) 前有效", en: "Valid until \(time)")
+        case .inviteValid(let raw): Self.until(raw, zh: "前有效", en: "Valid until")
         case .signupClosed: CheinCopy(zh: "已关闭", en: "Closed")
-        case .claimBy(let time): CheinCopy(zh: "\(time) 前领取", en: "Claim by \(time)")
+        case .claimBy(let raw): Self.until(raw, zh: "前领取", en: "Claim by")
         case .seat(let number): CheinCopy(zh: "第 \(number) 席 · 已领取", en: "Seat \(number) · claimed")
         }
+    }
+
+    /// 12月12日 19:30 前有效 / Valid until Dec 12 19:30.
+    private static func until(_ raw: String, zh: String, en: String) -> CheinCopy {
+        let day = L05Day.copy(raw) ?? CheinCopy(zh: raw, en: raw)
+        return CheinCopy(zh: day.zh + " " + zh, en: en + " " + day.en)
     }
 
     // MARK: Bottom bar

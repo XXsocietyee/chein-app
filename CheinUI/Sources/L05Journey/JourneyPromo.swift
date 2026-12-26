@@ -143,6 +143,11 @@ struct JourneyPromoPage: View {
         }
     }
 
+    /// 12月20日 过期 / Expires Dec 20.
+    private static func expiry(_ raw: String?) -> CheinCopy? {
+        L05Day.copy(raw).map { CheinCopy(zh: $0.zh + " 过期", en: "Expires " + $0.en) }
+    }
+
     private static func countText(_ value: Int?) -> CheinCopy {
         guard let value else { return CheinCopy(zh: "未知", en: "Unknown") }
         return CheinCopy(zh: "\(value)", en: "\(value)")
@@ -221,7 +226,7 @@ struct JourneyPromoPage: View {
                             let title: CheinCopy = link.title.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主题", en: "Theme")
                             L05Cell(
                                 title: title,
-                                subtitle: link.expires.map { CheinCopy(zh: "\($0) 到期", en: "Expires \($0)") },
+                                subtitle: Self.expiry(link.expires),
                                 value: CheinCopy(zh: "有效", en: "Valid"),
                                 chevron: true
                             ) {
@@ -232,13 +237,13 @@ struct JourneyPromoPage: View {
                             // No link of its own: the row shows its state only.
                             L05Cell(
                                 title: link.title.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主题", en: "Theme"),
-                                subtitle: link.expires.map { CheinCopy(zh: "\($0) 到期", en: "Expires \($0)") },
+                                subtitle: Self.expiry(link.expires),
                                 value: CheinCopy(zh: "有效", en: "Valid")
                             )
                         } else {
                             L05Cell(
                                 title: link.title.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主题", en: "Theme"),
-                                subtitle: link.expires.map { CheinCopy(zh: "\($0) 到期", en: "Expires \($0)") },
+                                subtitle: Self.expiry(link.expires),
                                 value: CheinCopy(zh: "已失效", en: "Expired")
                             )
                         }

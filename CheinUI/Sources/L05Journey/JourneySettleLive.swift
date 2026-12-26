@@ -332,9 +332,9 @@ struct JourneySettleLivePage: View {
     /// `已通关 · 12月10日`: each half only when the server sent it.
     static func kicker(_ content: L05SettleContent) -> CheinCopy {
         let result = resultCopy(content.result)
-        let date = JourneyReportLiveMapping.text(content.dateText)
-        let zh = [result?.zh, date].compactMap { $0 }.joined(separator: " · ")
-        let en = [result?.en, date].compactMap { $0 }.joined(separator: " · ")
+        let date = L05Day.copy(content.dateText)
+        let zh = [result?.zh, date?.zh].compactMap { $0 }.joined(separator: " · ")
+        let en = [result?.en, date?.en].compactMap { $0 }.joined(separator: " · ")
         return CheinCopy(zh: zh, en: en)
     }
 
@@ -957,7 +957,7 @@ struct L05SettleTicket: View {
         var items: [CheinCopy] = []
         if let rank = JourneyReportLiveMapping.rank(content.rank) { items.append(rank) }
         if let score = content.score { items.append(CheinCopy(zh: "\(score) 分", en: "\(score) pts")) }
-        if let day = JourneyReportLiveMapping.copy(content.dateText) { items.append(day) }
+        if let day = L05Day.short(content.dateText) { items.append(day) }
         return items
     }
 

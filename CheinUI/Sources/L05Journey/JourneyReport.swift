@@ -955,7 +955,7 @@ struct JourneyReportPage: View {
 
     private func liveMemoryRow(_ moment: JourneyReportLiveMoment) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let day = JourneyReportLiveMapping.copy(moment.dayText) {
+            if let day = L05Day.copy(moment.dayText) {
                 L05Text(copy: day, style: .caption, color: CheinColor.textTertiary)
                     .padding(.vertical, CheinRadius.xs - 2)
             }
