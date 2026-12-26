@@ -849,15 +849,15 @@ struct RegistrationSheetView: View {
         }
     }
 
-    /// u3-allin 1226: a server sentence as the sheet may show it. The Chinese page shows it only when it is a short
-    /// Chinese sentence without exception / error (`L11ServerSentence`); the English page only a sentence the app
-    /// translates. Nil: the caller's own line.
     /// The kept waitlist refusal (`RegistrationUIFlow.waitlistRefusal`, already a short Chinese sentence): as is on
     /// the Chinese page, our own line on the English page. Nil without a refusal.
     static func waitlistRefusalLine(_ refusal: String?, _ copy: CoreLoopCopy) -> String? {
         guard let sentence = L11ServerSentence.usable(refusal) else { return nil }
         return copy.isChinese ? sentence : "The waitlist didn’t accept this. Try again later."
     }
+    /// u3-allin 1226: a server sentence as the sheet may show it. The Chinese page shows it only when it is a short
+    /// Chinese sentence without exception / error (`L11ServerSentence`); the English page only a sentence the app
+    /// translates. Nil: the caller's own line.
     static func serverLine(_ message: String?, _ copy: CoreLoopCopy) -> String? {
         guard let sentence = L11ServerSentence.usable(message) else { return nil }
         let shown = copy.tr(sentence)
@@ -870,7 +870,7 @@ struct RegistrationSheetView: View {
         case .submitting: return .working
         case .responseReceived: return .done
         case .outcomeUnknown: return .failed
-        case .idle: return flow.createConflictMessage != nil ? .failed : .idle
+        case .idle: return flow.createConflictMessage != nil || flow.createRefusal != nil ? .failed : .idle
         }
     }
     /// P32 (sweep 13:15 P1): 费用明细 → 支付方式 → consent → button, with the method row kept in view in the bar.
@@ -1287,7 +1287,19 @@ struct RegistrationSheetView: View {
             }
         }
         if let conflict = flow.createConflictMessage?.trimmingCharacters(in: .whitespacesAndNewlines), !conflict.isEmpty {
-            return RegistrationSubmitFailure(quoteRefusal: false, subtitle: conflict)
+            // ui-3 12-26: the conflict line follows the same sentence rule (`serverLine`).
+            return RegistrationSubmitFailure(quoteRefusal: false, subtitle: Self.serverLine(conflict, CoreLoopCopy(locale: locale)))
+        }
+        // QA-533 (d): a refused create keeps the server's sentence (as `serverLine` allows it): freed (暂不可报名), led to
+        // its order, or still unknown (这次报名还没完成).
+        if let refusal = flow.createRefusal {
+            let line = Self.serverLine(refusal.message, CoreLoopCopy(locale: locale))
+            switch flow.creationState {
+            case .idle: return RegistrationSubmitFailure(quoteRefusal: true, subtitle: line)
+            case .outcomeUnknown: return RegistrationSubmitFailure(quoteRefusal: false, subtitle: line)
+            case .responseReceived: if let line { return RegistrationSubmitFailure(quoteRefusal: true, subtitle: line) }
+            case .submitting: break
+            }
         }
         if case .outcomeUnknown = flow.creationState {
             return RegistrationSubmitFailure(quoteRefusal: false, subtitle: nil)
@@ -1509,7 +1521,7 @@ struct RegistrationSheetView: View {
                 } else {
                     if flow.isReadingWaitlist || flow.isMutatingWaitlist { RegistrationPaperBusy("registration.waitlist.loading") }
                     if flow.waitlistOutcomeUnknown { Text("registration.waitlist.unknown").foregroundStyle(.secondary) }
-                    if let refusal = Self.waitlistRefusalLine(flow.waitlistRefusal, CoreLoopCopy(locale: locale)) {
+                    if let refusal = Self.waitlistRefusalLine(flow.shownWaitlistRefusal, CoreLoopCopy(locale: locale)) {
                         // #1325: the server refused the join or the cancel (nothing changed); its short Chinese
                         // sentence above the state that the read after it shows.
                         L11LiveLineRow(refusal, symbol: "exclamationmark.triangle", separator: false)
@@ -2275,7 +2287,7 @@ private struct RegistrationOperationSections: View {
         switch flow.creationState {
         case .idle:
             // R11-PC-C-2: MP baoming.js:1495 app.tips(CONFLICT_TEXT[conflict]); the quote above is already new.
-            if let conflict = flow.createConflictMessage {
+            if let conflict = flow.createConflictMessage.flatMap({ RegistrationSheetView.serverLine($0, CoreLoopCopy(locale: locale)) }) {
                 Section {
                     Label(conflict, systemImage: "arrow.clockwise.circle")
                         .foregroundStyle(CheinPaper.ink2)
@@ -2290,7 +2302,16 @@ private struct RegistrationOperationSections: View {
                 Text(verbatim: PlayCloseCopy.text("可能已报名，请先核对订单，勿重复提交", "You may be signed up. Check your orders; don’t submit again.", locale))
                     .accessibilityIdentifier("registration.form.outcomeUnknown")
                 if let row = RequestReferenceRow(pathFragment: "/api/registration/create") { row }
-                if let orderReader { RegistrationUncertainOrdersCheck(flow: flow, reader: orderReader, openOrder: $uncertainOrderID) }
+                if flow.coordinator.canRecheckRefusedCreate || (flow.isReadingStatus && flow.createRefusal != nil) {
+                    // QA-533 (b): the server refused and its work is finished; one read of the own orders frees the
+                    // sign-up (none found) or opens the order this request wrote.
+                    RegistrationPaperAction("registration.w206.checkOrders") {
+                        Task { await flow.recheckRefusedCreate() }
+                    }.disabled(!flow.canRecheckRefusedCreate).accessibilityIdentifier("registration.recheckRefusedCreate")
+                    if flow.isReadingStatus { RegistrationPaperBusy("registration.form.readingStatus") }
+                } else if let orderReader {
+                    RegistrationUncertainOrdersCheck(flow: flow, reader: orderReader, openOrder: $uncertainOrderID)
+                }
             }
         case .responseReceived(_, let result):
             // PC-C-2-1: a result in user terms (MP baoming.js:1932-1975 报名成功 / 待支付) that lands on the order

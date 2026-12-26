@@ -171,6 +171,16 @@ import XCTest
         XCTAssertEqual(service.joins, 2); XCTAssertNil(flow.waitlistRefusal)
         XCTAssertEqual(flow.waitlistStatus?.state, .waiting)
     }
+    /// ui-3 12-26: the kept refusal is drawn only for the ticket it was for.
+    func testWaitlistRefusalBelongsToItsTicket() async throws {
+        let service = WaitlistFlowFixture(); service.statusValue = try status("NONE")
+        service.refusal = RegistrationResponseFailure(code: 409, message: "当前仍有名额，请直接报名")
+        let flow = try RegistrationUIFlow(activity: activity(), coordinator: coordinator(service), currentIdentity: { .init(accountID: 1, epoch: 1) }, quoteEnabled: true, creationPolicy: .offlineFixture, waitlistService: service)
+        ready(flow); await flow.loadWaitlist(); await flow.joinWaitlist()
+        XCTAssertEqual(flow.shownWaitlistRefusal, "当前仍有名额，请直接报名")
+        XCTAssertTrue(flow.selectTicket(id: 12))
+        XCTAssertNil(flow.shownWaitlistRefusal)
+    }
     /// A refused cancel with an English or raw text keeps no sentence; the page says its own line. Still not unknown.
     func testRefusedCancelWithoutAChineseSentenceKeepsNoTextAndStaysKnown() async throws {
         let service = WaitlistFlowFixture(); service.statusValue = try status("WAITING")
