@@ -207,7 +207,9 @@ enum L05SettleMapping {
         let phase: L05SettleRankPhase
         switch state.phase {
         case .loading: phase = .loading
-        case .failed: phase = .failed
+        case .failed(let message):
+            // The projection's own sentence for a 403 on the team board; every other failure can be read again.
+            phase = message != nil && message == G1TJ.string("g1tj.rank.teamMembersOnly") ? .membersOnly : .failed
         case .empty: phase = .empty
         case .ready(let board), .refreshing(let board):
             let rows = board.entries.map(entry)

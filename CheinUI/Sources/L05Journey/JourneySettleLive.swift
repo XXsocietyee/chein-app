@@ -505,7 +505,7 @@ struct JourneySettleLivePage: View {
 
     private func keepBoard(_ now: L05SettleRank) {
         if case .ready(let entries) = now.phase { lastBoard = (Self.boardKey(now), entries) }
-        if now.phase == .empty { lastBoard = nil }
+        if now.phase == .empty || now.phase == .membersOnly { lastBoard = nil }
     }
 
     // MARK: rate
@@ -1068,6 +1068,8 @@ struct L05SettleRankBoard: View {
                         .accessibilityLabel(Text(CheinCopy(zh: "加载中", en: "Loading").text(lang)))
                 case .empty:
                     emptyState
+                case .membersOnly:
+                    L05Status(symbol: "lock", title: CheinCopy(zh: "队内榜仅本队成员可看", en: "Only members of this team can see the in-team board"))
                 case .failed:
                     L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "榜单暂未加载", en: "The leaderboard hasn't loaded yet"),
                               actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), action: onRetry)

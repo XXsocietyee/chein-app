@@ -1,4 +1,5 @@
 import XCTest
+import L05Journey
 @testable import Questify
 
 @MainActor final class PlayerJourneyProductionTests: XCTestCase {
@@ -242,6 +243,8 @@ private final class ScriptedJourneyTransport: HTTPTransport, @unchecked Sendable
         await model.refresh()
         model.requestInvite()
         for _ in 0..<200 where seatsContent(model)?.inviteShareURL == nil { try? await Task.sleep(nanoseconds: 5_000_000) }
+        // A build without a public link origin makes no seat link at all.
+        try XCTSkipIf(PublicContentShareLink.journeyLanding(JourneyLinkIntake(kind: .seat, token: "share-token", activityID: nil, topicID: 12)) == nil)
         XCTAssertNotNil(seatsContent(model)?.inviteShareURL)
         for _ in 0..<200 where model.reads < 2 { try? await Task.sleep(nanoseconds: 5_000_000) }
         transport.answers[seatsPath] = #"{"code":503,"msg":"busy"}"#
@@ -334,6 +337,17 @@ private final class ScriptedJourneyTransport: HTTPTransport, @unchecked Sendable
         }
         XCTAssertEqual(L05XmasHuntMapping.kilometers(4), "4")
         XCTAssertEqual(L05XmasHuntMapping.kilometers(3.3), "3.3")
+    }
+
+    func testATeamBoardForMembersOnlyHasNoRetry() {
+        let team = JourneyRankScope(kind: .team, scopeID: "7")
+        func state(_ code: String) -> JourneyRankState {
+            let envelope = JourneyEnvelope(httpStatus: 200, code: code, netFail: false, message: "no", dataJSON: nil, receiptReread: false)
+            return JourneyRankState(tabs: [team], scope: team, phase: PlayerJourneyProjection.teamMembers(envelope))
+        }
+        XCTAssertEqual(L05SettleMapping.rank(state("403")).phase, .membersOnly)
+        XCTAssertEqual(L05SettleMapping.rank(state("409")).phase, .failed)
+        XCTAssertEqual(L05SettleMapping.rank(state("503")).phase, .failed)
     }
 
     func testTheRankMenuNeverTouchesABoardThatAnswered() {

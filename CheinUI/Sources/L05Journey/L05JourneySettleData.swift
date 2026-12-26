@@ -172,6 +172,8 @@ public struct L05SettleRankEntry: Sendable, Equatable, Identifiable {
 public enum L05SettleRankPhase: Sendable, Equatable {
     case loading
     case failed
+    /// The server refuses the team board to anyone outside the team: reading it again changes nothing.
+    case membersOnly
     case empty
     case ready([L05SettleRankEntry])
 }
