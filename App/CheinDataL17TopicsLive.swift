@@ -384,8 +384,17 @@ extension L17TopicsLive {
     }
 
     /// 复制为新模板: the copy 仅为本站另存副本 makes (`author-myinfo`, then `POST api/template/draft`), personal scope.
+    /// The source read rides the composition transport (play grant); the draft goes only through the 创建玩法 sender
+    /// (`makeL18TemplateWriteSend`), the one Release gate that admits `api/template/draft`. Without it nothing is sent.
     func l17CopyTemplate(id: Int) async -> L17TemplateCopyResult {
-        guard let session, session.isSignedIn, let client = session.playerCapabilityClient() else { return .sourceUnavailable }
+        guard let session, session.isSignedIn, let context = session.currentRuntimeDependencyContext,
+              let approval = session.composition.templateAuthoringOriginalSubmitApproval(context),
+              let draftSend = session.compositionTransport.makeL18TemplateWriteSend(context: context, approval: approval,
+                  path: TemplateAdoptionService.templateDraftPath,
+                  currentRuntime: { [weak session] in session?.currentRuntimeDependencyContext }) else { return .sourceUnavailable }
+        let transport = L17TemplateCopyTransport(reads: session.compositionTransport, draftPath: TemplateAdoptionService.templateDraftPath,
+                                                 draftSend: draftSend)
+        let client = PlayerCapabilityClient(context: context, transport: transport)
         return await L17TemplateCopy.run { try await TemplateAdoptionService(client: client).copyForNode(sourceID: id, scope: "") }
     }
 
@@ -442,6 +451,22 @@ enum L17ThemeUseMapping {
         // 我的项目 上架 / 下架 / 删除 go through the app's writer (it answers only while signed in).
         CloudB3SessionBridge.installMyProjectMutator(for: session)
         CheinData.register(L17TopicsData.self, L17TopicsLive(session: session))
+    }
+}
+
+/// 复制为新模板: the draft write goes to its own approved sender, every other request (the `author-myinfo` read) to the
+/// composition transport. A request for the draft path never reaches the general transport, which refuses it in Release.
+struct L17TemplateCopyTransport: HTTPTransport {
+    let reads: any HTTPTransport
+    let draftPath: String
+    let draftSend: (URLRequest) async throws -> (Data, Int)
+
+    func send(_ request: URLRequest) async throws -> (Data, Int) {
+        let path: String = request.url?.path ?? ""
+        if path.hasSuffix("/" + draftPath) {
+            return try await draftSend(request)
+        }
+        return try await reads.send(request)
     }
 }
 
