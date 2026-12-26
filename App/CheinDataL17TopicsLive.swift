@@ -260,7 +260,11 @@ extension L17TopicsLive: L17TopicReviewsData, L17TopicStopMapData {
         do { (data, status) = try await transport.send(request) } catch { return .failed(message: "network") }
         guard (200..<300).contains(status) else { return .failed(message: "unavailable") }
         guard case .loaded(let rows) = TopicReviewListClient.decode(data) else { return .failed(message: "unavailable") }
-        let reviews: [L17LiveReview] = rows.enumerated().map { index, row in L17TopicsLiveFormat.review(row, page: page, index: index) }
+        // A blocked person's reviews are not listed. The row carries no member id, so the name decides (as the old list).
+        let safety = session.makeUGCSafetyContext()
+        let reviews: [L17LiveReview] = rows.enumerated()
+            .filter { _, row in !safety.isBlocked(memberID: nil, authorName: row.authorName) }
+            .map { index, row in L17TopicsLiveFormat.review(row, page: page, index: index) }
         if reviews.isEmpty && page == 1 { return .empty }
         return .loaded(L17LiveReviewPage(reviews: reviews, more: rows.count >= Self.reviewPageSize))
     }
