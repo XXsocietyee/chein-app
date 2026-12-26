@@ -1528,7 +1528,8 @@ struct L17ProjectDetail: View {
 
     private var statusText: CheinCopy {
         switch status {
-        case "进行中": return L17Copy("售票中", "On sale")
+        // QA-583: a live row says what the server says (进行中); a free route sells nothing.
+        case "进行中" where !liveMode: return L17Copy("售票中", "On sale")
         case "审核中": return L17Copy("待审核", "Pending review")
         case "未通过": return L17Copy("审核未通过", "Not approved")
         case "草稿": return L17Copy("草稿", "Drafts")

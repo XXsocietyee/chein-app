@@ -361,6 +361,24 @@ final class ProjectEditTests: XCTestCase {
         XCTAssertEqual(value.draft.tickets[0].price, "0"); XCTAssertEqual(value.draft.tickets[0].totalStock, "15")
         XCTAssertEqual(value.draft.tickets[0].teamSize, "")
     }
+    /// QA-481: "0" is the stored default for no category.
+    func testRouteWithoutACategoryOpensAndSavesItsOtherParts() throws {
+        func detail(_ categories: String) -> Data {
+            Data(#"{"code":200,"data":{"editScope":"WHITELIST","topic":{"id":71,"productType":1,"name":"Route","description":"Description","imgUrl":"fixture://cover","categoryIds":"\#(categories)","updateTime":"r1"},"chapters":[],"tickets":[]}}"#.utf8)
+        }
+        let stored = try ProjectEditContract.decodeEditDetail(detail("0"), expectedTopicID: 71, owner: .personal)
+        XCTAssertTrue(stored.draft.categoryIDs.isEmpty)
+        var draft = stored.draft; draft.name = "New name"
+        let kept = try ProjectEditContract.payload(draft, topicID: 71, scope: .whitelist, baseline: stored)
+        XCTAssertEqual(kept["name"], .string("New name")); XCTAssertNil(kept["categoryIds"])
+        draft.categoryIDs = [7]
+        XCTAssertEqual(try ProjectEditContract.payload(draft, topicID: 71, scope: .whitelist, baseline: stored)["categoryIds"], .string("7"))
+        // A stored category can't be cleared, and an unreadable one is still refused.
+        let filled = try ProjectEditContract.decodeEditDetail(detail("7"), expectedTopicID: 71, owner: .personal)
+        var cleared = filled.draft; cleared.categoryIDs = []
+        XCTAssertThrowsError(try ProjectEditContract.payload(cleared, topicID: 71, scope: .whitelist, baseline: filled))
+        XCTAssertThrowsError(try ProjectEditContract.decodeEditDetail(detail("x"), expectedTopicID: 71, owner: .personal))
+    }
     func testMissingTeamSizeStaysBlankAndLiteralZeroStaysZero() throws {
         let missing = Data(#"{"code":200,"data":{"editScope":"FULL","topic":{"id":71,"productType":1,"name":"Route","description":"Description","updateTime":"r1"},"chapters":[],"tickets":[{"name":"Free","price":0,"totalInventory":15}]}}"#.utf8)
         let present = Data(#"{"code":200,"data":{"editScope":"FULL","topic":{"id":71,"productType":1,"name":"Route","description":"Description","updateTime":"r1"},"chapters":[],"tickets":[{"name":"Free","price":0,"totalInventory":15,"teamSize":0}]}}"#.utf8)
