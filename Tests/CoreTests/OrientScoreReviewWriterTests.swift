@@ -173,6 +173,47 @@ import FoundationNetworking
         }
     }
 
+    /// The scoring service refuses with HTTP 200, `code` 500 and its own `errorCode`: nothing was written, the id is free,
+    /// no receipt is asked for, and the player reads why.
+    func testARefusalOfTheScoringServiceIsNotALostAnswer() async throws {
+        defer { W8Text.languageOverride = nil }
+        let refusals = [("ORIENT_WINDOW_CLOSED", "已超过申诉期限", "The deadline has passed"),
+                        ("ORIENT_ALREADY_OPEN", "该条目已有待处理的申诉", "One request is already being reviewed"),
+                        ("ORIENT_NOT_FOUND", "计分条目不存在", "The server did not accept this.")]
+        for (code, message, english) in refusals {
+            for language in ["zh-Hans", "en"] {
+                W8Text.languageOverride = language
+                let transport = OrientTestTransport()
+                let reply = "{\"code\":500,\"msg\":\"\(message)\",\"errorCode\":\"\(code)\"}"
+                transport.replies.append(.success((Data(reply.utf8), 200)))
+                let made = try writer(transport)
+                do {
+                    try await made.submit(kind: .appeal, reason: "申请复核", key: "score-key-01", entryID: 30)
+                    XCTFail("a refusal is not success")
+                } catch let outcome as OrientScoreReviewOutcome {
+                    XCTAssertEqual(outcome, .rejected(language == "en" ? english : message))
+                }
+                XCTAssertNil(made.lockedKey)
+                XCTAssertEqual(paths(transport), ["/api/orient/scoring/appeal"])
+            }
+        }
+    }
+
+    /// `code` 500 without a code of the scoring service says nothing about the write.
+    func testAServerErrorWithoutAScoringCodeStaysUnknown() async throws {
+        let transport = OrientTestTransport()
+        transport.append("null", code: 500)
+        transport.append("{\"state\":\"NOT_FOUND\",\"kind\":\"APPEAL\",\"idempotencyKey\":\"score-key-01\"}")
+        let made = try writer(transport)
+        do {
+            try await made.submit(kind: .appeal, reason: "申请复核", key: "score-key-01", entryID: 30)
+            XCTFail("an unknown result is not success")
+        } catch let outcome as OrientScoreReviewOutcome {
+            XCTAssertEqual(outcome, .unknown)
+        }
+        XCTAssertEqual(made.lockedKey, "score-key-01")
+    }
+
     /// Entry 30 with 申请复核 was sent and its answer lost.
     private func lockedWriter(_ transport: OrientTestTransport) async throws -> OrientScoreReviewWriter {
         transport.replies.append(.failure(URLError(.networkConnectionLost)))
