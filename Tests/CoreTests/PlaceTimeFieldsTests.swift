@@ -77,4 +77,58 @@ final class PlaceTimeFieldsTests: XCTestCase {
         XCTAssertEqual(try decode(ProfileOrder.self, #"{"id":1,"# + broken + "}").placeTime, PlaceTimeFields.empty)
         XCTAssertEqual(try decode(OrderLifecycleDetail.self, #"{"id":7,"# + broken + "}").placeTime, PlaceTimeFields.empty)
     }
+    // ui-3 12-26 zones: the same optional fields on the theme list, saved themes, the sessions of a theme,
+    // my projects and the official events. Missing, null, mistyped and unknown values never fail the row.
+
+    func testThemeListAndSavedThemesRow() throws {
+        let row = try decode(TopicSummary.self, #"{"id":17,"name":"Route","startDate":"2026-12-12 08:40:00","# + zoned + "}")
+        XCTAssertEqual(row.placeTime, expected)
+        XCTAssertEqual(row.startDate, "2026-12-12 08:40:00")
+        XCTAssertEqual(try decode(TopicSummary.self, #"{"id":17,"name":"Route"}"#).placeTime, PlaceTimeFields.empty)
+        XCTAssertEqual(try decode(TopicSummary.self, #"{"id":17,"name":"Route","# + broken + "}").placeTime, PlaceTimeFields.empty)
+    }
+
+    func testSessionsOfATheme() throws {
+        let session = try decode(TopicActivitySummary.self, #"{"id":101,"name":"Night","startDate":"2026-12-12 08:40:00","# + zoned + "}")
+        XCTAssertEqual(session.placeTime, expected)
+        XCTAssertEqual(session.startDate, "2026-12-12 08:40:00")
+        XCTAssertEqual(try decode(TopicActivitySummary.self, #"{"id":101,"name":"Night"}"#).placeTime, PlaceTimeFields.empty)
+        XCTAssertEqual(try decode(TopicActivitySummary.self, #"{"id":101,"name":"Night","# + broken + "}").placeTime, PlaceTimeFields.empty)
+        // A theme with one zoned and one older session keeps both.
+        let page = try decode(TopicDetail.self, #"{"id":17,"name":"Route","activityList":[{"id":101,"name":"A","# + zoned + #"},{"id":102,"name":"B"}]}"#)
+        XCTAssertEqual(page.activities?.map(\.placeTime), [expected, PlaceTimeFields.empty])
+    }
+
+    func testMyProjectsRow() throws {
+        let row = try decode(CreatorContentProject.self, #"{"id":7,"bizType":"activity","startTime":"2026-12-12 08:40:00","# + zoned + "}")
+        XCTAssertEqual(row.placeTime, expected)
+        XCTAssertEqual(row.startTime, "2026-12-12 08:40:00")
+        XCTAssertEqual(try decode(CreatorContentProject.self, #"{"id":7,"bizType":"topic"}"#).placeTime, PlaceTimeFields.empty)
+        XCTAssertEqual(try decode(CreatorContentProject.self, #"{"id":7,"bizType":"topic","# + broken + "}").placeTime, PlaceTimeFields.empty)
+    }
+
+    func testOfficialEventsWithSignupStartInWinterAndSummer() throws {
+        // Los Angeles: PST (-8) on Jan 15, PDT (-7) on Jul 15. Core keeps the server's instants as sent.
+        let winter = #"{"id":5,"title":"Winter","timezone":"America/Los_Angeles","startAtUtc":"2098-01-15T18:00:00Z","endAtUtc":"2098-01-15T20:00:00Z","signupStartUtc":"2098-01-01T16:00:00Z"}"#
+        XCTAssertEqual(try decode(OfficialEvent.self, winter).placeTime,
+                       PlaceTimeFields(timezone: "America/Los_Angeles", startAtUtc: "2098-01-15T18:00:00Z",
+                                       endAtUtc: "2098-01-15T20:00:00Z", signupStartUtc: "2098-01-01T16:00:00Z"))
+        let summer = #"{"id":6,"title":"Summer","timezone":"America/Los_Angeles","startAtUtc":"2098-07-15T17:00:00Z"}"#
+        XCTAssertEqual(try decode(OfficialEvent.self, summer).placeTime,
+                       PlaceTimeFields(timezone: "America/Los_Angeles", startAtUtc: "2098-07-15T17:00:00Z"))
+        let old = try decode(OfficialEvent.self, #"{"id":5,"title":"Old","activityStart":"2098-01-16 10:00:00"}"#)
+        XCTAssertEqual(old.placeTime, PlaceTimeFields.empty)
+        XCTAssertNotNil(old.activityStart)
+        let mixed = try decode(OfficialEvent.self, #"{"id":5,"title":"Odd","# + broken + #","signupStartUtc":5}"#)
+        XCTAssertEqual(mixed.placeTime, PlaceTimeFields.empty)
+        XCTAssertEqual(mixed.title, "Odd")
+        XCTAssertEqual(try decode([OfficialEvent].self, "[" + winter + #",{"id":7,"title":"Plain"}]"#).map(\.id), [5, 7])
+    }
+
+    func testUnknownZoneNameIsKeptAsTextForThePageRuleToRefuse() throws {
+        // Core decides nothing; `CheinPlaceTime.zone` refuses unknown names and offsets, and the page keeps today's text.
+        let row = try decode(TopicSummary.self, #"{"id":17,"timezone":"Mars/Olympus","startAtUtc":"not a time"}"#)
+        XCTAssertEqual(row.placeTime, PlaceTimeFields(timezone: "Mars/Olympus", startAtUtc: "not a time"))
+        XCTAssertEqual(try decode(OfficialEvent.self, #"{"id":5,"title":"T","timezone":"+08:00"}"#).placeTime.timezone, "+08:00")
+    }
 }

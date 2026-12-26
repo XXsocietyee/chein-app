@@ -1,7 +1,8 @@
 import Foundation
 
 /// The place's zone and the UTC moments the server adds to events, routes, tickets and orders (server plan
-/// us-event-timezone-20261224: `timezone`, `startAtUtc`, `endAtUtc`, `signupDeadlineUtc`, and on orders
+/// us-event-timezone-20261224: `timezone`, `startAtUtc`, `endAtUtc`, `signupDeadlineUtc`, on official events
+/// `signupStartUtc`, and on orders
 /// `usableFromUtc`, `usableUntilUtc`, `refundDeadlineUtc`). Raw text only: Core decides nothing about them, the
 /// rule that turns them into a time on screen is `CheinPlaceTime` (CheinRoute).
 ///
@@ -16,12 +17,14 @@ public struct PlaceTimeFields: Equatable, Sendable {
     public var usableFromUtc: String?
     public var usableUntilUtc: String?
     public var refundDeadlineUtc: String?
+    /// Official events only (`signupStart` as UTC, `OfficialEventServiceImpl.attachEventTimes`).
+    public var signupStartUtc: String?
 
     public static let empty = PlaceTimeFields()
 
     public init(timezone: String? = nil, startAtUtc: String? = nil, endAtUtc: String? = nil,
                 signupDeadlineUtc: String? = nil, usableFromUtc: String? = nil, usableUntilUtc: String? = nil,
-                refundDeadlineUtc: String? = nil) {
+                refundDeadlineUtc: String? = nil, signupStartUtc: String? = nil) {
         self.timezone = timezone
         self.startAtUtc = startAtUtc
         self.endAtUtc = endAtUtc
@@ -29,6 +32,7 @@ public struct PlaceTimeFields: Equatable, Sendable {
         self.usableFromUtc = usableFromUtc
         self.usableUntilUtc = usableUntilUtc
         self.refundDeadlineUtc = refundDeadlineUtc
+        self.signupStartUtc = signupStartUtc
     }
 
     /// The fields from the same JSON object the model reads (pass the model's own `decoder`). Never throws: a
@@ -42,13 +46,14 @@ public struct PlaceTimeFields: Equatable, Sendable {
         }
         self.init(timezone: text(.timezone), startAtUtc: text(.startAtUtc), endAtUtc: text(.endAtUtc),
                   signupDeadlineUtc: text(.signupDeadlineUtc), usableFromUtc: text(.usableFromUtc),
-                  usableUntilUtc: text(.usableUntilUtc), refundDeadlineUtc: text(.refundDeadlineUtc))
+                  usableUntilUtc: text(.usableUntilUtc), refundDeadlineUtc: text(.refundDeadlineUtc),
+                  signupStartUtc: text(.signupStartUtc))
     }
 
     /// True when the server sent none of the fields (an older server, or a place without a zone and moments).
     public var isEmpty: Bool { self == .empty }
 
     private enum Key: String, CodingKey {
-        case timezone, startAtUtc, endAtUtc, signupDeadlineUtc, usableFromUtc, usableUntilUtc, refundDeadlineUtc
+        case timezone, startAtUtc, endAtUtc, signupDeadlineUtc, usableFromUtc, usableUntilUtc, refundDeadlineUtc, signupStartUtc
     }
 }

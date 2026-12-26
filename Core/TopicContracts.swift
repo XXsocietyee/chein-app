@@ -82,6 +82,9 @@ public struct TopicSummary: Decodable, Equatable, Identifiable {
     public let clubID: Int?
     /// Server mark `clubMemberOnly` (1 = only the club's members see it, 0 = public); nil when not sent, never 0.
     public let clubMemberOnly: Int?
+    /// `api/topic/list` and `api/topic/like_list` rows (`PublicTopicListVO`): `timezone`, `startAtUtc`, `endAtUtc`.
+    /// The place's zone and UTC moments (`timezone`, `…AtUtc`); empty from an older server. See `PlaceTimeFields`.
+    public private(set) var placeTime: PlaceTimeFields = .empty
     public var favoriteCategoryText: String? {
         categoryNames.isEmpty ? nil : categoryNames.joined(separator: " · ")
     }
@@ -124,6 +127,7 @@ public struct TopicSummary: Decodable, Equatable, Identifiable {
         productType = c.int("productType")
         clubID = c.int("clubId").flatMap { $0 > 0 ? $0 : nil }
         clubMemberOnly = c.int("clubMemberOnly")
+        placeTime = PlaceTimeFields(lenient: decoder)
         signupCount = [c.int("signupCount"), c.int("enrollCount"), c.int("joinCount"), c.int("signUpCount")]
             .compactMap { $0 }.first { $0 > 0 }
         let difficulty = c.text("difficulty") ?? c.int("difficulty").map(String.init)
@@ -405,6 +409,9 @@ public struct TopicActivitySummary: Decodable, Equatable, Identifiable {
     public let addressName: String?
     public let startDate: String?
     public let endDate: String?
+    /// `api/topic/info-to-user` `activityList[]` (`PublicActivitySummaryVO`): `timezone`, `startAtUtc`, `endAtUtc`.
+    /// The place's zone and UTC moments (`timezone`, `…AtUtc`); empty from an older server. See `PlaceTimeFields`.
+    public private(set) var placeTime: PlaceTimeFields = .empty
     private enum CodingKeys: String, CodingKey { case id, name, imgUrl, addressName, startDate, endDate }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -415,6 +422,7 @@ public struct TopicActivitySummary: Decodable, Equatable, Identifiable {
         addressName = try c.decodeIfPresent(String.self, forKey: .addressName)
         startDate = try c.decodeIfPresent(String.self, forKey: .startDate)
         endDate = try c.decodeIfPresent(String.self, forKey: .endDate)
+        placeTime = PlaceTimeFields(lenient: decoder)
     }
 }
 
