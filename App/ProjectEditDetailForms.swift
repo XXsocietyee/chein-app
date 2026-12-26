@@ -695,6 +695,18 @@ import UniformTypeIdentifiers
                                 moveDown: { moveBlock(at: index, offset: 1) }
                             )
                         }
+                        if model.fullEdit && Self.removableKinds.contains(block.kind) {
+                            Button(role: .destructive) { removeBlock(block.id) } label: {
+                                Image(systemName: "trash")
+                                    .cyText(.caption, weight: .semibold)
+                                    .foregroundStyle(CYDS.Tone.danger)
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text(verbatim: isChinese ? "删除" : "Delete"))
+                            .accessibilityIdentifier("projectEdit.block.delete." + block.id)
+                        }
                         chapterBlockRow(
                             block: block,
                             index: index,
@@ -1175,6 +1187,21 @@ import UniformTypeIdentifiers
         guard model.fullEdit else { return }
         var current = chapter.wrappedValue
         guard var blocks = current.blocks, let index = blocks.firstIndex(where: { $0.id == id && $0.kind == .gallery }) else { return }
+        storyUndo.record(blocks, message: String(localized: LocalizedStringResource("projectStory.undo.deleted", locale: storyImageLocale)))
+        blocks.remove(at: index)
+        current.blocks = blocks
+        chapter.wrappedValue = current
+        if selectedStoryBlockID == id { selectedStoryBlockID = nil }
+    }
+
+    /// Node, gallery and audio blocks keep their own removal; the rest are removed here with 撤销 for five seconds.
+    private static let removableKinds: Set<ProjectEditBlock.Kind> = [.text, .image, .branch, .dream, .mood, .thought, .voice, .odd, .reveal, .line, .divider]
+
+    private func removeBlock(_ id: String) {
+        guard model.fullEdit else { return }
+        var current: ProjectEditChapter = chapter.wrappedValue
+        guard var blocks: [ProjectEditBlock] = current.blocks,
+              let index: Int = blocks.firstIndex(where: { $0.id == id && Self.removableKinds.contains($0.kind) }) else { return }
         storyUndo.record(blocks, message: String(localized: LocalizedStringResource("projectStory.undo.deleted", locale: storyImageLocale)))
         blocks.remove(at: index)
         current.blocks = blocks
