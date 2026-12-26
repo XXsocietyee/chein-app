@@ -596,7 +596,7 @@ final class L14Session: ObservableObject {
         let countLine = lang == .en
             ? "\(ordersLong(successCount)) · invoice amount \(L14Money.full(successTotal))"
             : "\(ordersLong(successCount)) · 开票金额 \(L14Money.full(successTotal))"
-        return countLine + "\n" + t(L14Copy.successDetail)
+        return countLine + "\n" + t(live == nil ? L14Copy.successDetail : L14Copy.successDetailLive)
     }
 
     var invoiceWriteLocked: Bool {
@@ -1015,6 +1015,7 @@ final class L14Session: ObservableObject {
     }
 
     func withdrawStages(_ status: Int) -> [(CheinCopy, Bool)] {
+        if live != nil { return Self.liveWithdrawStages(status) }
         let past = status == 1 || status == 2
         let last = status == 2 ? L14Copy.returnedBalance : L14Copy.credited
         return [
@@ -1022,6 +1023,21 @@ final class L14Session: ObservableObject {
             (L14Copy.stageReview, true),
             (L14Copy.stepOffline, past),
             (last, past)
+        ]
+    }
+
+    /// Live stages mark only what the server's status proves (`ums_member_withdrawal.status`). 处理中 covers both
+    /// 0 待审核 and 1 审核通过, so 平台审核 is not marked done; 2 审核失败 returns the balance at review, without any
+    /// offline payout; 状态待确认 proves nothing past the request.
+    static func liveWithdrawStages(_ status: Int) -> [(CheinCopy, Bool)] {
+        let paid: Bool = status == 1
+        let refused: Bool = status == 2
+        let last: CheinCopy = refused ? L14Copy.returnedBalance : L14Copy.credited
+        return [
+            (L14Copy.stageRequest, true),
+            (L14Copy.stageReview, paid || refused),
+            (L14Copy.stepOffline, paid),
+            (last, paid || refused)
         ]
     }
 
