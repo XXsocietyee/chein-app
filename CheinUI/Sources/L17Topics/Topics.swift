@@ -1629,7 +1629,8 @@ struct L17TopicDetail: View {
                                        onSignIn: { session.go(CheinLink.to("login")) },
                                        onReport: { review in liveReviews.reportingID = review.commentID; session.present(.menu(L17ReviewRules.reportMenu(review))) })
             }
-            buyNote
+            // The departure notes are sample words (walk length, gifts, ticket kinds): a live theme has none to show.
+            if !liveMode { buyNote }
             if reportOpen {
                 Button(action: { session.present(.menu(reportMenu(page: true))) }) {
                     Text(L17Copy("举报", "Report").text(lang))

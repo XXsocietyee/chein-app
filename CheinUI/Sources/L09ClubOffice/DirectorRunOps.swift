@@ -42,6 +42,7 @@ struct L09DirRunSection: View {
 
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var blocked: Bool { busy || locked || consoleLocked }
 
@@ -146,7 +147,11 @@ struct L09DirRunSection: View {
                     .padding(.bottom, CheinRadius.s)
             }
             if locked {
-                HStack(spacing: CheinSpace.side) {
+                // At accessibility sizes the reload goes under the line.
+                let layout: AnyLayout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
+                    : AnyLayout(HStackLayout(spacing: CheinSpace.side))
+                layout {
                     OfficeText(copy: CheinCopy(zh: "结果未确认", en: "Outcome unknown"), style: .subhead, weight: .semibold)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Button(CheinCopy(zh: "重新读取", en: "Reload").text(lang)) { Task { @MainActor in _ = await load() } }

@@ -325,7 +325,7 @@ enum L09DirRunPlan {
         case .pending:
             return (CheinCopy(zh: "已提交，正在处理", en: "Submitted. Still processing"), .success)
         case .refused(let message):
-            let zh: String = message.flatMap { (text: String) -> String? in text.isEmpty ? nil : text } ?? "操作未生效"
+            let zh: String = refusalSentence(message) ?? "操作未生效"
             return (CheinCopy(zh: zh, en: "Not applied"), .warning)
         case .unclear:
             return (CheinCopy(zh: "结果未确认，已重新读取", en: "Outcome unknown. Read again before retrying"), .warning)
@@ -338,6 +338,13 @@ enum L09DirRunPlan {
         case .unavailable:
             return (CheinCopy(zh: "当前不能操作", en: "Not available now"), .warning)
         }
+    }
+
+    /// The server's sentence when it is a short Chinese one (at most 80 characters); never a code or a raw error.
+    static func refusalSentence(_ message: String?) -> String? {
+        let text: String = (message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let chinese: Bool = text.unicodeScalars.contains { (scalar: Unicode.Scalar) -> Bool in (0x4E00...0x9FFF).contains(scalar.value) }
+        return chinese && text.count <= 80 ? text : nil
     }
 
     /// The line after a lost answer, once the read of the run came back: 已重新读取 only when that read succeeded.
