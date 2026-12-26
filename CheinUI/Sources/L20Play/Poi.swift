@@ -234,11 +234,15 @@ struct PoiChallengePage: View {
                 live.step = "photo"
                 live.note = message
                 session.setState("photo")
-            case .tooFar(let gap, let message):
+            case .tooFar(.none, let message):
+                // No location at all (refused, or no fix): nobody measured a distance, so no 还没到这里 pill.
+                live.gapMeters = nil
+                live.note = message
+                if session.state == "too-far" { session.setState(current) }
+            case .tooFar(.some(let gap), _):
                 live.gapMeters = gap
                 // The quiz step stays the quiz step (also after 答案不正确), so the distance pill is drawn under it.
                 live.step = current == "wrong" ? "quiz" : current
-                if gap == nil { live.note = message }
                 session.setState("too-far")
             case .failed(let message):
                 live.note = message

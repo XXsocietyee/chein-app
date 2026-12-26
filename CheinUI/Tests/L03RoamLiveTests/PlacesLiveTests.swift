@@ -79,5 +79,6 @@ private func liveTeam(faces: [String], joined: Int?, seats: Int?) -> L03LiveTeam
     #expect(saved.favouritedKnown)
     #expect(saved.favourited)
     // Not a city node: there is no flag to read.
-    #expect(try #require(PlaceCardPlace(params: base)).favouritedKnown)
+    let plain = try #require(PlaceCardPlace(params: base))
+    #expect(plain.favouritedKnown)
 }

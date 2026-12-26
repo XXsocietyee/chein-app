@@ -41,6 +41,11 @@ class PoiChallenge(unittest.TestCase):
         self.assertEqual(photo.count("showingCamera = true"), 1)
         self.assertIn("UIApplication.openSettingsURLString", photo)
 
+    def test_no_location_is_not_called_too_far(self):
+        nowhere = part(read(self.PAGE), "case .tooFar(.none, let message):", "case .tooFar(.some(let gap), _):")
+        self.assertIn("live.note = message", nowhere)
+        self.assertNotIn('setState("too-far")', nowhere)
+
 
 class PlaceDetail(unittest.TestCase):
     PARTS = "CheinUI/Sources/L03RoamLive/POIDetailLiveParts.swift"
